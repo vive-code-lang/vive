@@ -41,17 +41,19 @@ structure Layout where
 
 def roundUp (n alignment : Nat) := ((n + alignment - 1) / alignment) * alignment
 
-private def place (l field : Layout) : Layout :=
+def Layout.place (l field : Layout) : Layout :=
   let offset := roundUp l.size field.alignment
   { size := offset + field.size, alignment := max l.alignment field.alignment, offsets := offset :: l.offsets }
 
 abbrev Layout.array (count : Nat) (item : Layout) : Layout :=
   {size := count * item.size, alignment := item.alignment}
 
+def Layout.finish (l : Layout) : Layout :=
+  {l with size := roundUp (max 1 l.size) l.alignment, offsets := l.offsets.reverse}
+
 def Layout.product (minimum : Nat) (fields : List α) (ofField : α → Layout) : Layout :=
   let initial := { size := 0, alignment := minimum : Layout }
-  let l := fields.foldl (fun p field => place p (ofField field)) initial
-  {l with size := roundUp (max 1 l.size) l.alignment, offsets := l.offsets.reverse}
+  (fields.foldl (fun p field => p.place (ofField field)) initial).finish
 
 /-- The native object profile uses natural integer alignment. The C compiler
     checks this geometry against its actual declarations. -/
@@ -71,18 +73,18 @@ decreasing_by
     simp; omega
 
 private theorem offsets (fields : List α) (getLayout : α → Layout) (initial : Layout) :
-    (fields.foldl (fun l x => place l (getLayout x)) initial).offsets.length = initial.offsets.length + fields.length := by
+    (fields.foldl (fun l x => l.place (getLayout x)) initial).offsets.length = initial.offsets.length + fields.length := by
   induction fields generalizing initial with
   | nil => rfl
   | cons _ _ ih =>
     rw [List.foldl_cons, ih]
-    simp only [place, List.length_cons]
+    simp only [Layout.place, List.length_cons]
     omega
 
 theorem product_offsets (minimum : Nat) (fields : List ObjectShape) :
     (ObjectShape.product minimum fields).layout.offsets.length = fields.length := by
   rw [layout]
-  simp [Layout.product, offsets]
+  simp [Layout.product, Layout.finish, offsets]
 
 /-- At least one side of an opening is typed. Its layout supplies the
     element width while the mode fixes the units on each side. -/
@@ -136,17 +138,6 @@ decreasing_by
   · simp; omega
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
-
-/-- Generic element layouts are resolved again at each specialization. -/
-def opening (records : List Record) (parent target : Ty) : Result Opening := do
-  if let .view _ elem := target then
-    if let .view _ item := parent then
-      unless elem == item do throw s!"view.open requires a child of '{item.spelling}'"
-    return ⟨(← ofType records elem).layout,if parent.isTypedView then .same else .fromBytes⟩
-  let .view _ elem := parent | throw "opening a byte window requires a typed view source"
-  let shape ← ofType records elem
-  unless !TypeGrowth.isGround elem || shape.bytePlain do throw "byte projection requires unrestricted fields and no padding"
-  return ⟨shape.layout,.toBytes⟩
 
 def selectWindow (records : List Record) (outer : Ty) (target : Option Ty) (path : List String) : Result Projection := do
   let parent ← ofType records outer

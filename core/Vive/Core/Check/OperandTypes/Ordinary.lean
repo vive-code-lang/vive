@@ -92,7 +92,7 @@ private theorem opens (lookup : SameLookup rs g.records) (dst : g.ty i = t)
   · intro exclusive
     simpa [exclusive] using permit
   have same : ObjectShape.opening rs (g.ty j) t = ObjectShape.opening g.records (g.ty j) t := by
-    simp only [ObjectShape.opening,ObjectShape.ofType_lookup lookup]
+    simp only [ObjectShape.opening,ObjectShape.layoutOf,ObjectShape.byteLayoutOf,ObjectShape.ofType_lookup lookup]
   rw [←same,build]
   rfl
 

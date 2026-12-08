@@ -25,9 +25,10 @@ private theorem capture (p : Ty.isWindow src) (q : Ty.isWindow dst)
     (ok : ObjectShape.opening rs src dst = .ok o) : Window rs src dst o := by
   rcases windows p with rfl | rfl | ⟨_,_,rfl⟩ | ⟨w,t,rfl⟩ <;>
     rcases windows q with rfl | rfl | ⟨_,_,rfl⟩ | ⟨v,u,rfl⟩ <;> try contradiction
-  all_goals simp only [ObjectShape.opening,pure_bind] at ok
+  all_goals simp only [ObjectShape.opening,ObjectShape.byteLayoutOf,bind_assoc,pure_bind] at ok
   all_goals try
-    obtain ⟨shape,item,made⟩ := bind_iff.mp ok
+    obtain ⟨_,measured,made⟩ := bind_iff.mp ok
+    obtain ⟨shape,item,rfl⟩ := ObjectShape.layoutOf_ok.mp measured
     cases made
     exact .fromBytes rfl (ObjectShape.ofType_describes item)
   all_goals try
@@ -39,7 +40,8 @@ private theorem capture (p : Ty.isWindow src) (q : Ty.isWindow dst)
   split at ok <;> try contradiction
   rename_i eq
   cases beq_iff_eq.mp eq
-  obtain ⟨shape,item,made⟩ := bind_iff.mp ok
+  obtain ⟨_,measured,made⟩ := bind_iff.mp ok
+  obtain ⟨shape,item,rfl⟩ := ObjectShape.layoutOf_ok.mp measured
   cases made
   exact .same (ObjectShape.ofType_describes item)
 
@@ -48,13 +50,13 @@ private theorem generate (range : Window rs src dst o) :
   cases range with
   | fromBytes raw item =>
     rcases byteKinds raw with rfl | rfl | ⟨_,_,rfl⟩ <;> refine ⟨rfl,rfl,?_⟩ <;>
-      simp [ObjectShape.opening,Reference.ObjectCodec.generated item,Ty.isTypedView] <;> rfl
+      simp [ObjectShape.opening,ObjectShape.layoutOf,Reference.ObjectCodec.generated item,Ty.isTypedView] <;> rfl
   | same item =>
     refine ⟨rfl,rfl,?_⟩
-    simp [ObjectShape.opening,Reference.ObjectCodec.generated item,Ty.isTypedView] <;> rfl
+    simp [ObjectShape.opening,ObjectShape.layoutOf,Reference.ObjectCodec.generated item,Ty.isTypedView] <;> rfl
   | toBytes raw item plain =>
     rcases byteKinds raw with rfl | rfl | ⟨_,_,rfl⟩ <;> refine ⟨rfl,rfl,?_⟩ <;>
-      simp [ObjectShape.opening,Reference.ObjectCodec.generated item,(implies_iff ..).mpr plain,bind,Except.bind,pure,Except.pure]
+      simp [ObjectShape.opening,ObjectShape.byteLayoutOf,Reference.ObjectCodec.generated item,(implies_iff ..).mpr plain,bind,Except.bind,pure,Except.pure]
 
 private theorem permissions (parent target : Ty) (next : Result Op) :
     (do

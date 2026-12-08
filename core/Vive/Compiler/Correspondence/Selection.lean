@@ -145,10 +145,10 @@ def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
     let .view _ elem := ty | do
       guard ((Check.viewStride? src.records ty).bind Except.toOption == some old.toNat)
       return old
-    let formal ← (ObjectShape.ofType src.records elem).toOption
-    guard (formal.layout.size == old.toNat)
-    let actual ← (ObjectShape.ofType src.records (elem.subst args)).toOption
-    let size := actual.layout.size
+    let formal ← (ObjectShape.layoutOf src.records elem).toOption
+    guard (formal.size == old.toNat)
+    let actual ← (ObjectShape.layoutOf src.records (elem.subst args)).toOption
+    let size := actual.size
     guard (size < UInt64.size)
     return size.toUInt64
   | op :: out :: spelling :: edge =>
@@ -196,9 +196,11 @@ theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst 
       exact (changed made.2).elim
     rename_i w t ty
     simp [Option.bind_eq_some] at made
-    obtain ⟨before,hb,was,after,ha,fits,result⟩ := made
+    obtain ⟨_,hb,was,_,ha,fits,result⟩ := made
+    obtain ⟨before,source,rfl⟩ := ObjectShape.layoutOf_ok.mp (ok hb)
+    obtain ⟨after,target,rfl⟩ := ObjectShape.layoutOf_ok.mp (ok ha)
     refine ⟨line,out,edge,row,suffix,ok dest,
-      .inl ⟨view,index,w,t,before,after,words,ok input,ty,ok hb,was,ok ha,?_⟩⟩
+      .inl ⟨view,index,w,t,before,after,words,ok input,ty,source,was,target,?_⟩⟩
     subst value
     exact (UInt64.toNat_ofNat_of_lt fits).symm
   · rename_i op out spell edge _ words

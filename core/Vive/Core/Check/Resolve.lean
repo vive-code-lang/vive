@@ -46,7 +46,7 @@ def Check.storageProperty (ty : Ty) (field : String) : Option (Nat → Nat → O
 
 /-- The stride comes from the declared view type, even before a window is opened. -/
 def Check.viewStride? (rs : List Record) : Ty → Option (Result Nat)
-  | .view _ elem => some ((ObjectShape.ofType rs elem).map (·.layout.size))
+  | .view _ elem => some ((ObjectShape.layoutOf rs elem).map (·.size))
   | .packedBytes _ fmt => some (.ok fmt.layout.bytes)
   | .bytes | .mutbytes => some (.ok 1)
   | _ => none

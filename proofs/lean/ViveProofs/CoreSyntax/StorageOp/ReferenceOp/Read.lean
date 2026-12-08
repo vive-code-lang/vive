@@ -36,7 +36,7 @@ private theorem noTag (route : Fields.Route rs origin ty ["tag"] path leaf) :
     simp [Ty.tagAccess?,name_,found,empty,guard]
 
 private theorem viewStride_iff : Check.viewStride? rs ty = some (.ok size) ↔ ViewStride rs ty size := by
-  cases ty <;> simp [Check.viewStride?,ViewStride,eq_comm]
+  cases ty <;> simp [Check.viewStride?,ViewStride,ObjectShape.layoutOf,eq_comm]
   rename_i w elem
   cases ObjectShape.ofType rs elem <;> simp [Except.map]
 

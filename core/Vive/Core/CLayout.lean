@@ -64,8 +64,7 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
       pure (render (.record (r.alignment.getD 1) fields), projection)
     | _ => throw "expected a C product or array"
   unless public_ do return decl
-  let shape ← ObjectShape.ofType p.records t
-  let size := shape.layout
+  let size ← ObjectShape.layoutOf p.records t
   let checks :=
     ([s!"sizeof({name}) == {size.size}", s!"alignof({name}) == {size.alignment}"] ++
       (size.offsets.zipIdx.map fun ((offset,i) : Nat × Nat) => s!"offsetof({name}, {l.field t i}) == {offset}")).map

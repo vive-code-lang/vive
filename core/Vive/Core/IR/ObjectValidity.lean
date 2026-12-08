@@ -2,6 +2,9 @@
 import Vive.Core.IR.StoredTypes
 import Vive.Analysis.NameIndex
 
+/-! Compute properties of C objects without constructing the expanded field
+    tree. Each compiled query uses the same fold and keeps its structural
+    definition for proofs. -/
 namespace Vive.Core.ObjectShape
 
 /-- Every representation of a field decodes. Padding is independent of this property. -/
@@ -12,22 +15,35 @@ def allBitsValid (rs : List Record) (t : Ty) : Result Bool := do
 abbrev parametersOf (rs : List Record) (t : Ty) :=
   (ofType rs t).toOption.map parameters
 
+/-- Compute the represented layout, including the offsets of the immediate fields. -/
+abbrev layoutOf (rs : List Record) (t : Ty) := (ofType rs t).map layout
+
+theorem layoutOf_ok : layoutOf rs t = .ok l ↔ ∃ shape, ofType rs t = .ok shape ∧ shape.layout = l := by
+  unfold layoutOf
+  cases ofType rs t <;> simp [Except.map]
+
+/-- The Boolean records whether all fields are unrestricted and there is no padding. -/
+abbrev byteLayoutOf (rs : List Record) (t : Ty) : Result (Layout × Bool) := do
+  let shape ← ofType rs t
+  return (shape.layout,shape.bytePlain)
+
 /-- Summarize fields in declaration order. The accumulator also describes
     the result of reading any suffix of the product. -/
 private structure Fold (α : Type) where
   read : ObjectShape → α
-  initial : α
+  initial : Nat → α
+  wrap : Nat → α → α := fun _ item => item
   push : α → α → α
   rest : α → List ObjectShape → α
   scalar : α → Ty → α
   atom : ∀ s t, t.isScalar → scalar s t = push s (read (.scalar t))
-  array : ∀ n elem, read (.array n elem) = read elem
-  product : ∀ a fs, read (.product a fs) = rest initial fs
+  array : ∀ n elem, read (.array n elem) = wrap n (read elem)
+  product : ∀ a fs, read (.product a fs) = rest (initial a) fs
   cons : ∀ s f fs, rest s (f :: fs) = rest (push s (read f)) fs
 
 private def validity : Fold Bool where
   read := plain
-  initial := true
+  initial _ := true
   push := (· && ·)
   rest seen fields := seen && fields.all plain
   scalar seen t := seen && inline bytePlain (.scalar t)
@@ -38,7 +54,7 @@ private def validity : Fold Bool where
 
 private def names : Fold (List String) where
   read := parameters
-  initial := []
+  initial _ := []
   push seen more := more.reverseAux seen
   rest seen fs := (seen.reverseAux (fs.flatMap parameters)).eraseDups
   scalar seen _ := seen
@@ -46,6 +62,46 @@ private def names : Fold (List String) where
   array _ _ := by simp [parameters]
   product _ _ := by simp [parameters]
   cons _ _ _ := by simp [List.reverse_append, List.append_assoc]
+
+private def geometry : Fold Layout where
+  read := layout
+  initial a := {size := 0, alignment := a}
+  wrap := Layout.array
+  push := Layout.place
+  rest seen fields := (fields.foldl (fun l field => l.place field.layout) seen).finish
+  scalar seen t := seen.place (inline layout (.scalar t))
+  atom _ _ _ := rfl
+  array _ _ := by simp [layout]
+  product _ _ := by simp [layout,Layout.product]
+  cons _ _ _ := rfl
+
+/-- Byte windows cannot expose padding, including padding within a field.
+    Track the sum of field sizes until the product layout is complete. -/
+private structure ByteLayout where
+  layout : Layout
+  plain : Bool
+  used : Nat := 0
+
+private def ByteLayout.add (s : ByteLayout) (item : Layout) (plain : Bool) : ByteLayout :=
+  ⟨s.layout.place item,s.plain && plain,s.used + item.size⟩
+
+private def byteGeometry : Fold ByteLayout where
+  read item := ⟨item.layout,item.bytePlain,0⟩
+  initial a := ⟨geometry.initial a,true,0⟩
+  wrap n item := ⟨Layout.array n item.layout,item.plain,0⟩
+  push s item := s.add item.layout item.plain
+  rest seen fields :=
+    let l := geometry.rest seen.layout fields
+    let used := seen.used + (fields.map (·.layout.size)).sum
+    ⟨l,seen.plain && fields.all bytePlain && used == l.size,0⟩
+  scalar s t := s.add (inline layout (.scalar t)) (inline bytePlain (.scalar t))
+  atom _ _ _ := rfl
+  array _ _ := by simp [layout,bytePlain]
+  product a fs := by
+    have := geometry.product a fs
+    change (ObjectShape.product a fs).layout = _ at this
+    simp [bytePlain,this]
+  cons _ _ _ := by simp [ByteLayout.add,geometry,Bool.and_assoc,Nat.add_assoc]
 
 private def Fold.query (f : Fold α) (rs : List Record) (t : Ty) : Result α := do
   return f.read (← ofType rs t)
@@ -68,15 +124,15 @@ private theorem fieldValue (f : Fold α) (rs : List Record) (seen : α) (x : Fie
     simp [pure,bind,Except.bind,Except.pure,f.cons]
 
 private theorem arrayValue (f : Fold α) (rs : List Record) (n : Nat) (elem : Ty) :
-    f.query rs (.array n elem) = f.query rs elem := by
+    f.query rs (.array n elem) = (f.query rs elem).map (f.wrap n) := by
   unfold Fold.query
   rw [ofType.eq_def]
   simp only [Ty.isScalar, Bool.false_eq_true, ↓reduceIte, pure_bind]
-  cases ofType rs elem <;> simp [pure,bind,Except.bind,Except.pure,f.array]
+  cases ofType rs elem <;> simp [pure,bind,Except.bind,Except.pure,Except.map,f.array]
 
 private theorem recordValue (f : Fold α) (found : rs.find? (·.name == name) = some (r : Record))
     (ok : r.isCProduct) :
-    f.query rs (.named name args) = f.fields rs f.initial (r.fieldsAt args) := by
+    f.query rs (.named name args) = f.fields rs (f.initial (r.alignment.getD 1)) (r.fieldsAt args) := by
   unfold Fold.query
   rw [ofType.eq_def]
   simp only [Ty.isScalar, Bool.false_eq_true, ↓reduceIte, pure_bind, found, ok, Fold.fields,
@@ -128,7 +184,7 @@ private partial def visit (f : Fold α) (rs : List Record) (dir : Thunk (Directo
   match t with
   | .array n elem =>
     let (v,table) := visit f rs dir nested elem table
-    (⟨v.val,v.property.trans (arrayValue f rs n elem).symm⟩,table)
+    (⟨v.val.map (f.wrap n),by rw [arrayValue,v.property]⟩,table)
   | .named name args =>
     let key := Ty.named name args
     match (if nested then table.get? key else none) with
@@ -139,7 +195,7 @@ private partial def visit (f : Fold α) (rs : List Record) (dir : Thunk (Directo
       | none => (⟨f.query rs key,rfl⟩,table)
       | some r =>
         if ok : r.isCProduct then
-          let (v,table) := visitFields f rs dir f.initial (r.fieldsAt args) table
+          let (v,table) := visitFields f rs dir (f.initial (r.alignment.getD 1)) (r.fieldsAt args) table
           let out := ⟨v.val, v.property.trans (recordValue f ((read.property name).symm.trans found) ok).symm⟩
           (out,if nested then table.insert key out else table)
         else (⟨f.query rs key,rfl⟩,table)
@@ -154,6 +210,21 @@ end
 
 private def cached (rs : List Record) (t : Ty) := (solved validity rs t).val
 private def cachedNames (rs : List Record) (t : Ty) := (solved names rs t).val.toOption
+private def cachedLayout (rs : List Record) (t : Ty) := (solved geometry rs t).val
+private def cachedBytes (rs : List Record) (t : Ty) : Result (Layout × Bool) :=
+  (solved byteGeometry rs t).val.map fun x => (x.layout,x.plain)
+
+@[csimp] private theorem layoutOf_eq : layoutOf = cachedLayout := by
+  funext rs t
+  rw [cachedLayout, (solved geometry rs t).property]
+  unfold layoutOf Fold.query
+  cases ofType rs t <;> rfl
+
+@[csimp] private theorem byteLayoutOf_eq : byteLayoutOf = cachedBytes := by
+  funext rs t
+  rw [cachedBytes, (solved byteGeometry rs t).property]
+  unfold byteLayoutOf Fold.query
+  cases ofType rs t <;> rfl
 
 @[csimp] private theorem allBitsValid_eq : allBitsValid = cached := by
   funext rs t
@@ -211,5 +282,16 @@ def plainElement (rs : List Record) (t : Ty) : Bool :=
 theorem plainElement_iff : plainElement rs t ↔ ∃ s, ofType rs t = .ok s ∧ s.plain := by
   unfold plainElement allBitsValid
   cases ofType rs t <;> simp [Except.toOption,pure,bind,Except.bind,Except.pure]
+
+/-- Generic element layouts are resolved again at each specialization. -/
+def opening (records : List Record) (parent target : Ty) : Result Opening := do
+  if let .view _ elem := target then
+    if let .view _ item := parent then
+      unless elem == item do throw s!"view.open requires a child of '{item.spelling}'"
+    return ⟨← layoutOf records elem,if parent.isTypedView then .same else .fromBytes⟩
+  let .view _ elem := parent | throw "opening a byte window requires a typed view source"
+  let (layout,plain) ← byteLayoutOf records elem
+  unless !TypeGrowth.isGround elem || plain do throw "byte projection requires unrestricted fields and no padding"
+  return ⟨layout,.toBytes⟩
 
 end Vive.Core.ObjectShape
