@@ -53,7 +53,9 @@ private theorem all_variants (h : rendered e pc rs) (variant : WorkerVariant) (s
       req.valid (variantFrame variant e) pc rs := by
   simp only [rendered,site,Bool.and_eq_true,decide_eq_true_eq] at h
   refine ⟨h.1.1,?_⟩
-  cases variant <;> first | exact h.1.2 | exact h.2
+  cases variant
+  case checked => exact h.2
+  all_goals exact h.1.2
 
 private theorem allocations (ran : verify l = .ok count)
     (selected : w ∈ (l.planWorkers reader_ kernels).workers) (plan : w.freshOwners[pc]? = some rs)
