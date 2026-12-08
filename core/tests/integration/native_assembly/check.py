@@ -129,6 +129,9 @@ def check():
                 assert run_main(exe, generated, f"-D__builtin_cpu_supports(f)={support}") == answer
         variant = tmp / "parts.vive"
         source = lanes.read_text()
+        variant.write_text(source.replace("static if part", "static if false"))
+        repeated = subprocess.run([ISSUER, variant, "--trust-asm-module", variant], capture_output=True)
+        assert repeated.returncode and b"can select ..body only once" in repeated.stderr
         for parts, error in (("[8 4]", None), ("Absent", b"unknown code family or record"),
                              ("[(4, 2)]", b"expected ), found ,")):
             variant.write_text(source.replace("expand WideLane(wide, Divisors)", f"expand WideLane(wide, {parts})"))

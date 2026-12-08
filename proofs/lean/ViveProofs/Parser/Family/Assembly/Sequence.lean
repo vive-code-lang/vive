@@ -40,13 +40,13 @@ private theorem gather (f : Array β → α → Except String (Array β)) (g : �
   | nil => simp [copies,Except.map,before,pure,Except.pure]
   | cons x xs ih => exact join _ _ _ _ _ (step init x) ih
 
-def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (previous : Option Bool := none) (keep := 0) : Except String (List (Pick u)) := do
+def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (previous : Option Bool := none) (keep : Margin := {}) : Except String (List (Pick u)) := do
   if live : i < stop ∧ i < u.family.body.size then
     let family := u.family
     let line := family.body[i]!
     let number := family.firstLine+i
     let pad := FamilyBody.padding line
-    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep) pad,bindings,Nat.min_le_right ..⟩
+    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep.width) pad,bindings,Nat.min_le_right ..⟩
     let block := opens family.body i keep
     let staged := directive line pad indent keep
     if !block && !staged then
@@ -64,7 +64,7 @@ def sequence (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) 
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
         let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
         let part := copies (fun row =>
-          sequence u (bindings.insertMany (Substitution.columns selection.names row)) first limit width none (if block then width-indent else keep)) selection.rows.toList
+          sequence u (bindings.insertMany (Substitution.columns selection.names row)) first limit width none (if block then keep.enter line (width-indent) else keep)) selection.rows.toList
         before (if block then [p] else []) (cat part (sequence u bindings limit stop indent test keep))
   else return []
 termination_by u.family.body.size - i
@@ -84,7 +84,7 @@ private theorem prependOne (out : Array β) (x : β) (r : Rows β) :
     before (out.push x).toList r = before out.toList (before [x] r) := by
   cases r <;> simp [before,Except.map]
 
-theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (out : Array (Pick u)) (previous : Option Bool) (keep : Nat) :
+theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat) (out : Array (Pick u)) (previous : Option Bool) (keep : Margin) :
     (plan u bindings i stop indent out previous keep).map Array.toList = before out.toList (sequence u bindings i stop indent previous keep) := by
   fun_induction plan
   all_goals rw [plan,sequence]
@@ -106,6 +106,17 @@ theorem order (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
           split
           · exact prependOne ..
           · exact prependNone ..
+
+/-- An open block runs once with the caller's bindings and the same
+    number of leading spaces removed as on the opener. -/
+theorem opened (keep : Margin) (line : String) (h : indent ≤ width)
+    (open_ : request true u env i prev = .ok (.rows f test)) :
+    f.rows.toList.map (fun row => env.insertMany (Substitution.columns f.names row)) = [env] ∧
+    width - (keep.enter line (width-indent)).width = indent - keep.width := by
+  cases open_
+  constructor
+  · rfl
+  · simp only [Margin.enter]; omega
 
 def selection (u : Use) := sequence u u.bindings 0 u.family.body.size u.family.indent
 

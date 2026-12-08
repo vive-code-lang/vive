@@ -86,7 +86,7 @@ private theorem copies {u : Use} {f : α → Except String (List (Pick u))}
     exact join first (ih rest)
 
 private theorem chosen (u : Use) (available : Projection.Available u.books) (env : Vive.Surface.Frame.Substitution.Bindings) (i stop indent : Nat)
-    (previous : Option Bool) (keep : Nat) : Environment env → Ready (Staged.sequence u env i stop indent previous keep) := by
+    (previous : Option Bool) (keep : Vive.Surface.Frame.FamilyAssembly.Margin) : Environment env → Ready (Staged.sequence u env i stop indent previous keep) := by
   fun_induction Staged.sequence
   all_goals rw [Staged.sequence]
   all_goals simp_all +zetaDelta only [dite_true,dite_false,ite_true,ite_false,true_and,Bool.false_eq_true]
@@ -132,7 +132,7 @@ theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.fam
     intro r mem
     obtain ⟨_,at_⟩ := List.mem_iff_getElem?.mp mem
     obtain ⟨p,hit,emits⟩ := lines.member at_
-    have valid := chosen u available _ _ _ _ none 0 bindings _ selected p (List.mem_of_getElem? hit)
+    have valid := chosen u available _ _ _ _ none {} bindings _ selected p (List.mem_of_getElem? hit)
     simp only [Staged.Emits] at emits
     split at emits
     · exact substitutedLiteral emits (template_.at_ _) padding_ valid

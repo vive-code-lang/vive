@@ -257,6 +257,8 @@ def arrange (path : String) (n : Nat) (stack : List Item)
     else throw "invalid statement fragment position"
   | (.call _ kids none,d)::tail => arrange path n (nest kids d ++ tail) out
   | (.call site pre (some (col,post)),d)::tail =>
+    if let some repeated := post.find? (fun p => Collection.bodyMarker p.row.text) then
+      failure path repeated.row "a fragment can select ..body only once"
     let level := FamilyBody.padding site.text + d
     let (body,rest) := tail.span fun x => !x.1.content || depth x > level
     let some first := body.find? (·.1.content)

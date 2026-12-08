@@ -2892,7 +2892,9 @@ fragment Swap a b local saved
 
 `expand Swap(row.saved, old)` exchanges two values. The name
 `saved` in the caller's argument still denotes the field. Names in
-a caller's `..body` block also keep their original meaning.
+a caller's `..body` block also keep their original meaning. Inside
+`instructions`, a supplied block can use `static if`, `static for` and
+`static let`. An assembly fragment can select its `..body` at most once.
 
 Use spaces or commas to separate names, as in `local hi mid`.
 If the fragment's **own** lines must also spell a field `.saved`,

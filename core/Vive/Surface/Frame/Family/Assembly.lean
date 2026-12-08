@@ -65,17 +65,25 @@ structure Pick (u : Use) where
   env : Substitution.Bindings
   fits : indent ≤ FamilyBody.padding u.family.body[slot.val]!
 
-/-- An instruction block adds an indentation level, unlike a selector.
-    Keep that margin in every copy while the scheduler consumes selectors. -/
-def opens (rows : Array String) (i keep : Nat) :=
-  if keep != 0 || !Source.AssemblyText.header rows[i]!.toSubstring then false else
+/-- Instruction blocks and supplied fragment bodies retain their margins
+    while the scheduler consumes any selectors inside them. -/
+structure Margin where
+  width : Nat := 0
+  literal : Bool := false
+
+def Margin.enter (keep : Margin) (line : String) (extra : Nat) : Margin :=
+  ⟨keep.width + extra, keep.literal || Source.AssemblyText.header line.toSubstring⟩
+
+def opens (rows : Array String) (i : Nat) (keep : Margin) :=
+  let row := rows[i]!.toSubstring
+  if !(FamilyDirective.invokes row || (!keep.literal && Source.AssemblyText.header row)) then false else
   let indent := FamilyBody.padding rows[i]!
   let j := FamilyBody.next rows (fun s =>
     !Source.AssemblyText.inside s.toSubstring indent || FamilyDirective.control s.toSubstring.trimLeft) (i+1)
   rows[j]?.any (fun s => FamilyBody.padding s > indent)
 
-def directive (line : String) (pad indent keep : Nat) :=
-  if keep == 0 then pad == indent && header line else FamilyDirective.control line.toSubstring.trimLeft
+def directive (line : String) (pad indent : Nat) (keep : Margin) :=
+  if !keep.literal then pad == indent && header line else FamilyDirective.control line.toSubstring.trimLeft
 
 def hasSelectors (raw : Source.AssemblyText.Literals rows) :=
   raw.val.any fun i => FamilyDirective.control rows[i]!.toSubstring.trimLeft
@@ -102,13 +110,13 @@ def request (block : Bool) (u : Use) (env : Substitution.Bindings) (i : Nat) (pr
 /-- Traverse the declared intervals in source order. An inactive body
     contributes no picks and evaluates no nested directive. -/
 def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
-    (out : Array (Pick u)) (previous : Option Bool := none) (keep := 0) : Except String (Array (Pick u)) := do
+    (out : Array (Pick u)) (previous : Option Bool := none) (keep : Margin := {}) : Except String (Array (Pick u)) := do
   if live : i < stop ∧ i < u.family.body.size then
     let family := u.family
     let line := family.body[i]!
     let number := family.firstLine+i
     let pad := FamilyBody.padding line
-    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep) pad,bindings,Nat.min_le_right ..⟩
+    let p : Pick u := ⟨⟨i,live.2⟩,min (indent-keep.width) pad,bindings,Nat.min_le_right ..⟩
     let block := opens family.body i keep
     let staged := directive line pad indent keep
     if !block && !staged then
@@ -126,7 +134,7 @@ def plan (u : Use) (bindings : Substitution.Bindings) (i stop indent : Nat)
           failAt family.file (Site.atPosition number (pad+1)) "S_SYNTAX" "expected an indented static body"
         let limit := FamilyBody.next family.body (fun s => FamilyBody.content s && FamilyBody.padding s <= pad) (first+1)
         let next ← selection.rows.foldlM (init := if block then out.push p else out) fun acc row =>
-          plan u (bindings.insertMany (Substitution.columns selection.names row)) first limit width acc none (if block then width-indent else keep)
+          plan u (bindings.insertMany (Substitution.columns selection.names row)) first limit width acc none (if block then keep.enter line (width-indent) else keep)
         plan u bindings limit stop indent next test keep
   else return out
 termination_by u.family.body.size - i

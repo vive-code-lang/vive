@@ -71,6 +71,8 @@ private theorem arranged (path : String) (n : Nat) :
         obtain ⟨col,post⟩ := args
         let live := fun (x : Vive.Surface.Frame.FamilyFragment.Body.Item) => !x.1.content || depth x > padding site.text + d
         dsimp only at hit
+        split at hit
+        · cases hit
         generalize found : tail.span live = cut at hit
         obtain ⟨body,rest⟩ := cut
         have eq : body ++ rest = tail := by

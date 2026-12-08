@@ -3,15 +3,17 @@ fragment MaskRegisters()
   clobber k[1..3]
 
 asm fragment IncludeBits bits
+  ..body
   |> orq ${bits}, %[width]
 
-fragment NarrowLane(width)
+asm fragment NarrowLane(width)
   clobber r[8..10]
   instructions width spare:%r[8..10]
     movq $(8 | 0), @width /* width */
     0: movq @width, @spare
-    movq @spare, %[width]
     expand IncludeBits width
+      static if width
+        movq @spare, %[width]
 
 static table Divisors
   4, 2

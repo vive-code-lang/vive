@@ -1865,7 +1865,8 @@ its ordinary scope, loan and cleanup rules.
 
 Write `..body` on a line of its own inside a statement fragment to
 put an indented caller block there. The fragment may contain one such
-line. Each invocation must then supply a nonempty block. Names inside
+line. In assembly, static selection may emit that line at most once.
+Each invocation must then supply a nonempty block. Names inside
 the block come from the caller. Fragment parameters are substituted
 in the fragment’s own lines only. The block inherits the surrounding
 control flow, so an early return or refusal can bypass later
