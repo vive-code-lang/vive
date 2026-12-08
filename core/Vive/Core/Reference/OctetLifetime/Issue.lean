@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.OctetLifetime.Return
+import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Reference.FrameOccupancy.Moving
 import Vive.Core.Reference.FrameOccupancy.Ready.Materialization
 
@@ -54,6 +55,30 @@ theorem issue (raw : runOp policy s m (.lendOctets i src) = .ok out) :
   cases done
   obtain ⟨v,data,read,cells,rfl,rfl⟩ := lent loan
   exact ⟨v,data,FrameOccupancy.Composition.source_slot read,cells,rfl⟩
+
+/-- Issuance retains exactly the live source's selected cells and leaves the
+    region store unchanged. This holds even for an empty slice. -/
+theorem issueShared (raw : runOp policy s m (.host (.shareBytes i src)) = .ok out) :
+    ∃ value cells, ∃ bytes : ByteArray, liveAt s src = .ok value ∧
+      FrameOccupancy.Composition.SharedSource value cells ∧
+      bytes.data.map Value.octet = IndexedBuffer.materialize cells ∧
+      out = ⟨true,s.set! i (some (.byteView ⟨.immutable bytes.data,0,bytes.size⟩)),m⟩ := by
+  obtain ⟨value,view,live,made,rfl⟩ := FrameOccupancy.Composition.shared_issued raw
+  unfold sharedOctets at made
+  split at made <;> try contradiction
+  all_goals
+    simp only [pure_bind] at made
+    obtain ⟨bytes,read,done⟩ := Result.bind_ok made
+    cases done
+    exact ⟨_,_,bytes,live,by constructor,copied read,rfl⟩
+
+/-- A window into immutable storage stays valid in every region store. -/
+theorem sharedWindow (region : v.region = .immutable payload) (valid : Interleaving.valid m v)
+    (opened : v.window offset count = some child) :
+    child.region = .immutable payload ∧ Interleaving.valid n child := by
+  obtain ⟨same,_,limit⟩ := ByteView.window_within opened
+  exact ⟨same.trans region,(valid_immutable (same.trans region)).mpr
+    (Nat.le_trans limit ((valid_immutable region).mp valid))⟩
 
 /-- The restored buffer has the exact original capacity and length,
     with the contents read at the point of retirement. -/

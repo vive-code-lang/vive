@@ -63,9 +63,11 @@ def main():
         grid = native(root, 'read_grid', U, U, U)
         for name in ('assembled', 'prefixes', 'read_grid'):
             report = json.loads(run(TOOLS / 'vive', 'coverage', SOURCE, name))
-            for claim in ('sourceFramed', 'byteOrigins', 'byteAuthority', 'nativeBounds'):
+            for claim in ('sourceFramed', 'octetLoans', 'byteOrigins', 'byteAuthority', 'nativeBounds'):
                 proof = report['exports'][0]['proofs'][claim]
                 assert proof['status'] == 'proved', proof['firstUnsupported']
+            loans = report['exports'][0]['proofs']['octetLoans']['theorems']
+            assert 'Vive.Core.Reference.OctetLifetime.issueShared' in loans
         for args, expected in (((0, 0, 1), 88), ((0, 1, 1), 5), ((1, 1, 1), 88), ((2, 1, 2), 7)):
             assert grid(*args, c.byref(result)) and result.value == expected
             assert json.loads(run(TOOLS / 'vive', 'run', SOURCE, 'read_grid', *map(str, args)))['result'] == expected
