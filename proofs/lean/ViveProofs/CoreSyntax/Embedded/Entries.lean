@@ -104,7 +104,7 @@ theorem step_origin (event : File.Event text ctx r s t skip) (keep : ctx.retain 
   · dsimp only at event
     split at event
     · contradiction
-    obtain ⟨_,rfl,_⟩ := event
+    obtain ⟨_,_,rfl,_⟩ := event
     exact .inl at_
   · exact .inl (by rwa [(logical event).1] at at_)
   · exact .inl (by rwa [(declarations ctx _ event.1).1] at at_)

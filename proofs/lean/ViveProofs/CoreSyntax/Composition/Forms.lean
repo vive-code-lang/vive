@@ -51,12 +51,21 @@ def assemblyRows (rows : List String) : InstructionRows := Id.run do
       selections := (payload.toList,(out.extract r.number stop.number).toList) :: selections
   return ⟨out.toList,selections⟩
 
+/-- A fragment of literal instructions inherits the block and register
+    roles of its caller. Only its original rows may use this reading.
+    A fragment declaring its own assembly layout keeps that layout. -/
+def fragmentRows (hd : String) (src normalized : List String) : List String :=
+  if (words false hd).take 2 == ["asm","fragment"] && !src.any (fun s =>
+      ["target","operand","clobber","instructions"].contains ((words true s).headD "")) then
+    (assemblyRows ("instructions" :: src)).rows.tail
+  else normalized
+
 def Body (sg cg : Rules) (path hd : String) (rest : List String) (stage : Stage) : Prop :=
   let normalized := assemblyRows rest
   (∀ p ∈ normalized.selections, Staged.Payload sg cg path p.1 p.2) ∧
   match stage with
   | .original =>
-    Fragment sg cg path hd rest normalized.rows ∨ Static sg cg path hd rest ∨
+    Fragment sg cg path hd rest (fragmentRows hd rest normalized.rows) ∨ Static sg cg path hd rest ∨
       NamedAssembly.Scoped sg cg path true #[] (hd :: active true normalized.rows)
   | .prepared => NamedAssembly.resolved #[] hd ∧ InstructionBlock sg cg path (CoreSections cg) hd normalized.rows
 
@@ -70,7 +79,7 @@ def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
     letI := instructionBlock c r path (CoreSections r.rules) hd normalized.rows
     inferInstanceAs (Decidable (_ ∧ _ ∧ _))
   | .original =>
-    letI := fragment c r.rules path hd rest normalized.rows
+    letI := fragment c r.rules path hd rest (fragmentRows hd rest normalized.rows)
     letI := static_ c r.rules path hd rest
     letI := NamedAssembly.scoped_ c r path true #[] (hd :: active true normalized.rows)
     inferInstanceAs (Decidable (_ ∧ (_ ∨ _ ∨ _)))
