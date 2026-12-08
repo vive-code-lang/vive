@@ -175,13 +175,14 @@ private def groupKey (scope : Source.InputGroups) (root : String) (path : List S
 
 /-- A source group is a set of visible input places. Both call readers
     select those places by name before evaluating any explicit operands. -/
-def groupArguments (scope target : Source.InputGroups) (args : List α) (fields : List β)
+def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalCall) (args : List α) (fields : List β)
     (term : α → Expr) (setTerm : α → Expr → α) (place : Expr → String → α)
     (key : β → String) (mode : β → Expr → String) (lookup : Token → Option Expr) : Except String (List α) := do
   if scope.widths.isEmpty then return args
   let range := fun a => operandRange? (term a)
   let group := fun a => groupSource? scope (range a)
   unless args.any (fun a => (group a).isSome) do return args
+  let paths := Std.HashMap.ofList ((target.bind (·.inputPaths?)).getD [])
   let named := fun a => namedArgument? (term a)
   let several := (args.filter fun a => (range a).isSome).length > 1
   let width := fun a => if several then (group a).bind (fun (r,_) => scope.widths[r]?) else none
@@ -205,7 +206,7 @@ def groupArguments (scope target : Source.InputGroups) (args : List α) (fields 
     if let some (root,fallback) := group a then
       let mut labels := labels
       for f in slots.take n do
-        let k := groupKey scope root (target.paths.getD (key f) [key f])
+        let k := groupKey scope root (paths.getD (key f) [key f])
         if let attr::remaining := labels then
           if let some (label,value) := named attr then
             if label.text == k then
@@ -234,7 +235,7 @@ def groupArguments (scope target : Source.InputGroups) (args : List α) (fields 
 
 def expandArguments (site : Token) (args : List Expr) (fields : List β)
     (key : β → String) (mode : β → Expr → String := fun _ _ => "")
-    (byValue : β → Bool := fun _ => true) (target : Source.InputGroups := {}) : Compile (List Expr) := do
+    (byValue : β → Bool := fun _ => true) (target : Option Source.LogicalCall := none) : Compile (List Expr) := do
   let s ← get
   let scope := (s.logical.map (·.inputGroups)).getD {}
   let args ← if scope.widths.isEmpty then pure args else do

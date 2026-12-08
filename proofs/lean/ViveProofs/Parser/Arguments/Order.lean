@@ -123,7 +123,7 @@ private theorem aligned {pick : State → β → Option α}
 def scope (s : State) : Vive.Source.InputGroups := (s.logical.map (·.inputGroups)).getD {}
 
 /-- Resolve qualified input groups before filling any remaining run. -/
-def grouped (s : State) (target : Vive.Source.InputGroups) (args : List Expr) (fields : List β)
+def grouped (s : State) (target : Option Vive.Source.LogicalCall) (args : List Expr) (fields : List β)
     (key : β → String) (mode : β → Expr → String) : Except String (List Expr) :=
   groupArguments (scope s) target args fields id (fun _ e => e)
     (fun e m => if m.isEmpty then e else .unary (e.site.token m) e) key mode

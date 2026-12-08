@@ -49,7 +49,7 @@ def construct (site : Site) (key : String) (args : List Input)
   let (tag, items) ← match layout with
     | .named tag =>
       let fields ← liftM ((← read).source.environment.shapes.fields ty tag)
-      let args ← liftM (Input.grouped (inputGroups (← read)) {} args fields (·.1) (fun _ _ => "") (visibleInput (← get)))
+      let args ← liftM (Input.grouped (inputGroups (← read)) none args fields (·.1) (fun _ _ => "") (visibleInput (← get)))
       let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
         let field ← liftM <| Input.inferred (← get).scope.fieldNames (sourceFields (← read) (← get)) args gap.term.site
         liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "") true) Input.spelling)

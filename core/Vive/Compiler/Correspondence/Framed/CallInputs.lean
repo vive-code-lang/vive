@@ -127,7 +127,7 @@ def Input.inferred (names : Surface.NamedPlaces)
       | _ => pure ()
     return place (cursor.placeExpr (site.token key))
 
-def Input.grouped (scope target : Source.InputGroups) (given : List Input) (fields : List β)
+def Input.grouped (scope : Source.InputGroups) (target : Option Source.LogicalCall) (given : List Input) (fields : List β)
     (key : β → String) (mode : β → Expr → String) (lookup : Token → Option Expr) : Core.Result (List Input) :=
   Surface.Frame.groupArguments scope target given fields Input.term
     (fun i term => {i with term}) Input.fromPlace key mode lookup
@@ -136,7 +136,7 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
   if c.inputGroups.widths.isEmpty then return given
   let fs := c.signature.inputs
   let fields := if c.receiver.isSome then fs.drop 1 else fs
-  Input.grouped c.inputGroups (c.signature.frame.logical.getD {}).inputGroups given fields (·.name) c.forwardedMode c.lookup
+  Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode c.lookup
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do
   let field ← Input.inferred c.fieldNames c.sourceFields (← c.grouped given) c.target.toSite
