@@ -23,3 +23,17 @@ shape = "1025"
 unit = "row"
 units_per_call = 1
 probe_calls = 64
+
+[[cases]]
+name = "opt-i32-f32-aligned"
+shape = "16387+0"
+unit = "row"
+units_per_call = 1
+probe_calls = 16
+
+[[cases]]
+name = "opt-i32-f32-unaligned"
+shape = "16387+3"
+unit = "row"
+units_per_call = 1
+probe_calls = 16

@@ -16,9 +16,14 @@ Sample exercise(void *symbol, const Settings &s) {
     auto row = reinterpret_cast<Row>(symbol);
     const std::array<int32_t,7> input{0, 1, -1, 16777219, -16777217, INT32_MIN, INT32_MAX};
     const std::array<uint32_t,7> bits{0, 0x3f800000, 0xbf800000, 0x4b800002, 0xcb800000, 0xcf000000, 0x4f000000};
-    const size_t n = std::stoul(std::string(s.shape));
+    const std::string shape(s.shape);
+    size_t end;
+    const size_t n = std::stoul(shape, &end);
+    const bool paired = end < shape.size();
+    const size_t offset = paired ? std::stoul(shape.substr(end)) : 0;
     Bytes storage;
-    auto [src,dst] = rows(storage,s.seed,std::array{4*n,4*n});
+    auto [src,out] = rows(storage,s.seed,std::array{4*n,4*n+offset}, paired ? 64 : 16);
+    auto dst = out.subspan(offset);
     Bytes expected(dst.begin(),dst.end());
     for (size_t i = 0; i < n; ++i) {
         auto j = (s.seed % input.size() + i) % input.size();
