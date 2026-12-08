@@ -65,6 +65,49 @@ theorem Routed.hostGet (raw : runOp policy s m (.host (.get dst src index)) = .o
     intro v inside
     exact .same ⟨_,source_slot at_,.slice (member inside) (by omega) (by omega) inside⟩
 
+private theorem wholeSlice {xs : Array Value} {view : Subarray Value}
+    (ok : Span.project (xs.toSubarray lo hi) start count = some view)
+    (seen : Contains (.slice view.array view.start view.stop) v) :
+    Contains (.slice xs lo hi) v := by
+  generalize eq : xs.toSubarray lo hi = parent at ok
+  unfold Span.project at ok
+  split at ok <;> cases ok
+  rename_i fits
+  have within : start + count ≤ parent.stop - parent.start := fits
+  cases seen with
+  | slice hit lower upper inner =>
+    unfold Array.toSubarray at eq
+    split at eq <;> split at eq <;> cases eq <;>
+      dsimp only at within lower upper <;> exact .slice hit (by omega) (by omega) inner
+
+theorem Routed.openSlice (raw : runOp policy s m (.openSlice dst src start count) = .ok out) :
+    Routed s out.slots i (sources dst src i) := by
+  obtain ⟨parent,read,done⟩ := Result.bind_ok raw
+  dsimp only at done
+  split at done <;> try contradiction
+  all_goals
+    simp only [pure_bind] at done
+    obtain ⟨_,_,done⟩ := Result.bind_ok done
+    obtain ⟨_,_,done⟩ := Result.bind_ok done
+    split at done
+    · rename_i view project
+      cases done
+      apply derived
+      intro v seen
+      refine .same ⟨_,source_slot read,?_⟩
+      have entire := wholeSlice project seen
+      first
+      | exact entire
+      | cases entire with
+        | slice hit _ _ inside =>
+          have member := Array.mem_of_getElem? hit
+          try apply Contains.ref
+          first
+          | exact .field (by simpa using member) inside
+          | exact .buffer member inside
+          | exact .compact (List.mem_append_right _ (by simpa [Compaction.unread] using member)) inside
+    · cases done; exact same
+
 theorem Routed.object {repr : ObjectShape.Layout} (width : 0 < repr.size)
     (raw : runOp policy s m (.object (.view dst src first count ⟨repr,.fromBytes⟩)) = .ok out) :
     Routed s out.slots i (sources dst src i) := by

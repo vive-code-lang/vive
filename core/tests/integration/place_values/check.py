@@ -60,8 +60,9 @@ def main():
         view = (c.POINTER(BYTE), c.c_size_t)
         assembled = native(root, 'assembled', *view, *view, U)
         report = json.loads(run(TOOLS / 'vive', 'coverage', SOURCE, 'assembled'))
-        proof = report['exports'][0]['proofs']['sourceFramed']
-        assert proof['status'] == 'proved', proof['firstUnsupported']
+        for claim in ('sourceFramed', 'byteOrigins'):
+            proof = report['exports'][0]['proofs'][claim]
+            assert proof['status'] == 'proved', proof['firstUnsupported']
         left, right = (BYTE * 4)(11), (BYTE * 4)(23)
         for i, expected in enumerate((23, 11)):
             assert assembled(left, 4, right, 4, i, c.byref(result)) and result.value == expected

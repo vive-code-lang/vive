@@ -229,10 +229,10 @@ end
 
 type Columns = bytes[]
 
-private fn read_selected(parts:bytes[], row:word) -> :word
-  cell := parts[row]
+private fn read_first(parts:bytes[]) -> :word
+  cell := parts[0]
   return cell.u32le[0]
 
 fn assembled(src:u8[], other:bytes, row:word) -> :word
   let parts:Columns = [other src[..4]]
-  return read_selected(parts, row)?
+  return read_first(parts[row..])?
