@@ -198,12 +198,12 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),("entryRanges",ranges),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 
-def admitRequest (input output : String) : IO Json := do
+def admitRequest (input output : String) (openTables? : Option OpenTables := none) : IO Json := do
   let request : AdmissionRequest ← read input
   let r := request.toSourceRequest
   let deps ← r.imports.mapM (fun f => read (α := Unit) f)
   let old ← MemoFile.load r.previous
-  let admitted ← admitSources r deps old.previous.toList
+  let admitted ← admitSources r deps old.previous.toList (openTables? := openTables?)
   let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
   return data.mergeObj (admitted.metadata request)
 
@@ -308,7 +308,13 @@ private def serve : IO PUnit := do
     let reply ← try
       let args : List String ← IO.ofExcept ((JsonInput.parse line).bind fromJson?)
       let [mode,src,dst] := args | throw (IO.userError "expected operation, input and output")
-      if mode == "plan" then
+      if mode == "admit-tables" then
+        let supply : OpenTables := fun names => do
+          output.putStrLn (toJson names).compress
+          output.flush
+          IO.ofExcept ((JsonInput.parse (← input.getLine)).bind fromJson?)
+        IO.FS.writeFile dst (← admitRequest src dst (some supply)).compress
+      else if mode == "plan" then
         selected ← planRequest src dst
       else run mode src dst previous
       pure Json.null

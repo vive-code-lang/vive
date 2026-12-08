@@ -287,10 +287,30 @@ def editPositions (p : Surface.Package.Prepared) : Std.HashMap String (List Nat)
       if call.mode f == .edit then some i else none
     if positions.isEmpty then edits else edits.insert name positions
 
+/-- Discover calls from computed tables after expansion and name resolution.
+    The usual checker handles unresolved calls and indirect selections. -/
+private def tableImports (program : Program) (dep : Unit) : Result (List String) := do
+  if !program.procs.any (·.tabulate.isSome) && !dep.members.any (·.signature.tabulate.isSome) then return []
+  let own ← ProcedureScope.bind program.procs true
+  let scope ← own.addImports (dep.members.map (·.signature))
+  let local_ := Std.HashMap.ofList (own.procs.map fun d => (d.name,d))
+  let external := Std.HashMap.ofList (dep.members.map fun m => (m.signature.name,m))
+  let tables := scope.procs.filter (·.tabulate.isSome)
+  let reached ← Analysis.Reachable.reachableFromRoots (tables.map (·.name)) fun n => do
+    if let some m := external[n]? then return m.calls
+    let some d := local_[n]? | return []
+    return d.body.toList.filterMap fun line => do
+      let call ← line.content.call?.toOption.join
+      let callee ← (scope.resolveCall d.layoutSite (Source.Targets.name call.target)).toOption
+      return callee.name
+  return reached.filter fun name => (external[name]?).any (·.body.isNone)
+
+abbrev OpenTables := List String → IO (List Member)
+
 /-- The package builder and editor admit the same units and check the same
     refinements. Only an editor supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
-    (old : List (String × Previous)) : IO Admitted := do
+    (old : List (String × Previous)) (openTables? : Option OpenTables := none) : IO Admitted := do
   let ⟨_,modules,paths,localFiles,prepared,editor⟩ := loaded
   let infos := prepared.infos.toList
   let rules := prepared.rules
@@ -300,8 +320,17 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
   let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
   let refine := refineMember surface contracts
-  let result ← IO.ofExcept (Package.admit r.identity modules deps ⟨old,r.memoRecords⟩ origins hidden refine
-    (editPositions prepared) (r.dataSymbols.getD []))
+  let check := admitDeclared r.identity ⟨old,r.memoRecords⟩ origins hidden refine
+    (editPositions prepared) (r.dataSymbols.getD [])
+  let result ← match openTables? with
+    | none => IO.ofExcept (withDeclarations modules deps check)
+    | some supply => do
+      let (dep,source,headers) ← IO.ofExcept (withDeclarations modules deps fun d s h => pure (d,s,h))
+      let wanted := (tableImports source.program dep).toOption.getD []
+      let dep ← if wanted.isEmpty then pure dep else do
+        let more ← supply wanted
+        IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[]⟩]))
+      IO.ofExcept (check dep source headers)
   unless rules.isEmpty do
     let members := result.image.members ++ deps.flatMap (·.members)
     let sigs := SSA.signatures (members.map (·.signature))
@@ -317,7 +346,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
 
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
-    (overlay : Option (Std.HashMap String String) := none) : IO Admitted := do
-  (← loadSources r deps overlay).admit r deps old
+    (overlay : Option (Std.HashMap String String) := none) (openTables? : Option OpenTables := none) : IO Admitted := do
+  (← loadSources r deps overlay).admit r deps old openTables?
 
 end Vive.Compiler.Package

@@ -218,6 +218,31 @@ fragment Fill dst
     invoke(pkg, *args)
 
 
+def table_dependencies(work):
+    color = """private fn bias(i:word) -> n:word
+  guard i < {limit}
+  return i
+fn shade(i:word) -> n:word = bias(i)?
+fn spare(i:word) -> n:word = i +% {offset}
+"""
+    provider = package(work, "shades", color.format(limit=8, offset=1))
+    app = package(work, "paint", """fragment Tint k
+  return shade(k)?
+fn paint(i:word) -> n:word
+  tabulate 4
+  expand Tint i
+fn trim(i:word) -> n:word = spare(i)?
+""", provider.name)
+    with (app / "vive.toml").open("a") as manifest:
+        manifest.write('[exports]\npaint="vive_paint"\n')
+    emit = ("emit", "-o", str(work / "paint-c"))
+    invoke(app, *emit)
+    (provider / "lib.vive").write_text(color.format(limit=8, offset=2))
+    assert "paint@1" not in invoke(app, *emit)["admitted_packages"]
+    (provider / "lib.vive").write_text(color.format(limit=3, offset=2))
+    invoke(app, *emit, error="'paint'[3]: initializer refused")
+
+
 def child_fields(work):
     decl = "struct Span start limit:word\nstruct Page bounds(start limit):Span tag:u8\n"
     lib = package(work, "viewshape", decl)
@@ -672,6 +697,7 @@ if __name__ == "__main__":
         layout_origins(Path(d))
         public_imports(Path(d))
         public_templates(Path(d))
+        table_dependencies(Path(d))
         child_fields(Path(d))
         opened_types(Path(d))
         type_namespaces(Path(d))

@@ -19,7 +19,7 @@ def package_compiler(binary):
     """Keep sequential requests on one warm heap. Overlapping requests get separate workers."""
     idle = LifoQueue()
 
-    def invoke(mode, source, output):
+    def invoke(mode, source, output, tables=None):
         try:
             worker = idle.get_nowait()
         except Empty:
@@ -27,20 +27,26 @@ def package_compiler(binary):
             worker = subprocess.Popen([binary, "serve"], stdin=subprocess.PIPE,
                                       stdout=subprocess.PIPE, text=True, encoding="utf-8",
                                       env={**os.environ, "LEAN_ABORT_ON_PANIC": "1"})
-        try:
-            worker.stdin.write(json.dumps([mode, str(source), str(output)]) + "\n")
+
+        def exchange(request):
+            worker.stdin.write(json.dumps(request) + "\n")
             worker.stdin.flush()
             reply = worker.stdout.readline()
             if not reply:
                 raise ValueError(f"{binary} exited during {mode} with status {worker.wait()}")
-            error = json.loads(reply)
+            return json.loads(reply)
+
+        try:
+            reply = exchange(["admit-tables" if tables else mode, str(source), str(output)])
+            if tables and isinstance(reply, list):
+                reply = exchange(tables(reply))
         except BaseException:
             with worker:
                 worker.kill()
             raise
         idle.put(worker)
-        if error is not None:
-            raise ValueError(error)
+        if reply is not None:
+            raise ValueError(reply)
 
     try:
         yield invoke

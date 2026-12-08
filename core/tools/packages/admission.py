@@ -366,10 +366,20 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
                     graph = images.call_index([*deps, p])
                     tables = frozenset(graph.reachable(graph.tables))
 
+                def supply(names):
+                    nonlocal tables
+                    tables |= images.call_index(deps).reachable(names)
+                    return [dict(m, body=store.json("body", key))
+                            for dep in deps for m, key in images.members(dep, names=tables) if key]
+
                 def check(full):
                     req = source_request(p, deps, images, indices, full=full, tables=tables)
                     req.update(previous)
-                    compiler("admit", write(work / f"{idx}.request", req), dest)
+                    path = write(work / f"{idx}.request", req)
+                    if deps and not old and not full:
+                        compiler("admit", path, dest, supply)
+                    else:
+                        compiler("admit", path, dest)
                     return json.loads(dest.read_bytes())
 
                 full = False

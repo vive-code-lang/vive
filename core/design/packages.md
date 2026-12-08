@@ -416,6 +416,14 @@ data without linking the helper into the program. If an initializer
 calls another tabulated procedure, the compiler keeps the ordinary
 path to validate each declared prefix.
 
+On a first build, a table can call a separately compiled helper through
+a fragment or another procedure. Once the source declarations are
+available, the package compiler requests missing checked bodies along
+those calls from the selected dependencies. It combines matching
+declarations and checks the package as usual. Later builds track edits
+to those bodies. If required declarations are missing, the builder
+retries with a broader set of dependencies.
+
 See the [initializer rules](../spec/SPEC.md#computed-tables) for index
 and evaluation bounds and the [package tests](../tests/integration/packages/check.py)
 for direct and indirect C++ calls across an edit.

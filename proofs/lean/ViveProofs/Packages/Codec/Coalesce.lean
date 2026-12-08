@@ -90,4 +90,29 @@ theorem coalesce_image (us : List Image) : coalesce (us.map image) = (coalesce u
   simp only [coalesce_eq,table,List.flatMap_map,image,←List.map_flatMap,batch_eq,hs,ss,map_then,then_map]
   rfl
 
+private theorem joinedHeaders (h : coalesce us = .ok d) :
+    unionBy (us.flatMap (·.headers)) (fun h => h.file.getD "") = .ok d.headers := by
+  rw [coalesce_eq] at h
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
+  obtain ⟨_,read,h⟩ := Result.bind_ok h
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
+  cases h
+  exact read
+
+/-- Adding checked members without new headers preserves declaration parsing.
+    Resuming with those members gives the complete admission result, including errors. -/
+theorem admitSupplement (old : coalesce deps = .ok base)
+    (ready : Vive.Frontend.packageDeclarations modules base.headers = .ok (source,headers))
+    (fresh : coalesce (deps ++ [more]) = .ok combined) (empty : more.headers = []) :
+    Vive.Compiler.Package.admit identity modules (deps ++ [more]) memo origins hidden refine_ edits data =
+      Vive.Compiler.Package.admitDeclared identity memo origins hidden refine_ edits data combined source headers := by
+  have hs := joinedHeaders fresh
+  simp only [List.flatMap_append,List.flatMap_cons,List.flatMap_nil,List.append_nil,empty,joinedHeaders old] at hs
+  have same := Except.ok.inj hs
+  simp only [Vive.Compiler.Package.admit,Vive.Compiler.Package.withDeclarations,fresh,Bind.bind,Except.bind,List.flatMap_cons,List.flatMap_nil,List.append_nil,
+    ← same,ready]
+
 end ViveProofs.Packages.Codec

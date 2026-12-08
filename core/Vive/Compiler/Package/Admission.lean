@@ -408,13 +408,19 @@ def bindData (program : Program) : List (String × Nat) → Program
         {p with locals := p.locals.map bind}
       else p}
 
-def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
-    (previous : MemoSnapshot) (origins : Std.HashMap String String := {})
-    (hidden : Std.HashSet String := {})
-    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
-    (edits : Std.HashMap String (List Nat) := {}) (dataSymbols : List (String × Nat) := []) : Result Product := do
-  let dependencies := [← coalesce dependencies]
-  let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
+/-- Source declarations depend only on provider headers. The service can
+    request additional checked bodies before it starts admission. -/
+def withDeclarations (modules : List Source.Module) (dependencies : List Unit)
+    (next : Unit → Frontend.SourceDeclarations → List Source.Module → Result α) : Result α := do
+  let dep ← coalesce dependencies
+  let (source,headers) ← Frontend.packageDeclarations modules ([dep].flatMap (·.headers))
+  next dep source headers
+
+def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.HashMap String String)
+    (hidden : Std.HashSet String) (refine : CheckedProc → Std.HashSet String → Result CheckedProc)
+    (edits : Std.HashMap String (List Nat)) (dataSymbols : List (String × Nat))
+    (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) : Result Product := do
+  let dependencies := [dep]
   let program := admissionProgram (bindData source.program dataSymbols) origins edits
   let deps ← imported dependencies
   let saved := previous.openRows source.program.records
@@ -438,6 +444,13 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     image, cache, dependencies, reads, applications, overrides, recordTerms := saved.catalog rows,
     checked := (rows.filter (!·.reused)).map (·.member.signature.name),
     reused := (rows.filter (·.reused)).map (·.member.signature.name)}
+
+def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
+    (previous : MemoSnapshot) (origins : Std.HashMap String String := {})
+    (hidden : Std.HashSet String := {})
+    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
+    (edits : Std.HashMap String (List Nat) := {}) (dataSymbols : List (String × Nat) := []) : Result Product :=
+  withDeclarations modules dependencies (admitDeclared identity previous origins hidden refine edits dataSymbols)
 
 /-- A record can refer to declarations supplied by a different image.
     Check the final catalog with the actual suppliers before installing
