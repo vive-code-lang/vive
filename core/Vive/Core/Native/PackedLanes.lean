@@ -474,14 +474,15 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
     lines := lines.push s!"      {outType} output = {convert (inWidth plan arg width result) outType};"
     lines := lines ++ byteOrder dst "output" size
-    -- An aggregate store wider than a SIMD register can lower to reversed
-    -- blocks. Give the driver ascending lanes for direct maps. In a replay
-    -- branch the aggregate keeps its packed result live up to the store.
-    if !mayReplay then
-      lines := lines ++ #[s!"      for (unsigned j = 0; j < {size}; ++j) " ++ "{",
-        s!"        const uint{dst.layout.bytes * 8}_t value = output[j];",
-        s!"        (memcpy)({address dst} + j * sizeof value, &value, sizeof value);", "      }"]
-    else lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
+    -- Keep replay results packed until commit. Direct maps can issue the
+    -- low and high halves in order without extracting individual lanes.
+    if mayReplay then lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
+    else
+      lines := lines ++ #["      const unsigned char *cells = (const unsigned char *)&output;",
+        s!"      uint8_t *dest = {address dst};",
+        "      const size_t half = sizeof output / 2;",
+        "      (memcpy)(dest, cells, half);",
+        "      (memcpy)(dest + half, cells + half, sizeof output - half);"]
     if fields.size > 1 then lines := lines.push "      }"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[{size} - 1];"
   if mayReplay then lines := lines.push "      }"

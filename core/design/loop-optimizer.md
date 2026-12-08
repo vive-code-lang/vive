@@ -702,8 +702,9 @@ the magnitude. If another expression uses the positive intermediate,
 it clears the sign bit of the rounded result. For a loaded 32-bit cell,
 the original read supplies the floating control dependency through its
 captured base pointer. Computed inputs retain their value dependency.
-Direct packed maps write their cells in ascending order, so the C
-compiler can combine neighboring writes even at unaligned addresses.
+Direct packed maps copy the low half of a group and then the high
+half. This exposes the write order without extracting each cell.
+The C compiler chooses the store width, including for unaligned outputs.
 See `signed_cast` and `positive_cast` in
 [`WidthProof.lean`](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
 and [`signed_pair`](../tests/integration/typed_lanes/maps.vive).
