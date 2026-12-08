@@ -17,3 +17,16 @@ fragment ScanBits index pending
     ctz index pending
     ..body
     pending &= pending -% 1
+
+defaults word wrapping
+
+# A wrapping bit position selects one of the 64 bits. Keep all lower bits.
+fn wrapping_low_mask bit => (1 << bit) - 1
+
+# A count can cover the whole word.
+fn low_mask count => if count >= 64 then word.max else wrapping_low_mask(count)
+
+# Split off the lowest set bit. Each part is zero for an empty mask.
+fn low_bit mask => mask & -mask
+fn clear_low_bit mask => mask & (mask - 1)
+fn has_single_bit mask => mask && !clear_low_bit(mask)

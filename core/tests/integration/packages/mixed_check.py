@@ -1018,6 +1018,7 @@ observation = "vive_observe"
 boundary = "vive_boundary"
 selected = "vive_selected"
 pending_from = "vive_pending_from"
+bit_window = "vive_bit_window"
 compare_samples = "vive_compare_samples"
 row_peaks = "vive_row_peaks"
 fill_cells = "vive_fill_cells"
@@ -1077,6 +1078,14 @@ edit_rows = "vive_edit_rows"
     pending.argtypes, pending.restype = selected.argtypes, selected.restype
     for first in (0, 2, 64):
         assert pending(mask, first, ctypes.byref(result)) and result.value == mask >> first << first
+    window = ctypes.CDLL(str(library)).vive_bit_window
+    window.argtypes = [ctypes.c_uint64] * 3 + [ctypes.POINTER(ctypes.c_uint64)] * 3
+    window.restype = ctypes.c_bool
+    outputs = [ctypes.c_uint64() for _ in range(3)]
+    for start, limit, expected in ((0, 0, (0, 0, 0)), (0, 2, (2, 0, 1)),
+                                   (64, 64, (2, 1 << 63, 0)), (66, 128, (1 << 63, 0, 1))):
+        assert window(mask, start, limit, *(ctypes.byref(p) for p in outputs))
+        assert tuple(p.value for p in outputs) == expected
     compare = ctypes.CDLL(str(library)).vive_compare_samples
     compare.argtypes = observe.argtypes
     compare.restype = ctypes.c_bool

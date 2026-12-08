@@ -16,6 +16,13 @@ in ascending order. It reads the mask once into a word, so the body
 can change the original. `DrainBits` and `ScanBits` consume a word in
 place. Use `ScanBits` to inspect the current bit or stop before clearing it.
 
+In the same module, `low_mask(count)` sets the first `count` bits. It
+returns the full word for counts of 64 or more. Use
+`wrapping_low_mask(bit)` for a position within a word. Position 64
+wraps to zero. `low_bit(mask)` isolates the lowest set bit,
+`clear_low_bit(mask)` removes it, and `has_single_bit(mask)`
+recognizes a nonzero power of two.
+
 To repeat a bit pattern across a word, import
 [`word_byte_lanes.vive`](word_byte_lanes.vive). For example,
 `expand WordSplat signs i16 i16.msb_mask` binds `signs` to

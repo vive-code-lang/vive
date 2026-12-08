@@ -158,6 +158,10 @@ fn selected(mask limit) -> order
   drop selection
   return acc
 
+fn bit_window(mask start limit) -> first rest single
+  live = mask & (word.max ^ wrapping_low_mask(start)) & low_mask(limit)
+  return low_bit(live), clear_low_bit(live), has_single_bit(live)
+
 fn pending_from(mask first) -> pending
   pending = mask
   expand ScanBits(i, pending)
