@@ -533,6 +533,6 @@ theorem Expression.Certificate.returned {i : Nat} {f : Link.Place} (cert : Certi
   simp only [Proc.slots,List.getElem?_append_left bound,Option.map_eq_some'] at field
   obtain ⟨slot,get,rfl⟩ := field
   have h := actual.present i slot get
-  cases ok <;> exact h
+  cases ok <;> simpa using h
 
 end Vive.Compiler.Correspondence

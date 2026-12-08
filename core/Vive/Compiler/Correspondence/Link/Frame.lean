@@ -20,8 +20,11 @@ structure Place where
 
 def places (d : Proc) : List Place :=
   let index := (d.slots.map (·.name)).idxOf
-  d.slots.map fun s => ⟨s.ty,s.live,d.liveOnExit true s,d.liveOnExit false s,
-    d.valueInputs.contains s.name,s.origins.map (·.map index),s.brand,s.placeHome⟩
+  let yes := d.exitNames true
+  let no := d.exitNames false
+  let values := Std.HashSet.ofList d.valueInputs
+  d.slots.map fun s => ⟨s.ty,s.live,yes.contains s.name,no.contains s.name,
+    values.contains s.name,s.origins.map (·.map index),s.brand,s.placeHome⟩
 
 abbrev SameFrame (a b : Proc) : Prop :=
   a.args.length = b.args.length ∧ places a = places b ∧
