@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
 import Vive.Analysis.Flow
-import Vive.Core.Optimize.Inputs
+import Vive.Core.Optimize.EffectSummary
 
 namespace Vive.Core.Borrows
 
@@ -144,57 +144,94 @@ private def liveAddresses (p : CheckedProc) (body : Array Instr) (refs : Array B
 
 /-- No reference can leave the call, and no effect can distinguish the
     address of a copied value from that of its immutable source. -/
-private def observesOnly (p : CheckedProc) (slots : Array Slot) (readOnly : String → Bool)
-    (op : Op) : Bool := Id.run do
-  let .call name _ args [] := op | return false
-  let some formals := p.graph.calls[name]? | return false
+private def observer? (p : CheckedProc) (slots : Array Slot) (summary : String → CallSummary)
+    (op : Op) : Option CallSummary := do
+  let .call name _ args [] := op | none
+  let formals ← p.graph.calls[name]?
   for i in args, f in formals do
-    unless f.sharedReference || slots[i]!.ty.isScalar do return false
-  return readOnly name
+    guard (f.sharedReference || slots[i]!.ty.isScalar)
+  let s := summary name
+  guard (s.readOnly || (s.indexedReads?.isSome && s.readOnlyForShared))
+  return s
 
-/-- Identify private snapshots whose address only reaches read-only calls.
-    Incoming shared references are immutable throughout the procedure. -/
-private def sharedSnapshots (p : CheckedProc) (slots : Array Slot)
-    (readOnly : String → Bool) : Std.HashMap Nat Location := Id.run do
-  unless p.decl.args.any Slot.sharedReferenceInput do return {}
+private inductive UseAtCall where
+  | unused
+  | once (start pc : Nat)
+  | repeated
+  deriving Inhabited
+
+/-- Redirect a private snapshot to its source place when every observer sees
+    the value at the original read. A shared incoming reference is immutable
+    throughout the procedure. Other sources are stable through a straight-line
+    run preparing a single call with fresh local copies and loans. -/
+private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
+    (summary : String → CallSummary) : Std.HashMap Nat Location := Id.run do
+  let shared := p.decl.args.any Slot.sharedReferenceInput
   let n := p.decl.args.length
   let localSlot := fun i => i ≥ n && slots[i]!.placeHome.isNone
   let mut loans := #[]
-  for ins in p.code do
-    if let .step (.borrow dst src path) .. := ins then
-      if !path.indirect && localSlot dst && localSlot src && !slots[src]!.ty.isLoan then
-        loans := loans.push (src, dst)
+  let aggregate := fun i => slots[i]!.ty matches .named .. | .array ..
+  for h : pc in [:p.code.size] do
+    if let .step (.borrow dst src path) .. := p.code[pc] then
+      if !path.indirect && localSlot dst && localSlot src && !slots[src]!.ty.isLoan &&
+          (shared || aggregate src) then
+        loans := loans.push (src,dst,pc)
   if loans.isEmpty then return {}
   let mut uses := Array.replicate slots.size 0
-  let mut sources : Std.HashMap Nat Location := {}
+  let mut sources : Std.HashMap Nat (Nat × Location) := {}
+  let mut runs := Array.replicate slots.size UseAtCall.unused
+  let mut start := 0
   for s in slots do
     if let some (parent,_) := s.placeHome then uses := uses.modify parent (· + 1)
-  for ins in p.code do
-    let .step op .. := ins | continue
-    if let .scalar dst (.project src path) := op then
-      if path.indirect && src < n && slots[src]!.sharedReferenceInput then
-        sources := sources.insert dst ⟨src,path⟩
+  for h : pc in [:p.code.size] do
+    let .step op .. := p.code[pc] | continue
+    let observer := observer? p slots summary op
+    if let some s := observer then
+      if let .call _ _ args _ := op then
+        -- An actual bound to a field can overwrite its enclosing value.
+        let first := if args.any (fun i => slots[i]!.placeHome.isSome) then pc else max start p.graph.heads[pc]!
+        for i in args, pos in [:args.length] do
+          if slots[i]!.ty.isLoan then
+            let indexed := (s.indexedReads?.getD 0).testBit pos
+            if !indexed && !s.readOnly then uses := uses.modify i (· + 1)
+            runs := runs.modify i fun | .unused => .once (if indexed then first else pc) pc | _ => .repeated
+    let mut dst? := none
+    match op with
+    | .scalar dst (.project src path) =>
+      sources := sources.insert dst (pc,⟨src,path⟩)
+      dst? := some dst
+    | .scalar dst (.copy src) =>
+      sources := sources.insert dst (pc,⟨src,{}⟩)
+      dst? := some dst
+    | .borrow dst .. => dst? := some dst
+    | _ => pure ()
+    unless dst?.any (fun i => localSlot i && !p.occupiedAt pc i) do
+      start := pc + 1
     if op matches .endLoans .. then continue
     if let .drop i := op then
       if slots[i]!.ty.isLoan then continue
-    let observer := observesOnly p slots readOnly op
     uses := op.foldOperands uses
       (fun counts role i =>
-        if observer && role == .actual && slots[i]!.ty.isLoan then counts
+        if observer.isSome && role == .actual && slots[i]!.ty.isLoan then counts
         else counts.modify i (· + 1))
       (fun counts arg => match arg with | .reg i => counts.modify i (· + 1) | .lit .. => counts)
   let mut found := {}
-  for (src,dst) in loans do
+  for (src,dst,atLoan) in loans do
     -- The only two uses of the snapshot are its definition and this borrow.
     -- The only use of the reference outside an observer or a loan end is its definition.
     if uses[src]! == 2 && uses[dst]! == 1 then
-      if let some origin := sources[src]? then found := found.insert src origin
+      let some (atCopy,origin) := sources[src]? | continue
+      let immutable := origin.path.indirect && origin.base < n && slots[origin.base]!.sharedReferenceInput
+      unless immutable do
+        let .once first atCall := runs[dst]! | continue
+        unless aggregate src && first ≤ atCopy && atCopy < atLoan && atLoan < atCall do continue
+      found := found.insert src origin
   return found
 
-def lower (p : CheckedProc) (kept : InputPlan) (readOnly : String → Bool) : CheckedProc := Id.run do
+def lower (p : CheckedProc) (kept : InputPlan) (summary : String → CallSummary) : CheckedProc := Id.run do
   let some states := origins p kept | return p
   let slots := p.decl.slots.toArray
-  let snapshots := sharedSnapshots p slots readOnly
+  let snapshots := borrowedSnapshots p slots summary
   let mut code := p.code
   let mut changed := false
   for h : pc in [:p.code.size] do

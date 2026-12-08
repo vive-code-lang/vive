@@ -27,8 +27,11 @@ def Footprint.join (a b : Footprint) : Footprint :=
    a.allocation || b.allocation, a.release || b.release, a.ownership || b.ownership,
    a.fpEnvironment || b.fpEnvironment, a.external || b.external⟩
 
+private def Footprint.affectsEnvironment (e : Footprint) :=
+  e.allocation || e.release || e.fpEnvironment || e.external
+
 def Footprint.observable (e : Footprint) :=
-  e.allocation || e.release || e.ownership || e.fpEnvironment || e.external
+  e.ownership || e.affectsEnvironment
 
 def Footprint.stableExtent (e : Footprint) (slot : Nat) : Bool :=
   !e.external && !e.descriptors.testBit slot
@@ -46,10 +49,18 @@ structure CallSummary where
   mayDiverge : Bool := false
   exactAccess : Option ExactAccess := none
   indices : Option ReturnBounds.Summary := none
+  /-- Formal inputs used by a reachable indexed read of inline array storage. -/
+  indexedReads? : Option Nat := none
   deriving Inhabited, Repr, BEq
 
+/-- When every formal is a scalar or a shared reference input, no owner
+    crosses the call boundary. An ownership transfer alone describes a
+    private value in the callee. Payload writes still affect the caller. -/
+def CallSummary.readOnlyForShared (s : CallSummary) : Bool :=
+  !s.during.affectsEnvironment && s.during.writes == 0 && s.during.descriptors == 0
+
 def CallSummary.readOnly (s : CallSummary) : Bool :=
-  !s.during.observable && s.during.writes == 0 && s.during.descriptors == 0
+  !s.during.ownership && s.readOnlyForShared
 
 def CallSummary.pure (s : CallSummary) : Bool := s.readOnly && s.during.reads == 0
 
@@ -344,11 +355,18 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
   let ends := returning p rows live
   let mut yes : Footprint := {}
   let mut no : Footprint := {}
+  let mut indexedSlots := 0
   let mut result : CallSummary := {mayDiverge := cycle}
   let arrays := p.decl.args.zipIdx.foldl (fun m (s,i) =>
     if s.live && (s.ty matches .array ..) then m ||| bit i else m) 0
   for pc in live do
     let row := rows[pc]!
+    match p.code[pc]! with
+    | .step (.borrowCell _ src (.reg _)) ..
+    | .step (.object (.read _ src (.reg _) _)) ..
+    | .step (.load _ src (.reg _)) .. =>
+      if slots[src]!.ty.referent matches .array .. then indexedSlots := indexedSlots ||| bit src
+    | _ => pure ()
     -- Direct array writes replace inline values without changing the array's
     -- extent. Calls already distinguish these from writes to detached copies.
     let during := if arrays == 0 || (p.code[pc]! matches .step (.call ..) ..) then row.during
@@ -366,8 +384,11 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
       if ends[dst]!.testBit 1 then no := no.join e
   let arity := p.decl.args.length
   let edges := if result.during.reads == 0 && result.during.writes == 0 then #[] else payloadSources p slots inputs
-  let formal := exportFootprint (payloadInputs edges slots arity) arity
+  let backing := payloadInputs edges slots arity
+  let indexed := backing indexedSlots
+  let formal := exportFootprint backing arity
   let contract := {result with
+    indexedReads? := if indexed == 0 then none else some indexed
     success := if ends[0]!.testBit 0 then some (formal yes) else none
     refusal := if ends[0]!.testBit 1 then some (formal no) else none
     during := formal result.during, exactAccess := access p.decl.name}

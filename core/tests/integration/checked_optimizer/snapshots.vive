@@ -5,6 +5,18 @@ struct Cursor2D position:Point2D
 fn measure(p:&Point2D, offset:word) -> value:word = p.x +% p.y +% offset
 fn shared(cursor(position):&Cursor2D) -> score:word = measure(position, 7)?
 
+struct Path points:Point2D[8]
+struct Tracks left right:Path stamp:word
+
+fn distance(a b:&Path, i:word) -> value:word = a.points[i].x -% b.points[i].y
+fn adjacent(edit tracks:Tracks, i:word) -> score:word
+  saved := &tracks
+  score = distance(saved.left, saved.right, i)?
+  score +%= saved.stamp
+  tracks.stamp = score
+
+fn fields(edit cursor:Cursor2D) -> score:word = measure(cursor.position, 7)?
+
 fn advance(edit cursor:Cursor2D) -> offset:word
   cursor.position.x +%= 1
   return cursor.position.x
@@ -21,3 +33,15 @@ fn escaped(cursor:&Cursor2D) -> value:word
 extern c noescape equal(fp:word, left right:ref<Point2D>) -> matched:word = *fp(const void*, const void*) value
 fn observed(cursor:&Cursor2D, fp:word) -> same:word
   return equal(fp, cursor.position, &cursor.position)?
+
+fn remember(edit p:Point2D, snapshot:&Point2D) -> value:word
+  p.x = 7
+  return snapshot.x
+
+fn sibling(edit cursor:Cursor2D) -> value:word
+  return remember(edit cursor.position, cursor.position)?
+
+fn joined(edit cursor:Cursor2D, edit_point:word) -> value:word
+  before := cursor.position
+  if edit_point then cursor.position.x = 7
+  return measure(before, 0)?

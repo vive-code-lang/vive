@@ -11,9 +11,16 @@ field directly. In [`shared`](../tests/integration/checked_optimizer/snapshots.v
 `measure(position, 7)` reads a field of an immutable input. The
 optimizer redirects the private loan to that field. The checked graph
 keeps the read, and the native compiler can discard the unused copy.
-The [other callers](../tests/integration/checked_optimizer/snapshots.vive)
-keep their snapshots. A later input can edit the record, a helper can
-return a reference, or a foreign function can compare addresses.
+In `adjacent`, the caller edits its tracks after `distance` returns.
+The two copies and their loans fill fresh local slots in one basic block.
+Each loan reaches only `distance`, which takes shared references and
+scalars and reads a pair of indexed points. Both loans can address
+the two paths directly. In `fields` the reader addresses only scalar
+members, so the native compiler can replace the local copy with the
+specific scalars it needs. An intervening write, a join, or a
+second observer ends this reasoning for a mutable source. The remaining
+callers keep their copies across a sibling edit, a returned reference
+or a foreign address comparison. [Source fixture](../tests/integration/checked_optimizer/snapshots.vive)
 Write `&position` when you intend to lend the original field.
 
 In `borrowed_copy`, the caller reads a big-endian word into `raw`, copies it into `copy`, borrows `copy`, then overwrites `raw`. The helper reads through the borrow. With 42 in the input and 3 as the replacement, the result must be `3 ^ 42 = 41`. A rewrite that treats the two slots as interchangeable after the assignment would compute `3 ^ 3 = 0`. [Source fixture](../tests/integration/checked_optimizer/accesses.vive) · [Independent expected results](../tests/integration/fixed_byte_reads.py)

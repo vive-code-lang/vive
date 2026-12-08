@@ -65,7 +65,7 @@ theorem Preserves.predicates (q : CheckedProc) (retained : String → List Nat) 
   repeat' first | exact .self | exact .built _ _ _ | split
 
 theorem Preserves.rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : Preserves q out := by
-  let b := if opts.borrows then Borrows.lower q inputs (fun name => (eff.summary name).readOnly) else q
+  let b := if opts.borrows then Borrows.lower q inputs (fun name => eff.summary name) else q
   have hb : Preserves q b := by unfold b; split <;> first | exact .borrowed _ _ | exact .self
   let c := if opts.constants then PredicateBranches.lower (constants b inputs) (inputs.getD · []) else b
   have hc : Preserves q c := by

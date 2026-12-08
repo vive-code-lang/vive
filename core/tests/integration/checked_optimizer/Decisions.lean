@@ -18,15 +18,16 @@ private def bounds (source : Checked) (name : String) : Result (List Bool) := do
 
 private def projections (path : System.FilePath) : IO Unit := do
   let source ← Vive.Compiler.load path
-  for (name,shared) in [("shared",true),("mutable",false),("escaped",false),("observed",false)] do
+  for (name,wanted) in [("shared",1),("adjacent",2),("mutable",0),("escaped",0),("observed",0),
+                        ("sibling",0),("joined",0),("fields",0)] do
     let graph ← IO.ofExcept (lowerKeys source name)
     let q ← IO.ofExcept (graph.procedure name)
     let kept := Optimizer.retainedInputs graph
     let p ← IO.ofExcept (Optimizer.rewriteThrough q kept (EffectPlan.build graph kept {}) {} .borrows)
-    let redirected := q.code.toList.zip p.code.toList |>.any fun
-      | (.step (.borrow _ _ ⟨false,_⟩) .., .step (.borrow _ _ ⟨true,_⟩) ..) => true
+    let redirected := q.code.toList.zip p.code.toList |>.countP fun
+      | (.step (.borrow _ a _) .., .step (.borrow _ b _) ..) => a != b
       | _ => false
-    unless redirected == shared do throw (IO.userError s!"unexpected snapshot loan in {name}")
+    unless redirected == wanted do throw (IO.userError s!"redirected {redirected} snapshot loans in {name}")
 
 private def predicates (source : Checked) : IO Unit := do
   let name := "writable_width"
