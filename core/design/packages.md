@@ -1193,6 +1193,15 @@ updates the affected callers and provider through the normal recipe cache.
 The frame entry is private to the native link. The ordinary entry can
 construct the frame for a single call.
 
+The [planner](../Vive/Core/Native/BoundWorkerPlan.lean) first tries to
+fit the remaining arguments and frame pointer in six registers. For a
+wider call it estimates how many stack arguments disappear even with
+eight argument registers. It charges one setup store per captured field
+and one load per scalar or reference on each call, including scalars
+passed by address. It prepares the frame if two calls save more
+stack stores than that cost. Short loops may finish before those savings
+materialize.
+
 Borrowing an array or buffer cell creates a reference in the destination
 slot. On refusal it writes no slot. The [write summary](../Vive/Core/WrittenSlots.lean)
 lets other views keep their address and length across the borrow.

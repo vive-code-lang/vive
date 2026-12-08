@@ -15,8 +15,10 @@ abbrev Frames := Std.HashMap String Positions
     to its descriptor. Above eight carriers, both the six-register SysV
     and eight-register AArch64 integer conventions use the stack.
     Internal calls inherit the host's cancellation scope. -/
+private def stackArguments (arity : Nat) := arity - 8
+
 def eligible (worker : LinkedWorker) (arity : Nat) :=
-  arity > 8 && !worker.mayFault && !worker.banks && !inheritedControls worker
+  stackArguments arity > 0 && !worker.mayFault && !worker.banks && !inheritedControls worker
 
 structure Caller where
   proc : CheckedProc
@@ -121,9 +123,23 @@ private def Route.extend (r : Route) (c : Caller) (pc : Option Nat) (through : B
     {args : Nat → Option Argument} (edge : c.actuals r.here pc = some args) : Route :=
   ⟨r.worker,r.first,c,r.fields.forward args c through,r.via.extend c.proc.decl.name pc through,.hop r.checked c pc through edge⟩
 
-/-- Include the frame pointer in the six-carrier budget. -/
-private def Route.fits (r : Route) : Bool :=
-  r.fields.countP Option.isNone + 1 <= 6
+/-- Price a wide frame at the first reuse. A scalar costs a load even
+    when passed by address. A compound slot keeps its original storage
+    and the worker can defer the pointer read until it needs the slot. -/
+private def Route.pays (r : Route) : Bool :=
+  let arity := r.fields.size
+  let captured := r.fields.countP Option.isSome
+  let remaining := arity - captured + 1
+  if remaining <= 6 then true else
+    let saved := stackArguments arity - stackArguments remaining
+    let loads := r.fields.countP fun field =>
+      field.any fun src => rawValue true r.here.slots.get[src.slot]!
+    2 * (saved - loads) > captured
+
+/-- Forwarding may drop eager fields. Prune only when even the best
+    subset cannot amortize setup across two calls. -/
+private def Route.viable (r : Route) : Bool :=
+  r.fields.countP Option.isSome > 2
 
 structure Site where
   pc : Nat
@@ -160,10 +176,10 @@ def sites (callers : List Caller) (targets : String → Option LinkedWorker) : L
       | some _ =>
         if let some pc := pc? then
           let outer := route.extend caller (some pc) false edge
-          if outer.fits && caller.loops.get pc then found := Site.mk pc outer :: found
+          if outer.pays && caller.loops.get pc then found := Site.mk pc outer :: found
         if caller.forwards.get then
           let next := route.extend caller pc? true edge
-          if next.fits then pending := next :: pending
+          if next.viable then pending := next :: pending
   return found
 
 end Vive.Core.Native.BoundWorker

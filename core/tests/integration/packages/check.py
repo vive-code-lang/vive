@@ -336,25 +336,30 @@ local = ["vive_walk","vive_again","vive_first"]
 separate = ["lib.vive#sample"]
 ''')
     source = '''extern c notify(fp:word, index:word) = *fp(_) void
+struct Counter n:word step:word=1
 
-private fn sample(edit state:word, buffer selected:bytes, index bias scale factor mask shift offset:word)
+private fn sample(edit state mask shift offset:Counter, buffer selected:bytes, index step bias scale factor:word)
   x := word(buffer[index])
   guard x & 1
-  state = ((x + bias) * scale + word(selected[0]) * factor) ^ ((mask << shift) + offset)
+  state.n = ((x + bias) * scale + word(selected[0]) * factor) ^ ((mask.n << shift.n) + offset.n)
+  mask.n ^= x
+  shift.n += shift.step
+  offset.n += step * offset.step
   return
 
-private fn observe(edit state:word, buffer selected:bytes, index bias scale factor mask shift offset:word) -> value:word
-  state = 777
-  sample(edit state, ..)?
-  return state
+private fn observe(edit state mask shift offset:Counter, buffer selected:bytes, index step bias scale factor:word) -> value:word
+  state.n = 777
+  sample(..)?
+  return state.n
 
-fn walk(callback:word, data:bytes, count bias scale factor mask shift offset:word) -> total:word
+fn walk(callback:word, data:bytes, count bias scale factor m s o:word) -> total:word
   sum := 0
-  state := 0
+  state mask shift offset := Counter(0), Counter(m), Counter(s), Counter(o)
+  start := bias + word(data[0])
   for i in 0..count
     if callback
       notify(callback, i)?
-    if try observe(edit state, data, data[i,1], i, bias, scale, factor, mask, shift, offset, value)
+    if try observe(edit state mask shift offset, data, data[i,1], i, i+1, start, scale, factor, value)
       sum = sum + value
       drop value
     else
@@ -362,19 +367,17 @@ fn walk(callback:word, data:bytes, count bias scale factor mask shift offset:wor
   return sum
 
 fn first(data:bytes) -> value:word
-  state := 0
-  return observe(edit state, data, data, 0, 1, 2, 3, 4, 5, 6)?
+  state mask shift offset := Counter(0), Counter(4), Counter(5), Counter(6)
+  return observe(edit state mask shift offset, data, data, 0, 1, 1 + word(data[0]), 2, 3)?
 '''
-    variant = source.replace("    if try observe", "    dynamic := factor + i\n    if try observe")
-    variant = variant.replace("scale, factor, mask", "scale, dynamic, mask").replace(
-        "      sum = sum + 1", "      sum = sum + 1\n    drop dynamic")
+    variant = source.replace("scale, factor,", "scale + i, factor + i,")
     again = "fn again(" + variant.split("fn walk(", 1)[1].split("fn first(", 1)[0]
     again = again.replace("return sum", "return sum + 1")
     word = ctypes.c_uint64
     seq, child = bytes([19, 2, 17, 6, 3]), bytes([5, 31, 7])
     outer, inner = (3, 4, 5, 6, 1, 7), (11, 2, 9, 2, 4, 5)
-    # Both loops initially offer the same layout. A new retained argument
-    # in walk changes the chosen layout while again's source stays fixed.
+    # Each activation samples a separate start before it can call back.
+    # Making two more inputs invariant also changes the unedited caller.
     for indexed, body in [(1, variant), (0, source)]:
         (app / "lib.vive").write_text(body + "\n" + again)
         path = work / f"visits-{indexed}.so"
@@ -388,8 +391,16 @@ fn first(data:bytes) -> value:word
         nested = []
 
         def expected(data, bias, scale, factor, mask, shift, offset, dynamic=indexed):
-            return sum(((x + bias)*scale + x*(factor + dynamic*i)) ^ ((mask << shift) + offset)
-                       if x & 1 else 1 for i, x in enumerate(data))
+            total = 0
+            for i, x in enumerate(data):
+                if not x & 1:
+                    total += 1
+                    continue
+                step = dynamic * i
+                weight = (x + bias + data[0]) * (scale + step) + x * (factor + step)
+                total += weight ^ ((mask << shift) + offset)
+                mask, shift, offset = mask ^ x, shift + 1, offset + i + 1
+            return total
 
         @ctypes.CFUNCTYPE(None, word)
         def reenter(i):
@@ -400,6 +411,7 @@ fn first(data:bytes) -> value:word
 
         callback = ctypes.cast(reenter, ctypes.c_void_p).value
         value = word()
+        assert not walk(callback, seq, 0, len(seq), *outer, ctypes.byref(value))
         assert walk(callback, seq, len(seq), len(seq)+1, *outer, ctypes.byref(value))
         assert value.value == expected(seq, *outer) + 1
         assert nested == [(True, expected(child, *inner))]
