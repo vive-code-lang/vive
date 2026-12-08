@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.WordMap.Candidate
-import Vive.Core.Reference.Library.Adapter.Structure
+import Vive.Core.Reference.Library.WordMap.Lookup
 
 /-! Follow the lookup, projection and metadata workers. The only loop
     summary is the checked candidate probe. The remaining instructions
@@ -26,7 +25,7 @@ structure Sample (status : Status) where
   mem : Memory
 
 inductive Mark where
-  | key | value | hash | mask | width | quarter | count | capacity | home | cursor
+  | key | value | hash | mask | width | quarter | count | capacity | cursor
   deriving DecidableEq
 abbrev Frame := Structured Mark Unit
 abbrev Part := Payload Mark Unit
@@ -38,7 +37,6 @@ def field (r : Mark) : Part := .word (.ref r)
 def storage : Part := .atom ()
 def owner : Part := .tuple [storage,field .mask]
 def view : Slot := .object (.ref owner)
-def bucket : Part := .tuple [field .hash,field .key,field .value]
 
 variable {status : Status}
 def values (d : Sample status) : Env Mark Unit where
@@ -51,7 +49,6 @@ def values (d : Sample status) : Env Mark Unit where
     | .quarter => d.table.width.toUInt64 >>> 2
     | .count => d.table.len.toUInt64
     | .capacity => d.table.capacity.toUInt64
-    | .home => (home d.table.width d.key).toUInt64
     | .cursor => (d.table.cursor d.key).toUInt64
   object _ := d.table.storage
   policy := d.policy
@@ -60,30 +57,13 @@ def values (d : Sample status) : Env Mark Unit where
 
 abbrev env (d : Sample status) := (values d).structured
 
-private def arguments : Frame :=
-  #[.object (.ref storage),register .mask,register .hash,register .home,.vacant]
-private def result (found : Bool) : Frame :=
-  #[.object (.ref storage),register .mask,register .hash,register .cursor,
-    if found then .object (.ref bucket) else .vacant]
+private def probe : Lookup Mark Unit := ⟨(),.mask,.key,.hash,.cursor,.value⟩
 
-private theorem output (d : Sample status) :
-    (env d).slots (result status.found) = Candidate.result d.table d.key := by
-  unfold Candidate.result
-  rw [d.lookup]
-  cases status.found <;> rfl
-
-private def summary (proof : Candidate.Certificate proc) :
-    Summary (env (status := status)) p (entry env proc arguments) m :=
-  ⟨status.found,result status.found,m,⟨4,7⟩,false,fun d => by
-    have ok : (d.table.get d.key).isSome = status.found := by rw [d.lookup]; cases status.found <;> rfl
-    change Returns _ _ (4+7*d.table.depth d.key) _ _ _ _ _
-    rw [output,Nat.add_comm 4,←ok]
-    exact proof.probe d.valid,by intro h; contradiction⟩
-
-private def candidate? [DecidableEq Instr] (p : Checked) (status : Status) :
-    Summarize (env (status := status)) p := fun proc s _ => do
-  if h : s = arguments then return h ▸ summary (← Candidate.certify? proc).down
-  none
+private theorem resident (x : Sample status) : probe.Describes (env x) status.found := by
+  refine ⟨x.table,x.key,x.valid,Nat.le_refl _,rfl,?_,?_⟩
+  · rw [x.lookup]; cases status.found <;> rfl
+  · unfold Candidate.result
+    rw [x.lookup]; cases status.found <;> rfl
 
 private def calculate (status : Status) (f : IR.Bin) (a b : Number Mark) :
     Option (Calculation (env (status := status)) f a b) :=
@@ -93,13 +73,6 @@ private def calculate (status : Status) (f : IR.Bin) (a b : Number Mark) :
   | .shr,.ref .width,.lit n =>
     if h : n = 2 then some ⟨.ref .quarter,fun _ => by subst n; rfl⟩ else none
   | .sub,.ref .width,.ref .quarter => some ⟨.ref .capacity,fun x => room_op x.valid.layout.fits⟩
-  | .mul,.ref .key,.lit n =>
-    if h : n = 11400714819323198485 then some ⟨.ref .hash,fun x => by subst n; exact digest_op x.key⟩ else none
-  | .mulHi,.ref .hash,.ref .width => some ⟨.ref .home,fun x => by
-    change IR.Bin.mulHi.eval (digest x.key) x.table.width.toUInt64 = _
-    have h := home_op x.valid.layout.fits x.key
-    rw [mask,UInt64.sub_add_cancel] at h
-    exact h⟩
   | _,_,_ => none
 
 private theorem empty (x : Sample status) : IR.Cmp.eq.eval x.table.len.toUInt64 0 = status.empty := by
@@ -130,7 +103,7 @@ private def primitive (status : Status) (op : Op) (s : Frame) (m : Nat) :
   | _ => none
 
 def reader [DecidableEq Instr] (p : Checked) (status : Status) : Reader (env (status := status)) p where
-  worker := candidate? p status
+  worker := probe.worker? p resident
   calculate := calculate status
   compare f a b := match f,a,b with
     | .eq,.ref .count,.lit n => if h : n = 0 then some ⟨status.empty,fun x => by subst n; exact empty x⟩ else none

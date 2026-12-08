@@ -1,69 +1,50 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.WordMap.Read
+import Vive.Core.Reference.Library.WordMap.Candidate
+import Vive.Core.Reference.Library.Adapter.Structure
 
-/-! Reusable lookup summaries for the mutable and borrowed internal
-    interfaces. Both refine the same independent scan of resident pairs. -/
+/-! Queries, writes and removals share one proof of the borrowed bucket
+    probe. Each reader names its symbolic slots and supplies the same
+    table invariant. The surrounding adapters are checked as written. -/
 namespace Vive.Core.Reference.Library.WordMap
-
-namespace Lookup
 open Adapter
 
-inductive Mode where | probe | borrowed
-  deriving DecidableEq
+structure Lookup (W S : Type) where
+  cells : S
+  mask : W
+  key : W
+  hash : W
+  cursor : W
+  value : W
 
-def args (t : Table) (k : UInt64) : Mode → Slots
-  | .probe => #[some t.storage,word (mask t.width),word k,none,none]
-  | .borrowed => #[some (.reference t.owner),some (.reference (.word k)),none,none]
+namespace Lookup
+variable {W S I : Type} (l : Lookup W S)
 
-def result (t : Table) (k : UInt64) : Mode → Slots
-  | .probe => #[some t.storage,word (mask t.width),word k,word (digest k),word (t.cursor k).toUInt64]
-  | .borrowed =>
-    let slot := t.get k
-    #[some (.reference t.owner),some (.reference (.word k)),slot.map (fun _ => .word (t.cursor k).toUInt64),
-      slot.map fun v => .reference (Pair.mk k v).record]
+private def frame (hash pos item : Symbol W (Payload W S)) : Structured W S :=
+  #[.object (.ref (.atom l.cells)),.word (.ref l.mask),.object (.ref (.word (.ref l.key))),hash,pos,item]
 
-structure Certificate (p : Checked) (q : CheckedProc) (mode : Mode) where
-  cost : Cost
-  probes : ∀ (t : Table), t.Valid → ∀ k policy m, Returns p policy (cost.bound (t.depth k))
-    (Machine.frame q (args t k mode)) m (t.get k).isSome (result t k mode) m
+def args := l.frame .vacant .vacant .vacant
+def result (found : Bool) :=
+  let pair := Payload.tuple [.word (.ref l.hash),.word (.ref l.key),.word (.ref l.value)]
+  l.frame (.word (.ref l.hash)) (.word (.ref l.cursor)) (if found then .object (.ref pair) else .vacant)
 
-open Inspect
+/-- The input and both exits describe the same table and key.
+    The caller's work measure bounds the number of skipped buckets. -/
+def Describes (e : Env W (Payload W S)) (found : Bool) : Prop :=
+  ∃ (t : Table) (k : UInt64), t.Valid ∧ t.depth k ≤ e.units ∧
+    e.slots l.args = Candidate.args t k ∧ (t.get k).isSome = found ∧
+    e.slots (l.result found) = Candidate.result t k
 
-private def key : Inspect.Slot := .object (.ref (field .key))
-private def input : Mode → Frame
-  | .probe => #[storage.symbol,register .mask,register .key,.vacant,.vacant]
-  | .borrowed => #[view,key,.vacant,.vacant]
-private def output (ok : Bool) : Mode → Frame
-  | .probe => #[storage.symbol,register .mask,register .key,register .hash,register .cursor]
-  | .borrowed => if ok then #[view,key,register .cursor,.object (.ref bucket)] else #[view,key,.vacant,.vacant]
-
-private theorem fields (x : Sample s) (mode : Mode) :
-    (env x).slots (output s.found mode) = result x.table x.key mode := by
-  cases mode with
-  | probe => rfl
-  | borrowed =>
-    unfold output result
-    rw [x.lookup]
-    cases s.found <;> rfl
-
-private def Correct (p : Checked) (q : CheckedProc) (mode : Mode) (s : Status) (n fuel : Nat) :=
-  ∀ x : Sample s, x.table.depth x.key = n → Returns p x.policy fuel
-    (Machine.frame q (args x.table x.key mode)) x.mem (x.table.get x.key).isSome (result x.table x.key mode) x.mem
-
-private def check [DecidableEq Instr] (p : Checked) (q : CheckedProc) (mode : Mode) (s : Status) :
-    Option (Plan (Correct p q mode s)) := do
-  let cert ← (reader p s).check q (input mode) (output s.found mode) s.found
-  return ⟨cert.cost,fun _ _ enough x eq => by
-    rw [←eq] at enough
-    have run := (cert.executes x).extend enough
-    have found : s.found = (x.table.get x.key).isSome := by rw [x.lookup]; cases s.found <;> rfl
-    rw [fields,found] at run
-    cases mode <;> exact run⟩
-
-def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) (mode : Mode) : Option (Certificate p q mode) := do
-  let plan ← Plan.partition Status.all Status.covers (check p q mode)
-  return ⟨plan.cost,fun t v k policy m => plan.proves _ _ (Nat.le_refl _) _ (sample t v k policy m) rfl⟩
+def worker? [DecidableEq Instr] [DecidableEq W] [DecidableEq S]
+    {e : World I W (Payload W S)} (p : Checked) (model : ∀ x, l.Describes (e x) found) :
+    Summarize e p := fun proc inputs m => do
+  if match_ : inputs = l.args then
+    let c ← Candidate.certify? p proc
+    return ⟨found,l.result found,m,⟨20,6⟩,false,fun x => by
+      obtain ⟨t,k,valid,bound,input,hit,output⟩ := model x
+      simp only [entry,match_,input,output,Cost.bound]
+      rw [←hit]
+      exact (c.probe valid).extend (by omega),by intro h; contradiction⟩
+  none
 
 end Lookup
-
 end Vive.Core.Reference.Library.WordMap

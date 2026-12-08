@@ -47,16 +47,6 @@ private theorem existing (x : Sample .hit) :
   rw [x.r.valid.terminal,x.resident]
   rfl
 
-private theorem borrow (x : Sample .hit) (cells : f.object? a = some (.atom .original))
-    (pos : f.number? arg = some (.ref .pos)) :
-    runOp policy ((env x).slots f) m (.borrowCell dst a arg) =
-      .ok ⟨true,(env x).slots (f.set! dst (.object (.ref (bucket .old)))),m⟩ := by
-  let slots := (env x).slots f
-  have got : liveAt slots a = .ok x.r.table.storage := (env x).held cells
-  have index : readArg slots arg = .ok (x.r.table.cursor x.r.key).toUInt64 := (env x).arg pos
-  rw [Table.borrow got index (x.r.valid.cursor_fit _),existing x,Env.put]
-  rfl
-
 private theorem exchange (x : Sample .hit) (cells : f.object? a = some (.atom .original))
     (pos : f.number? arg = some (.ref .pos)) (item : f[slot]? = some (reg .value)) :
     runOp policy ((env x).slots f) m (.exchangeField a arg 2 slot) =
@@ -85,12 +75,6 @@ def primitive (s : Case) (op : Op) (f : Frame) (m : Nat) :
       some ⟨true,(f.set! b .vacant).set! a (store .written),m,fun x => by
         obtain ⟨p,n,c,it,pos⟩ := h
         exact add x p n c it pos⟩
-    else none
-  | .borrowCell dst a i =>
-    if h : s = .hit ∧ f.object? a = some (.atom .original) ∧ f.number? i = some (.ref .pos) then
-      some ⟨true,f.set! dst (.object (.ref (bucket .old))),m,fun x => by
-        obtain ⟨rfl,cell,idx⟩ := h
-        exact borrow x cell idx⟩
     else none
   | .exchangeField a i 2 b =>
     if h : s = .hit ∧ f.object? a = some (.atom .original) ∧ f.number? i = some (.ref .pos) ∧

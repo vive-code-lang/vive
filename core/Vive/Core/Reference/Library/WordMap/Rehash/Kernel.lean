@@ -14,20 +14,20 @@ variable {t u : Table} {x : Pair} {k : UInt64}
 variable {n : Nat} {policy : RunPolicy} {m : Memory}
 
 private def tested (t : Table) (n : Nat) : Slots :=
-  #[some t.storage,word (mask t.width),word n.toUInt64,none,none,none,word t.width.toUInt64,none,none,none,none]
+  #[some t.storage,word (mask t.width),word n.toUInt64,none,none,word t.width.toUInt64,none,none,none,none,none,none]
 
 private theorem prelude (c : Certificate p q) (fit : t.width < 2^64) (width : n < 2^64) :
     exec p policy (fuel+2) (frame q (args t n)) [] m =
       run p policy q m fuel (if n = t.width then 20 else 2) (tested t n) := by
-  let start := (args t n) ++ Array.replicate 8 none
+  let start := (args t n) ++ Array.replicate 9 none
   let b := tested t n
   have store : readIndexed start 0 = .ok (t.len,t.buckets) := rfl
-  have getCap : runOp policy start m (.scap 6 0) = .ok ⟨true,b,m⟩ := by
+  have getCap : runOp policy start m (.scap 5 0) = .ok ⟨true,b,m⟩ := by
     simp only [runOp,store,Table.buckets_size,bind,Except.bind,pure,Except.pure]; rfl
   have eq : IR.Cmp.eq.eval n.toUInt64 t.width.toUInt64 = decide (n = t.width) := by
     apply Bool.eq_iff_iff.mpr
     simp [IR.Cmp.eval,←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' fit,UInt64.toNat_ofNat_of_lt' width]
-  have cmp : runOp policy b m (.cmp .eq (.reg 2) (.reg 6)) = .ok ⟨decide (n = t.width),b,m⟩ := by rw [←eq]; rfl
+  have cmp : runOp policy b m (.cmp .eq (.reg 2) (.reg 5)) = .ok ⟨decide (n = t.width),b,m⟩ := by rw [←eq]; rfl
   rw [frame,entry_vacant_locals c.body.vacant]
   calc
     _ = run p policy q m (fuel+1) 1 b := step (c.body.site 0) getCap
@@ -39,9 +39,9 @@ private theorem start (c : Certificate p q) (fit : t.width < 2^64) (width : n < 
       run p policy q m' fuel 5 (slots t (Table.blank n) 0 {}) := by
   let b := tested t n
   let v := b.set! 3 (some (Table.blank n).storage)
-  let mask_ := v.set! 7 (word (mask n))
+  let mask_ := v.set! 6 (word (mask n))
   have init : runOp policy b m (.sinit 3 (.reg 2)) = .ok ⟨true,v,m'⟩ := Table.sinit rfl width res
-  have move : runOp policy mask_ m' (.set 8 (.lit 0)) = .ok ⟨true,slots t (Table.blank n) 0 {},m'⟩ := by
+  have move : runOp policy mask_ m' (.set 7 (.lit 0)) = .ok ⟨true,slots t (Table.blank n) 0 {},m'⟩ := by
     unfold slots; rw [Table.blank_width]; rfl
   rw [prelude c fit width,if_neg diff]
   calc

@@ -67,21 +67,14 @@ theorem physical (x : Sample s) : (env x).value (map s) = some (result x.table x
   cases s <;> rfl
 
 def keyRef : Slot := .object (.ref (field .key))
-private def view : Slot := .object (.ref (owner .before))
-private def call : Frame := #[view,keyRef,.vacant,.vacant]
-private def returns (s : Bool) : Frame := if s then #[view,keyRef,reg .pos,.object (.ref bucket)] else call
 
-private theorem fields (x : Sample s) : (env x).slots (returns s) = Lookup.result x.table x.key .borrowed := by
-  unfold Lookup.result
-  rw [x.lookup]
-  cases s <;> rfl
+private def probe : Lookup Mark Store := ⟨.before,.mask,.key,.hash,.pos,.value⟩
 
-private def lookup (c : Lookup.Certificate p proc .borrowed) : Summary (env (s := s)) p (entry env proc call) m :=
-  ⟨s,returns s,m,c.cost,false,fun x => by
-    have call_ := (c.probes x.table x.valid x.key x.policy x.mem).extend (c.cost.mono (x.table.depth_le _))
-    have ok : (x.table.get x.key).isSome = s := by rw [x.lookup]; cases s <;> rfl
-    rw [ok,←fields x] at call_
-    exact call_,by intro h; contradiction⟩
+private theorem resident (x : Sample s) : probe.Describes (env x) s := by
+  refine ⟨x.table,x.key,x.valid,x.table.depth_le _,rfl,?_,?_⟩
+  · rw [x.lookup]; cases s <;> rfl
+  · unfold Candidate.result
+    rw [x.lookup]; cases s <;> rfl
 
 private def hole : Frame := #[.object (.atom .taken),reg .mask,reg .pos]
 private def complete : Frame := #[.object (.atom .repaired),reg .mask,reg .next]
@@ -103,11 +96,10 @@ private def close (c : Close.Certificate p proc) : Summary (env (s := true)) p (
     exact done,by intro h; contradiction⟩
 
 private def worker? [DecidableEq Instr] (p : Checked) (found : Bool) : Summarize (env (s := found)) p :=
-  fun proc args _ => do
-    if h : args = call then return h ▸ lookup (← Lookup.certify? p proc .borrowed)
+  fun proc args m => do
     if hit : found = true then
       if h : args = hole then return hit ▸ h ▸ close (← Close.certify? p proc)
-    none
+    probe.worker? p resident proc args m
 
 private theorem take {f : Frame} (x : Sample true) (a : f.object? store = some (.atom .before)) (j : f.number? i = some (.ref .pos)) :
     runOp policy ((env x).slots f) mem (.stake store i dst) =

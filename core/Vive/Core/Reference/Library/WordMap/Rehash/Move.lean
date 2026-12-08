@@ -10,10 +10,10 @@ namespace Rehash
 open Machine
 variable {t u : Table} {x : Pair} {k : UInt64}
 
-private def temp (k : UInt64) (j : Nat) (inc : Option Value) : Temp :=
-  ⟨word (digest k),word j.toUInt64,inc⟩
+private def temp (width : Nat) (k : UInt64) (j : Nat) (inc : Option Value) : Temp :=
+  ⟨word (digest k),word j.toUInt64,word (home width k).toUInt64,inc⟩
 private def seek (t u : Table) (i : Nat) (k : UInt64) (j : Nat) (inc : Option Value) :=
-  slots t u i (temp k j inc)
+  slots t u i (temp u.width k j inc)
 
 private theorem skip (c : Certificate p q) (layout : Layout u.width) (hit : u.at? j = some y) :
     ∃ tmp, run p policy q m (fuel+4) 11 (seek t u i k j inc) =
@@ -23,9 +23,9 @@ private theorem skip (c : Certificate p q) (layout : Layout u.width) (hit : u.at
   let added := seek t u i k j plus
   let advanced := seek t u i k (next u.width j) plus
   have lt := Table.inside hit
-  have blocked : runOp policy s m (.smove 0 (.reg 8) 3 (.reg 9)) = .ok ⟨false,s,m⟩ :=
+  have blocked : runOp policy s m (.smove 0 (.reg 7) 3 (.reg 9)) = .ok ⟨false,s,m⟩ :=
     Table.blocked (t := t) (value := i.toUInt64) rfl rfl rfl rfl (Nat.lt_trans lt layout.fits) hit
-  have band : runOp policy added m (.bin .band 9 (.reg 10) (.reg 7)) = .ok ⟨true,advanced,m⟩ := by
+  have band : runOp policy added m (.bin .band 9 (.reg 11) (.reg 6)) = .ok ⟨true,advanced,m⟩ := by
     unfold advanced seek temp
     rw [←next_op layout lt]; rfl
   refine ⟨plus,?_⟩
@@ -43,30 +43,36 @@ private theorem place (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving
   let src := t.put i none
   obtain ⟨a,path⟩ := v.valid.approach (fuel := fuel+3) (site := 11) (tmp := inc) (k := x.key) (policy := policy)
     (m := m) 4 (seek t u i x.key) (fun _ _ _ _ atSlot _ => skip c v.valid.layout atSlot)
-  let tmp := temp x.key j a
+  let tmp := temp u.width x.key j a
   let s := seek t u i x.key j a
   let out := slots src dst i tmp
   have ok := v.valid.cursor_lt (v.space hit).nz x.key
   have free : u.at? j = none := by rw [v.valid.terminal,v.missing hit]; rfl
-  have mov : runOp policy s m (.smove 0 (.reg 8) 3 (.reg 9)) = .ok ⟨true,out,m⟩ := by
+  have mov : runOp policy s m (.smove 0 (.reg 7) 3 (.reg 9)) = .ok ⟨true,out,m⟩ := by
     rw [Table.smove (t := t) (u := u) rfl rfl (by decide) rfl rfl (Nat.lt_trans (Table.inside hit) fit)
       (Nat.lt_trans ok v.valid.layout.fits) hit ok free]
     unfold out slots src dst
     simp only [Table.put_width,Table.add_width]; rfl
   exact ⟨tmp,path.trans ((step (c.body.site 11) mov).trans (advance c))⟩
 
+private theorem received (t u : Table) (i : Nat) (k : UInt64) (tmp : Temp) :
+    restoreArgs (moveArgs (prepare t u i k tmp) [6,8,10]) [6,8,10] (Home.output u.width k) =
+      (prepare t u i k tmp).set! 10 (word (home u.width k).toUInt64) := rfl
+
 theorem resident (c : Certificate p q) (fit : t.width < 2^64) (v : t.Moving u) (hit : t.at? i = some x)
     (rest : ∀ tmp, Returns p policy fuel ⟨q,5,slots (t.put i none) (u.add x) (i+1) tmp⟩ m true out final) :
     Returns p policy (fuel+14+4*u.depth x.key) ⟨q,5,slots t u i tmp⟩ m true out final := by
-  let ready := prepare t u i x.key tmp.inc
+  let ready := prepare t u i x.key tmp
+  let returned := ready.set! 10 (word (home u.width x.key).toUInt64)
   let n := fuel+3+4*u.depth x.key
   obtain ⟨after_,walk⟩ := place (fuel := fuel) (inc := tmp.inc) (policy := policy) (m := m) c fit v hit
   have loc := Home.Certificate.locates (p := p) (policy := policy) (m := m) c.worker.cert v.valid.layout.fits x.key
   have continued := (rest after_).before walk
-  have call : Returns p policy (3+1+n) ⟨q,10,ready⟩ m true out final :=
-    c.worker.call (c.body.site 10) rfl loc (Nat.le_refl _) rfl continued
-  rw [show fuel+14+4*u.depth x.key = (3+1+n)+7 by unfold n; omega]
-  exact call.before (digest_read c fit hit)
+  have copy : Returns p policy (n+1) ⟨q,10,returned⟩ m true out final :=
+    continued.before (step (ok := true) (c.body.site 10) rfl)
+  have call : Returns p policy (3+1+(n+1)) ⟨q,9,ready⟩ m true out final :=
+    c.worker.call (c.body.site 9) rfl loc (Nat.le_refl 3) (received ..) copy
+  exact (call.before (digest_read c fit hit)).extend (by unfold n; omega)
 
 end Rehash
 

@@ -18,12 +18,12 @@ structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
   writes : ∀ r : Request, Returns p r.policy (cost.bound r.units) (Machine.frame proc r.args) r.mem
     true (r.output q) r.allocation.mem
 
-private theorem available (x : Sample s) (absent : s ≠ .hit) :
-    IR.Cmp.lt.eval x.r.table.len.toUInt64 x.r.table.capacity.toUInt64 = (s == .free) := by
+private theorem full (x : Sample s) (absent : s ≠ .hit) :
+    IR.Cmp.le.eval x.r.table.capacity.toUInt64 x.r.table.len.toUInt64 = !(s == .free) := by
   have size := x.r.valid.layout.fits
   have cap : x.r.table.capacity < 2^64 := by unfold Table.capacity room; omega
-  rw [cmp_lt (Nat.lt_trans (Nat.lt_succ_self _) x.r.need_fit) cap]
-  exact x.space absent
+  rw [cmp_le cap (Nat.lt_trans (Nat.lt_succ_self _) x.r.need_fit),←x.space absent]
+  simp only [Request.spare,←decide_not,Nat.not_lt]
 
 private def calculate (s : Case) (f : IR.Bin) (a b : Number Mark) :
     Option (Calculation (env (s := s)) f a b) := match f,a,b with
@@ -41,8 +41,8 @@ private def calculate (s : Case) (f : IR.Bin) (a b : Number Mark) :
 private def reader [DecidableEq Instr] (p : Checked) (s : Case) : Reader (env (s := s)) p where
   worker := worker? p s
   compare f a b := match f,a,b with
-    | .lt,.ref .count,.ref .capacity =>
-      if h : s ≠ .hit then some ⟨s == .free,fun x => available x h⟩ else none
+    | .le,.ref .capacity,.ref .count =>
+      if h : s ≠ .hit then some ⟨!(s == .free),fun x => full x h⟩ else none
     | _,_,_ => none
   calculate := calculate s
   primitive := primitive s

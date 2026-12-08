@@ -10,20 +10,20 @@ namespace Home
 open Machine
 
 private def code : List Instr :=
-  [.step (.bin .add 2 (.reg 0) (.lit 1)) 1 1,
-   .step (.bin .mulHi 1 (.reg 1) (.reg 2)) 2 2,.ret true]
+  [.step (.bin .add 3 (.reg 0) (.lit 1)) 1 1,
+   .step (.bin .mulHi 2 (.reg 1) (.reg 3)) 2 2,.ret true]
 abbrev Certificate (q : CheckedProc) := PLift (Body q code 1)
 def certify? [DecidableEq Instr] (q : CheckedProc) : Option (Certificate q) := body? q code 1
 
-def args (n : Nat) (k : UInt64) := #[word (mask n),word (digest k)]
-def output (n : Nat) (k : UInt64) := #[word (mask n),word (home n k).toUInt64]
+def args (n : Nat) (k : UInt64) := #[word (mask n),word (digest k),none]
+def output (n : Nat) (k : UInt64) := #[word (mask n),word (digest k),word (home n k).toUInt64]
 
 theorem Certificate.locates (c : Certificate q) (fit : n < 2^64) (k : UInt64) :
     Returns p policy 3 (frame q (args n k)) m true (output n k) m := by
   let tmp := word (mask n+1)
-  let mid := #[word (mask n),word (digest k),tmp]
-  let out := #[word (mask n),word (home n k).toUInt64,tmp]
-  have mult : runOp policy mid m (.bin .mulHi 1 (.reg 1) (.reg 2)) = .ok ⟨true,out,m⟩ := by
+  let mid := #[word (mask n),word (digest k),none,tmp]
+  let out := #[word (mask n),word (digest k),word (home n k).toUInt64,tmp]
+  have mult : runOp policy mid m (.bin .mulHi 2 (.reg 1) (.reg 3)) = .ok ⟨true,out,m⟩ := by
     unfold out
     rw [←home_op fit]
     rfl
