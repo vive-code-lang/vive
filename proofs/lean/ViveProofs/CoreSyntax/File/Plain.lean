@@ -67,7 +67,7 @@ theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Docum
     have empty : (prep.getD {}).checkNames imports = pure () := by
       simp [Vive.Source.FrameSource.checkNames,Vive.Source.LocalNames.Scope.check,frame.2.1]
     cases prep <;> simp only [Option.getD] at unexpanded empty
-    all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Vive.Source.coreBodies,ctx,scope,Option.getD,empty,initialShapes,bodyContext]
+    all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Vive.Source.coreBodies,ctx,scope,Option.getD,empty,initialShapes,Vive.Source.Bodies.Context.initialShapes,bodyContext]
   rw [plain]
   change (do let pair ← ctx.read text (initialShapes imports (prep.getD {})); return pair.1) = .ok m ↔ _
   rw [bind_iff]
