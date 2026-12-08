@@ -40,12 +40,24 @@ def NonfiniteStep.prepend (s : NonfiniteStep) (later : NonfiniteFrontier) : Nonf
   let tests := if s.result ∈ later.covered then later.tests else later.tests.insert s.result
   ⟨tests,s.parents.foldl (·.insert ·) (later.covered.insert s.result)⟩
 
+/-- A checked floating-to-integer conversion replays if its input at
+    this precision is nonfinite. Record the operand already tested. -/
+def Term.truncationInput? (term : Term) (p : IEEE.Precision) : Option Nat :=
+  match term with
+  | .truncWord q (.term i) | .truncInt32 q _ (.term i) => if p == q then some i else none
+  | _ => none
+
+def Body.truncationInputs (body : Body) (used : Array Bool) (p : IEEE.Precision) :=
+  body.terms.toList.zipIdx.filterMap fun (term,i) =>
+    if used[i]! then term.truncationInput? p else none
+
 /-- A used operation needs a replay predicate unless a later predicate already
     covers it through an IEEE dependency. The integer DAG and its uses are kept. -/
 def Body.nonfiniteChecks (body : Body) (used : Array Bool) (precision := IEEE.Precision.binary32) :
     Array Bool :=
   let frontier := (body.nonfiniteSteps used precision).foldr NonfiniteStep.prepend {}
-  Array.ofFn fun i : Fin body.terms.size => frontier.tests.contains i.val
+  let tests := (body.truncationInputs used precision).foldl (fun set i => set.erase i) frontier.tests
+  Array.ofFn fun i : Fin body.terms.size => tests.contains i.val
 
 def Term.binaryAt (p : IEEE.Precision) : Term → Bool
   | .scalar (.binary q ..) => q == p

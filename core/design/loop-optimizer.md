@@ -631,6 +631,14 @@ replacement for every NaN. The packed operation and its scalar replay
 use the same selected descriptor.
 [Quiet-mask proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean)
 
+A checked floating-to-integer conversion rejects infinities and NaNs.
+When it reads a live arithmetic result at the same precision, its range
+test also covers the result's nonfinite replay condition. If the last
+test in a group checks such a conversion, the compiler moves the
+cast and its uses after the test. Earlier casts use a safe input on
+failing lanes so that a later test can read the result.
+[Frontier coverage proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean)
+
 A word map can reuse a masked field across two thresholds. For example,
 flushing a subnormal clears bits only below the smallest normal magnitude.
 A subsequent NaN test on the same magnitude can use the original mask.

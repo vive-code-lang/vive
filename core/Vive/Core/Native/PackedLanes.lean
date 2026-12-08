@@ -311,6 +311,13 @@ private def validTrunc32 (p : IEEE.Precision) (signed : Bool) (x : String) : Str
     let limit := p.integerLimit 31
     s!"((({x} & {literal (sign-1)}) < {literal limit}) | ({x} == {literal (sign+limit)}))"
 
+/-- Only the last replay condition can postpone a potentially invalid
+    conversion until it is known to succeed on every lane. -/
+private inductive LastCheck where
+  | none
+  | predicate
+  | cast (position : Nat) (direct : String)
+
 /-- The fitted prefix covers every memory access. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
 def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
@@ -341,7 +348,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   if !shared.isEmpty then body := body.push "      vv_ieee_lane_u32 exponent = 0;"
   let mut fma := false
   let mut shuffle := false
-  let mut mayReplay := false
+  let mut lastCheck := LastCheck.none
   let mut saveErrno := false
   for h : i in [:plan.body.terms.size] do
     unless used[i]! do continue
@@ -354,7 +361,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
         let x := inWidth plan arg .word a
         let offset := if signed then signed32Offset x else x
         body := body.push s!"      replay |= {convert s!"({offset} > UINT32_MAX)" "vv_ieee_lane_u32"};"
-        mayReplay := true
+        lastCheck := .predicate
       let raw := floatingWord plan arg .unsigned32 a
       let x := if signed then s!"((vv_ieee_lane_i32){raw})" else raw
       let result := bits p (convert x (floatType p))
@@ -372,10 +379,12 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
         some (p, x, s!"({x} < {truncLimit p})", "vv_ieee_lane_i64")
       | _ => none
     if let some (p,x,valid,ty) := trunc? then
-      let safe := s!"(({floatType p})({valid} ? {x} : ({ctype (bitWidth p)})0))"
+      let cast := fun raw : String =>
+        let val := s!"(({floatType p})({raw}))"
+        s!"      const {ctype width} {n} = ({ctype width}){convert val ty};"
       body := body.push s!"      replay |= {convert ("!" ++ valid) "vv_ieee_lane_u32"};"
-      body := body.push s!"      const {ctype width} {n} = ({ctype width}){convert safe ty};"
-      mayReplay := true
+      lastCheck := .cast body.size (cast x)
+      body := body.push (cast s!"{valid} ? {x} : ({ctype (bitWidth p)})0")
       continue
     if let .zeros side x := node then
       let narrow := plan.wordCap x < UInt32.size
@@ -423,19 +432,28 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
               s!"      exponent = VV_LANE_MAX(vv_ieee_lane_u32, exponent, ({n} & UINT32_C({exponentMask})));"
             else s!"      replay |= {nonfinite width n};"
           tests := tests.push test
-        mayReplay := mayReplay || !tests.isEmpty
+        if !tests.isEmpty then lastCheck := .predicate
         body := body ++ tests
-  if !shared.isEmpty then body := body.push s!"      replay |= (vv_ieee_lane_u32)(exponent == UINT32_C({exponentMask}));"
+  if !shared.isEmpty then
+    lastCheck := .predicate
+    body := body.push s!"      replay |= (vv_ieee_lane_u32)(exponent == UINT32_C({exponentMask}));"
   let target := if fma then "defined(VV_IEEE_LANES) && defined(VV_IEEE_LANES_FMA)" else "defined(VV_IEEE_LANES)"
   let target := if plan.spans.any (·.layout.bytes > 1) then
     target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target
   let mut lines := #[]
+  let mayReplay := !(lastCheck matches .none)
   if mayReplay then
+    -- Delay the last checked cast and its users until every lane passed
+    -- the range test. Earlier casts may feed subsequent tests.
+    let mut success := #[]
+    if let .cast i cast := lastCheck then
+      success := #[cast] ++ body.extract (i+1) body.size
+      body := body.extract 0 i
     let save := if saveErrno then " const int saved_errno = errno;" else ""
     let restore := if saveErrno then " errno = saved_errno;" else ""
     lines := lines ++ #["      const vv_ieee_status status = vv_ieee_status_read();" ++ save,
       "      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {",
-      "        vv_ieee_status_restore(status);" ++ restore] ++ replay () ++ #["      } else {"]
+      "        vv_ieee_status_restore(status);" ++ restore] ++ replay () ++ #["      } else {"] ++ success
   else lines := lines ++ body
   for (dst,result) in fields, outType in outputs do
     if fields.size > 1 then lines := lines.push "      {"

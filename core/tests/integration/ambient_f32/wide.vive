@@ -174,7 +174,9 @@ fn row_integer(a:bytes, b:bytes, edit out:mutbytes, count:word)
     fp.from_bits delta change
     value = ambient_f64_add(units, delta)?
     rounded = ambient_f64_trunc_u64(value)?
-    select.eq selected raw 3 raw rounded
+    whole = ambient_f64_trunc_i32(delta)?
+    combined = whole ^ rounded
+    select.eq selected raw 3 raw combined
     out.u64le[offset] = selected
 
 static for rep in [i32, u32]

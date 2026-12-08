@@ -182,6 +182,23 @@ theorem Term.scalar_bound (op : ScalarOp Value Value)
 
 def WordNonfinite (p : IEEE.Precision) (word : UInt64) := IEEE.Nonfinite p (raw p word)
 
+theorem Term.truncationInput_finite (t : Term)
+    (source : t.truncationInput? p = some i) (eval : t.eval? input prior = some out) :
+    ∃ w, prior[i]? = some w ∧ ¬WordNonfinite p w := by
+  unfold Term.truncationInput? at source
+  split at source <;> try contradiction
+  all_goals
+    simp at source
+    obtain ⟨prec,idx⟩ := source
+    rw [← prec,idx] at eval
+    cases h : prior[i]? with
+    | none => simp [Term.eval?,Value.eval?,h] at eval
+    | some w =>
+      refine ⟨w,rfl,?_⟩
+      cases dec : IEEE.decode p (raw p w) <;>
+        simp [Term.eval?,Value.eval?,h,IEEE.truncWord?,IEEE.truncInt32?,WordNonfinite,
+          IEEE.Nonfinite,IEEE.Number.isFinite,dec] at eval ⊢
+
 private theorem nonfinite_encoded {v : IEEE.Raw p} (bad : IEEE.Nonfinite p v) :
     WordNonfinite p v.toNat.toUInt64 := by
   have small : v.toNat < UInt64.size := by cases p <;> have h := v.isLt <;> exact Nat.lt_of_lt_of_le h (by decide)

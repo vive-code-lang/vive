@@ -111,6 +111,16 @@ private theorem node_evaluated (nodes : List Term) (got : runNodes input nodes b
         have found := ih tail (by simpa using atNode)
         simpa [Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using found
 
+private theorem kept_after_erasing (terms : List Nat) (set : Std.HashSet Nat)
+    (seen : i ∈ set) (absent : i ∉ terms) :
+    i ∈ terms.foldl (fun s j => s.erase j) set := by
+  induction terms generalizing set with
+  | nil => exact seen
+  | cons j rest ih =>
+    simp only [List.mem_cons,not_or] at absent
+    apply ih (set.erase j) _ absent.2
+    simpa [Std.HashSet.mem_erase,absent.1,Ne.symm absent.1] using seen
+
 /-- All executed IEEE arithmetic results pass the original nonfinite replay
     checks when the selected frontier passes on the same evaluated lane DAG. -/
 theorem Body.nonfiniteChecks_cover (body : Body) (used : Array Bool) (p : IEEE.Precision)
@@ -126,9 +136,19 @@ theorem Body.nonfiniteChecks_cover (body : Body) (used : Array Bool) (p : IEEE.P
     intro i checked
     rintro ⟨w,atI,nonfinite⟩
     have present : i < body.terms.size := sizes ▸ (Array.getElem?_eq_some_iff.mp atI).1
+    by_cases cast : i ∈ body.truncationInputs used p
+    · obtain ⟨⟨t,j⟩,inside,src⟩ := List.mem_filterMap.mp cast
+      change (if used[j]! then t.truncationInput? p else none) = some i at src
+      split at src <;> try contradiction
+      obtain ⟨prior,result,prefixOk,eval,_⟩ := node_evaluated _ ran (List.mk_mem_zipIdx_iff_getElem?.mp inside)
+      obtain ⟨v,found,finite⟩ := t.truncationInput_finite src eval
+      have same := prefixOk _ _ found
+      rw [atI] at same
+      cases same
+      exact finite nonfinite
     apply guards i _ w atI nonfinite
     rw [Array.getElem?_eq_getElem (by simpa [Body.nonfiniteChecks] using present)]
-    simpa [Body.nonfiniteChecks,steps] using (Std.HashSet.mem_iff_contains.mp checked)
+    simpa [Body.nonfiniteChecks,steps] using (Std.HashSet.mem_iff_contains.mp (kept_after_erasing _ _ checked cast))
   intro violation
   apply (frontier_covers steps ?_ checks s.result (frontier_has_result s member)) ⟨out,observed,violation⟩
   intro step reached j parent

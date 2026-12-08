@@ -241,7 +241,7 @@ void check_cost(void) {
 
     for (unsigned i=0; i<LANES; ++i) {
         encode(a[i], i);
-        /* Only one conversion is inexact, and the following choice drops it. */
+        /* Only lane 3 rounds inexactly, and its choice drops both conversions. */
         encode(b[i], raw64(i == 3 ? 7.75 : 0));
     }
     compare_row(vive_row_integer,a,b,33,33,33);
@@ -256,6 +256,10 @@ void check_cost(void) {
         encode(b[20], bad[k]);
         compare_row(vive_row_integer,a,b,33,33,20);
     }
+
+    /* The cases above refuse the first conversion. Here only the second refuses. */
+    encode(b[17], raw64(0x1p31));
+    assert(!(compare_row(vive_row_integer,a,b,33,33,17) & FE_INVALID));
 
     for (int sign=0; sign<=1; ++sign) {
         integer_row *op = sign ? vive_row_i32 : vive_row_u32;
