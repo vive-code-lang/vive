@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.ClosureAdapters
+import Vive.Compiler.Correspondence.Framed.Primitives
 
 /-! Interpret a nested function in a lexical child context. Its body
     produces a named program and the set of referenced outer places.
@@ -9,25 +10,6 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Parse Token)
 open Surface.Frame.Logical (Header)
 
-private structure Binding where
-  key : Token
-  spec : Option String
-  moveAll : Bool
-  fn : Token
-  params : Array Token
-
-private def binding : Parse Binding := do
-  Surface.expect "let"
-  let t ← Surface.take
-  let spec ← if ← Surface.accept ":" then some <$> Surface.Frame.parseWord ["="] else pure none
-  Surface.expect "="
-  let moveAll ← Surface.accept "move"
-  let fn ← Surface.peek
-  Surface.expect "fn"
-  let mut params := #[]
-  while (← Surface.peek).text != "<eof>" do params := params.push (← Surface.take)
-  return ⟨{t with text := Surface.Frame.symbolText t}, spec, moveAll, fn, params⟩
-
 private def lookupReceiver (ctx : Context) (site : Source.Line) (spec stem : String)
     (params : List String) : Core.Result Receiver := do
   let state : Surface.Frame.State := {
@@ -35,15 +17,6 @@ private def lookupReceiver (ctx : Context) (site : Source.Line) (spec stem : Str
     calls := ctx.calls, signature := ctx.source.signature, file := site.file}
   let (env, _) ← Surface.Pass.finish (Surface.Frame.Closure.Environment.resolve site spec stem params) state
   return env
-
-private def Binding.header (b : Binding) (ctx : Context) (site : Source.Line)
-    (receiver : Option Receiver) (worker : String) : Core.Result Header := do
-  if let some e := receiver then
-    if b.params.isEmpty then return e.header site worker
-  let t := b.fn.toSite.token
-  let ts := #[t "private", b.fn, t worker] ++ b.params ++ #[t "<eof>"]
-  let h ← Surface.Frame.Logical.parseTokens ctx.origin site.file ts (defaults := ctx.source.defaults)
-  return {h with declaration := ctx.calls.nominals.declaration h.declaration}
 
 private def child (ctx : Context) (h : Header) (r : Inherited) : Core.Result (Context × Environment) := do
   let some owner := ctx.source.body.logical | throw "expected a logical closure scope"
@@ -56,14 +29,17 @@ private def child (ctx : Context) (h : Header) (r : Inherited) : Core.Result (Co
 
 def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let ctx ← read
-  let b ← liftM (header.read (← syntaxContext) binding)
+  let b ← liftM (header.read (← syntaxContext) Surface.Frame.Closure.binding)
   let owner := ctx.source.declaration.procedure.get!.name
   let name ← liftM (Core.declaredProc owner)
   let ⟨stem,worker,target⟩ := ctx.workerName .closure (toString (← get).helperCount)
   let site : Source.Line := ⟨b.key.line, .text [], ctx.source.declaration.header.file, b.key.column⟩
   let recv ← liftM (b.spec.mapM (lookupReceiver ctx site · stem name.params))
-  let h ← liftM (b.header ctx site recv worker)
-  let r := inherited (← get) ctx h.declaration.procedure.get!.frame
+  let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
+  let h ← liftM (b.header ctx.origin site ctx.calls ctx.source.defaults ty? recv worker)
+  let scope := (← get).scope
+  let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
+  let r := inherited (← get) ctx h.declaration.procedure.get!.frame storage
   let (inner, start) ← liftM (child ctx h r)
   let parent ← get
   let path := parent.program.scopePath ++ [parent.nextChild]
@@ -76,6 +52,19 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   modify fun s => {s with workers := s.workers.push (worker, plan) ++ done_.workers
                           nextChild := s.nextChild + 1
                           helperCount := s.helperCount + 1 + done_.helperCount}
+  if let some sel := b.selection? then
+    let names := (sig.frame.formals.drop 1).map (·.name)
+    let mut index ← coordinateInput sel.index
+    if captures.any (fun cap => cap.actual == index && cap.mode != .read) then
+      let saved ← temporary "word"
+      effect sel.index.site "set" [saved,index]
+      index := saved
+    freshResults b.key.toSite sig names (some sel.store)
+    request (← Framed.name sel.store) .edit
+    for cap in captures do request cap.actual cap.mode
+    let args := target :: sel.store :: index :: names ++ captures.map (·.actual)
+    perform b.key.toSite ⟨.infer,"edit.call",args,none⟩ (sel.failure?.elim .propagate .otherwise)
+    return ctx
   match recv with
   | none => registerLocal b.key target sig captures b.moveAll
   | some e => registerReceiver b.key target e captures b.moveAll path

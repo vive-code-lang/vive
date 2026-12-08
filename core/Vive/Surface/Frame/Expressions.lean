@@ -2454,6 +2454,8 @@ def returnCall? (destinations : List String) (expr : Expr) (scalarPrefix := fals
 
 def expressionValue (e : Expr) := word e
 
+def expressionIndex (e : Expr) := coordinateInput e
+
 def invokeExpression (e : Expr) : Compile Unit := do
   if forwardsTuple e then
     if let some call ← expressionCall? e then

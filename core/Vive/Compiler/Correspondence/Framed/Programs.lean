@@ -313,7 +313,7 @@ private def captureModes (op : String) (args : List String) : Read Unit := do
   | "call", target :: actuals =>
     let ctx ← read
     if let some sig := ctx.calls.find? (Source.Targets.name target) then
-      for (f, n) in sig.frame.formals.zip actuals do request n (sig.mode f)
+      for (f, n) in sig.frame.formals.zip actuals do request n (sig.captureMode f)
     if let some worker := ctx.localCalls[target]? then
       for (n, mode) in worker.actuals do request n mode
   | _, _ => pure ()

@@ -18,7 +18,7 @@ private def Inherited.offer (r : Inherited) (key actual ty : String) : Inherited
   let c : Capture := ⟨key, actual, if ty.isEmpty then "word" else ty, .read⟩
   {r with candidates := r.candidates.push c, aliases := r.aliases.insert actual key}
 
-def inherited (s : Environment) (ctx : Context) (sig : Source.Signature) : Inherited := Id.run do
+def inherited (s : Environment) (ctx : Context) (sig : Source.Signature) (storage : List String := []) : Inherited := Id.run do
   let formals := sig.formals.map (·.name)
   let names := (s.scope.declared.union s.implicitPlaces).toList.mergeSort
   let mut r : Inherited := {}
@@ -33,7 +33,7 @@ def inherited (s : Environment) (ctx : Context) (sig : Source.Signature) : Inher
   r := {r with scope := {declared := Std.HashSet.ofList (r.candidates.toList.map (·.name))}}
   let includeRoot := fun (r : Inherited) slot =>
     if r.aliases.contains slot then r
-    else r.offer (stem ++ "capture" ++ toString r.candidates.size) slot (s.types.get! slot)
+    else r.offer (stem ++ "capture" ++ toString r.candidates.size) slot (ctx.source.environment.shapes.placeType? s.types slot).get!
   for (name, fn) in ctx.localCalls do
     let mut actuals := #[]
     for (slot, mode) in fn.actuals do
@@ -42,7 +42,7 @@ def inherited (s : Environment) (ctx : Context) (sig : Source.Signature) : Inher
     r := {r with calls := r.calls.insert name {fn with actuals := actuals.toList}}
   for (key,path) in s.scope.fieldNames do
     if formals.contains key then continue
-    let path := Surface.Frame.Closure.captureOwner path s.scope.names.place
+    let path := Surface.Frame.Closure.captureOwner path s.scope.names.place storage
     for actual in path.inputs do
       r := includeRoot r actual
     r := {r with scope := r.scope.bindPlace key (path.capture r.aliases.get!)}

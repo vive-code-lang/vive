@@ -440,7 +440,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | "static", "let", family-parameter, "=", logical-value
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = logical-inline | logical-alternate | ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = logical-inline | logical-alternate | ( fragment-call | lexical-head | indexed-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),
@@ -461,6 +461,8 @@ place-alias = alias-part, "=", alias-path | place-selection ;
 place-selection = "..", alias-path | alias-path, place-selector | alias-path, ".", alias-part ;
 alias-path = alias-part, { ".", alias-part | "[", ( INT | alias-part ), "]" } ;
 alias-part = CORE-NAME | family-name ;
+indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | opened-place ),
+               [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
@@ -566,7 +568,7 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | ( "return" | "fail" ), [ logical-results ], ";"
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
-                  | logical-places, ";" | logical-opening, frame-block
+                  | logical-places, ";" | logical-opening, frame-block | indexed-edit, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
                   | ( frame-assignment | member-writes ), ";" ;
 

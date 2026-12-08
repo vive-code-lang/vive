@@ -955,6 +955,25 @@ The result has the same native behavior as a literal. It raises no
 host floating-point exceptions and adds no rounding-mode requirement.
 Ordinary and ambient operations around it retain their own policies.
 
+### Edit one indexed resident
+
+The head `edit rows[i] as item -> score?` applies a lexical function
+to the selected item. The collection supplies its element type. Name the
+whole item with `as item`, its direct fields with `as ..item`, or selected
+fields with `as item(a b)`. Write named outputs after `->` if the call has
+results. Referenced enclosing places are captured as in a local function.
+Aliases from the same sibling of an enclosing record share one capture.
+
+Evaluate the index once before dispatch. A missing, vacant or out-of-range
+position refuses before the function runs. `return` in the body supplies
+the named outputs to the caller, which continues after the block. A refusal,
+including `fail` in the body, follows the `?` or `else label` in the head.
+The resident and live captures retain completed edits on both exits. Fresh
+outputs become available on success. The ordinary
+[indexed editor](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child)
+checks the places and exits. [Syntax](../SYNTAX.md#update-a-stored-record)
+and [checked example](../../core/tests/integration/source_forms/logical_calls.py).
+
 ### Open records and borrow their fields
 
 An ordinary private record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `private record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub imports row` to give callers the original API and add operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem follows the `imports` naming rule. [Package example](../../core/tests/integration/packages/scoped_imports.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
@@ -2455,7 +2474,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | "static", "let", family-parameter, "=", logical-value
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = logical-inline | logical-alternate | ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = logical-inline | logical-alternate | ( fragment-call | lexical-head | indexed-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),
@@ -2476,6 +2495,8 @@ place-alias = alias-part, "=", alias-path | place-selection ;
 place-selection = "..", alias-path | alias-path, place-selector | alias-path, ".", alias-part ;
 alias-path = alias-part, { ".", alias-part | "[", ( INT | alias-part ), "]" } ;
 alias-part = CORE-NAME | family-name ;
+indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | opened-place ),
+               [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
@@ -2581,7 +2602,7 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | ( "return" | "fail" ), [ logical-results ], ";"
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
-                  | logical-places, ";" | logical-opening, frame-block
+                  | logical-places, ";" | logical-opening, frame-block | indexed-edit, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
                   | ( frame-assignment | member-writes ), ";" ;
 

@@ -49,7 +49,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
-    | "let", _ => after.insert (.letFn head body)
+    | "let", _ | "edit", _ => after.insert (.letFn head body)
     | "match", subject => after.insert (.dispatch site subject (flattenArms body []))
     | "case", pattern =>
       unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"

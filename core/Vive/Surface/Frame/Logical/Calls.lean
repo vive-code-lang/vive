@@ -107,7 +107,8 @@ def recordUpdate (ts : Array Token) (start limit : Nat) : Bool := Id.run do
   return false
 
 def reservedHead (ts : Array Token) (start limit : Nat) :=
-  reserved.contains ts[start]!.text || recordUpdate ts start limit
+  reserved.contains ts[start]!.text || recordUpdate ts start limit ||
+    (ts[start]!.text == "edit" && placeName ts[start+1]!.text && (ts.extract start limit).any (·.text == "as"))
 
 def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
   let head := callee ts start limit

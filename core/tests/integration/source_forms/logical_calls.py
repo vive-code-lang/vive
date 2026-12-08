@@ -1511,6 +1511,34 @@ fn caller mode -> present found used
     check_framed(work)
 
 
+def check_indexed_edit(work):
+    fn = export(work, """defaults word wrapping
+struct Pair points
+mobile record Cache rows:slots<Pair> edits:word
+
+fn caller mode -> total edits_seen last
+  using cache:Cache = ..0
+  place ..cache
+  slots.reserve rows 2 ?
+  item := Pair(4)
+  slots.put rows 0 item ?
+  index = if mode then 0 else 1
+  edit rows[index] as row(points) -> score else refused
+    index += 1
+    edits += 1
+    points += mode
+    guard mode == 2
+    return points + index
+  return rows[0].points, edits, score
+  refused:
+  return rows[0].points, edits, index
+""", [WORD])
+    assert observe(fn, 0) == (4, 0, 1)
+    assert observe(fn, 1) == (5, 1, 1)
+    assert observe(fn, 2) == (6, 1, 7)
+    check_framed(work)
+
+
 def check_projected_capture(work):
     fn = export(work, """mobile record Holder values:word[2]
 fn caller(start:word) -> result:word
@@ -3698,7 +3726,7 @@ def main():
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_signed_coordinates, check_indexed_places, check_indexed_header,
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
-        check_default_inputs, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_result_index, check_resident_windows, check_projected_capture,
+        check_default_inputs, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,

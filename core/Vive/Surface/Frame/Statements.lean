@@ -610,6 +610,8 @@ mutual
         problem t "a static byte binding requires a local name and a data symbol"
       expect ";"
       discard <| declare binding "bytes" (some symbol.text)
+    else if logical.isSome && t.text == "edit" && placeName next then
+      Closure.read (compileBody contents)
     else if t.text == "let" && next != "(" then
       if logical.isSome && (← Closure.starts) then Closure.read (compileBody contents)
       else localPlaces

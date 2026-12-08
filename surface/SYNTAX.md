@@ -657,6 +657,28 @@ receives `old` by name.
 
 ### Update a stored record
 
+Use an indexed edit when the caller has a sequence of updates for one
+resident. The body names the item and captures the outer places it uses.
+
+```vive
+defaults word wrapping
+struct Score points
+
+fn add(edit rows:slots<Score>, at, edit attempts, amount) -> total
+  edit rows[at] as row(points) -> total?
+    attempts += 1
+    points += amount
+    guard points < 100
+    return points
+```
+
+The index is evaluated once. An unoccupied slot refuses before either
+increment. If the guard refuses, both increments are visible. On success,
+`return points` finishes the edit body and binds `total` in `add`. A caller
+can continue below the block. Use `else label` in place of `?` to handle
+a refusal at a local label. Omit the output group for edits that return
+only a status. [Example with a sibling counter](../core/tests/integration/source_forms/logical_calls.py)
+
 To call a function on fields of one resident, pass the fields directly.
 For example, `insert(edit store[i].values store[i].edits, value)?`
 edits two fields of the same item. As in a signature, a comma ends

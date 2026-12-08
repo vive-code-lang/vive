@@ -2,9 +2,6 @@
 policy fn clone_resident_from<P,T> policy:P edit source:ref<T> edit resident:T
   dup resident source
 
-private fn assign_clone<P,T> edit resident:T edit policy:P edit source:ref<T>
-  clone_resident_from .. ?
-
 fn slice_clone_from_by<P,T>(edit child:mutslice<T>, edit source:slice<T>, edit policy:P)
   let seed:ref<T>
   n = source.len
@@ -13,5 +10,6 @@ fn slice_clone_from_by<P,T>(edit child:mutslice<T>, edit source:slice<T>, edit p
   i = 0
   while i < n
     slice.get seed source i ?
-    edit.call(assign_clone<P,T>, child, i, policy, seed) ?
+    edit child[i] as resident?
+      clone_resident_from(.., source: edit seed)?
     i +%= 1

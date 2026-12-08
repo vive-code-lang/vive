@@ -42,6 +42,7 @@ def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
   let assigned := word line 1 "=" || word line 1 ":=" || word line 2 "="
   (!assigned && controls.contains first && !(first == "match" && word line 1 "(") && line.back!.text != ":") ||
     arm == some (line.size-1) ||
+    (indented && first == "edit" && line.any (·.text == "as")) ||
     (indented && first == "let" && line.any (·.text == "fn")) ||
     (indented && first == "using" && (line.size == 2 && !word line 1 ":" || word line 2 ":=" ||
       word line 1 "on" && word line 2 "fail" &&

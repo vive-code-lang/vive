@@ -283,12 +283,10 @@ namespace
 # arguments keep their edits. Only the value is lent out of the bucket.
 method map_edit_value<A,S,V> in item:V state:S args:A ok = err =
 
-private hm_edit<K,V,S,A> edit bucket:Bucket<K,V>, edit state:S, edit args:A
-  invoke map_edit_value bucket.value state args ?
-
 fn map_edit<K,V,S,A> edit map:HashMap<K,V>, edit key:K, edit state:S, edit args:A -> found:word
   with edit map as ..
     if try hm_probe_bucket(..)
-      edit.call(hm_edit<K,V,S,A>, cells, pos, state, args) ?
+      edit cells[pos] as bucket?
+        invoke map_edit_value bucket.value state args ?
       return 1
     return 0

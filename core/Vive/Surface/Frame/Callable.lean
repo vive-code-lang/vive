@@ -102,6 +102,13 @@ def mode (c : Callable) (f : Source.Formal) : CallMode :=
       else if m.consumed.contains f.name then .take
       else .read
 
+/-- A physical frame lends each live place. An opaque method can
+    modify that place through its selected implementation. -/
+def captureMode (c : Callable) (f : Source.Formal) :=
+  match c.mode f with
+  | .frame => CallMode.edit
+  | other => other
+
 def inputs (c : Callable) := c.frame.formals.filter (·.live)
 
 /-- Supply a missing suffix after ordinary positional inputs. A complete

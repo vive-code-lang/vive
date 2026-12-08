@@ -290,7 +290,7 @@ private def captureOperands (ins : Source.Instruction) : Compile Unit := do
     let target := (call.target.splitOn "<").head!
     if let some c := (← get).calls.find? target then
       for (f,n) in c.frame.formals.zip (call.binding.operands.getD []) do
-        captureUse n (c.mode f)
+        captureUse n (c.captureMode f)
     if let some fn := (← get).localCalls[call.target]? then
       for (n,mode) in fn.actuals do captureUse n mode
   | .text ("drop" :: n :: _) | .text ("clear" :: n :: _) | .text ("move" :: n :: _) =>

@@ -50,6 +50,7 @@ def Control (ts : Array Token) :=
 
 def Open (ts : Array Token) (deep : Bool) :=
   Control ts ∨ Arrow ts (ts.size-1) ∨
+  (deep = true ∧ ts[0]!.text = "edit" ∧ "as" ∈ ts.toList.map Token.text) ∨
   (deep = true ∧ ts[0]!.text = "let" ∧ "fn" ∈ ts.toList.map Token.text) ∨
   (deep = true ∧ ts[0]!.text = "using" ∧ (ts.size = 2 ∧ ¬Has ts 1 ":" ∨ Has ts 2 ":=" ∨
     Has ts 1 "on" ∧ Has ts 2 "fail" ∧
@@ -57,7 +58,7 @@ def Open (ts : Array Token) (deep : Bool) :=
   (ts[0]!.text = "on" ∧ ts.size = 2 ∧ ts.back!.text = "fail")
 
 theorem pending_iff : pending ts deep (arrow ts) ↔ Open ts deep := by
-  have marked (ts : Array Token) : ts.any (·.text == "fn") ↔ "fn" ∈ ts.toList.map Token.text := by
+  have marked (ts : Array Token) (keyword : String) : ts.any (·.text == keyword) ↔ keyword ∈ ts.toList.map Token.text := by
     rw [←Array.any_toList]
     simp only [List.any_eq_true,List.mem_map,beq_iff_eq]
   simp only [Open,Control,pending,marked,word_iff,arrow_iff,Bool.and_eq_true,Bool.or_eq_true,
