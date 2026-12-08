@@ -225,7 +225,7 @@ theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expect
       CallOutputs.roles site.failure? = failureRoles callee.signature site.success dest.isSome ∧
       site.success.results = value ∧
       (callee.formals given).map (List.map Input.term) = .ok site.arguments.inferred ∧
-      Forward argumentName ((callee.supplied given).map Input.term) site.arguments.inferred site.arguments.expanded := by
+      Forward argumentName ((callee.supplied given).map Input.term) site.arguments.inferred site.arguments.authored := by
   obtain ⟨⟨arg,at_⟩,_,rest⟩ := Core.Result.bind_ok run
   obtain ⟨⟨frame,prepared⟩,_,rest⟩ := Core.Result.bind_ok rest
   obtain ⟨⟨span,invoked⟩,_,rest⟩ := Core.Result.bind_ok rest

@@ -2241,6 +2241,7 @@ mutual
           -- The temporary denotes the result. Calling the producer may have
           -- changed a cut captured by an earlier window argument.
           saved := {}
+        a := ((← get).bufferWindows.cut? f.type a).getD a
         let (arg,mode) := inputOperand a
         let bits := (← bitField? bindingType a).isSome
         let range := if bits then none else some arg
@@ -2517,11 +2518,13 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
   let mut callee? := none
   let mut formals := #[]
   let projections ← args.filterMapM fun a => operandProjection? target a.value
-  if !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
+  let buffers := (← get).bufferWindows
+  let known ← lookupCall target
+  if known.any (hasBufferInputs buffers) || !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
       args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
-    let some c ← lookupCall target | problem target "call modes, named operands and indexed edits require a visible signature"
+    let some c := known | problem target "call modes, named operands and indexed edits require a visible signature"
     formals := c.frame.formals.toArray
-    args ← frameResidents target args c
+    args ← frameResidents target args c buffers
     unless args.length == formals.size do problem target "supply every frame position for this call"
     callee? := some c
   let mut edits := args.foldl (fun n a => n + a.value.edits) 0

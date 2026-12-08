@@ -158,10 +158,32 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compi
       requireRole site field.name field.live
       return FrameActual.place field.name
 
+def State.bufferWindows (s : State) :=
+  s.calls.bufferWindows s.shapes (fun n => s.shapes.placeType? s.types (s.path n))
+
+def hasBufferInputs (windows : Callables.BufferWindows) (c : Callable) :=
+  c.frame.entry.any fun | .slot f => f.live && f.type.any windows.slice | _ => false
+
+def FrameActual.lendBuffer (arg : FrameActual) (site : Site) (windows : Callables.BufferWindows)
+    (f : Source.Formal) : FrameActual := Id.run do
+  unless f.live do return arg
+  let e ← match arg.value with
+    | .window .. => return arg
+    | .resident e => pure e
+    | .place src => pure (.name (site.token src))
+  let some cut@(.window base _ i n) := windows.cut? f.type e | return arg
+  let value : CallOperand := match fieldPath base with
+    | (.name k,fields) => .window (".".intercalate (k.text::fields)) i n
+    | _ => .resident cut
+  return {arg with value, mode? := arg.mode?.filter (·.text != "&")}
+
 /-- Expand aliases after filling the frame so an implicit edit selects
     the same resident as its fully written path. -/
-def frameResidents (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
+def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
+    (buffers : Callables.BufferWindows := {}) : Compile (List FrameActual) := do
   let args ← forwardFrame site args c
+  let args := if hasBufferInputs buffers c && args.length == c.frame.formals.length then
+      args.zipWith (fun a f => a.lendBuffer site.toSite buffers f) c.frame.formals else args
   let cursor := (← get).cursor
   if cursor.fieldNames.isEmpty then return args
   return args.map fun arg => Id.run do

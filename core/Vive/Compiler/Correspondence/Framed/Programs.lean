@@ -412,7 +412,9 @@ def syntaxContext : Read SyntaxContext := do
   let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings
   return ⟨values,c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
-    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join⟩
+    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join,
+    c.calls.bufferWindows c.source.environment.shapes
+      (fun n => c.source.environment.shapes.placeType? s.types (s.scope.names.place n))⟩
 
 theorem forwarded_iff : forwarded xs fields spelling = .ok actual ↔ Forward spelling xs fields actual := by
   let s : Surface.Frame.State := {cursor := {path := "", tokens := #[]}, signature := default, file := none}

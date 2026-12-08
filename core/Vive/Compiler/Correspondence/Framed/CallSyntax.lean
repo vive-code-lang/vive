@@ -141,12 +141,22 @@ theorem PlaceScope.reference {scope : PlaceScope} (h : scope.loan? e = some (n,f
 abbrev Observes (scope : PlaceScope) (es : List Expr) (xs : List NamedInput) :=
   ∀ pair ∈ es.zip xs, (scope.observation pair.1).all (fun key => pair.2.read?.map InputRead.origin == some key) = true
 
+/-- Resolve implicit whole-buffer cuts after aligning the authored and
+    forwarded positions. Grants then check the ordinary window expression. -/
+def bufferArguments (windows : Surface.Frame.Callables.BufferWindows) (fs : List Source.Formal) (es : List Expr) :=
+  if fs.any (fun f => f.type.any windows.slice) && fs.length == es.length then
+    fs.zipWith (fun f e => (windows.cut? f.type e).getD e) es
+  else es
+
 structure Arguments where
   supplied : List Expr
   inferred : List Expr
-  expanded : List Expr
-  forwarded : Forward argumentName supplied inferred expanded
+  authored : List Expr
+  forwarded : Forward argumentName supplied inferred authored
   formals : List Source.Formal
+  buffers : Surface.Frame.Callables.BufferWindows
+  expanded : List Expr
+  elaborated : expanded = bufferArguments buffers formals authored
   inputs : List NamedInput
   names : inputs.map NamedInput.formal = formals.map Source.Formal.name
   count : expanded.length = inputs.length

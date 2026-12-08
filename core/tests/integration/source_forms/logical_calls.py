@@ -3501,6 +3501,50 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
         assert observe(fn, packet, len(packet), x) == expected
 
 
+def check_buffer_inputs(work):
+    fn = export(work, """places: word
+mobile record Bank rows:buffer<word>
+private fn count<T> rows:T[] => rows.len
+private fn grow edit rows:buffer<word> =>
+  value = 9
+  buffer.put rows value ?
+  return rows.len
+private fn read rows:word[], length => rows.len + length
+private fn both a b:word[] => 100 * a.len + 10 * b.len + a[0] + b[b.len-1]
+fn caller seed -> marked forwarded result
+  using bank := Bank(..0)
+  buffer.reserve bank.rows 4 ?
+  guard count(..bank)? == 0
+  first = seed
+  buffer.put bank.rows first ?
+  one = read(&bank.rows, grow(edit bank.rows)?)?
+  two = read(..bank, grow(edit bank.rows)?)?
+  guard count(bank.rows[..1])? == 1
+  invoke both(bank.rows, bank.rows[..grow(edit bank.rows)?], total)?
+  return one two total
+""", [WORD])
+    assert observe(fn, 7) == (3, 5, 356)
+    check_framed(work)
+
+    # A temporary descriptor lasts for this call, with ordinary alias checks.
+    path = work / "loan.vive"
+    declarations = """places: word
+private fn select rows:word[] -> result:&word@rows
+  result = &rows[0]
+private fn edit_and_read edit owner:buffer<word>, rows:word[] => rows.len
+fn caller n =>
+  using rows:buffer<word> = ..0
+"""
+    for body, reason in [
+        ("  item := select(rows)?\n  return word(item)", "cannot escape the call"),
+        ("  return edit_and_read(edit rows, rows)?", "live read span or reference"),
+    ]:
+        path.write_text(declarations + body + "\n")
+        result = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", path, "caller", "vive_caller"],
+                                capture_output=True, text=True)
+        assert result.returncode and reason in result.stderr, result.stderr
+
+
 def check_whole_windows(work):
     fn = export(work, """places: word
 record Row pair:array<word,2> derive copy forget
@@ -4313,7 +4357,7 @@ def main():
         check_word_conditions, check_type_policy, check_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_partial_window, check_window_expressions,
-        check_whole_windows, check_projected_ranges, check_named_range_inputs,
+        check_buffer_inputs, check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_signed_rounding, check_bit_selectors, check_scalar_parts,

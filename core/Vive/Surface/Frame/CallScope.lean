@@ -477,6 +477,35 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
     if edit || target.any Core.Ty.isTypedView || (elem == .octet && target.any Core.Ty.isByteView) then return view elem
     return ("slice.open",(Core.Ty.slice elem).spelling)
 
+def fullWindow (arg : Expr) : Expr :=
+  .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
+
+/-- Surface signatures store T[] as slice<T>. Only an alias can hide a
+    shared slice behind another constructor. -/
+private def sliceInput (s : Callables) (ty : String) : Bool := Id.run do
+  if ty.startsWith "slice<" then return true
+  if ty == "word" || s.aliases.isEmpty then return false
+  let some scope := s.aliasScope.bind (·.get.toOption) | return false
+  let head := ty.takeWhile fun c => c != '<' && c != '@'
+  return (scope.alias? head).isSome && (s.storageType? ty matches some (.slice _))
+
+structure BufferWindows where
+  slice : String → Bool := fun _ => false
+  buffer : Expr → Bool := fun _ => false
+
+def bufferWindows (s : Callables) (shapes : RecordShapes) (lookup : String → Option String) : BufferWindows :=
+  ⟨s.sliceInput, fun e =>
+    ((placeEvidence shapes lookup e).bind s.storageType?).any fun ty => ty.referent matches .buf _⟩
+
+/-- A bare or explicitly shared buffer place supplies its initialized
+    elements. Work through the ordinary window so its length is read here. -/
+def BufferWindows.cut? (windows : BufferWindows) (formal : Option String) (arg : Expr) : Option Expr := do
+  guard (formal.any windows.slice)
+  let src := match arg with | .unary {text := "&", ..} place => place | _ => arg
+  guard (src matches .name .. | .field .. | .index ..)
+  guard (windows.buffer src)
+  return fullWindow src
+
 structure ViewReads where
   first : Std.HashMap String Source.Formal := {}
   windows : Array (Nat × String × String) := #[]

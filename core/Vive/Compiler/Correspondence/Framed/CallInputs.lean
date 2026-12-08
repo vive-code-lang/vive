@@ -360,6 +360,17 @@ def promoteInteger (site : Surface.Site) (src ty : String) (domain : Core.IntDom
   integerInto site (some domain) dst src
   return dst
 
+private def Input.lendBuffer (arg : Input) (e : Expr) : Input := Id.run do
+  let .window base _ first count := e | return arg
+  let arg := if arg.term matches .unary .. then Input.fromPlace base "" else arg
+  let parent : Read SequencePlace := do
+    if let some sequence := arg.sequence? then
+      if let some src ← sequence then return src
+    let (place,keys) ← address base
+    return ⟨".".intercalate (place::keys),[]⟩
+  let window : WindowRead := ⟨base,parent,first,pure "0",count,pure "..",fun _ => arg.eval none,arg.indexReads⟩
+  return {arg with term := e,window? := some window}
+
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
@@ -375,7 +386,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     else pure {}
     let ctx ← read
     let edits := fun (x : Input) => ctx.editsInput x.term
-    let original := args.map Input.term
+    let buffers := ctx.calls.bufferWindows scope.shapes (fun n => scope.shapes.placeType? scope.types (scope.names.place n))
+    let authored := args.map Input.term
+    let original := bufferArguments buffers fields authored
     let st ← get
     let changes : Thunk (Core.Result InputEdits) := if ctx.calls.parameters.isEmpty then ⟨fun _ => .ok {}⟩ else ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
@@ -387,8 +400,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut indices := #[]
     let outer := (← get).scope.rescue.closing
     let mut owners := #[]
-    for (f, arg) in fields.zip args do
+    for (f, arg) in fields.zip args, e in original do
       if edits arg then pending := pending - 1
+      let arg := if (e matches .window ..) && !(arg.term matches .window ..) then arg.lendBuffer e else arg
       if indexed then
         if let some selection ← arg.resident? original then
           let path := selection.parent
@@ -465,9 +479,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let written := (c.supplied given).map Input.term
       let inferred := formals.map Input.term
       have selected := (c.arguments_iff).mp expand
-      have forwarded : Forward argumentName written inferred original := selected.2.map
+      have forwarded : Forward argumentName written inferred authored := selected.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.1
-      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail,dispatch?⟩,⟨rfl,read,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail,dispatch?⟩,⟨rfl,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)

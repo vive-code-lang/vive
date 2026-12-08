@@ -750,6 +750,12 @@ in registers across iterations. The caller retains its mask on both
 exits. Borrow the record when the procedure needs a live view or when
 copying it would be expensive.
 
+When a helper takes `rows:T[]`, pass a `buffer<T>` place directly.
+For example, `count(bank.rows)?` lends the live elements of `bank.rows` for
+the call. As with `bank.rows[..]`, the argument captures the length before
+the caller evaluates the next argument. Use `bank.rows[first,count]` for
+a shorter interval. [Buffer arguments](../core/tests/integration/source_forms/logical_calls.py)
+
 Use a named input group such as `..Sample` in a procedure header or
 compose it into another signature. At the call, write `..` on its own.
 The callee’s expanded signature supplies the names between any explicit
