@@ -126,8 +126,9 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
       exact ((branch ok).resolve_right (by intro bad; cases bad)).1
     simpa using approved
   apply Or.inr
-  have shape {o} (h : ObjectShape.ofType rs (referent ty) = .ok o) : Object rs (referent ty) := by
-    unfold Object; rw [h]; rfl
+  have shape {flag} (h : ObjectShape.allBitsValid rs (referent ty) = .ok flag) : Object rs (referent ty) := by
+    obtain ⟨_,valid,_⟩ := bind_ok h
+    unfold Object; rw [valid]; rfl
   simp only [bytes,handle,carrier,Bool.false_eq_true,if_false] at ok
   repeat' first | exact shape (by assumption) | obtain ⟨_,_,ok⟩ := bind_ok ok | contradiction | split at ok
 

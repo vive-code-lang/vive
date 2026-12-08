@@ -39,24 +39,24 @@ private theorem perm (ok : checkRecords p = .ok rs) : rs.Perm p.records := by
   obtain ⟨_,_,sorted⟩ := bind_ok ok
   exact Vive.Core.Check.orderRecords_perm sorted
 
-private theorem inspect {step : Record → Unit → Result (ForInStep Unit)}
-    (next : ∀ r u, step r () = .ok u → (Allocator r.allocator ∧ Disposer r.disposer) ∧ u = .yield ())
-    (ok : forIn (rs : List Record) () step = .ok ()) : ∀ r ∈ rs, Allocator r.allocator ∧ Disposer r.disposer := by
-  induction rs with
+private theorem inspect {step : Record → α → Result (ForInStep α)}
+    (next : ∀ r s u, step r s = .ok u → (Allocator r.allocator ∧ Disposer r.disposer) ∧ ∃ t, u = .yield t)
+    (ok : forIn (rs : List Record) init step = .ok out) : ∀ r ∈ rs, Allocator r.allocator ∧ Disposer r.disposer := by
+  induction rs generalizing init with
   | nil => simp
   | cons r rs ih =>
     rw [List.forIn_cons] at ok
     obtain ⟨_,first,rest⟩ := bind_ok ok
-    obtain ⟨valid,rfl⟩ := next _ _ first
+    obtain ⟨valid,_,rfl⟩ := next _ _ _ first
     exact List.forall_mem_cons.mpr ⟨valid,ih rest⟩
 
 theorem providers (ok : checkDeclarations p locals mode = .ok rs) (member : r ∈ p.records) :
     Allocator r.allocator ∧ Disposer r.disposer := by
   unfold checkDeclarations at ok
   obtain ⟨sorted,sort,ok⟩ := bind_ok ok
-  obtain ⟨⟨⟩,scan,_⟩ := bind_ok ok
+  obtain ⟨_,scan,_⟩ := bind_ok ok
   apply inspect (ok := scan) ?_ r ((perm sort).symm.subset member)
-  intro s u h
+  intro s acc u h
   dsimp only at h
   constructor
   · obtain ⟨_,checkedDrop,rest⟩ := bind_ok h
@@ -73,7 +73,7 @@ theorem providers (ok : checkDeclarations p locals mode = .ok rs) (member : r �
         split at checkedDrop <;> try contradiction
         assumption
   · repeat' first
-      | solve | cases h; rfl
+      | solve | cases h; exact ⟨_,rfl⟩
       | obtain ⟨_,_,h⟩ := bind_ok h
       | split at h
       | dsimp only at h
