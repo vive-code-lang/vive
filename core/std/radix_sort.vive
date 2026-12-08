@@ -19,7 +19,7 @@ fragment InsertionSort first end pos cell item prior local i
       ..body
     if pos != i then cell = item
 
-fragment RadixProbe length index left columns change local small rank column item prior less a b
+fragment RadixProbe length index left columns change local .. item prior
   # A single key needs at most 496 shifts for 32 items. Two passes
   # over the histogram visit 512 bins. Each extra key adds work to
   # every comparison, so switch to buckets sooner for multiple keys.
@@ -38,7 +38,7 @@ fragment RadixProbe length index left columns change local small rank column ite
 
   radix:
 
-fragment RadixPasses length index left right columns change local diff boundaries runs bit tail distance polarity column item side previous ordered direction src dst next shift mask bins scatter prefix j count i digit
+fragment RadixPasses length index left right columns change local .. bit distance shift
   side = 0
   static for column in columns
     polarity = 0

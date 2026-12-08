@@ -24,7 +24,7 @@ fragment DescendHeap root n hole index cell child sibling prefer local step
 
 # Shared in-place range operations. The comparison forwards any ordering policy.
 # A swap preserves every element on both exits.
-fragment IndexedSift child compare swap local order at parents best other chosen_pos other_pos parent_pos
+fragment IndexedSift child compare swap local ..
   let order
   at = start
   parents = stop >> 1
@@ -46,7 +46,7 @@ fragment IndexedSift child compare swap local order at parents best other chosen
     swap child parent_pos chosen_pos ?
   done:
 
-fragment IndexedHeap swap local n i zero stop last
+fragment IndexedHeap swap local ..
   n = end -% base
   i = n >> 1
   zero = 0

@@ -12,7 +12,7 @@ fragment AlignCompactMagnitude precision headroom value=value mag=mag local need
 # Use one more fractional bit than the input significand. A left shift
 # places the discarded bits below a fixed rounding position for both
 # normal and subnormal results, so a single rounding suffices.
-fragment RoundCompactMagnitude Cell precision normalize_subnormals result local unit scale exponent sig extra whole shift fixed rounded
+fragment RoundCompactMagnitude Cell precision normalize_subnormals result local ..
   unit := Cell(1 << precision)
   scale := Cell(precision + 1)
   exponent := mag >> precision
@@ -75,7 +75,7 @@ family FP8Conversions Widen Narrow
 
 instantiate FP8Conversions fp8_bits_to_f32_bits f32_bits_to_fp8_bits
 
-fragment DecodeCompactMagnitude drop sign_bit limit unordered local raw mag value bias
+fragment DecodeCompactMagnitude drop sign_bit limit unordered local ..
   raw = code & mask
   if raw & negative then raw = top + 2 * negative - raw
   mag = raw & (top - 1)

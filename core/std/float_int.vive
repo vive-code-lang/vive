@@ -26,7 +26,7 @@ fragment OutwardDirection negative away=away
 
 # Keep the sign of zero. Flush subnormals and canonicalize NaNs independently.
 # The mask loses one fraction bit per exponent step above one.
-fragment RoundIntegralBits precision fraction flush canonical bits:word direction:word value local sign normal inf nan one bias neg mag scale mask away threshold outward adjustment small even ties_up rounded
+fragment RoundIntegralBits precision fraction flush canonical bits:word direction:word value local .. sign normal inf nan one bias neg mag away
   expand BinaryFloatParts precision fraction word bits ..
   scale = min(mag, (bias + fraction) << fraction) >> fraction
   mask = (normal - 1) >> ((scale -% bias) & (precision - 1))
