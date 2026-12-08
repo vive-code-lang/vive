@@ -401,6 +401,14 @@ def map_frames():
     for name, width in (("exact_count", 53), ("rounded_count", 64)):
         after = struct.pack("<35d", *((w % 2**width + 1) % 2**64 for w in words))
         yield Frame(name, (src,), bytes(len(after)), (35,), True, after)
+    for width in (8, 16, 32):
+        half = 1 << (width - 1)
+        raw = [0, 1, half - 1, half, half + 1, 2 * half - 1] * 6
+        after = struct.pack("<36I", *([0, 1, half - 1, half, half - 1, 1] * 6))
+        yield Frame(f"magnitude{width}", (struct.pack("<36I", *raw),), bytes(len(after)), (36,), True, after)
+    after = struct.pack("<I", 255) * 32
+    yield Frame("wide_min", (struct.pack("<I", 257) * 32,), bytes(len(after)), (32,), True, after)
+
     # Toggle signs without quieting signaling NaNs or discarding payloads.
     raw = [0, 0x80000000, 1, 0xff800000, 0x7fa00001, 0xffc00004] * 6
     flags = bytes([1, 1, 0, 1, 1, 0] * 6)

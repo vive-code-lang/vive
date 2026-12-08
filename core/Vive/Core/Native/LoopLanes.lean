@@ -135,6 +135,10 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") e.layout.namePrefix, compare := C.compare,
     choose := fun c x y => s!"{c} ? {x} : {y}",
     narrow := fun width x => s!"(uint{width}_t)({x})",
+    magnitude? := fun bits x =>
+      let sign := s!"(int64_t)(({x}) >> {bits - 1})"
+      let signed := s!"(int{bits}_t)((int64_t)({x}) - ({sign} << {bits}))"
+      some s!"({signed} < 0 ? -(int64_t){signed} : (int64_t){signed})",
     read := fun layout view i => if layout == .u8 then s!"(uint64_t){source view}[{i}]"
       else readValue layout s!"({source view} + {i})",
     fromInt32 := fun p signed x =>

@@ -650,6 +650,14 @@ static for (name, mask) in [(exact_count, 0x1fffffffffffff), (rounded_count, 0xf
       fp.of_word value n
       dst.u64le[8 *% i] = value.bits
 
+static for (name, limit, mask) in [(magnitude8, 255, 255), (magnitude16, 65535, 65535), (magnitude32, 0xffffffff, 0xffffffff), (wide_min, 0xffffffff, 255)]
+  fn name(src:bytes, edit dst:mutbytes, count:word)
+    for i in 0..count
+      raw = src.u32le[4 *% i]
+      x = raw & limit
+      neg = (0 -% x) & mask
+      dst.u32le[4 *% i] = min(x neg)
+
 fn reflect_samples(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
     sample := dst.f32le[4 *% i]

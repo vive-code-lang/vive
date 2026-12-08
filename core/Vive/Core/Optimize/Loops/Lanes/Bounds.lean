@@ -38,6 +38,22 @@ private theorem Value.bound_literal (v : Value) (observed : v.eval? input values
 private theorem extent_bound (w : UInt64) : w.toNat ≤ StoredWord.wordMax :=
   Nat.le_of_lt_succ w.toNat_lt
 
+/-- Sign extension by subtracting the carrier size times the high bit
+    produces a representable signed value. Its magnitude is the unsigned
+    minimum of the original word and its masked wrapping negation. -/
+theorem carrier_magnitude (x : UInt64) (w : Nat)
+    (width : w = 8 ∨ w = 16 ∨ w = 32) (fit : x.toNat < 2^w) :
+    let signed := (x.toNat : Int) - (x.toNat >>> (w - 1)) * (2^w : Nat)
+    let half := (2^(w - 1) : Int)
+    signed ≥ -half ∧ signed < half ∧
+      min x.toNat (((0 - x) &&& UInt64.ofNat (2^w - 1)).toNat) = signed.natAbs := by
+  dsimp only
+  have mask : (UInt64.ofNat (2^w - 1)).toNat = 2^w - 1 := by
+    rcases width with h | h | h <;> subst w <;> decide
+  rw [UInt64.toNat_and, mask, Nat.and_two_pow_sub_one_eq_mod,
+      UInt64.toNat_sub, UInt64.toNat_zero, Nat.shiftRight_eq_div_pow]
+  rcases width with h | h | h <;> subst w <;> omega
+
 private theorem minimum_eval (test : Test) (yes no : Value) (fits : test.isMinimum yes no = true) :
     ((Term.select test yes no).eval? input values).map UInt64.toNat = (do
       let a ← yes.eval? input values

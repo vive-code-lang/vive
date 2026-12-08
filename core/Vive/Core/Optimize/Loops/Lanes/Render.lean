@@ -3,6 +3,20 @@ import Vive.Core.Optimize.Loops.Lanes.Body
 
 namespace Vive.Core.Loops.Lanes
 
+/-- The unsigned minimum of x and its wrapping negation in a
+    narrow carrier is the magnitude of its signed interpretation. -/
+private def Plan.carrierMagnitude? (plan : Plan p) (base wrapped : Value) : Option (Nat × Value) := do
+  let .term i := wrapped | none
+  let .binary .band (.term j) (.literal mask) ← plan.body.terms[i]? | none
+  let .binary .sub (.literal 0) x ← plan.body.terms[j]? | none
+  guard (base == x && plan.wordCap base ≤ mask.toNat)
+  let width ← match mask.toNat with
+    | 255 => some 8
+    | 65535 => some 16
+    | 4294967295 => some 32
+    | _ => none
+  return (width,base)
+
 /-- Only target spelling varies. Both backends consume the same operands,
 original-width arithmetic, acceptance tests, and lane numbering. -/
 structure Syntax where
@@ -12,6 +26,7 @@ structure Syntax where
   compare : Cmp → String → String → String
   choose : String → String → String → String
   narrow : Nat → String → String
+  magnitude? : Nat → String → Option String := fun _ _ => none
   read : ByteLayout → Nat → String → String
   fromInt32 : IEEE.Precision → Bool → String → String
   truncWord : IEEE.Precision → String → String
@@ -78,7 +93,12 @@ def Syntax.expression? (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds)
     some (s.choose (s.compare .le word neg) word neg)
   | .binary op x y => some (s.binary op (s.value plan x) (s.value plan y))
   | .select t a b =>
-    if let some taken := plan.decideTest? t then some (s.value plan (if taken then a else b))
+    let absolute := if t.isMinimum a b then do
+      let (width,x) ← plan.carrierMagnitude? a b <|> plan.carrierMagnitude? b a
+      s.magnitude? width (s.value plan x)
+    else none
+    if let some value := absolute then some value
+    else if let some taken := plan.decideTest? t then some (s.value plan (if taken then a else b))
     else some (s.choose (s.test plan bounds t) (s.value plan a) (s.value plan b))
 
 end Vive.Core.Loops.Lanes

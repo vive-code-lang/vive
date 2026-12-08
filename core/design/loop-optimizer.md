@@ -673,6 +673,17 @@ result. The [runtime](../runtime/ieee_lanes.h) uses a direct packed
 conversion where available and a scalar conversion for wide values
 elsewhere. [Boundary cases](../tests/integration/typed_lanes/check.py)
 
+For an unsigned 16-bit value, `min(x ((0 -% x) & 65535))` computes
+the magnitude of the signed interpretation. The native loop uses this
+identity for 8, 16 and 32 bits when the bound on `x` fits the mask.
+It subtracts the carrier size in 64 bits when the sign bit is set, so
+the conversion to the signed type is in range. Widening before negation
+preserves the magnitude 32768 at the 16-bit signed endpoint. For a
+wider input the minimum can differ, as with 257 and an 8-bit mask,
+where the result is 255. See `carrier_magnitude` in
+[`Bounds.lean`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean) and
+[`magnitude16`](../tests/integration/typed_lanes/maps.vive).
+
 When a branch either keeps a value or flips a fixed set of bits, each
 lane chooses an XOR mask. For example, restoring a sign after rounding
 an unsigned magnitude flips only the sign bit. Two masks that agree at
