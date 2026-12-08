@@ -69,6 +69,76 @@ private def requested {p : Checked} (ctx : Forwarding p) (cache : Requests p)
     simp [Id.run,acceptsReadOnly,Option.isNone_iff_eq_none.mp none_,yes]
   · exact ok
 
+private def mark (size : Nat) (changed : Std.HashSet Nat) (i : Nat) :=
+  if i < size then changed.insert i else changed
+
+private def collectWrites (size : Nat) (changed : Std.HashSet Nat) : Instr → Option (Std.HashSet Nat)
+  | .step op .. => (Range.writtenSlots true op).map (·.foldl (mark size) changed)
+  | _ => some changed
+
+/-- Share the ordinary preservation test across declared inputs. A known
+    footprint covers both edges. Forwarded or possibly modified parameters
+    still go through their original checks. -/
+private def localWrites (p : Checked) (q : CheckedProc) (size : Nat) : Option (Std.HashSet Nat) :=
+  if !q.decl.requiredReadOnly.tail.isEmpty && q.decl.nativeLeaf.isNone && !q.decl.isMethod &&
+      (specializations p q.decl.name).isEmpty then
+    q.code.foldlM (collectWrites size) {}
+  else none
+
+private theorem mark_eq (lt : i < size) (xs : List Nat) (start : Std.HashSet Nat) :
+    (xs.foldl (mark size) start).contains i = (start.contains i || xs.contains i) := by
+  induction xs generalizing start with
+  | nil => simp
+  | cons j xs ih =>
+    rw [List.foldl_cons,ih]
+    by_cases h : j = i
+    · simp [mark,h,lt]
+    · by_cases inside : j < size <;> simp [mark,Ne.symm h,beq_eq_false_iff_ne.mpr h,inside,Std.HashSet.contains_insert]
+
+private theorem collect_eq (lt : i < size) (xs : List Instr) (start : Std.HashSet Nat) :
+    (xs.foldlM (collectWrites size) start).any (!·.contains i) =
+      (!start.contains i && xs.all (keeps i)) := by
+  induction xs generalizing start with
+  | nil => simp
+  | cons ins xs ih =>
+    cases ins with
+    | step op yes no =>
+      cases h : Range.writtenSlots true op <;>
+        simp [List.foldlM_cons,collectWrites,keeps,untouched,Range.preservesSlot,h,ih,mark_eq lt,Bool.and_assoc]
+    | jump _ | ret _ | fault => simp [collectWrites,keeps,ih]
+
+private def requestedInput {p : Checked} (ctx : Forwarding p) (cache : Requests p)
+    (q : CheckedProc) (args : Array Slot) (share : Thunk Bool) (writes : Option (Std.HashSet Nat)) (i : Nat) :=
+  (writes.any (!·.contains i) && args[i]?.any fun a => a.live && a.ty.isScalar) ||
+    requested ctx cache share.get q i
+
+@[simp] private theorem requestedInput_eq (cache : Requests p) q share i :
+    requestedInput (.indexed p) cache q q.decl.args.toArray share
+      (localWrites p q q.decl.args.length) i = acceptsReadOnly p q i (.indexed p) := by
+  unfold requestedInput
+  rw [←List.size_toArray]
+  rw [requested_eq]
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.or_eq_true,Bool.and_eq_true]
+  refine ⟨?_,Or.inr⟩
+  rintro (⟨kept,arg⟩|yes)
+  · unfold localWrites at kept
+    split at kept <;> try contradiction
+    rename_i ordinary
+    simp only [Bool.and_eq_true,Bool.not_eq_true'] at ordinary
+    obtain ⟨⟨⟨_,leaf⟩,meth⟩,spec⟩ := ordinary
+    have inside : i < q.decl.args.toArray.size := by
+      cases hit : q.decl.args.toArray[i]? with
+      | none => rw [hit] at arg; contradiction
+      | some v => exact (Array.getElem?_eq_some_iff.mp hit).choose
+    have live : eligible q i := by
+      simpa [eligible,Option.isNone_iff_eq_none.mp leaf,meth] using arg
+    rw [←Array.foldlM_toList,collect_eq inside,Array.all_toList] at kept
+    have all := (Bool.and_eq_true_iff.mp kept).2
+    have yes : preserves p q i (.indexed p) := by simp [preserves,spec,readOnly,live,all]
+    simp [Id.run,acceptsReadOnly,Option.isNone_iff_eq_none.mp leaf,yes]
+  · exact yes
+
 /-- Ordinary logical scalar inputs retain their entry values on both exits.
     Explicit Core procedures carry no requests. Non-scalars keep their existing
     resource/view rules; abstract parameters are checked again in concrete views. -/
@@ -76,13 +146,14 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
   let ctx := Forwarding.indexed program
   for proc in program.procs do
     let args := proc.decl.args.toArray
-    let share := sharedCalls proc proc.decl.requiredReadOnly id
+    let writes := localWrites program proc args.size
+    let share := deferredIndex fun _ => sharedCalls proc proc.decl.requiredReadOnly id
     for i in proc.decl.requiredReadOnly do
       let some input := args[i]? |
         throw s!"{proc.decl.location}: invalid logical readonly input position {i}"
       unless input.live do
         throw s!"{proc.decl.location}: logical readonly input '{input.name}' must be live"
-      if input.ty.isScalar && !requested ctx cache share proc i then
+      if input.ty.isScalar && !requestedInput ctx cache proc args share writes i then
         throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update it or 'val {input.name}' to work on a copy."
 
 def requireReadOnly {p : Checked} (ctx : Forwarding p) (cache : Requests p)
