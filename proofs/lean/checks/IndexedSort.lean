@@ -28,7 +28,7 @@ fn order_nested(edit rows:mutview<Envelope>)
   let _ ← IO.ofExcept (certifyWords files "order_words")
   let indexed ← IO.FS.realPath "../../core/std/indexed_heap.vive"
   let algorithm ← IO.FS.readFile indexed
-  let altered := algorithm.replace "if order == 0\n      best = other" "if order == 2\n      best = other"
+  let altered := algorithm.replace "if order == 0" "if order == 2"
   let broken ← Vive.Source.load path [(path.toString,wordClient),(indexed.toString,altered)]
   let _ ← IO.ofExcept (Vive.Compiler.fromFiles broken)
   if (certifyWords broken "order_words").isOk then

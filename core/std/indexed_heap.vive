@@ -1,29 +1,49 @@
+# The body can stop or adjust the next position.
+fragment HeapPath hole next more successor
+  while more
+    next = successor
+    ..body
+    hole = next
+
+fragment ClimbHeap root hole parent
+  expand HeapPath hole parent (hole > root) ((hole -% (1 -% root)) >> 1)
+    ..body
+
+# Cell projects the value at index.
+fragment DescendHeap root n hole index cell child sibling prefer
+  static let step = 1 - root
+  expand HeapPath hole index (if root then hole <= n / 2 else hole < n / 2) (2 * hole + step)
+    child := cell
+    if index + step < n
+      index++
+      sibling := cell
+      index--
+      index += prefer
+      child = cell
+    ..body
+
 # Shared in-place range operations. The comparison forwards any ordering policy.
 # A swap preserves every element on both exits.
 fragment IndexedSift child compare swap
   let order
   at = start
   parents = stop >> 1
-  next:
-  guard at < parents else done
-  best = at <<% 1
-  best +%= 1
-  other = best +% 1
-  if other < stop
+  expand HeapPath at best (at < parents) (at <<% 1)
+    best +%= 1
+    other = best +% 1
+    if other < stop
+      chosen_pos = base +% best
+      other_pos = base +% other
+      compare .. chosen_pos other_pos order ?
+      if order == 0
+        best = other
+      drop order
+    parent_pos = base +% at
     chosen_pos = base +% best
-    other_pos = base +% other
-    compare .. chosen_pos other_pos order ?
-    if order == 0
-      best = other
+    compare .. parent_pos chosen_pos order ?
+    guard order == 0 else done
     drop order
-  parent_pos = base +% at
-  chosen_pos = base +% best
-  compare .. parent_pos chosen_pos order ?
-  guard order == 0 else done
-  drop order
-  swap child parent_pos chosen_pos ?
-  at = best
-  goto next
+    swap child parent_pos chosen_pos ?
   done:
 
 fragment IndexedHeap swap

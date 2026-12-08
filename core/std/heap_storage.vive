@@ -8,14 +8,9 @@ family HeapOperations
   arithmetic wrapping
 
   private heap_sift_up<T> edit cells pos
-    order = 0
-    while pos != 0
-      parent = pos - 1 >> 1
-      invoke vector_order_at cells parent pos order ?
-      guard order == 0 else done
+    expand ClimbHeap 0 pos parent
+      if vector_compare_at(edit cells, parent, pos)? != 0 break
       buffer.swap cells pos parent ?
-      pos = parent
-    done:
 
   private heap_sift<T> edit vec, base start stop
     expand IndexedSift vec vector_compare_at buffer.swap
@@ -98,9 +93,7 @@ fn pop<T> edit heap -> item
     buffer.swap cells 0 n else empty
     buffer.take cells item else restore
     order = pos = 0
-    parents = n >> 1
-    while pos < parents
-      child = pos + pos + 1
+    expand HeapPath pos child (pos < n / 2) (2 * pos + 1)
       right = child + 1
       guard right < n else sink
       both:
@@ -108,7 +101,6 @@ fn pop<T> edit heap -> item
       select.lt child order 1 right child
       sink:
       buffer.swap cells pos child else sink
-      pos = child
     rise:
     sift_up .. else rise
     return

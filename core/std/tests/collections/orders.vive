@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std/slot_links.vive
 import std/slot_pool.vive
+import std/indexed_heap.vive
 struct Cell queued:SlotLink held:SlotLinkOf<u8>
 places: word
 
@@ -74,7 +75,20 @@ private owned_pool()
   again := rows.refuse_take()?
   guard first == again, rows[0].entries[0] == 17, rows[again].entries[0] == 9
 
+private walk_heap()
+  let keys:word[7] = ..0
+  for i in 1..7
+    keys[i] = i
+  hole = 1
+  expand DescendHeap 1 6 hole i keys[i] child sibling (sibling > child)
+    keys[hole] = child
+  guard hole == 6, keys[1] == 3, keys[3] == 6
+  expand ClimbHeap 1 hole parent
+    if parent == 1 break
+  guard hole == 3
+
 fn main()
+  walk_heap()?
   check_pool()?
   owned_pool()?
   let rows:Cell[256] = ..0

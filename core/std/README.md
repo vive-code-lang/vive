@@ -285,6 +285,30 @@ column bit. This is a worked example of `asm fragment` and `static for`.
 
 Choose by the result you need. A binary heap transfers the highest-priority element on pop. Sorted search gives a position relative to the supplied span. Range operations move residents within their original allocation. Stable sorting preserves encounter order among equal keys. [Compare the algorithms and their failure paths](COVERAGE.md#search-and-reorder-a-range)
 
+### Walk an indexed heap
+
+Use [`indexed_heap`](indexed_heap.vive) when cells store keys or IDs
+in a layout you choose. This example replaces the minimum of a nonempty
+heap in `rows[1]` through `rows[n]`. The vacant position moves down
+until the replacement fits.
+
+```vive
+import std/indexed_heap.vive
+
+fn replace_min edit rows:mutview<word> n value:word
+  hole = 1
+  expand DescendHeap 1 n hole i rows[i] child sibling (sibling < child)
+    if value <= child break
+    rows[hole] = child
+  rows[hole] = value
+```
+
+Pass `0` for a heap starting at index zero. `n` always counts entries.
+`DescendHeap` reads each child's key with `rows[i]` and evaluates
+`sibling < child` only when both exist. The body sees the chosen
+index and key. To walk up, use `expand ClimbHeap 1 hole parent`.
+In either walk, `break` leaves `hole` at its current position.
+
 ### Compare borrowed collections
 
 Use [`slice_compare`](slice_compare.vive) to compare two sequences or
