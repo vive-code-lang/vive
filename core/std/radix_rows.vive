@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import owned_vector.vive
-import radix_sort.vive
+imports owned_vector
+pub imports radix_sort
 
 # Large inputs reach the first descent before any insertion writes.
 fragment RadixRows rows columns local change pos scratch

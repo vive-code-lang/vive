@@ -376,8 +376,9 @@ A nonzero mask **must include every varying bit of the first key**
 bits of each remaining key.
 
 For contiguous rows, `StableRadixRows` from `std.radix_rows` owns the temporary
-storage. Supply the editable row parameter from the current signature. Keys
-still run from least to most significant.
+storage. Select `radix_sort radix_rows` in a package's standard modules or
+import `std/radix_rows.vive` in a source file. Supply the editable row
+parameter from the current signature. Keys run from least to most significant.
 
 ```vive
 signature edit: readings:mutview<Reading>
