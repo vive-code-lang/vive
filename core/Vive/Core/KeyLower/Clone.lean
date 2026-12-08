@@ -120,11 +120,12 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
     let line := d.body[pc]!
     let labels := (blockName pc, body.size) :: labels
     let (instructions,extra) ← emit locals line ins rest
-    let mut locals := locals
+    let (locals,body) := match extra with
+      | none => (locals,body)
+      | some (fresh,source) =>
+        let copy := {line with content := ["set",fresh.name,source], keySnapshot := true, resolvedCall := none}
+        (locals ++ [fresh],body.push copy)
     let mut body := body
-    if let some (fresh,source) := extra then
-      locals := locals ++ [fresh]
-      body := body.push {line with content := ["set",fresh.name,source], keySnapshot := true, resolvedCall := none}
     for content in instructions do
       let resolvedCall := match content with
         | .invoke _ | .text ("call" :: _) => some []
