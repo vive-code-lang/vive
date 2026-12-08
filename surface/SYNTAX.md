@@ -277,6 +277,14 @@ a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
 itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
 
+Use `peak .= max(ready)` to write `peak = max(peak ready)`. The current
+value is the first input of the direct call, followed by the written inputs.
+For example, `meter.peak .= offer(sample(edit meter)?, limit)?` reads
+`meter.peak` before sampling. If `offer` refuses, the assignment propagates
+that refusal and keeps edits performed by `sample`. Each index in the
+destination is evaluated once before the
+call. The read and write use that same index.
+
 Use `place meter.counter(total step)` to name just those two fields. The same
 selection works on a row of a collection. With records containing `low`,
 `high` and `extra`, you can write

@@ -49,11 +49,12 @@ structure Fields where
   checked : Bool
 
 /-- Retain the receiver spelling and identify each dynamic index. -/
-private def receiver : Parse (Span × List Span) := do
+private def receiver (stop : Option Nat := none) : Parse (Span × List Span) := do
   let start := (← get).pos
   discard Surface.take
   let mut indices := []
   repeat
+    if stop == some (← get).pos then break
     if ← Surface.accept "." then discard parseName
     else if ← Surface.accept "[" then
       let first ← Surface.peek
@@ -65,7 +66,7 @@ private def receiver : Parse (Span × List Span) := do
 
 def read : Parse Fields := do
   Surface.expect "set"
-  let (target,indices) ← receiver
+  let (target,indices) ← receiver none
   Surface.expect "("
   let mut fields := []
   let mut seen : Std.HashSet String := {}
@@ -118,9 +119,36 @@ private def atHead (ts : Array Token) : Nat → Bool
     | ":" => i > 0 && atHead ts (i-1)
     | _ => false
 
+private def statementStart (ts : Array Token) : Nat → Nat
+  | 0 => 0
+  | i+1 => if atHead ts i then i else statementStart ts i
+
+/-- Supply the selected place as the first argument of a direct call. -/
+private def callAssignment (marker : Nat) : Parse (Span × List Span × Nat) := do
+  let (target,indices) ← receiver (some marker)
+  Surface.expect "."
+  Surface.expect "="
+  discard <| Surface.Parser.applicationName (← parseName)
+  Surface.expect "("
+  let args := (← get).pos
+  unless (← Surface.peek).text == ")" do discard <| operand [")"]
+  Surface.expect ")"
+  discard <| Surface.accept "?"
+  Surface.expect ";"
+  return (target,indices,args)
+
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
-    if Calls.recordUpdate ts i ts.size && atHead ts i then
+    if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
+      let start := statementStart ts i
+      match callAssignment i {path,tokens:=ts,pos:=start,logicalFrame:=true} with
+      | .error e _ => .error e
+      | .ok (target,indices,args) c =>
+        let (dest,initial) := capture ts target #[] (out ++ ts.extract copied start) indices
+        let acc := initial ++ dest ++ ts.extract (i+1) args ++ dest
+        let acc := if ts[args]!.text == ")" then acc else acc.push (ts[i]!.toSite.token ",")
+        scan path ts (max (i+1) c.pos) c.pos (acc ++ ts.extract args c.pos)
+    else if Calls.recordUpdate ts i ts.size && atHead ts i then
       match read {path,tokens:=ts,pos:=i,logicalFrame:=true} with
       | .error e _ => .error e
       | .ok fields c => do

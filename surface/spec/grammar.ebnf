@@ -358,7 +358,8 @@ destination-names = CORE-NAME, { CORE-NAME } ;
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( [ "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
-logical-update = frame-place, numeric-op, "=", logical-value ;
+logical-update = frame-place, numeric-op, "=", logical-value
+               | frame-place, ".=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value ;

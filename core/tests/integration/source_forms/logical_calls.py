@@ -317,6 +317,55 @@ fn caller val clock, data:bytes -> order byte successor
     assert observe(fn, 254, values, 2) == (255, 0, 0)
 
 
+def check_call_assignment(work):
+    fn = export(work, """places: word
+struct Meter peak:word seen:word
+private fn sample(edit m:Meter) -> :word
+  m.peak += 1
+  m.seen += 1
+  return m.seen
+
+private fn offer peak step limit -> :word
+  guard step <= limit
+  return peak + step
+
+private fn apply(edit m:Meter, limit:word)
+  m.peak .= offer(sample(edit m)?, limit)?
+
+fn caller limit -> peak seen accepted
+  m := Meter(7 2)
+  accepted = 0
+  if try apply(edit m, limit) then accepted = 1
+  peak seen = m.peak m.seen
+  peak .= max(limit)
+  seen .= min(limit)
+""", [WORD])
+    assert observe(fn, 2) == (8, 2, 0)
+    assert observe(fn, 3) == (10, 3, 1)
+    assert observe(fn, 12) == (12, 3, 1)
+
+
+def check_indexed_call_assignment(work):
+    fn = export(work, """places: word
+private fn next edit i -> :word
+  before = i
+  i += 1
+  return before
+
+private fn pair x y => x + y
+
+fn caller initial -> sum other cursor
+  let buckets:word[2] = ..0
+  buckets[0] = 7
+  buckets[1] = 9
+  i = initial
+  buckets[next(edit i)?] .= pair(next(edit i)?)?
+  sum other cursor = buckets[0] buckets[1] i
+""", [WORD])
+    assert observe(fn, 0) == (8, 9, 2)
+    assert observe(fn, 1) == (7, 11, 3)
+
+
 def check_alias_order(work):
     fn = export(work, """type Count = word
 type Ready = bool
@@ -3845,6 +3894,7 @@ fn caller() -> compound scalar nested:word
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
+        check_call_assignment, check_indexed_call_assignment,
         check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,

@@ -3,5 +3,5 @@
 family ViewFold name Item State combine
   private fn name values:view<Item>, val seed:State -> :State
     for value in values
-      seed = combine(seed value)?
+      seed .= combine(value)?
     return seed
