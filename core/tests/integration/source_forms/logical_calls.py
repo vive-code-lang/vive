@@ -343,6 +343,7 @@ fn caller limit -> peak seen accepted
     assert observe(fn, 2) == (8, 2, 0)
     assert observe(fn, 3) == (10, 3, 1)
     assert observe(fn, 12) == (12, 3, 1)
+    check_framed(work)
 
 
 def check_indexed_call_assignment(work):
@@ -364,6 +365,7 @@ fn caller initial -> sum other cursor
 """, [WORD])
     assert observe(fn, 0) == (8, 9, 2)
     assert observe(fn, 1) == (7, 11, 3)
+    check_framed(work)
 
 
 def check_alias_order(work):
