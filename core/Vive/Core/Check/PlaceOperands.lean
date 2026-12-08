@@ -94,7 +94,7 @@ private def readsSequence (site : Line) (token : String) (formal : Option Slot) 
   match formal with
   | some f => f.live && match ty with
     | .named .. => f.ty.isTypedView
-    | .array .. | .buf _ => f.ty.byteCarrier matches .bytes | .view false _ | .slice _
+    | .array .. | .buf _ => (f.ty.byteCarrier matches .bytes | .view false _ | .slice _)
     | _ => false
   | none => match site.words with
     | "slots.has" :: source :: _ => source == token && (ty matches .slots _)
