@@ -46,9 +46,64 @@ private theorem pair_wire : SameJson caller := by
   change Json.arr #[toJson (procedure a), toJson b] = Json.arr #[toJson a,toJson b]
   rw [write_procedure]
 
-def Inputs.project (s : Inputs) : Inputs := ⟨procedure s.decl,s.code,s.calls.map caller⟩
+private theorem plain_row (l : Line) : readRow (InputKey.line l) = .ok (text l) := by
+  unfold InputKey.line
+  split
+  · rename_i row
+    change (do return {location := "", content := .text (← fromJson? (toJson row.words)) : Line}) = _
+    rw [Roundtrip.restored]; rfl
+  · exact read_text l
 
-private theorem projected (p : Proc) : fromJson? (toJson p) = .ok (procedure p) := read_procedure p
+private theorem plain_slot (s : Slot) : readSlot (InputKey.slot s) = .ok s := by
+  unfold InputKey.slot
+  split
+  · rename_i n ty live
+    change (do return {name := ← fromJson? (toJson n), ty := ← fromJson? (toJson ty),
+                        live := ← fromJson? (toJson live) : Slot}) = _
+    rw [Roundtrip.restored, Roundtrip.restored, Roundtrip.restored]; rfl
+  · exact Roundtrip.restored s
+
+private theorem plain_wire (l : Line) : InputKey.line (text l) = InputKey.line l := by
+  unfold InputKey.line
+  symm
+  split
+  · rfl
+  · split
+    · cases l; simp_all [text, Line.words]
+    · rfl
+
+private def KeyProc.project : KeyProc → KeyProc := procedure
+
+private theorem keyproc_read : Reconstruct KeyProc.project := by
+  intro d
+  change Proc at d
+  change (do
+    let h : Proc ← fromJson? (toJson {d with body := #[], args := [], locals := [] : Proc})
+    let rows ← (d.body.map InputKey.line).mapM readRow
+    let args ← (d.args.toArray.map InputKey.slot).mapM readSlot
+    let locals ← (d.locals.toArray.map InputKey.slot).mapM readSlot
+    return procedure {h with body := rows, args := args.toList, locals := locals.toList}) = .ok (procedure d)
+  letI : ToJson Line := ⟨InputKey.line⟩
+  letI : FromJson Line := ⟨readRow⟩
+  have rows := Reconstruct.array (show Reconstruct text from plain_row) d.body
+  change (d.body.map InputKey.line).mapM readRow = .ok (d.body.map text) at rows
+  have slots := ViveProofs.Json.array _ _ plain_slot
+  rw [read_procedure, rows, slots, slots]
+  exact congrArg Except.ok (procedure_stable d)
+
+private theorem keyproc_fixed : Fixed KeyProc.project := by
+  intro j x h
+  unpack_read h
+  exact procedure_stable _
+
+private theorem keyproc_wire : SameJson KeyProc.project := by
+  intro d
+  change InputKey.procedure (procedure d) = InputKey.procedure d
+  simp [InputKey.procedure,procedure,Array.map_map,Function.comp_def,plain_wire]
+
+def Inputs.project (s : Inputs) : Inputs := ⟨KeyProc.project s.decl,s.code,s.calls.map caller⟩
+
+private theorem projected (p : KeyProc) : fromJson? (toJson p) = .ok (KeyProc.project p) := keyproc_read p
 private theorem pairs (ps : List (Proc × Bool)) : fromJson? (toJson ps) = .ok (ps.map caller) := pair.list ps
 attribute [local simp] projected pairs
 
@@ -59,13 +114,13 @@ theorem inputs_fixed : Fixed Inputs.project := by
   intro j x ok;unpack_read ok
   unfold Inputs.project
   congr 1
-  · apply Fixed.field procedure_fixed;assumption
+  · apply Fixed.field keyproc_fixed;assumption
   · apply Fixed.field pair_fixed.list;assumption
 
 theorem inputs_wire : SameJson Inputs.project := by
   intro x;unpack_writers
   simp only [Inputs.project,pair_wire.list]
-  rw [write_procedure]
+  rw [keyproc_wire]
 
 def schema : Text.Schema Inputs := ⟨Inputs.project,inputs_read,inputs_fixed,inputs_wire⟩
 
@@ -88,8 +143,8 @@ private theorem key_eq (s : Admission.Inputs) (key : Keep k) :
 theorem key_body (s : Admission.Inputs) :
     field? (InputKey.logical s) "body" =
       let n := InputKey.normalized s
-      some (if Vive.Compiler.Package.Promises.same (toJson n.decl) (toJson n.body)
-        then .null else toJson n.body) := by
+      some (if Vive.Compiler.Package.Promises.same (InputKey.procedure n.decl) (InputKey.procedure n.body)
+        then .null else InputKey.procedure n.body) := by
   unfold InputKey.logical
   rw [get]
   rfl

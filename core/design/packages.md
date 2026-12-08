@@ -3378,6 +3378,12 @@ can translate groups of files concurrently and collects them in declaration
 order. It reports the same first error as a sequential reader. Large frames
 can also be checked in parallel.
 
+In the saved inputs, a source line with no attributes needs only its words.
+A slot with no other attributes needs only its name, type and live bit.
+The [key reader](../../proofs/lean/ViveProofs/Packages/Codec/Recovery/Key.lean)
+recovers the same normalized procedure, including any call details or loan
+origins. This encoding stays inside the cache.
+
 The cache stores each referenced record declaration once per package.
 Each saved frame lists the names it depends on. During an edit, Vive
 compares each declaration with its saved definition once. A missing or

@@ -222,16 +222,30 @@ def InputKey.normalized (k : Admission.Inputs) : Admission.Inputs :=
     calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
     records := []}
 
+/-- Normalized lines without attributes need only their words. The array and
+    attributed object forms are distinct. -/
+def InputKey.line : Core.Line → Json
+  | {location := "", content} => toJson content.words
+  | row => toJson row
+
+def InputKey.slot : Core.Slot → Json
+  | {name, ty, live} => Json.arr #[toJson name, toJson ty, toJson live]
+  | s => toJson s
+
+def InputKey.procedure (d : Proc) : Json :=
+  .arr #[toJson {d with body := #[], args := [], locals := []},
+    .arr (d.body.map line), .arr (d.args.toArray.map slot), .arr (d.locals.toArray.map slot)]
+
 /-- The slot scope is often the declaration itself. Defer its encoding
     until it needs a separate comparison. -/
 def InputKey.logical (k : Admission.Inputs) : Json :=
   let n := InputKey.normalized k
-  let decl := toJson n.decl
-  let body := Thunk.mk fun _ => toJson n.body
+  let decl := InputKey.procedure n.decl
+  let body := Thunk.mk fun _ => InputKey.procedure n.body
   let same := withPtrEq k.decl k.body (fun _ => Promises.same decl body.get) (by
     intro h
-    change Promises.same (toJson (InputKey.withoutLocations k.decl))
-      (toJson (InputKey.withoutLocations k.body)) = true
+    change Promises.same (InputKey.procedure (InputKey.withoutLocations k.decl))
+      (InputKey.procedure (InputKey.withoutLocations k.body)) = true
     rw [h, Promises.same_self])
   Json.mkObj [("decl",decl), ("body",if same then .null else body.get),
     ("code",toJson n.code), ("calls",toJson n.calls),

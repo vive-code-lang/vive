@@ -9,9 +9,34 @@ open Vive.Compiler.Package (Body SavedFrame)
 open Vive.Compiler.Package.MemoFile (decode)
 open scoped Vive.Compiler.Package.WordCodec
 
+open Vive.Compiler.Package (InputKey)
+
+def readRow (j : Json) : Result Line :=
+  if j.getArr?.isOk then do return {location := "", content := .text (← fromJson? j)}
+  else fromJson? j
+
+def readSlot (j : Json) : Result Slot :=
+  if j.getArr?.isOk then do
+    return {name := ← j.getArrVal? 0 >>= fromJson?, ty := ← j.getArrVal? 1 >>= fromJson?,
+            live := ← j.getArrVal? 2 >>= fromJson?}
+  else fromJson? j
+
+/-- Only admission keys store an unlocated row as its words and a plain
+    slot as a triple. Reconstruct the ordinary declaration for recovery. -/
+def KeyProc := Proc
+
+instance : ToJson KeyProc := ⟨InputKey.procedure⟩
+instance : FromJson KeyProc where
+  fromJson? j := do
+    let h : Proc ← j.getArrVal? 0 >>= fromJson?
+    let rows ← j.getArrVal? 1 >>= Json.getArr? >>= Array.mapM readRow
+    let args ← j.getArrVal? 2 >>= Json.getArr? >>= Array.mapM readSlot
+    let locals ← j.getArrVal? 3 >>= Json.getArr? >>= Array.mapM readSlot
+    return procedure {h with body := rows, args := args.toList, locals := locals.toList}
+
 /-- Fields of the admission key needed to reconstruct physical code. -/
 structure Inputs where
-  decl : Proc
+  decl : KeyProc
   code : Array Instr
   calls : List (Proc × Bool)
   deriving ToJson,FromJson
