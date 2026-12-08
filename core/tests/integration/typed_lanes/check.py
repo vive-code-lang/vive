@@ -232,6 +232,19 @@ def map_frames():
     nan = struct.pack("<I", 0x7fc00000)
     yield Frame("seeded_sums", (zero[:-4] + nan, zero, y, zero), tile, (112,), True, nan + answer[4:])
 
+    # A backward series crosses a partial final pack. The first column
+    # normalizes opposite NaNs, the others add 2**24 + 1 - 2**24 in order.
+    for cols in (3, 33):
+        seed = snan + struct.pack("<f", 2**24) * (cols - 1)
+        middle = nan + struct.pack("<f", 1) * (cols - 1)
+        last = struct.pack("<f", -(2**24)) * cols
+        src = b"_".join([last, middle, seed])
+        pitch = len(seed) + 1
+        args = (2 * pitch, 2**64 - pitch, 3)
+        dst = bytes([173]) * len(seed)
+        yield Frame("normalized_columns", (src,), dst, args, True, nan + bytes(len(seed) - 4))
+        yield Frame("normalized_columns", (src[:-1],), dst, args, False, dst)
+
     # The first subtraction rounds back to -2**24. The negative
     # last input of the second row must stop before the missing third.
     for width in (15, 16, 17):

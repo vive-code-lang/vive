@@ -192,6 +192,10 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let during := (e.effects.summary e.proc.decl.name).during
   let share := floating && !(during.external || during.allocation || during.release)
   let mut declarations := if share then #[Statement.text "  const uint64_t worker_env = vv_ieee_group();"] else #[]
+  let mut copies : Std.HashMap Nat (Loops.Lanes.Plan e.proc) := {}
+  for o in choice.chosen do
+    if let .lanes seed := o.implementation then
+      if let some parent := seed.nextRows? then copies := copies.insert parent seed
   let mut rowGates : Std.HashMap Nat Statement := {}
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
@@ -201,6 +205,13 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       let parent := (info.atHeader? plan.header).bind fun r => r.parent.bind info.atHeader?
       if let some r := parent then
         unless choice.covered r.header do
+          if let some seed := copies[r.header]? then
+            if let some m := seed.seededTile? plan r.header then
+              let finish := m.nextMap?.bind fun h => match choice.implementationAt? h with
+                | some (.lanes next) => m.finish? next
+                | _ => none
+              if let some exit := finish then
+                rowGates := rowGates.insert seed.header (RepeatedLanes.seededTile e seed plan m exit)
           if let some m := plan.pitched? r.header then
             let body ← RepeatedLanes.pitched e plan m plans mode (choice.minimumTrips o.entry)
             rowGates := rowGates.insert m.header body
@@ -302,7 +313,7 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
         pure (gate ++ (← LoopOrdered.render e plans mode plan (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.lanes plan) => do
         let repeated ← RepeatedLanes.render e plan plans mode (choice.minimumTrips i)
-        pure (gate ++ repeated ++ Statement.text (LoopLanes.render e plan (choice.minimumTrips i) share) ++ "\n" ++ original)
+        pure (gate ++ rowGates.getD i (.text "") ++ repeated ++ Statement.text (LoopLanes.render e plan (choice.minimumTrips i) share) ++ "\n" ++ original)
       | some (.exchange loop) =>
         pure (gate ++ e.exchangeRun loop ++ "\n" ++ original)
       | some (.splitLanes split) =>

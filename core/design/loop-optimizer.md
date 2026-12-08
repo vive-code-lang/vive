@@ -1098,6 +1098,23 @@ rounding mode and require masked exceptions. If a view is short, the
 original ordered loop includes exactly the operations before the refused
 read, with their floating-point effects.
 
+A column fold starts with a checked series of byte windows. The first
+pass copies its first row to the destination. Each subsequent row applies
+one basic floating-point operator to the corresponding cells. If a final
+integer selection overwrites every possible quiet NaN, the compiler keeps
+the cells in registers through the entire series and applies the selection
+before storing each result. The source expresses the column count in whole
+cells of the checked view. The schedule checks capacity, separation and
+floating-point controls before reading the seed. Input order within each
+column stays the same for either sign of pitch. The last two register
+groups can overlap within a row because they compute the same result and
+flags on the duplicate cells.
+[Shape and window](../Vive/Core/Optimize/Loops/Lanes/Pitched.lean),
+[lane order](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[masked NaN proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean),
+[register groups](../Vive/Core/Native/RepeatedLanes.lean),
+[reversed and short rows](../tests/integration/typed_lanes/check.py)
+
 ## What additional loop structure buys
 
 The compiler estimates how many separate byte ranges a group touches.

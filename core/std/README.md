@@ -415,6 +415,39 @@ If zero samples are possible, handle that case first or use
 `FoldRows` with an explicit initial value. The sample expression
 can decode a packed cell. [Native examples](../tests/integration/typed_lanes/maps.vive)
 
+### Fold columns of a byte matrix
+
+Use `ColumnSums` from `view_fold` for one ordered floating-point
+sum per column. Pass the cell width in bits (`32` or `64`), both
+views, the column and row counts, the first byte offset and the
+distance in bytes between rows. Negative distances use a two's
+complement word.
+
+```vive
+fn sum_columns(src:bytes, edit dst:mutbytes, start pitch rows:word)
+  let row:bytes
+  length = dst.LE32.len * 4
+  bytes.window row src start length pitch rows 0 ?
+  columns = row.LE32.len
+  expand ColumnSums 32 dst src columns rows start pitch
+```
+
+The window checks all rows before the first write. Each column
+starts with its first sample's bits. Later rows add in input order.
+The caller decides whether to canonicalize NaNs. Like `RowSums`,
+the fragment reads the seed even when the row count is zero.
+
+For another operation, replace the last line with a `FoldColumns`
+body. It copies the seed row, then binds each later row's byte
+offset and each column's index. For example, take a column maximum
+over unsigned words.
+
+```vive
+  expand FoldColumns 32 dst src columns rows start pitch base i
+    value = src.u32le[base + 4 * i]
+    if value > dst.LE32[i] then dst.LE32[i] = value
+```
+
 ### Find the first index that fails a test
 
 Select `partition_point` when you can test an index without building

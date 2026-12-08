@@ -126,4 +126,82 @@ def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
   let body := Statement.text (String.intercalate "\n" lines.toList)
   return body ++ (← steps e cleanups mode plan.header path) ++ "\n  }\n}\n"
 
+-- Column packs run independent feedback chains. For a short last tile
+-- the head and tail overlap. A duplicate cell has the same seed, updates
+-- and status flags. Two 8-byte halves share a 16-byte arithmetic pack.
+private def tileParts (fmt : IEEE.Precision) (op : IEEE.Binary) (choice : MaskedChoice)
+    (lanes : Nat) : Array String := Id.run do
+  let bits := fmt.width
+  let bytes := bits/8
+  let real := if bytes == 4 then "float" else "double"
+  let pair := lanes > 1
+  let size := lanes * bytes
+  let join := pair && size < 16
+  let reg := if join then 16 else min size 16
+  let wide := size > 16
+  let capacity := if wide then "(__alignof__(group) == sizeof(group) ? sizeof(group) : 16)" else toString reg
+  let count := (if pair then 2*size else size) / reg
+  let vector := if pair then s!" __attribute__((vector_size({capacity})))" else ""
+  let constant := fun (n : UInt64) => s!"UINT{bits}_C({n})"
+  let test := s!"(v & {constant choice.mask}) > {constant choice.limit}"
+  let value := constant choice.replacement
+  let select := if pair then s!"word m = (word)({test}); v = (v & ~m) | ({value} & m);"
+    else s!"if ({test}) v = {value};"
+  let group := if wide then #[s!"typedef {real} group __attribute__((vector_size({size})));"] else #[]
+  let mut start := group ++ #[s!"typedef {real} lane{vector};", s!"typedef uint{bits}_t word{vector};", "uint64_t pos = first;"]
+  if pair then start := start.push s!"size_t tail = (columns - {lanes}) * {bytes};"
+  let mut fold := #["for (uint64_t row = 1; row < rows; ++row) {", "pos += pitch;"]
+  let mut finish := #["}"]
+  for i in [:count] do
+    let offset := (if i*reg < size then "" else " + tail") ++ s!" + {(i*reg)%size}"
+    -- A native group can span several naturally aligned subtiles. When
+    -- the full-width lane fits, only the first slot in each group remains.
+    let present := if wide && (i * reg) % size != 0 then "if (sizeof(lane) == 16) " else ""
+    let read := fun (dst : String) => if join then
+      #[s!"lane {dst};", "{ uint64_t lo, hi; (memcpy)(&lo, src+pos, 8); (memcpy)(&hi, src+pos+tail, 8);",
+        "uint64_t both[2] = {lo,hi}; (memcpy)(&" ++ dst ++ ", both, 16); }"]
+      else #[s!"lane {dst}; {present}(memcpy)(&{dst}, src + pos{offset}, sizeof(lane));"]
+    let write := if join then #["(memcpy)(dst, &v, 8); (memcpy)(dst + tail, (uint8_t *)&v + 8, 8);"]
+      else #[s!"(memcpy)(dst{offset}, &v, sizeof v);"]
+    start := start ++ read s!"acc{i}"
+    fold := fold ++ read s!"term{i}" ++ #[s!"{present}acc{i} = acc{i} {op.symbol} term{i};"]
+    finish := finish ++ #[present ++ "{",s!"word v; (memcpy)(&v, &acc{i}, sizeof v);",select] ++ write ++ #["}"]
+  return start ++ fold ++ finish
+
+/-- Fuse the seed, pitched updates and final masked selection. Each
+    destination lane sees the same ordered arithmetic, and the payload
+    choice becomes private until the final normalization. -/
+def seededTile (e : Emitter) (seed update : Plan e.proc) (m : SeededTile seed update)
+    (finish : TileFinish) : Statement := Id.run do
+  let src := e.place m.src.view
+  let dst := e.place m.dst.view
+  let bytes := m.precision.width / 8
+  let high := 64 / bytes
+  let mut test := #[
+    s!"{e.place seed.counter} == 0", "rows", "columns",
+    s!"columns <= {dst}.len / {bytes}", s!"vv_byte_windows_fit({src}.len, first, columns * {bytes}, pitch, rows)"]
+  unless e.admittedFP do test := test.push "vv_ieee_admitted()"
+  unless (update.disjoint? e.admittedByteLoans m.src.view m.dst.view).isSome do
+    test := test.push s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"
+  let mut lines := #[
+    "\n#if " ++ Target.speed ++ " && defined(VV_IEEE_FLOAT_REGISTER) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__",
+    "{", s!"uint64_t columns = {e.arg seed.limit}, first = {e.arg m.first};",
+    s!"const uint64_t rows = {e.arg m.rows}, pitch = {e.arg m.pitch};",
+    "if (" ++ String.intercalate " && " test.toList ++ ") {", "const uint64_t env = vv_ieee_group();",
+    s!"const uint8_t *src = VV_IEEE_CAPTURE(env, {src}.data);",
+    s!"uint8_t *dst = VV_IEEE_CAPTURE(env, {dst}.data);",
+    "const uint64_t total = columns;", "do {", "const uint64_t left = columns;",
+    s!"if (columns > {high*2}) columns = {high*2};"]
+  for j in (List.range (high.log2 + 1)).reverse do
+    let n := 2 ^ j
+    let start := if n == high then "" else "else "
+    let compare := if n == 2 then ">=" else ">"
+    let branch := if n == 1 then "" else s!"if (columns {compare} {n}) "
+    lines := lines ++ #[start ++ branch ++ "{"] ++ tileParts m.precision m.op finish.select n ++ #["}"]
+  lines := lines ++ #["VV_IEEE_OBSERVE_BYTES(dst);","if (left == columns) break;",
+    s!"first += columns * {bytes}; dst += columns * {bytes};","columns = left - columns;", "} while (1);",
+    s!"{e.place seed.counter} = total;",s!"{e.place m.row} = rows;"]
+  lines := lines.push s!"{e.place finish.counter} = total;"
+  return Statement.text (String.intercalate "\n" lines.toList ++ "\n") ++ Statement.jump (C.label finish.exit) ++ "\n}\n}\n#endif\n"
+
 end Vive.Core.Native.RepeatedLanes

@@ -488,14 +488,14 @@ def Plan.hasFloat (plan : Plan p) : Bool :=
 
 /-- One unconditional test of a word's bits. Payload selection and
     floating status ask different questions about the same test. -/
-private structure MaskedChoice where
+structure MaskedChoice where
   term : Nat
   mask : UInt64
   limit : UInt64
   replacement : UInt64
   other : Value
 
-private def Body.maskedChoice? (body : Body) (t : Term) : Option MaskedChoice := do
+def Body.maskedChoice? (body : Body) (t : Term) : Option MaskedChoice := do
   let .select ⟨.lt, .literal limit, .term m, true⟩ (.literal replacement) other := t | none
   let .binary .band (.term term) (.literal mask) ← body.terms[m]? | none
   return { term, mask, limit, replacement, other }

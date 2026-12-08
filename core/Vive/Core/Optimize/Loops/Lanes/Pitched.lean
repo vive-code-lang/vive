@@ -121,4 +121,146 @@ def Plan.pitched? (plan : Plan p) (parent : Nat) : Option (PitchedMap plan) := d
     return ⟨outer,pair,pitch,out,fun s h => (origin s).get (found s h)⟩
   none
 
+-- Two adjacent counted loops may share an entry path consisting of
+-- direct edges and a single initialization of the next induction slot.
+private def nextLoop? (p : CheckedProc) (pc : Nat) (initial : UInt64) : Option Nat := do
+  let mut pc := pc
+  let mut counter : Option Nat := none
+  for _ in [:p.code.size] do
+    match ← p.code[pc]? with
+    | .jump next => pc := next
+    | .step (.set d (.lit n)) next _ =>
+      guard (n == initial && counter.isNone)
+      counter := some d
+      pc := next
+    | .step (.cmp .lt (.reg d) _) .. =>
+      guard (counter == some d)
+      return pc
+    | _ => return ← none
+  none
+
+private def Plan.exitTest? (plan : Plan p) : Option Nat := do
+  let .step (.cmp .lt (.reg column) width) _ done ← p.code[plan.header]? | none
+  guard (column == plan.counter && width == plan.limit)
+  return done
+
+/-- The first loop copies a complete row into its destination. -/
+def Plan.nextRows? (plan : Plan p) : Option Nat := do
+  guard plan.transfer.isSome
+  nextLoop? p (← plan.exitTest?) 1
+
+private def Plan.simpleRow (plan : Plan p) :=
+  plan.fittedMap && plan.reductions.isEmpty && plan.writebacks.isEmpty &&
+    plan.cursors == #[plan.counter] && plan.streams.choices.isEmpty && plan.body.windows.isEmpty &&
+    plan.body.terms.all fun t => t matches .binary .. | .select .. | .read .. | .scalar (.binary ..)
+
+private def Span.sameRow (a b : Span) :=
+  a.contiguous && b.contiguous && a.view == b.view && a.layout == b.layout && a.offset == 0 && b.offset == 0
+
+private def Span.rowOrigin? (s : Span) : Option Arg :=
+  match s.base with
+  | none => some (.lit 0)
+  | some c => if c.scale == 1 && c.divisor == 1 then some (.reg c.axis) else none
+
+/-- The seed's column bound counts complete cells in a checked window of
+    the same input series. Failures in a clipped row can publish raw cells
+    before the normalizing pass, so keep that source on its existing plan. -/
+private def Plan.seriesWidth (seed : Plan p) (src : Span) (first pitch rows : Arg) : Bool := Id.run do
+  let .reg index := seed.limit | return false
+  let some (.result div slot true) := p.graph.valueAt? seed.header index | return false
+  let some (.step (.divmod q _ (.reg len) (.lit k)) ..) := p.code[div]? | return false
+  unless q == slot && k.toNat == src.layout.bytes do return false
+  let some (.result read _ true) := p.graph.valueAt? div len | return false
+  let some (.step (.len _ view) ..) := p.code[read]? | return false
+  let some (.result site _ true) := p.graph.valueAt? read view | return false
+  let some (.step (.openWindow window) ..) := p.code[site]? | return false
+  let some series := window.series? | return false
+  let valueAt : Nat → Arg → Option SSA.Value := fun pc => fun
+    | .reg i => p.graph.valueAt? pc i
+    | .lit k => some (.literal k)
+  let same := fun x y => let v := valueAt site x; v.isSome && v == valueAt seed.header y
+  return same (.reg window.source) (.reg src.view) && same window.start first &&
+    same series.pitch pitch && same series.rows rows
+
+private structure RowOperands where
+  dst : Span
+  src : Span
+  precision : IEEE.Precision
+  op : IEEE.Binary
+
+private def Plan.rowOperands? (plan : Plan p) : Option RowOperands := do
+  let (dst,.term k) ← plan.body.singleStore? | none
+  let .scalar (.binary q op (.term x) (.term y)) ← plan.body.terms[k]? | none
+  let .read prev ← plan.body.terms[x]? | none
+  let .read src ← plan.body.terms[y]? | none
+  guard (prev == dst && plan.body.reads.all fun a => a == dst || a == src)
+  for h : i in [:plan.body.terms.size] do
+    guard (i == k || !plan.body.terms[i].changesFPStatus)
+  return ⟨dst,src,q,op⟩
+
+/-- Each destination cell takes its seed from the first row, then visiting
+    the source rows in order combines the old destination with the sample. -/
+structure SeededTile (seed update : Plan p) extends RowLoop where
+  dst : Span
+  src : Span
+  first : Arg
+  pitch : Arg
+  precision : IEEE.Precision
+  op : IEEE.Binary
+  matched : update.rowOperands? = some ⟨dst,src,precision,op⟩
+
+/-- A copy and all updates visit complete contiguous cells in the same
+    output. Require every live write to be represented by the row contents
+    and the two counters. Bounds and separation are checked before the seed. -/
+def Plan.seededTile? (seed update : Plan p) (parent : Nat) : Option (SeededTile seed update) := do
+  guard (seed.nextRows? == some parent && seed.limit == update.limit &&
+    seed.simpleRow && update.simpleRow && !seed.body.ambient && !update.body.ambient)
+  let (outer,lap) ← update.rowLoop? parent
+  guard (outer.tests.isEmpty)
+  let ⟨origin,initial⟩ ← seed.transfer
+  match matched : update.rowOperands? with
+  | some ⟨dst,src,q,op⟩ =>
+    let layout := if q == .binary32 then ByteLayout.u32le else .u64le
+    guard (dst.layout == layout && dst.sameRow initial && src.sameRow origin &&
+      dst.base.isNone && initial.base.isNone && origin.cursor == seed.counter && initial.cursor == seed.counter &&
+      src.cursor == update.counter && dst.cursor == update.counter)
+    let (pitch,first) ← lap.coordinates? outer.row src
+    guard (origin.rowOrigin? == some first && seed.seriesWidth src first pitch outer.rows)
+    let slots := p.decl.slots.toArray
+    for (_,ins,_,_) in outer.setup do
+      let home ← match ins with
+        | .set d _ | .bin _ d .. => some d
+        | _ => none
+      guard (home >= p.decl.args.length && slots[home]!.placeHome.isNone &&
+        !p.occupiedAt parent home && !p.occupiedAt outer.exit home)
+    let fixed : Arg → Bool
+      | .lit _ => true
+      | .reg i => seed.counter != i && outer.row != i &&
+          p.occupiedAt seed.header i && update.unchanged lap i
+    guard ([first,pitch,outer.rows,seed.limit].all fixed)
+    return ⟨outer,dst,src,first,pitch,q,op,matched⟩
+  | none => none
+
+def SeededTile.nextMap? {seed update : Plan p} (tile : SeededTile seed update) :=
+  nextLoop? p tile.exit 0
+
+/-- The after-pass publishes a literal in place of every possible quiet
+    arithmetic NaN. Apply its full test before publishing the packed result. -/
+structure TileFinish where
+  exit : Nat
+  counter : Nat
+  select : MaskedChoice
+
+def SeededTile.finish? {seed update : Plan p} (tile : SeededTile seed update) (plan : Plan p) :
+    Option TileFinish := do
+  guard (tile.nextMap? == some plan.header && plan.limit == seed.limit && plan.simpleRow && !plan.hasFloat)
+  let (dst,.term i) ← plan.body.singleStore? | none
+  guard (dst.sameRow tile.dst && dst.base.isNone && dst.cursor == plan.counter && plan.body.reads.all (· == dst))
+  let choice ← plan.body.maskedChoice? (← plan.body.terms[i]?)
+  let .read raw ← plan.body.terms[choice.term]? | none
+  guard (raw == dst && choice.other == .term choice.term)
+  guard (choice.limit < (quietMask tile.precision &&& choice.mask))
+  guard (changesOnlyNaNs tile.precision choice.mask.toNat choice.limit.toNat choice.replacement.toNat)
+  return ⟨← plan.exitTest?,plan.counter,choice⟩
+
 end Vive.Core.Loops.Lanes
