@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Named.Signature
 import ViveProofs.Parser.Family.Named.Range
-import ViveProofs.Parser.Family.Mode.Directive
+import ViveProofs.Parser.Headers.Policy
 
 /-! An application resolves its callee in the current environment,
     checks the template context and reads one constant per formal.
@@ -56,10 +56,10 @@ theorem callHead_iff : Reads (Frame.DeclarationFamily.callHead kind) s p t ↔
     cases kind <;> simp [d,no,and_assoc] <;> simp [and_comm]
 
 def Tail (policy : Bool) (s : Cursor) (mode : Option Vive.Source.ArithmeticMode) (t : Cursor) :=
-  if policy then ∃ m, Mode.ArithmeticPolicy s m t ∧ mode = some m else mode = none ∧ s = t
+  if policy then ∃ m, Headers.ArithmeticPolicy s m t ∧ mode = some m else mode = none ∧ s = t
 
 theorem callMode_iff : Reads (Frame.DeclarationFamily.callMode policy) s m t ↔ Tail policy s m t := by
-  cases policy <;> simp [Frame.DeclarationFamily.callMode,Tail,Mode.arithmetic_policy_iff,and_assoc,eq_comm]
+  cases policy <;> simp [Frame.DeclarationFamily.callMode,Tail,Headers.arithmetic_policy_iff,and_assoc,eq_comm]
 
 def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) (policy : Bool) :=
   ∃ xs end_, Supplied origin out.family.parameters s xs end_ policy ∧ Tail policy end_ out.after? t ∧

@@ -77,7 +77,7 @@ private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Suppli
     subst t
     exact (plain_actuals valid raw cells).grant (valid.forms _ _ (by simp [named]))
 
-private theorem arithmeticSyntax (valid : Schema g) (h : Mode.ArithmeticPolicy s m t) :
+private theorem arithmeticSyntax (valid : Schema g) (h : Headers.ArithmeticPolicy s m t) :
     Syntax g (ref "arithmetic-mode") s t := by
   obtain ⟨word_,rfl⟩ := h
   have op : Syntax g (.alt (.literal "checked") (.literal "wrapping")) s (advance s) := by

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Groups
-import ViveProofs.Parser.Family.Mode.Directive
+import ViveProofs.Parser.Headers.Policy
 import ViveProofs.Grammar.Lexer.Scanning
 import ViveProofs.Parser.Declarations.Module
 import Std.Data.HashMap.Lemmas
@@ -118,8 +118,6 @@ def Scanned (path : String) (line : Nat) (text : String) (ts : Array Token) :=
 
 open Vive.Source (ArithmeticMode)
 open Vive.Surface.Frame.Logical (typePolicy readTypePolicy placeSettings readPlaceSettings)
-
-open Family.Mode (ArithmeticPolicy arithmetic_policy_iff)
 
 def PolicyTail (s : Cursor) (mode : ArithmeticMode) (t : Cursor) :=
   ∃ end_, ArithmeticPolicy s mode end_ ∧ (token end_).text = "<eof>" ∧ advance end_ = t
