@@ -51,7 +51,7 @@ def Check.expandRefusals (d : Proc) : Proc := Id.run do
 
 namespace Check.Flow
 
-/-- An outgoing window keeps its immediate loans through the body. When
+/-- A named window keeps its immediate loans through the body. When
     intermediate local descriptors expire, transfer their outstanding
     result loans to the nearest surviving parents before ending them. -/
 abbrev WindowEdit (f : Live) := Option {out : Live // out.size = f.size}
@@ -114,6 +114,27 @@ structure Config where
 theorem Config.returnPlan_eq (c : Config) : c.returnPlan = ⟨_,rfl⟩ :=
   Subtype.ext c.returnPlan.property
 
+/-- Collect the marked descriptors once, without building a list of the
+    other frame slots. -/
+def namedWindows (slots : Array Slot) := go slots.size []
+where
+  go : Nat → List Nat → List Nat
+    | 0, acc => acc
+    | i+1, acc =>
+      let s := slots[i]!
+      go i (if s.ty.isWindow && s.origins.isSome then i :: acc else acc)
+
+theorem namedWindows_eq (slots : Array Slot) : namedWindows slots =
+    (List.range slots.size).filter (fun i => slots[i]!.ty.isWindow && slots[i]!.origins.isSome) := by
+  have aux (n acc) : namedWindows.go slots n acc =
+      (List.range n).filter (fun i => slots[i]!.ty.isWindow && slots[i]!.origins.isSome) ++ acc := by
+    induction n generalizing acc with
+    | zero => rfl
+    | succ i ih =>
+      rw [namedWindows.go,ih,List.range_succ,List.filter_append,List.append_assoc]
+      cases h : slots[i]!.ty.isWindow && slots[i]!.origins.isSome <;> simp [h]
+  simpa only [namedWindows,List.append_nil] using aux slots.size []
+
 def setup (p : Program) (d : Proc) (code : Array Instr) (slots : Array Slot)
     (withoutErr : Std.HashSet String) (plan : CallFrame.Plan) (materialize : Bool) : Config :=
   let mayRefuse := d.mayRefuse withoutErr.contains
@@ -121,8 +142,7 @@ def setup (p : Program) (d : Proc) (code : Array Instr) (slots : Array Slot)
   { code, slots, materialize
     scope := ⟨p,d,(slots[·]!),LoanLiveness.bindingSites p d code⟩
     places := Places.ofSlots slots
-    returnedWindows := d.args.zipIdx.filterMap fun (arg,i) =>
-      if arg.ty.isWindow && arg.origins.isSome then some i else none
+    returnedWindows := namedWindows slots
     loanStates := slots.any fun slot => !slot.ty.isScalar
     predecessors := predecessors code
     possible := VacantSuffix.possible vacancies }

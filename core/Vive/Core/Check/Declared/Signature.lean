@@ -23,7 +23,7 @@ structure Header (d : Proc) : Prop where
 def Claims (g : Env) :=
   (∀ s ∈ g.caller.slots, SlotType g.records g.caller.params s.ty ∧ RootsMatch g s) ∧
   (∀ s ∈ g.caller.args, ∀ n ∈ s.roots, n ∈ g.caller.args.map (·.name)) ∧
-  (∀ s ∈ g.caller.locals, s.ty.scopedRoots? g.records = none → s.origins = none) ∧
+  (∀ s ∈ g.caller.locals, s.ty.scopedRoots? g.records = none → s.origins = none ∨ s.localWindow g.caller.args) ∧
   (g.caller.slots.map (·.name)).Nodup
 
 def Homes (g : Env) : Prop :=

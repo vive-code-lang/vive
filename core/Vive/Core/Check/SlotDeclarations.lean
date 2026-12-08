@@ -92,8 +92,8 @@ def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit := do
 
 def Check.checkInitialLocals (p : Program) (d : Proc) (slots : List Slot) : Result Unit := do
   for s in slots do
-    if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone then
-      throw "only borrowed results or scoped records can declare a borrow source"
+    if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone && !s.localWindow d.args then
+      throw "a local borrow source requires a scoped record or bytes with shared input roots"
     if s.byteSource.isSome then
       unless s.ty == .bytes && s.live do throw "a byte initializer requires a live immutable view"
       unless s.byteSource.all (·.admitted d.args) do
@@ -110,9 +110,9 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
   checkInitialLocals p d d.locals
 
 /-- A local with storage at entry is initialized from an immutable
-    byte source. Only a scoped record can declare a separate anchor. -/
+    byte source. A scoped record or a shared byte window can declare an anchor. -/
 structure Check.InitialLocal (rs : List Record) (d : Proc) (s : Slot) : Prop where
-  origin : s.ty.scopedRoots? rs = none → s.origins = none
+  origin : s.ty.scopedRoots? rs = none → s.origins = none ∨ s.localWindow d.args
   live : s.live = s.byteSource.isSome
   admitted : s.byteSource.all (·.admitted d.args)
   bytes : s.byteSource.isSome → s.ty = .bytes
@@ -127,9 +127,11 @@ theorem Check.initial_checked (done : Check.checkInitialLocals p d slots = .ok (
   split at step
   · contradiction
   rename_i source
-  have origin : s.ty.scopedRoots? p.records = none → s.origins = none := by
+  have origin : s.ty.scopedRoots? p.records = none → s.origins = none ∨ s.localWindow d.args := by
     intro plain
-    simpa [plain] using source
+    by_cases ok : s.localWindow d.args
+    · exact .inr ok
+    exact .inl (by simpa [plain,ok] using source)
   simp only [pure_bind] at step
   split at step
   · rename_i present

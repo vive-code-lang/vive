@@ -1,46 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Retirement.Scope
 import Vive.Core.Check.Flow.Retirement.Productive
+import ViveProofs.Typing.Producer.Cleanup
 import ViveProofs.Typing.Producer.Unrooted
 
-/-! The source and published graph agree on which formal slots
+/-! The source and published graph agree on which slots
     retain window parents. Retirement is an identity when an
-    instruction ends no loan or when there are no such formals. -/
+    instruction ends no loan or when there are no such slots. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
-private theorem filtered (xs : List α) (f : α → Bool) (test : Nat → Bool)
-    (ok : ∀ pair ∈ xs.zipIdx, f pair.1 = test pair.2) :
-    (xs.zipIdx.filterMap fun (arg,i) => if f arg then some i else none) = (List.range xs.length).filter test := by
-  have aux (ys : List (α × Nat)) (same : ∀ pair ∈ ys, f pair.1 = test pair.2) :
-      (ys.filterMap fun (arg,i) => if f arg then some i else none) = (ys.map Prod.snd).filter test := by
-    induction ys with
-    | nil => rfl
-    | cons y ys ih =>
-      simp only [List.forall_mem_cons] at same
-      obtain ⟨arg,i⟩ := y
-      simp only [List.filterMap_cons,List.map_cons,List.filter_cons,same.1]
-      cases test i <;> simp [ih same.2]
-  rw [aux _ ok]
-  simp [List.range_eq_range']
-
 theorem Issued.outgoing (made : Issued q c t) : c.returnedWindows = returnedWindows (env p q.decl plan) := by
   unfold returnedWindows
-  change _ = (List.range q.decl.args.length).filter _
-  rw [←made.args]
+  rw [made.length]
   have same (i : Nat) :
       ((c.scope.slot i).ty.isWindow && (c.scope.slot i).origins.isSome) =
       (((env p q.decl plan).ty i).isWindow && ((env p q.decl plan).slot i).origins.isSome) := by
     rw [made.ty,made.origins]
   obtain ⟨_,d,_,_,_,rfl⟩ := made.recorded.trace.configured
-  apply filtered d.args (fun arg => arg.ty.isWindow && arg.origins.isSome)
-  rintro ⟨arg,i⟩ mem
-  have slot := List.mem_zipIdx_iff_getElem?.mp mem
-  have eq := same i
-  change (d.slots.toArray[i]!.ty.isWindow && d.slots.toArray[i]!.origins.isSome) = _ at eq
-  have inside := (List.getElem?_eq_some_iff.mp slot).choose
-  have at_ : d.slots.toArray[i]! = arg := by simp [Proc.slots,getElem!_def,List.getElem?_append_left inside,slot]
-  rwa [at_] at eq
+  change Check.Flow.namedWindows d.slots.toArray = (List.range d.slots.length).filter _
+  rw [Check.Flow.namedWindows_eq,List.size_toArray]
+  exact congrArg (fun test => (List.range d.slots.length).filter test) (funext same)
 
 def ending : Op → Bool
   | .drop .. | .endLoans .. => true

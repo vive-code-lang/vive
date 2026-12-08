@@ -34,7 +34,11 @@ theorem read_output (sig : Signature (g.withProc d)) (kind : readType s.ty) (nam
   have found : (g.withProc d).slots[i]? = some s := by simp [Env.withProc,inside,slot]
   have roots := (sig.declared (Array.getElem?_eq_some_iff.mp found).1).2
   simp only [Env.slot,found,Option.getD_some,RootsMatch,read_scope kind] at roots
-  have output := (roots named).2.2.2.1
+  have output := (roots named).2.2.2.1.resolve_right (by
+    intro shared
+    simp only [Slot.localWindow,Bool.and_eq_true,beq_iff_eq] at shared
+    rw [shared.1.1.1] at kind
+    contradiction)
   have name := sig.2.2.2.2.2.2.1 _ (List.mem_append.mpr output)
   have unique : ((d.args.map (·.name)) ++ (d.locals.map (·.name))).Nodup := by simpa [Env.withProc,Proc.slots] using sig.2.1
   exact ((List.pairwise_append.mp unique).2.2 _ name _ (List.mem_map_of_mem local_) rfl).elim

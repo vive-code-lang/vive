@@ -46,7 +46,8 @@ private theorem current_step (member : ordinary s[i]!) (prior : Current s old) :
   split <;> try exact prior
   rename_i active
   have parent : s[i]!.parents.any ends.contains := by
-    unfold WindowOrigins.active WindowOrigins.parents at active
+    have active := (WindowOrigins.active_iff.mp active).2.1
+    unfold WindowOrigins.parents at active
     cases hit : s[i]? <;> simp [getElem!_def,hit] at active ⊢ <;> assumption
   unfold Current
   dsimp only [Option.getD]

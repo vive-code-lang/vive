@@ -2680,8 +2680,34 @@ def operand : Compile String := do word (← syntaxP valueExpression)
 
 /-- A named descriptor is already in place. Capture a computed element
     directly into its declared carrier. -/
+private def windowSourceName? (place : String → String) : Expr → Option String
+  | .window e .. | .index e .. | .field e _ => windowSourceName? place e
+  | .name n => some ((place n.text).takeWhile fun c => c != '.' && c != '[')
+  | _ => none
+
+/-- Name the input lenders of a fresh conditional over shared storage.
+    Issuance checks the actual projection without executing the other arm. -/
+def Callables.initialType (calls : Callables) (sig : Source.Signature) (place : String → String)
+    (ty : String) (e : Expr) : String := Id.run do
+  let .call t #[_,yes,no] := e | return ty
+  unless t.text == "if word" && !ty.contains '@' && calls.storageType? ty == some .bytes do return ty
+  let origin := fun arm => do
+    let name ← windowSourceName? place arm
+    let input ← sig.entry.findSome? fun
+      | .slot f => if f.live && f.name == name then f.type else none
+      | _ => none
+    let src ← calls.storageType? input
+    guard (src == .bytes || src.storedByteRoot)
+    return (name,src.storedByteRoot)
+  let some (a,p) := origin yes | return ty
+  let some (b,q) := origin no | return ty
+  unless p || q do return ty
+  return ty ++ "@" ++ (if a == b then a else a ++ "|" ++ b)
+
+def State.initialType (st : State) := st.calls.initialType st.signature st.path
+
 def listElement (ty : String) (e : Expr) : Compile String := do
-  let dst ← if e matches .name .. then pure none else some <$> freshSlot ty
+  let dst ← if e matches .name .. then pure none else some <$> freshSlot ((← get).initialType ty e)
   word e dst (some ty)
 
 def expressionInto (dest : String) : Compile Unit := do

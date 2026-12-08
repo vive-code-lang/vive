@@ -43,9 +43,9 @@ def endingSlots : Op → List Nat
   | _ => []
 
 def returnedWindows (g : Env) :=
-  (List.range g.caller.args.length).filter fun i => (g.ty i).isWindow && (g.slot i).origins.isSome
+  (List.range g.slots.size).filter fun i => (g.ty i).isWindow && (g.slot i).origins.isSome
 
-/-- Every retiring parent chain used by a returned window must lead
+/-- Every retiring parent chain used by a named window must lead
     to at least one surviving descriptor. Empty source sets occur
     during inference over arbitrary candidate frames. -/
 def Retirable (g : Env) (f : Frame) (op : Op) : Prop :=

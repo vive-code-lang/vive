@@ -81,7 +81,7 @@ private def localType : Compile (Option String) := do
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
-  let dst ← localStorage n ty
+  let dst ← localStorage n ((← get).initialType ty e)
   expressionTo dst e
   nameLocal n dst false
 

@@ -2823,6 +2823,25 @@ To choose between two shared sources, write
 `scan((if use then data[start..] else rows[i])[..count])?`.
 Only the selected arm runs. For an explicit `invoke`, bind the view
 to a local first.
+
+A local window can select a shared input or borrow stored bytes through
+a field or a slot. The branches can borrow from different inputs.
+
+```vive
+places: word
+record Pool values:slots<buffer<u8>>
+fn read(pool:&Pool, input:bytes, use start id n index) -> :word
+  let view:bytes = if use then input[start,n] else pool.values[id][..n]
+  return view[index]
+```
+
+Only the chosen branch reads its slot and checks its bounds. Both possible
+lenders must stay live and available for shared access until the last use of
+`view`. To assign it in separate branches, declare `let view:bytes@input|pool`
+before the branches. A typed projection that materializes a temporary view
+cannot lend bytes beyond the temporary’s lifetime. See the
+[executable example](../core/tests/integration/place_values/values.vive).
+
 For adjacent loans, use `row[..cut]` or `row[0..cut]` with `edit row[cut..]`.
 For a split inside a larger interval, first bind that interval as an
 editable window and then split it at a relative index.

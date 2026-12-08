@@ -4337,6 +4337,8 @@ An ordinary logical `fn` MAY omit the origin of a fresh reference, slice or wind
 
 For a plain read-only `bytes` result, a shared reference or `slice<u8>` may also lend initialized octets. Inference considers these inputs only when no window qualifies. Explicit origins may name both kinds of input. The checker verifies the projection at each return.
 
+A local `bytes` place can name multiple shared inputs, for example `let part:bytes@src|rows`. Every assignment MUST borrow from a named input. When a conditional initializer selects between two such inputs and at least one supplies stored octets, the compiler can infer these names. An intermediate field or slot borrow can end once the projection has been checked and the window keeps the input live.
+
 A window MUST name its origin when a retained `edit` input has an unanchored nominal type, because that input may own the allocation. Multiple compatible inputs require an explicit origin or set of alternatives. For example, `fn part(data:bytes, n:word) -> out:bytes` declares `out:bytes@data`. The checked frame and signature query show the resolved origin. The rule applies independently to fresh results on either exit. Physical procedures, foreign providers and method declarations have separate contracts.
 
 All possible origins must stay live until the result's last use. An anchored position names the exact view it depends on. Even two empty descriptors with identical extents and contents have distinct identities if they come from different views.

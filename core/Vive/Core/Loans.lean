@@ -48,7 +48,7 @@ def SlotState.hasLoan (slots : Array SlotState) (origin : Nat) : Bool :=
 def SlotState.fromOrigins (first : Nat) (others : List Nat) (field : Option Nat := none) : SlotState :=
   .loan (.choices first others field)
 
-private def SlotState.isRead : SlotState → Bool
+def SlotState.isRead : SlotState → Bool
   | .borrowed .. | .child .. | .alternatives .. | .unresolved => true
   | _ => false
 

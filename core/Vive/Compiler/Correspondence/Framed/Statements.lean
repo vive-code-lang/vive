@@ -61,8 +61,12 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
   publish site saved
   finish site ok
 
+private def initialType (ty : String) (e : Expr) : Read String := do
+  let ctx ← read
+  return ctx.calls.initialType ctx.source.signature (← get).scope.names.place ty e
+
 private def initialValue (key ty : String) (e : Expr) : Read Unit := do
-  let dst ← localStorage key ty
+  let dst ← localStorage key (← initialType ty e)
   discard <| valueInto e dst
   nameLocal key dst false
 
@@ -74,7 +78,7 @@ private def localPlace (x : Local) : Read Unit := do
   | some (.list items) =>
     unless ty.bind ctx.calls.storageType? == some (.slice .bytes) do throw "expected a local byte descriptor table"
     let rows ← items.mapM fun e => do
-      if e matches .name .. then word e else valueInto e (← temporary "bytes")
+      if e matches .name .. then word e else valueInto e (← temporary (← initialType "bytes" e))
     let home ← temporary
     effect x.token.toSite "set" [home,toString rows.length]
     let dst ← localStorage x.token.text "slice<bytes>"

@@ -46,6 +46,18 @@ private theorem lender (d : Proc) (n : String) (s : Slot) :
   rw [show (frame d).args = d.args.map descriptor from rfl,named]
   cases d.args.find? (·.name == n) <;> simp [Found,descriptor,Proc.regionLender,Slot.methodMode]
 
+private theorem local_window (xs : List Slot) (s : Slot) :
+    (descriptor s).localWindow (xs.map descriptor) = s.localWindow xs := by
+  unfold Slot.localWindow
+  have same (n : String) : ((xs.map descriptor).find? (·.name == n)).any
+        (fun a => a.live && !a.ty.isExclusiveView && (descriptor s).ty.acceptsByteOrigin a.ty) =
+      (xs.find? (·.name == n)).any
+        (fun a => a.live && !a.ty.isExclusiveView && s.ty.acceptsByteOrigin a.ty) := by
+    rw [named]
+    cases xs.find? (·.name == n) <;> rfl
+  simp only [same,List.any_map]
+  rfl
+
 private theorem matches_ (p : Checked) (d : Proc) (s : Slot) (plan) :
     RootsMatch (env p (frame d) plan) (descriptor s) = RootsMatch (env p d plan) s := by
   unfold RootsMatch
@@ -55,9 +67,10 @@ private theorem matches_ (p : Checked) (d : Proc) (s : Slot) (plan) :
   cases s.ty.scopedRoots? p.records with
   | none =>
     change (s.origins.isSome → s.ty.isLoan ∧ !s.live ∧ s.productRoots?.isNone ∧
-      (s.name ∈ d.yes ∨ s.name ∈ d.no) ∧ ∀ n ∈ s.roots, Found ((frame d).args.find? (·.name == n)) fun parent =>
+      ((s.name ∈ d.yes ∨ s.name ∈ d.no) ∨ (descriptor s).localWindow (d.args.map descriptor)) ∧
+       ∀ n ∈ s.roots, Found ((frame d).args.find? (·.name == n)) fun parent =>
         lends s.ty parent.ty ∨ d.regionLender p.records s parent) = _
-    simp only [lender]
+    simp only [lender,local_window]
     rfl
   | some roots =>
     cases roots with
@@ -119,7 +132,7 @@ theorem claims_frame (p : Checked) (d : Proc) (plan) :
   have a : (env p (frame d) plan).caller.args = d.args.map descriptor := rfl
   have l : (env p (frame d) plan).caller.locals = d.locals.map descriptor := rfl
   have s : (env p (frame d) plan).caller.slots = d.slots.map descriptor := slots d
-  simp only [Claims,a,l,s,List.forall_mem_map,matches_,List.map_map,Function.comp_def]
+  simp only [Claims,a,l,s,List.forall_mem_map,matches_,local_window,List.map_map,Function.comp_def]
   rfl
 
 theorem homes_frame (p : Checked) (d : Proc) (plan) :

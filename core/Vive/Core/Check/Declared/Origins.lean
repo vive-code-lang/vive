@@ -159,7 +159,7 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
   intro product
   unfold RootsMatch
   rw [empty]
-  exact fun _ => ⟨loan.1,vacant,by simp [product],returns,fun n h => (all n h).2⟩
+  exact fun _ => ⟨loan.1,vacant,by simp [product],.inl returns,fun n h => (all n h).2⟩
 
 theorem local_roots_match (ready : checkPositions p d xs = .ok ()) (member : s ∈ xs)
     (init : InitialLocal p.records d s) : RootsMatch (declarationEnv p d) s := by
@@ -168,7 +168,24 @@ theorem local_roots_match (ready : checkPositions p d xs = .ok ()) (member : s �
   split at pos
   · rename_i plain
     have empty : s.ty.scopedRoots? (declarationEnv p d).records = none := Option.isNone_iff_eq_none.mp plain
-    simp [RootsMatch,empty,init.origin empty]
+    rcases init.origin empty with missing | shared
+    · simp [RootsMatch,empty,missing]
+    unfold RootsMatch
+    rw [empty]
+    intro _
+    have allowed := shared
+    simp only [Slot.localWindow, Bool.and_eq_true] at allowed
+    obtain ⟨⟨⟨bytes,vacant⟩,_⟩,inputs⟩ := allowed
+    refine ⟨by rw [eq_of_beq bytes]; rfl,vacant,by simp [pos],.inr shared,?_⟩
+    intro n here
+    have read := List.all_eq_true.mp inputs n here
+    cases get : d.args.find? (·.name == n) with
+    | none => simp [get] at read
+    | some a =>
+      simp only [get,Option.any_some,Bool.and_eq_true] at read
+      refine ⟨a,get,.inl ?_⟩
+      rw [eq_of_beq bytes] at read ⊢
+      exact read.2
   · exact pos.2.1
 
 theorem roots_match (ran : checkSlotDeclarations p d = .ok ()) (member : s ∈ d.slots) :
@@ -179,9 +196,7 @@ theorem roots_match (ran : checkSlotDeclarations p d = .ok ()) (member : s ∈ d
   · rename_i plain
     rcases List.mem_append.mp member with formal | local_
     · exact (arguments ran s formal plain).2.2.2 pos
-    have missing := (initial_locals ran s local_).origin (Option.isNone_iff_eq_none.mp plain)
-    have empty : s.ty.scopedRoots? (declarationEnv p d).records = none := Option.isNone_iff_eq_none.mp plain
-    simp [RootsMatch,empty,missing]
+    exact local_roots_match (declared_checks ran).1 member (initial_locals ran s local_)
   · exact pos.2.1
 
 theorem formal_roots {d : Proc} (hit : checkSlotDeclarations p d = .ok ()) (mem : s ∈ d.args) :

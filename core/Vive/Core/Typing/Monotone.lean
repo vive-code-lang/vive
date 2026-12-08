@@ -3,7 +3,7 @@ import Vive.Core.Loans.RebasePaths
 import Vive.Core.Typing.Contexts
 
 /-! Explicit weakening respects all Core transfers, including the closure
-    of returned windows through a group of retiring loans. -/
+    of named windows through a group of retiring loans. -/
 namespace Vive.Core.Typing
 
 theorem Fits.widens (h : Fits g a b) : WindowOrigins.Widens a b :=
@@ -20,14 +20,22 @@ theorem promoted (hit : WindowOrigins.active f ending i) :
 theorem inactive (off : ¬WindowOrigins.active f ending i) : promote f ending i = f[i]?.getD .vacant := by
   simp [promote,WindowOrigins.update,off]
 
+theorem active_of_fits (fit : Fits g a b) (on : WindowOrigins.active a ends i) :
+    WindowOrigins.active b ends i := by
+  obtain ⟨rd,parent,kept⟩ := WindowOrigins.active_iff.mp on
+  obtain ⟨j,hj,stop⟩ := List.any_eq_true.mp parent
+  refine WindowOrigins.active_iff.mpr ⟨?_,List.any_eq_true.mpr ⟨j,fit.widens.sub i hj,stop⟩,kept⟩
+  rcases fit.get i with eq | ⟨_,_,empty⟩ | ⟨_,_,u,_⟩
+  · rwa [eq] at rd
+  · simp [WindowOrigins.parents,empty] at hj
+  exact States.unprojected_reader u
+
 theorem promote_weaker (h : Fits g a b) (loan : (g.slot i).ty.isLoan) :
     Weakens (g.slot i) (promote a ending i) (promote b ending i) := by
   have cell := h.get i
   have sub := States.parents cell
   by_cases x : WindowOrigins.active a ending i
-  · have y : WindowOrigins.active b ending i := by
-      obtain ⟨j,hj,stop⟩ := List.any_eq_true.mp x
-      exact List.any_eq_true.mpr ⟨j,sub hj,stop⟩
+  · have y := active_of_fits h x
     obtain ⟨r,fromA⟩ := promoted x
     obtain ⟨s,fromB⟩ := promoted y
     refine .inr (.inr ⟨States.unprojected_reader r,loan,s,?_⟩)
@@ -43,7 +51,8 @@ theorem promote_weaker (h : Fits g a b) (loan : (g.slot i).ty.isLoan) :
     obtain ⟨s,fromB⟩ := promoted y
     refine .inr (.inr ⟨r,loan,s,?_⟩)
     intro p hit
-    have no : p ∉ ending := fun mem => x (List.any_eq_true.mpr ⟨p,hit,List.contains_iff_mem.mpr mem⟩)
+    have no : p ∉ ending := fun mem => x (WindowOrigins.active_iff.mpr
+      ⟨r,List.any_eq_true.mpr ⟨p,hit,List.contains_iff_mem.mpr mem⟩,(WindowOrigins.active_iff.mp y).2.2⟩)
     rw [fromB]
     exact WindowOrigins.external (sub hit) no
   rw [inactive y]

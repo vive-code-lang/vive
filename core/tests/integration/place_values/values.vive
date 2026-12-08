@@ -253,3 +253,13 @@ fn prefixes(n:word, i:word) -> result:word
   part := parts[i]
   if part.len == 0 then return 42
   return part[part.len - 1]
+
+private fn overlay(grid:&array<u8[2],2>, fallback:bytes, at row n:word) -> :word
+  let first:bytes = if at == 0 then fallback[..n] else grid[0][..n]
+  let rows:bytes[] = [first, if at == 1 then fallback[..n] else grid[1][..n]]
+  selected := rows[row]
+  return selected[n - 1]
+
+fn read_grid(at row n:word) -> :word
+  using codes:array<u8[2],2> = .(.(2,3), .(5,7))
+  return overlay(&codes, "X", at, row, n)?

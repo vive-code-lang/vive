@@ -5,7 +5,7 @@ import Vive.Analysis.Reachable
 /-! Retirement traverses the current parent edges of expiring local
     windows. At a join, valid paths through those descriptors can
     have opposite orders. Each endpoint of a finite path supplies
-    an origin of the returned descriptor. -/
+    an origin of the surviving descriptor. -/
 namespace Vive.Core.WindowOrigins
 
 abbrev Frame := Array SlotState
@@ -32,7 +32,12 @@ def state : List Nat → SlotState
   | [] => .unresolved
   | first :: rest => .fromOrigins first rest
 
-def active (f : Frame) (ends : List Nat) (i : Nat) := (parents f i).any ends.contains
+def active (f : Frame) (ends : List Nat) (i : Nat) :=
+  (parents f i).any ends.contains && (f[i]?.getD .vacant).isRead && !ends.contains i
+
+theorem active_iff :
+    active f ends i ↔ (f[i]?.getD .vacant).isRead ∧ (parents f i).any ends.contains ∧ i ∉ ends := by
+  simp [active, and_assoc, and_left_comm]
 
 def Productive (f : Frame) (ends xs : List Nat) :=
   ∀ i ∈ xs, active f ends i → sources f ends i ≠ []

@@ -3,7 +3,7 @@ import Vive.Core.Check.Flow.Transfer
 import Vive.Core.Check.Flow
 
 /-! Only nominal slots of a frame with place projections can hold a
-    partition. A returned byte window never names a partitioned slot. -/
+    partition. A named byte window never names a partitioned slot. -/
 
 namespace Vive.Core.Check.Flow
 
@@ -36,17 +36,9 @@ private theorem has_place (slots : Array Slot) (part : partition (slots[·]!) ro
 theorem setup_layout (d : Proc) : Layout (setup p d code d.slots.toArray quiet plan detail) := by
   constructor
   · intro i returned
-    obtain ⟨⟨slot,k⟩,here,chosen⟩ := List.mem_filterMap.mp returned
-    dsimp only at chosen
-    split at chosen <;> try contradiction
-    rename_i yes
-    have eq := Option.some.inj chosen
-    subst i
-    have arg : d.args[k]? = some slot := List.mem_zipIdx_iff_getElem?.mp here
-    have range := (List.getElem?_eq_some_iff.mp arg).1
-    have window := (Bool.and_eq_true_iff.mp yes).1
-    change d.slots.toArray[k]!.ty.isWindow
-    simpa [getElem!_def,Proc.slots,List.getElem?_append_left range,arg] using window
+    change i ∈ namedWindows d.slots.toArray at returned
+    rw [namedWindows_eq] at returned
+    exact (Bool.and_eq_true_iff.mp (List.mem_filter.mp returned).2).1
   intro i possible
   obtain ⟨_,fields,part⟩ := possible
   change (Places.ofSlots d.slots.toArray).isSome

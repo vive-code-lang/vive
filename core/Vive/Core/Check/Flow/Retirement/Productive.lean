@@ -22,22 +22,14 @@ theorem observed (h : Confirmed c pc row) (read : c.code[pc]? = some (.step op y
 private theorem nonscalar (h : t.isWindow) : !Ty.isScalar t := by
   cases t <;> first | rfl | contradiction
 
-private theorem window (cfg : Configured c) (mem : i ∈ c.returnedWindows) : i < c.scope.decl.args.length ∧ c.loanStates := by
+private theorem window (cfg : Configured c) (mem : i ∈ c.returnedWindows) : c.loanStates := by
   obtain ⟨_,d,_,_,_,rfl⟩ := cfg
-  change i ∈ d.args.zipIdx.filterMap _ at mem
-  obtain ⟨⟨s,k⟩,arg,yes⟩ := List.mem_filterMap.mp mem
-  dsimp only at yes
-  split at yes <;> try contradiction
-  rename_i both
-  cases Option.some.inj yes
-  have at_ := List.mem_zipIdx_iff_getElem?.mp arg
-  have bound := (List.getElem?_eq_some_iff.mp at_).choose
-  refine ⟨bound,?_⟩
-  change (d.slots.toArray.any fun v => !v.ty.isScalar) = true
-  have in_ : s ∈ d.slots.toArray := by
-    simp [Proc.slots,List.mem_of_getElem? at_]
-  obtain ⟨idx,inside,rfl⟩ := Array.mem_iff_getElem.mp in_
-  exact Array.any_eq_true.mpr ⟨idx,inside,nonscalar (Bool.and_eq_true_iff.mp both).1⟩
+  change i ∈ namedWindows d.slots.toArray at mem
+  rw [namedWindows_eq] at mem
+  obtain ⟨bounded,selected⟩ := List.mem_filter.mp mem
+  have inside := List.mem_range.mp bounded
+  rw [getElem!_pos _ i inside] at selected
+  exact Array.any_eq_true.mpr ⟨i,inside,nonscalar (Bool.and_eq_true_iff.mp selected).1⟩
 
 private theorem locked {s : Live} (parent : j ∈ s[i]!.parents) : SlotState.hasLoan s j := by
   by_cases hi : i < s.size
@@ -79,12 +71,11 @@ private theorem dropping (hit : transfer scope pc held_ s (.drop j) = .ok out) :
   exact Bool.eq_false_iff.mpr (by assumption)
 
 private theorem releasing (done : transfer scope pc (SlotState.hasLoan s) s op = .ok out)
-    (formal : i < scope.decl.args.length) (parent : j ∈ s[i]!.parents) : j ∉ Typing.endingSlots op := by
+    (outside : i ∉ Typing.endingSlots op) (parent : j ∈ s[i]!.parents) : j ∉ Typing.endingSlots op := by
   intro ends
   unfold Typing.endingSlots at ends
   split at ends <;> try contradiction
   · have checked := ending done
-    have outside : i ∉ _ := fun mem => Nat.not_le.mpr formal (checked i mem).1
     rw [←clear_other s outside] at parent
     exact Bool.noConfusion ((locked parent).symm.trans (checked j ends).2)
   cases List.mem_singleton.mp ends
@@ -93,7 +84,7 @@ private theorem releasing (done : transfer scope pc (SlotState.hasLoan s) s op =
 theorem productive (cfg : Configured c) (ok : Observed c pc op y n row) :
     Productive row.live (Typing.endingSlots op) c.returnedWindows := by
   intro i mem on absent
-  obtain ⟨formal,enabled⟩ := window cfg mem
+  have enabled := window cfg mem
   obtain ⟨s,hit,eq⟩ := orphan mem on absent
   obtain ⟨⟨a,b⟩,sent⟩ := ok
   simp only [Flow.promote,hit] at sent
@@ -101,8 +92,9 @@ theorem productive (cfg : Configured c) (ok : Observed c pc op y n row) :
   have scan : (PlaceLoans.ofState c.places c.slots s.val).roots.contains = SlotState.hasLoan s.val :=
     funext fun _ => (PlaceLoans.ofState_indexed _ _ _).scan
   simp only [enabled,if_true,scan] at done
-  obtain ⟨j,parent,stop⟩ := List.any_eq_true.mp on
+  obtain ⟨_,uses,kept⟩ := WindowOrigins.active_iff.mp on
+  obtain ⟨j,parent,stop⟩ := List.any_eq_true.mp uses
   rw [WindowOrigins.parents,cell,←eq] at parent
-  exact releasing done formal parent (List.contains_iff_mem.mp stop)
+  exact releasing done kept parent (List.contains_iff_mem.mp stop)
 
 end Vive.Core.Check.Flow.Retirement

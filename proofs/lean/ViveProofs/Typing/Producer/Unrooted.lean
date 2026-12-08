@@ -2,7 +2,7 @@
 import Vive.Core.Check.Flow.PlainGroups
 import ViveProofs.Typing.Producer.Entry
 
-/-! Without named origins a declaration supplies no returned windows
+/-! Without named origins a declaration supplies no windows
     whose parents need promoting across a local retirement. -/
 namespace ViveProofs.Typing.Producer
 
@@ -43,11 +43,12 @@ theorem Unrooted.windows (h : Unrooted q.decl) (made : Issued q c t) : c.returne
   have raw := h.scope made
   obtain ⟨_,d,_,_,_,rfl⟩ := made.recorded.trace.configured
   change Unrooted d at raw
-  unfold Check.Flow.config Check.Flow.setup
-  apply List.filterMap_eq_nil_iff.mpr
-  rintro ⟨arg,i⟩ mem
-  have x := raw arg (List.mem_append_left d.locals (List.fst_mem_of_mem_zipIdx mem))
-  simp [x]
+  change Check.Flow.namedWindows d.slots.toArray = []
+  rw [Check.Flow.namedWindows_eq]
+  apply List.filter_eq_nil_iff.mpr
+  intro i _
+  have off : d.slots.toArray[i]!.origins = none := by simpa [getElem!_def] using raw.atSlot i
+  simp only [off,Option.isSome_none,Bool.and_false,Bool.false_eq_true,not_false_eq_true]
 
 theorem Unrooted.promoted (h : Unrooted q.decl) (made : Issued q c t) :
     Check.Flow.promote c ins row = row := by

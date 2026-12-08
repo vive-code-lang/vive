@@ -60,11 +60,17 @@ def main():
         view = (c.POINTER(BYTE), c.c_size_t)
         assembled = native(root, 'assembled', *view, *view, U)
         prefixes = native(root, 'prefixes', U, U)
-        for name in ('assembled', 'prefixes'):
+        grid = native(root, 'read_grid', U, U, U)
+        for name in ('assembled', 'prefixes', 'read_grid'):
             report = json.loads(run(TOOLS / 'vive', 'coverage', SOURCE, name))
             for claim in ('sourceFramed', 'byteOrigins', 'byteAuthority', 'nativeBounds'):
                 proof = report['exports'][0]['proofs'][claim]
                 assert proof['status'] == 'proved', proof['firstUnsupported']
+        for args, expected in (((0, 0, 1), 88), ((0, 1, 1), 5), ((1, 1, 1), 88), ((2, 1, 2), 7)):
+            assert grid(*args, c.byref(result)) and result.value == expected
+            assert json.loads(run(TOOLS / 'vive', 'run', SOURCE, 'read_grid', *map(str, args)))['result'] == expected
+        for args in ((1, 0, 2), (0, 2, 1), (2, 0, 0), (2, 1, 2**64 - 1)):
+            assert not grid(*args, c.byref(result)) and result.value == 7
         for n, i, expected in ((0, 1, 42), (3, 0, 13), (3, 1, 7), (4, 1, 13)):
             assert prefixes(n, i, c.byref(result)) and result.value == expected
             assert json.loads(run(TOOLS / 'vive', 'run', SOURCE, 'prefixes', str(n), str(i)))['result'] == expected
@@ -138,6 +144,8 @@ fn conflict(edit src:mutbytes, row:word) -> :word
         rejected(root, 'overwrite', copy_only.replace('buffer.extend_within rows 0 1',
                  'buffer.copy_within rows 0 1 2'), 'requires explicit transfer or disposal')
         base = SOURCE.read_text()
+        rejected(root, 'wrong_local', base.replace('first:bytes = if', 'first:bytes@fallback = if'),
+                 "must derive from 'fallback'")
         rejected(root, 'wrong_lender', base.replace('@src|other', '@src'), "must derive from 'src'")
         rejected(root, 'edited_array', base + '''
 fn conflict() -> :word

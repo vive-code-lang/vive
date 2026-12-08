@@ -16,19 +16,15 @@ abbrev Active := WindowOrigins.active
 theorem inactive (off : Active f ends i = false) : Typing.promote f ends i = f[i]! :=
   (Typing.inactive (Bool.eq_false_iff.mp off)).trans (cell ..)
 
-private theorem activates (fit : Typing.Fits g a b) (on : Active a ends i) : Active b ends i := by
-  obtain ⟨j,hj,stop⟩ := List.any_eq_true.mp on
-  exact List.any_eq_true.mpr ⟨j,fit.widens.sub i hj,stop⟩
-
 theorem inactive_of_fits (fit : Typing.Fits g a b) (off : Active b ends i = false) : Active a ends i = false :=
-  Bool.eq_false_iff.mpr (fun h => Bool.noConfusion ((activates fit h).symm.trans off))
+  Bool.eq_false_iff.mpr (fun h => Bool.noConfusion ((Typing.active_of_fits fit h).symm.trans off))
 
 def Ready (g : Env) (f : Live) (op : Op) :=
   ∀ i ∈ Typing.returnedWindows g, Active f (Typing.endingSlots op) i →
     ∀ j ∈ WindowOrigins.sources f (Typing.endingSlots op) i, j < g.slots.size
 
 theorem Ready.narrow (h : Ready g b op) (fit : Typing.Fits g a b) : Ready g a op :=
-  fun i mem on j parent => h i mem (activates fit on) j (fit.widens.sources parent)
+  fun i mem on j parent => h i mem (Typing.active_of_fits fit on) j (fit.widens.sources parent)
 
 private theorem canonical {n : Nat} (s : SlotState) (bare : Typing.unprojected s) (bound : Typing.States.Bounded n s)
     (ordered : s.parents.Pairwise (· ≤ ·) ∧ s.parents.Nodup) : Typing.States.Plain n s := by

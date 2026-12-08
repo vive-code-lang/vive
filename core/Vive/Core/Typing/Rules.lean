@@ -46,7 +46,7 @@ def RootsMatch (g : Env) (s : Slot) : Prop :=
   | some (.pair a b) => Found s.productRoots? fun ns => anchor g ns.1 a ∧ anchor g ns.2 b
   | some (.single t) => Found s.exactRoot? fun n => anchor g n t
   | none => s.origins.isSome → s.ty.isLoan ∧ !s.live ∧ s.productRoots?.isNone ∧
-      (s.name ∈ g.caller.yes ∨ s.name ∈ g.caller.no) ∧
+      ((s.name ∈ g.caller.yes ∨ s.name ∈ g.caller.no) ∨ s.localWindow g.caller.args) ∧
       ∀ n ∈ s.roots, Found (g.caller.args.find? (·.name == n)) fun parent =>
         lends s.ty parent.ty ∨ g.caller.regionLender g.records s parent
 
