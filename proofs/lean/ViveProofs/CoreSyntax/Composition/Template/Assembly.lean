@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Concrete
+import ViveProofs.CoreSyntax.Composition.Templates
 import ViveProofs.Parser.Family.Assembly.Rebind
 
 /-! An assembly declaration family binds the interpolation names.
@@ -93,32 +94,62 @@ private def operands (names : Array String) (rows : List String) : List String :
 def resolved (names : Array String) (hd : String) : Bool :=
   !hd.contains '{' || !(words false (Frame.Substitution.text hd (formals names))).any (·.contains '{')
 
-private def deeper (hd s : String) := Vive.Source.AssemblyText.width hd.toSubstring < Vive.Source.AssemblyText.width s.toSubstring
+private def depth (s : String) := Vive.Source.AssemblyText.width s.toSubstring
 
-/-- Each header introduces names only for its indented body. The last
-    row group is a single assembly declaration. Its feature and clobber
-    operands may name formals before the concrete worker is prepared. -/
+private def nested (hd : String) (rows : List String) := ∀ s ∈ rows, depth hd < depth s
+
+private instance : Decidable (nested hd xs) := by unfold nested; infer_instance
+
+private def boundary (hd : String) (xs : List String) := xs.findIdx (fun s => depth s ≤ depth hd)
+
+private def alternative (hd : String) (rows : List String) (i : Nat) :=
+  rows[i]?.any fun other => depth hd == depth other && words false other == ["static","else"]
+
+/-- Each header introduces names only for its indented body. A
+    predicate inside a family or loop checks both arms under the
+    incoming names. Each leaf is a complete assembly declaration. -/
 def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String) : List String → Prop
   | [] => False
   | hd::xs =>
     match selector? path hd outer with
-    | some (rule,params) => Sentence sg rule path hd .mixed ∧ (∀ s ∈ xs, deeper hd s) ∧
+    | some (rule,params) => Sentence sg rule path hd .mixed ∧ nested hd xs ∧
         Scoped sg cg path false (names ++ params) xs
-    | none => resolved names hd ∧ MixedAssembly sg cg path hd (operands names xs) ∧ ∀ s ∈ hd::xs, Symbolic names s
+    | none =>
+      match Staged.command hd hd with
+      | .predicate value =>
+        let i := boundary hd xs
+        let after := xs.drop (i+1)
+        outer = false ∧ Sentence sg "logical-value" path value .mixed ∧
+          Scoped sg cg path false names (xs.take i) ∧
+          (i = xs.length ∨ alternative hd xs i ∧ nested hd after ∧ Scoped sg cg path false names after)
+      | _ => resolved names hd ∧ MixedAssembly sg cg path hd (operands names xs) ∧ ∀ s ∈ hd::xs, Symbolic names s
+termination_by lines => lines.length
+decreasing_by all_goals simp_wf <;> omega
 
-def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String) :
-    (lines : List String) → Decidable (Scoped sg r.rules path outer names lines)
-  | [] => .isFalse id
-  | hd::xs => by
+private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String) :
+    (n : Nat) → (lines : List String) → lines.length ≤ n → Decidable (Scoped sg r.rules path outer names lines)
+  | _, [], _ => by unfold Scoped; infer_instance
+  | 0, hd::xs, h => by simp at h
+  | n+1, hd::xs, h => by
+    have size : xs.length ≤ n := by simpa using h
     unfold Scoped
     split
     · rename_i rule params _
       letI := sentence c rule path hd .mixed
-      letI : DecidablePred (deeper hd) := fun _ => inferInstanceAs (Decidable (_ < _))
-      letI := scoped_ c r path false (names ++ params) xs
+      letI := decideScopes c r path false (names ++ params) n xs size
       infer_instance
-    · letI := mixedAssembly c r path hd (operands names xs)
-      infer_instance
+    · split
+      · rename_i value _
+        letI := sentence c "logical-value" path value .mixed
+        letI := decideScopes c r path false names n (xs.take (boundary hd xs)) (by simp; omega)
+        letI := decideScopes c r path false names n (xs.drop (boundary hd xs+1)) (by simp; omega)
+        infer_instance
+      · letI := mixedAssembly c r path hd (operands names xs)
+        infer_instance
+
+def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)
+    (lines : List String) : Decidable (Scoped sg r.rules path outer names lines) :=
+  decideScopes c r path outer names _ lines (Nat.le_refl _)
 
 end NamedAssembly
 

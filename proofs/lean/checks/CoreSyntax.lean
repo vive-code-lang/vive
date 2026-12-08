@@ -33,6 +33,20 @@ private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool
   let peer ← peerModule "edit-row.vive" "Peer" client injectedPeer
   Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
+private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let choose := "family Select enabled\n  static if enabled\n    static for x in [7]\n" ++
+    "      private asm fn value -> n:word\n        target x86_64\n        |> movq ${x}, %[n]\n      end\n" ++
+    "  static else\n    private asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"
+  for (enabled,result) in [("1","7"),("0","9")] do
+    let source := choose ++ "instantiate Select " ++ enabled
+    discard <| IO.ofExcept (pair.read "select" source)
+    let selected ← IO.ofExcept (pair.prepare "select" source)
+    let lines := ((CoreSyntax.Composition.generated source selected.out).splitOn "\n").map String.trim
+    unless lines.filter (·.startsWith "|") == ["| movq $" ++ result ++ ", %[n]"] do
+      throw <| IO.userError "wrong assembly declaration selected"
+  if (pair.read "select" (choose.replace "| movq $9" "|> movq ${x}")).isOk then
+    throw <| IO.userError "assembly loop binding escaped into the other declaration"
+
 run_cmd
   for (decl,client) in [
     ("private record Row open in edit-row.vive value:word", "fn read(row:&Row) -> value:word = row.value"),
@@ -130,6 +144,7 @@ static for bank isa in Banks
     discard <| IO.ofExcept (pair.prepare path raw)
     if (pair.read path (raw.replace old bad)).isOk then
       throwError "accepted malformed assembly template in {name}"
+  checkAssemblyChoice pair
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)

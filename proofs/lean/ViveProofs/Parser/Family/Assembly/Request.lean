@@ -64,7 +64,8 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSour
 def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyAssembly.Directive) : Prop :=
   ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books previous d
 
-theorem read_iff : Frame.FamilyAssembly.read path line n env books previous = .ok directive ↔ Request path line n env books previous directive := by
+theorem read_iff {d : Directive} :
+    Frame.FamilyAssembly.read path line n env books previous = .ok d ↔ Request path line n env books previous d := by
   unfold Frame.FamilyAssembly.read Request
   rw [Layout.bind_result]
   simp only [scanned_iff]
