@@ -76,7 +76,7 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
   zeroConstructions : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => ZeroConstruction.sites proc
   callViews : Thunk (Std.HashSet Nat) := Native.callViews proc
   writtenPrefixes : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => Initialization.Prefix.sites proc graph.records
-  arrayTransfers : Thunk RecordFields.ArraySites := Thunk.mk fun _ => RecordFields.arrayTransfers proc.graph
+  transferReads : Thunk RecordFields.ArraySites := Thunk.mk fun _ => RecordFields.transferReads proc.graph
   slots : Array Slot := proc.decl.slots.toArray
   argumentCount : Nat := proc.decl.args.length
   /-- The saved-slot closure connects both sides of every move and call. -/

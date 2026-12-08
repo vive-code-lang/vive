@@ -22,7 +22,7 @@ private partial def members (scalar : Ty → String → String → String) (shap
   match shape with
   | .scalar t => scalar t bytes value
   | .array n elem =>
-    let unroll := selected.contains path
+    let unroll := if loadArrays then selected.contains path else RecordFields.shortCopy n elem
     if loadArrays && !unroll then move true bytes value else
     let i := s!"i{depth}"
     let item := members scalar elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" loadArrays (depth + 1) labels.element
@@ -131,7 +131,7 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
     let labels := e.labels dst
     let tests := checks shape "value" "valid = false;" (raw := true) (labels := labels)
     -- Separate field loads let the native compiler discard unused fields.
-    let selected := if shape matches .scalar _ then {} else e.arrayTransfers.get.getD pc {}
+    let selected := if shape matches .scalar _ then {} else e.transferReads.get.getD pc {}
     let byField := ((shape matches .product _ (_ :: _)) || selected.contains []) && tests.isEmpty
     -- A private snapshot can receive all members directly after the index
     -- check, unless one of the writes could change the index itself.
@@ -154,7 +154,7 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
     -- representation before taking its address.
     let store := if shape matches .scalar _ then
         "{ " ++ ty ++ " value = " ++ r src ++ "; " ++ transfer (e.labels src) false shape start "value" ++ " }"
-      else transfer (e.labels src) false shape start (r src) (e.arrayTransfers.get.getD pc {})
+      else transfer (e.labels src) false shape start (r src)
     return reject (outside e pc dst index) ++ store ++ " " ++ go yes
 
 end Vive.Core.Native.Object
