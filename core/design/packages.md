@@ -844,6 +844,11 @@ cat "$products/readers.h"
 
 The header declares `vive_guarded_read` and `vive_direct_read` with the types of their checked wrappers. Include it in the C client and link the archive. `--header` works for static and shared libraries and can recover declarations from a cached build. See the [C client test](../tests/integration/packages/check.py) and [native ABI guide](../tools/native.md).
 
+Exports share identical public type declarations. If two headers give
+the same interface incompatible method signatures, the C or C++
+compiler diagnoses the conflict even when the entry names match.
+Include headers from the same package build.
+
 Choose `--kind shared` for a dynamic library. On macOS the install name defaults to `@rpath/<output filename>`. A client linked with `-Wl,-rpath,@loader_path` can move with the library beside it. Override the install name at build time with `--ldflag=-Wl,-install_name,NAME`.
 
 To compile the C in your host build, run

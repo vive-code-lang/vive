@@ -193,13 +193,12 @@ def HeaderImports.declaration (b : HeaderImports) (l : Layout) :=
   let workers := b.workers.map fun (name,n) => s!"  int (*call_{name})({workerParams n});"
   "struct vive_row;\nstruct " ++ b.symbol ++ " {\n" ++ String.intercalate "\n" (drops ++ workers) ++ "\n};\n"
 
-/-- Half-open byte range of a public object declaration in
-    a generated header. Its name identifies declarations worth comparing. -/
+/-- Byte range of a public object declared outside any entry-specific
+    guard. Later entries can reuse an identical declaration. -/
 structure TypeExtent where
   name : String
   start : Nat
   stop : Nat
-  conditional : Bool
 
 def TypeExtent.shift (e : TypeExtent) (offset : Nat) : TypeExtent :=
   {e with start := offset + e.start, stop := offset + e.stop}
@@ -217,12 +216,12 @@ def Declaration.ofType (l : Layout) (t : Ty) (text : String) : Declaration :=
 
 /-- Declarations are separated by one newline. Only the bytes written
     by the public object writer participate in sharing. -/
-def Declaration.extents (ds : List Declaration) (offset : Nat) (conditional := false) : List TypeExtent := Id.run do
+def Declaration.extents (ds : List Declaration) (offset : Nat) : List TypeExtent := Id.run do
   let mut pos := offset
   let mut ranges := []
   for d in ds do
     let stop := pos + d.text.utf8ByteSize
-    if let some name := d.publicName then ranges := ⟨name,pos,stop,conditional⟩ :: ranges
+    if let some name := d.publicName then ranges := ⟨name,pos,stop⟩ :: ranges
     pos := stop + 1
   return ranges.reverse
 

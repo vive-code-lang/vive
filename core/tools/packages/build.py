@@ -187,7 +187,7 @@ def inline_path(origin, root):
 def share_types(first, fragment, extents, begin=0, end=None, shared=None):
     """Keep the first public declaration, in dependency order, for each C type.
 
-    Only an unconditional declaration supplies the type to later entries.
+    Each extent lies outside the entry guard and keeps its own type guard.
     Retain a different layout with the same name so C still diagnoses it.
     """
     pieces = []
@@ -203,9 +203,7 @@ def share_types(first, fragment, extents, begin=0, end=None, shared=None):
             pieces.append(fragment[pos:start])
             pos = stop
         elif previous is None:
-            # The host guard supplies the name even if a different header
-            # already declared the entry. Only unconditional bytes dominate.
-            first[name] = None if extent["conditional"] else declaration
+            first[name] = declaration
     if not pieces:
         return fragment[begin:end]
     pieces.append(fragment[pos:end])

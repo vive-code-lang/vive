@@ -222,8 +222,6 @@ private def resultTypeStart (symbol : String) : String :=
 def resultType (symbol : String) (fields : List String) :=
   resultTypeStart symbol ++ String.intercalate "\n" (fields ++ ["};", "#endif", ""])
 
-def resultHeaderStart (symbol : String) : String := resultIncludes ++ resultTypeStart symbol
-
 def hostHeaderStart (symbol : String) := s!"#ifndef VV_HOST_API_{symbol}\n#define VV_HOST_API_{symbol}\n"
 
 def bankFrame (n : Nat) : List String × String :=
@@ -497,11 +495,12 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
       "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
       else ""
-    let conditional := needsHostTypes && !byValue
-    let before := (if conditional then hostHeaderStart symbol else "") ++ resultIncludes
-    let header := before ++ String.join (objects.map (·.text ++ "\n")) ++ typeDecl ++ hostIncludes ++
-      cLinkage (signature ++ ";") ++ if conditional then "#endif\n" else ""
-    return (some header,Object.Declaration.extents objects before.utf8ByteSize conditional)
+    -- Public types carry their own guards. An earlier declaration of this
+    -- entry must not hide a type needed by another entry in the package.
+    let api := typeDecl ++ hostIncludes ++ cLinkage (signature ++ ";")
+    let api := if needsHostTypes && !byValue then hostHeaderStart symbol ++ api ++ "#endif\n" else api
+    let header := resultIncludes ++ String.join (objects.map (·.text ++ "\n")) ++ api
+    return (some header,Object.Declaration.extents objects resultIncludes.utf8ByteSize)
   let adapts := abi.any (· matches .range .. | .wrapped .. | .reader ..)
   let emitHeader := !embedded && (typedHeader.isSome || adapts)
   let adapter := if adapts then borrowed symbol ret abi embedded form
