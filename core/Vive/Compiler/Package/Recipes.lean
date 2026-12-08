@@ -188,19 +188,21 @@ structure UnitContent where
   contacts : Std.HashSet String := {}
 
 def UnitContent.add (out : UnitContent) (part : Part) : UnitContent :=
+  -- Release the previous row so the body array and both sets can grow in place.
+  let ⟨tables,bodies,effects,imports,reads,contacts⟩ := out
   let n := part.name
-  let tables := part.initializer?.toList ++ out.tables
-  let bodies := out.bodies.push part.body
+  let tables := part.initializer?.toList ++ tables
+  let bodies := bodies.push part.body
   let effects := match part.effects with
-    | some summary => (n,summary) :: out.effects
-    | none => out.effects
+    | some summary => (n,summary) :: effects
+    | none => effects
   match part.access with
   | .signature watch =>
-    {out with tables, bodies, effects, contacts := out.contacts.insert n,
-              reads := if watch then out.reads.insert n else out.reads}
-  | .definition copied imports =>
-    {out with tables, bodies, effects, reads := (out.reads.insert n).insertMany imports,
-              imports := imports ++ (if copied then n :: out.imports else out.imports)}
+    {tables, bodies, effects, imports, contacts := contacts.insert n,
+     reads := if watch then reads.insert n else reads}
+  | .definition copied extra =>
+    {tables, bodies, effects, contacts, reads := (reads.insert n).insertMany extra,
+     imports := extra ++ (if copied then n :: imports else imports)}
 
 def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : Std.HashSet String × ImportReads :=
   if optimize && layout.localImports member then (layout.localCopies.get, {})
