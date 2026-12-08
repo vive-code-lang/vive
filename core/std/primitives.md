@@ -193,6 +193,16 @@ The [two-result proof](../../proofs/lean/ViveProofs/Exports/Axis.lean)
 checks both C calling conventions for `byte_rows_envelope`, including
 empty axes and overflow. A rectangle has one such span per dimension.
 
+`affine_slot_count(5, 6, 3, 8)?` returns 3. The starting addresses
+are 5, 8, 11, 14, 17 and 20. They fall in slots 0, 1 and 2. A stride
+of 16 would visit six distinct slots. Either count takes constant
+time and needs no scratch space. A slot can occur in two different
+runs, so adding their counts can count it twice. Use a
+[bitmap](../examples/collect_once.vive) when you need to remember
+which slots earlier visits reached. The
+[arithmetic proof](../../proofs/lean/ViveProofs/Arithmetic/Axis.lean)
+covers a single run in either direction and a zero step.
+
 For modular index arithmetic, `wrapping_last_offset(count, stride)?`
 computes `(count - 1) * stride` modulo 2⁶⁴. Both operands have type
 `word` or both have type `i64`. Three rows with stride −8 give −16.
