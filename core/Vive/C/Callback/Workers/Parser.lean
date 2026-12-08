@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Workers.Code
 
-/-! Reparse complete C definitions. Local declarations allocate independent objects, and pointer uses resolve to their referents. A drop call is a no-op only when the supplied unit contains its matching empty function. The fault guard binds the same local status as the subsequent boolean branch. -/
+/-! Reparse complete C definitions. Local declarations allocate independent objects, and pointer uses resolve to their referents. A drop call is a no-op only when the supplied unit contains its matching empty function. All three signed exits must use the status returned by that call. -/
 namespace Vive.C.Callback.Workers
 
 open Scalar (Tokens)
 namespace Parser
-open Callback.Parser (Read name expect)
 
 private def locals : Tokens → List Formal × Tokens
   | .name ty :: .name id :: .symbol ";" :: tail =>
@@ -36,20 +35,11 @@ private def drop? (l : Layout) (vars : Frame) (ts : Tokens) : Option Tokens := d
   guard (l.drops.lookup sym == some alias)
   return rest
 
-private def faultTest (id : String) : Read (String × String × String) := do
-  expect ("if (" ++ id ++ " < 0)")
-  let fault ← Scalar.Parser.jump
-  expect ("if (" ++ id ++ ")")
-  let yes ← Scalar.Parser.jump
-  let no ← Scalar.Parser.jump
-  expect "}"
-  return (yes,no,fault)
-
 private def exceptional (vars : Frame) (vs : List Formal) (ts : Tokens) : Option (Block × Tokens) := do
   let .symbol "{" :: .name "int" :: .name id :: .symbol "=" :: ts := ts | none
   let (target,slots,.symbol ";" :: tail) ← Scalar.Parser.callHead ts | none
   guard (Scalar.Lexer.identifier id && target != id && !(vs.map Formal.name).contains id)
-  let ((yes,no,fault),rest) ← faultTest id tail
+  let (yes,no,fault,.symbol "}" :: rest) ← Scalar.Parser.signedJumps id tail | none
   return (←call vars ⟨target,slots,yes,no⟩ (some fault),rest)
 
 private def address (vars : Frame) (ts : Tokens) : Option (Block × Tokens) := do
