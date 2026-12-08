@@ -4369,6 +4369,29 @@ fn caller(left right:bytes, n index side) -> first last size
             assert observe(fn, *args, 1, side) == (5, right[n - 1], n)
         assert observe(fn, left, 3, right, 4, 3, 0, side) == (0, 0, 0)
 
+    returned = work / "returned"
+    returned.mkdir()
+    fn = export(returned, """places: word
+private fn pair(data:bytes, side) -> :bytes@data
+  if side then return data[1,2]
+  return data[..2]
+private fn prefix(data:bytes, side) -> :bytes@data
+  if side then return data[..3]
+  return data[..2]
+fn caller(data:bytes, side index) -> first last size
+  on fail return ..0
+  let pairs:bytes[] = [pair(data,side)? pair(data,0)?]
+  let parts:bytes[] = [prefix(data,side)? pair(data,0)?]
+  item := pairs[index]
+  part := parts[index]
+  return item[0], part[part.len - 1], part.len
+""", [BYTE, c.c_size_t, WORD, WORD])
+    assert observe(fn, left, 2, 0, 0) == (1, 2, 2)
+    assert observe(fn, left, 3, 1, 0) == (2, 3, 3)
+    assert observe(fn, left, 3, 1, 1) == (1, 2, 2)
+    assert observe(fn, left, 2, 1, 1) == (0, 0, 0)
+    check_framed(returned)
+
 
 def check_nested_window(work):
     source = """places: word

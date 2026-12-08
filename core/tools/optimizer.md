@@ -75,7 +75,10 @@ fn pick(left right:bytes, width which offset:word) -> byte:word
 Each window checks its length when it is created. The worker can keep
 the two pointers and a single length because the count in both windows
 is the same input. It can also use this layout for constant sizes and
-for branches whose incoming windows agree. The table index and the byte
+for branches whose incoming windows agree. A fresh row from a directly
+called worker qualifies if every successful return establishes the same
+constant byte count. The planner uses the checked body in this unit and
+takes no length from a refusal or a foreign declaration. The table index and byte
 offset still have their ordinary bounds checks. If both indices fit their
 respective bounds, the native compiler can remove the tests.
 
