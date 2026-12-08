@@ -327,19 +327,12 @@ private def increment (body : Body) (slot : Nat) : Value → Bool
     | _ => false
   | _ => false
 
-private def independent (body : Body) (fixed : Nat → Bool) (admit : Term → Bool := fun _ => true) : Array Bool := Id.run do
+private def independent (body : Body) (fixed : Nat → Bool) : Array Bool := Id.run do
   let mut out := #[]
   for node in body.terms do
     let ok := fun | Value.input i => fixed i | .literal _ => true | .term k => out[k]!
-    out := out.push (admit node && node.operands.all ok)
+    out := out.push (node.operands.all ok)
   return out
-
-/-- A captured word can feed an entire integer map. An input read, a
-    cursor and any operation with effects stay inside the lane loop. -/
-def Plan.uniformTerms (plan : Plan p) : Array Bool :=
-  let fixed := fun i => !plan.cursors.contains i && !plan.reductions.any (·.slot == i)
-  independent plan.body fixed
-    fun node => node matches .binary .. | .select .. | .magnitude .. | .zeros .. | .extent ..
 
 private def prefixCursor? (unitCursors : Array Nat) (relation : IR.WordRelation) (index limit : Arg) :
     Option (Nat × Arg) := do
