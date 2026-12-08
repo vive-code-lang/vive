@@ -134,6 +134,7 @@ abbrev WorkerNames := Std.HashMap (WorkerKind × String) WorkerName
 /-- First uses of the caller's initially vacant places, up to the last
     instruction inspected for a direct result binding. -/
 structure VacantOutputs where
+  locals : Nat := 0
   through : Nat := 0
   names : Std.HashSet String
   deriving Inhabited

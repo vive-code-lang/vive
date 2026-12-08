@@ -264,6 +264,12 @@ private def marked : Expr → Bool
   | .unary t _ => ["edit", "move", "&"].contains t.text
   | _ => false
 
+/-- The reader labels a propagated refusal when it builds the exit block. -/
+private def sourceInstruction (row : Site × Command) : Source.Instruction :=
+  match row.2 with
+  | .effect "call" args (.otherwise "(ordinary refusal)") => (Command.effect "call" args .propagate).instruction
+  | cmd => cmd.instruction
+
 private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (suffix : Suffix) :
     Read (Option Expr) := do
   let c ← read
@@ -304,7 +310,9 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
       let st ← get
       if let some names := sig.directTupleNames? before st.hasInput then
         let (direct, vacantOutputs?) := Surface.Frame.directTuple st.singleVisit st.types (names.map st.scope.names.place)
-          st.vacantOutputs? fun used => Surface.Frame.VacantOutputs.scan used c.source.signature st.program.commands (·.2.instruction)
+          st.vacantOutputs? fun used => Surface.Frame.VacantOutputs.scan used c.source.signature
+            st.program.locals (fun (name, ty) => if ty.contains '=' then none else some name)
+            st.program.commands sourceInstruction
         modify fun s => {s with vacantOutputs?}
         inputs := !direct
     return if inputs || args.any marked || sig.logical && args.any Surface.Frame.evaluatesInput then some e else none

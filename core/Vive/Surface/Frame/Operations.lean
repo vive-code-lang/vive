@@ -320,12 +320,18 @@ private def exits (words : List String) (next : Option Source.Instruction) : Boo
   words.head? == some "call" && !(words.contains "->" || words.contains "else") &&
     (next matches some (.text ["return", _]))
 
+private def vacantLocal? (decl : String) : Option String :=
+  if decl.contains '=' then none else some (decl.splitOn ":").head!
+
 def VacantOutputs.scan (saved : Option VacantOutputs) (sig : Source.Signature)
+    (locals : Array β) (emptySlot? : β → Option String)
     (body : Array α) (view : α → Source.Instruction) : VacantOutputs := Id.run do
   let previous : VacantOutputs := match saved with
     | some p => p
     | none => {names := Std.HashSet.ofList (sig.formals.filterMap fun f => if f.live then none else some f.name)}
   let mut names := previous.names
+  for i in [previous.locals:locals.size] do
+    if let some name := locals[i]?.bind emptySlot? then names := names.insert name
   for i in [previous.through:body.size] do
     if names.isEmpty then break
     let some line := body[i]? | break
@@ -337,9 +343,9 @@ def VacantOutputs.scan (saved : Option VacantOutputs) (sig : Source.Signature)
         names := {}
         break
     for n in words do names := names.erase (n.splitOn ".").head!
-  return ⟨body.size,names⟩
+  return ⟨locals.size,body.size,names⟩
 
-/-- Only newly introduced places and untouched output formals can take
+/-- Only new places and untouched vacant scalars or owners can take
     the physical call. A nested field or capture has its own owner. -/
 def directTuple (known : Bool) (ty : Std.HashMap String String) (names : List String)
     (prior : Option VacantOutputs) (scan : Option VacantOutputs → VacantOutputs) :
@@ -416,7 +422,7 @@ def CallRole.physical (role : CallRole) : Compile Bool := do
   let .tuple names := role | return role matches .frame
   let st ← get
   let (direct, vacantOutputs?) := directTuple st.singleVisit st.types (names.map st.path)
-    st.vacantOutputs? fun used => VacantOutputs.scan used st.signature st.lines (·.content)
+    st.vacantOutputs? fun used => VacantOutputs.scan used st.signature st.locals vacantLocal? st.lines (·.content)
   modify fun s => {s with vacantOutputs?}
   return direct
 
