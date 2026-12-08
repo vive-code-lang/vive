@@ -53,6 +53,28 @@ complete word with its cell index and skips any trailing bytes.
 The [row conversions](bfloat16_rows_api.vive) use this index to write
 corresponding cells in a second buffer.
 
+For example, a reader can lend a window of big-endian samples to a
+writer that stores them in little-endian order.
+
+```vive
+import std/byte_layouts.vive
+
+fn window(src:BEF32, first count:word) -> samples:BEF32@src
+  return src[first,count]
+
+fn save(src:BEF32, edit dst:mutbytes, first count:word)
+  samples := window(src, first, count)?
+  guard count <= dst.LEF32.len
+  for i, reading in samples
+    dst.LEF32[i] = reading
+```
+
+`@src` ties the returned view to the original storage. Both bounds
+checks run before the first write. The loop preserves the bit pattern
+of each sample, including signed zero and NaN payloads. If the
+destination always has the same layout, declare `edit dst:mutbytes<f32le>`
+and use `dst.len` and `dst[i]` directly.
+
 The cell forms check that the entire access fits. When converting an
 existing byte offset, check the width and overflow behavior of any
 arithmetic that computed it. An explicit wrapping multiplication can
