@@ -749,8 +749,10 @@ Ordinary narrowing preserves signed zero, supports gradual underflow and rounds 
 Select `bfloat16_rows` for the little-endian layouts below. Their
 checked conversions validate the input and output extents before writing.
 To use the same operations with vector groups, select `native/bfloat16_rows`
-and grant `asm:std@1/native/bfloat16_rows.vive`. Widening uses AVX-512F
-and narrowing uses AVX-512 BF16. Interleaving also needs AVX-512BW.
+and grant `asm:std@1/native/bfloat16_rows.vive`. On x86-64, widening uses
+AVX-512F and narrowing uses AVX-512 BF16. Interleaving also needs AVX-512BW.
+On little-endian AArch64, the join rounds eight pairs at a time using
+NEON integer operations, preserving the caller's FP controls and status.
 Unsupported hosts and partial groups use the portable loops. The native module also exports
 `native_f32_to_bf16_flush_row(dst, src)` for a dense BF16 output.
 Both modules round to nearest, ties to even, and flush subnormal inputs.

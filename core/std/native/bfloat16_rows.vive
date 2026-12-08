@@ -141,8 +141,8 @@ asm fragment BfloatBlocks size gap
   cmp %[{size}], %rax
   jb 1b
 
-# Two input planes can share a stride. The index vector interleaves
-# the two halves after the hardware conversion concatenates them.
+# On x86, the index vector interleaves the two planes after the
+# hardware conversion concatenates their narrowed halves.
 private asm fn interleave edit dst, low high line skip
   target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512bf16
   clobber rax rcx rdx zmm[0..7]
@@ -163,6 +163,48 @@ private asm fn interleave edit dst, low high line skip
     .set .Lbf_col, .Lbf_col+1
     .endr
     4:
+  # LD2 separates eight binary32 encodings into heads and tails.
+  # A head magnitude below 0x80 flushes to signed zero. Above
+  # 0x7f7f + (tail == 0) it is a NaN. Round to nearest even by
+  # incrementing the head when tail > 0x8000 - (head & 1).
+  target aarch64 __ARM_NEON __AARCH64EL__
+  clobber x[9..14] v[0..8] v[16..22]
+  instructions
+    mov x9, %[low]
+    mov x10, %[high]
+    mov x11, %[dst]
+    add x12, x11, %[dst_len]
+    movi v16.8h, #0x80, lsl #8
+    movi v17.8h, #1
+    movi v18.8h, #0x80
+    movi v19.16b, #0x7f
+    mov w13, #0x7fc0
+    dup v20.8h, w13
+    2:
+    mov x13, %[line]
+    1:
+    ld2 {v0.8h,v1.8h}, [x9], #32
+    ld2 {v2.8h,v3.8h}, [x10], #32
+    static for tail head out in [v0 v1 v4, v2 v3 v5]
+      bic v6.16b, {head}.16b, v16.16b
+      cmeq v7.8h, {tail}.8h, #0
+      sub v7.8h, v19.8h, v7.8h
+      cmhi v7.8h, v6.8h, v7.8h
+      cmhs v6.8h, v6.8h, v18.8h
+      orr v6.16b, v6.16b, v16.16b
+      and v21.16b, {head}.16b, v17.16b
+      sub v21.8h, v16.8h, v21.8h
+      cmhi v21.8h, {tail}.8h, v21.8h
+      sub {out}.8h, {head}.8h, v21.8h
+      and {out}.16b, {out}.16b, v6.16b
+      bit {out}.16b, v20.16b, v7.16b
+    st2 {v4.8h,v5.8h}, [x11], #32
+    subs x13, x13, #32
+    b.ne 1b
+    add x9, x9, %[skip]
+    add x10, x10, %[skip]
+    cmp x11, x12
+    b.ne 2b
 end
 
 # Interleaved halfwords widen into neighboring rows.
