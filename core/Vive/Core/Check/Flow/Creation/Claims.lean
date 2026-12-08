@@ -33,7 +33,11 @@ theorem span (src : Source g) (type_ : Shape g (.openSpan i a b c)) : g.roots i 
   rw [Proc.slots,List.getElem?_append_right type_.1] at named
   have local_ := src.claims.2.2.1 _ (List.mem_of_getElem? named)
   have plain : (g.ty i).scopedRoots? g.records = none := by rw [type_.2.1]; rfl
-  simp [Env.roots,origins,local_ plain] at hit
+  rcases local_ plain with absent | window
+  · simp [Env.roots,origins,absent] at hit
+  have shape := type_.2.1
+  unfold Env.ty at shape
+  simp [Slot.localWindow,shape] at window
 
 theorem ticket (src : Source g) (types : HasOperands g (.destination (.claim i a j))) :
     g.roots i = some (.exact a none) := by
