@@ -1174,8 +1174,14 @@ A packed store of up to 32 bits can use just the low word through
 several additions, multiplications, subtractions or bitwise operations.
 The planner follows the uses backward. A selection passes the required
 width to its two arms and keeps the original words for its comparison.
-Addresses, shifts, checked exits and live register writes also keep
-their operands. In [`shared_product`](../tests/integration/typed_lanes/maps.vive),
+An arithmetic right shift of an 8-, 16- or 32-bit signed value takes
+the low bits of its input and reduces the distance modulo the declared
+width. Its two operands therefore need only their low 32 bits, even
+when the result is read as a signed 64-bit word. This includes sign
+extension, which uses a distance of zero. A sum of products feeding
+a signed 32-bit cast can accumulate in 32-bit lanes. Addresses, full
+word shifts, checked exits and live register writes keep their operands.
+In [`shared_product`](../tests/integration/typed_lanes/maps.vive),
 the first product decides a comparison against the largest 32-bit word,
 while only the low word of the second product reaches the destination.
 The packed emitter can use a narrow multiply for the second product.

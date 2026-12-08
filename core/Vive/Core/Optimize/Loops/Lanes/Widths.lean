@@ -83,8 +83,10 @@ private def demand (full : Array Bool) : Value → Array Bool
 
 /-- An observation of a low word can pass through modular operations
     (LowWord.modular_congr) and either arm of a selection. The selection's
-    predicate, each checked exit, all addresses and shifts still use the
-    original operands. A result known to fit in UInt32 is already exact. -/
+    predicate, each checked exit and all addresses use the original words.
+    A narrow arithmetic shift needs only the low word of each operand
+    even for its full result (LowWord.shift_congr). A result known to fit
+    in UInt32 is already exact. -/
 def Body.fullWords (body : Body) (ranges : WordRanges) (reductions : Array Reduction)
     (writes : Array (Nat × Value)) : Array Bool := Id.run do
   let mut full := Array.replicate body.terms.size false
@@ -96,6 +98,8 @@ def Body.fullWords (body : Body) (ranges : WordRanges) (reductions : Array Reduc
   for k in [:body.terms.size] do
     let i := body.terms.size - k - 1
     let node := body.terms[i]!
+    if let .binary op .. := node then
+      if LowWord.signedLow op then continue
     if !full[i]! || (Value.term i).wordRep ranges == .unsigned32 then
       if let .binary op .. := node then
         if LowWord.modular op then continue

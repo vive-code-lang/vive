@@ -670,6 +670,18 @@ fn signed_input(src:bytes, edit dst:mutbytes, count:word)
     value := f32(i32.from_bits(raw))
     dst.u32le[4 *% i] = value.bits
 
+static for (name, variable) in [(signed_product, 0), (shifted_product, 1)]
+  fn name(src:bytes, edit dst:mutbytes, count:word)
+    for i in 0..count
+      raw = src.u64le[8 *% i]
+      product = raw *% 3
+      distance = 0
+      if variable then distance = raw +% 1
+      let result:word
+      sar result product distance 32
+      value := f32(i32.from_bits(result & 0xffffffff))
+      dst.u32le[4 *% i] = value.bits
+
 fn signed_pair(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
     raw = src.u32le[4 *% i]

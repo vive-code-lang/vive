@@ -417,6 +417,14 @@ def map_frames():
     after = b"".join(struct.pack("<2f", abs(x), x) for x in values)
     yield Frame("signed_pair", (raw,), bytes(len(after)), (36,), True, after)
 
+    # Both operands carry high bits. The shift sign-extends its 32-bit result.
+    words = [0xabc0000000000000 | x for x in (1, 30, 0x40000000, 0x8000001e, 0xffffffff)] * 7
+    raw = struct.pack("<35Q", *words)
+    for name, variable in (("signed_product", False), ("shifted_product", True)):
+        values = [ct.c_int32(x * 3).value >> ((x + 1) % 32 if variable else 0) for x in words]
+        after = struct.pack("<35f", *values)
+        yield Frame(name, (raw,), bytes(len(after)), (35,), True, after)
+
     # Toggle signs without quieting signaling NaNs or discarding payloads.
     raw = [0, 0x80000000, 1, 0xff800000, 0x7fa00001, 0xffc00004] * 6
     flags = bytes([1, 1, 0, 1, 1, 0] * 6)
