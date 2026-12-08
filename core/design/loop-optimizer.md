@@ -95,8 +95,10 @@ A loop that skips identical bytes can test several at once. The
 three exits distinct. A mismatch leaves the cursor on the first byte
 that differed. A short view preserves the last byte read. An empty
 range loads nothing. The [byte search library](../std/byte_search.vive)
-uses this for `byte_trim_start`. The same word scan locates the next
-occupied slot in sparse storage. Before creating a second worker
+uses this for `byte_trim_start`. Sparse storage looks for a nonzero
+occupancy byte, starting at an absolute index. Both searches use
+the first differing bit in memory order to locate the byte.
+Before creating a second worker
 with a length check at entry, the [range planner](../Vive/Core/RangeBounds.lean)
 looks for a check it can remove. The scan already checks its own
 window. Only other accesses can justify the extra worker.

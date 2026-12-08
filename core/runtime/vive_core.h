@@ -1399,13 +1399,15 @@ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
 }
 
 #ifdef VV_LITTLE_WORD
+#define VV_FIRST_NONZERO_BYTE(bits) (vv_ctz64(VV_LITTLE_WORD(64, (bits))) / 8)
+
 /* Convert the first differing bit to its byte offset in memory order. */
 static inline bool vv_byte_word_mismatch(const uint8_t *data, uint64_t pos, size_t width,
                                         uint64_t fill, uint64_t *at) {
     uint64_t word = fill;
     (memcpy)(&word, data + pos, width);
     if (word == fill) return false;
-    *at = pos + vv_ctz64(VV_LITTLE_WORD(64, word ^ fill)) / 8;
+    *at = pos + VV_FIRST_NONZERO_BYTE(word ^ fill);
     return true;
 }
 #endif
@@ -1450,10 +1452,21 @@ static inline bool vv_byte_mismatch(const uint8_t *data, uint64_t n, uint64_t va
    The occupancy bytes are 0 or 1, separate from the element storage. */
 static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
     uint64_t end = limit < s->cap ? limit : s->cap;
-    uint64_t at;
-    if (start < end && vv_byte_mismatch(s->used + start, end - start, 0, &at)) return start + at;
-    return limit;
+    if (start >= end) return limit;
+    if (s->used[start]) return start;
+#ifdef VV_LITTLE_WORD
+    while (end - start >= sizeof(uint64_t)) {
+        uint64_t word;
+        (memcpy)(&word, s->used + start, sizeof(word));
+        if (word) return start + VV_FIRST_NONZERO_BYTE(word);
+        start += sizeof(word);
+    }
+#endif
+    while (start < end && !s->used[start]) ++start;
+    return start < end ? start : limit;
 }
+
+#undef VV_FIRST_NONZERO_BYTE
 
 static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
     if (start >= s->cap) return 0;
