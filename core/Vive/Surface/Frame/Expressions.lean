@@ -2873,6 +2873,7 @@ def store (field : Bool) : Compile Unit := do
   else if field && (← fixedPacket? base).isNone then
     let (op,rhs) ← assignment
     let dst ← if op.isSome then writablePlace t else resolve t.text
+    unless (← get).outer.isEmpty do captureUse ((dst.splitOn ".").head!) .edit
     expressionTo dst (op.map (Expr.binary · base rhs) |>.getD rhs)
     expect ";"
     return

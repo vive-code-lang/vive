@@ -1972,9 +1972,11 @@ fn caller mode -> total edits_seen last
   item := Pair(4)
   slots.put rows 0 item ?
   index = if mode then 0 else 1
-  edit rows[index] as row(points) -> score else refused
+  edit cache.rows[index] as row(points) -> score else refused
     index += 1
-    edits += 1
+    let charge = fn()
+      cache.edits = edits + 1
+    charge()?
     points += mode
     guard mode == 2
     return points + index

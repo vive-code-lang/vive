@@ -1059,7 +1059,8 @@ to the selected item. The collection supplies its element type. Name the
 whole item with `as item`, its direct fields with `as ..item`, or selected
 fields with `as item(a b)`. Write named outputs after `->` if the call has
 results. Referenced enclosing places are captured as in a local function.
-Aliases from the same sibling of an enclosing record share one capture.
+Direct paths and aliases into the same disjoint sibling of an enclosing
+record share one capture.
 
 Evaluate the index once before dispatch. A missing, vacant or out-of-range
 position refuses before the function runs. `return` in the body supplies

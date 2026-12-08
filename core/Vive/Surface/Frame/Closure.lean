@@ -8,6 +8,15 @@ import Vive.Surface.Frame.Expressions
     Ordinary Core checking then sees the actual storage on every call edge. -/
 namespace Vive.Surface.Frame.Closure
 
+/-- The disjoint subtrees along a selected member's path. Within each
+    subtree a direct projection and all its aliases share one capture. -/
+private def siblings (shapes : RecordShapes) (root ty : String) : List String → List String
+  | [] => []
+  | selected :: path =>
+    ((shapes.fields ty).toOption.getD []).flatMap fun (field,t) =>
+      let child := root ++ "." ++ field
+      if field == selected then siblings shapes child t path else [child]
+
 /-- When one member holds the selected collection, capture disjoint
     siblings by their own physical place. Paths in the same sibling
     share a single capture. -/
@@ -108,59 +117,87 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
   if b.selection?.isSome && h.inputs.length != 1 then site.problem "expected one resident binding"
   return enclose {h with declaration := calls.nominals.declaration h.declaration}
 
-/-- The child inherits lexical bindings, including already lifted closures.
-    A place shadowed by a new formal can still be needed by an older closure.
-    Give such hidden inputs fresh names before lowering either call. -/
+structure Enclosing where
+  visible : List String
+  binding : String → String
+  path : String → String
+  fields : NamedPlaces
+  projected : Std.HashMap String String
+  types : Std.HashMap String String
+  shapes : RecordShapes
+  calls : Std.HashMap String LocalCall
+
+structure Inputs where
+  visible : Std.HashSet String
+  captures : Array Capture
+  outer : Std.HashSet String
+  calls : Std.HashMap String LocalCall
+  fields : List (String × NamedPlace)
+  projections : Std.HashMap String String
+
+/-- Construct the places a child can name. A hidden place can satisfy
+    a captured operand, while forwarding uses only visible names.
+    Each reader subsequently determines which places the body uses. -/
+def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
+    (storage : List String) (fresh : Nat → m String) : m Inputs := do
+  let mut captures : Array Capture := #[]
+  let mut names : Std.HashMap String String := {}
+  for name in s.visible do
+    if shadow name || s.fields.contains name then continue
+    let actual := s.binding name
+    let some ty := s.types[actual]? | continue
+    names := names.insert actual name
+    captures := captures.push ⟨name,actual,if ty.isEmpty then "word" else ty,.read⟩
+  let visible := Std.HashSet.ofList (captures.toList.map (·.name))
+  let root := storage.headD ""
+  let members := (s.types[root]?).elim [] (fun ty => siblings s.shapes root ty (storage.drop 1))
+  let projected := s.projected.toList ++ members.map fun name => (name,name)
+  let fields := (s.fields.toList.filter (!shadow ·.1)).map fun (key,path) =>
+    (key,captureOwner path s.path storage)
+  let hidden := s.calls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
+  for actual in hidden ++ fields.flatMap (·.2.inputs) ++ projected.map Prod.snd do
+    unless names.contains actual do
+      let name ← fresh captures.size
+      names := names.insert actual name
+      captures := captures.push ⟨name,actual,(s.shapes.placeType? s.types actual).get!,.read⟩
+  let mut calls := {}
+  for (f,call) in s.calls do
+    let actuals := call.actuals.map fun (name,mode) => (names.get! name,mode)
+    calls := calls.insert f {call with actuals}
+  let fields := fields.map fun (key,path) => (key,path.capture names.get!)
+  let mut outer := Std.HashSet.ofList (captures.toList.map (·.name))
+  let mut projections := {}
+  for (member,actual) in projected do
+    let root :: fields := member.splitOn "." | continue
+    let some parent := names[root]? | continue
+    outer := outer.erase parent
+    projections := projections.insert (".".intercalate (parent::fields)) (names.get! actual)
+  return ⟨visible,captures,outer,calls,fields,projections⟩
+
 private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token) (storage : List String) :
     Compile (State × List Capture) := do
   let s ← get
   let sig := h.declaration.procedure.get!.frame
   let scope := Std.HashSet.ofList (sig.formals.map (·.name))
   let logical ← liftM <| h.exits s.logical.get!.arithmetic s.logical.get!.qualifier
-  let mut types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
-  let mut captures : Array Capture := #[]
-  let mut names : Std.HashMap String String := {}
-  let mut outer : Std.HashSet String := {}
   let visible := s.cursor.placeNames.insertMany s.cursor.procedureNames.keys
   let shadow := fun key => scope.contains key || h.hides s.logical.get!.inputGroups key
-  for n in visible.toList.mergeSort do
-    if shadow n || s.cursor.fieldNames.contains n then continue
-    let actual := (s.binding? n).getD n
-    let some ty := s.types[actual]? | continue
-    let ty := if ty.isEmpty then "word" else ty
-    types := types.insert n ty
-    outer := outer.insert n
-    names := names.insert actual n
-    captures := captures.push ⟨n,actual,ty,.read⟩
-  -- Hidden inputs are still captured but cannot satisfy an unwritten argument.
-  let lexical := scope.union outer
-  let paths := (s.cursor.fieldNames.toList.filter (!shadow ·.1)).map fun (key,path) =>
-    (key,captureOwner path s.path storage)
-  let hidden := s.localCalls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
-  for actual in hidden ++ paths.flatMap (·.2.inputs) do
-    unless names.contains actual do
-      let n ← freshLabel
-      let ty := (s.shapes.placeType? s.types actual).get!
-      names := names.insert actual n
-      types := types.insert n ty
-      outer := outer.insert n
-      captures := captures.push ⟨n,actual,ty,.read⟩
-  let mut localCalls := {}
-  for (f,call) in s.localCalls do
-    let actuals := call.actuals.map fun (name,mode) => (names.get! name,mode)
-    localCalls := localCalls.insert f {call with actuals}
+  let enclosing : Enclosing :=
+    ⟨visible.toList.mergeSort,fun n => (s.binding? n).getD n,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
+  let ⟨lexical,captures,outer,localCalls,fields,projections⟩ ← enclosing.inputs shadow storage fun _ => freshLabel
+  let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
+  let types := types.insertMany (captures.map fun c => (c.name,c.ty))
   let child : State := {
     observed := s.observed.map fun _ => {}
     ambientArithmetic := logical.arithmetic.ambient
     procedure := h.declaration.procedure.get!.name
-    signature := sig, file := s.file, scope, types, outer, localCalls
+    signature := sig, file := s.file, scope, types, outer, localCalls, projections
     reserved := s.reserved.union outer, logical := some logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
-    cursor := {path := s.cursor.path,tokens,placeNames := lexical,logicalFrame := true,
+    cursor := {path := s.cursor.path,tokens,placeNames := scope.union lexical,logicalFrame := true,
                values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?}
   }
-  let child := paths.foldl (fun st (alias,path) =>
-    st.bindPlace alias (path.capture names.get!)) child
+  let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
   let (_,compiled) ← liftM <| Pass.finish run child
   liftM compiled.checkMembers
   let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}

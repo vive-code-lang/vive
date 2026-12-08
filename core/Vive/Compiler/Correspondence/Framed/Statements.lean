@@ -173,6 +173,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
     if let some end_ := close then effect end_ "drop" [root]
   | .field .. =>
     let (root, fields) ← address target
+    request root .edit
     let rhs := origin.update.map (Expr.binary · target e) |>.getD e
     discard <| valueInto rhs (".".intercalate (root :: fields))
   | _ => throw "unsupported assignment target"
