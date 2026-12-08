@@ -3686,6 +3686,14 @@ that contains the provider. It appears after the generated types
 and before the checked prototypes. The module still needs its
 `native.trust` grant. The host supplies the header.
 
+The host may list complete origins in `native.trust` or group them in
+a [table](../design/packages.md#select-a-native-standard-module).
+Each table key is the versioned package identity with its authority
+prefix, if any. Its value follows the `sources` rules for naming files.
+The driver joins the key, `/` and each path, then passes the resulting
+set of complete origins to the same checks. For example,
+`"asm:wire@1" = "crc"` grants assembly only in `wire@1/crc.vive`.
+
 Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds eligible bodies in the header up to any linked store worker.
 
 An inline worker can keep a variant whose arms have local layouts.

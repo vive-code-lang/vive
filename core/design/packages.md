@@ -175,6 +175,21 @@ x86-64, [runtime selection](../tools/native.md#native-instructions-and-module-se
 works with baseline compiler flags. Selecting the module
 alone leaves assembly untrusted. Grant only the file you have reviewed.
 
+For several files, group the grants by package version and authority.
+The [rounding example](../tests/integration/packages/ambient/vive.toml)
+grants two standard modules and a local one.
+
+```toml
+[native.trust]
+"std@1" = "native/flushed_f32 ambient_f32"
+"rounding@1" = "client"
+```
+
+Each value follows the same file naming rules as `sources`. For example,
+`"asm:std@1" = "native/crc32"` grants exactly
+`asm:std@1/native/crc32.vive`. Adding imports never extends a grant.
+Use either the table or an array of complete origins.
+
 ### Group public procedures
 
 Use one or more `[[exports]]` tables to name a set

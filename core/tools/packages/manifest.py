@@ -70,6 +70,23 @@ def source_files(entries):
     return [s if Path(s).suffix else s + ".vive" for s in entries.split()]
 
 
+def grant_origins(trust):
+    """Keep one exact origin per grant, independent of manifest grouping and order."""
+    if isinstance(trust, dict):
+        grants = []
+        for provider, files in trust.items():
+            if provider.count("@") != 1 or "/" in provider:
+                raise ValueError(f"{provider!r}: native.trust expects a versioned package identity")
+            if not isinstance(files, str) and not (isinstance(files, list) and all(isinstance(f, str) for f in files)):
+                raise ValueError(f"{provider!r}: native.trust expects a source list")
+            grants.extend(provider + "/" + path for path in source_files(files))
+    else:
+        if not isinstance(trust, list) or not all(isinstance(g, str) for g in trust):
+            raise ValueError("native.trust expects an array of origins or a table of source lists")
+        grants = trust
+    return sorted(set(grants))
+
+
 def worker_selectors(entries):
     """Expand worker lists after #. Keep paths and public C symbols literal."""
     for entry in entries:
@@ -231,7 +248,7 @@ def resolve(root, requested):
             raise ValueError(f"{path}: native.members expects source or qualified")
         exports, placement = export_groups(path, data.get("exports", {}), native)
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
-                      exports, native.get("trust", []), binary, modules,
+                      exports, grant_origins(native.get("trust", [])), binary, modules,
                       data.get("bin", {}), data.get("test", {}), decl.get("contract"),
                       **placement, reborrow=selection_table(native, "reborrow", "export symbols", "input names"),
                       inline_in=selection_table(native, "inline_in", "source procedures", "worker names"),

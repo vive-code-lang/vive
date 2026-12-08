@@ -6645,6 +6645,12 @@ that contains the provider. It appears after the generated types
 and before the checked prototypes. The module still needs its
 `native.trust` grant. The host supplies the header.
 
+For several files with the same authority and package version, use
+the [grouped grant table](../../core/design/packages.md#select-a-native-standard-module).
+Under `[native.trust]`, `"asm:wire@1" = "codec crc"` grants only
+`asm:wire@1/codec.vive` and `asm:wire@1/crc.vive`. As with `sources`,
+use an array for literal paths, including filenames with spaces.
+
 Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds eligible bodies in the header up to any linked store worker. The planner selects a compiled worker when a callee takes a store and needs to own or change storage directly. This includes the editor generated for an indexed call. Use `local` to stop expansion earlier.
 
 For an optimized C export, `[native] local` selects host workers that can import eligible callees across packages. For inline exports, `[native] split_headers` puts declarations and code macros in `package-decls.h` and groups inline bodies by declaring source. `package.h` includes the full set. [Core placement and header rules](../../core/spec/SPEC.md#native-export-metadata)

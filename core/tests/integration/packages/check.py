@@ -2027,12 +2027,12 @@ fn ambient_bits a b -> bits
                               ('procedures = ["ratio"]\ninlined = true', "unknown option 'inlined'")]:
         (app/"vive.toml").write_text(manifest + "[[exports]]\n" + group)
         assert diagnostic in invoke(app, work/"cache", "build", success=False)
-    ambient, assembly = "ratios@1/lib.vive", "asm:ratios@1/lanes.vive"
-    for grant, missing in ((assembly, "foreign"), (ambient, "asm")):
-        (app/"vive.toml").write_text(manifest + f'trust = ["{grant}"]\n')
+    for grant, missing in (('trust = ["asm:ratios@1/lanes.vive"]', "foreign"),
+                           ('[native.trust]\n"ratios@1" = "lib lanes"\n"asm:ratios@2" = "lanes"', "asm")):
+        (app/"vive.toml").write_text(manifest + grant + "\n")
         error = invoke(app, work/"cache", "build", success=False)
         assert f"requires --trust-{missing}-module" in error, error
-    (app/"vive.toml").write_text(manifest + f'trust = ["{ambient}", "{assembly}"]\n')
+    (app/"vive.toml").write_text(manifest + '[native.trust]\n"ratios@1" = ["lib.vive"]\n"asm:ratios@1" = "lanes"\n')
     client = app / "client.c"
     client.write_text("""#include "api.h"
 #include <fenv.h>
