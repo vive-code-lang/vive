@@ -127,8 +127,9 @@ def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition
 
 def returned (d : Proc) : Core.Instr → List Nat :=
   let formals := d.args.zipIdx
-  let onExit := fun ok => Thunk.mk fun _ => formals.filterMap fun (s,i) =>
-    if d.liveOnExit ok s then some i else none
+  let onExit := fun ok => Thunk.mk fun _ =>
+    let names := d.exitNames ok
+    formals.filterMap fun (s,i) => if names.contains s.name then some i else none
   let onSuccess := onExit true
   let onRefusal := onExit false
   fun

@@ -521,7 +521,9 @@ structure Check.ReturnPlan where
 /-- The expected state of each formal is the same at every use of
     an exit. Only prepare an exit when the checker reaches it. -/
 def Check.returnPlan (d : Proc) : ReturnPlan :=
-  let states := fun ok => Thunk.mk fun _ => d.args.map fun a => (a,d.liveOnExit ok a)
+  let states := fun ok => Thunk.mk fun _ =>
+    let names := d.exitNames ok
+    d.args.map fun a => (a,names.contains a.name)
   ⟨returnLocals d,states true,states false⟩
 
 def Check.ReturnPlan.formals (plan : ReturnPlan) (ok : Bool) :=
@@ -529,6 +531,7 @@ def Check.ReturnPlan.formals (plan : ReturnPlan) (ok : Bool) :=
 
 theorem Check.returnPlan_formals (d : Proc) (ok : Bool) :
     (returnPlan d).formals ok = d.args.map fun a => (a,d.liveOnExit ok a) := by
+  simp only [returnPlan,ReturnPlan.formals,Proc.exitNames_contains]
   cases ok <;> rfl
 
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) (records : List Record := [])

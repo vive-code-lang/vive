@@ -501,6 +501,14 @@ def vacantParams (args : List (Slot × Nat)) := args.filter fun (s, _) => !s.liv
 def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
   (if ok then d.yes else d.no).contains s.name
 
+/-- Index the authored mask once when visiting every argument of an exit. -/
+def Proc.exitNames (d : Proc) (ok : Bool) : Std.HashSet String :=
+  .ofList (if ok then d.yes else d.no)
+
+@[simp] theorem Proc.exitNames_contains (d : Proc) (ok : Bool) (slot : Slot) :
+    (d.exitNames ok).contains slot.name = d.liveOnExit ok slot := by
+  simp [exitNames, liveOnExit, Std.HashSet.contains_ofList]
+
 /-- An initially vacant formal returned on success alone. -/
 def Proc.isFreshSuccessResult (d : Proc) (s : Slot) : Bool :=
   !s.live && d.liveOnExit true s && !d.liveOnExit false s

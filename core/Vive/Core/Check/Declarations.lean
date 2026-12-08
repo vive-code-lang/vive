@@ -121,10 +121,11 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Uni
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
   checkSlotDeclarations p d
+  let formals := Std.HashSet.ofList (d.args.map (·.name))
   for names in [d.yes, d.no] do
     unique "argument in return signature" names
     for name in names do
-      unless d.args.any (·.name == name) do throw s!"unknown return argument '{name}'"
+      unless formals.contains name do throw s!"unknown return argument '{name}'"
   for s in d.args do
     if !s.live && s.ty.isHostBorrow && (d.liveOnExit true s || d.liveOnExit false s) then
       throw "borrowed host values cannot escape as results"

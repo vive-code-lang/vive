@@ -72,6 +72,13 @@ illustrate why a frontend needs both bits when generating cleanup.
 | `cursor_destroy` | live | vacant | vacant | The handle has been consumed. Retrying would reuse it. |
 | `cursor_try_destroy` | live | vacant | live | Keep the handle for retry, transfer or cleanup. |
 
+To build these bits, the checker indexes the names on each exit and
+visits the formals in declaration order. SSA uses the same lookup
+when building a call signature or finding the slots that an exit reads.
+This keeps a wide signature from searching both name lists per slot.
+The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
+with membership in the authored list.
+
 A trap has its own unwind path. Error pairing, cleanup before an early
 return and the choice of finalizer belong to the frontend and library.
 See the [paired cleanup example](../../surface/tests/resources/cleanup-policy.vive)

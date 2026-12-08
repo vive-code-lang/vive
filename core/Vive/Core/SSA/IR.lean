@@ -173,9 +173,11 @@ def Formal.occupied (f : Formal) : Exit → Bool
 abbrev Signatures := Std.HashMap String (Array Formal)
 
 def signature (d : Proc) (typeAt : Ty → Ty := id) : Array Formal :=
+  let yes := d.exitNames true
+  let no := d.exitNames false
   d.args.toArray.map fun arg =>
     let s := {arg with ty := typeAt arg.ty}
-    ⟨s.live, d.liveOnExit true s, d.liveOnExit false s, s.sharedReferenceInput⟩
+    ⟨s.live, yes.contains arg.name, no.contains arg.name, s.sharedReferenceInput⟩
 
 def signatures (procs : List Proc) : Signatures :=
   procs.foldl (fun calls d => calls.insert d.name (signature d)) {}

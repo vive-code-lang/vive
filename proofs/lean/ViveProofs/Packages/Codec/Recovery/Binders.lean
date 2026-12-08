@@ -62,7 +62,7 @@ theorem client (h : Exits d) : SSA.signature (clientSignature d) = SSA.signature
   split <;> split <;> try rfl
   all_goals
     apply Array.toList_inj.mp
-    simp only [SSA.signature,Id.run,pure,Id.instMonad,Array.toList_map,List.toList_toArray,List.map_map,Function.comp_def]
+    simp only [SSA.signature,Proc.exitNames_contains,Id.run,pure,Id.instMonad,Array.toList_map,List.toList_toArray,List.map_map,Function.comp_def]
     apply List.map_congr_left
     intro s mem
     simp only [Proc.liveOnExit,Slot.sharedReferenceInput,↓reduceIte,Bool.false_eq_true,optional]

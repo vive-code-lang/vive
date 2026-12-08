@@ -27,12 +27,14 @@ private def jumpTargets (code : Array Core.Instr) : Array Nat := Id.run do
 private structure Demand where
   roots : Std.HashSet Nat := {}
   sources : Std.HashMap Nat (List Nat) := {}
+  exits : List Bool := []
 
 private def Demand.collect (d : Proc) (s : Demand) (ins : Core.Instr) : Demand := match ins with
-  | .ret ok =>
+  | .ret ok => if s.exits.contains ok then s else
+    let names := d.exitNames ok
     let roots := d.args.zipIdx.foldl (init := s.roots) fun roots (arg,i) =>
-      if d.liveOnExit ok arg then roots.insert i else roots
-    {s with roots}
+      if names.contains arg.name then roots.insert i else roots
+    {s with roots, exits := ok :: s.exits}
   | .step (.set dst (.reg src)) .. => {s with
       sources := s.sources.alter dst fun old => some ((old.getD []).insert src)}
   | .step (.set _ (.lit _)) .. => s
