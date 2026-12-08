@@ -4461,7 +4461,7 @@ fn caller(x) -> value a b
         (alternatives.replace("Signal = off=8", "Signal = off=8 go=3"), "ambiguous code 'go'"),
         (alternatives.replace("caller(x)", "caller(x go)"), "invalid numeric literal"),
         (members.replace("caller(x)", "caller(x go)"), "expected a literal set member"),
-        (flat.replace("go off 9", "1 -2"), "expected ,"),
+        (flat.replace("go off 9", "1 - 2"), "expected ,"),
         (flat.replace("go off 9", "3off"), "expected ,"),
         (flat.replace("go off 9", "go, off 9"), "expected ,"),
         (flat.replace("go off 9", "go Signal::off"), "expected ,"),
