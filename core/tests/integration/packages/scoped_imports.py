@@ -550,9 +550,13 @@ fn stage(x:word) -> n:word
   c.step()?
   return c.value
 """
-    app = package(work, "usingcounts", source, "counted", "rival")
+    scoped = """namespace tally
+private fn amber_step(edit c:Count)
+  c.value = 99
+"""
+    app = package(work, "usingcounts", scoped + source, "counted", "rival")
     args = ("run", "--entry", "stage", "--inputs", "7")
-    assert invoke(app, *args)["result"] == 8
+    assert invoke(app, "run", "--entry", "tally_stage", "--inputs", "7")["result"] == 8
     (rival / "lib.vive").write_text("namespace blue for Count\n" + step)
     for cache in ("cache", "cold-rival"):
         invoke(app, cache=cache, error="ambiguous method 'step'")

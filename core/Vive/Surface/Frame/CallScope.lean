@@ -784,8 +784,7 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   unless allowFree do return none
   if let some target ← findCall method then return some target
   let some receiver := storage | return none
-  let some name ← liftM (s.providerTarget? receiver.referent method) | return none
-  findCall name
+  liftM (s.providerTarget? receiver.referent method)
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (call : String) (expand : String → String) (typeOf findCall : String → m (Option String))
