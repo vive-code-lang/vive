@@ -831,7 +831,7 @@ int main(int argc, char **argv) {
     getter.write_text(original.replace('= Large fallback', '= MultiwordTestCode fallback'))
     command('check', tags, cache, error="Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
     for value, error in (('ky', "fragment 'ky': expected a quoted byte literal"),
-                         (r'"\x" "41"', 'expected two hex digits')):
+                         (r'"\x4" "1"', 'expected two hex digits')):
         getter.write_text(original.replace('"io/" ..', '"io/" ' + value))
         command('check', tags, cache, error=error)
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):

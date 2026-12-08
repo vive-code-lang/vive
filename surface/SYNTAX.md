@@ -1378,6 +1378,11 @@ codes Task c lookup task by label columns label:bytes=.. cost:u16
 ```
 
 Here `task("Poll")` returns 1 and `task("done")` returns 2.
+To give each name the same prefix, write the first row as
+`(Scan Poll) label: ("task-" ..) 4`. The two keys are now
+`"task-Scan"` and `"task-Poll"`. Vive decodes each quoted piece
+before joining the pieces at compile time.
+
 Use a plain list of codes if you only need the member spellings.
 `nameof(Task i)` reads the name at index `i`.
 
