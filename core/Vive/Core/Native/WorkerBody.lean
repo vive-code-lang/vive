@@ -178,6 +178,14 @@ structure WorkerCode where
 
 private def entryGate (pc : Nat) := label pc ++ "_entry"
 
+private def columnSeeds (choice : Loops.Selection p w) : Std.HashMap Nat (Loops.Lanes.Plan p) :=
+  choice.chosen.foldl (init := {}) fun seeds offer =>
+    match offer.implementation with
+    | .lanes seed => match seed.nextRows? with
+      | some head => seeds.insert head seed
+      | none => seeds
+    | _ => seeds
+
 def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (plans : List (List Nat)) (mode : Optimizer.Body)
     (choice : Loops.Selection e.proc e.storedWords) : Result WorkerCode := do
@@ -192,10 +200,7 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let during := (e.effects.summary e.proc.decl.name).during
   let share := floating && !(during.external || during.allocation || during.release)
   let mut declarations := if share then #[Statement.text "  const uint64_t worker_env = vv_ieee_group();"] else #[]
-  let mut copies : Std.HashMap Nat (Loops.Lanes.Plan e.proc) := {}
-  for o in choice.chosen do
-    if let .lanes seed := o.implementation then
-      if let some parent := seed.nextRows? then copies := copies.insert parent seed
+  let copies := if floating then columnSeeds choice else {}
   let mut rowGates : Std.HashMap Nat Statement := {}
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
