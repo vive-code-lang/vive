@@ -251,6 +251,17 @@ private def earlyExit : IO Unit := do
   let .ok (1,.unrestricted) := Vive.Compiler.Optimization.WordDecisions.certify l "short" |
     throw (IO.userError "unproved increment before the loop's early exit")
 
+private def gcdCase : IO Unit := do
+  let (_,w,text) ← readImage "std/rational.vive" "word_gcd"
+  let cases : List (Int × Int × Int) := [
+    (0,0,0), (0,13,13), (2^63,2^63,2^63), (2^63,3*2^60,2^60), (192,80,16),
+    (48,72,24), (7540113804746346429,12200160415121876738,1)]
+  for (x,y,expected) in cases do
+    for (a,b) in [(x,y),(y,x)] do
+      let .returned true out := runWorker text w.address 2048 (w.storage [a,b])
+        | throw (IO.userError "expected GCD to return")
+      unless (out 2).bind Cell.contents == some expected do throw (IO.userError s!"incorrect GCD of {a} and {b}")
+
 private def groupCase : IO Unit := do
   let path := "std/rational.vive"
   let name := "word_fraction"
@@ -381,6 +392,7 @@ def main : IO Unit := do
   popcountCase
   sumCase
   countCase
+  gcdCase
   groupCase
   specializedCase
   earlyExit

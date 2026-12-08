@@ -5,10 +5,15 @@ places: word
 namespace word
 
 fn gcd a b -> result
-  x, y = a, b
+  # A zero operand makes y zero immediately, leaving x as the answer.
+  x y = max(a b), min(a b)
   while y
-    remainder = x % y
-    x, y = y, remainder
+    # With a power-of-two divisor, the lowest set bit of x | y
+    # gives their largest common power of two.
+    if !(y & (y -% 1))
+      both = x | y
+      return both & (0 -% both)
+    x y = y, x % y
   return x
 
 fn fraction num den -> n d
