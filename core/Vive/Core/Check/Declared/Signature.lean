@@ -66,9 +66,7 @@ theorem decl_header (hit : checkDecl p d concrete = .ok ()) : Signature.Header d
     obtain ⟨_,tested,step⟩ := bind_ok step
     refine ⟨⟨_,(Except.ok.inj step).symm⟩,(unique_iff _).mp unique,?_⟩
     intro name mem
-    have ok := allowable tested name mem
-    obtain ⟨arg,match_,eq⟩ := List.any_eq_true.mp ok
-    exact List.mem_map.mpr ⟨arg,match_,eq_of_beq eq⟩
+    simpa only [Std.HashSet.contains_ofList,List.contains_iff_mem] using allowable tested name mem
   obtain ⟨yes,left⟩ := all d.yes (by simp)
   obtain ⟨no,right⟩ := all d.no (by simp)
   exact ⟨params form,(unique_iff _).mp keys,by simpa using allowable bound,yes,no,List.forall_mem_append.mpr ⟨left,right⟩⟩
