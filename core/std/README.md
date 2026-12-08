@@ -253,7 +253,9 @@ The [shared operations](transpose_api.vive) define the layout and bounds
 for both providers. In the [native provider](native/transpose.vive),
 `ExchangeRows` generates the register pairs for each pass. `ExchangePair`
 selects the x86 or Arm instructions that swap one row bit with one
-column bit. This is a worked example of `asm fragment` and `static for`.
+column bit. In the x86 byte strips, `operand scratch src dst rows`
+lets the loop advance the two addresses and count down the rows
+without changing the borrowed views. See [assembly operands](../tools/native.md).
 
 ## Choose a guide
 
