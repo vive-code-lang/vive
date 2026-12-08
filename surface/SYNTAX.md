@@ -439,6 +439,13 @@ fn area(x y:word) -> size:word
   return word(h) * word(w)
 ```
 
+The result names can also come from the declaration. In the example
+above, `x.dimensions(y ..)?` binds `rows` and `pixels` like
+`rows pixels = dimensions(x y)?`. The final `..` supplies any
+remaining inputs by name. A computed argument works too, as in
+`dimensions(x + 1, y, ..)?`. Use an explicit assignment when the
+caller needs different names.
+
 With `=`, different branches can fill the same procedure-local places.
 With `:=`, the names belong to the current block. Spaces can separate
 simple destination names. On the right, and after `return` or `fail`,

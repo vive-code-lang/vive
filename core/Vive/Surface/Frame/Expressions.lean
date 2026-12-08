@@ -2425,9 +2425,12 @@ mutual
     emit e.site ["eq",l,r,"->",no,yes]
 end
 
+private def ResolvedCall.bind (call : ResolvedCall) (targets : Array Token) (declaration := false) : Compile Unit := do
+  discard <| callResults call (some (targets.map (Destination.bind · declaration)))
+
 def bindCall? (targets : Array Token) (expr : Expr) (declaration := false) : Compile Bool := do
   let some call ← expressionCall? expr | return false
-  discard <| callResults call (some (targets.map (Destination.bind · declaration)))
+  call.bind targets declaration
   return true
 
 /-- Each initializer sees the enclosing bindings. Its result slot becomes
@@ -2450,6 +2453,13 @@ def returnCall? (destinations : List String) (expr : Expr) (scalarPrefix := fals
   return true
 
 def expressionValue (e : Expr) := word e
+
+def invokeExpression (e : Expr) : Compile Unit := do
+  if forwardsTuple e then
+    if let some call ← expressionCall? e then
+      if let some names := call.callee.tupleNames? then
+        return ← call.bind (names.toArray.map call.target.toSite.token)
+  discard <| expressionValue e
 
 private def CallOperand.edits : CallOperand → Nat
   | .place _ => 0
@@ -2848,7 +2858,7 @@ def store (field : Bool) : Compile Unit := do
     let .propagate _ inner := lhs | break
     lhs := inner
   if lhs.indexedMethodCall then
-    discard <| expressionValue lhs
+    invokeExpression lhs
     expect ";"
     return
   -- A real indexed record field takes precedence over a layout name.

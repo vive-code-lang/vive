@@ -174,6 +174,18 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
         let value := filledValue value (byValue field) requested
         return if marker.isEmpty then value else .unary (gap.site.token marker) value
 
+/-- Only a final bare range on a propagated statement asks for named outputs. -/
+def forwardsTuple : Expr → Bool
+  | .propagate _ (.call _ args) => args.back?.any fun arg =>
+      (operandRange? arg matches some .scope)
+  | _ => false
+
+/-- A single result already has its own expression and discard behavior. -/
+def Callable.tupleNames? (c : Callable) : Option (List String) := do
+  let names := c.successResults.map (·.name)
+  guard <| names.length >= 2 && names.all placeName
+  return names
+
 /-- Places and literals can participate in full-frame forwarding. Modes
     and computations instead forward the logical inputs of the call. -/
 def evaluatesInput : Expr → Bool

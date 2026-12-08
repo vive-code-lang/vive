@@ -132,6 +132,30 @@ fn caller n -> price i branch
     check_framed(loan)
 
 
+def check_forwarded_results(work):
+    fn = export(work, """places: word
+private fn pair(val key) -> low high ! low
+  low = key
+  guard key < 8
+  high = key +% 1
+fn caller key -> hits low high
+  hits low high = 0 91 92
+  on fail return hits low high
+  let keys:word[2] = .(key key)
+  keys[0].pair(..)?
+  hits +%= 1
+  high.pair(..)?
+  hits +%= 1
+  pair(high +% 1, ..)?
+  hits +%= 1
+""", [WORD])
+    assert observe(fn, 1) == (3, 4, 5)
+    assert observe(fn, 5) == (2, 8, 7)
+    assert observe(fn, 7) == (1, 8, 8)
+    assert observe(fn, 8) == (0, 8, 92)
+    check_framed(work)
+
+
 def check_result_index(work):
     fn = export(work, """places: word
 private fn head window:bytes => window[0]
@@ -3674,7 +3698,7 @@ def main():
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_signed_coordinates, check_indexed_places, check_indexed_header,
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
-        check_default_inputs, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_result_index, check_resident_windows, check_projected_capture,
+        check_default_inputs, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
         check_word_conditions, check_type_policy, check_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,

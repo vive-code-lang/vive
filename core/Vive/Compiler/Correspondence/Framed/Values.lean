@@ -480,15 +480,18 @@ def value (e : Expr) (dst : Option String := none) := (term e).eval dst
 
 /-- Evaluate the live inputs before allocating names for new result
     positions in an assignment or forwarded logical return. -/
-def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := false) : Read (Option (List String)) := do
+def applied? (e : Expr) (dest : Option (List Destination)) (scalarPrefix := false)
+    (statement := false) : Read (Option (List String)) := do
   let some (token, args) := invocation e | return none
   let some callee ← callee? token args[0]? | return none
   if scalarPrefix && callee.signature.successResults.length == 1 then return none
   let given ← callee.writtenInputs (args.toList.map term)
+  let dest := if statement && Surface.Frame.forwardsTuple e then
+    callee.signature.tupleNames?.map (fun ns => ns.map (Destination.binding · false)) else dest
   some <$> callee.apply given dest
 
 def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
-  return (← applied? e dest).isSome
+  return (← applied? e dest (statement := dest.isNone)).isSome
 
 def resultOperand (e : Expr) : Read Expr := do
   unless e matches .field .. | .index .. | .window .. | .unary {text := "&", ..} _ |
