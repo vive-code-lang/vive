@@ -271,6 +271,10 @@ once before the first use. A declaration inside a conditional only
 applies within that condition. Split inline headers can each be included
 on their own.
 
+In C++17 or later, define `VIVE_CPP_NAMES` before including a package
+header to use [nominal type aliases and scoped enums](../core/design/packages.md#use-source-names-in-c).
+C++20 owner and snapshot aliases also require `VIVE_CPP_SPANS`.
+
 Set `members = "source"` under `[native]` to use a single C member
 with the source spelling for each field of this package's `repr C`
 products. Its workers, importing packages and packed archives share

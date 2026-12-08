@@ -607,6 +607,35 @@ order. For a family with one column, `VIVE_VALUES(COLOR)` supplies the
 value of that column for each row. Use `VIVE_CODES_COLOR(MEMBER)` with
 your own callback to rename members or select several columns.
 
+### Use source names in C++
+
+Define `VIVE_CPP_NAMES` before including the first package header. In
+C++17 and later, `vive::types::Row` names the existing `vv_obj_Row`
+record or interface. In C++20 with `VIVE_CPP_SPANS` it can also name
+a `vv_val_Row` owner or snapshot. The alias keeps the original type,
+layout and lifetime rules. It is independent of the member spelling.
+
+For a family such as `codes Color c = Red Green Blue`, the same
+header declares a scoped enum.
+
+```cpp
+#define VIVE_CPP_NAMES
+#include "package.h"
+
+using vive::codes::Color;
+static_assert(static_cast<int>(Color::Green) == 1);
+```
+
+The enum has the declared ordinals and uses `int` if they all fit,
+otherwise `uint64_t`. Replacing a hand-written enum changes C++ type
+identity and can change symbol names. Keep the original declaration
+where its identity or an explicit underlying type matters.
+
+These spellings cover simple names already exposed by a package header.
+A keyword, reserved spelling or active macro suppresses the type alias
+or the entire enum containing that name. C names and code macros remain
+available.
+
 ### Attach attributes to named codes
 
 Use `columns` to attach typed values to each member. This table uses

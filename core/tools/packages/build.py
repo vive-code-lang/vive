@@ -85,7 +85,60 @@ CODE_PROJECTIONS = b"""\
 """
 
 
+CPP_KEYWORDS = frozenset("""
+alignas alignof and and_eq asm auto bitand bitor bool break case catch char char16_t char32_t
+char8_t class co_await co_return co_yield compl concept const const_cast consteval constexpr
+constinit continue decltype default delete do double dynamic_cast else enum explicit export extern
+false float for friend goto if inline int long mutable namespace new noexcept not not_eq nullptr
+operator or or_eq private protected public register reinterpret_cast requires restrict return short
+signed sizeof static static_assert static_cast struct switch template this thread_local throw true
+try typedef typeid typeof typeof_unqual typename union unsigned using virtual void volatile wchar_t while xor xor_eq
+""".split())
+
+
+def cpp_name(name):
+    return name[0].isalpha() and "__" not in name and name not in CPP_KEYWORDS
+
+
+def cpp_types(types):
+    # Declaration extents name public objects and C carriers. Escaped
+    # compound labels start with a digit. Their C names remain available.
+    aliases, values = [], []
+    for ty in types:
+        _, kind, name = ty.split("_", 2)
+        if not cpp_name(name):
+            continue
+        if kind == "obj":
+            aliases.append(f"#ifndef {name}\nusing {name} = ::{ty};\n#endif")
+        elif kind in ("owned", "snapshot"):
+            values.append(f"#ifndef {name}\nusing {name} = ::vv_val_{name};\n#endif")
+    if values:
+        aliases.extend(["#if defined(VIVE_CPP_SPANS) && __cplusplus >= 202002L", *values, "#endif"])
+    if not aliases:
+        return b""
+    return ("\n#if defined(VIVE_CPP_NAMES) && defined(__cplusplus) && __cplusplus >= 201703L\n"
+            "namespace vive::types {\n" + "\n".join(aliases) + "\n}\n#endif\n").encode()
+
+
+def code_enum(header, rows):
+    """Expose exactly the C projection when every C++ identifier is available."""
+    _, family, _, macro = header["words"]
+    names = [family] + [row[0] for row in rows]
+    if not all(map(cpp_name, names)):
+        return
+    # Shared imports name one declaration. Different providers must not
+    # silently choose each other's enum based on include order.
+    guard = f'VV_ENUM_{header["file"].encode().hex()}_{family}'
+    available = " && ".join(f"!defined({n})" for n in [guard, *names])
+    largest = max(int(row[1], 0) for row in rows)
+    # All C++ targets can represent values up to 32767 as int.
+    width = f"\n#if INT_MAX < {hex(largest)}\n : ::uint64_t\n#endif\n" if largest > 32767 else " "
+    return (f"#if {available}\n#define {guard}\n"
+            f"enum class {family}{width}{{ {macro}(VV_CODE_MEMBER) }};\n#endif")
+
+
 def code_macros(headers):
+    enums = []
     first = True
     for module in headers:
         for declaration in module["declarations"]:
@@ -105,6 +158,12 @@ def code_macros(headers):
             lines = [f"#define {words[3]}({parameter})"]
             lines.extend(f"  {parameter}({', '.join(row)})" for row in rows)
             yield (" \\\n".join(lines) + "\n").encode()
+            if enum := code_enum(declaration["header"], rows):
+                enums.append(enum)
+    if enums:
+        yield ("#if defined(VIVE_CPP_NAMES) && defined(__cplusplus) && __cplusplus >= 201703L\n"
+               "#include <limits.h>\n#include <stdint.h>\nnamespace vive::codes {\n" +
+               "\n".join(enums) + "\n}\n#endif\n").encode()
 
 
 GENERATED_HEADER = b"/* Generated package header by Vive. */\n"
@@ -143,8 +202,10 @@ def share_types(first, fragment, extents, begin=0, end=None, shared=None):
         if previous == declaration:
             pieces.append(fragment[pos:start])
             pos = stop
-        elif previous is None and not extent["conditional"]:
-            first[name] = declaration
+        elif previous is None:
+            # The host guard supplies the name even if a different header
+            # already declared the entry. Only unconditional bytes dominate.
+            first[name] = None if extent["conditional"] else declaration
     if not pieces:
         return fragment[begin:end]
     pieces.append(fragment[pos:end])
@@ -169,7 +230,7 @@ def split_headers(entries, codes, store, origin_of, root, data):
             else:
                 path = inline_path(origin_of(name), root)
                 bodies.setdefault(path, []).append(part)
-    headers = {"package-decls.h": SPLIT_HEADER + data + b"\n".join([*declarations, *codes])}
+    headers = {"package-decls.h": SPLIT_HEADER + data + b"\n".join([*declarations, *codes]) + cpp_types(first)}
     umbrella = ['#pragma once', '#include "package-decls.h"']
     for path, fragments in sorted(bodies.items()):
         # Load declarations before any function-like macros, in any include order.
@@ -179,7 +240,7 @@ def split_headers(entries, codes, store, origin_of, root, data):
         # and earlier fragments in this header dominate each inline body.
         visible = {}
         text = (share_types(visible, *fragment, shared=first) for fragment in fragments)
-        headers[path] = SPLIT_HEADER + include + b"\n".join(text)
+        headers[path] = SPLIT_HEADER + include + b"\n".join(text) + cpp_types(visible)
         umbrella.append(f'#include "{path}"')
     headers["package.h"] = ("\n".join(umbrella) + "\n").encode()
     return headers
@@ -837,7 +898,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     def public_header():
         first = {}
         fragments = (share_types(first, store.get("entry-header", key), extents) for _, key, extents in entries)
-        return b"#pragma once\n" + data.header() + b"\n".join([*fragments, *codes])
+        return b"#pragma once\n" + data.header() + b"\n".join([*fragments, *codes]) + cpp_types(first)
 
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):
         sources["runtime"] = []

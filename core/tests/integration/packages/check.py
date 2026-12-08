@@ -21,6 +21,10 @@ def named_products(work):
     (provider/"lib.vive").write_text("""defaults word wrapping
 struct Plane width:u8 signed field_signed f0 UINT64_MAX
 struct Palette rows:Plane[2]
+codes Plane c = Tall=13 Wide
+codes Width c = Largest=0xffffffffffffffff
+codes Axis c = Right Left
+codes Access c = public
 fn dimensions seed -> :Palette
   tabulate 16
   plane := Plane(u8(seed), 7, 3, 11, 99)
@@ -54,7 +58,16 @@ fn install(edit data:mutbytes, seed)
         invoke(client, cache, "build", "--kind", "static", "--header", work/"shelf.h", "-o", lib)
         for cc, ext, standard, headers in (("cc","c","c11",("plane","shelf")), ("c++","cc","c++17",("shelf","plane"))):
             src = work/f"read.{ext}"
-            src.write_text("".join(f'#include "{h}.h"\n' for h in headers) + """#include <string.h>
+            src.write_text('#define VIVE_CPP_NAMES\n#define Left 1\n' +
+                           "".join(f'#include "{h}.h"\n' for h in headers) + """#include <string.h>
+#ifdef __cplusplus
+#include <type_traits>
+using Plane = vive::codes::Plane;
+static_assert(std::is_same_v<std::underlying_type_t<Plane>, int> && int(Plane::Wide) == 14);
+static_assert(uint64_t(vive::codes::Width::Largest) == UINT64_MAX);
+static_assert(std::is_same_v<vive::types::Plane, vv_obj_Plane>);
+namespace vive::codes { enum class Axis {}; enum class Access {}; }
+#endif
 int main(void) {
   vv_obj_Shelf shelf;
   if (!vive_shelf(13, &shelf)) return 1;

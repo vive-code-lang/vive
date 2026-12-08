@@ -1767,6 +1767,7 @@ Match headers and runtime (`vive/runtime` in a wheel). Keep writes disjoint. **N
 
 - A `bytes` input takes a pointer and byte count. A `bytes@src` output takes `vv_bytes *`, with `data` and `len` fields. For a `struct Row id:word`, pass `view<Row>` as `const vv_obj_Row *` and an element count. Access `field_id` or `f0`. A typed slice result uses `vv_slice`.
 - Export an owned `record Image` or `private mobile record Image`. Start with `vv_owned_Image x = {0};`. Pass `&x` to create or edit, `vv_borrow_Image(&x)` to read. Release a live value with `x.drop(&x.value); x.drop = NULL;`. A vacant carrier has no drop function.
+- In C++17 and later, define `VIVE_CPP_NAMES` before the package header for type aliases such as `vive::types::Row` and scoped enums such as `vive::codes::Color` from `codes Color c`.
 - In C++20 define `VIVE_CPP_SPANS` before the header. Call `vive::borrowed::vive_sample(bytes, 1, &out)` with an array or span. `vive::slot_state` owns a store, `vv_val_Image` an inline record. Both support move and reset.
 
 ### Package decisions

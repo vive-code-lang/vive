@@ -1,3 +1,4 @@
+#define VIVE_CPP_NAMES
 #define VIVE_CPP_SPANS
 #include "queue.h"
 #include <array>
@@ -30,7 +31,7 @@ static void check_label(decltype(&vive_queue_label) read) {
         const vv_slot_state& lookup() const noexcept { return *store; }
         std::span<const uint8_t> label() const noexcept { return bytes; }
     } state{queue.get()};
-    auto source = vive::borrowed::callback<vv_obj_Source>(state);
+    auto source = vive::borrowed::callback<vive::types::Source>(state);
     vv_slice label{};
     uint64_t value;
     assert(vive_queue(queue.get(), 1, 42, &value));
@@ -588,7 +589,7 @@ static void check_tickets() {
 
 static void check_print() {
     namespace v = vive::borrowed;
-    vv_val_Print saved;
+    vive::types::Print saved;
     auto submit = [&](uint64_t page, vv_val_Print job) {
         assert(v::get_if<v::vive_print_number>(job) == page);
         if (page == 2) throw page;

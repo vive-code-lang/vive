@@ -118,6 +118,15 @@ def cppMember (member : String) : Bool :=
     "xor", "xor_eq"]
   Foreign.isCSymbol member && !member.startsWith "__" && !keywords.contains member
 
+/-- The surrounding guard already requires the C++20 ownership interface. -/
+private def cppValueAlias? (records : List Record) (slot : Ty × MethodMode) : Option String := do
+  let .named name [] := slot.1 | none
+  guard (Foreign.takesOwner records slot || Foreign.givesOwner records slot)
+  guard (Naming.literalTag name && cppMember name && !name.startsWith "_" &&
+    (name.splitOn "__").length == 1 && !["typeof", "typeof_unqual"].contains name)
+  return "\n#if defined(VIVE_CPP_NAMES) && !defined(" ++ name ++ ")\n" ++
+    "namespace vive::types { using " ++ name ++ " = ::vv_val_" ++ name ++ "; }\n#endif"
+
 private def memberBindings (name : String) (methods : List (String × MethodSlots)) : List String :=
   let members := methods.map Prod.fst
   if members.isEmpty || !members.all cppMember then [] else
@@ -163,8 +172,9 @@ private def hostMethods (records : List Record) (name : String) (methods : List 
     if types.all (· == "void") then [] else
       ["template<> struct vive::borrowed::detail::member_inputs<" ++ name ++
        "> : ::vive::borrowed::detail::signatures<" ++ String.intercalate ", " types ++ "> {};"]
+  let values := (methods.flatMap Prod.snd).filterMap (cppValueAlias? records)
   HostABI.wrappedDeclarations <|
-    ["template<> struct vive::returns<" ++ name ++ "> {"] ++ aliases ++ ["};"] ++
+    values.eraseDups ++ ["template<> struct vive::returns<" ++ name ++ "> {"] ++ aliases ++ ["};"] ++
     bindings ++ memberBindings name methods
 
 def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))

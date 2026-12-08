@@ -56,7 +56,9 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
     if !(t matches .named .. | .array ..) then continue
     let d ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t
     out := out.push (.ofType l t d)
-  for t in roots do out := out.push {text := state l t (owned.contains t)}
+  for t in roots do
+    let mobile := owned.contains t
+    out := out.push {text := state l t mobile, publicName := some (carrier t mobile)}
   let types := roots.map fun t => aliasDecl t (owned.contains t)
   return out.toList ++ [{text := wrappedDeclarations types}]
 
