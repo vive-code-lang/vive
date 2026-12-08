@@ -3306,7 +3306,14 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
-An archive includes its dependencies' declarations. If another archive or
+An archive carries its dependencies' declarations and native workers,
+including a worker first called by a later client. For example, two
+libraries can import the same type alias. An application can use the
+alias and call a method provided by either library, even if neither
+library calls it internally. Application builds link only the workers
+they reach.
+
+If another archive or
 source module in the same build supplies one of them, the declarations must
 agree, including where they were defined. For example, an older archive
 may define `Deque` in `owned_deque.vive`, while the installed library

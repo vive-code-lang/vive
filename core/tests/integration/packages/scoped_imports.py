@@ -450,6 +450,25 @@ fn sample(n:word) -> r:word = code(n, Counter(n))?
         assert invoke(app, *args, cache=cache)["result"] == 37
 
 
+def packed_diamond(work):
+    work = work / "packed-diamond"
+    work.mkdir()
+
+    # The middle package carries a typed operation that only its consumer uses.
+    def pack(name, body, *deps):
+        p = package(work, name, body)
+        with (p / "vive.toml").open("a") as manifest:
+            for dep in deps:
+                manifest.write(f'{dep}={{artifact="../{dep}.vpkg"}}\n')
+        invoke(p, "pack", "-o", work / (name + ".vpkg"))
+
+    pack("numbers", "struct Number value:word\ntype Count = Number\n")
+    pack("scoring", "fn Number_score(n:&Number) -> s:word = n.value\n", "numbers")
+    pack("adapter", "fn identity(n:word) -> m:word = n\n", "scoring")
+    pack("consumer", "type Counted = Count\nfn score_of(n:Counted) -> s:word = n.score()?\n",
+         "numbers", "adapter")
+
+
 def receiver_calls(work):
     source = """struct Counter<T> value:T
 type Count = Counter<word>
@@ -704,6 +723,7 @@ if __name__ == "__main__":
         opened_families(Path(d))
         opened_calls(Path(d))
         explicit_selections(Path(d))
+        packed_diamond(Path(d))
         receiver_calls(Path(d))
         projected_inputs(Path(d))
         conversion_input(Path(d))

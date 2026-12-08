@@ -201,7 +201,10 @@ namespace Callables
     when the producer keeps its representation private. -/
 def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   let some name := TypeNames.declared? d | return s
-  let typeOrigins := s.typeOrigins.insert name (d.header :: s.typeOrigins.getD name [])
+  let origins := s.typeOrigins.getD name []
+  -- Sibling binary imports may carry the same transitive type header.
+  if origins.any (fun h => h.file == d.header.file && h.number == d.header.number && h.words == d.words) then return s
+  let typeOrigins := s.typeOrigins.insert name (d.header :: origins)
   let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
   return {s with aliases,typeOrigins}
 
