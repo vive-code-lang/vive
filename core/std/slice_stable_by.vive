@@ -61,10 +61,9 @@ private fn merge_runs<P,T> edit child edit policy val first middle end
   drop(order)
   left = middle -% first
   right = end -% middle
-  guard left == 1, right == 1 else check_extremes
-  slice.swap child first middle ?
-  return
-  check_extremes:
+  if left == 1 && right == 1
+    slice.swap child first middle ?
+    return
   last = end -% 1
   slice_order_code_at<P,T> .. last first order ?
   if order == 0
