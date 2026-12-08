@@ -221,11 +221,11 @@ def admitRequest (input output : String) (openTables? : Option OpenTables := non
   let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
   return data.mergeObj (admitted.metadata request)
 
-private def planRequest (input output : String) : IO (Option SelectedPlan) := do
+private def planRequest (input output : String) : IO SelectedPlan := do
   let r : LinkRequest ← read input
   let units ← r.packages.mapM (fun f => read (α := Unit) f)
   let result ← IO.ofExcept (r.compile units)
-  let selected := if r.selection.isSome then some (input, result.units.toArray) else none
+  let selected := (input, result.units.toArray)
   let data ← publishPlan output result
   IO.FS.writeFile output data.compress
   return selected
@@ -310,7 +310,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
   IO.FS.writeFile output data.compress
   return
 
-/-- An incremental plan may supply recipes to the very next operation.
+/-- A completed plan may supply recipes to the very next operation.
     Nonmatching requests and fresh processes use the published files. -/
 private def serve : IO PUnit := do
   let input ← IO.getStdin
@@ -331,7 +331,7 @@ private def serve : IO PUnit := do
           IO.ofExcept ((JsonInput.parse (← input.getLine)).bind fromJson?)
         IO.FS.writeFile dst (← admitRequest src dst (some supply)).compress
       else if mode == "plan" then
-        selected ← planRequest src dst
+        selected := some (← planRequest src dst)
       else run mode src dst previous
       pure Json.null
     catch e => pure (Json.str (toString e))

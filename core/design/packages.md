@@ -3578,13 +3578,16 @@ covers lookup and order. The [publication proof](../../proofs/lean/ViveProofs/Pa
 covers both output files. The driver expands the indices and stores each
 complete recipe once per plan.
 
-When emission immediately follows an incremental plan in the same
-compiler process, it can reuse an individual recipe from that plan.
+The compiler keeps the recipes from a full or incremental plan until
+the next operation. If that operation renders the same plan, it can use
+the recipes in memory. A `together` group can use them when every member
+comes from the same plan. A new process, a group that needs an older
+member and hosts sharing a disposer read their saved recipes from disk.
+
 The [rendering proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Rendering.lean)
-relates that recipe to the one read from disk for any link policy.
-The driver supplies the same table owners, frame layouts and inlining
-choices in either case. Grouped units and interrupted builds read
-the saved files.
+relates an individual recipe in memory to the one read from disk for any
+link policy. The driver supplies the same table owners, frame layouts
+and inlining choices in either case.
 
 A rendered object
 records which revisions of those recipes it used. Two targets can share

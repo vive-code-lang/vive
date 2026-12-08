@@ -714,7 +714,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             path = write(work / f"link-request-{requests}", req)
             compiler("plan", path, dest)
             result = planning.read(dest)
-            recent = {u["symbol"]: i for i, u in enumerate(result["units"])} if scope else {}
+            recent = {u["symbol"]: i for i, u in enumerate(result["units"])}
             stats["plan_workers"] += len(result["nodes"])
             return result
 
