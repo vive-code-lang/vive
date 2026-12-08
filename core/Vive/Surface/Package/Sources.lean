@@ -55,27 +55,36 @@ structure Prepared where
   rules : List Vive.Compiler.Package.CallContract := []
   paths : Array String := #[]
 
-/-- Resolve the source spelling with the same lexical aliases and visibility
-    used to link the emitted call. One signature table serves every file. -/
-def Prepared.frameScope (p : Prepared) (ctx : Names) (peers calls : Frame.Callables) : Frame.Callables :=
+structure FrameDirectory where
+  find? : String → Option Frame.Callable
+  providers : Thunk (Std.HashMap String (List (String × String)))
+
+/-- Sibling archives can offer different receiver names for one declaration.
+    Index them once per package, then qualify them in each file's scope. -/
+def Prepared.frameDirectory (p : Prepared) (peers : Frame.Callables) : FrameDirectory :=
   let signatures := p.signatures
-  let symbol? := fun n => ((ctx.resolve (textToken n)).toOption).map (·.text)
-  let resolve := fun n => do
-    let target ← symbol? n
-    signatures[target]? <|> peers.find? target
-  let hidden := fun n => (ctx.hiddenProcedure? n).map fun (path,site) =>
-    ({number := site.line,column := site.column,file := some path,content := .text []} : Source.Line)
-  let members := Thunk.mk fun _ => Id.run do
-    -- Sibling archives can offer different receiver names for the same
-    -- physical declaration. Qualify those names alongside its signature.
+  let find? := fun target => signatures[target]? <|> peers.find? target
+  let providers := Thunk.mk fun _ => Id.run do
     let mut providers : Std.HashMap String (List (String × String)) := {}
     for (key,group) in peers.members do
       if let .provider method := key then
         for (symbol,origin) in group.names do
           providers := providers.insert symbol ((method,origin) :: providers.getD symbol [])
+    return providers
+  ⟨find?, providers⟩
+
+/-- Resolve the source spelling with the same lexical aliases and visibility
+    used to link the emitted call. -/
+def FrameDirectory.frameScope (directory : FrameDirectory) (ctx : Names) (calls : Frame.Callables) : Frame.Callables :=
+  let symbol? := fun n => ((ctx.resolve (textToken n)).toOption).map (·.text)
+  let resolve := fun n => (symbol? n).bind directory.find?
+  let hidden := fun n => (ctx.hiddenProcedure? n).map fun (path,site) =>
+    ({number := site.line,column := site.column,file := some path,content := .text []} : Source.Line)
+  let members := Thunk.mk fun _ => Id.run do
+    let providers := directory.providers.get
     let add := fun (names : Frame.MemberNames) (owner : Interface) (qualifier : String) =>
       owner.core.fold (fun acc n symbol =>
-        match signatures[symbol]? <|> peers.find? symbol with
+        match directory.find? symbol with
         | some c =>
           let name := qualifier ++ n
           (providers.getD symbol []).foldl (fun acc (method,origin) =>

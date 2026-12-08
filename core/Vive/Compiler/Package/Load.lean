@@ -152,9 +152,10 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
         shapes := if imported.direct.isEmpty || logical.contains path then env.shapes else
           visibleShapes imported env.shapes
         tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
+  let directory := prepared.frameDirectory files.publicCalls
   for (path,_,ctx) in logical do
     if let some env := frameImports[path]? then
-      let calls := prepared.frameScope ctx files.publicCalls env.calls
+      let calls := directory.frameScope ctx env.calls
       if let some frame := files.frames[path]? then
         let own ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit)
         associated ← IO.ofExcept (Surface.Frame.Interface.index (calls.withLocals own.calls) own.calls.associated associated)
