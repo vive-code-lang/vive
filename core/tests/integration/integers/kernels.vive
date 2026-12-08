@@ -183,6 +183,11 @@ fn mark_interval edit words:mutview<word>, first stop:word
   expand BitmapWords first stop i mask
     words[i] |= mask
 
+fn mark_once edit tags:mutbytes<u24be>, bit:word
+  expand BitmapMark tags bit present
+    guard !present
+    tags[0] |= 1
+
 fn sum_shifts bound factor:word =>
   count step total skipped = bound factor ..0
   expand CoverShifts count step shift

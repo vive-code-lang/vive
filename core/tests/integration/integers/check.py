@@ -67,6 +67,14 @@ def bitmap_words(root):
             assert ok == (first >= stop or stop <= size * 64)
             assert list(words) == expected, (size, first, stop)
 
+    once = compile_probe(root, 'mark_once', SOURCE)
+    once.argtypes, once.restype = [c.POINTER(c.c_uint8), c.c_size_t, word], c.c_bool
+    tags = (c.c_uint8 * 7)(0, 0, 0, 0, 0, 0, 17)
+    assert not once(tags, 7, 48) and tags[2] == 0
+    assert once(tags, 7, 23) and once(tags, 7, 24)
+    assert list(tags) == [128, 0, 1, 0, 0, 1, 17]
+    assert not once(tags, 7, 23)
+
     exchange = compile_probe(root, 'bitmap_exchange', CORE / 'std' / 'bitmap.vive')
     exchange.argtypes, exchange.restype = [*span, word, word, word, c.POINTER(word)], c.c_bool
     words, prior = (word * 2)(31, 0), word()

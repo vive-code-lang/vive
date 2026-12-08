@@ -311,6 +311,24 @@ overflows or that word is absent. An exchange publishes its write after
 this check. The [job scan](../examples/collect_once.vive) uses the old
 bit to charge each match once.
 
+Use `BitmapMark` when you need to decide what to do *before* setting a
+bit. It infers the cell width from the view. For example, count new
+positions in a byte bitmap with a checked addition.
+
+```vive
+fn count_new edit seen:mutbytes, positions:word[] -> count:word ! count
+  count = 0
+  for bit in positions
+    expand BitmapMark seen bit present
+      count += !present
+```
+
+An out-of-range bit refuses before the body runs. On fallthrough, the
+fragment sets the bit and preserves any other bits the body changed.
+An early exit skips that last write. For example, `guard !present`
+rejects duplicates. The same fragment works on words and on packed
+cells such as `mutbytes<u24be>`, where bit 24 starts the second cell.
+
 If several exports call the same small operation, inspect the package’s
 native plan. A hot loop can import the body while a one-call wrapper
 still calls a separate worker. To let the C compiler specialize a
