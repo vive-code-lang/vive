@@ -309,7 +309,8 @@ conditional-rule = logical-condition, "=>", logical-results ;
    value may supply the result. A complete frame call, explicit
    policy or outcome edge selects a statement. *)
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
-code-default = "codes", ":", [ "*" ], code-import, { [ "," ], code-import }, NEWLINE ;
+code-default = "codes", ":", ( code-imports, [ [ "," ], "*", code-imports ] | "*", code-imports ), NEWLINE ;
+code-imports = code-import, { [ "," ], code-import } ;
 code-import = code-name, [ ":", ":", "*" ] ;
 (* A typed header precedes the Core target sections and their closing end. *)
 assembly-header = "private", "asm", "fn", ( CORE-NAME | family-name ),

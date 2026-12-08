@@ -1470,8 +1470,11 @@ the finished procedure requires qualification, including a read
 reached by jumping back from a later assignment. A bare member used from several opened families
 is ambiguous even when their values coincide. Qualify it with its
 family name. `::Red` uses the full selection, including `Status`.
-Use `codes: * Color Status` to open every listed family in a file
-or procedure. The list must contain at least one family.
+A single `*` opens every subsequent family in a file or procedure
+selection. `codes: * Color Status` opens both families. In
+`codes: Fault * Color Status`, all three contribute relative `::`
+members and `Color` and `Status` also contribute bare names.
+At least one family must follow the marker.
 Field and call names, argument labels and reflection keys keep their
 ordinary lookup. Use marked codes in type dimensions and physical frame
 operands. Each imported value expands to its integer literal. A logical
@@ -2472,7 +2475,8 @@ conditional-rule = logical-condition, "=>", logical-results ;
    value may supply the result. A complete frame call, explicit
    policy or outcome edge selects a statement. *)
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
-code-default = "codes", ":", [ "*" ], code-import, { [ "," ], code-import }, NEWLINE ;
+code-default = "codes", ":", ( code-imports, [ [ "," ], "*", code-imports ] | "*", code-imports ), NEWLINE ;
+code-imports = code-import, { [ "," ], code-import } ;
 code-import = code-name, [ ":", ":", "*" ] ;
 (* A typed header precedes the Core target sections and their closing end. *)
 assembly-header = "private", "asm", "fn", ( CORE-NAME | family-name ),

@@ -1427,6 +1427,9 @@ Name the family on a `::[...]` set or `::*` wildcard when several are in scope.
 A procedure can replace the file selection with its own `codes:` line.
 Write `codes: * Event Outcome` to use unique members such as `Start`
 without `::`. This opens just the named families.
+A single `*` opens all the families that follow it. Write
+`codes: Fault * Event Outcome` to use `::` for `Fault` and bare
+members from `Event` and `Outcome`.
 The selection stays in this file when other modules import it.
 
 Append `::*` to a family when you want to use its members as bare values.

@@ -4209,7 +4209,9 @@ fn caller(x) -> mixed qualified explicit
     go | off | 9 => mixed = 1
     _ => mixed = 0
   return mixed,""")
-    for body in (members, flat, numeric, expanded, alternatives):
+    mixed = members.replace("wait=4", "wait=4 off=5").replace("codes: * Light Signal", "codes: Light * Signal")
+    mixed = mixed.replace("[go, off, 9]", "[::go, off, 9]")
+    for body in (members, flat, numeric, expanded, alternatives, mixed):
         with tempfile.TemporaryDirectory(dir=work) as directory:
             fn = export(Path(directory), body, [WORD])
             for x in range(11):
