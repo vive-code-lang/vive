@@ -65,7 +65,8 @@ static inline bool vv_ieee_admitted(void) {
     return !(vv_ieee_save() & ((UINT64_C(1)<<24)|(UINT64_C(3)<<22)|0x9f00u|3u));
 }
 static inline void vv_ieee_restore(vv_ieee_control c) {
-    __asm__ volatile("msr fpcr, %0\n\tisb" :: "r"(c) : "memory");
+    if (vv_ieee_save() != c)
+        __asm__ volatile("msr fpcr, %0\n\tisb" :: "r"(c) : "memory");
 }
 typedef uint64_t vv_ieee_status;
 static inline vv_ieee_status vv_ieee_status_read(void) {
