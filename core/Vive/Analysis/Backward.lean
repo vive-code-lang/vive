@@ -2,8 +2,8 @@
 import Vive.Analysis.Links
 
 /-! Recompute a site's bit set when a site that it reads changes.
-    Reverse instruction order lets a straight-line body converge on
-    the initial pass. -/
+    Order straight-line dependencies before their readers, including
+    chains emitted in descending program order. -/
 namespace Vive.Analysis.Backward
 
 abbrev Transfer := Nat → Array Nat → Nat
@@ -17,7 +17,15 @@ def walk (transfer : Transfer) (preds : Links) (pending : List Nat) (live : Arra
     else walk transfer preds (preds[pc]! ++ rest) (live.set! pc incoming)
 partial_fixpoint
 
+/-- A later site can be the sole reader of an earlier one. Start such
+    chains at the low end. The worklist handles all remaining dependencies. -/
+def frontier (n : Nat) (preds : Links) : List Nat :=
+  let (back,straight) := (List.range n).partition fun pc =>
+    match preds[pc]! with | [reader] => reader > pc | _ => false
+  back ++ straight.reverse
+
 @[inline] def solve (n : Nat) (reads : Nat → List Nat) (transfer : Transfer) : Array Nat :=
-  walk transfer (Links.transpose n reads) (List.range n).reverse (Array.replicate n 0)
+  let preds := Links.transpose n reads
+  walk transfer preds (frontier n preds) (Array.replicate n 0)
 
 end Vive.Analysis.Backward

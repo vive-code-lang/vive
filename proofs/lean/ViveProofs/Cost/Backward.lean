@@ -51,11 +51,17 @@ structure Progress (n width : Nat) (f : Transfer) (a : Table) (pending : List Na
   quiet : ∀ i < n, i ∉ pending → a[i]! = f i a
   least : ∀ b, Closed n f b → Included n a b
 
-private theorem initial : Progress n width f (Array.replicate n 0) (List.range n).reverse := by
+private theorem frontier_perm (preds : Links) : (frontier n preds).Perm (List.range n) := by
+  simp only [frontier,List.partition_eq_filter_filter]
+  exact ((List.reverse_perm _).append_left _).trans (List.filter_append_perm _ _)
+
+private theorem initial (all : todo.Perm (List.range n)) : Progress n width f (Array.replicate n 0) todo := by
   have zero (i : Nat) (hi : i < n) : (Array.replicate n 0)[i]! = 0 := by
     simp [getElem!_def,Array.getElem?_replicate,hi]
-  exact ⟨⟨by simp,fun i hi => (zero i hi).symm ▸ Bits.zero _⟩,by simp,
-    fun i hi => by rw [zero i hi]; exact Bits.empty _,by simp; omega,fun _ _ i hi => by rw [zero i hi]; exact Bits.empty _⟩
+  have mem (i : Nat) : i ∈ todo ↔ i < n := all.mem_iff.trans List.mem_range
+  exact ⟨⟨by simp,fun i hi => (zero i hi).symm ▸ Bits.zero _⟩,fun i => (mem i).mp,
+    fun i hi => by rw [zero i hi]; exact Bits.empty _,fun i hi missing => (missing ((mem i).mpr hi)).elim,
+    fun _ _ i hi => by rw [zero i hi]; exact Bits.empty _⟩
 
 theorem put (a : Table) (pc x : Nat) (hi : pc < a.size) : (a.set! pc x)[pc]! = x := by
   simp [getElem!_def,Array.set!,hi]
@@ -248,20 +254,36 @@ private theorem Run.account (run : Run ps f todo a xs out) (r : Rules n width re
 /-- A finite execution of the actual dependency scheduler. The charge
     inequality holds for any per-site cost, in particular fanout. -/
 structure Certificate (n width : Nat) (reads : Reads) (f : Transfer) (xs : List Visit) : Prop where
-  trace : Run (transpose n reads) f (List.range n).reverse (Array.replicate n 0) xs (solve n reads f)
+  trace : Run (transpose n reads) f (frontier n (transpose n reads)) (Array.replicate n 0) xs (solve n reads f)
   least : Least n width f (solve n reads f)
   fronts : ∀ v ∈ xs, Progress n width f v.state (v.input :: v.rest)
   charged : ∀ price, Worklist.weight price (revisions f xs) ≤ stored width (solve n reads f) price
 
 theorem solved (r : Rules n width reads f) : ∃ xs, Certificate n width reads f xs := by
-  obtain ⟨xs,out,run⟩ := finish r initial
+  have start := initial (width := width) (f := f) (frontier_perm (n := n) (transpose n reads))
+  obtain ⟨xs,out,run⟩ := finish r start
   have eq : solve n reads f = out := run.result
   subst out
-  obtain ⟨least,fronts,charge⟩ := run.account r rfl initial
+  obtain ⟨least,fronts,charge⟩ := run.account r rfl start
   exact ⟨xs,run,least,fronts,fun price => by have := charge price; omega⟩
 
 theorem fixed_point (r : Rules n width reads f) : Least n width f (solve n reads f) :=
   (solved r).choose_spec.least
+
+/-- Starting with the same sites in any order yields exactly the same table. -/
+theorem order_independent (r : Rules n width reads f) (all : todo.Perm (List.range n)) :
+    walk f (transpose n reads) todo (Array.replicate n 0) = solve n reads f := by
+  obtain ⟨xs,out,run⟩ := finish r (initial all)
+  rw [run.result]
+  have left := (run.account r rfl (initial all)).1
+  have right := fixed_point r
+  have closed (t : Table) (h : Least n width f t) : Closed n f t :=
+    ⟨h.valid.1,fun i hi => (h.fixed i hi) ▸ Subset.refl _⟩
+  apply Array.ext (left.valid.1.trans right.valid.1.symm)
+  intro i hi hj
+  have lt : i < n := Nat.lt_of_lt_of_eq hi left.valid.1
+  simpa only [getElem!_pos out i hi,getElem!_pos (solve n reads f) i hj] using
+    Subset.eq (left.least _ (closed _ right) i lt) (right.least _ (closed _ left) i lt)
 
 def edges (n : Nat) (reads : Reads) := total n fun i => (reads i).length
 
@@ -286,7 +308,7 @@ theorem Certificate.transfers (c : Certificate n width reads f xs) :
     xs.length ≤ n + stored width (solve n reads f) (degree (transpose n reads)) := by
   have cost := c.trace.counts.1
   have bound := c.charged (degree (transpose n reads))
-  simp only [List.length_reverse,List.length_range] at cost
+  simp only [(frontier_perm _).length_eq,List.length_range] at cost
   omega
 
 /-- Each dependency can reschedule its reader at most once per bit. -/
@@ -297,7 +319,7 @@ theorem Certificate.bound (c : Certificate n width reads f xs) :
   have time := c.charge (degree (transpose n reads))
   have space := c.charge (growth (transpose n reads))
   have graph := Nat.mul_le_mul_left width (degree_bound n reads)
-  simp only [List.length_reverse,List.length_range] at cost eq
+  simp only [(frontier_perm _).length_eq,List.length_range] at cost eq
   exact ⟨by omega,by simpa using c.charge (fun _ => 1),fun v hv => by have := cost v hv; omega⟩
 
 private theorem Run.preserves (run : Run ps f todo a xs out) {p : Table → Prop} (start : p a)
