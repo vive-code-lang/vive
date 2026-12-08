@@ -1397,6 +1397,20 @@ from left to right, even when a member repeats. In `Stop: Stop`,
 the label selects the code and the condition reads a local or field
 called `Stop`.
 
+Use a conditional mask when a flag comes from a narrow field.
+
+```vive
+codes Notice = Changed=12
+fn observe changed:u8 -> :word
+  return maskof(Notice, Changed: changed)
+```
+
+Any nonzero byte sets bit 12 of the result, giving 4096.
+In `changed << 12`, the left operand fixes the shift width at eight
+bits. Checked arithmetic refuses that shift. Wrapping arithmetic
+shifts by four, so an input of 1 gives 16. To shift a multibit value
+as a word, widen it first with `word(changed) << 12`.
+
 ### Choose a code family for one procedure
 
 When a procedure repeatedly tests and returns the same codes, name
