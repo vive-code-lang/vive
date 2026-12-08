@@ -875,8 +875,8 @@ def check_typed_tables(image):
     word = ct.c_uint32
     initial = bytes([173]) * (4 * len(keys))
     table = (word * 256)(*(i * 0x01010101 for i in range(256)))
+    view = [ct.c_void_p, ct.c_size_t]
     for sliced, call in [(False, image.vive_test_lookup_fixed), (True, image.vive_test_lookup_slice)]:
-        view = [ct.c_void_p, ct.c_size_t]
         call.argtypes = [*view, *(view if sliced else [ct.c_void_p]), *view]
         call.restype = ct.c_bool
         for count in ([17, 255, 256] if sliced else [256]):
@@ -895,11 +895,19 @@ def check_typed_tables(image):
             assert not call(keys, len(keys), *args, ct.byref(table, 4), len(initial))
             assert bytes(table) == before
 
+    # An unused lookup can still refuse before the next floating-point store.
+    repeat = image.vive_test_check_table_repeat
+    repeat.argtypes = [*view, *view, ct.c_uint64]
+    repeat.restype = ct.c_bool
+    dst = ct.create_string_buffer(struct.pack("<16f", *([1.0] * 16)), 64)
+    assert not repeat(table, 3, dst, 64, 2)
+    assert struct.unpack("<16f", dst.raw) == (2.0,) * 3 + (1.0,) * 13
+
 
 def run(source, cases, work, binary, lake, cc, flags=()):
     names = sorted({f.name for f in cases})
     if "lookup_scale" in names:
-        names.extend(("lookup_fixed", "lookup_slice"))
+        names.extend(("lookup_fixed", "lookup_slice", "check_table_repeat"))
     args = [arg for name in names for arg in (name, "vive_test_" + name)]
     subprocess.run([binary / "nativeC", "export-many", source, work, *args], check=True)
     units = [work / ("vive_test_" + name + ".c") for name in names]

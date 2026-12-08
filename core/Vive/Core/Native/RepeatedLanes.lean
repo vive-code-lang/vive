@@ -95,8 +95,7 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
 def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
     (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
   unless plan.streams.choices.isEmpty && plan.fittedMap && plan.reductions.isEmpty && plan.body.terms.any Term.binary32 &&
-      !plan.body.ambient && plan.body.directBinary &&
-      !plan.body.terms.any (fun t => t matches .gather ..) do return ""
+      !plan.body.ambient && plan.body.directBinary && plan.tables.isEmpty do return ""
   let some (dst,_) := plan.body.singleStore? | return ""
   unless dst.contiguous && dst.base.isNone && dst.offset == 0 && dst.cursor == plan.counter &&
       plan.body.reads.contains dst && plan.body.reads.all (fun s => s.view != dst.view || s == dst) &&

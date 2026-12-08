@@ -842,6 +842,14 @@ fn lookup_slice src:bytes table:u32[], edit dst:mutbytes
   for i, code in src
     dst.u32le[4 * i] = table[code]
 
+fn check_table_repeat(table:u32[], edit dst:mutbytes, rounds:word)
+  for row in ..rounds
+    for i in ..16
+      pos := 4 * i
+      x := dst.f32le[pos]
+      cell := table[i & 15]
+      dst.f32le[pos] = x + x
+
 fn lookup_scale src table:bytes edit dst:mutbytes
   for i in 0..src.len
     code = src[i]
