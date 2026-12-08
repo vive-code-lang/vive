@@ -286,7 +286,7 @@ without changing the borrowed views. See [assembly operands](../tools/native.md)
 | Borrow an inline or allocated workspace | [Temporary rows](#borrow-temporary-rows) |
 | Choose a storage layout | [Fixed integers and ranges](../tests/integration/integers/README.md), [arrays and boxes](../tests/integration/objects/README.md), [object views](../tests/integration/object_views/README.md), [allocators](../tests/integration/allocators/README.md) |
 | Use files, TCP, clocks, arguments, or processes | [Host operations](os.md) |
-| Take, edit and put back an owned item | [UpdateSlot](acquire.vive), [success and refusal](../design/packages.md#keep-private-state-between-c-or-c-calls) |
+| Take, edit and put back an owned item | [WithSlot](slot_state.vive), [UpdateSlot](acquire.vive), [success and refusal](../design/packages.md#keep-private-state-between-c-or-c-calls) |
 | Insert into a vacant slot or replace a move-only item | [Insertion and refusal](../design/packages.md#keep-private-state-between-c-or-c-calls), [slot_state](slot_state.vive) |
 | Borrow or temporarily take one field while its row stays in the table | [Option](option.vive), [example with refusal and restoration](../tests/integration/objects/storage.vive) |
 | Join tasks or share data across threads | [Tasks, cancellation, shared owners, and atomics](sync.md) |

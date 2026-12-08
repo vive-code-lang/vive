@@ -146,6 +146,7 @@ sources = ["pins.vive"]
 std = { modules = ["slot_state", "acquire", "byte_views", "owned_vector"] }
 [exports]
 amend = "vive_amend"
+extend_window = "vive_extend_window"
 revise = "vive_revise"
 reread = "vive_reread"
 measured = "vive_measured"

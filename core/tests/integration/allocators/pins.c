@@ -147,11 +147,13 @@ int main(void) {
     assert(vive_update_inline(2, 0, &count) && count == 0);
     assert(!vive_update_inline(1, 0, &count) && !refs[0]);
     assert(vive_remember(&jobs, 0, 0, 19) && vive_remember(&jobs, 7, 0, 31));
+    assert(!vive_extend_window(&jobs, 7, 0, 0));
+    assert(vive_extend_window(&jobs, 7, 0, 1));
     assert(!vive_remember(&jobs, 7, 2, 0));
     assert(!vive_remember(&jobs, UINT64_MAX, 1, 0));
     assert(refs[0] == 2 && refs[1] == 0);
     assert(vive_remember(&jobs, 0, 1, 27) && refs[0] == 1 && refs[1] == 1);
-    assert(vive_finish(&jobs, 7, 0, &count) && count == 31 && !refs[0]);
+    assert(vive_finish(&jobs, 7, 0, &count) && count == 69 && !refs[0]);
     vv_slot_state_dispose(&jobs);
     assert(!refs[1]);
     assert(vive_remember(&jobs, 8, 0, 45) && vive_remember(&jobs, 1, 1, 92));

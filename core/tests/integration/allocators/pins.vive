@@ -81,6 +81,17 @@ fn amend(edit windows:slots<Window<word>>, i count:word)
       remember(edit windows, i, 1, 7)?
   guard count != 1
 
+private fn add_rows(edit windows:slots<Window<word>>, edit item:Window<word>, other accept:word)
+  slots.reserve windows 64 ?
+  item.rows += windows[other].rows
+  guard accept
+
+fn extend_window(edit windows:slots<Window<word>>, i other accept:word)
+  at := i
+  expand WithSlot(windows, at, item)
+    at = other
+    add_rows(edit windows, edit item, at, accept)?
+
 private record Revision stamp:word bytes:buffer<u8>
 
 private fn paint(edit part:mutbytes)

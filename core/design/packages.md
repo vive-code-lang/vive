@@ -1948,20 +1948,32 @@ fn keep_pins(edit pins:slots<PagePin>, next:word)
 If `next` is zero, the occupied slot refuses the second pin. The
 caller disposes of that temporary. The first pin stays in the store.
 
-Use `expand UpdateSlot table i item` from
-[`acquire`](../std/acquire.vive) to take an item while its store
-is available to the caller’s indented block. The helper saves the
-original index in a private word before the take. A byte or other
-narrow unsigned index works directly. If the slot is empty,
-the block does not run. On fall-through the helper puts the item back
-at the saved index. When a guard or a checked operation propagates
-a refusal, the handler drops the removed item and keeps intervening
-edits, including a replacement in that slot. Explicit `return` and
-`fail` bypass the handler and the put. They must discharge any live
-ownership obligations themselves.
-At the end of the block the failure handler goes out of scope.
-See [`amend` and `update`](../tests/integration/allocators/pins.vive)
-for the difference between taking ownership and borrowing a slot.
+Prefer `edit table[i] as item?` when the body needs only the resident.
+This borrows it in place and leaves the slot occupied. If the body also
+needs to access or grow the same table, take the item out and choose
+how to handle a propagated refusal.
+
+- `expand WithSlot table i item` from [`slot_state`](../std/slot_state.vive)
+  puts the edited item back, including any partial changes.
+- `expand UpdateSlot table i item` from [`acquire`](../std/acquire.vive)
+  drops the item.
+
+Both save the index once as a private word and take the resident. A
+narrow unsigned index works directly. A missing resident refuses before
+the body runs. On fall-through both put the item back. Keep the table and
+item live and the original slot reserved and vacant. If the put
+refuses, both drop the removed item. Any replacement and edits to
+other slots survive.
+
+A failed guard or a refusing call followed by `?` can reach the
+handler. It goes out of scope when the expansion ends. Explicit
+transfers out of the block skip both the put and the handler. These
+include `return`, `fail`, `goto` and `break` or `continue` of an
+enclosing loop. Handle the item before such an exit. To restore it
+even when a worker returns early, call the worker with `?` inside the
+block. A fault follows
+[Core fault cleanup](../spec/SPEC.md#disposal-and-fault-cleanup).
+See [`extend_window`, `amend` and `update`](../tests/integration/allocators/pins.vive).
 
 For a bitmap-backed store, a successful take proves that the index
 exists and the slot is vacant. The native worker can put the item

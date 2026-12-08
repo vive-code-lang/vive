@@ -1784,6 +1784,7 @@ Choose a [slot operation](../core/std/slot_state.vive) by who keeps the item on 
 | Secure space before constructing an item | `s.state_reserve_index(i)?` checks the key and grows capacity without changing any resident. |
 | Fill a vacant, reserved slot | `s.state_put(i, move item)?` returns the item on refusal. `s.state_insert(i, move item)?` drops it. |
 | Grow or replace in one call | `s.state_store(i, move item)?` drops the old resident on success and returns the incoming item on refusal. |
+| Edit a resident alongside its store | [`expand WithSlot s i item`](../core/design/packages.md#keep-private-state-between-c-or-c-calls) restores edits on fall-through and propagated refusal. Keep slot `i` vacant and handle the item yourself on any explicit exit. |
 
 For a fresh item, `s.state_store(i, create()?)?` takes care of disposal on refusal. For a named item that comes back on refusal, indent the transfer under `using on fail item`. This ends the handler before a later call can fail with `item` already moved. For dense rows, see [resizing and replacing a vector or small buffer](../core/std/owned-vector.md).
 

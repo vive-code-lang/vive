@@ -11,6 +11,15 @@ fn state_insert<T>(entries, index:word, take item:T)
   using on fail item
   slots.put entries index item ?
 
+# Keep the original slot vacant during the body. Put the edited item back
+# on fall-through and on propagated refusal.
+fragment WithSlot table index:word item
+  using index
+    slots.take table index item ?
+    on fail state_insert(edit table, index, move item)?
+    ..body
+    slots.put table index item ?
+
 # Install once at slot zero. Refusal consumes the new item and keeps any resident.
 fn state_install<T>(edit handle:slots<T>, take item:T)
   if try slots.reserve(handle, 1)
