@@ -293,6 +293,9 @@ templates = ["rows.vive"]
 Consumers use the declared name in `instantiate` or `expand`. A compiled
 archive carries the selected definitions, including their source locations.
 A statement fragment uses the caller’s names, arithmetic and refusal path.
+A nested `expand` also looks up its fragment in the caller’s scope.
+Use `pub imports` to make the helper available to consumers. A local
+fragment with the same name takes precedence.
 The consumer checks the resulting operations and grants. Editing a
 template or changing a public field list makes the compiler check
 consumers again, even if expansion leaves no runtime reference to the

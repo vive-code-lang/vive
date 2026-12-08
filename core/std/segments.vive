@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub imports block_steps
 
 # Visit consecutive intervals. Read each count once before the body, which
 # may write back a new count or continue to the next segment.
@@ -8,12 +9,6 @@ fragment Segments i items source counts local start length size
     size := word(length)
     items := source[start, size]
     start += size
-
-# Clip the number of equally spaced starts to the width-sized block containing at.
-# Both step and width must be positive. The relative distance avoids a possibly
-# unrepresentable absolute endpoint.
-fragment ClipBlock result at step width:word count=result
-  result = min(count, 1 +% ((width -% 1 -% (at % width)) / step))
 
 # Visit consecutive chunks, giving the body the first index and active count.
 fragment Chunks length:word width:word first count local cursor size

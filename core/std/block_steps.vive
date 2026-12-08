@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Clip the number of equally spaced starts to the width-sized block containing at.
+# Both step and width must be positive. The relative distance avoids a possibly
+# unrepresentable absolute endpoint.
+fragment ClipBlock result at step width:word count=result
+  result = min(count, 1 +% ((width -% 1 -% (at % width)) / step))

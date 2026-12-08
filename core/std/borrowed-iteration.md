@@ -88,6 +88,7 @@ checked arithmetic, and each access checks the view it uses.
 
 For evenly spaced offsets, `expand ClipBlock n base stride width limit`
 counts up to `limit` starts in the same aligned block as `base`.
+It is also available on its own in [`block_steps`](block_steps.vive).
 Omit `limit` to shorten an existing `n` in place. For example, with
 `base = 11`, `stride = 2` and `width = 8`, at most three starts fit
 (11, 13 and 15). Zero stride or width refuses, even for an empty prefix.
