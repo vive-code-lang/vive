@@ -9,13 +9,17 @@ open scoped Vive.Analysis.ResultOrder
 def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
   if mask (body.first+i+1) then "".toSubstring else (body.rows[i]!).toSubstring.drop body.indent
 
-/-- Recognize nested declarations and instruction selectors at their
-    authored sites. A substituted name never introduces a directive. -/
-def composed (mask : Nat → Bool) (b : StaticBlock) : Bool := FamilyAssembly.hasSelectors b.body.literal || Id.run do
-  for i in [:b.body.rows.size] do
-    let row := directive b.body mask i
-    if FamilyDirective.applies row || FamilyDirective.control row then return true
+/-- Use the same authored margins and assembly spans as the writer.
+    An assembly leaf can supply selectors to a fragment that opens its
+    instruction block later. Only module loops may instantiate families. -/
+def needsSelection (body : FamilyBody) (mask : Nat → Bool) (applications : Bool) : Bool := Id.run do
+  for i in [:body.rows.size] do
+    let row := directive body mask i
+    if (applications && FamilyDirective.applies row) || FamilyDirective.control row ||
+        (FamilyAssembly.leafEnd? body.rows i row).isSome then return true
   return false
+
+def composed (mask : Nat → Bool) (b : StaticBlock) := needsSelection b.body mask true
 
 /-- Sibling blocks and copies of a table share one deindented view. -/
 def relativeRows (body : FamilyBody) := Thunk.mk fun _ => body.rows.map (·.drop body.indent)
@@ -89,16 +93,18 @@ mutual
   partial_fixpoint
 end
 
+def declarationBody (f : DeclarationFamily) : FamilyBody :=
+  let first := f.firstLine-1
+  ⟨first, first+f.body.size, f.indent, f.body, f.literal⟩
+
 /-- A static declaration needs the collection prefix from its use site. -/
-def needsCollections (u : DeclarationFamily.Use) : Bool :=
-  let f := u.family
-  FamilyAssembly.hasSelectors f.literal || f.body.any (fun row => FamilyDirective.control (row.toSubstring.drop f.indent))
+def needsCollections (u : DeclarationFamily.Use) :=
+  needsSelection (declarationBody u.family) (fun _ => false) false
 
 def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out : Buffer) :
     Except String Buffer := do
   let f := u.family
-  let first := f.firstLine-1
-  let body : FamilyBody := ⟨first, first+f.body.size, f.indent, f.body, f.literal⟩
+  let body := declarationBody f
   let writer : Writer := {
     codes, path := f.file, mask := fun _ => false, check := Collection.validate f.file, site := some line
     put := fun _ body env i s => do

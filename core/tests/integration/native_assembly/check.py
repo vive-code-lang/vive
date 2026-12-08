@@ -93,8 +93,12 @@ family Store copy
   end
 instantiate Store CopyTo
 """
-    source.write_text(physical[:physical.index("private asm")] + selection + physical[physical.index("fn apply"):])
-    assert subprocess.check_output(command) == typed
+    supplied = "asm fragment Block\n  instructions\n    ..body\n" + selection.replace(
+        "    instructions\n", "    expand Block\n")
+    loop = supplied.replace("family Store copy", "static for copy in [CopyTo]").replace("instantiate Store CopyTo\n", "")
+    for declarations in (selection, supplied, loop):
+        source.write_text(physical[:physical.index("private asm")] + declarations + physical[physical.index("fn apply"):])
+        assert subprocess.check_output(command) == typed
     source.write_text(body.replace("Write(edit dst", "Write(dst").replace("put(edit dst", "put(dst"))
     refused = subprocess.run(command, capture_output=True)
     assert refused.returncode and b"requires edit" in refused.stderr

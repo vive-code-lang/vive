@@ -85,9 +85,6 @@ def opens (rows : Array String) (i : Nat) (keep : Margin) :=
 def directive (line : String) (pad indent : Nat) (keep : Margin) :=
   if !keep.literal then pad == indent && header line else FamilyDirective.control line.toSubstring.trimLeft
 
-def hasSelectors (raw : Source.AssemblyText.Literals rows) :=
-  raw.val.any fun i => FamilyDirective.control rows[i]!.toSubstring.trimLeft
-
 /-- At a declaration margin only an assembly declaration can open an
     instruction block. Leave all other declarations on their usual path. -/
 def leafEnd? (lines : Array String) (i : Nat) (head := lines[i]!.toSubstring) : Option Nat := do
