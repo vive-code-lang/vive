@@ -311,21 +311,27 @@ private def captureModes (op : String) (args : List String) : Read Unit := do
   | "move", x :: _ | "drop", x :: _ | "clear", x :: _ => request x .take
   | "pack", _ :: fields | "inject", _ :: _ :: fields =>
     for x in fields do request x .take
-  | "call", target :: actuals =>
+  | _, target :: actuals =>
+    unless Source.Call.direct op do return
     let ctx ← read
     if let some sig := ctx.calls.find? (Source.Targets.name target) then
-      for (f, n) in sig.frame.formals.zip actuals do request n (sig.captureMode f)
+      let inputs ← liftM (Source.Call.resultArguments ((Source.Call.parse actuals).operands.getD []))
+      for (f,(n,dst)) in sig.frame.formals.zip inputs do
+        if let some output := dst then
+          request n .read
+          request output .edit
+        else request n (sig.captureMode f)
     if let some worker := ctx.localCalls[target]? then
       for (n, mode) in worker.actuals do request n mode
   | _, _ => pure ()
 
-private def liftedOperands (ctx : Context) (op : String) (args : List String) :=
-  match op, args with
-  | "call", target :: actuals =>
-    match ctx.localCalls[target]? with
-    | none => args
-    | some worker => worker.target :: actuals ++ worker.actuals.map Prod.fst
-  | _, _ => args
+private def liftedOperands (ctx : Context) (op : String) (args : List String) : List String := Id.run do
+  unless !ctx.localCalls.isEmpty && Source.Call.direct op do return args
+  let target :: actuals := args | return args
+  let some worker := ctx.localCalls[target]? | return args
+  let binding := Source.Call.parse actuals
+  let ps := binding.operands.getD [] ++ worker.actuals.map Prod.fst
+  return worker.target :: {binding with operands := some ps}.words
 
 def effect (site : Site) (op : String) (operands : List String) (edge : Continuation := .next) : Read Unit := do
   let route ← match edge with

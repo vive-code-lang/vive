@@ -2983,7 +2983,7 @@ def condition (yes no : String) : Compile Unit := do
     let i := if negated then 1 else 0
     if (← peekAt i).text == "try" then
       let op := (← peekAt (i+1)).text
-      if Identifier.valid op && !(negated && op == "in") then
+      if placeName op && !(negated && op == "in") then
         if negated then discard take
         discard take
         let (site,words) ← operationHead callOperands

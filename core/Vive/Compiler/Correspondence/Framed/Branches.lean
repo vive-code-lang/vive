@@ -76,7 +76,7 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
   let (test,accepted,refused) := match tokens with
     | mark :: attempt :: op :: tail =>
       if mark.val.text == "!" && attempt.val.text == "try" &&
-          Identifier.valid op.val.text && op.val.text != "in" then
+          Surface.Frame.placeName op.val.text && op.val.text != "in" then
         (attempt :: op :: tail,no,yes)
       else (tokens,yes,no)
     | _ => (tokens,yes,no)

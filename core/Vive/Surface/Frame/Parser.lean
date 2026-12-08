@@ -291,28 +291,48 @@ def captureUse (n : String) (mode : CallMode) : Compile Unit := do
   if previous != some mode then
     modify fun s => {s with captures := s.captures.insert n mode}
 
-private def captureOperands (ins : Source.Instruction) : Compile Unit := do
+private def lexicalCall (target : String) (binding : Source.Call) : Compile (Option (String × Source.Call)) := do
+  let st ← get
+  let closure := st.localCalls[target]?
+  let args := binding.operands.getD []
+  unless st.outer.isEmpty do
+    if let some c := st.calls.find? (Source.Targets.name target) then
+      if args.contains "=>" then
+        let inputs ← liftM (Source.Call.resultArguments args)
+        for (f,(n,dst)) in c.frame.formals.zip inputs do
+          if let some out := dst then
+            captureUse n .read
+            captureUse out .edit
+          else captureUse n (c.captureMode f)
+      else
+        for (f,n) in c.frame.formals.zip args do captureUse n (c.captureMode f)
+    if let some fn := closure then
+      for (n,mode) in fn.actuals do captureUse n mode
+  return closure.map fun fn =>
+    (fn.target, {binding with operands := some (args ++ fn.actuals.map Prod.fst)})
+
+/-- Every call spelling resolves the same lexical worker. Preserve the
+    policy and both continuations when the call still has textual operands. -/
+private def lexicalInstruction (ins : Source.Instruction) : Compile Source.Instruction := do
   match ins with
   | .invoke call =>
-    let target := (call.target.splitOn "<").head!
-    if let some c := (← get).calls.find? target then
-      for (f,n) in c.frame.formals.zip (call.binding.operands.getD []) do
-        captureUse n (c.captureMode f)
-    if let some fn := (← get).localCalls[call.target]? then
-      for (n,mode) in fn.actuals do captureUse n mode
+    if let some (target,binding) ← lexicalCall call.target call.binding then
+      return .invoke {call with target,binding}
   | .text ("drop" :: n :: _) | .text ("clear" :: n :: _) | .text ("move" :: n :: _) =>
     captureUse n .take
   | .text ("pack" :: _ :: args) | .text ("inject" :: _ :: _ :: args) =>
     for n in args do captureUse n .take
+  | .text (op :: name :: rest) =>
+    if Source.Call.direct op then
+      let (args,edge) := rest.span fun s => s != "?" && s != "else" && s != "->"
+      if let some (target,binding) ← lexicalCall name (Source.Call.parse args) then
+        return .text (op :: target :: (binding.words ++ edge))
   | _ => pure ()
+  return ins
 
 private def append (site : Site) (content : Source.Instruction) : Compile Unit := do
-  unless (← get).outer.isEmpty do captureOperands content
-  let mut content := content
-  if let .invoke call := content then
-    if let some closure := (← get).localCalls[call.target]? then
-      let actuals := call.binding.operands.getD [] ++ closure.actuals.map Prod.fst
-      content := .invoke {call with target := closure.target, binding := {call.binding with operands := some actuals}}
+  let st ← get
+  let content ← if st.outer.isEmpty && st.localCalls.isEmpty then pure content else lexicalInstruction content
   modify fun s => {s with newlyDeclared := [], lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
 
 def emitCall (site : Site) (target : String) (args : List String) (edge : Core.Check.Continuation) : Compile Unit := do

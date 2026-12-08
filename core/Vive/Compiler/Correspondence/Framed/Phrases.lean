@@ -239,7 +239,7 @@ private def operation (ctx : SyntaxContext) : Parse Operation := do
     expect "]"
     discard <| accept "invoke"
     pure (Policy.permit items)
-  else if (← peek).text == "isolated" && (← peekAt 1).text != "(" then do
+  else if (← peek).text == "isolated" && Frame.placeName (← peekAt 1).text then do
     discard take
     discard <| accept "invoke"
     pure Policy.isolated

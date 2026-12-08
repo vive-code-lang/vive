@@ -786,7 +786,7 @@ inductive CallArguments where
 
 private def singleOperation (callArgs : Token → Compile CallArguments) (worker := false) : Compile (Site × List String) := do
   let start ← peek
-  let isolated ← if !worker && Identifier.valid (← peekAt 1).text then accept "isolated" else pure false
+  let isolated ← if !worker && placeName (← peekAt 1).text then accept "isolated" else pure false
   let limit ← if !worker && start.text == "permit" && (← peekAt 1).text == "[" then do
       discard take
       expect "["

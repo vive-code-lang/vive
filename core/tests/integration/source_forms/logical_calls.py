@@ -2293,9 +2293,11 @@ fn caller extra -> first second original
     assert observe(fn, 8) == (61, 5, 8)
     check_framed(work)
 
-    # Pass a private snapshot by its literal index. The nested functions
-    # share the snapshot, even when the caller uses one of their names.
+    # Restricted calls must select the lexical swap and its captures.
+    # Inside it, the two private functions use different saved places.
     path.write_text("""places: word
+private fn swap()
+  return
 fragment Read src dst
   dst = src
 fragment Exchange x y local {saved} spare restore
@@ -2303,20 +2305,36 @@ fragment Exchange x y local {saved} spare restore
     {saved}{i} := src
   let spare = fn => {saved}1
   let restore = fn()
+    guard {saved}0
     expand Read {saved}0 y
     x = spare()?
-  restore()?
+  if !try restore()
+    x y = 7 11
 fn caller value -> result
-  first = value
-  spare = 7
-  expand Exchange first spare
+  first spare = value 7
+  let swap = fn()
+    expand Exchange first spare
+  isolated swap()?
   guard first == 7
-  expand Exchange first spare
+  permit[] swap()?
   return first
 """)
-    result = subprocess.check_output([CORE / ".lake/build/bin/vive", "run", path, "caller", "3"])
-    assert json.loads(result) == {"status": "ok", "result": 3}
+    for seed, expected in [(0, 11), (3, 3)]:
+        result = subprocess.check_output([CORE / ".lake/build/bin/vive", "run", path, "caller", str(seed)])
+        assert json.loads(result) == {"status": "ok", "result": expected}
     check_framed(work)
+    path.write_text("""proc risky in val x:word ok = err =
+  fault
+end
+private fn swap()
+  return
+fn caller x:word
+  let swap = fn()
+    risky(x)?
+  isolated swap()?
+""")
+    denied = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
+    assert denied.returncode and "reachable fault" in denied.stderr, denied
 
     # Inside a physical block only the marked occurrence is private.
     path.write_text("""fragment Bump(slot, n) local {value}

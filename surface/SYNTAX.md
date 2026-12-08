@@ -2939,8 +2939,9 @@ prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
 when passed to another fragment.
 You can make a local function private too. Declare `local read` and
 define `let read = fn => value` in the fragment. Call `read()?` there
-or from another local function. A caller's own `read` stays in scope
-in the caller's block.
+or from another local function. To handle refusal, use `if try read(result)`.
+The caller's own `read` stays in scope in the caller's block.
+`isolated` and `permit` check the same local function and its captured inputs.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.
 For more examples, see the [binary search](../core/std/partition_point.vive)
