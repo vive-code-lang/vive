@@ -1,57 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-# The test appends this probe to a scratch copy of the provider so it can
-# inspect private storage. The Surface callers still use the public facade.
-private proc observe_bucket in backing:ref<slots<HmBucket<word,word>>> index:word observed_key?:word home?:word ok = observed_key home err =
-  locals bucket:ref<HmBucket<word,word>> key_ref:ref<word> hash_ref:ref<word> mask:word
-  slots.borrow bucket backing index else missing
-  ref.field key_ref bucket key
-  ref.word observed_key key_ref
-  drop key_ref
-  ref.field hash_ref bucket hash
-  ref.word home hash_ref
-  drop hash_ref
-  drop bucket
-  set mask 7
-  call hm_word_home mask home else unexpected
-  return ok
-missing:
-  return err
-unexpected:
-  fault
-end
-
-proc surface_export in first:word second:word third:word key7?:word home7?:word key0?:word home0?:word key1?:word home1?:word ok = key7 home7 key0 home0 key1 home1 err =
-  locals table:HashMap<word,word> view:ref<HashMap<word,word>> backing:ref<slots<HmBucket<word,word>>> key_copy:word value_copy:word inserted:word
-  call map_init<word,word> table 6 else init_failed
-  set key_copy first
-  set value_copy 10
-  call map_insert<word,word> table key_copy value_copy inserted else insert_failed
-  drop inserted
-  set key_copy second
-  set value_copy 40
-  call map_insert<word,word> table key_copy value_copy inserted else insert_failed
-  drop inserted
-  set key_copy third
-  set value_copy 50
-  call map_insert<word,word> table key_copy value_copy inserted else insert_failed
-  drop inserted
-  ref.local view table
-  ref.field backing view cells
-  call observe_bucket backing 7 key7 home7 else read_slot7_failed
-  call observe_bucket backing 0 key0 home0 else read_slot0_failed
-  call observe_bucket backing 1 key1 home1 else read_slot1_failed
-  drop backing
-  drop view
+# Appended to the provider to observe the occupied slots and their home buckets.
+fn surface_export(take first second third:word) -> key7 home7 key0 home0 key1 home1:word
+  let table:HashMap<word,word>
+  if !try map_init(table 6) then fault()
+  static for k v in [first 10, second 40, third 50]
+    item = v
+    if !try map_insert(table k item inserted) then fault()
+  static for i in [7 0 1]
+    if !try slots.borrow(bucket table.cells i) then fault()
+    key{i} = bucket.key
+    home{i} = hm_home<word>(table.mask bucket.hash)?
   drop table
-  return ok
-init_failed:
-  fault
-insert_failed:
-  fault
-read_slot7_failed:
-  fault
-read_slot0_failed:
-  fault
-read_slot1_failed:
-  fault
-end
