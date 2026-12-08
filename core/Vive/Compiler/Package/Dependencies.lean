@@ -29,10 +29,12 @@ variable (d : Dependencies α)
   callers.alter callee fun old => some (name :: old.getD [])
 
 @[inline] def add [BEq α] (index : Index α) (row : Row α) : Index α :=
+  -- Release the previous index before either hash table grows.
+  let ⟨callers,table,pending⟩ := index
   let active := row.value != d.empty
-  { callers := row.calls.foldl (addCaller row.name) index.callers
-    table := if active || !d.sparse then index.table.insert row.name row.value else index.table
-    pending := if active then row.name :: index.pending else index.pending }
+  { callers := row.calls.foldl (addCaller row.name) callers
+    table := if active || !d.sparse then table.insert row.name row.value else table
+    pending := if active then row.name :: pending else pending }
 
 @[inline] def flow (callers : Table (List String)) : Propagation α :=
   { empty := d.empty, targets := (callers.getD · []), extend := fun _ => d.extend }
