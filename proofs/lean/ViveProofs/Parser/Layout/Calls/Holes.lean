@@ -74,17 +74,16 @@ theorem Step.operand (s : Step ts i j (some ins)) (end_ : EndMarker ts) (h : Tem
     have hi := found.bounds.2.2
     have here : k < j := by omega
     have valid := end_.before (i:=k+2) h.b.next (by simp [h.right])
-    have line : ts[k]!.line = ts[i]!.line := by
-      by_cases start_ : k = i
-      · rw [start_]
-      · have ok := extent.accepts k (by omega) here
-        simp only [Frame.Logical.Calls.segment,inSegment,sameLine,Bool.and_eq_true,beq_iff_eq] at ok
-        exact ok.1
-    have one : sameLine ts i (k+1) := beq_iff_eq.mpr (h.a.line.trans line)
-    have two : sameLine ts i (k+2) := beq_iff_eq.mpr (h.b.line.trans (h.a.line.trans line))
-    have x : Frame.Logical.Calls.segment ts i (k+1) := by simp [Frame.Logical.Calls.segment,inSegment,one,(links h).2.2.1]
-    have y : Frame.Logical.Calls.segment ts i (k+2) := by simp [Frame.Logical.Calls.segment,inSegment,two,(links h).2.2.2]
-    have stop_ := keeps extent here (by omega) x y
+    have fits {n} (row : Line ts i n) (hi : k < n) : k+2 < n := by
+      have one := row.follows (by omega) hi (by omega) h.a.line
+      exact row.follows (by omega) one (by omega) h.b.line
+    have stop_ : k+2 < j := by
+      cases extent with
+      | ordinary row _ => exact fits row here
+      | tested row _ run =>
+        have x : beforeTransfer ts (k+1) := by simp [beforeTransfer,(links h).2.2.1]
+        have y : beforeTransfer ts (k+2) := by simp [beforeTransfer,(links h).2.2.2]
+        exact keeps run here (fits row (Nat.lt_of_lt_of_le here run.bound)) x y
     exact found.args.hole h first opened
       (found.first.fitsHole h (Nat.lt_of_lt_of_le opened found.args.bounds.2) stop_)
 

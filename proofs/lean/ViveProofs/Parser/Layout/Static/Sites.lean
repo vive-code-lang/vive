@@ -52,20 +52,33 @@ private theorem placed (live : i+1 < ts.size) : Origin ts.toList.dropLast (ancho
 
 def Pattern.origins (p : Pattern) := p.anchor :: p.source.toList
 
-private theorem parents (h : Selected codes path ts i (.family f) first body) :
-    Traced ts.toList.dropLast (pattern ts i levels f first body).origins := by
-  apply Traced.cons (placed h.live)
+private theorem slice {ts : Array Token} (h : first < last → last < ts.size) :
+    Traced ts.toList.dropLast (ts.extract first last).toList := by
   intro t mem
   obtain ⟨j,inside,eq⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
-  change j < (ts.extract first body.stop).size at inside
-  change (ts.extract first body.stop)[j] = t at eq
   rw [Array.getElem_extract] at eq
-  have bounds := h.bounds
   rw [Array.size_extract] at inside
-  have live : first + j + 1 < ts.size := by omega
+  have live : first + j + 1 < ts.size := by have := h (by omega); omega
   have present := earlier live
   rw [getElem!_pos _ _ (by omega),eq] at present
   exact ⟨t,present,.refl⟩
+
+private theorem parents (h : Selected codes path ts i (.family f) first body) :
+    Traced ts.toList.dropLast (pattern ts i levels f first body).origins :=
+  Traced.cons (placed h.live) (slice h.bounds.2.2)
+
+private theorem copied (live : i+1 < ts.size) : Traced ts.toList.dropLast (copiedRow ts i levels).toList := by
+  have last := (complete (ts:=ts) (i:=i) (by omega)).bound
+  have prior := slice (first:=i) fun _ => last
+  unfold copiedRow Frame.Logical.Static.written
+  dsimp only
+  split
+  · exact prior
+  · apply prior.trans
+    intro t mem
+    rw [Array.toList_map] at mem
+    obtain ⟨raw,ok,rfl⟩ := List.mem_map.mp mem
+    exact ⟨raw,ok,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
 private theorem bound (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
   intro t mem
@@ -99,8 +112,8 @@ theorem Expansion.traced (h : Expansion codes path ts out) : Traced ts.toList.dr
   · intros; assumption
   · intros; simp [Traced]
   · intro i ts levels xs live _ rest ih
-    rw [List.dropLast_cons_of_ne_nil rest.nonempty]
-    exact Traced.cons (placed live) ih
+    rw [List.dropLast_append_of_ne_nil rest.nonempty]
+    exact (copied live).append ih
   · intros; assumption
   · intros; assumption
   · intro ts i f first area levels chunks xs sel _ tail copied after

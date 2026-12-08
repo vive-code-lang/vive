@@ -75,7 +75,8 @@ private fn price(current previous) -> value ! expired
   return previous *% 256 +% current
 fn caller(seed:u8) -> accepted value last
   row = Row(seed)
-  if try price(row.tag, advance(edit row.tag)?, total, reason)
+  if try price(row.tag,
+    advance(edit row.tag)?, total, reason)
     return 1 total row.tag
   return 0 reason row.tag
 """, [c.c_uint8])
@@ -4094,9 +4095,13 @@ private fn exchange(edit data:mutbytes, x) -> previous
   before = data[0]
   data[0] = x
   return before
+fragment Latch(dst, input:expr)
+  dst = maskof(Signal, Read, Last: input != 0, # )
+    Read: exchange(edit data, input +% 1)?)
 fn caller(edit data:mutbytes, Read) -> selected latched seen
-  mask = maskof(Signal, Read: exchange(edit data, Read)?, Write: data[0], Last: data[1])
-  again = maskof(Signal, Read, Last: Read != 0, Read: exchange(edit data, Read +% 1)?)
+  mask = maskof(Signal, Read: exchange(edit data, Read)?, /* ( */
+    Write: data[0], Last: data[1])
+  expand Latch again Read
   return mask, again, data[0]
 """
     fn = export(work, source, [BYTE, c.c_size_t, WORD])
@@ -4110,10 +4115,14 @@ fn caller(edit data:mutbytes, Read) -> selected latched seen
     assert [x.value for x in result] == [77, 88, 99]
     assert data[0] == 9
     file = work / "caller.vive"
-    file.write_text(source.replace("Last=63", "Last=64").replace("Last: data[1]", "Last: 0"))
-    bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],
-                         capture_output=True, text=True)
-    assert bad.returncode and "Signal::Last" in bad.stderr
+    for text, reason in [
+        (source.replace("Last=63", "Last=64").replace("Last: data[1]", "Last: 0"), "Signal::Last"),
+        (source.replace("Write: data[0]", "Missing: data[0]"), "caller.vive:14:5:"),
+    ]:
+        file.write_text(text)
+        bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],
+                             capture_output=True, text=True)
+        assert bad.returncode and reason in bad.stderr, bad.stderr
 
 
 def check_trailing_dimensions(work):

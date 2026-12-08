@@ -1,25 +1,60 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Calls.Arguments
+import ViveProofs.Parser.Layout.Lines
 import ViveProofs.Parser.Layout.Calls.Header
 
-/-! A physical step either preserves a literal static table, copies
+/-! A logical step either preserves a literal static table, copies
     one complete remaining row, or inserts call delimiters in that
     row. A named static family ends at its own row. -/
 namespace ViveProofs.Parser.Layout.Calls
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Calls
 
+/-- A plain statement spans one logical line. A frame test can introduce
+    an inline transfer within that same line. -/
+inductive Segment (ts : Array Token) (i : Nat) : Nat → Prop where
+  | ordinary (row : Line ts i j) (test : (tested? ts i).isSome = false) : Segment ts i j
+  | tested (row : Line ts i last) (test : (tested? ts i).isSome = true)
+      (run : Run last (beforeTransfer ts) (i+1) j) : Segment ts i j
+
+theorem Segment.bound (s : Segment ts i j) : j < ts.size := by
+  cases s with
+  | ordinary row _ => exact row.bound
+  | tested row _ run => exact Nat.lt_of_le_of_lt run.bound row.bound
+
+theorem Segment.start (s : Segment ts i j) (live : i+1 < ts.size) : i < j := by
+  cases s with
+  | ordinary row _ => exact row.progress live
+  | tested _ _ run => exact run.start
+
+theorem segment_iff (live : i+1 < ts.size) : segmentEnd ts i = j ↔ Segment ts i j := by
+  unfold segmentEnd
+  dsimp only
+  have row := complete (ts:=ts) (i:=i) (by omega)
+  constructor
+  · cases h : (tested? ts i).isSome <;> simp only [Bool.false_eq_true,↓reduceIte]
+    · rintro rfl; exact .ordinary row h
+    · intro got; exact .tested row h ((through_iff (row.progress live)).mp got)
+  · intro h
+    cases h with
+    | ordinary line test =>
+      simp only [test,Bool.false_eq_true,↓reduceIte]
+      exact row.unique line
+    | tested line test run =>
+      rw [test,if_pos rfl,row.unique line]
+      exact (through_iff (line.progress live)).mpr run
+
 inductive Step (ts : Array Token) (i : Nat) : Nat → Option Insert → Prop where
   | table (start : Table ts i) (extent : Frame.Template.bracketEnd ts i 0 = j) : Step ts i j none
-  | plain (no : ¬Table ts i) (extent : Run (ts.size-1) (Frame.Logical.Calls.segment ts i) (i+1) j)
+  | plain (no : ¬Table ts i) (extent : Segment ts i j)
       (raw : ∀ ins, ¬Listed ts i j ins) : Step ts i j none
-  | call (no : ¬Table ts i) (extent : Run (ts.size-1) (Frame.Logical.Calls.segment ts i) (i+1) j)
+  | call (no : ¬Table ts i) (extent : Segment ts i j)
       (call : Listed ts i j ins) : Step ts i j (some ins)
 
 theorem Step.bounds (x : Step ts i j edit) (live : i+1 < ts.size) : i < j ∧ j ≤ ts.size := by
   cases x with
   | table _ r => rw [←r]; exact Frame.Template.bracket_bounds ts i 0 (by omega)
-  | plain _ r | call _ r => have := r.start; have := r.bound; omega
+  | plain _ r | call _ r => have := r.start live; have := r.bound; omega
 
 theorem Step.valid (x : Step ts i j (some ins)) : Listed ts i j ins := by cases x; assumption
 
@@ -27,9 +62,9 @@ theorem Step.exists_ (ts : Array Token) (live : i+1 < ts.size) : ∃ j edit, Ste
   by_cases table : literal ts i
   · exact ⟨_,_,.table (literal_iff.mp table) rfl⟩
   have no := mt literal_iff.mpr table
-  let j := through (ts.size-1) (Frame.Logical.Calls.segment ts i) (i+1)
-  have run : Run (ts.size-1) (Frame.Logical.Calls.segment ts i) (i+1) j := (through_iff (by omega)).mp rfl
-  have lo := run.start
+  let j := segmentEnd ts i
+  have run : Segment ts i j := (segment_iff live).mp rfl
+  have lo := run.start live
   have hi := run.bound
   cases eq : inspect ts i j with
   | none =>
@@ -48,29 +83,27 @@ theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
   cases step with
   | table start run => rw [if_pos (literal_iff.mpr start),run]
   | plain raw extent plain =>
-    have lo := extent.start
+    have lo := extent.start live
     have hi := extent.bound
     have no : inspect ts i j = none := by
       cases eq : inspect ts i j with
       | none => rfl
       | some ins => exact (plain ins ((inspect_iff (by omega) (by omega)).mp eq)).elim
-    rw [if_neg (mt literal_iff.mp raw),(through_iff (by omega)).mpr extent]
+    rw [if_neg (mt literal_iff.mp raw),(segment_iff live).mpr extent]
     simp only [no]
   | call raw extent here =>
-    have lo := extent.start
+    have lo := extent.start live
     have hi := extent.bound
-    rw [if_neg (mt literal_iff.mp raw),(through_iff (by omega)).mpr extent]
+    rw [if_neg (mt literal_iff.mp raw),(segment_iff live).mpr extent]
     simp only [(inspect_iff (by omega) (by omega)).mpr here]
 
 /-- The named family spelling leaves the body at the next row ready
     for call normalization, including when it contains a subscript. -/
 theorem named_source (word : ts[i]!.text = "static")
-    (name : ts[afterBinderAt ts i+1]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :
+    (name : ts[afterBinderAt ts i+1]?.map Token.text ≠ some "[") (row : Line ts i j) :
     Step ts i j none := by
   have raw : tested? ts i = none := by simp [tested?,word,guard]
-  have unchanged : Frame.Logical.Calls.segment ts i = sameLine ts i := by funext k; simp [Frame.Logical.Calls.segment,inSegment,raw]
-  rw [←unchanged] at row
-  refine .plain (fun t => name t.source) row ?_
+  refine .plain (fun t => name t.source) (.ordinary row (by simp [raw])) ?_
   intro ins call
   have first := call.first
   simp [statement,segmentStart?,raw,inlineStart,word] at first
@@ -85,7 +118,7 @@ theorem named_source (word : ts[i]!.text = "static")
     simp [Target,same,word,reservedHead,reserved] at valid
 
 theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
-    (mark : ts[i+3]!.text = "in") (name : ts[i+4]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :
+    (mark : ts[i+3]!.text = "in") (name : ts[i+4]?.map Token.text ≠ some "[") (row : Line ts i j) :
     Step ts i j none := by
   exact named_source word (by rw [scalar one mark]; exact name) row
 

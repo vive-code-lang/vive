@@ -917,6 +917,12 @@ For one destination, `count := ..row` infers the type of `row.count`.
 `count = ..row` uses the destination type, or `word` for a fresh name,
 as it would in a longer destination list.
 
+Inside an indented logical body, a newline within parentheses separates
+tokens in the same statement. Nested groups can continue across several
+physical lines. The next statement follows the indentation at the start
+of the logical row. Its end is the first newline after all parentheses
+close. Strings and comments keep their ordinary lexical meaning.
+
 In an indented procedure, simple result names can form a space-separated
 group, as in its header. `first second = pair(x)?` writes both results.
 An assignment or binding can use the same positional cells as a call

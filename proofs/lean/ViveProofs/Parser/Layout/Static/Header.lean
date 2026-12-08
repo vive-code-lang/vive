@@ -53,7 +53,7 @@ theorem Header.progress (h : Header codes path ts i kind first) : i < first := b
   · obtain ⟨_,_,val,_⟩ := h; exact val.progress
   split at h
   · obtain ⟨_,v,_⟩ := h
-    exact Nat.lt_of_lt_of_le (by omega) v.1.1
+    exact Nat.lt_of_lt_of_le (by omega) v.1.forward
   split at h
   · rw [h.2]; omega
   · obtain ⟨_,t,got,_,rfl⟩ := h

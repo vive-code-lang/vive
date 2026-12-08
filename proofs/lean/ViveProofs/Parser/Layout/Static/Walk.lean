@@ -32,7 +32,7 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
           obtain ⟨ys,tail,eq⟩ := (follow live skip _ _).mp after
           exact ⟨_,.family s items tail,by simpa [emitted] using eq⟩
       · rw [plain live at_] at ok
-        obtain ⟨xs,tail,eq⟩ := (follow live (Nat.lt_succ_self _) _ _).mp ok
+        obtain ⟨xs,tail,eq⟩ := (follow live (rowEnd_progress live) _ _).mp ok
         exact ⟨_,.plain live at_ tail,by simpa using eq⟩
     · have last := Nat.le_of_not_lt live
       rw [finish last] at ok
@@ -45,7 +45,7 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
       exact congrArg Except.ok (Array.toList_inj.mp (by simpa using eq.symm))
     | plain live no tail =>
       rw [plain live no]
-      exact (follow live (Nat.lt_succ_self _) _ _).mpr ⟨_,tail,by simpa using eq⟩
+      exact (follow live (rowEnd_progress live) _ _).mpr ⟨_,tail,by simpa using eq⟩
     | enabled s pick tail =>
       exact s.resume ((bind_result _ _).mpr ⟨true,choose_iff.mpr pick,(follow s.live s.bounds.1 _ _).mpr ⟨_,tail,eq⟩⟩)
     | disabled s pick tail =>

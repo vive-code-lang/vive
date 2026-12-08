@@ -13,14 +13,8 @@ theorem Selected.condition (h : Selected codes path ts i (.condition b) first bo
   simpa [Header,eq] using h.header
 
 theorem Selected.inside (h : Selected codes path ts i kind first body) (block : ts[i+1]!.text ≠ "let") (start : first ≤ j) (live : j < body.stop) :
-    scope ts j (child ts i levels body test) = child ts i levels body test := by
-  have begin := h.bounds.1
-  obtain ⟨_,line | deep⟩ := (h.indented block).2.1.2.2 j start live
-  · simp [scope,line,show j ≠ 0 by omega]
-  · rw [scope]
-    split
-    · simp [child,Nat.not_le.mpr deep]
-    · rfl
+    scope j (child ts i levels body test) = child ts i levels body test := by
+  simp [scope,child,Nat.not_le.mpr live]
 
 theorem Selected.aligned (h : Selected codes path ts i kind first body) (block : ts[i+1]!.text ≠ "let") :
     (anchor ts first (child ts i levels body test)).column = (anchor ts i levels).column := by
@@ -33,10 +27,7 @@ theorem Selected.aligned (h : Selected codes path ts i kind first body) (block :
   omega
 
 theorem Selected.leaves (h : Selected codes path ts i kind first body) (block : ts[i+1]!.text ≠ "let") (live : body.stop+1 < ts.size) :
-    scope ts body.stop (child ts i levels body test) = scope ts body.stop (scope ts i levels) := by
-  have ending := (h.indented block).2.1.2.1
-  have line : ts[body.stop-1]!.line ≠ ts[body.stop]!.line := fun eq => ending ⟨live,.inl eq⟩
-  have col : ts[body.stop]!.column ≤ ts[i]!.column := Nat.le_of_not_lt fun deep => ending ⟨live,.inr deep⟩
-  simp [scope,line,child,col]
+    scope body.stop (child ts i levels body test) = scope body.stop (scope i levels) := by
+  simp [scope,child]
 
 end ViveProofs.Parser.Layout.Static

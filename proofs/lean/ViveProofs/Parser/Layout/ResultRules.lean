@@ -133,7 +133,7 @@ private theorem bound (h : i+1 < ts.size) : stop ts braced i < ts.size := by
   unfold stop
   split
   · exact Nat.lt_of_le_of_lt (le _ i (by omega)) (by omega)
-  · exact Nat.lt_of_le_of_lt (le _ (i+1) (by omega)) (by omega)
+  · exact (complete (ts:=ts) (i:=i) (by omega)).bound
 
 private theorem nested (h : i+1 < ts.size) : following ts braced i < ts.size := by
   unfold following Frame.Logical.ResultRules.next

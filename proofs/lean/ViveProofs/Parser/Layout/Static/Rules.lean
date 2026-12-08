@@ -31,13 +31,21 @@ theorem Selected.bounds (s : Selected codes path ts i kind first body) :
     i < first ∧ first ≤ body.stop ∧ (first < body.stop → body.stop < ts.size) := ⟨s.header.progress,s.interval.bounds⟩
 
 def removed (ts : Array Token) (i : Nat) (levels : List Level) :=
-  ((scope ts i levels).head?.map Level.removed).getD 0
+  ((scope i levels).head?.map Level.removed).getD 0
 
 def anchor (ts : Array Token) (i : Nat) (levels : List Level) :=
   {ts[i]! with column := ts[i]!.column - removed ts i levels}
 
+abbrev rowEnd := Frame.Logical.Rows.stop
+
+def copiedRow (ts : Array Token) (i : Nat) (levels : List Level) :=
+  Frame.Logical.Static.written ts i (rowEnd ts i) (removed ts i levels)
+
+theorem rowEnd_progress (live : i+1 < ts.size) : i < rowEnd ts i :=
+  (complete (ts:=ts) (i:=i) (by omega)).progress live
+
 def child (ts : Array Token) (i : Nat) (levels : List Level) (body : Region) (test : Option Bool) :=
-  Level.mk ts[i]!.column (removed ts i levels + body.shift) body.stop test :: scope ts i levels
+  Level.mk ts[i]!.column (removed ts i levels + body.shift) body.stop test :: scope i levels
 
 def Choice (head : Token) (i : Nat) (levels : List Level) (test : Option Bool) (enabled : Bool) :=
   match test with
@@ -84,8 +92,8 @@ inductive Expansion (codes : Frame.Family.Scope) (path : String) : Array Token �
 inductive Walk (codes : Frame.Family.Scope) (path : String) : Array Token → Nat → List Level → List Token → Prop
   | done (last : ts.size ≤ i+1) : Walk codes path ts i levels [ts.back!]
   | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
-      (tail : Walk codes path ts (i+1) (scope ts i levels) xs) :
-      Walk codes path ts i levels (anchor ts i levels :: xs)
+      (tail : Walk codes path ts (rowEnd ts i) (scope i levels) xs) :
+      Walk codes path ts i levels ((copiedRow ts i levels).toList ++ xs)
   | enabled (apply_ : Selected codes path ts i (.condition test) first body)
       (yes : Choice ts[i]! i levels test true)
       (tail : Walk codes path ts first (child ts i levels body test) xs) :
@@ -96,7 +104,7 @@ inductive Walk (codes : Frame.Family.Scope) (path : String) : Array Token → Na
       Walk codes path ts i levels xs
   | family (apply_ : Selected codes path ts i (.family f) first body)
       (copies : Copies codes path (pattern ts i levels f first body) f.rows.toList chunks)
-      (tail : Walk codes path ts body.stop (scope ts i levels) xs) :
+      (tail : Walk codes path ts body.stop (scope i levels) xs) :
       Walk codes path ts i levels (chunks ++ xs)
 
 inductive Copies (codes : Frame.Family.Scope) (path : String) : Pattern → List (Array String) → List Token → Prop

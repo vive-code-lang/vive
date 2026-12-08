@@ -31,14 +31,16 @@ def seam (ts : Array Token) (i : Nat) :=
 /-- Ordinary bodies pass through without materializing a new stream. -/
 def active (ts : Array Token) : Bool := Id.run do
   let mut depth := 0
-  let mut row := 0
+  let mut results := false
   for i in [:ts.size] do
     let t := ts[i]!
     if t.text == "edit" || t.text == "move" then return true
-    if depth == 0 && resultHead ts i then row := t.line
+    if depth == 0 then
+      if t.line != ts[i-1]!.line then results := false
+      if resultHead ts i then results := true
     if t.text == "(" then depth := depth+1
     else if t.text == ")" then depth := depth-1
-    else if (depth > 0 || (row == t.line && !resultHead ts (i-1))) && seam ts i then return true
+    else if (depth > 0 || (results && !resultHead ts (i-1))) && seam ts i then return true
   return false
 
 abbrev reserved := Column.reserved
@@ -144,6 +146,13 @@ def step (p : Prefix) (i : Nat) (word : String) : Prefix × List String :=
     else (.value,[])
   | _ => (.value,[])
 
+/-- A closing delimiter resumes the enclosing list on its new physical
+    line, where a comma can start another run of positional results. -/
+def Scope.resume (s : Scope) (line : Nat) :=
+  if let some (.results before) := s.group? then
+    if line == before then s else {s with group? := some (.results line)}
+  else s
+
 def enter (ts : Array Token) (i : Nat) (s : Scope) (outer : List Scope) :
     Scope × List Scope × List String :=
   let word := ts[i]!.text
@@ -153,7 +162,7 @@ def enter (ts : Array Token) (i : Nat) (s : Scope) (outer : List Scope) :
     let scope := if call then beginning .arguments ts (i+1) else {}
     (scope, {s with head := .value}::outer, [])
   else if word == "[" then ({}, s::outer, [])
-  else if word == ")" || word == "]" then (outer.headD {}, outer.drop 1, [])
+  else if word == ")" || word == "]" then ((outer.headD {}).resume ts[i]!.line, outer.drop 1, [])
   else if let some group := start? ts i s outer.isEmpty then (beginning group ts (i+1), outer, [])
   else
     let (p,m) := step s.head i word

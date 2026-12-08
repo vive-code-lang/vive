@@ -8,10 +8,7 @@ import Vive.Surface.Frame.Logical.ColumnTest
 namespace Vive.Surface.Frame.Logical
 namespace Terminal
 
-def rowStart (ts : Array Token) (i : Nat) : Nat :=
-  if i > 0 && Calls.sameLine ts i (i-1) then rowStart ts (i-1) else i
-termination_by i
-decreasing_by simp_all; omega
+abbrev rowStart (ts : Array Token) (i : Nat) := Rows.start ts i
 
 /-- Look past the names of a receiver or a qualified operation to
     distinguish a field value from written arguments. -/
@@ -53,7 +50,7 @@ def outerStop? (ts : Array Token) : Option Nat := do
   return i
 
 def valueRow (ts : Array Token) (start stop : Nat) :=
-  start < stop && Calls.sameLine ts start (stop-1) && value ts start stop (call := true)
+  start < stop && Rows.stop ts start >= stop && value ts start stop (call := true)
 
 /-- Arrows in arguments belong to the call itself. -/
 def delimiter? (ts : Array Token) (start stop : Nat) : Option Nat := Id.run do

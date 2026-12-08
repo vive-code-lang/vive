@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Logical.Layout.Line
+import Vive.Surface.Frame.Logical.Rows
 
 /-! Delimit whitespace-separated names and operands of a logical statement before
     expanding static rows. Selectors, windows and generic arguments
@@ -76,9 +77,10 @@ def adjacent (ts : Array Token) (i : Nat) :=
 
 def selector (ts : Array Token) (i : Nat) := adjacent ts i && ts[i]!.text != "("
 /-- Braces belonging to an adjacent name interpolation travel with
-    the operand until row substitution joins their spelling. -/
+    the operand until row substitution joins their spelling. Inside a
+    logical segment, a physical line break is inside parentheses. -/
 def attached (ts : Array Token) (i : Nat) :=
-  adjacent ts i && match ts[i]!.text with
+  (adjacent ts i || !sameLine ts (i-1) i) && match ts[i]!.text with
     | "{" => Template.hole ts i
     | "}" => i ≥ 2 && Template.hole ts (i-2)
     | text => !["?","->",";"].contains text
@@ -175,11 +177,20 @@ def tested? (ts : Array Token) (i : Nat) : Option Nat := do
 
 /-- An inline transfer or statement begins a new segment. Tokens
     attached to an operand, including a template hole, stay in it. -/
-def inSegment (ts : Array Token) (i : Nat) (test : Bool) (j : Nat) :=
-  sameLine ts i j && (!test || !("then" :: Layout.Line.transfers).contains ts[j]!.text || attached ts j)
+def beforeTransfer (ts : Array Token) (j : Nat) :=
+  !("then" :: Layout.Line.transfers).contains ts[j]!.text || attached ts j
 
-abbrev segment (ts : Array Token) (i : Nat) :=
-  inSegment ts i (tested? ts i).isSome
+def segmentEnd (ts : Array Token) (i : Nat) :=
+  let last := Rows.stop ts i
+  if (tested? ts i).isSome then through last (beforeTransfer ts) (i+1)
+  else last
+
+theorem segment_progress (live : i+1 < ts.size) : i < segmentEnd ts i := by
+  unfold segmentEnd
+  dsimp only
+  split
+  · exact forward _ _ _
+  · exact Rows.advance (by omega) (by omega)
 
 def segmentStart? (ts : Array Token) (i : Nat) :=
   if ts[i]!.text == "then" && i != 0 && sameLine ts (i-1) i then some (i+1)
@@ -222,7 +233,7 @@ def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :
     if literal ts i then
       walk ts (Template.bracketEnd ts i 0) copied out
     else
-      let j := through (ts.size-1) (segment ts i) (i+1)
+      let j := segmentEnd ts i
       match inspect ts i j with
       | none => walk ts j copied out
       | some ins => walk ts j ins.stop (ins.write ts copied out)
@@ -230,7 +241,7 @@ def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :
 termination_by ts.size-i
 decreasing_by
   · have := Template.bracket_bounds ts i 0 (by omega); omega
-  all_goals have := forward (ts.size-1) (segment ts i) (i+1); omega
+  all_goals have := segment_progress (ts:=ts) (i:=i) (by omega); omega
 
 end Calls
 

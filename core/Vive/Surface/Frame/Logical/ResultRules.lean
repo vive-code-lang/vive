@@ -15,7 +15,7 @@ def boundary (ts : Array Token) (start i : Nat) :=
 
 def stop (ts : Array Token) (braced : Bool) (start : Nat) :=
   if braced then Calls.through (ts.size-1) (fun i => !boundary ts start i) start
-  else Calls.through (ts.size-1) (Calls.sameLine ts start) (start+1)
+  else Rows.stop ts start
 
 def next (ts : Array Token) (braced : Bool) (last : Nat) :=
   if braced then min (ts.size-1) (last+1) else last
@@ -24,7 +24,7 @@ theorem advances (ts : Array Token) (braced : Bool) (i : Nat) (h : i+1 < ts.size
     i < next ts braced (stop ts braced i) := by
   unfold next stop
   cases braced
-  · exact Calls.forward _ _ _
+  · exact Rows.advance (by omega) (by omega)
   · have := Calls.forward (ts.size-1) (fun j => !boundary ts i j) i
     simp only [↓reduceIte]
     omega

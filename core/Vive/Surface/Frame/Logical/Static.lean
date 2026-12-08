@@ -31,12 +31,7 @@ def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
     let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens,pos := i}
     return (.family f,c.pos)
 
-def limit (tokens : Array Token) (column pos : Nat) : Nat :=
-  if h : pos+1 < tokens.size then
-    if tokens[pos-1].line != tokens[pos].line && tokens[pos].column <= column then pos
-    else limit tokens column (pos+1)
-  else pos
-termination_by tokens.size-pos
+abbrev limit := Rows.indented
 
 structure Region where
   stop : Nat
@@ -45,7 +40,7 @@ structure Region where
 def region (path : String) (tokens : Array Token) (anchor : Token) (first : Nat) : Except String Region := do
   if first+1 ≥ tokens.size || tokens[first]!.column <= anchor.column || tokens[first]!.line == tokens[first-1]!.line then
     failAt path anchor.toSite "S_SYNTAX" "expected an indented static body"
-  return ⟨limit tokens anchor.column (first+1),tokens[first]!.column-anchor.column⟩
+  return ⟨limit tokens anchor.column first,tokens[first]!.column-anchor.column⟩
 
 /-- A local binding applies through the last sibling before the next
     outdent. Its suffix keeps the original indentation. -/
@@ -67,16 +62,19 @@ def choose (path : String) (head : Token) (i : Nat) (levels : List Level) : Opti
     let level := levels.find? fun l => l.column == head.column && l.stop == i
     StaticWord.otherwise path head.toSite (level.bind (·.test))
 
-def scope (tokens : Array Token) (i : Nat) (active : List Level) :=
-  if i == 0 || tokens[i-1]!.line != tokens[i]!.line then
-    active.dropWhile fun level => tokens[i]!.column <= level.column
-  else active
+def scope (i : Nat) (active : List Level) := active.dropWhile (·.stop <= i)
 
 /-- A splice ends a logical line, even when the next copy of a single
     statement has the same source line number. Only `for` opens a scope. -/
 def enclose (out : Array Token) (anchor : Token) (splice : Bool) (body : Array Token) :=
   if splice then (out ++ body.pop).push (anchor.toSite.token "\n")
   else ((out.push (anchor.toSite.token "{")) ++ body.pop).push (anchor.toSite.token "}")
+
+/-- Parentheses can place an ordinary value named `static` on a fresh
+    physical line. Directive recognition resumes at the next logical row. -/
+def written (ts : Array Token) (first last removed : Nat) :=
+  let row := ts.extract first last
+  if removed == 0 then row else row.map fun t => {t with column := t.column-removed}
 
 open scoped Vive.Analysis.ResultOrder
 
@@ -106,11 +104,12 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
     (levels : List Level) (out : Array Token) : Except String Expanded := do
   if i+1 ≥ tokens.size then return {tokens := out.push tokens.back!}
   let head := tokens[i]!
-  let active := scope tokens i levels
+  let active := scope i levels
   let removed := (active.head?.map Level.removed).getD 0
   let anchor := {head with column := head.column-removed}
   if head.text != "static" || !(["for","expand","if","let"].contains tokens[i+1]!.text || alternative tokens i) then
-    walkWithQueries tables path tokens (i+1) active (out.push anchor)
+    let last := Rows.stop tokens i
+    walkWithQueries tables path tokens last active (out ++ written tokens i last removed)
   else
     let (kind,first) ← read tables path tokens i
     let body ← area path tokens i first

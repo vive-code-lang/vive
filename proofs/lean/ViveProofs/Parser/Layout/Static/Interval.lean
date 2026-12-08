@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Static
+import ViveProofs.Parser.Layout.Lines
 
 /-! The body of a static directive begins on a deeper physical
     line and ends before the next line at its column or shallower.
@@ -15,26 +16,30 @@ def Inside (ts : Array Token) (col i : Nat) :=
 
 instance : Decidable (Inside ts col i) := by unfold Inside; infer_instance
 
-def Interval (ts : Array Token) (col first stop : Nat) :=
-  first ≤ stop ∧ ¬Inside ts col stop ∧ ∀ j, first ≤ j → j < stop → Inside ts col j
+inductive Interval (ts : Array Token) (col : Nat) : Nat → Nat → Prop where
+  | last (outside : ¬ Inside ts col i) : Interval ts col i i
+  | more (head : Inside ts col i) (line : Line ts i j) (tail : Interval ts col j k) : Interval ts col i k
 
-theorem Interval.cons (head : Inside ts col start) (tail : Interval ts col (start+1) stop) :
-    Interval ts col start stop := by
-  refine ⟨Nat.le_trans (Nat.le_succ _) tail.1,tail.2.1,?_⟩
-  intro j base lt
-  by_cases eq : j = start
-  · subst j; exact head
-  · exact tail.2.2 j (by omega) lt
+theorem Interval.bounds (span : Interval ts col i j) : i ≤ j ∧ (i < ts.size → j < ts.size) := by
+  induction span with
+  | last _ => omega
+  | more head line _ ih =>
+    exact ⟨Nat.le_trans line.forward ih.1,fun _ => ih.2 line.bound⟩
 
 theorem Interval.unique (a : Interval ts col start i) (b : Interval ts col start j) : i = j := by
-  rcases Nat.lt_trichotomy i j with small | eq | large
-  · exact False.elim (a.2.1 (b.2.2 i a.1 small))
-  · exact eq
-  · exact False.elim (b.2.1 (a.2.2 j b.1 large))
+  induction a generalizing j with
+  | last no => cases b <;> simp_all
+  | more head line tail ih =>
+    cases b with
+    | last no => contradiction
+    | more _ line' tail' =>
+      cases line.unique line'
+      exact ih tail'
 
 private theorem limit_eq (ts col i) :
-    limit ts col i = if Inside ts col i then limit ts col (i+1) else i := by
-  rw [limit]
+    limit ts col i = if Inside ts col i then limit ts col (Frame.Logical.Rows.stop ts i) else i := by
+  unfold limit
+  rw [Frame.Logical.Rows.indented]
   by_cases live : i+1 < ts.size
   · have here : i < ts.size := by omega
     have prev : i-1 < ts.size := by omega
@@ -48,12 +53,15 @@ private theorem limit_eq (ts col i) :
 theorem extent (ts col i) : Interval ts col i (limit ts col i) := by
   rw [limit_eq]
   split
-  · rename_i live
-    exact Interval.cons live (extent ts col (i+1))
+  · rename_i in_
+    have live := in_.1
+    have row := complete (ts:=ts) (i:=i) (by omega)
+    have progress := row.progress live
+    exact .more in_ row (extent ts col _)
   · rename_i stop
-    exact ⟨Nat.le_refl _,stop,by intros; omega⟩
+    exact .last stop
 termination_by ts.size - i
-decreasing_by have := (show Inside ts col i by assumption).1; omega
+decreasing_by omega
 
 def Begins (ts : Array Token) (col first : Nat) :=
   first+1 < ts.size ∧ col < ts[first]!.column ∧ ts[first]!.line ≠ ts[first-1]!.line
@@ -64,8 +72,7 @@ def Area (ts : Array Token) (col first : Nat) (body : Region) :=
 theorem region_iff : region path ts anchor first = .ok body ↔ Area ts anchor.column first body := by
   unfold region Area
   by_cases ok : Begins ts anchor.column first
-  · have any_ : Inside ts anchor.column first := ⟨ok.1,Or.inr ok.2.1⟩
-    have full := Interval.cons any_ (extent ts anchor.column (first+1))
+  · have full := extent ts anchor.column first
     simp only [Bool.or_eq_true,beq_iff_eq,decide_eq_true_eq,Nat.not_le.mpr ok.1,Nat.not_le.mpr ok.2.1,
       ok.2.2,or_false,↓reduceIte,bind,Except.bind,pure,Except.pure,Except.ok.injEq,ok,true_and]
     constructor
@@ -81,14 +88,13 @@ theorem region_iff : region path ts anchor first = .ok body ↔ Area ts anchor.c
     simp [or_assoc,err,failAt,bind,Except.bind,ok]
 
 theorem Area.bounds (h : Area ts col first body) : first < body.stop ∧ body.stop < ts.size := by
-  have positive : Inside ts col first := ⟨h.1.1,Or.inr h.1.2.1⟩
-  have lt : first < body.stop := by
-    have le := h.2.1.1
-    by_cases eq : first = body.stop
-    · exact False.elim (h.2.1.2.1 (eq ▸ positive))
-    · omega
-  have prev := (h.2.1.2.2 (body.stop-1) (by omega) (by omega)).1
-  omega
+  obtain ⟨begins,interval,delta⟩ := h
+  have positive : Inside ts col first := ⟨begins.1,Or.inr begins.2.1⟩
+  generalize body.stop = n at *
+  cases interval with
+  | last no => contradiction
+  | more head line tail =>
+    exact ⟨Nat.lt_of_lt_of_le (line.progress head.1) tail.bounds.1,tail.bounds.2 line.bound⟩
 
 /-- The suffix of a binding includes siblings and can be empty. -/
 def Extent (ts : Array Token) (i first : Nat) (body : Region) :=
@@ -113,9 +119,12 @@ theorem Extent.bounds (h : Extent ts i first body) :
     first ≤ body.stop ∧ (first < body.stop → body.stop < ts.size) := by
   unfold Extent at h
   split at h
-  · refine ⟨h.1.1,fun lt => ?_⟩
-    have := (h.1.2.2 (body.stop-1) (by omega) (by omega)).1
-    omega
+  · refine ⟨h.1.bounds.1,fun lt => ?_⟩
+    have span := h.1
+    generalize body.stop = n at *
+    cases span with
+    | last _ => omega
+    | more _ line tail => exact tail.bounds.2 line.bound
   · obtain ⟨a,b⟩ := h.bounds
     exact ⟨Nat.le_of_lt a,fun _ => b⟩
 

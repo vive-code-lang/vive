@@ -160,7 +160,13 @@ fn width low high -> size
 `width(2 7)` returns 5. With `width(7 2)`, the test refuses and
 the caller returns 0. Use a comma around a mode or an expression,
 as in `update(edit buffer, start stop, x + 1)?`. In `max(x -y, 0)`
-the subtraction forms one argument.
+the subtraction forms one argument. Within parentheses you can continue
+a call or a constructor on the next line. A nested group can wrap too.
+
+```vive
+  update(edit buffer, start stop,
+    min(limit, x + 1))?
+```
 
 `private ordered` declares a helper visible in this module.
 `private fn ordered` means the same thing. Keep `fn` when generating

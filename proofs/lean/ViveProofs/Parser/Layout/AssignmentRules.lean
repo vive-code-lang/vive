@@ -49,7 +49,7 @@ private theorem produced {out : Array Token} (h : rows path ts braced dst start 
       rw [bind_result] at h
       obtain ⟨stored,made,h⟩ := h
       have _step : i < nextRow ts braced (endRow ts braced i) :=
-        Nat.lt_of_lt_of_le (Frame.Logical.Calls.forward _ _ _) (next_forward ts braced (endRow ts braced i))
+        Nat.lt_of_lt_of_le (advances ts braced i live) (next_forward ts braced (endRow ts braced i))
       obtain ⟨tail,rest,eq⟩ := produced h
       exact ⟨_,.arm live a found made rest,by simpa [branch_spelling,List.append_assoc] using eq⟩
   · simp only [dif_neg live] at h
@@ -157,12 +157,18 @@ private theorem body_sites {a : Frame.Logical.Terminal.Arm last} (h : body path 
     have raw := src.extract (a.arrow+1) (last+1)
     simpa [orig] using raw
 
+private theorem endRow_bound (braced : Bool) (live : i < ts.size) : endRow ts braced i ≤ ts.size := by
+  unfold endRow
+  split
+  · exact ((Calls.through_iff (take:=_) (Nat.succ_le_of_lt live)).mp rfl).bound
+  · exact stop_bound (by omega)
+
 theorem Ordered.sites (h : Ordered path ts braced dst start i closed j tail)
     (src : Sites p ts.toList) (fit : 0 < dst.size) (orig : Sites p dst.toList) : Sites p tail := by
   induction h with
   | done _ _ | close _ _ => exact Sites.nil
   | arm live a found made rest ih =>
-    have last : endRow ts braced _ ≤ ts.size := ((Calls.through_iff (take:=_) (Nat.succ_le_of_lt live)).mp rfl).bound
+    have last := endRow_bound braced live
     exact Sites.append.mpr ⟨selected_sites a last src (body_sites made last fit orig src),ih⟩
 
 theorem indented_sites (h : indented path ts = .ok e) (src : Sites p ts.toList) :
@@ -177,7 +183,7 @@ theorem indented_sites (h : indented path ts = .ok e) (src : Sites p ts.toList) 
   simp only [Array.toList_empty,List.nil_append] at eq
   rw [eq]
   by_cases live : 0 < ts.size
-  · have first : 1 ≤ endRow ts false 0 := Frame.Logical.Calls.forward _ _ _
+  · have first : 1 ≤ endRow ts false 0 := advances ts false 0 live
     exact ok.sites src (by simp; omega) (src.extract _ _)
   · cases ok with
     | done => exact Sites.nil

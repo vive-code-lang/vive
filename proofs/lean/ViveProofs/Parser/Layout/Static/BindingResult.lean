@@ -22,8 +22,8 @@ private theorem Line.plain (h : Line ts n start stop) : Plain (ts.extract start 
   intro i live
   rw [Array.getElem_extract]
   simp only [Array.size_extract] at live
-  obtain ⟨_,_,valid⟩ := h.2.2 (start+i) (by omega) (by omega)
-  exact valid
+  obtain ⟨fit,valid⟩ := h.each (k:=start+i) (by omega) (by omega)
+  simpa [getElem!_pos ts (start+i) fit] using valid
 
 private theorem Plain.terminal (h : Plain ts) (site : Site) : Terminal (ts.push (site.token "<eof>")) := by
   refine ⟨by simp [Site.token],?_⟩

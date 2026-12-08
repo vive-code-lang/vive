@@ -34,8 +34,15 @@ def branch (ts : Array Token) (first : Bool) (arm : Arm last) (store : Array Tok
     ((test.push (at_ "{")) ++ store).push (at_ "}")
 
 def endRow (ts : Array Token) (braced : Bool) (i : Nat) :=
-  let follows := if braced then fun j => ![";","}"].contains ts[j]!.text else Calls.sameLine ts i
-  Calls.through ts.size follows (i+1)
+  if braced then Calls.through ts.size (fun j => ![";","}"].contains ts[j]!.text) (i+1)
+  else Rows.stop ts i ts.size
+
+theorem advances (ts : Array Token) (braced : Bool) (i : Nat) (live : i < ts.size) :
+    i < endRow ts braced i := by
+  unfold endRow
+  split
+  · exact Calls.forward _ _ _
+  · exact Rows.advance live live
 
 /-- Static expansion delimits each instantiated row at its directive's
     site. The choices continue across those delimiters. -/
@@ -74,7 +81,7 @@ def rows (path : String) (ts : Array Token) (braced : Bool) (dst : Array Token)
     let store ← body path ts braced dst arm
     let words := branch ts (i == start) arm store
     have _progress : i < nextRow ts braced (endRow ts braced i) :=
-      Nat.lt_of_lt_of_le (Calls.forward _ _ _) (next_forward ts braced last)
+      Nat.lt_of_lt_of_le (advances ts braced i _live) (next_forward ts braced last)
     rows path ts braced dst start (nextRow ts braced last) (fallback ts arm) (out ++ words)
   else if braced then failAt path ts.back!.toSite "S_SYNTAX" "expected '}' after assignment rules"
   else return (i,out)

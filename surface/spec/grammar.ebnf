@@ -311,6 +311,8 @@ conditional-rule = logical-condition, "=>", logical-results ;
    at the first statement's indentation. A call resolved to one
    value may supply the result. A complete frame call, explicit
    policy or outcome edge selects a statement. *)
+(* In the token stream of a logical body, a physical line break inside
+   open parentheses is whitespace. The next NEWLINE occurs at depth zero. *)
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
 code-default = "codes", ":", ( code-imports, [ [ "," ], "*", code-imports ] | "*", code-imports ), NEWLINE ;
 code-imports = code-import, { [ "," ], code-import } ;

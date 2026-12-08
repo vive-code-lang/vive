@@ -70,7 +70,7 @@ def resume (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
     walk codes path ts (if enabled then first else body.stop) (child ts i levels body test) acc
   | .family f => do
     let next ← f.rows.foldlM (copy codes path (pattern ts i levels f first body)) acc
-    walk codes path ts body.stop (scope ts i levels) next
+    walk codes path ts body.stop (scope i levels) next
 
 private def ordinary (ts : Array Token) (i : Nat) :=
   ts[i]!.text != "static" || !(["for","expand","if","let"].contains ts[i+1]!.text || Frame.Logical.Static.alternative ts i)
@@ -82,7 +82,7 @@ private theorem ordinary_iff : ordinary ts i ↔ ¬At ts i := by
 private theorem unpack (codes path ts i levels acc) :
     walk codes path ts i levels acc =
       if ts.size ≤ i+1 then .ok (acc.push ts.back!)
-      else if ordinary ts i then walk codes path ts (i+1) (scope ts i levels) (acc.push (anchor ts i levels))
+      else if ordinary ts i then walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ copiedRow ts i levels)
       else (do
         let (kind,first) ← Frame.Logical.Static.read codes path ts i
         let body ← area path ts i first
@@ -109,7 +109,7 @@ private theorem unpack (codes path ts i levels acc) :
   | family f =>
     let p := pattern ts i levels f first body
     let init : Expanded := ⟨acc,Frame.Logical.Static.observations codes.codes ts i first⟩
-    let k := walkWithQueries codes path ts body.stop (scope ts i levels)
+    let k := walkWithQueries codes path ts body.stop (scope i levels)
     change Expanded.tokens <$> (do
       let w ← f.rows.foldlM (record codes path p) init
       if w.queries.isEmpty then k w.tokens else do
@@ -121,7 +121,7 @@ theorem finish (stop : ts.size ≤ i+1) :
     walk codes path ts i levels acc = .ok (acc.push ts.back!) := by rw [unpack,if_pos stop]
 
 theorem plain (live : i+1 < ts.size) (no : ¬At ts i) :
-    walk codes path ts i levels acc = walk codes path ts (i+1) (scope ts i levels) (acc.push (anchor ts i levels)) := by
+    walk codes path ts i levels acc = walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ copiedRow ts i levels) := by
   rw [unpack,if_neg (Nat.not_le.mpr live),if_pos (ordinary_iff.mpr no)]
 
 theorem command (live : i+1 < ts.size) (at_ : At ts i) :

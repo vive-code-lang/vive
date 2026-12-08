@@ -22,18 +22,17 @@ theorem start_iff : start? ts = some i ↔ 1 < ts.size ∧
     split <;> simp_all <;> grind
   · simp [guard,live,Alternative.failure]
 
-private theorem earlier (ts : Array Token) (j : Nat) : rowStart ts j ≤ j := by
-  rw [rowStart]
+private theorem earlier (ts : Array Token) (j : Nat) (d := 0) : Frame.Logical.Rows.start ts j d ≤ j := by
+  rw [Frame.Logical.Rows.start]
   split
-  · have := earlier ts (j-1)
-    omega
+  · exact Nat.le_trans (earlier ts (j-1) _) (Nat.sub_le _ _)
   · exact Nat.le_refl _
 termination_by j
 decreasing_by simp_all; omega
 
 theorem Selected.before (s : Selected h ts i) : i+1 < ts.size := by
   obtain ⟨_,live,rfl,_⟩ := s
-  have := earlier ts (ts.size-1-1)
+  have bound : rowStart ts (ts.size-1-1) ≤ ts.size-1-1 := earlier ts _
   omega
 
 /-- A rule has one outer-column condition before an unparenthesized

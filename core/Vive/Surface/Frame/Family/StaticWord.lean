@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Named
 import Vive.Surface.Frame.Logical.CodeScope
+import Vive.Surface.Frame.Logical.Rows
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.Projection
 import Vive.Surface.IntegerConstant
@@ -112,11 +113,8 @@ def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Tok
 
 def binder := Family.parameter true <* expect "="
 
-def lineEnd (tokens : Array Token) (line i : Nat) : Nat :=
-  if h : i < tokens.size then
-    if tokens[i].line == line && tokens[i].text != "<eof>" then lineEnd tokens line (i+1) else i
-  else i
-termination_by tokens.size-i
+def lineEnd (tokens : Array Token) (line i : Nat) :=
+  (Logical.Rows.scan tokens line false i false (fun j => tokens[j]!.text != "<eof>")).1
 
 def atLine (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) (start : Nat) : Except String (Int × Nat) := do
   let stop := lineEnd tokens site.line start

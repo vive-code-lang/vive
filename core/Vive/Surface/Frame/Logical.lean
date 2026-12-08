@@ -28,35 +28,9 @@ def align (path : String) (first : Token) (level : Nat) (parents : List Nat) (ou
 where
   mismatch := failAt path first.toSite "S_SYNTAX" s!"inconsistent indentation, align this statement at column {level}"
 
-/-- Find the next physical line, stopping before the final marker.
-    The flag records a possible qualified code name in this line. -/
-def scan (tokens : Array Token) (row : Nat) (codes : Bool) (pos : Nat) (qualified : Bool) : Nat × Bool :=
-  if h : pos+1 < tokens.size then
-    let tok := tokens[pos]
-    if tok.line == row then
-      let found := if codes && !qualified then
-        if tok.text == ":" then tokens[pos+1].text == ":" else tok.text.contains ':'
-      else qualified
-      scan tokens row codes (pos+1) found
-    else (pos,qualified)
-  else (pos,qualified)
-termination_by tokens.size-pos
+abbrev scan := Rows.scan
 
-theorem scan_forward (tokens row codes pos qualified) : pos ≤ (scan tokens row codes pos qualified).1 := by
-  rw [scan]
-  split
-  · dsimp only
-    split
-    · exact Nat.le_trans (Nat.le_succ _) (scan_forward _ _ _ _ _)
-    · exact Nat.le_refl _
-  · exact Nat.le_refl _
-termination_by tokens.size-pos
-
-theorem scan_progress (active : pos+1 < tokens.size) :
-    pos < (scan tokens tokens[pos].line codes pos false).1 := by
-  rw [scan,dif_pos active]
-  simp only [beq_self_eq_true,↓reduceIte]
-  exact scan_forward _ _ _ _ _
+abbrev scan_progress := @Rows.scan_progress
 
 def finish (eof : Token) (parents : List Nat) (out : Array Token) :=
   let close := eof.toSite.token "}"
@@ -86,13 +60,13 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
     a destination introduces ordered values. -/
 def assignmentEnd (ts : Array Token) (i last : Nat) :=
   if ResultRules.assignmentHead ts i last then
-    Calls.through (ts.size-1) (fun j => Calls.sameLine ts (j-1) j || ts[j]!.column > ts[i]!.column) last
+    Rows.indented ts ts[i]!.column last
   else last
 
 theorem assignment_forward (ts : Array Token) (i last : Nat) : last ≤ assignmentEnd ts i last := by
   unfold assignmentEnd
   split
-  · exact Calls.forward _ _ _
+  · exact Rows.indented_forward _ _ _
   · exact Nat.le_refl _
 
 def renderRegion (path : String) (ts : Array Token) (codes : Codes) (enabled : Bool)

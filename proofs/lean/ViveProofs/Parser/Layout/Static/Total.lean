@@ -51,7 +51,7 @@ private theorem checked (term : EndMarker ts) (prior : Prior codes path ts.size)
         exact (checked_rows _ (fun _ _ => copied selected term prior) f.rows acc).bind
           (fun next_ _ => follow live skip _ next_)
     · rw [plain live at_]
-      exact follow live (Nat.lt_succ_self i) _ _
+      exact follow live (rowEnd_progress live) _ _
   · rw [finish (Nat.le_of_not_lt live)]
     trivial
 termination_by ts.size - i
