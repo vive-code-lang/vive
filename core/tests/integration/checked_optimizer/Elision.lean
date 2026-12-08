@@ -328,7 +328,25 @@ private def narrowStores : IO Unit := do
       | _ => none) | throw (IO.userError "missing narrow store")
     check (plan.admits pc value layout) s!"lost the bound at the narrow store in {name}"
 
+/-- A byte loop can run in order even when its destination starts one byte
+    into the source. Only admitted loans separate these two descriptors. -/
+private def selectedBytes : IO Unit := do
+  let g ← IO.ofExcept (Vive.Compiler.fromSource "
+fn masks(a:bytes, edit d:mutbytes, key n:word)
+  for i in ..n
+    x := a[i]
+    d[i] =
+      key == 11 => x ^ 15
+      key == 7 => x & 240
+      _ => x | 9")
+  let pr ← IO.ofExcept (run g "masks")
+  let some w := pr.procedures.find? (·.proc.decl.name == "masks") | throw (IO.userError "masks")
+  check (w.loops.offers.any fun o => match o.implementation with
+    | .splitLanes s => s.arms.all fun p => !p.independentLaps false && p.independentLaps true
+    | _ => false) "byte-map independence needs evidence for the source and destination"
+
 def main : IO Unit := do
+  selectedBytes
   narrowStores
   independentEdits
   reentry

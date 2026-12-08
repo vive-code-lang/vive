@@ -411,7 +411,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
         let some offer := splitOffer split r.members laneCount known (regionWork r) | continue
         offers := offers.push offer
         laneCount := laneCount + 1
-        views := split.arms.foldr (·.backingViews ·) views
+        views := split.arms.foldr (fun p v => p.backingViews v (split.branches.length > 1)) views
   unless views.isEmpty do
     let backing := effects.backings p views
     offers := offers.map fun o => match o.implementation with

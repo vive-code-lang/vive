@@ -1079,9 +1079,8 @@ private def Plan.sources (plan : Plan p) (output : Nat) : List Span :=
 /-- Unit streams keep their relative displacement across commit groups.
     A fitted map reads before it writes. Equal contiguous steps allow the
     same element to supply an input throughout the prefix. -/
-def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List (Span × SeparationRule) := Id.run do
+private def Plan.dependencies (plan : Plan p) (admitted : Bool) (output : Nat) : List (Span × SeparationRule) := Id.run do
   let some stores := plan.body.stores[output]? | return []
-  unless plan.needsBacking do return []
   let dst := stores.window.first
   let pointwise := plan.fittedMap && stores.fields.size == 1
   let unitGroup := !plan.fittedMap && stores.fields.size == 1 && dst.unitByte
@@ -1108,11 +1107,15 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
     let src := if paired then s.paired else s
     (src, rule src)
 
+/-- Ordered byte stores can run without a separation check. -/
+def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List (Span × SeparationRule) :=
+  if plan.needsBacking then plan.dependencies admitted output else []
+
 /-- Grant the vectorizer independence only when the entire fitted prefix
     separates each output from every read and earlier output. -/
 def Plan.independentLaps (plan : Plan p) (admitted : Bool) : Bool :=
   (List.range plan.body.stores.size).all fun i =>
-    (plan.separationRules admitted i).all fun (_,rule) =>
+    (plan.dependencies admitted i).all fun (_,rule) =>
       rule matches .disjointViews | .admittedLoans | .sameLane | .disjointPlanes _
 
 def Plan.independentPlanes (plan : Plan p) (admitted : Bool) : Bool :=
@@ -1120,18 +1123,18 @@ def Plan.independentPlanes (plan : Plan p) (admitted : Bool) : Bool :=
 
 /-- Request and retain the same origins. A sequential map may still
     need separation for its tables even if its other reads stay ordered. -/
-def Plan.backingViews (plan : Plan p) (views : Array Nat) : Array Nat := Id.run do
+def Plan.backingViews (plan : Plan p) (views : Array Nat) (branch := false) : Array Nat := Id.run do
   if plan.body.stores.isEmpty then return views
   let mut views := views
-  if plan.needsBacking then
+  if branch || plan.needsBacking then
     for s in plan.body.requiredSpans do views := views.push s.view
   else if !plan.tables.isEmpty then
     for store in plan.body.stores do views := views.push store.window.first.view
   for (table,_) in plan.tables do views := views.push table
   return views
 
-def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run do
-  let views := plan.backingViews #[]
+def Plan.withBacking (plan : Plan p) (backing : Backings p) (branch := false) : Plan p := Id.run do
+  let views := plan.backingViews #[] branch
   if views.isEmpty then return plan
   let slots := p.decl.slots.toArray
   let mut origins : Std.HashMap Nat Backing := {}
@@ -1141,7 +1144,8 @@ def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run d
   return {plan with origins}
 
 def Split.withBacking (s : Split p) (backing : Backings p) : Split p :=
-  ⟨s.branches.map (fun (t,p) => (t,p.withBacking backing)), s.fallback.withBacking backing⟩
+  let attach := fun (plan : Plan p) => plan.withBacking backing (s.branches.length > 1)
+  ⟨s.branches.map (fun (t,p) => (t,attach p)), attach s.fallback⟩
 
 private def markTerm (demand : α) (used : Array α) : Value → Array α
   | .term i => used.set! i demand
