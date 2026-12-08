@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Projection
 import Vive.Surface.Frame.Data
 import Vive.Surface.Frame.Logical.Parameters
 
@@ -37,10 +38,18 @@ def settings (kind name : String) (modifier : List String) : Parse (List String)
   let words := modifier ++ [kind,name] ++ (← setting "repr") ++ (← setting "align") ++ (← allocator) ++ (← disposer)
   ownership kind modifier.isEmpty words
 
+def deriveSpec (name : String) : Parse String := do
+  if name != "zero" then return name
+  unless ← Surface.accept "(" do return name
+  let fields ← parseWord [")"]
+  Surface.expect ")"
+  return "zero(" ++ fields ++ ")"
+
 def deriveName : Parse String := do
   let name ← Surface.identifier
+  let spec ← deriveSpec name.text
   discard <| Surface.accept ","
-  return name.text
+  return spec
 
 def derives : Parse (List String) := do
   if ← Surface.accept "derive" then return "derive" :: (← manyWhile (·.text != "{") deriveName).toList
@@ -124,26 +133,65 @@ where
     | key :: rest => key :: join rest
     | [] => []
 
+private def integerLiteral? (val : String) : Option Int := do
+  let neg := val.startsWith "-"
+  let n ← number.value? (if neg then val.drop 1 else val)
+  return if neg then -(n : Int) else n
+
 private def initializer (header : Source.Line) (field : String) : Except String (Option (String × Int)) := do
   if !field.contains '=' then return none
   let [member,value] := field.splitOn "=" | header.problem "invalid integer field default"
   unless member.contains ':' do header.problem "a field default needs a type"
-  let neg := value.startsWith "-"
-  let some n := number.value? (if neg then value.drop 1 else value)
-    | header.problem "invalid integer field default"
-  return some (member.takeWhile (· != ':'),if neg then -(n : Int) else n)
+  let some n := integerLiteral? value | header.problem "invalid integer field default"
+  return some (member.takeWhile (· != ':'),n)
+
+def emptyMarker (s : String) := s == "zero" || s.startsWith "zero("
+
+private def emptyLiteral? (val : String) : Option Int := do
+  if let [ty,key] := val.splitOn "." then
+    let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty.trim (← NumericMember.named? key.trim) | none
+    return n
+  integerLiteral? val
+
+/-- Preserve the ordinary constructor's field defaults. Named literals here
+    belong only to the empty value issued by the private type. -/
+private def readEmpty (header : Source.Line) (derives : List String) :
+    Except String (Option (List (String × Int)) × List String) := do
+  let (before, rest) := derives.span (!emptyMarker ·)
+  let arg :: tail := rest | return (none, derives)
+  let rest := fun after => if before ++ after == ["derive"] then [] else before ++ after
+  let spec := match arg,tail with
+    | "zero", opts :: next => if opts.startsWith "(" then ("zero" ++ opts) :: next else []
+    | "zero", [] => []
+    | _,_ => arg :: tail
+  if spec.isEmpty then return (some [], rest tail)
+  let (items, ends) := spec.span (fun item => !item.endsWith ")")
+  let end_ :: after := ends | header.problem "expected ')' after empty fields"
+  let body := ((" ".intercalate (items ++ [end_])).drop 5).dropRight 1
+  let values ← (body.splitOn ",").mapM fun t => do
+    let [k,v] := t.splitOn ":" | header.problem "expected name: literal in derive zero"
+    let k := k.trim
+    unless Identifier.valid k true do header.problem "expected a field name in derive zero"
+    let some n := emptyLiteral? v.trim | header.problem "expected an integer literal in derive zero"
+    return (k,n)
+  return (some values, rest after)
 
 /-- Expand field groups for constructor metadata. Preserve the ordinary
     declaration spelling for type resolution and layout admission. -/
 def declaration (header : Source.Line) (words : List String) : Except String Source.Declaration := do
   let build := fun fields => {header with content := .text (TypeNames.dataNotation fields)}
-  let (_,_,kind :: _ :: tail) := Source.recordModifiers words | return {header := build words}
-  if kind != "record" || !tail.any (·.contains '=') then return {header := build words}
+  let (opaque_,_,kind :: raw :: tail) := Source.recordModifiers words | return {header := build words}
+  if kind != "record" || !tail.any (fun w => emptyMarker w || w.contains '=') then return {header := build words}
   let members := Source.recordMembers tail
+  let (empty, derives) ← readEmpty header members.derives
+  if empty.isSome && (!opaque_ || members.allocator.isSome || members.anchor.isSome || members.paired.isSome) then
+    header.problem "derive zero needs a private owned product"
   let defaults ← members.productFields.filterMapM (initializer header)
   let settings := words.take (words.length - members.fields.length - members.derives.length)
   let fields := members.fields.map fun w => w.takeWhile (· != '=')
-  return {header := build (settings ++ fields ++ members.derives),fieldDefaults? := some defaults}
+  return {header := build (settings ++ fields ++ derives),
+          fieldDefaults? := if defaults.isEmpty then none else some defaults,
+          emptyValue? := empty.map (raw, ·)}
 
 def parse (file : Option String) (modifier : List String) : Parse Source.Declaration := do
   let kind ← Surface.take

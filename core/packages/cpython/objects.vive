@@ -2,7 +2,7 @@
 places: word
 
 # Hold the GIL through disposal. A handle is borrowed from its owner.
-private mobile record PyRef dispose c vive_cpython_release read handle:word
+private mobile record PyRef dispose c vive_cpython_release read handle:word derive zero
 extern c noescape retain object -> raw = Py_XNewRef(PyObject*) nonnull
 
 fn py_adopt(raw=0) -> :PyRef = .(raw)
@@ -31,7 +31,7 @@ fn py_field object, name:bytes -> :PyRef
   return py_attr(object key.handle)?
 
 # A range borrows its storage from the immutable object held by the view.
-private mobile record PyBytesView read owner:PyRef address size:word
+private mobile record PyBytesView read owner:PyRef address size:word derive zero
 pub extern region PyBytesView_bytes(view:&PyBytesView) -> data:u8[]@view = address size
 
 extern c noescape acquired_utf8 source -> address size = PyUnicode_AsUTF8AndSize(PyObject*, out:Py_ssize_t*) nonnull

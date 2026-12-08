@@ -6,7 +6,7 @@ imports hash_buckets sparse_clear
 # Each occupied bucket holds a key, its value and the key's cached hash.
 # A nonempty backing is a power of two, with at most three quarters of its buckets live.
 private mobile record HmBucket<K,V> open in owned_map_core.vive hash:word key:K value:V
-private mobile record HashMap<K,V> open in owned_map_core.vive cells:slots<Bucket<K,V>> mask:word
+private mobile record HashMap<K,V> open in owned_map_core.vive cells:slots<Bucket<K,V>> mask:word derive zero(mask: word.max)
 private record MapEntry<K,V> open in owned_map_core.vive map:HashMap<K,V> pos hash:word key:K
 
 places: word

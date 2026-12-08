@@ -676,8 +676,8 @@ all four rows. When the destination already has a type, write
 `let rows:array<Sample<word>,4> = ..0` or assign `rows = ..0`.
 For a buffer or slot store, the same fill creates a fresh empty store.
 This works through visible record fields. Each nested buffer or slot
-store starts empty. Give a record with a custom disposer or allocator
-its own explicit constructor. If a later field refuses, earlier fresh
+store starts empty. A custom allocator needs an explicit constructor. A private
+record with a disposer can publish its empty value as shown below. If a later field refuses, earlier fresh
 owners are released in reverse order.
 
 ```vive
@@ -689,8 +689,19 @@ This constructs two independent stores. It allocates no payload and
 does not construct any of their elements. If a later expression refuses,
 the constructor drops fresh owned fields in reverse order. A named
 `move` still transfers its input only when the whole record is ready.
-Use a type's constructor for private invariants, such as a collection
-with a nonzero empty sentinel.
+A private record can define what empty means for callers.
+
+```vive
+private mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
+fn new_index() -> index:Index<word> = ..0
+```
+
+Here `..0` creates an empty store and sets the mask to the largest
+word. Callers can initialize an `Index` field without naming either
+private field. Use `derive zero` alone when the fields' own empty
+values suffice. In the declaring module, `Index<word>(..0)` would
+initialize each field separately, including a zero mask. Use the typed
+fill for the declared empty value.
 
 For a private product containing a fixed array, the native backend
 can fold a run of zero constructors into a typed initializer. This

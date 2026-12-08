@@ -1364,6 +1364,7 @@ private partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option Str
       | .word => ["set",out,"0"]
       | _ => ["int.set",out,"0"]
     emit s init
+  | .factory _ ctor => emit s ["call",ctor,out,"?"]
   | .store _ kind => emit s [kind ++ ".init",out,"0","?"]
   | .array _ child => emit s ["array.fill",out,← zeroField s child]
   | .record _ members =>
@@ -1886,7 +1887,8 @@ mutual
     | .unary op arg =>
       if op.text == ".." then
         let some ty := (← dest.mapM placeType).join <|> expected | problem op "..0 needs a destination type"
-        let layout ← match (← get).shapes.zeroShape ty with
+        let ctx ← get
+        let layout ← match ctx.shapes.zeroShape ty ctx.calls.emptyConstructor? with
           | .ok x => pure x
           | .error why => problem op s!"cannot fill '{ty}' with ..0: {why}"
         return ← zeroField arg.site layout dest

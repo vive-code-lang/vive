@@ -86,9 +86,11 @@ def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List 
   return out.toList
 
 /-- Receiver spellings are published by the individual imports. Compare
-    their shared declaration with the lexical spelling removed. -/
+    their shared declaration with the lexical spelling removed. A derived
+    empty constructor adds a procedure to the provider, whose checked
+    definition is compared with other copies during member merging. -/
 def headerContract (h : Source.Module) : Source.Module :=
-  {h with declarations := h.declarations.map fun d =>
+  {h with declarations := (h.declarations.filter (·.emptyValue?.isNone)).map fun d =>
     {d with procedure := d.procedure.map fun p => {p with frame.providerMethod? := none}}}
 
 def unionHeaders (headers : List Source.Module) : Result (List Source.Module) :=

@@ -125,6 +125,9 @@ structure Declaration where
   /-- Source constructor arguments omitted at a call site. These values
       travel with the declaration alongside its ordinary layout. -/
   fieldDefaults? : Option (List (String × Int)) := none
+  /-- Nominal spelling and literal overrides. After lowering, only the
+      generated checked constructor carries this grant. -/
+  emptyValue? : Option (String × List (String × Int)) := none
   sourceName? : Option String := none
   sourceSlots : List (String × String) := []
   /-- Lexical place aliases at authored labels, before Core resolves its slots. -/

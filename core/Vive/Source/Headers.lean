@@ -101,6 +101,7 @@ def productHead (row : Substring) : Bool := Id.run do
   let _ :: _ :: tail := lineTokens r | return false
   if tail.any (fun w => w.contains '=' || Frame.TypeNames.hasNotation w) then return true
   let members := recordMembers tail
+  if members.derives.any Frame.Nominal.emptyMarker then return true
   unless members.fields.isEmpty && members.derives.isEmpty do return false
   let next := Rows.seekBy row.str (fun r pending =>
     if pending > 0 then some (pending-1)
@@ -180,7 +181,8 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
     let inlineFields ← complete header inlineFields
     let product := Frame.Nominal.structWords modifier name (layout ++ inlineFields ++ fields.toList)
     return ← Frame.Nominal.declaration header product
-  Frame.Nominal.declaration header ((← complete header header.words) ++ fields.toList ++ traits)
+  let (declaration,inlineTraits) := header.words.span (· != "derive")
+  Frame.Nominal.declaration header ((← complete header declaration) ++ fields.toList ++ inlineTraits ++ traits)
 
 def Context.variant (ctx : Context) (s : Scope) (row : Line) : Scope := Id.run do
   let d := ctx.types.declaration {header := row}

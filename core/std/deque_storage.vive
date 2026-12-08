@@ -21,7 +21,7 @@ arithmetic wrapping
 
 # Occupied slots form a ring starting at head. A nonempty backing store has
 # capacity at most 2^63. The number of occupied slots is the logical length.
-private mobile record Deque<T> open in owned_deque.vive cells:slots<T> head:word
+private mobile record Deque<T> open in owned_deque.vive cells:slots<T> head:word derive zero
 private record DequeEntry<T> deq:Deque<T> bucket:word
 
 namespace deque for Deque

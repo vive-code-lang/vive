@@ -64,6 +64,9 @@ structure FileScope where
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
 structure Callables where
+  /-- Private products with a declared empty value. Explicit field literals
+      also take precedence over structural fills within the provider. -/
+  emptyOwners : Std.HashMap String Bool := {}
   grants : Std.HashMap String (List (String × Callable)) := {}
   peerCalls : Std.HashMap String (Option Callable) := {}
   own : Std.HashMap String Callable := {}
@@ -219,6 +222,11 @@ namespace Callables
 /-- A client can name an opaque type returned by an imported function even
     when the producer keeps its representation private. -/
 def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
+  let s := match d.emptyValue? with
+    | none => s
+    | some (raw,fields) =>
+      let name := (TypeNames.declared? d).getD ((raw.splitOn "<").head!)
+      {s with emptyOwners := s.emptyOwners.insert name (!fields.isEmpty)}
   let some name := TypeNames.declared? d | return s
   let origins := s.typeOrigins.getD name []
   -- Sibling binary imports may carry the same transitive type header.
@@ -305,6 +313,19 @@ def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.For
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
   (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
+
+def zeroFactory (name : String) := "__vive_empty_" ++ name
+
+/-- Resolve aliases through the same nominal inventory used by method lookup. -/
+def emptyConstructor? (calls : Callables) (ty : String) (visible : Bool) : Except String (Option String) := do
+  if calls.emptyOwners.isEmpty then return none
+  let some t@(.named name _) := calls.storageType? ty | return none
+  let some explicit := calls.emptyOwners[name]? | return none
+  if visible && !explicit then return none
+  let ctor := zeroFactory name
+  if calls.own[ctor]?.any (fun c => c.origin.words.head? == some "private") then
+    throw s!"private procedure '{ctor}' conflicts with the declared empty constructor of '{name}'"
+  return some (zeroFactory t.spelling)
 
 def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :=
   (calls.storageType? ty).any shapes.forgettable
@@ -894,7 +915,8 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
   let grants := declarations.grants.fold (fun index file entries =>
     let names := entries.map fun (n,c) => (symbol n,c)
     index.insert file (names ++ index.getD file [])) scope.grants
-  let scope := {scope with grants,typeOrigins,aliases := declarations.aliases ++ scope.aliases,
+  let emptyOwners := scope.emptyOwners.union declarations.emptyOwners
+  let scope := {scope with grants,typeOrigins,emptyOwners,aliases := declarations.aliases ++ scope.aliases,
                             associated := scope.associated.combine declarations.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
@@ -910,7 +932,8 @@ def withLocals (s declarations : Callables) :=
   let members := declarations.members.fold (fun (m : MemberNames) k group =>
     m.insert k {names := group.names ++ (m.getD k {}).names}) s.members
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
-  {s with own := declarations.own, bindings := declarations.bindings, members,nominals,localTargets := declarations.localTargets,
+  let emptyOwners := s.emptyOwners.union declarations.emptyOwners
+  {s with own := declarations.own, emptyOwners, bindings := declarations.bindings, members,nominals,localTargets := declarations.localTargets,
           associated := s.associated.combine declarations.associated}
 
 def toList (s : Callables) : List (String × Callable) :=

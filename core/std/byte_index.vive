@@ -17,7 +17,7 @@ interface ByteBuilder
 # A caller still owns its initializer when lookup finds a resident.
 sealed variant ByteInput<A> = Published | Retained initial:A
 
-private mobile record ByteIndex<P> cells:slots<ByteSlot<word,P>> mask:word
+private mobile record ByteIndex<P> cells:slots<ByteSlot<word,P>> mask:word derive zero(mask: word.max)
 
 signature BuildByte edit index:ByteIndex<P> edit policy:P edit query:bytes
 

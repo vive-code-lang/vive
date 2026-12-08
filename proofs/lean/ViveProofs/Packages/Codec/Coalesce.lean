@@ -86,7 +86,7 @@ theorem table (us : List Image) : mergeMethods (us.map image) = mergeMethods us 
 
 private theorem contract_wire (x : Vive.Source.Module) : toJson (headerContract (header x)) = toJson (headerContract x) := by
   have commute : headerContract (header x) = header (headerContract x) := by
-    simp only [headerContract,header,Array.map_map]
+    simp only [headerContract,header,Array.filter_map,Array.map_map]
     rfl
   rw [commute]
   exact write_header _

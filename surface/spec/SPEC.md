@@ -1307,14 +1307,22 @@ With a known destination type, `..0` can also initialize the whole
 place. For example, `let rows:array<Sample,4> = ..0` has the same
 element values as initializing a `Sample` and using `array.fill`.
 In either form, `..0` descends into fixed arrays and visible
-records whose fields can each be initialized this way. A record with
-a custom allocator or disposer needs an explicit constructor.
-Each integer domain must contain zero.
+records whose fields can each be initialized this way.
+An integer initialized to zero must admit that value.
 Booleans receive `false` and floats receive positive zero. An array
 copies one initialized element. For a `buffer<T>` or `slots<T>`, the
 initializer creates a fresh empty store with the ordinary checked
-zero-capacity operation. It needs no value of `T`. Other owners,
-borrowed fields and alternatives still require explicit constructors.
+zero-capacity operation. It needs no value of `T`.
+
+A private product can declare `derive zero` for a fresh empty value,
+including when it has a disposer. In `derive zero(mask: word.max)` the
+mask starts at the largest word. Overrides use integer literals or
+integer type constants, must fit their field types and follow field order.
+All other fields use their own typed fill. A typed `..0` uses that empty
+value even through an alias or import. The ordinary constructor keeps
+its field defaults. Writing `T(..0)` explicitly fills each field and
+requires access to the constructor. A custom allocator, scoped borrow,
+alternative or other owner without a fill requires explicit construction.
 If any subsequent operand refuses, the constructor drops its unnamed
 owners in reverse order. Named moves take effect at the final pack. [Worked example](../SYNTAX.md#read-both-exits-of-a-procedure)
 
@@ -2799,7 +2807,9 @@ place-name = ( CORE-NAME | family-name ), [ place-parameters ] ;
 record-layout = [ "open", "in", frame-word ], [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
                 [ "dispose", "c", CORE-NAME ] ;
 anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
-permissions = "derive", CORE-NAME, { CORE-NAME } ;
+permissions = "derive", permission, { permission } ;
+permission = CORE-NAME | "zero", "(", empty-field, { ",", empty-field }, ")" ;
+empty-field = CORE-NAME, ":", ( signed-integer | CORE-NAME, ".", CORE-NAME ) ;
 place-field = CORE-NAME, ":", place-type ;
 struct-header = [ "mobile" ], "struct", place-name, [ "align", INT ] ;
 record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]

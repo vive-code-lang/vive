@@ -243,6 +243,52 @@ fn trim(i:word) -> n:word = spare(i)?
     invoke(app, *emit, error="'paint'[3]: initializer refused")
 
 
+def typed_empty(work):
+    body = """module owner;
+private mobile record Rows<T> derive zero { cells:slots<T>; }
+private mobile record Index<T> derive zero(mask: word.max) {
+  rows:Rows<T>;
+  mask:word=8;
+}
+pub fn index_mask<T>(row:&Index<T>) -> n:word = row.mask;
+pub fn ordinary() -> n:word {
+  let rows:Rows<word> = ..0;
+  using a := Index<word>(move rows);
+  using b := Index<word>(..0);
+  return a.mask + b.mask;
+}
+"""
+    plain = body.replace(" derive zero(mask: word.max)", "").replace(" derive zero", "")
+    owner = package(work, "owner", plain)
+    prior = package(work, "prior", "type Old<T> = Index<T>\n", owner.name)
+    invoke(prior, "pack", "-o", work / "prior.vpkg")
+    bridge = package(work, "bridge", "type Bucket<T> = Index<slots<T>>\n", owner.name)
+    client = """private mobile record Cache item:Bucket<word> derive zero
+fn probe() -> n:word
+  using cache:Cache = ..0
+  return index_mask(&cache.item)? ^ ordinary()?
+"""
+    app = package(work, "empty", client, bridge.name)
+    archive = work / "bridge.vpkg"
+    manifest = app / "vive.toml"
+    source = manifest.read_text()
+    packed = source.replace('"../bridge"', '{artifact="../bridge.vpkg"}')
+    packed += 'prior={artifact="../prior.vpkg"}\n'
+    for n, token in ((2**64 - 1, "word.max"), (63, "63")):
+        (owner / "lib.vive").write_text(body.replace("word.max", token))
+        invoke(bridge, "pack", "-o", archive)
+        for route in (source, packed):
+            manifest.write_text(route)
+            assert invoke(app, "run", "--entry", "probe")["result"] == n ^ 8
+
+    (app / "lib.vive").write_text(client.replace("index_mask(&cache.item)?", "cache.item.mask"))
+    invoke(app, error="private to its module")
+    (app / "lib.vive").write_text(client)
+    (owner / "lib.vive").write_text(plain)
+    invoke(bridge, "pack", "-o", archive)
+    invoke(app, error="provide an initial value")
+
+
 def child_fields(work):
     decl = "struct Span start limit:word\nstruct Page bounds(start limit):Span tag:u8\n"
     lib = package(work, "viewshape", decl)
@@ -782,6 +828,7 @@ if __name__ == "__main__":
         public_imports(Path(d))
         public_templates(Path(d))
         table_dependencies(Path(d))
+        typed_empty(Path(d))
         child_fields(Path(d))
         opened_types(Path(d))
         type_namespaces(Path(d))

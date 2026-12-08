@@ -1081,7 +1081,10 @@ Surface can initialize a typed place, constructor fields or fresh
 If a later input refuses before the call, the caller drops staged owners.
 Plain values expand to scalar constants, `pack` and
 `array.fill`. An empty buffer or slot store uses its checked `init`
-operation with zero capacity. A constructor stages unnamed owned
+operation with zero capacity. A private Surface product can grant an
+empty value through `derive zero`. Where its representation is hidden
+or requires special initializers, the fill calls a checked procedure
+from its declaring module. A constructor stages unnamed owned
 fields and drops them in reverse order on a later propagated refusal.
 Named moves stay in their source slots until `pack` or `inject`.
 The same domain, ownership and borrow rules apply to the expanded operations.

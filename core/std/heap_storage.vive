@@ -41,7 +41,7 @@ fn vector_heap_sort_range<T> edit vec first, end
 
 # Every initialized cell belongs to the heap. Read loans compare residents
 # in place. Each swap transfers both complete owned values.
-private mobile record BinaryHeap<T> open in binary_heap.vive cells:buffer<T>
+private mobile record BinaryHeap<T> open in binary_heap.vive cells:buffer<T> derive zero
 
 fn heap_drop<T> take heap
   drop heap

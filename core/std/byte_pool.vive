@@ -23,7 +23,7 @@ fn byte_key_digest src:bytes =>
 
 # Byte keys and their values keep encounter order after the index is dropped.
 private mobile record ByteEntry<P> start size:word value:P
-private mobile record BytePool<P>
+private mobile record BytePool<P> derive zero
   data:buffer<u8>
   rows:buffer<ByteEntry<P>>
 
@@ -79,7 +79,7 @@ impl ByteBuilder for BytePool<P>
   append = append_key<P>
 
 # Keep the lookup with its ordered keys when both share a lifetime.
-private mobile record ByteTable<P>
+private mobile record ByteTable<P> derive zero
   index:BytePoolIndex<P>
   pool:BytePool<P>
 

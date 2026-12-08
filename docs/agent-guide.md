@@ -1099,6 +1099,23 @@ fn compare(start count stride) -> a b high
 
 Defaults must fit known integer types. `Stats()` uses them, `Stats(reads: 4)` overrides one. `..` prefers visible names, `..0` zeroes even peak. After skipping a field, name later fields in order.
 
+A private record can publish its empty value with `derive zero`. A caller can use it inside other records, including through an imported type alias.
+
+```vive
+# index.vive
+private mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
+fn index_mask<T>(index:&Index<T>) -> :word = index.mask
+
+# cache.vive
+imports index
+private mobile record Cache index:Index<word> hits:word
+fn initial_mask() -> :word
+  using cache:Cache = ..0
+  return index_mask(&cache.index)?
+```
+
+Here `cache.hits` starts at zero, `rows` starts empty and `initial_mask()` returns `word.max`. The declaring module checks the constructor and keeps the fields private. Named overrides are integer literals or integer constants, in field order and within range. The remaining fields each use their own `..0`. Explicit `Index(...)` construction uses the usual field defaults. Array fills require copyable elements.
+
 Groups flatten in declaration order. Use `source.origin` for one input, `..source` for all three. `blocks(..)?` forwards matching names, defaults width to 8 and binds **both results by name** to open fields. `x .= f(y)?` passes the old value first, evaluates the destination once and skips the write if the call refuses. Vacancy refuses before the edit body. In `edit store[i] as row(field) -> x:word?`, `return` ends the edit body. Writes survive refusal.
 
 `affine_slot_count(origin,count,stride,width)?` counts distinct aligned width-byte blocks visited. Stride carries signed bits. Empty runs give zero. Otherwise require positive width and representable addresses. `compare(7,9,2)` yields `3,2,3`. `byte_rows_envelope(width,count,stride)?` gives the first row's offset and enclosing size including gaps and final row.

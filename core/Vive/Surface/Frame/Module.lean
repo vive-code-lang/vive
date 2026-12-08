@@ -7,6 +7,23 @@ namespace Vive.Surface.Frame
 def Declaration.lower (d : Declaration) (path : String) (file : Option String) : Except String Source.Declaration := do
   return (← Frame.lower path file {header := d.header, procedure := some d.procedure} d.body)[0]!
 
+/-- The declaring module builds an empty private product with its usual
+    checked constructor. Clients only need the resulting procedure. -/
+def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source.Declaration) :
+    Except String (Array Source.Declaration) := do
+  let some (_,fields) := d.emptyValue? | Interface.elaborate calls d
+  let (_,_, "record" :: ty :: _) := Source.recordModifiers d.words | d.header.problem "expected a private product"
+  let file := d.header.file
+  let path := file.getD "<source>"
+  let defaults := String.join (fields.map fun (k,n) => ", " ++ k ++ ": " ++ toString n)
+  let name := Callables.zeroFactory ty
+  let text := "fn " ++ name ++ "() -> result:" ++ ty ++ " = .(..0" ++ defaults ++ ")"
+  let tokens ← lexFrame path text d.header.number
+  let h ← Logical.parseTokens path file tokens {} {} ""
+  let h := {h with declaration := {h.declaration with emptyValue? := some (ty,fields)}}
+  let helper ← Logical.lower path file h "" (d.header.number + 1) shapes calls
+  return #[{d with emptyValue? := none}] ++ helper
+
 def headPosition (ts : Array Token) (start : Nat) :=
   if ts[start]!.text == "pub" then start+1 else start
 

@@ -119,19 +119,40 @@ theorem Settings.span (h : Settings kind name modifier s words t) : Span s t := 
   obtain ⟨_,_,rep,_,_,alignment,_,_,alloc,_,_,disp,owner⟩ := h
   exact (((rep.span.trans alignment.span).trans alloc.span).trans disp.span).trans owner.span
 
+def DeriveSpec (name : String) (s : Cursor) (word : String) (t : Cursor) :=
+  if name = "zero" ∧ (token s).text = "(" then
+    ∃ fields u, Operand [")"] (advance s) fields u ∧ (token u).text = ")" ∧
+      "zero(" ++ fields ++ ")" = word ∧ advance u = t
+  else name = word ∧ s = t
+
+private theorem spec_iff : Reads (Nominal.deriveSpec name) s word t ↔ DeriveSpec name s word t := by
+  by_cases zero : name = "zero"
+  · by_cases parens : (token s).text = "(" <;>
+      simp [Nominal.deriveSpec,DeriveSpec,zero,parens,accept_bind,operand_iff,and_assoc,and_comm,exists_and_left]
+  · simp [Nominal.deriveSpec,DeriveSpec,zero]
+
+theorem DeriveSpec.span (h : DeriveSpec name s word t) : Span s t := by
+  unfold DeriveSpec at h
+  split at h
+  · obtain ⟨_,_,fields,_,_,rfl⟩ := h
+    exact (Span.advance.trans fields.span).trans .advance
+  · exact h.2 ▸ .refl
+
 def DeriveName (s : Cursor) (word : String) (t : Cursor) :=
-  ∃ n u, Name s n u ∧ n.text = word ∧ t = if (token u).text = "," then advance u else u
+  ∃ n u, Name s n u ∧ ∃ v, DeriveSpec n.text u word v ∧ t = if (token v).text = "," then advance v else v
 
 private theorem derive_iff : Reads Nominal.deriveName s word t ↔ DeriveName s word t := by
-  simp only [Nominal.deriveName,DeriveName,accept_bind,reads_pure,reads_bind,name_iff]
+  simp only [Nominal.deriveName,DeriveName,accept_bind,reads_pure,reads_bind,name_iff,spec_iff]
   refine exists_congr fun n => exists_congr fun u => and_congr_right fun _ => ?_
-  split <;> simp_all [eq_comm,and_comm]
+  rw [exists_comm]
+  refine exists_congr fun v => ?_
+  split <;> simp_all [eq_comm,and_comm,and_assoc]
 
 theorem DeriveName.span (h : DeriveName s word t) : Span s t := by
-  obtain ⟨_,_,n,_,rfl⟩ := h
+  obtain ⟨_,_,n,_,spec,rfl⟩ := h
   split
-  · exact n.span.trans .advance
-  · exact n.span
+  · exact (n.span.trans spec.span).trans .advance
+  · exact n.span.trans spec.span
 
 inductive Derives (s : Cursor) : List String → Cursor → Prop
   | absent (no : (token s).text ≠ "derive") : Derives s [] s

@@ -186,7 +186,7 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
       -- parseCore remaps the generated rows and their diagnostics together.
       Surface.Frame.CodeColumns.elaborate (ctx.codes.columnScope d) d id
     else if NumericTables.starts d.words then NumericTables.read row d
-    else Surface.Frame.Interface.elaborate ctx.calls d
+    else Surface.Frame.elaborateDeclaration ctx.calls shapes d
   return {state.append ds with blocks.shapes := shapes}
 
 def afterNote (r : Rows.Row) (count : Nat) :=
