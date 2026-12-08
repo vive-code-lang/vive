@@ -14,31 +14,22 @@ fragment AllocateBuckets Buckets
   mask = cap -% 1
 
 fragment ScanBuckets
-  pos = hash
-  invoke home<K> mask pos either
-  while try candidate(cells mask hash pos bucket)
-    held = &bucket.key
-    ..body
-    if same return
-    drop same, bucket
-    pos = pos +% 1 & mask
+  pos = home<K>(mask hash)?
+  if try slots.borrow bucket cells pos
+    repeat
+      if bucket.hash == hash
+        held = &bucket.key
+        ..body
+        if same return
+        drop same
+      drop bucket
+      pos = pos +% 1 & mask
+    until !try slots.borrow bucket cells pos
 
 fragment ScanQuery
   expand ScanBuckets
     using on fail bucket
     ByteQuery.matches .. ?
-
-# When the table has room, the caller continues at the current vacancy.
-fragment ReserveBucket
-  n = cells.len
-  cap = mask +% 1
-  if live_capacity(cap)? > n
-    ..body
-  n +%= 1
-  buckets .. n ?
-  rehash .. cap ?
-  drop(pos)
-  gap .. ?
 
 family HashBuckets prefix Cell
   signature ByteSearch edit policy:&P edit query:bytes
@@ -63,24 +54,15 @@ family HashBuckets prefix Cell
     dup bits query
     hash = bits *% 11400714819323198485
 
-  private home<K> mask, edit pos
-    pos &= mask
+  private home<K> mask hash -> pos = hash & mask
 
   # Fibonacci hashing selects the high log2(capacity) bits of the odd
   # product. Low bits alone would cluster aligned addresses and shifted IDs.
-  private word_home mask, edit pos
+  private word_home mask hash -> pos
     size = mask +% 1
-    mulhi pos pos size
+    mulhi pos hash size
 
   bind {prefix}_home<word> {prefix}_word_home
-
-  private candidate<K,V> edit cells:&slots<Cell<K,V>> mask hash edit pos -> bucket:&Cell<K,V>@cells
-    probe:
-    slots.borrow bucket cells pos ?
-    if bucket.hash != hash
-      drop(bucket)
-      pos = pos +% 1 & mask
-      goto probe
 
   private probe_by<P,K,V> edit cells:&slots<Cell<K,V>>, mask hash ..ByteSearch -> pos vacant, bucket:&Cell<K,V>@cells ! pos vacant
     vacant = 0
@@ -89,19 +71,26 @@ family HashBuckets prefix Cell
     fail
 
   private gap<K,V> edit cells, mask hash -> pos ! pos
-    pos = hash
-    invoke home<K> mask pos either
+    pos = home<K>(mask hash)?
     while try slots.has(cells, pos)
       pos = pos +% 1 & mask
 
+  # Reuse the vacancy unless growth relocates every bucket.
   private reserve_at<K,V> edit cells mask pos, hash
-    expand ReserveBucket
-      return
+    if live_capacity(mask +% 1)? <= cells.len then grow_at(..)?
+
+  private grow_at<K,V> edit cells mask pos, hash
+    n = cells.len +% 1
+    cap = mask +% 1
+    buckets .. n ?
+    rehash .. cap ?
+    drop(pos)
+    gap .. ?
 
   # Allocate the replacement before taking any entry. Refusal preserves the old
   # table. After that every old bucket can move to a vacant slot without allocation.
   private rehash<K,V> edit cells mask, next_cap
-    let next:slots<Cell<K,V>>, hash, bucket:&Cell<K,V>
+    let next:slots<Cell<K,V>>, bucket:&Cell<K,V>
     cap = cells.capacity
     if next_cap != cap
       slots.init next next_cap ?
@@ -110,9 +99,7 @@ family HashBuckets prefix Cell
       i = 0
       while i < cap
         slots.borrow bucket cells i else advance
-        hash = bucket.hash
-        dest = hash
-        invoke home<K> next_mask dest either
+        dest = home<K>(next_mask bucket.hash)?
         probe:
         slots.move cells i next dest -> advance, occupied
         occupied:

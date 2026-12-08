@@ -62,14 +62,11 @@ namespace hm
 
 instantiate BufferRoom buffer
 
-private probe_bucket<K,V> open in owned_map_core.vive edit cells:&slots<Bucket<K,V>>, mask edit key:&K -> hash pos, bucket:&Bucket<K,V>@cells ! hash pos
+private probe<K,V> open in owned_map_core.vive edit cells:&slots<Bucket<K,V>>, mask edit key:&K -> hash pos, bucket:&Bucket<K,V>@cells ! hash pos
   invoke hm_digest<K> key hash either
   expand ScanBuckets
     invoke hm_equal held key same either
   fail
-
-private probe<K,V> edit cells, mask edit key -> hash pos ! hash pos
-  probe_bucket .. ?
 
 namespace map for HashMap
 
@@ -98,10 +95,8 @@ fn shrink_to_fit<K,V> edit map
 namespace hm
 
 private insert_at<K,V> open in owned_map_core.vive edit cells mask pos take hash key value ! hash key value
+  hm_reserve_at .. ?
   let bucket:Bucket<K,V>
-  expand ReserveBucket
-    goto insert
-  insert:
   pack bucket ..
   if try slots.put(cells, pos, bucket) return
   unpack bucket ..
@@ -117,7 +112,6 @@ method map_merge_values<P,V> in resident:ref<V> proposal:V ok = err =
 fn map_merge<P,K,V> edit map take key value ! key value
   with edit map as ..
     if try hm_probe(..)
-      slots.borrow bucket cells pos ?
       old = &bucket.value
       invoke map_merge_values<P,V> old value ?
       drop old, bucket
@@ -162,7 +156,7 @@ fragment UpdateMapValue table key initial update local ..
 
 fragment ProbeBucket offered
   with edit map as ..
-    if try hm_probe_bucket(..)
+    if try hm_probe(..)
       selected = bucket.value
       static for item in offered
         drop item
@@ -184,9 +178,8 @@ fn intern<K> edit map:HashMap<K,word> take key -> selected ! key
 fragment ClaimRow offered
   expand ProbeBucket offered
     position = value = cells.len
-    # position <= rows.len <= rows.capacity, so only this case needs room.
-    # A full buffer can double because the map has at most 3 * 2^61 keys.
-    if position >= rows.capacity then hm_room(edit rows)?
+    # A prefilled row already has its storage.
+    if position == rows.len then hm_room(edit rows)?
     ..body
 
 # The append-only map numbers its keys from zero and each ID indexes rows.
@@ -217,14 +210,12 @@ namespace
 # After deletion, shift a resident into the hole only when it crossed the hole
 # while probing from home. Both distances wrap around the power-of-two table.
 private hm_close<K,V> open in owned_map_core.vive edit cells, mask edit hole
-  let hash, bucket:&Bucket<K,V>
+  let bucket:&Bucket<K,V>
   pos = hole
   next:
   pos = pos +% 1 & mask
   slots.borrow bucket cells pos else done
-  hash = bucket.hash
-  home = hash
-  invoke hm_home<K> mask home either
+  home = hm_home<K>(mask bucket.hash)?
   guard (hole -% home & mask) < (pos -% home & mask) else next
   slots.move cells pos cells hole else next
   hole = pos
@@ -268,7 +259,7 @@ namespace
 private hm_open<K,V> open in owned_map_core.vive take map edit query:K -> entry value ! map, hash:word, pos:word
   let b:Bucket<K,V>
   with edit map as ..
-    hm_probe_bucket cells mask query hash pos resident_bucket ?
+    hm_probe cells mask query hash pos resident_bucket ?
     slots.take cells pos b ?
   unpack b tag resident value
   drop(hash)
@@ -301,7 +292,7 @@ fn close<K,V> take entry value -> map ! entry value
 namespace hm
 
 private lookup<K,V> open in owned_map_core.vive ..KeyQuery -> pos, bucket:&Bucket<K,V>@map
-  if try probe_bucket(map.cells, map.mask, query, ..) return
+  if try probe(map.cells, map.mask, query, ..) return
   drop(pos)
   fail
 
@@ -347,7 +338,7 @@ method map_edit_value<A,S,V> in item:V state:S args:A ok = err =
 
 fn map_edit<K,V,S,A> edit map:HashMap<K,V>, edit key:K, edit state:S, edit args:A -> found:word
   with edit map as ..
-    if try hm_probe_bucket(..)
+    if try hm_probe(..)
       edit cells[pos] as bucket?
         invoke map_edit_value bucket.value state args ?
       return 1
