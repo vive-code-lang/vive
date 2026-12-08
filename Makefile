@@ -95,11 +95,15 @@ test-root:
 test-surface-unit:
 	$(PYTHON) -m unittest discover -s surface/tests/unit
 
-.PHONY: surface-compiler
+.PHONY: surface-compiler surface-tools
 surface-compiler:
 	cd core && lake build surfaceCompiler
 
-test-surface test-surface-unit test-surface-component test-surface-evidence test-surface-core test-surface-exports: surface-compiler
+surface-tools:
+	./dev build
+
+test-surface-unit test-surface-core test-surface-exports: surface-compiler
+test-surface test-surface-component test-surface-evidence: surface-tools
 
 .PHONY: research-evidence
 research-evidence:

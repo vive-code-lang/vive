@@ -195,7 +195,8 @@ def run_command(args, parser, resolved, tools):
                  '-r', ROOT/'surface/authoring/requirements.txt'], stdout=sys.stderr)
             python = str(surface_python)
             if args.test or args.match:
-                run([resolved, 'build', 'surfaceCompiler'], CORE)
+                targets = ['surfaceCompiler'] if (args.test or '').startswith('unit.') else TOOLS
+                run([resolved, 'build', *targets], CORE)
             if args.test:
                 env['PYTHONPATH'] += os.pathsep + str(ROOT/'surface/tests')
                 selection = [python, '-m', 'unittest', args.test]
