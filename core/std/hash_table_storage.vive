@@ -26,7 +26,7 @@ fn capacity_grow edit cap val shift
   max_slots = 0xffffffffffffffff / 3
   guard cap <= (max_slots >> shift)
   cap <<= shift
-  cap = max(cap, 4)
+  cap .= max(4)
 
 fn capacity_for(edit cap, need)
   shift = 1

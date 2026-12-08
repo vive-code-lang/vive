@@ -101,7 +101,7 @@ fn map_reserve<K,V,P>(edit map, extra)
     guard need >= live else refused
     room = cells.capacity
     if need > room
-      room = max(room, 4)
+      room .= max(4)
       chained_capacity_for room need else refused
       rehash .. room else refused
     pack map .. builder

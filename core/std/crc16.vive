@@ -48,7 +48,7 @@ fn update src:bytes start stop seed -> out
   next:
   if p != stop
     byte = src[p]
-    acc = octet(acc, byte)?
+    acc .= octet(byte)?
     p +%= 1
     goto next
   out = acc

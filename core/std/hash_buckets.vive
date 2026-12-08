@@ -56,7 +56,7 @@ family HashBuckets prefix Cell
     if live_capacity(cap)? >= need return
     guard cap <= i64.max
     cap +%= cap
-    cap = max(cap, 8)
+    cap .= max(8)
     goto size
 
   private word_digest edit query:&word -> hash ! hash

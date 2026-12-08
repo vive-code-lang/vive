@@ -165,7 +165,7 @@ fn window_find_pair edit words edit view val first second reverse -> at
   select.eq rank reverse 0 found rank
   guard rank > used else masks
   rank -%= 1
-  used = max(used, rank)
+  used .= max(rank)
   masks:
   expand WordSplat ones u8 1
   left = first *% ones

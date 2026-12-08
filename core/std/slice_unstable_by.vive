@@ -63,7 +63,7 @@ private fn reverse_candidate<P,T> edit child edit policy val n -> reverse
   if at != last
     prior = at
     step = last -% at
-    step = min(step, stride)
+    step .= min(stride)
     at +%= step
     goto sample
   return seen

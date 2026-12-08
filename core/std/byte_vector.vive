@@ -115,7 +115,7 @@ private fn pair_position edit part val first second reverse -> at
   select.eq rank reverse 0 anchor rank
   guard rank > used else masks
   rank -= 1
-  used = max(used, rank)
+  used .= max(rank)
   masks:
   left = first * 0x0101010101010101
   right = second * 0x0101010101010101
@@ -282,9 +282,7 @@ private fn reserve_bytes edit vec val additional exact
       if exact == 1
         next = needed
         goto grow
-      next = cap + cap
-      next = max(next, needed)
-      next = max(next, 8)
+      next = max(cap + cap, needed, 8)
       grow:
       rounded_capacity next rounded?
       buffer.reserve data rounded ?

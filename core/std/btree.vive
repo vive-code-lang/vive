@@ -138,8 +138,7 @@ namespace tree
 
 private fn grow<K,V> edit nodes links edit entries, cap
   guard cap <= 9223372036854775807
-  next = cap + cap
-  next = max(next, 4)
+  next = max(cap + cap, 4)
   words = 0
   invoke words next words ?
   owner.grow nodes words ?
@@ -1682,7 +1681,7 @@ private fn tree_repack edit nodes links edit head, count edit root top
   if rem != 0
     children += 1
   select.eq minimum node root 2 5
-  children = max(children, minimum)
+  children .= max(minimum)
   keys = children - 1
   nodes[node] = keys
   total = n - keys

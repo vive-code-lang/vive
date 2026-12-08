@@ -5,7 +5,7 @@ fragment IndexedGroupMedians store swap
   prefix = pos = base
   while pos < end
     width = end -% pos
-    width = min(width, 5)
+    width .= min(5)
     stop = pos +% width
     insertion .. pos stop 0 complete ?
     drop(complete)

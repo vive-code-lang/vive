@@ -55,9 +55,7 @@ private fn storage<T> edit entries edit links, capacity
   grow:
   guard capacity <= 9223372036854775807
   if cap <= 4611686018427387903
-    next = cap + cap
-    next = max(next, 4)
-    next = max(next, capacity)
+    next = max(cap + cap, 4, capacity)
     goto allocate
   next = capacity
   allocate:

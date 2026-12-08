@@ -161,7 +161,7 @@ fn decode_prefix src edit dst, table -> consumed written
   count = value = out = pos = 0
   groups = n >> 4
   divmod fit rem cap 12 ?
-  groups = min(groups, fit)
+  groups .= min(fit)
   limit = groups <<% 4
   bulk:
   guard pos < limit else next
