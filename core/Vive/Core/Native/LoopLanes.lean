@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Operands
 import Vive.Core.Native.PackedLanes
+import Vive.Core.Native.PackedWord
 import Vive.Core.Native.PrefixLanes
 import Vive.Core.Native.SignedLanes
 import Vive.Core.Native.Scalar
@@ -46,7 +47,7 @@ def grouping (plan : Plan p) : Grouping :=
   let direct := total && compact.isNone && !effects.staged
   -- A table read can start independently in each lap. Expose a complete
   -- group to the native optimizer, then let the header handle the tail.
-  let period := plan.samplePeriod? <|> do
+  let period := (plan.packedWord?.bind PackedWord.period?) <|> plan.samplePeriod? <|> do
     guard (direct && plan.hasGather && plan.reductions.isEmpty && !plan.hasFloat)
     return plan.groupWidth
   let batch := if direct then Batch.fitted "lane_count" else
@@ -218,12 +219,27 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     return some terms
   let final (ws : Array (Nat × Value)) := ws.map fun (i,v) =>
     s!"        last{i} = {exprs.value plan v};"
-  let (saved,regular) := match captureOver? with
+  let mut publish := #[]
+  for (i,_) in writes do publish := publish ++ #[s!"      {place i} = last{i};"]
+  for r in plan.reductions do
+    if let some (_,.zero) := mask then
+      publish := publish.push s!"      {place r.slot} = 0;"
+      continue
+    if let some (bits,_) := mask then
+      publish := publish ++ #[s!"      uint{bits}_t part{r.slot};",
+        s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
+    publish := publish ++ #[s!"      {place r.slot} = {combine r.op (arg (.reg r.slot)) (s!"part{r.slot}")};"]
+  let stream := if fitted && mask.isNone then plan.packedWord? else none
+  let (saved,regular) := if stream.isSome then (writes, #[]) else match captureOver? with
     | none => (#[],writes)
     | some fieldMax => writes.partition fun (_,v) => fieldMax < plan.wordCap v
   unless saved.isEmpty do
     let some terms := bindings? (plan.body.liveTerms (saved.toList.map Prod.snd)) saved | return none
     lines := lines ++ #["      {",s!"        const uint64_t lane = {count} - 1;"] ++ terms ++ final saved ++ #["      }"]
+  if let some word := stream then
+    let span := word.span
+    let ptr := s!"{source span.view} + {exprs.index span none}"
+    return some (lines ++ packedWord word ptr (place span.cursor) count arg ++ publish)
   let used := if saved.isEmpty then plan.termsFor tests else
     plan.body.liveTerms (outputs.toList.map Prod.snd ++ regular.toList.map Prod.snd)
   let some terms := bindings? used regular | return none
@@ -291,16 +307,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       lines := lines.push "      }"
   if let some view := effects.observeView then
     lines := lines.push s!"      VV_IEEE_OBSERVE_BYTES({source view});"
-  for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
-  for r in plan.reductions do
-    if let some (_,.zero) := mask then
-      lines := lines.push s!"      {place r.slot} = 0;"
-      continue
-    if let some (bits,_) := mask then
-      lines := lines ++ #[s!"      uint{bits}_t part{r.slot};",
-        s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
-    lines := lines ++ #[s!"      {place r.slot} = {combine r.op (arg (.reg r.slot)) (s!"part{r.slot}")};"]
-  return some lines
+  return some (lines ++ publish)
 
 def boundPlace (e : Emitter) (plan : Plan e.proc) (i : Nat) : String :=
   if plan.selects i then s!"lane_view{i}" else e.place i

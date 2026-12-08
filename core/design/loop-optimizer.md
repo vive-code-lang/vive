@@ -1042,6 +1042,41 @@ Ordinary views use other regions. The host must
 supply the initialized slice elements in the declared layout.
 The C toolchain and host memory still have to satisfy the reported assumptions.
 
+### Read and write consecutive fields of a word
+
+In a wrapping loop, consecutive fields can contribute directly to their
+positions in a 64-bit word.
+
+```vive
+defaults word wrapping
+
+fn load src:bytes =>
+  bits = 0
+  for i in ..src.len
+    bits |= src[i] << (8 * i)
+  bits
+
+fn store edit dst:mutbytes value
+  for i in ..dst.len
+    dst[i] = value.bits[8 * i,8]
+```
+
+The [lane matcher](../Vive/Core/Optimize/Loops/Lanes/PackedWord.lean)
+also accepts 16- and 32-bit little-endian fields and updates by XOR or
+addition. The shift advances by the field width and wraps at bit 64.
+After clipping to the accessible prefix, native code processes complete
+words and successively smaller pieces. A displaced stream uses complete
+groups and finishes its tail in the original loop. The final register
+values come from the last committed lap. An out-of-bounds access resumes
+at the same scalar instruction after the prefix stores.
+
+For a nonzero initial cursor a merged field can cross bit 63. Rotating
+each piece keeps the original positions across that boundary. The
+[field proofs](../Vive/Core/Optimize/Loops/Lanes/PackedWordProof.lean)
+establish the single-field shift and each doubling, including the merge
+with an arbitrary accumulator. The [native check](../tests/integration/loop_qualification/packed_word.py)
+exercises shifted starts, unaligned views and partial writes.
+
 ### Reading a lane schedule
 
 For a shrinking conversion within one buffer, look for `forwardOnly` and

@@ -151,6 +151,7 @@ private def retainStream (effects : EffectPlan) (p : Lanes.Plan proc) (region : 
     full preflight already exposes at least C's promoted arithmetic. -/
 private def keepOrdered (effects : EffectPlan) (plan : Lanes.Plan p) (stored : StoredWord.Plan p) (region : Region)
     (ordered : Option (Ordered.Plan p)) (proved : Nat → Bool) : Bool := Id.run do
+  if plan.packedWord?.isSome then return false
   if retainStream effects plan region ordered proved then return true
   if plan.expandedInstructions != 0 then return false
   if let #[r] := plan.reductions then
@@ -181,6 +182,20 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
     | .batch _ fromZero => {branches := spanCount + 1, arithmetic := if fromZero then 0 else 2}
     | .clipped => {branches := 1, arithmetic := spanCount + 1}
     | .separate => {branches := spanCount + 1, arithmetic := spanCount * 2 + selections}
+  if let some word := plan.packedWord? then
+    let width := word.lanes
+    let cell : Work := match word.action with
+      | .fold _ => {loads := 1, arithmetic := 1}
+      | .emit _ => {stores := 1}
+    let complete := word.period?.isSome
+    let piece := cell + {branches := 1, arithmetic := 1}
+    let cost : Cost := {
+      scalar := regionWork.get, grouped := piece, lanes := width, trips
+      expandedInstructions := plan.expandedInstructions, entry
+      tailWork := if complete then .original else .perLap piece
+      -- One guard, transfer and optional combination per emitted width.
+      addedInstructions := (cell.units + 1) * (if complete then 1 else 1 + width.log2) }
+    return ⟨plan.header,.lanes plan,members,cost,index⟩
   if plan.transfer.isSome then
     let cost : Cost := {
       scalar := regionWork.get, grouped := {loads := 1, stores := 1}

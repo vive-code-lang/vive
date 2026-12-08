@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Helpers
+import Vive.Core.Optimize.Loops.Lanes.PackedWord
 import Vive.Core.Optimize.Loops.Lanes.Transfer
 import Vive.Core.Optimize.LiteralBranches
 import Vive.Core.Optimize.Loops.Backing
@@ -453,7 +454,7 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       lap ← (onCell.bind fun f => f lap op) <|> lap.primitive ty op
       pc := next
     | _ => return ← none
-  guard (pc == head && !lap.body.reads.isEmpty)
+  guard (pc == head && (!lap.body.reads.isEmpty || lap.body.wordStore?.isSome))
   guard (!branched || !lap.body.terms.any Term.changesFPStatus)
   return (lap,decision,← lap.streamReads? p head present choices endpoint)
 
@@ -532,6 +533,21 @@ private def Plan.normalizesPayloads (plan : Plan p) : Bool := Id.run do
   return plan.body.fields.all (exact ·.2) &&
     plan.writebacks.all (fun (slot,v) => !p.occupiedAt plan.header slot || exact v)
 
+def Plan.packedWord? (plan : Plan p) : Option PackedWord := do
+  let found ← match plan.reductions with
+    | #[r] => do
+      guard plan.fittedReduction
+      plan.body.wordFold? r
+    | #[] => do
+      guard plan.fittedMap
+      let (span,word) ← plan.body.wordStore?
+      let arg ← word.arg?
+      if let .reg i := arg then guard (plan.stableInput i)
+      return ⟨span,.emit arg⟩
+    | _ => none
+  guard (!plan.hasFloat && !plan.hasGather && plan.body.windows.isEmpty)
+  return found
+
 /-- A selected descriptor supplies exactly one read. Fitting and
     separation use its selected length and address together. -/
 private def Plan.validChoices (plan : Plan p) : Bool :=
@@ -592,6 +608,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let plan : Plan p := ⟨head,counter,limit,body,bounds,rfl,ranges,rfl,
     cursors,reductions,writes,full,rfl,tables,{},64+4*members.size-lap.mapperSteps,streams,⟨cmp,left,right,yes,no,h⟩,none,.separate,
     body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl,scan⟩
+  if body.reads.isEmpty then guard plan.packedWord?.isSome
   if scan.isSome then guard tables.isEmpty
   return (plan,decision)
 

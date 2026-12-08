@@ -28,7 +28,7 @@ def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : 
   guard (!cursors.isEmpty)
   let slots := Thunk.mk fun _ => p.decl.slots.toArray
   guard (region.members.any fun pc => match p.code[pc]! with
-    | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. => true
+    | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) .. => true
     | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView
     | _ => false)
   let choice ← compileChoice? effects p region.header region.members cursors known stored retained
