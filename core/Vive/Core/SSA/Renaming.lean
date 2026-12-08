@@ -83,11 +83,34 @@ private def incomingOrder (es : List Edge) : List Edge × Nat :=
   | _::_::_ => (es.reverse,es.length)
   | _ => default
 
+/-- Many refusals can release the same earlier loans. Remember one name
+    per slot at the last refusal that preserved it. Keep these extra
+    bindings out of the graph and leave provisional parameters to joins. -/
+private structure Recent (cfg : CFG) where
+  slot : Nat
+  pc : Nat
+  value : Name cfg pc slot
+
+private theorem kept (h : cfg.effects[pc]!.definition exit i = none)
+    (u : Incoming cfg (.from pc exit) i v) : Named cfg pc i v := by
+  cases u with
+  | write hit | copied hit _ => rw [h] at hit; contradiction
+  | kept _ n => exact n
+
+private def Recent.refused? {cfg : CFG} (slot : Nat) : (e : Edge) → InputName cfg e slot → Option (Recent cfg)
+  | .from k .refusal, value =>
+    if value.val matches .param .. then none
+    else if none_ : (cfg.effects[k]!.definition .refusal slot).isNone then
+      some ⟨slot,k,value.val,kept (Option.isNone_iff_eq_none.mp none_) value.property⟩
+    else none
+  | _, _ => none
+
 private structure Renaming (s : Type) where
   cfg : CFG
   chains : ST.Ref s (Chains cfg)
   values : ST.Ref s (Stored cfg)
   parameters : ST.Ref s (Parameters cfg)
+  recent : ST.Ref s (Array (Option (Recent cfg)))
   parameterReads : ST.Ref s (Array Nat)
   edges : Array (List Edge × Nat)
   order : edges = cfg.predecessors.map incomingOrder
@@ -248,7 +271,8 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
   if hold : r.cfg.fixedInputs[slot]! then return ⟨.input slot,.fixed hold⟩
   if let some v := ← r.find pc slot then return v
   let head := r.cfg.heads[pc]!
-  let fromEdge : (e : Edge) → ST s (InputName r.cfg e slot) := fun first => do
+  let follow : (e : Edge) → ST s (InputName r.cfg e slot) := fun first => do
+    let last := (← r.recent.get)[slot]!
     let mut link : Link r.cfg first slot := ⟨first,fun _ proof => proof⟩
     repeat
       let route := link
@@ -264,6 +288,11 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
           -- An incoming operand can cross many unchanged edges. Only joins
           -- and actual IR uses need a binding in the persistent SSA table.
           if let some v := ← r.find prev slot then return ⟨v.val,route.back current (.kept h v.property)⟩
+          if let some prevUse := last then
+            if known : prevUse.pc = prev ∧ prevUse.slot = slot then
+              let value := prevUse.value
+              return ⟨value.val,route.back current (.kept h (by
+                simpa only [known.1,known.2] using value.property))⟩
           match hit : r.cfg.previous prev slot with
           | some (_, .value v) => return ⟨v,route.back current (.kept h (.write hit))⟩
           | some (atPC, .copy src) =>
@@ -279,6 +308,11 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
               let v ← Renaming.read r chain head slot
               return ⟨v.val,route.back current (.kept h (.head hit v.property))⟩
     return default
+  let fromEdge : (e : Edge) → ST s (InputName r.cfg e slot) := fun first => do
+    let value ← follow first
+    if let some hit := Recent.refused? slot first value then
+      r.recent.modify (·.set! slot (some hit))
+    return value
   let v : Name r.cfg pc slot ← match hit : r.cfg.previous pc slot with
     | some (_, .value v) => pure ⟨v,.write hit⟩
     | some (atPC, .copy src) => do
@@ -323,7 +357,7 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
 def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runST fun s => do
   let effects := cfg.effects
   let names : Renaming s := ⟨cfg, ← ST.mkRef {}, ← ST.mkRef (Stored.empty size), ← ST.mkRef Parameters.empty,
-    ← ST.mkRef (Array.replicate size 0), cfg.predecessors.map incomingOrder,rfl⟩
+    ← ST.mkRef (Array.replicate cfg.entry.size none), ← ST.mkRef (Array.replicate size 0), cfg.predecessors.map incomingOrder,rfl⟩
   -- Only copies and block parameters can acquire a different storage home.
   -- Remember those uses in source order while their definitions are in hand.
   let mut homeUses := #[]

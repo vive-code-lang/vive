@@ -173,6 +173,29 @@ def unchangedInputs (entry : Array Bool) (effects : Array SiteEffects) : Array B
     for (i,_) in e.refusal do fixed := fixed.set! i false
   return fixed
 
+/-- Share an incoming edge only through a site with one predecessor and
+    no writes on either exit. -/
+@[inline] def priorEdge (preds : Array (List Edge)) (effects : Array SiteEffects)
+    (incoming : Array Edge) (e : Edge) : Edge :=
+  match e with
+  | .from prev _ =>
+    if prev < incoming.size && effects[prev]!.success.isEmpty && effects[prev]!.refusal.isEmpty &&
+        (preds[prev]! matches [_]) then incoming[prev]! else e
+  | .entry => .entry
+
+/-- Each new site shares its already available predecessor. Revisit only
+    unresolved links, newest first, once their predecessors are available. -/
+def sharedEdges (n : Nat) (preds : Array (List Edge)) (effects : Array SiteEffects) : Array Edge := Id.run do
+  let mut incoming := Array.emptyWithCapacity n
+  let mut later := []
+  for pc in [:n] do
+    let edge := match preds[pc]! with | [e] => priorEdge preds effects incoming e | _ => .entry
+    later := match edge with
+      | .from p _ => if p ≥ pc then pc :: later else later
+      | .entry => later
+    incoming := incoming.push edge
+  return later.foldl (fun (es : Array Edge) pc => es.set! pc (priorEdge preds effects es es[pc]!)) incoming
+
 /-- Index each straight-line definition once, in source order for its slot. -/
 def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array SiteEffects)
     (preds : Array (List Edge)) : CFG := Id.run do
@@ -188,17 +211,7 @@ def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array Si
     for (slot,defn) in effects[prev]!.success do
       writes := writes.modify slot (·.push (prev,defn))
   let fixed := unchangedInputs entry effects
-  -- Collapse maximal single-predecessor paths that contain no write on
-  -- either edge. A writable site stops the shortcut for every home.
-  let mut incoming := Array.replicate code.size Edge.entry
-  for pc in [:code.size] do
-    let [edge] := preds[pc]! | continue
-    let earlier := match edge with
-      | .from prev _ =>
-        if prev < pc && effects[prev]!.success.isEmpty && effects[prev]!.refusal.isEmpty &&
-            (preds[prev]! matches [_]) then incoming[prev]! else edge
-      | .entry => edge
-    incoming := incoming.set! pc earlier
+  let incoming := sharedEdges code.size preds effects
   return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
 
 /-- Find the last write before a use, within its own basic block. -/
