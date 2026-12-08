@@ -18,14 +18,25 @@ theorem close_iff (inside : start < ts.size) : close? ts start = some stop ↔ C
   dsimp only
   split <;> simp_all <;> grind
 
+def Signed (sign number : Token) : Prop :=
+  sign.text = "-" ∧ sign.endColumn = number.column ∧ number.text.front.isDigit
+
 theorem Closed.item (h : Closed ts start stop) (low : start < i) (high : i < stop) :
-    (Vive.Identifier.valid ts[i]!.text ∨ ts[i]!.text.front.isDigit) ∧ ts[i]!.line = ts[start]!.line ∧
-      (i = start+1 ∨ ts[i-1]!.endColumn < ts[i]!.column) := by
-  simpa [cell,and_assoc] using h.1.accepts i low high
+    ts[i]!.line = ts[start]!.line ∧
+      (Signed ts[i-1]! ts[i]! ∨
+        ((Vive.Identifier.valid ts[i]!.text ∨ ts[i]!.text.front.isDigit ∨
+          ∃ n, ts[i+1]? = some n ∧ Signed ts[i]! n) ∧
+         (i = start+1 ∨ ts[i-1]!.endColumn < ts[i]!.column))) := by
+  have hit := h.1.accepts i low high
+  let pair := fun (s n : Token) => s.text == "-" && s.endColumn == n.column && n.text.front.isDigit
+  change (ts[i]!.line == ts[start]!.line && (pair ts[i-1]! ts[i]! ||
+    ((Vive.Identifier.valid ts[i]!.text || ts[i]!.text.front.isDigit || ts[i+1]?.any (pair ts[i]!)) &&
+     (i == start+1 || ts[i-1]!.endColumn < ts[i]!.column)))) = true at hit
+  cases next : ts[i+1]? <;> simpa [next,pair,Signed,and_assoc,or_assoc] using hit
 
 def Internal (ts : Array Token) (i collection k : Nat) :=
   ts[i]!.line ≠ collection ∧ header ts i ∧
-    ∃ stop, Closed ts i stop ∧ i+2 ≤ k ∧ k < stop
+    ∃ stop, Closed ts i stop ∧ i+2 ≤ k ∧ k < stop ∧ ts[k-1]!.text ≠ "-"
 
 private theorem within (s t k : Nat) : s ≤ k ∧ k < s+(t-s) ↔ s ≤ k ∧ k < t := by omega
 
@@ -34,7 +45,7 @@ private theorem collected (h : i < ts.size) :
   unfold collect Internal
   simp only [← close_iff h]
   by_cases r : ts[i]!.line = row <;> by_cases ok : header ts i = true <;>
-    cases close? ts i <;> simp [r,ok,within]
+    cases close? ts i <;> simp [r,ok,within,and_assoc]
 
 inductive Separator (ts : Array Token) : Nat → Nat → Nat → Prop
   | here (active : i < ts.size) (item : Internal ts i (collectionLine ts i row) k) : Separator ts i row k
