@@ -55,7 +55,7 @@ private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint de
   split
   · apply walk
     · apply walk
-      · exact empty
+      · exact empty (rs:=[])
       rintro ⟨i,j⟩ e ok
       dsimp only
       split <;> split <;> refine ⟨_,rfl,?_⟩ <;> try exact ok
@@ -75,8 +75,7 @@ private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint de
   · intro e r i ok
     cases r <;> first | exact ok | exact empty | skip
     all_goals
-      apply Good.write
-      · exact ok
+      refine ⟨cons ok.1 ?_, ok.2⟩
       first | trivial | split <;> first | trivial | unfold literalValue; split <;> trivial
   intro e a ok
   cases a <;> exact ok

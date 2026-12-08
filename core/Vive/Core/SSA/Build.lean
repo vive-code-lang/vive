@@ -11,11 +11,11 @@ open Builder (SiteEffects Definition CFG footprint collect nameValues)
 @[noinline] private def Builder.SiteEffects.bindSlot (info : SiteEffects) (fixed : Array Bool)
     (row : Std.TreeMap Nat Value) (reachable : Bool) (_role : IR.Role) (i : Nat) : Binding :=
   let atSlot := fun slot => (valueIn fixed row slot).getD .vacant
-  let result := fun ok => (info.definition (if ok then .success else .refusal) i).map fun
+  let result := fun (d : Option Definition) => d.map fun
     | .value v => v
     | .copy src => atSlot src
-  if reachable then
-    .value i (if info.reads.contains i then some (atSlot i) else none) (result true) (result false)
+  if reachable then info.withSlot i fun slot =>
+    .value i (if slot.read then some (atSlot i) else none) (result slot.yes) (result slot.no)
   else .place ⟨i⟩
 
 private def Builder.SiteEffects.bindHome (info : SiteEffects) (fixed : Array Bool) (row : Std.TreeMap Nat Value)
@@ -214,7 +214,7 @@ private theorem Builder.SiteEffects.selects (info : SiteEffects) (site : Site) :
   intro i
   cases live
   · exact .inl rfl
-  simp only [SiteEffects.bindHome,SiteEffects.bindSlot,if_true]
+  simp only [SiteEffects.bindHome,SiteEffects.bindSlot,Builder.SiteEffects.withSlot,if_true]
   split <;> try exact .inl rfl
   simp only [Binding.atHome]
   split
@@ -226,7 +226,7 @@ private theorem Builder.SiteEffects.approved (info : SiteEffects) (site : Site) 
     j = i ∨ explicitRead op j := by
   cases live
   · exact .inl rfl
-  simp only [SiteEffects.bindHome,SiteEffects.bindSlot,if_true]
+  simp only [SiteEffects.bindHome,SiteEffects.bindSlot,Builder.SiteEffects.withSlot,if_true]
   split <;> try exact .inl rfl
   simp only [Binding.atHome]
   split <;> first | exact .inl rfl | exact approved_slot (by assumption)

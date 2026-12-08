@@ -42,7 +42,7 @@ private theorem convert (f : α → β → Id (ForInStep β)) (go : β → α �
 
 theorem formula (types : calls.get! name = signature q) (arity : args.length = q.args.length) :
     footprint deferred pc (.step (.call name ts args ws) y n) rets clean calls (fun _ => []) =
-      ws.foldl window ((args.zip q.args).foldl (formal pc q) {}) := by
+      ws.foldl window ((args.zip q.args).foldl (formal pc q) (SiteEffects.start (signature q).size)) := by
   simp only [footprint,Id.run,Id.bind_eq,Id.pure_eq,types]
   rw [convert _ window (by
     intro w e

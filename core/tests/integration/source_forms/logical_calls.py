@@ -189,6 +189,27 @@ fn caller seed -> first second third
     check_framed(work)
 
 
+def check_wide_call(work):
+    names = " ".join(f"x{i}" for i in range(128))
+    args = ", ".join("seed" if i % 2 else str(i) for i in range(128))
+    fn = export(work, f"""defaults word wrapping
+signature Row val {names}
+private fn pick(edit seen, part:bytes, ..r:Row) -> value
+  seen += 1
+  guard r.x1 != 0
+  return r.x127 + part[0] + r.x2
+fn caller data:bytes seed -> seen value old
+  seen = 0
+  if try pick(edit seen, data[seed,1], {args}, item)
+    return seen item seed
+  return seen 99 seed
+""", [BYTE, WORD, WORD])
+    data = (c.c_uint8 * 2)(5, 6)
+    assert observe(fn, data, 2, 1) == (1, 9, 1)
+    assert observe(fn, data, 2, 0) == (1, 99, 0)
+    assert observe(fn, data, 2, 2) == (0, 99, 2)
+
+
 def check_result_index(work):
     fn = export(work, """places: word
 private fn head window:bytes => window[0]
@@ -4020,7 +4041,7 @@ fn caller() -> compound scalar nested:word
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
-        check_call_assignment, check_indexed_call_assignment,
+        check_call_assignment, check_indexed_call_assignment, check_wide_call,
         check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,

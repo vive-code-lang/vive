@@ -13,22 +13,81 @@ inductive Definition where
   | copy (source : Nat)
   deriving Inhabited
 
+structure SlotEffect where
+  read : Bool := false
+  yes : Option Definition := none
+  no : Option Definition := none
+
+private abbrev Changes := List (Nat × Definition)
+
+private abbrev effectsOf (reads : List Nat) (yes no : Changes) (i : Nat) : SlotEffect :=
+  ⟨reads.contains i, yes.lookup i, no.lookup i⟩
+
+private abbrev Slots (reads : List Nat) (yes no : Changes) :=
+  {table : Std.HashMap Nat SlotEffect // ∀ i, table.getD i {} = effectsOf reads yes no i}
+
+private theorem contains_insert (reads : List Nat) (i j : Nat) :
+    (reads.insert i).contains j = (i == j || reads.contains j) := by
+  exact Bool.eq_iff_iff.mpr (by simp [List.mem_insert_iff,eq_comm (a:=j) (b:=i)])
+
+private def Slots.read (s : Slots reads yes no) (i : Nat) : Slots (reads.insert i) yes no :=
+  ⟨s.val.insert i {s.val.getD i {} with read := true}, by
+    intro j
+    simp only [Std.HashMap.getD_insert,s.property,effectsOf,contains_insert]
+    by_cases h : i = j
+    · subst j; simp
+    · simp [h]⟩
+
+private def Slots.write (s : Slots reads yes no) (ok : Bool) (i : Nat) (v : Definition) :
+    Slots reads (if ok then (i,v)::yes else yes) (if ok then no else (i,v)::no) :=
+  let entry := s.val.getD i {}
+  ⟨s.val.insert i (if ok then {entry with yes := some v} else {entry with no := some v}), by
+    intro j
+    simp only [Std.HashMap.getD_insert,entry,s.property,effectsOf]
+    by_cases h : i = j
+    · subst j; cases ok <;> simp
+    · have h' : (j == i) = false := by simp [Ne.symm h]
+      cases ok <;> simp [h,h',List.lookup_cons]⟩
+
 structure SiteEffects where
   reads : List Nat := []
   success : List (Nat × Definition) := []
   refusal : List (Nat × Definition) := []
+  private slots : Option (Slots reads success refusal) := none
   deriving Inhabited
 
+private def wide (arity : Nat) : Bool := arity ≥ 64
+
+/-- Wide calls query the same slots for read insertion, reaching definitions
+    and operand binding. Short instructions keep their ordered lists alone. -/
+def SiteEffects.start (width : Nat) : SiteEffects :=
+  { slots := if wide width then some ⟨.emptyWithCapacity width, by simp [effectsOf]⟩ else none }
+
+abbrev SiteEffects.withSlot (s : SiteEffects) (i : Nat) (f : SlotEffect → α) := f (effectsOf s.reads s.success s.refusal i)
+
+@[inline] private def indexedSlot (s : SiteEffects) (i : Nat) (f : SlotEffect → α) :=
+  match s.slots with
+  | none => s.withSlot i f
+  | some t => f (t.val.getD i {})
+
+@[csimp] private theorem slot_eq : @SiteEffects.withSlot = @indexedSlot := by
+  funext α s i f
+  unfold indexedSlot
+  cases s.slots with
+  | none => rfl
+  | some t => exact congrArg f (t.property i).symm
+
 def SiteEffects.read (s : SiteEffects) (i : Nat) :=
-  {s with reads := s.reads.insert i}
+  {s with reads := if s.withSlot i (·.read) then s.reads else i :: s.reads, slots := s.slots.map (Slots.read · i)}
 
 def SiteEffects.write (s : SiteEffects) (ok : Bool) (i : Nat) (v : Definition) :=
-  if ok then {s with success := (i,v) :: s.success} else {s with refusal := (i,v) :: s.refusal}
+  if ok then {s with success := (i,v) :: s.success, slots := s.slots.map (Slots.write · true i v)}
+  else {s with refusal := (i,v) :: s.refusal, slots := s.slots.map (Slots.write · false i v)}
 
 def SiteEffects.definition (s : SiteEffects) (exit : Exit) (i : Nat) :=
   match exit with
-  | .success => s.success.lookup i
-  | .refusal => s.refusal.lookup i
+  | .success => s.withSlot i (·.yes)
+  | .refusal => s.withSlot i (·.no)
   | .preflight => none
 
 /-- Size, alignment and view stride can change when a generic body is
@@ -39,6 +98,24 @@ def deferredLiteral (d : Proc) (pc : Nat) : Bool :=
 def literalValue (deferred : Nat → Bool) (pc dst : Nat) (n : UInt64) : Value :=
   if deferred pc then .result pc dst true else .literal n
 
+private structure Retained where
+  contains : Nat → Bool
+
+private abbrev retain (_width : Nat) (positions : List Nat) : Retained := ⟨positions.contains⟩
+
+private def retainedSet (width : Nat) (positions : List Nat) : Retained :=
+  if wide width && !positions.tail.isEmpty then
+    let set := Std.HashSet.ofList positions
+    ⟨set.contains⟩
+  else retain width positions
+
+@[csimp] private theorem retain_eq : retain = retainedSet := by
+  funext width positions
+  unfold retainedSet
+  split
+  · exact congrArg Retained.mk (funext fun _ => Std.HashSet.contains_ofList.symm)
+  · rfl
+
 def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     (returns : List Nat) (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
   let .step op .. := ins | return {reads := returns}
@@ -46,8 +123,8 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     return {success := cleanup.get.map fun i => (i,.value .vacant)}
   if let .call name _ args windows := op then
     let formals := calls.get! name
-    let kept := retained name
-    let mut effects : SiteEffects := {}
+    let kept := retain formals.size (retained name)
+    let mut effects := SiteEffects.start formals.size
     for (i,j) in args.zipIdx do
       let f := formals[j]!
       if f.input then effects := effects.read i
@@ -64,15 +141,18 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     | .scalar _ (.boolSet b) => Definition.value (.boolean b)
     | .set _ (.reg src) | .move src _ | .scalar _ (.copy src) => .copy src
     | _ => .value (.result pc i true)
+  -- Primitive operands write only the success edge and never need a table.
+  let read := fun (s : SiteEffects) i => inline ({s with slots := none}.read i)
+  let write := fun (s : SiteEffects) i v => inline ({s with slots := none}.write true i v)
   let slot := fun (s : SiteEffects) role i => match role with
-    | .read | .address => s.read i
-    | .write => s.write true i (value i)
-    | .update => (s.read i).write true i (value i)
-    | .take => (s.read i).write true i (.value .vacant)
-    | .clear => s.write true i (.value .vacant)
+    | .read | .address => read s i
+    | .write => write s i (value i)
+    | .update => write (read s i) i (value i)
+    | .take => write (read s i) i (.value .vacant)
+    | .clear => write s i (.value .vacant)
     | .actual => unreachable!
   let word := fun (s : SiteEffects) a => match a with
-    | .reg i => s.read i
+    | .reg i => read s i
     | .lit _ => s
   return op.foldOperands {} slot word
 

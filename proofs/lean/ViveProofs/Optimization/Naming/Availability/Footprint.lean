@@ -41,11 +41,12 @@ structure Evidence (labels : Value → Bool) (a b : Dynamic.Store Bool) (e : Sit
   stores : ∀ i v, (i,v) ∈ e.success → b i = eval labels a v
   refusal : e.refusal = []
 
-private theorem Evidence.read (h : Evidence labels a b e) (yes : a i) : Evidence labels a b (e.read i) :=
+private theorem Evidence.read (h : Evidence labels a b e) (yes : a i) :
+    Evidence labels a b {reads := e.reads.insert i, success := e.success, refusal := e.refusal} :=
   ⟨fun j mem => (List.mem_insert_iff.mp mem).elim (fun eq => eq ▸ yes) (h.reads j),h.stores,h.refusal⟩
 
 private theorem Evidence.write (h : Evidence labels a b e) (yes : b i = eval labels a d) :
-    Evidence labels a b (e.write true i d) := by
+    Evidence labels a b {reads := e.reads, success := (i,d) :: e.success, refusal := e.refusal} := by
   refine ⟨h.reads,?_,h.refusal⟩
   intro j v mem
   rcases List.mem_cons.mp mem with eq | tail
