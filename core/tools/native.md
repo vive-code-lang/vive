@@ -250,7 +250,9 @@ halves of a row can accumulate into separate registers.
     vaddps 64(%rax), @high, @high{%k2}
 ```
 
-Here `@low` expands to `%zmm0` and `@high` to `%zmm1`. Specify a single
+Here `@low` expands to `%zmm0` and `@high` to `%zmm1`. With
+`instructions .. low high:%zmm[0..2]` you can write the first row as
+`vaddps (%rax), low, low{%k1}`. Specify a single
 register as `sum:%xmm0` or `sum:v0.4s` for the chosen target. Address
 expressions, named host operands and labels use ordinary assembly syntax.
 

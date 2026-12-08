@@ -3427,6 +3427,10 @@ outside parentheses, brackets, braces and quoted text. It replaces a whole
 suffixes and the original whitespace. For example, `@sum{%k1}{z}` gives
 `%xmm0{%k1}{z}` when `sum:%xmm0`. An address like `(%rax,%rsi,4)`, a named
 parameter like `%[sum]` and directive arguments keep their literal spellings.
+An `instructions .. low high:%zmm[2..4]` header opens its roles. The
+whole operands `low` and `@low` both denote `%zmm2`, and `low{%k1}`
+denotes `%zmm2{%k1}`. Prefix a row with `|` to use a symbolic operand
+whose spelling matches an open role.
 Marked rows (`|` and `|>`) retain their own interpretation. A subsequent
 `instructions` block declares its own names. [Register role example](../tests/integration/native_assembly/lanes.vive)
 

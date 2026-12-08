@@ -4,9 +4,13 @@ import Vive.Core.IR.Assembly
 /-! Fixed register names scoped to one literal instruction block. -/
 namespace Vive.Source.AssemblyText
 
-abbrev Roles := Std.HashMap String String
+private abbrev Bindings := Std.HashMap String String
 
-private def group (roles : Roles) (names : Array String) (physical : String) : Except String Roles := do
+structure Roles where
+  bindings : Bindings := {}
+  opened : Bool := false
+
+private def group (roles : Bindings) (names : Array String) (physical : String) : Except String Bindings := do
   let mark := if physical.startsWith "%" then "%" else ""
   let reg := physical.drop mark.length
   let values ← match Core.Assembly.registerRange? reg with
@@ -31,9 +35,12 @@ def namedHeader (row : Substring) := (row.trimLeft.dropPrefix? "instructions".to
 def prepare (row : Substring) : Except String Roles := do
   unless namedHeader row do return {}
   let tail := (row.trimLeft.drop "instructions".length).takeWhile (· != '#')
-  let mut roles : Roles := {}
+  let (opened,tokens) := match tail.trimLeft.toString.split Char.isWhitespace with
+    | ".." :: rest => (true,rest)
+    | rest => (false,rest)
+  let mut bindings : Bindings := {}
   let mut names := #[]
-  for token in tail.toString.split Char.isWhitespace do
+  for token in tokens do
     if token.isEmpty then continue
     let name :: value := token.splitOn ":" | throw "expected a register role"
     unless Vive.Identifier.valid name do throw s!"invalid register role '{name}'"
@@ -41,11 +48,11 @@ def prepare (row : Substring) : Except String Roles := do
     match value with
     | [] => pure ()
     | [reg] =>
-      roles ← group roles names reg
+      bindings ← group bindings names reg
       names := #[]
     | _ => throw s!"invalid binding for register role '{name}'"
   unless names.isEmpty do throw s!"expected a register for '{names.back!}'"
-  return roles
+  return { bindings, opened }
 
 /-- Brace suffixes after the register token are copied literally. -/
 private def decorated (tail : String) : Bool :=
@@ -53,17 +60,16 @@ private def decorated (tail : String) : Bool :=
   pieces.getLast? == some "" && pieces.dropLast.all fun piece =>
     piece.startsWith "{" && piece.length > 1 && !(piece.drop 1).contains '{'
 
-def operand (roles : Roles) (chars : List Char) : List Char :=
+def operand (roles : Roles) (chars : List Char) : List Char := Id.run do
   let space := chars.takeWhile Char.isWhitespace
-  match chars.drop space.length with
-  | '@' :: rest =>
-    let name := rest.takeWhile (fun c => c.isAlphanum || c == '_')
-    match roles[String.mk name]? with
-    | none => chars
-    | some reg =>
-      let suffix := rest.drop name.length
-      if decorated (String.mk suffix) then space ++ reg.toList ++ suffix else chars
-  | _ => chars
+  let token := chars.drop space.length
+  let marked := token.head? == some '@'
+  unless marked || roles.opened do return chars
+  let rest := if marked then token.drop 1 else token
+  let name := rest.takeWhile (fun c => c.isAlphanum || c == '_')
+  let some reg := roles.bindings[String.mk name]? | return chars
+  let suffix := rest.drop name.length
+  return if decorated (String.mk suffix) then space ++ reg.toList ++ suffix else chars
 
 private def operands (roles : Roles) (depth : Nat) (quoted : Option Char) (part : List Char) : List Char → List Char
   | [] => operand roles part.reverse
@@ -92,6 +98,6 @@ private def mnemonic (roles : Roles) (started directive : Bool) : List Char → 
     else c :: mnemonic roles true (directive || (!started && (c == '.' || c == '/'))) rest
 
 def rename (roles : Roles) (text : List Char) :=
-  if roles.isEmpty || !text.contains '@' then text else mnemonic roles false false text
+  if roles.bindings.isEmpty || (!roles.opened && !text.contains '@') then text else mnemonic roles false false text
 
 end Vive.Source.AssemblyText

@@ -187,6 +187,9 @@ def check():
             subprocess.run([exe], check=True)
         bad = tmp / "bad.vive"
         roles = "width spare:%r[8..10]"
+        opened = source.replace(roles, ".. " + roles).replace("@width", "width").replace("@spare", "spare")
+        variant.write_text(opened)
+        assert subprocess.check_output([ISSUER, variant, "--trust-asm-module", variant]) == generated
         for binding, message in (
             ("width:%r[8..10]", b"expected 2 register roles"),
             ("width width:%r[8..10]", b"duplicate register role"),
@@ -209,6 +212,14 @@ def check():
     masked @width{%k1}{z}, @spare
     | width @width, @spare
     mark%=: mov %k[width], @spare
+  instructions .. width r8:%r[8..10]
+    r8: movq %r8, r8
+    1: masked width{%k1}{z}, @r8
+    width width(%r8,r8,4), width
+    movq $r8, r8
+    width 'abc, r8, def', width
+    .literal width, r8
+    | jmp r8
   instructions
     spare @width, @spare"""))
         text = subprocess.check_output([ISSUER, probe, "--trust-asm-module", probe])
@@ -218,6 +229,9 @@ def check():
             b"width width(%%r8,@spare,4), %%r8", b"width 'abc, @spare, def', %%r8",
             b"masked %%r8%{%%k1%}%{z%}, %%r9", b"width @width, @spare",
             b"mark%=: mov %k[width], %%r9", b"spare @width, @spare",
+            b"r8: movq %%r8, %%r9", b"1: masked %%r8%{%%k1%}%{z%}, %%r9",
+            b"width width(%%r8,r8,4), %%r8", b"movq $r8, %%r9",
+            b"width 'abc, r8, def', %%r8", b".literal width, r8", b"jmp r8",
         ):
             assert row in text, row
         # A fragment outside an assembly procedure still substitutes the name.
