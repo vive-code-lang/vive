@@ -100,7 +100,7 @@ private theorem plan_eq (input output : String) : command ["plan",input,output] 
       let result ← IO.ofExcept (r.compile units)
       let data ← publishPlan output result
       IO.FS.writeFile output data.compress
-      return if r.selection.isSome then some (input, result.units.toArray) else none) >>= fun _ => pure ()) >>= pure) = _
+      return (input, result.units.toArray)) >>= fun _ => pure ()) >>= pure) = _
   unfold plan process
   simp only [bind_assoc, bind_pure, pure_bind]
 
