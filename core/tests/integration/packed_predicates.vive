@@ -1,5 +1,11 @@
+import ../../std/ascii.vive
 places: word
 arithmetic wrapping
+
+fn whitespace(data:bytes, start) -> :word
+  next := start
+  ascii_skip_space(data, start, edit next)?
+  return next
 
 fn probe8(data:bytes, value start count) -> status index raw
   i = start

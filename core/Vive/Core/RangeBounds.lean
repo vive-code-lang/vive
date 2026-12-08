@@ -72,11 +72,12 @@ private def accessSites (code : Array Instr) : List ((Nat × Nat) × Nat) := Id.
 /-- A repeated-byte run clips its own extent before checking any bytes.
     An entry bound would emit a second copy of the same scan. -/
 private def repeatedReads (proc : CheckedProc) : Array Nat := Id.run do
+  let loops := Thunk.mk fun _ => Loops.discover proc
   let mut covered := #[]
   for pc in [:proc.code.size] do
     let some src := ByteScan.Source.read? proc pc | continue
     let some scan := BytePredicates.plan? proc src | continue
-    if scan.predicate.repeated?.isSome then covered := covered.push src.load
+    if (scan.byteRun? (loops.get.atHeader? pc)).isSome then covered := covered.push src.load
   return covered
 
 /-- Match actual memory uses with comparisons of the same cursor. The forward

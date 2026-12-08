@@ -153,13 +153,13 @@ private def literalComparison (e : Emitter) (s : TableScans.Comparison e.proc) (
 
 /-- A prefix plan commits the matched bytes before executing the original step.
     The masked plan instead redirects the accepting backedge. -/
-def render (e : Emitter) (scan : Optimizer.PrefixScan e.proc) (original : Statement) : Statement :=
+def render (e : Emitter) (pc : Nat) (scan : Optimizer.PrefixScan e.proc) (original : Statement) : Statement :=
   match scan with
   | .packed s => packedPredicate e s ++ original
   | .masked s => masked e s original
-  | .predicate s => match s.predicate.repeated?,s.rejections with
-    | some key,.one miss => repeated e s key miss
-    | _,_ => Statement.text (predicate e s) ++ "\n" ++ original
+  | .predicate s => match s.byteRun? (e.loops.info.atHeader? pc) with
+    | some (key,miss) => repeated e s key miss
+    | none => Statement.text (predicate e s) ++ "\n" ++ original
   | .literal s => literalComparison e s original
   | .equalFields s => Statement.text (equalPrefix e s) ++ "\n" ++ original
 

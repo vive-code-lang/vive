@@ -98,6 +98,9 @@ range loads nothing. The [byte search library](../std/byte_search.vive)
 uses this for `byte_trim_start`. Sparse storage looks for a nonzero
 occupancy byte, starting at an absolute index. Both searches use
 the first differing bit in memory order to locate the byte.
+When a mismatch stays in the loop, another test can still accept it.
+For example, after a space test, a whitespace scan can accept a tab.
+In that case the compiler keeps the original predicate traversal.
 Before creating a second worker
 with a length check at entry, the [range planner](../Vive/Core/RangeBounds.lean)
 looks for a check it can remove. The scan already checks its own

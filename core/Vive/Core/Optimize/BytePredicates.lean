@@ -1,4 +1,5 @@
 import Vive.Core.Optimize.ByteScan
+import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Core.BytePredicates
 
@@ -114,6 +115,15 @@ structure Plan where
   short : Nat
   rejections : Rejections
   unchanged : (limit :: predicate.bounds).all (fun a => a != .reg cursor && a != .reg value) = true
+
+/-- A word scan replaces the whole test only if a differing byte leaves
+    the loop. A second character class may still accept it. -/
+def Plan.byteRun? (s : Plan) (region : Option Loops.Region) : Option (Arg × Nat) := do
+  let key ← s.predicate.repeated?
+  let .one miss := s.rejections | none
+  let loop ← region
+  guard (!loop.contains miss)
+  return (key, miss)
 
 theorem Plan.keeps_operand (s : Plan) (operand : a ∈ s.limit :: s.predicate.bounds)
     (written : i = s.cursor ∨ i = s.value) : a ≠ .reg i := by

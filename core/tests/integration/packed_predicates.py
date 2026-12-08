@@ -24,6 +24,12 @@ def check_packed(core, out):
         fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t] + [word] * inputs + [ctypes.POINTER(word)] * outputs
         return fn
 
+    space = load("whitespace", 1, 1)
+    prefix = b"x " + b"\t\n\v\f\r  " * 3
+    for suffix in (b"", b"\x08 ", b"\x0e", b"y "):
+        data, end = prefix + suffix, word()
+        assert space(data, len(data), 1, ctypes.byref(end)) and end.value == len(prefix)
+
     byte = load("probe8", 3, 3)
     for key in (37, 256):
         for size in (0, 1, 2, 3, 4, 7, 8, 9, 15, 16, 17, 63):

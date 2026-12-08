@@ -299,7 +299,7 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     let text := match implementation with
       | some (.record words plan) =>
         Statement.text (e.recordGate words plan) ++ .mark (recordScalar i) ++ " " ++ text
-      | some (.scan scan) => Scan.render e scan text
+      | some (.scan scan) => Scan.render e i scan text
       | _ => text
     let text := if closes.contains i then Statement.text "continue; }"
       else if opens.contains i then
