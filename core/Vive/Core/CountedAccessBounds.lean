@@ -5,6 +5,18 @@ import Vive.Core.StoredWordBounds
 namespace Vive.Core.CountedAccess
 open Reference
 
+/-- Room for the final cell allows an incomplete trailing record.
+    Wrapping the capacity addition can only reduce the admitted count. -/
+theorem Need.strided_capacity_fit {len width stride lim : Nat} (positive : 0 < width)
+    (sized : width ≤ stride) (active : 0 < lim)
+    (fit : lim ≤ ((len + (stride-width)) % UInt64.size) / stride) :
+    (lim - 1) * stride + width ≤ len := by
+  have whole := (Nat.le_div_iff_mul_le (by omega : 0 < stride)).mp fit
+  have cap := Nat.mod_le (len + (stride-width)) UInt64.size
+  have step : (lim - 1) * stride + stride = lim * stride := by
+    rw [← Nat.succ_mul, Nat.succ_eq_add_one, Nat.sub_add_cancel (by omega : 1 ≤ lim)]
+  omega
+
 def Loop.active (loop : Loop proc ranges) (s : Slots) := ∃ i n,
   readArg s (.reg loop.index) = .ok i ∧ readArg s loop.limit = .ok n ∧ i < n
 

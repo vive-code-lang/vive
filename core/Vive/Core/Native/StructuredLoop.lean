@@ -72,9 +72,13 @@ def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.stored
       [e.arg width ++ " != 0", e.windowsFit (e.place view) start width pitch rows]
     | .extent view bytes => [e.place view ++ ".len >= UINT64_C(" ++ toString bytes ++ ")"]
     | .product view width limit stride =>
-      let stride := if adjacent then .lit width.toUInt64 else stride
-      if width > 0 && width < UInt64.size && stride == .lit width.toUInt64 then
-        [s!"{e.arg limit} <= {e.place view}.len / UINT64_C({width})"]
+      let pitch := if adjacent then width else match stride with
+        | .lit n => n.toNat
+        | _ => 0
+      if 0 < width && width ≤ pitch then
+        let len := e.place view ++ ".len"
+        let cap := if width == pitch then len else s!"((uint64_t){len} + UINT64_C({pitch-width}))"
+        [s!"{e.arg limit} <= {cap} / UINT64_C({pitch})"]
       else [s!"(unsigned __int128)({e.arg limit} - 1) * {e.arg stride} + {width} <= {e.place view}.len"]
     | .cursor view index stride =>
       let len := e.place view ++ ".len"

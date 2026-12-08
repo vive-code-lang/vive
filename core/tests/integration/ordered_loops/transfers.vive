@@ -298,3 +298,7 @@ fn strided_xor(src:bytes, first stop stride seed:word) -> total:word
     value := src.u32le[i * stride]
     state ^= value
   return state
+
+fn record_low(edit dst:mutbytes, src:bytes, write first stop:word)
+  for i in first..stop
+    dst.u32le[i *% write] = src.u16le[i *% 5]

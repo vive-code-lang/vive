@@ -226,9 +226,12 @@ comparison to establish its minimum stride. The planner follows the
 count and stride through incoming SSA arguments and checks that the
 source extent survives each edge, including calls and refusals. It
 shares the lazy predecessor index with other entry queries and records
-which product guards are proved. For a remaining guard with equal
-literal stride and field width, the emitted test is
-`count ≤ source.len / width`.
+which product guards are proved. For a constant `stride ≥ width`, a
+remaining guard tests `count ≤ (source.len + (stride - width)) / stride`.
+The last record can omit its trailing padding. If the unsigned addition
+wraps, the capacity can only shrink. The original loop handles any
+count the guard rejects. For adjacent cells the test simplifies to
+`count ≤ source.len / width`. See [the capacity proof](../Vive/Core/CountedAccessBounds.lean).
 
 For a strided load immediately accumulated with word addition, AND, OR
 or XOR, the counted plan can offer an adjacent loop. It first checks that
