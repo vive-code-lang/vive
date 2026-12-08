@@ -33,55 +33,62 @@ private theorem mapped {e : Except String α} (h : e.mapError f = .ok x) : e = .
   cases e <;> simp [Except.mapError] at h ⊢
   exact h
 
-theorem piece (h : contribution grouped path fs codes parent = .ok rs) (mem : r ∈ rs.toList) :
+theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem : r ∈ rs.toList) :
     Piece grouped path codes parent r := by
   unfold contribution at h
-  split at h
-  · simp only [pure_bind] at h
-    obtain ⟨read,_,h⟩ := bind_ok h
-    cases read with
-    | none => cases h; exact .inl (by simpa using mem)
-    | some src =>
-      obtain ⟨raw,done,h⟩ := bind_ok h
-      cases h
-      obtain ⟨ys,rows,eq⟩ := emitted (mapped done) (by
-        intro r hit
-        obtain ⟨i,hi,rfl⟩ := physical_member hit
-        simpa using hi)
-      have eq' : raw.toList = ys := eq
-      rw [Array.toList_map,eq'] at mem
-      obtain ⟨y,hit,rfl⟩ := List.mem_map.mp mem
-      exact .inr ⟨src.source,ys,rows,y,hit,rfl⟩
-  · cases h
-    exact .inl (by simpa using mem)
+  obtain ⟨read,_,h⟩ := bind_ok h
+  cases read with
+  | none => cases h; exact .inl (by simpa using mem)
+  | some src =>
+    obtain ⟨raw,done,h⟩ := bind_ok h
+    cases h
+    obtain ⟨ys,rows,eq⟩ := emitted (mapped done) (by
+      intro r hit
+      obtain ⟨i,hi,rfl⟩ := physical_member hit
+      simpa using hi)
+    have eq' : raw.toList = ys := eq
+    rw [Array.toList_map,eq'] at mem
+    obtain ⟨y,hit,rfl⟩ := List.mem_map.mp mem
+    exact .inr ⟨src.source,ys,rows,y,hit,rfl⟩
 
-private def append (grouped : Bool) (path : String) (fs : TemplateScope) (codes : Codes)
-    (acc : Array ExpandedRow) (r : ExpandedRow) : Except String (Array ExpandedRow) := do
-  return acc ++ (← contribution grouped path fs codes r)
-
-private theorem places {rs : List ExpandedRow} (h : rs.foldlM (append grouped path fs codes) acc = .ok out)
+private theorem places {rs : List ExpandedRow} (h : contribute grouped path fs codes rs acc = .ok out)
     (mem : r ∈ out.toList) : r ∈ acc.toList ∨ ∃ item ∈ rs, Piece grouped path codes item r := by
-  induction rs generalizing acc with
-  | nil => cases h; exact .inl mem
-  | cons x tail ih =>
-    rw [List.foldlM_cons] at h
-    obtain ⟨next,add,rest⟩ := bind_ok h
-    obtain ⟨inserted,ok,hadd⟩ := bind_ok add
-    cases hadd
-    rcases ih rest with first|⟨y,hm,linked⟩
-    · rw [Array.toList_append] at first
-      rcases List.mem_append.mp first with old|new
-      · exact .inl old
-      · exact .inr ⟨x,.head _,piece ok new⟩
-    · exact .inr ⟨y,.tail _ hm,linked⟩
+  cases rs with
+  | nil =>
+    rw [contribute] at h
+    · cases h; exact .inl mem
+    · simp
+  | cons x tail =>
+    rw [contribute] at h
+    dsimp only at h
+    split at h
+    · generalize eq : tail.span (fun r => indent x < indent r) = pair at h
+      obtain ⟨body,next⟩ := pair
+      have cut := CoreSyntax.cut_iff.mp eq
+      obtain ⟨fresh,ok,more⟩ := bind_ok h
+      rcases places more mem with first|⟨y,hm,linked⟩
+      · rw [Array.toList_append] at first
+        rcases List.mem_append.mp first with old|new
+        · exact .inl old
+        · exact .inr ⟨x,.head _,piece ok new⟩
+      · exact .inr ⟨y,.tail _ (cut.source.symm ▸ List.mem_append_right _ hm),linked⟩
+    · rcases places h mem with first | ⟨y,hm,linked⟩
+      · rw [Array.push_toList] at first
+        rcases List.mem_append.mp first with old|new
+        · exact .inl old
+        · exact .inr ⟨x,.head _,Or.inl (List.mem_singleton.mp new)⟩
+      · exact .inr ⟨y,.tail _ hm,linked⟩
+termination_by rs.length
+decreasing_by
+  all_goals subst_vars
+  · simp
+  · rw [cut.source,List.length_cons,List.length_append]; omega
 
 theorem materialized (h : materialize grouped path fs codes rs = .ok out) (mem : r ∈ out.toList) :
     ∃ item ∈ rs.toList, Piece grouped path codes item r := by
   unfold materialize at h
   split at h
   · simp only [pure_bind] at h
-    change rs.foldlM (append grouped path fs codes) #[] = .ok out at h
-    rw [←Array.foldlM_toList] at h
     exact (places h mem).resolve_left (by simp)
   · cases h
     exact ⟨r,mem,Or.inl rfl⟩

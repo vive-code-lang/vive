@@ -21,8 +21,14 @@ def Preserves (P : Env → Prop) (env : Env) : Vive.Surface.Frame.FamilyAssembly
 def Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) :=
   ∀ lines r env prev stop d, P env → Choice codes path lines r env prev (some (stop,d)) → Preserves P env d
 
+/-- The caller's margin is also removed from its indented body. Only
+    ordinary members at the margin may split into grouped entries. -/
+def emittedRows (grouped : Bool) (row : ExpandedRow) (margin : Nat) (env : Env) :=
+  let bound := boundRow margin env row
+  members (grouped && indent row == margin && !Vive.Surface.Frame.FamilyFragment.invokes bound) bound
+
 def Captured (grouped : Bool) (before : List ExpandedRow) (P : Env → Prop) (x : ExpandedRow) :=
-  ∃ row ∈ before, ∃ env, P env ∧ x ∈ (members grouped (instantiate row.origin row.text (indent row) env "  ")).toList
+  ∃ row ∈ before, ∃ env margin, P env ∧ margin ≤ indent row ∧ x ∈ (emittedRows grouped row margin env).toList
 
 theorem Captured.include_ (h : Captured grouped xs P r) (all_ : ∀ x ∈ xs, x ∈ ys) : Captured grouped ys P r := by
   obtain ⟨x,mem,proof⟩ := h; exact ⟨x,all_ _ mem,proof⟩
@@ -32,12 +38,21 @@ theorem origin (plan : Rows grouped codes path lines env prev margin xs ys) (ok 
   let one := fun env prev m xs ys (_ : Rows grouped codes path lines env prev m xs ys) => P env → x ∈ ys → Captured grouped xs P x
   let many := fun env names m xs vs ys (_ : Copies grouped codes path lines env names m xs vs ys) =>
     (∀ v ∈ vs, P (env.insertMany (Vive.Surface.Frame.Substitution.columns names v))) → x ∈ ys → Captured grouped xs P x
-  refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ ?_ plan valid hit
+  refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ ?_ ?_ plan valid hit
   · intros; simp [one]
-  · intro r m env prev tail out aligned _ _ ih valid hit
+  · intro r m env prev tail out aligned _ single _ ih valid hit
     rcases List.mem_append.mp hit with h|h
-    · exact ⟨_,.head _,_,valid,by simpa only [aligned] using h⟩
+    · exact ⟨r,.head _,env,m,valid,by omega,by simpa [emittedRows,aligned,single] using h⟩
     · exact (ih valid h).include_ (fun _ m => .tail _ m)
+  · intro r m env prev tail body next out aligned _ call cut _ ih valid hit
+    rcases List.mem_append.mp hit with h|h
+    · obtain ⟨line,part,rfl⟩ := List.mem_map.mp h
+      rcases List.mem_cons.mp part with rfl|inside
+      · exact ⟨_,.head _,env,m,valid,by omega,by simp [emittedRows,call,members]⟩
+      · have deeper := of_decide_eq_true (cut.items _ inside)
+        exact ⟨line,.tail _ (cut.source.symm ▸ List.mem_append_left _ inside),env,m,valid,Nat.le_of_lt deeper,
+          by simp [emittedRows,Ne.symm (Nat.ne_of_lt deeper),members]⟩
+    · exact (ih valid h).include_ (fun _ v => .tail _ (cut.source.symm ▸ List.mem_append_right _ v))
   · intro r m env prev stop key value tail out _ sel _ rest valid hit
     exact (rest (ok _ _ _ _ _ _ valid sel) hit).include_ (fun _ m => .tail _ m)
   · intro r m env prev stop f test tail first body next expanded out _ sel cut _ _ inner rest valid hit
@@ -70,7 +85,7 @@ theorem row_origin (plan : Expansion path lines pos previous fs books index stop
     intro path lines pos x ∨ (∃ n, n < lines.size ∧ x = endRow n) ∨
       (∃ n rest, Schema (content lines pos n) x rest) ∨
       (∃ j, ∃ hj : j < lines.size, ∃ env margin, P env ∧
-        ∃ original ∈ (members ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") (instantiate {number:=j+1} lines[j] margin env "  ")).toList, Piece ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path index.codes original x) := by
+        ∃ original ∈ (emittedRows ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") {text:=lines[j],origin:={number:=j+1}} margin env).toList, Piece ((Vive.Surface.Frame.CodeProjection.rawHeader lines pos).head? != some "table") path index.codes original x) := by
   obtain ⟨n,schema,rest,expanded,entries,head,_,live,_,slice,_,_,_,rows,order,title,rfl⟩ := plan
   rw [List.mem_append] at m
   rcases m with pre|data
@@ -98,7 +113,7 @@ theorem row_origin (plan : Expansion path lines pos previous fs books index stop
       · rwa [order] at entry
     obtain ⟨raw,prepared,rows,spliced,rfl⟩ := rows
     obtain ⟨old,before,derived⟩ := materialized spliced here
-    obtain ⟨r,found,env,scope,eq⟩ := origin rows ok valid before
+    obtain ⟨r,found,env,margin,scope,_,eq⟩ := origin rows ok valid before
     obtain ⟨i,hi,rfl⟩ := member (slice.candidate found)
     exact .inr (.inr (.inr ⟨i,hi,env,_,scope,old,eq,derived⟩))
   · exact .inr (.inl ⟨n,bound,end_⟩)

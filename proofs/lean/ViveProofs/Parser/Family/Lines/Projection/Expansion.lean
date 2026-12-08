@@ -95,7 +95,7 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs 
   · exact schema rows s
   · rcases piece with rfl | ⟨src,ys,plan,y,hit,rfl⟩
     · exact leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
-    · obtain ⟨r,mem,env,env_,entry⟩ := Parser.Family.Projection.origin plan (binds scope) (by intro k v eq; simp at eq) hit
+    · obtain ⟨r,mem,env,_,env_,_,entry⟩ := Parser.Family.Projection.origin plan (binds scope) (by intro k v eq; simp at eq) hit
       obtain ⟨i,live,rfl⟩ := Parser.Family.Projection.physical_member mem
       have text : Written (Parser.Family.Projection.physical src).toList := by
         simpa [Parser.Family.Projection.physical,Written,Single] using ((Text.splitOn_iff src '\n').mp rfl).clean

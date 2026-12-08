@@ -847,12 +847,13 @@ catalog substitutes the enclosing loop's names in the block before
 splicing it into the fragment. For example, `TextRows` in
 `std/catalog_rows` accepts a list of names and byte strings.
 
-```text
+```vive
+import std/catalog_rows.vive
+
 static codes Problem columns message:bytes
   expand TextRows "Could not allocate " " object!"
     array "array",
     stream "stream"
-end
 ```
 
 The value of `Problem::array.message` is `"Could not allocate array object!"`.

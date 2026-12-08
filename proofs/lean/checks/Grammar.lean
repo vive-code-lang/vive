@@ -165,6 +165,20 @@ fn score a b:word -> total:word
   discard <| IO.ofExcept (Vive.Source.parse measures)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "shared literal rows" measures .logical)
 
+  let supplied := "fragment Items
+  ..body
+static table Labels =
+  expand Items
+    left 3
+    right 5
+static codes Item =
+  static for stem _ in Labels
+    expand Items
+      {stem}_small
+fn last() -> result:word = Item::right_small"
+  discard <| IO.ofExcept (Vive.Source.parse supplied)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "supplied catalog rows" supplied .logical)
+
   let factors := "static table Factors =
   static for key coefficient in [left 3, right 5]
     (key, coefficient)"

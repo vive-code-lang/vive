@@ -28,11 +28,11 @@ theorem projected (plan : Projection.Expansion path lines pos prev fs books inde
   · rcases derived.symm with ⟨_,_,_,_,_,rfl⟩ | rfl
     · apply synthetic hi
       rcases Projection.spelling entry with rfl | ⟨_,_,rfl⟩ <;>
-        simp only [(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]
+        simp only [Projection.boundRow,(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]
     rcases (Projection.spelling entry).symm with ⟨cells,_,row⟩ | rfl
     · apply synthetic hi
       rw [row]
-      simp only [(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]
+      simp only [Projection.boundRow,(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]
     let site : RowOrigin := {number:=i+1}
     let segs := Diagnostics.Substitution.plan lines[i] k env "  "
     let out := instantiate site lines[i] k env "  "

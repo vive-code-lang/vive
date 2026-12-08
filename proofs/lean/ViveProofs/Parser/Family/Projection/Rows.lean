@@ -88,15 +88,27 @@ theorem choice_iff (live : row.origin.number-1 < lines.size) :
     simp only [action,FamilyDirective.staged,if_neg outside,if_pos key,Staged.read_iff.mpr use_,
       bind,Except.bind,pure,Except.pure]
 
+attribute [local irreducible] Substitution.instantiate
+
+def boundRow (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
+  Substitution.instantiate r.origin r.text margin env "  "
+
 mutual
   /-- Nesting extends the bindings only within the indented body. -/
   inductive Rows (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) :
       Substitution.Bindings → Option Bool → Nat → List ExpandedRow → List ExpandedRow → Prop where
     | nil : Rows grouped codes path lines env prev margin [] []
     | row (align : indent r = margin) (plain : Choice codes path lines r env prev none)
+        (single : ¬FamilyFragment.invokes (boundRow margin env r))
         (rest : Rows grouped codes path lines env none margin tail out) :
         Rows grouped codes path lines env prev margin (r::tail)
-          ((members grouped (Substitution.instantiate r.origin r.text margin env "  ")).toList ++ out)
+          ((members grouped (boundRow margin env r)).toList ++ out)
+    | supplied (align : indent r = margin) (plain : Choice codes path lines r env prev none)
+        (call : FamilyFragment.invokes (boundRow margin env r) = true)
+        (cut : CoreSyntax.Cut (fun r => margin < indent r) tail body next_)
+        (rest : Rows grouped codes path lines env none margin next_ out) :
+        Rows grouped codes path lines env prev margin (r::tail)
+          ((r::body).map (boundRow margin env) ++ out)
     | binding (align : indent r = margin) (read : Choice codes path lines r env prev (some (stop, .binding key_ value_)))
         (rest : Rows grouped codes path lines (env.insert key_ value_) none margin tail out) :
         Rows grouped codes path lines env prev margin (r::tail) out
@@ -149,8 +161,17 @@ theorem emitted (h : emit grouped codes path lines env m rows acc prev = .ok out
       have tail_ : ∀ y ∈ tail, y.origin.number-1 < lines.size := fun y mem => live y (.tail r mem)
       cases d with
       | none =>
-        obtain ⟨ys,rest,b⟩ := emitted h tail_
-        exact ⟨_,.row (beq_iff_eq.mp aligned) step rest,by simpa [List.append_assoc] using b⟩
+        dsimp only at h
+        split at h
+        next call =>
+          generalize eq : tail.span (fun r => m < indent r) = pair at h
+          obtain ⟨body,next⟩ := pair
+          have cut := CoreSyntax.cut_iff.mp eq
+          obtain ⟨ys,rest,b⟩ := emitted h (fun y mem => tail_ y (cut.source.symm ▸ List.mem_append_right _ mem))
+          exact ⟨_,.supplied (beq_iff_eq.mp aligned) step call cut rest,by simpa [List.append_assoc,boundRow] using b⟩
+        next single =>
+          obtain ⟨ys,rest,b⟩ := emitted h tail_
+          exact ⟨_,.row (beq_iff_eq.mp aligned) step single rest,by simpa [List.append_assoc,boundRow] using b⟩
       | some pair =>
         obtain ⟨stop,op⟩ := pair
         cases op with
@@ -180,6 +201,7 @@ termination_by rows.length
 decreasing_by
   all_goals
     subst_vars
+    try have split_ := congrArg List.length cut.source; simp only [List.length_append] at split_
     try
       have shorter := (List.dropWhile_sublist (l:=tail) (fun r => r.origin.number ≤ stop)).length_le
       rw [cut.source, List.length_append, List.length_cons] at shorter
