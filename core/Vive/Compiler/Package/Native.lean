@@ -148,9 +148,10 @@ structure RenderPolicy where
   inlineWorkers : Std.HashMap String (Std.HashSet String) := {}
   frames : Native.BoundWorker.Frames := {}
   rows : RowOwners := {}
+  sourceMembers : Std.HashSet String := {}
 
 def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
-    (inlineWorkers : Std.HashSet String := {}) (owners : RowOwners := {}) : Result (Option InlineHost) := do
+    (inlineWorkers : Std.HashSet String := {}) (owners : RowOwners := {}) (sourceMembers : Std.HashSet String := {}) : Result (Option InlineHost) := do
   if recipe.inlineBodies.isEmpty then return none
   let root := recipe.root
   let symbol := recipe.symbol
@@ -175,6 +176,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
     pure {Native.Layout.fromTypes graph types false with
                        namePrefix := l.layout.namePrefix, separate := true,
                        imports? := some ⟨"vv_link_" ++ symbol, stores, workers⟩}
+  let layout ← layout.withMembers graph sourceMembers
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
@@ -272,7 +274,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       Native.HostABI.companion form l.toModule q symbol concurrent invalid reborrow recipe.sharedFrame declared
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
-    let embedded ← recipe.inlineHost? headers inlineWorkers options.rows
+    let embedded ← recipe.inlineHost? headers inlineWorkers options.rows options.sourceMembers
     pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
     let workers ← workerExports recipe l
@@ -322,6 +324,8 @@ def Recipe.prepareUnit (recipe : Recipe) (owners : RowOwners := {}) : Result (Ch
 
 def render (recipe : Recipe) (headers : ProviderHeaders := {}) (options : RenderPolicy := {}) : Result NativeProduct := do
   let (graph, l) ← recipe.prepareUnit options.rows
+  let layout ← l.layout.withMembers graph options.sourceMembers
+  let l := {l with layout}
   let types ← l.layout.emit l.graph (providerIncludes := includes headers l.layout recipe.bodies)
   renderUnit recipe graph l types headers options
 
@@ -337,6 +341,7 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options :
     for r in entry.records do records := records.insert r.name r
   let graph : Checked := {records := records.toList.map Prod.snd, procs := []}
   let layout ← Native.Layout.make graph types
+  let layout ← layout.withMembers graph options.sourceMembers
   let layout := {layout with separate := true}
   let decls ← layout.emit graph (providerIncludes := includes headers layout (entries.flatMap (·.bodies)))
   -- Release each decoded entry once its declaration scope and product are known.

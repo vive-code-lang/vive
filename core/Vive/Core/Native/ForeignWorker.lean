@@ -80,8 +80,8 @@ def Emitter.regionBody (e : Emitter) (prototype address extent : String) : Resul
     | _ => ("uint8_t *", "!vv_byte_range_valid(base, size)")
   let data := if view.isTypedView then "(uint8_t *)base" else "base"
   return C.function prototype [
-    .text s!"  {pointer}base = ({pointer})(uintptr_t){owner}f{base};",
-    .text s!"  size_t size = {owner}f{size};",
+    .text s!"  {pointer}base = ({pointer})(uintptr_t){owner}{(e.labels 0).field base};",
+    .text s!"  size_t size = {owner}{(e.labels 0).field size};",
     .text s!"  if ({invalid}) return false;",
     .text s!"  {e.place 1}.data = {data}; {e.place 1}.len = size; return true;"]
 
@@ -279,7 +279,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
         else if owned.contains t then out i ++ ".value" else out i
       [s!"  *{arg i} = {address};"]
     | .recordOut fields => fields.zipIdx.map fun (name,n) =>
-      s!"  {arg i}->f{n} = {out i}.{foreignField name n};"
+      s!"  {arg i}->{e.layout.field s.ty n} = {out i}.{foreignField name n};"
     | _ => ["  *" ++ arg i ++ " = " ++ out i ++ ";"]
   let success := admit ++ results ++ copies true
   let refusal := discardOwners ++ (copies false).map ("  " ++ ·)

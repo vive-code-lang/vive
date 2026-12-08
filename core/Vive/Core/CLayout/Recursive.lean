@@ -53,11 +53,11 @@ private partial def parts (p : Checked) (l : Layout) (stores : Ty → Option Nat
     if let some r := structuralRecord p name then
       if !r.cases.isEmpty then
         let arms ← r.cases.zipIdx.mapM fun (_,tag) => do
-          let actions ← (r.caseFields args tag).reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [s!"f{i}"])
+          let actions ← (r.caseFields args tag).reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [l.field t i])
           return if actions.isEmpty then [] else [.arm t path tag] ++ actions ++ [.endArm]
         return arms.flatten
       let fields := (r.fieldsAt args).zipIdx.reverse
-      return (← fields.mapM fun (f,i) => parts p l stores f.ty (path ++ [s!"f{i}"])).flatten
+      return (← fields.mapM fun (f,i) => parts p l stores f.ty (path ++ [l.field t i])).flatten
   return if (l.drop t "value").isEmpty then [] else [.ordinary t path]
 
 structure Plan where

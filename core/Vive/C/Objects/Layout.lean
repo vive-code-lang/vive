@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Syntax
 import Vive.C.Objects.Actions
+import Vive.C.Objects.Labels
 
 namespace Vive.C.Objects
 open Scalar (Place Expr)
@@ -13,6 +14,7 @@ structure Layout where
   size : Nat
   alignment : Nat
   body : Body
+  labels : Labels
 
 abbrev Scope := List (String × Nat)
 
@@ -38,23 +40,24 @@ def ordinal (name : String) : Option Nat := do
 structure Member where
   position : Position
   body : Body
+  labels : Labels
 
 /-- Resolve C lvalues by their field names or the ordinal of a live
     induction variable. A subscript stays within its wrapper's array
     throughout the loop. -/
-def resolve (root : Path) (shape : Body) (scope : Scope) (p : Path) : Option Member := do
-  if p == root then return ⟨.root,shape⟩
+def resolve (root : Path) (shape : Body) (labels : Labels) (scope : Scope) (p : Path) : Option Member := do
+  if p == root then return ⟨.root,shape,labels⟩
   match p with
   | .member b name =>
-    let ⟨where_,.fields xs⟩ ← resolve root shape scope b | none
-    let i ← ordinal name
+    let ⟨where_,.fields xs,member⟩ ← resolve root shape labels scope b | none
+    let i ← if member.names.isEmpty then ordinal name else member.names.findIdx? (·.val == name)
     let (part,off) ← xs[i]?
-    return ⟨.member where_ off,part⟩
+    return ⟨.member where_ off,part,member.child i⟩
   | .index b id =>
-    let ⟨where_,.loop n stride child⟩ ← resolve root shape scope b | none
+    let ⟨where_,.loop n stride child,member⟩ ← resolve root shape labels scope b | none
     let (level,bound) ← scope.find id
     guard (bound ≤ n)
-    return ⟨.item where_ level stride,child⟩
+    return ⟨.item where_ level stride,child,member.element⟩
   | _ => none
 
 def Layout.width (l : Layout) (member : Member) : Option Nat := do
@@ -97,13 +100,13 @@ def value : Path := .variable "value"
 def Move.compile (l : Layout) (load : Bool) (unit : String) (g : Guard) (root : Path)
     (scope : Scope) (m : Move) : Option Copies := do
   guard (m.load == load && m.sizeOf_ == m.member)
-  let field ← resolve root l.body scope m.member
+  let field ← resolve root l.body l.labels scope m.member
   let address ← m.location.relative g unit scope
   guard (address == field.position)
   return .step address (← l.width field) .done
 
 def Predicate.compile (l : Layout) (scope : Scope) (p : Predicate) : Option Checks := do
-  let ⟨pos,.scalar a⟩ ← resolve value l.body scope p.path | none
+  let ⟨pos,.scalar a,_⟩ ← resolve value l.body l.labels scope p.path | none
   let storage ← Storage.ofAtom a
   guard (a.width == storage.width)
   return .step pos (← storage.test p.comparison) .done

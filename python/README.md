@@ -271,6 +271,23 @@ once before the first use. A declaration inside a conditional only
 applies within that condition. Split inline headers can each be included
 on their own.
 
+Set `members = "source"` under `[native]` to use a single C member
+with the source spelling for each field of this package's `repr C`
+products. Its workers, importing packages and packed archives share
+that spelling. For example, a field named `width` is accessible as
+`item.width` in C and C++. The default `"qualified"` spelling exposes
+the indexed worker name and the `field_width` alias.
+
+C and C++ keywords, all-capital names such as `UINT64_MAX`, names ending
+in `_t`, numbered names such as `f0` and the prefixes `field_`, `vv_`,
+`VV_` and `VIVE_` keep the `field_` prefix. A product containing `signed` and `field_signed`
+therefore has distinct members `field_signed` and `field_field_signed`.
+Punctuation uses the existing C component escape. If the qualified name
+contains a double underscore reserved by C++, the spelling is `field_0`
+followed by each character's hexadecimal code point prefixed with `x`.
+Source members occupy the ordinary host identifier namespace, where
+object-like macros also expand inside member accesses.
+
 For a package with inline exports, set `split_headers = true` under
 `[native]` in `vive.toml` to get one inline header per declaring source file. This
 applies to `vive.export_package`, `vive.stage` and `vive_generate`.

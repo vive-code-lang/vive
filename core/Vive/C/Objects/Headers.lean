@@ -80,7 +80,7 @@ def read (g : Group) : Option Declaration := do
   let tokens ← Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef)
   let (f,name) ← Parser.form tokens
   guard (f.key name == g.key)
-  return ⟨name,f,← Parser.geometry name g.checks⟩
+  return ⟨name,f,← Parser.geometry f name g.checks⟩
 
 def level (line : String) (depth : Nat) :=
   let s := line.trim
@@ -138,7 +138,7 @@ theorem written (got : lookup (registry headers) name = some d) : Nonempty (Writ
 
 private theorem definition {g : Group} (p : read g = some d) :
     (∃ ts, Scalar.Lexer.tokenize (String.intercalate "\n" g.typedef) = some ts ∧ Parser.form ts = some (d.form,d.name)) ∧
-    g.key = d.form.key d.name ∧ Parser.geometry d.name g.checks = some d.geometry := by
+    g.key = d.form.key d.name ∧ Parser.geometry d.form d.name g.checks = some d.geometry := by
   unfold read at p
   obtain ⟨ts,lexed,p⟩ := Option.bind_eq_some.mp p
   obtain ⟨⟨f,name⟩,decl,p⟩ := Option.bind_eq_some.mp p
@@ -161,11 +161,11 @@ theorem Written.key (g : Written headers d) : g.body.key = d.form.key d.name :=
   (definition g.parsed).2.1
 
 theorem Written.assertions (g : Written headers d) :
-    Parser.geometry d.name g.body.checks = some d.geometry :=
+    Parser.geometry d.form d.name g.body.checks = some d.geometry :=
   (definition g.parsed).2.2
 
 theorem Written.tests (g : Written headers d) :
-    g.body.checks.mapM (Parser.assertion d.name) = some (Parser.metrics d.geometry) :=
+    g.body.checks.mapM (Parser.assertion d.name) = some (Parser.metrics d.form d.geometry) :=
   Parser.geometry_spec g.assertions
 
 end Declarations

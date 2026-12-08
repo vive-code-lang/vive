@@ -15,7 +15,7 @@ structure Definition where
 
 private def member (reg : Registry) (ty name : String) : Option String := do
   let .record _ fields := (← Declarations.lookup reg ty).form | none
-  let (f,_) ← fields.zipIdx.find? fun (f,k) => name == "f" ++ toString k || name == f.alias
+  let (f,_) ← fields.zipIdx.find? fun (f,k) => f.hasName k name
   return f.type_
 
 def typeAt (reg : Registry) (vs : Vars) : Place → Option String

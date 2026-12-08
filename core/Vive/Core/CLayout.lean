@@ -6,9 +6,44 @@ import Vive.Core.Native.CSignatures
 
 namespace Vive.Core.Native
 
-/-- Share exact declarations between the translation unit and its C header.
-    Field indices are the native worker's names. C clients also get stable
-    source member names under the field_ prefix. -/
+/-- Keep source names disjoint from the object's qualified and generated
+    names. The existing C component escape handles punctuation. A numeric
+    prefix also escapes double underscores reserved by C++. -/
+def memberLabel (s : String) : String :=
+  let qualified := "field_" ++ Naming.exposed s
+  let numbered := s.startsWith "f" && s != "f" && (s.toSubstring.drop 1).all Char.isDigit
+  if (qualified.splitOn "__").length > 1 then
+    "field_0" ++ String.join (s.toList.map fun c => "x" ++ String.mk (Nat.toDigits 16 c.toNat))
+  else if cppMember s && C.Scalar.Lexer.identifier s && s.any Char.isLower && !s.startsWith "field_" &&
+      !s.startsWith "vv_" && !s.startsWith "VV_" && !s.startsWith "VIVE_" && !s.endsWith "_t" &&
+      !numbered && !["typeof", "typeof_unqual", "linux", "unix", "errno", "stdin", "stdout", "stderr"].contains s then s
+  else qualified
+
+/-- The declaring package owns its product names through source imports
+    and archives. Build a path only for a product with a named member or
+    for an enclosing inline aggregate. Layout types are in dependency order. -/
+def Layout.withMembers (l : Layout) (p : Checked) (sources : Std.HashSet String) : Result Layout := do
+  if sources.isEmpty then return l
+  let records := Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let mut productLabels : Std.HashMap Ty C.Objects.Labels := {}
+  for t in l.types do
+    match t with
+    | .array _ elem =>
+      if let some item := productLabels[elem]? then
+        productLabels := productLabels.insert t (.array item)
+    | .named n args =>
+      let some r := records[n]? | continue
+      let fields := (r.fieldsAt args).toArray
+      let names ← if r.reprC && sources.contains r.origin then fields.mapM fun f => do
+          let some label := C.Objects.Label.read? (memberLabel f.name) | throw s!"invalid C member for {f.name}"
+          return label
+        else pure #[]
+      let labels := C.Objects.Labels.aggregate names (fields.map fun f => productLabels.getD f.ty .indexed)
+      if !labels.isIndexed then productLabels := productLabels.insert t labels
+    | _ => pure ()
+  return {l with productLabels}
+
+/-- Share exact declarations between the translation unit and its C header. -/
 def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Result String := do
   let name := l.ctype t
   let public_ := l.isPublicObject t
@@ -18,8 +53,10 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
     | .named n args => do
       let some r := p.records.find? (·.name == n) | throw s!"unknown product {n}"
       if !r.vtable.isEmpty then return interfaceDeclaration p.records l name r.vtable header
-      let fields : List C.Objects.Declarations.Field := (r.fieldsAt args).map fun f =>
-        ⟨l.ctype f.ty, "field_" ++ Naming.exposed f.name⟩
+      let names := (l.labels t).names
+      let fields : List C.Objects.Declarations.Field := (r.fieldsAt args).zipIdx.map fun (f,i) =>
+        let spelling := if let some s := names[i]? then .named s.val else .indexed (Naming.exposed f.name)
+        ⟨l.ctype f.ty, spelling⟩
       pure (render (.record (r.alignment.getD 1) fields))
     | _ => throw "expected a C product or array"
   unless public_ do return decl
@@ -27,7 +64,7 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
   let size := shape.layout
   let checks :=
     ([s!"sizeof({name}) == {size.size}", s!"alignof({name}) == {size.alignment}"] ++
-      (size.offsets.zipIdx.map fun ((offset,i) : Nat × Nat) => s!"offsetof({name}, f{i}) == {offset}")).map
+      (size.offsets.zipIdx.map fun ((offset,i) : Nat × Nat) => s!"offsetof({name}, {l.field t i}) == {offset}")).map
       fun test => s!"static_assert({test}, \"Vive C object layout\");"
   return String.intercalate "\n" (decl :: checks)
 
@@ -65,17 +102,17 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
     | .named n args => do
       let some r := record? | throw s!"unknown type '{n}'"
       if let some symbol := r.disposer then
-        let args := (List.range r.fields.length).map fun i => param ++ "->f" ++ toString i
+        let args := (List.range r.fields.length).map fun i => param ++ "->" ++ l.field t i
         pure [symbol ++ "(" ++ String.intercalate ", " args ++ ");"]
       else if !r.cases.isEmpty then
         let arms := r.cases.zipIdx.filterMap fun (_,tag) =>
-          let ds := (r.caseFields args tag).reverse.map fun (f,i) => l.drop f.ty ("p->f" ++ toString i)
+          let ds := (r.caseFields args tag).reverse.map fun (f,i) => l.drop f.ty ("p->" ++ l.field t i)
           let body := String.intercalate " " (ds.filter (!·.isEmpty))
           if body.isEmpty then none else some (s!"case {tag}: {body} break;")
         pure (if arms.isEmpty then [] else ["switch (" ++ l.tag t "(*p)" ++ ") { " ++ String.intercalate " " arms ++ " }"])
       else
         pure <| (r.fieldsAt args).zipIdx.reverse.filterMap fun (f,i) =>
-          let d := l.drop f.ty ("p->f" ++ toString i)
+          let d := l.drop f.ty ("p->" ++ l.field t i)
           if d.isEmpty then none else some d
     | .array n e =>
       let d := l.drop e "p->data[i]"

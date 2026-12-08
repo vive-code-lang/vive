@@ -62,7 +62,7 @@ private def entries (c : Code) (dst : Nat) (p : Scalar.Place) (i : Nat) :
   | [],ts => some ([],ts)
   | (f,off)::fs,ts => do
     let (.field parent name,.symbol "=" :: ts) ← exterior ts | none
-    guard (decide (parent = p) && (name == "f" ++ toString i || name == f.alias))
+    guard (decide (parent = p) && f.hasName i name)
     let (src,.symbol ";" :: ts) ← exterior ts | none
     let piece ← contributor c dst src f.type_ off
     let (more,ts) ← entries c dst p (i+1) fs ts

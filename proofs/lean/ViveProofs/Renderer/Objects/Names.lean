@@ -176,8 +176,16 @@ theorem across {l u : Layout} (lhs : l.namePrefix = scope a) (rhs : u.namePrefix
   · exact iff_of_false (Ne.symm (apart (namespace_ok _) _ _ _)) (fun h => by cases h.1)
   · exact iff_of_false (fun h => diff (private_scope h)) (fun h => by cases h.1)
 
+private theorem spelling_inj {a b : Vive.C.Objects.Declarations.Spelling}
+    (eq : a.key = b.key) : a = b := by
+  cases a <;> cases b
+  · exact congrArg _ (cancel eq)
+  · cases congrArg String.toList eq
+  · cases congrArg String.toList eq
+  · exact congrArg _ (cancel eq)
+
 private theorem members {xs ys : List Vive.C.Objects.Declarations.Field}
-    (eq : xs.flatMap (fun f => [f.type_,f.alias]) = ys.flatMap (fun f => [f.type_,f.alias])) : xs = ys := by
+    (eq : xs.flatMap (fun f => [f.type_,f.spelling.key]) = ys.flatMap (fun f => [f.type_,f.spelling.key])) : xs = ys := by
   induction xs generalizing ys with
   | nil => cases ys <;> simp_all
   | cons x xs ih =>
@@ -186,7 +194,8 @@ private theorem members {xs ys : List Vive.C.Objects.Declarations.Field}
     | cons y ys =>
       obtain ⟨a,tail⟩ := List.cons.inj eq
       obtain ⟨b,tail⟩ := List.cons.inj tail
-      rw [show x = y by cases x; cases y; cases a; cases b; rfl,ih tail]
+      have same := spelling_inj b
+      rw [show x = y by cases x; cases y; cases a; cases same; rfl,ih tail]
 
 private theorem form_inj {x y : Form} (eq : x.words = y.words) : x = y := by
   cases x <;> cases y <;> simp [Form.words] at eq

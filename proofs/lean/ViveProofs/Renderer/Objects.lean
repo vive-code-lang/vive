@@ -52,7 +52,7 @@ theorem asserted {u : Vive.C.TranslationUnit} (p : ABI.Physical (Vive.C.Objects.
     ∃ d, ∃ g : Vive.C.Objects.Declarations.Written u.declarations d,
       Includes g.text u.render ∧ d.name = name ∧ d.geometry = shape.layout ∧
       g.body.checks.mapM (Vive.C.Objects.Declarations.Parser.assertion name) =
-        some (Vive.C.Objects.Declarations.Parser.metrics shape.layout) := by
+        some (Vive.C.Objects.Declarations.Parser.metrics d.form shape.layout) := by
   obtain ⟨d,hit,rfl,layout⟩ := p.header composite
   obtain ⟨g⟩ := Vive.C.Objects.Declarations.written hit
   exact ⟨d,g,(joined (List.mem_append_left _ g.source) _).after _,rfl,layout,by rw [←layout]; exact g.tests⟩

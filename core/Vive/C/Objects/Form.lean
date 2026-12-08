@@ -3,10 +3,35 @@ import Vive.Identifier
 
 namespace Vive.C.Objects.Declarations
 
+/-- Indexed fields retain their original qualified union alias. A named
+    field has exactly one storage member in C and C++. -/
+inductive Spelling where
+  | indexed (label : String)
+  | named (label : String)
+  deriving DecidableEq, Repr
+
+def Spelling.alias : Spelling → String
+  | .indexed label => "field_" ++ label
+  | .named label => label
+
+def Spelling.key : Spelling → String
+  | .indexed label => "field_" ++ label
+  | .named label => "n" ++ label
+
+def Spelling.field (s : Spelling) (i : Nat) :=
+  match s with
+  | .indexed _ => "f" ++ toString i
+  | .named name => name
+
 structure Field where
   type_ : String
-  alias : String
+  spelling : Spelling
   deriving DecidableEq, Repr
+
+abbrev Field.alias (f : Field) := f.spelling.alias
+
+def Field.hasName (f : Field) (i : Nat) (name : String) :=
+  f.spelling.field i == name || f.alias == name
 
 inductive Form where
   | array (element : String) (count : Nat)
@@ -15,7 +40,7 @@ inductive Form where
 
 def Form.words : Form → List String
   | .array e n => ["a",e,toString n]
-  | .record n fs => "r" :: toString n :: fs.flatMap fun f => [f.type_,f.alias]
+  | .record n fs => "r" :: toString n :: fs.flatMap fun f => [f.type_,f.spelling.key]
 
 /-- Header guards share a typedef only for identical C member types,
     aliases, alignment and array counts. -/
@@ -27,7 +52,9 @@ def Form.typedef (f : Form) (name : String) : String :=
   | .array e n => "typedef struct { " ++ e ++ s!" data[{n}]; " ++ "} " ++ name ++ ";"
   | .record n fs =>
     let fields := fs.zipIdx.map fun (f,i) =>
-      "  union { " ++ f.type_ ++ s!" f{i}; {f.type_} {f.alias}; " ++ "};"
+      match f.spelling with
+      | .indexed _ => "  union { " ++ f.type_ ++ s!" f{i}; {f.type_} {f.alias}; " ++ "};"
+      | .named label => s!"  {f.type_} {label};"
     let align := if n == 1 then "" else s!"__attribute__((aligned({n}))) "
     "typedef struct " ++ align ++ "{\n" ++ String.intercalate "\n"
       (if fields.isEmpty then ["  unsigned char unused;"] else fields) ++ "\n} " ++ name ++ ";"

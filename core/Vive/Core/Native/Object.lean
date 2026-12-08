@@ -66,15 +66,17 @@ private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
 
 /-- Host object pointers expose complete, suitably aligned native objects.
     Restricted integer values must be validated before checked code sees them. -/
-partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0) (raw := false) : List String :=
+partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0) (raw := false)
+    (labels : C.Objects.Labels := .indexed) : List String :=
   match shape with
   | .scalar (.integer d) => (Integer.invalid d x).map fun t => "if (" ++ t ++ ") " ++ failure
   | .scalar .boolean => if raw then [s!"if (*(const unsigned char *)&({x}) > 1) {failure}"] else []
   | .scalar _ => []
-  | .product _ fs => fs.zipIdx.flatMap fun (f,i) => checks f s!"{x}.f{i}" failure depth raw
+  | .product _ fs => fs.zipIdx.flatMap fun (f,i) =>
+    checks f s!"{x}.{labels.field i}" failure depth raw (labels.child i)
   | .array n elem =>
     let i := s!"index{depth}"
-    let body := checks elem s!"{x}.data[{i}]" failure (depth+1) raw
+    let body := checks elem s!"{x}.data[{i}]" failure (depth+1) raw labels.element
     if body.isEmpty then [] else
       [s!"for (size_t {i}=0; {i}<{n}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
 
@@ -89,12 +91,12 @@ def address? (s : Slot) : Option (Ty × Bool) :=
   | .ref elem => some (elem, false)
   | t => if edited s then some (t, true) else none
 
-def inputChecks (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (List String) := do
+def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (List String) := do
   unless s.live do return []
   if Foreign.sharedInterface p.records s.ty then return []
   let check := fun t x => do
     let shape ← ObjectShape.ofType p.records t
-    pure (checks shape x ("return " ++ failure ++ ";"))
+    pure (checks shape x ("return " ++ failure ++ ";") (labels := l.labels t))
   if let some (elem, _) := address? s then
     return ← check elem s!"(*x{i})"
   match s.ty with

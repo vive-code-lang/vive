@@ -435,8 +435,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         if Snapshot.reads owned s then
           return [s!"  if ({Snapshot.wrongDomain layout t s!"x{i}"}) return {failure};"]
         if owned.contains t then return [s!"  if (x{i}->drop != {layout.dropName t}) return {failure};"]
-        return Snapshot.inputChecks module.graph t i failure
-    let checks ← Object.inputChecks module.graph s i failure
+        return Snapshot.inputChecks layout module.graph t i failure
+    let checks ← Object.inputChecks layout module.graph s i failure
     if form.prepared && !checks.isEmpty && !loans.contains s!"x{i}" then
       if let .slice elem := s.ty then
         let ty := layout.ctype elem

@@ -30,13 +30,15 @@ def Emitter.formal (e : Emitter) (i : Nat) :=
   if e.bound.addresses.contains i then "(*" ++ e.frameName ++ ").f" ++ toString i
   else e.slotName "a" i
 
+def Emitter.labels (e : Emitter) (i : Nat) := e.layout.labels e.slots[i]!.ty
+
 def Emitter.place (e : Emitter) (i : Nat) : String :=
   let i := (e.sharedInput? i).getD i
   let physical := fun j => if e.staged.val.contains j then e.slotName "place" j
     else if e.supplied.val.contains j then e.slotName "a" j
     else if j < e.argumentCount then "(*" ++ e.formal j ++ ")" else e.slotName "s" j
   if let some (root,fields) := e.fieldHomes[i]? then
-    fields.foldr (fun f s => s ++ ".f" ++ toString f) (physical root)
+    (e.labels root).descend (physical root) fields
   else physical i
 
 def Emitter.bank (_ : Emitter) (i : Nat) : String := s!"banks[{i}]"

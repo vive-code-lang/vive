@@ -12,6 +12,71 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 
 
+def named_products(work):
+    """The declaring package owns each C spelling, including inside a positional product."""
+    provider, client = work/"planes", work/"shelf"
+    provider.mkdir()
+    client.mkdir()
+    manifest = '[package]\nname="planes"\nversion="1"\n[exports]\ndimensions="vive_dimensions"\n'
+    (provider/"lib.vive").write_text("""defaults word wrapping
+struct Plane width:u8 signed field_signed f0 UINT64_MAX
+struct Palette rows:Plane[2]
+fn dimensions seed -> :Palette
+  tabulate 16
+  plane := Plane(u8(seed), 7, 3, 11, 99)
+  let rows:Plane[2]
+  array.fill rows plane
+  return Palette(rows)
+""")
+    (client/"lib.vive").write_text("""defaults word wrapping
+struct Shelf palette:Palette
+fn shelf seed -> :Shelf
+  return Shelf(dimensions(seed)?)
+fn labels shelf:Shelf -> sum
+  plane := shelf.palette.rows[1]
+  return word(plane.width) + plane.signed + plane.field_signed + plane.f0
+fn install(edit data:mutbytes, seed)
+  let output:mutview<Palette>
+  view.open output data 0 1 ?
+  palette := dimensions(seed)?
+  view.write output 0 palette ?
+""")
+    config = '[package]\nname="shelf"\nversion="1"\n[exports]\nshelf="vive_shelf"\nlabels="vive_labels"\ninstall="vive_install"\n'
+    cache, lib = work/"shelf-cache", work/"shelf.a"
+    provider_args = ("--kind", "static", "--header", work/"plane.h", "-o", work/"plane.a")
+    (provider/"vive.toml").write_text(manifest)
+    invoke(provider, cache, "build", *provider_args)
+    (provider/"vive.toml").write_text(manifest+'[native]\nmembers="source"\n')
+    invoke(provider, cache, "build", *provider_args)
+    invoke(provider, cache, "pack", "-o", work/"planes.vpkg")
+    for dep in ('path="../planes"', 'artifact="../planes.vpkg"'):
+        (client/"vive.toml").write_text(config+'[dependencies]\nplanes={'+dep+'}\n')
+        invoke(client, cache, "build", "--kind", "static", "--header", work/"shelf.h", "-o", lib)
+        for cc, ext, standard, headers in (("cc","c","c11",("plane","shelf")), ("c++","cc","c++17",("shelf","plane"))):
+            src = work/f"read.{ext}"
+            src.write_text("".join(f'#include "{h}.h"\n' for h in headers) + """#include <string.h>
+int main(void) {
+  vv_obj_Shelf shelf;
+  if (!vive_shelf(13, &shelf)) return 1;
+  memset(&shelf.f0, 0xAB, sizeof(shelf.f0));
+  if (!vive_install((uint8_t *)&shelf.f0, sizeof(shelf.f0), 13)) return 2;
+  for (size_t i = 0; i < 2; ++i) {
+    vv_obj_Plane *item = &shelf.f0.rows.data[i];
+    for (size_t j = sizeof(item->width); j < offsetof(vv_obj_Plane, field_signed); ++j)
+      if (((unsigned char *)item)[j] != 0xAB) return 3;
+  }
+  vv_obj_Plane *p = &shelf.f0.rows.data[1];
+  if (p->width != 13 || p->field_signed != 7 || p->field_field_signed != 3 ||
+      p->field_f0 != 11 || p->field_UINT64_MAX != 99) return 4;
+  p->field_field_signed = 17;
+  uint64_t sum;
+  return !vive_labels(shelf, &sum) || sum != 48;
+}
+""")
+            subprocess.run([cc, "-std="+standard, src, lib, "-o", work/"read"], check=True)
+            subprocess.run([work/"read"], check=True)
+
+
 def worker_recovery(work):
     request = work / "wire.json"
     output = work / "wire.admitted"
@@ -2039,6 +2104,7 @@ if __name__ == "__main__":
         programs(Path(directory))
         platform_programs(Path(directory))
         codecs(Path(directory))
+        named_products(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
         static_bytes(Path(directory))

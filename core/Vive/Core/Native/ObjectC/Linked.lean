@@ -59,7 +59,7 @@ theorem Linked.exec (b : Linked e u sym pc op y n) (inputs : Operands (ScalarC.h
 
 theorem Linked.names (b : Linked e u sym pc (.project dst src idx pr) y n)
     (d : Reference.ObjectCodec.Declaration (types e) dst src pr) :
-    ABI.labels (registry u.declarations) (e.layout.ctype d.outer) (pr.path.map ABI.alias) = some d.route.fields :=
+    ABI.labels (registry u.declarations) (e.layout.ctype d.outer) pr.path = some d.route.fields :=
   b.physical.aliases.names d
 
 theorem Linked.projection (b : Linked e u sym pc (.project dst src idx pr) y n)
@@ -78,7 +78,7 @@ theorem Linked.projected (b : Linked e u sym pc (.project dst src idx pr) y n)
     ∃ (d : Reference.ObjectCodec.Declaration (types e) dst src pr), ∃ loc child,
       (ScalarC.homes e).place dst = some loc ∧ Lens d.resolution m v i root child ∧
       C.Objects.step u sym (C.label pc) env m.regions = some (C.Objects.assign m.regions (C.label y) loc (.descriptor child)) ∧
-      ABI.labels (registry u.declarations) (e.layout.ctype d.outer) (pr.path.map ABI.alias) = some d.route.fields ∧
+      ABI.labels (registry u.declarations) (e.layout.ctype d.outer) pr.path = some d.route.fields ∧
       ∀ j < pr.count, ∃ name, ABI.path (registry u.declarations) (e.layout.ctype d.outer) (d.route.indices j)
         = some (name,pr.offset+j*pr.layout.size) ∧ ABI.Physical (registry u.declarations) name d.element := by
   obtain ⟨d,loc,child,placed,lens,ran⟩ := (b.emitted.certificate.projected typed at_ region).mpr value
@@ -92,7 +92,7 @@ theorem Linked.projectedBytes (b : Linked e u sym pc (.project dst src idx pr) y
     ∃ (d : Reference.ObjectCodec.ByteDeclaration (types e) dst src pr), ∃ loc child name,
       (ScalarC.homes e).place dst = some loc ∧ logical child = Reference.ObjectCodec.projection pr (logical v) i.toNat ∧
       C.Objects.step u sym (C.label pc) env m.regions = some (C.Objects.assign m.regions (C.label y) loc (.descriptor child)) ∧
-      ABI.labels (registry u.declarations) (e.layout.ctype d.outer) (pr.path.map ABI.alias) = some d.fields ∧
+      ABI.labels (registry u.declarations) (e.layout.ctype d.outer) pr.path = some d.fields ∧
       ABI.path (registry u.declarations) (e.layout.ctype d.outer) d.fields = some (name,pr.offset) ∧
       ABI.Physical (registry u.declarations) name d.member := by
   obtain ⟨d⟩ := Reference.ObjectCodec.byteDeclaration bytes b.emitted.certificate.typed

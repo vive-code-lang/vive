@@ -233,7 +233,7 @@ private def fitsWords (xs : List String) (high : UInt64) :=
 
 private def fieldProbe (e : Emitter) (c : Counted) (pc : Nat) (body : Statement) : Statement := Id.run do
   let some probe := c.fields.probes[pc]? | return body
-  let fields := probe.fields.toList.map fun i => e.place probe.root ++ ".f" ++ toString i
+  let fields := probe.fields.toList.map fun i => e.place probe.root ++ "." ++ (e.labels probe.root).field i
   -- Insert after jump renaming. On a miss resume at the original checked PC.
   return "if (!(" ++ fitsWords fields probe.high ++ ")) " ++ go pc ++ " " ++ body
 

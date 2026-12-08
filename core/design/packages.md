@@ -132,6 +132,12 @@ Use the header for other layouts and auxiliary entry points. For a public
 offsets in C11 and C++. Defining `NDEBUG` leaves these checks enabled.
 Hosts still have to honor the [native borrowing rules](../spec/SPEC.md#vc-013).
 
+Set `members = "source"` in the declaring package's `[native]` table
+to write `row.width` in C and C++. The default spelling is
+`row.field_width`. The [naming rules](../../python/README.md#generate-c-for-an-existing-build)
+also apply to source imports and packed libraries. Changing the spelling
+keeps the layout and requires updating host source that uses those fields.
+
 `package emit` includes the tables in one separate C unit. It reuses
 the declaring header of each owner. A change to a private layout
 updates the unit even if the prototypes stay the same. Omit

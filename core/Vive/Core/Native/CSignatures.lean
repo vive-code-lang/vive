@@ -106,7 +106,7 @@ private def callbackResult (records : List Record) (t : Ty) : String :=
 
 /-- C macros and keywords cannot name C++ members. Explicit method pointers
     remain available when a host cannot use the interface's spelling. -/
-private def cppMember (member : String) : Bool :=
+def cppMember (member : String) : Bool :=
   let keywords := ["alignas", "alignof", "and", "and_eq", "asm", "bitand", "bitor",
     "bool", "catch", "char8_t", "char16_t", "char32_t", "class", "compl", "concept",
     "const_cast", "consteval", "constexpr", "constinit", "co_await", "co_return",

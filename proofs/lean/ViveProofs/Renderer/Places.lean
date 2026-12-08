@@ -9,6 +9,7 @@ import ViveProofs.Wire.Decimal
 namespace ViveProofs.Renderer.Places
 open Vive.Core.Native
 open Grammar.Lexical
+open Vive.C.Objects (Labels Label)
 
 private def Continuation (suffix : String) := ∀ c ∈ suffix.toList, Subsequent c false
 
@@ -53,6 +54,7 @@ inductive Place : String → Prop
   | name (h : Name n) : Place n
   | deref (h : Place n) : Place ("(*" ++ n ++ ")")
   | field (base : Place p) (i : Nat) : Place (p ++ ".f" ++ toString i)
+  | member (base : Place p) (name : Label) : Place (p ++ "." ++ name.val)
   | group (base : Place p) : Place ("(" ++ p ++ ")")
 
 private theorem recordFields {P : String → Prop} (fields : List Nat) (p : P s)
@@ -62,15 +64,35 @@ private theorem recordFields {P : String → Prop} (fields : List Nat) (p : P s)
   | nil => exact p
   | cons i xs ih => exact field ih i
 
+private theorem labeledFields {P : String → Prop} (fields : List Nat) (labels : Labels) (p : P s)
+    (field : ∀ {s}, P s → ∀ n : Nat, P (s ++ ".f" ++ toString n))
+    (member : ∀ {s}, P s → ∀ label : Label, P (s ++ "." ++ label.val)) :
+    P (labels.descend s fields) := by
+  unfold Labels.descend
+  split
+  · exact recordFields fields p field
+  · let next : Nat → Labels × String → Labels × String := fun i (ls,x) => (ls.child i,x ++ "." ++ ls.field i)
+    change P (fields.foldr next (labels,s)).2
+    induction fields with
+    | nil => exact p
+    | cons i xs ih =>
+      let rest := xs.foldr next (labels,s)
+      change P (rest.2 ++ "." ++ rest.1.field i)
+      unfold Labels.field
+      split
+      · exact member ih _
+      · simpa only [show ".f" = "." ++ "f" from rfl, String.append_assoc] using field ih i
+
 /-- A property of generated C names closed under the lvalue
     constructors holds for every physical slot. -/
 theorem generated (e : Emitter) (i : Nat) {P : String → Prop}
     (name : ∀ stem ∈ ["place","a","s","f"], ∀ n, P (e.slotName stem n))
     (indirect : ∀ {s}, P s → P ("(*" ++ s ++ ")"))
-    (field : ∀ {s}, P s → ∀ n : Nat, P (s ++ ".f" ++ toString n)) : P (e.place i) := by
+    (field : ∀ {s}, P s → ∀ n : Nat, P (s ++ ".f" ++ toString n))
+    (member : ∀ {s}, P s → ∀ label : Label, P (s ++ "." ++ label.val)) : P (e.place i) := by
   unfold Emitter.place
   dsimp only
-  split <;> first | apply recordFields _ _ field | skip
+  split <;> first | apply labeledFields _ _ _ field member | skip
   all_goals
     split
     · exact name "place" (by simp) _
@@ -90,7 +112,7 @@ theorem place (e : Emitter) (i : Nat) : Place (e.place i) := by
     apply slot
     simp at allowed
     rcases allowed with rfl|rfl|rfl|rfl <;> simp [Name,Subsequent,Initial,String.toList] <;> decide
-  exact generated e i (fun st h n => .name (roots st h n)) Place.deref Place.field
+  exact generated e i (fun st h n => .name (roots st h n)) Place.deref Place.field Place.member
 
 def SingleLine (s : String) := '\n' ∉ s.toList
 
@@ -120,6 +142,8 @@ theorem Place.single (h : Place s) : SingleLine s := by
   | name n => exact of_name n
   | deref _ ih => exact ((SingleLine.append (by unfold SingleLine; decide) ih).append (by unfold SingleLine; decide))
   | field _ i ih => exact (ih.append (by unfold SingleLine; decide)).append (digits_single i)
+  | member _ label ih =>
+    exact (ih.append (by unfold SingleLine; decide)).append (of_name ((name_iff _).mp label.property.1))
   | group _ ih => exact ((SingleLine.append (by unfold SingleLine; decide) ih).append (by unfold SingleLine; decide))
 
 end ViveProofs.Renderer.Places

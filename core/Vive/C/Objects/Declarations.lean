@@ -23,7 +23,10 @@ private def fields (ordinal : Nat) : Tokens → Option (List Field × Tokens)
     .name alt :: .name alias :: .symbol ";" :: .symbol "}" :: .symbol ";" :: rest => do
     guard (ty == alt && primary == "f" ++ toString ordinal && alias.startsWith "field_")
     let (fs,ts) ← fields (ordinal+1) rest
-    return (⟨ty,alias⟩ :: fs,ts)
+    return (⟨ty,.indexed (alias.drop 6)⟩ :: fs,ts)
+  | .name ty :: .name name :: .symbol ";" :: rest => do
+    let (fs,ts) ← fields (ordinal+1) rest
+    return (⟨ty,.named name⟩ :: fs,ts)
   | ts => some ([],ts)
 
 def align : Tokens → Nat × Tokens
@@ -54,7 +57,7 @@ def form : Tokens → Option (Form × String)
   | _ => none
 
 inductive Metric where
-  | size | alignment | offset (field : Nat)
+  | size | alignment | offset (field : String)
   deriving DecidableEq, Repr
 
 def diagnostic := ", \"Vive C object layout\");"
@@ -67,7 +70,7 @@ private def metric (name : String) : Tokens → Option Metric
     return .alignment
   | [.name "offsetof",.symbol "(",.name ty,.symbol ",",.name field,.symbol ")"] => do
     guard (ty == name)
-    return .offset (← ordinal field)
+    return .offset field
   | _ => none
 
 def assertion (name : String) (line : String) : Option (Metric × Nat) := do
@@ -77,43 +80,33 @@ def assertion (name : String) (line : String) : Option (Metric × Nat) := do
   let .number n :: .symbol "==" :: rest := ts.reverse | none
   return (← metric name rest.reverse,n)
 
-private def numbers (i : Nat) : List (Metric × Nat) → Option (List Nat)
-  | [] => some []
-  | (.offset j,n) :: xs => if i = j then (numbers (i+1) xs).map (n :: ·) else none
-  | _ => none
+/-- Compare the offset assertions with the declared fields in one pass. -/
+private def properties (f : Form) : List Metric :=
+  .size :: .alignment :: match f with
+    | .array .. => []
+    | .record _ fields => fields.mapIdx fun i field => .offset (field.spelling.field i)
 
-def geometry (name : String) (lines : List String) : Option Core.ObjectShape.Layout := do
-  let (.size,n) :: (.alignment,a) :: offsets ← lines.mapM (assertion name) | none
-  return ⟨n,a,← numbers 0 offsets⟩
+def metrics (f : Form) (l : Core.ObjectShape.Layout) : List (Metric × Nat) :=
+  (properties f).zip (l.size :: l.alignment :: l.offsets)
 
-private theorem numbers_spec (h : numbers i xs = some offsets) :
-    xs = (offsets.zipIdx i).map fun (off,k) => (.offset k,off) := by
-  induction xs generalizing i offsets with
-  | nil => cases h; rfl
-  | cons x xs ih =>
-    obtain ⟨k,n⟩ := x
-    cases k <;> try contradiction
-    rename_i j
-    rw [numbers] at h
-    split at h <;> try contradiction
-    rename_i e
-    subst j
-    obtain ⟨os,found,rfl⟩ := Option.map_eq_some'.mp h
-    rw [ih found]
-    rfl
+def geometry (f : Form) (name : String) (lines : List String) : Option Core.ObjectShape.Layout := do
+  let tests ← lines.mapM (assertion name)
+  if tests.map Prod.fst = properties f then
+    match tests.map Prod.snd with
+    | size :: align :: offsets => some ⟨size,align,offsets⟩
+    | _ => none
+  else none
 
-def metrics (l : Core.ObjectShape.Layout) : List (Metric × Nat) :=
-  (.size,l.size) :: (.alignment,l.alignment) :: l.offsets.zipIdx.map fun (k,i) => (.offset i,k)
-
-theorem geometry_spec (h : geometry name rows = some l) :
-    rows.mapM (assertion name) = some (metrics l) := by
+theorem geometry_spec (h : geometry f name rows = some l) :
+    rows.mapM (assertion name) = some (metrics f l) := by
   unfold geometry at h
-  obtain ⟨xs,parsed,tests⟩ := Option.bind_eq_some.mp h
-  split at tests <;> try contradiction
-  obtain ⟨_,checked,done⟩ := Option.bind_eq_some.mp tests
-  cases done
-  rw [parsed,numbers_spec checked]
-  rfl
+  obtain ⟨tests,parsed,layout⟩ := Option.bind_eq_some.mp h
+  split at layout <;> try contradiction
+  rename_i names
+  split at layout <;> try contradiction
+  rename_i n a os values
+  cases layout
+  simp [metrics, ← names, ← values, List.zip_map', parsed]
 
 end Parser
 end Declarations

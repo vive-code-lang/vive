@@ -25,7 +25,7 @@ def read(path):
         return info, image
 
 
-def assemble(pkg, images, objects, body_names, summaries, target, sources, data):
+def assemble(pkg, images, objects, body_names, summaries, target, sources, data, source_members=()):
     unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
     for image in images:
         for field in unit:
@@ -57,6 +57,8 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources, data)
     unit["members"] = parts
     info = dict(format="vive-core-package-1",name=pkg.name, version=pkg.version, features=list(pkg.features), target=target, revision=sources[-1]["revision"],
                 sources=sources, objects={})
+    if source_members:
+        info["sourceMembers"] = source_members
     buf = BytesIO()
     with ZipFile(buf, "w", compression=ZIP_DEFLATED) as archive:
         def put(name, item):

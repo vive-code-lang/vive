@@ -15,21 +15,21 @@ private def move (load : Bool) (addr field : String) : String :=
 /-- Load each array as a block into a private snapshot. Stores must
     preserve destination padding, so they visit each scalar member. -/
 private partial def members (scalar : Ty → String → String → String) (shape : ObjectShape)
-    (bytes value : String) (loadArrays := false) (depth : Nat := 0) : String :=
+    (bytes value : String) (loadArrays := false) (depth : Nat := 0) (labels : C.Objects.Labels := .indexed) : String :=
   match shape with
   | .scalar t => scalar t bytes value
   | .array n elem =>
     if loadArrays then move true bytes value else
     let i := s!"i{depth}"
-    let item := members scalar elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" loadArrays (depth + 1)
+    let item := members scalar elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" loadArrays (depth + 1) labels.element
     if item.isEmpty then "" else s!"for (size_t {i} = 0; {i} < {n}; ++{i}) " ++ "{ " ++ item ++ " }"
   | .product _ fields =>
     let actions := (fields.zip shape.layout.offsets).zipIdx.map fun ((field,off),i) =>
-      members scalar field s!"{bytes} + {off}" s!"{value}.f{i}" loadArrays depth
+      members scalar field s!"{bytes} + {off}" s!"{value}.{labels.field i}" loadArrays depth (labels.child i)
     String.intercalate " " (actions.filter (!·.isEmpty))
 
-private def transfer (load : Bool) (shape : ObjectShape) (bytes value : String) : String :=
-  members (fun _ => move load) shape bytes value load
+private def transfer (labels : C.Objects.Labels) (load : Bool) (shape : ObjectShape) (bytes value : String) : String :=
+  members (fun _ => move load) shape bytes value load (labels := labels)
 
 /-- A projection checks restricted siblings without copying unrelated fields.
     Scalar memcpy also permits storage with byte effective type. -/
@@ -117,20 +117,21 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
   | .read dst src index shape =>
     let ty := e.layout.ctype (← e.typeAt dst)
     let bounds := reject (outside e pc src index)
-    let tests := checks shape "value" "valid = false;" (raw := true)
+    let labels := e.labels dst
+    let tests := checks shape "value" "valid = false;" (raw := true) (labels := labels)
     -- Separate field loads let the native compiler discard unused fields.
     let byField := (shape matches .product _ (_ :: _)) && tests.isEmpty
     -- A private snapshot can receive all members directly after the index
     -- check, unless one of the writes could change the index itself.
     if byField && privateSnapshot e dst index then
       let start := s!"{r src}.data + {a index} * sizeof({ty})"
-      let copy := transfer true shape start "(*value)"
+      let copy := transfer labels true shape start "(*value)"
       return bounds ++ "{ " ++ ty ++ " *value = &" ++ r dst ++ "; " ++ copy ++ " } " ++ go yes
     let start := s!"{r src}.data + {a index} * sizeof(value)"
     let flat := match shape with
       | .product _ fields => !fields.isEmpty && fields.all (· matches .scalar _)
       | _ => false
-    let copy := if flat && tests.isEmpty then transfer true shape start "value" ++ " "
+    let copy := if flat && tests.isEmpty then transfer labels true shape start "value" ++ " "
       else s!"memcpy(&value, {start}, sizeof(value)); "
     return bounds ++ "{ " ++ ty ++ " value; " ++ copy ++
       validate (String.intercalate " " tests) (reject "!valid") ++ r dst ++ " = value; } " ++ go yes
@@ -140,8 +141,8 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
     -- A worker can narrow a local word. Materialize its declared object
     -- representation before taking its address.
     let store := if shape matches .scalar _ then
-        "{ " ++ ty ++ " value = " ++ r src ++ "; " ++ transfer false shape start "value" ++ " }"
-      else transfer false shape start (r src)
+        "{ " ++ ty ++ " value = " ++ r src ++ "; " ++ transfer (e.labels src) false shape start "value" ++ " }"
+      else transfer (e.labels src) false shape start (r src)
     return reject (outside e pc dst index) ++ store ++ " " ++ go yes
 
 end Vive.Core.Native.Object

@@ -11,9 +11,9 @@ private def saved (s : Loops.Storage.Sites) := s!"vv_next_{s.metadata}"
 def Emitter.storagePrelude (e : Emitter) : List String :=
   e.loops.storage.sites.toList.map fun s =>
     let record := e.place s.root
-    let mask := s!"{record}->f{s.schema.mask}"
-    let extent := s!"{record}->f{s.schema.words}.len"
-    let capacity := s!"{record}->f{s.schema.cells}.cap"
+    let mask := s!"{record}->{(e.labels s.root).field s.schema.mask}"
+    let extent := s!"{record}->{(e.labels s.root).field s.schema.words}.len"
+    let capacity := s!"{record}->{(e.labels s.root).field s.schema.cells}.cap"
     let gate := s!"  const bool {fitted s} = {mask} < {extent} && {capacity} <= {extent} - {mask} - 1;"
     if s.readAhead then gate ++ s!" bool {ready s} = false; uint64_t {saved s} = 0;" else gate
 
@@ -46,8 +46,8 @@ def Emitter.storageNext? (e : Emitter) (pc : Nat) (op : Op) : Option Loops.Stora
 def Emitter.storageNext (e : Emitter) (pc : Nat) (op : Op) (index : String) : String :=
   (e.storageNext? pc op).elim "" fun s =>
     let root := e.place s.root
-    let offset := s!"{root}->f{s.schema.mask} + UINT64_C(1) + {index}"
-    let value := s!"{root}->f{s.schema.words}.data[{offset}]"
+    let offset := s!"{root}->{(e.labels s.root).field s.schema.mask} + UINT64_C(1) + {index}"
+    let value := s!"{root}->{(e.labels s.root).field s.schema.words}.data[{offset}]"
     "if (" ++ fitted s ++ ") { " ++ saved s ++ " = " ++ value ++ "; " ++ ready s ++ " = true; } "
 
 end Vive.Core.Native

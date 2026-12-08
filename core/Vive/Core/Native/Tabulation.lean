@@ -5,10 +5,10 @@ import Vive.Core.TableDomain
 
 namespace Vive.Core.Native
 
-/-- Products exposed as C structs wrap each field in an anonymous union.
+/-- Only qualified C products wrap their fields in anonymous unions.
     An inline array has a single data member. Read the integral leaves
     in the same order as the reference value. -/
-private partial def rowLiteral (shape : IntegralShape) (words : Array UInt64) (start : Nat) :
+private partial def rowLiteral (labels : C.Objects.Labels) (shape : IntegralShape) (words : Array UInt64) (start : Nat) :
     String × Nat := Id.run do
   let mut fields := []
   let mut next := start
@@ -19,14 +19,15 @@ private partial def rowLiteral (shape : IntegralShape) (words : Array UInt64) (s
     return (text, start+1)
   | .product record items =>
     if items.isEmpty then return ("{0}",next)
-    for item in items do
-      let (cell,stop) := rowLiteral item words next
-      fields := (if record.reprC then "{" ++ cell ++ "}" else cell) :: fields
+    let wrap := record.reprC && labels.names.isEmpty
+    for (item,i) in items.zipIdx do
+      let (cell,stop) := rowLiteral (labels.child i) item words next
+      fields := (if wrap then "{" ++ cell ++ "}" else cell) :: fields
       next := stop
     return ("{" ++ String.intercalate "," fields.reverse ++ "}", next)
   | .array size elem =>
     for _ in [:size] do
-      let (cell,stop) := rowLiteral elem words next
+      let (cell,stop) := rowLiteral labels.element elem words next
       fields := cell :: fields
       next := stop
     return ("{{" ++ String.intercalate "," fields.reverse ++ "}}", next)
@@ -34,10 +35,11 @@ private partial def rowLiteral (shape : IntegralShape) (words : Array UInt64) (s
 private def rows (layout : Layout) (records : List Record) (ty : Ty)
     (symbol : String) (words : Array UInt64) (count : Nat) : Result String := do
   let some shape := IntegralShape.ofType? records ty | throw "expected integral table result"
+  let labels := layout.labels ty
   let mut items := []
   let mut start := 0
   for _ in [:count] do
-    let (text,next) := rowLiteral shape words start
+    let (text,next) := rowLiteral labels shape words start
     items := text :: items
     start := next
   let objects := String.intercalate ",\n" items.reverse

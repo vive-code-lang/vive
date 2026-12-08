@@ -92,7 +92,7 @@ private def restoreCell (e : Emitter) (fact : SlotRestore.Vacancy) (t : Ty) (cel
     let changed := fields.zipIdx.filter fun (_,j) => !fact.resident elem (j+1)
     if changed.length < fields.length then
       let writes := changed.map fun (f,j) =>
-        let path := ".f" ++ toString j
+        let path := "." ++ e.layout.field t j
         e.layout.transfer f.ty (cell ++ path) (src ++ path)
       return String.intercalate " " writes
   return e.layout.transfer t cell src
@@ -411,7 +411,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       if let some plan := Integer.checkedPlan? fn then return plan.render (a x) (a y) (r i) (go no) ++ go yes
     let expression := match instr with
       | .sqrt p src => squareRoot p (orderedValue (e.place src)) (e.domainRoots.get.contains pc)
-      | _ => checkedScalar e.place e.arg instr (fun src => e.layout.tag e.slots[src]!.ty.referent)
+      | _ => checkedScalar e.place e.arg instr (fun src => e.layout.tag e.slots[src]!.ty.referent) e.labels
     let rhs := if instr.arithmetic then checkedResult e.admittedFP expression else expression
     let assign := r i ++ " = " ++ rhs ++ ";"
     if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
@@ -536,7 +536,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let place := (← e.contents dst)
     let borrowed := op matches .caseOf _ _ _ true
     let copies ← (fields.zip (variant.caseFields args tag)).mapM fun (i,(f,j)) => do
-      let member := place ++ ".f" ++ toString j
+      let member := place ++ "." ++ e.layout.field ty j
       if borrowed then return r i ++ " = &" ++ member ++ ";"
       return if injecting then e.layout.transfer f.ty member (r i) else e.layout.transfer f.ty (r i) member
     let body := String.intercalate " " copies
@@ -553,16 +553,16 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .pack dst fields =>
     if e.recordFields.contains dst then return go yes
     if let some init := Object.zero? e pc dst yes then return init
-    let array := (← e.typeAt dst) matches .array ..
+    let ty ← e.typeAt dst
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
-      let member := if array then s!".data[{f}]" else s!".f{f}"
+      let member := if ty matches .array .. then s!".data[{f}]" else "." ++ e.layout.field ty f
       return e.layout.transfer (← e.typeAt i) (r dst ++ member) (r i)
     return success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
   | .unpack src fields =>
     if e.recordFields.contains src then return go yes
-    let array := (← e.typeAt src) matches .array ..
+    let ty ← e.typeAt src
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
-      let member := if array then s!".data[{f}]" else s!".f{f}"
+      let member := if ty matches .array .. then s!".data[{f}]" else "." ++ e.layout.field ty f
       return e.layout.transfer (← e.typeAt i) (r i) (r src ++ member)
     return success (String.intercalate " " assigns)
   | .alloc i n =>
@@ -624,7 +624,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       return success (s!"{r dst} = {x}.len == {y}.len && (!{x}.len || memcmp({x}.data, {y}.data, {x}.len) == 0);")
     let elem := e.layout.ctype (← elemType e left)
     return success (s!"{r dst} = vv_slices_equal(&{r left}, &{r right}, sizeof({elem}));")
-  | .borrow dst src path => return success (r dst ++ " = &" ++ placeExpression (r src) path ++ ";")
+  | .borrow dst src path => return success (r dst ++ " = &" ++ placeExpression (r src) path (e.labels src) ++ ";")
   | .borrowCell dst i idx =>
     let store ← e.contents i
     let type ← e.typeAt i
@@ -683,9 +683,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let get := e.layout.transfer elem (r item) (e.layout.typedCell elem (r i) "0")
     return success (get ++ " " ++ e.layout.cellFree elem (r i ++ ".data"))
   | .exchangeField i index field item =>
-    let slot := e.layout.typedCell (← elemType e i) (r i) (a index)
+    let elem ← elemType e i
+    let slot := e.layout.typedCell elem (r i) (a index)
     let test := (← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a index ++ ")"
-    return guarded test (← e.layout.exchange e.graph (← e.typeAt item) (slot ++ ".f" ++ toString field) (r item))
+    return guarded test (← e.layout.exchange e.graph (← e.typeAt item) (slot ++ "." ++ e.layout.field elem field) (r item))
   | .init i n | .reserve i n =>
     let args := "(&" ++ r i ++ ", " ++ a n
     if (← e.typeAt i) == .owner then

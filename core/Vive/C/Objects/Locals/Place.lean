@@ -29,7 +29,7 @@ def point (c : Code) (p : Place) : Option Source := do
 def field (c : Code) (parent : Source) (key : String) : Option Source := do
   let record ← Declarations.lookup c.registry parent.ty
   let .record _ fs := record.form | none
-  let (member,i) ← fs.zipIdx.find? fun (f,i) => (key == "f" ++ toString i) || key == f.alias
+  let (member,i) ← fs.zipIdx.find? fun (f,i) => f.hasName i key
   let offset ← record.geometry.offsets[i]?
   return {parent with offset := parent.offset + offset,ty := member.type_}
 

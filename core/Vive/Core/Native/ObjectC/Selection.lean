@@ -31,7 +31,7 @@ def types (e : Emitter) := Typing.env e.graph e.proc.decl default
 
 def declared (e : Emitter) (t : Ty) : Option C.Objects.Layout := do
   let s ← (ObjectShape.ofType e.graph.records t).toOption
-  return ⟨e.layout.ctype t,s.layout.size,s.layout.alignment,block s⟩
+  return ⟨e.layout.ctype t,s.layout.size,s.layout.alignment,block s,e.layout.labels t⟩
 
 /-- Operand types and declaration layouts come from the actual
     selected worker. Source and target shapes are checked against

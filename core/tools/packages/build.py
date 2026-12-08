@@ -440,6 +440,13 @@ def header_bindings(headers, unit, members):
             for origin in row["foreign"] + row["inlineForeign"] if origin in headers}
 
 
+def named_products(owners, names, units):
+    if not owners:
+        return []
+    return sorted({origin for name in names for origin in units[name]["productSources"]
+                   if origin.partition("/")[0] in owners})
+
+
 def headers_changed(inputs):
     try:
         return any(stamp(path) != saved for path, saved in inputs.items())
@@ -606,6 +613,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         selection.append(data.versions.copy())
     if table:
         selection.append({"signatures": table})
+    source_members = sorted({owner for pkg in packages for owner in pkg.source_members})
+    if source_members:
+        selection.append({"sourceMembers": source_members})
     if inline_workers or inline_in:
         selection.append({"inlineWorkers": sorted(inline_workers),
                           "inlineIn": {k: sorted(ns) for k, ns in inline_in.items()}})
@@ -671,6 +681,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     dirty = set()
     signatures = {}
     type_extents = {}
+    owners = set(source_members)
     for i, unit in enumerate(plan):
         name = unit["symbol"]
         bindings = header_bindings(root.headers, unit, link["units"])
@@ -682,6 +693,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         # consumers need a new rendering, even in a multi-entry object.
         requested = local_definitions(members, link, inline_workers, inline_in)
         inputs = [name, native_config, GENERATED_INPUT, bindings, *protect]
+        named = named_products(owners, members, link["units"])
+        if named:
+            inputs.append({"sourceMembers": named})
         if requested:
             inputs.append(requested)
         if frames:
@@ -717,8 +731,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         path = obj.with_suffix(".input")
         path.write_text(recipe)
         job = dict(input=str(path), output=str(obj.with_suffix(".c")))
-        if protect or requested or frames or rows:
-            job["policy"] = dict(protect=protect, inlineWorkers=requested, frames=frames, rows=rows)
+        if protect or requested or frames or rows or named:
+            job["policy"] = dict(protect=protect, inlineWorkers=requested, frames=frames, rows=rows,
+                                 sourceMembers=named)
         if "members" not in unit and name in recent:
             job["position"] = recent[name]
         tasks[i] = job
@@ -806,7 +821,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         tables = (m["signature"]["name"] for image in images_to_pack for m in image["members"]
                   if m["signature"].get("tabulate"))
         bodies = index.reachable(tables).union(args.body)
-        payload = distribution.assemble(root, images_to_pack, artifacts, bodies, not args.no_summaries, target, lock(packages), data)
+        payload = distribution.assemble(root, images_to_pack, artifacts, bodies, not args.no_summaries, target, lock(packages), data, source_members)
         return stats, payload
     for i, (name, (payload, _, _)) in enumerate(sorted(native_deps.items())):
         member = work / f"installed{i}.o"

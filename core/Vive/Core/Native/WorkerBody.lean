@@ -427,20 +427,20 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
 
 -- Floating scalars are integer encodings. Inspect only initialized fields,
 -- never padding, and let the checked worker handle other representations.
-private partial def zeroProduct? (g : Checked) (t : Ty) (field : String) : Option String := do
+private partial def zeroProduct? (l : Layout) (g : Checked) (t : Ty) (field : String) : Option String := do
   if t.isScalar then return field ++ " == 0"
   let .named name args := t | none
   let r ← g.records.find? (·.name == name)
   guard (!r.isHostOwned && !r.isHostView && r.cases.isEmpty && r.vtable.isEmpty)
   let fields ← (r.fieldsAt args).zipIdx.mapM fun (f,i) =>
-    zeroProduct? g f.ty (field ++ ".f" ++ toString i)
+    zeroProduct? l g f.ty (field ++ "." ++ l.field t i)
   guard (!fields.isEmpty)
   return String.intercalate " && " fields
 
 private def Emitter.zeroRepeat? (e : Emitter) : Option String := do
   let elem ← BufferRepeat.element? e.proc.decl
   guard (!e.banked && !e.layout.layoutAllocator elem && !e.debugInfo.any (·.stepping))
-  let zero ← zeroProduct? e.graph elem (e.place 2)
+  let zero ← zeroProduct? e.layout e.graph elem (e.place 2)
   return "  if (" ++ zero ++ ") return vv_buffer_zeroed(&" ++ e.place 0 ++ ", " ++
     e.place 1 ++ e.layout.storeArgs elem ++ ");"
 

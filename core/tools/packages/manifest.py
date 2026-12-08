@@ -144,6 +144,7 @@ class Package:
     separate: list = field(default_factory=list)
     headers: dict = field(default_factory=dict)
     split_headers: bool = False
+    source_members: list = field(default_factory=list)
     templates: list = field(default_factory=list)
     data: dict = field(default_factory=dict)
     signatures: str | None = None
@@ -204,6 +205,9 @@ def resolve(root, requested):
             sources.extend(name_list(configuration.get("sources", [])))
             providers.update(configuration.get("providers", {}))
         native = data.get("native", {})
+        members = native.get("members", "qualified")
+        if members not in ("source", "qualified"):
+            raise ValueError(f"{path}: native.members expects source or qualified")
         exports, placement = export_groups(path, data.get("exports", {}), native)
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
                       exports, native.get("trust", []), binary, modules,
@@ -213,8 +217,11 @@ def resolve(root, requested):
                       separate=native.get("separate", []),
                       headers=provider_headers(native),
                       split_headers=native.get("split_headers", False),
+                      source_members=info.get("sourceMembers", []) if binary else [],
                       signatures=data_symbol(native["signatures"]) if "signatures" in native else None,
                       templates=templates, data=data_exports((info if binary else data).get("data", {})))
+        if members == "source":
+            pkg.source_members = [pkg.identity]
         active.add(path)
         return pkg, iter(sorted(data.get("dependencies", {}).items()))
 

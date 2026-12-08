@@ -1,4 +1,5 @@
 import Vive.Core.TypeLabel
+import Vive.C.Objects.Labels
 import Vive.Core.Foreign.Parameters
 import Vive.Analysis.Postorder
 import Vive.Core.Requirements.Structural
@@ -86,6 +87,12 @@ structure Layout where
   separate : Bool := false
   viewABI : HostView.ABI := .direct none
   imports? : Option HeaderImports := none
+  productLabels : Std.HashMap Ty C.Objects.Labels := {}
+
+def Layout.labels (l : Layout) (ty : Ty) : C.Objects.Labels :=
+  if l.productLabels.isEmpty then .indexed else l.productLabels.getD ty.referent .indexed
+
+def Layout.field (l : Layout) (ty : Ty) (i : Nat) := (l.labels ty).field i
 
 def reachableTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
   return (← Analysis.Postorder.ofRoots roots (typeDependencies p)).1
@@ -266,7 +273,8 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
       return scalar (l.ctype t) left right
     let changed := (← concreteFields p t).zipIdx.filter fun (_,i) => !unchanged.contains i
     let fields ← changed.mapM fun (f,i) =>
-      l.exchange p f.ty ("(" ++ left ++ ").f" ++ toString i) ("(" ++ right ++ ").f" ++ toString i)
+      let name := l.field t i
+      l.exchange p f.ty ("(" ++ left ++ ")." ++ name) ("(" ++ right ++ ")." ++ name)
     return String.intercalate " " fields
   | .buf _ => return fields [("data", "void *"), ("len", "size_t"), ("cap", "size_t")]
   | .slots _ => return fields [("data", "void *"), ("used", "unsigned char *"), ("len", "size_t"), ("cap", "size_t")]

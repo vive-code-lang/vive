@@ -14,17 +14,21 @@ def Storage.atom (s : Storage) : Atom :=
 private def reconstruct (reg : Registry) : Nat → String → Option Layout
   | 0,_ => none
   | k+1,name => do
-    if let some s := Storage.named name then return ⟨name,s.width,s.width,.scalar s.atom⟩
+    if let some s := Storage.named name then return ⟨name,s.width,s.width,.scalar s.atom,.indexed⟩
     let d ← Declarations.lookup reg name
-    let body ← match d.form with
+    let (body,labels) ← match d.form with
       | .array ty n => do
         let elem ← reconstruct reg k ty
-        some (Body.loop n elem.size elem.body)
+        some (Body.loop n elem.size elem.body,Labels.repeated elem.labels)
       | .record _ fs => do
         guard (fs.length == d.geometry.offsets.length)
-        let fields ← fs.mapM fun f => (reconstruct reg k f.type_).map Layout.body
-        some (Body.fields (fields.zip d.geometry.offsets))
-    return ⟨name,d.geometry.size,d.geometry.alignment,body⟩
+        let fields ← fs.mapM fun f => reconstruct reg k f.type_
+        let names ← if fs.any (fun f => f.spelling matches .named _) then
+            fs.zipIdx.mapM fun (f,i) => Label.read? (f.spelling.field i)
+          else some []
+        let labels := Labels.aggregate names.toArray (fields.toArray.map Layout.labels)
+        some (Body.fields ((fields.map Layout.body).zip d.geometry.offsets),labels)
+    return ⟨name,d.geometry.size,d.geometry.alignment,body,labels⟩
 
 /-- Every acyclic typedef dependency fits within the number of
     available declarations plus its final scalar type. -/

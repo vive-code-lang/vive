@@ -25,8 +25,8 @@ def binding (reg : Registry) (w : Worker) : Place → Option Lvalue
   | .field p name => do
     let base ← binding reg w p
     let .record _ fs := (← Declarations.lookup reg base.ty).form | none
-    let i ← ordinal name
-    return ⟨(← fs[i]?).type_,base.constant⟩
+    let (f,_) ← fs.zipIdx.find? fun (f,i) => f.hasName i name
+    return ⟨f.type_,base.constant⟩
   | _ => none
 
 private theorem variableAt_spec {id : String} (h : variableAt w id ptr = some info) :

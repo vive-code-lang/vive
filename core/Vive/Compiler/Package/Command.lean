@@ -99,7 +99,8 @@ private instance : FromJson RenderPolicy where
     let workers := entries.map fun (name,selected) => (name,Std.HashSet.ofList selected)
     let frames ← j.getObjValAs? (List (String × List Nat)) "frames"
     let rows ← j.getObjValAs? (List (String × (String × Bool))) "rows"
-    return ⟨.ofList protect, .ofList workers, .ofList frames, .ofList rows⟩
+    let sourceMembers := (j.getObjValAs? (List String) "sourceMembers").toOption.getD []
+    return ⟨.ofList protect, .ofList workers, .ofList frames, .ofList rows, .ofList sourceMembers⟩
 
 def writeNative (output : String) (product : NativeFiles) : IO PUnit := do
   IO.FS.writeFile output product.code

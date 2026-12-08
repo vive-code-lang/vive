@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Operation
+import Vive.C.Objects.Labels
 import Vive.Core.Native.Integer
 import Vive.IEEE.Truncation
 
@@ -27,9 +28,8 @@ def fpLiteral (p : IEEE.Precision) (bits : UInt64) : String := Id.run do
   let value := "0x" ++ String.mk (Nat.toDigits 16 sig) ++ s!"p{scale}{suffix}"
   return if n < 2^(p.width-1) then value else "(-" ++ value ++ ")"
 
-def placeExpression (base : String) (path : PlacePath) : String :=
-  path.fieldsRev.foldr (fun field parent => s!"{parent}.f{field}")
-    (if path.indirect then "(*" ++ base ++ ")" else base)
+def placeExpression (base : String) (path : PlacePath) (labels : C.Objects.Labels := .indexed) :=
+  labels.descend (if path.indirect then "(*" ++ base ++ ")" else base) path.fieldsRev
 
 def squareRoot (p : IEEE.Precision) (raw : String) (inDomain := false) : String :=
   let root := if inDomain then "VV_IEEE_DOMAIN_SQRT" else "VV_IEEE_SQRT"
@@ -37,12 +37,13 @@ def squareRoot (p : IEEE.Precision) (raw : String) (inDomain := false) : String 
 
 /-- Scalar C operators preserve raw IEEE transport at every typed boundary. -/
 def scalarExpression (place : α → String) (word : β → String) (op : ScalarOp α β)
-    (tag : α → String → String := fun _ p => p ++ ".tag") : String := Id.run do
+    (tag : α → String → String := fun _ p => p ++ ".tag")
+    (labels : α → C.Objects.Labels := fun _ => .indexed) : String := Id.run do
   let load := fun (p : IEEE.Precision) i => fpLoad p (place i)
   match op with
   | .integer fn a b => return Integer.expression fn (word a) (word b)
   | .copy i => return place i
-  | .project i path => return placeExpression (place i) path
+  | .project i path => return placeExpression (place i) path (labels i)
   | .tag i b => return tag i (placeExpression (place i) ⟨b,[]⟩)
   | .boolSet b => return toString b
   | .boolXor a b => return s!"({place a} != {place b})"
@@ -69,9 +70,10 @@ def checkedResult (admitted : Bool) (x : String) (word := false) :=
   s!"{order}{suffix}({x})"
 
 def checkedScalar (place : α → String) (word : β → String) (op : ScalarOp α β)
-    (tag : α → String → String := fun _ p => p ++ ".tag") : String :=
-  if op.arithmetic then scalarExpression (orderedValue ∘ place) (orderedValue ∘ word) op tag
-  else scalarExpression place word op tag
+    (tag : α → String → String := fun _ p => p ++ ".tag")
+    (labels : α → C.Objects.Labels := fun _ => .indexed) : String :=
+  if op.arithmetic then scalarExpression (orderedValue ∘ place) (orderedValue ∘ word) op tag labels
+  else scalarExpression place word op tag labels
 
 private inductive Truncation where | i32 | i64 | u32 | u64
 
