@@ -12,9 +12,11 @@ BIN = CORE / ".lake/build/bin"
 DRIVER = r'''
 mod order { include!("order.rs"); }
 mod find { include!("find.rs"); }
+mod prefix { include!("prefix.rs"); }
 mod rfind { include!("rfind.rs"); }
 extern "C" {
     fn vive_order(a: *const u8, n: usize, b: *const u8, m: usize, out: &mut u64) -> bool;
+    fn vive_prefix(a: *const u8, n: usize, key: u64, out: &mut u64) -> bool;
     fn vive_rfind(a: *const u8, n: usize, key: u64, out: &mut u64) -> bool;
     fn vive_find(a: *const u8, n: usize, start: u64, key: u64, out: &mut u64) -> bool;
 }
@@ -43,6 +45,17 @@ fn main() {
             let mut got = 99;
             assert!(unsafe { vive_rfind(a.as_ptr(),n,key,&mut got) } && got==wanted);
         }
+        for key in [0u64,127,255,256] {
+            let mut bytes = vec![key as u8; n];
+            for at in 0..=n {
+                if at < n { bytes[at] ^= 1; }
+                let want = if key < 256 { at as u64 } else { 0 };
+                let mut got = 99;
+                assert_eq!(prefix::evaluate(&bytes,key),Some(want));
+                assert!(unsafe { vive_prefix(bytes.as_ptr(),n,key,&mut got) } && got==want);
+                if at < n { bytes[at] ^= 1; }
+            }
+        }
         for start in [0,1,7,n as u64,u64::MAX] {
             for key in [0u64,51,255,256,u64::MAX] {
                 let wanted = a.iter().enumerate().find(|(i,x)| *i as u64>=start && u64::from(**x)==key)
@@ -63,7 +76,8 @@ def main():
         check_packed(CORE, out)
         objects = []
         for source, procedure, name in (("byte_order", "byte_compare", "order"), ("byte_search", "byte_find", "find"),
-                                        ("byte_search", "byte_rfind", "rfind")):
+                                        ("byte_search", "byte_rfind", "rfind"),
+                                        ("byte_search", "byte_trim_start", "prefix")):
             path = CORE / "std" / (source + ".vive")
             for backend, suffix, extra in ((CORE / "tools/rust_host.py", ".rs", ()), ("nativeC", ".c", ("vive_" + name,))):
                 with (out / (name + suffix)).open("w") as file:

@@ -1380,22 +1380,61 @@ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
     return i < s->cap && s->used[i];
 }
 
+#ifdef VV_LITTLE_WORD
+/* Convert the first differing bit to its byte offset in memory order. */
+static inline bool vv_byte_word_mismatch(const uint8_t *data, uint64_t pos, size_t width,
+                                        uint64_t fill, uint64_t *at) {
+    uint64_t word = fill;
+    (memcpy)(&word, data + pos, width);
+    if (word == fill) return false;
+    *at = pos + vv_ctz64(VV_LITTLE_WORD(64, word ^ fill)) / 8;
+    return true;
+}
+#endif
+
+/* Find the first differing byte of a nonempty fitted view. */
+static inline bool vv_byte_mismatch(const uint8_t *data, uint64_t n, uint64_t value, uint64_t *at) {
+    if (*data != value) {
+        *at = 0;
+        return true;
+    }
+#ifdef VV_LITTLE_WORD
+    const uint64_t fill = value * UINT64_C(0x0101010101010101);
+    if (n < 8) {
+        if (n < 4) return n >= 2 && vv_byte_word_mismatch(data, n - 2, 2, fill, at);
+        if (n <= 5) return vv_byte_word_mismatch(data, n - 4, 4, fill, at);
+        return vv_byte_word_mismatch(data, 0, 4, fill, at) ||
+               vv_byte_word_mismatch(data, n - 4, 4, fill, at);
+    }
+    uint64_t pos = 1;
+    while (n - pos >= 16) {
+        if (vv_byte_word_mismatch(data, pos, 8, fill, at) ||
+            vv_byte_word_mismatch(data, pos + 8, 8, fill, at)) return true;
+        pos += 16;
+    }
+    /* Any leading bytes of the final overlapping word already match. */
+    if (n == pos) return false;
+    uint64_t last = n - 8;
+    if (pos < last && vv_byte_word_mismatch(data, pos, 8, fill, at)) return true;
+    return vv_byte_word_mismatch(data, last, 8, fill, at);
+#else
+    for (uint64_t pos = 1; pos < n; ++pos) {
+        if (data[pos] != value) {
+            *at = pos;
+            return true;
+        }
+    }
+    return false;
+#endif
+}
+
 /* Return the first occupied index in [start, limit), or the caller's limit.
    The occupancy bytes are 0 or 1, separate from the element storage. */
 static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
     uint64_t end = limit < s->cap ? limit : s->cap;
-    if (start >= end) return limit;
-    if (s->used[start]) return start;
-#ifdef VV_LITTLE_WORD
-    while (end - start >= sizeof(uint64_t)) {
-        uint64_t word;
-        memcpy(&word, s->used + start, sizeof(word));
-        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
-        start += sizeof(word);
-    }
-#endif
-    while (start < end && !s->used[start]) ++start;
-    return start < end ? start : limit;
+    uint64_t at;
+    if (start < end && vv_byte_mismatch(s->used + start, end - start, 0, &at)) return start + at;
+    return limit;
 }
 
 static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {

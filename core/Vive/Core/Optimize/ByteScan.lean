@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.Core.Optimize.Loops.WordPath
 
 namespace Vive.Core.ByteScan
 
@@ -23,6 +23,7 @@ def Source.read? (p : CheckedProc) (head : Nat) : Option Source := do
     | some (.step (.cmp .lt (.reg i) limit) yes no) => some (i,limit,true,yes,no)
     | some (.step (.cmp .eq (.reg i) limit) yes no) => some (i,limit,false,no,yes)
     | _ => none
+  let read ← Loops.followJumps? p read
   let .step (.byteLoad value view (.reg index) .u8) next short ← p.code[read]? | none
   guard (index == cursor && value != cursor && limit != .reg cursor && limit != .reg value)
   let slot ← p.decl.slots[view]?

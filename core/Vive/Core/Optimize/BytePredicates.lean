@@ -64,6 +64,23 @@ def Predicate.bounds : Predicate → List Arg
   | .atom t => [t.bound]
   | .either t rest | .both t rest => t.bound :: rest.bounds
 
+def Predicate.repeated? : Predicate → Option Arg
+  | .atom ⟨.eq,bound,_,true⟩ => some bound
+  | _ => none
+
+theorem Predicate.repeated_eq (read : Arg → UInt64) (p : Predicate) (byte : UInt8)
+    (uniform : p.repeated? = some bound) : p.accepts read byte = (byte.toUInt64 == read bound) := by
+  cases p with
+  | both | either => simp [repeated?] at uniform
+  | atom t =>
+    rcases t with ⟨cmp,x,side,yes⟩
+    cases cmp <;> cases yes <;> simp [repeated?] at uniform
+    subst x
+    cases side <;> simp [accepts,Test.accepts,ByteScan.Test.acceptsWord,IR.Cmp.eval]
+    apply Bool.eq_iff_iff.mpr
+    simp only [beq_iff_eq]
+    exact eq_comm
+
 def Predicate.isAscii : Predicate → Bool
   | .atom t => t.isAscii
   | _ => false

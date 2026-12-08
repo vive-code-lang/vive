@@ -69,7 +69,7 @@ def Lowering.providerRule (l : Lowering) (exported : String) : String → Result
       throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
     if fpRuntimeSymbol symbol && usesIeeeRuntime.get then
       throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-    if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask","vv_pack_flags"].contains symbol ||
+    if ["vv_clz64","vv_ctz64","vv_byte_mismatch","vv_byte_word_mismatch","vv_slots_find","vv_slots_mask","vv_pack_flags"].contains symbol ||
         l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
         l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
         (symbol.startsWith namePrefix && generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then

@@ -62,6 +62,25 @@ private def predicate (e : Emitter) (s : BytePredicates.Plan) : String := Id.run
     s!"const uint8_t *data = {view}.data + {pos}; const size_t count = (size_t)(end-{pos});",skip,
     "if (n) { " ++ s!"{e.place s.value} = data[n-1]; {pos} += n;" ++ " }","}","}"]
 
+/-- The prefix worker locates the first differing byte within the
+    fitted view. A short read observes the last equal byte, while the
+    mismatch edge observes the selected byte and its cursor. -/
+private def repeated (e : Emitter) (s : BytePredicates.Plan) (key : Arg) (miss : Nat) : Statement :=
+  let pos := e.place s.cursor
+  let value := e.place s.value
+  let view := e.place s.view
+  let limit := e.arg s.limit
+  let expected := e.arg key
+  Statement.join "\n" [
+    Statement.text s!"if ({pos} >= {limit}) " ++ go s.finish,
+    Statement.text s!"if ({pos} >= {view}.len) " ++ go s.short, "{",
+    Statement.text s!"const uint8_t *data = {view}.data + {pos};",
+    Statement.text s!"uint64_t count = ({limit} < {view}.len ? {limit} : {view}.len) - {pos}, n;",
+    Statement.text s!"if (vv_byte_mismatch(data,count,{expected},&n)) " ++ "{",
+    Statement.text s!"{pos} += n;",Statement.text s!"{value} = data[n];",go miss,"}",
+    Statement.text s!"{pos} += count;",Statement.text s!"{value} = {expected};",
+    Statement.text s!"if ({pos} < {limit}) " ++ go s.short,go s.finish,"}"]
+
 private def equalPrefix (e : Emitter) (s : EqualFields.Prefix e.proc head) : String := Id.run do
   let r := s.loop.reads
   let (a,b,pos) := (e.place r.left,e.place r.right,e.place r.index)
@@ -138,7 +157,9 @@ def render (e : Emitter) (scan : Optimizer.PrefixScan e.proc) (original : Statem
   match scan with
   | .packed s => packedPredicate e s ++ original
   | .masked s => masked e s original
-  | .predicate s => Statement.text (predicate e s) ++ "\n" ++ original
+  | .predicate s => match s.predicate.repeated?,s.rejections with
+    | some key,.one miss => repeated e s key miss
+    | _,_ => Statement.text (predicate e s) ++ "\n" ++ original
   | .literal s => literalComparison e s original
   | .equalFields s => Statement.text (equalPrefix e s) ++ "\n" ++ original
 

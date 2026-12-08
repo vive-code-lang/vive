@@ -19,6 +19,12 @@ fn byte_find src start value -> at
   absent:
   at = n
 
+# Return the first position after the run of leading copies of value.
+fn byte_trim_start src value -> at
+  for i in ..src.len where src[i] != value
+    return i
+  return src.len
+
 # Return the length after removing trailing copies of value.
 fn byte_trim_end src value -> used
   n = src.len

@@ -10,9 +10,8 @@ def check_packed(core, out):
     word = ctypes.c_uint64
     wrap = (1 << 64) - 1
     source = Path(__file__).with_name("packed_predicates.vive")
-    limits = [(2, 0x7f80), (4, 0), (8, 0x7fefffffffffffff)]
-    for (width, bound), order in product(limits, ("little", "big")):
-        name = f"probe{width * 8}" + ("be" if order == "big" else "")
+
+    def load(name, inputs, outputs):
         c = out / (name + ".c")
         lib = out / (name + ".so")
         with c.open("w") as file:
@@ -22,7 +21,34 @@ def check_packed(core, out):
                         "-I", core / "runtime", c, "-o", lib], check=True)
         fn = ctypes.CDLL(str(lib)).vive_probe
         fn.restype = ctypes.c_bool
-        fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t] + [word] * 4 + [ctypes.POINTER(word)] * 5
+        fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t] + [word] * inputs + [ctypes.POINTER(word)] * outputs
+        return fn
+
+    byte = load("probe8", 3, 3)
+    for key in (37, 256):
+        for size in (0, 1, 2, 3, 4, 7, 8, 9, 15, 16, 17, 63):
+            for miss in range(size + 1):
+                data = bytes(37 + (i == miss) for i in range(size))
+                for start, count in ((0, size), (1, size + 1), (size + 1, size), (size, wrap)):
+                    i, last = start, 73
+                    status = 0
+                    while i < count:
+                        if i >= size:
+                            status = 2
+                            break
+                        last = data[i]
+                        if last != key:
+                            status = 1
+                            break
+                        i += 1
+                    code, index, raw = word(), word(), word()
+                    assert byte(data, size, key, start, count, ctypes.byref(code), ctypes.byref(index), ctypes.byref(raw))
+                    assert (code.value, index.value, raw.value) == (status, i, last)
+
+    limits = [(2, 0x7f80), (4, 0), (8, 0x7fefffffffffffff)]
+    for (width, bound), order in product(limits, ("little", "big")):
+        name = f"probe{width * 8}" + ("be" if order == "big" else "")
+        fn = load(name, 4, 5)
         sign = 1 << (width * 8 - 1)
 
         def expected(data, row, stride, start, count):

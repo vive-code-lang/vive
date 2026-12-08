@@ -229,6 +229,7 @@ describes one scalar and gives `0, width`.
 | Operation | Result and boundary behavior |
 | --- | --- |
 | `byte_find`, `byte_rfind` | Find the first match at or after a start offset, or the last match in the view. A miss returns the view length. [Source](byte_search.vive) · [Reference](../bench/byte-search/Reference.lean) · [Guarded comparison](../bench/byte-search/host.c) |
+| `byte_trim_start` | Counts equal leading bytes from a borrowed view, returning the first offset whose byte differs from the given word. An empty view or a word outside 0…255 has an empty prefix. [Source](byte_search.vive) |
 | `byte_trim_end` | Returns the prefix length after removing a run of equal trailing bytes. It checks the last byte first and scans longer runs eight bytes at a time. [Source](byte_search.vive) · [Word matching masks and lane selection](word_byte_lanes.vive) |
 | `byte_common_prefix` | Counts equal bytes from the start of two borrowed views. If one is a prefix of the other, the count is the length of the shorter view. [Source](byte_scans.vive) |
 | `byte_compare` | Unsigned lexicographic order, encoded as 0 for less, 1 for equal and 2 for greater. A proper prefix sorts first. The procedure compares borrowed views without allocating. [Source](byte_order.vive) · [Proofs and checks](../bench/byte-order/README.md) |

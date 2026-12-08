@@ -47,7 +47,7 @@ private def patternOffers (info : Info p) (stored : StoredWord.Plan p) (patterns
        entry := {branches := 3}, lanes := s.lanes, addedInstructions := 9})
   for (pc,s) in patterns.predicates do
     let width := match s.predicate with
-      | .atom ⟨.eq,_,_,false⟩ => 16
+      | .atom ⟨.eq,_,_,_⟩ => 16
       | _ => if s.predicate.isAscii then 8 else 1
     offers := offers.push (offer info pc (.scan (.predicate s))
       {scalar := Work.region p (info.membersAt pc), grouped := {loads := 1, arithmetic := s.predicate.bounds.length, branches := 1}

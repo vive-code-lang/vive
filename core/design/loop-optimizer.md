@@ -90,6 +90,14 @@ alone may be too large to rule out overflow in their offsets.
 The [optimizer certificate](../Vive/Compiler/Optimization/Words.lean)
 checks a constant high word against intervals from the original frame.
 
+A loop that skips identical bytes can test several at once. The
+[predicate planner](../Vive/Core/Optimize/BytePredicates.lean) keeps
+three exits distinct. A mismatch leaves the cursor on the first byte
+that differed. A short view preserves the last byte read. An empty
+range loads nothing. The [byte search library](../std/byte_search.vive)
+uses this for `byte_trim_start`. The same word scan locates the next
+occupied slot in sparse storage.
+
 In the [packed search fixture](../tests/integration/packed_predicates.vive), each
 lap reads a word, masks it and compares it to a literal. The
 `predicate` plan covers 16-, 32- and 64-bit fields in either byte order.

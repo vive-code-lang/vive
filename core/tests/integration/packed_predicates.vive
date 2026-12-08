@@ -1,6 +1,17 @@
 places: word
 arithmetic wrapping
 
+fn probe8(data:bytes, value start count) -> status index raw
+  i = start
+  byte = 73
+  while i < count
+    bytes.load byte data i else short
+    if byte != value return 1 i byte
+    i += 1
+  return 0 i byte
+  short:
+  return 2 i byte
+
 # Expose the live cursor, address and prior field on all three exit edges.
 family Probe(name, layout, width, mask, bound)
   fn name(data:bytes, row stride start count) -> status index byte raw bits
