@@ -86,8 +86,7 @@ def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
     scalarBits (← op.traverse (Value.eval? input terms) (Value.eval? input terms))
   | .fromInt32 p signed x => do
     return (← IEEE.fromInt32? p signed (← x.eval? input terms)).toNat.toUInt64
-  | .truncInt32 p signed x => do IEEE.truncInt32? p signed (raw p (← x.eval? input terms))
-  | .truncWord p x => do IEEE.truncWord? p (raw p (← x.eval? input terms))
+  | .trunc p k x => do IEEE.Ambient.truncate? p k (raw p (← x.eval? input terms))
   | .extent slot => do return (← (readByteView input.slots slot).toOption).length.toUInt64
   | .zeros side x => do return side.count (← x.eval? input terms)
   | .magnitude x => do return wordMagnitude (← x.eval? input terms)
@@ -105,23 +104,23 @@ theorem conditional_bound (branch : Test) (x : Value) (cap : UInt64)
     else some true := by
   cases active <;> simp [Term.eval?, got, Value.eval?, IR.Cmp.eval]
 
-/-- Below the encoding of 2^63 the signed and unsigned casts truncate to
-    the same nonnegative integer. This bounds the magnitude before narrowing. -/
-theorem truncWord_below_limit (p : IEEE.Precision) (x : Value)
-    (got : x.eval? input terms = some w)
-    (small : (raw p w).toNat < p.integerLimit 63) :
+/-- The guarded native cast can use any carrier with enough magnitude
+    bits. In particular, both word destinations may use a signed cast. -/
+theorem trunc_below_limit (p : IEEE.Precision) (x : Value) (k : Nat) (hk : k ≤ 63)
+    (got : x.eval? input terms = some w) (small : (raw p w).toNat < p.integerLimit k) :
     ∃ m e, IEEE.decode p (raw p w) = .finite false m e ∧
-      let q := (m <<< e.toNat) >>> (-e).toNat
-      q < 2^63 ∧ (Term.truncWord p x).eval? input terms = some q.toUInt64 := by
-  obtain ⟨m,e,decoded,bound⟩ := IEEE.truncMagnitude_lt p (raw p w) 63 (by decide)
-    (Nat.lt_of_le_of_lt (Nat.mod_le ..) small)
-  have pos : ¬ 2^(p.width-1) ≤ (raw p w).toNat :=
-    Nat.not_le.mpr (Nat.lt_of_lt_of_le small (by cases p <;> decide))
-  simp only [pos,decide_false] at decoded
-  let q := (m <<< e.toNat) >>> (-e).toNat
-  refine ⟨m, e, decoded, bound, ?_⟩
-  have fits : q < UInt64.size := Nat.lt_trans bound (by decide)
-  simp [guard,Term.eval?,IEEE.truncWord?,got,decoded,show (m <<< e.toNat) >>> (-e).toNat < UInt64.size from fits]
+      let q := IEEE.Ambient.whole m e
+      q < 2^k ∧ ∀ kind : IEEE.Ambient.IntKind, k ≤ kind.power →
+        (Term.trunc p kind x).eval? input terms = some q.toUInt64 := by
+  simpa [Term.eval?,got] using IEEE.Ambient.truncate_nonnegative p (raw p w) k hk small
+
+theorem trunc_signed (p : IEEE.Precision) (x : Value) (kind : IEEE.Ambient.IntKind)
+    (hs : kind.signed) (got : x.eval? input terms = some w)
+    (valid : (raw p w).toNat % 2^(p.width-1) < p.integerLimit kind.power ∨
+      (raw p w).toNat = 2^(p.width-1) + p.integerLimit kind.power) :
+    ∃ z, IEEE.Ambient.integral (IEEE.decode p (raw p w)) = some z ∧ kind.contains z ∧
+      (Term.trunc p kind x).eval? input terms = some (IEEE.Ambient.wire z) := by
+  simpa [Term.eval?,got] using IEEE.Ambient.truncate_signed p (raw p w) kind hs valid
 
 private theorem raw32_fits (bits : BitVec 32) : bits.toNat.toUInt64.toNat ≤ 0xffffffff := by
   have small := bits.isLt
@@ -145,12 +144,15 @@ theorem Term.fromInt32_unsigned_bound
   rw [UInt64.toNat_ofNat']
   exact Nat.le_trans (Nat.mod_le ..) (IEEE.fromInt32_upper _ _ cast)
 
-theorem Term.truncInt32_result
-    (got : (Term.truncInt32 p signed x).eval? input values = some w) :
-    ∃ z, IEEE.fitsInt32 signed z = true ∧ w.toBitVec = BitVec.ofInt 64 z := by
-  simp only [Term.eval?,bind,Option.bind_eq_some] at got
-  obtain ⟨_,_,cast⟩ := got
-  exact IEEE.truncInt32_result _ _ cast
+theorem Term.trunc_result (got : (Term.trunc p kind x).eval? input values = some w) :
+    ∃ z, kind.contains z ∧ w.toBitVec = BitVec.ofInt 64 z := by
+  simp only [Term.eval?,IEEE.Ambient.truncate?,bind,Option.bind_eq_some] at got
+  obtain ⟨_,_,z,_,cast⟩ := got
+  split at cast
+  · rename_i fits
+    cases cast
+    exact ⟨z,fits,rfl⟩
+  · contradiction
 
 private theorem scalarBits_bound (op : ScalarOp UInt64 UInt64) (got : scalarBits op = some w) :
     w.toNat ≤ scalarCap op := by
@@ -196,7 +198,7 @@ theorem Term.truncationInput_finite (t : Term)
     | some w =>
       refine ⟨w,rfl,?_⟩
       cases dec : IEEE.decode p (raw p w) <;>
-        simp [Term.eval?,Value.eval?,h,IEEE.truncWord?,IEEE.truncInt32?,WordNonfinite,
+        simp [Term.eval?,Value.eval?,h,IEEE.Ambient.truncate?,IEEE.Ambient.integral,WordNonfinite,
           IEEE.Nonfinite,IEEE.Number.isFinite,dec] at eval ⊢
 
 private theorem nonfinite_encoded {v : IEEE.Raw p} (bad : IEEE.Nonfinite p v) :

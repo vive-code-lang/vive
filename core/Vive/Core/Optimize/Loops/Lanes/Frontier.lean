@@ -44,7 +44,7 @@ def NonfiniteStep.prepend (s : NonfiniteStep) (later : NonfiniteFrontier) : Nonf
     this precision is nonfinite. Record the operand already tested. -/
 def Term.truncationInput? (term : Term) (p : IEEE.Precision) : Option Nat :=
   match term with
-  | .truncWord q (.term i) | .truncInt32 q _ (.term i) => if p == q then some i else none
+  | .trunc q _ (.term i) => if p == q then some i else none
   | _ => none
 
 def Body.truncationInputs (body : Body) (used : Array Bool) (p : IEEE.Precision) :=

@@ -661,17 +661,18 @@ structure QuotientPreflight where
   first : Nat
   tests : Array Test
 
-/-- Every floating result in this dependency-ordered graph is in [0,2^53].
-    Exact word inputs establish the bound. Each quotient divides a bounded
-    result by an exact integer of at least one. The bounds are representable
-    under every rounding mode, and the final truncations fit a signed word.
-    Only division and truncation consume the intermediate encodings. -/
+/-- Every result has magnitude at most 2^53. Exact integer inputs
+    establish the bound. A divisor has magnitude at least one, so the
+    bound holds through a chain of quotients under each rounding mode.
+    Unsigned truncation requires nonnegative operands. Only division
+    and truncation may consume intermediate floating encodings. -/
 def Plan.quotientPreflight? (plan : Plan p) (used : Array Bool)
     (writes : Array (Nat × Value)) : Option QuotientPreflight := do
   let terms := plan.body.terms
-  guard (terms.any (· matches .truncWord .binary64 _))
+  guard (terms.any (· matches .trunc .binary64 ..))
+  let nonnegative := terms.any (· matches .trunc _ .u64 _)
   let floating : Value → Bool := fun v =>
-    if let .term j := v then terms[j]! matches .scalar _ else false
+    if let .term j := v then terms[j]! matches .scalar _ | .fromInt32 .binary64 .. else false
   guard (!(writes.any (floating ∘ Prod.snd) || plan.body.fields.any (floating ∘ Prod.snd)))
   let mut first := none
   let mut tests := #[]
@@ -684,12 +685,19 @@ def Plan.quotientPreflight? (plan : Plan p) (used : Array Bool)
       first := some position
       if plan.wordCap a > binary64WordLimit then
         tests := tests.push ⟨.lt, .literal (UInt64.ofNat binary64WordLimit), a, true⟩
+    | .fromInt32 .binary64 signed a =>
+      guard (!(signed && nonnegative) && plan.fitsInt32 signed a)
+      let position := first.getD i
+      if let .term j := a then guard (j < position)
+      first := some position
     | .scalar (.binary .binary64 .div a (.term j)) =>
       guard (floating a)
-      let .scalar (.ofWord .binary64 d) := terms[j]! | none
+      let d ← match terms[j]! with
+        | .scalar (.ofWord .binary64 d) | .fromInt32 .binary64 _ d => some d
+        | _ => none
       tests := tests.push ⟨.eq, d, .literal 0, true⟩
-    | .truncWord .binary64 x => guard (floating x)
-    | .scalar _ | .fromInt32 .. | .truncInt32 .. | .truncWord .. => none
+    | .trunc .binary64 k x => guard (k.power ≥ 63 && floating x)
+    | .scalar _ | .fromInt32 .. | .trunc .. => none
     | other => guard (!(other.operands.any floating))
   return ⟨←first, tests⟩
 

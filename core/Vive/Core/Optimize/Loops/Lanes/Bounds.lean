@@ -183,16 +183,17 @@ theorem Term.boundWith_of_eval (term : Term) (bound : Bounded values bounds)
     cases p
     · exact Term.fromInt32_bound observed
     · exact extent_bound w
-  | truncInt32 p signed x =>
-    cases signed
-    · obtain ⟨z,fit,eq⟩ := Term.truncInt32_result observed
-      simp [IEEE.fitsInt32] at fit
+  | trunc p kind x =>
+    cases kind
+    case u32 =>
+      obtain ⟨z,fit,eq⟩ := Term.trunc_result observed
+      change 0 ≤ z ∧ z < 2^32 at fit
       have value := congrArg BitVec.toNat eq
       simp only [UInt64.toNat_toBitVec,BitVec.toNat_ofInt] at value
       change w.toNat ≤ 0xffffffff
       omega
-    · exact extent_bound w
-  | extent | truncWord => exact extent_bound w
+    all_goals exact extent_bound w
+  | extent => exact extent_bound w
   | scalar op => exact Term.scalar_bound op observed
   | zeros side x =>
     cases hx : x.eval? input values with

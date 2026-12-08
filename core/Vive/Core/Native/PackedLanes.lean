@@ -235,7 +235,7 @@ private def byteOrder (s : Span) (name size : String) : Array String :=
 
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
-  | .imageRead .. | .read _ | .gather .. | .zeros .. | .truncWord .. | .fromInt32 .. | .truncInt32 .. => none
+  | .imageRead .. | .read _ | .gather .. | .zeros .. | .trunc .. | .fromInt32 .. => none
   | .extent v => some (literal r (place v ++ ".len"))
   | .scalar op => scalar plan arg op
   | .select t yes no => Id.run do
@@ -298,18 +298,14 @@ private def maySetErrno : ScalarOp Value Value → Bool
   | .ofWord .. | .neg .. | .convert .. | .binary .. => false
   | _ => true
 
-/-- Positive encodings below 2^63 can be converted by either signed or
-    unsigned truncation. Other encodings return to the original checked leaf. -/
-def truncLimit (p : IEEE.Precision) : String :=
-  s!"UINT{p.width}_C({p.integerLimit 63})"
-
-/-- Raw-bit tests avoid raising an exception on an invalid encoding.
-    Keep both signed endpoints. Other accepted negative fractions replay. -/
-private def validTrunc32 (p : IEEE.Precision) (signed : Bool) (x : String) : String :=
+/-- Test the raw encoding before casting. Both word destinations use
+    a signed native conversion. Values above its range and negative
+    fractions outside an unsigned guard replay in the checked leaf. -/
+def validTrunc (p : IEEE.Precision) (kind : IEEE.Ambient.IntKind) (x : String) : String :=
   let literal := fun (v : Nat) => s!"UINT{p.width}_C({v})"
-  if !signed then s!"({x} < {literal (p.integerLimit 32)})" else
+  let limit := p.integerLimit (min kind.power 63)
+  if !kind.signed then s!"({x} < {literal limit})" else
     let sign := 2^(p.width-1)
-    let limit := p.integerLimit 31
     s!"((({x} & {literal (sign-1)}) < {literal limit}) | ({x} == {literal (sign+limit)}))"
 
 /-- Only the last replay condition can postpone a potentially invalid
@@ -377,21 +373,19 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       let value := if signed then result else s!"({result} & UINT{p.width}_C({2^(p.width-1)-1}))"
       body := body.push s!"      const {ctype width} {n} = {value};"
       continue
-    let trunc? := match node with
-      | .truncInt32 p signed a =>
-        let x := floatingWord plan arg (bitWidth p) a
-        some (p, x, validTrunc32 p signed x, if signed then "vv_ieee_lane_i32" else "vv_ieee_lane_u32")
-      | .truncWord p a =>
-        let x := floatingWord plan arg (bitWidth p) a
-        some (p, x, s!"({x} < {truncLimit p})", "vv_ieee_lane_i64")
-      | _ => none
-    if let some (p,x,valid,ty) := trunc? then
+    if let .trunc p kind a := node then
+      let x := floatingWord plan arg (bitWidth p) a
+      let ty := match kind with
+        | .i32 => "vv_ieee_lane_i32"
+        | .u32 => "vv_ieee_lane_u32"
+        | .i64 | .u64 => "vv_ieee_lane_i64"
       let cast := fun raw : String =>
         let val := s!"(({floatType p})({raw}))"
         s!"      const {ctype width} {n} = ({ctype width}){convert val ty};"
       if early?.isSome then
         body := body.push (cast x)
         continue
+      let valid := validTrunc p kind x
       body := body.push s!"      replay |= {convert ("!" ++ valid) "vv_ieee_lane_u32"};"
       lastCheck := .cast body.size (cast x)
       body := body.push (cast s!"{valid} ? {x} : ({ctype (bitWidth p)})0")

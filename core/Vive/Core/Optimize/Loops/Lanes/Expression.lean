@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
-import Vive.IEEE.Truncation
+import Vive.IEEE.Ambient.Integer
 import Vive.Core.IR.Comparison
 import Vive.Core.StoredWordPlan
 import Vive.Core.IR.Operands
@@ -33,8 +33,7 @@ inductive Term where
   | gather (view : Nat) (layout : ByteLayout) (index : Value)
   | scalar (op : ScalarOp Value Value)
   | fromInt32 (p : IEEE.Precision) (signed : Bool) (arg : Value)
-  | truncInt32 (p : IEEE.Precision) (signed : Bool) (arg : Value)
-  | truncWord (p : IEEE.Precision) (arg : Value)
+  | trunc (p : IEEE.Precision) (kind : IEEE.Ambient.IntKind) (arg : Value)
   | extent (view : Nat)
   | binary (op : Bin) (left right : Value)
   | magnitude (word : Value)
@@ -225,9 +224,8 @@ def Value.literal? : Value → Option UInt64
   | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
   | .fromInt32 p false _ => p.integerLimit 32
-  | .fromInt32 .binary32 true _ | .truncInt32 _ false _ => 0xffffffff
-  | .fromInt32 .binary64 true _ | .truncInt32 _ true _ => StoredWord.wordMax
-  | .extent _ | .truncWord .. => StoredWord.wordMax
+  | .fromInt32 .binary32 true _ | .trunc _ .u32 _ => 0xffffffff
+  | .fromInt32 .binary64 true _ | .extent _ | .trunc .. => StoredWord.wordMax
   | .zeros .. => 64
   | .magnitude x => x.boundWith bounds limit
   | .binary op x y => StoredWord.binaryUpper op x.literal? y.literal? (x.boundWith bounds limit) (y.boundWith bounds limit)
@@ -296,7 +294,7 @@ def Test.constant? (test : Test) : Option Bool := do
   return test.cmp.eval x y == test.takeTrue
 
 def Term.checkedConversion (t : Term) : Bool :=
-  t matches .truncWord .. | .fromInt32 .. | .truncInt32 ..
+  t matches .trunc .. | .fromInt32 ..
 
 /-- Floating arithmetic is observable even when its returned bits are dead. -/
 def Term.changesFPStatus : Term → Bool
@@ -307,7 +305,7 @@ def Term.operands : Term → List Value
   | .read _ | .extent _ => []
   | .imageRead _ _ _ i | .gather _ _ i => [i]
   | .binary _ a b => [a,b]
-  | .magnitude x | .zeros _ x | .truncWord _ x | .fromInt32 _ _ x | .truncInt32 _ _ x => [x]
+  | .magnitude x | .zeros _ x | .trunc _ _ x | .fromInt32 _ _ x => [x]
   | .select test a b => [test.left,test.right,a,b]
   | .scalar op =>
     let collect := fun (v : Value) => (modify (v :: ·) : StateM (List Value) Unit)
@@ -390,9 +388,9 @@ private def Body.maskedWord? (body : Body) (x : Value) : Option Value := do
   let .binary .band v (.literal 0xffffffff) ← body.node? x | none
   return v
 
-/-- Signed bit interchange subtracts twice the high bit. That subtraction
-    vanishes under the low-word mask, leaving the original input bits. -/
+/-- Sign extension leaves the low 32 bits unchanged. -/
 private def Body.beforeExtension? (body : Body) (x : Value) : Option Value := do
+  if let some (.binary (.ashr .u32) v (.literal 0)) := body.node? x then return v
   let .binary .sub v delta ← body.node? x | none
   let .binary .add high other ← body.node? delta | none
   guard (high == other)
@@ -481,6 +479,8 @@ private def Lap.integer? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Option
     let r := op.dst.rep
     if r.bits == 64 || (op.src.bits ≤ r.bits && op.src.signed == r.signed) then
       return lap.bind d x
+    if r.signed && r.bits == 32 then
+      return lap.term d (.binary (.ashr .u32) x (.literal 0))
     let high := (2 ^ (r.bits - 1) : Nat).toUInt64
     let (lap,low) := lap.value (.binary .band x (.literal (high * 2 - 1)))
     if !r.signed then return lap.bind d low

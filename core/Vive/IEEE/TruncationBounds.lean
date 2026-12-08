@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.IEEE.Truncation
+import Vive.IEEE.Ambient.Integer
 
 namespace Vive.IEEE
 
@@ -34,6 +34,59 @@ theorem truncMagnitude_lt (p : Precision) (bits : Raw p) (k : Nat) (hk : k ≤ 6
     _ = 2^(p.fractionBits + 1 + e.toNat) := by simp [Precision.unit, Nat.pow_add, Nat.mul_comm]
     _ ≤ 2^(k + (-e).toNat) := Nat.pow_le_pow_right (by decide) scale
     _ = _ := Nat.pow_add ..
+
+namespace Ambient
+
+/-- All integer destinations with enough magnitude bits give the same result. -/
+theorem truncate_nonnegative (p : Precision) (bits : Raw p) (k : Nat) (hk : k ≤ 63)
+    (small : bits.toNat < p.integerLimit k) :
+    ∃ m e, decode p bits = .finite false m e ∧
+      let q := whole m e
+      q < 2^k ∧ ∀ kind : IntKind, k ≤ kind.power → truncate? p kind bits = some q.toUInt64 := by
+  obtain ⟨m,e,decoded,lt⟩ := truncMagnitude_lt p bits k hk
+    (Nat.lt_of_le_of_lt (Nat.mod_le ..) small)
+  have bound : p.integerLimit k ≤ p.integerLimit 63 :=
+    Nat.mul_le_mul_right _ (Nat.add_le_add_left hk _)
+  have pos : ¬2^(p.width-1) ≤ bits.toNat :=
+    Nat.not_le.mpr (Nat.lt_of_lt_of_le small (Nat.le_trans bound (by cases p <;> decide)))
+  simp only [pos,decide_false] at decoded
+  rw [Nat.shiftRight_eq_div_pow,Nat.shiftLeft_eq] at lt
+  refine ⟨m,e,decoded,lt,?_⟩
+  intro kind fits
+  have room : whole m e < 2^kind.power := Nat.lt_of_lt_of_le lt (Nat.pow_le_pow_right (by decide) fits)
+  have valid : kind.contains (whole m e) := by
+    have limit : (whole m e : Int) < 2^kind.power := by exact_mod_cast room
+    unfold IntKind.contains
+    split <;> omega
+  simp [truncate?,decoded,integral,valid,wire,← UInt64.toNat_inj,BitVec.toNat_ofInt]
+  rfl
+
+/-- A signed guard may also admit the exact negative endpoint. -/
+theorem truncate_signed (p : Precision) (bits : Raw p) (kind : IntKind) (hs : kind.signed)
+    (small : bits.toNat % 2^(p.width-1) < p.integerLimit kind.power ∨
+      bits.toNat = 2^(p.width-1) + p.integerLimit kind.power) :
+    ∃ z, integral (decode p bits) = some z ∧ kind.contains z ∧ truncate? p kind bits = some (wire z) := by
+  suffices ∃ z, integral (decode p bits) = some z ∧ kind.contains z by
+    obtain ⟨z,eq,valid⟩ := this
+    exact ⟨z,eq,valid,by simp [truncate?,eq,valid]⟩
+  rcases small with small | endpoint
+  · have hk : kind.power ≤ 63 := by cases kind <;> first | contradiction | decide
+    obtain ⟨m,e,decoded,lt⟩ := truncMagnitude_lt p bits kind.power hk small
+    rw [Nat.shiftRight_eq_div_pow,Nat.shiftLeft_eq] at lt
+    change whole m e < 2^kind.power at lt
+    rw [decoded,integral]
+    refine ⟨_,rfl,?_⟩
+    simp only [IntKind.contains,hs,↓reduceIte]
+    have limit : (whole m e : Int) < 2^kind.power := by exact_mod_cast lt
+    split <;> omega
+  · have eq : bits = BitVec.ofNat p.width (2^(p.width-1) + p.integerLimit kind.power) := by
+      rw [← endpoint]; simp
+    rw [eq]
+    refine ⟨-(2^kind.power),?_⟩
+    cases kind <;> try contradiction
+    all_goals cases p <;> decide
+
+end Ambient
 
 /-- A proved sign extension discharges the same check as the modular offset test. -/
 theorem signed32_offset_of_extended (w : UInt64)

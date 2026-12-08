@@ -157,8 +157,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       else readValue layout s!"({source view} + {i})",
     fromInt32 := fun p signed x =>
       scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
-    truncWord := fun p x =>
-      let arg := if prechecked then x else s!"{x} < {PackedLanes.truncLimit p} ? {x} : 0"
+    truncWord := fun p k x =>
+      let arg := if prechecked then x else s!"{PackedLanes.validTrunc p k x} ? {x} : 0"
       s!"(uint64_t)(int64_t)vv_ieee_{p.spelling}({arg})",
     scalar := fun op => scalarExpression id id op,
     extent, term := SignedLanes.word narrow }
@@ -204,8 +204,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
           let value := exprs.value plan x
           let offset := if signed then signed32Offset value else value
           terms := terms.push s!"        lane_ok &= ({offset} <= UINT32_MAX);"
-      if let .truncWord p x := node then
-        unless prechecked do terms := terms.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
+      if let .trunc p k x := node then
+        unless prechecked do terms := terms.push s!"        lane_ok &= {PackedLanes.validTrunc p k (exprs.value plan x)};"
       if let .imageRead name count dst x := node then
         let some image := e.toModule.rowImage? name | return none
         if image.count != count then return none

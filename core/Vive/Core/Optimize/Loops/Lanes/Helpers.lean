@@ -110,9 +110,10 @@ def ambientOperation? : NativeLeaf → Option (Option Test → Lap → Option La
   | .ambient (.fromU64 .binary64) => some (unary fun x => .scalar (.ofWord .binary64 x))
   | .ambient (.fromI32 p) => some (unary (.fromInt32 p true))
   | .ambient (.fromU32 p) => some (unary (.fromInt32 p false))
-  | .ambient (.truncI32 p) => some (unary (.truncInt32 p true))
-  | .ambient (.truncU32 p) => some (unary (.truncInt32 p false))
-  | .ambient (.truncU64 p) => some (unary (.truncWord p))
+  | .ambient (.truncI32 p) => some (unary (.trunc p .i32))
+  | .ambient (.truncU32 p) => some (unary (.trunc p .u32))
+  | .ambient (.truncU64 p) => some (unary (.trunc p .u64))
+  | .ambient (.truncI64 p) => some (unary (.trunc p .i64))
   | _ => none
 
 private structure Context where

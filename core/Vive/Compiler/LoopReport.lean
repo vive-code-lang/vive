@@ -187,9 +187,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       let ranges := (v.body.terms.toList.filter (v.checkConversion ·)).filterMap fun
         | .fromInt32 _ true _ => some "sign-extended i32 inputs"
         | .fromInt32 _ false _ => some "zero-extended u32 inputs"
-        | .truncInt32 _ true _ => some "i32 truncation inputs in [-2^31, 2^31)"
-        | .truncInt32 _ false _ => some "nonnegative u32 truncation encodings below 2^32"
-        | .truncWord .. => some "nonnegative u64 truncation encodings below 2^63"
+        | .trunc _ .i32 _ => some "i32 truncation inputs in [-2^31, 2^31)"
+        | .trunc _ .u32 _ => some "nonnegative u32 truncation encodings below 2^32"
+        | .trunc _ .i64 _ => some "i64 truncation inputs in [-2^63, 2^63)"
+        | .trunc _ .u64 _ => some "nonnegative u64 truncation encodings below 2^63"
         | _ => none
       unless ranges.isEmpty do
         guards := guards ++ [s!"each lane requires {String.intercalate ", " ranges.eraseDups}, otherwise restore floating status and resume at ^{v.header} before writing the group"]

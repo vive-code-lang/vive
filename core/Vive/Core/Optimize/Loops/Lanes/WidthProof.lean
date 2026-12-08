@@ -258,14 +258,16 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
     (got : node.eval? input values = some w) (bound : w.toNat ≤ upper) :
     Valid (node.range facts upper) w := by
   cases node with
-  | truncInt32 p signed x =>
-    cases signed
-    · exact unsigned_valid bound
-    · obtain ⟨z,fit,eq⟩ := Term.truncInt32_result got
+  | trunc p kind x =>
+    cases kind
+    case i32 =>
+      obtain ⟨z,fit,eq⟩ := Term.trunc_result got
+      change -(2^31) ≤ z ∧ z < 2^31 at fit
       apply capped_valid bound
       refine ⟨z,?_,eq⟩
-      cases z <;> simp_all [IEEE.fitsInt32,WordRange.zigzag] <;> omega
-  | read | gather | imageRead | scalar | extent | zeros | truncWord | fromInt32 => exact unsigned_valid bound
+      cases z <;> simp_all [WordRange.zigzag] <;> omega
+    all_goals exact unsigned_valid bound
+  | read | gather | imageRead | scalar | extent | zeros | fromInt32 => exact unsigned_valid bound
   | magnitude x =>
     cases hx : x.eval? input values with
     | none => simp [Term.eval?,hx] at got

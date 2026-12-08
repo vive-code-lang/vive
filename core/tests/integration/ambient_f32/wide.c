@@ -164,6 +164,7 @@ typedef bool integer_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8
 
 extern bool vive_row_discarded(const uint8_t *, size_t, uint64_t);
 extern bool vive_row_quotient_shifted(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
+extern integer_row vive_row_signed_quotient, vive_row_signed_cast;
 extern integer_row vive_row_filtered, vive_row_choice, vive_row_quotient, vive_row_integer, vive_row_i32, vive_row_u32;
 
 enum { LANES = 33 };
@@ -290,6 +291,26 @@ void check_cost(void) {
     assert(!memcmp(b,expected,sizeof(b)));
     assert(fetestexcept(FE_DIVBYZERO | FE_INVALID) == FE_DIVBYZERO);
     fesetenv(&saved);
+
+    /* Include INT32_MIN / -1 and negative fractional quotients. */
+    for (unsigned i=0; i<LANES; ++i) {
+        encode(a[i], UINT64_C(0x80000000) + i);
+        encode(b[i], i % 2 ? 3 : UINT32_MAX);
+    }
+    compare_row(vive_row_signed_quotient,a,b,LANES,LANES,LANES);
+    encode(b[17], 0);
+    encode(a[18], 0);
+    encode(b[18], 0);
+    flags = compare_row(vive_row_signed_quotient,a,b,LANES,LANES,17);
+    assert((flags & (FE_DIVBYZERO | FE_INVALID)) == FE_DIVBYZERO);
+
+    for (unsigned i=0; i<LANES; ++i) encode(a[i], raw64(i % 2 ? -0x1p63 : -0.75));
+    compare_row(vive_row_signed_cast,a,b,LANES,LANES,LANES);
+    encode(a[18], UINT64_C(0x7ff0000000000001));
+    encode(a[17], raw64(0x1p63));
+    compare_row(vive_row_signed_cast,a,b,LANES,LANES,17);
+    encode(a[17], raw64(-0x1p63) + 1);
+    compare_row(vive_row_signed_cast,a,b,LANES,LANES,17);
 
     for (int sign=0; sign<=1; ++sign) {
         integer_row *op = sign ? vive_row_i32 : vive_row_u32;
