@@ -40,7 +40,7 @@ private fn mut_step<T> take iter val reverse -> held, item ! iter
   unpack iter ..
   guard first < end else exhausted
   last = end -% 1
-  select.eq pos reverse 0 first last
+  select.nz pos reverse last first
   open deq pos entry item else exhausted
   if !reverse
     first +%= 1

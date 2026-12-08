@@ -26,7 +26,7 @@ fn slice_chunk_by_mut_size_hint<P,T> edit iter -> low high
   with edit iter as ..
     unpack bounds ..
     high = end - first
-    select.eq low high 0 0 1
+    select.nz low high 1 0
     pack bounds ..
 
 private fn adjacent_at<P,T> edit view:slice<T> edit policy, cut -> together
@@ -45,10 +45,10 @@ private fn chunk_mut_length<P,T> edit view:slice<T> edit policy val first end, b
   let together
   next = first + 1
   last = end - 1
-  select.eq cut back 0 next last
-  select.eq stop back 0 end first
+  select.nz cut back last next
+  select.nz stop back first end
   step = 0 - 1
-  select.eq step back 0 1 step
+  select.nz step back step 1
   loop:
   if cut != stop
     adjacent_at .. ?
@@ -58,7 +58,7 @@ private fn chunk_mut_length<P,T> edit view:slice<T> edit policy val first end, b
       goto loop
     front = cut - first
     rear = end - cut
-    select.eq size back 0 front rear
+    select.nz size back rear front
     return
   size = end - first
 

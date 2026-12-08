@@ -10,7 +10,7 @@ arithmetic wrapping
 # and matcher over the reversed byte sequence, without allocating a reversal.
 private fn search_byte text view val size reverse index -> value
   at = (size - 1) - index
-  select.eq at reverse 0 index at
+  select.nz at reverse at index
   value = utf8_str_byte(.., at)?
 
 # Compute a maximal suffix in one lexical order. The larger of the two
@@ -96,7 +96,7 @@ private fn first_possible text view pattern needle val size n reverse -> pos
   first = search_byte(edit pattern, edit needle, n, reverse, 0)?
   at = utf8_str_find_byte(.., first, reverse)?
   rank = size - 1 - at
-  select.eq rank reverse 0 at rank
+  select.nz rank reverse rank at
   if rank != 0 return rank
   drop(at)
   index = n - 1
@@ -109,7 +109,7 @@ private fn first_possible text view pattern needle val size n reverse -> pos
     goto distinct
   at = utf8_str_find_byte(.., other, reverse)?
   rank = size - 1 - at
-  select.eq rank reverse 0 at rank
+  select.nz rank reverse rank at
   guard index <= rank else edge
   return rank - index
   edge:
@@ -121,11 +121,11 @@ private fn critical_pair_start text view pattern needle val size n reverse cut l
   next = i + 1
   a = search_byte(edit pattern, edit needle, n, reverse, i)?
   b = search_byte(edit pattern, edit needle, n, reverse, next)?
-  select.eq left reverse 0 a b
-  select.eq right reverse 0 b a
+  select.nz left reverse b a
+  select.nz right reverse a b
   hit = utf8_str_find_pair(.., left, right, reverse)?
   rank = size - 2 - hit
-  select.eq rank reverse 0 hit rank
+  select.nz rank reverse rank hit
   if i <= rank
     rank -= i
     pos = max(lower, rank)
@@ -138,7 +138,7 @@ private fn literal_search text view pattern needle val reverse -> result
   n = utf8_str_len(pattern, edit needle)?
   guard n <= size
   if n == 0
-    select.eq result reverse 0 0 size
+    select.nz result reverse size 0
     return
   if n == 1
     a = utf8_str_byte(edit pattern, edit needle, 0)?
@@ -154,14 +154,14 @@ private fn literal_search text view pattern needle val reverse -> result
   equal = utf8_str_ends_with(..)?
   edge_result:
   if equal == 1
-    select.eq result reverse 0 0 last
+    select.nz result reverse last 0
     return
   drop(equal)
   pos = first_possible(..)?
   guard pos <= last
   guard pos != 0 else next_candidate
   start = last - pos
-  select.eq start reverse 0 pos start
+  select.nz start reverse start pos
   stop = start + n
   utf8_str_get .. start stop trial else next_candidate
   if try invoke utf8_str_starts_with(text, trial, ..)
@@ -222,7 +222,7 @@ private fn literal_search text view pattern needle val reverse -> result
   goto candidate
   found:
   at = last - pos
-  select.eq result reverse 0 pos at
+  select.nz result reverse at pos
 
 # Test the two edge alignments of a short literal using one checked word.
 # Eight-byte literals occupy the whole word and test only the nearer edge.
@@ -236,19 +236,19 @@ fn short_edge text view val width key reverse -> index
   select.eq extra width 8 0 extra
   count = width + extra
   start = size - count
-  select.eq start reverse 0 0 start
+  select.nz start reverse start 0
   sample = read_short_word(.., start, count)?
   left = sample >> (extra << 3)
   shift = 8 - width << 3
   right = sample & (0xffffffffffffffff >> shift)
-  select.eq near reverse 0 left right
+  select.nz near reverse right left
   if near == key
-    select.eq offset reverse 0 0 extra
+    select.nz offset reverse extra 0
     goto found
   guard extra != 0
-  select.eq other reverse 0 right left
+  select.nz other reverse left right
   guard other == key
-  select.eq offset reverse 0 extra 0
+  select.nz offset reverse 0 extra
   found:
   return start + offset
 

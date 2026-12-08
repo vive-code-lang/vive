@@ -33,7 +33,7 @@ private fn slice_strip_edge<T> edit data pattern:T[] back -> rest:T[]@data
   len = data.len
   k = pattern.len
   len -%= k
-  select.eq first back 0 k 0
+  select.nz first back 0 k
   slice.open rest data first len ?
 
 static for (kind, value) in [(prefix, 0), (suffix, 1)]

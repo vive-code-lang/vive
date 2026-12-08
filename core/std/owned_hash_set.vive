@@ -359,7 +359,7 @@ fn filter<K> take set -> scan ! set
   unpack set ..
   live = cells.len
   bucket = mask + 1
-  select.eq bucket live 0 bucket 0
+  select.nz bucket live 0 bucket
   pred = bucket
   pack set ..
   pack scan ..

@@ -88,21 +88,21 @@ private fn pair_position edit part val first second reverse -> at
   let value lane, needle:u8
   starts = part.len - 1
   pos = starts - 1
-  select.eq pos reverse 0 0 pos
+  select.nz pos reverse pos 0
   expected = first << 8 | second
   value = part.u16be[pos]
   guard value != expected else found
   drop(value)
-  select.eq lead reverse 0 first second
-  select.eq other reverse 0 second first
+  select.nz lead reverse second first
+  select.nz other reverse first second
   u8.from_word needle lead ?
   anchor = position(..)?
   drop(needle)
   rank = starts - anchor
-  select.eq rank reverse 0 anchor rank
+  select.nz rank reverse rank anchor
   guard rank < starts
   pos = anchor - 1
-  select.eq pos reverse 0 anchor pos
+  select.nz pos reverse pos anchor
   value = part.u16be[pos]
   guard value != expected else found
   drop(value)
@@ -112,7 +112,7 @@ private fn pair_position edit part val first second reverse -> at
   u8.from_word needle other ?
   anchor = position(..)?
   rank = starts - anchor
-  select.eq rank reverse 0 anchor rank
+  select.nz rank reverse rank anchor
   guard rank > used else masks
   rank -= 1
   used .= max(rank)
@@ -123,7 +123,7 @@ private fn pair_position edit part val first second reverse -> at
   remaining = starts - used
   if remaining >= 8
     pos = remaining - 8
-    select.eq pos reverse 0 used pos
+    select.nz pos reverse pos used
     mask = pair_mask(..)?
     if mask == 0
       drop(mask)
@@ -133,7 +133,7 @@ private fn pair_position edit part val first second reverse -> at
     return pos + lane
   guard remaining != 0
   pos = remaining - 1
-  select.eq pos reverse 0 used pos
+  select.nz pos reverse pos used
   value = part.u16be[pos]
   guard value != expected else found
   drop(value)
@@ -154,13 +154,13 @@ fn vector_find_octets(..ByteRead, val first count wanted second width reverse) -
   on fail goto held
   if width == 1
     pos = count - 1
-    select.eq pos reverse 0 0 pos
+    select.nz pos reverse pos 0
     value = part.u8[pos]
     if value != wanted
       guard count != 1
       drop(value)
       pos = count - 2
-      select.eq pos reverse 0 1 pos
+      select.nz pos reverse pos 1
       value = part.u8[pos]
       guard value == wanted else distant
     at = pos
@@ -510,7 +510,7 @@ fn make_ascii_case_range edit vec val first stop upper
   with edit vec as data cap
     n = data.len
     guard first <= stop, stop <= n else refused
-    select.eq low upper 0 65 97
+    select.nz low upper 97 65
     i = first
     while i < stop
       buffer.borrow cell data i else refused

@@ -15,7 +15,7 @@ private fn open_matches text view pat needle val reverse -> iter
   invoke utf8_str_pattern_key pat needle width key ?
   invoke utf8_str_get text view 0 size hay ?
   if try invoke utf8_str_get(pat, needle, 0, width, pattern)
-    select.eq pos reverse 0 0 size
+    select.nz pos reverse size 0
     direction = reverse
     pack iter ..
     return
@@ -52,10 +52,10 @@ fn match_indices_next text pat edit iter -> index, item:Utf8Str@text
       stop = relative +% width
       invoke utf8_str_take_range text hay relative stop direction item else exhausted
       position:
-      select.eq base direction 0 pos 0
+      select.nz base direction 0 pos
       start = base +% relative
       base = start +% width
-      select.eq pos direction 0 base pos
+      select.nz pos direction pos base
       goto ready
     stop = start = pos
     invoke utf8_str_step_boundary text hay pos direction boundary else final

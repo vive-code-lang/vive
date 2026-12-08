@@ -1,8 +1,8 @@
 fragment PublishCut()
-  select.eq start back 0 first cut
-  select.eq stop back 0 cut end
+  select.nz start back cut first
+  select.nz stop back end cut
   len = stop - start
   slice.open part data start len ?
-  select.eq next_first back 0 cut first
-  select.eq next_end back 0 end cut
+  select.nz next_first back first cut
+  select.nz next_end back cut end
 

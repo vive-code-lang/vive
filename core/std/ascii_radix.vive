@@ -15,7 +15,7 @@ fragment AsciiMagnitude radix positive negative
   sign:
   pos += 1
   limit:
-  select.eq cap neg 0 positive negative
+  select.nz cap neg negative positive
   if radix == 10
     ascii_uint src pos cap end10 val10 over10 else empty
     pos, n, large = end10, val10, over10

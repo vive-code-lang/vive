@@ -8,7 +8,7 @@ private slice_edge_match<T> open in slice_match.vive edit data pattern:T[] back 
   k = pattern.len
   guard k <= n else absent
   first = n -% k
-  select.eq first back 0 0 first
+  select.nz first back first 0
   i = 0
   while i < k
     at = first +% i

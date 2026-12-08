@@ -90,12 +90,12 @@ private fn take<P,T> edit data edit policy edit bounds:MutableSplitBounds other 
     guard found != 0 else whole
     at = first + rel
     after = at + 1
-    select.eq cut incl 0 at after
-    select.eq start back 0 first after
-    select.eq stop back 0 cut end
+    select.nz cut incl after at
+    select.nz start back after first
+    select.nz stop back end cut
     size = stop - start
-    select.eq first back 0 after first
-    select.eq end back 0 end cut
+    select.nz first back first after
+    select.nz end back cut end
     goto done
     whole:
     start, size, left = first, span, 0

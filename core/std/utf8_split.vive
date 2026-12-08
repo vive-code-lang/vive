@@ -78,7 +78,7 @@ fn utf8_split_next text pat edit iter -> item:Utf8Str@text
     guard remaining != 1 else tail
     if width == 0
       invoke utf8_str_len text hay size ?
-      select.eq edge reverse 0 0 size
+      select.nz edge reverse size 0
       drop(size)
       if state == 0
         at = edge

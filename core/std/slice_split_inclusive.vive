@@ -21,13 +21,13 @@ arithmetic wrapping
 fn slice_split_inclusive_size_hint<T> data edit it -> low high
   with edit it as ..
     high = end - first
-    select.eq low high 0 0 1
+    select.nz low high 1 0
 
 private fn inclusive_start<T> data take it take back -> scan ! it back
   with move it as ..
     if first != end
       last = end - 1
-      select.eq cut back 0 first last
+      select.nz cut back last first
       stopped = 0
       pack scan ..
       return
@@ -45,26 +45,26 @@ namespace slice_split_inclusive
 fn probe<T> edit data take scan -> probe:InclusiveProbe<T>@data, item:ref<T>@data ! scan
   with move scan as ..
     guard stopped == 0
-    select.eq limit back 0 end first
+    select.nz limit back first end
     guard cut != limit
     prev = cut - 1
-    select.eq index back 0 cut prev
+    select.nz index back prev cut
     slice.get item data index ?
     pack probe ..
 
 fn answer<T> data take probe:InclusiveProbe<T>@data separator -> scan ! probe
   unpack probe ..
-  select.eq stopped separator 0 0 1
+  select.nz stopped separator 1 0
   next = cut + 1
   prev = cut - 1
-  select.eq prev stopped 0 prev cut
-  select.eq cut back 0 next prev
+  select.nz prev stopped cut prev
+  select.nz cut back prev next
   pack scan ..
 
 fn finish<T> edit data take scan -> it, part:slice<T>@data ! scan
   with move scan as ..
     if stopped == 0
-      select.eq limit back 0 end first
+      select.nz limit back first end
       guard cut == limit
     expand PublishCut()
     pack it next_first next_end

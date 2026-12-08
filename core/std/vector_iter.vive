@@ -26,7 +26,7 @@ private fn vector_iter_step<T> edit vec edit iter, reverse:word -> item
   with edit iter as first end
     guard first < end
     index = end -% 1
-    select.eq index reverse 0 first index
+    select.nz index reverse index first
     buffer.borrow item vec index ?
     if !reverse
       first +%= 1

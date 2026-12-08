@@ -21,14 +21,14 @@ arithmetic wrapping
 fn slice_chunk_by_size_hint<T> data edit groups -> low high
   with edit groups as ..
     high = end - first
-    select.eq low high 0 0 1
+    select.nz low high 1 0
 
 private fn group_start<T> data take groups take back -> scan ! groups back
   with move groups as ..
     if first != end
       front_cut = first + 1
       rear_cut = end - 1
-      select.eq cut back 0 front_cut rear_cut
+      select.nz cut back rear_cut front_cut
       stopped = 0
       pack scan ..
       return
@@ -59,7 +59,7 @@ fn answer<T> data take probe:GroupProbe<T>@data together -> scan ! probe
   if together != 0
     after = cut + 1
     before = cut - 1
-    select.eq cut back 0 after before
+    select.nz cut back before after
     stopped = 0
     goto ready
   stopped = 1
@@ -69,7 +69,7 @@ fn answer<T> data take probe:GroupProbe<T>@data together -> scan ! probe
 fn finish<T> edit data take scan -> groups, part:slice<T>@data ! scan
   with move scan as ..
     if stopped != 1
-      select.eq edge back 0 end first
+      select.nz edge back first end
       guard cut == edge
     expand PublishCut()
     pack groups next_first next_end

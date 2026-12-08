@@ -125,7 +125,7 @@ fn str_find_edge_byte: str_find_signature
   size = str_len(..)?
   if size != 0
     index = size - 1
-    select.eq index reverse 0 0 index
+    select.nz index reverse index 0
     value = str_byte(..)?
     if value == wanted return index
     return str_find_byte(..)?
@@ -200,8 +200,8 @@ private fn take_ascii edit text edit view val wanted reverse mode -> at, item
     goto advance
   lo, hi = end, stop
   advance:
-  select.eq first reverse 0 end first
-  select.eq stop reverse 0 stop start
+  select.nz first reverse first end
+  select.nz stop reverse start stop
   pack item lo hi
   pack view ..
   at = pos
@@ -235,8 +235,8 @@ fn take_range edit text edit view val lo hi reverse -> part
   get .. ?
   unpack view ..
   unpack part start end
-  select.eq first reverse 0 end first
-  select.eq stop reverse 0 stop start
+  select.nz first reverse first end
+  select.nz stop reverse start stop
   pack part start end
   pack view ..
 
@@ -399,7 +399,7 @@ fn encode_clone text edit iter:Utf16Encoding@text -> copy:Utf16Encoding@text
 fn encode_size_hint text edit iter:Utf16Encoding@text -> lower upper
   with edit iter as ..
     bytes = back -% front
-    select.eq extra pending 0 0 1
+    select.nz extra pending 1 0
     divmod lower rem bytes 3 ?
     if rem != 0
       lower +%= 1
@@ -421,7 +421,7 @@ private fn byte_step edit text edit iter:Utf8ByteIter@text reverse -> value
   with edit iter as ..
     guard front < back
     pos = back -% 1
-    select.eq pos reverse 0 front pos
+    select.nz pos reverse pos front
     string_byte text pos value?
     if !reverse
       front +%= 1
@@ -517,7 +517,7 @@ private fn ascii_cached_edge edit text val lo hi reverse spaces edit cache:Ascii
     scan:
     guard first < stop else finish
     pos = stop -% 1
-    select.eq pos reverse 0 first pos
+    select.nz pos reverse pos first
     aligned = pos & 0xfffffffffffffff8
     if aligned != base
       utf8_string_prefix_word text aligned block else held
@@ -526,7 +526,7 @@ private fn ascii_cached_edge edit text val lo hi reverse spaces edit cache:Ascii
       drop(block)
       base = aligned
     lane = pos & 7
-    select.eq bits spaces 0 0 0x8080808080808080
+    select.nz bits spaces 0x8080808080808080 0
     bits ^= mask
     room = stop -% first
     if !reverse
@@ -548,7 +548,7 @@ private fn ascii_cached_edge edit text val lo hi reverse spaces edit cache:Ascii
     stop -%= shift
     guard run < available else scan
     finish:
-    select.eq edge reverse 0 first stop
+    select.nz edge reverse stop first
     return
     empty_cache:
     base, mask = 0xffffffffffffffff, 0
@@ -560,7 +560,7 @@ private fn ascii_trim_edge: trim_edge_signature
   let cache:AsciiLaneCache
   guard lo < hi else done
   pos = hi -% 1
-  select.eq pos reverse 0 lo pos
+  select.nz pos reverse pos lo
   value = utf8_string_byte(.., pos)?
   space = ascii_space(value)?
   guard space == 1 else done
@@ -569,7 +569,7 @@ private fn ascii_trim_edge: trim_edge_signature
   drop(cache)
   return
   done:
-  select.eq edge reverse 0 lo hi
+  select.nz edge reverse hi lo
   return
   held:
   drop(cache)
@@ -674,7 +674,7 @@ private fn feed edit text val start count reverse -> offset
   width = min(count, 8)
   rest = count -% width
   base = start +% rest
-  select.eq base reverse 0 start base
+  select.nz base reverse base start
   word = utf8_string_prefix_word(.., base)?
   invoke word_byte_equal_lanes word 0x0a0a0a0a0a0a0a0a mask ?
   if !reverse
@@ -757,13 +757,13 @@ private fn space_edge edit text val lo hi reverse spaces -> edge
   scan:
   guard first < stop else done
   pos = stop - 1
-  select.eq pos reverse 0 first pos
+  select.nz pos reverse pos first
   byte = utf8_string_byte(.., pos)?
   if byte < 128
     space = (byte - 9) < 5
     select.eq space byte 32 1 space
     next = pos + 1
-    select.eq next reverse 0 next pos
+    select.nz next reverse pos next
     drop(byte)
     goto classify
   drop(byte)
@@ -776,15 +776,15 @@ private fn space_edge edit text val lo hi reverse spaces -> edge
   invoke utf8_scalar_is_whitespace scalar space else held_scalar
   drop scalar, index
   unpack chars base ..
-  select.eq next reverse 0 front back
+  select.nz next reverse back front
   classify:
   guard space == spaces else done
   drop(space)
-  select.eq first reverse 0 next first
-  select.eq stop reverse 0 stop next
+  select.nz first reverse first next
+  select.nz stop reverse next stop
   goto scan
   done:
-  select.eq edge reverse 0 first stop
+  select.nz edge reverse stop first
   return
   held_scalar:
   drop(scalar)
@@ -801,30 +801,30 @@ private fn trim_edge: trim_edge_signature
   first, stop = lo, hi
   guard stop -% first >= 8 else scalar
   pos = stop -% 1
-  select.eq pos reverse 0 first pos
+  select.nz pos reverse pos first
   byte = utf8_string_byte(.., pos)?
   guard byte < 128 else scalar
   if byte -% 9 >= 5
     guard byte == 32 else unchanged
   first +%= 1
   stop -%= 1
-  select.eq first reverse 0 first lo
-  select.eq stop reverse 0 hi stop
+  select.nz first reverse lo first
+  select.nz stop reverse stop hi
   drop(byte)
   pos = stop -% 1
-  select.eq pos reverse 0 first pos
+  select.nz pos reverse pos first
   byte = utf8_string_byte(.., pos)?
   guard byte < 128 else scalar
   distance = byte -% 9
   guard distance >= 5, byte != 32 else scan
   unchanged:
-  select.eq edge reverse 0 first stop
+  select.nz edge reverse stop first
   return
   scan:
   guard stop -% first >= 8 else scalar
   block:
   pos = stop -% 8
-  select.eq pos reverse 0 first pos
+  select.nz pos reverse pos first
   block = utf8_string_prefix_word(.., pos)?
   invoke word_ascii_space_lanes block white ?
   invoke word_byte_equal_lanes block 0x0b0b0b0b0b0b0b0b vertical ?
@@ -886,12 +886,12 @@ private fn unicode_word edit text edit iter:Utf8Whitespace@text val reverse -> i
   let edge inner
   with edit iter as ..
     unicode_space_edge text front back reverse 1 edge?
-    select.eq front reverse 0 edge front
-    select.eq back reverse 0 back edge
+    select.nz front reverse front edge
+    select.nz back reverse edge back
     guard front < back
     unicode_space_edge text front back reverse 0 inner?
     static for (source, target, value) in [(first, front, inner), (stop, inner, back), (front, inner, front), (back, back, inner)]
-      select.eq source reverse 0 target value
+      select.nz source reverse value target
     pack item ..
 
 static for step reverse in IterSteps

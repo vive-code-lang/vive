@@ -49,7 +49,7 @@ fn search_key_answer<T,K> edit data take pending edit projected target:ref<K> ->
   search_answer .. ?
 
 fn partition_answer<T> edit data take pending, before -> scan ! pending
-  select.eq order before 0 2 0
+  select.nz order before 0 2
   search_answer .. ?
 
 # A miss returns its insertion position. A hit returns a matching position.

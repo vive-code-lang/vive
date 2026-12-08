@@ -23,9 +23,9 @@ private fn chunks_new<T> edit data, width reverse -> iter:SliceChunks<T>@data
 private fn chunks_exact_new<T> edit data, width reverse -> iter
   n = data.len
   divmod count remainder n width ?
-  select.eq front reverse 0 0 remainder
+  select.nz front reverse remainder 0
   stop = n -% remainder
-  select.eq stop reverse 0 stop n
+  select.nz stop reverse n stop
   size, direction = width, reverse
   pack iter .. size remainder count direction
 
@@ -39,7 +39,7 @@ private fn chunks_take<T> edit data edit front stop, width edit short count, rev
     select.eq size short 0 size short
   right = reverse ^ back
   start = stop -% size
-  select.eq start right 0 front start
+  select.nz start right start front
   slice.open view data start size ?
   if right == 0
     front +%= size
@@ -47,13 +47,13 @@ private fn chunks_take<T> edit data edit front stop, width edit short count, rev
   stop = start
   advance:
   count -%= 1
-  select.eq short back 0 short 0
+  select.nz short back 0 short
   select.eq short count 0 0 short
 
 fn slice_chunks_exact_remainder<T> edit data edit iter -> view
   with edit iter as .. count reverse
     start = data.len -% remainder
-    select.eq start reverse 0 start 0
+    select.nz start reverse 0 start
     slice.open view data start remainder ?
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]

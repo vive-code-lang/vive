@@ -423,12 +423,12 @@ private fn extreme edit nodes, start last edit free_node removed
   count = nodes[node]?
   child = nodes[node + 10]?
   if child != 0
-    select.eq pos last 0 0 count
+    select.nz pos last count 0
     prepare nodes node .. ?
     node = child
     goto next
   pos = count - 1
-  select.eq pos last 0 0 pos
+  select.nz pos last pos 0
   leaf_erase .. ?
 
 private fn delete<K,V> edit nodes edit entries edit needle, root edit free_node removed
@@ -567,7 +567,7 @@ private fn spine edit nodes:ref<owner> edit path edit depth, start reverse
   ref.load count nodes node ?
   guard count != 0 else done
   pos = count -% 1
-  select.eq pos reverse 0 0 pos
+  select.nz pos reverse pos 0
   push_path .. ?
   at = node +% 10
   ref.load node nodes at ?
@@ -1217,7 +1217,7 @@ private fn edge_ref<K,V> edit tree, last -> pair
     at +%= count
     ref.load node nodes at else empty
     goto level
-  select.eq pos last 0 1 count
+  select.nz pos last count 1
   at = node +% pos
   ref.load slot nodes at else empty
   drop(nodes)
@@ -1254,7 +1254,7 @@ private fn range_step<K,V> edit tree edit range, reverse -> pair
   with edit range as ..
     guard first != 0 else absent
     select:
-    select.eq handle reverse 0 first last
+    select.nz handle reverse last first
     handle .. else absent
     range_shift .. else bad_pair
     return
@@ -1416,7 +1416,7 @@ private fn tree_mut_step<K,V,M,S> take iter:BTreeIterMut<K,V,M,S> reverse -> ent
   unpack iter ..
   unpack position ..
   guard first != 0 else empty
-  select.eq slot reverse 0 first last
+  select.nz slot reverse last first
   slot -%= 1
   view = &tree
   tree_range_shift view .. else bad_view
@@ -1530,8 +1530,8 @@ private fn into_step<K,V> edit iter, reverse -> pair:KeyValue<K,V>
   let view:ref<owner>
   with edit iter as ..
     guard entries.len != 0 else empty
-    select.eq depth reverse 0 front back
-    select.eq floor reverse 0 0 split
+    select.nz depth reverse back front
+    select.nz floor reverse split 0
     view = &nodes
     if depth == floor
       spine view .. root reverse else bad_view
@@ -1895,7 +1895,7 @@ private fn split_count<K,V> edit tree edit query -> count high_side
       other = len -% pos
       high = other < pos
     other = len -% pos
-    select.eq other high 0 pos other
+    select.nz other high other pos
     size +%= other
     children = node +% 10
     ref.load child nodes children ?
@@ -1917,7 +1917,7 @@ private fn split_count<K,V> edit tree edit query -> count high_side
       ref.load node nodes at ?
       goto level
     other = total -% size
-    select.eq lower high 0 size other
+    select.nz lower high other size
     upper = total -% lower
     high_side = upper < lower
     count = min(upper, lower)
@@ -1996,7 +1996,7 @@ private fn bulk_split<K,V>(edit tree small:BTreeMap<K,V>, val count high total)
   unpack tree ..
   unpack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
   kept = total -% count
-  select.eq low high 0 count kept
+  select.nz low high kept count
   upper = total -% low
   hi_head = lo_head = forward = depth = 0
   view = &nodes
@@ -2004,8 +2004,8 @@ private fn bulk_split<K,V>(edit tree small:BTreeMap<K,V>, val count high total)
   invoke spine view other_nodes depth root forward ?
   chain_handles view other_nodes .. low lo_head ?
   chain_handles view other_nodes .. upper hi_head ?
-  select.eq moving high 0 lo_head hi_head
-  select.eq staying high 0 hi_head lo_head
+  select.nz moving high hi_head lo_head
+  select.nz staying high lo_head hi_head
   # Build the reserved destination index before moving a single resident.
   dst = 0
   while dst < count

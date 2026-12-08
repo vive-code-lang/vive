@@ -8,8 +8,8 @@ places: word
 private fn partition_rows val n width reverse -> shape:ChunkRowShape, first remainder_at remainder
   divmod count remainder n width ?
   covered = n -% remainder
-  select.eq first reverse 0 0 remainder
-  select.eq remainder_at reverse 0 covered 0
+  select.nz first reverse remainder 0
+  select.nz remainder_at reverse 0 covered
   size = width
   pack shape size count
 

@@ -98,8 +98,8 @@ private fn insert_between<T> edit entries edit links edit first last top free, l
 
 private fn push_end<T> edit list take item, front ! item
   with edit list as ..
-    select.eq left front 0 last 0
-    select.eq right front 0 0 first
+    select.nz left front 0 last
+    select.nz right front first 0
     insert_between .. ?
 
 namespace
@@ -132,7 +132,7 @@ private fn extract<T> edit entries edit links edit first last free, node edit ri
 
 private fn pop_end<T> edit list, front -> item
   with edit list as ..
-    select.eq node front 0 last first
+    select.nz node front first last
     right = 0
     extract .. ?
 
@@ -150,7 +150,7 @@ namespace list
 
 fn cursor<T> take list, reverse -> cur ! list
   unpack list ..
-  select.eq node reverse 0 first last
+  select.nz node reverse last first
   pack list ..
   pack cur ..
 
@@ -181,8 +181,8 @@ fn cursor_insert<T> edit cur take item, before ! item
   with edit cur as ..
     unpack list ..
     if node == 0
-      select.eq left before 0 0 last
-      select.eq right before 0 first 0
+      select.nz left before last 0
+      select.nz right before 0 first
       goto attach
     if before == 0
       left, right, direction = node, 0, 1
@@ -431,7 +431,7 @@ private fn iter_step<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list 
   let neighbor, links:ref<owner>
   with edit iter as ..
     guard left != 0 else empty
-    select.eq node reverse 0 front back
+    select.nz node reverse back front
     at = node - 1 << 1
     direction = reverse == 0
     at += direction
@@ -439,8 +439,8 @@ private fn iter_step<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list 
     if try ref.load(neighbor, links, at)
       read_node .. else empty
       left -= 1
-      select.eq front reverse 0 neighbor front
-      select.eq back reverse 0 back neighbor
+      select.nz front reverse front neighbor
+      select.nz back reverse neighbor back
       return
     empty:
     fail
@@ -471,7 +471,7 @@ private fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter
   with move iter as ..
     if left != 0
       unpack list ..
-      select.eq node reverse 0 front back
+      select.nz node reverse back front
       direction = reverse == 0
       neighbor = 0
       list_neighbor .. neighbor else missing
@@ -479,8 +479,8 @@ private fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter
       slots.take entries index item else missing
       pack list ..
       pack visit ..
-      select.eq front reverse 0 neighbor front
-      select.eq back reverse 0 back neighbor
+      select.nz front reverse front neighbor
+      select.nz back reverse neighbor back
       left -= 1
       pack held ..
       return

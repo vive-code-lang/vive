@@ -27,7 +27,7 @@ private fn scan_edge edit words edit view val first count wanted reverse -> at
   next:
   guard i < count
   index = count - 1 - i
-  select.eq index reverse 0 i index
+  select.nz index reverse index i
   index = first + index
   value = word_byte_window_get(..)?
   if value != wanted
@@ -56,7 +56,7 @@ private fn group_find_byte edit group:slice<word> val repeated reverse -> at
   next:
   guard i < n
   slot = n - 1 - i
-  select.eq slot reverse 0 i slot
+  select.nz slot reverse slot i
   slice.get cell group slot ?
   ref.word value cell
   drop(cell)
@@ -79,14 +79,14 @@ private fn find_words edit words val wanted reverse -> at
   remaining = size - used
   if remaining >= 32
     start = remaining - 32
-    select.eq start reverse 0 used start
+    select.nz start reverse start used
     slice.open group words start 32 ?
     group_has_byte group 32 .. else held
     guard any != 1 else locate
     drop any, group
     used += 32
     goto blocks
-  select.eq start reverse 0 used 0
+  select.nz start reverse 0 used
   slice.open group words start remaining ?
   locate:
   group_find_byte .. index else held
@@ -107,8 +107,8 @@ fn window_find edit words edit view val wanted reverse -> at
   window_words .. ?
   back = middle.len << 3
   back = head + back
-  select.eq first reverse 0 0 back
-  select.eq count reverse 0 head tail
+  select.nz first reverse back 0
+  select.nz count reverse tail head
   scan_edge .. hit -> edge_hit, scan_words
   scan_words:
   find_words middle .. hit else last_edge
@@ -116,8 +116,8 @@ fn window_find edit words edit view val wanted reverse -> at
   drop(middle)
   return
   last_edge:
-  select.eq first reverse 0 back 0
-  select.eq count reverse 0 tail head
+  select.nz first reverse 0 back
+  select.nz count reverse head tail
   scan_edge .. hit -> edge_hit, held
   edge_hit:
   at = hit
@@ -138,31 +138,31 @@ fn window_find_pair edit words edit view val first second reverse -> at
   guard 2 <= size
   positions = size -% 1
   start = size -% 2
-  select.eq start reverse 0 0 start
+  select.nz start reverse start 0
   value = window_prefix(.., start, 2)?
   value >>= 48
   a = first <<% 8 | second
   if value == a return start
   drop a, value
-  select.eq lead reverse 0 first second
-  select.eq other reverse 0 second first
+  select.nz lead reverse second first
+  select.nz other reverse first second
   found = window_find(.., lead, reverse)?
   rank = positions -% found
-  select.eq rank reverse 0 found rank
+  select.nz rank reverse rank found
   guard rank < positions
   after = found +% 1
   before = found -% 1
-  select.eq next reverse 0 after before
+  select.nz next reverse before after
   value = window_get(.., next)?
   if value == other
-    select.eq at reverse 0 found before
+    select.nz at reverse before found
     return
   used = rank +% 1
   guard lead != other else masks
   drop(found)
   found = window_find(.., other, reverse)?
   rank = positions -% found
-  select.eq rank reverse 0 found rank
+  select.nz rank reverse rank found
   guard rank > used else masks
   rank -%= 1
   used .= max(rank)
@@ -175,7 +175,7 @@ fn window_find_pair edit words edit view val first second reverse -> at
   guard remaining != 0
   width = min(remaining, 8)
   start = remaining -% width
-  select.eq start reverse 0 used start
+  select.nz start reverse start used
   next = start +% 1
   x = window_prefix(.., start, width)?
   y = window_prefix(.., next, width)?
