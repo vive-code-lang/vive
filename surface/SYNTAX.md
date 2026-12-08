@@ -454,8 +454,12 @@ reads both values before swapping them. This works for [records with
 `copy` and `forget`](../core/tests/integration/objects/storage.vive) too.
 A comma separates a group
 from an expression, as in `return found index, count + 1`. Use commas
-between destinations that include a field or index, as in
-`row.low, row.high = hi lo`.
+between destinations that include field paths. For example,
+`row.low, row.high = row.high, row.low` swaps the fields. With an
+input declared `edit ..row:Pair` you can write `low high = high low`.
+To swap fields in a collection, [open an indexed edit](#update-a-stored-record)
+and assign to the resident's fields. A `set row(…)` update writes
+each field immediately, so the next expression sees the new value.
 
 When only a few inputs vary, write the calculation once with
 `each [a b c]`. For example, read three binary32 samples at

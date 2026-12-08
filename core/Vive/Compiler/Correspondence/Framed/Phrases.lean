@@ -301,11 +301,10 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
   if logical && ["read", "write"].contains first && Frame.placeName next && (← peekAt 2).text == "[" then
     return ← sequence (first == "read")
   if logical && (← Frame.roleAssignment next) then
-    let keys ← commaList named
-    let fresh ← accept ":="
-    unless fresh do expect "="
+    let (targets,fresh) ← Frame.tupleHead
+    let keys := targets.toList
     if let some es ← Frame.eachOperands? keys.length then return .tuple keys fresh es.toList
-    return .tuple keys fresh (← results (keys.map (·.text)))
+    return .tuple keys fresh (← results (keys.map Frame.tupleRole))
   if logical && first == "place" && (next == ".." || Frame.placeName next) then
     discard take
     return .aliases (← commaList Frame.Logical.placeBinding)

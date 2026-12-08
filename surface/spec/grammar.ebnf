@@ -346,7 +346,7 @@ frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name 
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
 frame-assignment = frame-index-store | frame-place, "=", logical-values
-                 | frame-place, ",", frame-place, { ",", frame-place }, "=", logical-results ;
+                 | place-path, ",", place-path, { ",", place-path }, "=", logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
 destination-names = CORE-NAME, { CORE-NAME } ;

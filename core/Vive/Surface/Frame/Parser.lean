@@ -441,7 +441,7 @@ def writablePlace (n : Token) (action := "assignment") : Compile String := do
     binding shadows that place. Core checks its occupancy at every join. -/
 def bindLocal (n : Token) (ty : String) : Compile String := do
   let dst ← writablePlace n
-  unless (← get).cursor.hasPlace n.text do
+  unless n.text.contains '.' || (← get).cursor.hasPlace n.text do
     let place ← if privateName n.text then fresh else pure dst
     localSlot place ty
     modify fun s => {s with

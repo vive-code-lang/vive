@@ -772,6 +772,12 @@ Assignment to a fresh name introduces a procedure-local place. A word expression
 
 A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained word assignment, such as `left = right = step(x)?`, evaluates its expression once. On success it assigns the same word to each place from right to left. On refusal it performs no chained writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as `first, second = pair(x)?` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use `or return value` to recover locally.
 
+A comma-separated assignment can mix local names and nested record fields.
+In `limits.low, limits.high = ..source`, the last field names select
+`source.low` and `source.high`. A `:=` binding introduces new names.
+To assign several fields of an indexed element, name the resident in an
+[edit block](#edit-one-indexed-resident) and assign its fields there.
+
 Within a multiple assignment or binding, a single expression can use
 `each [a b]` to supply one operand per destination. For example,
 `x y := f32.from_bits(each [a b])?` expands to
@@ -2380,7 +2386,7 @@ frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name 
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
 frame-assignment = frame-index-store | frame-place, "=", logical-values
-                 | frame-place, ",", frame-place, { ",", frame-place }, "=", logical-results ;
+                 | place-path, ",", place-path, { ",", place-path }, "=", logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
 destination-names = CORE-NAME, { CORE-NAME } ;

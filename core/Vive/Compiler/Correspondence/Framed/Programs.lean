@@ -237,7 +237,7 @@ def introduce (key ty : String) : Read String := do
 def ensure (key ty : String) : Read String := do
   let dst ← name key
   request dst .edit
-  if (← get).types.contains dst then return dst
+  if dst.contains '.' || (← get).types.contains dst then return dst
   modify fun st => {st with newlyDeclared := dst :: st.newlyDeclared, implicitPlaces := st.implicitPlaces.insert key}
   slot dst ty
 

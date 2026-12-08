@@ -169,10 +169,38 @@ def valueExpression (minimum : Nat := 1) : Parse Expr :=
 private def expandsAt (n : Nat) : Parse Bool := do
   return (← Surface.peekAt n).text == ".." && (← Surface.peekAt (n+1)).text != "0"
 
+open scoped Vive.Surface.Pass.Recursion in
 def roleAssignment (next : String) : Parse Bool := do
   if next == "," then return true
+  if next == "." then
+    let mut i := 1
+    while (← Surface.peekAt i).text == "." do i := i+2
+    return (← Surface.peekAt i).text == ","
   unless next == "=" || next == ":=" do return false
   return ← expandsAt 2
+
+open scoped Vive.Surface.Pass.Recursion in
+/-- A destination denotes a stable place. An opened name and its written
+    field path go through the same resolution before any value is staged. -/
+def tupleHead : Parse (Array Token × Bool) := do
+  let mut names := #[]
+  let symbols := (← get).values?
+  repeat
+    let root ← parseName
+    let mut path := root.text
+    while ← Surface.accept "." do path := path ++ "." ++ (← parseName).text
+    let key := if path == root.text then root else {root with text := selectedPath symbols path}
+    names := names.push key
+    unless ← Surface.accept "," do break
+  let fresh ← Surface.accept ":="
+  if fresh then
+    if let some field := names.find? (·.text.contains '.') then
+      Surface.syntaxError field "a field already has storage, use = to assign it"
+  else Surface.expect "="
+  return (names,fresh)
+
+def tupleRole (name : Token) : String :=
+  if name.text.contains '.' then (name.text.splitOn ".").getLast! else name.text
 
 def resultOperand : Parse Expr := do
   unless ← expandsAt 0 do return ← valueExpression

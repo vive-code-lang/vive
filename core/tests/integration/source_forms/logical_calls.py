@@ -2254,6 +2254,13 @@ fn caller(data:bytes, mode) -> a b c
     first second last = ..envelope.pair, first
     left, right := unpack(envelope)?
     return first +% left, second +% right, last
+  if mode == 7
+    envelope := Envelope(Pair(7,11))
+    row := Pair(0,0)
+    row.first, row.second = ..envelope.pair
+    envelope.pair.first, envelope.pair.second = envelope.pair.second, envelope.pair.first
+    row.first, last = envelope.pair.first, envelope.pair.second
+    return row.first, row.second, last
   match mode
     4 => 1, ..9
     _ => first, second, last
@@ -2261,7 +2268,7 @@ fn caller(data:bytes, mode) -> a b c
     fn = export(work, source, [BYTE, c.c_size_t, WORD])
     check_framed(work)
     data = (c.c_uint8 * 1)(42)
-    expected = [(3, 3, 17), (0, 0, 1), (0, 0, 42), (1 << 63, 1 << 63, 3), (1, 9, 9), (6, 6, 5), (50, 62, 3)]
+    expected = [(3, 3, 17), (0, 0, 1), (0, 0, 42), (1 << 63, 1 << 63, 3), (1, 9, 9), (6, 6, 5), (50, 62, 3), (11, 11, 7)]
     for mode, row in enumerate(expected):
         assert observe(fn, data, 1, mode) == row
     # The failing final operand leaves every output vacant.

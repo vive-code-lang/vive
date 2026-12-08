@@ -256,10 +256,7 @@ private def recoveryHandler (site : Site) (body : Compile Unit) : Compile Unit :
   installRecovery handler
 
 private def tupleAssign : Compile Unit := do
-  let mut names := #[← name]
-  while ← accept "," do names := names.push (← name)
-  let declaration ← accept ":="
-  unless declaration do expect "="
+  let (names,declaration) ← syntaxP tupleHead
   let mut exprs := #[]
   if let some values ← syntaxP (eachOperands? names.size) then
     expect ";"
@@ -270,7 +267,7 @@ private def tupleAssign : Compile Unit := do
       if ← bindCall? names first declaration then
         expect ";"
         return
-    exprs ← resultOperands names[0]! first (names.toList.map (·.text))
+    exprs ← resultOperands names[0]! first (names.toList.map tupleRole)
   unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
   if declaration then return ← declareTuple names exprs
   if let #[n] := names then return ← expressionTo (← bindLocal n "word") exprs[0]!
