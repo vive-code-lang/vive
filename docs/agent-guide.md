@@ -300,12 +300,12 @@ fn odds(start, stop) =>
   return count
 ```
 
-- An indented `if test` takes a child block. For one statement use `if test then x += 1`. Transfers such as `if done break`, `if skip continue`, `if bad fail` and `if ready return x` may omit `then`. Align `else` with `if`.
-- Use `if test then x else y` for a selected expression. At the end of an anonymous-result body, ordered `test => value` lines followed by a fallback choose the first true case. A final `f(x)?` here returns its single value and drops any partial result on refusal. Use `return` for early exits.
+- Indent a block under `if test`. Align `else` with `if`. One statement uses `if test then x += 1`. Transfers like `if done break`, `if skip continue`, `if bad fail` and `if ready return x` can omit `then`.
+- `if test then x else y` selects a value. At a statement boundary, `test => a, b` returns on true. False skips the result. In an anonymous-result body a final expression supplies the fallback. A final `f(x)?` drops partial results on refusal.
 - `match` on integers or byte strings groups alternatives with `|`. Fall through by default or use `_ => fail`. Indent assignments and calls without results **below** `Tag =>`. Quoted arms match whole strings including embedded zeroes.
 - `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
-- `for i in ..n` visits 0 through n−1. Use `repeat n` without an index, `repeat` with a child block and matching `until done` for one or more visits. Backwards, set i to n and decrement under `while i > 0` before indexing.
-- **Account for fallthrough** even after `while 1`. If all successful returns are inside, end with `fail` to avoid an implicit success with vacant results.
+- `for i in ..n` starts at 0. `repeat n` needs no index. `repeat` with a child block and matching `until done` runs at least once. Backwards, start at n and decrement under `while i > 0` before indexing.
+- After `while 1` with all successes inside, end with `fail`. Implicit success would require live results.
 
 ## 5. Represent data and lend it to a caller
 
@@ -335,7 +335,7 @@ fn measure(dx dy:word) -> :word
   return area(&r)? + r.origin.x
 ```
 
-`origin(*):Point` exposes the direct fields as `r.x` and `r.y`. Storage and construction still use one nested Point. Use `origin(x):Point` to expose one field. `translate` computes both coordinates before either write. `set r.origin(x: r.x + dx, y: r.y + dy)` would execute in order and could change x before y overflows.
+`origin(*):Point` promotes both fields of the nested Point, `origin(x):Point` just x. If y overflows, `translate` preserves both coordinates. Sequential `set r.origin(x: r.x + dx, y: r.y + dy)` could already have changed x.
 
 | Need | Spelling |
 | --- | --- |
@@ -348,7 +348,7 @@ fn measure(dx dy:word) -> :word
 | Update in order | `set p(x, y: x + 1)` takes x from the local x |
 | Transfer fields | `pack pair left right`, `unpack pair left right` with appropriate live sources and vacant destinations |
 
-Use `with edit item as ..` and an indented body to work on disjoint fields by name. Both exits restore the enclosing record with updates already made. `place cell = rows[i]` saves the index once. Each use addresses that position in the **current** collection. A place alias makes no copy and takes no loan. A reference holds a loan. A copied value preserves a snapshot.
+Under `with edit item as ..` edit disjoint fields by name. Both exits restore the record with prior edits. `place cell = rows[i]` saves i once. Every use addresses that position in the **current** collection. An alias holds no loan. A reference holds a loan. A copy preserves a snapshot.
 
 ### Borrow a field of an unknown type
 
@@ -390,7 +390,7 @@ fn update(previous factor:word) -> :word
   return apply(move action, previous)?
 ```
 
-Construct `Keep()`, test `action.tag == Action::Set`. Match each variant case once. Matching a value transfers its payload. Matching a reference lends the active fields. `case(item, Some, value)?` refuses a mismatch. After a consuming match restore common ownership before joining or exit separately.
+Type the destination of a variant constructor, e.g. `let a:Action = Keep()`. Test `a.tag == Action::Set`. An exhaustive match transfers payloads from a value or lends active fields from a reference. `case(item, Some, value)?` refuses a mismatch. Restore consumed owners before joining or exit separately.
 
 Import `std/option.vive` for `Option<T>`, `Some(...)`, `None()`. `option_ref(&opt)?` lends the payload. `option_take(edit opt)?` extracts it, installing None. `option_put(edit opt, move item)?` accepts only into None and returns the item on refusal. To edit an installed payload, indent under `with edit opt as Some(value)?`. A mismatch refuses. Either exit restores the arm with prior edits. Nested fields work too, e.g. `with edit row.data as Chunk(buf)?`.
 
@@ -600,7 +600,7 @@ fn check_quote(src expected:bytes) -> :word
 | `slots<T>` | Sparse storage with occupied and vacant positions. A valid index can still be empty. |
 | `cell<T>` | Single owned heap cell. Index zero selects its item. |
 
-Pass `items[..]` for reading or `edit items[..]` for writing. To lend disjoint regions of one mutable view, use `f(data[..cut], edit data[cut..])?`. Both windows must fit. A signed index checks nonnegativity **after** evaluating its expression at the declared width. A mutable view can lend shared access. Unrestricted scalar slices can supply temporary shared native views during a call. Such views cannot grant writes or escape. `u8[3][2]` holds two rows of three bytes.
+`f(data[..cut], edit data[cut..])?` lends a prefix for reading and a disjoint suffix for writing. Both must fit. A signed index checks nonnegativity **after** evaluating its expression at the declared width. Unrestricted scalar slices can supply temporary shared native views. Such loans cannot grant writes or escape. `u8[3][2]` holds two rows of three bytes.
 
 ### Choose what each visit does
 
@@ -627,12 +627,12 @@ fn shifted(dx:i16) -> :word
   return distance(ps[..])?
 ```
 
-At `dx = 1` the result is 39. Widen before squaring. A large sum can still overflow. If `shift` must be atomic, validate every addition in a read-only pass before writing.
+`shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check every addition before writing.
 
 - `for x in xs` copies each element. `for i, x in xs` adds its absolute index. On addressable residents like `T[]`, `for x in &xs` lends a reference. `row(x y)` opens selected fields.
 - On native views use `for i, place row in rows` to access fields without copying. `in &rows` fails for `view<T>` and `mutview<T>`. `for place ..row in rows` opens all direct fields.
-- `for set x in xs` updates an existing local on each visit. For an empty input it keeps its old value. `over start..stop` replaces the default range. The bounds are evaluated once, the stop is exclusive, and each reached access must fit.
-- `where predicate` skips the body when false. Multiple collections advance by the same index. **The first source sets the default extent.** This does not truncate to the shortest input. A shorter later input can refuse after earlier iterations produced effects.
+- `for set x in xs` updates a local, unchanged on empty input. `over start..stop` sets a half-open range once. Every reached access must fit.
+- `where predicate` filters visits. **The first source sets the default extent.** A shorter later source at the same index can refuse after earlier edits.
 
 `blend.vive`
 
@@ -660,13 +660,16 @@ This yields 319. In `for x y place z in a b dst where x` the loop reads y even w
 import std/segments.vive
 import std/slice_search.vive
 
+fn first_mark(src:bytes, base count:word, stride:word=1) -> index:word, found:word=0
+  expand OffsetsFrom i at base count stride
+    src[at] => i, 1
+  return count
+
 fn nonempty_blocks(src:bytes, width:word) -> :word
   hits := 0
   expand Chunks src.len width first count
-    for b in src[first,count]
-      if b
-        hits += 1
-        break
+    index hit := first_mark(src, first, count)?
+    hits += hit
   return hits
 
 fn locate(val key:word) -> pos found:word
@@ -674,7 +677,9 @@ fn locate(val key:word) -> pos found:word
   return slice_binary_search(edit values[..], &key)?
 ```
 
-`Chunks` shortens the final chunk and refuses zero width on nonempty input. For ordinals use `expand IndexedChunks n width i first count`. Search sorted inputs. `edit values[..]` passes an editable descriptor over shared elements. `val key` backs `&key` locally. `locate(5)` returns `1,1` (first equal), `locate(6)` gives `3,0` (insertion index). Check the flag before indexing. In `std/slice_compare.vive` compare with `slice_equal(left[..], right[..])?`.
+`first_mark` returns `i,1` on a nonzero byte, else `count,0`. Each visit recomputes and checks `base + i * stride`. Only reached reads must fit. `expand Offsets i at count stride` omits the base. `expand Grid r c height width` rereads width per row. `break` exits the column loop.
+
+`Chunks` shortens the last chunk and refuses zero width on nonempty input. For ordinals use `expand IndexedChunks n width i first count`. Search sorted inputs. `edit values[..]` passes an editable descriptor over shared elements. `val key` backs `&key`. `locate(5)` gives `1,1` (first equal), `locate(6)` gives `3,0` (insertion index). Check the flag before indexing. In `std/slice_compare.vive` use `slice_equal(left[..], right[..])?`.
 
 ### Sort by a key
 
@@ -741,7 +746,7 @@ fn inspect(serial value:word) -> :word
 
 **Plain `using item` requires item to stay live** for disposal. Drops run in reverse registration order when leaving scope, including on explicit `fail`, loop exits and early return. Return operands evaluate first. For transfer on success choose `using on fail`, which installs `on fail drop(item)` after acquisition.
 
-**Propagated refusal** from `?` or a false `guard` runs the nearest active handler. Falling through a handler continues to the preceding one or the outer refusal exit. **Explicit `fail` skips these handlers**, including `using on fail`. Use `guard valid` to trigger them. An explicit jump follows its edge. A fault unwinds separately.
+**Propagated refusal** from `?` or a false `guard` runs the nearest active handler. Falling through a handler continues to the preceding one or the outer refusal exit. **Explicit `fail` skips these handlers**, including `using on fail`. Use `guard valid` to trigger them. `fault()` unwinds separately.
 
 ### Handle a refused transfer
 
@@ -1039,7 +1044,7 @@ import std/strided_range.vive
 places: word
 signature Run origin count stride
 signature Runs ..source:Run ..target:Run
-struct Stats reads writes peak
+struct Stats reads writes:word=0 peak:word=2
 
 private fn blocks(..Runs, width:word=8) -> reads writes
   return affine_slot_count(..source, width)?, affine_slot_count(..target, width)?
@@ -1052,15 +1057,17 @@ fn measure(edit history:slots<Stats>, i, ..Runs)
 fn compare(start count stride) -> a b high
   using history:slots<Stats> = ..0
   slots.reserve history 1 ?
-  row := Stats(0 0 2)
+  row := Stats()
   slots.put history 0 row ?
   measure(edit history, 0, start count stride, 0 count 1)?
   return history[0].reads history[0].writes history[0].peak
 ```
 
-Qualified groups flatten into independent inputs in declaration order. Use `source.origin` for one, `..source` for all three. `blocks(..)?` forwards matching names, defaults width to 8 and binds **both results by name** to open fields. `peak .= max(reads writes)` supplies the old peak first and evaluates its destination once. If `x .= f(y)?` refuses, it skips the final write. Vacancy refuses before the edit body. To bind a result use `edit store[i] as row(field) -> x:word?`. Its `return` ends the edit body. Writes survive refusal.
+Integer defaults must fit each field. `Stats()` uses them, `Stats(reads: 4)` overrides one. `..` prefers visible names, `..0` zeroes even peak. Name required fields after omissions.
 
-`affine_slot_count(origin,count,stride,width)?` counts distinct aligned width-byte blocks containing sampled addresses. The stride word carries signed bits. Empty runs give zero. Otherwise width must be positive and all addresses must fit. `compare(7,9,2)` yields `3,2,3`. `byte_rows_envelope(width,count,stride)?` gives the first row's offset and the enclosing size including gaps and final row.
+Groups flatten in declaration order. Use `source.origin` for one input, `..source` for all three. `blocks(..)?` forwards matching names, defaults width to 8 and binds **both results by name** to open fields. `x .= f(y)?` passes the old value first, evaluates the destination once and skips the write if the call refuses. Vacancy refuses before the edit body. In `edit store[i] as row(field) -> x:word?`, `return` ends the edit body. Writes survive refusal.
+
+`affine_slot_count(origin,count,stride,width)?` counts distinct aligned width-byte blocks visited. Stride carries signed bits. Empty runs give zero. Otherwise require positive width and representable addresses. `compare(7,9,2)` yields `3,2,3`. `byte_rows_envelope(width,count,stride)?` gives the first row's offset and enclosing size including gaps and final row.
 
 | Context | Meaning of the range |
 | --- | --- |
