@@ -233,6 +233,12 @@ fn order_rows(edit data:mutbytes, count:word) -> result:word
   view_sort_unstable(edit rows)?
   return rows.len
 
+fn order_ties(edit data:mutbytes, count first end:word) -> result:word
+  let rows:mutview<Row>
+  view.open rows data 0 count ?
+  view_heap_move_equal(edit rows[first, end -% first])?
+  return rows.len
+
 private fn copy_pair(edit dst:mutbytes, src:bytes)
   dst.u16le[0] = src.u16le[0]
 

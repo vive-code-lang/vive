@@ -1,31 +1,46 @@
 imports indexed_heap three_way_partition order_policy indexed_sort
 
+# MoveEqual chooses the right sibling on a tie and advances past equal parents.
+codes HeapTies = KeepEqual MoveEqual
+
+family ViewHeapSort ties=HeapTies::KeepEqual
+  private fn compare_at<T:ord> edit child val a b -> order
+    let left right:T
+    view.read left child a ?
+    view.read right child b ?
+    x = &left
+    y = &right
+    ref.cmp order x y
+    static if ties == HeapTies::MoveEqual
+      order = order == 2
+
+  private fn sift<T:ord> edit child val base start stop
+    expand IndexedSift child compare_at view_swap_at
+
+  private fn heap<T:ord> edit child val base end
+    expand IndexedHeap view_swap_at
+
 places: word
 places child:mutview<T>
 
+namespace view_equal
+
+instantiate ViewHeapSort HeapTies::MoveEqual
+
 namespace view
 
-private fn compare_at<T:ord> edit child val a b -> order
-  let left right:T
-  view.read left child a ?
-  view.read right child b ?
-  x = &left
-  y = &right
-  ref.cmp order x y
+instantiate ViewHeapSort
+
+fn heap_move_equal<T:ord> edit child
+  view_equal_heap(edit child, 0, child.len)?
 
 # Read and validate both complete records before writing either.
-private fn swap_at<T>(child, val a b)
+fn swap_at<T>(child, val a b)
   let left right:T
   view.read left child a ?
   view.read right child b ?
   view.write child a right ?
   view.write child b left ?
-
-private fn sift<T:ord> edit child val base start stop
-  expand IndexedSift child view_compare_at view_swap_at
-
-private fn heap<T:ord> edit child val base end
-  expand IndexedHeap view_swap_at
 
 arithmetic wrapping
 

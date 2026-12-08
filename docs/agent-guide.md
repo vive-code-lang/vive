@@ -700,7 +700,15 @@ Search sorted inputs. `edit values[..]` lends an editable descriptor over shared
 
 ### Sort by a key
 
-`std/view_sort.vive` offers `view_sort_unstable(edit rows[..])?`. Stable radix sort needs unsigned keys, copyable rows and disjoint scratch at least as long.
+Use [`view_sort_unstable(edit rows[..])?`](../core/std/view_sort.vive)
+to sort a borrowed view in place. To reproduce a heap sort that chooses
+the right sibling on a tie and promotes a child with the same key as
+its parent, call `view_heap_move_equal(edit rows[first, count])?`.
+The slice checks that the whole range fits before sorting. Both sorts
+can reorder equal keys. `view_swap_at(edit rows, i, j)?` validates both
+records before exchanging them.
+
+Stable radix sort needs unsigned keys, copyable rows and disjoint scratch at least as long.
 
 `events.vive`
 
