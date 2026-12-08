@@ -2,7 +2,7 @@
 name = "ostest"
 version = "1"
 [dependencies]
-std = { modules = ["os"] }
+std = { modules = ["os", "byte_io"] }
 [test]
 io = "test_io"
 process = "test_process"
