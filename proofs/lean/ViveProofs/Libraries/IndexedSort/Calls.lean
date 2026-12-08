@@ -116,7 +116,7 @@ theorem Access.cmp (a : Access p pol h v) (m i j) (valid : v.ready m) (left : i 
   obtain ⟨fuel,r,ran,ordered⟩ := a.compareKeys (i := i) (j := j) hx hy
   refine At.call h.reference (a.cmpBody.site 7) (·.put 3 r) ran rfl (by exact Nat.le_refl 3)
     (restore_set (by simp) rfl) ?_
-  refine At.endLoans (a.cmpBody.site 10) rfl (At.jump (a.cmpBody.site 11) ?_)
+  refine At.endLoans (a.cmpBody.site 10) rfl ?_
   refine At.finish (a.cmpBody.site 8) (v.cmpArgs i j (some r)) rfl ⟨some r,rfl,rfl,rfl,?_⟩
   exact ordered
 

@@ -26,16 +26,13 @@ def Form.body (mode : Form) (shape : ObjectShape) (name : String) : List Instr :
   match mode with
   | .borrowed => [.step (.call name [] [0] []) 1 2, .ret true, .ret false]
   | .opened =>
-    [.step (.object (.view 3 0 (.lit 0) (.reg 1) ⟨shape.layout,.fromBytes⟩)) 1 5,
-     .step (.call name [] [3] []) 2 6,
-     .step (.len 2 3) 3 3,
-     .jump 8,
+    [.step (.object (.view 3 0 (.lit 0) (.reg 1) ⟨shape.layout,.fromBytes⟩)) 1 4,
+     .step (.call name [] [3] []) 2 5,
+     .step (.len 2 3) 6 6,
      .ret true,
      .ret false,
-     .step (.endLoans [3]) 7 7,
-     .jump 5,
-     .step (.endLoans [3]) 9 9,
-     .jump 4]
+     .step (.endLoans [3]) 4 4,
+     .step (.endLoans [3]) 3 3]
 
 /-- Captured snapshot, ordinary frontend selection, and the exact call
     and workers implementing the declared sort. -/
@@ -182,15 +179,15 @@ theorem run (c : Capture files root .opened sh ord) (safe : Interleaving.valid m
     have done : result sh ord data n m ok (args data n ok) t := ⟨rfl,by rwa [if_pos want]⟩
     cases ok with
     | true =>
-      refine At.write (c.body.site 2) 2 n.toUInt64 rfl (At.jump (c.body.site 3) ?_)
-      refine At.clear (c.body.site 8) 3 rfl (At.jump (c.body.site 9) ?_)
-      exact At.finish (c.body.site 4) (args data n true) rfl done
+      refine At.write (c.body.site 2) 2 n.toUInt64 rfl ?_
+      refine At.clear (c.body.site 6) 3 rfl ?_
+      exact At.finish (c.body.site 3) (args data n true) rfl done
     | false =>
-      refine At.clear (c.body.site 6) 3 rfl (At.jump (c.body.site 7) ?_)
-      exact At.finish (c.body.site 5) (args data n false) rfl done
+      refine At.clear (c.body.site 5) 3 rfl ?_
+      exact At.finish (c.body.site 4) (args data n false) rfl done
   · rw [if_neg want] at step_
     refine At.advance (c.body.site 0) step_ ?_
-    exact At.finish (c.body.site 5) (args data n false) rfl ⟨rfl,by simp [want]⟩
+    exact At.finish (c.body.site 4) (args data n false) rfl ⟨rfl,by simp [want]⟩
 
 end Opened
 

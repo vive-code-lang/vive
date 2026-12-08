@@ -190,7 +190,7 @@ private theorem inner (next : Next g pol v testing i) {j used : Nat} {m : Memory
         obtain ⟨fuel,r,ran,compare⟩ := a.compareKeys hx hy
         refine At.call g.h.reference (g.insertion.site 19) (·.put 17 r) ran rfl (by exact Nat.le_refl 3)
           (restore_set (by simp) rfl) ?_
-        refine At.endLoans (g.insertion.site 36) rfl (At.jump (g.insertion.site 37) ?_)
+        refine At.endLoans (g.insertion.site 36) rfl ?_
         refine At.zero (g.insertion.site 20) r rfl ?_ ?_
         · intro earlier
           have more : Continue g pol v testing i k (charge testing used) key :=

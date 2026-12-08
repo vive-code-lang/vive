@@ -15,15 +15,13 @@ def naturalBody (byOrder : String) : List Instr :=
   [.step (.set 6 (.reg 3)) 1 1,
    .step (.pack 4 []) 2 2,
    .step (.borrow 5 4 ⟨false,[]⟩) 3 3,
-   .step (.call byOrder [] [0, 1, 2, 5, 6] []) 8 10,
+   .step (.call byOrder [] [0, 1, 2, 5, 6] []) 8 9,
    .step (.drop 4) 5 5,
    .ret true,
    .step (.drop 4) 7 7,
    .ret false,
-   .step (.endLoans [5]) 9 9,
-   .jump 4,
-   .step (.endLoans [5]) 11 11,
-   .jump 6]
+   .step (.endLoans [5]) 4 4,
+   .step (.endLoans [5]) 6 6]
 
 structure Default (rs : List Record) (p : Checked) (q : CheckedProc) (ty : Ty) where
   worker : Target p
@@ -61,11 +59,11 @@ private theorem wrap (g : Default rs p q ty) (pol_ : w.policy = defaultPolicy)
     (restore_set (by simp) rfl) ?_
   cases ok with
   | false =>
-    refine At.clear (g.body.site 10) 5 rfl (At.jump (g.body.site 11) ?_)
+    refine At.clear (g.body.site 9) 5 rfl ?_
     refine dropPolicy (g.body.site 6) rfl ?_
     exact At.finish (g.body.site 7) (publicArgs w ys k) rfl ⟨rfl,rfl,rfl⟩
   | true =>
-    refine At.clear (g.body.site 8) 5 rfl (At.jump (g.body.site 9) ?_)
+    refine At.clear (g.body.site 8) 5 rfl ?_
     refine dropPolicy (g.body.site 4) rfl ?_
     exact At.finish (g.body.site 5) (publicArgs w ys k) rfl ⟨rfl,rfl,rfl⟩
 

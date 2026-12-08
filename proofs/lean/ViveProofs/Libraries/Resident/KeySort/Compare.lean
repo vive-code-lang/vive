@@ -21,8 +21,7 @@ def code (cmp : String) : List Instr :=
    .ret true,
    .step (.drop 4) 12 12,
    .ret false,
-   .step (.endLoans [6, 7]) 14 14,
-   .jump 8]
+   .step (.endLoans [6, 7]) 8 8]
 
 structure Layout (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Plan) where
   cmp : Target p
@@ -54,7 +53,7 @@ theorem worker {v : Rows} (g : Layout p q v.plan) (a : i < v.n) (b : j < v.n) (i
     refine At.write (g.body.site 6) 3 1 rfl ?_
     refine At.call g.cmp (g.body.site 7) (·.put 3 rank) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     let end_ := ((((s.put 3 rank).set 4 (ref (v.values i))).set 5 (ref (v.values j))).set 8 (reg i)).set 9 (reg j)
-    refine At.advance (g.body.site 13) (ok := true) (t := end_) (after := m) rfl (At.jump (g.body.site 14) ?_)
+    refine At.advance (g.body.site 13) (ok := true) (t := end_) (after := m) rfl ?_
     refine dropRef (g.body.site 8) (v.values j) rfl ?_
     refine dropRef (g.body.site 9) (v.values i) rfl ?_
     exact At.finish (g.body.site 10) (args v i j (word rank)) rfl ⟨rfl,rfl,rfl⟩

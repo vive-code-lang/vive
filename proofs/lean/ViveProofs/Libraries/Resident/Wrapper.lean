@@ -10,15 +10,13 @@ namespace Natural
 def naturalBody (byOrder : String) : List Instr :=
   [.step (.pack 3 []) 1 1,
    .step (.borrow 4 3 ⟨false,[]⟩) 2 2,
-   .step (.call byOrder [] [0, 1, 2, 4] []) 7 9,
+   .step (.call byOrder [] [0, 1, 2, 4] []) 7 8,
    .step (.drop 3) 4 4,
    .ret true,
    .step (.drop 3) 6 6,
    .ret false,
-   .step (.endLoans [4]) 8 8,
-   .jump 3,
-   .step (.endLoans [4]) 10 10,
-   .jump 5]
+   .step (.endLoans [4]) 3 3,
+   .step (.endLoans [4]) 5 5]
 
 theorem wrap {w : Window} (callee : Target p) (body : Body q (naturalBody callee.name) 2) (pol_ : w.policy = defaultPolicy)
     (ran : Returns p pol fuel (Machine.frame callee.proc (w.childArgs w.initial)) m ok (w.childArgs ys) after) :
@@ -36,11 +34,11 @@ theorem wrap {w : Window} (callee : Target p) (body : Body q (naturalBody callee
     (restore_set (by simp) rfl) ?_
   cases ok with
   | false =>
-    refine At.clear (body.site 9) 4 rfl (At.jump (body.site 10) ?_)
+    refine At.clear (body.site 8) 4 rfl ?_
     refine dropPolicy (body.site 5) rfl ?_
     exact At.finish (body.site 6) (w.args ys) rfl ⟨rfl,rfl,rfl⟩
   | true =>
-    refine At.clear (body.site 7) 4 rfl (At.jump (body.site 8) ?_)
+    refine At.clear (body.site 7) 4 rfl ?_
     refine dropPolicy (body.site 3) rfl ?_
     exact At.finish (body.site 4) (w.args ys) rfl ⟨rfl,rfl,rfl⟩
 

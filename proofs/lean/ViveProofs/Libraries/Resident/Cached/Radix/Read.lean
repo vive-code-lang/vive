@@ -42,15 +42,13 @@ namespace Read
 
 def code : List Instr :=
   [.step (.set 5 (.reg 1)) 1 1,
-   .step (.borrowCell 3 0 (.reg 1)) 2 7,
+   .step (.borrowCell 3 0 (.reg 1)) 2 6,
    .step (.borrow 4 3 ⟨true,[0]⟩) 3 3,
-   .step (.scalar 2 (.project 4 ⟨true,[]⟩)) 4 4,
-   .jump 8,
-   .step (.drop 3) 6 6,
+   .step (.scalar 2 (.project 4 ⟨true,[]⟩)) 7 7,
+   .step (.drop 3) 5 5,
    .ret true,
    .ret false,
-   .step (.endLoans [4]) 9 9,
-   .jump 5]
+   .step (.endLoans [4]) 4 4]
 
 def args (v : KeySort.Rows) (i : Nat) (k : Option Value) := #[v.slot,reg i,k]
 
@@ -63,11 +61,11 @@ theorem worker {v : KeySort.Rows} (b : Body q code 3) (h : IsWord v) (low : i < 
   refine KeySort.Rows.borrow (b.site 1) v low rfl rfl ?_
   refine Keys.take (b.site 2) (v.ready i low).1 rfl ?_
   rw [h.read low]
-  refine At.write (b.site 3) 2 (words v i) rfl (At.jump (b.site 4) ?_)
+  refine At.write (b.site 3) 2 (words v i) rfl ?_
   let end_ := ((s.put 2 (words v i)).set 3 (ref (v.values i))).set 5 (reg i)
-  refine At.advance (b.site 8) (ok := true) (t := end_) (after := m) rfl (At.jump (b.site 9) ?_)
-  refine dropRef (b.site 5) (v.values i) rfl ?_
-  exact At.finish (b.site 6) (args v i (word (words v i))) rfl ⟨rfl,rfl,rfl⟩
+  refine At.advance (b.site 7) (ok := true) (t := end_) (after := m) rfl ?_
+  refine dropRef (b.site 4) (v.values i) rfl ?_
+  exact At.finish (b.site 5) (args v i (word (words v i))) rfl ⟨rfl,rfl,rfl⟩
 
 structure Source (p : Checked) where
   callee : Target p

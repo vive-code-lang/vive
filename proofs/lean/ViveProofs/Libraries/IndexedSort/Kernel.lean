@@ -146,8 +146,7 @@ def cmpCode (sh : ObjectShape) (callee : String) : List Instr :=
    .step (.call callee [] [6, 7, 3] []) 10 10,
    .ret true,
    .ret false,
-   .step (.endLoans [6, 7]) 11 11,
-   .jump 8]
+   .step (.endLoans [6, 7]) 8 8]
 
 def swapCode (sh : ObjectShape) : List Instr :=
   [.step (.set 5 (.reg 1)) 1 1,
@@ -196,8 +195,7 @@ def insertionCode (h : Helpers p) : List Instr :=
    .step (.set 4 (.lit 1)) 34 34,
    .ret true,
    .ret false,
-   .step (.endLoans [15, 16]) 37 37,
-   .jump 20]
+   .step (.endLoans [15, 16]) 20 20]
 
 def creditBody (scale : String) : List Instr :=
   [.step (.set 6 (.reg 0)) 1 1,
