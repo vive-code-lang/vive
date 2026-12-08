@@ -2774,9 +2774,9 @@ and forwards its address. All other logical inputs must still match.
 A pointer and an independent integer do not form a range.
 
 An inline entry may pass a fresh store from a compiled worker to a
-taking method. The library supplies the store's disposer for a fault
-between those operations. Operations that manage the storage itself
-remain in the library.
+taking method or release the local store after its loans end. The
+library supplies the disposer for ordinary exits and faults.
+Allocation and changes to the store descriptor remain in the library.
 
 With `VIVE_CPP_SPANS`, the C++20 [`vive::borrowed::call_bound` adapter](../design/packages.md#watch-the-arguments-that-can-change) accepts all inputs and outputs in their original order. Mark retained storage that can change with `vive::borrowed::watch`. A change to a watched or reborrowed address or count binds the current arguments. A failed bind invalidates the frame and skips the worker. An unchanged watched input uses its saved pointer. Reset before its loan expires. The typed adapters reject temporary owning containers for retained ranges.
 

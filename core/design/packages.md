@@ -2877,7 +2877,7 @@ can keep a larger operation, including a read-only one, in the
 library. The [queue](../tests/integration/packages/queue/lib.vive)
 uses this to keep its private layout out of the caller.
 
-In the header, a `slots<T>` or `buffer<T>` can be edited or shared
+In the header, a `slots<T>` or `buffer<T>` parameter can be edited or shared
 through `ref`. It must be live on both ordinary exits.
 You can pass it to other procedures. Both forms support length, capacity,
 occupancy and shared reads. To modify a resident, close any conflicting
@@ -2911,9 +2911,11 @@ reads the capacity of a nested deque without exposing the layout of its
 elements. A missing resident or invalid window refuses without publishing
 a result. Keep the store alive and unchanged through the last use of
 the result. An inline body can receive a new store from a worker
-and pass it to another worker or a taking method. Keep allocation,
-direct storage edits and explicit store disposal in compiled helpers.
-The library supplies any disposer needed during fault cleanup.
+and pass it to another worker or a taking method. It can also borrow
+from the local store and release it with `drop` or `using`, as in
+[`WithScratch`](../std/README.md#borrow-temporary-rows).
+The library supplies the same disposer for ordinary exits and faults.
+Keep allocation and direct storage edits in compiled helpers.
 
 Link the matching package library even if every call is inline. Its
 read-only table supplies the compiled workers and the same disposer

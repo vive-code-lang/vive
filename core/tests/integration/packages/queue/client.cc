@@ -58,6 +58,9 @@ static void check_visit(decltype(&vive_visit_queue) visit) {
     vive::reentrant_slot_state queue;
     vive::slot_state peer;
     static const vv_obj_Request requests[] = {{0}, {1}, {2}};
+    assert(vive_request_order(requests, 1));
+    assert(vive_request_order(requests, 3));
+    assert(!vive_request_order(requests + 1, 2));
     struct Receiver {
         vive::reentrant_slot_state& queue;
         vive::slot_state& peer;

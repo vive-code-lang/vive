@@ -201,7 +201,7 @@ def storeTypes (d : Proc) : List Ty :=
 def hostStateTypes (records : List Record) (d : Proc) :=
   storeTypes d ++ Native.HostABI.Snapshot.ownerTypes records d
 
-def Body.headerStores (b : Body) : Bool := Id.run do
+private def Body.descriptorAccess (b : Body) (localDrops : Bool) : Bool := Id.run do
   -- Linked workers and open methods transfer descriptors under their
   -- checked exit masks. The package supplies any required disposers.
   if b.decl.nativeLeaf matches some (.linked _) | some (.indirect _) then return true
@@ -210,9 +210,11 @@ def Body.headerStores (b : Body) : Bool := Id.run do
   unless b.decl.args.all (fun s => !owns s ||
       (s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s)) do
     return false
+  let arity := b.decl.args.length
   let stores := b.decl.slots.zipIdx.filter fun (s,_) => owns s
   let indices := Std.HashSet.ofList (stores.map Prod.snd)
   return b.code.all fun
+    | .step (.drop i) .. => !indices.contains i || (localDrops && i >= arity)
     | .step op .. =>
       if op matches .call .. | .move .. | .pack .. | .unpack .. | .inject .. | .caseOf .. then true else
       -- Returning a mutable loan records an element write. Neither opening
@@ -223,10 +225,14 @@ def Body.headerStores (b : Body) : Bool := Id.run do
         ok && (!indices.contains i || role == .read || (loan && role == .address))) (fun ok _ => ok)
     | _ => true
 
+/-- The header imports a disposer for each local store for fault cleanup.
+    An explicit drop can use it too. Keep releasing helpers in the library. -/
+def Body.headerStores (b : Body) := b.descriptorAccess true
+
 /-- Keep a generated indexed edit with its caller when the caller can
     take the store. Its temporary loans and resident layout stay private. -/
 def Body.linksStore (b : Body) (selected : Bool) (editors : Std.HashMap String ResidentCall) :=
-  !b.headerStores || b.decl.args.any (fun s => Native.HostABI.isState s.ty) &&
+  !b.descriptorAccess false || b.decl.args.any (fun s => Native.HostABI.isState s.ty) &&
     (selected || (!editors.isEmpty && b.code.any fun
       | .step (.call n ..) .. => editors.contains n
       | _ => false))

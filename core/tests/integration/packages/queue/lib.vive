@@ -40,6 +40,13 @@ fn length_if(edit state:slots<Queue>, mode:word) -> out:word
   return 0
 
 record Request repr C mode:word derive copy forget
+
+fn request_order(requests:slice<Request>)
+  expand WithScratch seen u8 1 requests.len
+    for request in requests
+      guard !seen[request.mode]
+      seen[request.mode] = 1
+
 signature Queues(edit state peer:slots<Queue>, requests:slice<Request>)
 
 interface Visitor
