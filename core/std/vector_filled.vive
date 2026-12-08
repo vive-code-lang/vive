@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Initialize every cell of a fresh vector with a copy of value.
+fn vector_filled<T>(count:word, value:T) -> vec:buffer<T>
+  buffer.repeat vec count value ?

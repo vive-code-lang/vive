@@ -1,5 +1,6 @@
 import byte_copy.vive
 import compaction.vive
+pub imports vector_filled
 
 # The backing buffer knows which prefix is initialized. This library chooses
 # the public operations and growth policy; moving an item never copies its payload.
@@ -11,10 +12,6 @@ namespace vector
 
 fn init<T> ?vec:Vector<T> cap -> vec
   buffer.init vec cap ?
-
-# Initialize every cell of a fresh vector with a copy of value.
-fn filled<T>(count, value:T) -> vec:Vector<T>
-  buffer.repeat vec count value ?
 
 # Geometric growth from an empty allocation starts at four. A doubled
 # capacity outside the word range lets bulk requests try their exact total.

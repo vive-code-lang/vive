@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports owned_vector
+imports vector_filled
 pub imports radix_sort
 
 # Large inputs reach the first descent before any insertion writes.
