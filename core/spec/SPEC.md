@@ -2732,6 +2732,10 @@ With `VIVE_CPP_SPANS` in C++20, an ordinary flat export is available
 under its public name in `vive::borrowed`. When no parameter needs an
 adapter, that name denotes the C function itself. Choosing a local inline
 entry with `vive::entry` works with either spelling.
+`vive::borrowed::bytes(range)` lends the object representation of a
+sized, contiguous borrowed range of trivially copyable elements.
+The byte span preserves the elements' constness. After an edit, the
+caller must ensure that each object still has a valid representation.
 An input window or slice that backs a returned loan rejects temporary
 owning containers. Its backing storage must remain live and stable through
 the last use of the result.
@@ -3506,6 +3510,13 @@ field an ordinal and a qualified name. In `"source"` mode one member uses
 the [source name or its escaped spelling](../../python/README.md#generate-c-for-an-existing-build).
 Imports retain the provider's choice, including through a packed archive.
 Both modes use the same size, alignment and field offsets.
+
+With [`VIVE_CPP_NAMES`](../design/packages.md#use-source-names-in-c),
+C++17 callers can use `vive::types` aliases for public products and
+interfaces and `vive::codes` enums for exported code families. The
+aliases preserve type identity. A generated enum has its own identity.
+C++20 callers can also name private owners and snapshots exposed by
+`VIVE_CPP_SPANS`. These choices leave the C interface unchanged.
 
 For a library, `[native] signatures = "packet_api"` publishes the root
 package's ordinary export signatures as a constant byte array. Its name
