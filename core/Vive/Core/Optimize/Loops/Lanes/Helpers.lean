@@ -243,7 +243,7 @@ private partial def enter (context : Context) (stack : List String) (active : Op
       | _ => none
     let value ← state.read (.reg 0)
     guard (value.capIn state.limits [] < count)
-    return state.term slot (.imageRead p.decl.name count result value)
+    return state.term slot (.imageRead (.worker p.decl.name) count result value)
   if let some found := table? then state := found
   else if let some leaf := p.decl.nativeLeaf then
     -- A lifted lap uses one floating environment. Reject strict arithmetic

@@ -175,8 +175,9 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       if let some n := groups.get.period then
         guards := guards ++ [s!"complete groups of {n} lanes before the checked tail"]
     let laneOutputs := Report.LaneOutput.ofPlan v view.admittedByteLoans
-    guards := guards ++ v.tables.flatMap fun (table,bytes) =>
-      s!"extent({slot table}) covers {bytes} table bytes" ::
+    guards := guards ++ v.tables.flatMap fun (table,count) =>
+      let unit := if slots[table]!.ty.sliceElement?.isSome then "elements" else "bytes"
+      s!"extent({slot table}) covers {count} table {unit}" ::
       (v.tableConflicts view.admittedByteLoans table).map fun dst =>
         s!"table {slot table} and {slot dst} are disjoint"
     for output in laneOutputs do guards := guards ++ output.guards slot

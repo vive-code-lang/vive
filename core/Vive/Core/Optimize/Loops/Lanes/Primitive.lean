@@ -12,6 +12,11 @@ private def Lap.span (lap : Lap) (view : Nat) (layout : ByteLayout) (index : Arg
       if lap.body.tests.any (fun test => (test.cellProduct? lap.body).any checked.matchesProduct) then return checked
   return span
 
+def Lap.load (lap : Lap) (dst : Nat) (source : Term) : Lap :=
+  let next := lap.term dst source
+  if lap.body.stores.isEmpty then next
+  else {next with body := {next.body with readsAfterStore := true}}
+
 def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
   | .byteLoad d view index layout | .octetLoad d view index layout => do
     let source ← match lap.span view layout index with
@@ -20,10 +25,7 @@ def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
         let .whole root ← lap.views[view]?.join | none
         guard ((ty view).byteCarrier == .bytes)
         pure (.gather root layout (← lap.read index))
-    let late := !lap.body.stores.isEmpty
-    let next := lap.term d source
-    if !late then return next
-    return {next with body := {next.body with readsAfterStore := true}}
+    return lap.load d source
   | .len d view => do
     match ← lap.views[view]?.join with
     | .whole root => return lap.term d (.extent root)

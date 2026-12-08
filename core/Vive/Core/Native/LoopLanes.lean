@@ -251,11 +251,17 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
           terms := terms.push (check s!"({offset} <= UINT32_MAX)")
       if let .trunc p k x := node then
         unless prechecked do terms := terms.push (check (PackedLanes.validTrunc p k (exprs.value plan x)))
-      if let .imageRead name count dst x := node then
-        let some image := e.toModule.rowImage? name | return none
-        if image.count != count then return none
+      if let .imageRead source count dst x := node then
         let actual := exprs.value plan x
-        terms := terms.push s!"        const {dst.ctype} lv{i} = {image.symbol name}[{actual}];"
+        let entry ← match source with
+          | .worker worker => do
+            let some image := e.toModule.rowImage? worker | return none
+            if image.count != count then return none
+            pure s!"{image.symbol worker}[{actual}]"
+          | .cells slot => do
+            let some elem := e.slots[slot]!.ty.sliceElement? | return none
+            pure (e.layout.typedCell elem (e.storagePlace slot) actual true)
+        terms := terms.push s!"        const {dst.ctype} lv{i} = {entry};"
         continue
       let read? := match node with
         | .read span => some (span.layout, span.view, exprs.index span (some "lane"))
@@ -612,7 +618,7 @@ def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) (b
     | .batch n _ => n
     | _ => 1
   let tests := if minimum ≤ covered then [] else [enough e plan minimum]
-  let tests := tests ++ plan.cGatherTests e.place e.arg e.admittedByteLoans
+  let tests := tests ++ plan.cGatherTests e.slots (fun i => e.storagePlace i) e.arg e.admittedByteLoans
   let guardLength := fun (body : String) => if tests.isEmpty then body else
     "if (" ++ String.intercalate " && " tests ++ ") " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength orderedBody

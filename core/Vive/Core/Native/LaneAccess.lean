@@ -115,12 +115,21 @@ def Plan.cSeparationTests (plan : Plan p) (count : String) (place : Nat → Stri
 
 /-- Check even unused gathers: the scalar access can refuse. A table must
     remain disjoint from the destination for the entire lifted loop. -/
-def Plan.cGatherTests (plan : Plan p) (place : Nat → String) (arg : Arg → String) (admitted : Bool) : List String :=
-  plan.tables.flatMap fun (view,bytes) =>
+def Plan.cGatherTests (plan : Plan p) (slots : Array Slot) (place : Nat → String)
+    (arg : Arg → String) (admitted : Bool) : List String :=
+  plan.tables.flatMap fun (view,count) =>
     let src := place view
-    let fits := s!"{src}.len >= {arg (.lit bytes.toUInt64)}"
-    fits :: (plan.tableConflicts admitted view).map fun out =>
+    let ty := slots[view]!.ty
+    let (tests,bytes) := match ty with
+      | .array .. | .ref (.array ..) => ([], s!"sizeof({src}.data)")
+      | _ =>
+        let fits := s!"{src}.len >= {arg (.lit count.toUInt64)}"
+        let bytes := match ty.sliceElement?.bind Ty.intDomain? with
+          | some elem => arg (.lit (count * (elem.rep.bits / 8)).toUInt64)
+          | none => s!"{src}.len"
+        ([fits], bytes)
+    tests ++ (plan.tableConflicts admitted view).map fun out =>
       let dst := place out
-      s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {dst}.data, {dst}.len)"
+      s!"!vv_byte_ranges_overlap({src}.data, {bytes}, {dst}.data, {dst}.len)"
 
 end Vive.Core.Loops.Lanes

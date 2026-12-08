@@ -834,6 +834,14 @@ fn lookup_after src table:bytes edit dst:mutbytes first:word
 
 private fn add_samples(a b:f32) -> value:f32 = a + b
 
+fn lookup_fixed src:bytes table:&u32[256], edit dst:mutbytes
+  for i, code in src
+    dst.u32le[4 * i] = table[code]
+
+fn lookup_slice src:bytes table:u32[], edit dst:mutbytes
+  for i, code in src
+    dst.u32le[4 * i] = table[code]
+
 fn lookup_scale src table:bytes edit dst:mutbytes
   for i in 0..src.len
     code = src[i]

@@ -27,9 +27,15 @@ structure Test where
   takeTrue : Bool
   deriving Inhabited, Repr
 
+/-- Either a compiler-generated table or a typed table live at the loop header. -/
+inductive ImageSource where
+  | worker (name : String)
+  | cells (slot : Nat)
+  deriving DecidableEq, Inhabited, Repr
+
 inductive Term where
   | read (span : Span)
-  | imageRead (worker : String) (count : Nat) (dst : IntRep) (index : Value)
+  | imageRead (source : ImageSource) (count : Nat) (dst : IntRep) (index : Value)
   | gather (view : Nat) (layout : ByteLayout) (index : Value)
   | scalar (op : ScalarOp Value Value)
   | fromInt32 (p : IEEE.Precision) (signed : Bool) (arg : Value)

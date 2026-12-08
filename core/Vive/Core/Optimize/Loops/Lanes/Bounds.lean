@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Proof
 import Vive.Core.StoredWordBounds
+import Vive.Core.ReferenceFacts
 
 namespace Vive.Core.Loops.Lanes
 
@@ -142,11 +143,44 @@ private theorem Value.boundWith_of_eval (v : Value) (bound : Bounded values boun
     lane whose computed key satisfies its inferred cap. -/
 theorem Term.imageRead_of_cap (index : Value) (dst : IntRep) (bound : Bounded values bounds)
     (key : index.eval? input values = some ordinal) (range : index.capIn bounds [] < count)
-    (entry : (input.images name)[ordinal.toNat]? = some row) (fit : row.toNat ≤ dst.upper.toNat) :
-    (Term.imageRead name count dst index).eval? input values = some row := by
+    (entry : input.image? source ordinal.toNat = some row) (fit : row.toNat ≤ dst.upper.toNat) :
+    (Term.imageRead source count dst index).eval? input values = some row := by
   have live : liveSpans input [] := by simp [liveSpans]
   have small := Nat.lt_of_le_of_lt (index.capIn_of_eval live bound key) range
   simp [Term.eval?,key,entry,small,fit]
+
+open Reference.FrameOccupancy.Composition (resident)
+
+section
+open Reference
+
+private theorem borrowResident {s : Slots} {v : Reference.Value} (r : readArg s key = .ok n)
+    (h : liveAt s slot = .ok store) (cell : resident store n.toNat = some v) :
+    runOp policy s mem (.borrowCell loan slot key) = .ok ⟨true,s.set! loan (some (.reference v)),mem⟩ := by
+  cases store <;> simp_all [resident, runOp, bind,Except.bind,pure,Except.pure]
+  case reference obj => cases obj <;> simp_all [resident]
+
+/-- The operand represented by a table image is exactly the integer copied
+    by the source cell loan. Only the destination survives its final drop. -/
+theorem Inputs.cell_trace (input : Inputs) (keyValue : readArg input.slots key = .ok keyBits)
+    (hit : input.image? (.cells slot) keyBits.toNat = some w) (valid : loan < input.slots.size) (apart : dst ≠ loan) :
+    ∃ cell, cellBits? cell = some w ∧
+      let held := input.slots.set! loan (some (.reference cell))
+      let copied := held.set! dst (some cell)
+      runOp policy input.slots input.mem (.borrowCell loan slot key) = .ok ⟨true,held,input.mem⟩ ∧
+      runOp policy held input.mem (.scalar dst (.project loan ⟨true,[]⟩)) = .ok ⟨true,copied,input.mem⟩ ∧
+      runOp policy copied input.mem (.drop loan) = .ok ⟨true,copied.set! loan none,input.mem⟩ := by
+  simp only [Inputs.image?, bind,Option.bind_eq_some] at hit
+  obtain ⟨store,live,cell,h,bits⟩ := hit
+  have same : liveAt input.slots slot = .ok store := by
+    cases read : liveAt input.slots slot <;> simp_all [Except.toOption]
+  have borrow := borrowResident (loan := loan) (policy := policy) (mem := input.mem) keyValue same h
+  refine ⟨cell,bits,borrow,?_,?_⟩
+  · simp only [runOp, scalarResult,readPlace,readRoot,readFields,liveAt_set_self valid,bind,Except.bind,pure,Except.pure]
+    simp [bind,Except.bind,pure,Except.pure]
+  · simp only [runOp,liveAt_set_other apart,liveAt_set_self valid,release,bind,Except.bind,pure,Except.pure]
+
+end
 
 /-- Each represented input may use its own upper bound. -/
 theorem Term.boundWith_of_eval (term : Term) (bound : Bounded values bounds)

@@ -641,6 +641,17 @@ sets the width and byte order. The table's shared access permission and
 the range of the byte key let the planner check the whole table before
 the loop. A short table still uses checked reads in source order.
 
+The same plan handles borrowed or owned tables of unsigned integers. In
+[`lookup_slice`](../tests/integration/typed_lanes/maps.vive), a byte key
+indexes a `u32[]`. The bound is 256 **elements**. For a fixed array the
+compiler can check that bound directly. A slice or buffer uses its live
+length. If the table might overlap a write, the plan checks for overlap
+before the first group. On failure it runs the original loop, preserving
+earlier writes and the first refusal. The checked
+[`Inputs.cell_trace`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+relates one successful lookup to borrowing the cell, reading its value
+and ending the loan.
+
 A loop can also call a [computed table](packages.md#tabulate-an-indexed-value)
 with an unsigned key and result. If the compiled unit has the rows and the
 key always fits, each lane reads that immutable array directly. For example,

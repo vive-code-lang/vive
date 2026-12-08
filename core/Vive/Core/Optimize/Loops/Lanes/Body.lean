@@ -185,7 +185,7 @@ structure Plan (p : CheckedProc) where
   writebacks : Array (Nat × Value)
   fullWords : Thunk (Array Bool)
   full_eq : fullWords.get = body.fullWords ranges.get reductions writebacks
-  /-- The largest required byte extent for each indexed table. -/
+  /-- The largest required prefix in each indexed table’s own element units. -/
   tables : List (Nat × Nat)
   origins : Std.HashMap Nat Backing
   expandedInstructions : Nat
@@ -482,6 +482,27 @@ def Lap.enter (p : CheckedProc) (head : Nat) (slots : Array Slot) (unitCursors :
   -- visits to the same acyclic helper from distinct call sites.
   return {frame := initial, views, cursors := unitCursors, mapperSteps := 64 + 4 * size}
 
+/-- A source cell read borrows, copies its scalar, and ends the loan. The
+    group's table test admits every possible key before it starts. -/
+private def Lap.cellImage? (lap : Lap) (p : CheckedProc) (slots : Array Slot) (inside : Nat → Bool)
+    (head next loan view : Nat) (key : Arg) : Option (Lap × Nat) := do
+  guard (p.occupiedAt head view)
+  let (elem,limit) ← match slots[view]!.ty with
+    | .array n elem | .ref (.array n elem) => some (elem,some n)
+    | .slice elem | .buf elem | .ref (.buf elem) => some (elem,none)
+    | _ => none
+  let rep := (← elem.intDomain?).rep
+  guard (!rep.signed && inside next)
+  let .step (.scalar dst (.project home ⟨true,[]⟩)) dropPC _ ← p.code[next]? | none
+  guard (home == loan && inside dropPC)
+  let .step (.drop released) finish _ ← p.code[dropPC]? | none
+  guard (released == loan)
+  let lap := lap.withLimits
+  let value ← lap.read key
+  let count := value.capIn lap.limits [] + 1
+  guard (limit.all (count ≤ ·) && count * (rep.bits / 8) < UInt64.size)
+  return (lap.load dst (.imageRead (.cells view) count rep value), finish)
+
 /-- Follow one lap and retain each checked exit in source order. -/
 def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     (slots : Array Slot) (inside : Nat → Bool) (count head first : Nat)
@@ -552,6 +573,12 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
         lap := nextLap
       pc := next
     | .step op next _ =>
+      if let .borrowCell loan view key := op then
+        if onCell.isNone then
+          let (result,finish) ← lap.cellImage? p slots inside head next loan view key
+          lap := result
+          pc := finish
+          continue
       lap ← (onCell.bind fun f => f lap op) <|> lap.primitive ty op
       pc := next
     | _ => return ← none
@@ -584,6 +611,9 @@ private def Body.tableExtents? (body : Body) (bounds : Thunk StoredWord.Bounds)
       let bytes := gatherExtent bounds.get layout index
       guard (bytes < UInt64.size)
       tables := tables.insert view (max bytes (tables.getD view 0))
+    if let .imageRead (.cells view) count _ index := term then
+      guard (ok index)
+      tables := tables.insert view (max count (tables.getD view 0))
   return tables.toList
 
 def Plan.hasGather (plan : Plan p) : Bool :=

@@ -870,8 +870,36 @@ def word_frames():
         yield Frame(name, (), bytes(37), (a,b), False, out[:32] + bytes(5))
 
 
+def check_typed_tables(image):
+    keys = bytes([*range(31), 255])
+    word = ct.c_uint32
+    initial = bytes([173]) * (4 * len(keys))
+    table = (word * 256)(*(i * 0x01010101 for i in range(256)))
+    for sliced, call in [(False, image.vive_test_lookup_fixed), (True, image.vive_test_lookup_slice)]:
+        view = [ct.c_void_p, ct.c_size_t]
+        call.argtypes = [*view, *(view if sliced else [ct.c_void_p]), *view]
+        call.restype = ct.c_bool
+        for count in ([17, 255, 256] if sliced else [256]):
+            args = (table, count) if sliced else (table,)
+            for size in (len(initial) - 5, len(initial)):
+                dst = ct.create_string_buffer(initial, len(initial))
+                ok = call(keys, len(keys), *args, dst, size)
+                prefix = bytearray()
+                for key in keys:
+                    if key >= count or len(prefix) + 4 > size:
+                        break
+                    prefix.extend(bytes([key]) * 4)
+                assert ok == (len(prefix) == len(initial))
+                assert dst.raw == prefix + initial[len(prefix):]
+            before = bytes(table)
+            assert not call(keys, len(keys), *args, ct.byref(table, 4), len(initial))
+            assert bytes(table) == before
+
+
 def run(source, cases, work, binary, lake, cc, flags=()):
     names = sorted({f.name for f in cases})
+    if "lookup_scale" in names:
+        names.extend(("lookup_fixed", "lookup_slice"))
     args = [arg for name in names for arg in (name, "vive_test_" + name)]
     subprocess.run([binary / "nativeC", "export-many", source, work, *args], check=True)
     units = [work / ("vive_test_" + name + ".c") for name in names]
@@ -883,6 +911,8 @@ def run(source, cases, work, binary, lake, cc, flags=()):
     subprocess.run([cc, "-std=c11", "-O3", target, *flags, "-shared", "-fPIC", "-pthread", "-I", CORE / "runtime",
                     *units, CORE / "runtime/runtime.c", "-lm", "-o", lib], check=True)
     image = ct.CDLL(str(lib))
+    if "lookup_fixed" in names:
+        check_typed_tables(image)
 
     def encode(values):
         return ",".join(map(str, values)) or "-"

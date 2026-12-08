@@ -41,6 +41,10 @@ def Emitter.place (e : Emitter) (i : Nat) : String :=
     (e.labels root).descend (physical root) fields
   else physical i
 
+/-- The storage object of a value or a borrowed reference to that value. -/
+def Emitter.storagePlace (e : Emitter) (i : Nat) (ty := e.slots[i]!.ty) : String :=
+  if ty matches .ref _ then "(*" ++ e.place i ++ ")" else e.place i
+
 def Emitter.bank (_ : Emitter) (i : Nat) : String := s!"banks[{i}]"
 
 def Emitter.bankActuals (e : Emitter) (target : String) (args : List Nat) : List String :=

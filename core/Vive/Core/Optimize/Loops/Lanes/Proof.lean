@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Proof
 import Vive.Core.RepeatedStoreBounds
+import Vive.Core.Reference.FrameOccupancy.Projections
 import Vive.IEEE.TruncationBounds
 
 namespace Vive.Core.Loops.Lanes
@@ -28,6 +29,18 @@ def Inputs.word (input : Inputs) (slot : Nat) : Option UInt64 := do
   let index := word.toNat + input.ordinal
   guard (index < UInt64.size)
   return index.toUInt64
+
+def cellBits? : Reference.Value → Option UInt64
+  | .word n => some n
+  | .octet n => some n.toUInt64
+  | _ => none
+
+def Inputs.image? (input : Inputs) (source : ImageSource) (i : Nat) : Option UInt64 := do
+  match source with
+  | .worker name => (input.images name)[i]?
+  | .cells slot =>
+    let store ← (liveAt input.slots slot).toOption
+    cellBits? (← FrameOccupancy.Composition.resident store i)
 
 def Inputs.extent (input : Inputs) (slot : Nat) : Option UInt64 := do
   return (← (readByteView input.slots slot).toOption).length.toUInt64
@@ -80,9 +93,9 @@ def gatherAddress? (input : Inputs) (terms : Array UInt64) (slot : Nat)
   return (view, offset)
 
 def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
-  | .imageRead name count dst index => do
+  | .imageRead source count dst index => do
     let ordinal ← index.eval? input terms
-    let row ← (input.images name)[ordinal.toNat]?
+    let row ← input.image? source ordinal.toNat
     if ordinal.toNat < count ∧ row.toNat ≤ dst.upper.toNat then some row else none
   | .gather slot layout index => do
     let (view, offset) ← gatherAddress? input terms slot layout index
