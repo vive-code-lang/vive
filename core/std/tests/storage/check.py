@@ -39,6 +39,7 @@ def check_envelopes(work):
     work.mkdir()
     subprocess.run([CORE / '.lake/build/bin/nativeC', 'export-many', SOURCE, work,
                     'last_word', 'vive_last_word', 'last_i64', 'vive_last_i64',
+                    'affine_slot_count', 'vive_affine_slot_count',
                     'byte_rows_within', 'vive_byte_rows_within',
                     'byte_layout_envelope', 'vive_byte_layout_envelope'], check=True)
     test = work / 'layouts'

@@ -23,6 +23,17 @@ fn byte_rows_envelope width count stride -> first span
     return 0, 0
   expand AxisReach ..
 
+# Number of width-byte slots containing one or more starts in a run.
+# A large step never repeats a slot. A smaller step skips none.
+fn affine_slot_count origin count stride width -> :word
+  if !count return 0
+  guard width
+  expand AxisReach 0 count stride back travel
+  first = origin - back
+  last = first + travel
+  if magnitude >= width return count
+  return last / width -% first / width +% 1
+
 # Plan a nonempty rectangle with unit-byte inputs and size-byte outputs.
 # origin and offset locate row and column zero from the lowest source byte.
 # Adjacent rows and single columns use one traversal.

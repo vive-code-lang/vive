@@ -6,6 +6,7 @@
 
 bool vive_last_word(uint64_t, uint64_t, uint64_t *);
 bool vive_last_i64(int64_t, int64_t, int64_t *);
+bool vive_affine_slot_count(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_byte_rows_within(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 static uint64_t cases, refused;
 
@@ -21,6 +22,18 @@ static void check(uint64_t offset, uint64_t capacity, uint64_t width, uint64_t c
     assert(displacement == (uint64_t)(last - first) && (uint64_t)signed_step == displacement);
     assert(vive_byte_rows_within(offset, capacity, width, count, (uint64_t)stride, &valid));
     assert(valid == expected);
+    uint64_t slots;
+    bool fits = !count || (width && last >= 0 && last <= UINT64_MAX);
+    assert(vive_affine_slot_count(offset, count, (uint64_t)stride, width, &slots) == fits);
+    if (fits && count <= 32) {
+        uint64_t seen = 0, previous = 0;
+        for (uint64_t i = 0; i < count; i++) {
+            uint64_t slot = (uint64_t)(first + (__int128)i * stride) / width;
+            seen += !i || slot != previous;
+            previous = slot;
+        }
+        assert(slots == seen);
+    }
     cases++;
     refused += !valid;
 }

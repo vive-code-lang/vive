@@ -168,6 +168,28 @@ run_cmd do
     discard <| IO.ofExcept (ViveProofs.Exports.Axis.certify files "byte_rows_envelope"
       {symbol, options := {valueRoots}})
 
+  -- Replay the signed endpoint checks and the count through the emitted pointer wrapper.
+  let name := "affine_slot_count"
+  let source ← IO.ofExcept (ViveProofs.Surface.certify files name)
+  let code ← IO.ofExcept (Vive.Compiler.ValueABI.Rendered.readBoth (.framed 4 1)
+    source.input source.selected.graph name {symbol := "vive_slots"})
+  let hi : UInt64 := -1
+  let cases_ : List (UInt64 × UInt64 × UInt64 × UInt64) := [
+    (hi,0,hi,0), (0,1,0,0), (1,7,3,7), (19,7,-3,7), (hi,hi,0,1),
+    (0,hi,1,1), (0,4,hi/3,1), (hi,2,0x8000000000000000,4), (0,3,-1,1), (hi,2,1,4), (0,hi,3,1)]
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 99) true)
+  for (origin,count,stride,width) in cases_ do
+    let a := ViveProofs.Arithmetic.Axis.ofWords 1 count stride
+    let first := origin.toNat - a.first
+    let last := first + a.travel
+    let valid := count == 0 || (width != 0 && a.first ≤ origin.toNat && last < 2^64)
+    let result := ViveProofs.Arithmetic.Axis.slotCount count.toNat (first/width.toNat) (last/width.toNat)
+    let args := Vive.Compiler.ValueABI.words [origin,count,stride,width]
+    let .returned ok _ store := Tuple.Profiles.call code (fun _ => false) args (fun _ => 16) caller 100
+      | throwError "missing slot count"
+    unless ok == valid && (store 16).bind (·.contents) == some (if valid then result else 99) do
+      throwError "incorrect count or refusal at {origin}, {count}, {stride}, {width}"
+
 -- Narrow arithmetic and a converted branch can occur in the same tuple worker.
 run_cmd
   let text := "fn pair(a b:word) -> sum flag:word
