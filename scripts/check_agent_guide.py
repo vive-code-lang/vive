@@ -35,6 +35,8 @@ CASES = [
     ("control", "mode", ["hex:72"], 1),
     ("control", "mode", ["hex:7200"], None),
     ("control", "width", [2**32], 8),
+    ("control", "priority", [1, 1], 3),
+    ("control", "priority", [0, 0], 1),
     ("control", "gcd", [18, 30], 6),
     ("control", "odds", [1, 5], 2),
     ("region", "measure", [6, 3], 27),

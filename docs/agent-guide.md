@@ -233,7 +233,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `invoke parse src y else bad` | Continue on success, branch to `bad:` on refusal. |
 | `invoke parse src y -> good, bad` | Name both continuations. `either` joins them only when their states permit it. |
 
-In a **result call**, supply live inputs only. In a **frame call**, list all parameters including each reserved `?slot` in position, then newly introduced success and failure places. A place named on both exits occurs once. Use `invoke` for explicit physical arguments.
+A **result call** supplies live inputs. A **frame call** lists all parameters including each `?slot` in position, then fresh success and failure places. A place shared by exits occurs once.
 
 `bounds.vive`
 
@@ -260,11 +260,11 @@ fn following(src:bytes, n index) =>
 
 `span_length` maps overflow and empty intervals to zero. `endpoints` distinguishes them.
 
-**Watch where refusal goes.** In `following`, overflow of the computed scalar `index + 1` propagates out. A bad inline window or a refused read takes the false edge of `if try` and returns 256. If lending the window fails, the callee never runs and its error slots stay vacant. Form the view first or pass it into a helper before branching on a call whose refusal payload you need.
+In `following`, overflow of `index + 1` propagates. An invalid window or refused read takes the false branch and returns 256. **Window failure skips the callee**, leaving its error slots vacant. Form the view first when branching on a call whose error payload you need.
 
 ### Evaluate once, publish deliberately
 
-A result call evaluates inputs left to right, preserving earlier scalar arguments across later edits. Frame calls pass live places after evaluating computed arguments. Snapshot a changing input if you need its earlier value.
+Result calls preserve earlier scalar arguments across later edits, evaluating left to right. Frame calls pass live places after computing arguments. Save earlier values explicitly.
 
 Tuple assignment stages all values before writing. Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Separate compound expressions with commas. `set r(...)` writes sequentially. In `x y := f(a)?, g(b)?`, edits by f survive g’s refusal. For atomic updates, validate in locals before committing. For partial progress, publish a counter or cursor on both exits.
 
@@ -287,6 +287,12 @@ fn width(n) =>
   n <= u32.max => 4
   8
 
+fn priority(urgent ready) -> rank
+  rank =
+    urgent => 3
+    ready => 2
+    _ => 1
+
 fn gcd(val a b) =>
   while b != 0
     a b = b, a % b
@@ -300,8 +306,9 @@ fn odds(start, stop) =>
   return count
 ```
 
-- Indent a block under `if test`. Align `else` with `if`. One statement uses `if test then x += 1`. Transfers like `if done break`, `if skip continue`, `if bad fail` and `if ready return x` can omit `then`.
-- `if test then x else y` selects a value. At a statement boundary, `test => a, b` returns on true. False skips the result. In an anonymous-result body a final expression supplies the fallback. A final `f(x)?` drops partial results on refusal.
+- Indent under `if test`. Align `else` with `if`. Inline use `if test then x += 1`. Before `break`, `continue`, `fail` or `return` omit `then`.
+- `if test then x else y` selects a value. Standalone `test => a, b` returns on true. An anonymous result can end in a fallback expression. Final `f(x)?` drops partial results on refusal.
+- Under `dst[i] =`, the first true row checks the index, assigns and **continues**. Without a match or final `_ =>`, even the index is skipped. Initialize fresh places on every path to a read.
 - `match` on integers or byte strings groups alternatives with `|`. Fall through by default or use `_ => fail`. Indent assignments and calls without results **below** `Tag =>`. Quoted arms match whole strings including embedded zeroes.
 - `x in a..b` excludes `b`, `x in a..=b` includes it, `x in [2 5 9]` tests a set. `x in "ABC"` tests a **single byte** against the three alternatives. `guard a, b` checks predicates in order.
 - `for i in ..n` starts at 0. `repeat n` needs no index. `repeat` with a child block and matching `until done` runs at least once. Backwards, start at n and decrement under `while i > 0` before indexing.
@@ -591,7 +598,7 @@ fn check_quote(src expected:bytes) -> :word
 
 | Type in a logical signature | Storage and operations |
 | --- | --- |
-| `T[N]` = `array<T,N>` | Fixed inline array. Initialize every element, e.g. `let a:u32[3] = .(3 5 8)`. |
+| `T[N]` = `array<T,N>` | Fixed inline array. Initialize all elements on one line. `let a:u32[3] = .(3 5 8)`. |
 | `T[]` = `slice<T>` | Shared slice of typed values. `&T[]` adds a reference to the slice descriptor. |
 | `view<T>`, `mutview<T>` | Shared or exclusive view of contiguous, representable native objects. `.len` is elements, `.stride` bytes per element. |
 | `span` | Borrowed sequence of words. |
@@ -607,6 +614,7 @@ fn check_quote(src expected:bytes) -> :word
 `rows.vive`
 
 ```vive
+namespace types Cloud
 struct Point x y:i16
 
 fn distance(rows:Point[]) -> :word
@@ -627,7 +635,7 @@ fn shifted(dx:i16) -> :word
   return distance(ps[..])?
 ```
 
-`shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check every addition before writing.
+`shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `CloudPoint` (§11).
 
 - `for x in xs` copies each element. `for i, x in xs` adds its absolute index. On addressable residents like `T[]`, `for x in &xs` lends a reference. `row(x y)` opens selected fields.
 - On native views use `for i, place row in rows` to access fields without copying. `in &rows` fails for `view<T>` and `mutview<T>`. `for place ..row in rows` opens all direct fields.
@@ -650,7 +658,9 @@ fn sample() -> :word
   return word(dst[0]) + dst[1]
 ```
 
-This yields 319. In `for x y place z in a b dst where x` the loop reads y even when x is zero. `for x place y z` lets the body decide whether to access y and z. A mode continues until changed.
+This yields 319. `for x y place z in a b dst where x` reads y even when x is zero. `for x place y z` defers both y and z. Modes persist until changed.
+
+For ordered f32 [column sums](../core/std/README.md#fold-columns-of-a-byte-matrix) use `std/view_fold.vive` and `expand ColumnSums 32 dst src cols rows first pitch`. Pass signed byte strides as `word`. Handle zero rows first. Precheck both extents. Row zero seeds each sum.
 
 ### Traverse blocks and sorted data
 
@@ -687,7 +697,7 @@ Search sorted inputs. `edit values[..]` lends an editable descriptor over shared
 
 ### Sort by a key
 
-Use `view_sort_unstable(edit rows[..])?` from `std/view_sort.vive` for the element's ordering. For stable sorting by unsigned keys supply copyable rows and disjoint scratch of at least the same length.
+`std/view_sort.vive` offers `view_sort_unstable(edit rows[..])?`. Stable radix sort needs unsigned keys, copyable rows and disjoint scratch at least as long.
 
 `events.vive`
 
@@ -1221,7 +1231,7 @@ fn rgb(i:word) -> :word
   return (word(p.red) << 16) | (word(p.green) << 8) | word(p.blue)
 ```
 
-`..Gains:u8` declares fields in row order, fixing C layout. The rows initialize locals. Visit fields with `static for field in Color` with `p.{field}`, or `static for (field, index) in Color`.
+`..Gains:u8` declares fields in row order, fixing C layout. The rows initialize locals. Use `p.{field}` inside `static for field in Color` or `static for (field, index) in Color`.
 
 `tabulate N` precomputes `0..N`. All must succeed. Others run the body. `rgb(15)` gives `0x2dff87`. Input 16 refuses at green. Tabulate integers, Booleans or copyable products. Use `tabulate Op.len` for dense ordinals.
 
@@ -1255,11 +1265,11 @@ fn both(n:word) -> low high:word
 
 Input 40 yields 15 and 40. Test one instance first.
 
-- An untyped fragment parameter substitutes syntax at each use. Pass a compound expression in parentheses. If it has effects, repeated uses can repeat them. `input:expr` captures once with inferred type, `input:word` as a word. Declare scratch names with `local` to avoid capture.
+- An untyped fragment parameter substitutes syntax at each use. Parenthesize compound expressions. Effects can repeat. `input:expr` captures once with inferred type, `input:word` as a word. Declare scratch names with `local` to avoid capture.
 - A line containing `..body` inserts the block indented under `expand`. Place cleanup around that block only after accounting for its return, refusal and loop exits. `expand Foo(..)` and `instantiate Bar(..)` can forward matching template arguments.
 - `static for i in ..4` expands four times. Write `lane{i}` to generate a name, `{(4 * i)}` for a constant expression, `row.{field}` for a selected field. `static for` gives each iteration a scope. `static expand` emits into the same scope so generated locals remain available afterward. Give them distinct names.
 - A declaration loop can iterate explicit rows, a table or codes. Use `static if`, `static else`, `static let` for compile-time selection and calculation. `instantiate Family(word)` generates declarations. `defaults ..Family word checked` imports shared declarations and sets arithmetic for subsequent procedures.
-- `namespace wire` prefixes procedure names, e.g. `fn read` becomes `wire_read`. A bare `namespace` resets it. `calls wire: read write` selects short names in a caller. `types Wire: Header` selects `WireHeader` as `Header`. Explicit selections help diagnose collisions.
+- `namespace wire` makes `fn read` public as `wire_read`. Bare `namespace` resets it. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Use `Point` locally. Importers use `CloudPoint` or select `types Cloud: Point`.
 
 ## 12. Write a native command and join work
 
@@ -1312,14 +1322,14 @@ fn main()
   invoke os_close src err ?
 ```
 
-Run `./vive run show -- show/lib.vive` from the directory above show. Expect the source bytes and exit 0. No argument or a nonexistent file should exit 1. `os_arg(0)` is the executable name. `os_arg(1)` returns a buffer of bytes. The view given to `os_open` borrows it for the call.
+`./vive run show -- show/lib.vive` prints the source and exits 0. Missing argument or file exits 1. `os_arg(0)` is the executable name. `os_arg(1)` returns a buffer of bytes. `os_open` borrows it.
 
 `os_close` **consumes a Stream on both exits**. Never retry a failed close. Settle other handles while preserving the original failure. To carry an errno, declare a refusal word and bind the provider’s final error slot.
 
 | Operation | Important boundary |
 | --- | --- |
 | `os_open(path, mode)?` | 0 read existing, 1 read/write or create, 2 truncate or create, 3 exclusive create, 4 append, 5 directory. Embedded NUL in a path refuses. |
-| `os_read`, `os_write` | One transfer, possibly short. A zero-byte read into a nonempty destination means EOF. |
+| `os_read`, `os_write` | One possibly short transfer. Reading zero into a nonempty view means EOF. |
 | `os_read_full`, `os_write_all` | Loop over short transfers. Read may end short at EOF. Errors can follow partial effects. The `_at` forms take a buffer offset and count, leaving file positioning to the stream. |
 | `os_stdout()`, `os_stdin()`, `os_stderr()` | Obtain an owned duplicate that the program closes. |
 | `os_sync`, `os_sync_parent` | File synchronization and directory synchronization are separate operations. |
@@ -1879,7 +1889,7 @@ Promise `noescape` only when borrowed addresses stay within the call, `threadsaf
 
 ## 17. Repair the first failing boundary
 
-Reproduce the call. Preserve its public shape, domain, effects and work complexity. After repair, rerun it and a passing neighbor.
+Preserve the signature, domain, effects and complexity. Rerun the failing call and a passing neighbor.
 
 | Symptom | First thing to try |
 | --- | --- |
@@ -1908,7 +1918,7 @@ core/.lake/build/bin/vive inspect "$D/meter.vive" settle line:10 --shorten
 ./vive package signature "$D/ratio" --entry rate.bounded
 ```
 
-Read `parameters`, `success`, `failure` and `frame` together. The first query shows the item retained only on refusal and works with unfinished bodies. `inspect` shows live places and equivalent spellings. `package calls` follows logical procedures. `package signature` shows public module declarations. `core/.lake/build/bin/declarations --within FILE` includes private names and physical `entry`, `ok`, `err` masks.
+Read both exits beside `parameters` and `frame`. The first query works on unfinished bodies and shows retention only on refusal. `inspect` lists live places and equivalent spellings. Packages expose logical calls and public module signatures. `core/.lake/build/bin/declarations --within FILE` includes private names and physical `entry`, `ok`, `err` masks.
 
 Replace `return old` in charge with `return ??prior`. Try `./dev holes meter.vive`, then `./dev holes meter.vive --fill prior old`. Fills check together in memory. Look for `admitted:true` and zero holes. Apply the edit before building. For packages add `--project DIR`.
 
@@ -1918,15 +1928,15 @@ Replace `return old` in charge with `return ??prior`. Try `./dev holes meter.viv
 
 ### Verify behavior
 
-1. Check the file or package with actual imports. Exercise each exported specialization from a caller.
+1. Call each exported specialization with real imports.
 2. Include empty, last valid and first invalid inputs. Use nonzero offsets, duplicate keys and unequal bytes to expose order.
 3. Force refusal after an edit or acquisition. Inspect changed bytes, returned handles and vacant outputs. Exercise cleanup failure before promising safe retry.
-4. Run native callers with the shipped headers and providers. Try `./vive test DIR --sanitize address,undefined` for memory errors.
+4. Exercise native headers and providers. Try `./vive test DIR --sanitize address,undefined`.
 5. Count hot-path allocations, copies, lookups and passes. Inspect `$V loops FILE ROOT` and measure representative inputs. `$V coverage FILE NAME` reports separate proofs. Read each `status`, `claims`, `assumptions` and `firstUnsupported`. For a rejected worker, follow the `workerSafety` path to a fault or foreign call. Framing proofs do not establish your algorithm.
 
 ### Maintain this file
 
-Distill mistakes into rules and distinguishing cases. Rework and run related examples.
+Distill failures into rules and retest related examples.
 
 <!-- vive:run -->
 ```sh
