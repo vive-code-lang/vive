@@ -39,9 +39,9 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
       throw "foreign edit inputs must remain live on both exits"
     if d.nativeLeaf matches some (.indirect _) then
       return methodParam (s.ty, .edit)
-    discard <| ObjectShape.ofType records s.ty
+    ObjectShape.validate records s.ty
     return .objectEdit s.ty
-  if let some ty := shape.objectType? then discard <| ObjectShape.ofType records ty
+  if let some ty := shape.objectType? then ObjectShape.validate records ty
   return shape
 
 theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty.byteCarrier = .mutbytes) :
@@ -112,7 +112,7 @@ def checkProfile (d : Proc) (records : List Record) : Result Unit := do
     args.forM (checkScopedParam d records)
   else unless declaration && d.params.isEmpty && d.args.all (fun s =>
       s.ty.isScalar || s.ty == .buf .word || (recordOutput? records d s).isSome ||
-      (ObjectShape.ofType records s.ty).isOk) do
+      (ObjectShape.validate records s.ty).isOk) do
     if d.args.any (fun s => s.ty matches .ref _ | .slice _) then throw "foreign object loans require noescape"
     if d.args.any (fun s => s.ty matches .named ..) then
       throw "foreign record outputs must be fresh, success-only records of words constructible in the declaring module"
@@ -244,7 +244,7 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
     if s.methodMode == .edit then
       unless retained target s do throw "callback edits must remain live on both exits"
       let elem := match s.ty with | .view true t => t | t => t
-      discard <| ObjectShape.ofType records elem
+      ObjectShape.validate records elem
     else
       discard <| checkedParam receiverFrame s records
 

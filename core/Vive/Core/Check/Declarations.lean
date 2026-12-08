@@ -148,7 +148,7 @@ def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Uni
   | .span | .bytes | .mutbytes | .packedBytes .. | .slice .bytes => pure ()
   | .view _ t => do
     validTy p params false t
-    discard <| ObjectShape.ofType p.records t
+    ObjectShape.validate p.records t
   | .ref t | .slice t => validTy p params false t
   | t => validTy p params true t
 
@@ -219,9 +219,9 @@ def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty
         throw s!"'{member}': {Foreign.ownerRefusal records obj}"
       return ()
     if Foreign.sharedInterface records ty then return ()
-    let shape ← ObjectShape.ofType records obj
-    if loan && !shape.plain then throw s!"'{member}': an open loan result requires unrestricted elements"
-    if mode == .edit && !shape.plain then throw s!"'{member}': open edits require unrestricted elements"
+    let unrestricted ← ObjectShape.allBitsValid records obj
+    if loan && !unrestricted then throw s!"'{member}': an open loan result requires unrestricted elements"
+    if mode == .edit && !unrestricted then throw s!"'{member}': open edits require unrestricted elements"
 
 def Check.checkDisposer (r : Record) : Result Unit := do
   if let some symbol := r.disposer then
@@ -232,6 +232,7 @@ def Check.checkDisposer (r : Record) : Result Unit := do
 
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
+  let mut objects := ObjectShape.Admissions.start records
   for r in records do
     checkDisposer r
     if let some a := r.allocator then
@@ -246,7 +247,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
     if r.reprC then
       if r.isPrivate || r.isScoped || r.isResource then
         throw s!"'{r.name}': repr C requires a public ordinary product"
-      discard <| ObjectShape.ofType records (.named r.name (r.params.map Ty.var))
+      objects ← objects.require (.named r.name (r.params.map Ty.var))
     for use in r.derives do
       unless ((Ty.named r.name (r.params.map Ty.var)).useParams records use).isSome do
         throw s!"'{r.name}' cannot derive {repr use} from its fields"
@@ -255,7 +256,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
     let roots := records.flatMap (fun r => r.fields.map (·.ty)) ++
       declarations.flatMap (fun d => d.slots.map (·.ty))
     for t in ← instances roots do
-      discard <| (ObjectShape.ofType records t).mapError fun e => s!"{t.spelling}: {e}"
+      objects ← (objects.require t).mapError fun e => s!"{t.spelling}: {e}"
   declarations.forM (checkLocal p concreteImage)
   return records
 

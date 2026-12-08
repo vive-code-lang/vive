@@ -128,6 +128,12 @@ fn entry0(n:word) -> result:word
 
 
 def native_source(shape, size):
+    if shape == 'records':
+        src = ['struct Row0 tag:u8']
+        src.extend(f'struct Row{i} left right:Row{i-1}' for i in range(1, size + 1))
+        src += ['private fn footprint<T>() -> n:word = sizeof<T>() + 7',
+                f'fn entry0() -> n:word = footprint<Row{size}>()?']
+        return ['entry0'], '\n'.join(src) + '\n'
     if shape in ('wrapping', 'checked'):
         return ['entry0'], forwarded(size, shape == 'checked')
     if shape in ('inputs', 'values'):
@@ -156,6 +162,8 @@ def probes(shape, size, delta):
     if shape in ('inputs', 'values'):
         args = tuple(range(size))
         yield args, (delta + sum(args)) % 2**64
+    elif shape == 'records':
+        yield (), (1 << size) + delta
     elif shape in ('wrapping', 'checked'):
         boundary = 2**64 - size * delta
         for n in (2, boundary - 1, boundary):
@@ -209,8 +217,8 @@ def edits(work, shape, size, count, tools, *, admit_only=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('family', choices=['word', 'logical', 'policy', 'native'])
-    parser.add_argument('shape', choices=['chain', 'diamond', 'fanout', 'inputs', 'values', 'wrapping', 'checked'])
-    parser.add_argument('size', type=int, help='packages (3k+1 for k diamonds), exports or inputs')
+    parser.add_argument('shape', choices=['chain', 'diamond', 'fanout', 'inputs', 'values', 'wrapping', 'checked', 'records'])
+    parser.add_argument('size', type=int, help='packages (3k+1 for k diamonds), exports, inputs or record depth')
     parser.add_argument('--core', type=Path, default=ROOT / 'core', help='built Core directory or installed vive command for native edits')
     parser.add_argument('--compare-core', type=Path, help='interleave native edits with another Core directory or vive command')
     parser.add_argument('--edits', type=int, default=12, help='private body edits after the cold native build')
@@ -220,7 +228,7 @@ if __name__ == '__main__':
         work = Path(tmp)
         if args.family == 'native':
             if args.shape == 'diamond':
-                parser.error('native edits use chain, fanout, inputs, values, wrapping or checked')
+                parser.error('native edits use chain, fanout, inputs, values, wrapping, checked or records')
             tools = {'before': args.compare_core.resolve()} if args.compare_core else {}
             tools['current'] = args.core.resolve()
             row = edits(work, args.shape, args.size, args.edits, tools, admit_only=args.admit_only)

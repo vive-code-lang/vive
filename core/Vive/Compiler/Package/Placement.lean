@@ -132,7 +132,7 @@ def Body.dependencies (b : Body) (residents : Std.HashMap String ResidentCall) :
   let direct := (b.decl.bodyFlow b.code).toOption.elim [] fun flow => flow.calls.map Prod.fst
   withResident residents b.decl.name direct
 
-def plainValue (g : Checked) (ty : Ty) := (ObjectShape.ofType g.records ty).isOk
+def plainValue (g : Checked) (ty : Ty) := (ObjectShape.validate g.records ty).isOk
 
 structure WorkerFacts (α : Type) where
   read : String → α

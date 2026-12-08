@@ -125,6 +125,20 @@ Run the `policy diamond` example above to measure cold admission for one diamond
 
 See the [paired package measurements](../../../results/2026-12-02-checked-composition/README.md) for timings and controls. To measure native replanning, run `python3 benchmarks/studies/core/compiler_exports/package_graphs.py native chain 96` and repeat with `fanout` in place of `chain`. In the chain, each public entry calls its predecessor and the first owns a private helper. In the fan-out, all entries call the same specialization of a private generic. The first sample builds from an empty cache. Each later sample changes the helper’s result, builds the shared library and checks every exported call outside the timer. JSON reports elapsed seconds from driver launch through publication, admission and planning times, and counts of checked bodies, regenerated recipes, rendered units and compiled objects. Use `--edits` to set the sample count and `--compare-core /path/to/before/core` to interleave two compiler builds in alternating order. Older drivers may omit the planning measurements.
 
+### Measure type checking on shared record fields
+
+```sh
+python3 benchmarks/studies/core/compiler_exports/package_graphs.py native records 18 --edits 2
+```
+
+Each record has two fields of the preceding type. There are 19 distinct
+declarations and 262,144 leaf fields. The program measures the size of
+the last record without allocating one. Each edit changes a constant
+in the generic size calculation. The native call checks the result.
+Try depths 6, 12 and 18 and compare `check_seconds`, `cpu_seconds` and
+`peak_bytes`. Doubling the field count should add only one declaration
+to inspect. Use `--admit-only` to skip code generation and the native call.
+
 ### Place a procedure across a package boundary
 
 Run `python3 benchmarks/studies/core/compiler_exports/mixed_packages.py --output /tmp/vive-mixed.json` to move a byte-reader policy between Surface and Core. The study times native calls separately from cold checking, native compilation and several incremental edits. It compares linked instruction bytes under source, body-visible and object-only dependencies. Add `--placement` to compare an ordering helper with one or two callers in all-Core, all-Surface and mixed packages. Both studies use Clang at `-O3` with ordinary object linking. See the [M5 and Xeon results](../../../results/2026-11-15-mixed-packages/README.md).

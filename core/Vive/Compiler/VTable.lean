@@ -78,7 +78,7 @@ private def render (files : Source.Files) (viewSpec receiverSpec symbol : String
     throw s!"'{viewSpec}' is not a public open interface"
   let roots ← d.vtable.zipIdx.mapM fun ((member,_),i) => forward p view receiver member (s!"{symbol}_impl{i}")
   let checked ← Core.check {p with procs := roots ++ p.procs}
-  discard <| ObjectShape.ofType checked.records receiver
+  ObjectShape.validate checked.records receiver
   let emit ← prepareExports checked options.trusted true [] policy options.optimizer (cBinding := options.cBinding)
   let mut declarations := #[]
   let mut methods := #[]

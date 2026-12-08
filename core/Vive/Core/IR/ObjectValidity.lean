@@ -172,6 +172,38 @@ def parameterQuery (rs : List Record) : {get : Ty → Option (List String) // ge
   let dir := some (directory rs)
   ⟨fun t => (solved names rs t dir).val.toOption,funext fun t => solved_names rs t dir⟩
 
+/-- Validate an object without retaining its expanded field tree. -/
+abbrev validate (rs : List Record) (t : Ty) : Result Unit := discard (ofType rs t)
+
+private def validateOnly (rs : List Record) (t : Ty) : Result Unit := discard (allBitsValid rs t)
+
+@[csimp] private theorem validate_eq : validate = validateOnly := by
+  funext rs t
+  unfold validate validateOnly allBitsValid
+  cases ofType rs t <;> rfl
+
+/-- Declarations often share whole subtrees. Keep their answers until
+    all declarations and concrete field types in this scope are checked. -/
+structure Admissions (rs : List Record) where
+  private mk ::
+  private names : Thunk (Directory rs)
+  private seen : Memo validity rs
+
+def Admissions.start (rs : List Record) : Admissions rs := ⟨directory rs, {}⟩
+
+def Admissions.require (c : Admissions rs) (t : Ty) : Result (Admissions rs) :=
+  let (a,seen) := visit validity rs c.names true t c.seen
+  a.val.map fun _ => ⟨c.names,seen⟩
+
+theorem Admissions.require_eq (c : Admissions rs) (t : Ty) :
+    discard (c.require t) = validate rs t := by
+  unfold require
+  generalize visit validity rs c.names true t c.seen = got
+  obtain ⟨⟨answer,eq⟩,seen⟩ := got
+  subst answer
+  dsimp only [validate, Fold.query]
+  cases ofType rs t <;> rfl
+
 /-- Hosts can access a resident directly only with a valid, unrestricted C shape. -/
 def plainElement (rs : List Record) (t : Ty) : Bool :=
   (allBitsValid rs t).toOption.getD false

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CLayout
+import Vive.Core.IR.ObjectValidity
 import Vive.Core.Foreign.Parameters
 import Vive.Core.Native.Integer
 
@@ -95,6 +96,7 @@ def inputChecks (l : Layout) (p : Checked) (s : Slot) (i : Nat) (failure : Strin
   unless s.live do return []
   if Foreign.sharedInterface p.records s.ty then return []
   let check := fun t x => do
+    if ← ObjectShape.allBitsValid p.records t then return []
     let shape ← ObjectShape.ofType p.records t
     pure (checks shape x ("return " ++ failure ++ ";") (labels := l.labels t))
   if let some (elem, _) := address? s then
@@ -141,7 +143,7 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     | _ => none
   if roots.isEmpty then return ([],[])
   for t in roots do
-    unless Foreign.isInterface p.records t do discard <| ObjectShape.ofType p.records t
+    unless Foreign.isInterface p.records t do ObjectShape.validate p.records t
   let aggregates ← aggregates p roots
   let declarations ← aggregates.mapM fun t => Declaration.ofType l t <$> hostDeclaration p l t
   return (declarations, ← (aggregates.filter l.isPublicObject).mapM (rustDeclaration p))
