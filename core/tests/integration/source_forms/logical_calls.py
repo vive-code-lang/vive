@@ -4302,6 +4302,32 @@ fn caller(rows:bytes[], src:bytes, use at size) -> used steps value
     check_framed(selected)
 
 
+def check_byte_table_lengths(work):
+    fn = export(work, """places: word
+fn caller(left right:bytes, n index side) -> first last size
+  on fail return 0 0 0
+  if side then head = left[1,n]
+  else head = right[1,n]
+  width = n
+  next := right[..width]
+  let rows:bytes[] = [head next]
+  item := rows[index]
+  width += 1
+  longer := left[..width]
+  let tails:bytes[] = [longer next]
+  part := tails[index]
+  return item[0], part[part.len - 1], part.len
+""", [BYTE, c.c_size_t, BYTE, c.c_size_t, WORD, WORD, WORD])
+    left = (c.c_uint8 * 4)(1, 2, 3, 4)
+    right = (c.c_uint8 * 4)(5, 6, 7, 8)
+    for side in (0, 1):
+        for n in (1, 2, 3):
+            args = left, 4, right, 4, n
+            assert observe(fn, *args, 0, side) == (2 if side else 6, left[n], n + 1)
+            assert observe(fn, *args, 1, side) == (5, right[n - 1], n)
+        assert observe(fn, left, 3, right, 4, 3, 0, side) == (0, 0, 0)
+
+
 def check_nested_window(work):
     source = """places: word
 packed Block samples:u24be
@@ -4746,7 +4772,7 @@ def main():
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_signed_rounding, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_byte_table_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_match_calls, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
+        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_byte_table_window, check_byte_table_lengths, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_match_calls, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

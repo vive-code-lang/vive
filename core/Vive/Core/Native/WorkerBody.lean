@@ -426,11 +426,14 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
     if let some (.literal b) := s.byteSource then some (e.byteLiteralDecl i b)
     else if s.byteSource.isSome then none
     else if e.fieldHomes.contains i || e.discardedDivResults.contains i then none else
-      let ty := if storage.contains i then "uint32_t" else e.layout.ctype s.ty
+      let table := if s.ty == .slice .bytes then e.tableSize? i else none
+      let ty := if let some size := table then ByteTable.localType size
+        else if storage.contains i then "uint32_t" else e.layout.ctype s.ty
       some ("  " ++ ty ++ " " ++ e.place i ++ ";")
   let staged := e.placeResults.map fun i => "  " ++ e.layout.ctype e.proc.decl.args[i]!.ty ++ " " ++ e.place i ++ ";"
   let tables := code.filterMap fun (instr,pc) => match instr with
-    | .step (.host (.table _ _ rows)) .. => some s!"  vv_bytes {byteTableName pc}[{max 1 rows.length}];"
+    | .step (.host (.table dst _ rows)) .. =>
+      if (e.tableSize? dst).isSome then none else some s!"  vv_bytes {byteTableName pc}[{max 1 rows.length}];"
     | _ => none
   let prelude := (e.bound.parameters ++ (← e.tabulation tableWords) ++ staged ++ locals ++ tables ++ e.storagePrelude ++
     e.bound.locals).map Statement.text

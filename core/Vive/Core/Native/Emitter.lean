@@ -6,6 +6,7 @@ import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.Optimize.Initialization.Prefix
 import Vive.Core.Optimize.ResultTables
 import Vive.Core.Native.Module
+import Vive.Core.Native.ByteTable
 import Vive.Core.Optimize.Workers
 
 /-! Inputs used to render a specialized C worker. -/
@@ -107,6 +108,11 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
   libraryScans : Bool := true
   discardedDivResults : List Nat := []
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
+  byteTables : Thunk (Std.HashMap Nat Nat) := Thunk.mk fun _ => ByteTable.plan proc
+
+def Emitter.tableSize? (e : Emitter) (i : Nat) : Option Nat :=
+  if i < e.argumentCount || e.debugInfo.isSome || e.fieldHomes.contains i then none
+  else e.byteTables.get[i]?
 
 /-- A capture names the same immutable descriptor as its incoming argument. -/
 def Emitter.sharedInput? (e : Emitter) (i : Nat) :=

@@ -63,6 +63,28 @@ prefix, an escaping array or a retained old item preserves the fill. All
 readers of the array share one backward traversal. The planner selects the
 fill and the corresponding stores together. [Planner](../Vive/Core/Optimize/Initialization/Prefix.lean), [control-flow examples](../tests/unit/LoopInitializedPrefix.lean)
 
+## Select a borrowed byte view
+
+```vive
+fn pick(left right:bytes, width which offset:word) -> byte:word
+  let rows:bytes[] = [left[..width] right[..width]]
+  row := rows[which]
+  byte = row[offset]
+```
+
+Each window checks its length when it is created. The worker can keep
+the two pointers and a single length because the count in both windows
+is the same input. It can also use this layout for constant sizes and
+for branches whose incoming windows agree. The table index and the byte
+offset still have their ordinary bounds checks. If both indices fit their
+respective bounds, the native compiler can remove the tests.
+
+A table with unequal or unknown widths keeps each row's length. So does
+a table passed to another worker, which receives the regular slice of
+descriptors. Neither path copies the referenced bytes. The
+[storage planner](../Vive/Core/Native/ByteTable.lean) only changes
+private, locally indexed tables.
+
 ## Select a stage or worker
 
 Use `--at` with a program counter (PC), source location or instruction fragment. Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.

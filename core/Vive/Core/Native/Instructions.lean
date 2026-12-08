@@ -458,12 +458,14 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
       return success (s!"{r dst} = {expr};")
     | .table dst _ rows =>
+      if (e.tableSize? dst).isSome then return success (ByteTable.init (r dst) (rows.map r))
       let name := byteTableName pc
       let stores := rows.zipIdx.map fun (src,i) => s!"{name}[{i}] = {r src}; "
       return success (String.join stores ++ r dst ++ " = VV_LITERAL(vv_slice){" ++ name ++ ", " ++ toString rows.length ++ "};")
     | .get dst src idx =>
       if (← e.typeAt src) == .slice .bytes then
-        let cell := e.layout.typedCell .bytes (r src) (position idx) true
+        let cell := if (e.tableSize? src).isSome then ByteTable.element (r src) (position idx)
+          else e.layout.typedCell .bytes (r src) (position idx) true
         return elementAccess (s!"{position idx} < {r src}.len") s!"{r dst} = {cell};"
       let .host (.slice elem) ← e.typeAt src | throw "expected a host slice"
       let cell := e.layout.viewABI.element e.layout.namePrefix e.layout.hostViews (r src) (position idx) elem
