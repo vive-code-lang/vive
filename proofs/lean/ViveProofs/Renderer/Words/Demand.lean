@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Traversal
+import Vive.Core.Typing.Traversal
 import ViveProofs.Renderer.Words.Demand.Step
 import ViveProofs.Renderer.Words.Demand.Product
 import ViveProofs.Renderer.Words.Demand.History
@@ -51,26 +53,76 @@ theorem execution (ran : Lowering.prepare graph entry names observe fresh bounda
   rw [law.entry arity] at stored
   exact ⟨m,link,stored,fun _ h => law.returned h⟩
 
-/-- A new 32-bit home must have a bound at every visit and never be a
-    call argument. Existing demand-based homes are retained. -/
+open Emitter.wordStorage (reserve exposes)
+
+private def exposed : Instr → List Nat
+  | .step op .. =>
+    if exposes op then (Typing.operands op).1.map Prod.snd ++ (Typing.operands op).2 else []
+  | _ => []
+
+private theorem reserved (ids : Std.HashSet Nat) (ins : Instr) (i : Nat) :
+    (reserve ids ins).contains i ↔ ids.contains i ∨ i ∈ exposed ins := by
+  cases ins with
+  | step op _ _ => ?_
+  | _ => simp [reserve,exposed]
+  by_cases holds : exposes op <;> simp only [reserve,exposed,holds,↓reduceIte]
+  · apply Operation.foldOperands_rel op (fun (seen : Std.HashSet Nat) (xs : Typing.Traversal.Indices) =>
+      seen.contains i ↔ ids.contains i ∨ i ∈ xs.1.map Prod.snd ++ xs.2)
+    · simp
+    · intro role k seen xs ih
+      simp only [Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,ih,List.map_cons,List.cons_append,List.mem_cons]
+      simp only [eq_comm,or_comm,or_left_comm,or_assoc]
+    · intro k seen xs ih
+      cases k
+      · exact ih
+      · simp only [Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,ih,List.mem_append,List.mem_cons]
+        simp only [eq_comm,or_comm,or_left_comm,or_assoc]
+  · simp
+
+private theorem reservations (xs : List Instr) (ids : Std.HashSet Nat) (i : Nat) :
+    (xs.foldl reserve ids).contains i ↔ ids.contains i ∨ i ∈ xs.flatMap exposed := by
+  induction xs generalizing ids with
+  | nil => simp
+  | cons a xs ih => simp only [List.foldl_cons,ih,reserved,List.flatMap_cons,List.mem_append,or_assoc]
+
+/-- Every new narrow home fits on each visit and is absent from every call and loan. -/
 private theorem storage_choice {e : Emitter} {i : Nat} :
     e.wordStorage.contains i = e.lowWords.contains i ∨
-      i ∈ e.narrowWords ∧ i ∉ e.proc.code.toList.flatMap Emitter.wordStorage.actuals := by
+      i ∈ e.narrowWords ∧ i ∉ e.proc.code.toList.flatMap exposed := by
   unfold Emitter.wordStorage
   split
   · exact .inl rfl
   dsimp only
   split
   · exact .inl rfl
-  simp only [Std.HashSet.contains_insertMany_list]
-  let extra := (Emitter.wordStorage.accumulators e).toList.filter fun j =>
-    e.narrowWords.contains j && !(Std.HashSet.ofList (e.proc.code.toList.flatMap Emitter.wordStorage.actuals)).contains j
+  rw [Std.HashSet.contains_insertMany_list]
+  let extra := ((Emitter.wordStorage.accumulators e).filter e.narrowWords.contains).filter
+    fun i => !(e.proc.code.foldl reserve {}).contains i
   change (e.lowWords.contains i || extra.contains i) = _ ∨ _
   by_cases hit : i ∈ extra
   · right
-    simpa [WordNarrow.Selection.contains_iff_mem,Std.HashSet.contains_ofList] using (List.mem_filter.mp hit).2
+    obtain ⟨cand,free⟩ := List.mem_filter.mp hit
+    refine ⟨WordNarrow.Selection.contains_iff_mem.mp (List.mem_filter.mp cand).2,?_⟩
+    rw [←Array.foldl_toList] at free
+    intro inFrame
+    rw [(reservations _ {} _).mpr (.inr inFrame)] at free
+    contradiction
   · left
     simp [hit]
+
+/-- Call windows and borrows retain both their addressed operands and their
+    dynamic index and length operands at the original carrier width. -/
+theorem storage_exposed {e : Emitter} {pc : Nat} (chosen : Chosen e.toProcedure)
+    (site : e.proc.code[pc]? = some (.step op yes no)) (held : exposes op)
+    (passed : i ∈ (Typing.operands op).1.map Prod.snd ++ (Typing.operands op).2) :
+    e.wordStorage.contains i = false := by
+  rcases storage_choice (e := e) (i := i) with same | ⟨_,away⟩
+  · have stop : WordDemand.reads op = none := by unfold exposes at held; split at held <;> first | rfl | contradiction
+    obtain ⟨mask,rules,link⟩ := chosen
+    rw [same,link,rules.unhandled site stop]
+    simp [WordDemand.narrow]
+  · have hit := List.mem_of_getElem? (show e.proc.code.toList[pc]? = some _ by simpa using site)
+    exact False.elim (away (List.mem_flatMap.mpr ⟨_,hit,by simpa [exposed,held] using passed⟩))
 
 /-- At every reached instruction the extra narrowing stores the same
     value as the checked projection. This includes both call exits. -/
@@ -92,10 +144,9 @@ theorem storage_formal {e : Emitter} (chosen : Chosen e.toProcedure) (bounded : 
 theorem storage_actual {e : Emitter} {pc : Nat} (chosen : Chosen e.toProcedure)
     (site : e.proc.code[pc]? = some (.step (.call name ts args ws) yes no))
     (passed : i ∈ args) : e.wordStorage.contains i = false := by
-  rcases storage_choice (e := e) (i := i) with same | ⟨_,away⟩
-  · exact same.trans (chosen.caller site i)
-  · have hit := List.mem_of_getElem? (show e.proc.code.toList[pc]? = some _ by simpa using site)
-    exact False.elim (away (List.mem_flatMap.mpr ⟨_,hit,passed⟩))
+  apply storage_exposed chosen site rfl
+  rw [Typing.Traversal.calling]
+  simp [passed]
 
 /-- Materializing the narrower declarations leaves the demand-projected
     frame unchanged at every reached PC, including after a refusing call. -/

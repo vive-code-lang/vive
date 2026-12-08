@@ -345,25 +345,32 @@ def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
 
 /-- A bounded loop accumulator can use a 32-bit local even if the procedure
     borrows a window. Reserve the operands of calls and loans on both exits. -/
-def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat := Id.run do
+def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat :=
   if e.debugInfo.isSome || e.narrowWords.isEmpty || e.loops.info.regions.isEmpty ||
-      e.proc.decl.nativeLeaf.isSome then return e.lowWords
-  let info := e.loops.info
-  let mut ids : Std.HashSet Nat := {}
-  let mut reserved : Std.HashSet Nat := {}
-  for h : pc in [:e.proc.code.size] do
-    let ins := e.proc.code[pc]
-    let .step op .. := ins | continue
-    match op with
-    | .call .. | .openWindow .. | .endLoans .. | .openSlice .. | .openSpan .. | .borrow .. | .borrowCell .. =>
-      reserved := op.foldOperands reserved (fun slots _ i => slots.insert i)
-        (fun slots arg => if let .reg i := arg then slots.insert i else slots)
-    | _ =>
-      if (WordDemand.reads op).isNone then return e.lowWords
+      e.proc.decl.nativeLeaf.isSome then e.lowWords else
+    let ids := (accumulators e).filter e.narrowWords.contains
+    if ids.isEmpty then e.lowWords else
+      let reserved := e.proc.code.foldl reserve {}
+      e.lowWords.insertMany (ids.filter fun i => !reserved.contains i)
+where
+  exposes (op : Op) := op matches .call .. | .openWindow .. | .endLoans .. |
+    .openSlice .. | .openSpan .. | .borrow .. | .borrowCell ..
+  reserve (ids : Std.HashSet Nat) : Instr → Std.HashSet Nat
+    | .step op .. =>
+      if exposes op then op.foldOperands ids (fun s _ i => s.insert i)
+        (fun s arg => if let .reg i := arg then s.insert i else s) else ids
+    | _ => ids
+  accumulators (e : Emitter) : List Nat := Id.run do
+    let info := e.loops.info
+    let mut ids := []
+    for h : pc in [:e.proc.code.size] do
+      let ins := e.proc.code[pc]
+      let .step op .. := ins | continue
+      if exposes op then continue
+      if (WordDemand.reads op).isNone then return []
       if let some d := WordNarrow.accumulator? ins then
-        if e.narrowWords.contains d && info.directOwners[pc]! < info.regions.size then
-          ids := ids.insert d
-  return e.lowWords.insertMany (ids.toList.filter fun i => !reserved.contains i)
+        if info.directOwners[pc]! < info.regions.size then ids := d :: ids
+    return ids
 
 /-- A table bypasses the tested keys and literal writes. Keep any arm
     reached by another edge. Parallel and loop bodies can enter through
