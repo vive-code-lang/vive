@@ -3,7 +3,7 @@
 # Copy and forget are available only when the payload permits them.
 variant Option<T> = None | Some value:T derive copy forget
 
-fn option_ref<T>(option:ref<Option<T>>) -> value:ref<T>@option
+fn option_ref<T>(option:ref<Option<T>>) -> value:ref<T>
   case(option, Some, value)?
 
 fn option_take<T>(edit option:Option<T>) -> value:T

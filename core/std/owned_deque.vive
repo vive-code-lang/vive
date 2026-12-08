@@ -37,10 +37,10 @@ fn split_off<T> deq, at -> suffix:Deque<T>
       pos = sh + at
       transfer_run .. dh count either
 
-fn front<T> ..Reader -> item:&T@deq
+fn front<T> ..Reader -> item:&T
   get deq 0 item ?
 
-fn back<T> ..Reader -> item:&T@deq
+fn back<T> ..Reader -> item:&T
   len_ref deq index?
   guard index
   index -= 1
@@ -131,7 +131,7 @@ fn runs<T> ..Reader -> first second:DequeRun<T>@deq
 
 fn run_len<T> ..View edit run -> n = run.length
 
-fn run_get<T> ..Reader edit run index -> item:&T@deq
+fn run_get<T> ..Reader edit run index -> item:&T
   with edit run as start len
     guard index < len
     pos = start + index
@@ -189,7 +189,7 @@ private iter_step<T> ..Reader edit ..iter, reverse -> item:&T@deq
     expand RingAdvance front
 
 static for step reverse in IterSteps
-  fn iter_{step}<T> ..Reader edit iter -> item:&T@deq
+  fn iter_{step}<T> ..Reader edit iter -> item:&T
     iter_step .. reverse item ?
 
 namespace
@@ -328,7 +328,7 @@ fn filter<T> take deq -> scan ! deq
 # Read an original without taking it out of its resident ring slot.
 namespace deque_filter
 
-fn probe<T> edit scan:&DequeFilter<T> -> item:&T@scan
+fn probe<T> edit scan:&DequeFilter<T> -> item:&T
   guard scan.left
   item = &scan.cells[scan.read]
 

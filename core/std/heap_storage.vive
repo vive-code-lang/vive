@@ -59,9 +59,9 @@ fn is_empty:View -> empty = heap.cells.len == 0
 fn capacity_ref:View -> count = heap.cells.capacity
 
 # Iteration borrows the backing vector in heap order.
-fn as_slice:Reader -> view:T[]@heap = heap.cells[..]
+fn as_slice:Reader -> view:T[] = heap.cells[..]
 
-fn peek:Reader -> item:&T@heap = &heap.cells[0]
+fn peek:Reader -> item:&T = &heap.cells[0]
 
 static for operation in [reserve reserve_exact]
   fn operation<T> edit heap, additional

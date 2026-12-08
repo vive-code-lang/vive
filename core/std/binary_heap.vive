@@ -33,7 +33,7 @@ fn iter_clone:Cursor -> copy:HeapIter<T>@heap
     pack copy other
 
 static for step _ in IterSteps
-  fn iter_{step}:Cursor -> item:&T@heap
+  fn iter_{step}:Cursor -> item:&T
     cells = &heap.cells
     let inner
     with edit iter as ..
@@ -70,7 +70,7 @@ fn retain<T> take heap -> scan ! heap
   repair = 0
   pack scan ..
 
-fn retain_item<T> edit scan:&HeapRetain<T> -> item:&T@scan = &scan.cells[scan.left - 1]
+fn retain_item<T> edit scan:&HeapRetain<T> -> item:&T = &scan.cells[scan.left - 1]
 
 fn retain_keep<T> edit scan
   with edit scan as ..
@@ -156,7 +156,7 @@ fn peek_mut<T> take heap -> guard ! heap
   guard heap.cells.len
   pack guard heap
 
-fn peek_mut_get<T> edit guard:&HeapPeekMut<T> -> item:&T@guard = peek(edit guard.heap)?
+fn peek_mut_get<T> edit guard:&HeapPeekMut<T> -> item:&T = peek(edit guard.heap)?
 
 fn peek_mut_release<T> take guard -> heap ! guard
   unpack guard heap

@@ -60,7 +60,7 @@ fn span_swap edit data edit span val i j
 
 # Row construction checks a whole window. Its byte offsets are relative to the
 # row, and its lifetime is tied to the caller's original descriptor.
-fn span_row edit data edit span val i -> row:bytes@data
+fn span_row edit data edit span val i -> row:bytes
   lt i span.count ?
   set width span.width
   at = i * width

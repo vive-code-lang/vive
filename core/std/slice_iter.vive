@@ -23,7 +23,7 @@ fn len<T> data edit iter -> n
   with edit iter as first stop
     n = stop - first
 
-fn as_slice<T> edit data edit iter -> view:slice<T>@data
+fn as_slice<T> edit data edit iter -> view:slice<T>
   with edit iter as first stop
     left = stop - first
     slice.open view data first left ?

@@ -18,12 +18,12 @@ static for (Plane, View, make, project) in [(BytePlane, bytes, byte_plane, byte_
   fn make edit data:View, origin pitch width rows -> plane:Plane@data
     {make}_padded data origin pitch width width rows plane?
 
-  fn project edit data:View edit plane:Plane@data, y -> row:View@data
+  fn project edit data:View edit plane:Plane@data, y -> row:View
     with edit plane as ..
       let physical:View
       bytes.window physical data origin readable pitch rows y ?
       bytes.window row physical 0 width ?
 
-  fn {make}_readable edit data:View edit plane:Plane@data, y -> row:bytes@data
+  fn {make}_readable edit data:View edit plane:Plane@data, y -> row:bytes
     with edit plane as ..
       bytes.window row data origin readable pitch rows y ?

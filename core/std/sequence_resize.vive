@@ -61,7 +61,7 @@ static for (kind, Collection, Growth, container) in [
     remaining = need
     pack(edit, container, seed, need)
 
-fn resize_clone_seed<C,T>(edit edit:ref<ResizeClone<C,T>>) -> seed:ref<T>@edit
+fn resize_clone_seed<C,T>(edit edit:ref<ResizeClone<C,T>>) -> seed:ref<T>
   let remaining
   remaining = edit.remaining
   guard 1 < remaining

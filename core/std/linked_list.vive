@@ -384,7 +384,7 @@ fn list_is_empty<T>(list:ref<LinkedList<T>>) -> empty
   list_len_ref list count?
   empty = count == 0
 
-private fn list_read_node<T> edit list:ref<LinkedList<T>> node -> item:ref<T>@list
+private fn list_read_node<T> edit list:ref<LinkedList<T>> node -> item:ref<T>
   let entries:ref<slots<T>>
   if node != 0
     entries = &list.entries
@@ -393,7 +393,7 @@ private fn list_read_node<T> edit list:ref<LinkedList<T>> node -> item:ref<T>@li
   fail
 
 static for kind _ variant in SequenceEnds
-  fn list_{kind}<T>(edit list:ref<LinkedList<T>>) -> item:ref<T>@list
+  fn list_{kind}<T>(edit list:ref<LinkedList<T>>) -> item:ref<T>
     let field:ref<word>, node
     ref.field field list variant
     ref.word node field
@@ -402,7 +402,7 @@ static for kind _ variant in SequenceEnds
 
 namespace list
 
-fn cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
+fn cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>
   let node
   list = &cur.list
   node = cur.node
@@ -427,7 +427,7 @@ fn iter_len<T> list:ref<LinkedList<T>> edit iter:ListIter<T>@list -> n
 
 arithmetic wrapping
 
-private fn iter_step<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list reverse -> item:ref<T>@list
+private fn iter_step<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list reverse -> item:ref<T>
   let neighbor, links:ref<owner>
   with edit iter as ..
     guard left != 0 else empty
@@ -448,7 +448,7 @@ private fn iter_step<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list 
 namespace
 
 static for step reverse in IterSteps
-  fn list_iter_{step}<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list -> item:ref<T>@list
+  fn list_iter_{step}<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list -> item:ref<T>
     list_iter_step .. reverse item ?
 
 # The two ends share a remaining count. Each visit holds the list until the

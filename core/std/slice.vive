@@ -42,7 +42,7 @@ fn last<T> edit data -> item
   last -= 1
   slice.get item data last ?
 
-fn split_at<T> edit data, mid -> left right:T[]@data
+fn split_at<T> edit data, mid -> left right:T[]
   n = data.len
   guard mid <= n else invalid
   slice.open left data 0 mid else invalid
@@ -52,7 +52,7 @@ fn split_at<T> edit data, mid -> left right:T[]@data
   invalid:
   fail
 
-fn split_first<T> edit data -> first:&T@data, rest:T[]@data
+fn split_first<T> edit data -> first:&T, rest:T[]
   if try slice.get(first, data, 0)
     n = data.len
     n -= 1
@@ -60,7 +60,7 @@ fn split_first<T> edit data -> first:&T@data, rest:T[]@data
     drop(first)
   fail
 
-fn split_last<T> edit data -> last:&T@data, rest:T[]@data
+fn split_last<T> edit data -> last:&T, rest:T[]
   n = data.len
   guard n != 0 else empty
   n -= 1

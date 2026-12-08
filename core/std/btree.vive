@@ -955,10 +955,10 @@ fn btree_get<K,V> edit tree edit query -> value:ref<V>@tree
   value = &pair.value
   drop(pair)
 
-fn btree_visit_key<K,V>(edit visit:ref<BTreeVisit<K,V>>) -> key:ref<K>@visit = &visit.key
+fn btree_visit_key<K,V>(edit visit:ref<BTreeVisit<K,V>>) -> key:ref<K> = &visit.key
 
 static for (kind, typeName) in [(occupied, Occupied), (vacant, Vacant)]
-  fn btree_{kind}_key<K,V>(edit entry:ref<BTree{typeName}<K,V>>) -> key:ref<K>@entry
+  fn btree_{kind}_key<K,V>(edit entry:ref<BTree{typeName}<K,V>>) -> key:ref<K>
     ref.field key entry key
 
 # A range owns its two traversal stacks. Its root ties both positions to one
@@ -999,7 +999,7 @@ private fn side_next edit nodes:ref<owner> edit side, reverse edit handle
     handle = 0
     ready:
 
-private fn nodes<K,V> edit tree -> nodes:ref<owner>@tree, root
+private fn nodes<K,V> edit tree -> nodes:ref<owner>, root
   nodes = &tree.nodes
   root = tree.root
 
@@ -1332,7 +1332,7 @@ static for field Mode Item _ _ _ in MapProjections
     tree_projection .. ?
 
   static for step reverse in IterSteps
-    fn btree_{field}s_{step}<K,V> edit tree edit iter:BTreeProjection<K,V,BTree{Mode}>@tree -> item:ref<Item>@tree
+    fn btree_{field}s_{step}<K,V> edit tree edit iter:BTreeProjection<K,V,BTree{Mode}>@tree -> item:ref<Item>
       let pair:ref<KeyValue<K,V>>
       tree_projection_step .. reverse pair ?
       item = &pair.field
@@ -1444,7 +1444,7 @@ static for step reverse in IterSteps
 
 namespace btree_iter_mut
 
-fn key<K,V,S>(edit entry:ref<BTreeMutEntry<K,V,BTreePairs,S>>) -> key:ref<K>@entry = &entry.key
+fn key<K,V,S>(edit entry:ref<BTreeMutEntry<K,V,BTreePairs,S>>) -> key:ref<K> = &entry.key
 
 fn put<K,V,M,S> take entry take value -> iter:BTreeIterMut<K,V,M,S> ! entry value
   with move entry as ..
@@ -1743,7 +1743,7 @@ fn retain_next<K,V> take scan -> visit:BTreeRetainVisit<K,V>, value ! scan
   pack scan cur ..
   fail
 
-fn retain_key<K,V>(edit visit:ref<BTreeRetainVisit<K,V>>) -> key:ref<K>@visit
+fn retain_key<K,V>(edit visit:ref<BTreeRetainVisit<K,V>>) -> key:ref<K>
   pos = &visit.position
   visit_key pos key else failed
   return
@@ -1819,7 +1819,7 @@ fn read_next<K,V> take scan -> visit:BTreeReadVisit<K,V> ! scan
 
 arithmetic checked
 
-fn read_key<K,V>(edit visit:ref<BTreeReadVisit<K,V>>) -> key:ref<K>@visit
+fn read_key<K,V>(edit visit:ref<BTreeReadVisit<K,V>>) -> key:ref<K>
   let item:ref<KeyValue<K,V>>, slot
   slot = visit.slot
   scan = &visit.scan

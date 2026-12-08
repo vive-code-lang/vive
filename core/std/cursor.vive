@@ -54,11 +54,11 @@ static for (peek, read, consume, back) in [(peek, read, consume, 0), (peek_back,
     guard width <= (cursor.stop - cursor.first)
     expand advance_cursor(back)
 
-  fn byte_cursor_{peek} data, cursor:Cursor<Octets>@data, width -> part:bytes@data
+  fn byte_cursor_{peek} data, cursor:Cursor<Octets>@data, width -> part:bytes
     invoke cursor_offset data cursor width back at ?
     bytes.window part data at width ?
 
-  fn byte_cursor_{read} data edit cursor:Cursor<Octets>@data, width -> part:bytes@data
+  fn byte_cursor_{read} data edit cursor:Cursor<Octets>@data, width -> part:bytes
     invoke byte_cursor_{peek} data cursor width part ?
     expand advance_cursor(back)
 

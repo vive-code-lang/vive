@@ -68,7 +68,7 @@ fn read_be64 edit words edit view val index -> value = prefix(edit words, edit v
 
 # The middle contains only whole words inside the logical window. The two
 # counts locate the edge bytes that remain accessible through the window.
-fn words edit words edit view -> head, middle:slice<word>@words, tail
+fn words edit words edit view -> head, middle:slice<word>, tail
   unpack view ..
   base, size = first, count
   pack view ..

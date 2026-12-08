@@ -30,7 +30,7 @@ fn retain<T> take vec -> scan ! vec
 # Read the next original slot before the caller decides whether to move it.
 namespace vector_retain
 
-fn probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
+fn probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>
   let left, first:slice<T>
   left = scan.left
   guard left != 0 else exhausted

@@ -188,7 +188,7 @@ fn is_empty<T> ..View -> empty = len_ref(..)? == 0
 
 fn capacity_ref<T> ..View -> cap = deq.cells.capacity
 
-fn get<T> ..Reader index -> item:&T@deq
+fn get<T> ..Reader index -> item:&T
   cells = &deq.cells
   guard index < cells.len
   cap = cells.capacity

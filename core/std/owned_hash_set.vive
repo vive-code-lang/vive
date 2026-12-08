@@ -388,7 +388,7 @@ fn filter_next<K> take scan -> probe ! scan
   broken:
   fault()
 
-fn filter_item<K>(edit probe:ref<HashSetProbe<K>>) -> item:ref<K>@probe
+fn filter_item<K>(edit probe:ref<HashSetProbe<K>>) -> item:ref<K>
   let at
   scan = &probe.scan
   set = &scan.set
@@ -534,7 +534,7 @@ fn is_disjoint<K> edit left right -> result
     return
   empty_relation right left .. ?
 
-private fn parts<K>(edit set:ref<HashSet<K>>) -> cells:ref<slots<K>>@set, meta:ref<owner>@set, mask
+private fn parts<K>(edit set:ref<HashSet<K>>) -> cells:ref<slots<K>>, meta:ref<owner>, mask
   cells = &set.cells
   meta = &set.meta
   mask = set.mask
@@ -549,7 +549,7 @@ private fn set_lookup<K> edit set:ref<HashSet<K>> edit query -> pred idx, key:re
   drop(pred)
   fail
 
-private fn set_lookup_bytes edit set:ref<HashSet<PackedBytes>> edit query:bytes -> pred idx, key:ref<PackedBytes>@set
+private fn set_lookup_bytes edit set:ref<HashSet<PackedBytes>> edit query:bytes -> pred idx, key:ref<PackedBytes>
   let cells:ref<slots<PackedBytes>>, meta:ref<owner>, hash mask equal
   hash = packed_bytes_hash(query)?
   set_parts .. ?
@@ -582,7 +582,7 @@ fn set_erase_ref<K> edit set edit query
   set_take_ref .. ?
   drop(stored)
 
-fn set_get_bytes edit set:ref<HashSet<PackedBytes>> edit query:bytes -> key:ref<PackedBytes>@set
+fn set_get_bytes edit set:ref<HashSet<PackedBytes>> edit query:bytes -> key:ref<PackedBytes>
   set_lookup_bytes .. ?
 
 fn set_take_bytes edit set:HashSet<PackedBytes> edit query:bytes -> stored:PackedBytes
@@ -600,7 +600,7 @@ fn set_erase_bytes(edit set:HashSet<PackedBytes>, edit query:bytes)
 # original set, and the cursor word advances over vacancies.
 namespace set
 
-fn scan_next<K> edit set:ref<HashSet<K>> edit next -> key:ref<K>@set
+fn scan_next<K> edit set:ref<HashSet<K>> edit next -> key:ref<K>
   let top
   cells = &set.cells
   top = set.top
@@ -624,7 +624,7 @@ fn iter_len<K> set:ref<HashSet<K>> edit iter:HashSetIter<K>@set -> n
   with edit iter as ..
     n = left
 
-fn iter_next<K> edit set:ref<HashSet<K>> edit iter:HashSetIter<K>@set -> key:ref<K>@set
+fn iter_next<K> edit set:ref<HashSet<K>> edit iter:HashSetIter<K>@set -> key:ref<K>
   with edit iter as ..
     guard left != 0
     scan_next .. ?

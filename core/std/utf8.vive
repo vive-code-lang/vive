@@ -463,11 +463,11 @@ fn equal_bytes(..StringRead, val start, edit pattern:&Utf8String, val from count
 
 # The typed slice keeps the original string allocation borrowed, including
 # when the requested range is empty.
-fn bytes_range(..StringRead, val first count) -> part:slice<u8>@text
+fn bytes_range(..StringRead, val first count) -> part:slice<u8>
   vec = &encoded
   byte_vector_slice .. ?
 
-fn as_bytes(..StringRead) -> part:slice<u8>@text
+fn as_bytes(..StringRead) -> part:slice<u8>
   size = len(..)?
   bytes_range text 0 size part?
 

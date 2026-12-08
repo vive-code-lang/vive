@@ -26,11 +26,11 @@ places value:V
 
 namespace map
 
-fn get_key_value_bytes<V> ..BytesQuery -> key:&PackedBytes@map, value:&V@map
+fn get_key_value_bytes<V> ..BytesQuery -> key:&PackedBytes, value:&V
   using policy := PackedQuery()
   map_get_key_value_by .. ?
 
-fn get_bytes<V> ..BytesQuery -> value:&V@map
+fn get_bytes<V> ..BytesQuery -> value:&V
   get_key_value_bytes .. ?
 
 fn copy_bytes<V> map:&HashMap<PackedBytes,V>, query:bytes -> value:V

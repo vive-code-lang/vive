@@ -48,7 +48,7 @@ fn len(..ByteRead) -> size = vec.data.len
 
 fn capacity(..ByteRead) -> capacity = vec.capacity
 
-fn slice(..ByteRead, val first count) -> part:slice<u8>@vec
+fn slice(..ByteRead, val first count) -> part:slice<u8>
   data = &vec.data
   slice.open part data first count ?
 

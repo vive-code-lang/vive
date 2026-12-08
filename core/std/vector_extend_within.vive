@@ -21,7 +21,7 @@ fn from_within<T> take vec, first stop -> edit ! vec
 
 # The original element borrows this exact edit, so append must wait until the
 # caller has finished reading it. The original range stays live on cancellation.
-fn within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>@edit
+fn within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>
   let field:ref<word>, pos, stop
   field = &edit.next
   ref.word pos field

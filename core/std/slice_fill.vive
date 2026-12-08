@@ -80,7 +80,7 @@ fn clone_next<T>(take edit) -> visit:SliceFillCloneVisit<T>, old:T ! edit
   pack edit ..
   fail
 
-fn seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T>@visit = &visit.seed
+fn seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T> = &visit.seed
 
 fn clone_put<T> take visit:SliceFillCloneVisit<T> take old:T -> edit ! visit, old
   let current:SliceFillVisit<T>, scan, seed:T

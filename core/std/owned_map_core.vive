@@ -41,7 +41,7 @@ fn map_entry<K,V> take map take candidate:K -> result:HashMapLookup<K,V> ! map, 
   return Vacant(move vacant)
 
 static for kind typeName in [occupied Entry, vacant Vacant]
-  fn map_{kind}_key<K,V> edit entry:&Map{typeName}<K,V> -> key:&K@entry
+  fn map_{kind}_key<K,V> edit entry:&Map{typeName}<K,V> -> key:&K
     ref.field key entry key
 
 namespace map
@@ -58,7 +58,7 @@ namespace
 
 # A read scan can return several simultaneous views into the same map.
 # Start at bucket zero and retain the updated position between calls.
-fn map_scan_next<K,V> ..ReadMap edit next -> key:&K@map, value:&V@map
+fn map_scan_next<K,V> ..ReadMap edit next -> key:&K, value:&V
   let pos
   cells = &map.cells
   limit = cells.capacity
@@ -111,7 +111,7 @@ fn map_projection_clone<K,V,M> map:&HashMap<K,V> edit iter -> copy:Projection<K,
   next_group ready left = ..iter
   pack copy ..
 
-fn map_iter_next<K,V> ..ReadMap edit iter:Iter<K,V>@map -> key:&K@map, value:&V@map
+fn map_iter_next<K,V> ..ReadMap edit iter:Iter<K,V>@map -> key:&K, value:&V
   hm_iter_bucket .. ?
   key = &bucket.key
   value = &bucket.value
@@ -120,7 +120,7 @@ static for field Mode Item _ _ _ in MapProjections
   fn map_{field}s<K,V> ..ReadMap -> iter:Projection<K,V,MapOnly{Mode}>@map
     hm_iter .. ?
 
-  fn map_{field}s_next<K,V> ..ReadMap edit iter:Projection<K,V,MapOnly{Mode}>@map -> field:&Item@map
+  fn map_{field}s_next<K,V> ..ReadMap edit iter:Projection<K,V,MapOnly{Mode}>@map -> field:&Item
     hm_iter_bucket .. ?
     field = &bucket.field
 
@@ -246,7 +246,7 @@ fn next<K,V> take scan -> visit value ! scan
   pack scan ..
   fail
 
-fn key<K,V> edit visit:&FilterVisit<K,V> -> key:&K@visit = &visit.key
+fn key<K,V> edit visit:&FilterVisit<K,V> -> key:&K = &visit.key
 
 fn keep<K,V> take visit take value -> scan ! visit value
   let bucket:Bucket<K,V>
@@ -312,7 +312,7 @@ fn next<K,V,M> take iter:IterMut<K,V,M> -> entry:MutEntry<K,V,M>, value ! iter
     pack visit ..
     pack entry visit
 
-fn key<K,V> edit entry:&MutEntry<K,V,MapKeyValues> -> key:&K@entry = &entry.state.key
+fn key<K,V> edit entry:&MutEntry<K,V,MapKeyValues> -> key:&K = &entry.state.key
 
 # The map stays inaccessible until the original or replacement value occupies
 # the visited bucket again. The resident key never leaves the private entry.

@@ -638,7 +638,7 @@ static for step reverse in IterSteps
 
 namespace utf8
 
-fn str_as_bytes edit text edit view -> part:slice<u8>@text
+fn str_as_bytes edit text edit view -> part:slice<u8>
   with edit view as ..
     count = stop -% first
     string_bytes_range .. else refused

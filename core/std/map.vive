@@ -20,7 +20,7 @@ pub fn get<K,V>(map:&Map<K,V>, query:&K) -> value { map_copy(..)?; }
 pub fn take_key<K,V>(edit map, query:&K) -> value { map_remove_ref(..)?; }
 
 pub fn next<K,V>(map:&Map<K,V>, edit cursor:word)
-    -> key:&K@map, value:&V@map {
+    -> key:&K, value:&V {
   map_scan_next(map, cursor, ..)?;
 }
 
@@ -48,7 +48,7 @@ pub fn put_text: WriteBytes {
 pub fn get_bytes<V>(..ByteQuery) -> value { map_copy_bytes(..)?; }
 
 // The query can be released as soon as the call returns.
-pub fn borrow_bytes<V>(..ByteQuery) -> value:&V@map { map_get_bytes(..)?; }
+pub fn borrow_bytes<V>(..ByteQuery) -> value:&V { map_get_bytes(..)?; }
 
 pub fn borrow_text<V>(map:&Map<PackedBytes,V>, query:&Utf8String) -> value:&V@map {
   utf8_string_as_bytes(query,bytes)?;
@@ -66,7 +66,7 @@ signature Scan(map:&Map<K,V>, edit cursor:Iter<K,V>@map);
 
 pub fn iter<K,V>(map:&Map<K,V>) -> cursor:Iter<K,V>@map { map_iter(map,cursor)?; }
 
-pub fn iter_next<K,V>(..Scan) -> key:&K@map, value:&V@map {
+pub fn iter_next<K,V>(..Scan) -> key:&K, value:&V {
   map_iter_next(map, cursor, ..)?;
 }
 

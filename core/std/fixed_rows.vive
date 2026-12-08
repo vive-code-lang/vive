@@ -64,9 +64,9 @@ fn with_capacity<W,T> take width:FixedWidth<W> val capacity -> table:RowVector<W
 fn len<W,T> edit table -> n
   n = table.rows
 
-fn width<W,T> edit table -> width:ref<FixedWidth<W>>@table = &table.width
+fn width<W,T> edit table -> width:ref<FixedWidth<W>> = &table.width
 
-fn row<W,T> edit table val index -> view:slice<T>@table
+fn row<W,T> edit table val index -> view:slice<T>
   let count size, width, data:ref<Vector<T>>
   len table count?
   if index < count

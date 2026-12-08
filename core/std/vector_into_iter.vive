@@ -31,7 +31,7 @@ fn len<T> edit iter -> n
     n = cursor.len
 
 # Borrow only the contiguous interval between the two consuming endpoints.
-fn slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
+fn slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>
   let n
   cursor = &iter.cursor
   n = cursor.len
@@ -76,7 +76,7 @@ fn drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
   cursor = &inner.cursor
   n = cursor.len
 
-fn drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
+fn drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>
   inner = &drain.inner
   if try into_slice(inner, view) return
   fail

@@ -108,7 +108,7 @@ fn set_get<K> edit set edit query:ref<K> -> key
 
 namespace
 
-private fn set_map_edge<K> edit map:ref<BTreeMap<K,word>> last -> key:ref<K>@map
+private fn set_map_edge<K> edit map:ref<BTreeMap<K,word>> last -> key:ref<K>
   let pair:ref<KeyValue<K,word>>
   if !last
     btree_first_key_value map pair?
@@ -217,7 +217,7 @@ static for step reverse in IterSteps
 
 namespace set
 
-private fn read_key<K> edit map:ref<BTreeMap<K,word>> edit cursor:BTreeReadCursor<K,word>@map -> key:ref<K>@map
+private fn read_key<K> edit map:ref<BTreeMap<K,word>> edit cursor:BTreeReadCursor<K,word>@map -> key:ref<K>
   let pair:ref<KeyValue<K,word>>
   btree_read_next map .. ?
   key = &pair.key
@@ -719,7 +719,7 @@ fn next<K> take scan -> visit ! scan
     invoke btree_retain_read_next inner pos ?
     pack visit pos
 
-fn key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>@visit
+fn key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>
   pos = &visit.pos
   btree_retain_read_key pos key?
 
