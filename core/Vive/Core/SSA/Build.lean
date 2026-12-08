@@ -9,7 +9,7 @@ open Builder (SiteEffects Definition CFG footprint collect nameValues)
 -- The operand traversal specializes at each opcode. Keep reaching-definition
 -- lookups shared across its arms.
 @[noinline] private def Builder.SiteEffects.bindSlot (info : SiteEffects) (fixed : Array Bool)
-    (row : Std.TreeMap Nat Value) (reachable : Bool) (_role : IR.Role) (i : Nat) : Binding :=
+    (row : Std.TreeMap Nat Value) (reachable : Bool) (i : Nat) : Binding :=
   let atSlot := fun slot => (valueIn fixed row slot).getD .vacant
   let result := fun (d : Option Definition) => d.map fun
     | .value v => v
@@ -18,15 +18,69 @@ open Builder (SiteEffects Definition CFG footprint collect nameValues)
     .value i (if slot.read then some (atSlot i) else none) (result slot.yes) (result slot.no)
   else .place ⟨i⟩
 
+private theorem Builder.SiteEffects.clear_effect (f : SlotEffect → α)
+    (item : op = .clear i ∨ ∃ ids, op = .endLoans ids ∧ i ∈ ids) :
+    (footprint deferred pc (.step op yes no) ret disposal calls kept).withSlot i f =
+      f ⟨false, some (.value .vacant), none⟩ := by
+  let clear : Nat → StateM SiteEffects Nat := fun j s =>
+    (j, {reads := s.reads, success := (j,.value .vacant)::s.success, refusal := s.refusal})
+  have go (xs : List Nat) (ys : List (Nat × Definition))
+      (member : i ∈ xs ∨ ys.lookup i = some (.value .vacant)) :
+      ((xs.mapM clear).run {success := ys}).2.withSlot i f = f ⟨false, some (.value .vacant), none⟩ := by
+    induction xs generalizing ys with
+    | nil =>
+      change f (⟨false,ys.lookup i,none⟩ : SlotEffect) = _
+      rw [member.resolve_left (by simp)]
+    | cons x xs ih =>
+      rw [List.mapM_cons]
+      apply ih ((x,.value .vacant)::ys)
+      by_cases same : i = x
+      · subst x; simp
+      · simpa [same,List.lookup_cons,show (i == x) = false by simp [same]] using member
+  rcases item with rfl | ⟨xs,rfl,h⟩
+  · exact go [i] [] (.inl (by simp))
+  · exact go xs [] (.inl h)
+
+-- A grouped release can list many loans. Each clear has the same success-only
+-- effect, so it need not search the whole list again for each binding.
 private def Builder.SiteEffects.bindHome (info : SiteEffects) (fixed : Array Bool) (row : Std.TreeMap Nat Value)
     (live : Bool) (permit : Naming) (role : IR.Role) (i : Nat) : Binding :=
-  (info.bindSlot fixed row live role i).atHome permit role
+  match role with
+  | .clear => if live then .value i none (some .vacant) none else .place ⟨i⟩
+  | r => (info.bindSlot fixed row live i).atHome permit r
 
-private theorem Builder.SiteEffects.original {info : SiteEffects} : (info.bindSlot fixed row live role i).home = i := by
+private theorem Builder.SiteEffects.bind_clear
+    (item : op = .clear i ∨ ∃ ids, op = .endLoans ids ∧ i ∈ ids) :
+    let info := footprint deferred pc (.step op yes no) ret disposal calls kept
+    info.bindHome fixed row live permit .clear i = (info.bindSlot fixed row live i).atHome permit .clear := by
+  cases live
+  · rfl
+  simp only [bindHome, bindSlot, if_true, clear_effect _ item]
+  rfl
+
+/-- Binding by role agrees with the full footprint on every operand of every opcode. -/
+private theorem Builder.SiteEffects.bind_effects (op : Op) (word : Arg → Word) :
+    let info := footprint deferred pc (.step op yes no) ret disposal calls kept
+    op.mapOperands (info.bindHome fixed row live permit) word =
+    op.mapOperands (fun role i => (info.bindSlot fixed row live i).atHome permit role) word := by
+  cases op <;> try rfl
+  case destination x | host x | protocol x | bank x | returnOctets _ _ x | caseOf _ _ _ x => cases x <;> rfl
+  case object x =>
+    cases x <;> try rfl
+    rename_i edit; cases edit <;> rfl
+  case clear i => exact congrArg Operation.clear (bind_clear (op:=.clear i) (.inl rfl))
+  case endLoans xs =>
+    simp only [Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id]
+    exact congrArg Operation.endLoans (List.map_congr_left fun i mem => bind_clear (.inr ⟨xs,rfl,mem⟩))
+
+private theorem Builder.SiteEffects.original {info : SiteEffects} : (info.bindSlot fixed row live i).home = i := by
   cases live <;> rfl
 
-private theorem Builder.SiteEffects.originalHome {info : SiteEffects} : (info.bindHome fixed row live perm role i).home = i :=
-  Binding.original.trans Builder.SiteEffects.original
+private theorem Builder.SiteEffects.originalHome {info : SiteEffects} : (info.bindHome fixed row live perm role i).home = i := by
+  unfold bindHome
+  split
+  · cases live <;> rfl
+  · exact Binding.original.trans Builder.SiteEffects.original
 
 private def assignedHomes (fixed : Array Bool) (row : Std.TreeMap Nat Value) (info : SiteEffects) (snapshot : Bool) :=
   let lookup := valueIn fixed row
