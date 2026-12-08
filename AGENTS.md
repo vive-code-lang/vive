@@ -6,6 +6,8 @@ Vive is an experimental programming language for coding agents. Surface lowers s
 
 ## Keep the manual current
 
+For writing `.vive` code, use [Writing Vive](docs/agent-guide.md) as a standalone reference. When a change affects a pattern it teaches, [revise and test the guide](docs/documentation.md#maintain-the-standalone-authoring-guide) alongside the owning reference.
+
 Follow the [documentation standard](docs/documentation.md) for every reader-visible change. **Update the owning guide, example and affected contract in the same commit as the behavior.** Link a new guide from the page a reader would visit to find it. Replace obsolete instructions in place and keep dated evidence at its original revision. The [README](README.md) is a short introduction and working quick start.
 
 Use `make docs-check` for local links and `make docs-examples` for executable examples. Exercise the affected reader’s path through the actual command or API. For changes to a language rule, use the [paired specification workflow](docs/spec/README.md#choose-the-change-path) for compatibility, source review, editions and conformance. Preserve independent expectations, stable VC/SF/RP IDs and the SSH example.

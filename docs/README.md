@@ -4,6 +4,8 @@
 
 ## Write a program
 
+[**Writing Vive**](agent-guide.md) is a standalone reference for coding agents and offline reading. It includes complete programs and shows what callers keep on each exit. Give the agent the raw Markdown followed by the task. On the manual site, choose **Read source**. If a tool truncates the text, load consecutive sections through **Maintain this file**.
+
 [Surface](../surface/README.md) is the language you use to express a calculation or a procedure. It lowers supported programs to [Core](../core/README.md), which checks calls and ownership and can interpret the program or generate native code.
 
 - Look up a construct in the [Surface specification](../surface/spec/SPEC.md). For the rules that govern a lowered procedure, use the [Core specification](../core/spec/SPEC.md).

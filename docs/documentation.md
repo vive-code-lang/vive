@@ -24,6 +24,157 @@ For example, a new package build option belongs beside the command in the packag
 - **Give each fact one home.** Keep a full procedure beside the tool or module it describes. Link it from the nearest guide, using a relative path and a label that names the task. Add a route from the documentation map when introducing a new subject. Prefer a link to a checked-in source example for longer programs. Keep commonly linked headings and stable rule IDs addressable when reorganizing a page.
 - **Replace superseded advice.** Rewrite the affected paragraph so it describes the current checkout. Keep a plan focused on open decisions and a checkpoint focused on what the next contributor should do. Link a dated record or an exact Git revision for the history. Preserve original inputs, outputs, failures and attribution in the record. Cite a restored file by its published release or pinned Git URL from the [artifact catalog](artifacts/catalog.json) so the link works in a clean checkout. Edit the source of generated pages and regenerate through the owning tool.
 
+## Maintain the standalone authoring guide
+
+[Writing Vive](agent-guide.md) is the text to load into an agent. The whole
+file, including source, headings and markup, has a **25,000-token budget**
+under `o200k_base`. No attachment, tool call or link should be necessary to
+understand an example. The paired references own the language rules. The
+guide teaches how to use them together.
+
+The author of a change to syntax, permissions, a library call, a driver or
+an ABI should try the affected pattern on the new checkout. Fix a stale
+pattern in the same commit. For a new feature, identify a task it simplifies
+or a mistake it prevents before giving it space. Keep the full catalogue in
+the owning reference. Ask the relevant compiler, library or host maintainer
+to resolve discrepancies between the guide, the specification and a real call.
+
+| Changed behavior | Where to test transfer |
+| --- | --- |
+| Parameters, tuple order, errors or cleanup | [Procedure exits](agent-guide.md#2-design-a-procedure-from-its-exits) and the caller that observes the refused state |
+| Numeric types, bytes or indexing | [Arithmetic](agent-guide.md#3-choose-arithmetic-before-writing-expressions), [wire formats](agent-guide.md#6-parse-and-write-bytes) and the corresponding [value module](agent-guide.md#13-write-braced-value-functions) |
+| A type, collection or generic method | [Borrowed results](agent-guide.md#5-represent-data-and-lend-it-to-a-caller), [collection calls](agent-guide.md#9-use-the-standard-collections) and a concrete specialization |
+| Dispatch, code generation or a primitive | [Interfaces](agent-guide.md#10-share-a-contract-without-hiding-effects), [declaration families](agent-guide.md#11-generate-repeated-code-from-one-source) and [physical procedures](agent-guide.md#15-read-or-write-a-physical-core-procedure) |
+| Commands, providers or exports | [First project](agent-guide.md#1-choose-a-source-form-and-run-it), [native command](agent-guide.md#12-write-a-native-command-and-join-work), [package caller](agent-guide.md#16-package-and-export-a-stable-boundary) and the [repair procedure](agent-guide.md#17-repair-the-first-failing-boundary) |
+
+### Rework the explanation
+
+1. **Start with a failure.** Save the smallest caller, input and expected
+   outcome that distinguish the right rule from a plausible mistake. Include
+   state after refusal when an operation edits or takes an input.
+2. **Find the decision the writer missed.** A wrong driver, narrow
+   intermediate, early output assignment and lost owner require different
+   remedies. Put the distinction where the writer chooses the representation
+   or operation. Teach the general rule with a different example.
+3. **Reallocate space.** Compare a rule alone, a worked example and a
+   counterexample. Merge repetitive examples into one that shows the interaction.
+   Preserve whole files, imports, exit policies and the exceptional case.
+   Shorten or replace lower-value material and retest what it used to teach.
+   Avoid padding to hit a number or copying a growing list of release notes.
+4. **Exercise the text and a new caller.** A working example tests the
+   published source. A fresh task tests whether a reader can use the lesson.
+   Keep both kinds of evidence. Change expectations only when the intended
+   behavior changes.
+
+For example, if writers use `map_insert` to replace an existing value, a
+second list of method names won't fix the mistake. Put both operations beside
+the decision about duplicate keys. Exercise a second write to the same key,
+then refuse an update and inspect the resident. In a separate task, ask the
+writer to maintain an aggregate per key without naming the method to use.
+
+### Test the published files
+
+Put each complete example's relative filename in backticks on its own line,
+then a blank line and its fenced source. Files in one directory can form a
+package. The [example runner](../scripts/check_agent_guide.py) extracts the
+actual blocks into temporary storage. Add an input and independently derived
+answer for new behavior. Use a small caller when the entry returns a loan or
+an owner. `make docs-examples` runs the [inspection commands](agent-guide.md#ask-the-compiler-a-small-question)
+and the [programs](agent-guide.md#maintain-this-file). To run both from the
+page, use `python3 scripts/check_doc_examples.py docs/agent-guide.md`. To
+exercise only the programs during an edit, run the following command.
+
+```sh
+python3 scripts/check_agent_guide.py
+```
+
+```text
+Vive agent guide examples passed.
+```
+
+To inspect the files, pass `--extract` and a new directory. To compare the
+procedure probes against native C as well as Reference, pass `--native`.
+To compare the space used by each section, install the
+[pinned tokenizer](../surface/authoring/requirements.txt) into the documentation
+environment. The first count may download encoding data.
+
+```sh
+.venv/bin/python -m pip install -r surface/authoring/requirements.txt
+scratch=$(mktemp -d)
+git show HEAD:docs/agent-guide.md > "$scratch/previous.md"
+.venv/bin/python scripts/check_agent_guide.py --compare-tokens "$scratch/previous.md"
+```
+
+Use the last published revision instead of `HEAD` after committing. The
+comparison pairs identical headings. A renamed section appears once under
+each name. Use `--tokens` for one revision. The whole-file row counts the
+exact Markdown, excluding the task prompt. Other tokenizers can differ.
+
+### Test transfer to new code
+
+For substantial edits, compare the old and proposed guides on the same
+compiler. First try a known good answer and one with the mistake the
+caller should expose. If two valid designs use different physical result
+slots, adapt the caller to each. Keep the submissions unchanged and retain
+the original diagnostic along with the correction.
+
+The [writing probes](../scripts/probe_agent_guide.py) provide
+public development tasks for arithmetic, cursor updates, partial and
+all-or-nothing writes, filtering, map updates, generic loans and refused
+owner transfers. The prompt includes only the selected guide, task and
+response instructions. The grader keeps its caller and expected outcomes
+separate. It makes no model requests.
+
+```sh
+python3 scripts/probe_agent_guide.py prompt cursor --guide "$scratch/previous.md" > "$scratch/before.txt"
+python3 scripts/probe_agent_guide.py prompt cursor > "$scratch/after.txt"
+```
+
+Give each prompt to a fresh session with the same model and settings.
+Disable tools, history, repository context and retrieval. Save the first
+responses verbatim as `before/cursor.vive` and `after/cursor.vive` in the
+scratch directory. Review them before running them. Use a disposable
+environment for untrusted submissions. Check the requested signature,
+algorithm, resource use and absence of hidden dependencies as well as
+the observable results.
+
+```sh
+.venv/bin/python scripts/probe_agent_guide.py compare "$scratch/before" "$scratch/after" --tasks cursor --native
+```
+
+Omit `--tasks` to score all the public tasks. The comparison reports
+outcomes by task and counts missing submissions in the denominator. It totals
+source tokens only where both answers passed the same checks. This measures
+the delivered source, excluding prompt and reasoning tokens. Inspect diagnostics
+on stderr. The report can finish successfully even with failed tasks. For one
+submission, `python3 scripts/probe_agent_guide.py grade cursor FILE --native`
+exits nonzero on failure and needs no tokenizer.
+
+Pair results by task. Vary the order, repeat close comparisons and record
+first-pass successes over **all** attempts. Name the tasks gained and lost
+even if the total stays the same. Distinguish invalid source, a rejected
+caller, wrong behavior, an unnecessarily expensive solution and a provider
+failure. Score repairs separately. For an uncertain addition, repeat without
+it to see whether it helped. Compare the size and work of correct solutions.
+For example, teaching a checked field store may replace a sequence of byte
+stores and manual checks. Verify the destination after a short write before
+crediting the shorter program. Measure runtime separately.
+
+For instance, two programs can maintain a sliding sum correctly. One scans
+every retained item. The other stores a total beside the queue. Submit a
+single new item to a full queue and vary the queue length. Time the update
+separately from initialization. Check an eviction, a refused append and a
+change in window size. If the total survives each transition and the code
+avoids the scan, keep the advice about representation and update order.
+
+Before concluding that an edit generalizes, freeze the text and try fresh
+tasks that combine the concepts differently. Keep their answers out of the
+guide. Once a failure informs a revision, it becomes a development case.
+Report the revision, token change, tasks, model, observation counts and
+remaining failures with the change. A finite trial does not guarantee
+correctness on arbitrary programs. For a formal comparison use the
+[authoring study protocol](../surface/authoring/README.md).
+
 ## Check what the reader sees
 
 From the repository root, run `make setup` for the documentation dependencies. `make docs-check` checks local files, images and heading fragments across the maintained guides. It also checks that both generated language references match their sources. The site and the checker discover Markdown guides throughout the repository, including component guides that a reader finds through search. Link a new guide from its parent so someone can browse to it as well. [Guide discovery](../scripts/documentation.py) · [Specification checks](spec/README.md#normal-commands)
