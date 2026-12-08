@@ -194,7 +194,7 @@ def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalMarks 
       rest := rest.drop 1
       offset := offset+1
     let size := t.text.length
-    if let some width := row.privateWidth? t.column t.text then out := (offset,width) :: out
+    if let some mark := row.privateMark? t.column t.text then out := (offset,mark) :: out
     offset := offset+size
     rest := rest.drop size
   return out
@@ -513,16 +513,16 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
     let (bindings,keys) := names.toList.zipIdx.foldl (fun (bindings,keys) (key,i) =>
       let value := stem ++ toString i
-      (bindings.insert key value, (key,[(0,value.length)]) :: keys)) (u.bindings,u.keys)
+      (bindings.insert key value, (key,[(0,{width:=value.length})]) :: keys)) (u.bindings,u.keys)
     {u with bindings,keys}
 
 /-- Expand a default under the preceding parameters' final bindings, retaining
     the same private-name marks as an explicitly forwarded operand. -/
 def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) :=
-  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, fragment := some ⟨src,keys⟩}⟩
+  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, fragment := some {source:=src,keys}}⟩
   let ts := (lexFrame "" row.text 0).toOption.getD #[]
   let roles := ts.toList.filterMap fun t =>
-    (row.origin.privateWidth? t.column t.text).map fun width => (t.column-1,width)
+    (row.origin.privateMark? t.column t.text).map fun mark => (t.column-1,mark)
   (row.text,roles)
 
 def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys := Id.run do

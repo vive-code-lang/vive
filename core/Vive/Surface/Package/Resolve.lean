@@ -105,7 +105,7 @@ def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : TypeRef)
 def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
   call := fun t => do
     if let some lane := Lanes.resolve? t (ctx.owner.imports.contains "lane") then return lane
-    return {← ctx.scopedName parameters t with constructorName := some t.text}
+    return {← ctx.scopedName parameters t with role := .spelling t.text}
   annotation := fun t => do
     if t.text.startsWith "Result[" then
       if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then

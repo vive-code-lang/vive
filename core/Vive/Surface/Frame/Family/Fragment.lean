@@ -65,13 +65,13 @@ def captured (site : ExpandedRow) (env : Inputs) (v : DeclarationFamily.Capture)
   let before := site.text.take v.start
   let pad := indentation {site with text := before}
   let removed := before.length - pad.length
-  let scope := site.origin.fragment.getD ⟨site.text,[]⟩
+  let scope := site.origin.fragment.getD {source:=site.text,keys:=[]}
   let key := (scope.source.drop (site.origin.column (pad.length+1)-1)).take removed
   let keys := match v.supplied? with
     | none => scope.keys
     | some (_,roles) => ("..",roles) :: scope.keys
   let start := if v.type?.isSome then "let ".length else 0
-  let marked := {scope with keys := (key,[(start,name.length)]) :: keys}
+  let marked := {scope with keys := (key,[(start,{width:=name.length})]) :: keys}
   let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
   let row := p.replace removed (bindingHead name env v)
   let expr := (site.text.drop v.start).take (v.stop-v.start)

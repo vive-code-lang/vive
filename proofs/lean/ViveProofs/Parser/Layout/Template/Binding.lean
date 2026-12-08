@@ -33,7 +33,14 @@ def envAt (env : Std.HashMap String String) (ts : Array Token) (i : Nat) :=
   (Frame.rowEnvironments ts env)[i]?.getD env
 
 def copy (env : Std.HashMap String String) (ts : Array Token) (removed i : Nat) (t : Token) :=
-  {t with text := substitution (envAt env ts i) t.text,column := t.column-removed}
+  let bound := envAt env ts i
+  let column := t.column-removed
+  match t.role with
+  | .member key =>
+    match bound[key]? with
+    | none => {t with column}
+    | some text => {t with column,text,role := .ordinary}
+  | _ => {t with column,text := substitution bound t.text}
 
 def Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token) :=
   ∃ template, Rejoin ts 0 template ∧
@@ -54,10 +61,8 @@ theorem row_iff : bindRow names values removed (rowTemplate ts) = out ↔ Instan
 theorem Instantiated.origin (h : Instantiated names values removed ts out) (hit : t ∈ out.toList) :
     ∃ i j k, i < j ∧ j ≤ ts.size ∧ k < (rowTemplate ts).size ∧
       (∀ a, i ≤ a → a < j → ts[a]!.line = ts[i]!.line ∧ ts[a]!.column = ts[i]!.column + extent ts i a) ∧
-      t = {ts[i]! with
-        text := substitution (envAt (environment names values) (rowTemplate ts) k) (spelling ts i j)
-        column := ts[i]!.column-removed
-        width := ts[i]!.widthThrough ts[j-1]!} := by
+      t = copy (environment names values) (rowTemplate ts) removed k
+        {ts[i]! with text := spelling ts i j, width := ts[i]!.widthThrough ts[j-1]!} := by
   obtain ⟨template,trace,eq⟩ := h
   have arrived := trace.unique (source ts)
   subst template
@@ -66,7 +71,6 @@ theorem Instantiated.origin (h : Instantiated names values removed ts out) (hit 
   obtain ⟨i,j,_,e⟩ := trace.member (List.getElem_mem inside)
   refine ⟨i,j,k,e.bounds.1,e.bounds.2,by simpa using inside,fun _ => e.position,?_⟩
   rw [e.origin]
-  rfl
 
 theorem Instantiated.bound (h : Instantiated names values removed ts out) : out.size ≤ ts.size := by
   rw [←row_iff.mpr h]

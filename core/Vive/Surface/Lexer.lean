@@ -12,10 +12,17 @@ structure Site where
 
 def Site.atPosition (line column : Nat) : Site := {line,column}
 
+/-- Name resolution retains an original spelling. Static expansion may
+    instead need the private binding of an authored literal selector. -/
+inductive TokenRole where
+  | ordinary
+  | spelling (name : String)
+  | member (key : String)
+  deriving Inhabited, Repr, DecidableEq
+
 structure Token extends Site where
   text : String
-  /-- Original bare spelling after call qualification or place projection. -/
-  constructorName : Option String := none
+  role : TokenRole := .ordinary
   /-- Width of the authored spelling before substitution. -/
   width : Nat := text.length
   deriving Inhabited, Repr
@@ -27,6 +34,12 @@ def Token.endColumn (t : Token) := t.column + t.width
 
 /-- One rewritten word spans its first and last authored spellings. -/
 def Token.widthThrough (t last : Token) := last.endColumn - t.column
+
+/-- Original bare spelling after call qualification or place projection. -/
+@[inline] def Token.constructorName (t : Token) : Option String :=
+  match t.role with
+  | .spelling name => some name
+  | _ => none
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
 

@@ -15,7 +15,7 @@ open Vive.Core.IR (LaneOp LaneWidth)
 
 theorem intrinsic_spelling (t : Token) : Lanes.spelling (Lanes.intrinsic t) = t.text := by
   have front : ("$op." ++ t.text).front = '$' := rfl
-  simp [Lanes.spelling, Lanes.intrinsic, Token.tagName, front]
+  simp [Lanes.spelling, Lanes.intrinsic, Token.tagName, Token.constructorName, front]
 
 theorem intrinsic_op (t : Token) : Lanes.parse? (Lanes.intrinsic t) = LaneOp.parse? t.text := by
   simp [Lanes.parse?, intrinsic_spelling]

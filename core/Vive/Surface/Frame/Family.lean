@@ -61,13 +61,24 @@ def rowEnvironments (ts : Array Token) (outer : Substitution.Bindings) : Array S
     scopes := scopes.push env
   return scopes
 
+/-- A bare member of a fragment can also be the name of a static
+    binder. Its inaccessible identity alone may bind the member. -/
+def privateMember (t : Token) := t.role matches .member _
+
 /-- Instantiate one row while translating columns into the containing
-    scope. Token line numbers and constructor metadata stay intact. -/
+    scope. A binder consumes its matching private member tag. -/
 def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
   let bindings := Substitution.environment names values
   let scopes := rowEnvironments template bindings
   template.mapIdx fun i t =>
-    {t with text := bindName (scopes[i]?.getD bindings) t.text,column := t.column-removed}
+    let env := scopes[i]?.getD bindings
+    let column := t.column-removed
+    match t.role with
+    | .member key =>
+      match env[key]? with
+      | none => {t with column}
+      | some text => {t with column,text,role := .ordinary}
+    | _ => {t with column,text := bindName env t.text}
 
 /-- A selected place is still one cell during nested row binding. Once
     expansion finishes, restore its selector delimiters for expression
@@ -83,10 +94,11 @@ def selectorParts (t : Token) : List Token :=
     let words := selectorWords t.text
     let count := words.length
     words.mapIdx fun i text => {t with text, width := if i+1 == count then t.width else 0}
+  else if privateMember t then [{t with role := .ordinary}]
   else [t]
 
 def selectPaths (ts : Array Token) : Array Token :=
-  if ts.any (Family.indexedCell ·.text) then
+  if ts.any (fun t => privateMember t || Family.indexedCell t.text) then
     match ts.back? with
     | none => ts
     | some marker => (ts.pop.toList.flatMap selectorParts).toArray.push marker

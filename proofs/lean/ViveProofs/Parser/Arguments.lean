@@ -71,7 +71,7 @@ theorem place_bare (s : Cursor) (t : Token) :
   split
   · rfl
   · rename_i path h
-    let alias := fun text => { t with text, constructorName := some t.tagName }
+    let alias := fun text => { t with text, role := .spelling t.tagName }
     have keep (xs : List String) (e : Expr)
         (old : e.bareName? = some (t.toSite.token t.tagName)) :
         (xs.foldl (fun x field => Expr.field x (alias field)) e).bareName? =
@@ -92,7 +92,7 @@ theorem place_bare (s : Cursor) (t : Token) :
       | cons head tail ih =>
         apply ih
         rcases head with ⟨idx,fs⟩
-        cases idx <;> apply keep <;> simp [Expr.bareName?,alias,Token.toSite]
+        cases idx <;> apply keep <;> simp [Expr.bareName?,alias,Token.toSite,Token.constructorName]
     exact items path.items _ (keep path.fields _ rfl)
 
 inductive Reference (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop

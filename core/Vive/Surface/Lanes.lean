@@ -7,7 +7,7 @@ namespace Vive.Surface.Lanes
 /-- The spelling `lane.add` can also be the canonical key of a member
     imported under a different alias. Only intrinsic calls receive a
     reserved key. The token retains its authored spelling and position. -/
-def intrinsic (t : Token) : Token := {t with text := "$op." ++ t.text, constructorName := some t.text}
+def intrinsic (t : Token) : Token := {t with text := "$op." ++ t.text, role := .spelling t.text}
 
 def resolve? (t : Token) (importsLane : Bool) : Option Token :=
   if !importsLane && (Core.IR.LaneOp.parse? t.text).isSome then some (intrinsic t) else none

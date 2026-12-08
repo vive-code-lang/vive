@@ -28,7 +28,7 @@ def inlineBody (h : Header) :=
 inductive Input (h : Header) (path source : String) (firstLine : Nat) (sites : Array Frame.RowOrigin) : Array Token → Prop
   | physical (whole : h.expression.isEmpty = true) (tokens : Array Token)
       (read : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok tokens.toList))
-      (marked : Terminal.Indented h (privateTokens sites tokens) raw) :
+      (marked : Terminal.Indented h (privateTokens sites tokens true) raw) :
       Input h path source firstLine sites raw
   | inline (whole : h.expression.isEmpty ≠ true) (trivia : Grammar.Lexer.Silent true source.toList) :
       Input h path source firstLine sites (inlineBody h).toArray
@@ -349,9 +349,11 @@ private theorem selector_site (mem : u ∈ Frame.selectorParts t) : Static.Locat
   split at mem
   · obtain ⟨i,inside,rfl⟩ := List.mem_mapIdx.mp mem
     exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
-  · have eq : u = t := by simpa using mem
-    subst u
-    exact .refl
+  · split at mem
+    · obtain rfl := List.mem_singleton.mp mem
+      exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+    · obtain rfl := List.mem_singleton.mp mem
+      exact .refl
 
 private theorem selection_sites (ts : Array Token) :
     Static.Traced ts.toList (Frame.selectPaths ts).toList ∧ (Frame.selectPaths ts).back? = ts.back? := by

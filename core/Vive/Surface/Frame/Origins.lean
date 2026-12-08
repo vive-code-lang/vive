@@ -16,14 +16,19 @@ def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
   else if offset < edit.start + edit.inserted then edit.start
   else offset - edit.inserted + edit.removed
 
-/-- Offsets within one substituted argument. Grouped and indexed arguments
-    can mix private and authored symbols with identical spellings. -/
-abbrev LocalMarks := List (Nat × Nat)
+/-- A forwarded expression can contain a private place and a literal
+    member with the same spelling. Keep the member name at its offset. -/
+structure LocalMark where
+  width : Nat
+  member? : Option String := none
+
+abbrev LocalMarks := List (Nat × LocalMark)
 abbrev LocalKeys := List (String × LocalMarks)
 
 structure LocalRow where
   source : String
   keys : LocalKeys
+  locals : Array String := #[]
 
 /-- The template owning a generated row. Replaying replacements in
     reverse order recovers the authored column of each token. -/
@@ -38,27 +43,49 @@ structure RowOrigin where
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
   origin.changes.foldl (fun offset edit => edit.original offset) (col - 1) + 1
 
+/-- A member follows a single dot or paired colons. A double dot
+    introduces a range or forwarded inputs. -/
+private def selected (s : String) (i : String.Pos) : Bool :=
+  if _h : i = 0 then false else
+    let j := s.prev i
+    let c := s.get j
+    if c.isWhitespace then selected s j
+    else if c == '.' then j == 0 || s.get (s.prev j) != '.'
+    else c == ':' && j != 0 && s.get (s.prev j) == ':'
+termination_by i.byteIdx
+decreasing_by exact s.prev_lt_of_pos i _h
+
+/-- Only the declaring fragment can tag a bare private selector.
+    A passed field expression keeps a tag it already acquired. -/
+def LocalRow.annotate (scope : LocalRow) (suffix key : String) (mark : LocalMark) : LocalMark :=
+  if key.front != '{' && suffix.get ⟨key.utf8ByteSize⟩ != '{' &&
+      selected scope.source ⟨scope.source.utf8ByteSize - suffix.utf8ByteSize⟩ &&
+      scope.locals.contains key then {mark with member? := some key} else mark
+
 /-- The replacement identifies the exact width of the registered private
     root. A lexical word may continue into an adjacent literal suffix. -/
-def LocalRow.width? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option Nat :=
+def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) : Option LocalMark :=
   match changes with
   | [] => none
   | e :: rest =>
-    if off < e.start then scope.width? rest off
+    if off < e.start then scope.mark? rest off
     else if off < e.start + e.inserted then
       let first := rest.foldl (fun pos edit => edit.original pos) e.start
-      let key := (scope.source.drop first).take e.removed
-      scope.keys.findSome? fun (name,marks) =>
+      let suffix := scope.source.drop first
+      let key := suffix.take e.removed
+      let mark := scope.keys.findSome? fun (name,marks) =>
         if key == name || key == "{" ++ name ++ "}" then marks.lookup (off-e.start) else none
-    else scope.width? rest (e.original off)
+      mark.map (scope.annotate suffix key)
+    else scope.mark? rest (e.original off)
 
-def RowOrigin.privateWidth? (o : RowOrigin) (col : Nat) (text : String) : Option Nat := do
+def RowOrigin.privateMark? (o : RowOrigin) (col : Nat) (text : String) : Option LocalMark := do
   let row ← o.fragment
   guard (text.startsWith privateStem)
-  let width ← row.width? o.changes (col-1)
+  let mark ← row.mark? o.changes (col-1)
+  let width := mark.width
   guard (width == text.length || (privateStem.length < width && width < text.length &&
     (text.toSubstring.drop width).all fun c => c.isAlphanum || c == '_'))
-  return width
+  return mark
 
 structure ExpandedRow where
   text : String

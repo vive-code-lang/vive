@@ -249,14 +249,19 @@ def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope :=
     else Terminal.result h.expression
   prepareBody path (body.push (s.token "<eof>")) tables h.codeNames h
 
-def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
+/-- A static binder may still supply a private selector. Keep its
+    authored name available until that expansion is complete. -/
+def privateTokens (sites : Array RowOrigin) (ts : Array Token) (defer := false) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>
-    match sites[t.line-1]?.bind (·.privateWidth? t.column t.text) with
+    match sites[t.line-1]?.bind (·.privateMark? t.column t.text) with
     | none => t
-    | some width =>
-      let name := if width == t.text.length then privateSymbol t.text
-                  else privateSymbol (t.text.take width) ++ t.text.drop width
-      {t with text := name}
+    | some mark =>
+      if mark.width != t.text.length then
+        {t with text := privateSymbol (t.text.take mark.width) ++ t.text.drop mark.width}
+      else match mark.member? with
+        | none => {t with text := privateSymbol t.text}
+        | some key => if defer then {t with text := key,role := .member (privateSymbol t.text)}
+                      else {t with text := key}
 
 def Header.indented (h : Header) (path : String) (ts : Array Token) :=
   if h.outputs.any (·.name == anonymousResult) then Terminal.mark path ts else .ok ts
@@ -264,7 +269,7 @@ def Header.indented (h : Header) (path : String) (ts : Array Token) :=
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
     (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
   let tokens ← lexFrame path source firstLine
-  if h.expression.isEmpty then prepareBody path (← h.indented path (privateTokens sites tokens)) tables h.codeNames h
+  if h.expression.isEmpty then prepareBody path (← h.indented path (privateTokens sites tokens true)) tables h.codeNames h
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path tables

@@ -1849,7 +1849,13 @@ scope supplies the names in each expression after static substitution.
 After its parameters, a statement fragment may list private names
 separated by spaces or commas. Each expansion gets fresh names. A
 `local key` declaration replaces `key` and `{key}` in the fragment's
-own lines. With `local {key}`, bare `key` retains its ordinary meaning.
+own lines. When `key` names a private place, the bare member in
+`row.key` or `Code::key` keeps its literal spelling. This rule
+excludes parameters and explicitly composed names. An enclosing
+static binder of that same private name takes precedence in its
+scope. The `..` in a range or forwarded input does not
+introduce a member. With `local {key}`, bare `key` retains its
+ordinary meaning.
 A private key at the start of a name can take a literal or interpolated
 suffix. For example, `{key}_{i}` with `i = 0` and `{key}_0` designate
 the same private place in that invocation. The registered key ends

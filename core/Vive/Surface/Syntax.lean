@@ -148,7 +148,7 @@ def NamedPlace.spelling (path : NamedPlace) : String :=
     ".".intercalate ((base ++ "[" ++ idx ++ "]") :: fs)) (".".intercalate (path.root :: path.fields))
 
 def NamedPlace.expression (path : NamedPlace) (useSite : Token) : Expr :=
-  let alias := fun text => { useSite with text, constructorName := some useSite.tagName }
+  let alias := fun text => { useSite with text, role := .spelling useSite.tagName }
   let fields := fun (e : Expr) (fs : List String) => fs.foldl (fun x f => .field x (alias f)) e
   let root := fields (.name (alias ("#" ++ path.root))) path.fields
   path.items.foldl (fun e (i,fs) =>

@@ -20,9 +20,9 @@ def LocalBinding (u : Use) (first : Nat) (active : Active) (key value : String) 
 
 /-- An added binding comes from a declared local and marks exactly its full spelling. -/
 theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]? = some v) :
-    u.bindings[key]? = some v ∨ LocalBinding u first active key v ∧ (key,[(0,v.length)]) ∈ (u.scoped first active).keys := by
+    u.bindings[key]? = some v ∨ LocalBinding u first active key v ∧ (key,[(0,{width:=v.length})]) ∈ (u.scoped first active).keys := by
   let issued := fun (pair : Substitution.Bindings × LocalKeys) =>
-    pair.1[key]? = some v → u.bindings[key]? = some v ∨ LocalBinding u first active key v ∧ (key,[(0,v.length)]) ∈ pair.2
+    pair.1[key]? = some v → u.bindings[key]? = some v ∨ LocalBinding u first active key v ∧ (key,[(0,{width:=v.length})]) ∈ pair.2
   have original : issued (u.bindings,u.keys) := .inl
   revert bound
   unfold Use.scoped
@@ -149,28 +149,31 @@ theorem privateSymbol_address (eq : privateSymbol (localValue first active i) = 
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
     translate its position back across any later indentation changes. -/
-theorem marked_origin {source : LocalRow} (hit : source.width? edits i = some width) :
+theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mark) :
     ∃ before e after_, edits = before ++ e :: after_ ∧
       let x := before.foldl (fun n edit => edit.original n) i
       let j := after_.foldl (fun n edit => edit.original n) e.start
       let key := (source.source.drop j).take e.removed
       e.start ≤ x ∧ x < e.start + e.inserted ∧
-      ∃ name positions, (name,positions) ∈ source.keys ∧
-        (key = name ∨ key = "{" ++ name ++ "}") ∧ (x-e.start,width) ∈ positions := by
+      ∃ name positions issued, (name,positions) ∈ source.keys ∧
+        (key = name ∨ key = "{" ++ name ++ "}") ∧ (x-e.start,issued) ∈ positions ∧
+        issued.width = mark.width ∧ source.annotate (source.source.drop j) key issued = mark := by
   induction edits generalizing i with
   | nil => cases hit
   | cons e rest ih =>
-    rw [LocalRow.width?] at hit
+    rw [LocalRow.mark?] at hit
     by_cases inside : e.start ≤ i ∧ i < e.start+e.inserted
-    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,List.findSome?_eq_some_iff] at hit
-      obtain ⟨xs,⟨name,ps⟩,ys,all,found,_⟩ := hit
+    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,Option.map_eq_some'] at hit
+      obtain ⟨issued,lookup,rfl⟩ := hit
+      obtain ⟨xs,⟨name,ps⟩,ys,all,found,_⟩ := List.findSome?_eq_some_iff.mp lookup
       split at found <;> try contradiction
       rename_i key
       obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
       change ps = _ at eq
-      refine ⟨[],e,rest,rfl,inside.1,inside.2,name,ps,by simp [all],?_,by simp [eq]⟩
-      simpa only [Bool.or_eq_true,beq_iff_eq] using key
-    · have again : source.width? rest (e.original i) = some width := by
+      refine ⟨[],e,rest,rfl,inside.1,inside.2,name,ps,issued,by simp [all],?_,by simp [eq],?_,rfl⟩
+      · simpa only [Bool.or_eq_true,beq_iff_eq] using key
+      · unfold LocalRow.annotate; split <;> rfl
+    · have again : source.mark? rest (e.original i) = some mark := by
         by_cases left : i < e.start
         · simpa [left,Replacement.original] using hit
         · have right : ¬ i < e.start+e.inserted := by omega
@@ -179,8 +182,8 @@ theorem marked_origin {source : LocalRow} (hit : source.width? edits i = some wi
       exact ⟨e::xs,k,ys,rfl,valid⟩
 
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
-    (out : (Logical.privateTokens sites tokens)[i]? = some result) (changed : result ≠ input) :
-    ∃ width, Layout.Marks.Marked sites input width ∧ result = Layout.Marks.renamed input width := by
+    (out : (Logical.privateTokens sites tokens defer)[i]? = some result) (changed : result ≠ input) :
+    ∃ mark, Layout.Marks.Marked sites input mark ∧ result = Layout.Marks.renamed input mark defer := by
   obtain ⟨t,here,selected⟩ := Layout.Marks.item.mp out
   cases Option.some.inj (here.symm.trans at_)
   rcases selected with ⟨w,seen,eq⟩ | ⟨_,eq⟩

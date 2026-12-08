@@ -251,7 +251,7 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
   return templates
 
 def substitute (binder : String) (argument : Ty) (t : Token) : Token :=
-  if t.text == binder then {t with text := argument.spelling,constructorName := none} else t
+  if t.text == binder then {t with text := argument.spelling,role := .ordinary} else t
 
 def typeRef (binder : String) (argument : Ty) : TypeRef → TypeRef
   | .named n => .named (substitute binder argument n)

@@ -122,13 +122,13 @@ def callName (names : Names) (s : Scope) (t : Token) : Except String Token := do
   if let some decl := d then
     unless decl.value matches .domain .. | .record .. | .function .. | .projection .. do
       s.problem t "S_NAME" s!"unknown function {t.text}"
-    return {t with text := names.canonical owner.unit.parsed.name.text n (isType decl.value), constructorName := some t.text}
-  if tag then return {t with text := names.canonical owner.unit.parsed.name.text n false,constructorName := some t.text}
+    return {t with text := names.canonical owner.unit.parsed.name.text n (isType decl.value), role := .spelling t.text}
+  if tag then return {t with text := names.canonical owner.unit.parsed.name.text n false,role := .spelling t.text}
   s.problem t "S_NAME" s!"unknown function {t.text}"
 
 def rewrite (ns : Names) (s : Scope) (parameters : Array Token) : NameRewrite where
   call := fun t =>
-    if parameters.any (·.text == t.text) then pure {t with constructorName := some t.text}
+    if parameters.any (·.text == t.text) then pure {t with role := .spelling t.text}
     else callName ns s t
   annotation := annotation ns s parameters
   field e _ := do

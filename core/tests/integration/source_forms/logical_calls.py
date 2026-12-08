@@ -3172,17 +3172,18 @@ fn caller n tag -> inside outside manual
 
 def check_fragment_locals(work):
     fn = export(work, """defaults word wrapping
-struct Edge width
+struct Edge width delta
+codes Offset = delta=2
 fragment Add dst term copy=term
   dst += copy
 fragment Relay dst term
   expand Add dst term
 fragment Visit input:word dst=sum local .. {width}
-  static for size in [2]
+  static for size axis in [2 width]
     static let limit = size
-    row := Edge(input)
-    {width} = row.width
-    if {width} then delta = limit
+    row := Edge(input, Offset::delta)
+    {width} = row.axis
+    if {width} then delta = row.delta
     else delta = 0
     for i in ..limit
       term = {width} + delta + i

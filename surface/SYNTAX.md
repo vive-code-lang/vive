@@ -2931,8 +2931,11 @@ a parameter such as `out=out`. A place only written by a call needs an
 explicit name, as in `local .. high` for `mulhi high a b`.
 
 You can also list every private name, as in `local hi mid`.
-If the fragment's **own** lines must also spell a field `.saved`,
-write `local .. {saved}` and use `{saved}` for the temporary.
+Inside the fragment, `saved = row.saved` reads the field into a
+private place. `Code::saved` also keeps its member name. A template
+parameter or an enclosing static binding still supplies its value
+in a selector. To keep bare `saved` literal everywhere,
+list `local .. {saved}` and use `{saved}` for the private name.
 Inside `static expand {i} in ..count`, use `{saved}{i}` to name one
 private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private

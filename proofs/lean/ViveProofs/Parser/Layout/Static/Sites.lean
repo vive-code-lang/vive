@@ -87,7 +87,10 @@ private theorem bound (h : Pattern.Binds p row made) : Traced p.origins made.toL
   have raw : p.source[i]! ∈ p.source.toList := by
     rw [getElem!_pos p.source i live,Array.mem_toList_iff]
     exact Array.getElem_mem live
-  exact ⟨_,List.mem_cons_of_mem _ raw,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
+  refine ⟨_,List.mem_cons_of_mem _ raw,?_⟩
+  unfold Template.copy
+  dsimp only
+  repeat' first | split | exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.sub_le _ _,.inr rfl⟩
 
 private theorem brace (p : Pattern) (text : String) : Origin p.origins (p.anchor.toSite.token text) :=
   ⟨_,.head _,rfl,rfl,Nat.le_refl _,.inr rfl⟩

@@ -95,7 +95,7 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
 
 private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) : RowOrigin :=
   {number := family.firstLine+j, file := some family.file,
-   fragment := if keys.isEmpty then none else some ⟨family.body[j]!,keys⟩}
+   fragment := if keys.isEmpty then none else some ⟨family.body[j]!,keys,family.locals?.getD #[]⟩}
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") (keys : LocalKeys := []) :=
