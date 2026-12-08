@@ -82,7 +82,12 @@ theorem load
   let portable : ByteIO.Host := ⟨none,false⟩
   have same : addresses i.original input.pos := addresses_of_read position
   obtain ⟨name,desc,source⟩ := read_instruction (uses := uses) made
-  obtain ⟨low,w⟩ := chosen.window
+  have actual : Chosen l mask (e.toProcedure.readField pc l) := by
+    unfold Optimizer.Procedure.readField
+    split
+    · exact .inl rfl
+    · exact chosen
+  obtain ⟨low,w⟩ := actual.window
   refine ⟨name,_,desc,source,(readPlan i (.full l) false).load portable input view m,
     run_load len base position ok,fun host => ?_⟩
   rw [fixed i ok same view m portable host]

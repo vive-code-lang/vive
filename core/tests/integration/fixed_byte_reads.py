@@ -191,6 +191,18 @@ def mixed_accesses():
         yield "header_through_calls", data, offset, order, field, data
         yield "header_full_exit", data, offset, order, raw if order else field, data
 
+    for size, offset, count in itertools.product((3, 12, 31, 32), (0, 1, 16, MAX), (0, 1, 4)):
+        data = bytes(range(size))
+        after = bytearray(data)
+        written = 4 * count
+        for pos in range(0, written, 4):
+            right = offset + pos
+            if right + 4 > size:
+                written = None
+                break
+            after[pos:pos+4] = data[pos+2:pos+4] + data[right+2:right+4]
+        yield "join_tags", data, offset, count, written, bytes(after)
+
     data = bytes(range(1, 7))
     for name in ("kept", "retained", "changed", "joined", "widths"):
         for size, index, value in itertools.product((0, 1, 3, 6), (0, 2, MAX), (1, 5, 256, MAX)):
@@ -270,17 +282,15 @@ def borrowed_accesses():
 
 def rust_readers(core, work, fixture):
     exporter = core / "tools/rust_host.py"
-    names = dict.fromkeys(row[0] for row in mixed_accesses() if row[0] != "widths")
+    names = dict.fromkeys(row[0] for row in mixed_accesses())
     names["banked"] = None
     entries = [arg for name in names for arg in (fixture, name, work / (name + ".rs"))]
     subprocess.run([exporter, "export-many", *entries], check=True)
     modules = [f"pub mod {name};" for name in names]
     calls = []
     for name, data, index, value, out, _ in mixed_accesses():
-        if name == "widths":
-            continue
         expected = "None" if out is None else f"Some({out})"
-        calls.append(f"assert_eq!(readers::{name}::evaluate(&{list(data)}, {index}, {value}), {expected});")
+        calls.append(f"assert_eq!(readers::{name}::evaluate(&mut {list(data)}, {index}, {value}), {expected});")
     calls.append("for x in [0, 23, u64::MAX] { assert_eq!(readers::banked::evaluate(x), Some(x)); }")
     source = work / "readers.rs"
     source.write_text("\n".join(modules))

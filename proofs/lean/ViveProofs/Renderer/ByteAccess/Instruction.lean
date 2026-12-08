@@ -33,7 +33,7 @@ theorem read_emission :
     Native.Instructions.emitOp e plans pc op yes no body gate fits win =
       (owner e src l).map (fun view =>
         Native.ByteAccess.read (e.place dst) view (index e pc op idx body gate)
-          (e.bitDemand.read pc l) false yes no) := by
+          (e.toProcedure.readField pc l) false yes no) := by
   dsimp only [Native.Instructions.emitOp,index,owner]
   simp only [Bool.not_false,Bool.true_and]
   cases Native.GuardedAccess.resolve _ _ _ _ _
@@ -52,7 +52,7 @@ theorem read_instruction
     (made : Native.Instructions.emitOp e plans pc (.byteLoad dst src idx l) yes no body gate fits win = .ok stmt) :
     let i := index e pc (.byteLoad dst src idx l) idx body gate
     ∃ view, owner e src l = .ok view ∧ Source {view, pos := i.expression, dst := e.place dst}
-      .load false yes no (plain uses stmt) (readPlan i (e.bitDemand.read pc l) false) := by
+      .load false yes no (plain uses stmt) (readPlan i (e.toProcedure.readField pc l) false) := by
   rw [read_emission] at made
   cases found : owner e src l <;> rw [found] at made
   · contradiction
@@ -85,7 +85,7 @@ def Writes (e : Emitter) (dst : Nat) (i : Index) (val : Arg) (l : ByteLayout) (y
 
 theorem load
     (made : Native.Instructions.emitOp e plans pc (.byteLoad dst src idx l) yes no body gate fits win = .ok stmt)
-    (full : e.bitDemand.read pc l = .full l) (len : input.length.toNat = view.length)
+    (full : e.toProcedure.readField pc l = .full l) (len : input.length.toNat = view.length)
     (base : readByteView s src = .ok view) (backed : CopyBytes.Backed m view)
     (position : readArg s idx = .ok input.pos)
     (ok : BoundsOK input (Native.GuardedAccess.resolve e.toProcedure pc (.byteLoad dst src idx l) body gate).1 l) :

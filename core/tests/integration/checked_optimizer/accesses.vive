@@ -295,6 +295,14 @@ field:
   return ok
 end
 
+fn join_tags(edit data:mutbytes, offset count:word) -> written:word
+  for i in ..count
+    pos := i * 4
+    left := data.u32le[pos] >> 16
+    right := data.u32le[offset + pos] >> 16
+    data.u32le[pos] = left | (right << 16)
+  return count * 4
+
 private proc header_word in data:bytes val index:word raw?:word ok = raw err =
   bytes.read raw data index u64be ?
   return ok

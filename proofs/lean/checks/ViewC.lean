@@ -701,7 +701,7 @@ end")
   -- The helper returns only bits 12..19 to the first caller. The
   -- other caller has an exit that exposes the entire decoded word.
   let masks ← Vive.Compiler.load "../../core/tests/integration/checked_optimizer/accesses.vive"
-  for name in ["header_through_calls","header_full_exit"] do
+  for name in ["header_through_calls","header_full_exit","join_tags"] do
     let (reachable,_) ← IO.ofExcept (masks.reachableNamed name)
     let prepared ← IO.ofExcept ((request false).prepare reachable name)
     unless (ViveProofs.Optimization.BitDemand.inspect? prepared.lowering name).isSome do

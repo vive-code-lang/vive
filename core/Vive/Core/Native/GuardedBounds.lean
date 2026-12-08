@@ -141,14 +141,17 @@ theorem point_bound (plan : Approved w.proc) (u : Coordinates)
   rw [← storage.extent]
   exact Loops.Affine.Point.point_bound plan gate member shape i j past path (selected skip emitted).1 index
 
-/-- Any accepted logical read also places the narrowed load used by the
+/-- Any accepted logical read also places the physical load used by the
     byte renderer entirely inside the descriptor. -/
 theorem read_bound (w : Optimizer.Procedure) (layout : ByteLayout)
     (logical : offset + layout.bytes ≤ size) :
-    let physical := w.bitDemand.read pc layout
+    let physical := w.readField pc layout
     offset + physical.offset + physical.layout.bytes ≤ size := by
-  have := w.bitDemand.read_within pc layout
-  dsimp only; omega
+  dsimp only [Optimizer.Procedure.readField]
+  split
+  · simpa only [BitDemand.Footprint.full, Nat.add_zero] using logical
+  · have := w.bitDemand.read_within pc layout
+    omega
 
 
 /-- If the independent worker table does not cover a shared site, every

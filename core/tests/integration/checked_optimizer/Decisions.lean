@@ -90,6 +90,11 @@ def main (args : List String) : IO Unit := do
     header.bitDemand.windows[pc]?.map fun w => (w.offset,w.layout,w.shift)
   unless physical == [(1,.u16le,8),(5,.u16be,8)] do
     throw (IO.userError s!"endian field footprints {repr physical}")
+  let paired ← IO.ofExcept (lowerKeys source "join_tags" >>= (Optimizer.run · "join_tags"))
+  let some worker := paired.procedures.find? (fun w => BitDemand.hasWide w.proc)
+    | throw (IO.userError "missing tag reads")
+  let widths := worker.bitDemand.windows.toList.map fun (pc,f) => (worker.readField pc f.logical).layout.bytes
+  unless widths == [4,4] do throw (IO.userError "strided reads in a pair of contiguous fields")
   -- A split payload needs three or six significant bytes. Select a
   -- native-sized physical field within the original logical read.
   let field := fun logical need =>

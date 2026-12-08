@@ -10,7 +10,7 @@ import Vive.Core.Optimize.Borrows
 import Vive.Core.Optimize.FixedScalars
 import Vive.Core.Optimize.Variants
 import Vive.Core.Optimize.BitDemand.Calls
-import Vive.Core.Optimize.Loops.Plan
+import Vive.Core.Optimize.Loops.ReadWidths
 import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.Optimize.Elision
 import Vive.Core.BytePrefix
@@ -51,6 +51,9 @@ structure Procedure extends CallBounds.Worker where
   vacancies : CursorVacancy.Plan proc
   restores : Thunk (Array (Option SlotRestore.Vacancy))
   knownCells : Thunk (Array (Option ElementCheck.Claim)) := Thunk.pure #[]
+
+def Procedure.readField (w : Procedure) (pc : Nat) (layout : ByteLayout) : BitDemand.Footprint :=
+  if w.loops.pairedReads.contains pc then .full layout else w.bitDemand.read pc layout
 
 def Procedure.bounds (p : Procedure) := p.elisions.data
 
@@ -113,7 +116,7 @@ private def plan (graph : Checked) (words : WordNarrow.Summaries) (arities : Ref
     caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
     freshOwners := Initialization.select procedures p, elisions, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else {},
     lowCandidates := low, lowWords := .ofList storage, storedWords,
-    loops,
+    loops := {loops with pairedReads := Loops.pairedReads analysis bitDemand},
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p graph,
     restores := if options.slotRestore then SlotRestore.plan p counts else Thunk.pure #[],
     knownCells := Thunk.mk fun _ => if options.elementCheck then ElementCheck.sites p else #[]}

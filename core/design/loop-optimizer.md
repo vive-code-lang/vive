@@ -139,7 +139,12 @@ part of a field the caller uses. It chooses a smaller one-, two- or
 four-byte load only if that window covers the needed bits and lies
 inside the original read. For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
-adjacent lanes. The check still requires the full logical width.
+adjacent lanes. [join_tags](../tests/integration/checked_optimizer/accesses.vive)
+uses just the high halves of two fields to write a four-byte field.
+The renderer can keep these reads contiguous when their signed steps
+match, each advances by a full field and both feed a store of the
+same little-endian layout (2, 4 or 8 bytes). The check still requires
+the full logical width.
 A packed three-byte field never requires a fourth byte.
 
 For ordinary loads and stores, the solver starts at each final access.

@@ -22,6 +22,7 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) where
   sourceInstructions : Nat
   policy : Policy := {}
   affineAssessments : Thunk (Array Affine.Assessment)
+  pairedReads : Std.HashSet Nat := {}
 
 private def knownLaps (f : Facts p) : Option Nat := do
   let trip ← f.trip

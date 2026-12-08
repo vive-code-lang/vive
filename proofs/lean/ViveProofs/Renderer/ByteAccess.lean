@@ -44,7 +44,7 @@ open Renderer.Statement (plain)
 
 theorem Justified.reads {e : Emitter} (reach : Justified e.toProcedure pc body s)
     (made : Native.Instructions.emitOp e plans pc (.byteLoad dst src idx l) yes no body none fp win = .ok stmt)
-    (full : e.bitDemand.read pc l = .full l) (len : input.length.toNat = view.length)
+    (full : e.toProcedure.readField pc l = .full l) (len : input.length.toNat = view.length)
     (base : readByteView s src = .ok view) (backed : CopyBytes.Backed m view)
     (position : readArg s idx = .ok input.pos) :
     Reads e dst src (index e pc (.byteLoad dst src idx l) idx body none) l yes no (plain uses stmt) policy s m view input :=

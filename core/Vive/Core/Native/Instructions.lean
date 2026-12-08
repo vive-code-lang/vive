@@ -601,7 +601,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let octets := match op with | .octetLoad .. => true | _ => false
     let src ← if !octets && layout == .u8 then e.contents i else pure (r i)
-    return ByteAccess.read (r dst) src ⟨idx,position idx,address⟩ (e.bitDemand.read pc layout) octets yes no
+    return ByteAccess.read (r dst) src ⟨idx,position idx,address⟩ (e.toProcedure.readField pc layout) octets yes no
   | .byteStore i idx val layout =>
     return ByteAccess.write (r i) ⟨idx,position idx,address⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
   | .openSpan dst i start count =>
