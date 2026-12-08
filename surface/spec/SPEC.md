@@ -1956,7 +1956,8 @@ the path at each use. If the fragment changes `i`, later uses see the new
 index. Copy `i` to a separate local before expansion to keep the selection
 fixed. Ordinary field permissions and bounds checks apply at each use.
 
-A declaration family can give trailing parameters defaults with `=`.
+A declaration family or statement fragment can give trailing text
+parameters defaults with `=`.
 For example, `family Pool Entry Fresh=(Entry(..0))` lets the caller
 write `instantiate Pool Row` or `instantiate Pool Row (new_row()?)`.
 Defaults use the same text arguments as an instantiation. The reader
@@ -1968,7 +1969,10 @@ parameters with defaults. Statement fragments keep their required inputs.
 
 The expansion retains parentheses, quoted literals and normal name
 visibility. A constructor in a default runs only where the generated
-procedure uses it. No default gives access to a private field.
+procedure uses it. In a fragment, a reference to an earlier captured
+parameter uses the value saved at the invocation. Forwarding that
+reference through another default retains its private binding. No
+default gives access to a private field.
 
 For example, the same fragment can update a record or a selected field of
 a mutable view.

@@ -3148,6 +3148,35 @@ fn caller n tag -> inside outside manual
     check_framed(work)
 
 
+def check_fragment_defaults(work):
+    (work / "catalog_rows.vive").write_bytes((CORE / "std/catalog_rows.vive").read_bytes())
+    fn = export(work, """import catalog_rows.vive
+defaults word wrapping
+
+fragment Keep dst term copy=term
+  dst = copy
+
+fragment Snapshot dst current saved:expr again=saved later=(again + 1)
+  current += 1
+  expand Keep dst (saved + again + later)
+
+fn caller input -> choices matches snapshot
+  key = input
+  choices matches = ..0
+  expand Cases [1 0, 2 0, 4 1, 8 2, 16 1] (weight, tag) key tag
+    choices += weight
+    if weight == 2 then key = 1
+    if weight == 4 then key = 2
+  expand Cases [0 0 1] value input
+    matches += 1
+  current = input
+  expand Snapshot snapshot current current
+""", [WORD])
+    for n, expected in enumerate([(15, 2, 1), (12, 1, 4), (8, 0, 7), (0, 0, 10)]):
+        assert observe(fn, n) == expected
+    check_framed(work)
+
+
 def check_family_defaults(work):
     fn = export(work, """family Sample operation
   places: word
@@ -4479,7 +4508,7 @@ def main():
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
-        check_word_conditions, check_type_policy, check_family_defaults, check_ambient_mode, check_prefix_count,
+        check_word_conditions, check_type_policy, check_fragment_defaults, check_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_partial_window, check_window_expressions,
         check_buffer_inputs, check_whole_windows, check_projected_ranges, check_named_range_inputs,

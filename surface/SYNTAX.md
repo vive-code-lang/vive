@@ -1746,6 +1746,25 @@ uses `Fresh=(Entry(..0))` so most callers can omit the initializer.
 If a field needs a constructor, pass an expression such as `(new_row()?)`.
 Each use of `Fresh` in the generated code evaluates that expression.
 
+Statement fragments also accept trailing text defaults. A default can
+use earlier parameters. For a captured parameter such as `n:expr`,
+it uses the value saved when the fragment started.
+
+Import [`std/catalog_rows.vive`](../core/std/catalog_rows.vive) to use
+`Cases` inside a procedure. With one column, give its name and the
+value to match. With several columns, name the key last.
+
+```vive
+expand Cases [8 16 32] bits width
+  bytes = bits / 8
+
+expand Cases [1 7, 3 7] (weight, tag) code tag
+  total += weight
+```
+
+For `code == 7` the second example adds both weights. Each row tests
+the current operands, including changes made by a preceding row.
+
 You can also use `static else` and `static let` in the loop or at the
 declaration margin inside a family. Bindings and arithmetic mode changes
 inside an arm end at its dedent. Every declaration loop restores the

@@ -7,3 +7,10 @@ fragment TextRows prefix suffix
     ..body
   ]
     key (prefix text suffix)
+
+# Test the operands in each row, including repeated keys, in source order.
+# For one column the right operand defaults to its binding.
+fragment Cases entries columns lhs rhs=columns
+  static for columns in entries
+    if lhs == rhs
+      ..body

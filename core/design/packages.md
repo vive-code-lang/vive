@@ -863,6 +863,8 @@ static codes Problem columns message:bytes
 
 The value of `Problem::array.message` is `"Could not allocate array object!"`.
 Use an empty string for an empty prefix or suffix.
+The same module provides [`Cases`](../../surface/SYNTAX.md#share-rows-in-static-loops)
+to execute a block for each matching row inside a procedure.
 
 Adding a name can shift the indexes of all names that sort after it.
 Use the original group and wire value when an external identifier must

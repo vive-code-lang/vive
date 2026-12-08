@@ -125,6 +125,7 @@ structure Use where
   values : Array Capture := #[]
   books : BookSource := Thunk.pure (.ok {})
   after? : Option Source.ArithmeticMode := none
+  omitted : List (String × String) := []
 
 /-- Read a literal table as one template argument. The static loop
     consuming it checks the shape of the rows against its binders. -/
@@ -266,14 +267,14 @@ def textual (bare := false) : Parse String := do
   expect ")"
   return tokenText s (← get).pos
 
-def familyInput : Parse TemplateInput := do
+/-- Both kinds of template can default text. Only fragments capture runtime values. -/
+def formalInput (statements : Bool) : Parse TemplateInput := do
   if ← accept "=" then return .fallback (← textual true)
-  return .text
+  if statements then input (← annotation statements) else return .text
 
-/-- Fragments can capture runtime values. Declarations can default text. -/
 def formal (statements : Bool) : Parse TemplateFormal := do
   let key ← Family.parameter false
-  let kind ← if statements then do input (← annotation statements) else familyInput
+  let kind ← formalInput statements
   return ⟨key,kind⟩
 
 def moreFormals (paren : Bool) : Parse Bool :=
@@ -454,8 +455,15 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
 
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin)
     (after? : Option Source.ArithmeticMode := none) : Use :=
+  let keys := forwarded origin args
+  let values := (args.filterMap Operand.capture?).toArray
+  -- A capture gets its name when this invocation enters the caller's scope.
+  let omitted := if keys.isEmpty && values.isEmpty then [] else args.filterMap fun x =>
+    if let .fallback src := x.input then
+      if x.begin_.pos == x.last.pos then some (x.key,src) else none
+    else none
   ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
-    forwarded origin args, (args.filterMap Operand.capture?).toArray, Thunk.pure (.ok {}),after?⟩
+    keys, values, Thunk.pure (.ok {}),after?,omitted⟩
 
 def callHead (statements : Bool) : Parse Bool := do
   if !statements && (← peek).text == "defaults" then
@@ -503,6 +511,33 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
       let value := stem ++ toString i
       (bindings.insert key value, (key,[(0,value.length)]) :: keys)) (u.bindings,u.keys)
     {u with bindings,keys}
+
+/-- Expand a default under the preceding parameters' final bindings, retaining
+    the same private-name marks as an explicitly forwarded operand. -/
+def markedDefault (src : String) (env : Substitution.Bindings) (keys : LocalKeys) :=
+  let row := Substitution.scan src env 0 0 ⟨"",{number := 0, fragment := some ⟨src,keys⟩}⟩
+  let ts := (lexFrame "" row.text 0).toOption.getD #[]
+  let roles := ts.toList.filterMap fun t =>
+    (row.origin.privateWidth? t.column t.text).map fun width => (t.column-1,width)
+  (row.text,roles)
+
+def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys := Id.run do
+  if u.omitted.isEmpty then return (u.bindings,u.keys)
+  let mut env := u.bindings
+  for name in u.family.locals?.getD #[] do env := env.erase name
+  for (name,_) in u.omitted do env := env.erase name
+  let mut bindings := u.bindings
+  let mut keys := u.keys
+  for (name,src) in u.omitted do
+    let (value,roles) := markedDefault src env keys
+    env := env.insert name value
+    bindings := bindings.insert name value
+    if !roles.isEmpty then keys := (name,roles)::keys
+  return (bindings,keys)
+
+def Use.completed (u : Use) : Use :=
+  let args := scopedArguments u
+  {u with bindings := args.1, keys := args.2}
 
 end DeclarationFamily
 end Vive.Surface.Frame

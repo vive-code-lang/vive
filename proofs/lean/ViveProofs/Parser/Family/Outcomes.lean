@@ -98,7 +98,7 @@ private theorem formalList_end (kind) (argument : Ends (Frame.DeclarationFamily.
       intro t
       split <;> resolve key
     have text := argument h
-    unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.annotation Frame.DeclarationFamily.familyInput
+    unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.formalInput Frame.DeclarationFamily.annotation
     resolve key, arg
   have look := mark term
   have fields (paren) : After base (Frame.DeclarationFamily.listFormals kind paren) := by

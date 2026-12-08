@@ -33,32 +33,30 @@ theorem more_iff : Reads Frame.DeclarationFamily.moreParameters s flag t ↔ Mor
   · rintro ⟨eq,e⟩; exact ⟨_,⟨rfl,e⟩,eq⟩
 
 def Input (statements : Bool) (s : Cursor) (v : Frame.TemplateInput) (t : Cursor) :=
-  if (token s).text = (if statements then ":" else "=") then
-    if statements then
-      let x := token (advance s)
-      ∃ h : validName x.text,
-        v = .capture (if x.text == "expr" then none else some ⟨x.text,h⟩) ∧ advance (advance s) = t
-    else ∃ text, Textual true (advance s) text t ∧ v = .fallback text
+  if (token s).text = "=" then
+    ∃ text, Textual true (advance s) text t ∧ v = .fallback text
+  else if statements = true ∧ (token s).text = ":" then
+    let x := token (advance s)
+    ∃ h : validName x.text,
+      v = .capture (if x.text == "expr" then none else some ⟨x.text,h⟩) ∧ advance (advance s) = t
   else v = .text ∧ s = t
 
 private theorem input_iff :
-    Reads (if kind then do Frame.DeclarationFamily.input (← Frame.DeclarationFamily.annotation kind)
-      else Frame.DeclarationFamily.familyInput) s v t ↔ Input kind s v t := by
-  cases kind
-  · by_cases mark : (token s).text = "=" <;>
-      simp [Frame.DeclarationFamily.familyInput,Input,mark,textual_iff,and_assoc,exists_and_left,eq_comm (a:=v)]
-  · by_cases mark : (token s).text = ":" <;> by_cases id : validName (token (advance s)).text <;>
-      simp [Frame.DeclarationFamily.annotation,Frame.DeclarationFamily.input,Frame.TemplateInput.annotated?,
-        Input,mark,id,and_assoc,exists_and_left,eq_comm (a:=v)]
+    Reads (Frame.DeclarationFamily.formalInput kind) s v t ↔ Input kind s v t := by
+  by_cases fallback : (token s).text = "="
+  · simp [Frame.DeclarationFamily.formalInput,Input,fallback,textual_iff,and_assoc,exists_and_left,eq_comm (a:=v)]
+  · cases kind
+    · simp [Frame.DeclarationFamily.formalInput,Input,fallback,eq_comm (a:=v)]
+    · by_cases mark : (token s).text = ":" <;> by_cases id : validName (token (advance s)).text <;>
+        simp [Frame.DeclarationFamily.formalInput,Frame.DeclarationFamily.annotation,Frame.DeclarationFamily.input,
+          Frame.TemplateInput.annotated?,Input,mark,fallback,id,and_assoc,exists_and_left,eq_comm (a:=v)]
 
 def Formal (kind : Bool) (s : Cursor) (f : Frame.TemplateFormal) (t : Cursor) :=
   ∃ u, Binder false s f.key u ∧ Input kind u f.input t
 
 theorem formal_iff : Reads (Frame.DeclarationFamily.formal kind) s f t ↔ Formal kind s f t := by
   rw [show Frame.DeclarationFamily.formal kind = Frame.Family.parameter false >>= fun key =>
-    (if kind then do Frame.DeclarationFamily.input (← Frame.DeclarationFamily.annotation kind)
-      else Frame.DeclarationFamily.familyInput) >>= fun v => pure ⟨key,v⟩ from by
-      cases kind <;> simp [Frame.DeclarationFamily.formal, bind_assoc]]
+    Frame.DeclarationFamily.formalInput kind >>= fun v => pure ⟨key,v⟩ from rfl]
   cases f
   simp only [Formal,reads_bind,binder_iff,input_iff,reads_pure,
     Frame.TemplateFormal.mk.injEq]
@@ -70,13 +68,11 @@ theorem Formal.span (h : Formal k s f t) : Span s t ∧ s.pos < t.pos := by
   obtain ⟨u,key,tag⟩ := h
   have rest : Span u t := by
     unfold Input at tag
-    by_cases mark : (token u).text = (if k then ":" else "=")
-    · rw [if_pos mark] at tag
-      split at tag
+    split at tag
+    · obtain ⟨_,text,_⟩ := tag; exact Span.advance.trans text.progress.1
+    · split at tag
       · obtain ⟨_,_,rfl⟩ := tag; exact Span.advance.trans .advance
-      · obtain ⟨_,text,_⟩ := tag; exact Span.advance.trans text.progress.1
-    · rw [if_neg mark] at tag
-      rw [←tag.2]; exact .refl
+      · rw [←tag.2]; exact .refl
   exact ⟨key.span.1.trans rest, Nat.lt_of_lt_of_le key.span.2 rest.forward⟩
 
 def Continue (paren : Bool) := if paren then Probe true "," else More

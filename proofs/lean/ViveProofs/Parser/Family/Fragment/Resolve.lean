@@ -28,10 +28,14 @@ theorem invokes_iff : invokes r ↔ Invokes r := Directive.invokes_row _
   dsimp only
   split <;> rfl
 
+theorem completed_no_defaults (u : Use) (h : u.omitted = []) : u.completed = u := by
+  cases u
+  simp_all [Use.completed, Vive.Surface.Frame.DeclarationFamily.scopedArguments, Id.run]
+
 abbrev Context := Vive.Surface.Frame.FamilyPass.Prepared
 
 def scopedIn (ctx : Context) (raw : Use) (n : Nat) (active : Active) : Use :=
-  {(raw.scoped n active) with books := ctx.books}
+  {(raw.scoped n active).completed with books := ctx.books}
 
 @[simp] theorem scopedIn_name (raw : Use) : (scopedIn fs raw n active).name = raw.name := scoped_name raw
 @[simp] theorem scopedIn_family (raw : Use) : (scopedIn fs raw n active).family = raw.family := scoped_family raw
