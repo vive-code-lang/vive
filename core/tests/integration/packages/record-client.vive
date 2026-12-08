@@ -7,9 +7,14 @@ fn boundary(first stop key) -> found
     before = pos < key
   return pos
 
-fn fill_cells edit dst:mutbytes first stop
+fn fill_cells edit dst:mutbytes first stop -> count
   expand Fill dst first 23
   expand FillRange dst first stop 37
+  used = stop
+  on fail goto finish
+  expand Append dst used 41
+  finish:
+  return used
 
 fn partial_start(length width) -> start
   expand Chunks(length, width, first, count)

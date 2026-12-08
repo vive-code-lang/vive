@@ -26,6 +26,11 @@ fragment IndexedChunks length:word width:word ordinal first count local next
     next +%= 1
     ..body
 
+# Extend a counted prefix. Advance its count after the write succeeds.
+fragment Append target count value
+  target[count] = value
+  count += 1
+
 # Fill [first, stop) in order. The target determines a literal's width.
 # Each visit reads value. A refusal preserves the filled prefix.
 fragment FillRange target first stop value local i

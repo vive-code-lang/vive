@@ -1066,10 +1066,14 @@ edit_rows = "vive_edit_rows"
     assert not selected(mask, 1, ctypes.byref(result)) and result.value == 127
     assert selected(0, 0, ctypes.byref(result)) and result.value == 0
     fill = ctypes.CDLL(str(library)).vive_fill_cells
-    fill.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint64, ctypes.c_uint64]
+    fill.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
     fill.restype = ctypes.c_bool
     cells = (ctypes.c_uint8 * 5)(0, 0, 0, 0, 19)
-    assert not fill(cells, 4, 2, 5)
+    assert not fill(cells, 4, 2, 5, ctypes.byref(result))
+    assert list(cells) == [23, 23, 37, 37, 19]
+    assert fill(cells, 4, 2, 3, ctypes.byref(result)) and result.value == 4
+    assert list(cells) == [23, 23, 37, 41, 19]
+    assert fill(cells, 4, 2, 4, ctypes.byref(result)) and result.value == 4
     assert list(cells) == [23, 23, 37, 37, 19]
     partial = ctypes.CDLL(str(library)).vive_partial_start
     partial.argtypes, partial.restype = selected.argtypes, selected.restype

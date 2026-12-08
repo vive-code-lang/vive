@@ -85,6 +85,18 @@ With four bytes, `first = 2` and `stop = 5`, the result is
 checks the entire range before writing, use
 [`byte_fill(edit dst, first, count, value)?`](byte_ranges.vive).
 
+Use `Append` from the same module to extend a prefix one cell at a time.
+
+```vive
+fn emit edit dst:mutbytes edit used:word
+  expand Append dst used 42
+```
+
+This writes `dst[used]` and then increments `used`. A full destination
+refuses the write and leaves the count alone. Use a count that can
+represent the full length. If the count overflows in checked arithmetic,
+the write has already taken place.
+
 ## Choose a traversal
 
 | Collection | Open with | What each step reads |
