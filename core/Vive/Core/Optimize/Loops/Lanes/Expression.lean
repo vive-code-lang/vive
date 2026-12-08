@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.IEEE.Ambient.Integer
-import Vive.Core.IR.Comparison
+import Vive.Core.SSA.WordFacts.Definitions
 import Vive.Core.StoredWordPlan
 import Vive.Core.IR.Operands
 import Vive.Core.Optimize.Loops.Lanes.Access
@@ -358,6 +358,32 @@ private def Body.originalTest? (body : Body) (t : Test) : Option Test := do
   guard (take != t.cmp.eval b n)
   return {test with takeTrue := if take == t.takeTrue then test.takeTrue else !test.takeTrue}
 
+/-- A window can discard some bits while preserving the answer to a zero
+    test. Ask the word domain about each arm before joining them. -/
+private def Body.windowSource? (b : Body) (v : Value) : Option Value := do
+  let (field,mask) := match b.node? v with
+    | some (.binary .band x (.literal m)) | some (.binary .band (.literal m) x) => (x,m)
+    | _ => (v,SSA.WordFacts.all)
+  let .binary .shr input count ← b.node? field | none
+  let .select t (.literal yes) (.literal no) ← b.node? count | none
+  let known (x : Value) : SSA.WordFacts.Known :=
+    match x.literal?, b.node? x with
+    | some n, _ => SSA.WordFacts.literal n
+    | _, some term => SSA.WordFacts.interval 0 (StoredWord.ceiling (term.upperBound #[]))
+    | _, _ => {}
+  let arm (taken : Bool) (shift : UInt64) :=
+    let facts := SSA.WordFacts.onArm (t.cmp.edge taken) t.left t.right input
+      (known t.left) (known t.right) (known input)
+    facts.preservesZero shift mask
+  guard (arm t.takeTrue yes && arm (!t.takeTrue) no)
+  return input
+
+def Body.zeroTest (b : Body) (t : Test) : Test :=
+  match t.cmp,t.left,t.right with
+  | .eq,v,.literal 0 => {t with left := (b.windowSource? v).getD v}
+  | .eq,.literal 0,v => {t with right := (b.windowSource? v).getD v}
+  | _,_,_ => t
+
 private def Body.flipMask? (body : Body) (value base : Value) : Option UInt64 := do
   match ← body.node? value with
   | .scalar (.neg p x) =>
@@ -437,7 +463,7 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
   | .select t yes no =>
     if yes == no then return (lap, yes)
     if let some taken := t.constant? then return (lap, if taken then yes else no)
-    let t := (lap.body.originalTest? t).getD t
+    let t := lap.body.zeroTest ((lap.body.originalTest? t).getD t)
     -- Factor the common word out of a conditional bit flip.
     let flip := if let some m := lap.body.flipMask? yes no then some (no,m,(0 : UInt64))
                 else (lap.body.flipMask? no yes).map fun m => (yes,0,m)
@@ -459,7 +485,7 @@ def Lap.term (lap : Lap) (slot : Nat) (node : Term) : Lap :=
   next.bind slot v
 
 def Lap.test (lap : Lap) (cmp : Cmp) (x y : Arg) (yes : Bool) : Option Lap := do
-  let t := Test.mk cmp (← lap.read x) (← lap.read y) yes
+  let t := lap.body.zeroTest ⟨cmp, ← lap.read x, ← lap.read y, yes⟩
   if let some holds := t.constant? then
     guard holds
     return lap

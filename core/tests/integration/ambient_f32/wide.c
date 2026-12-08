@@ -270,8 +270,12 @@ void check_cost(void) {
     }
     encode(a[4], UINT64_C(1) << 53);
     encode(a[8], (UINT64_C(1) << 53) + 1);
+    encode(b[6], UINT64_C(1) << 60);
+    encode(b[7], 0xfffff);
+    encode(b[8], 0x100000);
     compare_row(vive_row_quotient,a,b,33,33,33);
     compare_row(vive_row_trial,a,b,33,33,33);
+    encode(b[6], 3);
     encode(a[8], 8); /* The first group can commit. */
     encode(b[17], 0); /* The next lane's 0/0 must not raise invalid. */
     encode(a[18], 0);

@@ -1187,6 +1187,15 @@ If a check fails, the scalar loop preserves the writes and flags
 through the first refusal. If the checks pass, the whole group runs
 under the caller’s rounding mode without saving and restoring flags.
 
+The trial reads the low 48 bits of small divisors and the high 48 bits
+of larger ones. The comparison that selects the shift bounds each
+input range. If a shift leaves every nonzero input positive and the
+mask covers every possible remaining bit, the window is zero exactly
+when the input is zero. The [word analysis](../Vive/Core/SSA/WordFacts/Shift.lean)
+proves this rule. The loop can test the original word before computing
+the window, both for source predicates and during preflight. If either
+arm could discard the last set bit, it tests the window itself.
+
 The [rounding and truncation lemmas](../../proofs/lean/ViveProofs/Arithmetic/Ambient/Threshold.lean)
 show that all modeled rounding directions respect a representable
 power-of-two bound and that a bounded encoding can be converted.

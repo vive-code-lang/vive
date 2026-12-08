@@ -77,7 +77,7 @@ def Plan.conversionPreflight? (plan : Plan p) (used : Array Bool)
           | .scalar (.ofWord .binary64 d) | .fromInt32 .binary64 _ d => some d
           | _ => none
         guard (available first d)
-        tests := tests.push ⟨.eq, d, .literal 0, true⟩
+        tests := tests.push (plan.body.zeroTest ⟨.eq, d, .literal 0, true⟩)
       ranges := ranges.set! i (some bound)
     | .trunc .binary64 kind x =>
       let bound ← Magnitude.operand? ranges x

@@ -31,6 +31,12 @@ def bitwise (zeros ones : Mask) : Known := ⟨ones,~~~zeros,zeros,ones⟩
 def Known.join (a b : Known) : Known :=
   ⟨min a.low b.low,max a.high b.high,a.zeros &&& b.zeros,a.ones &&& b.ones⟩
 
+/-- Can the shifted, masked window be zero only when its input is zero? -/
+def Known.preservesZero (a : Known) (count mask : UInt64) : Bool :=
+  let shift := count % 64
+  let needed := through (a.high >>> shift)
+  (shift == 0 || a.low >>> shift != 0) && needed &&& mask == needed
+
 def binKnown (op : Bin) (a b : Known) : Known :=
   if a.low == a.high && b.low == b.high then literal (op.eval a.low b.low) else match op with
   | .band => bitwise (a.zeros ||| b.zeros) (a.ones &&& b.ones)

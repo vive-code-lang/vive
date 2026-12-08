@@ -31,6 +31,41 @@ theorem shifted_right (p : Matches a x) (q : Matches b y) (ok : b.high < 64) :
   · rw [UInt64.le_iff_toNat_le,right _ _ mid,right _ _ lo]
     exact divided p.upper (Nat.pow_le_pow_right (by decide) q.lower) (Nat.pow_pos (by decide))
 
+/-- This predicate works for any mask covering the significant bits of
+    the shifted word. A nonzero shift also needs the lower bound. -/
+theorem window_zero {count mask : UInt64} (observed : Matches a x) (ok : a.preservesZero count mask) :
+    IR.Bin.eval .band (IR.Bin.eval .shr x count) mask = 0 ↔ x = 0 := by
+  let s := count % 64
+  let v := x >>> s
+  change v &&& mask = 0 ↔ x = 0
+  have monotone {u w : UInt64} (h : u ≤ w) : u >>> s ≤ w >>> s := by
+    simp only [UInt64.le_iff_toNat_le, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+    exact div_mono h (Nat.two_pow_pos _)
+  simp only [Known.preservesZero, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq,
+    bne_iff_ne] at ok
+  have keep : v &&& mask = v := by
+    apply UInt64.toNat_inj.mp
+    apply Nat.eq_of_testBit_eq
+    intro i
+    change bit (v &&& mask) i = bit v i
+    rw [bit_and]
+    cases h : bit v i
+    · simp
+    · have cover := through_covers (monotone observed.upper) h
+      have m := congrArg (fun w : UInt64 => bit w i) ok.2
+      simpa only [s, bit_and,cover,Bool.true_and] using m
+  rw [keep]
+  rcases ok.1 with zero | positive
+  · simp [v, s,zero]
+  · constructor
+    · intro empty
+      have lower := monotone observed.lower
+      change a.low >>> s ≤ v at lower
+      rw [empty] at lower
+      exact False.elim (positive (UInt64.le_antisymm lower UInt64.zero_le))
+    · intro empty
+      simp [v,empty]
+
 theorem shifted_left (p : Matches a x) (q : Matches b y) (ok : b.high < 64) (nowrap : a.high ≤ largest >>> b.high) :
     Matches (interval (a.low <<< b.low) (a.high <<< b.high)) (IR.Bin.eval .shl x y) := by
   have mid : y < 64 := Nat.lt_of_le_of_lt q.upper ok

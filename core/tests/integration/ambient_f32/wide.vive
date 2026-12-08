@@ -184,7 +184,8 @@ fn row_trial(a:bytes, b:bytes, edit out:mutbytes, count:word)
     for i in 0..count
       offset = i <<% 3
       d = b.u64le[offset]
-      inv := 1.0 / f64(d)
+      select.lt drop d 0x100000 0 16
+      inv := 1.0 / f64(d.bits[drop,48])
       digit = a.u64le[offset] & 0xfffffffffffff
       out.u64le[offset] = ambient_f64_trunc_u64(f64(digit) * inv + 0.5)?
 
