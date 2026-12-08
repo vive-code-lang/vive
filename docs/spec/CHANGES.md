@@ -10437,3 +10437,5 @@ Interface review at `1301db22da3d89c3a49c4519a7f422c4494802f3`: Reviewed draft 4
 Interface review at `3f8ae8726766a8c49c324d2faa4f9be366079510`: Reviewed draft 476 source scope, receiver calls, empty values, match continuations, type queries, checked transfers, stable merge, native precision and their paired examples.
 
 Interface review at `1766e25cacafa07d78caa461439536ad5bcf1fb8`: Reviewed draft 477 indexed places, fixed constructors, byte tables and loan endings, generic exits, native result placement, direct successors, checked loop arithmetic and retained library proofs.
+
+Interface review at `1c889e765c3937ca84d92685775873051a474f23`: Reviewed the interval proof for deciding a branch from both operand bounds.
