@@ -68,6 +68,23 @@ zero-based chunk index too. The largest index is
 Adding the active count takes you at most to `length`. These bounds
 hold even at `word.max`. [Boundary example](../tests/integration/packages/record-client.vive)
 
+## Fill cells in order
+
+Use the [segments module](segments.vive) to write a prefix or a
+half-open interval. Both forms use the destination's element type and
+evaluate the value at each position.
+
+```vive
+fn fill_cells edit dst:mutbytes first stop:word
+  expand Fill dst first 23
+  expand FillRange dst first stop 37
+```
+
+With four bytes, `first = 2` and `stop = 5`, the result is
+`[23, 23, 37, 37]`. The fifth write refuses. For a byte fill that
+checks the entire range before writing, use
+[`byte_fill(edit dst, first, count, value)?`](byte_ranges.vive).
+
 ## Choose a traversal
 
 | Collection | Open with | What each step reads |

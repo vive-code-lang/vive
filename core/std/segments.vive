@@ -25,3 +25,12 @@ fragment IndexedChunks length:word width:word ordinal first count local next
     ordinal = next
     next +%= 1
     ..body
+
+# Fill [first, stop) in order. The target determines a literal's width.
+# Each visit reads value. A refusal preserves the filled prefix.
+fragment FillRange target first stop value local i
+  for i in first..stop
+    target[i] = value
+
+fragment Fill target count value
+  expand FillRange target 0 count value

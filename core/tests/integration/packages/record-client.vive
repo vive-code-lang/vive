@@ -7,6 +7,10 @@ fn boundary(first stop key) -> found
     before = pos < key
   return pos
 
+fn fill_cells edit dst:mutbytes first stop
+  expand Fill dst first 23
+  expand FillRange dst first stop 37
+
 fn partial_start(length width) -> start
   expand Chunks(length, width, first, count)
     if count < width return first
