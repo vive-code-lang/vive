@@ -428,6 +428,12 @@ once. A window that fits the array, including an empty one, needs no
 allocation. Allocation refusal skips the body. Either exit releases the
 workspace and preserves writes already made to caller-owned data.
 
+Both storage choices share one copy of the body. An
+[inline entry](../design/packages.md#forward-a-store-from-an-inline-entry)
+can still call the library to create and release an empty vector. If
+that cost matters, compare a direct call with the local array and a
+separate helper for longer inputs.
+
 ### Reduce a view to one value
 
 Select [`view_fold`](view_fold.vive) in your standard library modules.
