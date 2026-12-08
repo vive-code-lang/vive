@@ -44,6 +44,16 @@ def decode : List Char → Option (List UInt8)
 
 def encode (data : List UInt8) := String.mk (data.flatMap digits)
 
+/-- Every character in the encoded stream represents a hexadecimal digit. -/
+theorem encoded_digit (hit : c ∈ (encode data).toList) : ∃ n, hex c = some n := by
+  change c ∈ data.flatMap digits at hit
+  obtain ⟨b,_,hit⟩ := List.mem_flatMap.mp hit
+  simp only [digits,List.mem_cons,List.not_mem_nil,or_false] at hit
+  have bound := b.toNat_lt
+  rcases hit with rfl | rfl
+  · exact ⟨_, nibble (by omega)⟩
+  · exact ⟨_, nibble (by omega)⟩
+
 theorem roundtrip (data : List UInt8) : decode (encode data).toList = some data := by
   induction data with
   | nil => rfl

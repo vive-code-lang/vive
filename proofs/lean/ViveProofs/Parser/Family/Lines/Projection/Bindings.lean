@@ -42,6 +42,39 @@ private theorem operand (ok : Single v) (c : Column)
       obtain ⟨_,rfl⟩ := (CodeColumns.cell_iff codes ⟨n,.floating p⟩).mp hit
       exact number _
 
+private theorem encoded (bytes : List UInt8) : Single (Text.Hex.encode bytes) := by
+  intro hit
+  obtain ⟨n,ok⟩ := Text.Hex.encoded_digit hit
+  have bad : Vive.Core.ByteLiterals.hex '\n' = none := by decide
+  rw [bad] at ok
+  contradiction
+
+private theorem push_char (ok : Single s) (h : c ≠ '\n') : Single (s.push c) :=
+  List.not_mem_append ok (by simp [Ne.symm h])
+
+private def escaped (x : String × Bool) (c : Char) : String × Bool :=
+  ((if x.2 then x.1 ++ "\\x" else x.1).push c, !x.2)
+
+private theorem escaped_line (src : '\n' ∉ xs) (init : Single x.1) :
+    Single (List.foldl escaped x xs).1 := by
+  induction xs generalizing x with
+  | nil => exact init
+  | cons c cs ih =>
+    simp only [List.mem_cons,not_or] at src
+    apply ih src.2
+    apply push_char _ (Ne.symm src.1)
+    change Single (if x.2 then x.1 ++ "\\x" else x.1)
+    split
+    · exact init.append (by decide)
+    · exact init
+
+private theorem token_line (h : Single hex) : Single (Vive.Surface.Frame.CodeColumns.byteToken hex) := by
+  have same : String.foldl escaped ("\"",true) hex = hex.toList.foldl escaped ("\"",true) :=
+    Text.Suffix.foldl (i := 0) (Text.Suffix.start hex) _ _
+  change Single ((hex.foldl escaped ("\"",true)).1.push '"')
+  rw [same]
+  exact push_char (escaped_line h (by decide)) (by decide)
+
 private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .ok rows) (ok : Book g) : ∀ vs ∈ rows.toList, Written vs.toList := by
   unfold Vive.Surface.Frame.CodeColumns.bindings at h
   split at h
@@ -84,7 +117,14 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   cases field with
   | mk name_ enc =>
     cases enc with
-    | bytes => cases got; exact valid
+    | bytes =>
+      dsimp only at got
+      split at got
+      · obtain ⟨payload,read,issued⟩ := bind_ok got
+        cases issued
+        obtain ⟨bytes,_,rfl⟩ := (CodeColumns.cell_iff codes ⟨name_,.bytes⟩).mp read
+        exact token_line (encoded bytes)
+      · cases got; exact valid
     | unsigned w => exact operand valid ⟨name_,.unsigned w⟩ got
     | floating p => exact operand valid ⟨name_,.floating p⟩ got
 
