@@ -46,7 +46,7 @@ private fn scan_uint src at limit saturate -> next value overflow
 
 # Consume the entire decimal field and report whether its value exceeded limit.
 fn uint src at limit -> next value overflow
-  next, value, overflow = scan_uint(.., 1)?
+  return scan_uint(.., 1)?
 
 # Refuse at the first overflowing digit, leaving both outputs vacant.
 fn uint_exact src at limit -> next value

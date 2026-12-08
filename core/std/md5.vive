@@ -107,36 +107,36 @@ fn absorb pending:mutbytes src total edit a b c d
   at = total & 63
   if at
     count = min(size, 64 - at)
-    invoke md5_copy pending at src pos count ?
+    copy(edit pending, ..)?
     if at < 64 return
-    invoke md5_block(pending, 0, a, b, c, d) ?
+    block(pending 0 ..)?
   while 64 <= (size - pos)
-    invoke md5_block src pos a b c d ?
+    block(..)?
     pos += 64
   at = 0
   count = size - pos
-  invoke md5_copy pending at src pos count ?
+  copy(edit pending, ..)?
 
 fn pad pending:mutbytes total edit a b c d
   at = total & 63
   write pending[edit at] u8(128)
   if at > 56
-    invoke md5_zero(pending, at, 64) ?
-    invoke md5_block(pending, 0, a, b, c, d) ?
+    zero(edit pending at, 64)?
+    block(pending 0 ..)?
     at = 0
-  invoke md5_zero(pending, at, 56) ?
+  zero(edit pending at, 56)?
   pending.u64le[56] = total << 3
-  invoke md5_block(pending, 0, a, b, c, d) ?
+  block(pending 0 ..)?
 
 # Opaque caller-owned state: four LE32 chaining words, the LE64 byte count,
 # and a 64-byte partial block. Start a new message by initializing 88 bytes.
 fn init edit ctx:mutbytes -> written
   guard 88 <= ctx.len
-  a, b, c, d = seed()?
-  md5_store ctx .. ?
+  seed(..)?
+  store(edit ctx, ..)?
   bytes.write ctx 16 u64le 0 ?
   at, stop = 24, 88
-  zero ctx .. ?
+  zero(edit ctx, ..)?
   return 88
 
 fn update edit ctx:mutbytes src -> consumed
@@ -144,10 +144,10 @@ fn update edit ctx:mutbytes src -> consumed
   guard 88 <= ctx.len
   size = src.len
   if size != 0
-    md5_load .. ?
+    load(..)?
     bytes.read total ctx 16 u64le ?
-    invoke absorb(ctx[24,64], src, total, a, b, c, d) ?
-    md5_store ctx .. ?
+    absorb(ctx[24,64], ..)?
+    store(edit ctx, ..)?
     total += size
     bytes.write ctx 16 u64le total ?
   return size
@@ -157,10 +157,10 @@ fn update edit ctx:mutbytes src -> consumed
 fn final edit ctx digest:mutbytes -> written
   guard 88 <= ctx.len
   guard 16 <= digest.len
-  md5_load .. ?
+  load(..)?
   bytes.read total ctx 16 u64le ?
-  invoke pad(ctx[24,64], total, a, b, c, d) ?
+  pad(ctx[24,64], ..)?
   static for field in [ctx, digest]
-    md5_store field .. ?
+    store(edit field, ..)?
   return 16
 

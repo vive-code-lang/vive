@@ -17,7 +17,7 @@ private fn lend_ranges(edit prefix suffix:mutbytes) -> left:mutbytes@prefix, rig
 fn byte_split_mut(edit data:mutbytes, offset:word) -> left right:mutbytes@data
   # The prefix check refuses offset > data.len before either range is lent.
   rest := data.len -% offset
-  left, right = lend_ranges(edit data[0,offset], edit data[offset,rest])?
+  return lend_ranges(edit data[0,offset], edit data[offset,rest])?
 
 fn byte_views_mut<A,B>(edit data:mutbytes, first_count offset second_count:word) -> left:mutview<A>@data, right:mutview<B>@data
   prefix, suffix := byte_split_mut(edit data, offset)?

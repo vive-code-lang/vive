@@ -29,7 +29,7 @@ fn philox4x32_10_blocks(dst, low high key)
 # An index before the start of the window wraps and fails the length test.
 private fn philox_edge(dst, low high key lane index)
   counter_low counter_high = philox_counter(..)?
-  a b c d = philox4x32_10(..)?
+  philox4x32_10(..)?
   start = 4 * index - lane
   static for slot sample in [0 a, 1 b, 2 c, 3 d]
     if start + slot < (dst.len >> 2) then dst.u32le[4 * (start + slot)] = sample

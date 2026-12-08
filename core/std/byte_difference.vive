@@ -57,9 +57,9 @@ private fn difference_range src other:bytes repeated fill -> first after
   return n, n
 
 fn difference_bounds left right:bytes -> first after
-  first, after = difference_range(left, right, 0, 0)?
+  return difference_range(left, right, 0, 0)?
 
 fn unequal_bounds src:bytes value -> first after
   guard value < 256
   fill = value *% 0x0101010101010101
-  first, after = difference_range(src, src, 1, fill)?
+  return difference_range(src, src, 1, fill)?
