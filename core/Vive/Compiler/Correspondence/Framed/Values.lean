@@ -119,7 +119,9 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
   else if t.text == ".." then contextualScalar e fun expected dst => do
     let .literal site 0 := input.term | return ← input.eval dst
     let some ty := (← dst.mapM typeOf).join <|> expected | throw "..0 needs a destination type"
-    zero site.toSite (← liftM ((← read).source.environment.shapes.zeroShape ty)) dst
+    let ctx ← read
+    let shape ← liftM (ctx.source.environment.shapes.zeroShape ty ctx.calls.emptyConstructor?)
+    zero site.toSite shape dst
   else if t.text == "!" then negation e input
   else if t.text == "~" then complement e t input
   else contextualScalar e fun expected dst => do

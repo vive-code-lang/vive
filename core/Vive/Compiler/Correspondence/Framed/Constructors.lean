@@ -27,6 +27,7 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
   | .scalar _ (.fp _) => effect s "fp.from_bits" [out,"0"]
   | .scalar _ .word => effect s "set" [out,"0"]
   | .scalar .. => effect s "int.set" [out,"0"]
+  | .factory _ ctor => effect s "call" [ctor,out] .propagate
   | .store _ kind => effect s (kind ++ ".init") [out,"0"] .propagate
   | .array _ elem => effect s "array.fill" [out,← zero s elem]
   | .record _ members =>
