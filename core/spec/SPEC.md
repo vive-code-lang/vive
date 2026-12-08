@@ -3409,8 +3409,9 @@ line retains its own quoting and interpolation.
 In an assembly declaration or an `asm fragment`, a block can use
 [static selectors](../tools/native.md#native-instructions-and-module-selection)
 to choose or repeat rows before Core reads the selected members.
-The block can appear in a fragment expanded into a private assembly
-procedure. [Segmented input example](../tests/integration/native_assembly/segments.vive)
+A fragment can open the block or supply rows to its caller's block.
+In both cases an embedded `#` leaves subsequent `{name}`
+interpolations active. [Segmented input example](../tests/integration/native_assembly/segments.vive)
 
 An instruction header may name a fixed register for the duration of its block.
 In `instructions sum:%xmm0 next:%xmm7`, the row `vaddps @next, @sum, @sum`

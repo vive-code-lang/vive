@@ -17,10 +17,24 @@ theorem leaf_span (live : i < lines.size) (picked : leafEnd? lines i head = some
   cases picked
   exact ⟨(Body.until_next lines _ _).order,(Body.until_next lines _ _).within live⟩
 
+/-- The selected row is inside an authored block or supplies an
+    unescaped machine row to its caller. Fragment calls take arguments. -/
+theorem instruction_iff (d : Vive.Surface.Frame.DeclarationFamily) (j : Nat) :
+    Vive.Surface.Frame.FamilyAssembly.instruction d j ↔
+      let line := d.body[j]!
+      let row := line.toSubstring.trimLeft
+      ¬Vive.Surface.Frame.FamilyDirective.invokes line.toSubstring ∧
+        (j ∈ Vive.Source.AssemblyText.literalRows d.body ∨
+         Vive.Surface.Frame.FamilyBody.content line ∧ row.front ≠ '|' ∧
+         (row.takeWhile fun c => !c.isWhitespace).toString ∉
+           ["private", "target", "clobber", "operand", "instructions", "..body"]) := by
+  simp only [Vive.Surface.Frame.FamilyAssembly.instruction,d.literal.property]
+  split <;> simp_all [Std.HashSet.mem_iff_contains,and_assoc]
+
 def Emits {u : Use} (p : Pick u) (pad : String) (result : Except String ExpandedRow) :=
   let d := u.family
   let j := p.slot.val
-  if d.literal.val.contains j && !Vive.Surface.Frame.FamilyDirective.invokes d.body[j]!.toSubstring then
+  if Vive.Surface.Frame.FamilyAssembly.instruction d j then
     Assembly.LiteralOutcome d.file (Collection.site d j u.keys) d.body[j]! p.indent p.env pad result
   else
     Assembly.Outcome d.file (Collection.callSite d j u.keys p.env) d.body[j]! p.indent

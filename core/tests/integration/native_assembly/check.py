@@ -99,6 +99,23 @@ instantiate Store CopyTo
     for declarations in (selection, supplied, loop):
         source.write_text(physical[:physical.index("private asm")] + declarations + physical[physical.index("fn apply"):])
         assert subprocess.check_output(command) == typed
+    # The caller supplies the instruction block. Its operand keeps its
+    # name even when it matches the fragment's length parameter.
+    source.write_text("""asm fragment Add src
+  static for i in ..src
+    add %[result], %[src], #(8*{i})
+asm fragment Arm arch
+  target arch
+  instructions
+    expand Add 2
+private asm fn step src:word -> result:word
+  expand Arm aarch64
+end
+fn apply src:word -> result:word
+  return step(src)?
+""")
+    arm = subprocess.check_output(command)
+    assert b"add %[result], %[src], #(8*0)" in arm and b"add %[result], %[src], #(8*1)" in arm
     source.write_text(body.replace("Write(edit dst", "Write(dst").replace("put(edit dst", "put(dst"))
     refused = subprocess.run(command, capture_output=True)
     assert refused.returncode and b"requires edit" in refused.stderr

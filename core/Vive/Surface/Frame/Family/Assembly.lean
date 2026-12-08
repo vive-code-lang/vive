@@ -145,10 +145,23 @@ decreasing_by
 
 def schedule (u : Use) := plan u u.bindings 0 u.family.body.size u.family.indent #[]
 
+/-- A fragment can supply a bare instruction to a block opened by its
+    caller. Only declaration clauses and explicit pipes keep their own
+    rendering outside an authored block. -/
+def instruction (d : DeclarationFamily) (j : Nat) : Bool :=
+  let line := d.body[j]!
+  if FamilyDirective.invokes line.toSubstring then false
+  else if d.literal.val.contains j then true
+  else
+    let row := line.toSubstring.trimLeft
+    let head := (row.takeWhile fun c => !c.isWhitespace).toString
+    FamilyBody.content line && row.front != '|' &&
+      !["private", "target", "clobber", "operand", "instructions", "..body"].contains head
+
 def Pick.line (pad : String) {u : Use} (p : Pick u) :=
   let d := {u.family with indent := p.indent}
   let j := p.slot.val
-  if d.literal.val.contains j && !FamilyDirective.invokes d.body[j]!.toSubstring then d.expandLiteral j p.env pad u.keys
+  if instruction u.family j then d.expandLiteral j p.env pad u.keys
   else d.expandRow j p.env pad u.keys
 
 def render (u : Use) (pad : String) : Except String (List ExpandedRow) := do
