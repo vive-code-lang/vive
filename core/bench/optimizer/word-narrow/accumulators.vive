@@ -87,3 +87,18 @@ fn guarded_masks(data:bytes, seed mode:word) -> out:word
   for i, value in data.u32le
     result |= value in 1..seed && data[mode] != 0
   return result
+
+# Each row resets a bounded maximum. Its upper bits are observable
+# after the loop when the maximum is incremented as a full word.
+fn window_peaks(data:bytes, seed mode:word) -> out:word
+  width = data.len / 2
+  start = mode % 4
+  checksum = seed
+  for row in ..2
+    input := data[start + row * width,width]
+    peak = 0
+    for i in ..(width / 4)
+      value = input.u32le[i * 4]
+      peak = max(peak value)
+    checksum ^= peak + 1
+  return checksum

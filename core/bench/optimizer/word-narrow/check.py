@@ -13,13 +13,21 @@ PROGRAM = HERE / "words.vive"
 MASK = (1 << 32) - 1
 WORD = (1 << 64) - 1
 NAMES = ("rolling", "fields", "counts", "upper", "wide_paths", "bits32", "bits64", "mixed32",
-         "accumulate", "observe_high", "union_masks", "peak_quotient", "tag_bits", "limit_masks",
+         "accumulate", "observe_high", "union_masks", "peak_quotient", "tag_bits", "limit_masks", "window_peaks",
          "range_masks", "guarded_masks")
 
 PRODUCTS = ("signed_product","product_bypass","product_call","product_literal")
 
 
 def result(name, data, seed, mode):
+    if name == "window_peaks":
+        width, start = len(data) // 2, mode % 4
+        if start + 2 * width > len(data):
+            return None
+        for row in (start, start + width):
+            cells = (int.from_bytes(data[j:j + 4], "little") for j in range(row, row + width - 3, 4))
+            seed ^= max(cells, default=0) + 1
+        return seed
     state = seed & MASK
     if name in ("limit_masks", "range_masks", "guarded_masks"):
         values = (int.from_bytes(data[i:i + 4], "little") for i in range(0, len(data) - 3, 4))

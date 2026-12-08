@@ -343,31 +343,27 @@ def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
   ⟨branch a.declarations b.declarations, branch a.first b.first, a.blocks.zipWith branch b.blocks,
     branch a.auxiliary b.auxiliary⟩
 
-/-- Low-word demand can discard upper bits. A loop accumulator can
-    use the same carrier when every write preserves its entire value.
-    Calls can take the address of any actual, including a vacant output. -/
-def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat :=
+/-- A bounded loop accumulator can use a 32-bit local even if the procedure
+    borrows a window. Reserve the operands of calls and loans on both exits. -/
+def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat := Id.run do
   if e.debugInfo.isSome || e.narrowWords.isEmpty || e.loops.info.regions.isEmpty ||
-      e.proc.decl.nativeLeaf.isSome then e.lowWords else
-    let ids := accumulators e
-    if ids.isEmpty then e.lowWords else
-      let passed := Std.HashSet.ofList (e.proc.code.toList.flatMap actuals)
-      e.lowWords.insertMany (ids.toList.filter fun i => e.narrowWords.contains i && !passed.contains i)
-where
-  actuals : Instr → List Nat
-    | .step (.call _ _ args _) .. => args
-    | _ => []
-  accumulators (e : Emitter) : Std.HashSet Nat := Id.run do
-    let info := e.loops.info
-    let mut ids := {}
-    for h : pc in [:e.proc.code.size] do
-      let ins := e.proc.code[pc]
-      let .step op .. := ins | continue
-      if op matches .call _ _ _ [] then continue
-      if (WordDemand.reads op).isNone then return {}
+      e.proc.decl.nativeLeaf.isSome then return e.lowWords
+  let info := e.loops.info
+  let mut ids : Std.HashSet Nat := {}
+  let mut reserved : Std.HashSet Nat := {}
+  for h : pc in [:e.proc.code.size] do
+    let ins := e.proc.code[pc]
+    let .step op .. := ins | continue
+    match op with
+    | .call .. | .openWindow .. | .endLoans .. | .openSlice .. | .openSpan .. | .borrow .. | .borrowCell .. =>
+      reserved := op.foldOperands reserved (fun slots _ i => slots.insert i)
+        (fun slots arg => if let .reg i := arg then slots.insert i else slots)
+    | _ =>
+      if (WordDemand.reads op).isNone then return e.lowWords
       if let some d := WordNarrow.accumulator? ins then
-        if info.directOwners[pc]! < info.regions.size then ids := ids.insert d
-    return ids
+        if e.narrowWords.contains d && info.directOwners[pc]! < info.regions.size then
+          ids := ids.insert d
+  return e.lowWords.insertMany (ids.toList.filter fun i => !reserved.contains i)
 
 /-- A table bypasses the tested keys and literal writes. Keep any arm
     reached by another edge. Parallel and loop bodies can enter through
