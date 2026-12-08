@@ -176,6 +176,10 @@ int main(void) {
     uint64_t untouched = 143;
     assert(!vive_evaluate(0, UINT64_C(1) << 32, 0, &untouched) && untouched == 143);
 #ifdef __GLIBC__
+    /* Some targets (including Neoverse V2) cannot unmask FE_INVALID. */
+    feclearexcept(FE_ALL_EXCEPT);
+    if (feenableexcept(FE_INVALID) < 0) return 0;
+    fedisableexcept(FE_INVALID);
     trap_prefix(ambient_row);
     trap_prefix(magnitude);
     trap_prefix(called_magnitude);
