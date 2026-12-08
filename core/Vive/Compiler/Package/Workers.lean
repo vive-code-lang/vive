@@ -80,7 +80,8 @@ def WorkerIndex.build (g : Checked) (resolve : CheckedProc → Option Assignment
 
 def WorkerIndex.change (index : WorkerIndex) (name : String) := index.names.getD name name
 
-def renameCall (change : String → String) : Instr → Instr
+def renameCall (change : String → String) :
+    IR.Instruction (Operation S W) → IR.Instruction (Operation S W)
   | .step (.call n ts args ws) yes no => .step (.call (change n) ts args ws) yes no
   | ins => ins
 
@@ -103,9 +104,31 @@ def workerDecl (change : String → String) (q : CheckedProc) : Proc :=
     else q.decl.callback
     byteMap := q.decl.byteMap.map fun m => {m with mapper := change m.mapper}}
 
+private def renameSite (change : String → String) (s : SSA.Site) : SSA.Site :=
+  {s with instruction := renameCall change s.instruction}
+
+/-- Workers already have allocated frames. Relabel call targets without
+    recomputing operand homes, block parameters or definitions. -/
 def renameWorker (change : String → String) (sigs : SSA.Signatures) (q : CheckedProc) : CheckedProc :=
-  let decl := workerDecl change q
-  {q with decl, graph := SSA.build decl (q.code.map (renameCall change)) sigs}
+  let g := q.graph
+  let sites := g.sites.map (renameSite change)
+  {q with decl := workerDecl change q,
+          graph := SSA.Graph.ofSites sites g.heads g.parameters g.values sigs g.fixedInputs}
+
+private theorem lower_rename (f : String → String) (s : SSA.Site) :
+    (renameSite f s).lower = renameCall f s.lower := by
+  rcases s with ⟨ins,homes,returns,results⟩
+  cases ins <;> try rfl
+  rename_i op y n
+  cases op <;> try rfl
+  case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
+
+theorem renameWorker_code (f : String → String) (sigs : SSA.Signatures) (q : CheckedProc) :
+    (renameWorker f sigs q).code = q.code.map (renameCall f) := by
+  change (q.graph.sites.map (renameSite f)).map SSA.Site.lower = q.graph.frame.map (renameCall f)
+  rw [q.graph.frame_eq,Array.map_map,Array.map_map]
+  congr 1
+  exact funext (lower_rename f)
 
 def WorkerIndex.signatures (index : WorkerIndex) (g : Checked) :=
   SSA.signatures <| g.procs.map fun q => {q.decl with name := index.change q.decl.name}

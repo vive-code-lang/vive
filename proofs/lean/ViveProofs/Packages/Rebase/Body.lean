@@ -2,9 +2,8 @@
 import ViveProofs.Packages.Rebase
 import Vive.Compiler.Package.Image
 
-/-! The packed worker depends on its original body, the installed
-    names in its calls and metadata, and the signatures of its
-    physical callees. Unrelated names can change freely. -/
+/-! The packed worker depends on its original body and the installed
+    names in its calls and metadata. Unrelated names can change freely. -/
 namespace ViveProofs.Packages.Rebase
 open Vive.Core Vive.Compiler.Package
 
@@ -65,31 +64,9 @@ theorem code_eq (h : Names q f g) : q.code.map (renameCall f) = q.code.map (rena
     rw [h.call pc _ _ _ _ _ _ (Array.getElem?_eq_some_iff.mpr ⟨a,hit⟩),hit]
   · rfl
 
-private theorem renamed_call (h : renameCall f ins = .step (.call key ts args ws) yes no) :
-    ∃ n, ins = .step (.call n ts args ws) yes no ∧ f n = key := by
-  unfold renameCall at h
-  split at h
-  · cases h; exact ⟨_,rfl,rfl⟩
-  · cases h
-    rename_i absent
-    exact (absent _ _ _ _ _ _ rfl).elim
-
-theorem packed (q : CheckedProc) (f g : String → String) (a b : SSA.Signatures) (keys : Names q f g)
-    (table : ∀ (pc : Nat) n ts args windows yes no,
-      q.code[pc]? = some (.step (.call n ts args windows) yes no) → a.get! (f n) = b.get! (f n)) :
+theorem packed (q : CheckedProc) (f g : String → String) (a b : SSA.Signatures) (keys : Names q f g) :
     Body.pack (renameWorker f a q) = Body.pack (renameWorker g b q) := by
-  have frame := SSA.build_frame_congr a b (workerDecl f q) (q.code.map (renameCall f)) (fun _ => []) (by
-    intro pc name ts args ws yes no hit
-    rw [Array.getElem?_map] at hit
-    cases ins : q.code[pc]? <;> rw [ins] at hit
-    · cases hit
-    obtain ⟨n,rfl,rfl⟩ := renamed_call (Option.some.inj hit)
-    exact table pc _ _ _ _ _ _ ins)
-  simp only [Body.pack,renameWorker,CheckedProc.code,CheckedProc.unwind,CheckedProc.occupied]
-  simp only [CheckedProc.code] at frame
-  rw [frame,declaration_eq keys]
-  have code := code_eq keys
-  simp only [CheckedProc.code] at code
-  rw [code]
+  simp only [Body.pack,renameWorker_code,code_eq keys]
+  simp only [renameWorker,CheckedProc.unwind,CheckedProc.occupied,declaration_eq keys]
 
 end ViveProofs.Packages.Rebase

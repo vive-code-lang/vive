@@ -3394,6 +3394,9 @@ When checking a package resolves generic calls, the compiler uses the
 same concrete call graph to publish worker permissions and effects.
 An original procedure keeps its SSA graph if dispatch preserves the
 target and frame of every call in its body.
+Assigning link names to concrete workers changes only the targets of
+calls. This [relabeling](../Vive/Compiler/Package/Workers.lean) preserves
+every allocated operand and reuses the values and block parameters.
 Refreshing an interface from an archive can reconstruct this graph from
 the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
 shows that both routes select the same procedures.

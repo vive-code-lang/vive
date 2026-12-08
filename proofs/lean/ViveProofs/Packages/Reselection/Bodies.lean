@@ -54,11 +54,10 @@ variable (old : Basis p roots trust archive w g providerSet) (op : w.named = [])
 include old op new np
 
 private theorem agreeing (x : q ∈ g.procs) (y : q ∈ h.procs) :
-    w.index.change q.decl.name = v.index.change q.decl.name ∧
-      (w.index.signatures g).get! (w.index.change q.decl.name) = (v.index.signatures h).get! (v.index.change q.decl.name) := by
+    w.index.change q.decl.name = v.index.change q.decl.name := by
   obtain ⟨a,b⟩ := assignment old op x
   obtain ⟨c,d⟩ := assignment new np y
-  exact ⟨(b.trans a).trans (d.trans c).symm,(signature_iff (exclusive old op) x).trans (signature_iff (exclusive new np) y).symm⟩
+  exact (b.trans a).trans (d.trans c).symm
 
 include same in
 private theorem shared (x : q ∈ g.procs) (y : q ∈ h.procs) (req : q.Invokes n ts) :
@@ -72,19 +71,16 @@ private theorem shared (x : q ∈ g.procs) (y : q ∈ h.procs) (req : q.Invokes 
 include same in
 theorem packed (x : q ∈ g.procs) (y : q ∈ h.procs) :
     Body.pack w.byName[w.root q.decl.name]! = Body.pack v.byName[v.root q.decl.name]! := by
-  have both {n ts} (call : q.Invokes n ts) : w.index.change n = v.index.change n ∧
-      (w.index.signatures g).get! (w.index.change n) = (v.index.signatures h).get! (w.index.change n) := by
-    obtain ⟨callee,a,b,rfl⟩ := shared old op new np same x y call
-    obtain ⟨renamed,agreement⟩ := agreeing old op new np a b
-    exact ⟨renamed,by rw [agreement,renamed]⟩
+  have names {n ts} (call : q.Invokes n ts) : w.index.change n = v.index.change n := by
+    obtain ⟨_,a,b,rfl⟩ := shared old op new np same x y call
+    exact agreeing old op new np a b
   obtain ⟨reusable,live⟩ := (KeyLower.sourceGraphWith_results (search (selected old op))).2.2.2 q x
   have empty : q.decl.byteMap = none := by
     simp only [KeyLower.reusableBody,Bool.and_eq_true,Option.isNone_iff_eq_none] at reusable
     exact reusable.1.1.2
   rw [indexed old op x,indexed new np y]
-  exact Rebase.packed q _ _ _ _ ⟨(agreeing old op new np x y).1,
-    fun _ _ _ _ _ _ _ site => (both (invoked live site)).1,fun driver _ _ hit => (both (.inr ⟨driver,hit⟩)).1,
+  exact Rebase.packed q _ _ _ _ ⟨agreeing old op new np x y,
+    fun _ _ _ _ _ _ _ site => names (invoked live site),fun driver _ _ hit => names (.inr ⟨driver,hit⟩),
     fun _ hit => by rw [empty] at hit; contradiction⟩
-    (fun _ _ _ _ _ _ _ site => (both (invoked live site)).2)
 
 end ViveProofs.Packages.Reselection

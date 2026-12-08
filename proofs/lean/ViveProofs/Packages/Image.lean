@@ -34,35 +34,19 @@ theorem occupied_at (pc i : Nat) : (reopen q sigs).occupiedAt pc i = q.occupiedA
   rw [CheckedProc.occupiedAt,occupancy]
   rfl
 
-private theorem same : renameCall id = id := by
-  funext ins
-  unfold renameCall
-  split <;> rfl
-
-private theorem symbol : (renameWorker id sigs q).decl = q.decl := by
-  simp [renameWorker,workerDecl]
-
-private theorem graph : (renameWorker id sigs q).graph = (reopen q sigs).graph := by
-  unfold renameWorker
-  dsimp only
-  simp only [same,Array.map_id]
-  change SSA.build (renameWorker id sigs q).decl q.code sigs = _
-  rw [symbol]
-  rfl
-
-private theorem eq_observations {a b : CheckedProc} (code : a.graph = b.graph) (decl : a.decl = b.decl) :
-    a.callSites = b.callSites ∧ localFlags a = localFlags b := by
-  cases a; cases b; cases code; cases decl; exact ⟨rfl,rfl⟩
+private theorem mapping : Rebase.Mapping id q (reopen q sigs) := by
+  have same : renameCall id = @id Instr := by funext ins; unfold renameCall; split <;> rfl
+  refine ⟨?_,?_⟩
+  · simp [declaration,workerDecl]
+  · simpa only [same,Array.map_id] using allocation q sigs
 
 theorem sites : (reopen q sigs).callSites = q.callSites := by
-  obtain ⟨agree,_⟩ := eq_observations (graph q sigs) (symbol q sigs)
-  rw [←agree,Rebase.sites]
+  rw [(mapping q sigs).sites]
   have name : Rebase.rename id = id := rfl
   cases q.callSites <;> simp [name,Except.map]
 
-theorem flags : localFlags (reopen q sigs) = localFlags q := by
-  obtain ⟨_,agree⟩ := eq_observations (graph q sigs) (symbol q sigs)
-  rw [←agree,Rebase.localFlags_eq]
+theorem flags : localFlags (reopen q sigs) = localFlags q :=
+  (mapping q sigs).localFlags_eq
 
 structure Preserved (before after : CheckedProc) : Prop where
   declaration : after.decl = before.decl
