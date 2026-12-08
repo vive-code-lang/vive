@@ -2301,7 +2301,7 @@ fragment Read src dst
 fragment Exchange x y local {saved} spare restore
   static expand i src in [0 x, 1 y]
     {saved}{i} := src
-  let spare = fn() -> :word = {saved}1
+  let spare = fn => {saved}1
   let restore = fn()
     expand Read {saved}0 y
     x = spare()?

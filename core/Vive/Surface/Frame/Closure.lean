@@ -41,8 +41,8 @@ def starts : Compile Bool := do
   let mut i := 2
   if (← peekAt i).text == ":" then
     while !(["=",";","<eof>"].contains (← peekAt i).text) do i := i+1
-  return (← peekAt i).text == "=" && ((← peekAt (i+1)).text == "fn" ||
-    ((← peekAt (i+1)).text == "move" && (← peekAt (i+2)).text == "fn"))
+  let c := (← get).cursor
+  return Logical.Layout.Line.functionBinding c.tokens (c.pos+i)
 
 structure Selection where
   store : String

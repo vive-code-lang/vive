@@ -90,11 +90,13 @@ def rows (path : String) (ts : Array Token) (braced : Bool) (dst : Array Token)
 termination_by ts.size-i
 decreasing_by omega
 
-/-- A single rule can start just after the assignment operator on its
-    header line. Arrows inside arguments belong to those arguments. -/
+/-- A single rule can follow the assignment operator. Leave a local
+    function's arrow for the ordinary procedure header reader. -/
 def foldedHead? (ts : Array Token) (i last : Nat) : Option Nat := do
   let arrow ← Terminal.delimiter? ts i last
-  Terminal.delimiter? ts i arrow "="
+  let eq ← Terminal.delimiter? ts i arrow "="
+  guard (!(ts[i]!.text == "let" && Layout.Line.functionBinding ts eq))
+  return eq
 
 def headerEnd (line : Array Token) : Nat :=
   let last := endRow line false 0

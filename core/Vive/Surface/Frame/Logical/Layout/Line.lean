@@ -32,6 +32,9 @@ def updates := ["+","-","*","/","%","+%","-%","*%","&","|","^","<<",">>","<<%","
 
 def word (line : Array Token) (i : Nat) (text : String) := line[i]?.any (·.text == text)
 
+def functionBinding (line : Array Token) (eq : Nat) :=
+  word line eq "=" && (word line (eq+1) "fn" || (word line (eq+1) "move" && word line (eq+2) "fn"))
+
 def arrow (line : Array Token) : Option Nat :=
   if word line 1 "=>" then some 1
   else if word line 1 "|" || word line 1 "(" then line.findIdx? (·.text == "=>")

@@ -247,7 +247,9 @@ include `cursor:Position@data`, each cursor belongs to its own group's
 `data`. An output type can name one input explicitly, as in
 `Position@left.data`.
 A local function sees the signatures and type defaults visible at its
-enclosing procedure's header. A local formal or group hides an enclosing
+enclosing procedure's header. As in a top-level declaration, `=>`
+introduces one unnamed result of the default place type. Its body can
+be a value on that line or a block. A local formal or group hides an enclosing
 group of the same name throughout the local body. Other groups remain
 available for capture. Each lender in an alternative or simultaneous
 loan resolves within that scope. A result annotation alone does not
@@ -2677,7 +2679,7 @@ logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
 logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
-                 | fragment-call
+                 | fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | ( frame-assignment | destination-names, "=", logical-results ), [ "or", "return", [ logical-results ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
@@ -2817,8 +2819,11 @@ c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonzero" | "nonneg
 braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature, "=", provider-target,
                   [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
-lexical-function = lexical-head, frame-block, ";" ;
-lexical-head = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn", [ logical-signature ] ;
+lexical-function = ( lexical-head, frame-block | lexical-expression ), ";" ;
+lexical-binding = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn" ;
+lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
+lexical-expression = lexical-binding, ( braced-signature, "=", logical-body-results
+                     | [ procedure-inputs ], "=>", logical-value ) ;
 logical-statement = braced-assignment | conditional-rule, ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"

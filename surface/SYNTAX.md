@@ -1093,9 +1093,10 @@ the called parameter's access mode. Named overrides work here too. With
 several ranges, write `difference(..x, ..y)` to supply each complete group.
 A further bare `..` can fill the remaining operands. Qualified groups
 can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
-A local function can use the same groups. For example, inside
-`difference`, `let read = fn(..right:Cell) -> value:word` gives the
-body its own `right` and leaves the enclosing `left` available for capture.
+A local function can use the same groups and result syntax. Inside
+`difference`, write `let read = fn(..right:Cell) => right.values[right.index]`.
+Its own `right` hides the outer group. The enclosing `left` stays available
+for capture. Here `=>` uses the default result type, `word`.
 You can name both in a returned loan, such as `@left.data|right.data`.
 If the body never uses an enclosing lender, pass that lender as a local input.
 
@@ -2931,7 +2932,7 @@ private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
 when passed to another fragment.
 You can make a local function private too. Declare `local read` and
-define `let read = fn() -> :word = value` in the fragment. Call `read()?` there
+define `let read = fn => value` in the fragment. Call `read()?` there
 or from another local function. A caller's own `read` stays in scope
 in the caller's block.
 Private names follow the usual place rules. For example, `clz hi n`
