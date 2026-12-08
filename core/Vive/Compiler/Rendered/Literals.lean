@@ -42,9 +42,18 @@ private def symbols (p : Checked) (name symbol : String) (unit : C.TranslationUn
     | .ok members => members.map fun x => (x.key.1,viewWrites x.worker)
     | .error _ => (Worker.resolve unit.definitions symbol).toList.map fun w => (name,written w)
 
+-- The optimizer fills dead program counters with refusal returns.
+-- Recover a total worker when its emitted branches cannot reach any.
+private def total (q : CheckedProc) : CheckedProc := Id.run do
+  if !q.code.any (· matches .ret false) then return q
+  let .ok live := q.reachable | return q
+  if live.any (fun (ins,_) => ins matches .ret false) then return q
+  return q.withCode (q.code.map fun ins => if ins matches .ret false then .fault else ins)
+
 /-- Propose a select only at a comparison whose emitted label has an
 assignment. Higher priority branch decisions keep their original PCs. -/
 def candidate (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Checked :=
+  let p := {p with procs := p.procs.map total}
   if p.procs.any (fun q => q.code.any (fun ins => (offer q ins).isSome)) then
     let workers := symbols p name symbol unit
     {p with procs := p.procs.map fun q =>

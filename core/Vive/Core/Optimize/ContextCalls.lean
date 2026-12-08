@@ -81,6 +81,23 @@ private abbrev SharedInputs := Std.HashMap String (Std.HashMap Nat UInt64)
     | _ => materialized? i
   | _ => materialized? i
 
+-- The sparse tuple is sorted by formal position. Walk both rows once until
+-- an actual needs a fact from the caller to justify its constant value.
+private def Site.forwards (s : Site) (tuple : Arguments) : Bool :=
+  s.args?.any (walk 0 tuple)
+where
+  walk : Nat → Arguments → List SSA.Binding → Bool
+    | _, [], _ => false
+    | base, (i,_) :: rest, args =>
+      match args.drop (i - base) with
+      | [] => false
+      | a :: tail => (s.literal? none a).isNone || walk (i+1) rest tail
+
+private def Group.requireCallers (g : Group) (known : SharedInputs) (needed : Std.HashSet String) :=
+  g.sites.foldl (init := needed) fun acc site =>
+    let name := site.caller.decl.name
+    if known.contains name && !acc.contains name && site.forwards g.arguments then acc.insert name else acc
+
 -- The operands belong to the checked graph. Borrow their list when
 -- collecting known inputs so we allocate just the sparse tuple.
 set_option compiler.reuse false in
@@ -290,6 +307,8 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
   if g.procs.length < 2 then return ⟨g,{}⟩
   let classes := localIndex g root
   let mut known : SharedInputs := {}
+  let mut available := []
+  let mut needed : Std.HashSet String := {}
   let mut chosen : Std.HashMap String Choice := {}
   let mut replace : Std.HashMap String (Sourced g) := {}
   let mut redirect : Std.HashMap (String × Nat) String := {}
@@ -302,10 +321,6 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
     let rows := classes.rows q (!q.decl.isPrivate) known
     if rows.isEmpty then continue
     let uniform := uniform? rows
-    -- Every incoming site agrees on these formals. A forwarding
-    -- worker can carry them into its calls without rewriting its body.
-    if let some (group, _) := uniform then
-      known := known.insert name (.ofList group.arguments)
     let common := if q.decl.isPrivate then none else uniform
     let mut entries := match common, uniform with
       | some _, _ => []
@@ -313,6 +328,11 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       | none, _ => groups rows
     unless common.isSome || entries.any (!·.arguments.isEmpty) do continue
     let original := issued (q.reachable.toOption.getD [])
+    -- Forward inputs agreed on by every caller. If this worker stays
+    -- intact, its context lets the reader justify a later specialization.
+    if let some (group, _) := uniform then
+      known := known.insert name (.ofList group.arguments)
+      available := (name,group,original) :: available
     let mut variants := #[]
     let mut keepGeneral := false
     if let some (group,more) := common then
@@ -365,9 +385,16 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         for site in v.group.sites do redirect := redirect.insert (site.caller.decl.name,site.pc) target
       else
         replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions,v.source⟩
+      needed := v.group.requireCallers known needed
       chosen := chosen.insert target ⟨name,v.group.arguments,count,original,v.residual⟩
       budget := budget-charge
   if chosen.isEmpty then return ⟨g,{}⟩
+  -- A group can draw on earlier contexts only. Walking backward adds
+  -- exactly the retained workers used as witnesses by chosen calls.
+  for (name,group,original) in available do
+    if needed.contains name && !chosen.contains name then
+      chosen := chosen.insert name ⟨name,group.arguments,group.count,original,original⟩
+      needed := group.requireCallers known needed
   let existing := g.procs.attach.map fun ⟨p,member⟩ => replace.getD p.decl.name ⟨p,p,member,rfl,.refl _,.self⟩
   let all := existing ++ newWorkers.toList
   let signatures := SSA.signatures (all.map (·.val.decl))
