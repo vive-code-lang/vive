@@ -724,7 +724,12 @@ fn sample(id:word) -> gain:word, delay:word
   y = Sample_delay[id]
   return x.bits, y.bits
 """ + reporting.replace('reported', 'replay'))
-    (tmp/'use.c').write_text("""#include "tags.h"
+    (tmp/'use.c').write_text("""#define SPELL(name, ...) #name,
+#define TABLE(name, macro, rows, columns) \\
+    static const char *const names_##name[rows] = { macro(SPELL) }; \\
+    enum { columns_##name = columns };
+#define VIVE_CODE_TABLES(tables) tables(TABLE)
+#include "tags.h"
 #include <string.h>
 #define SAMPLE(name, id, a, b, note) {a, b},
 static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
@@ -740,6 +745,8 @@ static const char *const labels[] = { VIVE_CODES_INDEX(COLOR_LABEL) };
 static const struct { int kind, fallback; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
 int main(int argc, char **argv) {
     uint64_t n;
+    if (columns_Kind || columns_ColorDark != 1 || columns_Sample != 3) return 1;
+    if (sizeof names_Sample / sizeof *names_Sample != 7 || strcmp(names_Kind[2], "Small")) return 1;
     if (argc != 3 || strcmp(labels[2], argv[1])) return 1;
     if (!vive_color((const uint8_t *)argv[1], strlen(argv[1]), &n) || n != 2) return 1;
     if (vive_color((const uint8_t *)argv[2], strlen(argv[2]), &n)) return 1;

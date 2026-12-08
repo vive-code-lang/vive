@@ -644,6 +644,27 @@ order. For a family with one column, `VIVE_VALUES(COLOR)` supplies the
 value of that column for each row. Use `VIVE_CODES_COLOR(MEMBER)` with
 your own callback to rename members or select several columns.
 
+To project every C-visible family in a package header, define
+`VIVE_CODE_TABLES(tables)` before including it. A header with C-visible
+families calls this macro after defining their row macros. Each expansion of `tables(F)`
+calls `F(name, rows, count, columns)` with the source family name, its
+row macro, the number of members and the number of attribute columns.
+For example, one callback can collect all the original spellings.
+
+```c
+#define SPELL(member, ...) #member,
+#define LABELS(name, rows, count, columns) \
+    static const char *const name##_labels[count] = { rows(SPELL) };
+#define VIVE_CODE_TABLES(tables) tables(LABELS)
+#include "package.h"
+#undef VIVE_CODE_TABLES
+```
+
+`Color_labels` follows declaration order, including when a member has a
+sparse ordinal. A callback can expand the list several times with
+different row projections. Reserve `VIVE_CODE_TABLES` for the callback.
+A row macro with that name disables the catalog.
+
 ### Use source names in C++
 
 Define `VIVE_CPP_NAMES` before including the first package header. In

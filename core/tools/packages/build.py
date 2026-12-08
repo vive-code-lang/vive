@@ -137,8 +137,19 @@ def code_enum(header, rows):
             f"enum class {family}{width}{{ {macro}(VV_CODE_MEMBER) }};\n#endif")
 
 
+def row_macro(name, rows):
+    used = {cell for row in rows for cell in row[:2] if cell.startswith('ITEM')}
+    parameter = "ITEM"
+    while parameter in used:
+        parameter += "_"
+    lines = [f"#define {name}({parameter})"]
+    lines.extend(f"  {parameter}({', '.join(row)})" for row in rows)
+    return (" \\\n".join(lines) + "\n").encode()
+
+
 def code_macros(headers):
     enums = []
+    tables = []
     first = True
     for module in headers:
         for declaration in module["declarations"]:
@@ -151,15 +162,18 @@ def code_macros(headers):
             rows = list(code_rows(declaration["body"]))
             if any(v in ("HUGE_VALF", "HUGE_VAL", "-HUGE_VALF", "-HUGE_VAL") for row in rows for v in row[2:]):
                 yield b"#include <math.h>\n"
-            members = {row[0] for row in rows}
-            parameter = "ITEM"
-            while parameter in members:
-                parameter += "_"
-            lines = [f"#define {words[3]}({parameter})"]
-            lines.extend(f"  {parameter}({', '.join(row)})" for row in rows)
-            yield (" \\\n".join(lines) + "\n").encode()
+            yield row_macro(words[3], rows)
+            tables.append((words[1], words[3], str(len(rows)), str(len(rows[0]) - 2)))
             if enum := code_enum(declaration["header"], rows):
                 enums.append(enum)
+    macros = {table[1] for table in tables}
+    if tables and "VIVE_CODE_TABLES" not in macros:
+        name = "VV_CODE_TABLE_LIST"
+        while name in macros:
+            name += "_"
+        yield b"#ifdef VIVE_CODE_TABLES\n"
+        yield row_macro(name, tables)
+        yield f"VIVE_CODE_TABLES({name})\n#undef {name}\n#endif\n".encode()
     if enums:
         yield ("#if defined(VIVE_CPP_NAMES) && defined(__cplusplus) && __cplusplus >= 201703L\n"
                "#include <limits.h>\n#include <stdint.h>\nnamespace vive::codes {\n" +
