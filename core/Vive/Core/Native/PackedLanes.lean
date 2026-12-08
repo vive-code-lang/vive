@@ -145,7 +145,10 @@ private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value V
       | .unsigned32 => v
       | .word => s!"((vv_ieee_lane_i64){v})"
     return bits .binary64 (convert value (floatType .binary64))
-  | .ofWord .binary32 a => some (bits .binary32 (convert (word .unsigned32 a) "vv_ieee_lane_floats"))
+  | .ofWord .binary32 a =>
+    if representation plan a == .unsigned32 then
+      some (bits .binary32 (convert (word .unsigned32 a) "vv_ieee_lane_floats"))
+    else some s!"vv_ieee_lane_word_bits32({word .word a})"
   | .neg .binary32 a => some s!"({inWidth plan arg .unsigned32 a} ^ UINT32_C(0x80000000))"
   | .convert p q a => some (bits q (convert (f p a) (floatType q)))
   | .sqrt p a =>
@@ -276,9 +279,6 @@ private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : Sca
   | .ofWord .binary64 a =>
     if (SignedLanes.binary64Input? (plan.wordCap a)).isSome then [] else
       [s!"      replay |= __builtin_convertvector(({inWidth plan arg .word a} > UINT64_C({2 * IEEE.Precision.binary64.unit})), vv_ieee_lane_u32);"]
-  | .ofWord .binary32 a =>
-    if representation plan a == .unsigned32 then [] else
-      [s!"      replay |= __builtin_convertvector(({inWidth plan arg .word a} > UINT32_MAX), vv_ieee_lane_u32);"]
   | .fma p a b c =>
     let word := fun (v : Nat) => s!"UINT{p.width}_C({v})"
     let mask := word (2^(p.width-1)-1)

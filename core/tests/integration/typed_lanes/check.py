@@ -388,6 +388,12 @@ def map_frames():
     for name, width in (("exact_count", 53), ("rounded_count", 64)):
         after = struct.pack("<35d", *((w % 2**width + 1) % 2**64 for w in words))
         yield Frame(name, (src,), bytes(len(after)), (35,), True, after)
+    # At this f32 midpoint, converting the next integer through f64 loses the low bit.
+    mid = 2**53 + 2**29
+    values = [0, mid, mid+1, -mid, -mid-1, -2**63, 2**63-1] * 5
+    rounded = [0, 0x5a000000, 0x5a000001, 0xda000000, 0xda000001, 0xdf000000, 0x5f000000] * 5
+    after = struct.pack("<35I", *rounded)
+    yield Frame("signed_count", (struct.pack("<35q", *values),), bytes(len(after)), (35,), True, after)
     # Rounding sqrt(6) before the reciprocal would change the final bit.
     for length in (33, 19):
         src = struct.pack("<f", 6) * length

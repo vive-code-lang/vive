@@ -631,6 +631,15 @@ replacement for every NaN. The packed operation and its scalar replay
 use the same selected descriptor.
 [Quiet-mask proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean)
 
+For signed input bits, write `f32(i32.from_bits(raw))` to round the
+integer once. The conversion computes its unsigned magnitude, rounds
+it, and restores the sign. Both sign choices are total, even for the
+most negative integer and when another output is already live.
+For a 64-bit input, rounding first to binary64 can change the binary32
+result. The [runtime](../runtime/ieee_lanes.h) uses a direct packed
+conversion where available and a scalar conversion for wide values
+elsewhere. [Boundary cases](../tests/integration/typed_lanes/check.py)
+
 A checked floating-to-integer conversion rejects infinities and NaNs.
 When it reads a live arithmetic result at the same precision, its range
 test also covers the result's nonfinite replay condition. If the last

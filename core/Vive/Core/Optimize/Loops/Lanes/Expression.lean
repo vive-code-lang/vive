@@ -384,11 +384,22 @@ private def wrappingBin? : IntFn → Option Bin
   | .shl => some .shl | .shr => some .shr
   | _ => none
 
-/-- Unsigned registers already hold their width's value. Bitwise terms
-    preserve its upper bound; wrapping terms project to the same width. -/
-private def Lap.unsigned? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Option Lap := do
-  guard (!op.src.signed && !op.dst.rep.signed)
+/-- A bit reinterpretation takes the low bits of the target type, then
+    restores its canonical sign extension in the lane word. Arithmetic
+    below operates on unsigned registers. -/
+private def Lap.integer? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Option Lap := do
   let x ← lap.read a
+  if op.fn == .bits then
+    let r := op.dst.rep
+    if r.bits == 64 || (op.src.bits ≤ r.bits && op.src.signed == r.signed) then
+      return lap.bind d x
+    let high := (2 ^ (r.bits - 1) : Nat).toUInt64
+    let (lap,low) := lap.value (.binary .band x (.literal (high * 2 - 1)))
+    if !r.signed then return lap.bind d low
+    let (lap,sign) := lap.value (.binary .band low (.literal high))
+    let (lap,carry) := lap.value (.binary .add sign sign)
+    return lap.term d (.binary .sub low carry)
+  guard (!op.src.signed && !op.dst.rep.signed)
   let y ← lap.read b
   let compare := fun c => lap.term d (.select ⟨c,x,y,true⟩ (.literal 1) (.literal 0))
   match op.fn with
@@ -397,9 +408,6 @@ private def Lap.unsigned? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Optio
     guard (op.dst.lo == 0)
     let v ← if op.src.upper ≤ op.dst.hi then pure lap else lap.test .le a (.lit (intWord op.dst.hi)) true
     return v.bind d x
-  | .bits =>
-    if op.src.bits ≤ op.dst.rep.bits then return lap.bind d x
-    return lap.term d (.binary .band x (.literal (intWord op.dst.rep.upper)))
   | .band => return lap.term d (.binary .band x y)
   | .bor => return lap.term d (.binary .bor x y)
   | .xor => return lap.term d (.binary .xor x y)
@@ -418,7 +426,7 @@ private def Lap.unsigned? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Optio
 private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap := do
   let reg := fun i => lap.read (.reg i)
   match op with
-  | .integer op a b => lap.unsigned? d op a b
+  | .integer op a b => lap.integer? d op a b
   | .copy i | .wordOfOctet i | .wordOfBool i | .bits _ i =>
     return lap.bind d (← reg i)
   | .boolSet b => return lap.bind d (some (.literal (if b then 1 else 0)))

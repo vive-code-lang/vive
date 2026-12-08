@@ -638,6 +638,12 @@ static for (name, mask) in [(exact_count, 0x1fffffffffffff), (rounded_count, 0xf
       fp.of_word value n
       dst.u64le[8 *% i] = value.bits
 
+fn signed_count(src:bytes, edit dst:mutbytes, count:word)
+  for i in 0..count
+    raw = src.u64le[8 *% i]
+    value := f32(i64.from_bits(raw))
+    dst.u32le[4 *% i] = value.bits
+
 fn wide_root(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count
     raw = src.u32le[4 *% i]

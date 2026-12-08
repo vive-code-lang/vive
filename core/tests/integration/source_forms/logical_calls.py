@@ -3542,6 +3542,19 @@ fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
     check_framed(work)
 
 
+def check_signed_rounding(work):
+    # The first result is live. Neither signed conversion can refuse.
+    fn = export(work, """places: word
+fn caller x -> echo low high
+  echo = x
+  low = f32(i32.from_bits(x)).bits
+  high = f64(i64.from_bits(x)).bits
+""", [WORD])
+    x = 2**63 - 1
+    assert observe(fn, x) == (x, 0xbf800000, 0x43e0000000000000)
+    assert observe(fn, 0) == (0, 0, 0)
+
+
 def check_bit_selectors(work):
     source = """places: word
 struct Row bits:array<word,2>
@@ -4062,7 +4075,7 @@ def main():
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
-        check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
+        check_selected_members, check_bit_constructors, check_signed_rounding, check_bit_selectors, check_scalar_parts,
         check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:

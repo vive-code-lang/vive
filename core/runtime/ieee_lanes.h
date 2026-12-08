@@ -34,6 +34,25 @@ static inline uint32_t vv_ieee_lane_prefix(uint64_t first, uint64_t limit, bool 
     const uint64_t distance = limit - first;
     return distance >= VV_IEEE_LANES ? VV_IEEE_LANES : (uint32_t)distance + (uint32_t)inclusive;
 }
+/* Casting a packed word to float can round twice on targets that
+   route through a double. Convert each word in a scalar register there. */
+#if defined(__AVX512DQ__)
+#define vv_ieee_lane_word_bits32(x) ((vv_ieee_lane_u32)__builtin_convertvector((x), vv_ieee_lane_floats))
+#else
+#define vv_ieee_lane_word_bits32(x) __extension__ ({ \
+    const vv_ieee_lane_words words = (x); \
+    vv_ieee_lane_u32 result; \
+    if (__builtin_reduce_or(words) <= UINT32_MAX) { \
+        const vv_ieee_lane_u32 narrow = __builtin_convertvector(words, vv_ieee_lane_u32); \
+        result = (vv_ieee_lane_u32)__builtin_convertvector(narrow, vv_ieee_lane_floats); \
+    } else { \
+        for (size_t i = 0; i < VV_IEEE_LANES; ++i) \
+            result[i] = vv_ieee_bits32(VV_IEEE_EVAL((float)VV_IEEE_EVAL_WORD(words[i]))); \
+    } \
+    result; \
+})
+#endif
+
 #if __has_builtin(__builtin_elementwise_sqrt)
 #define vv_ieee_lane_sqrt __builtin_elementwise_sqrt
 #define vv_ieee_lane_sqrt64 __builtin_elementwise_sqrt

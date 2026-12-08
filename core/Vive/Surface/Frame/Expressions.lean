@@ -321,14 +321,22 @@ private def toFloat (s : Site) (ty x : String) (dst : Option String) : Compile S
     pure w
   if env then return ← ambient s ty (floatIntegerLeaf d.rep) [bits] ty dst
   if d.lo >= 0 then return ← floatResult s ty dst "fp.of_word" [bits]
-  -- Round the unsigned magnitude once, then restore the sign. This
-  -- handles the most negative input in the same word as every other one.
-  let out ← dst.elim (freshSlot ty) pure
-  let positive := fun a => floatResult s ty (some out) "fp.of_word" [a]
-  choose s (fun yes no => emit s ["lt",bits,"9223372036854775808","->",yes,no]) (positive bits) do
-    let magnitude ← freshWord
-    emit s ["sub",magnitude,"0",bits]
-    return ← floatResult s ty (some out) "fp.neg" [← positive magnitude]
+  -- In an unsigned word of the conversion width, min(x, -x) gives
+  -- the magnitude even at the negative endpoint. Round once, then
+  -- restore the sign in the result precision.
+  let size := max 32 d.rep.bits
+  let mask := toString ((2 ^ size : Nat) - 1)
+  let raw ← freshWord
+  let mag ← freshWord
+  emit s ["and",raw,bits,mask]
+  emit s ["sub",mag,"0",raw]
+  emit s ["and",mag,mag,mask]
+  emit s ["select.lt",mag,raw,mag,raw,mag]
+  let out ← floatResult s ty dst "fp.of_word" [mag]
+  let finish ← freshLabel
+  emit s ["le",toString (2 ^ (size - 1) : Nat),raw,"else",finish]
+  emit s ["fp.neg",out,out]
+  mark s finish
   return out
 
 private def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := do
