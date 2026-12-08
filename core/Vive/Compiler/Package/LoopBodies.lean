@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable
 import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.ImportBody
 import Vive.Core.Optimize.Loops.Info
@@ -174,7 +175,7 @@ structure ImportReads where
     callees and their descendants, or its own object may optimize better.
     Commit the whole group only if the original caller can afford it. -/
 private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
-    (price : String → Option Nat) (boundaries : Std.HashSet String) (first : String) : StateM ImportReads (Option Copies) := do
+    (price : String → Option Nat) (boundaries : Std.HashSet String) (first : String) (family : Option (String → Bool) := none) : StateM ImportReads (Option Copies) := do
   let mut state := s
   let mut pending := [(first, false)]
   let mut expanded : Std.HashSet String := {}
@@ -199,9 +200,18 @@ private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc
       modify fun r => {r with bodies := r.bodies.insert name}
       -- A copied body needs the same transparent callees as its own unit,
       -- even when it spent the last of the caller's budget.
-      let owned := callees.filter fun n => !boundaries.contains n || price n == some 0
+      -- The caller's source policy can make a newly eligible body free.
+      if family.isSome then
+        for t in callees do modify fun r => {r with prices := r.prices.insert t}
+      let owned := callees.filter fun n => !boundaries.contains n || price n == some 0 || family.any (· n)
       pending := (loopCalls p).toList.map (·, true) ++ owned.map (·, false) ++ pending
   return some state
+
+/-- A host package can expose a single-use worker to its literal caller.
+    Its source file supplies the implementations eligible to travel with it. -/
+structure FixedImports where
+  single : Std.HashSet String := {}
+  localBody : String → Bool := fun _ => false
 
 /-- Calls inside natural loops and their callees can share a compilation
     unit. Visibility permits Clang to inline but never relocates evaluation
@@ -209,9 +219,10 @@ private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc
     non-cold bodies in this unit, including helpers without loops. -/
 def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
     (price : String → Option Nat) (scalar : String → Bool) (boundaries : Std.HashSet String)
-    (member : String) (table : String → Bool := fun _ => false) : StateM ImportReads (Std.HashSet String) := do
+    (member : String) (table : String → Bool := fun _ => false) (fixed : FixedImports := {}) : StateM ImportReads (Std.HashSet String) := do
   -- A covered table lowers to a read and two exits.
   let deps := fun q => if table q.decl.name then [] else deps q
+  let allowance (p : CheckedProc) := if table p.decl.name then 3 else p.code.size
   let mut state : Copies := {}
   let mut pending := [member]
   let mut callers := #[]
@@ -225,8 +236,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     let callees := deps p
     pending := callees.filter (!boundaries.contains ·) ++ pending
     if p.decl.cold then continue
-    let size := if table name then 3 else p.code.size
-    state := {state with budget := state.budget + size}
+    state := {state with budget := state.budget + allowance p}
     for callee in callees do
       if boundaries.contains callee && price callee == some 0 then
         state := {state with localNames := state.localNames.insert callee}
@@ -269,10 +279,31 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let loop := !targets.isEmpty && !(loopCalls q).isEmpty
       if loop then
         for t in targets do modify fun r => {r with prices := r.prices.insert t}
-      let cheap := fun t => loop && (price t).any (· ≤ 1)
-      let some estimate := ContextCalls.residualPrice? q inputs state.budget cheap | continue
-      let charge := fun target => if target == n then some estimate else price target
-      if let some next ← state.include? graph deps charge boundaries n then state := next
+      -- A fixed, single-use worker can carry its owned implementations
+      -- from the same file. Shared boundaries keep their ordinary price.
+      let single := fixed.single.contains n && (inputs matches [_])
+      if single then modify fun r => {r with prices := r.prices.insert n}
+      let owns := single && fixed.localBody n
+      let cheap := fun t => owns || loop && (price t).any (· ≤ 1)
+      let budget := if owns then allowance q else state.budget
+      let some estimate := ContextCalls.residualPrice? q inputs budget cheap | continue
+      let eligible := fun t => !graph[t]!.decl.cold && graph[t]!.decl.origin == q.decl.origin &&
+        (!boundaries.contains t || fixed.localBody t)
+      let charge := fun t =>
+        if owns && eligible t && (!boundaries.contains t || fixed.single.contains t) then some 0
+        else if t == n then some estimate else price t
+      let family := if owns then some eligible else none
+      let mut group := state
+      if owns then
+        let members := (Analysis.Reachable.reachableFromRoots [n] fun a =>
+          .ok ((deps graph[a]!).filter fun t => !boundaries.contains t)).toOption.getD []
+        modify fun r => {r with bodies := r.bodies.insertMany members}
+        let count := members.foldl (fun k a =>
+          let body := graph[a]!
+          if body.decl.cold then k else k + allowance body) 0
+        group := {state with budget := count}
+      if let some next ← group.include? graph deps charge boundaries n family then
+        state := if owns then {next with budget := state.budget} else next
     -- The native compiler can specialize a small leaf when each call
     -- supplies a fixed extent for the descriptor that bounds its loop.
     for n in uses.order do
@@ -301,7 +332,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
 
 /-- The loop import heuristic observes boundaries through membership. -/
 theorem loopBodies_congr {a b : Std.HashSet String} (same : ∀ n, a.contains n = b.contains n) :
-    loopBodies graph deps price scalar a member table = loopBodies graph deps price scalar b member table := by
+    loopBodies graph deps price scalar a member table extra = loopBodies graph deps price scalar b member table extra := by
   unfold loopBodies Copies.include?
   have pred : a.contains = b.contains := funext same
   simp only [pred]

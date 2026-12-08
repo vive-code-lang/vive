@@ -912,6 +912,44 @@ fn scan n =>
 
 
 
+def literal_family(work):
+    """A fixed shape exposes a worker and its implementation in the caller's unit."""
+    (work / "vive.toml").write_text('[package]\nname="shapes"\nversion="1"\n'
+                                    'sources=["lib.vive","step.vive"]\n'
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    (work / "step.vive").write_text("""defaults word wrapping
+fn scaled value width =>
+  result = value * width + 7
+  for i in ..value
+    if i >= width
+      result += i * width
+      result ^= value + i
+  result
+fn choose value width =>
+  width == 4 => scaled(value width)?
+  value + width
+""")
+    template = """imports step
+defaults word wrapping
+fn first value => choose(value {width})?
+fn other value => {other}
+"""
+    for i, (width, other, result, second, copies) in enumerate([
+        ("4", "value", 19, 3, 2),
+        ("value", "value", 6, 3, 0),
+        ("4", "value", 19, 3, 2),
+        ("4", "choose(value 5)?", 19, 8, 0),
+        ("4", "scaled(value 5)?", 19, 22, 0),
+    ]):
+        (work / "lib.vive").write_text(template.format(width=width, other=other))
+        info = build(work, f"path{i}")
+        lib = ctypes.CDLL(info["output"])
+        assert value(lib, "first", 3) == (True, result)
+        assert value(lib, "other", 3) == (True, second)
+        assert len(info["imported_bodies"]["vive_first"]) == copies
+        assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
+
+
 def literal_division(work):
     (work / "vive.toml").write_text('[package]\nname="masks"\nversion="1"\n[exports]\nboth="vive_both"\n')
     program = """places: word
@@ -1386,6 +1424,8 @@ if __name__ == "__main__":
         supplied_branch(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-traversal-") as tmp:
         traversal_calls(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-family-") as tmp:
+        literal_family(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-literal-") as tmp:
         literal_division(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-outcomes-") as tmp:

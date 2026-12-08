@@ -1097,6 +1097,17 @@ and a constant result adds no operations. If these conditions fail,
 the planner can still import the worker when every group reduces it
 to fewer instructions with no calls and their sum fits the budget.
 
+A final host link counts calls and published entries across the whole graph.
+When a worker has one use with a fixed input, its reachable instructions
+provide the allowance for the literal specialization. In the caller's
+unit, the reduced worker can bring private implementations from its
+source file. A separate implementation with a single use can move with
+that group. Shared workers in the file cost their ordinary import price.
+The planner pays for those copies from the original unit's budget,
+including its private helpers. Cold workers and explicitly separated
+definitions keep their boundaries. An incremental build reuses the
+complete link's counts until the call graph changes.
+
 Editing the worker can change the decision even when its size and signature stay
 the same. Callers with a dynamic selector can still use the
 shared worker.

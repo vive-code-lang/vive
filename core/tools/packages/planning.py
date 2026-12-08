@@ -247,7 +247,7 @@ def refresh(old, changed, compile_plan, previous_fact, inline):
     while pending:
         requested = sorted({roots[old["units"][n]["root"]] for n in pending})
         selection = dict(roots=requested, boundaries=boundaries, selected=sorted(pending),
-                         bankRoots=old["bankRoots"])
+                         bankRoots=old["bankRoots"], singleUses=old["singleUses"])
         try:
             result = compile_plan(selection)
         except ValueError:
@@ -300,7 +300,7 @@ def update(store, project, compile_plan, changed, stats, inline):
     if results is None:
         result = compile_plan(None)
         plan = dict(nodes=dict(result["nodes"]), specialized=result["specialized"],
-                    bankRoots=result["bankRoots"], reads=result["reads"], units={},
+                    bankRoots=result["bankRoots"], singleUses=result["singleUses"], reads=result["reads"], units={},
                     order=[r["symbol"] for r in result["units"]])
         results = [result]
     for result in results:

@@ -61,6 +61,7 @@ structure LinkPlan where
   uses : List (String × UnitReads)
   specialized : Bool
   bankRoots : List String
+  singleUses : List String
   deriving ToJson
 
 private def requiredRecords (records : List Record) (types : List Ty) :=
@@ -209,7 +210,8 @@ def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : 
   else if optimize then
     (loopBodies layout.workers.byName layout.dependencies (layout.prices.getD · none)
       (fun n => (layout.facts.read n).scalarWorker) layout.boundaries member
-      (fun n => layout.images[n]?.any (·.complete))).run {}
+      (fun n => layout.images[n]?.any (·.complete))
+      ⟨layout.singleUses, fun n => layout.localCopies.get.contains n⟩).run {}
   else ({}, {})
 
 def gatherParts (parts : Parts) (copies : Std.HashSet String)
@@ -492,7 +494,8 @@ def Placement.link (layout : Placement) (exports : List Export) (options : Recip
   return {
     units := outputs.recipes, reads := layout.workers.reads, nodes := layout.nodes, uses := outputs.uses
     facts := layout.entries.map fun n => (n, layout.facts.read n)
-    specialized := !layout.workers.named.isEmpty, bankRoots := layout.convention.bankRoots}
+    specialized := !layout.workers.named.isEmpty, bankRoots := layout.convention.bankRoots
+    singleUses := layout.singleUses.toList}
 
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary := {}) (optimize := true)

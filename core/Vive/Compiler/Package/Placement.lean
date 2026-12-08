@@ -44,6 +44,7 @@ structure Selection where
   roots : List String
   boundaries : List String
   selected : List String
+  singleUses : List String
   bankRoots : List String
   deriving FromJson
 
@@ -393,6 +394,7 @@ def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit →
 structure Placement where
   localRoots : Std.HashSet String
   headerWorkers : Std.HashSet String
+  singleUses : Std.HashSet String
   localCopies : Thunk (Std.HashSet String)
   boundEntries : Std.HashMap String (List BoundEntry)
   workers : Workers
@@ -475,10 +477,17 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let prices := Std.HashMap.ofList (nodes.map fun (n,node) => (n,node.price))
   -- Gather visits reachable bodies only. Share the eligible set across all
   -- requested roots without scanning the boundaries on the default path.
+  -- A sliced plan sees only some callers. Reuse the complete link's
+  -- counts until a change to its call graph forces a global replan.
+  let singleUses := match selection with
+    | some slice => Std.HashSet.ofList slice.singleUses
+    | none => if !convention.hostOnly then {} else
+      let counts := hostCounts (exports.map workers.exportRoot ++ nodes.flatMap (·.2.calls))
+      boundaries.filter fun n => counts[n]? == some 1
   let localCopies := Thunk.mk fun _ => boundaries.filter fun n =>
     (prices.getD n none).isSome && !convention.banked n
   return { workers, convention, closed, editors := residents, retained := input, mask, facts, boundaries, images, prices
-           localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, boundEntries
+           localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, singleUses, boundEntries
            entries := entries.filter (wanted mask), nodes }
 
 end Vive.Compiler.Package
