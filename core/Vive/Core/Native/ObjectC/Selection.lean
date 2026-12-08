@@ -57,12 +57,12 @@ def stage : ObjectShape → Option Storage
   | _ => none
 
 inductive LoadMode where
-  | whole | fields | scalars
+  | whole | fields (selected : Std.HashSet Nat) | scalars
 
 def copies (mode : LoadMode) (s : ObjectShape) : Copies :=
   match mode with
   | .whole => Copies.whole s.layout.size
-  | .fields => fieldLoads s
+  | .fields selected => fieldLoads s .root selected
   | .scalars => (block s).moves
 
 def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (mode : LoadMode) : Option Command := do
@@ -81,9 +81,23 @@ def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (mode : LoadMode) :
     let g := Guard.mk ⟨← h.place dst,← h.arg idx⟩ no
     return .write (← h.place src) g s.layout.size (stage s) (block s).moves yes
 
+/-- Index the static field offsets once. The comparison below checks the
+    complete script, including every path, count and byte stride. -/
+private def elementFields : Copies → Std.HashSet Nat → Std.HashSet Nat
+  | .done, selected => selected
+  | .loop _ (.step (.item pos ..) _ .done) next, selected =>
+    elementFields next (selected.insert (pos.eval []))
+  | .loop _ _ next, selected | .step _ _ next, selected => elementFields next selected
+
+def loadModes (loads : Copies) : List LoadMode :=
+  [.whole,.fields (elementFields loads {}),.scalars]
+
 def matchCommand? (h : ScalarC.Homes) (op : Op) (yes no : String) (cmd : Command) :
     Option {mode // expected h op yes no mode = some cmd} :=
-  [LoadMode.whole, .fields, .scalars].findSome? fun mode =>
+  let modes := match cmd with
+    | .read _ _ _ loads .. => loadModes loads
+    | _ => [.whole]
+  modes.findSome? fun mode =>
     if eq : expected h op yes no mode = some cmd then some ⟨mode,eq⟩ else none
 
 structure Certificate (e : Emitter) (op : Op) (yes no text : String) where

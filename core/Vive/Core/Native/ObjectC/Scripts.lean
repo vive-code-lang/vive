@@ -14,7 +14,7 @@ theorem copies_fit (ok : aligned s) : (copies mode s).fits id s.layout.size := b
   | fields =>
     rw [List.all_eq_true]
     rintro ⟨k,w⟩ hit
-    exact decide_eq_true (by simpa [Position.eval] using (fieldLoads_fit ok hit).2)
+    exact decide_eq_true (by simpa [Position.eval] using (fieldLoads_fit (pos := .root) ok rfl hit).2)
   | scalars =>
     change ((block s).moves.run []).all _ = true
     rw [Body.moves_run,List.all_map,List.all_eq_true]
@@ -45,7 +45,7 @@ theorem copies_exec (ok : aligned s) (input : from_+s.layout.size ≤ src.size) 
 theorem copies_byte (ok : aligned s) (input : from_+s.layout.size ≤ src.size) (output : to_+s.layout.size ≤ dst.size)
     (hit : MemberByte i s 0) : ((copies mode s).apply src dst from_ to_).data[to_+i]? = src.data[from_+i]? := by
   cases mode with
-  | fields => exact fieldLoads_byte input output hit
+  | fields => exact fieldLoads_byte ok input output hit
   | scalars =>
     change ((block s).moves.apply src dst from_ to_).data[to_+i]? = _
     rw [Body.moves_apply]

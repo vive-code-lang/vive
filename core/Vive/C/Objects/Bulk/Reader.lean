@@ -71,8 +71,8 @@ private def source (p : Counter c g) : Option (Loop c g) := do
         let copied ← follow c next (.local_ (.copy p.temp ⟨ref,true,0,ty⟩ g.width none p.store))
         return .slice ⟨p,fill,ty,ref,next,no,valid.1,valid.2.1,valid.2.2.1,valid.2.2.2,hit.down,copied.down⟩
       else none
-    let .atom (.object (.read _ a ..)) := row.val | none
-    [ObjectC.LoadMode.whole,.fields,.scalars].findSome? fun mode => do
+    let .atom (.object (.read _ a _ loads ..)) := row.val | none
+    (ObjectC.loadModes loads).findSome? fun mode => do
       let hit ← expect row (.atom (.object (.read p.tmp ⟨⟨g.src,load g.index⟩,a.failure⟩
         g.width (ObjectC.copies mode p.shape) (ObjectC.block p.shape).checks p.store)))
       return .copy ⟨p,fill,a.failure,mode,hit.down⟩

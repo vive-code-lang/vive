@@ -1,5 +1,6 @@
 import Vive.Core.SSA.FloatFacts
 import Vive.Core.Optimize.RecordFields.Exchange
+import Vive.Core.Optimize.RecordFields.Transfers
 import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.Optimize.ResultTables
 import Vive.Core.Native.Module
@@ -54,6 +55,7 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
     return limits
   zeroConstructions : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => ZeroConstruction.sites proc
   callViews : Thunk (Std.HashSet Nat) := Native.callViews proc
+  arrayTransfers : Thunk RecordFields.ArraySites := Thunk.mk fun _ => RecordFields.arrayTransfers proc.graph
   slots : Array Slot := proc.decl.slots.toArray
   argumentCount : Nat := proc.decl.args.length
   /-- The saved-slot closure connects both sides of every move and call. -/

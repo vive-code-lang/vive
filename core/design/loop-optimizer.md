@@ -1028,6 +1028,14 @@ Both require an element with no padding or invalid bit patterns. A short
 range takes the ordinary loop and preserves the writes before refusal.
 An explicit `view.open` checks the whole range before any loop writes.
 
+For an individual record assignment, the [field analysis](../Vive/Core/Optimize/RecordFields/Transfers.lean)
+follows each array through the values read, projected and stored.
+It exposes transfers of up to 16 scalars as element loops at both ends.
+This lets a native compiler keep a short array in registers, even when
+it changes position in the record. The original snapshot protects
+overlapping writes. Other fields can still be read as blocks, and
+stores leave padding untouched.
+
 For a buffer, the initialized length can itself advance the loop.
 For example, [`vector_extend_to`](../std/owned-vector.md) fills each
 new element with the same value. A byte fill uses `memset`. For a wider

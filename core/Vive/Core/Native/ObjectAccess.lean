@@ -6,30 +6,36 @@ import Vive.Core.Native.Scalar
 namespace Vive.Core.Native.Object
 
 open Vive.C (Statement go)
+open RecordFields (ArrayPaths)
 
 private def move (load : Bool) (addr field : String) : String :=
   let ptr := s!"&({field})"
   let (dst,src) := if load then (ptr,addr) else (addr,ptr)
   s!"memcpy({dst}, {src}, sizeof({field}));"
 
-/-- Load each array as a block into a private snapshot. Stores must
-    preserve destination padding, so they visit each scalar member. -/
+/-- Load each array as a block into a private snapshot, except for short
+    projected arrays consumed by a typed store. Store each scalar member
+    to preserve destination padding. -/
 private partial def members (scalar : Ty → String → String → String) (shape : ObjectShape)
-    (bytes value : String) (loadArrays := false) (depth : Nat := 0) (labels : C.Objects.Labels := .indexed) : String :=
+    (bytes value : String) (loadArrays := false) (depth : Nat := 0) (labels : C.Objects.Labels := .indexed)
+    (selected : ArrayPaths := {}) (path : List Nat := []) : String :=
   match shape with
   | .scalar t => scalar t bytes value
   | .array n elem =>
-    if loadArrays then move true bytes value else
+    let unroll := selected.contains path
+    if loadArrays && !unroll then move true bytes value else
     let i := s!"i{depth}"
     let item := members scalar elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" loadArrays (depth + 1) labels.element
-    if item.isEmpty then "" else s!"for (size_t {i} = 0; {i} < {n}; ++{i}) " ++ "{ " ++ item ++ " }"
+    let hint := if unroll then "VV_UNROLL_COPY() " else ""
+    if item.isEmpty then "" else hint ++ s!"for (size_t {i} = 0; {i} < {n}; ++{i}) " ++ "{ " ++ item ++ " }"
   | .product _ fields =>
     let actions := (fields.zip shape.layout.offsets).zipIdx.map fun ((field,off),i) =>
-      members scalar field s!"{bytes} + {off}" s!"{value}.{labels.field i}" loadArrays depth (labels.child i)
+      members scalar field s!"{bytes} + {off}" s!"{value}.{labels.field i}" loadArrays depth (labels.child i) selected (i :: path)
     String.intercalate " " (actions.filter (!·.isEmpty))
 
-private def transfer (labels : C.Objects.Labels) (load : Bool) (shape : ObjectShape) (bytes value : String) : String :=
-  members (fun _ => move load) shape bytes value load (labels := labels)
+private def transfer (labels : C.Objects.Labels) (load : Bool) (shape : ObjectShape)
+    (bytes value : String) (selected : ArrayPaths := {}) : String :=
+  members (fun _ => move load) shape bytes value load (labels := labels) (selected := selected)
 
 /-- A projection checks restricted siblings without copying unrelated fields.
     Scalar memcpy also permits storage with byte effective type. -/
@@ -120,12 +126,13 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
     let labels := e.labels dst
     let tests := checks shape "value" "valid = false;" (raw := true) (labels := labels)
     -- Separate field loads let the native compiler discard unused fields.
-    let byField := (shape matches .product _ (_ :: _)) && tests.isEmpty
+    let selected := if shape matches .scalar _ then {} else e.arrayTransfers.get.getD pc {}
+    let byField := ((shape matches .product _ (_ :: _)) || selected.contains []) && tests.isEmpty
     -- A private snapshot can receive all members directly after the index
     -- check, unless one of the writes could change the index itself.
     if byField && privateSnapshot e dst index then
       let start := s!"{r src}.data + {a index} * sizeof({ty})"
-      let copy := transfer labels true shape start "(*value)"
+      let copy := transfer labels true shape start "(*value)" selected
       return bounds ++ "{ " ++ ty ++ " *value = &" ++ r dst ++ "; " ++ copy ++ " } " ++ go yes
     let start := s!"{r src}.data + {a index} * sizeof(value)"
     let flat := match shape with
@@ -142,7 +149,7 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
     -- representation before taking its address.
     let store := if shape matches .scalar _ then
         "{ " ++ ty ++ " value = " ++ r src ++ "; " ++ transfer (e.labels src) false shape start "value" ++ " }"
-      else transfer (e.labels src) false shape start (r src)
+      else transfer (e.labels src) false shape start (r src) (e.arrayTransfers.get.getD pc {})
     return reject (outside e pc dst index) ++ store ++ " " ++ go yes
 
 end Vive.Core.Native.Object

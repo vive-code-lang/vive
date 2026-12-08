@@ -12,6 +12,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* GCC lowers whole fixed-size array moves to string copies in cold
+   workers. Expose their short element loops to scalar replacement. */
+#if defined(__GNUC__) && !defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
+#define VV_UNROLL_COPY() _Pragma("GCC unroll 16")
+#else
+#define VV_UNROLL_COPY()
+#endif
+
 /* Shared by C workers and C++ callers of the generated headers. */
 typedef struct vv_span {
     const uint64_t *data;

@@ -325,6 +325,18 @@ record Packet repr C data:array<u32,3> tags:array<u8,2> id:u16 derive copy forge
 
 private fn byte_size(data:bytes) -> n:word = data.len
 
+fn shift_packet(edit raw:mutbytes, offset:word) -> result:word
+  let packets:view<Packet>
+  view.open packets raw 0 1 ?
+  first := packets[0]
+  let payload:view<array<u32,3>>
+  view.open payload raw 4 1 ?
+  data := payload[0]
+  let output:mutview<Packet>
+  view.open output raw offset 1 ?
+  output[0] = Packet(data first.tags first.id)
+  return word(first.data[0])
+
 fn byte_windows(edit data:mutbytes, first count:word) -> size:word
   rows := byte_view_mut<Packet>(data)?
   n := byte_size(view_bytes(rows)?)?

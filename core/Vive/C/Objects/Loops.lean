@@ -27,7 +27,10 @@ def control : Reader (String × Nat)
 private def many (parse : Reader α) : Nat → Reader (Series α)
   | 0,_ => none
   | n+1,ts => do
-    if let some ((id,count),.symbol "{" :: rest) := control ts then
+    let loop := match ts with
+      | .name "VV_UNROLL_COPY" :: .symbol "(" :: .symbol ")" :: rest => rest
+      | _ => ts
+    if let some ((id,count),.symbol "{" :: rest) := control loop then
       let (body,.symbol "}" :: rest) ← many parse n rest | none
       let (more,rest) ← many parse n rest
       return (.loop id count body :: more,rest)

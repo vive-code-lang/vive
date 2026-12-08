@@ -42,6 +42,10 @@ def inline_arrays(dll, root):
     before = bytes(range(16))
     windows = byte_probe(dll, 'field_windows', c.c_uint64, c.c_uint64, c.c_uint64)
     initial = before * 2
+    # Both the array view and the original tags overlap the destination.
+    shift = byte_probe(dll, 'shift_packet', c.c_uint64, c.c_uint64)
+    shift(initial, (8,), struct.unpack('=I', before[:4])[0],
+          before[:8] + before[4:] + before[12:] + initial[24:])
     changed = before + struct.pack('=II', 81, 8)
     tail = bytes([7, 7]) + before[14:]
     windows(initial, (1, 2), 93, changed + struct.pack('=I', 93) + tail)
@@ -193,7 +197,7 @@ def main():
         names = ('label_mask', 'same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'history_read', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'middle_key', 'order_ties', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
-                 'broadcast', 'field_windows', 'field_snapshot', 'mark_split', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload', 'spread_rows',
+                 'broadcast', 'shift_packet', 'field_windows', 'field_snapshot', 'mark_split', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload', 'spread_rows',
                  'replace_reading', 'readings_total', 'copy_float', 'append_reading', 'bump_reading', 'mark_readings')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
