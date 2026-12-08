@@ -71,10 +71,24 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       if head.getLast?.any (·.val.text == "=>") then return ← after.insert (.arm head.dropLast body)
       throw s!"line {site.line}: unsupported '{kind}' block"
 
+/-- A value-bodied lexical function has one implicit return. Keep
+    the marker in the header because `=>` declares an anonymous result. -/
+private def valueFunction? (words : Phrase) : Option Flow := do
+  let ts := words.tokens.toArray
+  let eq ← ts.findIdx? (·.text == "=")
+  guard (Surface.Frame.Logical.Layout.Line.functionBinding ts eq)
+  let marker ← Surface.Frame.Logical.bodyMarker? (ts.extract (eq+1) ts.size) true
+  let split := eq+1+marker+1
+  let value := words.drop split
+  let first ← value.head?
+  let result : Part := ⟨first.val.toSite.token "return", by simp [Surface.Site.token]⟩
+  return .letFn (words.take split) [.atom (result :: value)]
+
 private def statement (words : Phrase) : Flow :=
   match words with
   | a :: b :: rest =>
-    if a.val.text == "on" && b.val.text == "fail" then recovery a.val.toSite rest else .atom words
+    if a.val.text == "let" then (valueFunction? words).getD (.atom words)
+    else if a.val.text == "on" && b.val.text == "fail" then recovery a.val.toSite rest else .atom words
   | _ => .atom words
 
 private def collect : List Row → Core.Result Tail
