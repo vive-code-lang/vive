@@ -55,6 +55,29 @@ private def registerList (names : List String) : String := Id.run do
         regs := regs.push (quoted reg)
   return String.intercalate ", " regs.toList
 
+private def dataDirective? (s : String) : Option (String × String) := do
+  guard (s.startsWith ".")
+  let [kind, value] := s.splitOn " " | none
+  guard ([".byte", ".short", ".long", ".quad"].contains kind)
+  guard (!value.isEmpty && value.toSubstring.all Char.isDigit)
+  return (kind, value)
+
+-- GCC estimates the inline cost of an asm block from its statement count.
+-- Group adjacent numeric table entries of the same item width into one row.
+private def assemblyRows (lines : Array String) : List String := Id.run do
+  let mut rows : Array String := #[]
+  let mut previous := ""
+  for line in lines do
+    if let some (kind, value) := dataDirective? line then
+      if kind == previous then
+        rows := rows.modify (rows.size - 1) (fun row => row ++ "," ++ value)
+        continue
+      previous := kind
+    else
+      previous := ""
+    rows := rows.push line
+  return rows.toList
+
 private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List String := Id.run do
   let used := v.references?.getD []
   let mut addresses := []
@@ -99,7 +122,7 @@ private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List Str
     else []
   return declarations.reverse ++ barrier ++
     (if e.fpEnvironment then ["  vv_ieee_control saved_env = vv_ieee_save();"] else []) ++
-    ["  __asm__ volatile ("] ++ (v.instructions.toList.map fun line => "    " ++ quoted line ++ " \"\\n\\t\"") ++
+    ["  __asm__ volatile ("] ++ ((assemblyRows v.instructions).map fun line => "    " ++ quoted line ++ " \"\\n\\t\"") ++
     ["    : " ++ String.intercalate ", " outputs.reverse, "    : " ++ String.intercalate ", " inputs.reverse,
      "    : " ++ registerList clobbers ++ ");"] ++
     (if e.fpEnvironment then ["  vv_ieee_restore(saved_env);"] else []) ++ publish.reverse ++ ["  return true;"]
