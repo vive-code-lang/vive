@@ -393,8 +393,7 @@ def load (site : Site) (base : Expr) (index : Read String) (target : Option Stri
   let (base, width) ← byteAccess base
   let (root, fields) ← address base
   if let some kind ← tableKind? base then
-    if let .bytes pool := kind then
-      return ← indexedBytes site (← liftM pool.get) (← index) target
+    if let .bytes col := kind then return ← indexedBytes site col (← index) target
     let bits ← if kind matches .floating _ then temporary else result target
     let i ← index
     let args := if i == bits then [root, i] else [root, i, "=>", bits]

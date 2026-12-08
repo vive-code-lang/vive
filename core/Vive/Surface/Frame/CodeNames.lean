@@ -5,11 +5,13 @@ import Vive.Surface.Frame.CodeColumns
 namespace Vive.Surface.Frame
 
 /-- A literal actual needs no slot. A local binding borrows the same bytes. -/
-def literalName (site : Site) (name : String) (dest : Option String) : Compile String := do
-  let bytes := "\"" ++ name ++ "\""
+private def literalBytes (site : Site) (bytes : String) (size : Nat) (dest : Option String) : Compile String := do
   let some dst := dest | return bytes
-  emit site ["bytes.window",dst,bytes,"0",toString name.utf8ByteSize,"?"]
+  emit site ["bytes.window",dst,bytes,"0",toString size,"?"]
   return dst
+
+def literalName (site : Site) (name : String) (dest : Option String) : Compile String :=
+  literalBytes site ("\"" ++ name ++ "\"") name.utf8ByteSize dest
 
 def packedWords (values : Array Nat) (width := 8) : String := Id.run do
   let mut out := "\""
@@ -65,18 +67,12 @@ private def borrow (s : Site) (dst pos : String) (pool : BytePool) : Compile Str
   emit s ["bytes.window",dst,pool.payload,start,len,"?"]
   return dst
 
-/-- Pack only a requested column. The header already stores hex bytes in an archive. -/
-private def bytePool (attrs : CodeGroup.Attributes) (col : CodeColumns.Column) (j : Nat) :
+private def bytePool (rows : Array Source.Line) (cell : Source.Line → Except String String) :
     Except String BytePool := do
-  let rows := attrs.declaration.body
   let mut hex := ""
   let mut offsets := #[0]
   for i in [1:rows.size] do
-    let row := rows[i]!
-    let some raw := row.words[j+1]? | row.problem s!"missing column '{col.name}'"
-    let bytes ← match attrs with
-      | .compiled _ => pure raw
-      | .source .. => CodeColumns.cell {} row col raw
+    let bytes ← cell rows[i]!
     hex := hex ++ bytes
     offsets := offsets.push (hex.utf8ByteSize / 2)
   let stop := offsets.back!
@@ -84,11 +80,27 @@ private def bytePool (attrs : CodeGroup.Attributes) (col : CodeColumns.Column) (
     if stop < 2^8 then .u8 else if stop < 2^16 then .u16le else if stop < 2^32 then .u32le else .u64le
   return ⟨rows.size-1,layout,packedWords offsets layout.bytes,CodeColumns.byteToken hex⟩
 
+/-- The first row is the schema. Source and archived rows supply the same hex
+    bytes for a literal read and for the shared runtime pool. -/
+private def byteColumn (attrs : CodeGroup.Attributes) (col : CodeColumns.Column) (j : Nat) : ByteColumn :=
+  let rows := attrs.declaration.body
+  let cell (row : Source.Line) : Except String String := do
+    let some raw := row.words[j+1]? | row.problem s!"missing column '{col.name}'"
+    match attrs with
+    | .compiled _ => pure raw
+    | .source .. => CodeColumns.cell {} row col raw
+  let literal? (index : String) := do
+    let i ← index.toNat?
+    let row ← rows[i+1]?
+    let hex ← (cell row).toOption
+    return (CodeColumns.byteToken hex, hex.utf8ByteSize / 2)
+  ⟨literal?, Thunk.mk fun _ => bytePool rows cell⟩
+
 /-- Resolve a column through the same imports as its vocabulary. A numeric
     table takes precedence over byte columns at any split of the name. -/
 def Codes.column? (codes : Codes) (name : String) : Except String (Option TableKind) := do
   let mut family := ""
-  let mut pools := []
+  let mut byteColumns := []
   for c in name.toList do
     if c == '_' then
       if let some attrs := (codes.group? family).bind (·.attributes) then
@@ -97,11 +109,11 @@ def Codes.column? (codes : Codes) (name : String) : Except String (Option TableK
         for (col,j) in fields.zipIdx do
           if col.name == name then
             if let some (_,kind) := col.numericTable? then return some kind
-            pools := (Thunk.mk fun _ => bytePool attrs col j) :: pools
+            byteColumns := byteColumn attrs col j :: byteColumns
     family := family.push c
-  match pools with
+  match byteColumns with
   | [] => return none
-  | [pool] => return some (.bytes pool)
+  | [col] => return some (.bytes col)
   | _ => throw s!"ambiguous byte column '{name}'"
 
 def column? (t : Token) : Compile (Option TableKind) := do
@@ -112,7 +124,12 @@ def column? (t : Token) : Compile (Option TableKind) := do
     modify fun s => {s with tables := s.tables.insert t.text kind}
     return some kind
 
-def byteCell (s : Site) (pool : BytePool) (index : String) (dest : Option String) : Compile String := do
+def byteCell (t : Token) (s : Site) (col : ByteColumn) (index : String) (dest : Option String) : Compile String := do
+  if let some (bytes,size) := col.literal? index then
+    return ← literalBytes s bytes size dest
+  let pool ← match col.pool.get with
+    | .ok pool => pure pool
+    | .error msg => problem t msg
   let dst ← if let some d := dest then pure d else freshSlot "bytes"
   let pos ← freshWord
   emit s ["lt",index,toString pool.size,"?"]

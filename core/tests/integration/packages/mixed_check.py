@@ -658,10 +658,14 @@ fn reported() -> value:word
   static for (member,text,ordinal) in Labels
     guard Labels::{member} == ordinal
     guard channel(text)? == Channel::{member}
+  empty := Sample::Zero.note
+  guard !empty.len
+  guard index_key(ColorLight::Yellow.key)? == 2
   static for (member,wire,fallback,text) in Channel
     guard fallback == Kind::Other
     guard kind_decode(nameof(Kind, wire))? == wire
     guard channel(text)? == Channel::{member}
+    guard channel(Channel::{member}.label)? == Channel::{member}
     guard reported_{member}()? == wire
     sum = sum * 100 + wire
   let counts:array<Counts,3>, cells:array<word,Kind.len>, marks:array<word,Limit.len>

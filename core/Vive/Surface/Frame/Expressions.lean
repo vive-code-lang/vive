@@ -2010,10 +2010,8 @@ mutual
       if let some path ← indexedPath? e then return ← readPath e path dest
       if let .name t := base then
         if let some kind ← tableKind? t then
-          if let .bytes pool := kind then
-            match pool.get with
-            | .error msg => problem t msg
-            | .ok data => return ← byteCell s data (← coordinateInput idx) dest
+          if let .bytes col := kind then
+            return ← byteCell t s col (← coordinateInput idx) dest
           let r ← if kind matches .floating _ then freshWord else resultPlace dest
           let index ← coordinateInput idx
           -- An out-of-range lookup preserves the index. Other destinations publish on success.

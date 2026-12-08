@@ -36,18 +36,23 @@ private def windowAt (s : Site) (pool : BytePool) (dst pos : String) : Read Stri
   effect s "bytes.window" [dst,pool.payload,start,count] .propagate
   return dst
 
-def indexedBytes (s : Site) (pool : BytePool) (i : String) (target : Option String) : Read String := do
+private def literalBytes (s : Site) (bytes : String) (size : Nat) (target : Option String) : Read String := do
+  let some dst := target | return bytes
+  effect s "bytes.window" [dst,bytes,"0",toString size] .propagate
+  return dst
+
+def indexedBytes (s : Site) (col : Surface.Frame.ByteColumn) (i : String) (target : Option String) : Read String := do
+  if let some (bytes,size) := col.literal? i then
+    return ← literalBytes s bytes size target
+  let pool ← liftM col.pool.get
   let dst ← result target "bytes"
   let pos ← temporary
   effect s "lt" [i,toString pool.size] .propagate
   effect s "mul" [pos,i,toString pool.layout.bytes]
   windowAt s pool dst pos
 
-private def namedLiteral (s : Site) (text : String) (target : Option String) : Read String := do
-  let bytes := "\"" ++ text ++ "\""
-  let some dst := target | return bytes
-  effect s "bytes.window" [dst,bytes,"0",toString text.utf8ByteSize] .propagate
-  return dst
+private def namedLiteral (s : Site) (text : String) (target : Option String) : Read String :=
+  literalBytes s ("\"" ++ text ++ "\"") text.utf8ByteSize target
 
 def fieldName (site : Site) (arg : Expr) (target : Option String) : Read String := do
   let some (root :: fields) := components arg | throw "expected a record place"

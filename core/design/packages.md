@@ -719,7 +719,9 @@ fn label_length row:word -> length:word
 ```
 
 `Action_label[row]` borrows the exact declared bytes, including any
-embedded zero. An index outside the table refuses. Use
+embedded zero. A known row such as `Action::Open.label` or
+`Action_label[1]` selects one literal without a runtime table read.
+An index outside the table refuses. Use
 `nameof(Action, row)` for the member name. Both `Begin` and `Open`
 have the label `"begin stream"` with distinct row numbers 0 and 1.
 `action("Open")` returns 1 and `event_for("Open")` returns 32.
@@ -741,7 +743,7 @@ member names must be distinct within the family.
 The [framed source reader](../Vive/Compiler/Correspondence/Framed/CodeNames.lean)
 checks the instructions and refusal paths for these reads, including the
 search for a sparse tag. The reader and the compiler share the construction
-of the literal pool. The check does not independently prove its encoding.
+of column literals and the packed pool. The check does not independently prove their encoding.
 
 The same rows can generate a function for each member and select
 the corresponding call for each count. For counts `[2, 3, 1]` the
