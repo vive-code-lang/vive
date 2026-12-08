@@ -61,7 +61,7 @@ theorem Support.holds (h : Support p policy names (some (.active a,w)))
     cases prior with
     | active input path =>
       obtain ⟨_,rows,checked,_,args,matches_⟩ := (input.frame path).1
-      refine ⟨⟨args,?_⟩,facts.words,facts.places,facts.cells,facts.intervals⟩
+      refine ⟨⟨args,?_⟩,facts.words,facts.places,facts.cells,facts.intervals,facts.fieldWords⟩
       change FrameOccupancy.Composition.Matches p.records args
         (FrameOccupancy.Composition.factsAt p.records a.frame.proc.decl
          ((Check.flowStates (Inspect.declarations p) a.frame.proc.decl a.frame.proc.code p.withoutErr (CallFrame.infer p)).toOption.getD #[]) a.frame.pc) a.frame.slots

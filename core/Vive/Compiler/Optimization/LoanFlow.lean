@@ -7,28 +7,28 @@ open Core Reference Borrows
 
 local instance : BEq Fact := instBEqOfDecidableEq
 
-private def record (size : Nat) (before : Facts) (d i : Nat) (path : PlacePath) (indirect : Bool) : Option Fact :=
-  let loc := resolve before i path
+private def record (size d : Nat) (loc : Location) (indirect : Bool) : Option Fact :=
   if d < size && d != loc.base then some ⟨d,indirect,loc⟩ else none
 
-private theorem recorded (prior : Holds fs s) (read : readPlace s i path = .ok v)
-    (hit : record s.size fs d i path indirect = some x) :
+private theorem recorded (read : value s loc = .ok v) (hit : record s.size d loc indirect = some x) :
     Snapshot (s.set! d (some (if indirect then .reference v else v))) x.slot x.loc x.indirect := by
   unfold record at hit
-  dsimp only at hit
   split at hit <;> try contradiction
   rename_i target
   simp only [Bool.and_eq_true,decide_eq_true_eq,bne_iff_ne] at target
   cases hit
   refine ⟨v,liveAt_set_self target.1 _,?_⟩
-  have found := (resolved prior).trans read
-  simpa only [value,readPlace,readRoot,liveAt_set_other target.2] using found
+  simpa only [value,readPlace,readRoot,liveAt_set_other target.2] using read
 
 private def capture (project : Nat → Nat → Bool) (size : Nat) (before : Facts) (op : Op) :=
   match op with
-  | .borrow d i path => record size before d i path true
+  | .borrow d i path => record size d (resolve before i path) true
   | .scalar d (.project i path) =>
-    if path.indirect && project i d then record size before d i path false else none
+    if path.indirect && project i d then record size d (resolve before i path) false else none
+  | .set d (.reg i) =>
+    match get before i false with
+    | some loc => record size d loc false
+    | none => none
   | _ => none
 
 private def tracker (project : Nat → Nat → Bool) : Flow.Tracker Fact where
@@ -46,20 +46,27 @@ private def tracker (project : Nat → Nat → Bool) : Flow.Tracker Fact where
     split at candidate <;> try contradiction
     · obtain ⟨v,read,hit⟩ := Result.bind_ok raw
       cases hit
-      exact recorded prior read candidate
+      exact recorded ((resolved prior).trans read) candidate
     · split at candidate <;> try contradiction
       obtain ⟨_,result,hit⟩ := Result.bind_ok raw
       obtain ⟨v,read,ok⟩ := Result.bind_ok result
       cases ok
       cases hit
-      exact recorded prior read candidate
+      exact recorded ((resolved prior).trans read) candidate
+    · split at candidate <;> try contradiction
+      rename_i loc found
+      obtain ⟨v,slot,read⟩ := find prior found
+      simp only [Bool.false_eq_true,↓reduceIte] at slot
+      simp only [runOp,readArg,slot,bind,Except.bind,pure,Except.pure] at raw
+      cases v <;> cases raw
+      exact recorded read candidate
   passive := by
     intro _ _ _ _ other
     unfold capture
     split <;> first | rfl | contradiction
 
-/-- Only collect value snapshots when their slot is borrowed directly.
-    Build the set on the first projection from a shared input. -/
+/-- In addition to word snapshots, keep aggregate snapshots where a
+    direct borrow may refer back to the original field. -/
 @[noinline] private def borrowed (q : CheckedProc) : Thunk (Std.HashSet Nat) :=
   Thunk.mk fun _ => q.code.foldl (fun (homes : Std.HashSet Nat) ins =>
     match ins with
@@ -69,7 +76,8 @@ private def tracker (project : Nat → Nat → Bool) : Flow.Tracker Fact where
 private def track (q : CheckedProc) : Flow.Tracker Fact :=
   let args := q.decl.args.toArray
   let homes := borrowed q
-  tracker fun i d => args[i]?.any Slot.sharedReferenceInput && homes.get.contains d
+  let slots := q.decl.slots.toArray
+  tracker fun i d => args[i]?.any Slot.sharedReferenceInput && (slots[d]?.any (·.ty == .word) || homes.get.contains d)
 
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) := (track q).infer plan q
 

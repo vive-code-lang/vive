@@ -43,6 +43,16 @@ the [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can
 reuse it. A join with different incoming values keeps its own selector.
 Compare the two [field extractions](../tests/integration/typed_lanes/words.vive).
 
+An equality test on a word field can establish a constant for later reads
+through the same immutable input, even when the temporary holding the first
+read is overwritten. [Constant propagation](../Vive/Core/Optimize/Constants.lean)
+identifies a field by its owner’s SSA value and projection path. It keeps
+only facts common to every incoming edge. The
+[translation validator](../Vive/Compiler/Optimization/FieldWords.lean) checks
+each replacement using the original frame and drops a fact when the owner
+changes. The [worked example](../tests/integration/checked_optimizer/snapshots.vive)
+edits another record in the loop.
+
 A retained typed slice keeps its extent and backing facts during optimization.
 [Descriptor placement](../Vive/Core/Native/DescriptorPlacement.lean) lets a
 private worker that lends one cell behind an optional branch receive the

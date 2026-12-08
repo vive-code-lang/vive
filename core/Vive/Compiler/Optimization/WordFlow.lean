@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Words
 import Vive.Compiler.Optimization.LoanFlow
+import Vive.Compiler.Optimization.FieldWords
 
 /-! An equality at a local instruction may originate from a successful
 comparison, a folded value or a preserved actual parameter. Validate the
@@ -163,53 +164,96 @@ private theorem second_kept (valid : Homes.Holds facts s) (raw : runOp policy s 
     exact supplemented valid (reduce_raw left) (supplemented valid (reduce_raw right) saved)
   all_goals first | exact saved | exact supplemented valid raw saved
 
-private def outgoing (loans : Thunk Loans.Facts) (cells : Thunk Cells.Facts) (plan : Thunk CallFrame.Plan) (size : Nat) (facts : Homes.Facts) (op : Op) (y n : Nat) :=
-  let folded := reduce (substitute (Homes.original facts) (Cells.rewrite cells (Thunk.pure facts) (Loans.toCopy loans op)))
-  let edge (ok : Bool) :=
-    let kept := Homes.filter (survives plan op ok) facts
-    (if ok then y else n,remember size facts folded ok (second size facts op folded ok kept))
+structure State where
+  words : Homes.Facts
+  fields : FieldWords.Facts
+  deriving DecidableEq
+
+instance : BEq State := instBEqOfDecidableEq
+instance : EmptyCollection State := ⟨⟨[],[]⟩⟩
+
+def Holds (state : State) (s : Slots) := Homes.Holds state.words s ∧ FieldWords.Holds state.fields s
+
+private def meet (old out : State) : State :=
+  ⟨Homes.intersect old.words out.words, old.fields.filter out.fields.contains⟩
+
+private theorem merged (same : meet old out == old) (valid : Holds out s) : Holds old s := by
+  have eq := eq_of_beq same
+  constructor
+  · exact Homes.intersected (beq_iff_eq.mpr (congrArg State.words eq)) valid.1
+  · intro x hit
+    have kept : x ∈ old.fields.filter out.fields.contains := by
+      change x ∈ (meet old out).fields
+      rw [eq]
+      exact hit
+    exact valid.2 x (List.contains_iff_mem.mp (List.mem_filter.mp kept).2)
+
+private def carry (live : Nat → Bool) (state : State) : State :=
+  ⟨Homes.filter live state.words, FieldWords.keep live state.fields⟩
+
+private theorem carried (prior : Holds state s) (test : ∀ i, live i = true → t[i]? = s[i]?) :
+    Holds (carry live state) t :=
+  ⟨Homes.kept prior.1 test, FieldWords.kept prior.2 test⟩
+
+private def fold (loans : Thunk Loans.Facts) (cells : Thunk Cells.Facts) (state : State) (op : Op) :=
+  let projection := FieldWords.rewrite (Thunk.pure state.fields) loans op
+  reduce (substitute (Homes.original state.words) (Cells.rewrite cells (Thunk.pure state.words) (Loans.toCopy loans projection)))
+
+private def update (eligible : Bool) (loans : Thunk Loans.Facts) (plan : Thunk CallFrame.Plan) (size : Nat)
+    (state : State) (op folded : Op) (ok : Bool) : State :=
+  let saved := carry (survives plan op ok) state
+  let words := remember size state.words folded ok (second size state.words op folded ok saved.words)
+  ⟨words, FieldWords.refineWords eligible loans words saved.fields op ok⟩
+
+private def outgoing (eligible : Bool) (loans : Thunk Loans.Facts) (cells : Thunk Cells.Facts) (plan : Thunk CallFrame.Plan)
+    (size : Nat) (facts : State) (op : Op) (y n : Nat) :=
+  let folded := fold loans cells facts op
+  let edge := fun ok => (if ok then y else n, update eligible loans plan size facts op folded ok)
   match outcome folded with
   | some ok => [edge ok]
   | none => [edge true,edge false]
 
-def advance (loans : Loans.Table) (table : Cells.Table) (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (facts : Homes.Facts) : List (Nat × Homes.Facts) :=
+def advance (eligible : Bool) (loans : Loans.Table) (table : Cells.Table) (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (facts : State) : List (Nat × State) :=
   match q.code[pc]? with
   | some (.jump j) => [(j,facts)]
-  | some (.step op y n) => outgoing (Loans.atPC loans pc) (Cells.atPC table pc) plan q.decl.slots.length facts op y n
+  | some (.step op y n) => outgoing eligible (Loans.atPC loans pc) (Cells.atPC table pc) plan q.decl.slots.length facts op y n
   | _ => []
 
-private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (cache : Cells.Holds (Cells.atPC table pc).get s) (valid : Flow.Valid Homes.Holds q facts s) (edge : CallFrame.SizedStep plan.get q policy pc s j t) :
-    ∃ f, (j,f) ∈ advance loans table plan q pc facts ∧ Flow.Valid Homes.Holds q f t := by
+private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (cache : Cells.Holds (Cells.atPC table pc).get s) (valid : Flow.Valid Holds q facts s) (edge : CallFrame.SizedStep plan.get q policy pc s j t) :
+    ∃ f, (j,f) ∈ advance eligible loans table plan q pc facts ∧ Flow.Valid Holds q f t := by
   have arity := edge.2.trans valid.1
   cases edge.1 with
   | jump site => exact ⟨facts,by simp [advance,site],valid⟩
   | @op _ m op out y n site raw =>
-    have direct := (Loans.toCopy_eq places).trans raw
-    have forwarded := (Cells.matchesAccess (aliases := Thunk.pure facts) cache valid.2).trans direct
-    have reduced := reduce_raw ((substituted valid.2).trans forwarded)
-    let folded := reduce (substitute (Homes.original facts) (Cells.rewrite (Cells.atPC table pc) (Thunk.pure facts) (Loans.toCopy (Loans.atPC loans pc) op)))
-    have saved := Homes.kept valid.2 (fun _ survived => keeps (plan := plan) raw survived)
-    refine ⟨_,?_,arity,remembered valid.2 reduced (second_kept (folded := folded) valid.2 raw saved)⟩
-    simp only [advance,site,outgoing,←valid.1,folded]
-    cases h : outcome (reduce (substitute (Homes.original facts) (Cells.rewrite (Cells.atPC table pc) (Thunk.pure facts) (Loans.toCopy (Loans.atPC loans pc) op)))) with
+    let point := Loans.atPC loans pc
+    let folded := fold point (Cells.atPC table pc) facts op
+    have field := (FieldWords.rewritten (fields := Thunk.pure facts.fields) valid.2.2 places).trans raw
+    have direct := (Loans.toCopy_eq places).trans field
+    have forwarded := (Cells.matchesAccess (aliases := Thunk.pure facts.words) cache valid.2.1).trans direct
+    have reduced := reduce_raw ((substituted valid.2.1).trans forwarded)
+    have saved := carried valid.2 (fun _ survived => keeps (plan := plan) raw survived)
+    have words := remembered valid.2.1 reduced (second_kept (folded := folded) valid.2.1 raw saved.1)
+    refine ⟨update eligible point plan s.size facts op folded out.ok,?_,arity,words,FieldWords.refined places raw words saved.2⟩
+    simp only [advance,site,outgoing,←valid.1,point,folded]
+    cases h : outcome (fold (Loans.atPC loans pc) (Cells.atPC table pc) facts op) with
     | none => cases out.ok <;> simp
     | some ok =>
       have e := possible reduced h
       subst ok
       exact List.mem_cons_self
   | @denied op _ _ y site may =>
-    refine ⟨Homes.filter (survives plan op false) facts,?_,arity,Homes.kept valid.2 (fun _ _ => rfl)⟩
+    refine ⟨carry (survives plan op false) facts,?_,arity,carried valid.2 (fun _ _ => rfl)⟩
     simp only [advance,site]
     cases may <;> exact List.mem_cons_of_mem _ List.mem_cons_self
   | @scheduled op _ ok _ y n site obs =>
-    refine ⟨_,?_,arity,Homes.kept valid.2 (fun _ survived => scheduled (plan := plan) obs survived)⟩
+    refine ⟨_,?_,arity,carried valid.2 (fun _ survived => scheduled (plan := plan) obs survived)⟩
     simp only [advance,site]
     cases obs <;> first
       | exact List.mem_cons_self
       | exact List.mem_cons_of_mem _ List.mem_cons_self
       | cases ok <;> first | exact List.mem_cons_self | exact List.mem_cons_of_mem _ List.mem_cons_self
   | @call name ts args ws _ _ y n site ok same =>
-    refine ⟨Homes.filter (survives plan (.call name ts args ws) ok) facts,?_,arity,Homes.kept valid.2 same⟩
+    refine ⟨carry (survives plan (.call name ts args ws) ok) facts,?_,arity,carried valid.2 same⟩
     simp only [advance,site]
     cases ok
     · exact List.mem_cons_of_mem _ List.mem_cons_self
@@ -217,16 +261,25 @@ private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (c
 
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts := [])
     (table : Cells.Table := Cells.table plan q) (loans : Loans.Table := Loans.table plan q) :=
-  Analysis.forward q.code.size seed Homes.intersect (advance loans table plan q)
+  let eligible := q.decl.args.any Slot.sharedReferenceInput
+  Analysis.forward q.code.size ⟨seed,[]⟩ meet (advance eligible loans table plan q)
+
+def stateAt (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts) (pc : Nat) :=
+  Flow.row (infer plan q seed) pc
 
 def aliases (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts) (pc : Nat) :=
-  Flow.row (infer plan q seed) pc
+  (stateAt plan q seed pc).words
+
+theorem onVisitState (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
+    (arity : start.size = q.decl.slots.length) (initial : Homes.Holds seed start) :
+    Holds (stateAt plan q seed pc) slots :=
+  Flow.onVisit (fun s => by change Holds ⟨[],[]⟩ s; simp [Holds,Homes.Holds,FieldWords.Holds]) merged
+    (fun prior valid step => transition (Loans.onVisit prior arity) (Cells.onVisit prior arity) valid step)
+    path arity ⟨initial,by simp [FieldWords.Holds]⟩
 
 theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) (initial : Homes.Holds seed start) :
     Homes.Holds (aliases plan q seed pc) slots :=
-  Flow.onVisit (fun _ => by simp [Homes.Holds]) Homes.intersected
-    (fun prior valid step => transition (Loans.onVisit prior arity) (Cells.onVisit prior arity) valid step)
-    path arity initial
+  (onVisitState path arity initial).1
 
 end Vive.Compiler.Optimization.WordFlow

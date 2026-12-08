@@ -50,12 +50,14 @@ private theorem Evidence.atSite (prior : Provider.Prefix p policy oracle a args 
     Holds (shapes source p f.proc f.pc seed) f.slots := by
   obtain ⟨start,saved,path⟩ := prior.current supply
   have count := cert.basis.arity left inputs saved
+  have facts := WordFlow.onVisitState (visited path) count (cert.parameters left inputs saved paired)
   constructor
   · exact cert.basis.atSite left inputs ⟨start,saved,path⟩
-  · exact WordFlow.onVisit (visited path) count (cert.parameters left inputs saved paired)
+  · exact facts.1
   · exact Loans.onVisit (visited path) count
   · exact Cells.onVisit (visited path) count
   · exact Intervals.onVisit (visited path) count (cert.parameters left inputs saved paired)
+  · exact facts.2
 
 theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :
     Ready source p cert.workers.entries n f ks ls policy m := by

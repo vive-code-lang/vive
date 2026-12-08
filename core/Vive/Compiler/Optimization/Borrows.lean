@@ -97,13 +97,16 @@ private theorem projected_raw (known : Holds facts s) : runOp policy s mem (proj
     | some r => exact observedStorage known h
 
 private def projectPlaces (facts : Point) : Instr → Instr
-  | .step op y n => .step (projected facts (Cells.rewrite facts.cells facts.copies op)) y n
+  | .step op y n =>
+    let op := FieldWords.rewrite facts.fieldWords facts.loans op
+    .step (projected facts (Cells.rewrite facts.cells facts.copies op)) y n
   | i => i
 
 private theorem projectPlaces_eq : Equivalent facts i (projectPlaces facts i) := by
   intro s policy mem known
   cases i <;> try rfl
-  simp only [perform,projectPlaces,projected_raw known, Cells.matchesAccess known.cells known.words]
+  simp only [perform,projectPlaces,projected_raw known,Cells.matchesAccess known.cells known.words,
+    FieldWords.rewritten known.fieldWords known.places]
 
 private def place (facts : Point) (src : Nat) (path : PlacePath) :=
   selected facts.records facts.shape.get[src]! path

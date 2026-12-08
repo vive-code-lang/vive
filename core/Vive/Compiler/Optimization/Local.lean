@@ -5,7 +5,7 @@ import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.Machine
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 import Vive.Compiler.Correspondence.Homes
-import Vive.Compiler.Optimization.LoanValues
+import Vive.Compiler.Optimization.FieldWords
 import Vive.Compiler.Optimization.Cells
 import Vive.Compiler.Optimization.Intervals.Row
 
@@ -25,6 +25,7 @@ structure Point where
   loans : Thunk Loans.Facts
   cells : Thunk Cells.Facts
   intervals : Thunk Intervals.Row
+  fieldWords : Thunk FieldWords.Facts
 
 structure Holds (facts : Point) (s : Slots) : Prop where
   typed : ∃ args, FrameOccupancy.Composition.Matches facts.records args facts.shape.get s
@@ -32,6 +33,7 @@ structure Holds (facts : Point) (s : Slots) : Prop where
   places : Loans.Holds facts.loans.get s
   cells : Cells.Holds facts.cells.get s
   intervals : Intervals.Holds facts.intervals.get s
+  fieldWords : FieldWords.Holds facts.fieldWords.get s
 
 structure After where
   pc : Nat

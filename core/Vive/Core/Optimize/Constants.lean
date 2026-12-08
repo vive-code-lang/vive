@@ -19,16 +19,39 @@ private instance : BEq Facts where
 private def meet (a b : Facts) : Facts :=
   a.filter fun v n => b[v]? == some n
 
+/-- A word read through an incoming immutable reference has the same value
+    at every use of the path. Track equality facts under the first such read.
+    A rebinding, loop parameter or fresh loan has a different SSA identity. -/
+private def repeatedFields (q : CheckedProc) : Std.HashMap Nat SSA.Value := Id.run do
+  if !q.decl.args.any Slot.sharedReferenceInput then return {}
+  let args := q.decl.args.toArray
+  let slots := q.decl.slots.toArray
+  let mut first : Std.HashMap (SSA.Value × List Nat) (Nat × SSA.Value) := {}
+  let mut fields : Std.HashMap Nat SSA.Value := {}
+  for h : pc in [:q.graph.sites.size] do
+    let .step (.scalar dst (.project source ⟨true,path⟩)) .. := q.graph.sites[pc].instruction | continue
+    let some owner := source.input? | continue
+    let .input i := owner | continue
+    unless args[i]?.any Slot.sharedReferenceInput && slots[dst.home]!.ty == .word do continue
+    let some result := dst.output? true | continue
+    let key := (owner,path)
+    if let some (origin,value) := first[key]? then
+      fields := (fields.insert origin value).insert pc value
+    else
+      first := first.insert key (pc,result)
+  return fields
+
 private structure Context where
   graph : SSA.Graph
   aliases : SSA.Substitution
   products : Thunk (Std.HashMap Nat UInt64)
+  fields : Std.HashMap Nat SSA.Value
 
 private def Context.make (q : CheckedProc) (inputs : InputPlan) : Context := Id.run do
   let g := q.graph
   let aliases := if inputs.isEmpty then {} else g.retainedValues (inputs.getD · [])
   let products := Thunk.mk fun _ => (SSA.WordFacts.highProducts (SSA.WordFacts.contextOf q #[])).run' {}
-  return ⟨g,aliases,products⟩
+  return ⟨g,aliases,products,repeatedFields q⟩
 
 private def Context.valueAt? (c : Context) (pc i : Nat) :=
   let v := c.graph.valueAt? pc i
@@ -65,6 +88,9 @@ private def rewrite (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Ins
   let (op,changed) := (original.traverse (fun _ s => pure s) word).run false
   let folded := fun (o : Op) => ((.step o yes no : Instr),true)
   match op,original with
+  | .scalar d (.project ..),_ =>
+    if let some value := g.fields[pc]? then
+      if let some n := facts[value]? then return folded (.set d (.lit n))
   | .bin f d a b, .bin _ _ x y =>
     if let some v := WordFacts.foldBin f a (if same g pc x y then a else b) then return folded (.set d v)
     if f matches .mulHi then
@@ -101,7 +127,10 @@ private def transfer (g : Context) (pc : Nat) (s : Facts) (original : Instr)
       for (src,other) in [(a,b),(b,a)] do
         if let .reg i := src then
           if let some v := g.valueAt? pc i then
-            if let .lit n := read g pc s other then out := out.insert v n
+            if let .lit n := read g pc s other then
+              out := out.insert v n
+              if let .result origin _ true := v then
+                if let some value := g.fields[origin]? then out := out.insert value n
   return g.enter (.from pc exit) out
 
 private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : List (Nat × Facts) := Id.run do
@@ -112,6 +141,7 @@ private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : 
   -- Only operations that refine a word fact need evaluation in the worklist.
   -- The final materializer visits all operand kinds once.
   let rewritten := match op with
+    | .scalar _ (.project ..) => if c.fields.contains pc then (rewrite c pc s ins).1 else ins
     | .bin .. | .set .. | .cmp .. | .divmod .. | .select .. | .countZeros .. => (rewrite c pc s ins).1
     | _ => ins
   let edge := fun dst exit => (dst,transfer c pc s ins rewritten exit)

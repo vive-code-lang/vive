@@ -37,15 +37,15 @@ theorem scheduled (obs : Provider.Observed d op s ok t) (survived : survives pla
   case cleared => contradiction
   all_goals apply Range.set_other; simpa [survives,ne_comm] using survived
 
-def Valid (holds : List α → Slots → Prop) (q : CheckedProc) (fs : List α) (s : Slots) :=
+def Valid (holds : α → Slots → Prop) (q : CheckedProc) (fs : α) (s : Slots) :=
   s.size = q.decl.slots.length ∧ holds fs s
 
-def row (facts : Option (Array (Option (List α)))) (pc : Nat) :=
-  (facts.bind fun table => table[pc]?.join).getD []
+def row [EmptyCollection α] (facts : Option (Array (Option α))) (pc : Nat) :=
+  (facts.bind fun table => table[pc]?.join).getD ∅
 
-theorem onVisit {α : Type} {seed : List α} [BEq α] [LawfulBEq α] {holds : List α → Slots → Prop}
-    {join : List α → List α → List α} {advance : Nat → List α → List (Nat × List α)}
-    (empty : ∀ s, holds [] s)
+theorem onVisit {α : Type} {seed : α} [EmptyCollection α] [BEq α] [LawfulBEq α] {holds : α → Slots → Prop}
+    {join : α → α → α} {advance : Nat → α → List (Nat × α)}
+    (empty : ∀ s, holds ∅ s)
     (merge : ∀ {old out s}, join old out == old → holds out s → holds old s)
     (edge : ∀ {pc fs s j t}, Analysis.Visit (CallFrame.SizedStep plan q policy) start pc s →
       Valid holds q fs s → CallFrame.SizedStep plan q policy pc s j t →
@@ -65,7 +65,7 @@ theorem onVisit {α : Type} {seed : List α} [BEq α] [LawfulBEq α] {holds : Li
       (Analysis.forward_closed result) ⟨⟨arity,initial⟩,.entry⟩
       (fun same h => ⟨⟨h.1.1,merge same h.1.2⟩,h.2⟩) transfer path
     change table[pc]?.join = some facts at hit
-    change holds (table[pc]?.join.getD []) slots
+    change holds (table[pc]?.join.getD ∅) slots
     rw [hit]
     exact valid
 

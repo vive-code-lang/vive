@@ -50,3 +50,20 @@ fn joined(edit cursor:Cursor2D, edit_point:word) -> value:word
   before := cursor.position
   if edit_point then cursor.position.x = 7
   return measure(before, 0)?
+
+private replace_x(edit point:Point2D, x:word)
+  point.x = x
+  guard x
+
+fn repeated_field(fixed:&Point2D, edit current:Point2D, count:word) -> score:word
+  score = 0
+  tag = fixed.x
+  copy = tag
+  tag = count
+  if copy == 7 && current.x == 7
+    for i in ..tag
+      copy = i
+      if try replace_x current copy
+        score +%= fixed.x +% current.x
+      else
+        score +%= fixed.x +% current.x +% fixed.y

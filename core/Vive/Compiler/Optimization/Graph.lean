@@ -24,7 +24,7 @@ structure Information where
   tags : Option (Thunk (Option (Array (Option Tags.Table))))
   intervals : Thunk (Option (Array (Option Intervals.Row)))
   rows : Thunk Composition.Rows
-  copies : Thunk (Option (Array (Option Frame.Homes.Facts)))
+  copies : Thunk (Option (Array (Option WordFlow.State)))
   loans : Thunk (Option (Array (Option Loans.Facts)))
   cells : Thunk (Option (Array (Option Cells.Facts)))
 
@@ -52,7 +52,8 @@ def Information.site (f : Information) (records : List Record) (proc : Proc) (pc
   shape := Thunk.mk fun _ => match f.tags with
     | none => Composition.factsAt records proc f.rows.get pc
     | some table => Tags.shape (Flow.row table.get pc) proc.slots.length
-  copies := Thunk.mk fun _ => Flow.row f.copies.get pc
+  copies := Thunk.mk fun _ => (Flow.row f.copies.get pc).words
+  fieldWords := Thunk.mk fun _ => (Flow.row f.copies.get pc).fields
   loans := Thunk.mk fun _ => Flow.row f.loans.get pc
   cells := Thunk.mk fun _ => Flow.row f.cells.get pc
   intervals := Thunk.mk fun _ => Flow.row f.intervals.get pc
