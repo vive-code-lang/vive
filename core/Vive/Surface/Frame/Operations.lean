@@ -182,7 +182,7 @@ def forwardsTuple : Expr → Bool
 
 /-- A single result already has its own expression and discard behavior. -/
 def Callable.tupleNames? (c : Callable) : Option (List String) := do
-  let names := c.successResults.map (·.name)
+  let names := (← c.frame.logical).success
   guard <| names.length >= 2 && names.all placeName
   return names
 
@@ -194,14 +194,21 @@ def evaluatesInput : Expr → Bool
   | .call t _ => t.text != "group"
   | _ => true
 
-/-- If every position is an input, the forwarded range supplies its
-    own modes. An unmarked edit or take outside it still uses the frame. -/
-def Callable.inputGap (c : Callable) (before after : Nat) : Bool :=
+/-- A range supplies the modes inside it. A trailing range can also
+    bind a tuple if it contains all the vacant places and each one is
+    a named success result. Explicit frame destinations and unmarked
+    edits or transfers outside the range retain their frame semantics. -/
+def Callable.logicalGap (c : Callable) (before after : Nat) : Bool :=
   c.frame.logical.any fun m =>
     let stop := c.frame.entry.length - after
-    m.success.isEmpty && m.failure.isEmpty && c.frame.entry.zipIdx.all fun (entry,i) =>
+    let names := if after == 0 then c.tupleNames? else none
+    let results := Std.HashSet.ofList (names.getD [])
+    ((m.success.isEmpty && m.failure.isEmpty) || names.isSome) && c.frame.entry.zipIdx.all fun (entry,i) =>
+      let inside := before ≤ i && i < stop
       match entry with
-      | .slot f => f.live && ((before ≤ i && i < stop) || (c.mode f).argument.isEmpty)
+      | .slot f =>
+        if f.live then !results.contains f.name && (inside || (c.mode f).argument.isEmpty)
+        else inside && results.contains f.name
       | _ => false
 
 private def evaluatesForwarded (cursor : Cursor) : Bool :=
@@ -244,7 +251,7 @@ def physicalArguments (callee : Callable) : Compile Bool := do
           if mode then return false
           if !callee.logical then return true
           if places && !compound then
-            return !(suffix == some "?" && callee.inputGap before (count-1-before))
+            return !(suffix == some "?" && callee.logicalGap before (count-1-before))
           return !evaluatesForwarded cursor
         if suffix != some "?" || !places || count != callee.frame.entry.length then return false
         return callee.frame.entry.all (fun f => f matches .slot _) &&

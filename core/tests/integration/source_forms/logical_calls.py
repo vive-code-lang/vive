@@ -144,7 +144,7 @@ fn caller key -> hits low high
   let keys:word[2] = .(key key)
   keys[0].pair(..)?
   hits +%= 1
-  high.pair(..)?
+  pair(high, ..)?
   hits +%= 1
   pair(high +% 1, ..)?
   hits +%= 1

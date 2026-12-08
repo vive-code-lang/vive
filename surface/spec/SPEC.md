@@ -612,8 +612,8 @@ A logical call in an expression can forward any one contiguous run of matching i
 
 In a propagated logical call statement with several named results, a
 final `..` supplies the success destinations in declaration order. For
-`fn pair(val key) -> low high ! low`, `key.pair(..)?` binds
-`low high = pair(key)?`. On refusal `low` receives the published
+`fn pair(val key) -> low high ! low`, both `key.pair(..)?` and
+`pair(key, ..)?` bind `low high = pair(key)?`. On refusal `low` receives the published
 value and an initialized `high` retains its previous value. A written
 destination list supplies all the bindings, including when the call
 also forwards inputs. [Result bindings](../../core/tests/integration/source_forms/logical_calls.py)

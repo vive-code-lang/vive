@@ -298,7 +298,7 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
     let some (_, args) := invocation e | return none
     let before := op.operands.idxOf ".."
     let inputs := (suffix matches .edge .propagate) && op.windows?.isNone &&
-      sig.inputGap before (op.operands.length-1-before)
+      sig.logicalGap before (op.operands.length-1-before)
     return if inputs || args.any marked || sig.logical && args.any Surface.Frame.evaluatesInput then some e else none
   let physical := (suffix matches .edge .propagate) && op.operands.length == sig.frame.entry.length &&
     sig.frame.formals.any (!·.live)

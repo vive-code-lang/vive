@@ -440,7 +440,8 @@ fn area(x y:word) -> size:word
 ```
 
 The result names can also come from the declaration. In the example
-above, `x.dimensions(y ..)?` binds `rows` and `pixels` like
+above, both `dimensions(x y ..)?` and `x.dimensions(y ..)?` bind
+`rows` and `pixels` like
 `rows pixels = dimensions(x y)?`. The final `..` supplies any
 remaining inputs by name. A computed argument works too, as in
 `dimensions(x + 1, y, ..)?`. Use an explicit assignment when the
