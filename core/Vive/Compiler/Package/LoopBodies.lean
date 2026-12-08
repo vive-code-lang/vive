@@ -6,27 +6,33 @@ import Vive.Core.Optimize.Loops.Info
 namespace Vive.Compiler.Package
 open Core
 
-/-- Every step completes locally and the only exit is success. -/
-@[inline] private def straightLine (p : CheckedProc) (empty : Bool) (accept : Op → Bool) : Bool := Id.run do
-  for h : pc in [:p.code.size] do
-    match p.code[pc] with
-    | .ret true => return pc+1 == p.code.size && (empty || pc != 0)
-    | .step op yes no =>
-      unless yes == pc+1 && no == yes && accept op do return false
-    | _ => return false
-  return false
-
-/-- A caller can see through a permutation of live places or the transport
-    of one scalar through fields. Neither needs to compute a new value. -/
-private def transparentTransfer (p : CheckedProc) : Bool :=
-  let scalar := match p.decl.args with
+/-- Estimate the residual work of a straight-line transfer. Routing a
+    value between fields adds no arithmetic. For a literal product, charge
+    the stores in excess of the call and its first result store. -/
+private def transferPrice? (p : CheckedProc) : Option Nat := do
+  let literal : Bool := match p.decl.args with | [out] => !out.live | _ => false
+  let scalar : Bool := match p.decl.args with
     | [a, b] => a.live != b.live && (a.ty.isScalar || b.ty.isScalar)
     | _ => false
-  straightLine p scalar fun
-    | .move .. => true
-    | .set _ (.reg _) | .pack _ [_] | .unpack _ [_]
-    | .scalar _ (.project ..) | .scalar _ (.copy _) => scalar
-    | _ => false
+  let mut stores := 0
+  for h : pc in [:p.code.size] do
+    match p.code[pc] with
+    | .ret true =>
+      guard (pc+1 == p.code.size && (scalar || pc != 0))
+      return Loops.Work.units {stores} - Loops.Work.units {calls := 1, stores := 1}
+    | .step op yes no =>
+      guard (yes == pc+1 && no == yes)
+      match op with
+      | .move .. => pure ()
+      | .set _ (.lit _) | .scalar _ (.boolSet _) | .scalar _ (.fromBits _ (.lit _)) =>
+        guard literal
+        stores := stores + 1
+      | .pack _ fields => guard (literal || (scalar && (fields matches [_])))
+      | .set _ (.reg _) | .unpack _ [_]
+      | .scalar _ (.project ..) | .scalar _ (.copy _) => guard scalar
+      | _ => none
+    | _ => none
+  none
 
 /-- A primitive ambient leaf emits one host operation. Supplied formulas
     carry their own evaluation policy. -/
@@ -91,7 +97,8 @@ def importPrice (p : CheckedProc) (lookup : Bool) : Option Nat := Id.run do
   if lookup then return some 1
   if let some leaf := p.decl.nativeLeaf then
     return if primitiveAmbient leaf || (leaf matches .external _) then some 1 else none
-  if transparentTransfer p || (Optimizer.ImportBody.insertion? p).isSome then return some 0
+  if let some price := transferPrice? p then return some price
+  if (Optimizer.ImportBody.insertion? p).isSome then return some 0
   return some (residualPrice p)
 
 private structure Copies where

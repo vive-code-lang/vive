@@ -3663,6 +3663,10 @@ For example, borrowing a field at a fixed offset from an unchanged input
 reference adds no work to the estimate. A computed index still counts.
 The estimate treats assigning a literal error code to a fresh scalar
 and dropping that scalar as bookkeeping when it is returned only on refusal.
+For a straight-line worker that returns a product of literals and cannot
+refuse, count one store per scalar literal. Subtract the cost of the
+call and its first result store. If the stores cost more, the extra
+work counts against the caller's import budget.
 A scalar wrapper that forwards one input to a primitive ambient operation
 can also share its caller's unit. An explicit `native.separate` boundary
 still applies to the wrapper and to its callee.

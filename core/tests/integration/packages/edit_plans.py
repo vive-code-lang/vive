@@ -256,6 +256,30 @@ fn idle(x:word) -> y:word = x +% 2
             assert "vive_idle" not in plan["planned"]
 
 
+def literal_transfers(work):
+    (work / "vive.toml").write_text('[package]\nname="pairs"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\nsecond="vive_second"\n')
+    source = work / "lib.vive"
+    header = "private record Pair lo hi:word derive copy forget\nfn pair() -> :Pair\n"
+    body = """  return .(13 29)
+fn first(x:word) -> n:word
+  p := pair()?
+  return x +% p.lo
+fn second(x:word) -> n:word
+  p := pair()?
+  return x +% p.hi
+"""
+    for i, size in enumerate((None, 1, 2**64 - 1, None)):
+        reserve = "" if size is None else f"  let rows:buffer<word>\n  buffer.init rows {size} ?\n  drop rows\n"
+        source.write_text(header + reserve + body)
+        plan = build(work, f"literal{i}")
+        lib = ctypes.CDLL(plan["output"])
+        for name, result in (("first", 23), ("second", 39)):
+            expect = (False, 99) if size == 2**64 - 1 else (True, result)
+            assert value(lib, name, 10) == expect
+            assert bool(plan["imported_bodies"]["vive_" + name]) == (size is None)
+
+
 def scalar_expressions(work):
     (work / "vive.toml").write_text('[package]\nname="words"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n'
@@ -1326,6 +1350,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-transfer-") as tmp:
         projected_fields(Path(tmp))
         transparent_transfers(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-literal-transfer-") as tmp:
+        literal_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-scalar-") as tmp:
         scalar_expressions(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-refusals-") as tmp:
