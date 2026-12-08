@@ -218,7 +218,27 @@ at the header's indentation. A `clobber` list can name a register
 family, so `k[1..3]` declares `k1` and `k2`. Each name still has to
 be valid for the selected target. [Example with a read-only slice](../tests/integration/native_assembly/segments.vive)
 
-Name a fixed register when a value spans several instructions. A marked
+To advance a pointer or count in a loop, name the inputs you change.
+After checking that at least eight bytes remain, this target can
+advance its private cursor by eight and reduce the remaining count.
+
+```text
+  target x86_64
+  operand scratch dst dst_len
+  instructions
+    addq $8, %[dst]
+    subq $8, %[dst_len]
+```
+
+The host compiler chooses separate registers for those copies. Changes
+to them end with the instruction block. The caller keeps its original
+view, including its access rights and length. For a read-only word,
+use `operand rm delta` if every instruction that reads `%[delta]`
+accepts either a register or a memory operand. Both choices apply
+only to the current target. The [worked example](../tests/integration/native_assembly/memory_inputs.vive)
+uses both modes with equal input values.
+
+Name a fixed register if the instruction requires one. A marked
 operand reads the spelling in that block's header. For example, the two
 halves of a row can accumulate into separate registers.
 

@@ -41,9 +41,9 @@ private theorem Seen.add (seen : Seen rows vs) (event : Step (line : Line).words
   | clobber rs =>
     cases seen with | last prev last =>
       rw [List.append_assoc]; exact .last prev (.clobber last eq rs)
-  | memory names =>
+  | inputs role names =>
     cases seen with | last prev last =>
-      rw [List.append_assoc]; exact .last prev (.memory last eq names)
+      rw [List.append_assoc]; exact .last prev (.inputs last eq role names)
   | instruction =>
     cases seen with | last prev last =>
       rw [List.append_assoc]; exact .last prev (.instruction last eq)

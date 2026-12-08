@@ -28,7 +28,33 @@ private asm fn take_sum edit dst:mutbytes v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 
   expand ArmSnapshot
 end
 
+# Both words have the same entry value. Updating one must leave the other
+# readable, even when an optimizer identifies their common source.
+private asm fn note edit dst:mutbytes a b -> original
+  target x86_64
+  operand scratch dst dst_len a
+  operand rm b
+  instructions
+    addq $8, %[dst]
+    subq $8, %[dst_len]
+    addq %[dst_len], %[a]
+    movq %[a], (%[dst])
+    movq %[b], %[original]
+  target aarch64
+  operand scratch dst dst_len b
+  instructions
+    add %[dst], %[dst], #8
+    sub %[dst_len], %[dst_len], #8
+    add %[b], %[b], %[dst_len]
+    str %[b], [%[dst]]
+    mov %[original], %[a]
+end
+
 fn apply edit dst:mutbytes =>
   static for i in ..18
     v{i} = dst.u64le[8 * i]
-  return take_sum(edit dst, ..)?
+  total = take_sum(edit dst, ..)?
+  original = note(edit dst, total total)?
+  if dst.u64le[8] != total +% (dst.len - 8) fail
+  dst.u64le[8] = 0
+  return original

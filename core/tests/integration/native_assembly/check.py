@@ -42,11 +42,17 @@ def check_memory_inputs(tmp):
     original = source.read_text()
     clause = next(line for line in original.splitlines() if "operand rm" in line)
     bad = tmp / "choice.vive"
-    for choice in ("rm sum", "rm dst", "rm dst_len", "rm missing", "m v0", "rm"):
-        bad.write_text(original.replace(clause, "  operand " + choice))
-        result = subprocess.run([ISSUER, "export", bad, "apply", "vive_apply", "--trust-asm-module", bad],
-                                capture_output=True)
-        assert result.returncode and b"operand rm" in result.stderr
+    invalid = (
+        (b"operand rm", ("rm sum", "rm dst", "rm dst_len", "rm missing", "m v0", "rm")),
+        (b"operand scratch", ("scratch sum", "scratch missing")),
+        (b"conflicting operand", ("rm v0\n  operand scratch v0", "scratch v0\n  operand rm v0")),
+    )
+    for error, choices in invalid:
+        for choice in choices:
+            bad.write_text(original.replace(clause, "  operand " + choice))
+            result = subprocess.run([ISSUER, "export", bad, "apply", "vive_apply", "--trust-asm-module", bad],
+                                    capture_output=True)
+            assert result.returncode and error in result.stderr
 
 
 def check_headers(tmp):

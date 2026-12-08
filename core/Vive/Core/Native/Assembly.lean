@@ -75,20 +75,26 @@ private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List Str
         let view := arg ++ (if e.valueInputs.contains i then "." else "->")
         [(s.name,view ++ "data"), (s.name ++ "_len",view ++ "len")]
         else [(s.name,value)]
-      for (name,expr) in bindings do
+      for ((name,expr),j) in bindings.zipIdx do
         if used.contains name then
-          if Foreign.assemblyView s.ty && name == s.name then
-            addresses := s!"\"r\" ({expr})" :: addresses
-          if v.memoryInputs.contains name then
+          let address := Foreign.assemblyView s.ty && name == s.name
+          if address then addresses := s!"\"r\" ({expr})" :: addresses
+          match v.inputMode? name with
+          | none => inputs := s!"[{name}] \"r\" ({expr})" :: inputs
+          | some .rm =>
             let snapshot := "in" ++ toString i
             declarations := s!"  const uint64_t {snapshot} = {expr};" :: declarations
             inputs := s!"[{name}] \"rm\" ({snapshot})" :: inputs
-          else inputs := s!"[{name}] \"r\" ({expr})" :: inputs
+          | some .scratch =>
+            let cursor := s!"scratch{i}_{j}"
+            let init := if address then s!"uintptr_t {cursor} = (uintptr_t){expr}" else s!"uint64_t {cursor} = {expr}"
+            declarations := s!"  {init};" :: declarations
+            outputs := s!"[{name}] \"+&r\" ({cursor})" :: outputs
   let clobbers := (["cc"] ++ (if e.proc.decl.args.any (Foreign.assemblyView ·.ty) then ["memory"] else []) ++ v.clobbers)
   -- A store in the template can precede a word read. Expose the
   -- borrowed addresses to a compiler barrier after taking snapshots,
   -- so the optimizer cannot reuse a source cell as a later rm operand.
-  let barrier := if v.memoryInputs.any used.contains && clobbers.contains "memory" then
+  let barrier := if v.inputModes.any (fun (n,m) => m == .rm && used.contains n) && clobbers.contains "memory" then
       ["  __asm__ volatile (\"\" : : " ++ String.intercalate ", " addresses.reverse ++ " : \"memory\");"]
     else []
   return declarations.reverse ++ barrier ++

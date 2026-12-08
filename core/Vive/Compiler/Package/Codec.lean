@@ -60,24 +60,31 @@ instance : FromJson Core.Assembly.Feature where
       return .hwcap (← cap.getObjValAs? _ "macroName") (← cap.getObjValAs? _ "flag") (← cap.getObjValAs? _ "extension")
     return .compiler (← j.getObjValAs? _ "macroName") (← j.getObjValAs? _ "probe")
 
+deriving instance ToJson, FromJson for Core.Assembly.InputMode
+
 -- A constrained template carries the operand locations with its text.
 -- A plain instruction array denotes register inputs.
 instance : ToJson Core.Assembly.Variant where
   toJson v :=
     let text := toJson v.instructions
-    let body := if v.memoryInputs.isEmpty then text else
-      Json.mkObj [("rm",toJson v.memoryInputs),("text",text)]
+    let modes := v.inputModes
+    let body := if modes.isEmpty then text
+      else if modes.all (·.2 == .rm) then Json.mkObj [("rm",toJson (modes.map Prod.fst)),("text",text)]
+      else Json.mkObj [("inputs",toJson modes),("text",text)]
     Json.mkObj [("arch",toJson v.arch),("features",toJson v.features),("clobbers",toJson v.clobbers),("instructions",body)]
 
 instance : FromJson Core.Assembly.Variant where
   fromJson? j := do
     let body ← j.getObjVal? "instructions"
-    let (memoryInputs,instructions) ← if let .arr _ := body then pure ([],← fromJson? body)
-      else pure (← body.getObjValAs? _ "rm",← body.getObjValAs? _ "text")
+    let (inputModes,instructions) ← if let .arr _ := body then pure ([],← fromJson? body)
+      else if let .ok modes := body.getObjVal? "inputs" then pure (← fromJson? modes,← body.getObjValAs? _ "text")
+      else
+        let words ← body.getObjValAs? (List String) "rm"
+        pure (words.map (·,Core.Assembly.InputMode.rm),← body.getObjValAs? _ "text")
     let arch ← j.getObjValAs? Core.Assembly.Arch "arch"
     let features ← j.getObjValAs? (List Core.Assembly.Feature) "features"
     let clobbers ← j.getObjValAs? (List String) "clobbers"
-    return {arch,features,clobbers,memoryInputs,instructions}
+    return {arch,features,clobbers,inputModes,instructions}
 
 deriving instance ToJson, FromJson for Core.IntFn
 deriving instance ToJson, FromJson for Core.IntOp

@@ -65,13 +65,25 @@ def registerRange? (text : String) : Option (String × Nat × Nat) := do
 def validClobber (text : String) :=
   Vive.Identifier.valid text || (registerRange? text).isSome
 
+/-- An unconstrained input keeps its ordinary read-only register. -/
+inductive InputMode where | rm | scratch
+  deriving Repr, Inhabited, DecidableEq
+
+def InputMode.parse? : String → Option InputMode
+  | "rm" => some .rm
+  | "scratch" => some .scratch
+  | _ => none
+
 structure Variant where
   arch : Arch
   features : List Feature
-  memoryInputs : List String := []
+  inputModes : List (String × InputMode) := []
   clobbers : List String := []
   instructions : Array String := #[]
   deriving Repr, Inhabited
+
+def Variant.inputMode? (v : Variant) (name : String) :=
+  (v.inputModes.find? (·.1 == name)).map Prod.snd
 
 def Variant.references? (v : Variant) : Option (List String) :=
   v.instructions.toList.flatMapM (fun line => operands? line.toList)

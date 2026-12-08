@@ -6585,6 +6585,13 @@ List live word inputs after `operand rm` in a target section to allow
 register or memory sources for those words. Their values are captured
 before the instruction block and can be read after stores to a borrowed
 view. Each named operand's instructions must accept both locations.
+Use `operand scratch src src_len` to advance a private pointer and
+count inside one instruction block. Select each input individually.
+The C compiler gives every selected live word, view address or length
+its own initialized early-clobber register. Its final value expires
+when the block finishes. The caller keeps the original descriptor
+and the block must respect its borrowed bounds. Operand modes are
+scoped to the current `target`, with one mode per name.
 [Multi-target example](../../core/tests/integration/native_assembly/memory_inputs.vive)
 
 A private instruction leaf can read a `slice<T>` of plain native elements

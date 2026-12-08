@@ -5,15 +5,16 @@ import ViveProofs.CoreSyntax.Physical.Assembly.Step
     instruction rows extend only this section. -/
 namespace ViveProofs.CoreSyntax.Physical.Assembly
 open Vive.Core (Line)
-open Vive.Core.Assembly (Variant)
+open Vive.Core.Assembly (InputMode Variant)
 open Vive.Core.Syntax.Assembly (add)
 
 inductive Section : List Line → Variant → Prop
   | target (tag : line.words = "target"::name::features) (start : Target name features v) : Section [line] v
   | clobber (previous : Section rows v) (tag : line.words = "clobber"::rs) (valid : Registers rs) :
       Section (rows ++ [line]) (clobber v rs)
-  | memory (previous : Section rows v) (tag : line.words = "operand"::"rm"::n::ns) (valid : InputNames (n::ns)) :
-      Section (rows ++ [line]) (memory v (n::ns))
+  | inputs (previous : Section rows v) (tag : line.words = "operand"::kind::n::ns)
+      (role : Mode kind mode) (valid : InputNames (n::ns)) :
+      Section (rows ++ [line]) (inputs v mode (n::ns))
   | instruction (previous : Section rows v) (tag : line.words = ["|",s]) :
       Section (rows ++ [line]) (instruction v s)
 
@@ -26,17 +27,23 @@ theorem Section.fold (s : Section rows v) (prior : List Variant) : rows.foldlM a
   induction s with
   | target tag start => exact extend (rows := []) rfl (tag.symm ▸ Step.target start)
   | clobber _ tag regs ih => exact extend ih (tag.symm ▸ Step.clobber regs)
-  | memory _ tag ins ih => exact extend ih (tag.symm ▸ Step.memory ins)
+  | inputs _ tag role ins ih => exact extend ih (tag.symm ▸ Step.inputs role ins)
   | instruction _ tag ih => exact extend ih (tag.symm ▸ Step.instruction)
 
-def inputs (ln : Line) := match ln.words with | "operand"::"rm"::ns => ns | _ => []
+def modes (ln : Line) :=
+  match ln.words with
+  | "operand"::kind::ns =>
+    match InputMode.parse? kind with
+    | some mode => ns.map (·,mode)
+    | none => []
+  | _ => []
 
-theorem Section.memoryInputs (s : Section rows v) : v.memoryInputs = rows.flatMap inputs := by
+theorem Section.inputModes (s : Section rows v) : v.inputModes = rows.flatMap modes := by
   induction s with
-  | target tag start => obtain ⟨_,_,_,_,rfl⟩ := start; simp [inputs,tag]
-  | clobber _ tag _ ih => simp [Assembly.clobber,inputs,tag,ih]
-  | memory _ tag _ ih => simp [Assembly.memory,inputs,tag,ih]
-  | instruction _ tag ih => simp [Assembly.instruction,inputs,tag,ih]
+  | target tag start => obtain ⟨_,_,_,_,rfl⟩ := start; simp [modes,tag]
+  | clobber _ tag _ ih => simp [Assembly.clobber,modes,tag,ih]
+  | inputs _ tag role _ ih => simp [Assembly.inputs,modes,tag,mode_iff.mpr role,ih]
+  | instruction _ tag ih => simp [Assembly.instruction,modes,tag,ih]
 
 def lines (ln : Line) := match ln.words with | ["|",s] => [s] | _ => []
 def registers (ln : Line) := match ln.words with | "clobber"::rs => rs | _ => []
@@ -45,7 +52,7 @@ theorem Section.instructions (s : Section rows v) : v.instructions.toList = rows
   induction s with
   | target tag start => obtain ⟨_,_,_,_,rfl⟩ := start; simp [lines,tag]
   | clobber _ tag _ ih => simp [Assembly.clobber,lines,tag,ih]
-  | memory _ tag _ ih => simp [Assembly.memory,lines,tag,ih]
+  | inputs _ tag _ _ ih => simp [Assembly.inputs,lines,tag,ih]
   | instruction _ tag ih => simp [Assembly.instruction,lines,tag,ih]
 
 theorem Section.clobbers (s : Section rows v) : v.clobbers = rows.flatMap registers ∧ Registers v.clobbers := by
@@ -57,7 +64,7 @@ theorem Section.clobbers (s : Section rows v) : v.clobbers = rows.flatMap regist
     rcases List.mem_append.mp mem with old | fresh
     · exact ih.2 name old
     · exact valid name fresh
-  | memory _ tag _ ih => simpa [Assembly.memory,registers,tag] using ih
+  | inputs _ tag _ _ ih => simpa [Assembly.inputs,registers,tag] using ih
   | instruction _ tag ih => simpa [Assembly.instruction,registers,tag] using ih
 
 def start? (ln : Line) := match ln.words with | "target"::name::features => some (name,features) | _ => none
@@ -69,7 +76,7 @@ theorem Section.first (s : Section rows v) :
   | target tag start =>
     obtain ⟨_,_,a,f,rfl⟩ := start
     exact ⟨_,[],_,_,rfl,tag,a,f,rfl⟩
-  | clobber _ tag _ ih | memory _ tag _ ih | instruction _ tag ih =>
+  | clobber _ tag _ ih | inputs _ tag _ _ ih | instruction _ tag ih =>
     obtain ⟨hd,tail,_,_,rfl,first,a,f,empty⟩ := ih
     exact ⟨hd,_,_,_,rfl,first,a,f,by simp [empty,start?,tag]⟩
 

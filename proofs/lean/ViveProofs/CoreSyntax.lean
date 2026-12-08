@@ -837,7 +837,7 @@ when the frontend admits the retained declarations. `qualifier` and
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
-`.memoryInputs`, `.clobbers` and `.instructions` identify each alternative’s source rows.
+`.inputModes`, `.clobbers` and `.instructions` identify each alternative’s source rows.
 `memory_inputs_iff` characterizes the admissible register-or-memory names as live word parameters.
 `File.Trace.instructions` gives the ordered pipe members of an indented
 instruction block. Clobber ranges retain their spelling through admission.

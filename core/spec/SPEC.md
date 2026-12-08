@@ -1393,7 +1393,7 @@ storage-assembly = "private", "asm", "proc", NAME, storage-signature,
                    assembly-section, { assembly-section }, "end", NL ;
 assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
 assembly-target = "x86_64", { X86-FEATURE } | "aarch64", { ARM-FEATURE } | TARGET-MACRO, { ASM-NAME } ;
-assembly-member = "clobber", { ASM-CLOBBER } | "operand", "rm", ASM-NAME, { ASM-NAME } | "|", ASM-TEXT ;
+assembly-member = "clobber", { ASM-CLOBBER } | "operand", ("rm" | "scratch"), ASM-NAME, { ASM-NAME } | "|", ASM-TEXT ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
                   foreign-target, [ "via", GENERIC-NAME, [ "bind", NAME, { ",", NAME } ] ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature
                 | [ "private" ], "foreign", "trusted", "nounwind", "noescape", "proc", GENERIC-NAME,
@@ -3476,10 +3476,18 @@ parameter. The emitter takes a private snapshot of each referenced word
 before the instruction block. Every use of the selected operand must
 accept both forms, including its access width. For example, on x86-64,
 `addq %[delta], %[sum]` accepts a register or an eight-byte memory
-source for `delta`. This choice ends at the next `target`. Views and
-their lengths use registers, and outputs use early-clobber registers.
-The assembly origin grant and the declared effects cover the same
-target section as its instructions.
+source for `delta`.
+
+`operand scratch dst count` initializes private read/write registers
+from the address of `dst` and the value of `count`. A live word, view
+address, and view length can each have this mode. Within the template
+the author can advance `%[dst]` independently of `%[dst_len]`. The C
+emitter binds each scratch value with an early-clobber `+&r` constraint,
+so even two equal input values can be used independently. The final
+register values expire at the end of the block. The borrowed view
+retains its original address, length, loan direction and memory effects.
+Each input name has a single mode within its `target` section. Combining
+`rm` and `scratch` for the same name fails admission.
 
 For an alternative with both `cpu.NAME` requirements and explicit clobbers,
 Vive emits a private C function with a `target` attribute for those features.

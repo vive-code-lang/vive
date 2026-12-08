@@ -24,12 +24,14 @@ def add (variants : List Variant) (line : Line) : Result (List Variant) := do
   | "clobber" :: regs, v :: tail =>
     unless regs.all Vive.Core.Assembly.validClobber do throw s!"{line.location}: invalid register clobber"
     return {v with clobbers := v.clobbers ++ regs} :: tail
-  | "operand" :: "rm" :: name :: rest, v :: tail =>
+  | "operand" :: kind :: name :: rest, v :: tail =>
+    let some mode := Vive.Core.Assembly.InputMode.parse? kind
+      | throw s!"{line.location}: expected operand rm or operand scratch"
     let names := name :: rest
     unless names.all (Vive.Identifier.valid ·) do throw s!"{line.location}: invalid assembly operand name"
-    return {v with memoryInputs := v.memoryInputs ++ names} :: tail
+    return {v with inputModes := v.inputModes ++ names.map (·,mode)} :: tail
   | ["|", instruction], v :: tail =>
     return {v with instructions := v.instructions.push instruction} :: tail
-  | _, _ => throw s!"{line.location}: expected target, register clobber, operand rm NAME... or | instruction"
+  | _, _ => throw s!"{line.location}: expected target, register clobber, operand rm NAME..., operand scratch NAME... or | instruction"
 
 end Vive.Core.Syntax.Assembly

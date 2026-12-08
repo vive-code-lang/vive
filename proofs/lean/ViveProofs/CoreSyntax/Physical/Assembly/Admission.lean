@@ -8,7 +8,7 @@ import Vive.Core.Check.Names
     occupancy and success publishes every fresh output. -/
 namespace ViveProofs.CoreSyntax.Physical.Assembly
 open Vive.Core (Proc Record ForeignMode Slot)
-open Vive.Core.Assembly (Variant)
+open Vive.Core.Assembly (InputMode Variant)
 open Vive.Core.Foreign (assemblyNames checkOperands checkInstruction checkReadOnly checkShape)
 open Grammar.Lexical (Name)
 
@@ -21,12 +21,16 @@ def Live (d : Proc) :=
 def Names (d : Proc) :=
   (∀ n ∈ assemblyNames d.args, Name n) ∧ (assemblyNames d.args).Nodup
 
-def MemoryInputs (args : List Slot) (v : Variant) :=
-  ∀ name ∈ v.memoryInputs, ∃ s ∈ args, s.name = name ∧ s.live = true ∧ s.ty = .word
+def NamedInput (s : Slot) (name : String) (mode : InputMode) :=
+  s.live = true ∧ ((s.ty = .word ∧ name = s.name) ∨
+    (mode = .scratch ∧ Vive.Core.Foreign.assemblyView s.ty = true ∧ (name = s.name ∨ name = s.name ++ "_len")))
+
+def InputModes (args : List Slot) (v : Variant) :=
+  ∀ input ∈ v.inputModes, v.inputMode? input.1 = some input.2 ∧ ∃ s ∈ args, NamedInput s input.1 input.2
 
 def Conditions (d : Proc) (vs : List Variant) :=
   Probe d vs ∧ Live d ∧ Names d ∧ (∀ v ∈ vs, Operands d.args (assemblyNames d.args) v) ∧
-    ∀ v ∈ vs, MemoryInputs d.args v
+    ∀ v ∈ vs, InputModes d.args v
 
 def Interface (d : Proc) (vs : List Variant) :=
   d.isPrivate = true ∧ d.foreignMode = .noescape ∧ Conditions d vs
@@ -56,14 +60,17 @@ private theorem read_only_iff (arg : Option Slot) :
     checkReadOnly arg = .ok () ↔ arg.map (·.ty.byteCarrier) ≠ some .mutbytes := by
   cases arg <;> simp [checkReadOnly,branch,pure,Except.pure,throw]
 
-theorem memory_inputs_iff : Vive.Core.Foreign.checkMemoryInputs args v = .ok () ↔ MemoryInputs args v := by
-  simp [Vive.Core.Foreign.checkMemoryInputs,MemoryInputs,all_iff,branch,and_assoc,pure,Except.pure,throw]
+theorem input_modes_iff : Vive.Core.Foreign.checkInputModes args v = .ok () ↔ InputModes args v := by
+  have input_ok (s : Slot) (name : String) (mode : InputMode) :
+      Vive.Core.Foreign.assemblyInput s name mode = true ↔ NamedInput s name mode := by
+    simp [Vive.Core.Foreign.assemblyInput, NamedInput, and_assoc]
+  simp [Vive.Core.Foreign.checkInputModes, InputModes, input_ok, all_iff, unit_bind, branch, pure, Except.pure, throw]
 
 theorem admitted_iff (selected : (d : Proc).nativeLeaf = some (.assembly vs)) :
     checkInstruction d records = .ok () ↔ Admitted d records vs := by
   by_cases p : ∃ v ∈ vs, v.instructions = #[] <;>
     simp [p,Admitted,ReadOnly,read_only_iff,Conditions,checkInstruction,selected,unit_bind,branch,all_iff,Probe,Names,Live,pure,Except.pure,throw,
-    operands_iff,memory_inputs_iff,Grammar.Lexical.name_iff,Vive.allDistinct_iff,and_assoc]
+    operands_iff,input_modes_iff,Grammar.Lexical.name_iff,Vive.allDistinct_iff,and_assoc]
 
 theorem Interface.output (ok : Interface d vs) (target : v ∈ vs) (arg : s ∈ d.args) (fresh : s.live = false) :
     d.liveOnExit false s = false ∧ d.liveOnExit true s = true ∧

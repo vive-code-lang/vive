@@ -80,6 +80,7 @@ payload_codec LinkedWorker
 record_codec LinkedCall
 
 variant_codec Assembly.Arch
+variant_codec Assembly.InputMode
 variant_codec Assembly.Register
 record_codec Assembly.CpuBit
 payload_codec Assembly.CpuBit
@@ -90,20 +91,42 @@ instance : Roundtrip Assembly.Feature where
     | compiler name probe =>
       change (do let p ← fromJson? (toJson probe); return Assembly.Feature.compiler name p) = _
       rw [Roundtrip.restored]; rfl
+private theorem register_memory_names (modes : List (String × Assembly.InputMode))
+    (all : modes.all (·.2 == .rm) = true) :
+    (modes.map Prod.fst).map (·,Assembly.InputMode.rm) = modes := by
+  induction modes with
+  | nil => rfl
+  | cons entry rest ih =>
+    obtain ⟨name,mode⟩ := entry
+    simp only [List.all_cons,Bool.and_eq_true,beq_iff_eq] at all
+    simp only [List.map_cons,all.1,ih all.2]
+
 instance : Roundtrip Assembly.Variant where
   restored x := by
-    obtain ⟨a,fs,words,regs,text⟩ := x
-    have fields (inputs : List String) : (do
-      let memoryInputs ← fromJson? (toJson inputs)
+    obtain ⟨a,fs,modes,regs,text⟩ := x
+    let restore (body : Json) : Except String Assembly.Variant :=
+      fromJson? (Json.mkObj [("arch",toJson a),("features",toJson fs),("clobbers",toJson regs),("instructions",body)])
+    have fields {α : Type} (values : Except String α) (convert : α → List (String × Assembly.InputMode))
+        (value : α) (hs : values = .ok value) (ok : convert value = modes) : (do
+      let names ← values
       let instructions ← fromJson? (toJson text)
       let arch ← fromJson? (toJson a)
       let features ← fromJson? (toJson fs)
       let clobbers ← fromJson? (toJson regs)
-      pure ({arch,features,memoryInputs,clobbers,instructions} : Assembly.Variant)) =
-        Except.ok ⟨a,fs,inputs,regs,text⟩ := by
-      simp [Roundtrip.restored,bind,Except.bind,pure,Except.pure]
-    cases words with
-    | nil => exact fields []
-    | cons h t => exact fields (h::t)
+      pure ({arch,features,inputModes := convert names,clobbers,instructions} : Assembly.Variant)) =
+        Except.ok ⟨a,fs,modes,regs,text⟩ := by
+      simp [hs,ok,Roundtrip.restored,bind,Except.bind,pure,Except.pure]
+    change restore (if modes.isEmpty then toJson text
+      else if modes.all (·.2 == .rm) then Json.mkObj [("rm",toJson (modes.map Prod.fst)),("text",toJson text)]
+      else Json.mkObj [("inputs",toJson modes),("text",toJson text)]) = _
+    split
+    · rename_i empty
+      cases modes with
+      | nil => exact fields (.ok []) id [] rfl rfl
+      | cons a b => cases empty
+    · split
+      · rename_i all
+        exact fields _ (List.map (·,Assembly.InputMode.rm)) (modes.map Prod.fst) (Roundtrip.restored _) (register_memory_names modes all)
+      · exact fields _ id modes (Roundtrip.restored modes) rfl
 
 end ViveProofs.Packages.Codec
