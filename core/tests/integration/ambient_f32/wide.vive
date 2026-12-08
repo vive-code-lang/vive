@@ -195,6 +195,17 @@ fn row_trial(a:bytes, b:bytes, edit out:mutbytes, count:word)
       digit = a.u64le[offset] & 0xfffffffffffff
       out.u64le[offset] = ambient_f64_trunc_u64(f64(digit) * inv + 0.5)?
 
+fn row_digit_pair(a:bytes, b:bytes, edit out:mutbytes, count:word)
+  with ambient
+    for i in 0..count
+      offset = i <<% 3
+      n d = each [a b].u64le[offset]
+      inv := 1.0 / f64(d)
+      high = ambient_f64_trunc_i64(f64(n >>% 16) * inv - 0.5)?
+      tail = n -% (high <<% 16) *% d
+      if d < 4 then tail &= u32.max
+      out.u64le[offset] = ambient_f64_trunc_i64(f64(tail) * inv - 0.5)?
+
 fn row_signed_quotient(a:bytes, b:bytes, edit out:mutbytes, count:word)
   with ambient
     for i in 0..count

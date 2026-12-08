@@ -166,7 +166,7 @@ extern bool vive_row_discarded(const uint8_t *, size_t, uint64_t);
 extern bool vive_row_quotient_shifted(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
 extern bool vive_row_signed_shifted(uint8_t *, size_t, uint64_t, uint64_t);
 extern integer_row vive_row_wide_cast;
-extern integer_row vive_row_trial, vive_row_signed_quotient, vive_row_signed_cast, vive_row_mixed_cast;
+extern integer_row vive_row_digit_pair, vive_row_trial, vive_row_signed_quotient, vive_row_signed_cast, vive_row_mixed_cast;
 extern integer_row vive_row_word_cast;
 extern integer_row vive_row_filtered, vive_row_choice, vive_row_quotient, vive_row_integer, vive_row_i32, vive_row_u32;
 
@@ -281,12 +281,14 @@ void check_cost(void) {
     encode(b[8], 0x100000);
     compare_row(vive_row_quotient,a,b,33,33,33);
     compare_row(vive_row_trial,a,b,33,33,33);
+    compare_row(vive_row_digit_pair,a,b,33,33,33);
     encode(b[6], 3);
     encode(a[8], 8); /* The first group can commit. */
     encode(b[17], 0); /* The next lane's 0/0 must not raise invalid. */
     encode(a[18], 0);
     encode(b[18], 0);
     compare_row(vive_row_trial,a,b,33,33,17);
+    compare_row(vive_row_digit_pair,a,b,33,33,17);
     int flags = compare_row(vive_row_quotient,a,b,33,33,17);
     assert((flags & (FE_DIVBYZERO | FE_INVALID)) == FE_DIVBYZERO);
 

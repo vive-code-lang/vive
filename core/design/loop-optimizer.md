@@ -1356,6 +1356,11 @@ that result can be negative.
   $2^{a+b}$. Addition and subtraction need at most one extra bit over
   the larger operand. Division by a nonzero integer keeps the bound
   of the numerator.
+- With unsigned word inputs, `n / d` and `n * (1.0 / d)` are at most
+  $2^{62}$ when $d \ge 4$, even if the numerator rounds up to $2^{64}$.
+  For smaller positive divisors, the planner checks the numerator’s
+  bound on the selected arm. It uses cached integer ranges and retains
+  the test for zero. The two forms keep their different rounding steps.
 - The bound must fit the destination and the native signed conversion.
   An unsigned destination also needs a nonnegative result.
 

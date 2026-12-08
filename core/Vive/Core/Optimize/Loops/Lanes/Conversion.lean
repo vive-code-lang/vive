@@ -33,6 +33,26 @@ private def Magnitude.binary (op : IEEE.Binary) (x y : Magnitude) : Magnitude :=
   | .mul => ⟨x.power + y.power, positive⟩
   | .div => ⟨x.power, positive⟩  -- Requires a divisor of magnitude at least one.
 
+/-- Select a cached numerator bound when the small divisor decides its arm. -/
+private def Plan.smallDivisorCap (plan : Plan p) (n d : Value) : Nat := Id.run do
+  let cap (v : Value) := if v == d then 3 else plan.wordCap v
+  let some (.select test yes no) := plan.body.node? n | return cap n
+  let some b := test.decideWith? cap | return cap n
+  return cap (if b then yes else no)
+
+private def Body.unsignedRatio? (body : Body) (op : IEEE.Binary) (a b : Value) : Option (Value × Value) := do
+  let word (v : Value) := do
+    let .scalar (.ofWord .binary64 n) ← body.node? v | none
+    return n
+  let product (x y : Value) := do
+    let .scalar (.binary .binary64 .div (.literal one) d) ← body.node? y | none
+    guard (one == 0x3ff0000000000000)
+    return (← word x, ← word d)
+  match op with
+  | .div => return (← word a, ← word b)
+  | .mul => product a b <|> product b a
+  | _ => none
+
 private def available (first : Nat) : Value → Bool
   | .term j => j < first
   | _ => true
@@ -68,8 +88,14 @@ private def Plan.floatPreflight? (plan : Plan p) (full : Bool) (used : Array Boo
       let positive := !signed || plan.wordCap a < 2^31
       ranges := ranges.set! i (some ⟨bitsFor cap, positive⟩)
     | .scalar (.binary .binary64 op a b) =>
-      let bound := Magnitude.binary op (← Magnitude.operand? ranges a) (← Magnitude.operand? ranges b)
-      guard (bound.power < 63)
+      let mut bound := Magnitude.binary op (← Magnitude.operand? ranges a) (← Magnitude.operand? ranges b)
+      if bound.power ≥ 63 then
+        guard full
+        let (n,d) ← plan.body.unsignedRatio? op a b
+        -- d ≥ 4 gives n/d ≤ 2^62 since n rounds to at most 2^64
+        -- and 1/d rounds to at most 1/4. For 0 < d < 4, bound n.
+        guard (plan.smallDivisorCap n d ≤ 2^62)
+        bound := ⟨62,true⟩
       if op matches .div then
         -- An integer denominator has magnitude at least one unless zero.
         let .term j := b | none
