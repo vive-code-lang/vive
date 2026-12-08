@@ -569,8 +569,39 @@ template<auto Get, class... Args>
   }
 }
 
+// Only public records with direct floating fields have a native value type.
+template<class T> struct native;
+
 namespace detail {
-struct native_values {};
+template<class T> struct record_projection;
+
+// Read just this member's representation. A positional C record can have
+// either of its two union aliases active. Neither has to be read as a value.
+template<class To, class From, class Record>
+To record_field(const Record& src, size_t offset) noexcept {
+  From value;
+  auto bytes = std::as_bytes(std::span(std::addressof(src), 1));
+  (memcpy)(std::addressof(value), bytes.data() + offset, sizeof value);
+  if constexpr (std::same_as<To, From>) return value;
+  else return std::bit_cast<To>(value);
+}
+} // namespace detail
+
+#define VV_RECORD_FIELD(field) \
+  .field = record_field<decltype(To::field), decltype(From::field)>(src, offsetof(From, field))
+
+template<class T> requires requires { sizeof(native<T>); }
+[[nodiscard]] T bits(const native<T>& value) noexcept {
+  return detail::record_projection<T>::template convert<T>(value);
+}
+
+namespace detail {
+struct native_values {
+  template<class T> requires requires { sizeof(native<T>); }
+  [[nodiscard]] native<T> operator()(const T& record) const noexcept {
+    return record_projection<T>::template convert<native<T>>(record);
+  }
+};
 template<class P, size_t I>
 constexpr unsigned float_width() {
   if constexpr (requires { P::floats; })

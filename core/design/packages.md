@@ -2382,6 +2382,26 @@ optional ticket. To supply every output, call `v::vive_print_parts`.
 To read a standalone ticket, supply a live `vv_val_Ticket` lvalue.
 An edit or a transfer needs the actual owner.
 
+For a public `repr C` record with a direct `f32` or `f64` field, call
+`v::values(record)` to make an independent C++ aggregate. For example, with
+`struct Scale kind:u8 factor:f32` and `members = "source"`, the two fields
+of `v::native<vv_obj_Scale>` are `uint8_t kind` and `float factor`.
+
+```cpp
+namespace v = vive::borrowed;
+auto raw = v::bits<vv_obj_Scale>({3, 0.5f});
+auto scale = v::values(raw);
+scale.factor = 0.75f;
+raw = v::bits(scale);
+```
+
+Fields keep their declaration order and their C names, including escapes.
+With positional members, use `field_kind` and `field_factor` or a structured
+binding. Direct `f32` and `f64` fields become `float` and `double`. All
+other fields retain their ABI types. Convert a nested record separately.
+Both directions copy the field values, preserving signed zero and NaN bits.
+The C ABI and loans still refer to the original record type.
+
 ### Keep a version alive across a callback
 
 When a callback can replace the current image, keep the selected image

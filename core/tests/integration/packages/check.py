@@ -21,6 +21,7 @@ def named_products(work):
     (provider/"lib.vive").write_text("""defaults word wrapping
 struct Plane width:u8 signed field_signed f0 UINT64_MAX
 struct Palette rows:Plane[2]
+struct Scale kind:u8 factor:f32
 codes Plane c = Tall=13 Wide
 codes Width c = Largest=0xffffffffffffffff
 codes Axis c = Right Left
@@ -33,9 +34,9 @@ fn dimensions seed -> :Palette
   return Palette(rows)
 """)
     (client/"lib.vive").write_text("""defaults word wrapping
-struct Shelf palette:Palette
+struct Shelf palette:Palette scale:Scale stamp:f64
 fn shelf seed -> :Shelf
-  return Shelf(dimensions(seed)?)
+  return Shelf(dimensions(seed)?, Scale(3, 1.0), 0.0)
 fn labels shelf:Shelf -> sum
   plane := shelf.palette.rows[1]
   return word(plane.width) + plane.signed + plane.field_signed + plane.f0
@@ -56,9 +57,10 @@ fn install(edit data:mutbytes, seed)
     for dep in ('path="../planes"', 'artifact="../planes.vpkg"'):
         (client/"vive.toml").write_text(config+'[dependencies]\nplanes={'+dep+'}\n')
         invoke(client, cache, "build", "--kind", "static", "--header", work/"shelf.h", "-o", lib)
-        for cc, ext, standard, headers in (("cc","c","c11",("plane","shelf")), ("c++","cc","c++17",("shelf","plane"))):
+        for cc, ext, standard, headers in (("cc","c","c11",("plane","shelf")), ("c++","cc","c++17",("shelf","plane")),
+                                           ("c++","cc","c++20",("plane","shelf"))):
             src = work/f"read.{ext}"
-            src.write_text('#define VIVE_CPP_NAMES\n#define Left 1\n' +
+            src.write_text('#define VIVE_CPP_SPANS\n#define VIVE_CPP_NAMES\n#define Left 1\n' +
                            "".join(f'#include "{h}.h"\n' for h in headers) + """#include <string.h>
 #ifdef __cplusplus
 #include <type_traits>
@@ -81,12 +83,23 @@ int main(void) {
   vv_obj_Plane *p = &shelf.f0.rows.data[1];
   if (p->width != 13 || p->field_signed != 7 || p->field_field_signed != 3 ||
       p->field_f0 != 11 || p->field_UINT64_MAX != 99) return 4;
+#if defined(__cplusplus) && __cplusplus >= 202002L
+  namespace v = vive::borrowed;
+  shelf.f1.factor = 0x7f800123;
+  static_assert(!std::is_invocable_v<decltype(v::values), vv_obj_Palette>);
+  auto scale = v::values(shelf.f1);
+  static_assert(std::is_same_v<decltype(scale.factor), float>);
+  if (std::bit_cast<uint32_t>(scale.factor) != shelf.f1.factor || v::bits(scale).kind != 3) return 5;
+  auto saved = v::bits<vv_obj_Shelf>({shelf.f0, shelf.f1, -0.0});
+  auto [palette, raw, stamp] = v::values(saved);
+  if (raw.factor != shelf.f1.factor || std::bit_cast<uint64_t>(stamp) != (uint64_t{1} << 63)) return 6;
+#endif
   p->field_field_signed = 17;
   uint64_t sum;
   return !vive_labels(shelf, &sum) || sum != 48;
 }
 """)
-            subprocess.run([cc, "-std="+standard, src, lib, "-o", work/"read"], check=True)
+            subprocess.run([cc, "-std="+standard, "-I", ROOT/"core/runtime", src, lib, "-o", work/"read"], check=True)
             subprocess.run([work/"read"], check=True)
 
 

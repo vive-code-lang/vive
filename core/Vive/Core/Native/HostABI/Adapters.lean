@@ -115,8 +115,7 @@ private def Parameter.resultType? : Parameter → Option String
 def projection (symbol : String) (inputs outputs : List Parameter) (body : Option String)
     (widths resultWidths : List Nat) : String := Id.run do
   let some types := outputs.mapM Parameter.resultType? | return ""
-  let types := List.zipWith (fun width ty => match width with
-    | 32 => "float" | 64 => "double" | _ => ty) resultWidths types
+  let types := List.zipWith nativeType resultWidths types
   let floats := if widths.any (· != 0) then
       "  static constexpr unsigned char floats[] = {" ++ String.intercalate "," (widths.map toString) ++ "};\n"
     else ""

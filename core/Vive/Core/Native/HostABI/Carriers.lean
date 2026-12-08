@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Objects.Form
 import Vive.Core.CLayout.Types
 import Vive.Core.IR.Object
 
@@ -10,6 +11,36 @@ def cppSpans := "#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusp
 def wrappedDeclarations (aliases : List String) : String :=
   cppSpans ++ "\n" ++
    "extern \"C++\" {\n#include \"vive_borrowed.h\"\n" ++ String.intercalate "\n" aliases ++ "\n}\n#endif"
+
+def floatWidth : Ty → Nat
+  | .fp .binary32 => 32
+  | .fp .binary64 => 64
+  | _ => 0
+
+def nativeType (width : Nat) (abi : String) : String :=
+  match width with
+  | 32 => "float" | 64 => "double" | _ => abi
+
+/-- Identical C words can carry different floating fields. Comparing the C++
+    roles outside the specialization guard also catches conflicting headers. -/
+def recordProjection (name : String) (fields : List C.Objects.Declarations.Field)
+    (widths : List Nat) : Option String := do
+  let signature (params : String) := "namespace vive::borrowed::detail { using vv_fields_" ++
+    name ++ " = void(" ++ params ++ "); }"
+  if widths.all (· == 0) then
+    unless fields.any (fun f => f.type_ == "uint32_t" || f.type_ == "uint64_t") do failure
+    return cppSpans ++ "\n" ++ signature "" ++ "\n#endif"
+  let members := fields.zipWith (fun field width =>
+    s!"  {nativeType width field.type_} {field.alias};") widths
+  let values := fields.map fun f => s!"      VV_RECORD_FIELD({f.alias}),"
+  let params := String.intercalate "," (widths.map fun width => nativeType width "int")
+  let guard_ := "VV_NATIVE_" ++ name
+  return wrappedDeclarations <|
+    [signature params, "#ifndef " ++ guard_, "#define " ++ guard_, "namespace vive::borrowed {",
+     s!"template<> struct native<::{name}> " ++ "{"] ++ members ++
+    ["};", s!"template<> struct detail::record_projection<::{name}> " ++ "{",
+     "  template<class To, class From> static To convert(const From& src) noexcept {",
+     "    return {"] ++ values ++ ["    };", "  }", "};", "}", "#endif"]
 
 def isState (ty : Ty) := Foreign.isStore ty.referent
 

@@ -83,11 +83,6 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
   else some (.object i s.ty)
 
-private def floatWidth : Ty → Nat
-  | .fp .binary32 => 32
-  | .fp .binary64 => 64
-  | _ => 0
-
 private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (windows : Std.HashSet Nat) : Input → Parameter
   | .boolean i => .single "bool " s!"x{i}"
   | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"

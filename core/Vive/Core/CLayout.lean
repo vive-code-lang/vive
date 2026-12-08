@@ -48,16 +48,20 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
   let name := l.ctype t
   let public_ := l.isPublicObject t
   let render (f : C.Objects.Declarations.Form) := f.declaration name public_
-  let decl ← match t with
-    | .array n e => pure (render (.array (l.ctype e) n))
+  let (decl, projection) ← match t with
+    | .array n e => pure (render (.array (l.ctype e) n), none)
     | .named n args => do
       let some r := p.records.find? (·.name == n) | throw s!"unknown product {n}"
       if !r.vtable.isEmpty then return interfaceDeclaration p.records l name r.vtable header
       let names := (l.labels t).names
-      let fields : List C.Objects.Declarations.Field := (r.fieldsAt args).zipIdx.map fun (f,i) =>
+      let typed := r.fieldsAt args
+      let fields : List C.Objects.Declarations.Field := typed.zipIdx.map fun (f,i) =>
         let spelling := if let some s := names[i]? then .named s.val else .indexed (Naming.exposed f.name)
         ⟨l.ctype f.ty, spelling⟩
-      pure (render (.record (r.alignment.getD 1) fields))
+      let projection := if header && public_ then
+          HostABI.recordProjection name fields (typed.map fun f => HostABI.floatWidth f.ty)
+        else none
+      pure (render (.record (r.alignment.getD 1) fields), projection)
     | _ => throw "expected a C product or array"
   unless public_ do return decl
   let shape ← ObjectShape.ofType p.records t
@@ -66,16 +70,17 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
     ([s!"sizeof({name}) == {size.size}", s!"alignof({name}) == {size.alignment}"] ++
       (size.offsets.zipIdx.map fun ((offset,i) : Nat × Nat) => s!"offsetof({name}, {l.field t i}) == {offset}")).map
       fun test => s!"static_assert({test}, \"Vive C object layout\");"
-  return String.intercalate "\n" (decl :: checks)
+  return String.intercalate "\n" (decl :: checks ++ projection.toList)
 
-private def emitRecord (p : Checked) (l : Layout) (t : Ty) : Result String := do
+private def emitRecord (p : Checked) (l : Layout) (t : Ty) (header := false) : Result String := do
   if let some host := l.hostBinding t then
     let name := l.ctype t
     return "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
       s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
   let .named n args := t | throw "expected nominal type"
   let some record := p.records.find? (·.name == n) | throw s!"unknown type '{n}'"
-  if record.reprC || !record.vtable.isEmpty then return ← objectDeclaration p l t
+  if record.reprC || !record.vtable.isEmpty then
+    return ← objectDeclaration p l t (header && record.vtable.isEmpty)
   if !record.cases.isEmpty then
     let arms := record.cases.zipIdx.filterMap fun (_,tag) =>
       let fields := (record.caseFields args tag).map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"
@@ -242,7 +247,7 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
       return some {text := ← headerProduct p l t}
     match t with
     | .array .. => return some (declare t (← objectDeclaration p l t))
-    | .named .. => return some (declare t (← emitRecord p l t))
+    | .named .. => return some (declare t (← emitRecord p l t locate))
     | .ref e =>
       let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""
       return some {text := "typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";"}
