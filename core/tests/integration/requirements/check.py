@@ -31,6 +31,11 @@ def check():
     assert {(u["procedure"], u["types"][0]["name"], u["position"]) for u in duties
             if u["kind"] == "sharedBank"} == {("deliver", "T", 1), ("deliver", "T", 2)}
 
+    # Only the stored parameter needs a C representation. Label is phantom.
+    layout = declarations(HERE.parent / "objects/packets.vive", within=True)
+    pattern, = layout["plain_rows"]["requirements"]
+    assert (pattern["kind"], pattern["type"]["name"]) == ("cObject", "T")
+
     selected = declarations(CORE / "bench/static-methods/duties.vive", within=True)
     assert selected["finish"]["requirements"][0]["kind"] == "dispose"
     assert selected["finish"]["defaultOverrides"][0][0]["name"] == "Ticket"

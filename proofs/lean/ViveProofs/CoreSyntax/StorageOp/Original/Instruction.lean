@@ -7,7 +7,7 @@ namespace ViveProofs.CoreSyntax.StorageOp.Original
 open Vive.Core
 open Vive.Frontend.Body (appendInstruction appendStatement)
 
-def expansions := ["dispatch","taildispatch","match","call","call.isolated","split.call","ranges.call","edit.call","parallel","fork","tail","tabulate","locals","type.size","type.align"]
+def expansions := ["dispatch","taildispatch","match","call","call.isolated","split.call","ranges.call","edit.call","parallel","fork","tail","tabulate","locals","type.size","type.align","type.all_bits_valid"]
 
 def Literal (ws : List String) :=
   ws ≠ [] ∧ ws.headD "" ∉ expansions ∧ (ws.headD "").startsWith "call.permit[" = false ∧

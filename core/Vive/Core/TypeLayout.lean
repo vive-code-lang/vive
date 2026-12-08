@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Object
+import Vive.Core.IR.ObjectValidity
 import Vive.Core.ScopedRecords
 import Vive.Source.LayoutQuery
 
-/-! Inline geometry for a type argument. A size or alignment never grants
+/-! Representation queries on a type argument. Their results never grant
     permission to materialize, project or reinterpret the corresponding value. -/
 namespace Vive.Core.TypeLayout
 open ObjectShape (Layout)
@@ -50,6 +50,8 @@ private def geometry (records : List Record) (t : Ty) (done : Memo) : Result (La
 partial_fixpoint
 
 def measure (records : List Record) (t : Ty) (query : Vive.Source.LayoutQuery) : Result UInt64 := do
+  if query == .plain then
+    return if (← ObjectShape.allBitsValid records t) then 1 else 0
   let (l,_) ← geometry records t {}
   let n := if query == .size then l.size else l.alignment
   unless n < UInt64.size do throw s!"{query.op} of '{t.spelling}' exceeds a word"

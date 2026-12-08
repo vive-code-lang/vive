@@ -64,6 +64,13 @@ descriptor for the table. Both occupy 16 bytes on the 64-bit target.
 `mutview<Packet>` descriptor and the size of a `ref<Packet>` pointer.
 Both use 8-byte alignment even when the packet requires 32-byte alignment.
 
+For a type with a native object representation, `all_bits_valid<T>()` returns
+1 when every bit pattern in each scalar field decodes. It follows nested
+records and arrays at specialization time. Padding is allowed because
+typed reads and writes operate on the fields. A boolean or a bounded
+integer makes the result 0. In the example, the tagged word admits all
+patterns, and the packet's tag must be in range. [Source](packets.vive)
+
 ## Access an array element
 
 `array<T,N>` holds exactly `N` initialized elements, where `N` is a positive decimal constant. `pack` consumes the elements in index order and `unpack` returns them. Copying, forgetting, disposal and transfer between workers follow the element type.

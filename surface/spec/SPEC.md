@@ -841,6 +841,14 @@ For `rows:slice<bytes>`, `sizeof<bytes>()` gives the inline size of one
 row descriptor and `sizeof<slice<bytes>>()` gives the size of `rows`
 itself. Neither query counts payload bytes or grants a loan.
 
+The query `all_bits_valid<T>()` follows the same name resolution and
+produces a `word` at specialization. It requires a C object representation
+and infers `cObject` for the type parameters stored in its fields. It
+returns 1 if every field accepts every bit pattern, and 0 if a boolean
+or restricted integer occurs anywhere in the object. Typed writes
+preserve padding. A positive answer gives no permission to borrow
+the object as bytes. [Nested array example](../../core/tests/integration/objects/packets.vive)
+
 On a named `view<T>` or `mutview<T>` place, `rows.stride` is the native object size of `T` in bytes, including padding. On plain `bytes` or `mutbytes`, the stride is 1. On a packed byte view, it is the width of one encoded field in bytes. In each case the stride is constant after type specialization and available before opening the view. A record field named `stride` retains its ordinary meaning. [Borrowing a whole byte region](../../core/std/primitives.md#work-with-strided-rows)
 
 For `src:owner` or `src:&owner`, `for value in src` reads each

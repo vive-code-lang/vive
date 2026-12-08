@@ -131,6 +131,13 @@ private fn page_geometry<T>() -> size alignment:word
 fn packet_page() -> size alignment:word
   size, alignment = page_geometry<array<Packet,2>>()?
 
+struct Tagged<T,Label> tag:u8 item:T
+
+private fn plain_rows<T,Label>() -> plain:word = all_bits_valid<array<Tagged<T,Label>,2>>()
+
+fn row_patterns() -> padded restricted:word
+  return plain_rows<word,owner>()?, plain_rows<Packet,owner>()?
+
 fn descriptor_geometry() -> row_size slice_size view_align ref_size:word
   return sizeof<bytes>(), sizeof<slice<bytes>>(), alignof<mutview<Packet>>(), sizeof<ref<Packet>>()
 

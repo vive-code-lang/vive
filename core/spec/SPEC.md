@@ -1187,7 +1187,14 @@ The checker resolves aliases in the declaration's module and computes
 the constant again for each concrete type argument. Only the result
 occupies a frame slot. A layout query grants no access to fields or bytes.
 
-The 64-bit native profile supports scalars, fixed arrays, ordinary records
+For `type.all_bits_valid dst T`, `T` must have a C object representation.
+The word is 1 if every bit pattern of every scalar field is valid and
+0 otherwise. Arrays use their element type. Products include all
+nested fields. A boolean or a restricted integer makes the answer 0.
+Padding has no effect on the answer. A generic use infers `cObject` for
+parameters stored in the object, including through a call.
+
+For size and alignment, the 64-bit native profile supports scalars, fixed arrays, ordinary records
 (including private and mobile records), borrowed descriptors, buffers and
 sparse slots. Products
 use their declared field order and alignment. Padding at the end of each
@@ -1396,7 +1403,7 @@ storage-request = "copy", place, storage-bank-operand, place, storage-bank-opera
                 | "restore", place, place
                 | "views", place, view-program
                 | ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), place
-                | ( "type.size" | "type.align" ), place, TYPE-ARG ;
+                | ( "type.size" | "type.align" | "type.all_bits_valid" ), place, TYPE-ARG ;
 storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;

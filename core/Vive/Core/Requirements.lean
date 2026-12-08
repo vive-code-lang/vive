@@ -3,6 +3,7 @@ import Vive.Core.Requirements.Graph
 import Vive.Core.Requirements.Sites
 import Vive.Core.Parallel
 import Vive.Core.Foreign.Parameters
+import Vive.Source.LayoutQuery
 
 /-! Collect constraints from checked uses. Occupancy, borrow origins and call effects
     are inputs to inference. Native calling conventions are chosen after admission. -/
@@ -42,6 +43,15 @@ private def callbackObjects (ctx : Context) (d : Proc) : List Ty := Id.run do
     if Foreign.sharedInterface ctx.program.records s.ty then none
     else (Foreign.methodParam (s.ty,s.methodMode)).objectType?
 
+/-- A generic layout constant has already become a word in the graph.
+    Its lexical type still determines which parameters must admit C objects. -/
+private def objectQueries (d : Proc) : List Use :=
+  if d.params.isEmpty then [] else d.body.filterMap fun row => do
+    let some [t] := row.resolvedCall | none
+    let op := Source.LayoutQuery.plain.op
+    guard (row.words.head? == some op)
+    return ⟨.property .cObject t, row.location, .direct op, none⟩
+
 /-- Typed views and C products constrain only the parameters that become
     actual fields. Explicit call tuples can introduce a product even if the
     caller has no place of that type. -/
@@ -50,7 +60,7 @@ def objectUses (ctx : Context) (q : CheckedProc) (sites : List Site) : Result (L
     | .view _ elem => some (Use.mk (.property .cObject elem) (s.location.getD q.decl.location) (.direct "typed view") none)
     | _ => none
   let use := fun why t => Use.mk (.property .cObject t) q.decl.location (.direct why) none
-  let needs := views ++ (callbackObjects ctx q.decl).map (use "C callback")
+  let needs := views ++ ((callbackObjects ctx q.decl).map (use "C callback") ++ objectQueries q.decl)
   let some instances := ctx.objects? | return needs
   let slots := q.decl.slots.map (·.ty)
   let actuals := sites.flatMap fun s => (s.bindings.getD []).map Prod.snd

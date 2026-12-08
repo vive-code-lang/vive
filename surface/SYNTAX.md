@@ -2663,6 +2663,13 @@ Stores and borrowed views contribute only their descriptors.
 For example, `sizeof<slots<Row>>()` measures the descriptor, and
 `sizeof<Row>()` measures a resident. See the [aligned page](../core/tests/integration/objects/README.md#measure-storage-without-creating-it).
 
+Use `all_bits_valid<T>()` to decide whether decoding a field of a C
+object can refuse because of its stored bits. For example,
+`all_bits_valid<u8>()` is 1. Put a boolean anywhere in that object and
+the result becomes 0. Arrays and records use the types of their fields,
+so a generic function can make this choice at compile time. Padding is
+allowed. Raw byte loans still need the separate `bytePlain` permission.
+
 For a typed float, write `let weight:f64 = 16` or multiply a floating value by a whole decimal literal as in `weight * 2`. To infer a floating local from its initializer, write `weight := 16.0`.
 
 Use `f32(x)` or `f64(x)` to convert a word, fixed-width integer, integer range
