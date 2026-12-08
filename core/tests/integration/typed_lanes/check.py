@@ -740,6 +740,16 @@ def pitched_frames():
 
 
 def field_frames():
+    # The one-bit caller folds the selector and forwards the field position.
+    source = bytes(range(68))
+    before = bytes([255]) * 17
+    for name, words, shift, mask in (("extract_bit", (35, 17), 3, 1),
+                                     ("extract_field", (35, 4, 0, 17), 12, 15),
+                                     ("extract_field", (35, 4, 1, 17), 0, 15)):
+        expected = bytes((x >> shift) & mask for x, in struct.iter_unpack("<I", source))
+        yield Frame(name, (source,), before, words, True, expected)
+        yield Frame(name, (source[:-1],), before, words, False, expected[:-1] + before[-1:])
+
     # The first two reverse addresses fit. The third checked product overflows.
     yield Frame("checked_reverse", (bytes(range(32)),), bytes(32), (31,),
                 False, bytes([31, 30]) + bytes(30))

@@ -389,6 +389,12 @@ def Lap.enter (p : CheckedProc) (head : Nat) (slots : Array Slot) (unitCursors :
   let mut initial : Array (Option Value) := slots.mapIdx fun i s =>
     if s.ty.isScalar && (i < arity || s.placeHome.isSome || p.occupiedAt head i)
     then some (Value.input i) else none
+  -- A prepared SSA result can dominate this header after removing
+  -- an untaken edge from the source graph.
+  for (i,v) in p.graph.values[head]! do
+    let .result _ home true := v | continue
+    if i == home && slots[i]!.ty.isScalar && initial[i]!.isNone then
+      initial := initial.set! i (some (Value.input i))
   for (i,n) in known do
     if initial[i]? matches some (some (Value.input _)) then initial := initial.set! i (some (.literal n))
   let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none

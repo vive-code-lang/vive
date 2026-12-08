@@ -67,6 +67,15 @@ fn split_mask src:bytes edit dst:mutbytes rows pitch source mask output first co
       dst.u32le[z +% 4 *% i] = last
   dst.u32le[0] = last
 
+fn extract_field src:bytes edit dst:mutbytes field width low count
+  shift = if low then 0 else (field % (32 / width)) *% width
+  mask = (1 <<% width) -% 1
+  for i in ..count
+    dst[i] = (src.u32le[4 *% i] >> shift) & mask
+
+fn extract_bit src:bytes edit dst:mutbytes field count
+  extract_field(src, edit dst, field 1 0 count)?
+
 family FieldCopy(name, cell, ss, ds)
   fn {name} src:bytes edit dst:mutbytes origin target first limit
     for i in first..limit

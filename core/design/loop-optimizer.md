@@ -36,6 +36,13 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 | Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. Setup, savings and growth are estimates. |
 | What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) supplies the same recipe to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
 
+At a loop header the planner uses the checked frame and scalar SSA
+definitions. Folding a constant branch can expose a scalar initialized
+on every remaining path. When that result still occupies its own slot,
+the [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can
+reuse it. A join with different incoming values keeps its own selector.
+Compare the two [field extractions](../tests/integration/typed_lanes/words.vive).
+
 A retained typed slice keeps its extent and backing facts during optimization.
 [Descriptor placement](../Vive/Core/Native/DescriptorPlacement.lean) lets a
 private worker that lends one cell behind an optional branch receive the
