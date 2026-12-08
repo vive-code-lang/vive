@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Compiler.Rendered.Groups
 import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.EffectSummary
 
@@ -85,6 +86,9 @@ end"
   let plan := ContextCalls.prepare checked "pair" (InputPlan.analyze checked)
   unless (plan.choices["pick"]?).any (·.arguments == [(0,1)]) do
     throw (IO.userError "relay lost the shared selector or fixed a varying payload")
+  let lowering ← IO.ofExcept (Native.Lowering.prepare checked "pair" "" false)
+  let _ ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify checked lowering "pair")
+  pure ()
 
 def main : IO Unit := do
   forwarded
