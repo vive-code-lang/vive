@@ -2,19 +2,21 @@
 
 places: word
 
-# An all-ones exponent denotes infinity or NaN. Binary32 ignores the high word bits.
-static for F I in [f32 i32, f64 i64]
+# An all-ones exponent denotes infinity or NaN. Ignore bits above the encoding.
+static for F I fraction in [f16 i16 10, bf16 i16 7, f32 i32 23, f64 i64 52]
+  static let infinity = I.msb_mask - (1 << fraction)
+  static let quiet = infinity | (1 << (fraction - 1))
   fn {F}_bits_is_finite bits -> yes
-    exponent = bits & F.inf.bits
-    select.eq yes exponent F.inf.bits 0 1
+    exponent = bits & infinity
+    select.eq yes exponent infinity 0 1
 
   # Inspect the integer representation, including signaling NaNs. Keep
   # all input bits on other encodings, including infinities and signed zeros.
-  fn {F}_bits_is_nan bits -> yes = (bits & I.max) > F.inf.bits
+  fn {F}_bits_is_nan bits -> yes = (bits & I.max) > infinity
 
   fn {F}_bits_canonical bits -> value
     magnitude = bits & I.max
-    select.lt value F.inf.bits magnitude F.nan.bits bits
+    select.lt value infinity magnitude quiet bits
 
 # Replace a subnormal with the zero of the same sign.
 fn f32_bits_flush bits -> value

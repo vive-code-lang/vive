@@ -276,7 +276,11 @@ def binary16(lib):
     raw64 = lib.vive_f64_bits_to_raw_f16_bits
     out = C.c_uint64()
     cases = {fn.__name__: [] for fn in (exact, quiet, canonical, narrow)}
-    for fn in (exact, quiet, canonical, narrow, narrow64, raw32, raw64):
+    predicates = {
+        fmt: [getattr(lib, f'vive_{fmt}_bits_{op}') for op in ('is_finite', 'is_nan', 'canonical')]
+        for fmt in ('f16', 'bf16')
+    }
+    for fn in (exact, quiet, canonical, narrow, narrow64, raw32, raw64, *predicates['f16'], *predicates['bf16']):
         fn.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
         fn.restype = C.c_bool
 
@@ -289,6 +293,12 @@ def binary16(lib):
 
     for bits in range(1 << 16):
         x = struct.unpack('<e', bits.to_bytes(2, 'little'))[0]
+        bf = struct.unpack('<f', struct.pack('<I', bits << 16))[0]
+        tagged = bits | (1 << 32)
+        for fmt, value, qnan in (('f16', x, 0x7e00), ('bf16', bf, 0x7fc0)):
+            expected = math.isfinite(value), math.isnan(value), qnan if math.isnan(value) else tagged
+            for fn, want in zip(predicates[fmt], expected):
+                assert fn(tagged, out) and out.value == want, (fn.__name__, hex(bits), out.value, want)
         wide = f32(x)
         if math.isnan(x):
             wide = ((bits & 0x8000) << 16) | 0x7f800000 | ((bits & 1023) << 13)
