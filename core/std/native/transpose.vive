@@ -33,15 +33,19 @@ asm fragment ExchangePair width unit left right low high
 # Within an x86 lane, adjacent output registers hold the low and high.
 asm fragment ExchangeRows width vec count cell bank
   static let pairs = count / 2
-  static for step input output in [1 0 bank, 2 bank 0, 4 0 bank]
+  static let start = if width then 0 else 16
+  static for step input output in [1 start bank, 2 bank start, 4 start bank, 8 bank start]
     static if step < count
       static let unit = step * cell
       static let gap = if width && unit < 16 then 1 else step
-      static for i in ..pairs
-        static let a = input + i + (i / step) * step
-        static let b = a + step
-        static let low = output + i + (i / gap) * gap
-        static let high = low + gap
+      # Sixteen rows share v24..31 between two windows of volatile
+      # registers. Read that half first when moving the window up.
+      static for pair in ..pairs
+        static let i = if count == 16 && input < output then (pair + 4) % 8 else pair
+        static let a = (input + i + (i / step) * step) % 32
+        static let b = (a + step) % 32
+        static let low = (output + i + (i / gap) * gap) % 32
+        static let high = (low + gap) % 32
         expand ExchangePair .. {vec}{a} {vec}{b} {vec}{low} {vec}{high}
 
 # Sixteen rows fit in eight registers using two stripes. Word
@@ -323,7 +327,7 @@ asm fragment PlaneMasks stripe planes span masks parts item
 # whole blocks, so a short step repeats cells inside the fitted planes.
 asm fragment X86Planes parts item
   static for stripe vec load first masks end isa in [64 zmm vmovdqu64 4 2 10 avx512vbmi, 16 ymm vbroadcasti128 6 3 15 avx2]
-    static if stripe == 16 || parts == 12
+    static if parts % 3 == 0 && (stripe == 16 || parts == 12)
       target x86_64 cpu.{isa}
       operand scratch src dst total
       clobber rdx r9 r10 r11 {vec}[0..{end}]
@@ -369,20 +373,27 @@ asm fragment SplitFour first second third fourth cells cell
   expand SplitPair 0 2 ..
   expand SplitPair 1 3 ..
 
-# LD3 separates three fields per record. As the number of planes
-# grows, split each field until it fills a destination vector.
+# LD2, LD3 or LD4 separates the packed fields. For six or twelve
+# fields, split each LD3 result until a plane fills one vector.
 asm fragment ArmPlanes parts item field cell
-  static let lanes = 48 / (parts * item)
   static let cells = 16 / item
-  static if parts == 3
-    lsl x13, %[dp], #1
-    1: ld3 {v16.{lanes}{field}-v18.{lanes}{field}}, [%[src]]
+  static let groups = if parts <= 4 then 1 else parts / 3
+  static let lanes = cells / groups
+  static if parts <= 4
+    static let last = 15 + parts
+    static if parts >= 3
+      lsl x13, %[dp], #1
+    static if parts == 4
+      add x14, x13, %[dp]
+    1: ld{parts} {v16.{lanes}{field}-v{last}.{lanes}{field}}, [%[src]]
     str q16, [%[dst]]
     str q17, [%[dst], %[dp]]
-    str q18, [%[dst], x13]
+    static if parts >= 3
+      str q18, [%[dst], x13]
+    static if parts == 4
+      str q19, [%[dst], x14]
   static else
     1: mov x13, %[src]
-    static let groups = parts / 3
     static for i in ..groups
       static let first = 16 + 3*i
       static let last = first + 2
@@ -394,38 +405,46 @@ asm fragment ArmPlanes parts item field cell
       static else
         expand SplitFour ..
 
-# Column count, cell width, LD3 and UZP lane shapes.
-static table PlaneShapes
+# Column count, cell width, load and UZP lane shapes.
+static table NarrowShapes
+  2 2 h h, 2 4 s s, 2 8 d d,
+  4 2 h h, 4 4 s s, 4 8 d d
+
+static table TripleShapes
   3 1 b b, 3 2 h h,
   3 4 s s, 6 1 h b,
   6 2 s h, 12 1 s b
 
-static for parts item field cell in PlaneShapes
-  private asm fn planes_{parts}_{item}:Columns
-    expand X86Planes parts item
-    target aarch64 __ARM_NEON __AARCH64EL__
-    operand scratch src dst total
-    clobber x12 x13 v[0..6] v[16..28]
-    # The first step leaves a multiple of 16 bytes per plane. A short
-    # step repeats some cells in the second block, always in bounds.
-    instructions
-      sub x12, %[total], #1
-      and x12, x12, #15
-      add x12, x12, #1
-      expand ArmPlanes ..
-      madd %[src], x12, %[columns], %[src]
-      add %[dst], %[dst], x12
-      subs %[total], %[total], x12
-      mov x12, #16
-      b.ne 1b
-  end
+family NativePlanes select shapes
+  static for parts item field cell in shapes
+    private asm fn planes_{parts}_{item}:Columns
+      expand X86Planes parts item
+      target aarch64 __ARM_NEON __AARCH64EL__
+      operand scratch src dst total
+      clobber x12 x13 x14 v[0..6] v[16..28]
+      # The first step leaves a multiple of 16 bytes per plane. A short
+      # step repeats some cells in the second block, always in bounds.
+      instructions
+        sub x12, %[total], #1
+        and x12, x12, #15
+        add x12, x12, #1
+        expand ArmPlanes ..
+        madd %[src], x12, %[columns], %[src]
+        add %[dst], %[dst], x12
+        subs %[total], %[total], x12
+        mov x12, #16
+        b.ne 1b
+    end
 
-private triple_columns dst src dp total columns size
-  static for parts item _ _ in PlaneShapes
-    if columns == parts && size == item
-      invoke planes_{parts}_{item} .. ?
-      return
-  fail
+  private select dst src dp total columns size
+    static for parts item _ _ in shapes
+      if columns == parts && size == item
+        invoke planes_{parts}_{item} .. ?
+        return
+    fail
+
+instantiate NativePlanes triple_columns TripleShapes
+instantiate NativePlanes narrow_columns NarrowShapes
 
 # The tile holds 16 rows. Only its fitted columns are read or stored.
 asm fragment ByteStripX86 span load
@@ -451,45 +470,51 @@ asm fragment ByteStripX86 span load
   sub $16, %[rows]
   jne 1b
 
-# A narrow tile packs two rows eight places apart. A full tile
-# combines the two register banks after the common exchange.
-asm fragment ByteStripArm span lane
-  mov x9, %[src]
+# Each vector holds one row, or two short byte rows eight positions
+# apart. A wide column can occupy several vectors a tile side apart.
+asm fragment NeonTile item height side lane
+  static let bytes = side * item
+  static let vectors = height * item / 16
+  static let count = if bytes == 16 then height else 8
+  static let output = if item == 4 || count == 16 then 16 else 24
   mov x10, %[dst]
-  mov x11, %[rows]
-  1: mov x12, x10
-  static if span < 16
+  static if bytes < 16
     add x13, x9, %[sp], lsl #3
-  static else
-    add x13, x10, %[dp], lsl #3
-  static for offset in [0, 8]
-    static if offset < span
-      static for i in ..8
-        static if span == 4
-          ldr s{i}, [x9]
-          add x9, x9, %[sp]
-        static else
-          ld1 {v{i}.{span}b}, [x9], %[sp]
-        static if span < 16
-          static let at = 8 / span
-          ld1 {v{i}.{lane}}[{at}], [x13], %[sp]
-      static let bank = 16 + offset
-      expand ExchangeRows 0 v 8 1 bank
-  static if span < 16
-    mov x9, x13
-  static let count = if span > 8 then 8 else span
-  static for col in ..count
-    static let i = 16 + col
-    static if span == 16
-      static let partner = i + 8
-      expand ExchangePair 0 8 v{i} v{partner} v0 v1
-      st1 {v0.16b}, [x12], %[dp]
-      st1 {v1.16b}, [x13], %[dp]
+  static for i in ..count
+    static let reg = 16 + i
+    static if bytes == 4
+      ldr s{reg}, [x9]
+      add x9, x9, %[sp]
     static else
-      st1 {v{i}.16b}, [x12], %[dp]
-  add x10, x10, #16
-  subs x11, x11, #16
-  b.ne 1b
+      ld1 {v{reg}.{bytes}b}, [x9], %[sp]
+    static if bytes < 16
+      static let at = 8 / bytes
+      ld1 {v{reg}.{lane}}[{at}], [x13], %[sp]
+  expand ExchangeRows 0 v count item 24
+  static for col in ..side
+    static for i in ..vectors
+      static let reg = output + col + i * side
+      str q{reg}, [x10, #(16*{i})]
+    add x10, x10, %[dp]
+
+static table NeonBands
+  2 8 1, 4 8 2, 8 8 3, 4 4 2, 8 2 3
+
+static for item height shift in NeonBands
+  private asm fn band_{item}_{height} dst src dp sp columns step
+    target aarch64 __ARM_NEON __AARCH64EL__
+    operand scratch dst src columns step
+    clobber x9 x10 v[16..32]
+    instructions
+      static let side = 16 / item
+      1: mov x9, %[src]
+      expand NeonTile .. q
+      add %[src], %[src], %[step], lsl #{shift}
+      madd %[dst], %[step], %[dp], %[dst]
+      subs %[columns], %[columns], %[step]
+      mov %[step], #{side}
+      b.ne 1b
+  end
 
 static for span load lane in [4 vmovd s, 8 vmovq d, 16 vmovdqu q]
   private asm fn byte_strip_{span} dst src dp sp rows
@@ -499,9 +524,17 @@ static for span load lane in [4 vmovd s, 8 vmovq d, 16 vmovdqu q]
     instructions
       expand ByteStripX86 ..
     target aarch64 __ARM_NEON __AARCH64EL__
-    clobber x[9..14] v[0..8] v[16..32]
+    operand scratch dst rows
+    clobber x9 x10 x13 v[0..8] v[16..32]
     instructions
-      expand ByteStripArm ..
+      mov x9, %[src]
+      1:
+      expand NeonTile 1 16 span lane
+      static if span < 16
+        mov x9, x13
+      add %[dst], %[dst], #16
+      subs %[rows], %[rows], #16
+      b.ne 1b
   end
 
 # complete_matrix checks the packed extent n * parts and the planar
@@ -513,12 +546,38 @@ fragment BytePlanes n parts pitch
       plane = p *% pitch +% i
       ..body
 
-private complete_matrix:Matrix
+fragment FittedMatrix
   total = rows * size
   stride = columns * size
   guard dp >= total
   guard (rows - 1) * sp + stride <= src.len
   guard (columns - 1) * dp + total <= dst.len
+
+private asm fn has_neon()
+  target aarch64 __ARM_NEON __AARCH64EL__
+end
+
+# Preflight both rectangles. Slide the first column tile and the
+# final row band inside their edges.
+fn transpose_bands:Matrix
+  if !try has_neon() fail
+  expand FittedMatrix
+  if sp == stride && total >= 16
+    if try narrow_columns(..) return
+  static for item height _ in NeonBands
+    side = 16 / item
+    if size == item && rows >= height && columns >= side
+      step = (columns - 1) % side + 1
+      for i in ..(1 + (rows - 1) / height)
+        row = min(i * height, rows - height)
+        s = row * sp
+        d = row * item
+        invoke band_{item}_{height} dst[d..] src[s..] .. ?
+      return
+  fail
+
+private complete_matrix:Matrix
+  expand FittedMatrix
   # One packed row or column is a contiguous copy.
   if (rows == 1 && dp == size) || (columns == 1 && sp == size)
     for i in ..max(total, stride)
@@ -550,6 +609,7 @@ private complete_matrix:Matrix
         expand VisitStrips 1 span byte_strip_{span}
         return
     fail
+  if try transpose_bands(..) return
   transpose_strips(..)?
 
 fragment TryPackedPanel

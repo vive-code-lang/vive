@@ -230,6 +230,14 @@ refuse, the destination retains the completed strips along with the
 subsequent column prefix. Calling `transpose_matrix` alone retains
 only its column prefix.
 
+On little-endian NEON, `transpose_bands` handles fitted matrices of
+two-, four- or eight-byte cells. It checks that both windows fit and
+the destination rows are disjoint before writing. It separates packed
+pairs or groups of four fields, or transposes a band of rows across
+all columns. A refusal preserves the entire destination. Use
+`[transpose_strips transpose_bands]` to combine both providers in
+`MatrixTranspose`.
+
 `load_transposed_panel(edit dst, src, first, layout)?` reads selected
 columns from complete groups of input rows. The window `dst` holds one
 row per selected column. Each row receives as many transposed cells as
