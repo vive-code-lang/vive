@@ -90,6 +90,35 @@ theorem SlotState.joinReads_retains (merged : joinReads? left right size = some 
 
   · contradiction
 
+/-- Answer a group of loan checks against one frame. -/
+structure LoanRoots where
+  contains : Nat → Bool
+
+def SlotState.loanRoots (s : Array SlotState) (_queries : List Nat) : LoanRoots :=
+  ⟨SlotState.hasLoan s⟩
+
+private def collectParents (roots : Std.HashSet Nat) (s : SlotState) :=
+  roots.insertMany s.parents
+
+-- A single check needs no index. Multiple checks share one set of surviving parents.
+private def loanRoots (s : Array SlotState) (queries : List Nat) : LoanRoots :=
+  if queries.tail.isEmpty then ⟨SlotState.hasLoan s⟩ else ⟨(s.foldl collectParents {}).contains⟩
+
+@[csimp] private theorem loanRoots_eq : SlotState.loanRoots = loanRoots := by
+  funext s queries
+  unfold SlotState.loanRoots loanRoots
+  split
+  · rfl
+  · apply congrArg LoanRoots.mk
+    funext i
+    have all (xs : List SlotState) (roots : Std.HashSet Nat) :
+        i ∈ xs.foldl collectParents roots ↔ i ∈ roots ∨ xs.any (·.retains i) := by
+      induction xs generalizing roots with
+      | nil => simp
+      | cons x xs ih => simp [ih,collectParents,SlotState.mem_parents,or_assoc]
+    apply Bool.eq_iff_iff.mpr
+    simpa [SlotState.hasLoan] using (all s.toList {}).symm
+
 /-- A source can have several simultaneous readers, and each reader can
     project a field, a word subspan, or another read loan. -/
 inductive BorrowPath (slots : Array SlotState) : Nat → Nat → Prop

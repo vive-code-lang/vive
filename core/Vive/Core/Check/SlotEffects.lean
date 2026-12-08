@@ -257,10 +257,12 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     return (s,s)
   | .endLoans loans => unchanged do
     let rest := loans.foldl (fun live i => mark live i false) s
+    let arity := d.args.length
+    let retained := SlotState.loanRoots rest loans
     for i in loans do
-      unless i ≥ d.args.length && (slot i).ty.isLoan do
+      unless i ≥ arity && (slot i).ty.isLoan do
         throw "only a local loan may end at its last use"
-      if SlotState.hasLoan rest i then
+      if retained.contains i then
         throw (s!"'{(slot i).name}' still has a live loan" ++ scope.loanNote pc rest (fun _ st => st.retains i))
     pure rest
   | .clear src => unchanged do
