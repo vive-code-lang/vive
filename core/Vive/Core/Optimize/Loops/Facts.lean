@@ -11,6 +11,7 @@ namespace Vive.Core.Loops
 structure Definitions (p : CheckedProc) where
   effects : Nat → RegionEffects := fun _ => {}
   decisions : Std.HashMap Nat Bool := {}
+  slots : Array Slot := #[]
   accessSites : Array (Nat × Nat) := #[]
   joins : Std.HashMap SSA.Value SSA.Parameter := {}
   headers : Std.HashMap Nat (Array SSA.Parameter) := {}
@@ -20,9 +21,10 @@ def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
     (info : Info p := discover p) (effects : EffectPlan := EffectPlan.build {records := [],procs := [p]} {})
     (stored : StoredWord.Plan p := none) : Definitions p := Id.run do
   let mut decisions := decisions
+  let slots := p.decl.slots.toArray
   let mut accessPCs := #[]
   for h : pc in [:p.code.size] do
-    if (Optimizer.Access.atInstr p.code[pc]).isSome then accessPCs := accessPCs.push pc
+    if Optimizer.Access.streamCandidate slots p.code[pc] then accessPCs := accessPCs.push pc
     -- A comparison already resolved on the ordinary path needs no versioned loop.
     if let .step (.cmp c a b) .. := p.code[pc] then
       if stored.isSome && !decisions.contains pc then
@@ -34,7 +36,7 @@ def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
   let table := RegionEffects.analyze effects p info
   let owners := info.directOwners
   let mut d : Definitions p :=
-    {decisions, accessSites := sites, effects := fun head => table.get[owners[head]!]!}
+    {decisions, slots, accessSites := sites, effects := fun head => table.get[owners[head]!]!}
   for param in p.graph.parameters do
     let .param pc _ := param.value | continue
     d := {d with joins := d.joins.insert param.value param
@@ -284,7 +286,7 @@ private def Projection.tripAt? (q : Projection p) (recurs : Array Recurrence) (p
 
 private def Projection.span? (q : Projection p) (recurs : Array Recurrence) (pc : Nat) :
     StateM Cache (Option Span) := do
-  let some a := Optimizer.Access.atInstr p.code[pc]! | return none
+  let some a := Optimizer.Access.streamAt p pc | return none
   let source := match a.index with
     | .lit n => some (SSA.Value.literal n)
     | .reg i => p.graph.valueAt? pc i
@@ -305,6 +307,7 @@ structure Facts (p : CheckedProc) where
   effects : Thunk RegionEffects := Thunk.mk fun _ => {}
   recurrences : Array Recurrence := #[]
   trip : Option Trip := none
+  sites : Array Nat := #[]
   accesses : Array Span := #[]
   guards : List (Nat × UInt64) := []
 
@@ -358,12 +361,12 @@ def Span.writes (s : Span) (p : CheckedProc) : Bool :=
 
 /-- Match each access in the region to its inferred span. Both lists are in
     instruction order. Some sites lack a span until a variant is selected. -/
-@[inline] def Facts.foldAccesses {p : CheckedProc} (f : Facts p) (r : Region) (init : α)
+@[inline] def Facts.foldAccesses {p : CheckedProc} (f : Facts p) (init : α)
     (visit : α → Nat → Optimizer.Access → Bool → α) : α := Id.run do
   let mut cursor := 0
   let mut out := init
-  for pc in r.members do
-    let some access := Optimizer.Access.atInstr p.code[pc]! | continue
+  for pc in f.sites do
+    let some access := Optimizer.Access.streamAt p pc | continue
     let known := f.accesses[cursor]?.any (·.pc == pc)
     if known then cursor := cursor + 1
     out := visit out pc access known
@@ -412,12 +415,13 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
         break
     if trip.isNone && r.latches.size == 1 then trip ← q.tripAt? recurs r.latches[0]! true
     let mut spans := #[]
-    for pc in defs.accesses r do
+    let sites := defs.accesses r
+    for pc in sites do
       if q.paths.any (!·.members.contains pc) then continue
       -- A pre-test block executes once more on the final failed comparison.
       if trip.any (fun t => !t.postTest && p.graph.heads[pc]! == r.header && pc < t.test) then continue
       if let some span ← q.span? recurs pc then spans := spans.push span
-    return ⟨Thunk.mk (fun _ => defs.effects r.header),recurs,trip,spans,required⟩
+    return ⟨Thunk.mk (fun _ => defs.effects r.header),recurs,trip,sites,spans,required⟩
   return action.run' {}
 
 def facts (p : CheckedProc) (r : Region) : Facts p := (Definitions.build p).facts r

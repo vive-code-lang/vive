@@ -43,6 +43,18 @@ slice at its existing address. Pure forwarders can do the same when every
 caller supplies an address. Explicitly cold helpers and callers with both
 fields already available can keep passing the value.
 
+### Scalar slices in a counted traversal
+
+In `signed_zip`, iteration `i` reads `left[i]` and `right[i]` from two
+`i64[]` inputs and writes their difference at byte offset `8*i`. The
+ordered plan fits `count` **elements** in each input and `8*count`
+**bytes** in the destination. When all three spans fit, the loop can
+borrow both cells without another bounds test on each iteration.
+The borrow must refer to the original slice and ordinal at that
+instruction. A short input or destination takes the checked loop,
+which writes each complete difference before the first refused access.
+[Source](../tests/integration/ordered_loops/transfers.vive) · [Cases](../tests/integration/ordered_loops.py)
+
 ### Fixed scalar arrays
 
 A row can keep its coefficients and intermediate products in ordinary local

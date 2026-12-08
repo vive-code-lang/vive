@@ -227,7 +227,7 @@ def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
     return s
   -- Version scaled streams together. A remaining indexed refusal in the
   -- hot lap can prevent native vectorization of the longer version.
-  let (out,complete) := f.foldAccesses r ((#[] : Array Span), true) fun (out,complete) pc a known =>
+  let (out,complete) := f.foldAccesses ((#[] : Array Span), true) fun (out,complete) pc a known =>
     if known then (out,complete) else match address? pc a with
     | some hit => (out.push hit,complete)
     | none => (out,false)

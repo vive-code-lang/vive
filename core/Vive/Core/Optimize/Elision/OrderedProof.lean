@@ -199,7 +199,7 @@ theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.f
       exact (both 0 (by simp)).2.2.1
 
 theorem Approved.access (c : Approved p r) (member : span ∈ c.spans.toList)
-    (code : p.code[span.pc]?.bind Access.atInstr = some a)
+    (code : Access.streamAt p span.pc = some a)
     (shape : p.decl.slots.length ≤ init.size) (start : Entered p r.header (members r) policy init)
     (passed : Stream.Guarded c.guards init)
     (control : readArg init (.reg c.trip.counter) = .ok x) (stop : readArg init c.trip.limit = .ok z)

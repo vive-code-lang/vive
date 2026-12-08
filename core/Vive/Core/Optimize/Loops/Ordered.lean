@@ -305,7 +305,6 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   -- A scalar lap starts at the original header. A pre-test with a prologue
   -- must execute that prologue once more before leaving the loop.
   guard (trip.postTest || trip.test == r.header)
-  let slots := p.decl.slots.toArray
   let occupied := p.occupiedAt r.header
   let available := fun (a : Arg) => match a with
     | .lit _ => true
@@ -314,7 +313,7 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   -- Every indexed access names a counted descriptor. A reference to an
   -- owner keeps its descriptor in the referent, outside these slot facts.
   let eligible := fun (s : Span) =>
-    !(slots[s.view]!.ty matches .ref _) && occupied s.view && available s.base &&
+    !(defs.slots[s.view]!.ty matches .ref _) && occupied s.view && available s.base &&
     f.effects.get.stableExtent s.view && representable s
   let spans := f.accesses.filter eligible
   let bulk := bulk? p r f trip spans

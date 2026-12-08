@@ -189,7 +189,7 @@ def controls (p : CheckedProc) (t : Trip) (h : Nat) (members : PCs) : Bool :=
   else t.test == h && t.body != h
 
 def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
-  let a ← p.code[s.pc]?.bind Access.atInstr
+  let a ← Access.streamAt p s.pc
   guard (a.owner == s.view && a.width == s.width)
   return atField s a
 

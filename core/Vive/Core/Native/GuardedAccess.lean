@@ -65,6 +65,12 @@ def shared (sites : Sites p known) (c : Loops.Ordered.Shared p r) (holds : c.sup
     (field : {s // s ∈ c.spans}) : Sites p known :=
   sites.insert field.val.pc ⟨field.val.pc,some (spanFlag r.header),none,.shared c holds field.property⟩
 
+/-- Match the PC-indexed evidence of the fitted body to the original
+    element address. Conditional span flags retain the ordinary check. -/
+def lends (p : CheckedProc) (pc owner : Nat) (idx : Arg) (gate : Option (GuardedAccess p known)) : Bool :=
+  gate.any (fun g => g.pc == pc && g.flag.isNone) &&
+    decide (Optimizer.Access.streamAt p pc = some ⟨.host,owner,idx,1⟩)
+
 /-- PC renaming does not change an address. A mismatch discards both
     the proposed shortcut and any derived cursor spelling. -/
 def resolve (w : Optimizer.Procedure) (pc : Nat) (op : Op) (body : Optimizer.Body)

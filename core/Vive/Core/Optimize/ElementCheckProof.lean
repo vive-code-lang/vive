@@ -293,6 +293,14 @@ private theorem slice_cell {cells : Array Value} (top : hi ≤ cells.size) (lt :
   have b : i < (cells.toSubarray lo hi).size := by simpa [Array.toSubarray,Subarray.size,top,bottom] using lt
   simp [resident,b]
 
+theorem borrow_of_in_bounds (raw : runOp policy s m (.borrowCell dst table idx) = .ok out)
+    (view : liveAt s table = .ok (.slice cells lo hi)) (read : readArg s idx = .ok k)
+    (top : hi ≤ cells.size) (within : k.toNat < hi-lo) : out.ok := by
+  obtain ⟨_,_,word,got,status⟩ := decision raw rfl
+  cases Except.ok.inj (word.symm.trans read)
+  cases Except.ok.inj (got.symm.trans view)
+  exact status.symm.trans (slice_cell top within)
+
 private theorem measured_cell (raw : runOp policy s m (.borrowCell dst table idx) = .ok out)
     (read : liveAt s table = .ok root) (measured : readLength s table = .ok n) (lt : i < n)
     (fits : SliceFits s table) : (resident root i).isSome := by

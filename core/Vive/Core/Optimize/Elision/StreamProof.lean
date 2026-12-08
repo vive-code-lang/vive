@@ -385,11 +385,11 @@ theorem Schedule.visits (c : Schedule p head members t given spans inputs fitted
       · simpa [loops] using prior.1
 
 theorem Schedule.site (c : Schedule p head members t given spans inputs fitted) (member : span ∈ spans)
-    (code : p.code[span.pc]?.bind Access.atInstr = some a) :
+    (code : Access.streamAt p span.pc = some a) :
     span.pc ≠ t.test ∧ a.owner = span.view ∧ a.width = span.width ∧
       atField span a ∈ c.trace.rows.getD span.pc [] := by
   have no : span.pc ≠ t.test := by
-    intro h; rw [h,c.test.site] at code; cases code
+    intro h; unfold Access.streamAt at code; rw [h,c.test.site] at code; cases code
   have record := List.all_eq_true.mp c.indexed span member
   rw [records,fieldAt,code] at record
   by_cases fit : a.owner = span.view ∧ a.width = span.width
@@ -399,7 +399,7 @@ theorem Schedule.site (c : Schedule p head members t given spans inputs fitted) 
 /-- Extent and the complete source address agree with the stream.
     Substituting the native cursor therefore addresses the same element. -/
 theorem Schedule.address (c : Schedule p head members t given spans inputs fitted) (member : span ∈ spans)
-    (code : p.code[span.pc]?.bind Access.atInstr = some a)
+    (code : Access.streamAt p span.pc = some a)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
     (counted : t.count? x.toNat z.toNat = some count)
@@ -439,7 +439,7 @@ theorem Certified.active (cert : Certified p head members t given spans inputs f
     exact ⟨_,both,live⟩
 
 theorem Certified.address (cert : Certified p head members t given spans inputs fitted) (member : span ∈ spans)
-    (code : p.code[span.pc]?.bind Access.atInstr = some a)
+    (code : Access.streamAt p span.pc = some a)
     (shape : p.decl.slots.length ≤ init.size) (entered : Entered p head members policy init)
     (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)

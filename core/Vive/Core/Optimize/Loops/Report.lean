@@ -264,8 +264,8 @@ private def offerJSON (p : CheckedProc) {stored : StoredWord.Plan p} (slot : Nat
 private def coverage (r : Region) (s : Selection p stored) : Array Nat :=
   s.chosen.filterMap fun o => if o.members.contains r.header || o.entry == r.header then some o.entry else none
 
-private def missingSpans (p : CheckedProc) (r : Region) (f : Facts p) : Array Nat :=
-  f.foldAccesses r #[] fun out pc _ known => if known then out else out.push pc
+private def missingSpans (p : CheckedProc) (f : Facts p) : Array Nat :=
+  f.foldAccesses #[] fun out pc _ known => if known then out else out.push pc
 
 private def domainJSON (r : Affine.Region) := object [
   ("rows",operandJSON r.rows), ("columns",operandJSON r.columns),
@@ -317,7 +317,7 @@ def json (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     ("children", encode r.children), ("latches", encode r.latches),
     ("entries", encode (r.entries.map (edgeJSON slot))), ("exits", encode (r.exits.map (edgeJSON slot))),
     ("backedges", encode (r.backedges.map (edgeJSON slot))), ("facts", factsJSON slot f),
-    ("unknownAffineAccesses", encode (missingSpans p r f)),
+    ("unknownAffineAccesses", encode (missingSpans p f)),
     ("selectedEntries", encode (coverage r s))]
   return object [("instance", encode p.decl.name), ("regions", encode regions),
     ("irreducible", encode info.irreducible), ("offers", encode (s.offers.mapIdx (offerJSON p slot s describe)))]
@@ -344,7 +344,7 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
       lines := lines.push ("    continuing edges " ++ footprintText slot e.continuing)
     if let some (pc,b) := e.barrier then lines := lines.push ("    ordering barrier " ++ siteText p pc b.describe)
     if !f.accesses.isEmpty then lines := lines.push ("    affine accesses " ++ pcList (f.accesses.map (·.pc)))
-    let missing := missingSpans p r f
+    let missing := missingSpans p f
     unless missing.isEmpty do lines := lines.push ("    no affine span before specialization at " ++ pcList missing)
     for k in r.exits do
       let bindings := k.arguments.map fun (dst,src) => SSA.valueName slot dst ++ " <- " ++ SSA.valueName slot src

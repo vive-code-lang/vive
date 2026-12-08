@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.BoundsProof
+import Vive.Core.Optimize.ElementCheckProof
 import Vive.Core.Optimize.Elision.StreamCalls
 import Vive.Core.Native.GuardedAccess
 import Vive.Core.Optimize.Elision.Guarded
@@ -82,11 +83,37 @@ theorem stream_bound
     (path : Segment (Event l.graph policy supply q.proc) (Loops.Ordered.members r) r.header init j field.val.pc s)
     (index : readArg s a.index = .ok value) (storage : Elision.Storage s a.owner a.kind n) :
     j < count ∧ value = field.val.cursor b j ∧ value.toNat + a.width ≤ n := by
-  have actual := c.access (Array.mem_toList_iff.mpr field.property) (selected skip emitted).1
+  have actual := c.access (Array.mem_toList_iff.mpr field.property) (Access.inStream _ (selected skip emitted).1)
     shape start passed control stop base counted gate (path.map (selected_step ran worker c holds)) index
   refine ⟨actual.1,UInt64.toNat_inj.mp ?_,by simpa only [storage.extent] using actual.2.2⟩
   exact Int.ofNat.inj (actual.2.1.trans (field.val.cursor_address b j).symm)
 
+
+/-- For a typed slice the ordered byte/element preflight proves
+    residency at the requested ordinal, including through arbitrary
+    loop steps and returning calls. -/
+theorem stream_borrow
+    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs profile opts separate imports abi = .ok l)
+    (worker : q ∈ (l.planWorkers reader_ kernels).workers)
+    (c : Loops.Ordered.Approved q.proc r) (holds : c.supported q.elisions.descriptors)
+    (field : {s // s ∈ c.spans})
+    (used : lends q.proc field.val.pc owner idx (stream sites c holds field cursor_)[field.val.pc]?)
+    (shape : q.proc.decl.slots.length ≤ init.size) (start : Elision.Entered q.proc r.header (Loops.Ordered.members r) policy init)
+    (passed : Elision.Stream.Guarded c.guards init)
+    (control : readArg init (.reg c.trip.counter) = .ok x) (stop : readArg init c.trip.limit = .ok z)
+    (base : readArg init field.val.base = .ok b)
+    (counted : c.trip.count? x.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
+    (path : Segment (Event l.graph policy supply q.proc) (Loops.Ordered.members r) r.header init j field.val.pc s)
+    (view : liveAt s owner = .ok (.slice xs first last)) (top : last ≤ xs.size)
+    (read : readArg s idx = .ok k) (raw : runOp policy s m (.borrowCell dst owner idx) = .ok out) :
+    out.ok := by
+  have site : Access.streamAt q.proc field.val.pc = some ⟨.host,owner,idx,1⟩ :=
+    of_decide_eq_true (Bool.and_eq_true_iff.mp used).2
+  have found := c.access (Array.mem_toList_iff.mpr field.property) site shape start passed control stop base counted gate
+    (path.map (selected_step ran worker c holds)) read
+  have size := (Elision.Storage.host view).extent
+  have fits : k.toNat + 1 ≤ Elision.extent s owner := found.2.2
+  exact ElementCheck.borrow_of_in_bounds raw view read top (by omega)
 
 theorem lap_sites (loop : CountedAccess.Loop p stored) {g : GuardedAccess p known} (hit : (lap loop)[pc]? = some g) :
     (∃ field ∈ loop.fields, field.pc = pc) ∨ (∃ rows, loop.rows = some rows ∧ pc ∈ rows.reads) := by

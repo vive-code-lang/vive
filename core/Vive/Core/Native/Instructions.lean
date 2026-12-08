@@ -636,7 +636,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
     let dense := ElementCheck.denseStore type
-    return checkedCell dense test (e.storageNext pc op (a idx) ++ r dst ++ " = &" ++ cell ++ ";")
+    let bind := e.storageNext pc op (a idx) ++ r dst ++ " = &" ++ cell ++ ";"
+    if Optimizer.Access.scalarSlice type && GuardedAccess.lends e.proc pc i idx gate then return success bind
+    return checkedCell dense test bind
   | .compactOpen dst src start =>
     return guarded (a start ++ " <= " ++ r src ++ ".len")
       (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++

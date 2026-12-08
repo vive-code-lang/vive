@@ -55,6 +55,6 @@ theorem Shared.safe (c : Shared p r) (field : span ∈ c.spans.toList)
   obtain ⟨init,j,size,entered,gate,steps⟩ := (Shared.Visit.first_guard path).2 rfl (List.all_eq_true.mp c.covered _ field)
   obtain ⟨_,_,_,control,stop,count,guards,fit,bases⟩ := gate
   obtain ⟨_,base⟩ := bases _ field
-  exact (c.toApproved.access field actual (by rwa [size]) entered guards control stop base count fit steps index).2.2
+  exact (c.toApproved.access field (Access.inStream p actual) (by rwa [size]) entered guards control stop base count fit steps index).2.2
 
 end Vive.Core.Loops.Ordered

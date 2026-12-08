@@ -17,7 +17,7 @@ MASK = (1 << 64) - 1
 def load(work, bin_dir):
     products = []
     for name in ("copy_forward", "copy_backward", "copy_words", "copy_range", "fill", "mark_records", "pretested", "posttested", "strided_xor",
-                 "record_low", "strided_f32", "observe_spans", "append_window", "append_runs", "append_slice", "decimal_window", "scatter"):
+                 "record_low", "strided_f32", "observe_spans", "append_window", "append_runs", "append_slice", "decimal_window", "scatter", "signed_zip"):
         c = work / (name + ".c")
         with c.open("w") as stream:
             subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
@@ -345,6 +345,26 @@ def check_shared_spans(image):
     return len(cases)
 
 
+def check_signed_zip(image):
+    fn = image.vive_test_signed_zip
+    pair = [ct.c_void_p, ct.c_size_t]
+    fn.argtypes = pair * 3 + [U64]
+    fn.restype = ct.c_bool
+    values = [-(1 << 63), 17, -1, 0, (1 << 63) - 1, 42, -29, 17]
+    a = (ct.c_int64 * len(values))(*values)
+    b = (ct.c_int64 * len(values))(*reversed(values))
+    result = b"".join(((x - y) & MASK).to_bytes(8, "little") for x, y in zip(a, b))
+    # The first short source or output ends publication after the same prefix.
+    cases = [(0, 0, 0, 0), (8, 8, 8, 64), (7, 8, 7, 63), (8, 3, 8, 64),
+             (8, 8, 4, 64), (8, 8, 8, 39), (MASK, 8, 8, 64)]
+    for count, x, y, size in cases:
+        prefix = 8 * min(count, x, y, size // 8)
+        dst = ct.create_string_buffer(b"\xa5" * 72, 72)
+        ok = fn(dst, size, a, x, b, y, count)
+        assert (ok, dst.raw) == (count == prefix // 8, result[:prefix] + b"\xa5" * (72 - prefix))
+    return len(cases)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, default=CORE / ".lake/build/bin")
@@ -355,7 +375,7 @@ if __name__ == "__main__":
         cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
         cases += check_copy(image, "copy_words", 4, width=4)
         cases += check_copy(image, "copy_range", 1, domain=range(1, 41))
-        cases += check_decimal(image) + check_scatter(image)
+        cases += check_decimal(image) + check_scatter(image) + check_signed_zip(image)
         cases += check_marks(image) + check_strided_xor(image) + check_record_low(image)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)

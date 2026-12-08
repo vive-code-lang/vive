@@ -40,8 +40,6 @@ def BoundsAt.producer : BoundsAt → String
 
 namespace Elision
 
-deriving instance DecidableEq for Access
-
 /-- A cloned or rewritten instruction cannot borrow a check at this PC
     unless the planned and emitted addresses coincide in all four fields. -/
 def sameAddress (p : CheckedProc) (pc : Nat) (op : Op) :=
