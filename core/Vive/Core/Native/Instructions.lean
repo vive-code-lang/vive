@@ -420,6 +420,12 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
   | .bin .mul .. => proved next
   | _ => false
 
+/-- Capacity zero creates only a descriptor. Even with a custom allocator
+    the runtime neither visits a resident nor requests storage. -/
+def Instructions.emptyStore? : Op → Option Nat
+  | .init dst (.lit 0) | .sinit dst (.lit 0) => some dst
+  | _ => none
+
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
     (fitsBinary32 := false) (fittedWindow := false) (highZero := false) : Result Statement := do
@@ -746,14 +752,18 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let slot := e.layout.typedCell elem (r i) (a index)
     let test := (← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a index ++ ")"
     return guarded test (← e.layout.exchange e.graph (← e.typeAt item) (slot ++ "." ++ e.layout.field elem field) (r item))
-  | .init i n | .reserve i n =>
+  | .init i n | .sinit i n | .reserve i n =>
+    let ty ← e.typeAt i
     let args := "(&" ++ r i ++ ", " ++ a n
-    if (← e.typeAt i) == .owner then
+    if ty == .owner then
       let gate := if e.banked then s!"vive_allocation_allowed({e.bank i}, {a n}) && " else ""
       return cond (gate ++ "vv_owner_grow" ++ args ++ ")") yes no
+    if e.layout.imports?.isSome && (Instructions.emptyStore? op).isSome then
+      return success s!"{r i} = VV_ZERO({e.layout.ctype ty});"
     let elem ← elemType e i
-    let operation := match op, ← e.typeAt i with
+    let operation := match op, ty with
       | .init .., _ => "buffer_init"
+      | .sinit .., _ => if e.layout.runStores.contains elem then "slots_init_runs" else "slots_init"
       | _, .slots _ => if e.layout.runStores.contains elem then "slots_reserve_runs" else "slots_reserve"
       | _, _ => "buffer_reserve"
     return cond (e.layout.storeFunction elem operation ++ args ++ e.layout.storeArgs elem ++ ")") yes no
@@ -841,10 +851,6 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return success s!"vv_destination_cancel({r view}, {r ticket});"
   | .destination (.finish dst pool) =>
     return success s!"{r dst} = vv_destinations_finish({r pool});"
-  | .sinit i n =>
-    let elem ← elemType e i
-    let init := if e.layout.runStores.contains elem then "slots_init_runs" else "slots_init"
-    return cond (e.layout.storeFunction elem init ++ "(&" ++ r i ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")") yes no
   | .shas i idx =>
     if let some ok := knownCell false then return go (if ok then yes else no)
     return cond ((← slotFn i "has") ++ "(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no

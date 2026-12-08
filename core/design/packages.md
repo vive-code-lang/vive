@@ -2947,7 +2947,11 @@ uses this to keep its private layout out of the caller.
 
 In the header, a `slots<T>` or `buffer<T>` parameter can be edited or shared
 through `ref`. It must be live on both ordinary exits.
-You can pass it to other procedures. Both forms support length, capacity,
+You can pass it to other procedures. An inline entry can also create a fresh
+local store with literal capacity zero. For example, [`Image(..0)`](../tests/integration/packages/queue/image.vive)
+creates an empty buffer in place. Only the descriptor is initialized. To
+grow the store, pass it to a compiled helper.
+Both forms support length, capacity,
 occupancy and shared reads. To modify a resident, close any conflicting
 loan and call a compiled worker. That worker must be callable
 without a saved stack. A private allocation starts empty. In a host-only

@@ -201,7 +201,7 @@ def storeTypes (d : Proc) : List Ty :=
 def hostStateTypes (records : List Record) (d : Proc) :=
   storeTypes d ++ Native.HostABI.Snapshot.ownerTypes records d
 
-private def Body.descriptorAccess (b : Body) (localDrops : Bool) : Bool := Id.run do
+private def Body.descriptorAccess (b : Body) (headerLocals : Bool) : Bool := Id.run do
   -- Linked workers and open methods transfer descriptors under their
   -- checked exit masks. The package supplies any required disposers.
   if b.decl.nativeLeaf matches some (.linked _) | some (.indirect _) then return true
@@ -214,8 +214,9 @@ private def Body.descriptorAccess (b : Body) (localDrops : Bool) : Bool := Id.ru
   let stores := b.decl.slots.zipIdx.filter fun (s,_) => owns s
   let indices := Std.HashSet.ofList (stores.map Prod.snd)
   return b.code.all fun
-    | .step (.drop i) .. => !indices.contains i || (localDrops && i >= arity)
+    | .step (.drop i) .. => !indices.contains i || (headerLocals && i >= arity)
     | .step op .. =>
+      if headerLocals && (Native.Instructions.emptyStore? op).any (· >= arity) then true else
       if op matches .call .. | .move .. | .pack .. | .unpack .. | .inject .. | .caseOf .. then true else
       -- Returning a mutable loan records an element write. Neither opening
       -- nor returning the loan changes the store descriptor.
@@ -225,8 +226,8 @@ private def Body.descriptorAccess (b : Body) (localDrops : Bool) : Bool := Id.ru
         ok && (!indices.contains i || role == .read || (loan && role == .address))) (fun ok _ => ok)
     | _ => true
 
-/-- The header imports a disposer for each local store for fault cleanup.
-    An explicit drop can use it too. Keep releasing helpers in the library. -/
+/-- Header locals can start empty and use the imported disposer for
+    explicit drops or fault cleanup. Keep store helpers in the library. -/
 def Body.headerStores (b : Body) := b.descriptorAccess true
 
 /-- Keep a generated indexed edit with its caller when the caller can
