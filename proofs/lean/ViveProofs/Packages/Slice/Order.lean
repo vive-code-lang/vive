@@ -23,6 +23,7 @@ structure Reordered (l r : Placement) : Prop where
   frames : r.framesFor = l.framesFor
   locals : r.localRoots = l.localRoots
   headers : r.headerWorkers = l.headerWorkers
+  single : r.singleUses = l.singleUses
   copies : Same r.localCopies.get l.localCopies.get
   entries : Equivalent r.entries l.entries
   prices : r.prices = l.prices
@@ -40,7 +41,7 @@ theorem reorder (h : Layout.Derived l p es trust summaries objects archive close
     simp only [remask,valid,Std.HashSet.contains_ofList,List.contains_iff_mem,order n,←Std.HashSet.mem_iff_contains]
     rw [h.selected,h.boundary]
     simp [Layout.Requested]
-  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl,rfl,rfl⟩
+  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl,rfl,rfl⟩
   · change ((copySet l (remask l s).boundaries).get).contains n = l.localCopies.get.contains n
     rw [h.localCopies]
     exact ((Std.HashSet.Equiv.of_forall_contains_eq keys).filter _).contains_eq
@@ -57,7 +58,7 @@ theorem localImports (n : String) : r.localImports n = l.localImports n := by
 theorem importSet (opt : Bool) (n : String) : Same (r.copies opt n).1 (l.copies opt n).1 ∧
     (r.copies opt n).2 = (l.copies opt n).2 := by
   unfold Placement.copies
-  rw [h.workers,h.dependencies,h.prices,h.facts,h.images,h.localImports,loopBodies_congr h.boundaries]
+  rw [h.workers,h.dependencies,h.prices,h.facts,h.images,h.localImports,h.single,funext h.copies,loopBodies_congr h.boundaries]
   split
   · exact ⟨h.copies,rfl⟩
   · exact ⟨fun _ => rfl,rfl⟩
@@ -145,6 +146,7 @@ structure Agreement (l r : LinkPlan) : Prop where
   nodes : r.nodes = l.nodes
   reads : r.reads = l.reads
   bankRoots : r.bankRoots = l.bankRoots
+  single : r.singleUses = l.singleUses
   specialized : r.specialized = l.specialized
 
 theorem Reordered.assemble (h : Reordered l r) (old : l.link es o = .ok out) : ∃ next, r.link es o = .ok next ∧ Agreement out next := by
@@ -157,6 +159,6 @@ theorem Reordered.assemble (h : Reordered l r) (old : l.link es o = .ok out) : �
   refine ⟨_,Slice.produced plan,?_⟩
   rw [result_eq full]
   exact ⟨rows.map _,rows.map _,by simpa only [result,h.facts] using facts,h.nodes,
-    by simp only [result,h.workers],by simp only [result,h.convention],by simp only [result,h.workers]⟩
+    by simp only [result,h.workers],by simp only [result,h.convention],by simp only [result,h.single],by simp only [result,h.workers]⟩
 
 end ViveProofs.Packages.Slice

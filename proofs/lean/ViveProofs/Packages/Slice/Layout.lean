@@ -50,7 +50,8 @@ theorem active (h : Layout.Derived l p es trusted summaries objects archive clos
   exact List.filter_eq_self.mpr fun n hit => all _ ((order _).mp hit)
 
 theorem place (base : Placement.prepare p es trusted summaries objects archive closed none separate shareRows = .ok l)
-    (roots : s.roots = es.map (·.name)) (banks : s.bankRoots = l.convention.bankRoots) :
+    (roots : s.roots = es.map (·.name)) (banks : s.bankRoots = l.convention.bankRoots)
+    (single : s.singleUses = l.singleUses.names) :
     Placement.prepare p es trusted summaries objects archive closed (some s) separate shareRows = .ok (remask l s) := by
   obtain ⟨w,original,more⟩ := Result.bind_ok base
   obtain ⟨_,ok,more⟩ := Result.bind_ok more
@@ -67,17 +68,17 @@ theorem place (base : Placement.prepare p es trusted summaries objects archive c
   cases done
   have same := convention prev banks
   unfold Placement.prepare
-  simp only [first,bind,Except.bind,hosts,faults,grants,concurrent,isolated,same,writes]
+  simp only [first,bind,Except.bind,hosts,faults,grants,concurrent,isolated,same,writes,single]
   rfl
 
 theorem prepare (base : Placement.prepare p es trusted summaries objects archive closed none separate shareRows = .ok l)
     (roots : s.roots = es.map (·.name)) (banks : s.bankRoots = l.convention.bankRoots)
-    (order : s.boundaries = l.entries) :
+    (single : s.singleUses = l.singleUses.names) (order : s.boundaries = l.entries) :
     Placement.prepare p es trusted summaries objects archive closed (some s) separate shareRows = .ok (trim l s.selected) := by
   have h := Layout.derived base
   have sep : l.boundaries = .ofList l.entries := by rw [full_entries h]; exact h.boundaries
   have local_ : copySet l l.boundaries = l.localCopies := Thunk.ext h.localCopies.symm
-  simp only [place base roots banks,remask,order,boundaries h,←sep,local_]
+  simp only [place base roots banks single,remask,order,boundaries h,←sep,local_]
   rfl
 
 theorem worker (l : Placement) : buildWorker (trim l names) o = buildWorker l o := rfl

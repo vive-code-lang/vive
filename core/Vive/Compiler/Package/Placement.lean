@@ -391,10 +391,15 @@ def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit →
    literal? := (literalWorker? q).map Native.TableShape.ofTable,
    rowImage? := image?, scalarWorker := scalar}
 
+/-- A recipe selection reuses the full link's order and its membership test. -/
+structure SingleUses where
+  names : List String
+  index : Std.HashSet String := .ofList names
+
 structure Placement where
   localRoots : Std.HashSet String
   headerWorkers : Std.HashSet String
-  singleUses : Std.HashSet String
+  singleUses : SingleUses
   localCopies : Thunk (Std.HashSet String)
   boundEntries : Std.HashMap String (List BoundEntry)
   workers : Workers
@@ -475,19 +480,18 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let boundaries := Std.HashSet.ofList entries
   let boundEntries := exports.foldl workers.addBoundEntry {}
   let prices := Std.HashMap.ofList (nodes.map fun (n,node) => (n,node.price))
-  -- Gather visits reachable bodies only. Share the eligible set across all
-  -- requested roots without scanning the boundaries on the default path.
   -- A sliced plan sees only some callers. Reuse the complete link's
   -- counts until a change to its call graph forces a global replan.
-  let singleUses := match selection with
-    | some slice => Std.HashSet.ofList slice.singleUses
-    | none => if !convention.hostOnly then {} else
+  let single : List String := match selection with
+    | some slice => slice.singleUses
+    | none => if !convention.hostOnly then [] else
       let counts := hostCounts (exports.map workers.exportRoot ++ nodes.flatMap (·.2.calls))
-      boundaries.filter fun n => counts[n]? == some 1
+      entries.filter fun n => counts[n]? == some 1
+  -- Compute the eligible set once if any root needs to import bodies.
   let localCopies := Thunk.mk fun _ => boundaries.filter fun n =>
     (prices.getD n none).isSome && !convention.banked n
   return { workers, convention, closed, editors := residents, retained := input, mask, facts, boundaries, images, prices
-           localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, singleUses, boundEntries
+           localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, singleUses := {names := single}, boundEntries
            entries := entries.filter (wanted mask), nodes }
 
 end Vive.Compiler.Package

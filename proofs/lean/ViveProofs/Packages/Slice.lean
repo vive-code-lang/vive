@@ -10,7 +10,7 @@ open Vive.Core Vive.Compiler.Package
 variable {separate : Std.HashSet String}
 
 def selection (exports : List Export) (out : LinkPlan) (names : List String) : Selection :=
-  ⟨exports.map (·.name),out.facts.map Prod.fst,names,out.bankRoots⟩
+  ⟨exports.map (·.name),out.facts.map Prod.fst,names,out.singleUses,out.bankRoots⟩
 
 def request (r : LinkRequest) (out : LinkPlan) (names : List String) :=
   {r with selection := some (selection r.exports out names)}
@@ -30,7 +30,7 @@ theorem plan_selected (full : plan p es trusted summaries optimize objects archi
   obtain ⟨l,run,hit⟩ := Result.bind_ok full
   obtain ⟨_,_,prod⟩ := Products.linked hit
   have order : out.facts.map Prod.fst = l.entries := by simp [prod.boundaries,List.map_map,Function.comp_def]
-  have slice := prepare run (s := selection es out names) rfl prod.banks order
+  have slice := prepare run (s := selection es out names) rfl prod.banks prod.single order
   unfold plan
   dsimp only
   rw [slice]
@@ -104,7 +104,7 @@ theorem plan_restored (full : plan p es trusted summaries optimize objects archi
   have filtered := linked (names := names) hit (Layout.derived prepare).mask
   have cert : Plans.Certificate p es trusted ⟨summaries,optimize,dirs,separate⟩ objects archive closed none out l ws hs := ⟨prepare,built⟩
   have keys : Equivalent s.boundaries l.entries := fun n => (same n).trans (objectNames_iff.trans cert.worker_request)
-  have relist := place prepare (s := s) rfl built.banks
+  have relist := place prepare (s := s) rfl built.banks built.single
   obtain ⟨next,run,agree⟩ := (reorder cert.layout keys).assemble filtered
   refine ⟨next,?_,agree⟩
   unfold plan

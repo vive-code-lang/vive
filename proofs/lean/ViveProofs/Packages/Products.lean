@@ -24,6 +24,7 @@ structure Assembled (l : Placement) (es : List Export) (o : RecipeOptions) (out 
   boundaries : out.facts = l.entries.map fun n => (n,l.facts.read n)
   specialized : out.specialized = !l.workers.named.isEmpty
   banks : out.bankRoots = l.convention.bankRoots
+  single : out.singleUses = l.singleUses.names
 
 theorem linked (ran : l.link es o = .ok out) : ∃ ws hs, Assembled l es o out ws hs := by
   obtain ⟨initial,work,more⟩ := Result.bind_ok ran
@@ -31,7 +32,7 @@ theorem linked (ran : l.link es o = .ok out) : ∃ ws hs, Assembled l es o out w
   obtain ⟨ws,w,history⟩ := Units.emitted Units.empty work
   obtain ⟨hs,h,assembled⟩ := Units.emitted history host
   cases product
-  exact ⟨ws,hs,⟨w,h,assembled.compatible⟩,assembled.recipes,assembled.used,rfl,rfl,rfl,rfl,rfl⟩
+  exact ⟨ws,hs,⟨w,h,assembled.compatible⟩,assembled.recipes,assembled.used,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 /-- The linker accepts exactly those successful requests whose host
     symbols are distinct from the workers and from earlier host symbols. -/

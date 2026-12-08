@@ -211,7 +211,7 @@ def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : 
     (loopBodies layout.workers.byName layout.dependencies (layout.prices.getD · none)
       (fun n => (layout.facts.read n).scalarWorker) layout.boundaries member
       (fun n => layout.images[n]?.any (·.complete))
-      ⟨layout.singleUses, fun n => layout.localCopies.get.contains n⟩).run {}
+      ⟨layout.singleUses.index, fun n => layout.localCopies.get.contains n⟩).run {}
   else ({}, {})
 
 def gatherParts (parts : Parts) (copies : Std.HashSet String)
@@ -495,7 +495,7 @@ def Placement.link (layout : Placement) (exports : List Export) (options : Recip
     units := outputs.recipes, reads := layout.workers.reads, nodes := layout.nodes, uses := outputs.uses
     facts := layout.entries.map fun n => (n, layout.facts.read n)
     specialized := !layout.workers.named.isEmpty, bankRoots := layout.convention.bankRoots
-    singleUses := layout.singleUses.toList}
+    singleUses := layout.singleUses.names}
 
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary := {}) (optimize := true)

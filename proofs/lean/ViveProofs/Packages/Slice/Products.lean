@@ -12,12 +12,12 @@ variable {l : Placement} {o : RecipeOptions} {es : List Export} {ws hs : List Ro
 
 def result (l : Placement) (ws hs : List Row) : LinkPlan := {
   units := (ws ++ hs).reverse.map Prod.fst, uses := (ws ++ hs).reverse.map Units.uses
-  nodes := l.nodes, reads := l.workers.reads, specialized := !l.workers.named.isEmpty
+  nodes := l.nodes, reads := l.workers.reads, specialized := !l.workers.named.isEmpty, singleUses := l.singleUses.names
   facts := l.entries.map (fun n => (n,l.facts.read n)), bankRoots := l.convention.bankRoots }
 
 theorem result_eq (h : Products.Assembled l es o out ws hs) : out = result l ws hs := by
   unfold result
-  rw [←h.recipes,←h.uses,←h.nodes,←h.sources,←h.specialized,←h.boundaries,←h.banks]
+  rw [←h.recipes,←h.uses,←h.nodes,←h.sources,←h.specialized,←h.boundaries,←h.banks,←h.single]
 
 theorem produced (h : Products.Produced l es o ws hs) : l.link es o = .ok (result l ws hs) := by
   obtain ⟨out,made⟩ := Products.accepted.mpr ⟨ws,hs,h⟩
