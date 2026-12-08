@@ -1629,8 +1629,8 @@ def helper_objects(work):
     assert observe(src, "private-rebuild", (19, 13)) == {symbol["twice"], symbol["bump"]}
     source.write_text(body)
 
-    # One shared worker stays external even inside a same-file local caller.
-    manifest.write_text(host + 'separate=["lib.vive#bump"]\n')
+    # Each worker stays external even inside a same-file local caller.
+    manifest.write_text(host + 'separate=["lib.vive#twice bump"]\n')
     observe(src, "shared-boundary", (15, 11))
     source.write_text(body.replace("add out n 4", "add out n 9"))
     assert observe(src, "boundary-edit", (25, 16)) == {symbol["bump"]}

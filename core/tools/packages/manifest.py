@@ -63,6 +63,17 @@ def name_list(entries):
     return entries.split() if isinstance(entries, str) else entries
 
 
+def worker_selectors(entries):
+    """Expand worker lists after #. Keep paths and public C symbols literal."""
+    for entry in entries:
+        source, sep, tail = entry.rpartition("#")
+        if sep and (names := tail.split()):
+            for name in names:
+                yield f"{source}#{name}"
+        else:
+            yield entry
+
+
 def export_groups(path, entries, native):
     """Expand named procedures and aliases into the ordinary public symbol plan."""
     placement = {k: list(native.get(k, [])) for k in ("inline", "local", "call_sites", "bound_calls")}
@@ -205,6 +216,9 @@ def resolve(root, requested):
             sources.extend(name_list(configuration.get("sources", [])))
             providers.update(configuration.get("providers", {}))
         native = data.get("native", {})
+        for key in ("inline", "local", "separate"):
+            if key in native:
+                native[key] = list(worker_selectors(native[key]))
         members = native.get("members", "qualified")
         if members not in ("source", "qualified"):
             raise ValueError(f"{path}: native.members expects source or qualified")

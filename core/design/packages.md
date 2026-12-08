@@ -1208,11 +1208,14 @@ two private procedures in `read.vive`.
 decode = "vive_decode"
 
 [native]
-local = ["read.vive#compact", "read.vive#extended"]
+local = ["read.vive#compact extended"]
 ```
 
-Each package-relative path and procedure name selects a concrete worker.
-When reachable, it gets a separate unit with the same import policy as a
+In `native.local`, `native.inline` and `native.separate`, the names after
+`#` may be separated by whitespace. Each name selects one concrete worker
+from the same package-relative source. For example, the entry above
+selects `read.vive#compact` and `read.vive#extended`.
+In `local`, a worker gets a separate unit with the same import policy as a
 local export. No C entry is added. Leave the dispatcher out of `local` to
 avoid requesting another copy of both paths in its unit. As with other
 workers, the usual small-body optimizations can still apply at call sites.
