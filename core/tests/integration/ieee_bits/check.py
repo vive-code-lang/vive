@@ -192,9 +192,11 @@ def integral_bits(lib):
         for mode in (4, 6, 2**64 - 1):
             assert not round_bits(one, mode, C.byref(out))
 
-    live = entry('live_flags', 3)
-    assert live(0x3fc00000, 0x1234, 0x5678, C.byref(out))
-    assert out.value == 0x40000000 ^ 0x1234 ^ 0x5678
+    live = entry('live_flags', 6)
+    assert live(0x3fc00000, 1, 2, 4, 8, 16, C.byref(out))
+    assert out.value == 0x40000000 ^ 0x3fc00000 ^ 31
+    assert entry('named_result', 1)(0x3fc00000, C.byref(out))
+    assert out.value == 0x40000000
 
 
 

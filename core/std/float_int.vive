@@ -7,30 +7,30 @@ codes IntegerRounding = NearestEven TowardZero Upward Downward
 # Integral floats also accept ties away. Host modes use code 4.
 codes IntegralRounding = NearestAway=5
 
-fragment BinaryFloatLimits precision exponent_bits
+fragment BinaryFloatLimits precision exponent_bits sign=sign normal=normal inf=inf nan=nan
   sign = 1 << (precision - 1)
   normal = 1 << (precision - exponent_bits - 1)
   inf = ((1 << exponent_bits) - 1) * normal
   nan = inf | (normal >> 1)
 
-fragment BinaryFloatParts precision fraction carrier raw
-  expand BinaryFloatLimits precision (precision - fraction - 1)
+fragment BinaryFloatParts precision fraction carrier raw sign normal inf nan one bias neg mag local encoded
+  expand BinaryFloatLimits precision (precision - fraction - 1) ..
   one = (inf - normal) >> 1
   bias = one >> fraction
   encoded := carrier(raw & carrier.max)
   neg := (encoded >> carrier(precision - 1)) & 1
   mag := encoded & carrier(sign - 1)
 
-fragment OutwardDirection negative
+fragment OutwardDirection negative away=away
   away = if negative then IntegerRounding::Downward else IntegerRounding::Upward
 
 # Keep the sign of zero. Flush subnormals and canonicalize NaNs independently.
 # The mask loses one fraction bit per exponent step above one.
-fragment RoundIntegralBits precision fraction flush canonical bits direction value
-  expand BinaryFloatParts precision fraction word bits
+fragment RoundIntegralBits precision fraction flush canonical bits:word direction:word value local sign normal inf nan one bias neg mag scale mask away threshold outward adjustment small even ties_up rounded
+  expand BinaryFloatParts precision fraction word bits ..
   scale = min(mag, (bias + fraction) << fraction) >> fraction
   mask = (normal - 1) >> ((scale -% bias) & (precision - 1))
-  expand OutwardDirection neg
+  expand OutwardDirection neg away
   threshold = if flush then normal else 1
   outward = direction == away
   adjustment = mask * outward
@@ -63,7 +63,7 @@ fragment AlignSignificand carrier fraction top
 static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
   fn convert x:f64 -> result:word
     bits = x.bits
-    expand BinaryFloatParts 64 52 word bits
+    expand BinaryFloatParts 64 52 word bits ..
     mag < one => up && mag && !neg
     guard bits < 0x43f0000000000000  # 2^64
     expand AlignSignificand word 52 63
@@ -72,7 +72,7 @@ static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
 fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncating
   fraction = format.fraction_bits
   capacity = carrier.bit_width
-  expand BinaryFloatParts format.bit_width fraction carrier bits
+  expand BinaryFloatParts format.bit_width fraction carrier bits ..
   # Reserve one bit for a rounding carry.
   top = capacity - 2 + truncating
   expand AlignSignificand ..

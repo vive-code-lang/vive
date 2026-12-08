@@ -6,9 +6,12 @@ static for F in [f16 bf16 f32 f64]
   instantiate IntegralFloat {F}_flush F true
   instantiate IntegralFloat {F}_canonical F false true
 
-fn live_flags(raw bits negative:word) -> value:word
-  expand RoundIntegralBits 32 23 false false raw IntegerRounding::NearestEven result
-  return result ^ bits ^ negative
+fn live_flags(mask sign mag adjustment bits negative:word) -> value:word
+  expand RoundIntegralBits 32 23 false false mask IntegerRounding::NearestEven rounded
+  return rounded ^ mask ^ sign ^ mag ^ adjustment ^ bits ^ negative
+
+fn named_result(raw:word) -> mask:word
+  expand RoundIntegralBits 32 23 false false raw IntegerRounding::NearestEven mask
 
 static for source in [f32, f64]
   instantiate SaturatingInteger({source}_bits_to_saturating_int, source, word, false, false)
