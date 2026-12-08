@@ -94,7 +94,8 @@ The inner loop reads `cols` at the start of each row. A `continue` or
 
 Use the [segments module](segments.vive) to write a prefix or a
 half-open interval. Both forms use the destination's element type and
-evaluate the value at each position.
+evaluate the value at each position. Omit the value to write zeros,
+as in `expand Fill dst dst.len`.
 
 ```vive
 fn fill_cells edit dst:mutbytes first stop:word

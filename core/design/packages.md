@@ -862,7 +862,8 @@ static codes Problem columns message:bytes
 ```
 
 The value of `Problem::array.message` is `"Could not allocate array object!"`.
-Use an empty string for an empty prefix or suffix.
+The suffix defaults to `""`. For example, `expand TextRows "Missing "`
+adds only a prefix.
 The same module provides [`Cases`](../../surface/SYNTAX.md#share-rows-in-static-loops)
 to execute a block for each matching row inside a procedure.
 

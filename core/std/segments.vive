@@ -33,11 +33,11 @@ fragment Append target count value
 
 # Fill [first, stop) in order. The target determines a literal's width.
 # Each visit reads value. A refusal preserves the filled prefix.
-fragment FillRange target first stop value local i
+fragment FillRange target first stop value=0 local i
   for i in first..stop
     target[i] = value
 
-fragment Fill target count value
+fragment Fill target count value=0
   expand FillRange target 0 count value
 
 # Visit count offsets. Read step and base again at each position.
