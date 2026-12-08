@@ -1,4 +1,5 @@
 import Vive.Core.RangeFacts
+import Vive.Core.Optimize.BytePredicates
 
 namespace Vive.Core.Range
 
@@ -68,6 +69,16 @@ private def accessSites (code : Array Instr) : List ((Nat × Nat) × Nat) := Id.
     if let some pair := access code[pc] then sites := (pair,pc) :: sites
   return sites.reverse
 
+/-- A repeated-byte run clips its own extent before checking any bytes.
+    An entry bound would emit a second copy of the same scan. -/
+private def repeatedReads (proc : CheckedProc) : Array Nat := Id.run do
+  let mut covered := #[]
+  for pc in [:proc.code.size] do
+    let some src := ByteScan.Source.read? proc pc | continue
+    let some scan := BytePredicates.plan? proc src | continue
+    if scan.predicate.repeated?.isSome then covered := covered.push src.load
+  return covered
+
 /-- Match actual memory uses with comparisons of the same cursor. The forward
     solver independently checks both edges at every PC, including backedges.
     An entry guard is useful only when it removes a check the ungated proof kept. -/
@@ -87,6 +98,7 @@ def select (proc : CheckedProc) : Plan proc := Id.run do
   let gates := ((rules.filter (usableGate proc.decl)).map fun r => (r.storage,r.limit)).eraseDups
   let multi := gates.length > 1
   let byteView := fun i => (proc.decl.args[i]?).any (·.ty.isByteView)
+  let clipped := Thunk.mk fun _ => repeatedReads proc
   let mut p : Plan proc := {}
   for r in rules do
     let uses := sites.filterMap fun (pair,pc) => if pair == (r.storage,r.index) then some pc else none
@@ -95,7 +107,7 @@ def select (proc : CheckedProc) : Plan proc := Id.run do
       if let some known := certify proc r false uses then p := { p with known := known :: p.known }
     if (multi || byteView r.storage) && usableGate proc.decl r then
       let pending := uses.filter fun pc =>
-        !p.admits false pc r.storage (.reg r.index) && onBackedge proc.code pc
+        !p.admits false pc r.storage (.reg r.index) && onBackedge proc.code pc && !clipped.get.contains pc
       if let some gated := certify proc r true pending then p := { p with guarded := gated :: p.guarded }
   return if p.guards.length > 1 || p.guards.any (fun g => byteView g.1) then p else { p with guarded := [] }
 
