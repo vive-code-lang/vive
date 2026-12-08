@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+fn split_ratio(src:bytes, rhs:bytes, edit dst:mutbytes, count:word, base:word)
+  for i in 0..count
+    raw = src.u64le[8 *% i]
+    divisor = rhs.u64le[8 *% i]
+    let x y:f64
+    fp.from_bits x raw
+    fp.from_bits y divisor
+    x = x / y
+    dst.u64le[8 *% i] = x.bits
+    dst.u32be[base +% 4 *% i] = raw >> 32
+
+fn channel_difference(src:bytes, edit dst:mutbytes, n:word)
+  for i in ..n
+    x := src.f32le[1 + 8 * i]
+    y := src.f32be[5 + 8 * i]
+    dst.f32le[4 * i] = x - y
+
+fn channel_dot_difference(src:bytes, edit dst:mutbytes, n:word)
+  for i in ..n
+    a b c d e f g h := src.f64le[64 * i + each [0 8 16 24 32 40 48 56]]
+    dst.f64le[8 * i] = (a*b + c*d) - (e*f + g*h)

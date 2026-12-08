@@ -1,7 +1,7 @@
 # Two outputs from a floating-point row
 
 Does loop lowering save at least 5% on a long row without costing 5% on a
-short one? A call to [split_ratio](../../../../../core/tests/integration/typed_lanes/maps.vive)
+short one? A call to [split_ratio](../../../../../core/tests/integration/typed_lanes/channels.vive)
 divides 7 or 769 pairs of little-endian binary64 values. Each iteration
 writes the quotient and captures the numerator's high 32 bits in big-endian
 order. The second stream starts one byte beyond the first. The short row

@@ -1,4 +1,4 @@
-source = "core/tests/integration/typed_lanes/maps.vive"
+source = "core/tests/integration/typed_lanes/channels.vive"
 procedure = "channel_dot_difference"
 description = "Read eight interleaved binary64 fields and subtract two dot products."
 evidence = "benchmarks/cases/core/optimizer/channel_dot_difference/README.md"

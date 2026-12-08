@@ -1,4 +1,4 @@
-source = "core/tests/integration/typed_lanes/maps.vive"
+source = "core/tests/integration/typed_lanes/channels.vive"
 procedure = "split_ratio"
 description = "Divide binary64 lanes and capture the numerator's high word in a second stream."
 evidence = "benchmarks/cases/core/optimizer/split_ratio/README.md"

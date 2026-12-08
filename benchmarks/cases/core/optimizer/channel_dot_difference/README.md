@@ -5,7 +5,7 @@ spilling the intermediate vectors to the stack? Compare time per
 record on both working sets. Investigate a repeatable 5% change in
 either size. Inspect the shuffles and stack accesses in the native loop.
 
-The [procedure](../../../../../core/tests/integration/typed_lanes/maps.vive)
+The [procedure](../../../../../core/tests/integration/typed_lanes/channels.vive)
 reads 64 bytes per record and writes one binary64 result. The input
 and output occupy about 27 KiB or 216 KiB. Both use unaligned addresses
 and end with a partial group. Changing the seed varies the address
