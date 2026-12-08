@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f39d22b8431ebb6f0fc94c26a07910a12e579931",
+  "reviewed_commit": "1301db22da3d89c3a49c4519a7f422c4494802f3",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19660,5 +19660,5 @@
       "path": "proofs/lean/ViveProofs/Renderer/Objects/Bulk/Fixed.lean"
     }
   ],
-  "review_reason": "Reviewed returned loans, template selection, scalar sets, checked memory traversals and native host interfaces."
+  "review_reason": "Reviewed draft 475 signed set examples and numeric template scope. The binary64 ceiling and truncation keep their proved formulas."
 }

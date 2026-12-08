@@ -10295,3 +10295,5 @@ Interface review at `eaa4357e97fb9c51473092cc9cf444bb55693531`: Review family de
 Interface review at `cd68e65bf47f2a505222514618c422e83b014cc8`: Reviewed draft 474 source resolution and table dependencies, assembly operands, result reuse, typed numeric views, ordering, and the checked lane rules.
 
 Interface review at `f39d22b8431ebb6f0fc94c26a07910a12e579931`: Reviewed returned loans, template selection, scalar sets, checked memory traversals and native host interfaces.
+
+Interface review at `1301db22da3d89c3a49c4519a7f422c4494802f3`: Reviewed draft 475 signed set examples and numeric template scope. The binary64 ceiling and truncation keep their proved formulas.
