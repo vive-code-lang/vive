@@ -4,7 +4,7 @@ defaults word wrapping
 # Widen the encoding, including the sign and signaling bit of a NaN.
 fn f16_bits_to_f32_bits bits -> wide
   sign = (bits & 0x8000) << 16
-  mag = bits & 0x7fff
+  mag = bits & i16.max
   mag == 0 => sign
   if mag < 0x400
     # Align the leading one with bit 10. Its carry supplies one exponent bit.
@@ -14,16 +14,13 @@ fn f16_bits_to_f32_bits bits -> wide
   mag >= 0x7c00 => sign | f32.inf.bits | ((mag & 0x3ff) << 13)
   return sign | ((mag << 13) + 0x38000000)
 
-fn f16_bits_to_quiet_f32_bits bits -> wide
-  exact = f16_bits_to_f32_bits(bits)?
-  mag = bits & 0x7fff
-  quiet = exact | 0x400000
-  select.lt wide 0x7c00 mag quiet exact
-
-fn f16_bits_to_canonical_f32_bits bits -> wide
-  exact = f16_bits_to_f32_bits(bits)?
-  mag = bits & 0x7fff
-  select.lt wide 0x7c00 mag f32.nan.bits exact
+static for canonical, mode nan in [quiet payload, canonical f32.nan.bits]
+  fn f16_bits_to_{mode}_f32_bits bits -> wide
+    exact = f16_bits_to_f32_bits(bits)?
+    mag = bits & i16.max
+    static if !canonical
+      payload = exact | 0x400000
+    select.lt wide 0x7c00 mag nan exact
 
 # Round once from the original significand. The thresholds are 65520
 # (the overflow midpoint), 2^-25 (half the minimum subnormal) and 2^-14.
@@ -37,8 +34,7 @@ family NarrowHalf name width fraction bias raw_nan
       if raw_nan == 1
         payload = mag.bits[shift,10]
         return sign | 0x7c00 | max(payload, 1)
-      else
-        return 0x7e00
+      return 0x7e00
     mag >= (((bias + 16) << fraction) - half) => sign | 0x7c00
     mag <= ((bias - 25) << fraction) => sign
     if mag >= ((bias - 14) << fraction)
@@ -51,6 +47,6 @@ family NarrowHalf name width fraction bias raw_nan
     odd = sig.bits[shift]
     return sign | ((sig + (1 << (shift - 1)) - 1 + odd) >> shift)
 
-static for F in [f32, f64]
-  static for mode raw in [f16 0, raw_f16 1]
+static for F in [f32 f64]
+  static for raw, mode in [f16 raw_f16]
     instantiate NarrowHalf {F}_bits_to_{mode}_bits F.bit_width F.fraction_bits F.exponent_bias raw
