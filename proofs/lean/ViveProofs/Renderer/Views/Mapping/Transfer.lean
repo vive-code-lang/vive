@@ -70,7 +70,7 @@ private theorem distinct (span : Window j src dst m) (apart : Separate src dst) 
     (k : j.count.toNat ≤ dst.length) : j.toJob.disjoint := by
   rcases span.source.location with rd|⟨rd,_⟩ <;> rcases span.dest.location with wr|⟨wr,_⟩ <;>
     simp [Copy.Job.disjoint,rd,wr]
-  exact apart.bounds n k
+  exact (apart.bounds n k).imp (span.source.distinct span.dest) id
 
 theorem Progress.done (cond_ : LaneGate op j.cap) (b : Bounds p j src dst) (span : Window j src dst m) (same : op.fitted p)
     (apart : op = .memcpy → Separate src dst) (ok : Progress op host p j 0 (j.size p) m.regions h) :

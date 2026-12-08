@@ -19,6 +19,7 @@ structure Request where
   guard : Fin 16
   extent : view.length < 64
   valid : Interleaving.valid mem view
+  external : view.external
 
 inductive Path where
   | done | bounds | width | stopped | trap | checked | next

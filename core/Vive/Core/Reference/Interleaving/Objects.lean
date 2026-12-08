@@ -138,12 +138,27 @@ theorem narrowed {width : Nat} (region : v.region = outer.region) (lo : outer.st
     (hi : v.start + v.length ≤ outer.start + outer.length) (address : covers (scale v width) r pos) :
     covers (scale outer width) r pos := by
   simp only [covers,scale] at address ⊢
+  refine ⟨region.symm.trans address.1,by omega,?_⟩
   cases width
   · simp at address; omega
   · rename_i count
     have full := Nat.mul_le_mul_right count (show v.length ≤ outer.length by omega)
     simp only [Nat.mul_succ] at address ⊢
     omega
+
+theorem refused_immutable (view : readByteView s dst = .ok v)
+    (read : readArg s index = .ok i) (immutable : ¬v.external) :
+    runOp policy s mem (.object (.write dst index src shape)) = .ok ⟨false,s,mem⟩ := by
+  simp [runOp,objectOp,view,read,immutable,bind,Except.bind,pure,Except.pure]
+
+theorem write_external (raw : runOp policy s mem (.object (.write dst index src shape)) = .ok out)
+    (success : out.ok) : ∃ v, readByteView s dst = .ok v ∧ v.external := by
+  obtain ⟨v,view,next⟩ := Result.bind_ok raw
+  obtain ⟨_,read,_⟩ := Result.bind_ok next
+  by_cases external : v.external
+  · exact ⟨v,view,external⟩
+  rw [refused_immutable view read external] at raw
+  cases raw; contradiction
 
 theorem written (raw : runOp policy s mem (.object (.write dst index src shape)) = .ok out)
     (fit : fits rs shape ty) (typed : ∀ v, s[src]! = some v → Shaped rs ty v) :
@@ -155,6 +170,7 @@ theorem written (raw : runOp policy s mem (.object (.write dst index src shape))
   split at done
   · cases done; exact .refl
   rename_i room
+  have within : i.toNat < parent.length ∧ parent.external := by simpa using room
   simp only [pure_bind] at done
   obtain ⟨x,live,finish⟩ := Result.bind_ok done
   cases finish
@@ -227,7 +243,7 @@ theorem opened {opening : ObjectShape.Opening} (raw : runOp policy s mem (.objec
       ∀ r i, covers (scale v opening.childStride) r i → covers (scale p opening.parentStride) r i := by
   rcases openedRange raw with same | ⟨p,v,view,write,region,lower,upper⟩
   · exact .inl same
-  · exact .inr ⟨p,v,view,write,by unfold scale covers; dsimp only; omega⟩
+  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v opening.childStride) region lower upper hit⟩
 
 theorem projectedRange (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
@@ -250,6 +266,6 @@ theorem projected (raw : runOp policy s mem (.object (.project dst src index pr)
       ∀ r i, covers (scale v pr.layout.size) r i → covers (scale p pr.parent.layout.size) r i := by
   rcases projectedRange raw room with same | ⟨p,v,view,write,region,lower,upper⟩
   · exact .inl same
-  · exact .inr ⟨p,v,view,write,by unfold scale covers; dsimp only; omega⟩
+  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v pr.layout.size) region lower upper hit⟩
 
 end Vive.Core.Reference.Interleaving.Objects

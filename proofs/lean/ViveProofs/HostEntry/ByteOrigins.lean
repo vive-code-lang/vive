@@ -71,16 +71,44 @@ theorem ByteEntry.callable [ByteOrigin.Measure] (c : ByteEntry p name) (forms : 
     OctetLifetime.Outcome (ByteOrigin.Summary c.graph c.proc args) (stock m) n stop :=
   Execution.byteCallable c.workers c.plan c.prep.resolved (c.input forms bound) bound.measured bound.packed run
 
-/-- Every surviving nested descriptor of an ordinary exit is
-    within a literal or one particular emitted host input region. -/
+/-- Each externally backed result comes from a literal or a particular
+    host input. A result carrying its own bytes requires a declared
+    storage source and a window within an issued image. -/
 theorem Initial.returned [ByteOrigin.Measure] (init : Initial g q.decl xs args m) (ret : ByteOrigin.Returned g q args out)
     (ix : i < q.decl.args.length) (has : Present out[i]! v) :
-    ByteOrigin.Literal g (ByteOrigin.span g q i v) ∨
-      ∃ j base, Supplied q.decl.args xs g.byteData.size j base ∧ Within base (ByteOrigin.span g q i v) := by
-  rcases ret.source ix has with lit | ⟨j, base, seen, size⟩
-  · exact .inl lit
+    let bytes := ByteOrigin.span g q i v
+    if bytes.external then
+      ByteOrigin.Literal g bytes ∨ ∃ j base, Supplied q.decl.args xs g.byteData.size j base ∧ Within base bytes
+    else ByteOrigin.HeldResult q i bytes := by
+  dsimp only
+  rcases ret.source ix has with (lit | ⟨j, base, seen, size⟩) | held
+  · have ext : (ByteOrigin.span g q i v).external := by
+      obtain ⟨_, _, eq, _⟩ := lit
+      rw [ByteView.external, eq]; rfl
+    rw [if_pos ext]
+    exact .inl lit
   · rw [init.unit seen, ByteOrigin.extent_one] at size
-    exact .inr ⟨j, base, (init.locations j).mp seen, size⟩
+    have bound := (init.locations j).mp seen
+    have ext : (ByteOrigin.span g q i v).external := by
+      obtain ⟨_, _, _, loc⟩ := bound.location
+      rw [ByteView.external, size.region, loc]; rfl
+    rw [if_pos ext]
+    exact .inr ⟨j, base, bound, size⟩
+  · rwa [if_neg held.no_external]
+
+/-- A mutable view at either ordinary exit always has external backing. -/
+theorem Initial.returned_mutable [ByteOrigin.Measure] (init : Initial g q.decl xs args m)
+    (ret : ByteOrigin.Returned g q args out) (ix : i < q.decl.args.length) (has : Present out[i]! v)
+    (mutable : q.decl.slots[i]!.ty.isExclusiveView) : v.external := by
+  by_cases ext : v.external
+  · exact ext
+  have absent : ¬(ByteOrigin.span g q i v).external := by
+    rw [ByteOrigin.span, ByteOrigin.extent_scale]
+    exact ext
+  have held := init.returned ret ix has
+  simp only [if_neg absent] at held
+  rw [held.storage.1] at mutable
+  contradiction
 
 /-- At every prefix and on every exit, each original row occupies
     its original index with its original extent. -/

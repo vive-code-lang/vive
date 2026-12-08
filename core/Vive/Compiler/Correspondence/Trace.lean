@@ -18,10 +18,10 @@ inductive Action where
   deriving DecidableEq
 
 def write (m : Memory) (view : ByteView) (index value : UInt64) : Bool × Memory :=
-  if index.toNat ≥ view.length || value > 255 then (false,m)
+  if (index.toNat ≥ view.length || value > 255) || !view.external then (false,m)
   else
     let data := m.regions[view.region]!.set! (view.start+index.toNat) value.toUInt8
-    (true,{m with regions := m.regions.set! view.region data})
+    (true,{m with regions := view.region.set m.regions data})
 
 /-- Source-level values, byte regions, and calls, with no physical registers or PCs.
     Callees run on the memory left by the preceding expression. -/

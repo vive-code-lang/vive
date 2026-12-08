@@ -111,7 +111,8 @@ theorem Store.supply (h : Match ctx base m slots c) (rule : ctx.object op)
     intro p hit source
     have enough : ¬j.toNat ≥ logical_.length := by rw [←eq]; exact Nat.not_le.mpr (UInt64.lt_iff_toNat_lt.mp hit)
     dsimp only at raw
-    rw [if_neg enough] at raw
+    have ext : logical_.external := by rw [←eq]; rfl
+    simp only [enough,decide_false,ext,Bool.not_true,Bool.or_false,Bool.false_eq_true,↓reduceIte] at raw
     simp only [pure_bind] at raw
     obtain ⟨x,get,_⟩ := Result.bind_ok raw
     exact ⟨x,get,h.incomingData rule.2.1 source get⟩

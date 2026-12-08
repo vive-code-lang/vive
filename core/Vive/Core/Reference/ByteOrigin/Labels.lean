@@ -7,13 +7,14 @@ open Interleaving
 variable {p : Checked} {q : CheckedProc} {i : Nat}
 
 /-- Descriptors may originate in an argument, an embedded byte
-    literal, or an outstanding local loan. Unresolved slots are
+    literal, immutable octets or an outstanding local loan. Unresolved slots are
     permitted only while their contents are unobserved. -/
 inductive Label where
   | arg (index : Nat)
   | literal
   | loan (index : Nat)
   | unresolved
+  | held
   deriving DecidableEq, Repr, Inhabited
 
 abbrev Roots := List Label
@@ -46,6 +47,10 @@ def relatives (q : CheckedProc) (names : List String) :=
 
 def allArgs (q : CheckedProc) : Roots := .literal :: (List.range q.decl.args.length).map Label.arg
 
+/-- A new immutable image may escape through a named shared storage input. -/
+def holdsStorage (q : CheckedProc) (i : Nat) := q.decl.slots[i]!.ty == .bytes &&
+  q.decl.args.any (fun src => q.decl.slots[i]!.roots.contains src.name && src.ty.storedByteRoot)
+
 /-- Returned byte fields respect declared loan sources. An incoming
     parameter can retain its own descriptor on either ordinary exit. -/
 def gives (q : CheckedProc) (i : Nat) : Roots :=
@@ -53,11 +58,12 @@ def gives (q : CheckedProc) (i : Nat) : Roots :=
   match q.decl.slots[i]!.origins with
   | none => allArgs q
   | some sources =>
-    .arg i :: (relatives q sources.roots).map Label.arg
+    .arg i :: ((relatives q sources.roots).map Label.arg ++ if holdsStorage q i then [.held] else [])
 
 def substitute (caller : Row) (ids : List Nat) : Label → Roots
   | .arg i => select caller ids i
   | .literal => [.literal]
+  | .held => [.held]
   | _ => [.unresolved]
 
 def outputs (callee : CheckedProc) (before : Row) (ids : List Nat) (j : Nat) :=
@@ -109,6 +115,7 @@ def after [Measure] (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i 
   | .lendOctets j _ | .object (.lend j ..) => if i = j then [.loan j] else roots row i
   | .returnOctets j .. | .object (.restore _ j ..) => (roots row i).map (expire j)
   | .call name _ ids _ => call p row name ids i
+  | .host (.shareBytes dst _) => if i = dst then [.held] else roots row i
   | op => fromSlots p q row tag i op
 
 def both (p : Checked) (before : Row) (gate : Parallel.Site) (i : Nat) :=

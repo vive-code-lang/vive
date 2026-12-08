@@ -205,8 +205,8 @@ theorem At.load (w : Window) (site : q.code[pc]? = some (.step (.object (.read d
 theorem At.store (w : Window) (site : q.code[pc]? = some (.step (.object (.write dst idx src w.shape)) yes no))
     (view_ : readByteView (packed n s) dst = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
     (source : liveAt (packed n s) src = .ok value) (bound : i < w.n) (fits : w.n < UInt64.size)
-    (next : At p pol q n yes (w.set m i value) s P) : At p pol q n pc m s P := by
-  exact advance site ((w.write view_ index source (Nat.lt_trans bound fits)).trans (if_pos bound)) next
+    (external : w.view.external) (next : At p pol q n yes (w.set m i value) s P) : At p pol q n pc m s P := by
+  exact advance site ((w.write view_ index source (Nat.lt_trans bound fits)).trans (if_pos ⟨bound,external⟩)) next
 
 theorem At.borrow (site : q.code[pc]? = some (.step (.borrow i from_ path) yes no)) (x : Value)
     (op : runOp pol (packed n s) m (.borrow i from_ path) = .ok ⟨true,packed n (s.set i (ref x)),m⟩)

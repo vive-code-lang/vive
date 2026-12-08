@@ -32,7 +32,10 @@ def Block.load (host : ByteIO.Host) (input : Inputs) (view : ByteView) (m : Memo
       some (element.read host (ByteIO.fetch view m (i+displacement)) <<< bits.toUInt64)
   else none
 
-def Block.store (host : ByteIO.Host) (input : Inputs) (view : ByteView) (m : Memory) (code : Block) : Option Memory :=
+/-- Model a C store into an addressable region. The caller supplies
+    the backing. The emitted guard checks the index and value. -/
+def Block.store (host : ByteIO.Host) (input : Inputs) (view : ByteView) (m : Memory)
+    (_external : view.external) (code : Block) : Option Memory :=
   if code.permits input then
     let i := input.pos.toNat
     match code with

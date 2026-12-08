@@ -25,24 +25,32 @@ inductive Payload (as : Machine.Requirements) (base : Bases) (m : Memory) : Kind
   | empty {xs : Subarray Value} (zero : d.length = 0) (nil : xs.size = 0) :
       Payload as base m (.incoming t false) (.slice xs.array xs.start xs.stop) (pair d)
 
-abbrev protected_ (w : Header) (args : Arguments) := other (writes w.parameters args)
+/-- Host pointers address external storage only. -/
+def physical (a : Nat → Nat → Prop) : Addresses
+  | .stored r,i => a r i
+  | .immutable _,_ => False
+
+abbrev protected_ (w : Header) (args : Arguments) := other (physical (writes w.parameters args))
 
 private theorem visible {ps : List C.Objects.Public.Shape} (hit : ps[i]? = some (.span edit ty width align))
-    (loc : args[i]! = pair d) : Covers (extent ps args i) (logical d) width := by
-  intro r k ⟨eq,lo,hi⟩
-  simp only [extent,C.Objects.Public.amount,C.Objects.Public.param,hit,Option.getD_some,C.Objects.Public.Shape.stride,
+    (loc : args[i]! = pair d) : Covers (physical (extent ps args i)) (logical d) width := by
+  intro r k ⟨rfl,lo,hi⟩
+  simp only [physical,logical,Interleaving.Objects.scale,extent,C.Objects.Public.amount,C.Objects.Public.param,hit,Option.getD_some,C.Objects.Public.Shape.stride,
     loc,pair,Binding.count,Binding.pointer,C.Objects.Public.Pointer.covers]
-  exact ⟨eq.symm,lo,hi⟩
+  exact ⟨trivial,lo,hi⟩
 
 private theorem writer {w : Header} (hit : w.parameters[i]? = some (.span true ty width align))
     (loc : args[i]! = pair d) : Covers (other (protected_ w args)) (logical d) width := by
   intro r k h other_
+  obtain rfl := h.1
   exact other_ ⟨i,ty,width,align,hit,visible hit loc _ _ h⟩
 
 private theorem reader {w : Header} (hit : w.parameters[i]? = some (.span false ty width align))
     (loc : args[i]! = pair d) (ok : Admitted w.parameters args base) :
-    Covers (protected_ w args) (logical d) width :=
-  fun _ _ h => C.Objects.Incoming.protected_ ok hit (visible hit loc _ _ h)
+    Covers (protected_ w args) (logical d) width := by
+  intro r k h
+  obtain rfl := h.1
+  exact C.Objects.Incoming.protected_ ok hit (visible hit loc _ _ h)
 
 theorem Payload.admitted {w : Header} (send : Payload as base m k val arg)
     (decl : Parameter rs reg ty k flag shape) (at_ : w.parameters[i]? = some shape)

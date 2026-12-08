@@ -41,6 +41,6 @@ theorem disjoint (job : C.Views.Copy.Job) (src : Encodes job.input x) (dst : Enc
   have lo : job.count.toNat ≤ x.length := src.length ▸ UInt64.le_iff_toNat_le.mp in_
   have hi : job.count.toNat ≤ y.length := dst.length ▸ UInt64.le_iff_toNat_le.mp out
   rcases src.location with rd|⟨rd,_⟩ <;> rcases dst.location with wr|⟨wr,_⟩ <;> simp [C.Views.Copy.Job.disjoint,rd,wr]
-  exact safe.bounds lo hi
+  exact (safe.bounds lo hi).imp (src.distinct dst) id
 
 end ViveProofs.Renderer.Views.Group

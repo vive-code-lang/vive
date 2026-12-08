@@ -9,11 +9,13 @@ open Views (Descriptor Heap)
 open Core.Reference (ByteView)
 open Core.Reference.Library.VisitLines (Bytes lf Window)
 
-def input (v : ByteView) : Data Pointer := .view (some ⟨v.region,v.start⟩) v.length
+def address (v : ByteView) : Pointer := v.region.stored?.map fun r => ⟨r,v.start⟩
+
+def input (v : ByteView) : Data Pointer := .view (address v) v.length
 
 structure Reads (heap : Heap) (d : Descriptor) (v : ByteView) (xs : Bytes) : Prop where
   size : d.len.toNat = xs.length
-  nonempty : xs ≠ [] → d.data = some ⟨v.region,v.start⟩
+  nonempty : xs ≠ [] → ∃ r, v.region = .stored r ∧ d.data = some ⟨r,v.start⟩
   fetch : ∀ i : UInt64, i < d.len → d.load? heap i = xs[i.toNat]?
 
 private theorem one (x : UInt64) (h : x.toNat+1 < 2^64) : (x+1).toNat = x.toNat+1 := by
@@ -55,8 +57,9 @@ theorem Reads.select (agree : Reads heap d v bytes) (ordered : start ≤ pos) (h
     rw [List.getElem?_drop] at z
     exact z
   have fetched := (agree.fetch _ bound).trans index
-  have ptr : d.at? start = some ⟨v.region,v.start+start.toNat⟩ := by
-    rw [Descriptor.at?,agree.nonempty (by intro e; simp [e] at h)]
+  obtain ⟨r,region,base⟩ := agree.nonempty (by intro e; simp [e] at h)
+  have ptr : d.at? start = some ⟨r,v.start+start.toNat⟩ := by
+    rw [Descriptor.at?,base]
     rfl
   have last_ : (pos+1 = d.len) ↔ tail = [] := by
     have len := congrArg List.length h
@@ -68,10 +71,10 @@ theorem Reads.select (agree : Reads heap d v bytes) (ordered : start ≤ pos) (h
     omega
   unfold spot
   by_cases line : b = lf
-  · simp [-UInt64.toNat_add,Loop.pick,canonical,top,fetched,ptr,line,lf,flat,input,Window.view,Data.raw,UInt64.toNat_sub_of_le _ _ ordered]
+  · simp [-UInt64.toNat_add,Loop.pick,canonical,top,fetched,ptr,line,lf,flat,input,address,region,Core.Reference.ByteRegion.stored?,Window.view,Data.raw,UInt64.toNat_sub_of_le _ _ ordered]
   have ne : (b != 10) = true := bne_iff_ne.mpr line
   by_cases end_ : tail = []
-  · simp [-UInt64.toNat_add,Loop.pick,canonical,top,fetched,ptr,ne,line,last_.mpr end_,end_,flat,input,Window.view,Data.raw,count_val ordered bound]
+  · simp [-UInt64.toNat_add,Loop.pick,canonical,top,fetched,ptr,ne,line,last_.mpr end_,end_,flat,input,address,region,Core.Reference.ByteRegion.stored?,Window.view,Data.raw,count_val ordered bound]
   · have cont : (pos+1 != d.len) = true := bne_iff_ne.mpr (mt last_.mp end_)
     simp [Loop.pick,canonical,top,fetched,ne,line,cont,List.isEmpty_iff,end_]
 

@@ -1,4 +1,5 @@
 import Vive.Core.Reference.Operations
+import Vive.Core.Reference.ByteRegion
 
 /-! Memory effects of byte and field writes. -/
 namespace Vive.Core.CopyBytes
@@ -12,6 +13,6 @@ def writeBytes (data : ByteArray) (start : Nat) (byte : Nat → UInt8) : Nat →
 def copyField (src dst : ByteView) (m : Memory) (i width : Nat) : Memory :=
   let source := m.regions[src.region]!
   let data := writeBytes m.regions[dst.region]! (dst.start+i) (fun j => source[src.start+i+j]!) width
-  {m with regions := m.regions.set! dst.region data}
+  {m with regions := dst.region.set m.regions data}
 
 end Vive.Core.CopyBytes

@@ -12,7 +12,7 @@ variable {ctx : Scope} {base : Bases} {m : Memory} {c : Cells} {slots : Slots}
 theorem injective {a b : View} (h : logical a = logical b) : a = b := by
   obtain ⟨r,s,n⟩ := a
   obtain ⟨t,p,o⟩ := b
-  simp only [logical,ByteView.mk.injEq,UInt64.toNat_inj] at h
+  simp only [logical,ByteView.mk.injEq,ByteRegion.stored.injEq,UInt64.toNat_inj] at h
   obtain ⟨rfl,rfl,rfl⟩ := h
   rfl
 
@@ -50,7 +50,7 @@ theorem Store.derived (h : Match ctx base m slots c) (bound : dst < ctx.vars.len
     obtain ⟨before,prev,live⟩ := h.current old src_
     subst p
     subst v
-    have id_ : child.region = before.region := region
+    have id_ : child.region = before.region := ByteRegion.stored.inj region
     have ⟨registered,size,vacant⟩ := live.resident.valid
     apply live.derived id_
     unfold Interleaving.valid

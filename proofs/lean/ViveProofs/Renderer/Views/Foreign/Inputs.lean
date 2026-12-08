@@ -19,11 +19,14 @@ open Native.ViewC.Foreign (encode request)
 private theorem descriptor (enc : Encodes d v) : encode (.byteView v) = some (normalize (.view d)) := by
   obtain ⟨ptr,n⟩ := d
   have size : v.length.toUInt64 = n := by rw [←enc.length]; simp
+  obtain ⟨r,start,len,rfl⟩ := enc.stored
+  change len.toUInt64 = n at size
   obtain data | ⟨_,zero⟩ := enc.location
-  · cases data
-    simp [encode,size]
-  · have eq : n = 0 := by rw [←size,zero]; rfl
-    simp [encode,normalize,eq,zero]
+  · change ptr = some ⟨r,start⟩ at data
+    simp [encode,ByteRegion.stored?,size,data]
+  · change len = 0 at zero
+    have eq : n = 0 := by rw [←size,zero]; rfl
+    simp [encode,ByteRegion.stored?,normalize,eq,zero]
 
 private theorem stored (h : args[i]! = some v) : args[i]? = some (some v) := by
   rw [CallInventory.value_eq_join] at h

@@ -40,7 +40,7 @@ theorem Represents.self (base : ByteView) : Represents base ⟨0,base.length⟩ 
 theorem Represents.interval (h : Represents base range view_) (j : Nat) :
     includes view_ base.region (base.start+j) ↔ range.start ≤ j ∧ j < range.stop := by
   obtain ⟨region,size,address⟩ := h
-  unfold includes
+  simp only [includes,region,true_and]
   omega
 
 private theorem represents_both (h : Represents base ⟨lo,hi⟩ v) (lowerBound : lo ≤ mid) (upperBound : mid ≤ hi) :

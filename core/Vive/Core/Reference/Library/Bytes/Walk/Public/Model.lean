@@ -32,7 +32,7 @@ theorem edited (r : Request) : Edited r.view r.mem (final r) (contents r) := by
   by_cases reuse : reused r
   · have inside : 0 < r.view.length := of_decide_eq_true (Bool.and_eq_true_iff.mp reuse).2
     simp only [final,reuse,↓reduceIte,updated]
-    exact (r.edited.write r.valid inside 201).agrees (by simp [contents,reuse])
+    exact (r.edited.write r.valid inside 201 r.external).agrees (by simp [contents,reuse])
   · rw [final,if_neg reuse]
     exact r.edited.agrees (by simp [contents,reuse])
 

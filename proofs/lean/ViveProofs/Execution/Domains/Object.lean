@@ -94,10 +94,13 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
     rw [show g.ty d = .array n (g.ty src) from shape]
     exact Valid.array (by simp [h.read held]) (by simp)
   case restore a v n t edit =>
-    obtain ⟨_,_,_,saved⟩ := ElementLoan.restored run
+    obtain ⟨_,closed,_,saved⟩ := ElementLoan.restored run
     cases edit
     · rw [show out.slots = s from saved]; exact h.values
     obtain ⟨_,_,_,read,slots⟩ := saved
+    split at read
+    rotate_left
+    · rw [slots,read,(ElementLoan.readonly closed).1]; exact h.values
     rw [slots]
     apply h.values.put
     obtain ⟨owned,exclusive⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm

@@ -12,8 +12,10 @@ open ViveProofs.Concurrency.Routing
 open Scheduler (Task World Activation)
 open Vive.Runtime.Service (RunOptions)
 
+deriving instance Repr for ByteRegion
+
 structure Write where
-  region : Nat
+  region : ByteRegion
   address : Nat
   index : Nat
   value : UInt8
@@ -45,7 +47,7 @@ def sample (out : Option Action) (frame : Option Worker) (mem : Memory) : Option
   let view ← (readByteView actor.slots dst).toOption
   let i := (← (readArg actor.slots idx).toOption).toNat
   let b ← (readArg actor.slots val).toOption
-  guard (i < view.length && b ≤ 255)
+  guard (view.external && i < view.length && b ≤ 255)
   let region ← mem.regions[view.region]?
   let byte ← region.data[view.start+i]?
   return ⟨view.region,view.start+i,i,b.toUInt8,byte⟩
@@ -92,7 +94,7 @@ theorem Operands.emits {a : Activation} {loop : Loop q head} (seen : Operands lo
   have changed : Interleaving.valid (Library.Bytes.write m v i b) v :=
     (Library.Bytes.confined valid i bound b).valid valid
   obtain ⟨_,region,byte⟩ := lookup changed bound
-  rw [Library.Bytes.byte_after valid bound,if_pos rfl] at byte
-  simp [sample,guard,worker,seen.source,seen.index,seen.byte,scalar,Library.Bytes.byte_fits,bound,region,byte,write,Except.toOption]
+  rw [Library.Bytes.byte_after valid bound seen.external,if_pos rfl] at byte
+  simp [sample,guard,worker,seen.source,seen.index,seen.byte,seen.external,scalar,Library.Bytes.byte_fits,bound,region,byte,write,Except.toOption]
 
 end ViveProofs.Traversal.Stores

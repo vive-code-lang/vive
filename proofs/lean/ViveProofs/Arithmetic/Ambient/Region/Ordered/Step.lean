@@ -58,9 +58,9 @@ theorem stored (v : IEEE.Raw d.inner.p) (from_ : State (answered (t.point d x i)
   have data : readArg a (.reg t.output) = .ok (wordBits v) := word (ready.known (t.output,.carrier) (.head _))
   have first : readArg a (.lit 0) = .ok 0 := rfl
   have enough : (0:UInt64).toNat + d.layout.bytes ≤ (x.views 1).length := by
-    have b := ok.source.store i enter
+    have b := (ok.source.store i enter).1
     simp;omega
-  have op := RepeatedStores.run_store_field (m := x.mem) (policy := policy) view first data enough (ok.source.width v)
+  have op := RepeatedStores.run_store_field (m := x.mem) (policy := policy) view first data enough (ok.source.width v) (ok.source.store i enter).2
   have run : Machine.advance p policy ⟨q,code.save,a⟩ [] x.mem = .ok (.next ⟨q,code.resume,a⟩ [] (write d x v)) := by
     simp [Machine.advance,code.output,Tail.store,op,write,bind,Except.bind,pure,Except.pure]
   obtain ⟨b,reenter,again⟩ := walkWith (m := write d x v) (p := p) (policy := policy) (oracle := oracle)

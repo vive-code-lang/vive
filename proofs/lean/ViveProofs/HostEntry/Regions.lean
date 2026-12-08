@@ -70,10 +70,13 @@ theorem Issued.right (h : Issued r n (a ++ b)) : Issued r (n + a.length) b := by
 
 theorem Issued.one (h : Issued r n [region]) : region.issued r n := h 0 _ rfl
 
+def Origin (rows : List Region) (v : ByteView) (r : Region) :=
+  ∃ i, v.region = .stored i ∧ rows[i]? = some r
+
 /-- At entry the string descriptors are exactly the complete UTF-8
     regions in the input. Ordinary descriptors can use the other indices. -/
 def context (rows : List Region) : Resources where
-  text v := ∃ s, rows[v.region]? = some (.text s) ∧ v.start = 0 ∧ v.length = s.toUTF8.size
+  text v := ∃ s, Origin rows v (.text s) ∧ v.start = 0 ∧ v.length = s.toUTF8.size
   bytes i := ∀ s, rows[i]? ≠ some (.text s)
   pool _ _ := False
 
@@ -82,6 +85,6 @@ theorem assigned (rows : List Region) : Issued (context rows) 0 rows := by
   simp only [Nat.zero_add]
   cases v
   · exact fun _ same => by cases hit.symm.trans same
-  · exact ⟨_, hit, rfl, rfl⟩
+  · exact ⟨_, ⟨i,rfl,hit⟩, rfl, rfl⟩
 
 end ViveProofs.HostEntry

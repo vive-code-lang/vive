@@ -81,7 +81,7 @@ theorem produced (e : Envelope c name) (helpers : C.Views.Helpers.Linked h) (sup
 theorem completed (e : Envelope c name) (helpers : C.Views.Helpers.Linked h) (supplied : Supplied c args base m s)
     (ok : Allowed e args base) (ran : call e args base m fuel h = .returned flag bytes) :
     ∃ fields final, Completed p c.link.original policy s m (some (flag,fields)) final ∧ bytes = final.regions ∧
-      Confined (C.Objects.Incoming.writes e.header.parameters args) m final := by
+      Confined (physical (C.Objects.Incoming.writes e.header.parameters args)) m final := by
   obtain ⟨_,result⟩ := produced e helpers supplied ok ran
   obtain ⟨fields,final,done,heap,_,edit⟩ := c_to_source c (entered e supplied ok) policy result
   exact ⟨fields,final,done,heap,edit.weaken (fun _ _ hit => Classical.byContradiction hit)⟩

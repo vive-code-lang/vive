@@ -37,14 +37,14 @@ theorem byte_fits (b : UInt8) : b.toUInt64 ≤ 255 := by
   omega
 
 theorem store (size : sized v) (h : i < v.length) (source : readByteView s dst = .ok v)
-    (index : readArg s arg = .ok i.toUInt64) (value : readArg s x = .ok b.toUInt64) :
+    (index : readArg s arg = .ok i.toUInt64) (value : readArg s x = .ok b.toUInt64) (ext : v.external) :
     runOp policy s m (.byteStore dst arg x .u8) = .ok ⟨true,s,write m v i b⟩ := by
   have toNat : i.toUInt64.toNat = i := UInt64.toNat_ofNat_of_lt' (by unfold sized at size; omega)
   have room : i.toUInt64.toNat + ByteLayout.u8.bytes ≤ v.length := by
     rw [toNat]; change i + 1 ≤ _; omega
   have fits : b.toUInt64 ≤ ByteLayout.u8.maxValue := byte_fits b
   simpa only [write,toNat] using RepeatedStores.run_store_field (policy := policy) (m := m)
-    source index value room fits
+    source index value room fits ext
 
 theorem confined (h : valid m v) (i : Nat) (hit : i < v.length) (b : UInt8) :
     Confined (covers v) m (write m v i b) :=
@@ -56,7 +56,7 @@ theorem data_read (data : ByteArray) (i : Nat) : data[i]! = data.data[i]! := by
     rfl
   · rw [getElem!_neg data i h,getElem!_neg data.data i h]
 
-theorem byte_after (h : valid m v) (hit : i < v.length) (b : UInt8) (j : Nat) :
+theorem byte_after (h : valid m v) (hit : i < v.length) (ext : v.external) (b : UInt8) (j : Nat) :
     byte (write m v i b) v j = if j = i then b else byte m v j := by
   have region := h.1
   have length := h.2.1
@@ -67,9 +67,8 @@ theorem byte_after (h : valid m v) (hit : i < v.length) (b : UInt8) (j : Nat) :
       change data.set! (v.start+i) (b.toUInt64 >>> 0).toUInt8 = _
       simp
     unfold write RepeatedStores.writeField
-    change (m.regions.set! v.region (CopyBytes.writeBytes data _ _ 1))[v.region]! = _
-    rw [update]
-    simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.set!_eq_setIfInBounds,region]
+    change (v.region.set m.regions (CopyBytes.writeBytes data _ _ 1))[v.region]! = _
+    rw [update,ByteRegion.set_self region ext]
   unfold byte
   rw [at_,data_read (data.set! _ _),data_read data]
   change (data.data.set! (v.start+i) b)[v.start+j]! = if j = i then b else data.data[v.start+j]!
@@ -90,16 +89,16 @@ theorem Edited.same (v : ByteView) (m : Memory) : Edited v m m (byte m v) :=
 theorem Edited.agrees (h : Edited v m n f) (eq : ∀ i < v.length, f i = g i) : Edited v m n g :=
   ⟨h.confined,fun i hi => (h.atIndex i hi).trans (eq i hi)⟩
 
-theorem Edited.write (h : Edited v m n f) (backed : valid m v) (hit : i < v.length) (b : UInt8) :
+theorem Edited.write (h : Edited v m n f) (backed : valid m v) (hit : i < v.length) (b : UInt8) (ext : v.external) :
     Edited v m (Bytes.write n v i b) (fun j => if j = i then b else f j) := by
   have ok := h.confined.valid backed
   refine ⟨h.confined.trans (Bytes.confined ok _ hit b),fun j hj => ?_⟩
-  rw [byte_after ok hit, h.atIndex j hj]
+  rw [byte_after ok hit ext, h.atIndex j hj]
 
 /-- Byte equality throughout the edited view together with the
     outside-frame condition determines the entire final memory. -/
 theorem Edited.unchanged (h : Edited v m n (byte m v)) : n = m := by
-  have same (r : Nat) : n.regions[r]!.data = m.regions[r]!.data := by
+  have same (r : ByteRegion) : n.regions[r]!.data = m.regions[r]!.data := by
     apply Array.ext (h.confined.extent r)
     intro i hn hm
     by_cases hit : covers v r i
@@ -115,7 +114,8 @@ theorem Edited.unchanged (h : Edited v m n (byte m v)) : n = m := by
   have eq : n.regions = m.regions := by
     apply Array.ext h.confined.count
     intro r hn hm
-    have data := same r
+    have data := same (.stored r)
+    simp only [ByteRegion.get_stored] at data
     rw [getElem!_pos n.regions r hn, getElem!_pos m.regions r hm] at data
     exact congrArg ByteArray.mk data
   rw [h.confined.frame,eq]

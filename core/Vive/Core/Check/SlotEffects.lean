@@ -238,6 +238,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     access.reads.forM read
     if let some dst := access.destination then
       fresh dst
+      if let .shareBytes _ src := access then
+        return s.set! dst (← borrowState scope s dst src)
       if let .table _ home rows := access then
         available home
         return s.set! dst (← borrowState scope s dst home none rows)

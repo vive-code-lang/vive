@@ -52,7 +52,7 @@ private theorem stored (ran : runOp policy s m (.byteStore i a b .u8) = .ok e) :
   have atZero : ByteLayout.u8.shiftAt 0 = 0 := rfl
   simp [ByteLayout.bytes, bound, atZero, bind, Except.bind, pure, Except.pure] at eq
   unfold write
-  split at eq <;> cases eq <;> simp_all [UInt64.lt_iff_toNat_lt] <;> omega
+  cases ext : view.external <;> split at eq <;> cases eq <;> simp_all [UInt64.lt_iff_toNat_lt] <;> omega
 
 theorem octet (v : ByteView) (m : Memory) (i : Nat) :
     v.wordAt m i .u8 = m.regions[v.region]![v.start+i]!.toUInt64 := by

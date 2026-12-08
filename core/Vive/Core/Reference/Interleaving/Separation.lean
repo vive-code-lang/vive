@@ -124,7 +124,7 @@ private theorem liveDescriptor (typed : Composition.Inputs rs q.decl args)
   cases e : q.decl.args[i].ty <;> simp_all [Ty.isExclusiveView,Ty.isTypedView,Ty.isMemoryView,Ty.isByteView]
 
 /-- Includes all shared and writable byte and object windows. -/
-def borrowed (rs : List Record) (q : CheckedProc) (args : Slots) (r pos : Nat) :=
+def borrowed (rs : List Record) (q : CheckedProc) (args : Slots) (r : ByteRegion) (pos : Nat) :=
   ∃ (i : Nat) (v : ByteView), (Schedule.descriptor q i ∨ editable q.decl i) ∧
     args[i]! = some (.byteView v) ∧ covers (Objects.scale v (width rs q.decl i)) r pos
 

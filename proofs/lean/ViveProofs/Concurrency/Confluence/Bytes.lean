@@ -22,8 +22,9 @@ def Field.disjoint (x y : Field) :=
 
 theorem Field.compatible_of_disjoint {x y : Field} (free : x.disjoint y) : x.compatible y := by
   intro reg i j addr
-  unfold disjoint at free
-  omega
+  rcases free with other | apart
+  · exact (other reg).elim
+  · omega
 
 private def Field.region (x : Field) (data : ByteArray) := CopyBytes.writeBytes data x.start x.lane x.layout.bytes
 
@@ -85,8 +86,11 @@ private theorem commuteRegion {x y : Field} (same : x.view.region = y.view.regio
   | some v => exact congrArg some (commuteBytes same ok i v)
 
 private theorem regions (x : Field) (r : Nat) (m : Memory) :
-    (x.apply m).regions[r]? = m.regions[r]?.map fun old => if x.view.region = r then x.region old else old :=
-  updated m.regions x.region x.view.region r
+    (x.apply m).regions[r]? = m.regions[r]?.map fun old => if x.view.region = r then x.region old else old := by
+  change (x.view.region.set m.regions (x.region m.regions[x.view.region]!))[r]? = _
+  cases tag : x.view.region with
+  | stored id => simpa [ByteRegion.set] using updated m.regions x.region id r
+  | immutable data => simp [ByteRegion.set]
 
 theorem Field.commute {x y : Field} (ok : x.compatible y) (m : Memory) : x.apply (y.apply m) = y.apply (x.apply m) := by
   have eq : (x.apply (y.apply m)).regions = (y.apply (x.apply m)).regions := by
@@ -105,15 +109,20 @@ theorem Field.commute {x y : Field} (ok : x.compatible y) (m : Memory) : x.apply
   exact congrArg (fun r => {m with regions := r}) eq
 
 @[simp] theorem Field.size (x : Field) (m : Memory) : (x.apply m).regions.size = m.regions.size := by
-  simp [Field.apply,RepeatedStores.writeField,Array.set!_eq_setIfInBounds]
+  simp [Field.apply,RepeatedStores.writeField]
 
-private theorem Field.missing (x : Field) (absent : ¬x.view.region < m.regions.size) : x.apply m = m := by
-  simp [Field.apply,RepeatedStores.writeField,Array.set!_eq_setIfInBounds,Array.setIfInBounds,absent]
+private theorem Field.missing (x : Field) (absent : ¬x.view.region.valid m.regions) : x.apply m = m := by
+  cases tag : x.view.region with
+  | immutable _ => simp [tag,ByteRegion.valid] at absent
+  | stored id =>
+    have missing : ¬id < m.regions.size := by simpa [tag,ByteRegion.valid] using absent
+    simp [Field.apply,RepeatedStores.writeField,tag,ByteRegion.set,Array.set!_eq_setIfInBounds,
+      Array.setIfInBounds,missing]
 
-theorem Field.commute_present {x y : Field} {m : Memory} (ok : x.view.region < m.regions.size → x.compatible y) :
+theorem Field.commute_present {x y : Field} {m : Memory} (ok : x.view.region.valid m.regions → x.compatible y) :
     x.apply (y.apply m) = y.apply (x.apply m) := by
-  by_cases h : x.view.region < m.regions.size
+  by_cases h : x.view.region.valid m.regions
   · exact Field.commute (ok h) m
-  · rw [x.missing h,x.missing (by simpa using h)]
+  · rw [x.missing h,x.missing (by simpa [Field.apply,RepeatedStores.writeField] using h)]
 
 end ViveProofs.Concurrency.Confluence

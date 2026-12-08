@@ -66,46 +66,48 @@ theorem Focus.read (h : Focus r m v i root) (src : readByteView slots input = .o
 
 def rewritten (s : ObjectShape) (m : Memory) (v : ByteView) (index : Nat) (item : Value) :=
   let data := writeObject s m.regions[v.region]! (address s v index) item
-  {m with regions := m.regions.set! v.region data}
+  {m with regions := v.region.set m.regions data}
 
-theorem Writing.eq (h : Writing s m v i slots item out) (fit : i < v.length) (legal : aligned s)
+theorem Writing.eq (h : Writing s m v i slots item out) (fit : i < v.length ∧ v.external) (legal : aligned s)
     (live : valid m (scale v s.layout.size)) (payload : Writable s item) :
     out = ⟨true,slots,rewritten s m v i item⟩ := by
   simp only [Writing, fit, ↓reduceIte] at h
   obtain ⟨_, update, rfl⟩ := h
-  rw [←(encode_iff legal payload (room live fit)).mpr update]
+  rw [←(encode_iff legal payload (room live fit.1)).mpr update]
   rfl
 
-theorem rewritten_region (has : v.region < m.regions.size) :
+theorem rewritten_region (has : v.region.valid m.regions) (ext : v.external) :
     (rewritten s m v i item).regions[v.region]! = writeObject s m.regions[v.region]! (address s v i) item := by
-  simp [rewritten, Array.set!_eq_setIfInBounds, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, has]
+  exact ByteRegion.set_self has ext _
 
 private theorem write_step (h : Focus r m v i root) (view : readByteView slots input = .ok (projection pr v i))
     (idx : readArg slots arg = .ok index) (hit : index.toNat < pr.count)
-    (value : liveAt slots src = .ok item) (form : Writable s item) :
+    (value : liveAt slots src = .ok item) (ext : v.external) (form : Writable s item) :
     runOp policy slots m (.object (.write input arg src s)) =
       .ok ⟨true,slots,rewritten s m (projection pr v i) index.toNat item⟩ := by
   have kind := ((r.element hit).form h.layout).1
   apply (writing kind h.window view idx value form).mpr
   have ok : index.toNat < (projection pr v i).length := hit
-  simp only [Writing, ok, ↓reduceIte]
+  rw [Writing, if_pos (show _ ∧ (projection pr v i).external from ⟨ok,ext⟩)]
   exact ⟨_, pattern_write kind form (room h.window ok), rfl⟩
 
-theorem rewritten_extent (has : k < m.regions.size) :
+theorem rewritten_extent (has : ByteRegion.valid m.regions k) :
     (rewritten s m q j item).regions[k]!.size = m.regions[k]!.size := by
   by_cases eq : k = q.region
   · subst k
-    rw [rewritten_region has,Backing.object_extent]
-  · simp [rewritten,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Ne.symm eq]
+    by_cases ext : q.external
+    · rw [rewritten_region has ext,Backing.object_extent]
+    · simp only [rewritten,ByteRegion.set_readonly ext]
+  · simp only [rewritten,ByteRegion.set_other eq]
 
 theorem rewritten_valid (h : valid m v) : valid (rewritten s m q j item) v := by
-  refine ⟨by simpa [rewritten,Array.set!_eq_setIfInBounds] using h.1,?_,h.2.2⟩
+  refine ⟨by simpa [rewritten] using h.1,?_,h.2.2⟩
   rw [rewritten_extent h.1]
   exact h.2.1
 
 /-- Updating the bytes of one selected element is equivalent to
     replacing its logical member and rewriting the enclosing value. -/
-theorem Focus.replaced (h : Focus r m v i root) (hit : j < pr.count) (form : Representable s item) :
+theorem Focus.replaced (h : Focus r m v i root) (hit : j < pr.count) (ext : v.external) (form : Representable s item) :
     ∃ next, replace root (route.indices j) item = some next ∧
       rewritten s m (projection pr v i) j item = rewritten pr.parent m v i next ∧
       Focus r (rewritten pr.parent m v i next) v i next := by
@@ -119,7 +121,7 @@ theorem Focus.replaced (h : Focus r m v i root) (hit : j < pr.count) (form : Rep
   refine ⟨next,change_,update,h.layout,valid,h.value.1,?_⟩
   apply representation h.layout (room valid h.value.1)
   change readObject pr.parent (rewritten pr.parent m v i next).regions[v.region]! _ = some next
-  rw [rewritten_region (v := v) h.region.1, same]
+  rw [rewritten_region (v := v) h.region.1 ext, same]
   exact read
 
 /-- A physical store into a projected element has exactly the same
@@ -127,21 +129,21 @@ theorem Focus.replaced (h : Focus r m v i root) (hit : j < pr.count) (form : Rep
     parent. The projected descriptor remains usable after the edit. -/
 theorem Focus.write (h : Focus r m v i root) (view : readByteView slots input = .ok (projection pr v i))
     (idx : readArg slots arg = .ok index) (hit : index.toNat < pr.count)
-    (value : liveAt slots src = .ok item) (form : Representable s item) :
+    (value : liveAt slots src = .ok item) (ext : v.external) (form : Representable s item) :
     ∃ next, replace root (route.indices index.toNat) item = some next ∧
       runOp policy slots m (.object (.write input arg src s)) = .ok ⟨true,slots,rewritten pr.parent m v i next⟩ ∧
       Focus r (rewritten pr.parent m v i next) v i next := by
-  obtain ⟨next,repl,update,focus⟩ := h.replaced hit form
-  exact ⟨next,repl,update ▸ write_step h view idx hit value form.raw,focus⟩
+  obtain ⟨next,repl,update,focus⟩ := h.replaced hit ext form
+  exact ⟨next,repl,update ▸ write_step h view idx hit value ext form.raw,focus⟩
 
 /-- Reading through the same descriptor after a member store
     returns the stored value. -/
 theorem Focus.reused (h : Focus r m v i root) (view : readByteView slots input = .ok (projection pr v i))
     (idx : readArg slots arg = .ok index) (hit : index.toNat < pr.count)
-    (value : liveAt slots src = .ok item) (form : Representable s item) :
+    (value : liveAt slots src = .ok item) (ext : v.external) (form : Representable s item) :
     ∃ next, runOp policy slots m (.object (.write input arg src s)) = .ok ⟨true,slots,next⟩ ∧
       runOp policy slots next (.object (.read dst input arg s)) = .ok ⟨true,slots.set! dst (some item),next⟩ := by
-  obtain ⟨_, changed, put, focus⟩ := h.write (policy := policy) view idx hit value form
+  obtain ⟨_, changed, put, focus⟩ := h.write (policy := policy) view idx hit value ext form
   obtain ⟨_, key, get⟩ := focus.read (policy := policy) (dst := dst) view idx hit
   cases Except.ok.inj (key.symm.trans (replace_get changed))
   exact ⟨_, put, get⟩

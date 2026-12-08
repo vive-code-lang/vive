@@ -9,25 +9,30 @@ namespace ViveProofs.HostEntry
 open Vive.Core Reference
 
 private theorem Binding.region {v : ByteView} (b : Binding rs ty x start value added) (h : value = .byteView v) :
-    v.region = start ∧ added.size = 1 := by
+    v.region = .stored start ∧ added.size = 1 := by
   cases b <;> try (cases h <;> exact ⟨rfl,rfl⟩)
   case integer => unfold integerValue at h; split at h <;> contradiction
 
 private def At (slots : List (Option Value)) (i : Nat) (v : ByteView) := slots[i]? = some (some (.byteView v))
 
-private theorem Arguments.lower (bound : Arguments rs d xs start slots adds) (h : At slots i v) : start ≤ v.region := by
+private theorem Arguments.lower (bound : Arguments rs d xs start slots adds) (h : At slots i v) :
+    ∃ k, v.region = .stored k ∧ start ≤ k := by
   induction bound generalizing i with
   | nil => cases i <;> contradiction
   | vacant _ _ ih => cases i with | zero => cases h | succ k => exact ih (i := k) h
   | live _ head _ ih =>
     cases i with
     | zero =>
-      obtain ⟨rfl,_⟩ := head.region (Option.some.inj (Option.some.inj h))
-      exact Nat.le_refl _
-    | succ _ => exact Nat.le_trans (Nat.le_add_right _ _) (ih h)
+      obtain ⟨reg,_⟩ := head.region (Option.some.inj (Option.some.inj h))
+      exact ⟨_,reg,Nat.le_refl _⟩
+    | succ _ =>
+      obtain ⟨k,reg,lower⟩ := ih h
+      exact ⟨k,reg,Nat.le_trans (Nat.le_add_right _ _) lower⟩
+
+def Ordered (u v : ByteView) := ∃ i j, u.region = .stored i ∧ v.region = .stored j ∧ i < j
 
 private theorem Arguments.increasing (bound : Arguments rs d xs start slots adds)
-    (left : At slots i u) (right : At slots j v) (before : i < j) : u.region < v.region := by
+    (left : At slots i u) (right : At slots j v) (before : i < j) : Ordered u v := by
   induction bound generalizing i j with
   | nil => cases i <;> contradiction
   | vacant _ _ ih =>
@@ -44,8 +49,8 @@ private theorem Arguments.increasing (bound : Arguments rs d xs start slots adds
       cases i with
       | zero =>
         obtain ⟨pos,len⟩ := head.region (Option.some.inj (Option.some.inj left))
-        have lower := more.lower (i := j) right
-        omega
+        obtain ⟨k,reg,lower⟩ := more.lower (i := j) right
+        exact ⟨_,k,pos,reg,by omega⟩
       | succ i => exact ih left right (by omega)
 
 private theorem place {args : Slots} (view : args[i]! = some (.byteView v)) : At args.toList i v := by
@@ -57,21 +62,22 @@ private theorem place {args : Slots} (view : args[i]! = some (.byteView v)) : At
 
 theorem Initial.ordered {i j : Nat} {u v : ByteView} (bound : Initial graph d inputs args m)
     (left : args[i]! = some (.byteView u)) (right : args[j]! = some (.byteView v)) (before : i < j) :
-    u.region < v.region := by
+    Ordered u v := by
   obtain ⟨_,args,_⟩ := bound
   exact args.increasing (place left) (place right) before
 
 theorem Initial.exclusive {q : CheckedProc} (bound : Initial graph q.decl inputs args m) :
     Interleaving.Hosted.ExclusiveArgs graph.records q args := by
   intro i j ne _ u v left right reg idx a b
-  have a_ : u.region = reg := a.1
-  have b_ : v.region = reg := b.1
+  have same : u.region = v.region := a.1.trans b.1.symm
+  have apart {x y : ByteView} (ord : Ordered x y) : x.region ≠ y.region := by
+    obtain ⟨_,_,l,r,lt⟩ := ord
+    rw [l,r]
+    exact fun eq => (Nat.ne_of_lt lt) (ByteRegion.stored.inj eq)
   rcases ne with impossible | ne
   · contradiction
   · rcases Nat.lt_or_gt_of_ne ne with before | after
-    · have := bound.ordered left right before
-      omega
-    · have := bound.ordered right left after
-      omega
+    · exact apart (bound.ordered left right before) same
+    · exact apart (bound.ordered right left after) same.symm
 
 end ViveProofs.HostEntry

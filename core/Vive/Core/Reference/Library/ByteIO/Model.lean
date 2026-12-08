@@ -42,7 +42,7 @@ def reading (f : Format) (p : Probe) : Adapter.Call :=
 structure Update extends Probe where value : UInt64
 def Update.field (x : Update) (f : Format) := wire f.width x.value
 def Update.valid (x : Update) (f : Format) :=
-  visible f.width x.value = x.value ∧ x.toProbe.fits f ∧ x.field f ≤ (x.toProbe.layout f).maxValue
+  visible f.width x.value = x.value ∧ x.toProbe.fits f ∧ x.field f ≤ (x.toProbe.layout f).maxValue ∧ x.view.external
 instance (x : Update) (f : Format) : Decidable (x.valid f) := by unfold Update.valid; infer_instance
 def Update.commit (x : Update) (f : Format) := RepeatedStores.writeField x.view x.mem x.offset.toNat (x.field f) (x.toProbe.layout f)
 def Update.frame (x : Update) (f : Format) : Slots :=

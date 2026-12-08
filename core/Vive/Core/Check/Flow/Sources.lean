@@ -82,7 +82,7 @@ theorem sources (p : Parents c g) (simple : direct op) (backed : Backed g op)
   case' host.table => rw [Typing.changes_table] at dest
   all_goals have eq := one dest
   all_goals subst i
-  case' host.table => simp only [transfer,HostView.Operation.destination,bind_assoc] at ok
+  case' host.table | host.shareBytes => simp only [transfer,HostView.Operation.destination,bind_assoc] at ok
   case' host.get =>
     split at origin <;> try contradiction
     rename_i byte

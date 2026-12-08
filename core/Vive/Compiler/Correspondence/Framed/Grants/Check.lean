@@ -18,6 +18,7 @@ inductive Carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Plac
 
 private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.elements n t) else none
+  | .step (.host (.shareBytes i h)) .. => if i = dst then some (h,.shared) else none
   | .step (.lendOctets i h) .. => if i = dst then some (h,.dense) else none
   | .step (.object (.view i h a n ⟨layout,.same⟩)) .. => if i = dst then some (h,.view a n layout) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
@@ -44,12 +45,19 @@ private def candidate (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.
 /-- A subrange of inline elements has two descriptors. The full loan
     remains available until the call returns, while its clipped child
     is the actual operand. A direct grant uses the same slot for both. -/
-def typedProjection (g : Checked) (q : CheckedProc) (owner full : Nat) (method view : Option Method) : Bool :=
-  match view,method with
-  | none,_ => true
-  | some (.view ..),some (.elements n t) =>
-    decide ((Check.slotAt q.decl owner).ty.elementLoan? (Check.slotAt q.decl full).ty g.records = some (n,t))
-  | _,_ => false
+def typedProjection (g : Checked) (q : CheckedProc) (owner full : Nat) (path : Core.PlacePath)
+    (method view : Option Method) : Bool :=
+  match view with
+  | none => true
+  | some (.view ..) =>
+    let source := if path == {} then some (Check.slotAt q.decl owner).ty
+      else ((Typing.env g q.decl default).project owner path).map Ty.ref
+    let target := (Check.slotAt q.decl full).ty
+    source.any fun ty => match method with
+      | some .shared => ty.sharesOctets target
+      | some (.elements n t) => decide (ty.elementLoan? target g.records = some (n,t))
+      | _ => false
+  | _ => false
 
 structure Supply (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) where
   full : Nat
@@ -57,7 +65,7 @@ structure Supply (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Place
   projection : Option Method
   owner : Carrier g q slot path full dst method
   cut : Carrier g q full {} dst dst projection
-  shape : typedProjection g q slot full method projection
+  shape : typedProjection g q slot full path method projection
 
 def Supply.access (x : Supply g q slot path dst) := x.projection <|> x.method
 def Supply.receiver (x : Supply g q slot path dst) := if x.projection.isSome then x.full else slot
@@ -76,7 +84,7 @@ private def supply (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.Pla
     let cut ← candidate g q full {} dst dst full method
     q.code.findSome? fun loan => do
       let (holder,initial) ← source? full loan
-      if shape : typedProjection g q slot full (some initial) (some method) then
+      if shape : typedProjection g q slot full path (some initial) (some method) then
         let owner ← candidate g q slot path full dst holder initial
         return ⟨full,some initial,some method,owner.down,cut.down,shape⟩
       none

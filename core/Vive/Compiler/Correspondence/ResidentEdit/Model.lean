@@ -77,7 +77,7 @@ def put (c : Container) (i : UInt64) (v : Value) := match c with
 def write (c : Container) (i : UInt64) (item : Value) (m : Memory) : Memory := match c with
   | .view fmt v =>
     let bytes := writeObject fmt m.regions[v.region]! (v.start+i.toNat*fmt.layout.size) item
-    {m with regions := m.regions.set! v.region bytes}
+    {m with regions := v.region.set m.regions bytes}
   | _ => m
 
 def after (c : Container) (i : UInt64) (item : Value) (m : Memory) : Memory := match c with
@@ -87,6 +87,7 @@ def after (c : Container) (i : UInt64) (item : Value) (m : Memory) : Memory := m
 def Well : Container → Prop
   | .buffer _ vs => vs.size < UInt64.size
   | .child _ vs start size => vs.size < UInt64.size ∧ start.toNat+size.toNat ≤ vs.size
+  | .view _ v => v.external
   | .sparse n vs => ∀ i : Nat, vs[i]?.join.isSome = true → 0 < n
   | _ => True
 

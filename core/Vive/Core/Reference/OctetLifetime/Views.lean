@@ -28,10 +28,10 @@ theorem Session.prepared (session : Session p post base f ks m) (member : i ∈ 
       simp only [physical,kind,Option.elim_some,Nat.add_mul] at offset scaled ⊢
       omega
   obtain ⟨data,read,len⟩ := backed
-  have found : (store m).read child.region = some data := by rw [region]; exact read
+  have found : (store m).held child.region = some data := by rw [region]; exact read
   have enough := physical_ge (q := f.proc) (i := i) (v := child)
-  exact ⟨_,_,_,loan,region,bound,valid_iff.mpr ⟨data,found,by change child.start + _ ≤ _; omega⟩,
-    valid_iff.mpr ⟨data,found,by omega⟩⟩
+  exact ⟨_,_,_,loan,region,bound,valid_held found (by change child.start + _ ≤ _; omega),
+    valid_held found (by omega)⟩
 
 theorem Recovered.shared (h : Recovered q s m i false out) :
     out.slots = s ∧ ∃ view, s[i]! = some (.byteView view) ∧ Reclaimed m out.mem view.region ∧ ¬valid out.mem view := by
@@ -45,7 +45,7 @@ theorem Recovered.shared (h : Recovered q s m i false out) :
 
 theorem Recovered.exclusive (h : Recovered q s m i true out) :
     ∃ view cap cells data, s[i]! = some (.byteView view) ∧ s[source q i]! = some (.buffer cap cells) ∧
-      (store m).read view.region = some data ∧ data.size = cells.size ∧
+      (store m).held view.region = some data ∧ data.size = cells.size ∧
       out.slots[source q i]! = some (.buffer cap (data.data.map Value.octet)) ∧
       Reclaimed m out.mem view.region ∧ ¬valid out.mem view := by
   obtain ⟨v,parent,original,bytes,_,loan,read,len,restore,snapshot,slots,done⟩ := h

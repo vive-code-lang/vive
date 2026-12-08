@@ -99,38 +99,28 @@ theorem return_octets (seen : Matches rs args row s)
     rename_i will
     obtain ⟨⟨v,mem⟩,read,done⟩ := Result.bind_ok raw
     cases done
-    obtain ⟨view,_,more⟩ := Result.bind_ok read
-    obtain ⟨value,held,more⟩ := Result.bind_ok more
-    have encoded (a : Asset) (bytes : ByteArray) : weight a.value (bytes.data.map Value.octet).toList = 0 := by
-      apply weight.zero
-      intro x hit
-      obtain ⟨_,_,rfl⟩ := Array.mem_map.mp (Array.mem_toList.mp hit)
-      simp
-    cases edit
-    · simp only [Bool.not_false,↓reduceIte,pure_bind] at more
-      split at more
-      all_goals
-        first | obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more; cases done | cases more
-        refine ⟨Nat.le_refl _,fun a => ?_⟩
-        simp only [a.replace (s := s) (i := src) (v := some v) (by rw [source_slot held])]
-        cases a <;> rfl
-    · have typed : row[src]! = .data (.buffer .octet) := by simpa using will
-      cases seen.value (shape := .buffer .octet) (.inr (by rw [typed]; rfl)) held with
-      | @buffer xs _ cap items =>
-        have plain (a : Asset) : weight a.value xs.toList = 0 := by
-          apply weight.zero
-          intro x hit
-          cases items x (Array.mem_toList.mp hit) <;> simp
-        simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at more
-        split at more
-        all_goals
-          first | obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more; cases done | cases more
-          refine ⟨Nat.le_refl _,fun a => ?_⟩
-          have update : a.frame (s.set! src (some (.buffer cap (m.regions[view.region]!.data.map Value.octet)))) = a.frame s := by
-            apply a.replace
-            simp only [source_slot held,Asset.some,Asset.buffer,plain,encoded]
-          simp only [update]
-          cases a <;> rfl
+    obtain ⟨view,_,_,regions,same | ⟨editable,_,cap,xs,held,rfl⟩⟩ := ElementLoan.returned read
+    · rw [same.2,regions]
+      exact ⟨Nat.le_refl _,fun a => by cases a <;> rfl⟩
+    have typed : row[src]! = .data (.buffer .octet) := by simpa [editable] using will
+    cases seen.value (shape := .buffer .octet) (.inr (by rw [typed]; rfl)) held with
+    | buffer items =>
+      rw [regions]
+      refine ⟨Nat.le_refl _,fun a => ?_⟩
+      have plain : weight a.value xs.toList = 0 := by
+        apply weight.zero
+        intro x hit
+        cases items x (Array.mem_toList_iff.mp hit) <;> simp
+      have encoded (bytes : ByteArray) : weight a.value (bytes.data.map Value.octet).toList = 0 := by
+        apply weight.zero
+        intro x hit
+        obtain ⟨_,_,rfl⟩ := Array.mem_map.mp (Array.mem_toList_iff.mp hit)
+        simp
+      have update : a.frame (s.set! src (some (.buffer cap (m.regions[view.region]!.data.map Value.octet)))) = a.frame s := by
+        apply a.replace
+        simp only [source_slot held,Asset.some,Asset.buffer,plain,encoded]
+      simp only [update]
+      cases a <;> rfl
 
 /-- The certificate reader screens destinations and aliases. The proof
     accounts for every asset against the actual interpreter transition. -/

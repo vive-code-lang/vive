@@ -14,7 +14,7 @@ structure Probe where
   value : UInt64
 
 def Probe.readable (x : Probe) := decide (x.index.toNat < x.view.length)
-def Probe.storable (x : Probe) := decide (x.index.toNat < x.view.length ∧ x.value ≤ 255)
+def Probe.storable (x : Probe) := decide (x.index.toNat < x.view.length ∧ x.value ≤ 255 ∧ x.view.external)
 def Probe.prior (x : Probe) := (byte x.mem x.view x.index.toNat).toUInt64
 def Probe.after (x : Probe) := write x.mem x.view x.index.toNat x.value.toUInt8
 
@@ -38,10 +38,14 @@ theorem Probe.store (x : Probe) (view : readByteView slots dst = .ok x.view)
     (idx : readArg slots arg = .ok x.index) (val : readArg slots src = .ok x.value) :
     runOp x.policy slots x.mem (.byteStore dst arg src .u8) =
       .ok ⟨x.storable, slots, if x.storable then x.after else x.mem⟩ := by
+  by_cases ext : x.view.external
+  case neg =>
+    rw [RepeatedStores.refused_immutable view idx val ext]
+    simp [storable,ext]
   by_cases h : x.index.toNat < x.view.length ∧ x.value ≤ 255
   · have room : x.index.toNat + ByteLayout.u8.bytes ≤ x.view.length := by change _ + 1 ≤ _; omega
-    simpa [storable,h,after,write,narrow h.2] using
-      RepeatedStores.run_store_field (policy := x.policy) (m := x.mem) view idx val room h.2
+    simpa [storable,ext,h,after,write,narrow h.2] using
+      RepeatedStores.run_store_field (policy := x.policy) (m := x.mem) view idx val room h.2 ext
   · have reject : (decide (x.index.toNat + ByteLayout.u8.bytes > x.view.length) ||
         decide (x.value > ByteLayout.u8.maxValue)) = true := by
       simp only [Bool.or_eq_true,decide_eq_true_eq]
@@ -51,12 +55,12 @@ theorem Probe.store (x : Probe) (view : readByteView slots dst = .ok x.view)
       · left
         change _ + 1 > _
         omega
-    simp only [runOp,view,idx,val,bind,Except.bind,reject,storable,decide_eq_false h,Bool.false_eq_true,
+    simp only [runOp,view,idx,val,bind,Except.bind,reject,storable,ext,and_true,Bool.true_or,decide_eq_false h,Bool.false_eq_true,
       ↓reduceIte,pure,Except.pure]
 
 theorem Probe.edited (x : Probe) (backed : Interleaving.valid x.mem x.view) (written : x.storable) :
     Edited x.view x.mem x.after (fun i => if i = x.index.toNat then x.value.toUInt8 else byte x.mem x.view i) :=
-  (Edited.same ..).write backed (of_decide_eq_true written).1 _
+  (Edited.same ..).write backed (of_decide_eq_true written).1 _ (of_decide_eq_true written).2.2
 
 theorem byte_cell (parent : ByteView) (m : Memory) (j : Nat) : byte m (parent.cell j) 0 = byte m parent j := rfl
 

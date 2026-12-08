@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Ports
+import Vive.Core.Reference.ByteRegion
 
 /-! A write records one region, absolute byte index, and value. A
     sequence of such writes can be replayed against any memory.
@@ -42,7 +43,7 @@ def Change.apply (w : Change) (m : Memory) :=
 
 theorem Change.cell (w : Change) (m : Memory) (r i : Nat) :
     byte (w.apply m) r i = if w.region = r ∧ w.position = i then (byte m r i).map (fun _ => w.value) else byte m r i := by
-  unfold byte apply putByte
+  simp only [byte,apply,putByte,ByteRegion.set,ByteRegion.get_stored]
   by_cases same : w.region = r
   · subst r
     by_cases has : w.region < m.regions.size

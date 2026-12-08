@@ -84,7 +84,7 @@ def certifyWords (files : Vive.Source.Files) (root : String) (mode : Form := .bo
 
 variable {w : Window}
 
-theorem Capture.borrowed (c : Capture files root .borrowed w.shape ord) (backing : w.backed m)
+theorem Capture.borrowed (c : Capture files root .borrowed w.shape ord) (backing : w.storable m)
     (size : w.n < UInt64.size) : Produces c.graph pol (Machine.frame c.proc (input w)) m
       (fun ok out t => out = input w ∧ Outcome w ord m ok t) := by
   obtain ⟨fuel,ok,_,t,ran,rfl,post⟩ := c.sorter.run (pol := pol) backing size
@@ -95,7 +95,7 @@ theorem Capture.borrowed (c : Capture files root .borrowed w.shape ord) (backing
   | false => exact At.finish (c.body.site 2) (input w) rfl ⟨rfl,post⟩
 
 theorem Capture.words (c : Capture files root .borrowed (.scalar .word) Words.order)
-    (backing : (Words.window v).backed m) (size : v.length < UInt64.size) :
+    (backing : (Words.window v).storable m) (size : v.length < UInt64.size) :
     ∃ fuel t, Returns c.graph pol fuel (Machine.frame c.proc #[some (.byteView v)]) m true #[some (.byteView v)] t ∧
       Words.Correct v m t := by
   obtain ⟨fuel,ok,_,t,ran,rfl,h⟩ := c.borrowed (pol := pol) backing size
@@ -123,7 +123,7 @@ theorem Capture.readback (c : Capture files root form sh o)
     simp [Scheduler.callable,show c.graph.procs.any Capabilities.usesSchedule = false from c.serial,Library.more exec bound]
 
 theorem Capture.orderedWords (c : Capture files root .borrowed (.scalar .word) Words.order)
-    (backing : (Words.window v).backed m) (size : v.length < UInt64.size) :
+    (backing : (Words.window v).storable m) (size : v.length < UInt64.size) :
     ∃ t, c.Readback policy #[some (.byteView v)] m true #[some (.byteView v)] t ∧ Words.Correct v m t := by
   obtain ⟨_,t,ran,sorted⟩ := c.words backing size
   exact ⟨t,c.readback ran,sorted⟩
@@ -167,14 +167,14 @@ private theorem enter (size : n < UInt64.size) :
       simp [permits,ByteView.window,h,enough,empty,aligned] <;> rfl
   · simp [permits,ByteView.window,enough,Nat.lt_of_not_ge enough]
 
-theorem run (c : Capture files root .opened sh ord) (safe : Interleaving.valid m data) (size : n < UInt64.size) :
+theorem run (c : Capture files root .opened sh ord) (safe : Interleaving.valid m data) (external : data.external) (size : n < UInt64.size) :
     Produces c.graph pol (Machine.frame c.proc (args data n false)) m (result sh ord data n m) := by
   refine Produces.start c.body (n := 4) (s := bank data n) ?_ rfl
   have step_ := enter (pol := pol) (m := m) (sh := sh) (data := data) size
   by_cases want : permits sh data n
   · rw [if_pos want] at step_
     refine At.advance (c.body.site 0) step_ ?_
-    obtain ⟨fuel,ok,_,t,ran,rfl,post⟩ := c.sorter.run (pol := pol) (backed safe want) size
+    obtain ⟨fuel,ok,_,t,ran,rfl,post⟩ := c.sorter.run (pol := pol) (w:=⟨sh,view data n⟩) ⟨backed safe want,external⟩ size
     refine At.call c.callee (c.body.site 1) id ran rfl (by exact Nat.le_refl 1) (restore_keep rfl) ?_
     have done : result sh ord data n m ok (args data n ok) t := ⟨rfl,by rwa [if_pos want]⟩
     cases ok with
@@ -191,10 +191,10 @@ theorem run (c : Capture files root .opened sh ord) (safe : Interleaving.valid m
 
 end Opened
 
-theorem Capture.opened (c : Capture files root .opened sh ord) (safe : Interleaving.valid m data) (size : n < UInt64.size) :
+theorem Capture.opened (c : Capture files root .opened sh ord) (safe : Interleaving.valid m data) (external : data.external) (size : n < UInt64.size) :
     ∃ ok t, c.Readback pol (Opened.args data n false) m ok (Opened.args data n ok) t ∧
       if Opened.permits sh data n then Outcome ⟨sh,Opened.view data n⟩ ord m ok t else ok = false ∧ t = m := by
-  obtain ⟨_,ok,_,t,ran,rfl,post⟩ := Opened.run c safe size
+  obtain ⟨_,ok,_,t,ran,rfl,post⟩ := Opened.run c safe external size
   exact ⟨ok,t,c.readback ran,post⟩
 
 end ViveProofs.Libraries.IndexedSort

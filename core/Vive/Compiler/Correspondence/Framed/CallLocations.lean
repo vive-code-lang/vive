@@ -49,7 +49,7 @@ def InvocationPlan.call (plan : InvocationPlan) (s : Frame.Script) := Invocation
 
 def openedSlot? : Op → Option Nat
   | .openWindow w => some w.dst
-  | .object (.project d ..) | .host (.get d ..) => some d
+  | .object (.project d ..) | .host (.get d ..) | .host (.shareBytes d ..) => some d
   | .openSlice d .. | .openSpan d .. | .object (.view d _ _ _ ⟨_,.same⟩) | .object (.view d _ _ _ ⟨_,.toBytes⟩) => some d
   | _ => none
 

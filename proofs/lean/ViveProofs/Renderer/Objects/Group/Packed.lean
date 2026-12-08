@@ -36,13 +36,20 @@ theorem byteKeep (edit : Interleaving.Confined range_ m m')
   subst req
   apply st.preserved _ fixed
   intro d w ro live
-  exact ⟨⟨edit.valid live.resident.valid,by rw [edit.extent]; exact live.resident.extent⟩,
-    by rw [edit.extent]; exact live.span,live.alignment,live.protectedRegion⟩
+  exact ⟨⟨edit.valid live.resident.valid,by rw [edit.stored_extent]; exact live.resident.extent⟩,
+    by rw [edit.stored_extent]; exact live.span,live.alignment,live.protectedRegion⟩
 
 theorem byteResident (d : C.Objects.View) (live : Live ctx.alignments base m d 1)
     (same : ObjectC.logical d = v) : Renderer.Views.Encodes (ptr d) v ∧ Interleaving.valid m v := by
   subst v
-  exact ⟨⟨rfl,.inl rfl⟩,by simpa [Interleaving.Objects.scale] using live.resident.valid⟩
+  exact ⟨⟨rfl,rfl,.inl rfl⟩,by simpa [Interleaving.Objects.scale] using live.resident.valid⟩
+
+theorem keepsWrite (live : Live ctx.alignments base m d 1) (same : ObjectC.logical d = v)
+    (room : n + l.bytes ≤ v.length) : Keeps ctx.alignments m (RepeatedStores.writeField v m n w l) := by
+  apply byteKeep (Interleaving.field (word := w) v (byteResident d live same).2 room)
+  intro i held
+  have ne : d.region ≠ i := fun eq => Bool.noConfusion (live.protectedRegion.symm.trans (eq.symm ▸ held))
+  simp [RepeatedStores.writeField,←same,ObjectC.logical,ByteRegion.set,ne]
 
 private theorem staged (name : ctx.mixedWords.arg a = some expr) (ev : Workers.WordVal get_ expr x) :
     Workers.WordVal (C.Views.Packed.locals get_ i v) expr x := by
@@ -111,17 +118,11 @@ theorem transferField (st : Match ctx base m s c) (h : fullField bounds size ctx
       exact ⟨_,by simp [packed,val,C.Views.Packed.arg,←act,rhs_,test_,fail],st,id,.same⟩
     have room : x.toNat+l.bytes ≤ v.length := by omega
     have small : w ≤ l.maxValue := by simpa using (not_or.mp fail).2
-    rw [RepeatedStores.run_store_field get read read_ room small] at ran
+    rw [RepeatedStores.run_store_field get read read_ room small enc.external] at ran
     cases ran
     have written := Renderer.Views.Packed.store (i := x) (skip := 0) (l := l) enc (.inr valid) room profile w
     have stable : Keeps ctx.alignments m (RepeatedStores.writeField v m x.toNat w l) := by
-      apply byteKeep (Interleaving.field (word := w) v valid room)
-      intro i held
-      have ne : v.region ≠ i := by
-        intro eq
-        rw [←eq,←same] at held
-        exact Bool.noConfusion (live.protectedRegion.symm.trans held)
-      simp [RepeatedStores.writeField,ne]
+      exact fun {_ _ _ _ eq} => keepsWrite live same room (_same := eq)
     exact ⟨_,by simp [packed,val,C.Views.Packed.arg,←act,rhs_,test_,fail,view,layout,skip,editable,written,next,guard],stable (_same := rfl) st,@stable,.same⟩
   · contradiction
 

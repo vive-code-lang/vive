@@ -42,9 +42,9 @@ private theorem write_append (b : ByteArray) (f : Nat → UInt8) :
   | zero => rfl
   | succ k ih => simp [writeBytes,ih,Nat.add_assoc]
 
-/-- The reference host region contains the declared view. -/
+/-- The backing contains the declared view. -/
 structure Backed (m : Memory) (v : ByteView) : Prop where
-  region : v.region < m.regions.size
+  region : v.region.valid m.regions
   extent : v.start + v.length ≤ m.regions[v.region]!.size
 
 def Separated (a b : ByteView) :=
@@ -57,32 +57,26 @@ theorem separated_of_disjoint {a b : ByteView} (ha : 0 < a.length) (hb : 0 < b.l
     Separated a b := by
   change a.region ≠ b.region ∨ a.length = 0 ∨ b.length = 0 ∨
     a.start + a.length ≤ b.start ∨ b.start + b.length ≤ a.start at apart
-  unfold Separated
-  omega
+  simpa [Separated, Nat.ne_of_gt ha, Nat.ne_of_gt hb] using apart
 
-private theorem region_same (regions : Array ByteArray) (valid : j < regions.size) (b : ByteArray) :
-    (regions.set! j b)[j]! = b := by
-  rw [Array.set!_eq_setIfInBounds,getElem!_pos _ _ (by simpa using valid)]
-  apply Array.getElem_setIfInBounds_self
-
-private theorem region_other (regions : Array ByteArray) (valid : i < regions.size) (diff : i ≠ j) (b : ByteArray) :
-    (regions.set! j b)[i]! = regions[i]! := by
-  rw [Array.set!_eq_setIfInBounds,getElem!_pos _ _ (by simpa using valid),getElem!_pos regions i valid]
-  exact Array.getElem_setIfInBounds_ne valid diff.symm
+private theorem copy_immutable (h : ¬dst.region.stored?.isSome) : copyField src dst m pos n = m := by
+  simp [copyField,ByteRegion.set_readonly h]
 
 private theorem source_byte (sv : Backed m src) (dv : Backed m dst) (sep : Separated src dst)
     (written : pos+n ≤ dst.length) (read : j < src.length) :
     (copyField src dst m pos n).regions[src.region]![src.start+j]! =
       m.regions[src.region]![src.start+j]! := by
+  by_cases wr : dst.region.stored?.isSome
+  case neg => simp [copy_immutable wr]
   by_cases diff : src.region ≠ dst.region
-  · simp only [copyField,region_other _ sv.region diff]
+  · simp only [copyField,ByteRegion.set_other diff]
   · have same := Classical.not_not.mp diff
     have valid : src.start+j < m.regions[dst.region]!.size := by
       rw [←same]
       have := sv.extent
       omega
     rw [same]
-    simp only [copyField,region_same _ dv.region]
+    simp only [copyField,ByteRegion.set_self dv.region wr]
     apply write_outside _ _ _ _ _ valid
     rcases sep with apart | before | after
     · contradiction
@@ -94,12 +88,14 @@ private theorem source_byte (sv : Backed m src) (dv : Backed m dst) (sep : Separ
 theorem copy_append (sv : Backed m src) (dv : Backed m dst) (sep : Separated src dst)
     (inSrc : pos+n+k ≤ src.length) (inDst : pos+n+k ≤ dst.length) :
     copyField src dst (copyField src dst m pos n) (pos+n) k = copyField src dst m pos (n+k) := by
+  by_cases wr : dst.region.stored?.isSome
+  case neg => simp [copy_immutable wr]
   let current := copyField src dst m pos n
   let original := m.regions[src.region]!
   let base := m.regions[dst.region]!
   let first := fun j => original[src.start+pos+j]!
   let data := writeBytes base (dst.start+pos) first n
-  have target : current.regions[dst.region]! = data := region_same m.regions dv.region data
+  have target : current.regions[dst.region]! = data := ByteRegion.set_self dv.region wr data
   have same (j : Nat) (hj : j < k) :
       current.regions[src.region]![src.start+(pos+n)+j]! = first (n+j) := by
     simpa [current,first,original,Nat.add_assoc] using
@@ -108,23 +104,24 @@ theorem copy_append (sv : Backed m src) (dv : Backed m dst) (sep : Separated src
       writeBytes base (dst.start+pos) first (n+k) := by
     rw [write_congr data same,←Nat.add_assoc]
     exact write_append base first
-  change { current with regions := current.regions.set! dst.region (writeBytes current.regions[dst.region]!
+  change { current with regions := dst.region.set current.regions (writeBytes current.regions[dst.region]!
     (dst.start+(pos+n)) (fun j => current.regions[src.region]![src.start+(pos+n)+j]!) k) } = _
   rw [target,tail]
-  simp [current,copyField,first,base,original,Array.set!_eq_setIfInBounds]
+  simp [current,copyField,first,base,original]
 
 theorem Backed.after_copy {v : ByteView} (h : Backed m v) (dv : Backed m dst) :
     Backed (copyField src dst m pos n) v := by
+  by_cases wr : dst.region.stored?.isSome
+  case neg => simp [copy_immutable wr,h]
   constructor
-  · simpa [copyField, Array.set!_eq_setIfInBounds] using h.region
+  · simpa [copyField] using h.region
   · by_cases same : v.region = dst.region
-    · simp only [copyField,same,region_same _ dv.region,write_size]
+    · simp only [copyField,same,ByteRegion.set_self dv.region wr,write_size]
       exact same ▸ h.extent
-    · simpa only [copyField,region_other _ h.region same] using h.extent
+    · simpa only [copyField,ByteRegion.set_other same] using h.extent
 
-theorem copy_empty (dv : Backed m dst) : copyField src dst m pos 0 = m := by
-  have actual : m.regions[dst.region]! = m.regions[dst.region]'dv.region := getElem!_pos m.regions dst.region dv.region
-  simp [copyField,writeBytes,actual,Array.set!_eq_setIfInBounds,Array.setIfInBounds,dv.region]
+theorem copy_empty : copyField src dst m pos 0 = m := by
+  simp [copyField,writeBytes]
 
 /-- Scalar field writes in order, including the tail and the original short-buffer exit. -/
 inductive Fields (src dst : ByteView) (layout : ByteLayout) :
@@ -132,12 +129,12 @@ inductive Fields (src dst : ByteView) (layout : ByteLayout) :
   | empty : Fields src dst layout pos 0 cap m 0 true m
   | byteRefused (nonzero : 0 < n) (short : n < layout.bytes) :
       Fields src dst layout pos n 0 m 0 false m
-  | byte (short : n+1 < layout.bytes)
+  | byte (external : dst.external) (short : n+1 < layout.bytes)
       (tail : Fields src dst layout (pos+1) n cap (copyField src dst m pos 1) k ok final) :
       Fields src dst layout pos (n+1) (cap+1) m (k+1) ok final
   | wordRefused (inside : layout.bytes ≤ n) (short : cap < layout.bytes) :
       Fields src dst layout pos n cap m 0 false m
-  | word (tail : Fields src dst layout (pos+layout.bytes) n cap
+  | word (external : dst.external) (tail : Fields src dst layout (pos+layout.bytes) n cap
         (copyField src dst m pos layout.bytes) k ok final) :
       Fields src dst layout pos (n+layout.bytes) (cap+layout.bytes) m (k+layout.bytes) ok final
 
@@ -146,9 +143,9 @@ private theorem Fields.steps (f : Fields s d layout pos n cap initial k ok final
   induction f with
   | empty => exact .empty _
   | byteRefused nz small => exact .byteRefused nz small
-  | byte small _ ih => exact .byte small ih
+  | byte _ small _ ih => exact .byte small ih
   | wordRefused h small => exact .wordRefused h small
-  | word _ ih => exact .word ih
+  | word _ _ ih => exact .word ih
 
 private theorem Steps.bounds (h : Steps width n cap k ok) : k ≤ n ∧ k ≤ cap := by
   induction h <;> omega
@@ -168,12 +165,12 @@ theorem Fields.snapshot (f : Fields src dst layout pos n cap initial k ok final)
     (inSrc : pos+n ≤ src.length) (inDst : pos+cap ≤ dst.length) :
     final = copyField src dst initial pos k := by
   induction f with
-  | empty | byteRefused | wordRefused => exact (copy_empty dv).symm
-  | byte small tail ih =>
+  | empty | byteRefused | wordRefused => exact copy_empty.symm
+  | byte _ small tail ih =>
     have bound := tail.steps.bounds
     rw [ih (sv.after_copy dv) (dv.after_copy dv) (by omega) (by omega)]
     simpa [Nat.add_comm 1] using copy_append sv dv sep (n := 1) (k := _) (by omega) (by omega)
-  | word tail ih =>
+  | word _ tail ih =>
     have bound := tail.steps.bounds
     rw [ih (sv.after_copy dv) (dv.after_copy dv) (by omega) (by omega)]
     simpa only [Nat.add_comm layout.bytes _] using copy_append sv dv sep (n := layout.bytes) (k := _) (by omega) (by omega)
@@ -190,8 +187,9 @@ theorem Fields.copy_last_byte (steps : Fields src dst .u8 0 n n initial n true b
   · simpa using copy_append sv dv sep (pos := 0) (n := n) (k := 1) (by omega) (by omega)
   · exact source_byte sv dv sep (by omega) (by omega)
 
-/-- Every scalar count schedule has a corresponding sequence of field stores. -/
-theorem Steps.fields (steps : Steps layout.bytes n cap k ok) (pos : Nat) (initial : Memory) :
+/-- A scalar count schedule has a corresponding sequence of stores to external backing. -/
+theorem Steps.fields (steps : Steps layout.bytes n cap k ok) (pos : Nat) (initial : Memory)
+    (external : dst.external) :
     ∃ final, Fields src dst layout pos n cap initial k ok final := by
   induction steps generalizing pos initial with
   | empty => exact ⟨initial,.empty⟩
@@ -199,10 +197,10 @@ theorem Steps.fields (steps : Steps layout.bytes n cap k ok) (pos : Nat) (initia
   | wordRefused fits short => exact ⟨initial,.wordRefused fits short⟩
   | byte short _ ih =>
     obtain ⟨final,tail⟩ := ih (pos+1) (copyField src dst initial pos 1)
-    exact ⟨final,.byte short tail⟩
+    exact ⟨final,.byte external short tail⟩
   | word _ ih =>
     obtain ⟨final,tail⟩ := ih (pos+layout.bytes) (copyField src dst initial pos layout.bytes)
-    exact ⟨final,.word tail⟩
+    exact ⟨final,.word external tail⟩
 
 /-- The same memory and ordinary outcome on either termination path. -/
 theorem Fields.outcome (f : Fields src dst layout pos n cap initial k ok final)

@@ -41,19 +41,21 @@ theorem extracted (v : ByteView) (m : Memory) (i : Nat) (l : ByteLayout) (k : Na
 theorem decode (v : ByteView) (m : Memory) (i : Nat) (l : ByteLayout) : (v.wordAt m i l).toNat=decoded l v m i := by
   have bound := (range _ _).mp (CopyBytes.value_fits v m i l)
   exact (Endian.decode_encode _ bound).symm.trans (Endian.congr_decode _ (extracted v m i l))
-theorem edit (h : Bytes.Backed m v) (i : Nat) (fit : i+l.bytes≤v.length) (x : UInt64) :
+theorem edit (h : Bytes.Backed m v) (i : Nat) (fit : i+l.bytes≤v.length) (ext : v.external) (x : UInt64) :
     Bytes.Edited (window v i l) m (RepeatedStores.writeField v m i x l) (encoded l x) := by
   have on := covered h i fit
-  have paint := Bytes.painted (.inr on) (lane l x)
-  rw [Bytes.paint_array on.1] at paint
+  have paint := Bytes.painted (.inr on) ext (lane l x)
+  rw [Bytes.paint_array] at paint
   exact paint.agrees (fun _ lt => digit l x lt)
-theorem read_after_write (h : Bytes.Backed m v) (i : Nat) (fit : i+l.bytes≤v.length) (small : x≤l.maxValue) :
+theorem read_after_write (h : Bytes.Backed m v) (i : Nat) (fit : i+l.bytes≤v.length) (ext : v.external) (small : x≤l.maxValue) :
     v.wordAt (RepeatedStores.writeField v m i x l) i l = x := by
   rw [←UInt64.toNat_inj,decode,decoded]
-  exact (Endian.congr_decode _ (edit h i fit x).atIndex).trans (Endian.decode_encode _ ((range ..).mp small))
+  exact (Endian.congr_decode _ (edit h i fit ext x).atIndex).trans (Endian.decode_encode _ ((range ..).mp small))
 theorem write_after_read (h : Bytes.Backed m v) (i : Nat) (fit : i+l.bytes≤v.length) :
-    RepeatedStores.writeField v m i (v.wordAt m i l) l = m :=
-  ((edit h i fit _).agrees (extracted v m i l)).unchanged
+    RepeatedStores.writeField v m i (v.wordAt m i l) l = m := by
+  by_cases ext : v.external
+  · exact ((edit h i fit ext _).agrees (extracted v m i l)).unchanged
+  simp only [RepeatedStores.writeField,ByteRegion.set_readonly ext]
 end Field
 
 end Vive.Core.Reference.Library.ByteIO

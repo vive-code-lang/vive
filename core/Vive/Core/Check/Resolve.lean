@@ -209,6 +209,8 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     let root ← i src
     let dst ← i view
     unless (d.slot root).ty.lendsOctets (d.slot dst).ty do throw "incompatible octet loan"
+    if op == "lend octets" && (d.slot root).ty.sharesOctets (d.slot dst).ty then
+      return .host (.shareBytes dst root)
     return if op == "lend octets" then .lendOctets dst root else .returnOctets dst root ((d.slot dst).ty == .mutbytes)
   | "end loans" :: loans => return .endLoans (← loans.mapM i)
   | [op@"lend elements", view, src] | [op@"return elements", view, src] =>
@@ -216,6 +218,8 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     let dst ← i view
     let ty := (d.slot dst).ty
     let some (count,elem) := (d.slot root).ty.elementLoan? ty p.records | throw "incompatible element loan"
+    if op == "lend elements" && (d.slot root).ty.sharesOctets ty then
+      return .host (.shareBytes dst root)
     return .object (if op == "lend elements" then .lend dst root count elem
       else .restore root dst count elem ty.isExclusiveView)
   | ["clear", src] => return .clear (← i src)

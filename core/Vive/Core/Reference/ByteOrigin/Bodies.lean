@@ -61,7 +61,29 @@ theorem gives_safe (q : CheckedProc) (i : Nat) : Label.unresolved ∉ gives q i 
   unfold gives
   split
   · simp
-  · split <;> simp [allArgs]
+  · split <;> by_cases held : holdsStorage q i <;> simp [allArgs,held]
+
+theorem gives_held (h : Label.held ∈ gives q i) : holdsStorage q i := by
+  by_cases unheld : holdsStorage q i
+  · exact unheld
+  unfold gives at h
+  split at h
+  · simp at h
+  · split at h <;> simp [allArgs,unheld] at h
+
+/-- Only a declaration naming a shared storage root may return a new
+    immutable image. External windows keep their exact named origins. -/
+def HeldResult (q : CheckedProc) (i : Nat) (v : ByteView) :=
+  holdsStorage q i ∧ Held v
+
+theorem HeldResult.storage (h : HeldResult q i v) :
+    q.decl.slots[i]!.ty = .bytes ∧
+    ∃ src ∈ q.decl.args, src.name ∈ q.decl.slots[i]!.roots ∧ src.ty.storedByteRoot := by
+  simpa [holdsStorage] using h.1
+
+theorem HeldResult.no_external (h : HeldResult q i v) : ¬v.external := by
+  obtain ⟨_,eq,_⟩ := h.2.backing
+  simp [ByteView.external,eq,ByteRegion.stored?]
 
 theorem StoredAt.leave [Measure] (h : StoredAt p q params pc s) (plan : Body p q) (seen : q.code[pc]? = some (.ret tag))
     (loans : OctetLifetime.Body p q) (typed : Stored p q s) (width : s.size = q.decl.slots.length) :
@@ -74,40 +96,49 @@ theorem StoredAt.leave [Measure] (h : StoredAt p q params pc s) (plan : Body p q
   exact origin.rebase (fun _ x => same_scope (by simp) (by simp) x)
 
 theorem Returned.source [Measure] (h : Returned p q params s) (bound : i < q.decl.args.length) (slot : Present s[i]! v) :
-    Literal p (span p q i v) ∨ ∃ j : Nat, Derived params[j]! (span p q i v) (stride p q j) := by
+    (Literal p (span p q i v) ∨ ∃ j : Nat, Derived params[j]! (span p q i v) (stride p q j)) ∨
+    HeldResult q i (span p q i v) := by
   obtain ⟨x,member,origin⟩ := h i bound v slot
   cases x
-  · exact .inr ⟨_,origin⟩
-  · exact .inl origin
+  · exact .inl (.inr ⟨_,origin⟩)
+  · exact .inl (.inl origin)
   · exact (List.not_mem_nil origin.1).elim
   · exact (gives_safe _ _ member).elim
+  · exact .inr ⟨gives_held member,origin⟩
 
-/-- For a declared result, the originating parameter is a named
+/-- For a declared external result, the originating parameter is a named
     argument or one of its already borrowed parameters. The incoming
     value at the result's own position can also be retained. -/
 theorem Returned.declared [Measure] (h : Returned p q params s) (bound : i < q.decl.args.length) (slot : Present s[i]! v)
     (annotation : q.decl.slots[i]!.origins = some names) :
-    Derived params[i]! (span p q i v) (stride p q i) ∨ ∃ j ∈ relatives q names.roots, Derived params[j]! (span p q i v) (stride p q j) := by
+    (Derived params[i]! (span p q i v) (stride p q i) ∨
+      ∃ j ∈ relatives q names.roots, Derived params[j]! (span p q i v) (stride p q j)) ∨
+    HeldResult q i (span p q i v) := by
   obtain ⟨x,member,origin⟩ := h i bound v slot
   unfold gives at member
   split at member
-  · cases List.mem_singleton.mp member; exact .inl origin
-  · simp only [annotation,List.mem_cons,List.mem_map] at member
-    rcases member with rfl | ⟨j,member,rfl⟩
-    · exact .inl origin
-    · exact .inr ⟨j,member,origin⟩
+  · cases List.mem_singleton.mp member; exact .inl (.inl origin)
+  simp only [annotation,List.mem_cons,List.mem_append,List.mem_map] at member
+  rcases member with rfl | ⟨j,member,rfl⟩ | extra
+  · exact .inl (.inl origin)
+  · exact .inl (.inr ⟨j,member,origin⟩)
+  · split at extra
+    · cases List.mem_singleton.mp extra; exact .inr ⟨by assumption,origin⟩
+    · contradiction
 
-/-- For an initially vacant result, a caller that supplied dependent
+/-- For an initially vacant external result, a caller that supplied dependent
     loans from the correct named parameters gets a projection from
     one of those original parameters back. -/
 theorem Returned.linked [Measure] (h : Returned p q params s) (bound : i < q.decl.args.length)
     (slot : Present s[i]! v) (empty : params[i]! = none) (annotation : q.decl.slots[i]!.origins = some names)
     (args : ∀ j ∈ relatives q names.roots, ∀ w, Present params[j]! w →
       ∃ k < q.decl.args.length, q.decl.args[k]!.name ∈ names.roots ∧ Derived params[k]! (span p q j w) (stride p q k)) :
-    ∃ k < q.decl.args.length, q.decl.args[k]!.name ∈ names.roots ∧ Derived params[k]! (span p q i v) (stride p q k) := by
-  rcases h.declared bound slot annotation with ⟨_,⟨_,had,_⟩,_⟩ | ⟨j,root,source,local_,sub⟩
+    (∃ k < q.decl.args.length, q.decl.args[k]!.name ∈ names.roots ∧ Derived params[k]! (span p q i v) (stride p q k)) ∨
+    HeldResult q i (span p q i v) := by
+  rcases h.declared bound slot annotation with (⟨_,⟨_,had,_⟩,_⟩ | ⟨j,root,source,local_,sub⟩) | held
   · rw [empty] at had; contradiction
   · obtain ⟨k,inside,named,parent⟩ := args j root _ local_
-    exact ⟨k,inside,named,parent.then sub⟩
+    exact .inl ⟨k,inside,named,parent.then sub⟩
+  · exact .inr held
 
 end Vive.Core.Reference.ByteOrigin

@@ -87,6 +87,7 @@ theorem sampled {i : UInt64} {args : Args} {m : Memory} {v : ByteView} {r : Load
     simp [hit] at cvt
     simp at pos
     simp [hit,guard,below,pos]
+    obtain ⟨_,_,_,rfl⟩ := same.stored
     exact cvt
 
 end ViveProofs.Renderer.Views.Region

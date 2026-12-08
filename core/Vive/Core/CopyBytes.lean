@@ -1,5 +1,5 @@
 import Vive.Core.CopyBytes.Fields
-import Vive.Core.CopyBytes.Writes
+import Vive.Core.RepeatedStoreBounds
 
 /-! Field stores and the committed prefix of a checked copy loop. -/
 namespace Vive.Core.CopyBytes
@@ -8,18 +8,16 @@ open Reference
 /-- The reference store of the word just read has the same byte effect as a
     field copy. If the destination is short, that entire field stays untouched. -/
 theorem store_field (src dst : ByteView) (get : readByteView s owner = .ok dst)
-    (index : readArg s idx = .ok i) (val : readArg s a = .ok (src.wordAt m i.toNat layout)) :
+    (index : readArg s idx = .ok i) (val : readArg s a = .ok (src.wordAt m i.toNat layout))
+    (external : dst.external) :
     runOp policy s m (.byteStore owner idx a layout) =
       if i.toNat + layout.bytes ≤ dst.length then
         .ok ⟨true,s,copyField src dst m i.toNat layout.bytes⟩ else .ok ⟨false,s,m⟩ := by
   by_cases room : i.toNat + layout.bytes ≤ dst.length
   · rw [if_pos room]
-    have fits : ¬ src.wordAt m i.toNat layout > layout.maxValue := UInt64.not_lt.mpr (value_fits ..)
-    simp only [runOp,get,index,val,bind,Except.bind,decide_eq_false (Nat.not_lt.mpr room),
-      decide_eq_false fits,Bool.false_or,Bool.false_eq_true,if_false]
-    cases layout <;> simp [copyField,writeBytes,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',
-      List.range',Id.run,bind,pure,Except.pure,Except.bind,lane_roundtrip]
-  · simp [runOp,get,index,val,room,Nat.lt_of_not_ge room,bind,Except.bind,pure,Except.pure]
+    rw [RepeatedStores.run_store_field get index val room (value_fits ..) external]
+    cases layout <;> simp [RepeatedStores.writeField,copyField,writeBytes,ByteLayout.bytes,lane_roundtrip]
+  · simp [runOp,external,get,index,val,room,Nat.lt_of_not_ge room,bind,Except.bind,pure,Except.pure]
 
 private def whole (width n : Nat) := n / width * width
 

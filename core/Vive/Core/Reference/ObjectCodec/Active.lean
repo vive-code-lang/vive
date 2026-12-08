@@ -113,18 +113,18 @@ theorem Current.write : runOp policy f.slots m (.object (.write dst idx src s)) 
 
 /-- Reloading an in-range store applies precisely the logical
     normalization of the original value, irrespective of padding. -/
-theorem Current.reload (fit : i.toNat < v.length) (sent : runOp policy f.slots m (.object (.write dst idx src s)) = .ok out) :
+theorem Current.reload (fit : i.toNat < v.length ∧ v.external) (sent : runOp policy f.slots m (.object (.write dst idx src s)) = .ok out) :
     readObject s out.mem.regions[v.region]! (address s v i.toNat) = normalize s item :=
   ((here.write site view index get).mp sent).reload fit (here.occupied site view).1
 
 /-- Reloading yields the original value exactly when it is
     representable in its declared scalar domains. -/
-theorem Current.roundtrip (fit : i.toNat < v.length) (sent : runOp policy f.slots m (.object (.write dst idx src s)) = .ok out) :
+theorem Current.roundtrip (fit : i.toNat < v.length ∧ v.external) (sent : runOp policy f.slots m (.object (.write dst idx src s)) = .ok out) :
     readObject s out.mem.regions[v.region]! (address s v i.toNat) = some item ↔ Representable s item := by
   rw [here.reload site view index get fit sent]
   exact normalized_iff (here.formats site).1 (here.source site get)
 
-theorem Current.exact (all : every full s) (fit : i.toNat < v.length)
+theorem Current.exact (all : every full s) (fit : i.toNat < v.length ∧ v.external)
     (sent : runOp policy f.slots m (.object (.write dst idx src s)) = .ok out) :
     readObject s out.mem.regions[v.region]! (address s v i.toNat) = some item :=
   (here.roundtrip site view index get fit sent).mpr

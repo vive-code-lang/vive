@@ -103,11 +103,11 @@ theorem Code.run (h : Code rs q rhs leaf target ty shape parts pc src idx) (visi
   | write site same copied _ =>
     have value := (visit.live copied).trans value
     have index := (visit.same same).trans index
-    by_cases bound : i.toNat < v.length
+    by_cases bound : i.toNat < v.length ∧ v.external
     · have step := (writing (policy:=policy) shape_ region base index value writable).mpr
         (show Writing _ _ _ _ _ _ ⟨true,slots,rewritten target m v i.toNat item⟩ by
           simp only [Writing,bound,↓reduceIte]
-          exact ⟨_,pattern_write shape_ writable (room region bound),rfl⟩)
+          exact ⟨_,pattern_write shape_ writable (room region bound.1),rfl⟩)
       exact ⟨_,_,_,_,.write site step,.wrote (Admitted.whole.mpr bound) .whole⟩
     · have step := (writing (policy:=policy) shape_ region base index value writable).mpr
         (show Writing _ _ _ _ _ _ ⟨false,slots,m⟩ by simp [Writing,bound])

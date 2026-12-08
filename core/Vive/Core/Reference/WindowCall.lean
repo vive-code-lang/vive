@@ -45,7 +45,7 @@ theorem ByteView.window_one (parent : ByteView) (i : Nat) :
   · simp [window,cell,inside,(show ¬ i+1 > parent.length by omega)]
   · simp [window,inside,(show i+1 > parent.length by omega)]
 
-def ByteView.span (v : ByteView) : Vive.Memory.Span := ⟨v.region,v.start,v.length⟩
+def ByteView.span (v : ByteView) : Vive.Memory.Span ByteRegion := ⟨v.region,v.start,v.length⟩
 
 /-- The descriptor actually passed by a successful single-byte window
     has precisely the allocation and offset of the scoped plan's loan. -/
@@ -53,7 +53,7 @@ theorem ByteView.element (plan : ScopedTraversal.Plan) (parent : ByteView) (i : 
     (parent.cell i).span = (plan.element parent.span i).span := rfl
 
 theorem ByteView.loan (plan : ScopedTraversal.Plan) (parent : ByteView) (inside : i < parent.length) :
-    (⟨(parent.cell i).span,.write⟩ : Vive.Memory.Loan).reborrow ⟨parent.span,plan.input⟩ :=
+    (⟨(parent.cell i).span,.write⟩ : Vive.Memory.Loan ByteRegion).reborrow ⟨parent.span,plan.input⟩ :=
   plan.element_reborrow parent.span inside
 
 /-- On either exit every window position in the result is overwritten

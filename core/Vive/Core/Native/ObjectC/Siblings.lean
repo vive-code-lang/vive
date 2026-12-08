@@ -15,10 +15,12 @@ theorem Lens.untouched (l : Lens a m v i root left) (r : Lens b m v i root right
   have path := b.element g
   rw [same] at path
   have stable := (a.element h).unaffected path l.value.layout apart (room l.value.region l.value.value.1) value
-  have eq : right.region = (logical left).region := r.region.trans l.region.symm
-  have has : (logical left).region < m.regions.size := l.resident.valid.1
-  simp only [sample,bytes,eq,rewritten_region has]
+  have eq : right.region = left.region := r.region.trans l.region.symm
+  simp only [sample,bytes,eq]
+  rw [←ByteRegion.get_stored (regions:=(rewritten s m (logical left) j.toNat x).regions)]
+  rw [show ByteRegion.stored left.region = (logical left).region from rfl,rewritten_region (v:=logical left) l.resident.valid.1 rfl]
   rw [l.address,r.address,a.address,b.address,same]
+  rw [l.region]
   exact stable
 
 /-- A C store through one member view preserves the logical result

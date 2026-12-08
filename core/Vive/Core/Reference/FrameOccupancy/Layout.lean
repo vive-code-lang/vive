@@ -15,10 +15,23 @@ class Resources where
 
 instance Resources.unrestricted : Resources := ⟨fun _ => True, fun _ => True, fun _ _ => True⟩
 
+/-- Immutable octets are carried by the descriptor itself. External
+    descriptors must use a region admitted by this interpretation. -/
+def Resources.admits [r : Resources] : ByteRegion → Prop
+  | .stored i => r.bytes i
+  | .immutable _ => True
+
+@[simp] theorem Resources.admits_all (k : ByteRegion) : @Resources.admits unrestricted k := by
+  cases k <;> trivial
+
 structure Resources.Extension (r s : Resources) : Prop where
   text : ∀ {v}, r.text v → s.text v
   bytes : ∀ {i}, r.bytes i → s.bytes i
   pool : ∀ {i t}, r.pool i t → s.pool i t
+
+theorem Resources.Extension.admits (h : r.Extension s) {k : ByteRegion} :
+    @Resources.admits r k → @Resources.admits s k := by
+  cases k <;> first | exact h.bytes | exact id
 
 theorem Resources.Extension.refl (r : Resources) : r.Extension r := ⟨id, id, id⟩
 
@@ -94,7 +107,7 @@ inductive Shaped [Resources] (records : List Record) : Layout → Value → Prop
   | slice (items : ∀ v ∈ xs, Shaped records (layout records t) v) (bounds : lo ≤ hi ∧ hi ≤ xs.size) :
       Shaped records (.slice t) (.slice xs lo hi)
   | text (issued : Resources.text v) : Shaped records .text (.byteView v)
-  | bytes (available : Resources.bytes v.region := by trivial) : Shaped records .bytes (.byteView v)
+  | bytes (available : Resources.admits v.region := by apply Resources.admits_all) : Shaped records .bytes (.byteView v)
   | product (size : ts.length = vs.length)
       (fields : ∀ t v, (t,v) ∈ ts.zip vs → Shaped records (layout records t) v) :
       Shaped records (.product ts) (.record vs)
@@ -113,7 +126,7 @@ inductive Shaped [Resources] (records : List Record) : Layout → Value → Prop
 theorem Shaped.extend {a b : Resources} (h : @Shaped a rs ty v) (weak : a.Extension b) : @Shaped b rs ty v := by
   induction h
   case text ok => exact .text (weak.text ok)
-  case bytes ok => exact .bytes (weak.bytes ok)
+  case bytes ok => exact .bytes (weak.admits ok)
   case pool ok => exact .pool (weak.pool ok)
   case choice tag _ ih => exact .choice tag ih
   all_goals constructor <;> assumption

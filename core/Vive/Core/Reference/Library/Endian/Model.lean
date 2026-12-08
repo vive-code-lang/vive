@@ -19,6 +19,7 @@ def Operation.shape (q : Operation) (proc : CheckedProc) :=
       [(.word,false),(.word,false)]
 instance (q : Operation) (proc : CheckedProc) : Decidable (q.shape proc) := inferInstanceAs (Decidable (_ = _))
 
+/-- A codec round trip reads and writes the same external window. -/
 structure Request where
   view : ByteView
   policy : RunPolicy
@@ -27,6 +28,7 @@ structure Request where
   value : UInt64
   sized : Bytes.sized view
   backed : Bytes.Backed mem view
+  external : view.external
 
 abbrev Request.n (r : Request) := r.width.toNat
 abbrev Request.x (r : Request) := r.value.toNat

@@ -70,20 +70,45 @@ theorem read_push (h : s.Bounded) (data : ByteArray) (i : Nat) :
     simp [read,push,h.outside (Nat.le_refl _),Array.getElem?_push]
   · simp [read,push,eq,Array.getElem?_push]
 
+/-- A materialized loan occupies a slot in the store. A descriptor
+    carrying immutable bytes holds no such slot. -/
+def held (s : Store) (r : ByteRegion) := r.stored?.bind s.read
+
+theorem held_at (has : s.held region = some data) : ∃ i, region = .stored i ∧ s.read i = some data := by
+  cases region
+  · exact ⟨_,rfl,has⟩
+  · contradiction
+
+theorem held_payload (has : s.held region = some data) : s.fst[region]! = data := by
+  obtain ⟨_,rfl,found⟩ := held_at has
+  exact payload found
+
 end Store
 
-theorem valid_iff : valid m v ↔ ∃ data, (store m).read v.region = some data ∧ v.start+v.length ≤ data.size := by
+theorem valid_immutable (region : v.region = .immutable data) :
+    valid m v ↔ v.start + v.length ≤ data.size := by
+  simp [valid,region,ByteRegion.valid,ByteRegion.stored?,ByteArray.size]
+
+theorem valid_iff (stored : v.region = .stored i) :
+    valid m v ↔ ∃ data, (store m).read i = some data ∧ v.start+v.length ≤ data.size := by
+  simp only [valid,stored,ByteRegion.valid,ByteRegion.stored?,ByteRegion.get_stored,Option.all]
   constructor
   · rintro ⟨inside,room,full⟩
-    refine ⟨m.regions[v.region],Store.read_iff.mpr ⟨by simpa [store] using full,getElem?_pos m.regions v.region inside⟩,?_⟩
-    rw [getElem!_pos m.regions v.region inside] at room
+    refine ⟨m.regions[i],Store.read_iff.mpr ⟨by simpa [store] using full,getElem?_pos m.regions i inside⟩,?_⟩
+    rw [getElem!_pos m.regions i inside] at room
     exact room
   · rintro ⟨data,found,room⟩
-    have at_ : m.regions[v.region]! = data := Store.payload found
+    have at_ : m.regions[i]! = data := Store.payload found
     exact ⟨Store.inside found,by rwa [at_],by simpa [store] using (Store.read_iff.mp found).1⟩
 
-theorem valid_extent : valid m v ↔ ∃ n, (store m).extent v.region = some n ∧ v.start+v.length ≤ n := by
-  rw [valid_iff]; unfold Store.extent
-  cases (store m).read v.region <;> simp
+theorem valid_extent (stored : v.region = .stored i) :
+    valid m v ↔ ∃ n, (store m).extent i = some n ∧ v.start+v.length ≤ n := by
+  rw [valid_iff stored]; unfold Store.extent
+  cases (store m).read i <;> simp
+
+theorem valid_held (read : (store m).held v.region = some data) (fits : v.start+v.length ≤ data.size) :
+    valid m v := by
+  obtain ⟨_,stored,found⟩ := Store.held_at read
+  exact (valid_iff stored).mpr ⟨_,found,fits⟩
 
 end Vive.Core.Reference.OctetLifetime

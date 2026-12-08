@@ -70,6 +70,7 @@ def View.writePair (v : View α) (h : Helpers p) (m : Memory) (i j : Nat) (x y :
 structure Access (p : Checked) (pol : RunPolicy) (h : Helpers p) (v : View α) : Prop where
   cmpBody : Body h.cmp.proc (cmpCode h.shape h.reference.name) 6
   swapBody : Body h.swapAt.proc (swapCode h.shape) 4
+  external : (v.window h).view.external
   sized : (v.window h).n < UInt64.size
   index : ∀ {i}, i < v.n → v.pos i < (v.window h).n
   refuse : ∀ {m i}, v.ready m → i < v.n → v.get h m i = none → v.mayRefuse
@@ -141,8 +142,8 @@ theorem Access.swapAt (a : Access p pol h v) (m i j) (valid : v.ready m) (left :
   · intro bad
     exact At.finish (a.swapBody.site 7) (v.swapArgs i j) rfl ⟨rfl,rfl,a.refuse valid right bad⟩
   intro y hy
-  refine At.store w (a.swapBody.site 4) (value := y) rfl rfl rfl (a.index left) a.sized ?_
-  refine At.store w (a.swapBody.site 5) (value := x) rfl rfl rfl (a.index right) a.sized ?_
+  refine At.store w (a.swapBody.site 4) (value := y) rfl rfl rfl (a.index left) a.sized a.external ?_
+  refine At.store w (a.swapBody.site 5) (value := x) rfl rfl rfl (a.index right) a.sized a.external ?_
   obtain ⟨ready,same,_⟩ := a.writePair valid left right hx hy
   exact At.finish (a.swapBody.site 6) (v.swapArgs i j) rfl ⟨rfl,ready,same⟩
 
@@ -243,7 +244,7 @@ theorem Band.writePair (g : Helpers p) (m) (i j : Nat) (x y : Value) :
   rfl
 
 theorem Band.access (a : Access p pol g v) : Access p pol g (h.focus initial) := by
-  refine ⟨a.cmpBody,a.swapBody,a.sized,?_,?_,?_,?_⟩
+  refine ⟨a.cmpBody,a.swapBody,a.external,a.sized,?_,?_,?_,?_⟩
   · intro i index
     rw [h.pos]
     exact a.index (h.abs index)

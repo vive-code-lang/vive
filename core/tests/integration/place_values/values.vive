@@ -236,3 +236,20 @@ private fn read_first(parts:bytes[]) -> :word
 fn assembled(src:u8[], other:bytes, row:word) -> :word
   let parts:Columns = [other src[..4]]
   return read_first(parts[row..])?
+
+private fn first_two(src:u8[]) -> :bytes = src[..2]
+
+private fn suffix(src:&u8[4], n:word) -> :bytes = src[1,n]
+
+private fn choose(src:&u8[4], other:u8[], n:word) -> :bytes@src|other
+  let part:bytes = if n == 4 then first_two(other)? else suffix(src,n)?
+  return part[..]
+
+fn prefixes(n:word, i:word) -> result:word
+  let src:u8[4] = .(2,3,5,7)
+  let backup:u8[2] = .(11,13)
+  let input:u8[] = backup[..]
+  let parts:bytes[] = [first_two(input)? choose(&src,input,n)?]
+  part := parts[i]
+  if part.len == 0 then return 42
+  return part[part.len - 1]

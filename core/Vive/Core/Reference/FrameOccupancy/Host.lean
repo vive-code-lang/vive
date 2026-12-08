@@ -45,10 +45,29 @@ def host (rs : List Record) (row : Facts) : Op → Option Edges
   | .host (.get d i _) => do
     let some (.slice t) := row[i]!.kind | none
     received rs row d t true
+  | .host (.shareBytes d _) => received rs row d .bytes false
   | .host (.table d _ rows) =>
     if ∀ i ∈ rows, row[i]!.kind = some .bytes then received rs row d (.slice .bytes) false else none
   | .host (.textEq ..) => some ⟨row,some row⟩
   | _ => none
+
+theorem shared_image (made : sharedOctets value = .ok image) :
+    ∃ data : ByteArray, image = ⟨.immutable data.data,0,data.size⟩ := by
+  unfold sharedOctets at made
+  split at made <;> try contradiction
+  all_goals
+    simp only [pure_bind] at made
+    obtain ⟨data,_,result⟩ := Result.bind_ok made
+    exact ⟨data,(Except.ok.inj result).symm⟩
+
+theorem shared_issued (raw : runOp policy s m (.host (.shareBytes d src)) = .ok out) :
+    ∃ value image, liveAt s src = .ok value ∧ sharedOctets value = .ok image ∧
+      out = ⟨true,s.set! d (some (.byteView image)),m⟩ := by
+  obtain ⟨_,read,done⟩ := Result.bind_ok raw
+  obtain ⟨value,live,read⟩ := Result.bind_ok read
+  obtain ⟨image,made,published⟩ := Result.bind_ok read
+  cases published; cases done
+  exact ⟨value,image,live,made,rfl⟩
 
 theorem host_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (checked : host rs a op = some e) :
@@ -57,6 +76,10 @@ theorem host_sound (seen : Matches rs args a s)
   case host action =>
     obtain ⟨_,read,done⟩ := Result.bind_ok raw
     cases action with
+    | shareBytes d src =>
+      obtain ⟨_,_,_,made,rfl⟩ := shared_issued raw
+      obtain ⟨_,rfl⟩ := shared_image made
+      exact write seen checked (.bytes True.intro)
     | table d home rows =>
       simp only [host] at checked
       split at checked <;> try contradiction

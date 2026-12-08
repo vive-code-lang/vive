@@ -62,14 +62,14 @@ theorem store {src : Arg} (ok : r.ready f) (hit : i < r.count f) (fits : value i
   have fit : i*f.output < 2^64 := by have := r.dstSize; omega
   have room : (i*f.output).toUInt64.toNat + f.write.bytes ≤ r.dst.length := by
     rw [UInt64.toNat_ofNat_of_lt' fit]; exact v
-  rw [RepeatedStores.run_store_field buf idx data room fits,UInt64.toNat_ofNat_of_lt' fit]
+  rw [RepeatedStores.run_store_field buf idx data room fits r.external,UInt64.toNat_ofNat_of_lt' fit]
   rfl
 private theorem one_ (fits : value i ≤ f.write.maxValue) (ok : r.ready f) (hit : i<r.count f) :
     r.dst.wordAt (r.writes f value (i+1)) (i*f.output) f.write=value i :=
-  ByteIO.Field.read_after_write (r.backed (r.writes_confined ok (Nat.le_of_lt hit))) _ (r.output f ok hit) fits
+  ByteIO.Field.read_after_write (r.backed (r.writes_confined ok (Nat.le_of_lt hit))) _ (r.output f ok hit) r.external fits
 private theorem other (ok : r.ready f) (hit : i<k) (limit : k<r.count f) :
     r.dst.wordAt (r.writes f value (k+1)) (i*f.output) f.write=r.dst.wordAt (r.writes f value k) (i*f.output) f.write := by
-  have e := ByteIO.Field.edit (r.backed (r.writes_confined (value:=value) ok (Nat.le_of_lt limit))) (k*f.output) (r.output f ok limit) (value k)
+  have e := ByteIO.Field.edit (r.backed (r.writes_confined (value:=value) ok (Nat.le_of_lt limit))) (k*f.output) (r.output f ok limit) r.external (value k)
   apply sameWord e.confined
   intro reg j a b
   have end_ : i*f.output+f.write.bytes≤k*f.output := by

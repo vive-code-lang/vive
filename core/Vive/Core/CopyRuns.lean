@@ -255,7 +255,7 @@ open Reference
     the incoming memory, including all fields written before this pair. -/
 theorem Pair.reference (q : Pair p) (getSrc : readByteView s q.source = .ok src)
     (getDst : readByteView s q.dest = .ok dst) (idx : readArg s (.reg q.index) = .ok i)
-    (slot : q.value < s.size) (inside : i.toNat+q.layout.bytes ≤ src.length) :
+    (slot : q.value < s.size) (inside : i.toNat+q.layout.bytes ≤ src.length) (external : dst.external) :
     let w := src.wordAt m i.toNat q.layout
     let next := s.set! q.value (some (.word w))
     runOp policy s m (.byteLoad q.value q.source (.reg q.index) q.layout) = .ok ⟨true,next,m⟩ ∧
@@ -271,7 +271,7 @@ theorem Pair.reference (q : Pair p) (getSrc : readByteView s q.source = .ok src)
   have sample : readArg next (.reg q.value) = .ok w := by
     simp [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,slot,bind,Except.bind,pure,Except.pure]
   exact ⟨by simp [runOp,getSrc,idx,Nat.not_lt.mpr inside,bind,Except.bind,pure,Except.pure],
-         CopyBytes.store_field src dst get cursor sample⟩
+         CopyBytes.store_field src dst get cursor sample external⟩
 
 /-- On the path established by the zero cursor and the bounded increment, the
     wrapping source operations implement the natural remaining-length schedule. -/

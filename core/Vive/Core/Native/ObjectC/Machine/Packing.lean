@@ -11,7 +11,7 @@ def physical (i : Nat) : Value → Option Datum
   | .word bits => some (.number bits)
   | .octet b => some (.number b.toUInt64)
   | .fp _ b => some (.number b.toNat.toUInt64)
-  | .byteView v => some (.descriptor ⟨v.region,v.start.toUInt64,v.length.toUInt64⟩)
+  | .byteView v => v.region.stored?.map fun r => .descriptor ⟨r,v.start.toUInt64,v.length.toUInt64⟩
   | .slice _ start stop => some (.descriptor ⟨i,0,(stop-start).toUInt64⟩)
   | _ => none
 
@@ -25,7 +25,7 @@ theorem Holds.physical (h : Holds as base m k v x) (flat : k.passes i) : Machine
     cases d
     simp [Machine.physical, ←show xs.size = xs.stop-xs.start from rfl,←len,same,←origin,←start]
   | number bits _ => cases bits <;> rfl
-  | @view d _ ok => cases d; simp [Machine.physical,logical]
+  | @view d _ ok => cases d; simp [Machine.physical,logical,ByteRegion.stored?]
 
 /-- This premise concerns input values and their allocations only. -/
 def Backed (ctx : Scope) (base : Bases) (m : Memory) (s : Slots) : Prop :=

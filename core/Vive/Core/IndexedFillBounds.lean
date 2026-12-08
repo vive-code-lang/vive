@@ -51,7 +51,7 @@ private theorem Loop.lap (loop : Loop proc head) {view : ByteView} (first stop :
     (representable : stop < UInt64.size) (room : stop ≤ view.length)
     (index : readArg s (.reg loop.index) = .ok first.toUInt64)
     (limit : readArg s loop.bound = .ok stop.toUInt64) (descriptor : readByteView s loop.view = .ok view)
-    (value : readArg s loop.value = .ok word) (fits : word ≤ ByteLayout.u8.maxValue) :
+    (value : readArg s loop.value = .ok word) (fits : word ≤ ByteLayout.u8.maxValue) (external : view.external) :
     exec program policy (4+fuel) ⟨proc,head,s⟩ stack m =
       exec program policy fuel ⟨proc,head,s.set! loop.index (some (.word (first+1).toUInt64))⟩ stack
         (writeField view m first word .u8) := by
@@ -67,7 +67,7 @@ private theorem Loop.lap (loop : Loop proc head) {view : ByteView} (first stop :
   let mem := writeField view m first word .u8
   let slots := s.set! loop.index (some (.word (first+1).toUInt64))
   have storeOk := run_store_field (policy := policy) (m := m) descriptor index value
-    (by simp only [encode,ByteLayout.bytes]; omega : first.toUInt64.toNat+ByteLayout.u8.bytes ≤ view.length) fits
+    (by simp only [encode,ByteLayout.bytes]; omega : first.toUInt64.toNat+ByteLayout.u8.bytes ≤ view.length) fits external
   rw [encode] at storeOk
   have b : advance program policy ⟨proc,store,s⟩ stack m = .ok (.next ⟨proc,inc,s⟩ stack mem) := by
     simp [advance,write,storeOk,mem,bind,pure,Except.bind,Except.pure]
@@ -92,7 +92,7 @@ theorem Loop.exec_complete (loop : Loop proc head) {view : ByteView} (first n : 
     (index : readArg s (.reg loop.index) = .ok first.toUInt64)
     (limit : readArg s loop.bound = .ok (first+n).toUInt64)
     (descriptor : readByteView s loop.view = .ok view) (value : readArg s loop.value = .ok word)
-    (fits : word ≤ ByteLayout.u8.maxValue) :
+    (fits : word ≤ ByteLayout.u8.maxValue) (external : view.external) :
     exec program policy (4*n+1+fuel) ⟨proc,head,s⟩ stack m =
       exec program policy fuel ⟨proc,loop.finish,s.set! loop.index (some (.word (first+n).toUInt64))⟩ stack
         (fill view word .u8 n first m) := by
@@ -111,7 +111,7 @@ theorem Loop.exec_complete (loop : Loop proc head) {view : ByteView} (first n : 
         bind,pure,Except.bind,Except.pure]
     have bound : readArg next loop.bound = .ok (first+(n+1)).toUInt64 :=
       (readArg_set_word_other loop.bound loop.stable.1 s _).trans limit
-    have step := loop.lap first (first+(n+1)) (by omega) representable room index limit descriptor value fits
+    have step := loop.lap first (first+(n+1)) (by omega) representable room index limit descriptor value fits external
       (program := program) (policy := policy) (stack := stack) (m := m) (fuel := 4*n+1+fuel)
     rw [show 4*(n+1)+1+fuel = 4+(4*n+1+fuel) by omega,step]
     cases n with

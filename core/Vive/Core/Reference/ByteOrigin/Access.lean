@@ -53,12 +53,12 @@ theorem Spans.objectRead (proof : Spans p f m) (site : f.proc.code[f.pc]? = some
     Untouched bytes include the padding inside a product. -/
 theorem Spans.objectWrite (proof : Spans p f m) (site : f.proc.code[f.pc]? = some (.step (.object (.write dst idx src shape)) y n))
     (read : readByteView f.slots dst = .ok v) (index : readArg f.slots idx = .ok i) (fit : i.toNat < v.length)
-    (live : liveAt f.slots src = .ok item) :
+    (live : liveAt f.slots src = .ok item) (external : v.external) :
     let size := shape.layout.size
     let pos := i.toNat * size
     let data := m.regions[v.region]!
     let bytes := writeObject shape data (v.start + pos) item
-    let next := {m with regions := m.regions.set! v.region bytes}
+    let next := {m with regions := v.region.set m.regions bytes}
     Addressed m (scale v size) pos size ∧ runOp policy f.slots m (.object (.write dst idx src shape)) =
       .ok ⟨true, f.slots, next⟩ ∧ Confined (covers (scale v size)) m next ∧
       (∀ j, ¬ MemberByte j shape (v.start + pos) → bytes.data[j]? = data.data[j]?) := by
@@ -66,8 +66,8 @@ theorem Spans.objectWrite (proof : Spans p f m) (site : f.proc.code[f.pc]? = som
   have region : Interleaving.valid m (scale v shape.layout.size) := proof.region site (.tail _ (.head _)) read (beq_iff_eq.mp width)
   have stored := proof.typed src item (FrameOccupancy.Composition.source_slot live)
   have raw : runOp policy f.slots m (.object (.write dst idx src shape)) = .ok ⟨true, f.slots,
-      {m with regions := m.regions.set! v.region (writeObject shape m.regions[v.region]! (v.start + i.toNat * shape.layout.size) item)}⟩ := by
-    simp only [runOp, objectOp, read, index, live, bind, Except.bind, Nat.not_le.mpr fit, if_false, pure, Except.pure]
+      {m with regions := v.region.set m.regions (writeObject shape m.regions[v.region]! (v.start + i.toNat * shape.layout.size) item)}⟩ := by
+    simp [runOp, objectOp, read, index, live, bind, Except.bind, Nat.not_le.mpr fit, external, pure, Except.pure]
   obtain ⟨_, desc, frame⟩ := Objects.written raw layout (proof.typed src)
   cases Except.ok.inj (read.symm.trans desc)
   exact ⟨element region fit, raw, frame, Objects.untouched stored layout _ _⟩

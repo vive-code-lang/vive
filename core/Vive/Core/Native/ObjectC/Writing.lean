@@ -36,7 +36,7 @@ theorem write (ok : Printable s) (live : Resident m v s.layout.size)
   let result := writeObject s m.regions[v.region]! (address s (logical v) i.toNat) x
   refine ⟨_,_,?_,?_,.store (region := v.region) (bytes := result)⟩
   · apply (writing ok.1 live.valid dst idx source value).mpr
-    rw [Writing,if_pos hit]
+    rw [Writing,if_pos (show i.toNat < (logical v).length ∧ (logical v).external from ⟨hit,rfl⟩)]
     exact ⟨result,pattern_write ok.1 value at_,rfl⟩
   · exact push ok live out incoming
 

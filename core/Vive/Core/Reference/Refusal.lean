@@ -54,6 +54,11 @@ private theorem success {op : Op} (allowed : ¬op.canTakeFailure) :
     unfold Result.Ensures
     intro out ran
     cases op <;> try contradiction
+    case shareBytes =>
+      obtain ⟨_,read,done⟩ := Result.bind_ok ran
+      obtain ⟨_,_,read⟩ := Result.bind_ok read
+      obtain ⟨_,_,read⟩ := Result.bind_ok read
+      cases read; cases done; rfl
     case table =>
       obtain ⟨_,_,rfl⟩ := HostTable.issued ran
       rfl

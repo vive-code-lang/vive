@@ -86,7 +86,7 @@ theorem readAfterWrite (ok : ABI.Supplied writer.wrapper a m) (valid : good a) (
   have reply := (writer.write rt one macros ok valid enough fit).1.replies call
   have eq := agrees writer ok reply (reader.backing next.args) same enough
   have recovered : number fmt a (updated fmt a m) = (data a).toNat :=
-    Library.Endian.read_after_write (live (writer.backing ok.args) valid enough) enough fit
+    Library.Endian.read_after_write (live (writer.backing ok.args) valid enough) rfl enough fit
   have out := (reader.read rt two macros next (same.good valid) (same.room enough)).1
   rwa [eq,recovered,show (data a).toNat.toUInt64 = data a from UInt64.ofNat_toNat] at out
 
@@ -109,7 +109,7 @@ theorem writeAfterRead (ok : ABI.Supplied reader.wrapper a m) (valid : good a) (
   have capacity : fits b := by rw [fits,x]; exact Library.Endian.fits ..
   have synced : updated fmt b n = n := by
     rw [updated,x]
-    exact Library.Endian.write_after_read source room_
+    exact Library.Endian.write_after_read source rfl room_
   have ret := (writer.write rt two macros next good_ room_ capacity).1
   rwa [synced] at ret
 

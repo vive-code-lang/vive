@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.AccessSummary
 import Vive.Core.StoredWordBounds
-import Vive.Core.CopyBytes.Writes
+import Vive.Core.RepeatedStoreBounds
 
 namespace Vive.Core.Loops.AccessSummary
 open Reference
@@ -211,16 +211,12 @@ theorem table_lookup (w : Word) (holds : w.Holds inputs x)
 theorem store_at_checked_index {idx : Index} (view : readByteView s slot = .ok dst)
     (address : readArg s a = .ok (idx.value inputs)) (value : readArg s b = .ok v)
     (fits : idx.start inputs + layout.bytes ≤ dst.length) (small : dst.length < UInt64.size)
-    (upper : v.toNat ≤ maximum) (narrow : maximum ≤ layout.maxValue.toNat) :
+    (upper : v.toNat ≤ maximum) (narrow : maximum ≤ layout.maxValue.toNat) (external : dst.external) :
     runOp policy s mem (.byteStore slot a b layout) = .ok ⟨true,s,
-      {mem with regions := mem.regions.set! dst.region (CopyBytes.writeBytes mem.regions[dst.region]!
-        (dst.start + idx.start inputs) (fun lane => (v >>> (layout.shiftAt lane).toUInt64).toUInt8) layout.bytes)}⟩ := by
+      RepeatedStores.writeField dst mem (idx.start inputs) v layout⟩ := by
   have logical := idx.value_fits inputs fits small
-  have representable := UInt64.not_lt.mpr (UInt64.le_iff_toNat_le.mpr (Nat.le_trans upper narrow))
-  simp only [runOp,view,address,value,bind,Except.bind,logical,decide_eq_false (Nat.not_lt.mpr fits),
-    decide_eq_false representable,Bool.false_or,Bool.false_eq_true,if_false]
-  cases layout <;> simp [CopyBytes.writeBytes,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',
-    List.range',Id.run,bind,pure,Except.pure,Except.bind]
+  have fit : (idx.value inputs).toNat + layout.bytes ≤ dst.length := logical ▸ fits
+  rw [RepeatedStores.run_store_field view address value fit (UInt64.le_iff_toNat_le.mpr (Nat.le_trans upper narrow)) external,logical]
 
 theorem load_at_checked_index {idx : Index} (view : readByteView s slot = .ok src)
     (address : readArg s a = .ok (idx.value inputs))
@@ -238,11 +234,10 @@ theorem store_return {idx : Index} (f : Machine.Frame)
     (exit : f.proc.code[yes]? = some (.ret true)) (view : readByteView f.slots slot = .ok dst)
     (address : readArg f.slots a = .ok (idx.value inputs)) (value : readArg f.slots b = .ok v)
     (fits : idx.start inputs + layout.bytes ≤ dst.length) (small : dst.length < UInt64.size)
-    (upper : v.toNat ≤ maximum) (narrow : maximum ≤ layout.maxValue.toNat) :
+    (upper : v.toNat ≤ maximum) (narrow : maximum ≤ layout.maxValue.toNat) (external : dst.external) :
     Machine.exec graph policy 2 f [] mem = .ok (.returned true f.slots,
-      {mem with regions := mem.regions.set! dst.region (CopyBytes.writeBytes mem.regions[dst.region]!
-        (dst.start + idx.start inputs) (fun lane => (v >>> (layout.shiftAt lane).toUInt64).toUInt8) layout.bytes)}) := by
-  have raw := store_at_checked_index (policy := policy) (mem := mem) view address value fits small upper narrow
+      RepeatedStores.writeField dst mem (idx.start inputs) v layout) := by
+  have raw := store_at_checked_index (policy := policy) (mem := mem) view address value fits small upper narrow external
   simp [Machine.exec,Machine.advance,site,raw,exit,bind,Except.bind,pure,Except.pure]
 
 /-- Execute the original step and retain its exact result. A completed

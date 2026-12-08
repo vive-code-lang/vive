@@ -40,7 +40,7 @@ private theorem take {a : Thread} (simple : a.eligible) (ran : advance p cfg pol
 theorem vary {a : Thread} (simple : a.eligible) (ran : advance p cfg policy a m = .ok (u,z)) :
     z = Confluence.apply m a.write := congrArg Prod.snd (Except.ok.inj (ran.symm.trans (take simple ran m)))
 
-def Compatible (m : Memory) (a b : Thread) := ∀ {x y}, a.write = some x → b.write = some y → x.view.region < m.regions.size → x.compatible y
+def Compatible (m : Memory) (a b : Thread) := ∀ {x y}, a.write = some x → b.write = some y → x.view.region.valid m.regions → x.compatible y
 
 theorem Commute.symm (c : Commute f a b m) : Commute f b a m := by
   intro _ _ _ _ x y

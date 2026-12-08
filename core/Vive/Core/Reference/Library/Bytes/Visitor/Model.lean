@@ -17,6 +17,7 @@ structure Request (k : Kind) where
   logical : UInt64
   stop : UInt64
   refuse : Bool
+  external : view.external
   domain : k = .serial → logical ≤ 63 ∧ stop ≤ 63
 
 namespace Request
@@ -77,7 +78,7 @@ theorem written (room : 0 < x.view.length) (fits : x.next ≤ 255) :
 theorem edited (room : 0 < x.view.length) (fits : x.next ≤ 255) (backed : Interleaving.valid x.mem x.view) :
     Edited x.view x.mem x.answer.final (fun i => if i = 0 then x.next.toUInt8 else byte x.mem x.view i) := by
   rw [x.written room fits]
-  exact (Edited.same ..).write backed room _
+  exact (Edited.same ..).write backed room _ x.external
 
 end Request
 

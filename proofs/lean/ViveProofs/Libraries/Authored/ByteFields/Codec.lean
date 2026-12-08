@@ -44,11 +44,11 @@ def returned (f : Format) (r : Probe) (x : UInt64) : Library.Adapter.Call :=
   ⟨r.frame f none,r.mem,r.policy,0,true,r.frame f (some x),r.mem⟩
 def committed (f : Format) (r : Update) (m : Memory) : Library.Adapter.Call :=
   ⟨r.frame f,r.mem,r.policy,0,true,r.frame f,m⟩
-theorem Family.readback (family : Family lib c) (r : Update) (live : Library.Bytes.Backed r.mem r.view)
+theorem Family.readback (family : Family lib c) (r : Update) (live : Library.Bytes.Backed r.mem r.view) (ext : r.view.external)
     (extent : r.toProbe.fits c.format) (representable : c.format.width.accepts r.value) :
     family.writer.runs (committed c.format r (r.commit c.format)) ∧
     family.reader.runs (returned c.format (following r c.format) r.value) := by
-  have yes := (accepted r c.format).mpr ⟨extent,representable⟩
+  have yes := (accepted r c.format).mpr ⟨extent,representable,ext⟩
   have put := family.writer.executes r
   change family.writer.runs (writing c.format r) at put
   have get := family.reader.executes (following r c.format)
@@ -56,7 +56,7 @@ theorem Family.readback (family : Family lib c) (r : Update) (live : Library.Byt
   simp only [writing,yes,decide_true,↓reduceIte] at put
   rw [reading,read_after_write r yes live] at get
   exact ⟨put,get⟩
-theorem Family.restore (family : Family lib c) (r : Probe) (live : Library.Bytes.Backed r.mem r.view)
+theorem Family.restore (family : Family lib c) (r : Probe) (live : Library.Bytes.Backed r.mem r.view) (ext : r.view.external)
     (extent : r.fits c.format) :
     let x := received r c.format
     family.reader.runs (returned c.format r x.value) ∧ family.writer.runs (committed c.format x r.mem) := by
@@ -65,7 +65,7 @@ theorem Family.restore (family : Family lib c) (r : Probe) (live : Library.Bytes
   have put := family.writer.executes (received r c.format)
   change family.writer.runs (writing c.format (received r c.format)) at put
   simp only [reading,Probe.read,extent,↓reduceIte] at get
-  simp only [writing,writable r extent,decide_true,↓reduceIte,write_after_read r extent live] at put
+  simp only [writing,writable r extent ext,decide_true,↓reduceIte,write_after_read r extent live] at put
   exact ⟨get,put⟩
 end ByteFields
 

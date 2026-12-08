@@ -8,10 +8,10 @@ namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Interleaving
 open C.Views (Vars Descriptor Location view? readView)
 
-def contains (d : Descriptor) (r i : Nat) :=
-  ∃ p, d.data = some p ∧ p.region = r ∧ p.offset ≤ i ∧ i < p.offset + d.len.toNat
+def contains (d : Descriptor) (r : ByteRegion) (i : Nat) :=
+  ∃ p, d.data = some p ∧ .stored p.region = r ∧ p.offset ≤ i ∧ i < p.offset + d.len.toNat
 
-def footprint (vars : Vars) (slots : C.Views.Slots) (r i : Nat) :=
+def footprint (vars : Vars) (slots : C.Views.Slots) (r : ByteRegion) (i : Nat) :=
   ∃ (k : Nat) (d : Descriptor), (vars[k]?).map (·.mode.kind) = some (.bytes true) ∧
     slots[k]? = some (some (.view d)) ∧ contains d r i
 
@@ -19,7 +19,7 @@ variable {vars : Vars} {c : C.Views.Slots} {m : Memory} {d : Descriptor}
 
 theorem encoded (enc : Encodes d v) (within : covers v r i) : contains d r i := by
   rcases enc.location with ptr | ⟨_,nil⟩
-  · exact ⟨_,ptr,within.1,within.2.1,by simpa [enc.length] using within.2.2⟩
+  · exact ⟨_,ptr,(ByteRegion.stored_get _ _).trans within.1,within.2.1,by simpa [enc.length] using within.2.2⟩
   · unfold covers at within
     omega
 

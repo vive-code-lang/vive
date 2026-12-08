@@ -25,14 +25,15 @@ inductive Restoration (data : ByteArray) : Bool → Value → Value → Prop
   | exclusive (cap : Nat) (xs : Array Value) :
       Restoration data true (.buffer cap xs) (.buffer cap (data.data.map Value.octet))
 
-private theorem returned (loan : readByteView slots i = .ok v) (root : liveAt slots src = .ok value)
+private theorem returned (stored : v.region = .stored r) (loan : readByteView slots i = .ok v) (root : liveAt slots src = .ok value)
     (raw : returnOctets slots m i src edit = .ok (updated,n)) :
     Restoration m.regions[v.region]! edit value updated ∧
-      n = {m with regions := n.regions,vacantRegions := n.vacantRegions} ∧ Removed (store m) v.region (store n) := by
+      n = {m with regions := n.regions,vacantRegions := n.vacantRegions} ∧ Removed (store m) r (store n) := by
   obtain ⟨target,read,rest⟩ := Result.bind_ok raw
   cases Except.ok.inj (read.symm.trans loan)
   obtain ⟨before,held,rest⟩ := Result.bind_ok rest
   cases Except.ok.inj (held.symm.trans root)
+  simp only [show v.region.stored? = some r by rw [stored]; rfl] at rest
   cases edit <;> simp only [Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,pure_bind] at rest
   case' true =>
     cases value <;> try contradiction
@@ -48,25 +49,28 @@ private theorem returned (loan : readByteView slots i = .ok v) (root : liveAt sl
       cases rest
       exact ⟨by constructor,rfl,.interior (fun eq => interior (beq_iff_eq.mpr eq))⟩
 
-structure Reclaimed (m n : Memory) (r : Nat) : Prop where
+structure Reclaimed (m n : Memory) (r : ByteRegion) : Prop where
+  stored : ∃ i, r = .stored i
   frame : n = {m with regions := n.regions,vacantRegions := n.vacantRegions}
   packed : (store n).Packed
-  contents : ∀ i, (store n).read i = if i = r then none else (store m).read i
+  contents : ∀ i, (store n).read i = if .stored i = r then none else (store m).read i
 
 /-- Retirement removes exactly the named region, including empty
     buffers. Every remaining occupied index retains its original bytes. -/
-theorem returned_exact (init : (store m).Packed) (read : (store m).read v.region = some data)
+theorem returned_exact (init : (store m).Packed) (read : (store m).held v.region = some data)
     (loan : readByteView slots i = .ok v) (root : liveAt slots src = .ok value)
     (raw : returnOctets slots m i src edit = .ok (updated,n)) :
     Restoration data edit value updated ∧ Reclaimed m n v.region := by
-  obtain ⟨after,frame,removal⟩ := returned loan root raw
-  rw [show m.regions[v.region]! = data from Store.payload read] at after
-  obtain ⟨packed,exact_⟩ := removal.exact init (Store.inside read)
-  exact ⟨after,frame,packed,exact_⟩
+  obtain ⟨r,stored,found⟩ := Store.held_at read
+  obtain ⟨after,frame,removal⟩ := returned stored loan root raw
+  rw [show m.regions[v.region]! = data from Store.held_payload read] at after
+  obtain ⟨packed,exact_⟩ := removal.exact init (Store.inside found)
+  exact ⟨after,⟨r,stored⟩,frame,packed,by simpa [stored] using exact_⟩
 
 theorem Reclaimed.expired (h : Reclaimed m n v.region) : ¬Interleaving.valid n v := by
   rintro valid
-  obtain ⟨_,live,_⟩ := valid_iff.mp valid
-  simp [h.contents] at live
+  obtain ⟨r,stored⟩ := h.stored
+  obtain ⟨_,live,_⟩ := (valid_iff stored).mp valid
+  simp [h.contents,stored] at live
 
 end Vive.Core.Reference.OctetLifetime

@@ -42,13 +42,10 @@ theorem zero_lane (l : ByteLayout) (i : Nat) : fieldByte l 0 i = 0 := by
 /-- Copy a periodic byte pattern in field order, starting on the first lane. -/
 def paint (v : ByteView) (w : UInt64) (layout : ByteLayout) (first bytes : Nat) (m : Memory) : Memory :=
   let data := writeBytes m.regions[v.region]! (v.start+first) (fieldByte layout w) bytes
-  {m with regions := m.regions.set! v.region data}
+  {m with regions := v.region.set m.regions data}
 
 private theorem paint_zero (v : ByteView) : paint v w l first 0 m = m := by
-  unfold paint
-  by_cases h : v.region < m.regions.size
-  · simp [writeBytes,Array.set!_eq_setIfInBounds,Array.setIfInBounds,h,getElem!_pos m.regions v.region h]
-  · simp [writeBytes,Array.set!_eq_setIfInBounds,Array.setIfInBounds,h]
+  simp [paint,writeBytes]
 
 theorem paint_join (v : ByteView) (l : ByteLayout) (aligned : offset % l.bytes = 0)
     (joins : offset ≤ written) (reaches : written ≤ offset+k) :
@@ -59,10 +56,8 @@ theorem paint_join (v : ByteView) (l : ByteLayout) (aligned : offset % l.bytes =
     rw [Nat.add_mod,aligned,Nat.zero_add,Nat.mod_mod]
   have bytes := overlay m.regions[v.region]! (fieldByte l w) joins (start := v.start+first) (k := k)
   rw [phase,Nat.max_eq_right reaches,Nat.add_assoc] at bytes
-  by_cases h : v.region < m.regions.size
-  · simp [paint,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,h] at *
-    rw [bytes]
-  · simp [paint,Array.set!_eq_setIfInBounds,Array.setIfInBounds,h]
+  simp only [paint]
+  rw [ByteRegion.set_update _ _ (fun data => writeBytes data _ _ _),bytes]
 
 private theorem field (l : ByteLayout) :
     writeField v m first w l = paint v w l first l.bytes m := by
@@ -91,10 +86,9 @@ private theorem writes_comm (b : ByteArray) (apart : start+n ≤ next) (f g : Na
 
 private theorem paint_comm (v : ByteView) (l : ByteLayout) :
     paint v w l first n (paint v w l (first+n) k m) = paint v w l (first+n) k (paint v w l first n m) := by
-  by_cases h : v.region < m.regions.size
-  · simp [paint,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,h]
-    rw [writes_comm _ (by omega)]
-  · simp [paint,Array.set!_eq_setIfInBounds,Array.setIfInBounds,h]
+  simp only [paint]
+  rw [ByteRegion.set_update _ _ (fun data => writeBytes data _ _ _),
+      ByteRegion.set_update _ _ (fun data => writeBytes data _ _ _),writes_comm _ (by omega)]
 
 /-- Apply the same reference stores from the high address down. -/
 def descendingFill (v : ByteView) (w : UInt64) (l : ByteLayout) (first : Nat) : Nat → Memory → Memory

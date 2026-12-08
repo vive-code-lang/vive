@@ -41,9 +41,28 @@ theorem access (plan : AccessPlan p root f.proc) (pass : permitted plan (im.cont
     (fun skip => Renderer.Views.Group.positionOnPath plan im.named ready (.lift cur.history) (shape cur) (inside skip))
     (fun skip => Renderer.Views.Group.narrowOnPath plan (.lift cur.history) (fits skip)) ran
 
+private def HasStorage (s : Slots) := ∀ i v, readByteView s i = .ok v → v.external
+
+private theorem storage (h : ObjectC.Partition.Located ctx base m part s c) : HasStorage s := by
+  intro i v read
+  have hit := view_slot read
+  rw [CallInventory.value_eq_join] at hit
+  cases found : s[i]? <;> simp [found] at hit
+  subst_vars
+  have live := h i _ found
+  cases live with
+  | member _ _ _ _ _ value => cases value with | scalar h _ => cases h.1
+  | individual _ rep =>
+    generalize ctx.kind i = kind at rep
+    cases rep with
+    | number h _ => cases h
+    | view _ => rfl
+    | packed _ value => cases value with | scalar h _ => cases h.1
+    | incoming h => cases h
+
 private theorem succeeds (form : op matches .byteLoad .. | .byteStore ..)
     (pos : Renderer.Views.Positioned s op) (fit : Renderer.Views.Narrow s op)
-    (got : runOp policy s m op = .ok effect) : effect.ok = true := by
+    (got : runOp policy s m op = .ok effect) (storage : HasStorage effect.slots) : effect.ok = true := by
   cases op <;> try contradiction
   case byteLoad dst src idx l =>
     obtain ⟨v,view,more⟩ := Result.bind_ok got
@@ -55,15 +74,19 @@ private theorem succeeds (form : op matches .byteLoad .. | .byteStore ..)
     obtain ⟨v,view,more⟩ := Result.bind_ok got
     obtain ⟨i,read,tail⟩ := Result.bind_ok more
     obtain ⟨w,val,_⟩ := Result.bind_ok tail
-    rw [RepeatedStores.run_store_field view read val (pos (width := l.bytes) rfl view read) (fit val)] at got
-    cases got; rfl
+    by_cases ext : v.external
+    · rw [RepeatedStores.run_store_field view read val (pos (width := l.bytes) rfl view read) (fit val) ext] at got
+      cases got; rfl
+    · rw [RepeatedStores.refused_immutable view read val ext] at got
+      cases got
+      exact (ext (storage _ _ view)).elim
 
 /-- At the last transition into a source position, one of its
     syntactic predecessors was taken with the actual result flag.
     A proven packed access cannot take its negative edge. -/
 theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p root q) (found : p.findProc? root = some first)
     (saved : Provider.Arrival p policy (Staged p) first initial q init)
-    (size : init.size = q.decl.slots.length) (path : Reference.History p policy q init pc s) : ¬ excluded plan pc := by
+    (size : init.size = q.decl.slots.length) (path : Reference.History p policy q init pc s) (backed : ∀ i v, readByteView s i = .ok v → v.external) : ¬ excluded plan pc := by
   intro never
   cases path with
   | entry => exact never.1 rfl
@@ -73,7 +96,7 @@ theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p r
     rcases no with no | ⟨kind,pos,fit⟩
     · split at yes <;> simp_all
     have good := succeeds kind (Renderer.Views.Group.positionOnPath plan found saved (.lift prior) size pos)
-      (Renderer.Views.Group.narrowOnPath plan (.lift prior) fit) ran
+      (Renderer.Views.Group.narrowOnPath plan (.lift prior) fit) ran backed
     simp [good] at yes
   | windowRefused prior ins _ =>
     obtain ⟨_,no⟩ := predecessor never ins
@@ -94,6 +117,6 @@ theorem located (site : f.proc.code[pc]? = some ins) :
   · cases Option.some.inj (site.symm.trans read)
     exact ⟨b,found,ok⟩
   · obtain ⟨_,received⟩ := arrival (grant := Staged p) stack
-    exact (visited plan im.named received (shape cur) cur.history never).elim
+    exact (visited plan im.named received (shape cur) cur.history (storage (ObjectC.Partition.locations cur.store cur.fields)) never).elim
 
 end ViveProofs.Renderer.Objects.Group

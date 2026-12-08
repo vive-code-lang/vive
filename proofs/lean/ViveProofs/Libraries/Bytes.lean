@@ -23,16 +23,16 @@ def certifyFill (s : Supplied.Snapshot) (root := "fill") : Result (FillCertifica
 
 /-- Fill the entire view and return its length. The same postcondition
     holds for the expanded source and the selected Reference runner. -/
-theorem FillCertificate.fill (c : FillCertificate s root) (backed : valid m v)
+theorem FillCertificate.fill (c : FillCertificate s root) (backed : valid m v) (ext : v.external)
     (size : sized v) (b : UInt8) :
     ∃ final, Edited v m final (fun _ => b) ∧
       ResultAt c.entry policy (Fill.steps v) (Fill.inputs v b.toUInt64) m true (Fill.outputs v b.toUInt64) final := by
-  obtain ⟨final,updated,ran⟩ := Fill.Certificate.fills c.worker.down backed size b
+  obtain ⟨final,updated,ran⟩ := Fill.Certificate.fills c.worker.down backed ext size b
   exact ⟨final,updated,c.entry.resultAt ran⟩
 
-theorem FillCertificate.empty (c : FillCertificate s root) (backed : valid m v) (zero : v.length = 0) (b : UInt8) :
+theorem FillCertificate.empty (c : FillCertificate s root) (backed : valid m v) (ext : v.external) (zero : v.length = 0) (b : UInt8) :
     ResultAt c.entry policy (Fill.steps v) (Fill.inputs v b.toUInt64) m true (Fill.outputs v b.toUInt64) m := by
-  obtain ⟨final,updated,ran⟩ := c.fill backed (by unfold sized; rw [zero]; decide) b
+  obtain ⟨final,updated,ran⟩ := c.fill backed ext (by unfold sized; rw [zero]; decide) b
   rwa [updated.empty zero] at ran
 
 /-- A malformed input word refuses without reading or editing a byte.
@@ -56,26 +56,26 @@ def certifyReverse (s : Supplied.Snapshot) (root := "reverse") : Result (Reverse
 
 /-- Every byte at index i in the resulting view comes from length−1−i.
     Only bytes inside that window can change. -/
-theorem ReverseCertificate.reverse (c : ReverseCertificate s root) (backed : valid m v) (size : sized v) :
+theorem ReverseCertificate.reverse (c : ReverseCertificate s root) (backed : valid m v) (ext : v.external) (size : sized v) :
     ∃ final, Edited v m final (Reverse.content v m) ∧
       ResultAt c.entry policy (Reverse.steps v) (Reverse.inputs v) m true (Reverse.outputs v) final := by
-  obtain ⟨final,updated,ran⟩ := Reverse.Certificate.reverses c.worker.down backed size
+  obtain ⟨final,updated,ran⟩ := Reverse.Certificate.reverses c.worker.down backed ext size
   exact ⟨final,updated,c.entry.resultAt ran⟩
 
-theorem ReverseCertificate.short (c : ReverseCertificate s root) (backed : valid m v) (length : v.length ≤ 1) :
+theorem ReverseCertificate.short (c : ReverseCertificate s root) (backed : valid m v) (ext : v.external) (length : v.length ≤ 1) :
     ResultAt c.entry policy (Reverse.steps v) (Reverse.inputs v) m true (Reverse.outputs v) m := by
-  obtain ⟨final,updated,ran⟩ := c.reverse backed (by unfold sized UInt64.size; omega)
+  obtain ⟨final,updated,ran⟩ := c.reverse backed ext (by unfold sized UInt64.size; omega)
   have same : Edited v m final (byte m v) := updated.agrees (fun i h => by
     rw [Reverse.content,show Reverse.mirror v i = i by unfold Reverse.mirror; omega])
   rwa [same.unchanged] at ran
 
 /-- A second invocation restores the original memory, including the
     entire backing of an interior view. -/
-theorem ReverseCertificate.twice (c : ReverseCertificate s root) (backed : valid m v) (size : sized v) :
+theorem ReverseCertificate.twice (c : ReverseCertificate s root) (backed : valid m v) (ext : v.external) (size : sized v) :
     let run := fun m n => ResultAt c.entry policy (Reverse.steps v) (Reverse.inputs v) m true (Reverse.outputs v) n
     ∃ middle, run m middle ∧ run middle m := by
-  obtain ⟨middle,updated,first⟩ := c.reverse backed size
-  obtain ⟨final,changed,last⟩ := c.reverse (updated.confined.valid backed) size
+  obtain ⟨middle,updated,first⟩ := c.reverse backed ext size
+  obtain ⟨final,changed,last⟩ := c.reverse (updated.confined.valid backed) ext size
   rw [(Reverse.involution updated changed).unchanged] at last
   exact ⟨middle,first,last⟩
 

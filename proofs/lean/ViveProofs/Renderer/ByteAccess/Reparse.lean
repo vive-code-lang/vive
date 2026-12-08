@@ -78,11 +78,11 @@ theorem load {e : Emitter} (reach : Justified e.toProcedure pc body s)
 theorem store {e : Emitter} (reach : Justified e.toProcedure pc body s)
     (made : Native.Instructions.emitOp e plans pc (.byteStore dst idx val .u8) yes no body none fp win = .ok stmt)
     (len : input.length.toNat = view.length) (base : readByteView s dst = .ok view) (backed : CopyBytes.Backed m view)
-    (position : readArg s idx = .ok input.pos) (word : readArg s val = .ok input.value) :
+    (position : readArg s idx = .ok input.pos) (word : readArg s val = .ok input.value) (external : view.external) :
     ∃ t, Recognized (plain uses stmt) t ∧ WriteHome e dst (index e pc (.byteStore dst idx val .u8) idx body none)
       val (e.storedWords.admits pc val .u8) yes no t ∧ Edge t input yes no ∧ ∀ host,
         (block t.checks).Safe host input view m ∧ runOp policy s m (.byteStore dst idx val .u8) =
-          .ok (stored s m ((block t.checks).store host input view m)) := by
+          .ok (stored s m ((block t.checks).store host input view m external)) := by
   let i := index e pc (.byteStore dst idx val .u8) idx body none
   have bounds : BoundsOK input i.bounds .u8 := reach.guard rfl len base position
   have small := reach.size (l := .u8) word
@@ -90,6 +90,6 @@ theorem store {e : Emitter} (reach : Justified e.toProcedure pc body s)
   refine ⟨t,parse,home,home.edge,fun host => ?_⟩
   rw [home.program]
   exact ⟨write_safe len backed (addresses_of_read position) bounds small,
-    run_store (i := i) len base position word bounds small⟩
+    run_store (i := i) len base position word bounds small external⟩
 
 end ViveProofs.Renderer.ByteAccess.Reparse

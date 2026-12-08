@@ -29,19 +29,25 @@ theorem Inventory.present (h : Inventory (stock m) n rest) (found : (store m).ex
   split at exact_ <;> first | assumption | omega
 
 theorem Inventory.backed (h : Inventory (stock m) n rest) (before : valid m v) : valid n v := by
-  obtain ⟨_,read,range⟩ := valid_extent.mp before
-  exact valid_extent.mpr ⟨_,h.present read,range⟩
+  cases region : v.region
+  · obtain ⟨_,read,range⟩ := (valid_extent region).mp before
+    exact (valid_extent region).mpr ⟨_,h.present read,range⟩
+  · exact (valid_immutable region).mpr ((valid_immutable region).mp before)
 
 theorem Session.temporary (h : Session p post (add (stock original) outer) f ks m)
     (member : i ∈ active f.proc f.pc) (loan : f.slots[i]! = some (.byteView v)) :
-    Backed m (physical f.proc i v) ∧ (store original).read v.region = none := by
+    Backed m (physical f.proc i v) ∧ (store original).held v.region = none := by
   obtain ⟨_,state,inv⟩ := h
   obtain ⟨_,_,_,held⟩ := state.1.bindings i member
   cases Option.some.inj (held.descriptor.symm.trans loan)
   obtain ⟨_,level⟩ := state.local inv
-  refine ⟨held.backed level (active_nodup ..) member,noStock ?_⟩
+  refine ⟨held.backed level (active_nodup ..) member,?_⟩
+  obtain ⟨_,stored⟩ := held.stored
+  rw [stored]
+  apply noStock
   unfold resident at level
   rw [apart (active_nodup ..) member,loan] at level
+  simp only [claim,stored,ByteRegion.stored?,Option.elim_some] at level
   intro width
   have eq := (level.sole width).1
   unfold add at eq
@@ -51,13 +57,17 @@ theorem Session.temporary (h : Session p post (add (stock original) outer) f ks 
     cannot designate live storage after an ordinary root exit. -/
 theorem Running.noEscape (h : Running p post (stock original) task m) (found : Hosted.focus path task = some a)
     (member : i ∈ active a.frame.proc a.frame.pc) (loan : a.frame.slots[i]! = some (.byteView v))
-    (exit : Restored original n) : Backed m (physical a.frame.proc i v) ∧ (store n).read v.region = none := by
+    (exit : Restored original n) : Backed m (physical a.frame.proc i v) ∧ (store n).held v.region = none := by
   obtain ⟨_,_,state⟩ := h.focus found
   obtain ⟨current,old⟩ := state.temporary member loan
-  have end_ := congrFun exit.extent v.region
-  unfold Store.extent at end_
-  rw [old] at end_
-  exact ⟨current,by simpa using end_⟩
+  refine ⟨current,?_⟩
+  obtain ⟨_,read,_⟩ := current
+  obtain ⟨r,stored,_⟩ := Store.held_at read
+  change v.region = .stored r at stored
+  rw [stored] at old ⊢
+  change (store original).read r = none at old
+  change (store n).read r = none
+  simpa [Store.extent,old] using congrFun exit.extent r
 
 theorem Running.preserves (h : Running p post (stock m) task n) (before : valid m view) : valid n view := by
   obtain ⟨_,_,inv⟩ := h

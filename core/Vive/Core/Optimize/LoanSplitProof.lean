@@ -105,7 +105,7 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
     · subst a; exact law
     · contradiction
 
-def span (v : ByteView) : Memory.Span := ⟨v.region,v.start,v.length⟩
+def span (v : ByteView) : Memory.Span ByteRegion := ⟨v.region,v.start,v.length⟩
 
 def Descends (parent child : Option Value) : Prop :=
   ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧ (span c).within (span p)
@@ -115,8 +115,7 @@ theorem Descends.trans (a : Descends x y) (b : Descends y z) : Descends x z := b
   obtain ⟨p,hp,child⟩ := b c hc
   obtain ⟨v,hv,parent⟩ := a p hp
   refine ⟨v,hv,?_⟩
-  unfold Memory.Span.within at *
-  omega
+  exact ⟨child.1.trans parent.1,Nat.le_trans parent.2.1 child.2.1,Nat.le_trans child.2.2 parent.2.2⟩
 
 private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out) (ok : out.ok) :
     Descends before[win.source]! out.slots[win.dst]! := by
@@ -196,7 +195,7 @@ private theorem separate {parent : Option Value} (apart : Separate u i j) (a : D
   have same := congrArg Prod.fst eq
   have cell := congrArg Prod.snd eq
   simp only [Memory.Span.addr,span] at *
-  apply apart _ _ left right v.region (v.start + m) <;> unfold Interleaving.covers <;> omega
+  exact apart _ _ left right v.region (v.start + m) ⟨rfl, by omega⟩ ⟨same.symm, by omega⟩
 private theorem splitCall (accepted : s.windows q xs a b)
     (prep : prepareCall src xs [a,b] = .ok (some (args,parents)))
     (run : Provider.History p policy grant q (entrySlots q args) ret values)

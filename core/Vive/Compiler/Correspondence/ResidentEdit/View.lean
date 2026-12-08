@@ -44,7 +44,8 @@ theorem write (u : Given b) (k : b.kind = .view fmt) (hit : b.present = true)
     by_cases no : u.x.index.toNat < v.length
     · exact no
     simp [Input.read,Container.load,h,no] at old_
-  simp only [runOp,objectOp,holder,pos,Nat.not_le.mpr bound,↓reduceIte,item,bind,Except.bind,pure,Except.pure]
+  have external : v.external := by simpa [h,Container.Well] using u.valid
+  simp [runOp,objectOp,holder,pos,Nat.not_le.mpr bound,external,item,bind,Except.bind,pure,Except.pure]
   simp [env,memory,h,Container.write]
 
 theorem drop (u : Given b) (k : b.kind = .view fmt) (item : liveAt s i = .ok u.y.item) :

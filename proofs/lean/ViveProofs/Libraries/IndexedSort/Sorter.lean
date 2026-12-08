@@ -22,7 +22,7 @@ def word? [DecidableEq Instr] (p : Checked) (q : CheckedProc) :
 
 variable {w : Window} (c : Sorter p q w.shape o)
 
-theorem Sorter.run (c : Sorter p q w.shape o) (backing : w.backed m) (size : w.n < UInt64.size) :
+theorem Sorter.run (c : Sorter p q w.shape o) (backing : w.storable m) (size : w.n < UInt64.size) :
     Produces p pol (Machine.frame q (input w)) m (fun ok out t => out = input w ∧ Outcome w o m ok t) :=
   c.workers.run backing size (c.compares pol)
 
@@ -54,7 +54,7 @@ theorem outcome (h : Outcome (window v) Words.order m ok t) : ok = true ∧ Corr
     exact UInt64.le_iff_toNat_le.mpr (h.ordered valid i j less hi _ _ (get v) (get v))
 
 theorem run (c : Sorter p q (.scalar .word) Words.order)
-    (backing : (window v).backed m) (size : v.length < UInt64.size) :
+    (backing : (window v).storable m) (size : v.length < UInt64.size) :
     ∃ fuel t, Returns p pol fuel (Machine.frame q #[some (.byteView v)]) m true #[some (.byteView v)] t ∧
       Correct v m t := by
   obtain ⟨fuel,ok,_,t,ran,rfl,result⟩ := c.run (pol := pol) backing size

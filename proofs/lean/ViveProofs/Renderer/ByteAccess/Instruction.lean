@@ -79,9 +79,9 @@ def Reads (e : Emitter) (dst src : Nat) (i : Index) (l : ByteLayout) (yes no : N
 
 def Writes (e : Emitter) (dst : Nat) (i : Index) (val : Arg) (l : ByteLayout) (yes no : Nat) (text : String)
     (policy : RunPolicy) (s : Slots) (m : Memory) (view : ByteView) (input : Inputs) :=
-  ∃ block, Source {view := e.place dst, pos := i.expression, value := e.arg val}
+  ∃ (external : view.external) (block : Block), Source {view := e.place dst, pos := i.expression, value := e.arg val}
     .store false yes no text block ∧ ∀ host, block.Safe host input view m ∧
-      runOp policy s m (.byteStore dst i.original val l) = .ok (stored s m (block.store host input view m))
+      runOp policy s m (.byteStore dst i.original val l) = .ok (stored s m (block.store host input view m external))
 
 theorem load
     (made : Native.Instructions.emitOp e plans pc (.byteLoad dst src idx l) yes no body gate fits win = .ok stmt)
@@ -100,9 +100,9 @@ theorem store
     (len : input.length.toNat = view.length) (base : readByteView s dst = .ok view) (backed : CopyBytes.Backed m view)
     (position : readArg s idx = .ok input.pos) (word : readArg s val = .ok input.value)
     (ok : BoundsOK input (Native.GuardedAccess.resolve e.toProcedure pc (.byteStore dst idx val l) body gate).1 l)
-    (small : FitsOK input (e.storedWords.admits pc val l) l) :
+    (small : FitsOK input (e.storedWords.admits pc val l) l) (external : view.external) :
     Writes e dst (index e pc (.byteStore dst idx val l) idx body gate) val l yes no (plain uses stmt) policy s m view input := by
-  exact ⟨_,write_instruction made,fun _ => ⟨write_safe len backed (addresses_of_read position) ok small,
-    run_store len base position word ok small⟩⟩
+  exact ⟨external,_,write_instruction made,fun _ => ⟨write_safe len backed (addresses_of_read position) ok small,
+    run_store len base position word ok small external⟩⟩
 
 end ViveProofs.Renderer.ByteAccess

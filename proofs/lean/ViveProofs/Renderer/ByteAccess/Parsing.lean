@@ -60,13 +60,13 @@ theorem writes (t : Views.Transfer) (action : t.action = .store expr)
     (env : Bindings t.toOperands t.checks.bounds lookup input)
     (len : input.length.toNat = v.length) (base : readByteView s dst = .ok v)
     (position : readArg s idx = .ok input.pos) (value : readArg s val = .ok input.value) (backed : CopyBytes.Backed m v)
-    (ok : BoundsOK input (mode t.checks.bounds) .u8) (small : FitsOK input (!t.checks.size) .u8) :
+    (ok : BoundsOK input (mode t.checks.bounds) .u8) (small : FitsOK input (!t.checks.size) .u8) (external : v.external) :
     Eval lookup (.cast (.fixed ⟨false,.u8⟩) expr) (.fixed ⟨false,.u8⟩) input.value.toUInt8.toNat ∧
       (block t.checks).Safe host input v m ∧
       runOp policy s m (.byteStore dst idx val .u8) =
-        .ok (stored s m ((block t.checks).store host input v m)) := by
+        .ok (stored s m ((block t.checks).store host input v m external)) := by
   rw [write_block t idx]
   exact ⟨(env.value action).narrow,write_safe len backed (addresses_of_read position) ok small,
-    run_store (i := operand t idx) len base position value ok small⟩
+    run_store (i := operand t idx) len base position value ok small external⟩
 
 end ViveProofs.Renderer.ByteAccess.Parsing

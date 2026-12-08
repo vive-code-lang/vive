@@ -12,8 +12,8 @@ def fill (m : Memory) := {m with vacantRegions := {}}
 def world (w : Scheduler.World) := {w with memory := fill w.memory}
 def result (e : Effect) := {e with mem := fill e.mem}
 
-theorem present (h : r < m.regions.size) : valid (fill m) ⟨r,0,0⟩ :=
-  ⟨h,Nat.zero_le _,by simp [fill]⟩
+theorem present (h : ByteRegion.valid m.regions r) : valid (fill m) ⟨r,0,0⟩ :=
+  ⟨h,Nat.zero_le _,by cases r <;> simp [fill,ByteRegion.stored?]⟩
 
 private theorem bind_map {r : Result α} {f g : α → Result Effect} (h : ∀ x, g x = (f x).map result) :
     (r >>= g) = (r >>= f).map result := by

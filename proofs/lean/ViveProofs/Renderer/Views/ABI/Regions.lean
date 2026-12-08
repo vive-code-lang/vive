@@ -8,12 +8,12 @@ import ViveProofs.Renderer.Views.ABI.Separation
     final bytes in all views are retained. -/
 namespace ViveProofs.Renderer.Views.ABI
 open Vive.C.Views Public
-open Vive.Core.Reference (Memory)
+open Vive.Core.Reference (Memory ByteRegion)
 open Vive.Core.Reference.Interleaving (Confined)
 variable {h : Caller} {w : Wrapper} {p : Location} {v : Region}
-variable {r i k : Nat} {m final : Memory} {a : Artifact req source root origin profile}
+variable {r : ByteRegion} {i k : Nat} {m final : Memory} {a : Artifact req source root origin profile}
 
-def writable (w : Wrapper) (h : Caller) (r i : Nat) :=
+def writable (w : Wrapper) (h : Caller) (r : ByteRegion) (i : Nat) :=
   ∃ k, Region.view k true ∈ w.regions ∧ contains (h.view k) r i
 
 theorem member (ty : (w.inputs[k]?).map Mode.kind = some (.bytes edit)) :
@@ -51,7 +51,7 @@ theorem respective (hit : contains (h.view k) p.region p.offset) :
   refine ⟨p.offset-base.offset,?_,?_⟩
   · change _ < (h.view k).len.toNat
     omega
-  · simp [Caller.coord,Caller.base,ptr,Location.plus,id,Nat.add_sub_of_le lo]
+  · simp [Caller.coord,Caller.base,ptr,Location.plus,ByteRegion.stored.inj id,Nat.add_sub_of_le lo]
 
 /-- Bytes outside mutable inputs retain their original values through
     worker execution, including every output-object byte on refusal. -/

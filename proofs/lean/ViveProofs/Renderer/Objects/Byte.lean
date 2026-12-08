@@ -32,7 +32,7 @@ theorem within (history : Reference.History p policy q start pc s) (plan : GapPl
 theorem getByte (h : ObjectC.Resident m d 1) (ok : i.toNat < (ObjectC.logical d).length) :
     loadByte d m.regions i = some (Library.Bytes.byte m (ObjectC.logical d) i.toNat) := by
   have room := h.valid.2.1
-  simp only [Interleaving.Objects.scale,ObjectC.logical,Nat.mul_one] at room ok
+  simp only [Interleaving.Objects.scale,ObjectC.logical,Nat.mul_one,ByteRegion.get_stored] at room ok
   have avail : d.start.toNat+i.toNat < m.regions[d.region]!.size := by omega
   unfold loadByte
   rw [h.region]

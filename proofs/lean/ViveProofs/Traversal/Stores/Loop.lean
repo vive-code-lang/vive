@@ -50,6 +50,7 @@ structure Operands (loop : Loop q head) (view : ByteView) (value : UInt8) (limit
   fits : sized view
   covers : limit ≤ view.length
   inside : i ≤ limit
+  external : view.external
 
 variable {q : CheckedProc} {head : Nat} {loop : Loop q head}
 
@@ -74,7 +75,7 @@ theorem Operands.follows (h : Operands loop v b n i slots) (hit : i < n) :
     · exact ok
     · have known := h.index
       simp [readArg,liveAt,getElem?_neg slots loop.cursor ok,bind,Except.bind] at known
-  refine ⟨?_,?_,?_,?_,h.fits,h.covers,hit⟩
+  refine ⟨?_,?_,?_,?_,h.fits,h.covers,hit,h.external⟩
   · simpa [incremented,readByteView,liveAt,Array.set!_eq_setIfInBounds,loop.stable.1] using h.source
   · simpa only [incremented,unaffected loop.stable.2.2] using h.byte
   · simpa only [incremented,unaffected loop.stable.2.1] using h.bound
@@ -87,7 +88,7 @@ theorem Operands.check (h : Operands loop v b n i s) :
 
 theorem Operands.store (h : Operands loop v b n i s) (room : i < n) :
     runOp policy s m (.byteStore loop.dst (.reg loop.cursor) loop.value .u8) = .ok ⟨true,s,write m v i b⟩ :=
-  Library.Bytes.store h.fits (Nat.lt_of_lt_of_le room h.covers) h.source h.index h.byte
+  Library.Bytes.store h.fits (Nat.lt_of_lt_of_le room h.covers) h.source h.index h.byte h.external
 
 theorem Operands.inc (h : Operands loop v b n i s) :
     runOp policy s m (.bin .add loop.cursor (.reg loop.cursor) (.lit 1)) = .ok ⟨true,incremented loop s i,m⟩ := by

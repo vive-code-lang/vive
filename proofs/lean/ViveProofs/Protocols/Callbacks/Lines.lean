@@ -25,7 +25,7 @@ theorem reads (enc : Encodes d v) (backed : Backed m v) : Reads m.regions d v (V
   refine ⟨by simp [enc.length],?_,?_⟩
   · intro nonempty
     rcases enc.location with pos|⟨_,zero⟩
-    · exact pos
+    · exact ⟨_,(ByteRegion.stored_get _ _).symm,pos⟩
     exact (nonempty (by simp [VisitLines.contents,zero])).elim
   · intro pos lt
     have bound : pos.toNat < v.length := enc.length ▸ UInt64.lt_iff_toNat_lt.mp lt

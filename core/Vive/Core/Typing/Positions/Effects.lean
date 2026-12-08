@@ -93,6 +93,9 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
   case caseOf.true =>
     have loan := inspect_type typed.2 m
     cases eq : g.ty i <;> rw [eq] at loan pos <;> contradiction
+  case host.shareBytes d h =>
+    have win := (WindowHomes.sharesOctets_read (source:=g.ty h) (target:=g.ty d) typed).1
+    cases t : g.ty d <;> rw [t] at pos win <;> contradiction
   case host.field d _ _ _ _ =>
     have value := host_field_form nom typed
     cases t : g.ty d <;> rw [t] at pos value <;> contradiction

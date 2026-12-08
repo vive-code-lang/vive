@@ -26,7 +26,7 @@ private theorem advance (hit : i+p.target.bytes ≤ v.length) (go : k ≤ p.targ
   induction k with
   | zero =>
     refine ⟨t.element,fun _ => rfl,?_⟩
-    simp only [Nat.add_zero,Nat.mul_zero,committing,←at_,noField live.1]
+    simp only [Nat.add_zero,Nat.mul_zero,committing,←at_,noField]
     exact .done
   | succ k ih =>
     let out := partialField m v i p.target x k
@@ -37,7 +37,7 @@ private theorem advance (hit : i+p.target.bytes ≤ v.length) (go : k ≤ p.targ
     have valid : Core.Reference.Interleaving.valid out v := partial_valid live (by omega)
     have write := same.store valid lt (lane p.target x k)
     unfold out at write
-    rw [round,moreField live.1] at write
+    rw [round,moreField] at write
     have same : k=0 → Retained c u x := fun start ptr one => (init_ start).trans (keep ptr one)
     have path' := oneWrite (ks:=ks) c a u (k:=k) (x:=x) same fit go write sample
     refine ⟨atom (lane p.target x k).toUInt64,by omega,?_⟩

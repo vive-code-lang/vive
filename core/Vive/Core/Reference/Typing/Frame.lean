@@ -93,7 +93,7 @@ theorem Realizes.read (h : Realizes g f s) (live : Holds f i true) :
   exact ⟨_, by simp only [liveAt, ← CallInventory.value_eq_join, atSlot], typed⟩
 
 theorem Realizes.byteRegion (h : Realizes g f s) (kind : layout g.records (g.ty i) = .bytes)
-    (read : readByteView s i = .ok v) : Resources.bytes v.region := by
+    (read : readByteView s i = .ok v) : Resources.admits v.region := by
   have value := (h.slot i).typed _ (view_slot read)
   rw [kind] at value
   cases value

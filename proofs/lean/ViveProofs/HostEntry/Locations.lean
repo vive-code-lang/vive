@@ -25,7 +25,7 @@ theorem Location.append (n : Nat) (xs ys : List Region) (v : ByteView) :
     by_cases left : i < xs.length
     · exact .inl ⟨i, r, by rwa [List.getElem?_append_left left] at hit, rfl⟩
     · rw [List.getElem?_append_right (by omega)] at hit
-      exact .inr ⟨_, r, hit, by congr 1; omega⟩
+      exact .inr ⟨_, r, hit, by congr 2; omega⟩
   · rintro (⟨i, r, hit, rfl⟩ | ⟨i, r, hit, rfl⟩)
     · exact ⟨i, r, by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hit).1, hit], rfl⟩
     · exact ⟨xs.length + i, r, by rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left, hit],
@@ -107,18 +107,20 @@ theorem Supplied.location (h : Supplied ss xs start i view) : Location start (em
   exact .inr ((Location.append _ _ _ _).mpr (.inl within))
 
 theorem Location.region (h : Location 0 rows v) :
-    ∃ r, rows[v.region]? = some r ∧ v.start = 0 ∧ v.length = r.data.size := by
+    ∃ r, Origin rows v r ∧ v.start = 0 ∧ v.length = r.data.size := by
   obtain ⟨i, r, hit, rfl⟩ := h
-  exact ⟨r, by simpa using hit, rfl, rfl⟩
+  exact ⟨r, ⟨i,by simp,hit⟩, rfl, rfl⟩
 
 theorem Location.backed (h : Location 0 rows v) : Interleaving.valid (memory rows) v := by
-  obtain ⟨r, hit, first, size⟩ := h.region
-  have payload : (memory rows).regions[v.region]? = some r.data := by simp [memory, hit]
+  obtain ⟨r, ⟨i,reg,hit⟩, first, size⟩ := h.region
+  have payload : (memory rows).regions[i]? = some r.data := by simp [memory, hit]
   obtain ⟨bound, eq⟩ := Array.getElem?_eq_some_iff.mp payload
+  unfold Interleaving.valid
+  rw [reg]
   refine ⟨bound, ?_, ?_⟩
-  · rw [first, size, getElem!_pos (memory rows).regions v.region bound, eq, Nat.zero_add]
+  · rw [first, size, ByteRegion.get_stored, getElem!_pos (memory rows).regions i bound, eq, Nat.zero_add]
     exact Nat.le_refl _
-  simp [memory]
+  simp [memory,ByteRegion.stored?]
 
 theorem Supplied.table (h : Supplied ss xs g.byteData.size i v) : Location 0 (HostEntry.table g xs) v :=
   (Location.append _ _ _ _).mpr (.inr (by simpa [literals] using h.location))

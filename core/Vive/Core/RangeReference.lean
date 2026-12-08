@@ -592,13 +592,15 @@ theorem Plan.reference_byte_store {p : Plan proc} (gate : hot = true → p.guard
     (view : liveAt s owner = .ok (.byteView bytes)) (index : readArg s idx = .ok v)
     (value : readArg s a = .ok w) :
     runOp policy s m (.byteStore owner idx a .u8) =
-      if w > ByteLayout.u8.maxValue then .ok ⟨false,s,m⟩ else
+      if !bytes.external || w > ByteLayout.u8.maxValue then .ok ⟨false,s,m⟩ else
         let data := m.regions[bytes.region]!.set! (bytes.start + v.toNat) w.toUInt8
-        .ok ⟨true,s,{m with regions := m.regions.set! bytes.region data}⟩ := by
+        .ok ⟨true,s,{m with regions := bytes.region.set m.regions data}⟩ := by
   have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
+  by_cases ok : bytes.external
+  case neg => simp [runOp,read,index,value,ok,bind,Except.bind,pure,Except.pure]
   by_cases wide : w > ByteLayout.u8.maxValue
-  · simp [runOp,read,index,value,wide,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
-  · simp [runOp,read,index,value,wide,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
+  · simp [runOp,read,index,value,wide,ok,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
+  · simp [runOp,read,index,value,wide,ok,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
     rfl
 
 end Vive.Core.Range

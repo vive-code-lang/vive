@@ -40,8 +40,8 @@ theorem load_plan {i : Index} {f : Footprint} (whole : f.logical = .u8 → f = .
   · rw [if_neg room,if_neg room]
 
 theorem store_plan {i : Index} {fits : Bool}
-    (same : addresses i.original input.pos) (ok : BoundsOK input i.bounds l) (small : FitsOK input fits l) :
-    (writePlan i l fits).store host input v m =
+    (same : addresses i.original input.pos) (ok : BoundsOK input i.bounds l) (small : FitsOK input fits l) (external : v.external) :
+    (writePlan i l fits).store host input v m external =
       if Room input l ∧ input.value ≤ l.maxValue then
         some (RepeatedStores.writeField v m input.pos.toNat input.value l) else none := by
   unfold Block.store
@@ -79,15 +79,15 @@ theorem run_load {i : Index} (len : input.length.toNat = v.length) (base : readB
 
 theorem run_store {i : Index} (len : input.length.toNat = v.length) (base : readByteView s dst = .ok v)
     (position : readArg s i.original = .ok input.pos) (word : readArg s arg = .ok input.value)
-    (ok : BoundsOK input i.bounds l) (small : FitsOK input fits l) :
+    (ok : BoundsOK input i.bounds l) (small : FitsOK input fits l) (external : v.external) :
     runOp policy s m (.byteStore dst i.original arg l) =
-      .ok (stored s m ((writePlan i l fits).store host input v m)) := by
-  rw [store_plan (addresses_of_read position) ok small]
+      .ok (stored s m ((writePlan i l fits).store host input v m external)) := by
+  rw [store_plan (addresses_of_read position) ok small external]
   unfold Room
   simp only [len]
   split
   · rename_i good
-    exact RepeatedStores.run_store_field base position word good.1 good.2
+    exact RepeatedStores.run_store_field base position word good.1 good.2 external
   · rename_i bad
     apply FieldSlice.store_refusal base position word
     by_cases room : input.pos.toNat + l.bytes ≤ v.length

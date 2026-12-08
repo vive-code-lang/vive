@@ -44,7 +44,7 @@ theorem cut_inside (positive : 0 < width) (split : 2 ≤ chunkCount n width) :
   refine ⟨Nat.mul_pos (by omega) positive, Nat.lt_of_not_le ?_⟩
   exact fun covers => (Nat.not_le_of_gt fewer) ((chunkCount_le_iff positive).mpr covers)
 
-def subspan (s : Span) (offset count : Nat) : Span :=
+def subspan (s : Span α) (offset count : Nat) : Span α :=
   ⟨s.alloc, s.start + offset, count⟩
 
 /-- The two slices that `split_at_mut` hands to the scoped children. -/
@@ -65,16 +65,16 @@ theorem Plan.split_safe (plan : Plan) (s : Span) (positive : 0 < width)
   obtain ⟨left, right, disjoint, lengths⟩ := Span.split?_sound divided
   exact ⟨divided, ⟨left, Or.inl plan.writable⟩, ⟨right, Or.inl plan.writable⟩, disjoint, lengths⟩
 
-def Plan.element (_ : Plan) (s : Span) (i : Nat) : Loan := ⟨subspan s i 1, .write⟩
+def Plan.element (_ : Plan) (s : Span α) (i : Nat) : Loan α := ⟨subspan s i 1, .write⟩
 
 /-- The child indexes a subslice locally. The visit receives the corresponding
 index in the original input, including when a whole subtree runs serially. -/
-theorem Plan.element_index (plan : Plan) (s : Span) (base n offset : Nat) :
+theorem Plan.element_index (plan : Plan) (s : Span α) (base n offset : Nat) :
     plan.element (subspan s base n) offset =
       plan.element s (indexWith Nat.add base offset) := by
   simp [Plan.element, subspan, indexWith, Nat.add_assoc]
 
-theorem Plan.element_reborrow (plan : Plan) (s : Span) (hi : i < s.len) :
+theorem Plan.element_reborrow (plan : Plan) (s : Span α) (hi : i < s.len) :
     (plan.element s i).reborrow ⟨s, plan.input⟩ := by
   refine ⟨⟨rfl, ?_, ?_⟩, Or.inl plan.writable⟩ <;>
     simp only [Plan.element, subspan] <;> omega

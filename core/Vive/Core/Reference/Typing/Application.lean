@@ -101,7 +101,7 @@ private theorem Realizes.gather (st : Realizes g f s) (app : Application g d [] 
   simpa using typed
 
 theorem Realizes.windowRegions (st : Realizes g f s) (app : Application g d ts xs ws) :
-    ∀ w ∈ ws, ∀ parent, readByteView s xs[w.position]! = .ok parent → Resources.bytes parent.region := by
+    ∀ w ∈ ws, ∀ parent, readByteView s xs[w.position]! = .ok parent → Resources.admits parent.region := by
   intro w hit parent read
   obtain ⟨i, slot, actual, _, _, _, byte⟩ := window_type app (List.mem_map_of_mem hit)
   obtain ⟨inside, rfl⟩ := List.getElem?_eq_some_iff.mp actual
@@ -109,7 +109,7 @@ theorem Realizes.windowRegions (st : Realizes g f s) (app : Application g d ts x
   exact st.byteRegion (byte_layout byte) read
 
 theorem Parameters.views (h : Parameters rs d live values) (views : List (Nat × ByteView))
-    (regions : ∀ pair ∈ views, Resources.bytes pair.2.region)
+    (regions : ∀ pair ∈ views, Resources.admits pair.2.region)
     (allowed : ∀ j ∈ views.map Prod.fst, ∀ a, d.args[j]? = some a → live a = true ∧ a.ty.isByteView) :
     Parameters rs d live (restoreParents views values) := by
   induction views generalizing values with

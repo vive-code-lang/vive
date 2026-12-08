@@ -943,10 +943,14 @@ pub echo(value:Reply) -> Reply { return value; }"
 private def octetEditor : IO Unit := do
   let (files,p) ← unit "type LE16 = bytes<u16le>
 struct Pair data spare:u8[4]
+struct Packet payload:Pair
+private fn first(xs:view<u8>) -> :u8 = xs[0]
+fn sample(src:&Packet, start count:word) -> :u8 = first(src.payload.data[start,count])?
 fn edit_pair(edit pairs:Pair[2], offset:word)
   pairs[1].data.LE16[0] += 3
   pairs[1].data.LE16[offset] = 7
 "
+  framedEdits (fileCatalog files p) p [("sample","data","spare"),("sample","count","start")]
   let (g,names) ← IO.ofExcept (p.prepareRoots "edit_pair")
   let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "edit_pair")
   let whole ← IO.ofExcept (Whole.certify (fileCatalog files p) v)

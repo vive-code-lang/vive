@@ -18,7 +18,7 @@ theorem lives (enc : Encodes d v) (ok : Backed m v) (short : n ≤ d.len) : Live
   have stop := UInt64.le_iff_toNat_le.mp short
   have small := Nat.lt_of_lt_of_le lt (enc.length ▸ stop)
   have valid := Backed.live ok small
-  exact ⟨_,enc.position small,valid.1,Nat.lt_of_lt_of_le (Nat.add_lt_add_left small _) valid.2.1⟩
+  exact ⟨_,enc.position small,enc.live valid small⟩
 
 private theorem put_size (m : Heap) (p : Location) (b : UInt8) : (p.put m b).size = m.size := by
   simp [Location.put]

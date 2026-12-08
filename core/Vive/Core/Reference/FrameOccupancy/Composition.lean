@@ -41,7 +41,7 @@ theorem Matches.views (seen : Matches records args a s) (views : List (Nat × By
         by_cases h : i < a.size
         · exact h
         · rw [getElem!_neg a i h] at byte; contradiction
-      exact ⟨view,by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside],True.intro⟩
+      exact ⟨view,by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside],Resources.admits_all _⟩
     · simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,same] using seen.slot j
 
 private def Basis.actual (actuals : Facts) : Basis → Option (List Basis)
@@ -190,7 +190,7 @@ theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (
           rw [actual] at occupied ⊢
           cases h : s.byteSource.bind (initialView args) with
           | none => simp [h] at occupied
-          | some v => exact ⟨v,rfl,True.intro⟩
+          | some v => exact ⟨v,rfl,Resources.admits_all _⟩
   · rw [getElem!_neg (Composition.initial records proc.decl live) i (by simpa [Composition.initial] using inside)]
     trivial
 

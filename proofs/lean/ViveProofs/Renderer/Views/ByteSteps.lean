@@ -93,7 +93,8 @@ theorem testedByte (h : Storage vars.length m s c homes) [Named homes vars] (sou
     have reach : bounds = false → x.toNat < v.length := fun h => positioned h (width := 1) rfl readV readX
     have narrow : size = false → y ≤ 255 := fun h => fits h readY
     have check : C.Views.enabled (C.Views.lookup vars c) (ViewC.writeTest bounds size t.toOperands.room value) =
-        some p.storable := testedWrite (room enc found expr) rhs reach narrow
+        some p.storable := by
+      simpa only [p,Probe.storable,enc.external,and_true] using testedWrite (room enc found expr) rhs reach narrow
     cases res
     by_cases hit : p.storable
     · have ok : x.toNat < v.length := (of_decide_eq_true hit).1

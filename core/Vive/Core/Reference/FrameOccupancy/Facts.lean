@@ -22,7 +22,7 @@ def Fact.Holds [Resources] (records : List Record) (args : Slots) (v : Option Va
   | .unknown => True
   | .vacant => v = none
   | .live => v.isSome = true
-  | .bytes => ∃ view, v = some (.byteView view) ∧ Resources.bytes view.region
+  | .bytes => ∃ view, v = some (.byteView view) ∧ Resources.admits view.region
   | .possible shape => ∀ x, v = some x → Shaped records shape x
   | .data shape => ∃ x, v = some x ∧ Shaped records shape x
   | .input j shape => v = args[j]! ∧ ∃ x, v = some x ∧ Shaped records shape x

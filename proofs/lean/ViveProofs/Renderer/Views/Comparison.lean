@@ -8,11 +8,13 @@ open Vive Core Reference Library.Bytes.Order Guard
 open C.Views (equalBytes)
 
 private theorem dataFor (h : Encodes d v) (live : Backed m v) (nz : v.length ≠ 0) :
-    d.data = some ⟨v.region,v.start⟩ ∧ m.regions[v.region]? = some m.regions[v.region]! ∧
+    d.data = some ⟨v.region.stored?.get h.external,v.start⟩ ∧ m.regions[v.region.stored?.get h.external]? = some m.regions[v.region]! ∧
       v.start + v.length ≤ m.regions[v.region]!.size := by
   have valid := live.resolve_left nz
   refine ⟨h.location.resolve_right (fun absent => nz absent.2),?_,valid.2.1⟩
-  have bound : v.region < m.regions.size := valid.1
+  obtain ⟨r,_,_,rfl⟩ := h.stored
+  have bound : r < m.regions.size := valid.1
+  change m.regions[r]? = some m.regions[r]!
   rw [getElem?_pos m.regions _ bound,getElem!_pos m.regions _ bound]
 
 theorem compareBytes (ha : Encodes a x) (hb : Encodes b y) (hx : Backed m x) (hy : Backed m y) :

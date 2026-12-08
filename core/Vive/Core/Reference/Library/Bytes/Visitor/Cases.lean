@@ -82,7 +82,7 @@ theorem meaning (s : Path) (d : Input k s) : (pattern k s).eval (env k s d) = d.
     have h : x.probe.storable = false := by simp [Probe.storable,Request.probe,bad]
     simp only [h,Bool.not_false,wide,↓reduceIte,layout]; rfl
   · have fit := UInt64.not_lt.mp wide
-    have h : x.probe.storable = true := by simp [Probe.storable,Request.probe,fit,room]
+    have h : x.probe.storable = true := by simp [Probe.storable,Request.probe,fit,room,x.external]
     simp only [h,Bool.not_true,Bool.false_eq_true,wide,↓reduceIte,Request.avoid]
     split <;> rw [layout] <;> rfl
 

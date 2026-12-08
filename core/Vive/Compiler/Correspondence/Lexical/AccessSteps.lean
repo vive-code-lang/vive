@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Ports
+import Vive.Core.RepeatedStoreBounds
 
 /-! Primitive steps for a supplied view. A packed read decodes the
     ordered octets mathematically. A store changes exactly the selected
@@ -47,11 +48,15 @@ theorem store_step (val : liveAt slots src = .ok (.byteView b))
   · rename_i h
     have fits : ¬ i.toNat+ByteLayout.u8.bytes > b.length := by change ¬ i.toNat+1 > b.length; omega
     have small : ¬x > ByteLayout.u8.maxValue := by simp [UInt64.lt_iff_toNat_lt,max]; omega
-    simp [runOp,view,idx,byte,fits,small,bind,Except.bind,pure,Except.pure]
+    simp [runOp,view,idx,byte,fits,small,h.2.2,bind,Except.bind,pure,Except.pure]
     rfl
-  · apply FieldSlice.store_refusal view idx byte
-    simp only [UInt64.lt_iff_toNat_lt,max,ByteLayout.bytes]
-    omega
+  · rename_i no
+    by_cases ext : b.external
+    · apply FieldSlice.store_refusal view idx byte
+      simp only [ext,and_true] at no
+      simp only [UInt64.lt_iff_toNat_lt,max,ByteLayout.bytes]
+      omega
+    · exact RepeatedStores.refused_immutable view idx byte ext
 
 theorem readPacked_bound (h : readPacked b m index l = some x) : x ≤ l.maxValue := by
   unfold readPacked at h; split at h

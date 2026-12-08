@@ -81,6 +81,9 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
   case host.get _ _ x => rw [host_plain (host_get (x:=x) rule.types.1)] at read; contradiction
   case object.read => rw [object_plain shape.2.2] at read; contradiction
   case lendOctets => have h := byte_of_lends shape; rw [(nonbyte read).1] at h; contradiction
+  case host.shareBytes =>
+    have view := (WindowHomes.sharesOctets_read shape).1
+    simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at view
   case object.lend =>
     have view := (Ty.elementLoan_spec shape).2.1
     simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at view

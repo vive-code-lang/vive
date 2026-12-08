@@ -59,8 +59,9 @@ theorem Operands.separation {q : CheckedProc} (args : Operands w h m) (ad : Admi
   obtain ⟨er,s,_,e⟩ := region args sig left src
   obtain ⟨ew,t,perm,f⟩ := region args sig right dst
   cases perm edit
-  obtain ⟨u,hu,addr⟩ := respective (p:=⟨r,k⟩) (encoded e a)
-  obtain ⟨v,hv,ptr⟩ := respective (p:=⟨r,k⟩) (encoded f b)
+  obtain ⟨p,_,rfl,_⟩ := encoded e a
+  obtain ⟨u,hu,addr⟩ := respective (p:=⟨p.region,k⟩) (encoded e a)
+  obtain ⟨v,hv,ptr⟩ := respective (p:=⟨p.region,k⟩) (encoded f b)
   have same := (exclusive ad t s rfl hv hu ptr addr).1
   exact distinct (C.Views.Region.view.inj same.symm).1
 

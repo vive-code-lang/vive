@@ -109,7 +109,7 @@ theorem transfer (h : Storage vars.length m s c homes) [Named homes vars] (sourc
     · have room_ : x.toNat + l.bytes ≤ v.length := by omega
       have small : y ≤ l.maxValue := by simpa using (not_or.mp fail).2
       have live := backed.live (i := x) (by have := ByteIO.width l; omega)
-      rw [RepeatedStores.run_store_field readV readX readY room_ small] at ran
+      rw [RepeatedStores.run_store_field readV readX readY room_ small enc.external] at ran
       cases ran
       have edit := Interleaving.field (word := y) v live room_
       refine ⟨_,fun profile => ?_,h.after edit,.write (confined ptr editable enc edit)⟩

@@ -77,10 +77,10 @@ theorem Position.primitive (h : Position p args outside f) (typed : Typed p f)
   exact ⟨⟨h.registered, h.body,⟨h.loans.body,(run_size ran).trans h.loans.width,bound⟩,h.input,
     h.origins.primitive h.body h.loans.body h.loans.bindings live h.loans.width typed site ran⟩,keep,after⟩
 
-/-- At use, each descriptor comes from a literal, an argument of
-    this invocation, or one of its currently outstanding octet loans. -/
+/-- At use, each descriptor borrows a literal, an immutable image,
+    an argument or an outstanding octet loan. -/
 def Origin (p : Checked) (args : Slots) (f : Frame) (v : ByteView) :=
-  Literal p v ∨ (∃ i : Nat, Derived args[i]! v (stride p f.proc i)) ∨
+  (Literal p v ∨ Held v) ∨ (∃ i : Nat, Derived args[i]! v (stride p f.proc i)) ∨
     ∃ i ∈ active f.proc f.pc, ∃ outer parent data, OctetLifetime.Lent f.proc f.slots i outer parent data ∧ Within (OctetLifetime.physical f.proc i outer) v
 
 theorem Position.origin (h : Position p args outside f) (typed : Typed p f)
@@ -89,7 +89,8 @@ theorem Position.origin (h : Position p args outside f) (typed : Typed p f)
   obtain ⟨x,mem,from_⟩ := h.origins.all h.loans.width typed i v item
   cases x with
   | arg i => exact .inr (.inl ⟨i,from_⟩)
-  | literal => exact .inl from_
+  | literal => exact .inl (.inl from_)
+  | held => exact .inl (.inr from_)
   | unresolved => exact (read (h.body.step site true).1 member mem).elim
   | loan i =>
     obtain ⟨on,view,loc,range⟩ := from_

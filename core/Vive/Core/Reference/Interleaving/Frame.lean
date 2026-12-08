@@ -276,10 +276,10 @@ theorem Realizes.install (h : Realizes args a s) (xs : List Nat) (k : Realizes a
     obtain ⟨i,j⟩ := pair
     exact ih (h.put i (k.slot j))
 
-def reads (args : Slots) (r i : Nat) : Prop :=
+def reads (args : Slots) (r : ByteRegion) (i : Nat) : Prop :=
   ∃ (pos : Nat) (v : ByteView), args[pos]! = some (.byteView v) ∧ covers v r i
 
-def writes (row : Row) (args : Slots) (r i : Nat) : Prop :=
+def writes (row : Row) (args : Slots) (r : ByteRegion) (i : Nat) : Prop :=
   ∃ (pos : Nat) (v : ByteView), row[pos]! = .bytes pos true ∧ args[pos]! = some (.byteView v) ∧ covers v r i
 
 def Backed (args : Slots) (m : Memory) : Prop :=

@@ -82,7 +82,7 @@ def Literals [Resources] (d : Proc) :=
 
 private theorem declared_view (literals : Literals d) (input : Inputs rs d args) (legal : ByteSource.admitted d.args src)
     (hit : slot ∈ d.locals) (binding_ : slot.byteSource = some src) :
-    ∃ view, initialView args src = some view ∧ Resources.bytes view.region := by
+    ∃ view, initialView args src = some view ∧ Resources.admits view.region := by
   cases src with
   | literal b => exact ⟨_, rfl, literals slot hit b binding_⟩
   | input i =>

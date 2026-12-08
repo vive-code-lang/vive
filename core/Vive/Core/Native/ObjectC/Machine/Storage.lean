@@ -22,7 +22,7 @@ theorem Live.derived (h : Live alignments base m d stride ro) (same : next.regio
   ⟨⟨valid,by rw [same]; exact h.resident.extent⟩,by rw [same]; exact h.span,by rw [same]; exact h.alignment,by rw [same]; exact h.protectedRegion⟩
 
 theorem Live.after (h : Live alignments base m d stride ro) : Live alignments base (rewritten t m v i val) d stride ro :=
-  ⟨h.resident.edited,by rw [rewritten_extent (show d.region < m.regions.size from h.resident.valid.1)]; exact h.span,h.alignment,h.protectedRegion⟩
+  ⟨h.resident.edited,by rw [stored_extent (show d.region < m.regions.size from h.resident.valid.1)]; exact h.span,h.alignment,h.protectedRegion⟩
 
 theorem word_cast (n : UInt64) : intWord n.toNat = n := by
   have := intWord_nat (n.toNat : Int)
@@ -133,11 +133,14 @@ theorem preserved (h : Store n count ctx bases m s c)
   | slice h live => exact .slice h live
   | loan extent w => exact .loan extent w
 
-theorem after (safe : ctx.alignments.borrowed.contains v.region = false) (h : Store n count ctx bases m s c) : Store n count ctx bases (rewritten t m v j x) s c := by
+theorem after (safe : v.region.stored?.any ctx.alignments.borrowed.contains = false) (h : Store n count ctx bases m s c) : Store n count ctx bases (rewritten t m v j x) s c := by
   apply h.preserved (fun d => d.after)
   intro k held
-  have ne : v.region ≠ k := fun eq => by rw [←eq,safe] at held; cases held
-  simp [rewritten,ne]
+  cases key : v.region with
+  | immutable _ => simp [rewritten,key,ByteRegion.set]
+  | stored id =>
+    have ne : id ≠ k := by rintro rfl; simp_all [ByteRegion.stored?]
+    simp [rewritten,key,ByteRegion.set,ne]
 
 theorem updated (h : Store n count ctx bases m s c) (bound : i < n) (item : Holds ctx.alignments bases m (ctx.kind i) x y) :
     Store n count ctx bases m (s.set! i (some x)) (c.set! i (some y)) := by

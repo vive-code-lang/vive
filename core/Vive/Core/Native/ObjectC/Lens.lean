@@ -20,7 +20,7 @@ structure Lens (r : Resolution rs outer elem pr s route) (m : Memory) (v : View)
   address : logical child = projection pr (logical v) i.toNat
 
 theorem Lens.region (k : Lens r m v i root child) : child.region = v.region :=
-  congrArg ByteView.region k.address
+  ByteRegion.stored.inj (congrArg ByteView.region k.address)
 
 theorem Lens.count (k : Lens r m v i root child) : child.length.toNat = pr.count :=
   congrArg ByteView.length k.address

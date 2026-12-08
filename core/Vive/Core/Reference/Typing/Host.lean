@@ -30,6 +30,8 @@ theorem host_element (shape : Host g (.get d i x)) : layout g.records (g.ty i) =
     rw [kind, ← Option.some.inj shape]
     rfl
 
+theorem window_layout (h : Ty.isWindow t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
+
 theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s) (shape : Host g op)
     (ran : runOp policy s m (.host op) = .ok out) (pass : out.ok) :
     Realizes g (result g f (.host op) true) out.slots := by
@@ -46,6 +48,12 @@ theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s)
     rw [shape.2.2 i hi] at physical
     exact physical
   all_goals reduce_writes
+  case shareBytes d i =>
+    obtain ⟨_,_,_,made,rfl⟩ := FrameOccupancy.Composition.shared_issued ran
+    obtain ⟨_,rfl⟩ := FrameOccupancy.Composition.shared_image made
+    apply st.write (writeState_occupied _ _ _)
+    rw [window_layout (WindowHomes.sharesOctets_read shape).1]
+    exact .bytes True.intro
   case textEq => cases done; exact st
   case field d i name member j =>
     obtain ⟨ts, prod, idx⟩ := host_field_layout forms shape
@@ -77,8 +85,6 @@ theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s)
       rw [getElem!_pos cells (lo+n.toNat) inside]
       exact items _ (Array.getElem_mem inside)
 
-theorem window_layout (h : Ty.isWindow t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
-
 theorem typed_view_layout (h : Ty.isTypedView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
 
 theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
@@ -91,10 +97,13 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     rw [window_layout (Ty.elementLoan_spec shape).2.1]
     exact .bytes (fresh i src rfl)
   case restore src i n elem edit =>
-    obtain ⟨_,_,_,saved⟩ := ElementLoan.restored ran
+    obtain ⟨_,closed,_,saved⟩ := ElementLoan.restored ran
     cases edit
     · rw [show out.slots = s from saved]; exact st
     obtain ⟨_,_,_,read,slots⟩ := saved
+    split at read
+    rotate_left
+    · rw [slots,read,(ElementLoan.readonly closed).1]; exact st
     rw [slots]
     have held : Holds f src true := (reads.2.1 (.write,src) List.mem_cons_self).1
     apply st.describes.realizes (args := #[])

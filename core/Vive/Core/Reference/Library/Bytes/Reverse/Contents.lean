@@ -42,12 +42,12 @@ theorem Stage.middle (s : Stage v m n i) (inside : i < v.length) (same : mirror 
     simp [expected,same,content]
   exact elsewhere inside hj mid (by rwa [same])
 
-theorem Stage.swap (s : Stage v m n i) (backed : valid m v) (pair : i < mirror v i) :
+theorem Stage.swap (s : Stage v m n i) (backed : valid m v) (ext : v.external) (pair : i < mirror v i) :
     Stage v m (Reverse.swap v n i) (i+1) := by
   have left : i < v.length := by unfold mirror at pair; omega
   have right : mirror v i < v.length := by unfold mirror; omega
   have inside : ¬mirror v i < i := Nat.not_lt.mpr (by omega)
-  apply ((s.write backed left _).write backed right _).agrees
+  apply ((s.write backed left _ ext).write backed right _ ext).agrees
   intro j hj
   by_cases low : j = i
   · subst j

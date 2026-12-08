@@ -50,7 +50,7 @@ open Library.Bytes.Order.Guard (same)
 
 private theorem compareBytes (ha : Resident m a 1) (hb : Resident m b 1) :
     equalBytes m.regions a b = some (same ⟨logical a,logical b,m⟩) :=
-  Views.compareBytes ⟨rfl,.inl rfl⟩ ⟨rfl,.inl rfl⟩
+  Views.compareBytes ⟨rfl,rfl,.inl rfl⟩ ⟨rfl,rfl,.inl rfl⟩
     (.inr (by simpa [Interleaving.Objects.scale] using ha.valid))
     (.inr (by simpa [Interleaving.Objects.scale] using hb.valid))
 

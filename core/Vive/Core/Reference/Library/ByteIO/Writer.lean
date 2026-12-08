@@ -34,7 +34,7 @@ theorem checked (r : Update) (w : Width) (yes no) :
   · simp [visible,check]
   · change (if extend r.value == r.value then _ else _) = if extend r.value = r.value then _ else _
     simp
-private def writable (r : Update) (f : Format) := r.toProbe.fits f ∧ r.field f ≤ (r.toProbe.layout f).maxValue
+private def writable (r : Update) (f : Format) := r.toProbe.fits f ∧ r.field f ≤ (r.toProbe.layout f).maxValue ∧ r.view.external
 local instance (r : Update) (f : Format) : Decidable (writable r f) := by unfold writable; infer_instance
 private theorem valid (r : Update) (f : Format) : r.valid f ↔ visible f.width r.value=r.value ∧ writable r f := Iff.rfl
 private theorem ready (r : Update) (f : Format) :

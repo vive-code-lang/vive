@@ -64,6 +64,7 @@ theorem Matches.closeLoan (seen : Matches rs args row slots) (ok : returnsLoan r
     cases shape
   all_goals
     simp only [returnOctets,view,root,bind,Except.bind,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure,Except.pure]
+    split <;> try exact ⟨_,rfl⟩
     split
     · generalize eq : (forIn (_ : Std.Range) _ _ : Result Regions) = result
       have success : ∃ t, result = .ok t := by

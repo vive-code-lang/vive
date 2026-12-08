@@ -16,8 +16,8 @@ transfers parse both emitted conditional-compilation arms.
 including short ranges, unrepresentable literal ends and oversized
 values. Active omitted checks must be justified. The range must be
 backed, its length representable, and loads use the complete field.
-The machine model assumes ordinary byte storage and the indicated
-host macro behavior. `inspected` or `closed` justify the omitted
+Stores require an external region. The machine model assumes ordinary
+byte storage and the indicated host macro behavior. `inspected` or `closed` justify the omitted
 checks from a prepared worker and a reachable reference state.
 
 `Demand.justified` allows a narrower read selected by the production
@@ -53,8 +53,8 @@ theorem Justified.reads {e : Emitter} (reach : Justified e.toProcedure pc body s
 theorem Justified.writes {e : Emitter} (reach : Justified e.toProcedure pc body s)
     (made : Native.Instructions.emitOp e plans pc (.byteStore dst idx val l) yes no body none fp win = .ok stmt)
     (len : input.length.toNat = view.length) (base : readByteView s dst = .ok view) (backed : CopyBytes.Backed m view)
-    (position : readArg s idx = .ok input.pos) (word : readArg s val = .ok input.value) :
+    (position : readArg s idx = .ok input.pos) (word : readArg s val = .ok input.value) (external : view.external) :
     Writes e dst (index e pc (.byteStore dst idx val l) idx body none) val l yes no (plain uses stmt) policy s m view input :=
-  store made len base backed position word (reach.guard rfl len base position) (reach.size word)
+  store made len base backed position word (reach.guard rfl len base position) (reach.size word) external
 
 end ViveProofs.Renderer.ByteAccess

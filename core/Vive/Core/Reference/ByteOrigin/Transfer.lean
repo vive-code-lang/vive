@@ -101,12 +101,16 @@ decreasing_by exact ObjectCodec.smaller (List.of_mem_zip member).1
 
 private theorem elementsRetired (ran : runOp policy s m (.object (.restore root j count elem edit)) = .ok out)
     (found : Present out.slots[i]! v) : Present s[i]! v := by
-  obtain ⟨_,_,_,update⟩ := ElementLoan.restored ran
+  obtain ⟨_,closed,_,update⟩ := ElementLoan.restored ran
   cases edit
   · rw [show out.slots = s from update] at found
     exact found
   · obtain ⟨_,_,_,decoded,wrote⟩ := update
     rw [wrote] at found
+    split at decoded
+    rotate_left
+    · rw [decoded,(ElementLoan.readonly closed).1] at found
+      exact found
     rcases found.set with ⟨_,item⟩|⟨_,prior⟩
     · cases count with
       | slice => contradiction
@@ -128,7 +132,7 @@ private theorem retiring [Measure] (old : Every p q (scope p q params before s) 
 theorem raw [Measure] (old : Every p q (scope p q params before s) (roots r) s)
     (shape : OctetLifetime.Holds q s before) (unique : before.Nodup)
     (inv : OctetLifetime.Inventory base m (OctetLifetime.locals q s before))
-    (unit : ∀ j src, op = .lendOctets j src → stride p q j = 1)
+    (unit : ∀ j src, op = .lendOctets j src ∨ op = .host (.shareBytes j src) → stride p q j = 1)
     (scaled : ∀ j src n t, op = .object (.lend j src n t) → stride p q j ≤ (n.element t).layout.size)
     (edge : OctetLifetime.transfer p q before next op y n) (ran : runOp policy s m op = .ok out) :
     Every p q (scope p q params next out.slots) (fun i => after p q r out.ok i op) out.slots := by
@@ -140,7 +144,7 @@ theorem raw [Measure] (old : Every p q (scope p q params before s) (roots r) s)
     obtain ⟨kind,start⟩ := of_decide_eq_true issued
     obtain ⟨_,_,_,_,eq⟩ := OctetLifetime.issue ran
     refine lending old start (OctetLifetime.preserve keeps ran) (congrArg Effect.slots eq) ?_ here
-    simp only [OctetLifetime.physical,kind,Option.elim_none,span,unit _ _ rfl,extent_one]
+    simp only [OctetLifetime.physical,kind,Option.elim_none,span,unit _ _ (.inl rfl),extent_one]
     exact .refl _
   · obtain ⟨issued,keeps⟩ := Bool.and_eq_true_iff.mp edge
     obtain ⟨kind,start⟩ := of_decide_eq_true issued
@@ -158,7 +162,18 @@ theorem raw [Measure] (old : Every p q (scope p q params before s) (roots r) s)
     obtain ⟨_,_,_,_,others⟩ := of_decide_eq_true ending
     exact retiring old others (OctetLifetime.preserve keeps ran) (elementsRetired ran here)
   · contradiction
-  · rename_i notLend notArray notReturn notRestore _
+  · rename_i dst src
+    obtain ⟨rfl,same⟩ := OctetLifetime.steady (op := .host (.shareBytes dst src)) rfl edge
+    have slots := (OctetLifetime.preserve same ran).slot
+    obtain ⟨value,_,_,read,rfl⟩ := FrameOccupancy.Composition.shared_issued ran
+    rcases here.set with ⟨target,actual⟩|⟨other,prior⟩
+    · cases actual.view
+      subst i
+      rw [if_pos rfl,span,unit _ _ (.inr rfl),extent_one]
+      exact ⟨.held,by simp,value,_,read,.refl _⟩
+    · rw [if_neg other]
+      exact (old _ _ prior).rebase (fun _ x => same_scope (fun _ e => e) slots x)
+  · rename_i notLend notArray notReturn notRestore _ _
     have stationary : OctetLifetime.staticStep op := by
       unfold OctetLifetime.staticStep
       split
@@ -177,9 +192,8 @@ theorem StoredAt.primitive [Measure] (state : StoredAt p q params pc s) (plan : 
     (inv : OctetLifetime.Inventory base m (OctetLifetime.locals q s (OctetLifetime.active q pc)))
     (width : s.size = q.decl.slots.length) (typed : Stored p q s) (site : q.code[pc]? = some (.step op y n))
     (ran : runOp policy s m op = .ok out) : StoredAt p q params (if out.ok then y else n) out.slots := by
-  have unit : ∀ j src, op = .lendOctets j src → stride p q j = 1 := by
-    rintro j src rfl
-    exact beq_iff_eq.mp (plan.step site true).2.1
+  have unit : ∀ j src, op = .lendOctets j src ∨ op = .host (.shareBytes j src) → stride p q j = 1 := by
+    rintro j src (rfl | rfl) <;> exact beq_iff_eq.mp (plan.step site true).2.1
   have scaled : ∀ j src n t, op = .object (.lend j src n t) → stride p q j ≤ (n.element t).layout.size := by
     rintro j src n t rfl
     exact of_decide_eq_true (plan.step site true).2.1

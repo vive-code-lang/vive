@@ -78,12 +78,12 @@ theorem projecting {pr : ObjectShape.Projection} (shape : aligned pr.parent) (ba
       Reading pr.parent m v i.toNat input (fun _ => input.set! dst (some (.byteView (projection pr v i.toNat)))) out := by
   rw [project_effect view index, Except.ok.injEq, received shape backing]
 
-/-- An in-range write updates exactly the bytes of the supplied
+/-- An in-range write to external storage updates the bytes of the supplied
     scalar members. Every other memory field and slot is retained. -/
 def Writing (s : ObjectShape) (m : Memory) (v : ByteView) (i : Nat) (input : Slots) (item : Value) (out : Effect) :=
-  if i < v.length then
+  if i < v.length ∧ v.external then
     ∃ result, Update Pattern s (address s v i) item m.regions[v.region]! result ∧
-      out = ⟨true, input, {m with regions := m.regions.set! v.region result}⟩
+      out = ⟨true, input, {m with regions := v.region.set m.regions result}⟩
   else out = ⟨false, input, m⟩
 
 theorem writing (shape : aligned s) (backing : valid m (scale v s.layout.size))
@@ -91,19 +91,22 @@ theorem writing (shape : aligned s) (backing : valid m (scale v s.layout.size))
     (get : liveAt input src = .ok item) (source : Writable s item) :
     runOp policy input m (.object (.write dst idx src s)) = .ok out ↔ Writing s m v i.toNat input item out := by
   simp only [runOp, objectOp, view, index, get, bind, Except.bind, pure, Except.pure, Writing]
-  by_cases inside : i.toNat < v.length
-  · simp only [inside, Nat.not_le.mpr inside, if_false, if_true, Except.ok.injEq, ←encode_iff shape source (room backing inside)]
-    simp [address, eq_comm]
-  · simp [inside, Nat.le_of_not_gt inside, eq_comm]
+  by_cases ext : v.external
+  · by_cases inside : i.toNat < v.length
+    · simp only [inside,ext,and_self,Nat.not_le.mpr inside,decide_false,Bool.not_true,Bool.or_false,Bool.false_eq_true,↓reduceIte,
+        Except.ok.injEq, ←encode_iff shape source (room backing inside)]
+      simp [address,eq_comm]
+    · simp [ext,inside,Nat.le_of_not_gt inside] <;> exact eq_comm
+  · simp [ext] <;> exact eq_comm
 
-theorem Writing.updated (ran : Writing s m v i input item out) (fit : i < v.length) (has : v.region < m.regions.size) :
+theorem Writing.updated (ran : Writing s m v i input item out) (fit : i < v.length ∧ v.external) (has : v.region.valid m.regions) :
     Update Pattern s (address s v i) item m.regions[v.region]! out.mem.regions[v.region]! := by
   unfold Writing at ran
   rw [if_pos fit] at ran
   obtain ⟨_, write, rfl⟩ := ran
-  simpa [Array.set!_eq_setIfInBounds, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, has] using write
+  simpa only [ByteRegion.set_self has fit.2] using write
 
-theorem Writing.reload (ran : Writing s m v i input item out) (fit : i < v.length) (has : v.region < m.regions.size) :
+theorem Writing.reload (ran : Writing s m v i input item out) (fit : i < v.length ∧ v.external) (has : v.region.valid m.regions) :
     readObject s out.mem.regions[v.region]! (address s v i) = normalize s item :=
   (ran.updated fit has).image.value
 

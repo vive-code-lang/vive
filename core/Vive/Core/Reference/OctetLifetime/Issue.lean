@@ -12,23 +12,19 @@ variable {m n : Memory} {s : Slots} {src i : Nat} {v : ByteView} {data : ByteArr
 def Contents (source : Value) (data : ByteArray) : Prop :=
   ∃ cells, OctetSource source cells ∧ data.data.map Value.octet = IndexedBuffer.materialize cells
 
-private def push (xs : ByteArray) (cell : Value) : Result ByteArray := do
-  let .octet x := cell | throw "reference: expected octet"
-  return xs.push x
-
-private theorem fold {cells : List Value} (run : cells.foldlM push initial = .ok data) :
+private theorem fold {cells : List Value} (run : cells.foldlM pushOctet initial = .ok data) :
     (data.data.map Value.octet).toList = (initial.data.map Value.octet).toList ++ cells := by
   induction cells generalizing initial with
   | nil => cases run; simp
   | cons x xs ih =>
     rw [List.foldlM_cons] at run
     obtain ⟨mid,write,rest⟩ := Result.bind_ok run
-    unfold push at write
+    unfold pushOctet at write
     split at write <;> cases write
     simpa [ByteArray.push,List.append_assoc] using ih rest
 
 private theorem copied {cells : Subarray Value}
-    (run : cells.foldlM push (ByteArray.emptyWithCapacity cells.size) = .ok data) :
+    (run : cells.foldlM pushOctet (ByteArray.emptyWithCapacity cells.size) = .ok data) :
     data.data.map Value.octet = IndexedBuffer.materialize cells := by
   unfold Subarray.foldlM at run
   rw [Array.foldlM_start_stop,←Array.foldlM_toList] at run

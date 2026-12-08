@@ -35,7 +35,7 @@ theorem stock_eq (h : stock m = stock n) : (store m).extent = (store n).extent :
     | none => rfl
     | some k => have := (test k).mpr b; rw [a] at this; contradiction
 
-theorem Reclaimed.stock (h : Reclaimed m n r) (live : (store m).extent r = some width) :
+theorem Reclaimed.stock (h : Reclaimed m n (.stored r)) (live : (store m).extent r = some width) :
     add (stock n) (ticket r width) = OctetLifetime.stock m := by
   funext i len
   unfold add OctetLifetime.stock ticket
@@ -79,7 +79,7 @@ theorem Inventory.push (h : Inventory base m here) (data : ByteArray) :
   refine ⟨h.packed.bounds.push _,?_⟩
   rw [push_stock h.packed,h.accounts,assoc,swap here]
 
-theorem Inventory.release (h : Inventory base m (add (ticket r width) here)) (returned : Reclaimed m n r) :
+theorem Inventory.release (h : Inventory base m (add (ticket r width) here)) (returned : Reclaimed m n (.stored r)) :
     Inventory base n here := by
   have known : (store m).extent r = some width := h.claim (by simp [add,ticket]; omega)
   have eq := (returned.stock known).trans h.accounts
@@ -109,7 +109,9 @@ theorem Inventory.finished (before : (store m).Packed) (after : Inventory (stock
   exact ⟨eq,size,holes⟩
 
 theorem Restored.valid (same : Restored m n) : Interleaving.valid n v ↔ Interleaving.valid m v := by
-  rw [valid_extent,valid_extent,same.extent]
+  cases region : v.region
+  · rw [valid_extent region,valid_extent region,same.extent]
+  · rw [valid_immutable region,valid_immutable region]
 
 theorem Restored.trans (first : Restored m n) (last : Restored n final) : Restored m final :=
   ⟨last.extent.trans first.extent, last.count.trans first.count, fun i => (last.vacant i).trans (first.vacant i)⟩

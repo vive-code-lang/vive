@@ -48,7 +48,7 @@ def certify (p : Checked) (q : CheckedProc) (pc : Nat) : Except Failure (Certifi
 
 def Arm.writes (c : Arm p arm) (s : Slots) := Interleaving.writes (inputs p c.proc) (gather s arm)
 
-def permitted (c : Certificate p q pc) (s : Slots) (r i : Nat) : Prop :=
+def permitted (c : Certificate p q pc) (s : Slots) (r : ByteRegion) (i : Nat) : Prop :=
   c.left.writes s r i ∨ c.right.writes s r i
 
 /-- The input contract only concerns the state at dispatch. Read/read

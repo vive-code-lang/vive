@@ -20,12 +20,55 @@ structure RunPolicy where
 
 namespace Reference
 
-/-- The region owns all external bytes. Views carry only bounds relative to it. -/
+inductive ByteRegion
+  | stored (id : Nat)
+  | immutable (payload : Array UInt8)
+  deriving Inhabited, DecidableEq, BEq
+
+instance : Coe Nat ByteRegion where coe := .stored
+instance (n : Nat) : OfNat ByteRegion n where ofNat := .stored n
+
+def ByteRegion.valid (regions : Array ByteArray) : ByteRegion → Prop
+  | .stored id => id < regions.size
+  | .immutable _ => True
+
+instance (regions : Array ByteArray) (r : ByteRegion) : Decidable (ByteRegion.valid regions r) := by
+  cases r <;> unfold ByteRegion.valid <;> infer_instance
+
+def ByteRegion.payload (regions : Array ByteArray) (r : ByteRegion) (h : ByteRegion.valid regions r) : ByteArray :=
+  match r with
+  | .stored id => regions[id]'h
+  | .immutable data => ⟨data⟩
+
+instance : GetElem (Array ByteArray) ByteRegion ByteArray ByteRegion.valid where
+  getElem := ByteRegion.payload
+
+def ByteRegion.stored? : ByteRegion → Option Nat
+  | .stored id => some id
+  | .immutable _ => none
+
+def ByteRegion.set (r : ByteRegion) (regions : Array ByteArray) (data : ByteArray) : Array ByteArray :=
+  match r with
+  | .stored id => regions.set! id data
+  | .immutable _ => regions
+
+instance : GetElem? (Array ByteArray) ByteRegion ByteArray ByteRegion.valid where
+  getElem? regions
+    | .stored id => regions[id]?
+    | .immutable data => some ⟨data⟩
+  getElem! regions
+    | .stored id => regions[id]!
+    | .immutable data => ⟨data⟩
+
+/-- Windows identify mutable storage or retain the bytes of a shared input. -/
 structure ByteView where
-  region : Nat
+  region : ByteRegion
   start : Nat
   length : Nat
   deriving Inhabited
+
+/-- External storage may be edited only with the corresponding permission. -/
+def ByteView.external (view : ByteView) := view.region.stored?.isSome
 
 /-- Both call operands and local windows borrow the same half-open byte range.
     An empty range retains the parent address, even at its end. -/
@@ -140,6 +183,7 @@ def variantAt (slots : Slots) (i : Nat) (borrowed : Bool) : Result (Nat × List 
 def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
   let .byteView view ← liveAt slots i | throw "reference: expected a byte view"
   return view
+
 
 protected def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memory :=
   if n == 0 then (true, mem)
@@ -339,6 +383,20 @@ theorem octetSearch_hit (hit : octetSearchIndex cells first stop needle reverse 
   · simp only [matchesOctet] at matched
     split at matched <;> simp_all
 
+def pushOctet (xs : ByteArray) (cell : Value) : Result ByteArray := do
+  let .octet x := cell | throw "reference: expected octet"
+  return xs.push x
+
+/-- A shared projection needs no region in the mutable store. -/
+def sharedOctets (value : Value) : Result ByteView := do
+  let cells ← match value with
+    | .slice xs first stop => pure (xs.toSubarray first stop)
+    | .record fields | .reference (.record fields) => pure fields.toArray.toSubarray
+    | .buffer _ xs | .reference (.buffer _ xs) => pure xs.toSubarray
+    | _ => throw "reference: expected shared octet storage"
+  let data ← cells.foldlM pushOctet (ByteArray.emptyWithCapacity cells.size)
+  return ⟨.immutable data.data,0,data.size⟩
+
 def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Result (Bool × Option Value) := do
   let text := fun i => do
     let view ← readByteView slots i
@@ -354,6 +412,7 @@ def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Result (Bool 
     let i := (← readArg slots index).toNat
     if first + i ≥ stop then return (false, none)
     return (true, some cells[first+i]!)
+  | .shareBytes _ src => return (true,some (.byteView (← sharedOctets (← liveAt slots src))))
   | .table _ _ rows =>
     let cells := (← rows.mapM (liveAt slots)).toArray
     return (true, some (.slice cells 0 cells.size))
@@ -373,9 +432,7 @@ def lendOctets (slots : Slots) (mem : Memory) (root : Nat) : Result (ByteView ×
     | .buffer _ xs | .reference (.buffer _ xs) => pure xs.toSubarray
     | .slice xs first stop => pure (xs.toSubarray first stop)
     | _ => throw "reference: expected dense octets"
-  let data ← cells.foldlM (init := ByteArray.emptyWithCapacity cells.size) fun data cell => do
-    let .octet x := cell | throw "reference: expected octet"
-    return data.push x
+  let data ← cells.foldlM pushOctet (ByteArray.emptyWithCapacity cells.size)
   return (⟨mem.regions.size, 0, data.size⟩,{mem with regions := mem.regions.push data})
 
 def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) :
@@ -385,17 +442,18 @@ def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) 
   let restored ← if !edit then pure value else do
     let .buffer cap _ := value | throw "reference: expected an exclusive buffer"
     pure (.buffer cap (mem.regions[view.region]!.data.map Value.octet))
+  let some region := view.region.stored? | return (value,mem)
   let mut regions := mem.regions
   let mut vacant := mem.vacantRegions
-  if view.region + 1 == regions.size then
+  if region + 1 == regions.size then
     regions := regions.pop
     for _ in [:vacant.size] do
       if !vacant.contains (regions.size-1) then break
       vacant := vacant.erase (regions.size-1)
       regions := regions.pop
   else
-    regions := regions.set! view.region ByteArray.empty
-    vacant := vacant.insert view.region
+    regions := regions.set! region ByteArray.empty
+    vacant := vacant.insert region
   return (restored,{mem with regions, vacantRegions := vacant})
 /-- Raw object windows share the byte region. Readers decode a fresh value
     and check every restricted field before publishing it. -/
@@ -487,6 +545,7 @@ def returnElements (slots : Slots) (mem : Memory) (loan root : Nat) (extent : Lo
   let (value,after) ← returnOctets slots mem loan root false
   if !edit then return (value,after)
   let view ← readByteView slots loan
+  if !view.external then return (value,after)
   let some updated := ElementLoan.restore extent elem mem.regions[view.region]! value
     | throw "reference: invalid element loan restoration"
   return (updated,after)
@@ -533,9 +592,9 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
   | .write dst idx src shape =>
     let view ← readByteView slots dst
     let i := (← readArg slots idx).toNat
-    if i ≥ view.length then return refused
+    if i ≥ view.length || !view.external then return refused
     let bytes := writeObject shape mem.regions[view.region]! (view.start+i*shape.layout.size) (← liveAt slots src)
-    return ⟨true,slots,{mem with regions := mem.regions.set! view.region bytes}⟩
+    return ⟨true,slots,{mem with regions := view.region.set mem.regions bytes}⟩
 
 /-- References to an arena name a single memory entry, even in distinct worker frames. -/
 def arena (slots : Slots) (place : Nat) : Result Nat := do
@@ -685,12 +744,12 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let view ← readByteView slots target
     let i := (← readArg slots index).toNat
     let v ← readArg slots value
-    if i + layout.bytes > view.length || v > layout.maxValue then return ⟨false, slots, mem⟩
+    if (i + layout.bytes > view.length || v > layout.maxValue) || !view.external then return ⟨false, slots, mem⟩
     let start := view.start + i
     let mut data := mem.regions[view.region]!
     for lane in [:layout.bytes] do
       data := data.set! (start + lane) (v >>> (layout.shiftAt lane).toUInt64).toUInt8
-    return ⟨true, slots, { mem with regions := mem.regions.set! view.region data }⟩
+    return ⟨true, slots, { mem with regions := view.region.set mem.regions data }⟩
   | .openSpan dst source start count => do
     let cells ← readWords slots source
     let start := (← readArg slots start).toNat

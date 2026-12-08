@@ -17,7 +17,7 @@ inductive Encoding where
 def Method.encoding? : Method → Option Encoding
   | .dense => some .dense
   | .elements n t => some (.elements n t)
-  | .slice .. | .view .. | .window .. => none
+  | .shared | .slice .. | .view .. | .window .. => none
 
 def Encoding.restore (dst holder : Nat) (edit : Bool) : Encoding → Op
   | .dense => .returnOctets dst holder edit
@@ -56,7 +56,7 @@ def Recovered (m : Encoding) (dst holder : Nat) (edit : Bool) (s : Slots) (mem :
   | .dense => ∃ v, returnOctets s mem dst holder edit = Except.ok (v,after.mem) ∧ after.slots = s.set! holder (some v)
   | .elements extent t => ∃ v, returnOctets s mem dst holder false = Except.ok (v,after.mem) ∧
     (if edit then ∃ (view : ByteView) (item : Reference.Value), readByteView s dst = Except.ok view ∧
-      ElementLoan.restore extent t mem.regions[view.region]! v = some item ∧
+      (if view.external then ElementLoan.restore extent t mem.regions[view.region]! v = some item else item = v) ∧
       after.slots = s.set! holder (some item)
      else after.slots = s)
 

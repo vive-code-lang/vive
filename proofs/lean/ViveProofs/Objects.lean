@@ -17,7 +17,7 @@ successful read to any complete destination of the same shape.
 this inspection. `Objects.lawful` exposes its law directly.
 
 `Objects.Window.write_read` connects these laws to the production
-Reference instructions. Given a backed window, a word-sized length and
+Reference instructions. Given an externally backed window, a word-sized length and
 an in-range index, a write of a loaded value succeeds, the next read
 recovers that value, and all other element reads retain their original
 outcome. The memory edit is confined to the borrowed window and preserves

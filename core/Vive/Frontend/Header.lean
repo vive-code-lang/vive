@@ -106,7 +106,7 @@ private def loanSource? (sources : List Slot) : Option (Ty → Option String) :=
   let unique := fun (xs : List Slot) => match xs with | [x] => some x.name | _ => none
   let matchesFor := fun (ty : Ty) => sources.filter (ty.acceptsLoanOrigin ·.ty)
   let refs := matchesFor (.ref .word)
-  let shared := matchesFor .bytes
+  let shared := sources.filter (·.ty.isWindow)
   let writable := matchesFor .mutbytes
   let raw := shared.filter (·.ty.isByteView)
   let mutable := writable.filter (·.ty.isByteView)
@@ -118,6 +118,7 @@ private def loanSource? (sources : List Slot) : Option (Ty → Option String) :=
       match (if ty.isExclusiveView then mutable else raw), typed.getD ty [] with
       | [], xs | xs, [] => unique xs
       | _, _ => none
+    else if ty == .bytes && shared.isEmpty then unique (refs.filter (·.ty.storedByteRoot))
     else if ty.isWindow then unique (if ty.isExclusiveView then writable else shared)
     else unique refs
 

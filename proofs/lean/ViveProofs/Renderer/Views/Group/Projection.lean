@@ -17,7 +17,7 @@ private theorem decoded (enc : Encodes d v) (hit : contains d r j) : covers v r 
   obtain ⟨x,ptr,h,lo,hi⟩ := hit
   rcases enc.location with p | ⟨null,_⟩
   · cases Option.some.inj (p.symm.trans ptr)
-    exact ⟨h,lo,enc.length ▸ hi⟩
+    exact ⟨(ByteRegion.stored_get _ _).symm.trans h,lo,enc.length ▸ hi⟩
   · rw [null] at ptr; contradiction
 
 def Within (a b : Addresses) := ∀ r i, a r i → b r i

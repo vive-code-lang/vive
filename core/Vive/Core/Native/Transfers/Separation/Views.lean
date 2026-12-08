@@ -21,7 +21,7 @@ theorem Apart.bounds (apart : Apart u v) (src : n ≤ u.length) (dst : n ≤ v.l
     by_cases after : v.start+n ≤ u.start
     · exact .inr (.inr after)
     exfalso
-    apply apart u.region (max u.start v.start) <;> unfold covers <;> omega
+    apply apart u.region (max u.start v.start) <;> simp only [covers,same,true_and] <;> omega
   · exact .inl same
 
 def Separate (s : Slots) (i j : Nat) :=
@@ -43,7 +43,11 @@ theorem Separate.call (h : Separate s a b) (done : prepareCall s xs ws = .ok (so
   intro u v ai aj r pos l right
   obtain ⟨parent,p,h₁,h₂,h₃⟩ := prepare_byte_view done arg (viewed ai)
   obtain ⟨other,k,k₁,k₂,k₃⟩ := prepare_byte_view done next (viewed aj)
-  apply h _ _ p k r pos <;> unfold covers at * <;> omega
+  apply h _ _ p k r pos
+  · unfold covers at l ⊢
+    exact ⟨h₁.symm.trans l.1,by omega,by omega⟩
+  · unfold covers at right ⊢
+    exact ⟨k₁.symm.trans right.1,by omega,by omega⟩
 
 private theorem ordered {u v t : Arg} (before : windowBefore u v t)
     (left : readArg s u = .ok i) (count : readArg s v = .ok n) (right : readArg s t = .ok j) :

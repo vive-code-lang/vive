@@ -59,10 +59,17 @@ def main():
         result = U()
         view = (c.POINTER(BYTE), c.c_size_t)
         assembled = native(root, 'assembled', *view, *view, U)
-        report = json.loads(run(TOOLS / 'vive', 'coverage', SOURCE, 'assembled'))
-        for claim in ('sourceFramed', 'byteOrigins'):
-            proof = report['exports'][0]['proofs'][claim]
-            assert proof['status'] == 'proved', proof['firstUnsupported']
+        prefixes = native(root, 'prefixes', U, U)
+        for name in ('assembled', 'prefixes'):
+            report = json.loads(run(TOOLS / 'vive', 'coverage', SOURCE, name))
+            for claim in ('sourceFramed', 'byteOrigins', 'byteAuthority', 'nativeBounds'):
+                proof = report['exports'][0]['proofs'][claim]
+                assert proof['status'] == 'proved', proof['firstUnsupported']
+        for n, i, expected in ((0, 1, 42), (3, 0, 13), (3, 1, 7), (4, 1, 13)):
+            assert prefixes(n, i, c.byref(result)) and result.value == expected
+            assert json.loads(run(TOOLS / 'vive', 'run', SOURCE, 'prefixes', str(n), str(i)))['result'] == expected
+        for n, i in ((5, 0), (3, 2)):
+            assert not prefixes(n, i, c.byref(result)) and result.value == 13
         left, right = (BYTE * 4)(11), (BYTE * 4)(23)
         for i, expected in enumerate((23, 11)):
             assert assembled(left, 4, right, 4, i, c.byref(result)) and result.value == expected
@@ -131,6 +138,24 @@ fn conflict(edit src:mutbytes, row:word) -> :word
         rejected(root, 'overwrite', copy_only.replace('buffer.extend_within rows 0 1',
                  'buffer.copy_within rows 0 1 2'), 'requires explicit transfer or disposal')
         base = SOURCE.read_text()
+        rejected(root, 'wrong_lender', base.replace('@src|other', '@src'), "must derive from 'src'")
+        rejected(root, 'edited_array', base + '''
+fn conflict() -> :word
+  let src:u8[4] = .(2,3,5,7)
+  part := suffix(&src,2)?
+  src[1] = 9
+  return part[0]
+''', 'live read span or reference')
+        rejected(root, 'temporary_image', '''
+fn invalid(src:&u32[4]) -> :bytes@src
+  let words:view<u32> = src[..]
+  return words[..]
+''', 'must derive from')
+        rejected(root, 'temporary_owner', base + '''
+fn invalid(src:&u8[4]) -> :bytes@src
+  let local:u8[4] = .(2,3,5,7)
+  return suffix(&local,2)?
+''', 'must derive from')
         rejected(root,'partial',base + '''
 proc invalid in pair:Pair left?:owner ok left err pair
   move pair.left left

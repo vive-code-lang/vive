@@ -20,7 +20,7 @@ theorem cut_lower (valid : pivot ≤ parent.length) : parent.window 0 pivot = so
 theorem cut_upper (valid : pivot ≤ parent.length) : parent.window pivot (parent.length-pivot) = some (upper parent pivot) := by
   simp [ByteView.window,upper,Nat.add_sub_of_le valid]
 
-def includes (view : ByteView) (region point : Nat) :=
+def includes (view : ByteView) (region : ByteRegion) (point : Nat) :=
   view.region = region ∧ view.start ≤ point ∧ point < view.start + view.length
 
 /-- At each physical address the two descriptors are disjoint, and
@@ -28,7 +28,7 @@ def includes (view : ByteView) (region point : Nat) :=
 theorem separate {parent : ByteView} (valid : pivot ≤ parent.length) :
     (includes parent r i ↔ includes (left forward parent pivot) r i ∨ includes (right forward parent pivot) r i) ∧
     ¬ (includes (left forward parent pivot) r i ∧ includes (right forward parent pivot) r i) := by
-  cases forward <;> simp [left,right,lower,upper,includes] <;> split <;> omega
+  by_cases same : parent.region = r <;> cases forward <;> simp [left,right,lower,upper,includes,same] <;> split <;> omega
 
 /-- At each launch the parent gives the current child a window
     and recurses on the complementary part. The final remainder
@@ -43,7 +43,7 @@ instance : Decidable (includes v r i) := by unfold includes; infer_instance
 theorem remainder (valid : pivot ≤ root.length) : (left dir root pivot).length ≤ root.length := by
   cases dir <;> simp [left,upper,lower,valid]
 
-def owns (r i : Nat) (v : ByteView) := decide (includes v r i)
+def owns (r : ByteRegion) (i : Nat) (v : ByteView) := decide (includes v r i)
 
 theorem Parts.count (h : Parts dir root pivots views last) :
     (views ++ [last]).countP (owns r i) = if includes root r i then 1 else 0 := by

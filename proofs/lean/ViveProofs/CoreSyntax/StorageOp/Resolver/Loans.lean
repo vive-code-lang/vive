@@ -22,7 +22,7 @@ theorem checked_iff (h : Tag k) : resolveOp p s (k::args) = .ok op ↔ Meaning p
   all_goals try rfl
   all_goals simp only [Octets,pure_bind,refused_bind,require,lends_iff,Header.bind_iff,Types.each_iff,
     SystemOp.Place,pure,Except.pure,Except.ok.injEq,exists_and_left]
-  all_goals first | rfl | simp
+  all_goals first | rfl | simp [emit,grant_eq,←apply_ite Except.ok,bind,Except.bind] <;> rfl
 
 theorem read (h : Meaning p.records s ws op) : resolveOp p s ws = .ok op := by
   obtain ⟨_,_,rfl,t⟩ := tagged h

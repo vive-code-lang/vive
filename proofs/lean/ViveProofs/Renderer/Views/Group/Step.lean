@@ -80,7 +80,10 @@ private theorem load (site : f.proc.code[pc]? = some (.step (.byteLoad dst src i
   let op := Op.byteLoad dst src i l
   have step_ (mem : Memory) := activeStep (m := mem) (op := op) rfl typed (dispatch im) cur.typed site
   obtain ⟨e,raw,_⟩ := step_ m
-  obtain ⟨alt,explain⟩ := ViveProofs.Optimization.BitDemand.explain raw pick
+  obtain ⟨alt,explain⟩ := ViveProofs.Optimization.BitDemand.explain raw pick (by
+    intro v read
+    obtain ⟨_,_,enc,_⟩ := cur.storage.view read
+    exact enc.external)
   obtain ⟨_,seen,act⟩ := step_ alt
   cases Except.ok.inj (explain.symm.trans seen)
   obtain ⟨mask,foot⟩ := demanded cfg (List.mem_of_find?_eq_some (source f)) site

@@ -39,12 +39,12 @@ def simple (d : Proc) (a : Facts) : Op → Option Edges
 /-- The typed source of an ordinary byte window and the index of a
     newly materialized loan belong to the ordinary region domain. -/
 structure Issuance [Resources] (s : Slots) (m : Memory) (op : Op) : Prop where
-  window : ∀ w parent, op = .openWindow w → readByteView s w.source = .ok parent → Resources.bytes parent.region
+  window : ∀ w parent, op = .openWindow w → readByteView s w.source = .ok parent → Resources.admits parent.region
   fresh : ∀ dst src, op = .lendOctets dst src → Resources.bytes m.regions.size
 
 theorem simple_sound [Resources] (seen : Matches records args a s)
     (ran : runOp policy s mem op = .ok out) (known : simple d a op = some edges)
-    (permits : Issuance s mem op := by constructor <;> intros <;> trivial) :
+    (permits : Issuance s mem op := by constructor <;> intros <;> first | apply Resources.admits_all | trivial) :
     edges.observed records args out := by
   cases op <;> try cases known
   case choice | protocol | bank => cases ran

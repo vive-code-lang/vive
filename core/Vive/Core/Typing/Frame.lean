@@ -182,6 +182,7 @@ def cleanSlot (g : Env) (i : Nat) :=
 
 /-- An instruction that creates a loan retains its immediate source. -/
 def loanSource (op : Op) (ty : Ty := .word) : Option Roots := match op with
+  | .host (.shareBytes _ h) => some (.exact h none)
   | .host (.table _ home rows) => some (LoanOrigin.choices home rows none)
   | .host (.get _ a _) => if ty == .bytes then some (.exact a none) else none
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a

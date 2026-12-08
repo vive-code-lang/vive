@@ -129,6 +129,9 @@ theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack ..
   case' host.table => rw [Typing.changes_table] at dest
   all_goals have eq := one dest
   all_goals subst i
+  case host.shareBytes d h =>
+    have read := (WindowHomes.sharesOctets_read (source:=g.ty h) (target:=g.ty d) types).2
+    simp [edit] at read
   case host.table => rw [types.1] at edit; contradiction
   case host.get => split at origin <;> first | contradiction | rename_i typ; rw [eq_of_beq typ] at edit; contradiction
   all_goals have eq := Option.some.inj origin

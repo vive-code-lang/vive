@@ -457,6 +457,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let ty ← e.typeAt dst
       let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
       return success (s!"{r dst} = {expr};")
+    | .shareBytes dst src =>
+      let extent := match (← e.typeAt src).referent with
+        | .array count _ => LoanExtent.fixed count none
+        | _ => .slice
+      Object.render e pc (.lend dst src extent .octet) yes no
     | .table dst _ rows =>
       if (e.tableSize? dst).isSome then return success (ByteTable.init (r dst) (rows.map r))
       let name := byteTableName pc

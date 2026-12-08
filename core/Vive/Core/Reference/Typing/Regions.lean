@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Typed
 open Typing
 
 structure Regions (r : Resources) (source mem : Memory) : Prop where
-  ordinary : ∀ i, r.bytes i ↔ ∀ v, r.text v → i ≠ v.region
+  ordinary : ∀ i, r.bytes i ↔ ∀ v, r.text v → ByteRegion.stored i ≠ v.region
   kept : ∀ v, r.text v → Reference.Backing.Unchanged source mem v
 
 variable {r : Resources}
@@ -22,15 +22,21 @@ theorem Regions.fresh (h : Regions r source m) : Fresh m op := by
   intro _ _ _
   apply (h.ordinary _).mpr
   intro v held
-  exact Nat.ne_of_gt (h.kept v held).valid.1
+  exact (h.kept v held).valid.fresh
 
 private theorem isolated {v : ByteView} (h : Regions r source m) (input : r.text v) (st : Realizes g f s)
     (shape : Typing.Shape g op) (ran : runOp policy s m op = .ok out) :
     Reference.Backing.Unchanged m out.mem v := by
   have valid := (h.kept v input).valid
+  cases key : v.region
+  case immutable => exact Reference.Backing.immutable key valid
   have apart {i view} (kind : FrameOccupancy.Composition.layout g.records (g.ty i) = .bytes)
-      (read : readByteView s i = .ok view) : view.region ≠ v.region :=
-    (h.ordinary _).mp (st.byteRegion kind read) v input
+      (read : readByteView s i = .ok view) : view.region ≠ v.region := by
+    have allowed := st.byteRegion kind read
+    cases place : view.region
+    case immutable => simp [key]
+    rw [place] at allowed
+    exact (h.ordinary _).mp allowed v input
   have safe : ∀ i a b target, op = .returnOctets i a b → readByteView s i = .ok target → target.region ≠ v.region := by
     rintro i a b target rfl read
     exact apart (byte_layout (byte_of_lends shape.1)) read
@@ -56,7 +62,7 @@ private theorem isolated {v : ByteView} (h : Regions r source m) (input : r.text
       simp only [pure_bind] at done
       obtain ⟨_, _, finish⟩ := Result.bind_ok done
       cases finish
-      simp [Array.set!_eq_setIfInBounds, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, diff]
+      exact ByteRegion.set_other diff.symm _
     cases obj
     · exact Reference.Backing.lent_kept ran valid
     · apply Reference.Backing.restored_kept ran _ valid

@@ -46,7 +46,7 @@ theorem remaining (count : UInt64) (j : Nat) (within : j ≤ count.toNat) :
 def writeField (view : ByteView) (m : Memory) (i : Nat) (word : UInt64) (layout : ByteLayout) : Memory :=
   let bytes := CopyBytes.writeBytes m.regions[view.region]! (view.start+i)
     (fun k => (word >>> (layout.shiftAt k).toUInt64).toUInt8) layout.bytes
-  {m with regions := m.regions.set! view.region bytes}
+  {m with regions := view.region.set m.regions bytes}
 
 private theorem literal (s : Slots) (v : UInt64) : readArg s (.lit v) = .ok v := rfl
 
@@ -56,15 +56,22 @@ private theorem present (h : readArg s (.reg i) = .ok v) : i < s.size := by
   · have miss := Array.getElem?_eq_none (xs := s) (Nat.le_of_not_lt inside)
     simp [readArg,liveAt,miss,bind,Except.bind] at h
 
+/-- An immutable backing cannot receive even a single-byte store. -/
+theorem refused_immutable (descriptor : readByteView s dst = .ok view)
+    (index : readArg s cursor = .ok addr) (read : readArg s value = .ok word)
+    (readonly : ¬ view.external) :
+    runOp policy s m (.byteStore dst cursor value layout) = .ok ⟨false,s,m⟩ := by
+  simp [runOp,descriptor,index,read,readonly,bind,Except.bind,pure,Except.pure]
+
 /-- The reference store writes exactly the layout's bytes and leaves the slots unchanged. -/
 theorem run_store_field (descriptor : readByteView s dst = .ok view)
     (index : readArg s cursor = .ok addr) (read : readArg s value = .ok word)
-    (inside : addr.toNat + layout.bytes ≤ view.length) (valueFits : word ≤ layout.maxValue) :
+    (inside : addr.toNat + layout.bytes ≤ view.length) (valueFits : word ≤ layout.maxValue) (external : view.external) :
     runOp policy s m (.byteStore dst cursor value layout) =
       .ok ⟨true,s,writeField view m addr.toNat word layout⟩ := by
   have safe : ¬addr.toNat + layout.bytes > view.length := by omega
   have fitsValue := UInt64.not_lt.mpr valueFits
-  simp only [runOp,descriptor,index,read,bind,Except.bind,decide_eq_false safe,decide_eq_false fitsValue,
+  simp only [runOp,external,Bool.not_true,Bool.or_false,descriptor,index,read,bind,Except.bind,decide_eq_false safe,decide_eq_false fitsValue,
     Bool.false_or,Bool.false_eq_true,if_false]
   cases layout <;> simp [writeField,CopyBytes.writeBytes,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',
     List.range',Id.run,bind,pure,Except.bind,Except.pure]
@@ -77,7 +84,7 @@ theorem Loop.selected_store (loop : Loop p head) (view : ByteView) (beginning : 
     (descriptor : readByteView s loop.view = .ok view)
     (index : readArg s (.reg loop.index) = .ok addr)
     (address : addr.toNat = first+j*loop.layout.bytes)
-    (read : readArg s loop.value = .ok word) (valueFits : word ≤ loop.layout.maxValue) :
+    (read : readArg s loop.value = .ok word) (valueFits : word ≤ loop.layout.maxValue) (external : view.external) :
     ∃ inc no, p.code[head]? = some (.step (.byteStore loop.view (.reg loop.index) loop.value loop.layout) inc no) ∧
       runOp policy s m (.byteStore loop.view (.reg loop.index) loop.value loop.layout) =
         .ok ⟨true,s,writeField view m addr.toNat word loop.layout⟩ := by
@@ -87,7 +94,7 @@ theorem Loop.selected_store (loop : Loop p head) (view : ByteView) (beginning : 
   have enough := Nat.mul_le_mul_right loop.layout.bytes (Nat.succ_le_of_lt visit)
   rw [Nat.succ_mul] at enough
   have safe : ¬ addr.toNat + loop.layout.bytes > view.length := by omega
-  exact run_store_field descriptor index read (by omega) valueFits
+  exact run_store_field descriptor index read (by omega) valueFits external
 
 private theorem Updates.run (updates : Updates p first second latch index count stride)
     (different : index ≠ count) (cursor : readArg s (.reg index) = .ok pos)
@@ -172,7 +179,7 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
     (counter : readArg s (.reg loop.count) = .ok left)
     (descriptor : readByteView s loop.view = .ok view) (read : readArg s loop.value = .ok value)
     (within : first+loop.layout.bytes ≤ view.length) (wordSize : view.length < UInt64.size)
-    (fits : value ≤ loop.layout.maxValue) :
+    (fits : value ≤ loop.layout.maxValue) (external : view.external) :
     exec program policy (4+fuel) ⟨proc,head,s⟩ stack m =
       exec program policy fuel ⟨proc,if left-1 == 0 then loop.finish else head,
         loop.exitSlots s (first+loop.layout.bytes).toUInt64 (left-1)⟩ stack
@@ -182,7 +189,7 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
     rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (by omega : first ≤ view.length) wordSize)]
   have one : 1 ≤ (view.length-first)/loop.layout.bytes := (Nat.le_div_iff_mul_le w).mpr (by omega)
   obtain ⟨_,_,_,write⟩ := loop.selected_store view (first := first) (n := 1) (j := 0)
-    (by omega) one (by decide) descriptor index (by simpa using encoded) read fits (policy := policy) (m := m)
+    (by omega) one (by decide) descriptor index (by simpa using encoded) read fits external (policy := policy) (m := m)
   rw [encoded] at write
   obtain ⟨firstPC,secondPC,latch,_,store,updates,test⟩ := loop.steps
   let next := loop.exitSlots s (first.toUInt64 + loop.layout.bytes.toUInt64) (left-1)
@@ -216,7 +223,7 @@ theorem Loop.exec_complete (loop : Loop proc head) (program : Checked) (stack : 
     (index : readArg s (.reg loop.index) = .ok first.toUInt64)
     (counter : readArg s (.reg loop.count) = .ok n.toUInt64)
     (descriptor : readByteView s loop.view = .ok view) (read : readArg s loop.value = .ok value)
-    (fits : value ≤ loop.layout.maxValue) :
+    (fits : value ≤ loop.layout.maxValue) (external : view.external) :
     exec program policy (4*n+fuel) ⟨proc,head,s⟩ stack m =
       exec program policy fuel ⟨proc,loop.finish,loop.exitSlots s (first+n*loop.layout.bytes).toUInt64 0⟩
         stack (fill view value loop.layout n first m) := by
@@ -231,7 +238,7 @@ theorem Loop.exec_complete (loop : Loop proc head) (program : Checked) (stack : 
       rw [UInt64.ofNat_add]
       simp
     have step := loop.lap program stack s m view first (n+1).toUInt64 value index counter descriptor
-      read inFirst wordSize fits (policy := policy) (fuel := 4*n+fuel)
+      read inFirst wordSize fits external (policy := policy) (fuel := 4*n+fuel)
     rw [sub] at step
     rw [show 4*(n+1)+fuel = 4+(4*n+fuel) by omega,step]
     cases n with

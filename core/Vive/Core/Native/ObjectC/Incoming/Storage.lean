@@ -16,8 +16,8 @@ theorem Covers.inside (h : Covers p v stride) (region : w.region = v.region) (lo
     (hi : w.start+w.length*width ≤ v.start+v.length*stride) : Covers p w width := by
   intro r i hit
   apply h
-  simp only [immutable,Interleaving.covers,Interleaving.Objects.scale] at hit ⊢
-  omega
+  simp only [immutable,Interleaving.covers,Interleaving.Objects.scale,region] at hit ⊢
+  exact ⟨hit.1,by omega,by omega⟩
 
 def capture (m : Memory) (d : View) : Loan :=
   ⟨d.region,d.start.toNat,m.regions[d.region]!,0,d.length.toNat⟩
@@ -53,8 +53,8 @@ theorem Physical.basic (h : Physical p base m t ref_ v d) : External v d := by
   | item h => exact .element h.one
 
 theorem Origin.after (h : Origin p base m d t) (edit : Confined (other p) m next) : Origin p base next d t :=
-  ⟨h.aligned,⟨⟨edit.valid h.live.resident.valid,by rw [edit.extent]; exact h.live.resident.extent⟩,
-    by rw [edit.extent]; exact h.live.span,h.live.alignment,h.live.protectedRegion⟩,h.protects⟩
+  ⟨h.aligned,⟨⟨edit.valid h.live.resident.valid,by rw [edit.stored_extent]; exact h.live.resident.extent⟩,
+    by rw [edit.stored_extent]; exact h.live.span,h.live.alignment,h.live.protectedRegion⟩,h.protects⟩
 
 theorem Origin.retained (h : Origin p base m d t) (edit : Confined (other p) m next)
     (image : Packed m.regions[d.region]! t pos v) (lo : d.start.toNat ≤ pos)
@@ -63,14 +63,14 @@ theorem Origin.retained (h : Origin p base m d t) (edit : Confined (other p) m n
   apply image.preserved h.aligned
   intro k hit
   have room := hit.inside
-  apply edit.outside
+  apply edit.outside (.stored d.region)
   intro writes
   exact writes (h.protects _ _ ⟨rfl,by simpa [logical,Interleaving.Objects.scale] using Nat.le_trans lo room.1,
     by simpa [logical,Interleaving.Objects.scale] using Nat.lt_of_lt_of_le room.2 hi⟩)
 
 theorem Range.after (s : Range p base m d t xs) (edit : Confined (other p) m next) : Range p base next d t xs := by
   refine ⟨s.origin.after edit,s.cells.length,s.cells.bound,?_,?_⟩
-  · simpa [capture,edit.extent] using s.cells.fits
+  · simpa [capture,edit.stored_extent] using s.cells.fits
   · intro i hi
     obtain ⟨v,here,cell⟩ := s.cells.members i hi
     have room := Nat.mul_le_mul_right t.layout.size (show i+1 ≤ d.length.toNat from hi)

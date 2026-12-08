@@ -53,7 +53,7 @@ theorem amount_repr : d.amount.toUInt64.toNat = d.amount :=
   UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt d.amount_lt (by decide))
 
 def call : Visitor.Request .serial :=
-  ⟨d.req.policy,d.mem,d.req.view.cell d.key,d.key.toUInt64,d.req.stop.val.toUInt64,d.req.refuse,
+  ⟨d.req.policy,d.mem,d.req.view.cell d.key,d.key.toUInt64,d.req.stop.val.toUInt64,d.req.refuse,d.req.external,
     fun _ => ⟨small d.key_lt,small d.req.stop.isLt⟩⟩
 
 theorem candidate (hit : d.key < d.req.view.length) : d.call.next = d.amount.toUInt64 := by

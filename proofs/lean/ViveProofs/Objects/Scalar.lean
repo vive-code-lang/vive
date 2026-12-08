@@ -74,7 +74,7 @@ theorem write (t : Ty) (bs : ByteArray) (off : Nat) (v : Value) :
     cases v <;> rfl
 
 private theorem packed (l : ByteLayout) (le : l.bigEndian = false) (bs : ByteArray) (off : Nat) :
-    gather l.bytes bs off = (ByteView.mk 0 off 0).wordAt {regions := #[bs]} 0 l := by
+    gather l.bytes bs off = (ByteView.mk (.stored 0) off 0).wordAt {regions := #[bs]} 0 l := by
   cases l <;> first | contradiction |
     simp [gather,ByteView.wordAt,ByteLayout.bytes,ByteLayout.shiftAt,ByteLayout.bigEndian,
       Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
@@ -82,7 +82,7 @@ private theorem packed (l : ByteLayout) (le : l.bigEndian = false) (bs : ByteArr
 theorem gather_lane (t : Ty) (bs : ByteArray) (off : Nat) (inside : k < width t) :
     lane (gather (width t) bs off) k = bs[off+k]! := by
   rw [show gather (width t) bs off = _ from packed _ (little t) bs off]
-  have same := CopyBytes.lane_roundtrip (ByteView.mk 0 off 0) {regions := #[bs]} 0 k (format t) inside
+  have same := CopyBytes.lane_roundtrip (ByteView.mk (.stored 0) off 0) {regions := #[bs]} 0 k (format t) inside
   simpa [ByteLayout.shiftAt,little,lane] using same
 
 end Scalar

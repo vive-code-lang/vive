@@ -2,7 +2,7 @@
 import Vive.Analysis.DifferenceSound
 import Vive.Core.Difference.Plan
 import Vive.Core.RangeHistory
-import Vive.Core.CopyBytes.Writes
+import Vive.Core.RepeatedStoreBounds
 
 namespace Vive.Core.GapPlan
 open Vive.Analysis.Difference (Action Facts Valid transfer_sound covered_valid bound_sound)
@@ -335,16 +335,12 @@ theorem Plan.reference_load {layout : ByteLayout} (p : Plan proc)
 theorem Plan.reference_store {layout : ByteLayout} (plan : Plan proc)
     (reach : Reachable prog policy root args initial proc pc s)
     (hit : plan.proves (.indexed pc owner index layout.bytes) = true) (live : liveAt s owner = .ok (.byteView bytes))
-    (read : readArg s index = .ok k) (value : readArg s arg = .ok w) (fits : w ≤ layout.maxValue) :
+    (read : readArg s index = .ok k) (value : readArg s arg = .ok w) (fits : w ≤ layout.maxValue)
+    (external : bytes.external) :
     runOp policy s m (.byteStore owner index arg layout) =
-      .ok ⟨true,s,{m with regions := m.regions.set! bytes.region (CopyBytes.writeBytes m.regions[bytes.region]!
-        (bytes.start+k.toNat) (fun lane => (w >>> (layout.shiftAt lane).toUInt64).toUInt8) layout.bytes)}⟩ := by
+      .ok ⟨true,s,RepeatedStores.writeField bytes m k.toNat w layout⟩ := by
   have get : readByteView s owner = .ok bytes := by simp [readByteView,live,bind,Except.bind,pure,Except.pure]
-  simp only [runOp,get,read,value,bind,Except.bind,
-    decide_eq_false (Nat.not_lt.mpr (plan.byte_fits reach hit live read)),decide_eq_false (UInt64.not_lt.mpr fits),
-    Bool.false_or,Bool.false_eq_true,if_false]
-  cases layout <;> simp [CopyBytes.writeBytes,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',List.range',Id.run,
-    bind,pure,Except.pure,Except.bind]
+  exact RepeatedStores.run_store_field get read value (plan.byte_fits reach hit live read) fits external
 
 /-- A value wider than the element still refuses with the exact incoming memory. -/
 theorem Plan.oversized_store {layout : ByteLayout} (p : Plan proc)

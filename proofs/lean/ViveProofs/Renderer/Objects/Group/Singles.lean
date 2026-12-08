@@ -97,17 +97,11 @@ theorem single (st : Match ctx base m s c) (h : ObjectC.Group.extra ctx y n body
       by_cases hit : x.toNat < v.length ∧ w ≤ 255
       · have room : x.toNat+ByteLayout.u8.bytes ≤ v.length := hit.1
         have small : w ≤ ByteLayout.u8.maxValue := hit.2
-        rw [RepeatedStores.run_store_field get read read_ room small] at ran
+        rw [RepeatedStores.run_store_field get read read_ room small enc.external] at ran
         cases ran
         have written := Renderer.Views.Packed.store (i := x) (skip := 0) (l := .u8) enc (.inr valid) room C.Views.Packed.portable w
         have stable : Keeps ctx.alignments m (RepeatedStores.writeField v m x.toNat w .u8) := by
-          apply byteKeep (Interleaving.field (word := w) v valid room)
-          intro i held
-          have ne : v.region ≠ i := by
-            intro eq
-            rw [←eq,←same] at held
-            exact Bool.noConfusion (live.protectedRegion.symm.trans held)
-          simp [RepeatedStores.writeField,ne]
+          exact fun {_ _ _ _ eq} => keepsWrite live same room (_same := eq)
         exact ⟨_,by simp [C.Objects.Machine.Block.eval,C.Objects.Machine.access,test_,hit,idx_,action,rhs_,view,editable,written,yes,guard],stable (_same:=rfl) st,@stable,.same⟩
       · have fail : v.length < x.toNat + ByteLayout.u8.bytes ∨ ByteLayout.u8.maxValue < w := by
           by_cases h : x.toNat < v.length

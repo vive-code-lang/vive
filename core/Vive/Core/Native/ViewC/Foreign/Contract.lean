@@ -49,14 +49,14 @@ abbrev Covers (reg : Catalog) (p : Checked) := ∀ q ∈ p.procs, Consistent reg
 
 def encode : Value → Option C.Views.Value
   | .word n => some (.word n)
-  | .byteView v => some (normalize (.view ⟨some ⟨v.region,v.start⟩, v.length.toUInt64⟩))
+  | .byteView v => v.region.stored?.map fun r => normalize (.view ⟨some ⟨r,v.start⟩, v.length.toUInt64⟩)
   | _ => none
 
 def request (ps : Profile) (slots : Slots) (m : Memory) : Input :=
   let args := (positions ps.modes).map fun r => r.bind fun j => slots[j]?.join.bind encode
   ⟨args.toArray,m.regions⟩
 
-def permitted (ps : Profile) (xs : Slots) (region offset : Nat) :=
+def permitted (ps : Profile) (xs : Slots) (region : ByteRegion) (offset : Nat) :=
   ∃ (j : Nat) (v : ByteView), ps.kinds[j]? = some (some (.bytes true)) ∧ xs[j]? = some (some (.byteView v)) ∧
     Interleaving.covers v region offset
 

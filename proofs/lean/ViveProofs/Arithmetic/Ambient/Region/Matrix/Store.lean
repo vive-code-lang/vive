@@ -32,7 +32,7 @@ private theorem writes (h : State pt q s d.values) (safe : Ready d pt.x) (lt : p
   have kept : State pt q s d.inner.bound := ⟨h.size,fun _ used => h.known _ (.tail _ (.tail _ (.tail _ used)))⟩
   simp only [Atom.eval] at addr bits
   have op := RepeatedStores.run_store_field (policy := policy) (m := pt.x.mem) (byteView (destination code kept))
-    (word addr) (word bits) (safe.store _ lt) (safe.width _)
+    (word addr) (word bits) (safe.store _ lt).1 (safe.width _) (safe.store _ lt).2
   simp [Machine.advance,code.store,Map.store,op,Map.write,Map.offset,bind,Except.bind,pure,Except.pure]
 
 theorem saved (h : State pt q s d.inner.invariant) (safe : Ready d pt.x) (lt : pt.x.row < pt.x.words 2) :

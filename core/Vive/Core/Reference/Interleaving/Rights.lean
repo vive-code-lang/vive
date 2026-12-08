@@ -132,7 +132,7 @@ theorem Stable.keeps {k : Watch rs} (same : Stable q s t) (before : k.keeps q s)
   · simp [tracked,List.contains_iff_mem] at important
     simp [important.1,important.2]
 
-def offers (rs : List Record) (q : CheckedProc) (s : Slots) (r pos : Nat) :=
+def offers (rs : List Record) (q : CheckedProc) (s : Slots) (r : ByteRegion) (pos : Nat) :=
   ∃ (i : Nat) (v : ByteView), editable q.decl i ∧ s[i]! = some (.byteView v) ∧ covers (Objects.scale v (width rs q.decl i)) r pos
 
 /-- Every initially backed region remains backed. Its only possible

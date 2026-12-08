@@ -59,7 +59,7 @@ theorem split32_iff (base size : α → UInt32) (mode : α → Mode) (args : Lis
     splitChecks (fun a => of32 (base a) (size a)) mode args (outs.map UInt32.toBitVec) ↔
     (∀ o ∈ outs, o ≠ 0 ∧ o.toNat + 8 ≤ 2^32) ∧
     (∀ a ∈ args, size a = 0 ∨ (base a ≠ 0 ∧ (base a).toNat + (size a).toNat ≤ 2^32)) ∧
-    ((outs.map fun o => Loan.mk ⟨0,o.toNat,8⟩ .write) ++
+    ((outs.map fun (o : UInt32) => Loan.mk ⟨0,o.toNat,8⟩ .write) ++
       args.map fun a => Loan.mk ⟨0,(base a).toNat,(size a).toNat⟩ (mode a)).Pairwise Loan.compatible := by
   rw [splitChecks_iff (by decide)]
   simp [Range.fits, Range.loan, Range.span, of32, wordAt, zero32, List.forall_mem_map, List.map_map,

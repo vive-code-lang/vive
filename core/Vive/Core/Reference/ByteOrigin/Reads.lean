@@ -9,12 +9,17 @@ variable {f : Machine.Frame} {i : Nat} {m : Memory} {v : ByteView}
 /-- Every lane of a fitting field has a physical byte in the same
     occupied region. This includes fields read at a nonzero offset. -/
 def Addressed (m : Memory) (v : ByteView) (index size : Nat) :=
-  ∃ data, (OctetLifetime.store m).read v.region = some data ∧
+  ∃ data, ((OctetLifetime.store m).held v.region = some data ∨ v.region = .immutable data.data) ∧
     ∀ lane < size, v.start+index+lane < data.size
 
 theorem addressed (backed : valid m v) (fit : index+size ≤ v.length) : Addressed m v index size := by
-  obtain ⟨data,had,room⟩ := OctetLifetime.valid_iff.mp backed
-  exact ⟨data,had,fun _ _ => by omega⟩
+  cases eq : v.region with
+  | stored id =>
+    obtain ⟨data,had,room⟩ := (OctetLifetime.valid_iff eq).mp backed
+    exact ⟨data,.inl (by simp [eq,OctetLifetime.Store.held,ByteRegion.stored?,had]),fun _ _ => by omega⟩
+  | immutable xs =>
+    have room := (OctetLifetime.valid_immutable eq).mp backed
+    exact ⟨⟨xs⟩,.inr eq,fun _ _ => by simpa [ByteArray.size] using (show _ < xs.size by omega)⟩
 
 theorem Reads.sources (proof : Reads f m) (site : f.proc.code[f.pc]? = some (.step op y n))
     (slot : i ∈ uses op) (read : readByteView f.slots i = .ok v) : valid m v :=
@@ -32,12 +37,12 @@ theorem Reads.load (proof : Reads f m) (site : f.proc.code[f.pc]? = some (.step 
 theorem Reads.store (proof : Reads f m) (site : f.proc.code[f.pc]? = some (.step (.byteStore dst j value order) y n))
     (descriptor : readByteView f.slots dst = .ok v) (index : readArg f.slots j = .ok addr)
     (stored : readArg f.slots value = .ok word)
-    (fits : addr.toNat+order.bytes ≤ v.length) (size : word ≤ order.maxValue) :
+    (fits : addr.toNat+order.bytes ≤ v.length) (size : word ≤ order.maxValue) (external : v.external) :
     let mem := RepeatedStores.writeField v m addr.toNat word order
     Addressed m v addr.toNat order.bytes ∧
       runOp policy f.slots m (.byteStore dst j value order) = .ok ⟨true,f.slots,mem⟩ ∧ Confined (covers v) m mem := by
   have valid := proof.sources site (List.mem_singleton.mpr rfl) descriptor
-  exact ⟨addressed valid fits,RepeatedStores.run_store_field descriptor index stored fits size,Interleaving.field _ valid fits⟩
+  exact ⟨addressed valid fits,RepeatedStores.run_store_field descriptor index stored fits size external,Interleaving.field _ valid fits⟩
 
 theorem Reads.textEq (proof : Reads f m) (site : f.proc.code[f.pc]? = some (.step (.host (.textEq i j)) y n))
     (left : readByteView f.slots i = .ok a) (right : readByteView f.slots j = .ok b) : valid m a ∧ valid m b := by

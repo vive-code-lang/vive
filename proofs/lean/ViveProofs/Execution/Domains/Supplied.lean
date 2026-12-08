@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Domains.State
+import Vive.Core.Reference.ElementLoan
 import Vive.Core.Reference.Typing.Host
 import Vive.Core.Reference.Typing.Collections
 
@@ -22,6 +23,11 @@ theorem State.host (h : State g s) (forms : RecordForms g.records) (shape : Host
     intro v member
     obtain ⟨i,hit,held⟩ := Result.mapM_produced cells (by simpa using member)
     exact (shape.2.2 i hit) ▸ h.read held
+  case shareBytes d i =>
+    obtain ⟨_,_,_,_,rfl⟩ := FrameOccupancy.Composition.shared_issued run
+    apply h.values.put
+    simp only [Host,Ty.sharesOctets,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at shape
+    rcases shape.1 with kind | kind <;> rw [kind] <;> exact Valid.plain rfl
   case textEq => cases done; exact h.values
   case field d i name member j =>
     obtain ⟨ts,prod,idx⟩ := Typed.host_field_layout forms shape
@@ -59,22 +65,9 @@ theorem State.octets (h : State g s) (shape : Shape g (.returnOctets dst src edi
   obtain ⟨⟨v,after⟩,read,done⟩ := Result.bind_ok run
   cases done
   apply h.values.put
-  obtain ⟨view,_,more⟩ := Result.bind_ok read
-  obtain ⟨value,held,more⟩ := Result.bind_ok more
-  cases edit
-  · simp only [Bool.not_false,↓reduceIte,pure_bind] at more
-    split at more
-    · obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more
-      cases done; exact h.read held
-    cases more; exact h.read held
+  obtain ⟨_,_,_,_,⟨held,_⟩ | ⟨rfl,_,_,_,_,rfl⟩⟩ := ElementLoan.returned read
+  · exact h.read held
   rw [Typed.mutable_lender shape]
-  cases value <;> try contradiction
-  simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at more
-  split at more
-  · obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more
-    cases done
-    exact .mk True.intro (.buffer (fun _ _ => Valid.plain rfl))
-  cases more
   exact .mk True.intro (.buffer (fun _ _ => Valid.plain rfl))
 
 end ViveProofs.Execution.Domains

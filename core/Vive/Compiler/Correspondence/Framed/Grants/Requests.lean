@@ -208,7 +208,7 @@ private def inferred (p : Frame.Order.Program) (x : NamedInput) (owner : Octets)
   let some (.object (.view out base (.lit 0) count ⟨_,.toBytes⟩)) := prior? p (pos+1) | return false
   if out != dst then return false
   let (src,pc) := match prior? p pos with
-    | some (.object (.lend tmp root _ .octet)) => if base == tmp then (root,pos-1) else (base,pos)
+    | some (.host (.shareBytes tmp root)) | some (.object (.lend tmp root _ .octet)) => if base == tmp then (root,pos-1) else (base,pos)
     | _ => (base,pos)
   let (src,pc) := match prior? p pc with
     | some (.openSlice tmp root (.lit 0) n) => if src == tmp && n == count then (root,pc-1) else (src,pc)

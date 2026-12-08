@@ -34,7 +34,7 @@ private theorem live (e : Literal) (fit : Fits pool e) :
   have n : (memory pool extra).regions[e.region]!.size = e.data.size := by
     rw [getElem!_def, contents]; rfl
   refine ⟨⟨?_,?_⟩,?_,by simp,by simp⟩
-  · simp [Interleaving.valid,Interleaving.Objects.scale,logical,Literal.view,present,n,narrow small]
+  · simp [Interleaving.valid,ByteRegion.valid,ByteRegion.stored?,Interleaving.Objects.scale,logical,Literal.view,present,n,narrow small]
     simp [memory]
   · exact n.symm ▸ small
   · simp [addresses,Literal.view,bound,n]; omega

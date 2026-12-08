@@ -1,12 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Ports
+import Vive.Core.Reference.ByteRegion
 
 namespace ViveProofs.Scheduling.Lexical.Host.Relocation
 open Vive.Core Reference
 
 open Vive.Compiler.Correspondence.Lexical
 
-def pointer (f : Nat → Nat) (b : ByteView) := {b with region := f b.region}
+def pointer (f : Nat → Nat) (b : ByteView) :=
+  {b with region := match b.region with
+    | .stored i => .stored (f i)
+    | .immutable bytes => .immutable bytes}
+
+@[simp] theorem external : (pointer f b).external = b.external := by
+  obtain ⟨r,_,_⟩ := b
+  cases r <;> rfl
 
 def descriptor (f : Nat → Nat) : Borrow → Borrow
   | .words xs => .words xs
@@ -44,16 +52,21 @@ def prepend (pool : Array ByteArray) : Map where
 variable (x : Map)
 
 private theorem packed : readPacked (pointer x.index b) (x.mem m) i fmt = readPacked b m i fmt := by
-  simp [readPacked,pointer,FieldSlice.regionOctets,x.read]
+  obtain ⟨r,_,_⟩ := b
+  cases r <;> simp [readPacked,pointer,FieldSlice.regionOctets,x.read]
 
 private theorem put : putByte (pointer x.index b) (x.mem m) i w = x.mem (putByte b m i w) := by
-  unfold putByte pointer
-  rw [x.read,x.set]
+  obtain ⟨r,_,_⟩ := b
+  cases r with
+  | immutable _ => rfl
+  | stored _ =>
+    simp only [putByte,pointer,ByteRegion.set,ByteRegion.get_stored,x.read]
+    exact x.set ..
 
 private theorem write : writeByte (pointer x.index b) (x.mem m) i w = (writeByte b m i w).map id x.mem := by
   have len : (pointer x.index b).length = b.length := rfl
   unfold writeByte
-  rw [len]
+  rw [len,external]
   split <;> simp [Prod.map,put]
 
 theorem apply (op : Access) (b : Borrow) (m : Memory) (args : Packet) :

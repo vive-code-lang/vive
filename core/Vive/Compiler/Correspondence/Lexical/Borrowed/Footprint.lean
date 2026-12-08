@@ -48,8 +48,8 @@ theorem subview {start count : Nat} {d : Borrow} (sub : d.slice start count = so
     obtain ⟨_,hit,rfl⟩ := Option.map_eq_some'.mp sub
     obtain ⟨reg,lower,upper⟩ := ByteView.window_within hit
     simp only [inside,view,reg]
-    intro r i h
-    omega
+    rintro r i ⟨eq,lo,hi⟩
+    exact ⟨eq,by omega,by omega⟩
 
 private theorem borrowed {l : Loan} (h : l.take env ws = some (d,tail)) :
     ∃ p, env l.name = some p ∧ inside (view d) (view p) := by

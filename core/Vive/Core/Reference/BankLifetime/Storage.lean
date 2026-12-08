@@ -12,19 +12,9 @@ private theorem erased (xs : List Nat) : Retains ss (moveArgs ss xs) := by
   split <;> first | exact .same _ | simp [Grows]
 
 private theorem returned (ran : returnOctets ss m i root edit = .ok (value,mem)) : Grows ss[root]! (some value) := by
-  obtain ⟨_,_,next⟩ := Result.bind_ok ran
-  obtain ⟨v,slot,next⟩ := Result.bind_ok next
-  cases edit <;> simp only [Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at next
-  case' true =>
-    cases v <;> try contradiction
-    simp only [pure_bind] at next
-  all_goals
-    split at next
-    · obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok next
-      cases done
-      first | solve | simp [Grows] | rw [FrameOccupancy.Composition.source_slot slot]; exact .same _
-    · cases next
-      first | solve | simp [Grows] | rw [FrameOccupancy.Composition.source_slot slot]; exact .same _
+  obtain ⟨_,_,_,_,⟨read,_⟩ | ⟨_,_,_,_,_,rfl⟩⟩ := ElementLoan.returned ran
+  · rw [FrameOccupancy.Composition.source_slot read]; exact .same _
+  · simp [Grows]
 
 def structural : Op → Bool
   | .pack .. | .inject .. | .compactOpen .. | .compactClose .. | .compactKeep .. | .compactLast ..

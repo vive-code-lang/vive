@@ -13,7 +13,7 @@ structure Input (shape : ObjectShape) where
   data : ByteView
   mem : Memory
   policy : RunPolicy
-  backed : Objects.Window.backed ⟨shape,data⟩ mem
+  backed : Objects.Window.storable ⟨shape,data⟩ mem
   sized : data.length < UInt64.size
 def spec (shape : ObjectShape) (key : IndexedSort.Keys.Key) (r : Input shape) : Requirement :=
   let view : Objects.Window := ⟨shape,r.data⟩
@@ -21,7 +21,7 @@ def spec (shape : ObjectShape) (key : IndexedSort.Keys.Key) (r : Input shape) : 
   ⟨args,r.mem,r.policy,fun ok out mem => out = args ∧ IndexedSort.Outcome view key.order r.mem ok mem⟩
 
 def algorithm (shape : ObjectShape) (key : IndexedSort.Keys.Key) :=
-  relation "IndexedSort.Outcome" "backed typed window of representable length with the declared record layout"
+  relation "IndexedSort.Outcome" "externally backed typed window of representable length with the declared record layout"
     "orders the decoded elements by their declared key"
     "succeeds for at most one element or when every element is readable"
     "confines writes to the window and permutes the decoded values, retaining the unreadable positions"

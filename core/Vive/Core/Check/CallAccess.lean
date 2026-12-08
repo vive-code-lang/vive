@@ -45,10 +45,19 @@ def Ty.acceptsByteWindow (target parent : Ty) : Bool :=
   cases t <;> try rfl
   case packedBytes w f => cases w <;> rfl
 
+/-- A shared reference may hold an octet array or a nested allocation. -/
+def Ty.storedByteRoot (t : Ty) := t matches .ref _ | .slice .octet
+
+/-- A read-only projection can retain the lender’s octets through its loan. -/
+def Ty.sharesOctets (source target : Ty) : Bool :=
+  (target == .bytes || target == .view false .octet) &&
+    (source matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet) | .buf .octet | .array _ .octet)
+
 /-- A byte result may originate at a typed window. The projecting
     instruction establishes the byte layout and the actual bounds. -/
 def Ty.acceptsByteOrigin (target parent : Ty) : Bool :=
-  parent.isWindow && (!target.isExclusiveView || parent.isExclusiveView)
+  (parent.isWindow && (!target.isExclusiveView || parent.isExclusiveView)) ||
+    (target == .bytes && parent.storedByteRoot)
 
 def Ty.isLoanResult (ty : Ty) : Bool := (ty matches .ref _ | .slice _) || ty.isWindow
 

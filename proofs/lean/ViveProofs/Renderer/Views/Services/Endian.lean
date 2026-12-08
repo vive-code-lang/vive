@@ -50,7 +50,7 @@ theorem backing (ok : ABI.Operands c.wrapper h m) : ABI.Valid m (h.view 0) :=
   validView ok c.layout.1
 
 private def input (ok : ABI.Supplied c.wrapper h m) : Request :=
-  ⟨view h,{},m,width h,data h,(h.view 0).len.toNat_lt,backed (c.backing ok.args)⟩
+  ⟨view h,{},m,width h,data h,(h.view 0).len.toNat_lt,backed (c.backing ok.args),rfl⟩
 
 private theorem args (ok : ABI.Supplied c.wrapper h m) :
     h.logical c.wrapper.outputs.length = Library.Endian.args op (c.input ok) := by

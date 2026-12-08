@@ -185,7 +185,7 @@ private theorem Watch.tighten {k : Watch rs} (safe : k.keeps f s) :
     (capture rs k.view f s).keeps f s :=
   fun i w read => ⟨fun permission _ inside => ⟨i,w,permission,read,inside⟩,(safe i w read).2⟩
 
-def WritesByte (p : Checked) (policy : RunPolicy) (a : Activation) (m n : Memory) (r pos : Nat) :=
+def WritesByte (p : Checked) (policy : RunPolicy) (a : Activation) (m n : Memory) (r : ByteRegion) (pos : Nat) :=
   offers p.records a.frame.proc a.frame.slots r pos ∧ ∃ op yes no e,
     a.frame.proc.code[a.frame.pc]? = some (.step op yes no) ∧
     runOp policy a.frame.slots m op = .ok e ∧ e.mem = n

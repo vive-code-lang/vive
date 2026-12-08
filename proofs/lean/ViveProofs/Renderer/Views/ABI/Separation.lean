@@ -60,7 +60,7 @@ theorem separate (adm : Admitted h.addresses w.regions) (mode : w.byValue = fals
   exact Prod.ext (Region.result.inj same) byte
 
 theorem after (foot : Confined rights m final) : p.live final.regions ↔ p.live m.regions := by
-  simp only [Location.live,foot.count,foot.extent]
+  simp only [Location.live,foot.count,foot.stored_extent]
 
 theorem Objects.after (ready : Objects h n m.regions) (foot : Confined rights m final) : Objects h n final.regions := by
   intro k member
@@ -74,7 +74,7 @@ theorem kept (foot : Confined rights m final) (outside : ¬ rights p.region p.of
   split <;> try rfl
   rw [Vive.Core.Reference.Library.Bytes.data_read,Vive.Core.Reference.Library.Bytes.data_read]
   simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
-  have eq := foot.outside _ _ outside
+  have eq : final.regions[p.region]!.data[p.offset]? = m.regions[p.region]!.data[p.offset]? := foot.outside _ _ outside
   simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] at eq
   rw [eq]
 

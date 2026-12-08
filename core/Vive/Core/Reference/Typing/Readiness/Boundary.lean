@@ -83,6 +83,11 @@ theorem host_inputs (forms : RecordForms g.records)
   have args := wordArgs types reads rfl
   have shape := types.1
   cases op <;> operand_facts at refs args
+  case shareBytes d i =>
+    have src := (Bool.and_eq_true_iff.mp shape).2
+    rw [HostOperands,refs]
+    split at src <;> try contradiction
+    all_goals rename_i ty; rw [ty]; first | rfl | simp [layout,Fact.kind]
   case table d home rows =>
     intro i hit
     rw [refs.1 i hit,shape.2.2 i hit]
@@ -102,7 +107,7 @@ theorem host_inputs (forms : RecordForms g.records)
 
 /-- Text equality indexes two provider-backed byte regions. -/
 def HasRegion (slots : Slots) (m : Memory) (i : Nat) :=
-  ∀ v, readByteView slots i = .ok v → v.region < m.regions.size
+  ∀ v, readByteView slots i = .ok v → v.region.valid m.regions
 
 def TextRegions (slots : Slots) (m : Memory) : Op → Prop
   | .host (.textEq i j) => HasRegion slots m i ∧ HasRegion slots m j

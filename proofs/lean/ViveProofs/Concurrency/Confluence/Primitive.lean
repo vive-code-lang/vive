@@ -43,7 +43,7 @@ def record (s : Slots) : Op → Option Field
     let v ← (readByteView s dst).toOption
     let i := (← (readArg s pos).toOption).toNat
     let b ← (readArg s word).toOption
-    if i + layout.bytes > v.length || b > layout.maxValue then none else some ⟨v,i,b,layout⟩
+    if i + layout.bytes > v.length || b > layout.maxValue || !v.external then none else some ⟨v,i,b,layout⟩
   | _ => none
 
 def Thread.write (f : Thread) : Option Field := do
@@ -62,7 +62,7 @@ private theorem store (ran : runOp policy slots m (.byteStore dst i x layout) = 
   obtain ⟨v,view,next⟩ := Result.bind_ok ran
   obtain ⟨addr,idx,next⟩ := Result.bind_ok next
   obtain ⟨word,val,_⟩ := Result.bind_ok next
-  by_cases h : addr.toNat + layout.bytes > v.length || word > layout.maxValue
+  by_cases h : addr.toNat + layout.bytes > v.length || word > layout.maxValue || !v.external
   · simp only [runOp,view,idx,val,bind,Except.bind,h,if_true,pure,Except.pure] at ran ⊢
     cases ran
     simp only [record,view,idx,val,Except.toOption,bind,Option.bind,h,if_true]
@@ -71,7 +71,8 @@ private theorem store (ran : runOp policy slots m (.byteStore dst i x layout) = 
       have no : ¬addr.toNat + layout.bytes > v.length := fun g => h (by simp [g])
       omega
     have fits : word ≤ layout.maxValue := UInt64.not_lt.mp (fun g => h (by simp [g]))
-    rw [RepeatedStores.run_store_field view idx val room fits] at ran ⊢
+    have external : v.external := by cases e : v.external <;> simp_all
+    rw [RepeatedStores.run_store_field view idx val room fits external] at ran ⊢
     cases ran
     simp only [record,view,idx,val,Except.toOption,bind,Option.bind,if_neg h]
     rfl

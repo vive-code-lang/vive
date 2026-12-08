@@ -14,7 +14,7 @@ private def always : Scheduler.Activation → Bool := fun _ => true
 
 private def expected (i : Nat) (r : Request) :=
   r.declaration.name == "zero" && r.values.size == 1 &&
-    (readByteView r.values 0).toOption.any fun v => v.region == i && v.length == i + 2
+    (readByteView r.values 0).toOption.any fun v => v.region == .stored i && v.length == i + 2
 
 private def bond (_ : Unit) (_ : Ownership.Asset) := 0
 private def silent : Hosted.Driver Unit := fun _ _ _ _ => .ok (none,())

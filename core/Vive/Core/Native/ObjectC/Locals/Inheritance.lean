@@ -62,6 +62,8 @@ theorem initial : Frozen ctx (Machine.arguments s) outer ps := by
   rw [Machine.arguments,Array.getElem?_mapIdx] at h
   obtain ⟨_,_,h⟩ := Option.map_eq_some'.mp h
   obtain ⟨v,_,h⟩ := Option.bind_eq_some.mp h
-  cases v <;> cases h
+  cases v <;> try cases h
+  obtain ⟨_,_,no⟩ := Option.map_eq_some'.mp h
+  cases no
 
 end Vive.Core.Native.ObjectC.Locals

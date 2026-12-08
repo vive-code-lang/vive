@@ -63,7 +63,7 @@ private theorem at_window (ran : runOp policy s m (.openWindow win) = .ok out) :
   · rename_i child found _
     cases first <;> try contradiction
     obtain ⟨region,lower,upper⟩ := ByteView.window_within found
-    exact .inr ⟨v,child,viewAt read,rfl,by unfold covers; omega⟩
+    exact .inr ⟨v,child,viewAt read,rfl,fun _ _ hit => covers.inside region lower upper hit⟩
   · exact .inl rfl
 
 private theorem Watch.update {p : Checked} {k : Watch p.records} (prior : k.keeps q s) (target : Nat)
@@ -118,15 +118,15 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
   · rename_i dst src _ _ ins
     cases ins
     obtain ⟨x,fresh,row⟩ := Backing.loan raw
-    have different : x.region ≠ k.view.region := by have := valid.1; omega
+    have different : x.region ≠ k.view.region := by rw [fresh]; exact valid.fresh
     rw [row] at live
     exact Watch.update was _ (fun _ _ hit => (different hit.1).elim) (fun _ => different) j v live
   · rename_i dst src count elem _ _ ins
     cases ins
     obtain ⟨_,len,_,_,_,rfl⟩ := ElementLoan.lent raw
     let x : ByteView := ⟨m.regions.size,0,len⟩
-    have fresh : x.region = m.regions.size := rfl
-    have different : x.region ≠ k.view.region := by have := valid.1; omega
+    have fresh : x.region = .stored m.regions.size := rfl
+    have different : x.region ≠ k.view.region := by rw [fresh]; exact valid.fresh
     change (s.set! dst (some (.byteView x)))[j]! = _ at live
     exact Watch.update (v := x) was dst (fun _ _ hit => (different hit.1).elim) (fun _ => different) j v live
   · rename_i ids _ _ ins

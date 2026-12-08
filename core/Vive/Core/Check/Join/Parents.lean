@@ -78,6 +78,8 @@ private theorem immediate (types : HasOperands g op) (write : (.write,i) ∈ (op
   all_goals cases Option.some.inj loan
   all_goals simp [operands_eq,Operation.traverse,Option.mapM,StateT.run_bind,StateT.run_pure,recordSlot_run,recordArg_run,slots_run] at write all_
   all_goals try subst i
+  case host.shareBytes.refl d h =>
+    exact one all_.1 (.inl (window_loan (WindowHomes.sharesOctets_read (source:=g.ty h) (target:=g.ty d) shape).1))
   case host.table.refl dst home rows =>
     refine ⟨?_, .inl (by rw [shape.1]; rfl)⟩
     have parents : (LoanOrigin.choices home rows (none : Option Nat)).roots = home :: rows := by cases rows <;> rfl

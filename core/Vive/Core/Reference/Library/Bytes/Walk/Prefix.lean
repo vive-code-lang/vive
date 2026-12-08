@@ -87,7 +87,7 @@ theorem painted (n : Nat) (le : n ≤ r.written) : Edited r.view r.mem (r.paint 
     simp only [contents,index,Nat.add_zero]; split <;> first | rfl | omega
   | succ n ih =>
     have live := (r.written_at (r.earlier n (by omega))).2.1
-    apply ((ih (by omega)).write r.valid live _).agrees
+    apply ((ih (by omega)).write r.valid live _ r.external).agrees
     intro j _
     simp only [contents,index]
     by_cases eq : j = r.first.val+n

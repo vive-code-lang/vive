@@ -36,7 +36,7 @@ private theorem store (x : Input (.run w b)) (s : Format) (f : Frame) (h : f.obj
   have at_ : index s (size w) m < r.view.length := Nat.lt_of_lt_of_le (inside s lt) (room x)
   have arg : readArg (e.slots f) j = .ok (index s (size w) m).toUInt64 := e.arg a
   have val : readArg (e.slots f) k = .ok (digit r.x m).toUInt64 := e.arg c
-  dsimp only; rw [Bytes.store r.sized at_ (view x f h) arg val,←run_width x]; rfl
+  dsimp only; rw [Bytes.store r.sized at_ (view x f h) arg val r.external,←run_width x]; rfl
 
 def primitive (s : Format) (t : Route) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (env s t) op f m) :=
   match t,op,m with

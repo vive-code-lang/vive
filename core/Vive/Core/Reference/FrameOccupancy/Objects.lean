@@ -268,7 +268,7 @@ theorem objects_sound (seen : Matches rs args a s)
       split at check <;> cases check
       rename_i clean
       obtain ⟨_,_,_,_,_,rfl⟩ := ElementLoan.lent raw
-      exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => region_update rfl fun key =>
+      exact ⟨seen.put dst ⟨_,rfl,Resources.admits_all _⟩,fun _ => region_update rfl fun key =>
         key.replace (by simp [omitted key (seen.slot dst) clean])⟩
     case restore dst i n t edit =>
       obtain ⟨_,closed,pass,result⟩ := ElementLoan.restored raw
@@ -283,6 +283,14 @@ theorem objects_sound (seen : Matches rs args a s)
       split at check <;> cases check
       rename_i ok
       have before := seen.value ok.1 (ElementLoan.held closed)
+      split at read
+      rotate_left
+      · cases read
+        rw [(ElementLoan.readonly closed).1] at slots
+        refine ⟨?_,fun _ => region_update regions fun _ => by rw [slots]⟩
+        have typed := seen.put dst (Fact.stored before)
+        rw [(ElementLoan.readonly closed).1] at typed
+        simpa [Edges.observed,pass,slots] using typed
       have after := restore_typed (resources := Resources.unrestricted) ok.2.1 read
       refine ⟨by simpa [Edges.observed,pass,slots] using seen.put dst (Fact.stored after),
         fun _ => region_update regions ?_⟩
@@ -334,7 +342,7 @@ theorem objects_sound (seen : Matches rs args a s)
         | solve | cases done; exact .no seen
         | solve
           | cases done
-            exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
+            exact ⟨seen.put dst ⟨_,rfl,Resources.admits_all _⟩,fun _ => preserved fun key =>
               key.replace (by simp [omitted key (seen.slot dst) clean])⟩
         | split at done
     case project dst src idx pr =>
@@ -347,7 +355,7 @@ theorem objects_sound (seen : Matches rs args a s)
       · cases done; exact .no seen
       split at done <;> cases done
       · exact .no seen
-      · exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
+      · exact ⟨seen.put dst ⟨_,rfl,Resources.admits_all _⟩,fun _ => preserved fun key =>
           key.replace (by simp [omitted key (seen.slot dst) clean])⟩
     case read dst src idx shape =>
       split at check <;> cases check

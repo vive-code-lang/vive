@@ -6,11 +6,24 @@ open Interleaving.Hosted (Stored)
 variable {p : Checked} {q : CheckedProc} {s params t : Slots} {v w : ByteView} {x : Label} {i : Nat}
 variable {live later : List Nat}
 
-def Literal (p : Checked) (v : ByteView) := ∃ data, p.byteData[v.region]? = some data ∧ v.start+v.length ≤ data.size
+def Literal (p : Checked) (v : ByteView) :=
+  ∃ (id : Nat) (data : Array UInt8), v.region = .stored id ∧ p.byteData[id]? = some data ∧ v.start+v.length ≤ data.size
 
 theorem Literal.then (h : Literal p v) (sub : Within v w) : Literal p w := by
-  obtain ⟨_,lit,fit⟩ := h
-  exact ⟨_,by rw [sub.region]; exact lit,Nat.le_trans sub.upper fit⟩
+  obtain ⟨_,_,id,lit,fit⟩ := h
+  exact ⟨_,_,sub.region.trans id,lit,Nat.le_trans sub.upper fit⟩
+
+/-- An image issued from an initialized octet source needs no region ticket. -/
+def Held (v : ByteView) := ∃ raw image, sharedOctets raw = .ok image ∧ Within image v
+
+theorem Held.then (h : Held v) (sub : Within v w) : Held w := by
+  obtain ⟨raw,image,read,range⟩ := h
+  exact ⟨raw,image,read,range.then sub⟩
+
+theorem Held.backing (h : Held v) : ∃ data, v.region = .immutable data ∧ v.start + v.length ≤ data.size := by
+  obtain ⟨raw,image,read,range⟩ := h
+  obtain ⟨data,rfl⟩ := FrameOccupancy.Composition.shared_image read
+  exact ⟨data.data,range.region,by simpa using range.upper⟩
 
 abbrev Ground := Label → ByteView → Prop
 
@@ -22,6 +35,7 @@ def scope [Measure] (p : Checked) (q : CheckedProc) (params : Slots) (live : Lis
   | .arg i,v => Derived params[i]! v (stride p q i)
   | .loan i,v => i ∈ live ∧ ∃ parent, s[i]! = some (.byteView parent) ∧ Within (OctetLifetime.physical q i parent) v
   | .unresolved,_ => True
+  | .held,v => Held v
 
 abbrev supplied [Measure] (p : Checked) (q : CheckedProc) (params : Slots) := scope p q params [] #[]
 
@@ -49,6 +63,7 @@ theorem Permitted.then [Measure] (h : Permitted (scope p q params live s) ls v) 
   · obtain ⟨held,parent,source,within⟩ := cert
     exact ⟨held,parent,source,within.then sub⟩
   · trivial
+  · exact Held.then cert sub
 
 theorem same_scope [Measure] (sub : ∀ i ∈ live, i ∈ later) (held : ∀ i ∈ live, t[i]! = s[i]!)
     (old : scope p q params live s x v) : scope p q params later t x v := by

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Projection
+import Vive.Core.Reference.FrameOccupancy.Host
 
 /-! Identify the instruction that converted the supplied sequence
     or reference into a descriptor. A slice is available only on the
@@ -10,6 +11,7 @@ open Frame.Order (Actual Performs Event)
 
 inductive Method where
   | dense
+  | shared
   | elements (extent : LoanExtent) (elem : Ty)
   | slice (first count : Arg)
   | view (first count : Arg) (layout : ObjectShape.Layout)
@@ -18,6 +20,7 @@ inductive Method where
 
 def Method.operation (d h : Nat) : Method → Op
   | .dense => .lendOctets d h
+  | .shared => .host (.shareBytes d h)
   | .elements n t => .object (.lend d h n t)
   | .slice a b => .openSlice d h a b
   | .view a b layout => .object (.view d h a b ⟨layout,.same⟩)
@@ -52,7 +55,10 @@ theorem Method.success {method : Method} (hit : method.issued tag)
   case window => exact hit
   all_goals
     cases step with
-    | primitive raw => obtain ⟨⟨_,_⟩,_,end_⟩ := Result.bind_ok raw; cases end_; rfl
+    | primitive raw =>
+      first
+      | obtain ⟨_,_,_,_,rfl⟩ := FrameOccupancy.Composition.shared_issued raw; rfl
+      | obtain ⟨⟨_,_⟩,_,end_⟩ := Result.bind_ok raw; cases end_; rfl
     | scheduled no => cases no
     | denied no => contradiction
 

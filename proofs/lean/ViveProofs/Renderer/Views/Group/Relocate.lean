@@ -17,7 +17,9 @@ theorem liveView (enc : Encodes d v) (back : Backed mem v) (nz : 0 < d.len.toNat
   have len := enc.length
   have live := back.nonempty (show 0 < v.length by omega)
   have data := enc.location.resolve_right (by omega)
-  exact ⟨_,data,fun i hi => ⟨live.1,Nat.lt_of_lt_of_le (Nat.add_lt_add_left (show i < v.length by omega) _) live.2.1⟩⟩
+  obtain ⟨_,_,n,rfl⟩ := enc.stored
+  change d.len.toNat = n at len
+  exact ⟨_,data,fun i hi => ⟨live.1,Nat.lt_of_lt_of_le (Nat.add_lt_add_left (show i < n by omega) _) live.2.1⟩⟩
 
 include typed cur in
 theorem suppliedCursors (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i) :

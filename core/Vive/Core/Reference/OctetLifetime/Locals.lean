@@ -9,7 +9,7 @@ open Interleaving.Hosted (SameSlots)
 variable {q : CheckedProc} {s t : Slots} {live : List Nat} {i : Nat} {v : ByteView}
 
 def claim (q : CheckedProc) (i : Nat) : Option Value → Counts
-  | some (.byteView view) => ticket view.region (physical q i view).length
+  | some (.byteView view) => view.region.stored?.elim empty fun r => ticket r (physical q i view).length
   | _ => empty
 
 def locals (q : CheckedProc) (s : Slots) : List Nat → Counts
@@ -75,6 +75,7 @@ structure Lent (q : CheckedProc) (s : Slots) (i : Nat) (view : ByteView) (parent
   snapshot : Snapshot q i parent original
   start : view.start = 0
   length : original.size = (physical q i view).length
+  stored : ∃ r, view.region = .stored r
 
 def Holds (q : CheckedProc) (s : Slots) (live : List Nat) :=
   ∀ i ∈ live, ∃ v parent original, Lent q s i v parent original
@@ -84,8 +85,8 @@ theorem Holds.restrict (h : Holds q s live) (sub : ∀ i ∈ rest, i ∈ live) :
 
 theorem Holds.transfer (h : Holds q s live) (same : Same q live s t) : Holds q t live := by
   intro i on
-  obtain ⟨v,p,b,d,r,orig,start,len⟩ := h i on
-  exact ⟨v,p,b,(same.slot i on).trans d,(same.parent i on).trans r,orig,start,len⟩
+  obtain ⟨v,p,b,d,r,orig,start,len,stored⟩ := h i on
+  exact ⟨v,p,b,(same.slot i on).trans d,(same.parent i on).trans r,orig,start,len,stored⟩
 
 theorem Holds.put (h : Holds q s (live.filter (· != i))) (add : Lent q s i v parent original) : Holds q s live := by
   intro j member
@@ -93,11 +94,11 @@ theorem Holds.put (h : Holds q s (live.filter (· != i))) (add : Lent q s i v pa
   · subst j; exact ⟨_,_,_,add⟩
   · exact h j (by simp [member,eq])
 
-def Backed (m : Memory) (v : ByteView) := ∃ data, (store m).read v.region = some data ∧ data.size = v.length
+def Backed (m : Memory) (v : ByteView) := ∃ data, (store m).held v.region = some data ∧ data.size = v.length
 
 theorem Backed.valid (backed : Backed m v) (origin : v.start = 0) : Interleaving.valid m v := by
   obtain ⟨data,read,eq⟩ := backed
-  exact valid_iff.mpr ⟨data,read,by omega⟩
+  exact valid_held read (by omega)
 
 theorem physical_ge : v.length ≤ (physical q i v).length := by
   unfold physical
@@ -111,7 +112,11 @@ theorem physical_ge : v.length ≤ (physical q i v).length := by
 theorem Lent.backed (h : Lent q s i v parent original) (inv : Inventory base m (locals q s live))
     (unique : live.Nodup) (member : i ∈ live) : Backed m (physical q i v) := by
   rw [apart unique member,h.descriptor] at inv
-  have found : (store m).extent v.region = some (physical q i v).length := inv.claim (by simp [add,claim,ticket]; omega)
+  obtain ⟨r,stored⟩ := h.stored
+  have found : (store m).extent r = some (physical q i v).length :=
+    inv.claim (by simp [add,claim,stored,ByteRegion.stored?,ticket]; omega)
+  unfold Backed
+  rw [show (physical q i v).region = .stored r from stored]
   exact Option.map_eq_some.mp found
 
 end Vive.Core.Reference.OctetLifetime

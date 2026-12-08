@@ -68,7 +68,7 @@ theorem Linked.load_arg (h : Linked p) (mem : Loaded p m) (member : q ∈ p.proc
       rw [getElem!_pos (ByteArray.mk b.data) _ fits]
       exact byte
     rw [ByteMoveMemory.load_octet _ localView index fits]
-    simp only [view, Nat.zero_add, getElem!_pos m.regions b.region region, eq, valid]
+    simp only [view, Nat.zero_add, ByteRegion.get_stored, getElem!_pos m.regions b.region region, eq, valid]
   | none =>
     have bad := Array.getElem?_eq_none_iff.mp found
     have past : (view b).length < i.toNat + ByteLayout.u8.bytes := by

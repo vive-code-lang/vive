@@ -40,11 +40,11 @@ variable {m : Memory} {h : Caller} {w : Wrapper} {i : Nat} {d : Descriptor}
 
 theorem Valid.holds (ok : Valid m d) : Holds m (.byteView (viewOf d)) (.view d) := by
   apply Holds.view
-  · refine ⟨rfl,?_⟩
+  · refine ⟨rfl,rfl,?_⟩
     cases ptr : d.data
     · have eq : d.len = 0 := ok.resolve_right (by simp [ptr])
       exact .inr ⟨rfl,by simp [viewOf,eq]⟩
-    · simp [viewOf,ptr]
+    · simp [viewOf,ptr,ByteRegion.stored?]
   · rcases ok with nil | live
     · exact .inl (by simp [viewOf,nil])
     · exact .inr live.2

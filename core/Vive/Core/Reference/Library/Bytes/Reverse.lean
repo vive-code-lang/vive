@@ -76,7 +76,7 @@ private theorem prepare (k : Certificate proc) (size : sized v) (active : i < v.
       step (ok := true) (k.site 5) (by rw [pred]; rfl)
     _ = _ := step (ok := true) (k.site 6) rfl
 
-private theorem exchange (k : Certificate proc) (size : sized v) (pair : i < mirror v i) (t : Temp) :
+private theorem exchange (k : Certificate proc) (ext : v.external) (size : sized v) (pair : i < mirror v i) (t : Temp) :
     ∃ t', run p policy proc mem (n+5) 7 (tail v i t) = run p policy proc (swap v mem i) n 12 (tail v i t') := by
   let j := mirror v i
   have right : j < v.length := by unfold j mirror; unfold mirror at pair; omega
@@ -93,8 +93,8 @@ private theorem exchange (k : Certificate proc) (size : sized v) (pair : i < mir
     _ = run p policy proc mem (n+3) 9 (tail v i t1) := step (ok := true) (k.site 8) (load size left rfl rfl)
     _ = run p policy proc mem (n+2) 10 (tail v i t2) := step (ok := true) (k.site 9) (load size right rfl rfl)
     _ = run p policy proc (write mem v i hi) (n+1) 11 (tail v i t2) :=
-      step (ok := true) (k.site 10) (store size left rfl rfl rfl)
-    _ = _ := step (ok := true) (k.site 11) (store size right rfl rfl rfl)
+      step (ok := true) (k.site 10) (store size left rfl rfl rfl ext)
+    _ = _ := step (ok := true) (k.site 11) (store size right rfl rfl rfl ext)
 
 private theorem skip (k : Certificate proc) (same : mirror v i = i) (t : Temp) :
     run p policy proc mem (n+1) 7 (tail v i t) = run p policy proc mem n 12 (tail v i t) := by
@@ -131,7 +131,7 @@ private theorem done (k : Certificate proc) (size : sized v) (within : i ≤ v.l
     _ = run p policy proc mem 1 17 out := step (ok := true) (k.site 16) rfl
     _ = _ := ret (k.site 17)
 
-private theorem loop (k : Certificate proc) (backed : Backed mem v) (size : sized v)
+private theorem loop (k : Certificate proc) (backed : Backed mem v) (ext : v.external) (size : sized v)
     (left : Nat) (remaining : i+left = (v.length+1)/2) (partial_ : Stage v mem current i) (t : Temp) :
     ∃ final, Edited v mem final (content v mem) ∧
       Returns p policy (13*left+3) ⟨proc,3,head v i t⟩ current true (outputs v) final := by
@@ -143,9 +143,9 @@ private theorem loop (k : Certificate proc) (backed : Backed mem v) (size : size
     have active : i < v.length - i := by omega
     have inside : i < v.length := by omega
     by_cases pair : i < mirror v i
-    · obtain ⟨t',swapped⟩ := exchange (n := 13*n+3+4) (mem := current) (p := p) (policy := policy) k size pair t
+    · obtain ⟨t',swapped⟩ := exchange (n := 13*n+3+4) (mem := current) (p := p) (policy := policy) k ext size pair t
       obtain ⟨u,again⟩ := repeat_ (n := 13*n+3) (mem := swap v current i) (p := p) (policy := policy) k size inside t'
-      obtain ⟨final,changed,slots,run_,pref⟩ := ih (by omega) (partial_.swap (backed.nonempty inside) pair) u
+      obtain ⟨final,changed,slots,run_,pref⟩ := ih (by omega) (partial_.swap (backed.nonempty inside) ext pair) u
       exact ⟨final,changed,slots,((prepare k size active t).trans swapped).trans (again.trans run_),pref⟩
     · have last : mirror v i = i := by unfold mirror at *; omega
       obtain ⟨u,again⟩ := repeat_ (n := 13*n+3) (mem := current) (p := p) (policy := policy) k size inside t
@@ -155,16 +155,16 @@ private theorem loop (k : Certificate proc) (backed : Backed mem v) (size : size
 
 /-- Reverse every selected byte in its original backing and return the
     view length. In the odd case, the middle byte stays in place. -/
-theorem Certificate.forView (k : Certificate proc) (backed : Backed mem v) (size : sized v) :
+theorem Certificate.forView (k : Certificate proc) (backed : Backed mem v) (ext : v.external) (size : sized v) :
     ∃ final, Edited v mem final (content v mem) ∧
       Returns p policy (steps v) (frame proc (inputs v)) mem true (outputs v) final := by
-  obtain ⟨final,changed,slots,ran,pref⟩ := loop (p := p) (policy := policy) k backed size
+  obtain ⟨final,changed,slots,ran,pref⟩ := loop (p := p) (policy := policy) k backed ext size
     ((v.length+1)/2) (by omega) Stage.start {}
   exact ⟨final,changed,slots,(setup k v).trans ran,pref⟩
 
-theorem Certificate.reverses (k : Certificate proc) (backed : valid mem v) (size : sized v) :
+theorem Certificate.reverses (k : Certificate proc) (backed : valid mem v) (ext : v.external) (size : sized v) :
     ∃ final, Edited v mem final (content v mem) ∧
       Returns p policy (steps v) (frame proc (inputs v)) mem true (outputs v) final :=
-  k.forView (.inr backed) size
+  k.forView (.inr backed) ext size
 
 end Vive.Core.Reference.Library.Bytes.Reverse

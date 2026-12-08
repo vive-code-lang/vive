@@ -5,7 +5,8 @@ import Vive.Core.Reference.OctetLifetime.Issue
 
 /-! The image of the granted sequence in the Reference store. A
     dense octet loan and a typed element loan publish fresh descriptors.
-    A shared slice retains its backing and projected endpoints. -/
+    Shared octets retain their image without allocating a region.
+    A slice retains its backing and projected endpoints. -/
 namespace Vive.Compiler.Correspondence.Framed.Grants
 open Core Reference
 abbrev Cells := Subarray Reference.Value
@@ -22,6 +23,7 @@ def encoded (extent : LoanExtent) (items : Reference.Value) (n : Nat) (t : Ty) :
   writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 items
 
 inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Reference.Value → Memory → Prop where
+  | shared (contents : sharedOctets raw = .ok view) : Image s raw m .shared (.byteView view) m
   | dense (contents : OctetLifetime.Contents raw data) :
       Image s raw m .dense (.byteView ⟨m.regions.size,0,data.size⟩) {m with regions := m.regions.push data}
   | elements (payload : ElementLoan.payload extent raw = .ok (n,items)) :
@@ -61,6 +63,9 @@ private theorem slice {s : Slots} {policy : RunPolicy} {a b : Arg}
 theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner) = .ok out) (accept : out.ok = true) :
     ∃ raw item, liveAt s owner = .ok raw ∧ Image s raw m c item out.mem ∧ out.slots = s.set! dst (some item) := by
   cases c with
+  | shared =>
+    obtain ⟨raw,_,read,contents,rfl⟩ := FrameOccupancy.Composition.shared_issued ran
+    exact ⟨raw,_,read,.shared contents,rfl⟩
   | elements =>
     obtain ⟨v,n,items,read,payload,eq⟩ := ElementLoan.lent ran
     cases eq
@@ -113,6 +118,7 @@ theorem Image.atCall (h : Image t raw m method item next) (same : ∀ a ∈ meth
   cases h with
   | elements payload => exact .elements payload
   | dense h => exact .dense h
+  | shared h => exact .shared h
   | window raw n bounds =>
     exact .window raw ((same _ (by simp [Method.coordinates])).trans n) bounds
   | view raw i n bounds =>

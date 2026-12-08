@@ -29,35 +29,35 @@ private theorem next (lt : k<n) :
     simp only [progress,e]
   · simp [progress,fit]
 
-private theorem writing (ok : valid m v) (fit : n ≤ v.length) (k : Nat) (le : k ≤ n) :
+private theorem writing (ok : valid m v) (ext : v.external) (fit : n ≤ v.length) (k : Nat) (le : k ≤ n) :
     Bytes.Edited v m (put s v x n m k) (progress s v x n m k) := by
   induction k with
   | zero => exact (Bytes.Edited.same ..).agrees (by simp [progress])
   | succ k ih =>
     have lt : k<n := by omega
-    have t := (ih (by omega)).write ok (Nat.lt_of_lt_of_le (inside s lt) fit) (digit x k)
+    have t := (ih (by omega)).write ok (Nat.lt_of_lt_of_le (inside s lt) fit) (digit x k) ext
     exact t.agrees (fun _ _ => next lt)
 
 def written (s : Format) (v : ByteView) (x n : Nat) (m : Memory) := put s v x n m n
-theorem edited (ok : valid m v) (fit : n ≤ v.length) :
+theorem edited (ok : valid m v) (ext : v.external) (fit : n ≤ v.length) :
     Bytes.Edited v m (written s v x n m) (contents s v x n m) := by
-  apply (writing ok fit n (Nat.le_refl _)).agrees
+  apply (writing ok ext fit n (Nat.le_refl _)).agrees
   intro i _
   by_cases small : i<n
   · simp [progress,contents,small,inside s small]
   · simp [progress,contents,small]
 
-theorem read_after_write (ok : valid m v) (fit : n ≤ v.length) (small : x < radix n) :
+theorem read_after_write (ok : valid m v) (ext : v.external) (fit : n ≤ v.length) (small : x < radix n) :
     decode s (Bytes.byte (written s v x n m) v) n = x := by
-  have hit := edited (x := x) (s := s) ok fit
+  have hit := edited (x := x) (s := s) ok ext fit
   refine (congr_decode _ ?_).trans (decode_encode _ small)
   intro i lt
   rw [hit.atIndex i (Nat.lt_of_lt_of_le lt fit)]; simp [contents,lt]
 
-theorem write_after_read (ok : valid m v) (fit : n ≤ v.length) :
+theorem write_after_read (ok : valid m v) (ext : v.external) (fit : n ≤ v.length) :
     written s v (decode s (Bytes.byte m v) n) n m = m := by
   apply Bytes.Edited.unchanged (v := v)
-  apply (edited ok fit).agrees
+  apply (edited ok ext fit).agrees
   intro i _; unfold contents; split
   · exact encode_decode _ _ (by assumption)
   · rfl

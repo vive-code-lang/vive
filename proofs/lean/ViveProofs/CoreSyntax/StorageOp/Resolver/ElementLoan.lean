@@ -72,12 +72,25 @@ theorem element_iff : actual.elementLoan? formal records = some (extent,t) ↔ E
     · simp [ElementLoan,h,Ty.elementLoan?,Ty.wholeView_iff,Ty.referent,guard,Option.bind_eq_some]
     · exact ⟨fun ok => (h (Ty.elementLoan_slice ok)).elim,fun loan => (h loan.1).elim⟩
 
-def emit (lend : Bool) (root dst : Nat) (n : LoanExtent) (t formal : Ty) : Op :=
-  .object (if lend then .lend dst root n t else .restore root dst n t formal.isExclusiveView)
+/-- A shared projection retains the existing octets of the sequence. -/
+def grant (src dst : Nat) (actual formal : Ty) (materialized : Op) : Op :=
+  if (formal = .bytes ∨ formal = .view false .octet) ∧
+      (actual matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet)) then
+    .host (.shareBytes dst src)
+  else materialized
+
+theorem grant_eq : grant src dst actual formal op =
+    if actual.sharesOctets formal then .host (.shareBytes dst src) else op := by
+  simp only [grant,Ty.sharesOctets,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq]
+  rfl
+
+def emit (lend : Bool) (root dst : Nat) (n : LoanExtent) (t actual formal : Ty) : Op :=
+  if lend then grant root dst actual formal (.object (.lend dst root n t))
+  else .object (.restore root dst n t formal.isExclusiveView)
 
 def Transfer (records : List Record) (s : OperandScope) (lend : Bool) (view src : String) (op : Op) :=
   ∃ j i n t, SystemOp.Place s src j ∧ SystemOp.Place s view i ∧
-    ElementLoan records (s.slot j).ty (s.slot i).ty n t ∧ emit lend j i n t (s.slot i).ty = op
+    ElementLoan records (s.slot j).ty (s.slot i).ty n t ∧ emit lend j i n t (s.slot j).ty (s.slot i).ty = op
 
 theorem transfer_iff (s : OperandScope) (lend : Bool) (view src : String) :
     (do
@@ -85,7 +98,7 @@ theorem transfer_iff (s : OperandScope) (lend : Bool) (view src : String) :
       let dst ← s.index view
       let ty := (s.slot dst).ty
       let some (count,elem) := (s.slot root).ty.elementLoan? ty records | throw "incompatible element loan"
-      return emit lend root dst count elem ty) = .ok op ↔ Transfer records s lend view src op := by
+      return emit lend root dst count elem (s.slot root).ty ty) = .ok op ↔ Transfer records s lend view src op := by
   constructor
   · intro ok
     obtain ⟨j,r,h⟩ := bind_iff.mp ok

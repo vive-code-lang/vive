@@ -3,8 +3,8 @@ import Std
 
 namespace Vive.Memory
 
-structure Span where
-  alloc : Nat
+structure Span (Region : Type := Nat) where
+  alloc : Region
   start : Nat
   len : Nat
   deriving DecidableEq, Repr
@@ -13,8 +13,8 @@ inductive Mode where
   | read | write
   deriving DecidableEq, Repr
 
-structure Loan where
-  span : Span
+structure Loan (Region : Type := Nat) where
+  span : Span Region
   mode : Mode
   deriving DecidableEq, Repr
 

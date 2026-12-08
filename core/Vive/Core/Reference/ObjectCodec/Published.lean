@@ -69,13 +69,13 @@ theorem Published.read (made : Published p f m dst src idx pr out)
 theorem Published.write (made : Published p f m dst src idx pr out)
     (type_ : Typing.Object (types p f.proc) (.write dst arg value s))
     (index : readArg out.slots arg = .ok j) (fit : j.toNat < pr.count)
-    (source : liveAt out.slots value = .ok item) (valid : Representable s item) :
+    (source : liveAt out.slots value = .ok item) (ext : made.parent.external) (valid : Representable s item) :
     ∃ next, replace made.root (made.decl.route.indices j.toNat) item = some next ∧
       let updated := rewritten pr.parent m made.parent made.index.toNat next
       runOp policy out.slots out.mem (.object (.write dst arg value s)) = .ok ⟨true,out.slots,updated⟩ ∧
         Focus made.decl.resolution updated made.parent made.index.toNat next := by
   rw [(made.decl.writer type_).2] at valid ⊢
   rw [made.memory]
-  exact made.focus.write made.descriptor index fit source valid
+  exact made.focus.write made.descriptor index fit source ext valid
 
 end Vive.Core.Reference.ObjectCodec

@@ -24,11 +24,17 @@ open Provider.Replay (Request)
 def origins (n : Nat) : Memory := {regions := Array.replicate n ByteArray.empty}
 
 theorem origins_backed (m : Memory) : Hosted.BackedBy (fill m) (origins m.regions.size) := by
-  rintro v ⟨bound,width,_⟩
-  rw [getElem!_pos (origins m.regions.size).regions v.region bound] at width
-  simp only [origins,Array.getElem_replicate] at width
-  have zero : v.start + v.length ≤ 0 := width
-  refine ⟨by simpa [fill,origins] using bound,Nat.le_trans zero (Nat.zero_le _),by simp [fill]⟩
+  rintro ⟨r,start,len⟩ held
+  cases r with
+  | immutable _ => exact held
+  | stored i =>
+    obtain ⟨bound,width,_⟩ := held
+    change i < (origins m.regions.size).regions.size at bound
+    change start + len ≤ (origins m.regions.size).regions[i]!.size at width
+    rw [getElem!_pos _ i bound] at width
+    simp only [origins,Array.getElem_replicate] at width
+    exact ⟨by simpa [fill,origins,ByteRegion.valid] using bound,
+      Nat.le_trans width (Nat.zero_le _), by simp [ByteRegion.stored?, fill]⟩
 
 def Assigned (p : Checked) (m : Memory) := Hosted.Workers p (origins m.regions.size) (Hosted.Isolated p.records)
 

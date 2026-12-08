@@ -84,7 +84,7 @@ theorem ready (row : UInt64) :
   · intro i lt
     have h := writable ok active mem lt
     simp only [recipe,input,field,h.1]
-    exact h.2
+    exact ⟨h.2,mem.dest.external⟩
 
 theorem buffered (row : i < args.values 2) (col : j < args.values 3) :
     k.load.read k.p ⟨some big,true⟩ args (i*args.values 3+j) =

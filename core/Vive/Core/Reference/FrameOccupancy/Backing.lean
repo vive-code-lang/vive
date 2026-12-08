@@ -25,18 +25,19 @@ private theorem issued (raw : runOp policy s m (.lendOctets i src) = .ok out) :
     exact ⟨data,rfl⟩
 
 theorem loan (raw : runOp policy s m (.lendOctets i src) = .ok out) :
-    ∃ view : ByteView, view.region = m.regions.size ∧ out.slots = s.set! i (some (.byteView view)) := by
+    ∃ view : ByteView, view.region = .stored m.regions.size ∧ out.slots = s.set! i (some (.byteView view)) := by
   obtain ⟨data,rfl⟩ := issued raw
   exact ⟨_,rfl,rfl⟩
 
 /-- The first free index is outside all earlier occupied regions. -/
 theorem fresh (raw : runOp policy s m (.lendOctets i src) = .ok out)
     (bound : i < s.size) (allocated : !m.vacantRegions.contains m.regions.size) :
-    ∃ view, out.slots[i]? = some (some (.byteView view)) ∧ view.region = m.regions.size ∧ valid out.mem view := by
+    ∃ view, out.slots[i]? = some (some (.byteView view)) ∧ view.region = .stored m.regions.size ∧ valid out.mem view := by
   obtain ⟨data,rfl⟩ := issued raw
   refine ⟨⟨m.regions.size,0,data.size⟩,by simp [Array.set!_eq_setIfInBounds,bound],rfl,?_,?_,allocated⟩
-  · simp
-  · simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_push]
+  · change m.regions.size < (m.regions.push data).size; simp
+  · change 0 + data.size ≤ (m.regions.push data)[m.regions.size]!.size
+    simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_push]
 
 theorem window (parent : valid m view) (formed : view.window start count = some child) :
     valid m child := by
@@ -55,12 +56,23 @@ theorem argument {j : Nat} (prepared : prepareCall s args windows = .ok (some (a
   rw [same]
   exact ⟨parent.1,Nat.le_trans bounded parent.2.1,parent.2.2⟩
 
+/-- Arbitrary changes to the store leave self-contained descriptors intact. -/
+theorem immutable (held : v.region = .immutable data) (before : valid m v) : Unchanged m n v := by
+  constructor
+  · simpa only [valid,held,ByteRegion.valid,ByteRegion.get_immutable,ByteRegion.stored?,Option.all] using before
+  · rw [held]; rfl
+
 private theorem push (before : valid m v) :
     Unchanged m {m with regions := m.regions.push data} v := by
+  rcases v with ⟨r,lo,n⟩
+  cases r
+  case immutable => exact immutable rfl before
+  rename_i i
   obtain ⟨inside,room,used⟩ := before
-  have same : (m.regions.push data)[v.region]! = m.regions[v.region]! := by
-    simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_push,show v.region ≠ m.regions.size by omega]
-  exact ⟨⟨by simp; omega,by simpa only [same] using room,used⟩,same⟩
+  change i < m.regions.size at inside
+  have same : (m.regions.push data)[i]! = m.regions[i]! := by
+    simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_push,show i ≠ m.regions.size by omega]
+  exact ⟨⟨by simp [ByteRegion.valid]; omega,by simpa only [ByteRegion.get_stored,same] using room,used⟩,same⟩
 
 private theorem retain {r : Nat} {xs : Array ByteArray} (bound : r < xs.size) (other : r ≠ xs.size-1) :
     r < xs.pop.size ∧ xs.pop[r]! = xs[r]! := by
@@ -90,39 +102,51 @@ private theorem endLoan (raw : returnOctets slots m i src edit = .ok (updated,n)
     (before : valid m view) : Unchanged m n view := by
   obtain ⟨target,read,rest⟩ := Result.bind_ok raw
   obtain ⟨v,_,rest⟩ := Result.bind_ok rest
-  have diff := safe target read
-  obtain ⟨bound,room,used⟩ := before
+  rcases view with ⟨key,lo,len⟩
+  cases key
+  case immutable => exact immutable rfl before
+  rename_i r
   cases edit <;> simp only [Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,pure_bind] at rest
   case' true =>
     cases v <;> try contradiction
     simp only [pure_bind] at rest
   all_goals
-    split at rest
-    · rename_i endAt
-      obtain ⟨⟨_,_⟩,progress,done⟩ := Result.bind_ok rest
-      cases done
-      rw [Std.Range.forIn_eq_forIn_range'] at progress
-      refine trim (m := m) (v := view) progress ?_ ?_
-      · obtain ⟨kept,same⟩ := retain bound (by have := beq_iff_eq.mp endAt; omega)
-        exact ⟨⟨kept,by simpa only [same] using room,used⟩,same⟩
-      intro tick ⟨xs,free⟩ b ⟨⟨bound,room,used⟩,original⟩ ran
-      dsimp only at ran
-      split at ran
-      · cases ran; exact ⟨⟨bound,room,used⟩,original⟩
-      rename_i vacant
-      cases ran
-      have apart : view.region ≠ xs.size-1 := by
-        intro same
-        change (!free.contains view.region) = true at used
-        exact vacant (same ▸ used)
-      obtain ⟨kept,same⟩ := retain bound apart
-      refine ⟨⟨kept,by simpa only [same] using room,?_⟩,same.trans original⟩
-      simpa [Std.HashSet.contains_erase,Ne.symm apart] using used
-    · cases rest
-      have same : (m.regions.set! target.region ByteArray.empty)[view.region]! = m.regions[view.region]! := by
-        simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,diff]
-      refine ⟨⟨by simpa [Array.set!_eq_setIfInBounds] using bound,by simpa only [same] using room,?_⟩,same⟩
-      simpa [Std.HashSet.contains_insert,diff] using used
+    cases key : target.region with
+    | immutable _ =>
+      simp only [key,ByteRegion.stored?] at rest
+      cases rest
+      exact ⟨before,rfl⟩
+    | stored dst =>
+      simp only [key,ByteRegion.stored?] at rest
+      have diff : dst ≠ r := fun eq => safe target read (by simp [key,eq])
+      obtain ⟨bound,room,used⟩ := before
+      change r < m.regions.size at bound
+      split at rest
+      · rename_i endAt
+        obtain ⟨⟨_,_⟩,progress,done⟩ := Result.bind_ok rest
+        cases done
+        rw [Std.Range.forIn_eq_forIn_range'] at progress
+        refine trim (m := m) (v := ⟨.stored r,lo,len⟩) progress ?_ ?_
+        · obtain ⟨kept,same⟩ := retain bound (by have := beq_iff_eq.mp endAt; omega)
+          exact ⟨⟨kept,by simpa only [ByteRegion.get_stored,same] using room,used⟩,same⟩
+        intro tick ⟨xs,free⟩ b ⟨⟨bound,room,used⟩,original⟩ ran
+        dsimp only at ran
+        split at ran
+        · cases ran; exact ⟨⟨bound,room,used⟩,original⟩
+        rename_i vacant
+        cases ran
+        have apart : r ≠ xs.size-1 := by
+          intro same
+          change (!free.contains r) = true at used
+          exact vacant (same ▸ used)
+        obtain ⟨kept,same⟩ := retain bound apart
+        refine ⟨⟨kept,by simpa only [ByteRegion.get_stored,same] using room,?_⟩,same.trans original⟩
+        simpa [ByteRegion.stored?,Std.HashSet.contains_erase,Ne.symm apart] using used
+      · cases rest
+        have same : (m.regions.set! dst ByteArray.empty)[r]! = m.regions[r]! := by
+          simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,diff]
+        refine ⟨⟨by simpa [ByteRegion.valid,Array.set!_eq_setIfInBounds] using bound,by simpa only [ByteRegion.get_stored,same] using room,?_⟩,same⟩
+        simpa [ByteRegion.stored?,Std.HashSet.contains_insert,diff] using used
 
 private theorem extent_fold (xs : List α) (f : ByteArray → α → ByteArray)
     (same : ∀ x data, (f data x).size = data.size) :
@@ -226,7 +250,7 @@ theorem kept (raw : runOp policy s m op = .ok out) (ordinary : ∀ obj, op ≠ .
 structure Extents (m n : Memory) : Prop where
   count : n.regions.size = m.regions.size
   vacant : n.vacantRegions = m.vacantRegions
-  extent : ∀ r : Nat, n.regions[r]!.size = m.regions[r]!.size
+  extent : ∀ r : ByteRegion, n.regions[r]!.size = m.regions[r]!.size
 
 theorem Extents.ofRegions (data : n.regions = m.regions) (vacant : n.vacantRegions = m.vacantRegions) :
     Extents m n := ⟨by rw [data],vacant,by intro _; rw [data]⟩
@@ -235,18 +259,16 @@ theorem Extents.ofWrites (h : Interleaving.Confined allowed m n) : Extents m n :
   ⟨h.count,by rw [h.frame],h.extent⟩
 
 theorem Extents.backed (h : Extents m n) (before : valid m view) : valid n view := by
-  simpa only [valid,h.count,h.extent,h.vacant] using before
+  exact ⟨ByteRegion.valid_of_size h.count.symm before.1,by rw [h.extent]; exact before.2.1,
+    by rw [h.vacant]; exact before.2.2⟩
 
-private theorem change {m : Memory} (r : Nat) (same : data.size = m.regions[r]!.size) :
-    Extents m {m with regions := m.regions.set! r data} := by
-  refine ⟨by simp [Array.set!_eq_setIfInBounds],rfl,?_⟩
-  intro i
-  by_cases eq : r = i
-  · subst i
-    by_cases room : r < m.regions.size
-    · simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room,same]
-    · simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room,getElem?_neg m.regions r room]
-  · simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,eq]
+private theorem change {m : Memory} (r : ByteRegion) (same : data.size = m.regions[r]!.size) :
+    Extents m {m with regions := r.set m.regions data} := by
+  apply Extents.ofWrites (Interleaving.replaceRegion ⟨r,0,data.size⟩ same ?_)
+  intro i apart
+  have late : ¬ i < data.size := by simpa [Interleaving.covers] using apart
+  change data.data[i]? = m.regions[r]!.data[i]?
+  rw [getElem?_neg data.data i late,getElem?_neg m.regions[r]!.data i (by change ¬i < m.regions[r]!.size; rw [←same]; exact late)]
 
 private theorem object (raw : runOp policy s m (.object op) = .ok out)
     (allocated : (Operation.object op).lend? = none)

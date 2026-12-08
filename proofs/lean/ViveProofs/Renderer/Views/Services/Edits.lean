@@ -51,7 +51,7 @@ theorem backing (ok : ABI.Operands c.wrapper h m) : ABI.Valid m (h.view 0) := by
   cases q <;> exact validView ok c.layout.1
 
 private def input (ok : ABI.Supplied c.wrapper h m) : Edit.Request :=
-  ⟨Services.view h,m,{},(word h 1).toUInt8,backed (c.backing ok.args),(h.view 0).len.toNat_lt⟩
+  ⟨Services.view h,m,{},(word h 1).toUInt8,backed (c.backing ok.args),rfl,(h.view 0).len.toNat_lt⟩
 
 private theorem args (ok : ABI.Supplied c.wrapper h m) (range : valid q h) :
     h.logical c.wrapper.outputs.length = Edit.args q (c.input ok) := by

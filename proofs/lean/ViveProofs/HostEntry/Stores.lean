@@ -37,15 +37,19 @@ private theorem region_store (rows : List Region) : Typed.Regions (context rows)
   constructor
   · intro i
     constructor
-    · rintro other v ⟨s, hit, _⟩ rfl
+    · rintro other v ⟨s, ⟨j,reg,hit⟩, _⟩ eq
+      cases ByteRegion.stored.inj (eq.trans reg)
       exact other s hit
     · intro apart s hit
       let view := ByteView.mk i 0 s.toUTF8.size
-      exact apart view ⟨s, hit, rfl, rfl⟩ rfl
-  · rintro v ⟨_, hit, start, size⟩
+      exact apart view ⟨s, ⟨i,rfl,hit⟩, rfl, rfl⟩ rfl
+  · rintro v ⟨_, ⟨i,reg,hit⟩, start, size⟩
     have data := original hit
     have valid := (Array.getElem?_eq_some_iff.mp data).1
-    refine ⟨⟨valid, ?_, by simp [memory]⟩, rfl⟩
+    refine ⟨?_,rfl⟩
+    unfold Interleaving.valid
+    rw [reg]
+    refine ⟨valid, ?_, by simp [memory, ByteRegion.stored?]⟩
     simp [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, data, start, size]
 
 theorem Initial.stores (h : Initial graph d xs slots m) (pool : ByteLiterals.Interned graph) :
@@ -67,16 +71,19 @@ theorem string_source {f : Machine.Frame} {r : Resources}
     (active : Typed.Active p root n policy f.proc start f.pc f.slots)
     (declared : (Typing.env p f.proc.decl n.plan).ty i = .host .text)
     (read : readByteView f.slots i = .ok v) :
-    ∃ s, (table p xs)[v.region]? = some (.text s) ∧ current.regions[v.region]? = some s.toUTF8 ∧
+    ∃ s, Origin (table p xs) v (.text s) ∧ current.regions[v.region]? = some s.toUTF8 ∧
       v.start = 0 ∧ v.length = s.toUTF8.size := by
   have text := active.physical.textRegion declared read
   have kept := stores.regions.kept v text
   rw [later.2] at text
-  obtain ⟨s, hit, geometry⟩ := text
+  obtain ⟨s, ⟨i,reg,hit⟩, geometry⟩ := text
   have data := original hit
   rw [← h.memory] at data
-  refine ⟨s, hit, ?_, geometry⟩
-  rw [getElem?_pos current.regions v.region kept.valid.1, ← getElem!_pos current.regions v.region kept.valid.1, kept.same]
+  refine ⟨s, ⟨i,reg,hit⟩, ?_, geometry⟩
+  have inside : i < current.regions.size := by simpa [reg, ByteRegion.valid] using kept.valid.1
+  have same := kept.same
+  simp only [reg, ByteRegion.get_stored] at same
+  rw [reg, ByteRegion.get_stored?, getElem?_pos current.regions i inside, ← getElem!_pos current.regions i inside, same]
   simp only [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, data, Option.getD_some]
 
 private theorem extract (bs : ByteArray) : (bs.extract 0 bs.size).data = bs.data := by
@@ -89,7 +96,7 @@ private theorem string_bytes (s : String) : (s.toUTF8.extract 0 s.utf8ByteSize).
     of two original host input occurrences. -/
 def Comparison (p : Checked) (xs : List HostInput) (policy : RunPolicy) (s : Slots) (m : Memory) (i j : Nat) :=
   ∃ (a b : ByteView) (left right : String), readByteView s i = .ok a ∧ readByteView s j = .ok b ∧
-    (table p xs)[a.region]? = some (.text left) ∧ (table p xs)[b.region]? = some (.text right) ∧
+    Origin (table p xs) a (.text left) ∧ Origin (table p xs) b (.text right) ∧
     runOp policy s m (.host (.textEq i j)) = .ok ⟨left.toUTF8.data == right.toUTF8.data, s, m⟩
 
 theorem comparison {f : Machine.Frame} {r : Resources}

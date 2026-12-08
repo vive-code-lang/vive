@@ -24,7 +24,7 @@ private theorem bounded (d : Input k s) (h : ceiling k s a = some n) : (env k s 
     by_cases write : s.write
     · rw [if_pos write]
       have accepted := ((focus k s).storable d).trans write
-      exact (of_decide_eq_true accepted).2
+      exact (of_decide_eq_true accepted).2.1
     · rw [if_neg write]
       exact UInt64.le_iff_toNat_le.mpr d.val.increment.2
   | local_ a =>

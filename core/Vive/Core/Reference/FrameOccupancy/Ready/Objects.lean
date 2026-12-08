@@ -31,22 +31,25 @@ theorem Matches.runsObject (seen : Matches rs args row slots) (ok : ObjectOperan
     cases edit
     · simp [runOp,objectOp,returnElements,closed,bind,Except.bind,pure,Except.pure]
     obtain ⟨v,read⟩ := seen.byteView ok.1.1
+    by_cases external : v.external
+    rotate_left
+    · simp [runOp,objectOp,returnElements,closed,read,external,bind,Except.bind,pure,Except.pure]
     cases n with
     | slice => exact Bool.noConfusion (ok.2.2.1 rfl)
     | fixed len shape =>
       obtain ⟨_,decoded⟩ := ObjectCodec.array_items (s := shape.getD (.scalar elem)) (n := len) (data := mem.regions[v.region]!) (off := 0) ok.2.1
-      simp [runOp,objectOp,returnElements,ElementLoan.restore,closed,read,decoded,bind,Except.bind,pure,Except.pure]
+      simp [runOp,objectOp,returnElements,ElementLoan.restore,closed,read,external,decoded,bind,Except.bind,pure,Except.pure]
     | place shape =>
       obtain ⟨_,decoded⟩ := Option.isSome_iff_exists.mp
         (ObjectCodec.plain_decodes (s := shape) (data := mem.regions[v.region]!) (off := 0) ok.2.1)
-      simp [runOp,objectOp,returnElements,ElementLoan.restore,closed,read,decoded,bind,Except.bind,pure,Except.pure]
+      simp [runOp,objectOp,returnElements,ElementLoan.restore,closed,read,external,decoded,bind,Except.bind,pure,Except.pure]
     | buffer shape =>
       obtain ⟨_,held,shaped⟩ := seen.operand (ok.2.2.2 rfl)
       cases Except.ok.inj (held.symm.trans (ElementLoan.held closed))
       cases shaped with
       | @buffer xs _ _ items =>
         obtain ⟨_,decoded⟩ := ObjectCodec.array_items (s := shape) (n := xs.size) (data := mem.regions[v.region]!) (off := 0) ok.2.1
-        simp [runOp,objectOp,returnElements,ElementLoan.restore,closed,read,decoded,bind,Except.bind,pure,Except.pure]
+        simp [runOp,objectOp,returnElements,ElementLoan.restore,closed,read,external,decoded,bind,Except.bind,pure,Except.pure]
   | lend dst src extent elem =>
     cases extent with
     | fixed _ _ | place _ =>

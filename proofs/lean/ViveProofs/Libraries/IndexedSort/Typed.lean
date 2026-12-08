@@ -43,17 +43,17 @@ def certify (files : Vive.Source.Files) (root : String) (mode : Form := .borrowe
 
 def Typed.window (c : Typed files root mode) (v : ByteView) : Window := ⟨c.shape,v⟩
 
-theorem Typed.borrowed (c : Typed files root .borrowed) (backed : (c.window v).backed m)
+theorem Typed.borrowed (c : Typed files root .borrowed) (backed : (c.window v).storable m)
     (size : v.length < UInt64.size) :
     ∃ ok t, c.program.Readback pol (input (c.window v)) m ok (input (c.window v)) t ∧
       Outcome (c.window v) c.key.order m ok t := by
   obtain ⟨_,ok,_,t,ran,rfl,post⟩ := c.program.borrowed backed size
   exact ⟨ok,t,c.program.readback ran,post⟩
 
-theorem Typed.opened (c : Typed files root .opened) (backed : Interleaving.valid m data) (size : n < UInt64.size) :
+theorem Typed.opened (c : Typed files root .opened) (backed : Interleaving.valid m data) (external : data.external) (size : n < UInt64.size) :
     ∃ ok t, c.program.Readback pol (Opened.args data n false) m ok (Opened.args data n ok) t ∧
       if Opened.permits c.shape data n then Outcome (c.window (Opened.view data n)) c.key.order m ok t
       else ok = false ∧ t = m :=
-  c.program.opened backed size
+  c.program.opened backed external size
 
 end ViveProofs.Libraries.IndexedSort

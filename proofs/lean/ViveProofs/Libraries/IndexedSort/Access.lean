@@ -36,13 +36,13 @@ section
 variable {w : Window} {g : Kernel p q} {o : Order Value} {fit : w.n < UInt64.size} {initial : Memory}
   (h : Workers g w.shape)
 
-private theorem Workers.access (backing : w.backed initial) (cmp : Comparator p pol h.reference.proc w.shape o) :
+private theorem Workers.access (backing : w.storable initial) (cmp : Comparator p pol h.reference.proc w.shape o) :
     Access p pol g.h (model w o initial fit) := by
   obtain ⟨sh, data⟩ := w
   have layout : g.h.shape = sh := h.same
   subst sh
   let w : Window := ⟨g.h.shape,data⟩
-  refine ⟨h.cmp,h.swapAt,fit,fun hit => hit,?_,?_,?_⟩
+  refine ⟨h.cmp,h.swapAt,backing.2,fit,fun hit => hit,?_,?_,?_⟩
   · intro m i ready inside bad
     exact ⟨i,inside,(ready.2 i).mp bad⟩
   · intro m i j x y hx hy
@@ -56,7 +56,7 @@ private theorem Workers.access (backing : w.backed initial) (cmp : Comparator p 
   · intro m i j x y valid left right hx hy
     change w.get m i = some x at hx
     change w.get m j = some y at hy
-    obtain ⟨frame,after⟩ := w.exchanged h.layout (valid.1.valid backing) left right hx hy
+    obtain ⟨frame,after⟩ := w.exchanged h.layout ⟨valid.1.valid backing.1,backing.2⟩ left right hx hy
     obtain ⟨same,bad⟩ := changed w hx hy after
     refine ⟨⟨valid.1.trans frame,fun k => (bad k).trans (valid.2 k)⟩,same,?_⟩
     exact (after j).trans (by by_cases hit : j = i <;> simpa [hit] using hx)
@@ -65,7 +65,7 @@ def input (w : Window) : Slots := #[some (.byteView w.view)]
 
 /-- The typed storage law and the pure comparator discharge every
     element-access premise. The comparator sees only loaded values. -/
-theorem Workers.run (backing : w.backed m) (size : w.n < UInt64.size)
+theorem Workers.run (backing : w.storable m) (size : w.n < UInt64.size)
     (cmp : Comparator p pol h.reference.proc w.shape o) :
     Produces p pol (Machine.frame q (input w)) m
       (fun ok out t => out = input w ∧ Outcome w o m ok t) := by

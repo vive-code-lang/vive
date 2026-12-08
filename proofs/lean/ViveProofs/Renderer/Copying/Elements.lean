@@ -121,19 +121,19 @@ theorem ordered_reads (ok : aligned s) (plain : s.bytePlain)
     element. A slice supplies the pattern of its selected initialized value. -/
 theorem store_step (ok : aligned s) (plain : s.bytePlain) (index : readArg slots idx = .ok i)
     (view : readByteView slots d = .ok v) (backing : Interleaving.valid m (scale v s.layout.size))
-    (inside : i.toNat < v.length) (position : address s v i.toNat = dst+k*s.layout.size)
+    (inside : i.toNat < v.length) (external : v.external) (position : address s v i.toNat = dst+k*s.layout.size)
     (before : m.regions[v.region]! = takeElements s input output src dst k)
     (source : src+(k+1)*s.layout.size ≤ input.size)
     (get : liveAt slots tmp = .ok item)
     (value : Image Pattern (fetch input) s (src+k*s.layout.size) item) :
     runOp policy slots m (.object (.write d idx tmp s)) =
-      .ok ⟨true,slots,{m with regions := m.regions.set! v.region (takeElements s input output src dst (k+1))}⟩ := by
+      .ok ⟨true,slots,{m with regions := v.region.set m.regions (takeElements s input output src dst (k+1))}⟩ := by
   have fit := room backing inside
   rw [position,before] at fit
   have target : dst+(k+1)*s.layout.size ≤ output.size := by
     simpa [takeElements,Nat.succ_mul,Nat.add_assoc] using fit
   apply (writing ok backing view index get (value.forget 0)).mpr
-  rw [Writing,if_pos inside,position,before]
+  rw [Writing,if_pos (And.intro inside external),position,before]
   exact ⟨_,prefix_update ok plain source target value,rfl⟩
 
 /-- A view reads the same element even when the previous destination writes

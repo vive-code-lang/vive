@@ -8,7 +8,9 @@ import Vive.Core.Reference.OctetLifetime.Schedule
 # Temporary byte storage in Reference execution
 
 VC-005 permits a buffer, a shared buffer reference, or an octet slice to
-supply an ordinary byte argument. Core materializes a fresh whole region
+supply an ordinary byte argument. A shared projection can carry immutable bytes
+in its descriptor. Its bounds depend only on that payload, and it
+holds no region in the store. A loan materializes a fresh whole region
 with `lendOctets`, prepares windows for the callee, and inserts returns
 at the last uses. Inline arrays and shared slices of unrestricted scalars
 can lend typed views with the same lifetime. The descriptor counts elements

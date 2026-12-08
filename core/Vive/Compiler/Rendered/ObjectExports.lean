@@ -141,7 +141,9 @@ theorem invoke_prepared (s : Reference.Slots) (dst : Nat → Pointer) :
     simp only [C.Objects.Public.worker,prepare,arguments,Array.getElem_map,Array.getElem_mapIdx]
     cases s[i] with
     | none => rfl
-    | some x => cases x <;> rfl
+    | some x =>
+      cases x <;> try rfl
+      case byteView v => cases v with | mk r _ _ => cases r <;> rfl
 
 theorem result_location {i : Nat} (hit : (prepare s dst)[i]? = some (.result ptr)) : ptr = dst i := by
   rw [prepare,Array.getElem?_mapIdx] at hit

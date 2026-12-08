@@ -29,7 +29,7 @@ private theorem store_result (x : Input k) :
     Access.Operation.store.answer (probe x.val) =
       ⟨k.room,if k.room then 201 else 7,if k.room then updated x.val else x.val.final⟩ := by
   have fits : (probe x.val).storable = k.room := by
-    simpa [Access.Probe.storable,probe] using room x
+    simpa [Access.Probe.storable,probe,x.val.external] using room x
   simp only [Access.Operation.answer,fits]
   cases k.room <;> rfl
 

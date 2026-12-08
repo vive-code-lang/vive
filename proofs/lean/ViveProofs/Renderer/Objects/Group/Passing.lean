@@ -23,7 +23,7 @@ private theorem child (v : C.Objects.View) (d : Live rs base m v 1) (i n : UInt6
     logical (childView v i n) = projected (logical v) i n ∧ Live rs base m (childView v i n) 1 := by
   obtain ⟨where_,size,other⟩ := d.resident.valid
   have lim := d.resident.extent
-  simp only [Interleaving.Objects.scale,logical,Nat.mul_one] at size
+  simp only [Interleaving.Objects.scale,logical,Nat.mul_one,ByteRegion.get_stored] at size
   have narrow : (v.start+i).toNat = v.start.toNat+i.toNat := by
     rw [UInt64.toNat_add,Nat.mod_eq_of_lt (by omega)]
   have same : logical (childView v i n) = projected (logical v) i n := by
@@ -33,7 +33,7 @@ private theorem child (v : C.Objects.View) (d : Live rs base m v 1) (i n : UInt6
       simp [childView,z,nz,logical,projected,narrow]
   refine ⟨same,d.derived rfl ?_⟩
   rw [same]
-  simp only [Interleaving.valid,Interleaving.Objects.scale,Nat.mul_one,projected,logical]
+  simp only [Interleaving.valid,Interleaving.Objects.scale,Nat.mul_one,projected,logical,ByteRegion.get_stored]
   refine ⟨where_,?_,?_⟩
   · split <;> omega
   · exact other

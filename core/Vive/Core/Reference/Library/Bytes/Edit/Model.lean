@@ -17,12 +17,13 @@ structure Request where
   policy : RunPolicy
   b : UInt8
   valid : Backed m v
+  external : v.external
   size : sized v
 def content (q : Query) (x : Request) : Nat → UInt8 := match q with
   | .fill => fun _ => x.b
   | .reverse => Reverse.content x.v x.m
 def final (q : Query) (x : Request) := paint x.v x.m (content q x)
-theorem edited (q) (x : Request) : Edited x.v x.m (final q x) (content q x) := painted x.valid _
+theorem edited (q) (x : Request) : Edited x.v x.m (final q x) (content q x) := painted x.valid x.external _
 def args (q : Query) (x : Request) := match q with
   | .fill => Fill.inputs x.v x.b.toUInt64
   | .reverse => Reverse.inputs x.v
@@ -41,10 +42,10 @@ def raw? [DecidableEq Instr] (q : Query) (proc : CheckedProc) : Option (PLift (r
 
 theorem run (q : Query) (w : raw q proc) (x : Request) : (spec q x).runs p proc ((price q).bound (units q x.v)) := by
   cases q
-  · obtain ⟨m,e,h⟩ := Fill.Certificate.forView (p:=p) (policy:=x.policy) w x.valid x.size x.b
+  · obtain ⟨m,e,h⟩ := Fill.Certificate.forView (p:=p) (policy:=x.policy) w x.valid x.external x.size x.b
     have same : m=final .fill x := e.unique (edited .fill x)
     rw [same,Fill.steps,Nat.add_comm] at h; exact h
-  · obtain ⟨m,e,h⟩ := Reverse.Certificate.forView (p:=p) (policy:=x.policy) w x.valid x.size
+  · obtain ⟨m,e,h⟩ := Reverse.Certificate.forView (p:=p) (policy:=x.policy) w x.valid x.external x.size
     have same : m=final .reverse x := e.unique (edited .reverse x)
     rw [same,Reverse.steps,Nat.add_comm (13*_)] at h; exact h
 

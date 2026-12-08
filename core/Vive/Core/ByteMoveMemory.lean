@@ -1,4 +1,4 @@
-import Vive.Core.Reference.Operations
+import Vive.Core.RepeatedStoreBounds
 
 namespace Vive.Core.ByteMoveMemory
 
@@ -159,18 +159,15 @@ theorem store_one (data : ByteArray) (s d i : Nat) (hi : i < data.size) :
     by the real evaluator, even if both offsets refer to the same region. -/
 theorem store_octet (v : ByteView) (get : readByteView slots view = .ok v)
     (index : readArg slots dst = .ok d) (value : readArg slots arg = .ok (v.wordAt m s .u8))
-    (fits : d.toNat < v.length) :
+    (fits : d.toNat < v.length) (external : v.external) :
     let data := m.regions[v.region]!
     let changed := data.set! (v.start+d.toNat) data[v.start+s]!
     runOp policy slots m (.byteStore view dst arg .u8) =
-      .ok ⟨true,slots,{m with regions := m.regions.set! v.region changed}⟩ := by
-  have room : ¬ (v.length < d.toNat+1) := by omega
-  have bound : ¬ v.wordAt m s .u8 > ByteLayout.u8.maxValue := by
-    rw [read_octet, UInt64.not_lt, UInt64.le_iff_toNat_le]
+      .ok ⟨true,slots,{m with regions := v.region.set m.regions changed}⟩ := by
+  have bound : v.wordAt m s .u8 ≤ ByteLayout.u8.maxValue := by
+    rw [read_octet,UInt64.le_iff_toNat_le]
     exact Nat.le_of_lt_succ (UInt8.toNat_lt _)
-  simp only [runOp,get,index,value,octet_bytes,bind,Except.bind,decide_eq_false room,
-    decide_eq_false bound,Bool.false_or,Bool.false_eq_true,if_false,Std.Range.forIn_eq_forIn_range']
-  simp [octet_shift,octet_bytes,List.range',pure,Except.pure,
-    bind,Except.bind,read_octet]
+  rw [RepeatedStores.run_store_field (layout := .u8) get index value fits bound external]
+  simp [RepeatedStores.writeField,CopyBytes.writeBytes,octet_shift,octet_bytes,read_octet]
 
 end Vive.Core.ByteMoveMemory

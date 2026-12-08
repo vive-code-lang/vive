@@ -397,10 +397,15 @@ theorem step_of_reads {bounds : StoredWord.Plan p} {mask : Mask}
     have ra := project_read mask read
     rw [operand_on_visit bounds (need := .full) reach index (ok _ (by simp)) trivial] at ri
     rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at ra
-    by_cases inside : off.toNat + layout.bytes ≤ v.length ∧ x ≤ layout.maxValue
-    · rw [RepeatedStores.run_store_field get index read inside.1 inside.2] at run
+    by_cases external : v.external
+    case neg =>
+      rw [RepeatedStores.refused_immutable get index read external] at run
       cases run
-      exact ⟨_,RepeatedStores.run_store_field (project_view mask get) ri ra inside.1 inside.2,
+      exact ⟨_,RepeatedStores.refused_immutable (project_view mask get) ri ra external,rfl,rfl,project_twice ..⟩
+    by_cases inside : off.toNat + layout.bytes ≤ v.length ∧ x ≤ layout.maxValue
+    · rw [RepeatedStores.run_store_field get index read inside.1 inside.2 external] at run
+      cases run
+      exact ⟨_,RepeatedStores.run_store_field (project_view mask get) ri ra inside.1 inside.2 external,
         rfl,rfl,project_twice ..⟩
     · have bad : v.length < off.toNat + layout.bytes ∨ layout.maxValue < x := by
         by_cases room : off.toNat + layout.bytes ≤ v.length

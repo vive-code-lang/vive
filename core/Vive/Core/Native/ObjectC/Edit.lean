@@ -7,8 +7,12 @@ open C.Objects (Inputs View)
 variable {env : Inputs Value} {m : Memory} {v child : View} {i j : UInt64}
 variable {r : Resolution records outer elem pr s route}
 
+theorem stored_extent {id j : Nat} (has : id < m.regions.size) :
+    (rewritten t m q j item).regions[id]!.size = m.regions[id]!.size :=
+  rewritten_extent (k:=.stored id) has
+
 theorem Resident.edited (live : Resident m v width) : Resident (rewritten t m q k item) v width :=
-  ⟨rewritten_valid live.valid,by rw [rewritten_extent (show v.region < m.regions.size from live.valid.1)]; exact live.extent⟩
+  ⟨rewritten_valid live.valid,by rw [stored_extent (show v.region < m.regions.size from live.valid.1)]; exact live.extent⟩
 
 def Saved (c : Certificate e (.write a idx src s) y n text) (env : Inputs Value) (m after_ : Memory) :=
   c.run env m = some ⟨true,y,none,after_.regions⟩
@@ -28,11 +32,11 @@ theorem Lens.write (k : Lens r m v i root child) (c : Certificate e (.write a id
       (∀ other, siblings (route.indices j.toNat) other → readFields next other = readFields root other) ∧
       let after_ := rewritten pr.parent m (logical v) i.toNat next
       Saved c env m after_ ∧ Lens r after_ v i next child := by
-  obtain ⟨next,edit,same,focus⟩ := k.value.replaced hit value
+  obtain ⟨next,edit,same,focus⟩ := k.value.replaced hit rfl value
   have ran := k.saved c access hit source
   rw [k.address,same] at ran
   have region : v.region < m.regions.size := k.value.region.1
-  exact ⟨next,edit,fun _ more => replace_other edit more,ran,focus,by rw [rewritten_extent region]; exact k.extent,k.address⟩
+  exact ⟨next,edit,fun _ more => replace_other edit more,ran,focus,by rw [stored_extent region]; exact k.extent,k.address⟩
 
 /-- Two emitted statements using the same descriptor and index
     perform a logical write followed by a read of the supplied value. -/

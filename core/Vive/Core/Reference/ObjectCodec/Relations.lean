@@ -53,10 +53,11 @@ theorem Resolution.itemsApart (a : Resolution rs outer left u s x) (first : i < 
     · rfl
   simpa [Route.indices, arr] using peers x.fields different
 
-private theorem twice {x y : Value} (same : w.region = q.region) (bound : q.region < m.regions.size) :
+private theorem twice {x y : Value} (same : w.region = q.region) :
     rewritten s (rewritten t m w j y) q i x =
-      {m with regions := m.regions.set! q.region (writeObject s (writeObject t m.regions[q.region]! (address t w j) y) (address s q i) x)} := by
-  simp [rewritten, same, Array.set!_eq_setIfInBounds, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, bound]
+      {m with regions := q.region.set m.regions (writeObject s (writeObject t m.regions[q.region]! (address t w j) y) (address s q i) x)} := by
+  simp only [rewritten, same]
+  rw [ByteRegion.set_update q.region _ (fun data => writeObject s data (address s q i) x)]
 
 /-- Writes through different member paths of one parent commute
     in the complete machine memory. The values can carry any bit
@@ -75,7 +76,7 @@ theorem Focus.interchange (h : Focus a m q idx root) (b : Resolution rs outer ri
   let y := projection v q idx
   have agree : y.region = x.region := rfl
   change rewritten s (rewritten t m y j snd) x i fst = rewritten t (rewritten s m x i fst) y j snd
-  rw [twice agree h.region.1, twice agree.symm h.region.1]
+  rw [twice agree, twice agree.symm]
   have ix : x.region = q.region := rfl
   have iy : y.region = q.region := rfl
   simp only [ix,iy,x,y, a.address, b.address, same, both]

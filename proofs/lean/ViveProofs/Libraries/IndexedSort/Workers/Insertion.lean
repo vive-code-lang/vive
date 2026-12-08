@@ -138,8 +138,8 @@ private theorem interchange (ready : v.ready m) (pos : k+1 ≤ i) (budget : char
   refine At.compute (g.insertion.site 26) 5 count rfl ?_
   have left : k+1 < v.n := by omega
   have right : k < v.n := by omega
-  refine At.store (v.window g.h) (g.insertion.site 27) (value := prior) rfl rfl rfl (a.index left) a.sized ?_
-  refine At.store (v.window g.h) (g.insertion.site 28) (value := key) rfl rfl rfl (a.index right) a.sized ?_
+  refine At.store (v.window g.h) (g.insertion.site 27) (value := prior) rfl rfl rfl (a.index left) a.sized a.external ?_
+  refine At.store (v.window g.h) (g.insertion.site 28) (value := key) rfl rfl rfl (a.index right) a.sized a.external ?_
   obtain ⟨valid,same,kept⟩ := a.writePair ready left right hx hy
   refine At.write (g.insertion.site 29) 12 (v.pos k).toUInt64 rfl (At.jump (g.insertion.site 30) ?_)
   apply At.weaken (At.rebase (more _ valid budget kept) rfl)

@@ -14,13 +14,13 @@ private def accepted (physical external_ : Bool) (tree : Option String) : JsonOu
       (if tree.isSome then ["Snapshot.spans", "Snapshot.transferred"] else ["Plan.visitSpans"]) else ["certify"]
   let proofs := basis ++ ["Plan.prefix", "Plan.reads", "Plan.provider", "Position.origin", "Session.call",
     "Reads.load", "Reads.store", "Reads.textEq", "Reads.objectView", "Returned.source", "Returned.declared",
-    "Returned.linked", "Returned.backed"] ++ dispatch
-  let facts := ["At every selected read, update or argument transfer, the region of each byte descriptor is occupied and its start plus length fits. This includes descriptors nested in aggregates and containers",
-    "A descriptor used by an invocation is enclosed by a literal, an incoming descriptor or a live temporary octet loan. Prepared call windows preserve that backing. Each lane of an accepted byte load or store has a physical byte in its region",
-    "On either ordinary return, each descriptor in an argument position has backing in a literal or one of the original inputs. A declared borrowed result starting in a vacant slot resolves to a named input if dependent arguments were supplied within their declared sources"]
+    "Returned.linked", "HeldResult.storage", "Held.backing", "Returned.backed"] ++ dispatch
+  let facts := ["At every selected read, update or argument transfer, each byte interval fits an occupied region or immutable storage. This includes descriptors nested in aggregates and containers",
+    "A descriptor used by an invocation is enclosed by a literal, an incoming descriptor, immutable octets or a live temporary octet loan. Prepared call windows preserve that backing. Each lane of an accepted byte load or store has backing. A store into immutable backing refuses",
+    "On either ordinary return, each external descriptor in an argument position has backing in a literal or one of the original inputs. A fresh declared external result resolves to a named input if dependent arguments were supplied within their declared sources. A fresh result may introduce immutable octets only for bytes naming a shared storage input"]
   let facts := facts ++ if physical then
     ["A typed view occupies its element count times the declared layout size in bytes. An opened subrange lies within its parent. At an in-range read or write every byte of that element is backed. The read returns the decoded value or refuses an invalid representation. The write preserves bytes outside scalar members, including padding. A projected member range lies within the selected parent element"] else []
-  let inputs := ["Entry occupancy and layouts are as declared. Every input descriptor, including nested values, and each literal interval is backed by the initial byte store. Vacancy indices are in bounds and the last region, when present, is occupied"]
+  let inputs := ["Entry occupancy and layouts are as declared. Every input descriptor, including nested values, and each literal interval fits its initial byte region or immutable backing. Vacancy indices are in bounds and the last region, when present, is occupied"]
   let inputs := inputs ++ if physical then ["Each incoming typed view fits its region at the element stride of its declared layout"] else []
   let assumptions := inputs ++ (if tree.isNone then
     ["The serial driver makes typed handler invocations, interleaves only permitted edits and stages the declared outputs. Nested replies obey the region contract. For reads inside a handler, the borrowed callback arguments are subranges of driver inputs"]

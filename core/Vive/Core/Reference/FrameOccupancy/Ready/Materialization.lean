@@ -32,21 +32,38 @@ inductive OctetSource : Value → Subarray Value → Prop where
   | shared : OctetSource (.reference (.buffer cap values)) values.toSubarray
   | slice : OctetSource (.slice values first stop) (values.toSubarray first stop)
 
+private theorem packed (cells : Subarray Value) (typed : ∀ item ∈ cells.array, Shaped rs .octet item) :
+    ∃ data : ByteArray, cells.foldlM pushOctet (ByteArray.emptyWithCapacity cells.size) = .ok data ∧
+      data.data.map Value.octet = IndexedBuffer.materialize cells :=
+  materialized (xs := cells) (s := ByteArray.emptyWithCapacity cells.size)
+    (project := fun xs : ByteArray => xs.data.map Value.octet) (step := pushOctet) rfl (by
+      intro item h xs
+      cases typed item h with
+      | octet => exact ⟨_,rfl,by simp [ByteArray.push]⟩)
+
 /-- A successful loan appends exactly the selected octets as a fresh region. -/
 theorem lendOctets_exact (read : liveAt slots i = .ok v) (source : OctetSource v cells)
     (typed : ∀ item ∈ cells.array, Shaped rs .octet item) :
     ∃ data : ByteArray, lendOctets slots m i = .ok (⟨m.regions.size,0,data.size⟩,{m with regions := m.regions.push data}) ∧
       data.data.map Value.octet = IndexedBuffer.materialize cells := by
-  let push (xs : ByteArray) (cell : Value) : Result ByteArray := do
-    let .octet x := cell | throw "reference: expected octet"
-    return xs.push x
-  obtain ⟨data,ran,eq⟩ := materialized (xs := cells) (s := ByteArray.emptyWithCapacity cells.size)
-    (project := fun xs : ByteArray => xs.data.map Value.octet) (step := push) rfl (by
-      intro item h xs
-      cases typed item h with
-      | octet => exact ⟨_,rfl,by simp [ByteArray.push]⟩)
+  obtain ⟨data,ran,eq⟩ := packed cells typed
   refine ⟨data,?_,eq⟩
-  unfold push at ran
   cases source <;> simp only [lendOctets,read,bind,Except.bind,pure,Except.pure] at * <;> erw [ran]
+
+inductive SharedSource : Value → Subarray Value → Prop where
+  | ownedArray : SharedSource (.record fields) fields.toArray.toSubarray
+  | ownedBuffer : SharedSource (.buffer cap values) values.toSubarray
+  | array : SharedSource (.reference (.record fields)) fields.toArray.toSubarray
+  | buffer : SharedSource (.reference (.buffer cap values)) values.toSubarray
+  | slice : SharedSource (.slice values first stop) (values.toSubarray first stop)
+
+/-- A read-only projection carries precisely the selected octets. -/
+theorem sharedOctets_exact (source : SharedSource v cells)
+    (typed : ∀ item ∈ cells.array, Shaped rs .octet item) :
+    ∃ data : ByteArray, sharedOctets v = .ok ⟨.immutable data.data,0,data.size⟩ ∧
+      data.data.map Value.octet = IndexedBuffer.materialize cells := by
+  obtain ⟨data,ran,eq⟩ := packed cells typed
+  refine ⟨data,?_,eq⟩
+  cases source <;> simp only [sharedOctets,bind,Except.bind,pure,Except.pure] at * <;> erw [ran]
 
 end Vive.Core.Reference.FrameOccupancy.Composition

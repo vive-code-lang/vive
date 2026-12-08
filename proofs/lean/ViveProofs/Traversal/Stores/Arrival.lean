@@ -26,8 +26,8 @@ private def operands? (loop : Loop q hd) (slots : Slots) (v : ByteView) (b : UIn
   let val ← same (readArg slots loop.value) b.toUInt64
   let bound ← same (readArg slots loop.bound) (i+n).toUInt64
   let pos ← same (readArg slots (.reg loop.cursor)) i.toUInt64
-  if size : v.length < UInt64.size ∧ i+n ≤ v.length then
-    return ⟨src.down,val.down,bound.down,pos.down,size.1,size.2,Nat.le_add_right i n⟩
+  if size : v.length < UInt64.size ∧ i+n ≤ v.length ∧ v.external then
+    return ⟨src.down,val.down,bound.down,pos.down,size.1,size.2.1,Nat.le_add_right i n,size.2.2⟩
   none
 
 private theorem Arrived.place (h : Arrived v b i n child)

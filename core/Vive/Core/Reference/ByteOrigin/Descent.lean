@@ -35,8 +35,9 @@ theorem Within.then (parent : Within u v) (child : Within v w) : Within u w :=
   ⟨child.region.trans parent.region,Nat.le_trans parent.lower child.lower,Nat.le_trans child.upper parent.upper⟩
 
 theorem Within.backed (part : Within v w) (prior : Interleaving.valid m v) : Interleaving.valid m w := by
-  obtain ⟨_,seen,fit⟩ := OctetLifetime.valid_extent.mp prior
-  exact OctetLifetime.valid_extent.mpr ⟨_,by rwa [part.region],Nat.le_trans part.upper fit⟩
+  unfold Interleaving.valid at *
+  rw [part.region]
+  exact ⟨prior.1,Nat.le_trans part.upper prior.2.1,prior.2.2⟩
 
 theorem Within.scale (h : Within v w) (a b : Nat) (pos : 0 < a) (bound : b ≤ a) :
     Within (extent v a) (extent w b) := by

@@ -8,7 +8,7 @@ theorem occupied (same : Backing.Extents m n) : (store n).extent = (store m).ext
   funext i
   by_cases bound : i < m.regions.size
   · have other : i < n.regions.size := by rwa [same.count]
-    have eq := same.extent i
+    have eq : n.regions[i]!.size = m.regions[i]!.size := same.extent (.stored i)
     rw [getElem!_pos n.regions i other,getElem!_pos m.regions i bound] at eq
     simp [Store.extent,Store.read,store,bound,other,same.vacant]
     split <;> simp [eq]

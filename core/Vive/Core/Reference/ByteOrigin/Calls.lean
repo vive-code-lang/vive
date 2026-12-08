@@ -44,6 +44,7 @@ theorem Returned.installed [Measure] (inputs : Every p q (scope p caller params 
       obtain ⟨ancestor,which,range⟩ := origin
       exact (inputs k ancestor which).then range
     | literal => exact ⟨.literal,by simp [substitute],origin⟩
+    | held => exact ⟨.held,by simp [substitute],origin⟩
     | loan _ | unresolved => exact ⟨.unresolved,by simp [substitute],by trivial⟩
   exact translated.move (fun _ from_ => List.mem_flatMap.mpr ⟨x,member,from_⟩)
 

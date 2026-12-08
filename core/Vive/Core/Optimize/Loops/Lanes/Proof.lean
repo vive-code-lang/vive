@@ -284,7 +284,7 @@ def ByteWrite.prepare (slots : Slots) (w : ByteWrite) : Option PreparedWrite :=
   match readByteView slots w.slot with
   | .error _ => none
   | .ok view =>
-    if w.index.toNat + w.layout.bytes ≤ view.length ∧ w.value ≤ w.layout.maxValue then
+    if w.index.toNat + w.layout.bytes ≤ view.length ∧ w.value ≤ w.layout.maxValue ∧ view.external then
       some ⟨view, w.index.toNat, w.value, w.layout⟩
     else none
 
@@ -297,22 +297,6 @@ def Body.prepareWrites? (body : Body) (input : Inputs) : Option (List PreparedWr
 
 def PreparedWrite.apply (w : PreparedWrite) (m : Memory) : Memory :=
   RepeatedStores.writeField w.view m w.index w.value w.layout
-
-private theorem read_other [Inhabited α] (xs : Array α) (x : α) (apart : i ≠ j) :
-    (xs.set! i x)[j]! = xs[j]! := by
-  rw [Array.set!_eq_setIfInBounds]
-  by_cases inside : j < xs.size
-  · have valid : j < (xs.setIfInBounds i x).size := by simpa using inside
-    rw [getElem!_pos xs j inside, getElem!_pos (xs.setIfInBounds i x) j valid]
-    exact Array.getElem_setIfInBounds_ne inside apart
-  · have outside : ¬j < (xs.setIfInBounds i x).size := by simpa using inside
-    rw [getElem!_neg xs j inside, getElem!_neg (xs.setIfInBounds i x) j outside]
-
-private theorem read_written [Inhabited α] (xs : Array α) (x : α) (inside : i < xs.size) :
-    (xs.set! i x)[i]! = x := by
-  rw [Array.set!_eq_setIfInBounds]
-  have valid : i < (xs.setIfInBounds i x).size := by simpa using inside
-  rw [getElem!_pos (xs.setIfInBounds i x) i valid, Array.getElem_setIfInBounds_self valid]
 
 private theorem other_byte (data : ByteArray) (value : UInt8) (apart : i ≠ j) :
     (data.set! i value)[j]! = data[j]! := by
@@ -346,21 +330,23 @@ private theorem outside_field (data : ByteArray) (first : Nat) (byte : Nat → U
 /-- A complete field leaves every byte outside its physical interval intact,
     including another window into the same backing allocation. -/
 theorem PreparedWrite.keeps_read (w : PreparedWrite) (view : ByteView) (index : Nat) (m : Memory)
-    (present : view.region < m.regions.size)
+    (present : view.region.valid m.regions)
     (apart : w.view.region ≠ view.region ∨ view.start + index < w.view.start + w.index ∨
       w.view.start + w.index + w.layout.bytes ≤ view.start + index) :
     view.wordAt (w.apply m) index .u8 = view.wordAt m index .u8 := by
   rw [read_byte, read_byte]
   simp only [apply, RepeatedStores.writeField]
   by_cases other : w.view.region ≠ view.region
-  · rw [read_other _ _ other]
-  · have same := Classical.not_not.mp other
-    rw [same, read_written _ _ present, outside_field _ _ _ _ _ (apart.resolve_left other)]
+  · rw [ByteRegion.set_other other.symm]
+  rw [Classical.not_not.mp other]
+  by_cases external : view.region.stored?.isSome
+  · rw [ByteRegion.set_self present external, outside_field _ _ _ _ _ (apart.resolve_left other)]
+  rw [ByteRegion.set_readonly external]
 
 /-- Source-order publication of disjoint earlier fields leaves the next
     input byte intact, including reads through a coincident backing view. -/
 theorem PreparedWrite.coincident_prefix (writes : List PreparedWrite) (view : ByteView)
-    (base next : Nat) (m : Memory) (present : view.region < m.regions.size)
+    (base next : Nat) (m : Memory) (present : view.region.valid m.regions)
     (earlier : ∀ w ∈ writes, w.view.region ≠ view.region ∨
       w.view.start + w.index + w.layout.bytes ≤ view.start + (base + next)) :
     view.wordAt (writes.foldl (fun mem w => w.apply mem) m) (base+next) .u8 =
@@ -368,7 +354,7 @@ theorem PreparedWrite.coincident_prefix (writes : List PreparedWrite) (view : By
   induction writes generalizing m with
   | nil => rfl
   | cons w rest ih =>
-    have stillPresent : view.region < (w.apply m).regions.size := by
+    have stillPresent : view.region.valid (w.apply m).regions := by
       simpa [apply,RepeatedStores.writeField,Array.set!_eq_setIfInBounds] using present
     have tail := ih (w.apply m) stillPresent (fun s mem => earlier s (.tail w mem))
     simp only [List.foldl_cons,tail]
@@ -382,10 +368,10 @@ theorem ByteWrite.prepared_store (w : ByteWrite) (ready : w.prepare slots = some
   cases descriptor : readByteView slots w.slot with
   | error msg => simp [prepare, descriptor] at ready
   | ok view =>
-    by_cases fitted : w.index.toNat + w.layout.bytes ≤ view.length ∧ w.value ≤ w.layout.maxValue
+    by_cases fitted : w.index.toNat + w.layout.bytes ≤ view.length ∧ w.value ≤ w.layout.maxValue ∧ view.external
     · simp only [prepare, descriptor, if_pos fitted, Option.some.injEq] at ready
       subst write
-      exact RepeatedStores.run_store_field descriptor rfl rfl fitted.1 fitted.2
+      exact RepeatedStores.run_store_field descriptor rfl rfl fitted.1 fitted.2.1 fitted.2.2
     · simp [prepare, descriptor, fitted] at ready
 
 private def storeLap (policy : RunPolicy) (s : Result Effect) (w : ByteWrite) : Turn (Result Effect) :=

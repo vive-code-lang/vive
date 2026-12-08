@@ -124,7 +124,7 @@ def Reference.restoreParents (views : List (Nat × ByteView)) (returned : Slots)
 /-- A successful preflight writes child descriptors in source order and
     saves the corresponding parent descriptors in reverse order. -/
 theorem Reference.prepare_regions (done : prepareCall s args windows = .ok (some (actual,parents)))
-    (P : Nat → Prop) (source : ∀ w ∈ windows, ∀ v, readByteView s args[w.position]! = .ok v → P v.region) :
+    (P : ByteRegion → Prop) (source : ∀ w ∈ windows, ∀ v, readByteView s args[w.position]! = .ok v → P v.region) :
     ∃ children, actual = restoreParents children ((args.map fun i => s[i]!).toArray) ∧
       children.map Prod.fst = windows.map (·.position) ∧
       parents.map Prod.fst = (windows.map (·.position)).reverse ∧

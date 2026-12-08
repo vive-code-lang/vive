@@ -16,10 +16,10 @@ variable {m : Memory} {u v : ByteView} {l : ByteLayout} {i k : Nat} {j : C.Views
 private theorem boundedWrite (fit : valid m v) (end_ : i+k ≤ v.length) :
     Confined (covers v) m (partialField m v i l x k) := by
   induction k with
-  | zero => rw [noField fit.1]; exact .refl
+  | zero => rw [noField]; exact .refl
   | succ n ih =>
     have h := ih (by omega)
-    rw [←moreField fit.1]
+    rw [←moreField]
     exact h.trans (Library.Bytes.confined (h.valid fit) _ (by omega) _)
 
 private theorem original (edit : Confined (covers v) m out) (apart : Separate u v) (lt : i < u.length) :
@@ -47,7 +47,7 @@ private theorem chunk (n : Nat) (inside : n ≤ l.bytes) :
   have vi := span.input.nonempty (by omega : i < u.length)
   have vo := span.output.nonempty (by omega : i < v.length)
   induction n with
-  | zero => rw [noField vo.1]; exact .done
+  | zero => rw [noField]; exact .done
   | succ k ih =>
     let seen := partialField m v i l value k
     let x := lane l value k
@@ -60,7 +60,7 @@ private theorem chunk (n : Nat) (inside : n ≤ l.bytes) :
       simpa [x,lane,value,byte,Nat.add_assoc] using CopyBytes.lane_roundtrip u m i k l inside
     rw [round,original effect apart (by omega),←recent] at input
     unfold seen x at out
-    rw [round,moreField vo.1] at out
+    rw [round,moreField] at out
     exact append before (.next input out .done)
 
 include span apart src dst in

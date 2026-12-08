@@ -465,6 +465,8 @@ Both results borrow from `src`, the only compatible input. Run `vive signature h
 
 Vive infers the lender from the signature of an ordinary `fn`. A reference or slice can borrow a field of an input with a different element type. If several inputs qualify, write `@src` to name one, or `@left|right` to allow either. An edited record without an anchor may own the storage, so name each window's lender in that case. Scoped positions always name their anchors. See the [loan rules](../surface/spec/SPEC.md#vc-005).
 
+A helper can return read-only bytes from a shared reference or a byte slice. For example, `fn prefix(row:&u8[4], n:word) -> :bytes = row[..n]` borrows from `row`. The caller can keep the result in a local `bytes[]` table while `row` stays live. If an input window also qualifies, Vive infers the window as the lender. Write `@row` to select the shared storage or `@row|input` to allow both. To borrow from a slice you compute at the call site, bind it to a local first so it outlives the call.
+
 To return scalars and one window, compute the scalars first. Then write `return kind, stop, src[start,size]`. You can also construct the window directly in its result slot. Returning or moving a local copy of the descriptor doesn't forward the loan.
 
 ### Know the unit of every index

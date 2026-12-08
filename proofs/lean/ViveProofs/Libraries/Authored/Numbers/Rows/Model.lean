@@ -58,6 +58,7 @@ structure Windows where
   srcSize : src.length<2^64
   dstSize : dst.length<2^64
   dstLive : Bytes.Backed mem dst
+  external : dst.external
   separate : apart src dst
 namespace Windows
 variable (r : Windows) (f : Format)

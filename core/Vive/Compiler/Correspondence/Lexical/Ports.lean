@@ -4,8 +4,8 @@ import Vive.Core.FieldSlice
 
 /-! The source environment binds incoming views by name. A word view
     denotes its ordered elements. A byte view denotes a half-open interval
-    of one memory region. Reads observe the current region, and writes
-    replace one byte after checking the relative index and byte range. -/
+    of an external region or immutable bytes. A write requires external
+    storage, an in-bounds index and a value that fits in one byte. -/
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 
@@ -73,10 +73,10 @@ def readPacked (v : ByteView) (m : Memory) (off : UInt64) (format : ByteLayout) 
   else none
 
 def putByte (v : ByteView) (m : Memory) (off : Nat) (value : UInt8) :=
-  {m with regions := m.regions.set! v.region (m.regions[v.region]!.set! (v.start+off) value)}
+  {m with regions := v.region.set m.regions (m.regions[v.region]!.set! (v.start+off) value)}
 
 def writeByte (v : ByteView) (m : Memory) (off value : UInt64) : EffectResult :=
-  if off.toNat < v.length ∧ value.toNat < 256 then (some [],putByte v m off.toNat value.toUInt8)
+  if off.toNat < v.length ∧ value.toNat < 256 ∧ v.external then (some [],putByte v m off.toNat value.toUInt8)
   else (none,m)
 
 def Access.apply (op : Access) (v : Borrow) (m : Memory) (args : Packet) : EffectResult :=
@@ -92,8 +92,8 @@ def Access.apply (op : Access) (v : Borrow) (m : Memory) (args : Packet) : Effec
     | none => (none,m)
   | _,_,_ => (none,m)
 
-theorem writeByte.refusal : (writeByte v m i w).1 = none ↔ v.length ≤ i.toNat ∨ 256 ≤ w.toNat := by
-  unfold writeByte; split <;> simp_all <;> omega
+theorem writeByte.refusal : (writeByte v m i w).1 = none ↔ v.length ≤ i.toNat ∨ 256 ≤ w.toNat ∨ ¬v.external := by
+  unfold writeByte; cases ext : v.external <;> split <;> simp_all <;> omega
 
 theorem writeByte.unchanged (h : (writeByte v m i w).1 = none) : writeByte v m i w = (none,m) := by
   unfold writeByte at *; split <;> simp_all

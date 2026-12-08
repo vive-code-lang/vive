@@ -38,7 +38,7 @@ private theorem input (size : args.size = q.decl.args.length)
       cases assigned; cases seen
       simp [literalMatches,source] at allowed
       obtain ⟨bytes,at_,eq⟩ := allowed
-      exact ⟨.literal,by simp,_,at_,by simp [eq]⟩
+      exact ⟨.literal,by simp,_,_,rfl,at_,by simp [eq]⟩
     | input j =>
       simp only [source] at assigned
       change (initialView args (.input j)).map _ = some stored at assigned

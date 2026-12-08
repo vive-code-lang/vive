@@ -34,7 +34,7 @@ private theorem recorded (ok : Confluence.record slots op = some f) :
   · rename_i fits
     cases ok
     simp only [Bool.or_eq_true,decide_eq_true_eq,not_or] at fits
-    exact ⟨_,_,_,rfl,view,Nat.le_of_not_gt fits.1⟩
+    exact ⟨_,_,_,rfl,view,Nat.le_of_not_gt fits.1.1⟩
 
 theorem offers {a : Thread} (rights : Hosted.rights p a.frame.proc) (write : a.write = some f) (lane : Fin f.layout.bytes) :
     Hosted.offers p.records a.frame.proc a.frame.slots f.view.region (f.start+lane.val) := by
@@ -74,7 +74,7 @@ theorem compatible {p : Checked} {m original : Memory}
   have A := offers (right _ (present one)) hx i
   have B := offers (right _ (present two)) hy j
   rw [←reg,←same] at B
-  have memory := Residency.present (m := original) (size ▸ loc)
+  have memory := Residency.present (m := original) (ByteRegion.valid_of_size size loc)
   exact (ne (tree.exclusive memory one two A B)).elim
 
 private theorem count (xs : List Confluence.Field) (m : Memory) :

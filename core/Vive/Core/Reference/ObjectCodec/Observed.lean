@@ -25,8 +25,8 @@ theorem Current.observedProject (here : Current p f m) (site : f.proc.code[f.pc]
 theorem Current.observedWrite (here : Current p f m) (site : f.proc.code[f.pc]? = some (.step (.object (.write dst idx src s)) y n))
     (ran : runOp policy f.slots m (.object (.write dst idx src s)) = .ok out) :
     ∃ v i, readByteView f.slots dst = .ok v ∧ readArg f.slots idx = .ok i ∧
-      ((v.length ≤ i.toNat ∧ out = ⟨false, f.slots, m⟩) ∨
-        (i.toNat < v.length ∧ ∃ item, liveAt f.slots src = .ok item ∧ Writable s item ∧
+      (((v.length ≤ i.toNat ∨ ¬v.external) ∧ out = ⟨false, f.slots, m⟩) ∨
+        ((i.toNat < v.length ∧ v.external) ∧ ∃ item, liveAt f.slots src = .ok item ∧ Writable s item ∧
           Writing s m v i.toNat f.slots item out ∧ readObject s out.mem.regions[v.region]! (address s v i.toNat) = normalize s item)) := by
   obtain ⟨v, view, next⟩ := Result.bind_ok ran
   obtain ⟨i, index, end_⟩ := Result.bind_ok next
@@ -34,8 +34,8 @@ theorem Current.observedWrite (here : Current p f m) (site : f.proc.code[f.pc]? 
   dsimp only at end_
   split at end_
   · cases end_
-    exact .inl ⟨by assumption, rfl⟩
-  · have bound : i.toNat < v.length := by omega
+    exact .inl ⟨by simp_all, rfl⟩
+  · have bound : i.toNat < v.length ∧ v.external := by simp_all
     simp only [pure_bind] at end_
     obtain ⟨item, get, _⟩ := Result.bind_ok end_
     exact .inr ⟨bound, item, get, here.source site get, (here.write site view index get).mp ran,

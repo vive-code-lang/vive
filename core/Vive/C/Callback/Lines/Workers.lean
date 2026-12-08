@@ -12,7 +12,7 @@ def Ready (u : TranslationUnit) (n : Nat) := Workers.budget (Workers.program u) 
 
 abbrev State := Slots UInt64 Descriptor
 
-def descriptor (v : ByteView) : Descriptor := ⟨some ⟨v.region,v.start⟩,v.length.toUInt64⟩
+def descriptor (v : ByteView) : Descriptor := ⟨address v,v.length.toUInt64⟩
 
 def stage (slot : Option W) : Cell W V := slot.elim .vacant .word
 

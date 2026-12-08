@@ -88,7 +88,7 @@ theorem Service.retained (service : Service a .writeThenRefuse) (ok : ABI.Suppli
       (a.header.wrapper.byValue = false → h.read 0 heap = h.read 0 m.regions) := by
   obtain ⟨fuel,reply,heap,run,out⟩ := service.call rt macros ok got
   have fits : (query m d i v).storable := by
-    exact decide_eq_true ⟨UInt64.lt_iff_toNat_lt.mp within,width⟩
+    exact decide_eq_true ⟨UInt64.lt_iff_toNat_lt.mp within,width,rfl⟩
   simp only [Operation.answer,fits,↓reduceIte,ReplyTo,ABI.Answer,Bool.false_eq_true] at out
   obtain ⟨rfl,rfl,unchanged⟩ := out
   refine ⟨fuel,_,?_,run,fun mode => unchanged mode 0 (by simp [service.count])⟩

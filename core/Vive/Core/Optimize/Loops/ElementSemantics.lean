@@ -3,6 +3,7 @@ import Vive.Core.Reference.Machine
 import Vive.Core.Optimize.Loops.Elements
 import Vive.Core.ByteLayout
 import Vive.Core.CopyBytes.Fields
+import Vive.Core.RepeatedStoreBounds
 
 namespace Vive.Core.Loops
 open Reference Reference.Machine
@@ -270,16 +271,14 @@ theorem prefix_extent {n w lane i : Nat} (width : 0 < w) (whole : n % w = 0)
   omega
 
 def putByte (dst : ByteView) (i : Nat) (byte : UInt8) (m : Memory) : Memory :=
-  {m with regions := m.regions.set! dst.region (m.regions[dst.region]!.set! (dst.start+i) byte)}
+  {m with regions := dst.region.set m.regions (m.regions[dst.region]!.set! (dst.start+i) byte)}
 
 private theorem store_in_range (view : readByteView s target = .ok dst)
     (index : readArg s idx = .ok i) (source : readArg s arg = .ok v)
-    (available : i.toNat+1 ≤ dst.length) (fits : v ≤ 255) :
+    (available : i.toNat+1 ≤ dst.length) (fits : v ≤ 255) (external : dst.external) :
     runOp policy s m (.byteStore target idx arg .u8) = .ok ⟨true,s,putByte dst i.toNat v.toUInt8 m⟩ := by
-  have max : ByteLayout.u8.maxValue = 255 := by decide
-  have noOverflow : ¬ 255 < v := UInt64.not_lt.mpr fits
-  simp [runOp,view,index,source,putByte,ByteLayout.bytes,max,noOverflow,Nat.not_lt.mpr available,
-    ByteLayout.shiftAt,Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,Except.bind,pure,Except.pure]
+  rw [RepeatedStores.run_store_field (layout := .u8) view index source available fits external]
+  simp [RepeatedStores.writeField,putByte,CopyBytes.writeBytes,ByteLayout.bytes,ByteLayout.shiftAt]
 
 private theorem maskedByte (w : UInt64) : (w &&& 255).toUInt8 = w.toUInt8 := by
   rw [UInt64.toUInt8_and]
@@ -292,12 +291,12 @@ theorem advance_selected_store (src : ByteView) (r : Nat) (l : ByteLayout) (j : 
     (hit : proc.code[pc]? = some (.step (.byteStore target idx arg .u8) yes no))
     (view : readByteView s target = .ok dst) (index : readArg s idx = .ok i)
     (source : readArg s arg = .ok ((src.wordAt m r l >>> (8*j).toUInt64) &&& 255))
-    (available : i.toNat+1 ≤ dst.length) :
+    (available : i.toNat+1 ≤ dst.length) (external : dst.external) :
     let lane := if l.bigEndian then l.bytes-1-j else j
     advance program policy ⟨proc,pc,s⟩ stack m =
       .ok (.next ⟨proc,yes,s⟩ stack (putByte dst i.toNat m.regions[src.region]![src.start+r+lane]! m)) := by
   dsimp only
-  have actual := store_in_range (policy := policy) (m := m) view index source available UInt64.and_le_right
+  have actual := store_in_range (policy := policy) (m := m) view index source available UInt64.and_le_right external
   rw [maskedByte,physicalLane src m r j l inside] at actual
   simp [advance,hit,actual,bind,Except.bind,pure,Except.pure]
 
@@ -319,13 +318,15 @@ private theorem bytes_other (b : ByteArray) (off : i ≠ j) : (b.set! i v)[j]! =
     simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,off]
 
 private theorem otherByte (separate : dst.region ≠ src.region ∨ dst.start+i ≠ src.start+j)
-    (valid : src.region < m.regions.size) :
+    (valid : src.region.valid m.regions) :
     byteAt src j (putByte dst i v m) = byteAt src j m := by
-  rcases separate with region | offset
-  · simp [byteAt,putByte,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,region]
-  · by_cases region : dst.region = src.region
-    · simp [byteAt,putByte,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,region,Array.getElem?_setIfInBounds_self_of_lt valid,bytes_other _ offset]
-    · simp [byteAt,putByte,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,region]
+  simp only [byteAt,putByte]
+  by_cases apart : dst.region ≠ src.region
+  · rw [ByteRegion.set_other apart.symm]
+  rw [Classical.not_not.mp apart]
+  by_cases external : src.region.stored?.isSome
+  · rw [ByteRegion.set_self valid external,bytes_other _ (separate.resolve_left apart)]
+  rw [ByteRegion.set_readonly external]
 
 /-- Native writes only the selected output prefix, in increasing address order. -/
 private def writes (dst : ByteView) (pos : Nat) (m : Memory) : List UInt8 → Memory
@@ -333,13 +334,13 @@ private def writes (dst : ByteView) (pos : Nat) (m : Memory) : List UInt8 → Me
   | b :: rest => writes dst (pos+1) (putByte dst pos b m) rest
 
 private theorem source_unchanged_aux (bytes : List UInt8)
-    (valid : src.region < m.regions.size)
+    (valid : src.region.valid m.regions)
     (disjoint : ∀ k, k < bytes.length → dst.region ≠ src.region ∨ dst.start+(pos+k) ≠ src.start+j) :
     byteAt src j (writes dst pos m bytes) = byteAt src j m := by
   induction bytes generalizing m pos with
   | nil => rfl
   | cons b rest ih =>
-    have stillValid : src.region < (putByte dst pos b m).regions.size := by
+    have stillValid : src.region.valid (putByte dst pos b m).regions := by
       simpa [putByte,Array.set!_eq_setIfInBounds] using valid
     have next : ∀ k, k < rest.length → dst.region ≠ src.region ∨ dst.start+(pos+1+k) ≠ src.start+j := by
       intro k bound
@@ -351,7 +352,7 @@ private theorem source_unchanged_aux (bytes : List UInt8)
 
 /-- Separate backing or disjoint byte intervals suffice for every source byte
     to survive an arbitrary output prefix, including adjacent views of one backing. -/
-theorem source_after_prefix (bytes : List UInt8) (valid : src.region < m.regions.size)
+theorem source_after_prefix (bytes : List UInt8) (valid : src.region.valid m.regions)
     (inside : j < src.length)
     (separate : dst.region ≠ src.region ∨ dst.start+pos+bytes.length ≤ src.start ∨
       src.start+src.length ≤ dst.start+pos) :
@@ -403,7 +404,7 @@ private def sampledPrefix (src : ByteView) (l : ByteLayout) (j : Nat) (entry : M
   | count+1 => byteAt src (r+laneIndex l j) entry :: sampledPrefix src l j entry count (r+l.bytes)
 
 private theorem prefix_agrees (src dst : ByteView) (l : ByteLayout) (j : Nat) (inside : j < l.bytes)
-    (n r pos : Nat) (entry m : Memory) (live : src.region < m.regions.size)
+    (n r pos : Nat) (entry m : Memory) (live : src.region.valid m.regions)
     (extent : r+n*l.bytes ≤ src.length)
     (ranges : dst.region ≠ src.region ∨ dst.start+pos+n ≤ src.start ∨ src.start+src.length ≤ dst.start+pos)
     (agree : ∀ off, off < src.length → byteAt src off m = byteAt src off entry) :
@@ -416,7 +417,7 @@ private theorem prefix_agrees (src dst : ByteView) (l : ByteLayout) (j : Nat) (i
     have same := (map_reads_lane src r l j m inside).trans (agree _ lane)
     let v := byteAt src (r+laneIndex l j) entry
     let next := putByte dst pos v m
-    have stillLive : src.region < next.regions.size := by simpa [next,putByte,Array.set!_eq_setIfInBounds] using live
+    have stillLive : src.region.valid next.regions := by simpa [next,putByte,Array.set!_eq_setIfInBounds] using live
     have nextAgree : ∀ off, off < src.length → byteAt src off next = byteAt src off entry := by
       intro off bound
       have sep : dst.region ≠ src.region ∨ dst.start+pos ≠ src.start+off := by
@@ -437,7 +438,7 @@ private theorem prefix_agrees (src dst : ByteView) (l : ByteLayout) (j : Nat) (i
     same entire memory as copying the selected lane out of the entry buffer.
     The caller's remaining computation can observe that same memory. -/
 theorem projected_prefix (src dst : ByteView) (l : ByteLayout) (j : Nat) (inside : j < l.bytes)
-    (n r pos : Nat) (m : Memory) (live : src.region < m.regions.size)
+    (n r pos : Nat) (m : Memory) (live : src.region.valid m.regions)
     (extent : r+n*l.bytes ≤ src.length)
     (ranges : dst.region ≠ src.region ∨ dst.start+pos+n ≤ src.start ∨ src.start+src.length ≤ dst.start+pos) :
     runPrefix dst l.bytes (fun i m => mappedByte src i l j m) n r pos m = writes dst pos m (sampledPrefix src l j m n r) :=
