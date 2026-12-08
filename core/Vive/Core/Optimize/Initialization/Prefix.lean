@@ -82,7 +82,7 @@ def sites (p : CheckedProc) (records : List Record) : Std.HashSet Nat := Id.run 
   for ins in p.code do
     match ins with
     | .step (.object (.fill dst ..)) .. => roots := roots.insert dst
-    | .step (.bank _) .. | .step (.protocol _) .. | .step .choice .. | .step .joinStart .. => return {}
+    | .step op .. => if op.implicitFrame then return {}
     | _ => pure ()
   if roots.isEmpty then return {}
   let slots := p.decl.slots.toArray

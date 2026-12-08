@@ -170,6 +170,10 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
 @[inline] def Operation.mapOperands (s : IR.Role → S → T) (w : A → B) (op : Operation S A) :
     Operation T B := Id.run (op.traverse (m := Id) s w)
 
+/-- These operations can reach frame slots outside the explicit operand list. -/
+abbrev Operation.implicitFrame (op : Operation S A) : Bool :=
+  op matches .bank _ | .protocol _ | .choice | .joinStart
+
 /-- Fold over exactly the same operand roles without retaining a rebuilt
     operation. Keeping the fold separate avoids specializing the instruction
     dispatch for each data-flow domain. -/

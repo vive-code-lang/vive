@@ -159,8 +159,7 @@ private def Emitter.constructorHomes (e : Emitter) : Std.HashMap Nat (Nat × Lis
   let mut uses := Array.replicate e.slots.size 0
   for ins in e.proc.code do
     let .step op .. := ins | continue
-    -- These operations can access frame slots outside the operand fold.
-    if op matches .bank _ | .protocol _ | .choice | .joinStart then return homes
+    if op.implicitFrame then return homes
     uses := op.foldOperands uses (fun ns _ i => ns.modify i (· + 1)) fun ns a =>
       match a with | .reg i => ns.modify i (· + 1) | .lit _ => ns
   for (pc,tmp,fields,dst,field) in candidates do
