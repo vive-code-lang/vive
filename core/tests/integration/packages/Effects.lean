@@ -10,6 +10,12 @@ open Vive Vive.Core
 -- private callee. Only the ordinary site may redirect to the fast body.
 private def source := "private proc select_value in n:word out?:word ok = out err =\n  eq n 1 -> one other\none: set out 11\n  return ok\nother: set out 17\n  return ok\nend\nproc joined in a:word b:word x?:word y?:word ok = x y err =\n  locals l:word r:word\n  parallel select_value a l | select_value b r -> both fail fail fail fail\nboth: set x l\n  set y r\n  return ok\nfail: return err\nend\nproc direct in out?:word ok = out err =\n  locals n:word\n  set n 1\n  call select_value n out ?\n  return ok\nend"
 
+private def callTargets (caller : CheckedProc) : List String :=
+  caller.code.toList.filterMap fun instr =>
+    match instr with
+    | .step (.call name ..) .. => some name
+    | _ => none
+
 private def exactAccesses : IO Unit := do
   let body := "proc read in data:bytes index:word flag:word out?:word ok = out err =\n  locals tmp:word\n  eq flag 0 -> left right\nleft: bytes.read tmp data index u32le else failed\n  jump done\nright: bytes.read tmp data index u32le else failed\ndone: set out tmp\n  return ok\nfailed: return err\nend"
   let summary := fun (text : String) => do
@@ -51,11 +57,7 @@ end"
   let checked ← IO.ofExcept (Compiler.fromSource text)
   let plan := ContextCalls.prepare checked "pair" (InputPlan.analyze checked)
   let caller ← IO.ofExcept (plan.graph.procedure "pair")
-  let calls := caller.code.toList.filterMap fun instr =>
-    match instr with
-    | .step (.call name ..) .. => some name
-    | _ => none
-  let [a,b,c,d] := calls | throw (IO.userError "expected four calls")
+  let [a,b,c,d] := callTargets caller | throw (IO.userError "expected four calls")
   let args := if width == 8 then [(0,1),(1,8),(2,0)] else [(0,1),(2,0)]
   unless a == c && b == "convert" && d == b && (plan.choices[a]?).any (·.arguments == args) do
     throw (IO.userError "expected the fixed calls to share one specialization")
@@ -90,8 +92,34 @@ end"
   let _ ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify checked lowering "pair")
   pure ()
 
+-- The known selector forwards a checked call. Keep the arithmetic route and
+-- entirely dynamic call on the general dispatcher.
+private def partialDispatch : IO Unit := do
+  let checked ← IO.ofExcept (Compiler.fromSource "defaults word wrapping
+fn checked x -> out
+  guard x
+  return x ^ 17
+
+fn dispatch mode x -> out
+  if mode == 0 then return (x * 13 + 1) ^ x
+  if mode == 1 then return ((x - 1) * x) ^ 3
+  invoke checked x out ?
+
+fn select mode x -> out
+  a = dispatch(2 3)?
+  b = dispatch(2 x)?
+  c = dispatch(mode x)?
+  d = dispatch(0 x)?
+  return (a + b) ^ c ^ d")
+  let plan := ContextCalls.prepare checked "select" (InputPlan.analyze checked)
+  let caller ← IO.ofExcept (plan.graph.procedure "select")
+  let [a,b,c,d] := callTargets caller | throw (IO.userError "expected four dispatch sites")
+  unless a == b && c == "dispatch" && d == c && (plan.choices[a]?).any (·.arguments == [(0,2)]) do
+    throw (IO.userError "expected only forwarding calls to share a specialized frame")
+
 def main : IO Unit := do
   forwarded
+  partialDispatch
   refined 8
   refined 16
   exactAccesses

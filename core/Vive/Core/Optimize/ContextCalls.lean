@@ -4,6 +4,7 @@ import Vive.Core.SSA.Build
 import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.Optimize.Constants
 import Vive.Core.Optimize.Loops.Pricing
+import Vive.Core.Optimize.CallPlacement
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Parallel.Site
 
@@ -300,9 +301,9 @@ def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budge
     inputs and counting the reachable operations in the residual worker.
     Equal argument tuples share a body. With one context the original worker
     can specialize in place. Several private contexts share one callee-wide allowance
-    for additional instructions. Public variants must cover every refinement
-    and together fit one original body. When unrefined calls keep the
-    general worker, each added variant must also be a leaf. -/
+    for additional instructions. Public variants together fit one original body.
+    If every site supplies literals, all refinements must succeed. With a
+    dynamic site, only expose fixed selectors that forward one checked call. -/
 def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
   if g.procs.length < 2 then return ⟨g,{}⟩
   let classes := localIndex g root
@@ -318,14 +319,15 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
   for member : q in g.procs do
     let name := q.decl.name
     if q.code.size > work then continue
-    let rows := classes.rows q (!q.decl.isPrivate) known
-    if rows.isEmpty then continue
-    let uniform := uniform? rows
+    let rows := classes.rows q false known
+    if rows.all (·.2.isEmpty) then continue
+    let mixed := !q.decl.isPrivate && rows.any (·.2.isEmpty)
+    let uniform := if mixed then none else uniform? rows
     let common := if q.decl.isPrivate then none else uniform
     let mut entries := match common, uniform with
       | some _, _ => []
       | none, some (group, false) => [group]
-      | none, _ => groups rows
+      | none, _ => if mixed then branchGroups q rows [] else groups rows
     unless common.isSome || entries.any (!·.arguments.isEmpty) do continue
     let original := issued (q.reachable.toOption.getD [])
     -- Forward inputs agreed on by every caller. If this worker stays
@@ -334,7 +336,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       known := known.insert name (.ofList group.arguments)
       available := (name,group,original) :: available
     let mut variants := #[]
-    let mut keepGeneral := false
+    let mut keepGeneral := mixed
     if let some (group,more) := common then
       if let some v := residual? q inputs group original then
         variants := #[v]
@@ -347,20 +349,21 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         -- original worker. Only the more specific tuples need a trial.
         keepGeneral := entries.any (·.arguments == group.arguments)
         if keepGeneral then entries := entries.filter (·.arguments != group.arguments)
-    if !q.decl.isPrivate && entries.length * q.code.size > work then
+    if !mixed && !q.decl.isPrivate && entries.length * q.code.size > work then
       let shared := (common.map (·.1.arguments)).getD []
       entries := branchGroups q rows shared
       keepGeneral := true
     let contexts := entries.length
     let shared := !keepGeneral && contexts ≤ 1
-    let split := !q.decl.isPrivate && !shared
-    if split && contexts * q.code.size > work then continue
+    if !q.decl.isPrivate && !shared && contexts * q.code.size > work then continue
+    let split := !q.decl.isPrivate && !shared && !mixed
     let mut total := 0
     for group in entries do
       if group.arguments.isEmpty then continue
       if q.code.size > work then break
       work := work - q.code.size
-      if let some v := residual? q inputs group original keepGeneral then
+      if let some v := residual? q inputs group original (keepGeneral && !mixed) then
+        if mixed && (CallPlacement.directForwardTarget? v.worker).isNone then continue
         total := total + v.residual
         if split && total > original then break
         variants := variants.push v

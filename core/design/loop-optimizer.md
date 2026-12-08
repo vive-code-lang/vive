@@ -340,6 +340,14 @@ that no other path reaches. If two arms share an exit, the
 surviving return publishes the same success or failure. A branch
 that enters either arm directly keeps its writes.
 
+When a dispatcher has both fixed and varying selectors, the
+[call planner](../Vive/Core/Optimize/ContextCalls.lean) groups the fixed
+selectors. If one selects a single call and returns its success or refusal
+unchanged, the planner can inline that route. Other sites still use
+the dispatcher. In [this example](../tests/integration/packages/Effects.lean),
+`dispatch(2 3)` and `dispatch(2 x)` share the same route even though their
+other arguments differ.
+
 A helper might take different literal modes at different sites, so no
 mode is common to all its calls. If the planner cannot group a loop
 that calls such a helper, it traces the caller’s local values at the

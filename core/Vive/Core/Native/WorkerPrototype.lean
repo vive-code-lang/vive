@@ -184,7 +184,9 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
     | none => {}
   workers.map fun e =>
     let name := e.proc.decl.name
-    let inlineEntry := if !inlineWorkers.isEmpty && inlineWorkers.contains name then
+    -- Expose the selected call to the same host optimization as a direct invocation.
+    let forward := e.callContext.any (fun c => c.source != name) && (CallPlacement.directForwardTarget? e.proc).isSome
+    let inlineEntry := if forward || (!inlineWorkers.isEmpty && inlineWorkers.contains name) then
       some {name, policy := .always}
     else inlineRoot.bind fun root =>
       if isEntry name then
