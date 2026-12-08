@@ -50,7 +50,9 @@ def methods (rows : List Member) := rows.filterMap (fun | .inr x => some x | .in
 def method (vis : List String) (name : String) (types members : List String) (inlineOpen : Bool) (d : Source.Declaration) : Source.Declaration :=
   let p := d.procedure.get!
   let procName := applied (name ++ "_" ++ p.name) types
-  let frame := {p.frame with inlineOpen, member := some ⟨name,p.name,members⟩}
+  let openReceiver? := if inlineOpen then p.frame.entry.findSome? (fun
+    | .slot f => some f.name | _ => none) else none
+  let frame := {p.frame with openReceiver?, member := some ⟨name,p.name,members⟩}
   let words := vis ++ ["method",procName] ++ d.header.words.drop 2
   {header := {d.header with content := .text words}, procedure := some {p with name := procName,frame}}
 

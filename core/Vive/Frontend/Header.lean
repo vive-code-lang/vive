@@ -123,11 +123,10 @@ private def loanSource? (sources : List Slot) : Option (Ty → Option String) :=
 
 /-- Open tables lend their shared results from the receiver. In an ordinary
     function a retained edit of a nominal product can also lend a window. -/
-private def resultLender? (logical : Source.LogicalCall) (inlineOpen : Bool) (args : List Slot) :
+private def resultLender? (logical : Source.LogicalCall) (receiver? : Option String) (args : List Slot) :
     Option (Slot → Option String) := do
-  if inlineOpen then
-    let receiver ← args.head?
-    return fun slot => (Foreign.receiverLoan? (slot.ty,slot.methodMode)).map fun _ => receiver.name
+  if let some receiver := receiver? then
+    return fun slot => (Foreign.receiverLoan? (slot.ty,slot.methodMode)).map fun _ => receiver
   let taken := Std.HashSet.ofList logical.consumed
   let edits := Std.HashSet.ofList logical.edits
   let retained := args.filter (fun x => x.live && !taken.contains x.name)
@@ -139,8 +138,8 @@ private def resultLender? (logical : Source.LogicalCall) (inlineOpen : Bool) (ar
 def resultOrigins (sig : Source.Signature) (args : List Slot) : List Slot := Id.run do
   let some logical := sig.logical | return args
   let needs := fun (x : Slot) => !x.live && x.origins.isNone && x.ty.isLoanResult
-  if (sig.member.isSome && !sig.inlineOpen) || !args.any needs then return args
-  let some source := resultLender? logical sig.inlineOpen args | return args
+  if (sig.member.isSome && sig.openReceiver?.isNone) || !args.any needs then return args
+  let some source := resultLender? logical sig.openReceiver? args | return args
   let origin := fun f => if needs f then (source f).map (LoanOrigin.exact · ()) else f.origins
   return args.map fun f => {f with origins := origin f}
 

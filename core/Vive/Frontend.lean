@@ -59,7 +59,7 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
   let signature := providerFrame resolve raw.nativeLeaf (← rawSignature raw)
   let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
   -- The open method and its indirect provider carry the same receiver contract.
-  let infer := (!raw.isMethod && raw.nativeLeaf.isNone) || signature.inlineOpen
+  let infer := (!raw.isMethod && raw.nativeLeaf.isNone) || signature.openReceiver?.isSome
   let args := if infer then Header.resultOrigins signature p.args else p.args
   let p := {p with args}
   if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}

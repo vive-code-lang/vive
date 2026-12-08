@@ -73,7 +73,9 @@ structure Signature where
   /-- An interface method carries its relative name and ordered sibling names.
       Associated types follow the receiver in the declaration's type parameters. -/
   member : Option Core.IR.InterfaceMember := none
-  inlineOpen : Bool := false
+  /-- Shared result loans default to this receiver for both a method
+      and the indirect provider generated from its declaration. -/
+  openReceiver? : Option String := none
   deriving Repr, Inhabited
 
 private abbrev Result := Except String

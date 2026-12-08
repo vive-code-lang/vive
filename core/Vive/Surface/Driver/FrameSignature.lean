@@ -83,7 +83,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
-  let c := if c.frame.inlineOpen || words.head? == some "proc" then shownOrigins scope target c else c
+  let c := if c.frame.openReceiver?.isSome || words.head? == some "proc" then shownOrigins scope target c else c
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   { name := target
     kind := if words.head? == some "foreign" then "foreign" else if c.logical then "logical" else "physical"
