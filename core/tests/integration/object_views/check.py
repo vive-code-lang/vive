@@ -71,6 +71,11 @@ def inline_arrays(dll, root):
             data[12:16] + struct.pack('=Q', 5) + data[24:])
     payload(data, (24,), None, data)
     payload(data, (2**64 - 1,), None, data)
+    spread = byte_probe(dll, 'spread_rows', c.c_uint64, c.c_uint64, c.c_uint64)
+    spread(data, (4, 6), 12, data[:16] + data[:4] + data[20:22] + data[4:8] + data[26:28] + data[8:12])
+    for pitch in (3, 7, 2**64 - 1):
+        spread(data, (4, pitch), None, data)
+    spread(b'', (0, 9), 0, b'')
     # Expanded field writes need a multiword effect mask.
     class Columns(c.Structure):
         _fields_ = [('data', c.c_uint32 * 3)]
@@ -188,7 +193,7 @@ def main():
         names = ('label_mask', 'same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'history_read', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'order_ties', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
-                 'broadcast', 'field_windows', 'field_snapshot', 'mark_split', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload',
+                 'broadcast', 'field_windows', 'field_snapshot', 'mark_split', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload', 'spread_rows',
                  'replace_reading', 'readings_total', 'copy_float', 'append_reading', 'bump_reading', 'mark_readings')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)

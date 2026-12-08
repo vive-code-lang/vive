@@ -204,6 +204,27 @@ every bit pattern. For example, a view of `u32` can lend its bytes, while
 a view of `bool` cannot. Use [`view.open`](../tests/integration/object_views/README.md)
 to select a range of elements instead.
 
+For a fixed number of rows that a loop needs at the same time, use
+`ByteRows` or `ByteRowsMut` from `byte_views`. This [example](../tests/integration/object_views/access.vive)
+copies three packed rows into separate rows of a wider image.
+
+```vive
+expand ByteRows packed src 0 width width 3
+expand ByteRowsMut row dst 0 width pitch 3
+for i in ..width
+  static expand j in ..3
+    row{j}[i] = packed{j}[i]
+```
+
+Give the name prefix, parent bytes, initial offset, row width, pitch
+and compile-time row count, in that order. The first
+line lends `packed0`, `packed1` and `packed2`. Shared rows accept
+signed pitches and may overlap. Mutable rows run forward. With multiple
+nonempty rows, the pitch must be at least the width. Each view has
+exactly `width` bytes. A zero width yields empty views at the parent
+origin. An invalid layout takes the current failure route before the loop
+writes. Set `on fail goto fallback` inside a block to try another layout.
+
 `byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut`. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/prores/dsp/pixels.vive)
 
 For example, three five-byte rows at origin 16 with pitch −8 occupy `[16, 21)`, `[8, 13)` and `[0, 5)`. The minimum backing span is 21 bytes. A 20-byte allocation falls short on row zero. [Signed 128-bit reference](tests/storage/layouts.c)

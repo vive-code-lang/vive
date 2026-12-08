@@ -349,6 +349,15 @@ fn mark_payload(edit data:mutbytes, size:word) -> count:word
   values[0] = 5
   return header.len
 
+fn spread_rows(edit data:mutbytes, width pitch:word) -> :word
+  src dst := byte_split_mut(edit data, data.len / 2)?
+  expand ByteRows packed src 0 width width 3
+  expand ByteRowsMut row dst 0 width pitch 3
+  for i in ..width
+    static expand j in ..3
+      row{j}[i] = packed{j}[i]
+  return row0.len + row1.len + row2.len
+
 fn broadcast(columns:array<u32,3>, edit rows:mutview<Packet>)
   static for i in [0,1,2,3,4,5,6,7]
     static for j in [0,1,2]
