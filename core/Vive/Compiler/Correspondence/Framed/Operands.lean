@@ -177,15 +177,13 @@ def typeFor : Expr → Read String
     if let some path ← selected? e then return path.ty
     return ((Surface.Frame.PackedLayout.access? (← byteAccess base).1).map (·.valueType)).getD "word"
   | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
-  | .call t args => do
+  | .call t ⟨args⟩ => do
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
     if Surface.Frame.extremum target && !(← read).calls.contains target then
-      if let ⟨[a,b]⟩ := args then
-        let shapes := (← read).source.environment.shapes
-        if let some ty := shapes.extremum? (← get).scope.ambient a b (← typeFor a) (← typeFor b) then return ty
+      if let x :: rest := args then return ← extremumFor t x (← typeFor x) rest
     if let some ty := (← read).numericConstructor? target then return ty
     if let .ok (some call) := (← read).calls.lookup target then
       if let [out] := call.successResults then
@@ -193,6 +191,13 @@ def typeFor : Expr → Read String
           if ty == "f32" || ty == "f64" then return ty
     return ((← constructorType? t.text none).map Prod.fst).getD "word"
   | _ => pure "word"
+where
+  extremumFor (t : Surface.Token) (a : Expr) (lhs : String) : List Expr → Read String
+    | [] => pure lhs
+    | b :: bs => do
+      let shapes := (← read).source.environment.shapes
+      let ty := shapes.extremum? (← get).scope.ambient a b lhs (← typeFor b)
+      extremumFor t (.call t #[a,b]) (ty.getD "word") bs
 
 def boolPlace (place : String) : Read Bool := do
   return (← typeOf place).any (← read).source.environment.shapes.boolean

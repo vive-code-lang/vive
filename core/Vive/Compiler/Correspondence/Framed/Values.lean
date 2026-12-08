@@ -369,6 +369,20 @@ private theorem extendPath_term (append : Term → Term) : (extendPath t b appen
   unfold extendPath
   split <;> first | rfl | split <;> rfl
 
+/-- Bind the first two operands to a binary reading before taking the next
+    operand. Lookup still decides whether the name denotes a procedure. -/
+private def operandTerms (t : Token) (args : List Term) : Read (List Term) := do
+  let a :: b :: c :: rest := args | return args
+  let ctx ← read
+  let target := resolveTarget ctx t.text
+  unless Surface.Frame.extremum target && intrinsic ctx target do return args
+  let pair (lhs rhs : Term) :=
+    let e := Expr.call t #[lhs.term,rhs.term]
+    {contextualScalar e (application t [lhs,rhs] false) with
+      hint? := some (callHint e t [lhs.toInput,rhs.toInput])}
+  let (lhs,rhs) := (c::rest).foldl (fun (x,y) z => (pair x y,z)) (a,b)
+  return [lhs,rhs]
+
 private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := false) : Term :=
   let inputs := args.map Term.toInput
   if let some (subject, members) := members? t.text inputs then
@@ -383,11 +397,11 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       let some callee ← callee? t (args.head?.map (·.term)) | return none
       let [out] ← callee.apply (← callee.writtenInputs args) (dst.map (fun d => [d])) | throw "expected one call result"
       return some out
-    let receive := application t args checked
+    let receive := fun expected dst => do application t (← operandTerms t args) checked expected dst
     let acquire := do
       if let some out ← invoke (some .temporary) then return some out
       return some (← receive none none)
-    let hint := callHint e t inputs
+    let hint := fun producing => do callHint e t ((← operandTerms t args).map Term.toInput) producing
     let bind := fun slot => named (e.site.token slot)
     let path? := if !checked && (Surface.Frame.PackedLayout.access? e).isSome then none
       else some (ResultPath.mk acquire bind (hint true))

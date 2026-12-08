@@ -2300,6 +2300,7 @@ fn caller(edit trace:mutview<word>, a b c) -> selected nested order
     results = [WORD() for _ in range(3)]
     assert not fn(trace, 1, 3, 0, 2, *(c.byref(v) for v in results))
     assert trace[0] == 12
+    check_framed(work)
 
 
 def check_unsigned_extrema(work):
