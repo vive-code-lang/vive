@@ -66,7 +66,7 @@ theorem Batch.saved (s : Batch units rows key out) (u : Image) (owner : u ∈ un
   · exact ⟨_,rfl,.inr (valid.comparison prior)⟩
 
 structure Catalog (units : List Image) (out : Image) : Prop where
-  headers : Batch units (·.headers) (fun h => h.file.getD "") out.headers
+  headers : @Batch _ ⟨fun h => toJson (headerContract h)⟩ units (·.headers) (fun h => h.file.getD "") out.headers
   records : Batch units (·.records) Record.name out.records
   slices : Batch units (·.slices) (fun s => s.source.name) out.slices
   residents : Batch units (·.residents) Prod.fst out.residents
@@ -80,6 +80,7 @@ theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
   obtain ⟨_,residents,ok⟩ := Result.bind_ok ok
   obtain ⟨_,methods,finish⟩ := Result.bind_ok ok
   cases finish
+  letI : ToJson Vive.Source.Module := ⟨fun h => toJson (headerContract h)⟩
   exact ⟨batch headers,batch records,batch slices,batch residents,methods⟩
 
 theorem linked (ok : link units = .ok g) : Batch units (·.records) Record.name g.records := by

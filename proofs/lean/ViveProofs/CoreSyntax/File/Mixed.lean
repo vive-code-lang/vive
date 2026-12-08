@@ -56,7 +56,10 @@ theorem coreBodies_iff (p : Aligned text prepared.interfaces) : coreBodies text 
   unfold coreBodies Mixed
   cases prepared.checkNames imports with
   | error _ => simp [bind,Except.bind]
-  | ok unit => cases unit; simpa [bind,Except.bind] using context_iff (ctx := bodyContext file imports prepared retain) p
+  | ok u =>
+    cases u
+    simpa [bind,Except.bind,contextShapes] using
+      context_iff (ctx := bodyContext file imports prepared retain) (shapes := initialShapes imports prepared) p
 
 def Ready (text : String) (p : FrameSource) := Aligned ((p.expansion.map (·.source)).getD text) p.interfaces
 
