@@ -27,6 +27,7 @@ def main():
             ("wide", "row_filtered", []),
             ("wide", "row_discarded", []),
             ("wide", "row_cost", [CORE / "std/ambient_f64.vive"]),
+            ("wide", "row_quotient", [CORE / "std/ambient_f64.vive"]),
             ("wide", "row_integer", [CORE / "std/ambient_f64.vive"]),
             *(("wide", "row_" + rep, [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive"])
               for rep in ("i32", "u32")),

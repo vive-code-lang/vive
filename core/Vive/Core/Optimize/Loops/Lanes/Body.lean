@@ -638,6 +638,43 @@ def Plan.checkConversion (plan : Plan p) : Term → Bool
   | .fromInt32 _ signed a => !plan.fitsInt32 signed a
   | term => term.checkedConversion
 
+/-- Integer predicates that request scalar replay before the first FP operation. -/
+structure QuotientPreflight where
+  first : Nat
+  tests : Array Test
+
+/-- Every floating result in this dependency-ordered graph is in [0,2^53].
+    Exact word inputs establish the bound. Each quotient divides a bounded
+    result by an exact integer of at least one. The bounds are representable
+    under every rounding mode, and the final truncations fit a signed word.
+    Only division and truncation consume the intermediate encodings. -/
+def Plan.quotientPreflight? (plan : Plan p) (used : Array Bool)
+    (writes : Array (Nat × Value)) : Option QuotientPreflight := do
+  let terms := plan.body.terms
+  guard (terms.any (· matches .truncWord .binary64 _))
+  let floating : Value → Bool := fun v =>
+    if let .term j := v then terms[j]! matches .scalar _ else false
+  guard (!(writes.any (floating ∘ Prod.snd) || plan.body.fields.any (floating ∘ Prod.snd)))
+  let mut first := none
+  let mut tests := #[]
+  for h : i in [:terms.size] do
+    unless used[i]! do continue
+    match terms[i] with
+    | .scalar (.ofWord .binary64 a) =>
+      let position := first.getD i
+      if let .term j := a then guard (j < position)
+      first := some position
+      if plan.wordCap a > binary64WordLimit then
+        tests := tests.push ⟨.lt, .literal (UInt64.ofNat binary64WordLimit), a, true⟩
+    | .scalar (.binary .binary64 .div a (.term j)) =>
+      guard (floating a)
+      let .scalar (.ofWord .binary64 d) := terms[j]! | none
+      tests := tests.push ⟨.eq, d, .literal 0, true⟩
+    | .truncWord .binary64 x => guard (floating x)
+    | .scalar _ | .fromInt32 .. | .truncInt32 .. | .truncWord .. => none
+    | other => guard (!(other.operands.any floating))
+  return ⟨←first, tests⟩
+
 def Plan.spans (plan : Plan p) : List Span :=
   plan.body.requiredSpans.eraseDups
 

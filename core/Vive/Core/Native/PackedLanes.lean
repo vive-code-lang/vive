@@ -63,8 +63,8 @@ private def bitWidth (p : IEEE.Precision) : WordRep :=
 
 private def bits (p : IEEE.Precision) (value : String) := s!"(({ctype (bitWidth p)})({value}))"
 
-/-- Either half of a loaded word still depends on the captured address.
-    Derive both projections from the read width so a shift to zero cannot qualify. -/
+/-- A mask retaining the loaded word or either half still depends on the captured address.
+    Derive the projections from the read width so a shift to zero cannot qualify. -/
 private def inputView? (plan : Plan p) (operand : Term) : Option Nat := do
   let read : Term → Option (Nat × ByteLayout)
     | .read s => some (s.view, s.layout)
@@ -74,7 +74,7 @@ private def inputView? (plan : Plan p) (operand : Term) : Option Nat := do
   let (view, layout) ← read plan.body.terms[i]!
   let half := (4 * layout.bytes).toUInt64
   match op with
-  | .band => guard (n == layout.maxValue >>> half)
+  | .band => guard (n == layout.maxValue || n == layout.maxValue >>> half)
   | .shr => guard (n == half)
   | _ => none
   return view
@@ -278,7 +278,7 @@ private def nonfinite (width : WordRep) (n : String) :=
 private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : ScalarOp Value Value → List String
   | .ofWord .binary64 a =>
     if (SignedLanes.binary64Input? (plan.wordCap a)).isSome then [] else
-      [s!"      replay |= __builtin_convertvector(({inWidth plan arg .word a} > UINT64_C({2 * IEEE.Precision.binary64.unit})), vv_ieee_lane_u32);"]
+      [s!"      replay |= __builtin_convertvector(({inWidth plan arg .word a} > UINT64_C({binary64WordLimit})), vv_ieee_lane_u32);"]
   | .fma p a b c =>
     let word := fun (v : Nat) => s!"UINT{p.width}_C({v})"
     let mask := word (2^(p.width-1)-1)
@@ -314,6 +314,7 @@ private def validTrunc32 (p : IEEE.Precision) (signed : Bool) (x : String) : Str
 /-- Only the last replay condition can postpone a potentially invalid
     conversion until it is known to succeed on every lane. -/
 private inductive LastCheck where
+  | beforeFP (position : Nat)
   | none
   | predicate
   | cast (position : Nat) (direct : String)
@@ -338,7 +339,8 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     let first := fields[0]!.1
     guard (plan.spans.all (first.sameStride ·))
   -- Keep scalar NaN payload selection when folding admits a new packed group.
-  let checks := if direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
+  let early? := plan.quotientPreflight? used writes
+  let checks := if early?.isSome || direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
   let shared := (checks.map (sharedExponents plan.body used)).getD {}
   let records := Thunk.mk fun _ => (plan.body.recordReads used).filterMap fun stream reads => do
@@ -352,6 +354,10 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
   let mut saveErrno := false
   for h : i in [:plan.body.terms.size] do
     unless used[i]! do continue
+    if let some preflight := early? then
+      if i == preflight.first && !preflight.tests.isEmpty then
+        for test in preflight.tests do body := body.push (s!"      replay |= {compare plan arg test .unsigned32};")
+        lastCheck := .beforeFP body.size
     let node := plan.body.terms[i]
     let arg := if node.changesFPStatus then floating else arg
     let n := s!"lv{i}"
@@ -382,6 +388,9 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       let cast := fun raw : String =>
         let val := s!"(({floatType p})({raw}))"
         s!"      const {ctype width} {n} = ({ctype width}){convert val ty};"
+      if early?.isSome then
+        body := body.push (cast x)
+        continue
       body := body.push s!"      replay |= {convert ("!" ++ valid) "vv_ieee_lane_u32"};"
       lastCheck := .cast body.size (cast x)
       body := body.push (cast s!"{valid} ? {x} : ({ctype (bitWidth p)})0")
@@ -446,14 +455,18 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     -- Delay the last checked cast and its users until every lane passed
     -- the range test. Earlier casts may feed subsequent tests.
     let mut success := #[]
-    if let .cast i cast := lastCheck then
+    if let .beforeFP i := lastCheck then
+      success := body.extract i body.size
+      body := body.extract 0 i
+    else if let .cast i cast := lastCheck then
       success := #[cast] ++ body.extract (i+1) body.size
       body := body.extract 0 i
     let save := if saveErrno then " const int saved_errno = errno;" else ""
     let restore := if saveErrno then " errno = saved_errno;" else ""
-    lines := lines ++ #["      const vv_ieee_status status = vv_ieee_status_read();" ++ save,
-      "      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {",
-      "        vv_ieee_status_restore(status);" ++ restore] ++ replay () ++ #["      } else {"] ++ success
+    if early?.isNone then lines := lines.push ("      const vv_ieee_status status = vv_ieee_status_read();" ++ save)
+    lines := lines ++ #["      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {"]
+    if early?.isNone then lines := lines.push ("        vv_ieee_status_restore(status);" ++ restore)
+    lines := lines ++ replay () ++ #["      } else {"] ++ success
   else lines := lines ++ body
   for (dst,result) in fields, outType in outputs do
     if fields.size > 1 then lines := lines.push "      {"

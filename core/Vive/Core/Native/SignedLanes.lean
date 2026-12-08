@@ -165,7 +165,7 @@ def needsShift32 (plan : Plan p) : Bool :=
 def binary64Input? (upper : Nat) : Option WordRep :=
   if upper < 2^31 then some .signed32
   else if upper < UInt32.size then some .unsigned32
-  else if upper ≤ 2 * IEEE.Precision.binary64.unit then some .word
+  else if upper ≤ binary64WordLimit then some .word
   else none
 
 private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)

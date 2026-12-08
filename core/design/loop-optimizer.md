@@ -1076,6 +1076,31 @@ exceptional value need not slow the rest of the row.
 [Independent binary32 arithmetic](ieee/README.md#independent-packed-arithmetic)
 can commit the whole group even when a result is infinite or NaN.
 
+A group that divides unsigned words as binary64 and truncates the
+quotients can decide on replay using the original integers. Every
+integer through $2^{53}$ is exactly representable. Dividing a value
+in $[0,2^{53}]$ by an integer of at least one keeps the quotient in
+that interval. Since both endpoints are representable, every rounding
+mode keeps the rounded result within the bounds. The argument repeats
+for a chain of divisions, and each truncation fits a signed 64-bit
+integer. The planner requires the integer operands to be available
+before the first conversion. Only division and truncation may consume
+the intermediate encodings, so even the sign of a rounded zero stays
+internal. [Lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean)
+
+Before converting any lane, the emitter tests each divisor for zero.
+When an input can exceed $2^{53}$, it also tests that input against
+the limit. If any test fails, the scalar loop executes the group in
+order, preserving the writes and flags through the first refusal. A
+large word may still succeed there. When the tests pass, the packed
+arithmetic runs under the caller’s rounding mode and sets its flags.
+Deciding before the first floating operation eliminates the group’s
+flag snapshot. The test places a refusing division by zero before
+a lane that would signal invalid and checks the output prefix and
+flags in all four rounding modes.
+[Emitter](../Vive/Core/Native/PackedLanes.lean),
+[boundary test](../tests/integration/ambient_f32/wide.c)
+
 When a group already extracts the exponents of two or more checked
 binary32 results, it can reuse them. The largest exponent in each
 lane is 255 exactly when one of those results is infinite or NaN.

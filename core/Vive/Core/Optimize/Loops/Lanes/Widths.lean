@@ -63,6 +63,9 @@ inductive WordRep where
   | unsigned32 | signed32 | word
   deriving BEq, Inhabited
 
+/-- All unsigned integers through twice the implicit leading bit are exact. -/
+def binary64WordLimit : Nat := 2 * IEEE.Precision.binary64.unit
+
 def Value.wordRep (v : Value) (ranges : WordRanges) : WordRep :=
   let range := v.range ranges.facts
   if range.upper < UInt32.size then .unsigned32 else if range.signed32 then .signed32 else .word
