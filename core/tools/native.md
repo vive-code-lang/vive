@@ -156,8 +156,9 @@ signature TranslateRows(src table:bytes, edit dst:mutbytes, rows count pitch:wor
 private asm fn translate_bytes:TranslateRows
 ```
 
-See the [three table kernels](../std/native/byte_translate.vive) for
-complete declarations. The annotation `edit` gives the kernel
+In the [byte lookup module](../std/native/byte_translate.vive), each
+`VectorRows` entry generates a kernel and its dispatch case. The three
+cell widths share a loop. The annotation `edit` gives the kernel
 permission to write through the view. Core checks both exits. The
 author remains responsible for the instructions' memory and register
 effects. The reference interpreter and targets without a matching

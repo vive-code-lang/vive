@@ -3,62 +3,102 @@ import ../byte_lookup_api.vive
 
 signature ByteTable src table:bytes edit dst:mutbytes
 
-fragment LowerBanks
-  instructions
-    .irp bank,0,1,2,3
-    vmovdqu8 64*\bank(%[table]), %zmm\bank
-    .endr
+static table VectorRows
+  bytes 1 vmovdqu8 zmm4 vmovdqu8 zmm4
+  halfwords 2 vpmovzxbw zmm8 vmovdqu16 zmm8
+  words 4 vpmovzxbd zmm0 vmovdqu32 zmm1
 
-# The four registers hold the complete byte table. The low seven
-# bits select within each pair, and the top bit selects the pair.
-fragment ByteLookup
-  instructions low high:%zmm[4..6]
+asm fragment LookupBlock partial n load key store value
+  static if partial
+    {load} (%[src]), %{key}{%k3}{z}
+  static else
+    {load} (%[src],%rax), %{key}
+  # The low seven key bits select within one table pair.
+  static if n == 1
     vpmovb2m @low, %k1
     vmovdqa64 @low, @high
     vpermi2b %zmm1, %zmm0, @low
     vpermi2b %zmm3, %zmm2, @high
     vpblendmb @high, @low, @low{%k1}
+  # The low six bits select one of 64 halfwords in each table pair.
+  static if n == 2
+    vptestmw @bit6, @first, %k1
+    vptestmw @bit7, @first, %k2
+    vmovdqa64 @first, @second
+    vmovdqa64 @first, @third
+    vmovdqa64 @first, @fourth
+    vpermi2w %zmm1, %zmm0, @first
+    vpermi2w %zmm3, %zmm2, @second
+    vpermi2w %zmm5, %zmm4, @third
+    vpermi2w %zmm7, %zmm6, @fourth
+    vpblendmw @second, @first, @first{%k1}
+    vpblendmw @fourth, @third, @third{%k1}
+    vpblendmw @third, @first, @first{%k2}
+  static if n == 4
+    static if partial
+      kmovw %k3, %k1
+    static else
+      kxnorw %k1, %k1, %k1
+    vpgatherdd (%[table],%zmm0,4), %zmm1{%k1}
+  static if partial
+    {store} %{value}, (%[dst]){%k3}
+  static else
+    {store} %{value}, (%[dst],%rax,{n})
 
-# Look up both ends of a short row in one register.
-fragment LookupEnds size lane width
-  |> vmovdqu (%[src]), %%{lane}4
-  |> vinserti{width}x4 $1, -{size}(%[src],%[src_len]), %%zmm4, %%zmm4
-  expand ByteLookup
-  |> vmovdqu %%{lane}4, (%[dst])
-  |> vextracti{width}x4 $1, %%zmm4, -{size}(%[dst],%[src_len])
+# Set a bit at count modulo the block width to obtain the mask
+# of its short prefix. Subsequent blocks use all 64 output bytes.
+asm fragment LookupLoop grid count n load key store value
+  static if n < 4
+    static for i in ..8
+      static if i < 4*n
+        vmovdqu64 64*{i}(%[table]), %zmm{i}
+  static if n == 2
+    mov $64, %eax
+    vpbroadcastw %eax, @bit6
+    mov $128, %eax
+    vpbroadcastw %eax, @bit7
+  5: xor %eax, %eax
+  xor %ecx, %ecx
+  static for width fmt reg move arg in [1 q rcx kmovq rcx, 2 k ecx kmovd ecx, 4 w cx kmovw ecx]
+    static if width == n
+      bts %{fmt}[{count}], %{reg}
+      dec %{reg}
+      jz 1f
+      {move} %{arg}, %k3
+  expand LookupBlock 1 {n} {load} {key} {store} {value}
+  cmp $(64/{n}), %[{count}]
+  jb 4f
+  mov %[{count}], %rax
+  and $(64/{n}-1), %eax
+  1:
+  expand LookupBlock 0 {n} {load} {key} {store} {value}
+  add $(64/{n}), %rax
+  cmp %[{count}], %rax
+  jb 1b
+  4:
+  static if grid
+    add %[pitch], %[src]
+    lea (%[dst],%[count],{n}), %[dst]
+    dec %[rows]
+    jnz 5b
 
-# The first step leaves a multiple of the block width. Every block
-# fits, including both ends of a short row. Repeated writes agree
-# because src and table stay unchanged.
+asm fragment Translate grid count n load key store value
+  static if n == 1
+    target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
+    clobber rax rcx zmm[0..6] k1 k3
+  static if n == 2
+    target x86_64 cpu.avx512f cpu.avx512bw
+    clobber rax rcx zmm[0..14] k[1..4]
+  static if n == 4
+    target x86_64 cpu.avx512f
+    clobber rax rcx zmm0 zmm1 k1 k3
+  static if grid
+    operand scratch rows src dst
+  instructions low high:%zmm[4..6] first second third fourth bit6 bit7:%zmm[8..14]
+    expand LookupLoop {grid} {count} {n} {load} {key} {store} {value}
+
 private asm fn translate_blocks:ByteTable
-  target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
-  clobber rax rcx zmm[0..6] k1
-  expand LowerBanks
-  instructions
-    cmp $64, %[src_len]
-    jb 2f
-    lea -1(%[src_len]), %rcx
-    and $63, %ecx
-    inc %ecx
-    xor %eax, %eax
-    1:
-    vmovdqu8 (%[src],%rax), %zmm4
-  expand ByteLookup
-  instructions
-    vmovdqu8 %zmm4, (%[dst],%rax)
-    add %rcx, %rax
-    mov $64, %ecx
-    cmp %[src_len], %rax
-    jb 1b
-    jmp 4f
-    2:
-    cmp $32, %[src_len]
-    jb 3f
-  expand LookupEnds 32 ymm 64
-  | jmp 4f
-  | 3:
-  expand LookupEnds 16 xmm 32
-  | 4:
+  expand Translate 0 src_len 1 vmovdqu8 zmm4 vmovdqu8 zmm4
   # Only the matching quarter of the table replaces the result.
   target aarch64 __ARM_NEON
   clobber x[9..13] v[0..3] v[16..32]
@@ -95,95 +135,12 @@ fn byte_translate:ByteTable
   for i in ..src.len
     dst[i] = table[src[i]]
 
-# Mask a short row. For longer rows only the first two blocks
-# can overlap, with all subsequent blocks ending on the row boundary.
-fragment LookupRows width move reg
-  instructions
-    mov %[rows], %r8
-    mov %[src], %r9
-    mov %[dst], %r10
-    mov %[count], %rcx
-    mov $-1, %rax
-    cmp $64, %rcx
-    jae 3f
-    shl %cl, %rax
-    not %rax
-    3:
-    |> {move} %%{reg}, %%k3
-    lea -1(%[count]), %r11
-    |> and $(64/{width} - 1), %%r11d
-    inc %r11d
-    2: xor %eax, %eax
-    mov %r11, %rcx
-    1:
-  ..body
-  instructions
-    add %rcx, %rax
-    |> mov $(64/{width}), %%ecx
-    cmp %[count], %rax
-    jb 1b
-    add %[pitch], %r9
-    |> lea (%%r10,%[count],{width}), %%r10
-    dec %r8
-    jne 2b
-
 signature TranslateRows ..ByteTable rows count pitch:word
 
-# The high bit selects between two pairs of 64-byte registers.
-private asm fn translate_bytes:TranslateRows
-  target x86_64 cpu.avx512f cpu.avx512bw cpu.avx512vbmi
-  clobber rax rcx r[8..12] zmm[0..6] k1 k3
-  expand LowerBanks
-  expand LookupRows 1 kmovq rax
-    instructions
-      vmovdqu8 (%r9,%rax), %zmm4{%k3}{z}
-    expand ByteLookup
-    instructions
-      vmovdqu8 %zmm4, (%r10,%rax){%k3}
-end
-
-# The high two bits select a bank of 64 halfwords.
-private asm fn translate_halfwords:TranslateRows
-  target x86_64 cpu.avx512f cpu.avx512bw
-  clobber rax rcx r[8..12] zmm[0..14] k[1..4]
-  expand LowerBanks
-  instructions
-    .irp bank,4,5,6,7
-    vmovdqu16 64*\bank(%[table]), %zmm\bank
-    .endr
-    mov $64, %eax
-    vpbroadcastw %eax, %zmm12
-    mov $128, %eax
-    vpbroadcastw %eax, %zmm13
-  expand LookupRows 2 kmovd eax
-    instructions first second third fourth bit6 bit7:%zmm[8..14]
-      vpmovzxbw (%r9,%rax), @first{%k3}{z}
-      vptestmw @bit6, @first, %k1
-      vptestmw @bit7, @first, %k2
-      vmovdqa64 @first, @second
-      vmovdqa64 @first, @third
-      vmovdqa64 @first, @fourth
-      vpermi2w %zmm1, %zmm0, @first
-      vpermi2w %zmm3, %zmm2, @second
-      vpermi2w %zmm5, %zmm4, @third
-      vpermi2w %zmm7, %zmm6, @fourth
-      vpblendmw @second, @first, @first{%k1}
-      vpblendmw @fourth, @third, @third{%k1}
-      vpblendmw @third, @first, @first{%k2}
-      vmovdqu16 @first, (%r10,%rax,2){%k3}
-end
-
-# Gather one word for each active key.
-private asm fn translate_words:TranslateRows
-  target x86_64 cpu.avx512f
-  clobber rax rcx r[8..12] zmm0 zmm1 k1 k3
-  expand LookupRows 4 kmovw eax
-    instructions
-      vpmovzxbd (%r9,%rax), %zmm0{%k3}{z}
-      kmovw %k3, %k1
-      vpgatherdd (%[table],%zmm0,4), %zmm1{%k1}
-      vmovdqu32 %zmm1, (%r10,%rax,4){%k3}
-end
+static for kind n load key store value in VectorRows
+  private asm fn translate_{kind}:TranslateRows
+    expand Translate 1 count n load key store value
+  end
 
 # Check every source row, output row and table cell before the assembly
 # entry. Empty rows and partial prefixes use the checked indexed loop.
@@ -197,7 +154,7 @@ private translate_row_blocks src table:bytes width:word val rows count:word pitc
     if width == 1 && cells >= 16
       if try translate_blocks(src[0,cells], ..) return
     rows count = 1, cells
-  static for kind n in [bytes 1, halfwords 2, words 4]
+  static for kind n _ _ _ _ in VectorRows
     if width == n
       translate_{kind}(..)?
       return
