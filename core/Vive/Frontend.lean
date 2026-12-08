@@ -148,9 +148,25 @@ def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) := 
   let raw ← f.procs.toList.flatMapM v.expand
   raw.mapM fun d => procedure v.types.resolve v.records v.fields f.path f.imports (v.scoped f.path d)
 
+/-- Check a default against the resolved type, including aliases, before
+    publishing a source header. The checked record carries only its layout. -/
+def checkFieldDefaults (modules : List Vive.Source.Module) (records : List Record) : Result Unit := do
+  let byName := Thunk.mk fun _ => Std.HashMap.ofList (records.map fun r => (r.name,r))
+  for m in modules do
+    for d in m.declarations do
+      let some defaults := d.fieldDefaults? | continue
+      let (_,_, "record" :: name :: _) := Vive.Source.recordModifiers d.words
+        | d.header.problem "expected a record with defaults"
+      let some record := byName.get[name.takeWhile (· != '<')]?
+        | d.header.problem s!"unknown record '{name}'"
+      let fields := Std.HashMap.ofList (record.fields.map fun f => (f.name,f.ty))
+      if let some (k,n) := defaults.find? (fun (k,n) => !Header.integerDefaultFits fields[k]? n) then
+        d.header.problem s!"default {n} for '{k}' requires an integer field in range"
+
 def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
   let files ← parseInputs modules
   let scope ← vocabulary files
+  checkFieldDefaults modules scope.records
   let procs ← files.flatMapM scope.procedures
   ProcedureScope.checkNames procs
   let bindings ← readBindings scope.types.resolve files

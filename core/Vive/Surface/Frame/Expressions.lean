@@ -1380,9 +1380,13 @@ private def construct? (evalField : Expr → String → Bool → Compile String)
     return none
   let (tag,items) ← match layout with
     | .named tag =>
-      let fields ← liftM <| ctx.shapes.fields ty tag
-      let args ← if args.any rangeArgument then expandArguments t args.toList fields (·.1)
-        else pure args.toList
+      let (fields,defaults) ← liftM <| ctx.shapes.constructorFields ty tag
+      let target := constructorCall? defaults
+      let args ← match constructorOperands t.toSite target fields args.toList id (fun _ e => e) id with
+        | .ok xs => pure xs
+        | .error msg => problem t msg
+      let args ← if args.any rangeArgument then expandArguments t args fields (·.1) (target := target)
+        else pure args
       unless args.length == fields.length do problem t "wrong number of record fields"
       pure (tag, args.zip (fields.map Prod.snd))
     | .elements n elem =>

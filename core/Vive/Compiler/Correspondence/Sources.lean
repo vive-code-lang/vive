@@ -163,8 +163,8 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
     Source.Headers.indentedProduct (some file) text row.number s.defaults.defaultType environment.codes
   else
     pure {header := ⟨row.number,Source.lineTokens row.slice,some file,1⟩}
-  let words := (environment.calls.nominals.declaration (← decl)).words
-  let library := match words with
+  let d := environment.calls.nominals.declaration (← decl)
+  let library := match d.words with
     | ["import",name] => (Vive.Std.Library.resolve name).toOption
     | _ => none
   let places := if Source.Bodies.isPlaceDeclaration row.slice then
@@ -174,7 +174,7 @@ def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden 
   return {
     arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic
     imports := library.toList ++ s.imports
-    shapes := s.shapes.add words
+    shapes := s.shapes.declare d
     defaults := ← places
     qualifier := ← namespace_}
 

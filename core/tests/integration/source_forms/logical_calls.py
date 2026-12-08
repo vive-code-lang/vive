@@ -1396,6 +1396,44 @@ fn caller(value) -> a b c
     check_framed(work)
 
 
+def check_field_initializers(work):
+    (work / "width.vive").write_text("private record Width open in caller.vive x y:u8=7 derive copy forget\n")
+    fn = export(work, """imports width
+defaults word wrapping
+type Narrow<T> = i8
+struct Packet<T>
+  delta:Narrow<T> = -0x2_f
+  count:T
+  x y = 0x10
+type Item = Packet<word>
+fn caller count -> a b c
+  let w:Width = .()
+  x = count
+  p := Item(count: count)
+  q := Item(2, count)
+  r := Item(..q x: 8)
+  f := Item(..)
+  z := Item(..0)
+  return (p.delta.bits & 255) + p.count + word(w.x), p.x + q.y + r.x + r.delta.bits, f.x + f.y + z.y
+""", [WORD])
+    assert observe(fn, 3) == (219, 42, 19)
+    check_framed(work)
+
+    bad = work / "bad.vive"
+    for field, body, reason in [
+        ("word=3", "row := Pair(1)", "missing required record field 'x'"),
+        ("word=3", "row := Pair(fee: 1)", "missing required record field 'x'"),
+        ("word=3", "fee := x\n  take_fee := move fee\n  row := Pair(..)", "not definitely live"),
+        ("word=3", "fee := Box(x)\n  row := Pair(..)", "expected word, found Box"),
+        ("word=3", "p := Box(x)\n  row := Pair(..p)", "has no field 'fee'"),
+        ("u8=256", "row := Pair(1, 2)", "integer field in range"),
+        ("f32=0", "row := Pair(1, 2)", "integer field in range"),
+    ]:
+        bad.write_text(f"places: word\nstruct Box x\nstruct Pair fee:{field} x\nfn caller x =>\n  {body}\n  return row.x\n")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
+        assert result.returncode and reason in result.stderr, result.stderr
+
+
 def check_contextual_constructor(work):
     source = """struct Pair high low:word
 struct Box<T> pair:T tag:u8
@@ -4097,7 +4135,7 @@ def main():
         check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
-        check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
+        check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
         check_indexed_methods, check_signed_coordinates, check_indexed_places, check_indexed_header,
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,

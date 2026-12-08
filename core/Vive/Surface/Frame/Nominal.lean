@@ -110,10 +110,45 @@ def definition (kind name : String) (modifier : List String) : Parse (List Strin
   let traits ← derives
   return words ++ (← members kind) ++ traits
 
+/-- Attach an initializer to its field group, whether adjacent or spaced. -/
+def initializedFields (words : List String) (ty? : Option String := none) : List String :=
+  if !words.any (·.contains '=') then words else
+    join (words.flatMap fun w => ((w.replace "=" " = ").splitOn " ").filter (!·.isEmpty))
+where
+  field (name val : String) :=
+    let name := if name.contains ':' || name.startsWith ".." then name else ty?.elim name fun ty => name ++ ":" ++ ty
+    name ++ "=" ++ val
+  join : List String → List String
+    | key :: "=" :: "-" :: val :: rest => field key ("-" ++ val) :: join rest
+    | key :: "=" :: val :: rest => field key val :: join rest
+    | key :: rest => key :: join rest
+    | [] => []
+
+private def initializer (header : Source.Line) (field : String) : Except String (Option (String × Int)) := do
+  if !field.contains '=' then return none
+  let [member,value] := field.splitOn "=" | header.problem "invalid integer field default"
+  unless member.contains ':' do header.problem "a field default needs a type"
+  let neg := value.startsWith "-"
+  let some n := number.value? (if neg then value.drop 1 else value)
+    | header.problem "invalid integer field default"
+  return some (member.takeWhile (· != ':'),if neg then -(n : Int) else n)
+
+/-- Expand field groups for constructor metadata. Preserve the ordinary
+    declaration spelling for type resolution and layout admission. -/
+def declaration (header : Source.Line) (words : List String) : Except String Source.Declaration := do
+  let build := fun fields => {header with content := .text (TypeNames.dataNotation fields)}
+  let (_,_,kind :: _ :: tail) := Source.recordModifiers words | return {header := build words}
+  if kind != "record" || !tail.any (·.contains '=') then return {header := build words}
+  let members := Source.recordMembers tail
+  let defaults ← members.productFields.filterMapM (initializer header)
+  let settings := words.take (words.length - members.fields.length - members.derives.length)
+  let fields := members.fields.map fun w => w.takeWhile (· != '=')
+  return {header := build (settings ++ fields ++ members.derives),fieldDefaults? := some defaults}
+
 def parse (file : Option String) (modifier : List String) : Parse Source.Declaration := do
   let kind ← Surface.take
   let name ← parseWord nameStops
   let words ← definition kind.text name modifier
-  return {header := declarationLine file kind (TypeNames.dataNotation words)}
+  liftM (declaration (declarationLine file kind []) words)
 
 end Vive.Surface.Frame.Nominal

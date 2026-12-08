@@ -48,10 +48,12 @@ def construct (site : Site) (key : String) (args : List Input)
   let some (ty, layout) ← constructorType? key expected | throw s!"unknown value constructor '{key}'"
   let (tag, items) ← match layout with
     | .named tag =>
-      let fields ← liftM ((← read).source.environment.shapes.fields ty tag)
-      let args ← liftM (Input.grouped (inputGroups (← read)) none args fields (·.1) (fun _ _ => "") (visibleInput (← get)))
+      let (fields,defaults) ← liftM ((← read).source.environment.shapes.constructorFields ty tag)
+      let target := Surface.Frame.constructorCall? defaults
+      let args ← liftM (Input.constructorOperands site target fields args)
+      let args ← liftM (Input.grouped (inputGroups (← read)) target args fields (·.1) (fun _ _ => "") (visibleInput (← get)))
       let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
-        let field ← liftM <| Input.inferred (← get).scope.fieldNames (sourceFields (← read) (← get)) args gap.term.site
+        let field ← liftM <| Input.inferred (← get).scope.fieldNames (sourceFields (← read) (← get)) args gap.term.site target (visibleInput (← get))
         liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "") true) Input.spelling)
         else pure args
       unless fields.length = args.length do throw "wrong number of constructor fields"

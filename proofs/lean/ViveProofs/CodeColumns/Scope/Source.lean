@@ -49,7 +49,7 @@ theorem emitted (ctx : Vive.Source.Headers.Context) (body : Vive.Source.Bodies.C
     (read_ : ctx.codes s d = .ok (next,#[item]))
     (done_ : body.elaborate r state item = .ok out) :
     ∃ (ds : Array Vive.Source.Declaration) (t : Vive.Source.Declaration),
-      out = {state.append ds with blocks.shapes := state.blocks.shapes.add item.words} ∧ t ∈ ds.toList.tail ∧
+      out = {state.append ds with blocks.shapes := state.blocks.shapes.declare item} ∧ t ∈ ds.toList.tail ∧
       t.header = line d.header ["table",d.header.words[1]! ++ "_" ++ k,type_ w] ∧
       t.body.size = (expandMembers d.body).size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
         ∃ n, MemberValue body.codes f mask src.words.tail[j]! n ∧ n < 2^w.bits ∧

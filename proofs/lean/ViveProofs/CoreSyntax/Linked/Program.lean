@@ -16,6 +16,7 @@ open Header (bind_iff)
 structure Plan (modules : List Module) (files : List Inputs) (scope : Vocabulary) (out : SourceDeclarations) : Prop where
   inputs : parseInputs modules = .ok files
   types : vocabulary files = .ok scope
+  initializers : Vive.Frontend.checkFieldDefaults modules scope.records = .ok ()
   records : out.program.records = scope.records
   layouts : out.byteLayouts = scope.fields
   procs : files.flatMapM scope.procedures = .ok out.program.procs
@@ -26,10 +27,10 @@ theorem parseLinked_iff : parseLinked modules = .ok out ↔ ∃ files scope, Pla
   unfold parseLinked
   simp only [bind_iff,pure,Except.pure,Except.ok.injEq]
   constructor
-  · rintro ⟨files,input,v,scope,ps,proc,⟨⟩,unique,ms,bind,rfl⟩
-    exact ⟨files,v,input,scope,rfl,rfl,proc,unique,bind⟩
+  · rintro ⟨files,input,v,scope,⟨⟩,checked,ps,proc,⟨⟩,unique,ms,bind,rfl⟩
+    exact ⟨files,v,input,scope,checked,rfl,rfl,proc,unique,bind⟩
   · rintro ⟨files,v,h⟩
-    exact ⟨files,h.inputs,v,h.types,_,h.procs,(),h.names,_,h.methods,by rw [←h.records,←h.layouts]⟩
+    exact ⟨files,h.inputs,v,h.types,(),h.initializers,_,h.procs,(),h.names,_,h.methods,by rw [←h.records,←h.layouts]⟩
 
 theorem Plan.sources (h : Plan ms files v out) : ms.mapM parseModule = .ok files := by
   have inputs := h.inputs

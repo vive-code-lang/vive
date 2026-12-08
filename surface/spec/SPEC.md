@@ -1062,6 +1062,25 @@ and optional alignment as the corresponding record. Omit an explicit
 In a braced value module, write `pub struct`. The expanded record
 determines the type, layout, calling convention and archived header.
 
+An ordinary logical `record` or `struct` can give a field group a signed
+integer default. The literal must fit the resolved type of every field in
+the group, following the rule for an input default. A generic record
+must resolve every defaulted field to a known integer domain at the
+declaration. Given `type Narrow<T> = i8`, `delta:Narrow<T> = -1` has
+the signed eight-bit domain. A field of unconstrained type `T` needs a
+caller-supplied value. For example, with
+`struct Span first:word stride:word=1 count:word`, write
+`Span(start, count: n)` to supply the required fields and use a unit
+stride. A positional prefix can precede named fields in declaration
+order. Every field left out must have a default. `T()` and contextual
+`.()` work when every field has a default.
+
+With `T(..)`, a visible place takes precedence over the declared default.
+An uninitialized, moved or ill-typed visible place is still an error.
+`T(..row)` takes its values from `row`, and `T(..0)` supplies explicit
+zeros. An imported source header carries the defaults, so the caller
+supplies the chosen values when constructing the ordinary record.
+
 In a logical `struct`, the declaring file's preceding `places: T`
 supplies the type of an unannotated final field group on the header or
 an indented line. For example, with `places: word`, `struct Span tag:u8

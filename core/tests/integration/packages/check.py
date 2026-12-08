@@ -727,15 +727,21 @@ fn observe(x) -> value = step(x)? +% min(x, 1)
     lib.write_text(lib.read_text() + "fn lane_step(x) -> value = x +% 2\nfn min(x, y) -> value = x\n")
     assert observe(cache) == observe(work/"lane-cold") == 19
 
-    # A dependency edit changes the omitted input of its caller.
+    # Edited defaults must reach both an omitted input and a constructed field.
     (caller / "lib.vive").write_text("""places: word
 type Input = Byte
 private fn value(inc:Input=1) -> :Byte = inc
-fn lane_observe(x) => bias(x)? +% bias(x, value()?)?
+fn lane_observe(x) =>
+  item := Request(payload: x)
+  return bias(item.payload)? +% bias(x, value()?)? +% word(item.fee)
 """)
-    for n in (3, 7, 3):
-        lib.write_text(f"places: word\ntype Byte = u8\nfn bias(x, delta:Byte={n}) => x +% word(delta)\n")
-        assert observe(cache) == 19 + n
+    for n, fee in ((3, 2), (7, 2), (7, 5), (3, 2)):
+        lib.write_text(f"""places: word
+type Byte = u8
+struct Request fee:Byte={fee} payload:word
+fn bias(x, delta:Byte={n}) => x +% word(delta)
+""")
+        assert observe(cache) == 19 + n + fee
     invoke(steps, cache, "pack", "-o", work / "steps.vpkg")
     manifest = caller / "vive.toml"
     manifest.write_text(manifest.read_text().replace('path="../steps"', 'artifact="../steps.vpkg"')
@@ -745,7 +751,7 @@ fn lane_observe(x) => bias(x)? +% bias(x, value()?)?
     invoke(caller, cache, "build", "-o", out)
     fn = ctypes.CDLL(str(out)).vive_observe
     value = ctypes.c_uint64(0)
-    assert fn(ctypes.c_uint64(9), ctypes.byref(value)) and value.value == 22
+    assert fn(ctypes.c_uint64(9), ctypes.byref(value)) and value.value == 24
 
     # The declared range is checked even when the caller supplies every input.
     src = caller / "lib.vive"

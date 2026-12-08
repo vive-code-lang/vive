@@ -165,7 +165,7 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := d
   return (state.appendFrame group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Declaration) : Except String State := do
-  let shapes := state.blocks.shapes.add d.words
+  let shapes := state.blocks.shapes.declare d
   let ds ← if d.words.head? == some "codes" then
       -- parseCore remaps the generated rows and their diagnostics together.
       Surface.Frame.CodeColumns.elaborate ctx.codes d id

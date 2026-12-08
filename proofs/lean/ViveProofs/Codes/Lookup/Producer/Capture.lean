@@ -30,8 +30,10 @@ private theorem start {hd : Line} (s : State) (closed : s.current = none)
     s.add types hd = .ok {s with current := some (File.header hd)} := by
   have same := name_id types ws
   change types.declaration {header:=hd} = {header:=hd} at same
-  have shape : s.shapes.add ["table",name,wd] = s.shapes := by
-    simp [RecordShapes.add,Vive.Source.recordModifiers,Id.run]
+  have shape : s.shapes.declare {header := hd} = s.shapes := by
+    change s.shapes.add ({header := hd} : Declaration).words = s.shapes
+    simp only [Declaration.words,ws]
+    rfl
   simp [State.add,State.header,ws,closed,same,Declaration.words,shape,File.header,pure,Except.pure,bind,Except.bind]
 
 private theorem not_end (ns : List Nat) : Vive.Source.tokens (text ns) ≠ ["end"] := by

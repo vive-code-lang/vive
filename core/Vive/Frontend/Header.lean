@@ -85,8 +85,11 @@ where
 
 /-- Resolve declared input names before testing literal ranges. A lifted
     closure may append captures after the defaulted inputs. -/
+def integerDefaultFits (ty : Option Ty) (n : Int) :=
+  (ty.bind (·.intDomain?)).any (·.contains n)
+
 def defaultFits (find : Lookup) (entry : String × Int) :=
-  ((find entry.1).bind (·.ty.intDomain?)).any (·.contains entry.2)
+  integerDefaultFits ((find entry.1).map (·.ty)) entry.2
 
 def checkDefaults (signature : Source.Signature) (find : Lookup) : Result Unit := do
   let some values := signature.logical.bind (·.defaults?) | return ()

@@ -323,20 +323,23 @@ def Parser.power (s : String) : Nat :=
   | _ => 0
 
 open Lexer (ascii digit hexDigit) in
-/-- Numeric tokens are ASCII. Accumulate directly while checking separators so
-    invalid tokens consumed by declarations still produce a located diagnostic. -/
+/-- Numeric tokens are ASCII. Accumulate directly while checking separators. -/
+def number.readDigits (raw : String) (hex : Bool) (i n : Nat) (needsDigit : Bool) : Option Nat :=
+  if h : i < raw.utf8ByteSize then
+    let c := raw.getUtf8Byte i h
+    if c == ascii '_' && !needsDigit then number.readDigits raw hex (i+1) n true
+    else if digit c then number.readDigits raw hex (i+1) (n*(if hex then 16 else 10) + (c-ascii '0').toNat) false
+    else if hex && hexDigit c then number.readDigits raw hex (i+1) (n*16 + ((c ||| 32).toNat - 'a'.toNat + 10)) false
+    else none
+  else if needsDigit then none else some n
+
+def number.value? (raw : String) :=
+  let hex := raw.startsWith "0x"
+  number.readDigits raw hex (if hex then 2 else 0) 0 true
+
 def number (t : Token) : Parse Nat := do
   let raw := t.text
-  let hex := raw.startsWith "0x"
-  let rec readDigits (i n : Nat) (needsDigit : Bool) : Option Nat :=
-    if h : i < raw.utf8ByteSize then
-      let c := raw.getUtf8Byte i h
-      if c == ascii '_' && !needsDigit then readDigits (i+1) n true
-      else if digit c then readDigits (i+1) (n*(if hex then 16 else 10) + (c-ascii '0').toNat) false
-      else if hex && hexDigit c then readDigits (i+1) (n*16 + ((c ||| 32).toNat - 'a'.toNat + 10)) false
-      else none
-    else if needsDigit then none else some n
-  let some n := readDigits (if hex then 2 else 0) 0 true | syntaxError t "invalid numeric literal"
+  let some n := number.value? raw | syntaxError t "invalid numeric literal"
   return n
 
 /-- A local or a field alias takes precedence over a code import. -/

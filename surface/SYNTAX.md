@@ -8,6 +8,7 @@ A value function describes a calculation in terms of its inputs and result. A lo
 | --- | --- |
 | The same argument list at each call | [Forward by name](#forward-arguments-by-name) with `..` or `..row`. Use `..0` for fresh zeros of the declared input types. |
 | The same integer at the end of most calls | [Give the input a default](#pass-positional-values) |
+| The same field value in most constructors | [Give the field a default](#give-record-fields-a-default) |
 | The same trailing values in every return | [Give the result group a default](#give-success-results-a-default) |
 | Several early returns for one value | [Write the conditions in order](#return-one-value) and end with the fallback |
 | The same calculation for several destinations | [Supply one column of operands](#bind-and-return-several-results) with `each [x y z]` |
@@ -174,6 +175,34 @@ uses a visible `detail` or its declared default. Record and qualified
 ranges select their own members. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
 A physical invocation supplies its full frame.
+
+### Give record fields a default
+
+An ordinary `record` or `struct` can declare the usual value of an
+integer field. Here `stride` defaults to one for a contiguous span.
+The caller supplies `first` and names `count` after the omitted field.
+
+```vive
+places: word
+struct Span<T> first:T stride:word=1 count:word
+
+fn end_at first n =>
+  span := Span<word>(first, count: n)
+  return span.first +% span.count *% span.stride
+```
+
+`end_at(10 3)` returns 13. To choose stride two, construct
+`Span<word>(first, 2, n)`. After a positional prefix, supply named
+fields in declaration order. Every omitted field needs a declared
+default. The literal must fit the field's integer domain at the
+declaration. In `Span<T>`, `stride` has the known `word` domain, and
+`first` stays required because `T` is unconstrained.
+
+A group shares its default. Given `struct Cursor index offset:word=0`,
+write `Cursor()` or `let cursor:Cursor = .()` to start with both fields
+zero. `Cursor(..)` uses a visible `index` or `offset` before its default.
+`Cursor(..row)` takes those values from `row`. `Cursor(..0)` explicitly
+supplies zeros even when the declaration gives other defaults.
 
 ### Forward arguments by name
 

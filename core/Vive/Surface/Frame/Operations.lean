@@ -193,6 +193,29 @@ private def groupKey (scope : Source.InputGroups) (root : String) (path : List S
 @[inline] def groupMembers (key : β → String) (supply : β → String → Except String α) :=
   selectOverrides key supply (fun label => .error s!"'{label.text}' is outside the forwarded range or out of order")
 
+def constructorCall? (defaults : List (String × Int)) : Option Source.LogicalCall :=
+  if defaults.isEmpty then none else some {defaults? := some defaults}
+
+/-- Explicit ranges keep their own selection policy. With no range, supply
+    a missing field only from its declaration. -/
+def constructorOperands (site : Site) (target : Option Source.LogicalCall)
+    (fields : List (String × String)) (args : List α)
+    (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :
+    Except String (List α) := do
+  let some defaults := target.bind (·.defaults?) | return args
+  if args.any fun a => (operandRange? (expr a)).isSome then return args
+  let (front, rest) := args.span fun a => (namedArgument? (expr a)).isNone
+  if front.length ≥ fields.length then return args
+  let labels ← rest.mapM fun a => do
+    let some (label, value) := namedArgument? (expr a)
+      | throw "a positional operand follows a named field"
+    return (label, unlabel a value)
+  let values := Std.HashMap.ofList defaults
+  let supply := fun (_ : String × String) (key : String) => do
+    let some n := values[key]? | throw s!"missing required record field '{key}'"
+    return literal (defaultLiteral site n)
+  return (← groupMembers Prod.fst supply (fields.drop front.length) labels front.toArray).toList
+
 /-- A source group is a set of visible input places. Both call readers
     select those places by name before evaluating any explicit operands. -/
 def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalCall) (args : List α) (fields : List β)

@@ -115,7 +115,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     if exportedOnly then
       shapes ← Headers.importShape shapes d
       if d.isPrivate then continue
-    else shapes := shapes.add d.words
+    else shapes := shapes.declare d
     codes := (codes.includeTable d).includeVariant d.header
     for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
     if NumericTables.starts d.words then
@@ -778,7 +778,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let peerLayouts : Std.HashMap String Surface.Frame.RecordShapes := headers.fold (fun layouts file provider =>
     provider.shapes.peerLayouts.foldl (fun views (peer,decl) =>
       let target := peerPath file peer
-      views.insert target ((views.getD target {}).add decl)) layouts) {}
+      views.insert target ((views.getD target {}).declare decl)) layouts) {}
   publicCalls := publicCalls.bindAliases
   -- The header pass sees only the defining file. Attach any missing
   -- public alias shapes once the imports are known. Aliases and bodies

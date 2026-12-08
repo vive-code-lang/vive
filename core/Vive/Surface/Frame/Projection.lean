@@ -33,6 +33,7 @@ def VisibleFields.lookup? (view : VisibleFields) (key : String) : Option String 
   | .readable fs | .product fs => fs.byName.get[key]?
 
 structure RecordShape where
+  constructorDefaults : List (String × Int) := []
   selectors : ProductFields := default
   parameters : List String
   visible : VisibleFields := .hidden
@@ -67,7 +68,7 @@ def RecordShape.resolveSelectors (shape : RecordShape) (names : ChildNames) : Re
 /-- A file's own and directly imported declarations take precedence.
     Consult the transitive imports only when a name is missing. -/
 structure RecordShapes where
-  peerLayouts : List (String × List String) := []
+  peerLayouts : List (String × Source.Declaration) := []
   selectedNames : Std.HashSet String := {}
   childNames? : Option ChildNames := none
   direct : Std.HashMap String RecordShape := {}
@@ -460,7 +461,7 @@ def RecordShapes.forgettable (shapes : RecordShapes) : Core.Ty → Bool
   | .array _ elem => shapes.forgettable elem
   | t => t.isScalar || (t matches .host _)
 
-def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShapes := Id.run do
+private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int)) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
   if let ["type",lhs,"=",rhs] := words then
     let .ok (alias,params) := Core.declaredName lhs | return shapes
@@ -489,7 +490,13 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
   let some fs := fieldList members.productFields | return shapes
   let hostName := if kind == "host" then some name else none
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
-  return shapes.insert name {parameters := params, selectors := .ofList members.selectors, visible := .product (.ofList fs), hostName, anchored, forget, plainProduct}
+  return shapes.insert name {constructorDefaults, parameters := params, selectors := .ofList members.selectors, visible := .product (.ofList fs), hostName, anchored, forget, plainProduct}
+
+def RecordShapes.add (shapes : RecordShapes) (words : List String) :=
+  shapes.addFields words []
+
+def RecordShapes.declare (shapes : RecordShapes) (d : Source.Declaration) :=
+  shapes.addFields d.words (d.fieldDefaults?.getD [])
 
 /-- A host projection uses the nominal declaration even through a local type alias. -/
 def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=
@@ -507,13 +514,18 @@ private def RecordShapes.applied (shapes : RecordShapes) (ty : String) (throughR
   let some shape := shapes.lookup? name | throw s!"unknown record '{name}'"
   return (name,shape,← shape.bindings name args)
 
-def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
+def RecordShapes.constructorFields (shapes : RecordShapes) (ty : String) (tag : Option String) :
+    Except String (List (String × String) × List (String × Int)) := do
   let (name,shape,bindings) ← shapes.applied ty
   let fields ← match tag with
     | some n => shape.alternatives[n]?.elim (throw s!"unknown {name} alternative '{n}'") pure
     | none => shape.product.elim (throw s!"'{name}' has no visible product fields") (pure ∘ ProductFields.ordered)
-  if bindings.isEmpty then return fields
-  fields.mapM fun (field,t) => do return (field,← specializeType bindings t)
+  let fields ← if bindings.isEmpty then pure fields else
+    fields.mapM fun (field,t) => do return (field,← specializeType bindings t)
+  return (fields,shape.constructorDefaults)
+
+def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
+  return (← shapes.constructorFields ty tag).1
 
 /-- A fixed array needs one initial value regardless of its length. -/
 inductive ZeroShape where

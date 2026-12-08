@@ -43,10 +43,14 @@ def contracts(image, *, published=None):
     # changing the provider's checked physical frame.
     logical_calls = {}
     selected_fields = {}
+    field_defaults = {}
     vocabulary = []
     for module in image["headers"]:
         for d in module["declarations"]:
             words = d["header"]["words"]
+            if defaults := d.get("fieldDefaults"):
+                name = words[words.index("record") + 1].partition("<")[0]
+                field_defaults[name] = defaults
             proc = d.get("procedure")
             if proc:
                 if words[0] != "private" and (logical := proc["frame"].get("logical")):
@@ -83,7 +87,11 @@ def contracts(image, *, published=None):
                                      m["abi"]["resourceFlow"], m["abi"]["grants"]]
     for r in image["records"]:
         name = r["name"]
-        index["type/" + name] = dict(r, selectionHeader=selected_fields[name]) if name in selected_fields else r
+        if name in selected_fields:
+            r = dict(r, selectionHeader=selected_fields[name])
+        if name in field_defaults:
+            r = dict(r, fieldDefaults=field_defaults[name])
+        index["type/" + name] = r
     for name, template in image.get("templates") or ():
         index["template/" + name] = template
     index["vocabulary"] = vocabulary + image["slices"]
@@ -138,7 +146,7 @@ def declaration_versions(index, old, revision):
             return [f["name"] for f in record["fields"]]
 
     def layout(record):
-        return dict(record, selectionHeader=None, fields=[dict(f, location=None) for f in record["fields"]])
+        return dict(record, selectionHeader=None, fieldDefaults=None, fields=[dict(f, location=None) for f in record["fields"]])
 
     prior = old.get("index", {})
     static = old.get("static_version", 0)

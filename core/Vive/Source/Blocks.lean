@@ -37,7 +37,7 @@ def State.publish (s : State) (d : Declaration) : State :=
 
 def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line) : Except String State := do
   let d := types.declaration {header := line}
-  let s := {s with shapes := s.shapes.add d.words}
+  let s := {s with shapes := s.shapes.declare d}
   match d.words with
   | "foreign" :: _ | "method" :: _ =>
     let proc ← d.parseProcedure

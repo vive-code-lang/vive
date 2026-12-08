@@ -122,6 +122,9 @@ structure Declaration where
   /-- Authored scalar type when lowering a positional column to its physical
       word encodings. A package needs the type for indexed reads by importers. -/
   tableType? : Option String := none
+  /-- Source constructor arguments omitted at a call site. These values
+      travel with the declaration alongside its ordinary layout. -/
+  fieldDefaults? : Option (List (String × Int)) := none
   sourceName? : Option String := none
   sourceSlots : List (String × String) := []
   /-- Lexical place aliases at authored labels, before Core resolves its slots. -/

@@ -74,10 +74,10 @@ def importShape (shapes : Surface.Frame.RecordShapes) (d : Declaration) :
         let members := recordMembers fields
         let shapes ← shapes.importOpaque raw members
         if let some peer := members.peer then
-          return {shapes with peerLayouts := (peer,d.words) :: shapes.peerLayouts}
+          return {shapes with peerLayouts := (peer,d) :: shapes.peerLayouts}
         return shapes
     return shapes
-  return shapes.add d.words
+  return shapes.declare d
 
 def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String (Scope × Array Declaration) := do
   let d ← Frame.CodeColumns.qualify d ctx.locate
@@ -97,7 +97,7 @@ def productHead (row : Substring) : Bool := Id.run do
     return (lineTokens r).any Frame.TypeNames.hasNotation
   unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
   let _ :: _ :: tail := lineTokens r | return false
-  if tail.any Frame.TypeNames.hasNotation then return true
+  if tail.any (fun w => w.contains '=' || Frame.TypeNames.hasNotation w) then return true
   let members := recordMembers tail
   unless members.fields.isEmpty && members.derives.isEmpty do return false
   let next := Rows.seekBy row.str (fun r pending =>
@@ -145,9 +145,12 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
   let start := ({number := first - 1} : Cursor).row text
   let header : Line := ⟨first,lineTokens start.slice,file,1⟩
   let (_,_,head) := recordModifiers header.words
-  let complete := match head.head?, defaultType with
-    | some "struct", some ty => RecordMembers.defaultGroup ty true
-    | _, _ => id
+  let complete (line : Line) (words : List String) := do
+    if head.head? == some "struct" then
+      let ws ← structFields line codes (Frame.Nominal.initializedFields words defaultType)
+      return defaultType.elim ws (fun ty => RecordMembers.defaultGroup ty true ws)
+    if head.head? == some "record" then return Frame.Nominal.initializedFields words
+    return words
   let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
     if let some n := Surface.Lexer.noteRows? r.slice then
       return (state,r.after.extent (Bodies.afterNote r n))
@@ -158,8 +161,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
     if word == "derive" then return ((state.1,words),{})
     if declarationWord word then
       line.problem "expected fields, indent only members of the product"
-    let words ← if head.head? == some "struct" then structFields line codes words else pure words
-    let words := complete words
+    let words ← complete line words
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
       line.problem "expected a complete typed field group on this line"
     return ((state.1 ++ words.toArray,[]),{})) start.after (#[],[])
@@ -173,10 +175,10 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
       header.problem "put struct fields on the header or in an indented block"
     let layout := rest.take (rest.length - inlineFields.length)
     let modifier := header.words.take (header.words.length - head.length)
-    let inlineFields ← structFields header codes inlineFields
-    let product := Frame.Nominal.structWords modifier name (layout ++ complete inlineFields ++ fields.toList)
-    return {header := {header with content := .text (Frame.TypeNames.dataNotation product)}}
-  return {header := {header with content := .text (Frame.TypeNames.dataNotation (header.words ++ fields.toList ++ traits))}}
+    let inlineFields ← complete header inlineFields
+    let product := Frame.Nominal.structWords modifier name (layout ++ inlineFields ++ fields.toList)
+    return ← Frame.Nominal.declaration header product
+  Frame.Nominal.declaration header ((← complete header header.words) ++ fields.toList ++ traits)
 
 def Context.variant (ctx : Context) (s : Scope) (row : Line) : Scope := Id.run do
   let d := ctx.types.declaration {header := row}

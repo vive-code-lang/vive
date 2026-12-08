@@ -135,6 +135,11 @@ def Input.inferred (names : Surface.NamedPlaces)
       | _ => pure ()
     return place (cursor.placeExpr (site.token key))
 
+def Input.constructorOperands (site : Surface.Site) (target : Option Source.LogicalCall)
+    (fields : List (String × String)) (args : List Input) :=
+  Surface.Frame.constructorOperands site target fields args Input.term
+    (fun a e => {a with term := e}) (fun e => Input.fromPlace e "")
+
 def Input.grouped (scope : Source.InputGroups) (target : Option Source.LogicalCall) (given : List Input) (fields : List β)
     (key : β → String) (mode : β → Expr → String) (lookup : Token → Option Expr) : Core.Result (List Input) :=
   Surface.Frame.groupArguments scope target given fields Input.term
