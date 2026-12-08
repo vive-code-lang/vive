@@ -17,14 +17,14 @@ private def LoadedSources.authored (input : LoadedSources) (root : System.FilePa
       texts := texts.insert file.toString unit.contents
   return texts
 
-private def compareSources (before after : Admitted) : Except String PUnit := do
+private def compareSources (before after : Admitted) (allowLocalRenaming : Bool) : Except String PUnit := do
   unless before.modules.length == after.modules.length do throw "changed source modules"
   for (a,b) in before.modules.zip after.modules do
     let name := a.file.getD "<source>"
     unless a.file == b.file && a.dependencies == b.dependencies && a.declarations.size == b.declarations.size do
       throw s!"changed declaration set in {name}"
     for (x,y) in a.declarations.zip b.declarations do
-      unless Inspect.sameDeclaration x y do throw s!"changed declaration at {x.header.location}"
+      unless Inspect.sameDeclaration x y allowLocalRenaming do throw s!"changed declaration at {x.header.location}"
   -- Both admissions use the same dependencies. Compare the retained
   -- frames directly without linking two fresh SSA graphs per worker.
   let xs := before.product.image.members
@@ -34,7 +34,8 @@ private def compareSources (before after : Admitted) : Except String PUnit := do
     let bodies := match x.body, y.body with
       | none, none => true
       | some a, some b => a.decl.name == b.decl.name &&
-          Correspondence.Link.sameCode a.decl b.decl a.code b.code
+          if allowLocalRenaming then decide (Correspondence.Link.SameFrame a.decl b.decl ∧ a.code = b.code)
+          else Correspondence.Link.sameCode a.decl b.decl a.code b.code
       | _, _ => false
     unless bodies && x.signature.name == y.signature.name &&
         decide (Correspondence.Link.SameFrame x.signature y.signature) do
@@ -44,7 +45,7 @@ private def compareSources (before after : Admitted) : Except String PUnit := do
     dependencies. Each trial uses the initial reader. The second admission
     checks disjoint successes together in the ordinary package overlay. -/
 def inspectReplacements (request : SourceRequest) (deps : List Unit)
-    (edits : Array Inspect.Replacement) : IO Json := do
+    (edits : Array Inspect.Replacement) (allowLocalRenaming := false) : IO Json := do
   let root ← IO.FS.realPath request.directory
   let input ← loadSources request deps (some {}) (retainReaderTypes := true)
   let texts ← input.authored root
@@ -57,14 +58,14 @@ def inspectReplacements (request : SourceRequest) (deps : List Unit)
   let edits := edits.map fun e => {e with file := paths[e.file]!}
   let aliases := texts.toList.map fun (path,_) =>
     (request.identity ++ "/" ++ path.drop (root.toString.length+1), path)
-  let reads ← IO.ofExcept (Inspect.readReplacements input.files texts edits aliases)
+  let reads ← IO.ofExcept (Inspect.readReplacements input.files texts edits aliases allowLocalRenaming)
   let (selected,overlay) := Inspect.selectReplacements texts edits reads
   let before ← input.admit request deps []
   let result := [("trials",toJson reads),("selected",toJson selected)]
   try
     if !selected.isEmpty then
       let after ← admitSources request deps before.product.cache (some overlay)
-      IO.ofExcept (compareSources before after)
+      IO.ofExcept (compareSources before after allowLocalRenaming)
     return Json.mkObj (("joint",toJson true) :: result)
   catch e =>
     return Json.mkObj (("joint",toJson false) :: ("reason",toJson e.toString) :: result)

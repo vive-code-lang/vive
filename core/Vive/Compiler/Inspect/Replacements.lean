@@ -64,11 +64,54 @@ private def splice (text : String) (pos width : Nat) (value : String) :=
 
 private def withoutPosition (line : Source.Line) := {line with number := 0,column := 0}
 
+private def renameExit (label : String → String) : Core.Check.Continuation → Core.Check.Continuation
+  | .next => .next
+  | .propagate => .propagate
+  | .otherwise n => .otherwise (label n)
+  | .target n => .target (label n)
+  | .branch yes no => .branch (label yes) (label no)
+
+private def renameOperands (place label : String → String) : Source.Instruction → Source.Instruction
+  | .invoke c =>
+    let args := c.binding.operands.map (·.map place)
+    .invoke {c with binding := {c.binding with operands := args}, edge := renameExit label c.edge}
+  | .supplied c => .supplied {c with label := c.label.map label, args := c.args.map place,
+                                     suffix := c.suffix.map label}
+  | .text words =>
+    let op := words.headD ""
+    let targets := Source.Targets.indices words
+    .text <| words.zipIdx.map fun (w,i) =>
+      if i == 0 then label w
+      else if op == "return" || targets.contains i || Source.selector op i then w
+      else label (place w)
+
+/-- In an unlabeled logical body only the local slot spellings and the
+    generated jump labels are private. Keep declarations in order and let
+    the joint admission compare the checked instructions in that frame. -/
+private def privateBody (d : Source.Declaration) : Array Source.Line := Id.run do
+  if d.wordArithmetic.isNone || !d.labelPlaces.isEmpty then return d.body
+  let mut names : Std.HashMap String String := {}
+  let mut labels : Std.HashMap String String := {}
+  for row in d.body do
+    if let "locals" :: slots := row.words then
+      for slot in slots do
+        let n := (slot.splitOn ":").head!
+        let id := "#slot" ++ toString names.size
+        names := (names.insert n id).insert slot (id ++ slot.drop n.length)
+    else if let [label] := row.words then
+      if label.endsWith ":" then
+        let n := label.dropRight 1
+        if n.startsWith "_frame" && (n.drop 6).toNat?.isSome then
+          let id := "#label" ++ toString labels.size
+          labels := (labels.insert n id).insert label (id ++ ":")
+  let rename := renameOperands (fun w => names.getD w w) (fun w => labels.getD w w)
+  return d.body.map fun row => {row with content := rename row.content}
+
 /-- A fresh read also refreshes negative lookups for incremental invalidation. -/
-private def declaration (d : Source.Declaration) : Source.Declaration :=
+private def declaration (allowLocalRenaming : Bool) (d : Source.Declaration) : Source.Declaration :=
   { d with
     header := withoutPosition d.header
-    body := d.body.map withoutPosition
+    body := (if allowLocalRenaming then privateBody d else d.body).map withoutPosition
     labelPlaces := []
     missingCalls? := none
     missingTypes? := none
@@ -81,7 +124,8 @@ private def labelsPreserved (x y : Source.Declaration) :=
     let current := (y.labelPlaces.lookup label).getD []
     names.all fun (n,place) => current.lookup n == some place
 
-def sameDeclaration (x y : Source.Declaration) := labelsPreserved x y && decide (declaration x = declaration y)
+def sameDeclaration (x y : Source.Declaration) (allowLocalRenaming := false) :=
+  labelsPreserved x y && decide (declaration allowLocalRenaming x = declaration allowLocalRenaming y)
 
 private def emitted (s : Source.Bodies.State) (start : Nat) :=
   let ds := s.blocks.result.declarations
@@ -154,12 +198,14 @@ private def readers (ctx : Source.Bodies.Context) (inputs : Option Source.Reader
   return parsers
 
 private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : Source.Bodies.State)
-    (row : Source.Rows.Row) (original : Array Source.Declaration) (plans : Plan) (parser : Option HeaderReader) : Reads := Id.run do
+    (row : Source.Rows.Row) (original : Array Source.Declaration) (plans : Plan) (parser : Option HeaderReader)
+    (allowLocalRenaming : Bool) : Reads := Id.run do
   if original.isEmpty then return reads
   let (body,_) := Source.Rows.indented row
   let source := row.slice.toString ++ "\n" ++ body
   let doc := Document.ofString source
-  let before := original.map declaration
+  let shape := declaration allowLocalRenaming
+  let before := original.map shape
   let mut reads := reads
   let authored := ctx.headers[row.number]!
   for i in [:doc.starts.size] do
@@ -196,12 +242,12 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
       let found := ({ctx with headers,sites}).logical row' state
       let same := found.toOption.any fun (s,_) =>
         let current := emitted s state.blocks.result.declarations.size
-        decide (current.map declaration = before) && (original.zip current).all fun (x,y) => labelsPreserved x y
+        decide (current.map shape = before) && (original.zip current).all fun (x,y) => labelsPreserved x y
       reads := reads.insert edit.id same
   return reads
 
 private def readFile (path source : String) (imports : Source.FrameInterface) (prepared : Source.FrameSource)
-    (plans : Plan) (inputs : Option Source.ReaderInputs) : Except String Reads := do
+    (plans : Plan) (inputs : Option Source.ReaderInputs) (allowLocalRenaming : Bool) : Except String Reads := do
   if !plans.contains path && !prepared.expansion.any (fun e => e.sites.any (fun s => s.file.any plans.contains)) then return {}
   let inputText := prepared.expansion.map (·.source) |>.getD source
   let ctx := Source.bodyContext (some path) imports prepared false
@@ -210,14 +256,14 @@ private def readFile (path source : String) (imports : Source.FrameInterface) (p
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
     let (after,skip) ← ctx.step row state
     let reads := if prepared.headers.contains row.number then
-      reads.trial ctx state row (emitted after state.blocks.result.declarations.size) plans parsers[row.number]? else reads
+      reads.trial ctx state row (emitted after state.blocks.result.declarations.size) plans parsers[row.number]? allowLocalRenaming else reads
     return ((after,reads),skip)) {} (initial,({} : Reads))
   return reads
 
 /-- Return one verdict per proposal, merging all uses of an authored span.
     File aliases connect exported template locations to captured disk paths. -/
 def readReplacements (files : Source.Files) (texts : Std.HashMap String String) (edits : Array Replacement)
-    (aliases : List (String × String) := []) : Except String (Array (Option Bool)) := do
+    (aliases : List (String × String) := []) (allowLocalRenaming := false) : Except String (Array (Option Bool)) := do
   let mut plans ← prepare texts edits
   for (label,path) in aliases do
     if let some candidates := plans[path]? then plans := plans.insert label candidates
@@ -225,7 +271,7 @@ def readReplacements (files : Source.Files) (texts : Std.HashMap String String) 
   for (path,src) in files.texts do
     let some prepared := files.preparedFrames[path]? | continue
     let imports := files.frameImports.getD path {}
-    tasks := tasks.push (Task.spawn fun _ => readFile path src imports prepared plans files.readerInputs?)
+    tasks := tasks.push (Task.spawn fun _ => readFile path src imports prepared plans files.readerInputs? allowLocalRenaming)
   let mut reads : Reads := {}
   for t in tasks do
     for (id,same) in ← t.get do reads := reads.insert id (same && reads.getD id true)

@@ -51,6 +51,13 @@ On the same source revision, apply only the selected spans, from
 last to first in each file. For an edit that intentionally changes
 the checked program, use the [editor](#edit-several-definitions-together).
 
+With `--allow-local-renaming`, private locals in a logical body without
+authored labels may differ in spelling. For example, two assignments
+to `first` and `last` can become `first last := base, base + count`
+if the tuple creates the same slots in the same order. The joint check
+compares the typed frames and instructions, including refusal paths.
+Public names and captures keep their spelling.
+
 For example, consider `let amount:word = word(x)` followed by
 `amount += 1`, with `x:u8`. Either `amount := word(x)` or
 `let amount:word = x` keeps the increment at word width. Combining

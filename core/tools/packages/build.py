@@ -459,6 +459,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         images, indices, *_ = admit(deps, compiler, compiler_id, store, work, stats, located=True, wheel=wheel)
         request = source_request(root, deps, images, indices, full=True)
         request["edits"] = str(args.edits.resolve())
+        request["allowLocalRenaming"] = args.allow_local_renaming
         dest = work / "decisions"
         compiler("inspect-edits", write(work / "edits-request", request), dest)
         return json.loads(dest.read_bytes()), None
@@ -1070,6 +1071,8 @@ def main(args=None):
     p.add_argument("--feature", action="append", default=[])
     target = p.add_mutually_exclusive_group()
     target.add_argument("--entry", help="select a member for Reference execution or inspection")
+    p.add_argument("--allow-local-renaming", action="store_true",
+                   help="compare private local slots by position when inspecting --edits")
     target.add_argument("--edits", type=Path, help="inspect proposed source replacements in a JSON file")
     target.add_argument("--bin", help="select a native program by name")
     target.add_argument("--test", help="select one native test by name")
@@ -1102,6 +1105,8 @@ def main(args=None):
     program_args = argv[separator+1:]
     if program_args and (ns.action not in ("run", "test") or ns.entry):
         p.error("arguments after -- require a native run or test")
+    if ns.allow_local_renaming and not ns.edits:
+        p.error("--allow-local-renaming requires --edits")
     if ns.edits and ns.action != "inspect":
         p.error("--edits requires package inspect")
     if ns.test and ns.action != "test":

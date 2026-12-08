@@ -870,6 +870,14 @@ fn choose(flag:word) -> out:word
   let x:word
   x = flag
   return x
+fn bounds(base:word) -> width:word
+  first = base +% 3
+  last = base +% 9
+  return last -% first
+fn visible(flag:word) -> out:word
+  saved = flag +% 1
+  ready:
+  return saved
 static table BoundsFields
   first, last
 struct Bounds ..BoundsFields:word
@@ -914,6 +922,18 @@ static for name scalar in [tiny u8, big word]
     # The second expansion binds an unannotated item as word, changing its frame.
     assert report['trials'] == [False, True, False, True, True, True, False, False, False, True, False], report
     assert report['selected'] == [1, 4, 5, 9] and report['joint'], report
+
+    bounds = '  first = base +% 3\n  last = base +% 9'
+    visible = '  saved = flag +% 1\n  ready:\n  return saved'
+    changes.write_text(json.dumps([
+        span(bounds, '  first last := base +% 3, base +% 9'),
+        span(visible, visible.replace('saved', 'prior')),
+        span('bounds(base:word) -> width:word', 'bounds(base:word) -> length:word'),
+    ]))
+    args = ('inspect', root, directory / 'cache', '--edits', changes)
+    assert command(*args)['selected'] == []
+    report = command(*args, '--allow-local-renaming')
+    assert report['trials'] == [True, False, False] and report['joint'], report
 
 
 def literal_row_templates(tmp):
