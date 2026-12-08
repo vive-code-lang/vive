@@ -43,14 +43,15 @@ theorem flag_ok {q : Optimizer.Procedure} {gate : Option (GuardedAccess q.proc q
       have good := origin g.origin hit
       cases q.inBounds pc body <;> simp [AccessBounds.of,hit,FlagName,classify,good]
 
-theorem logical (plan : BitDemand.Plan) (pc : Nat) (l : ByteLayout) : (plan.read pc l).logical = l := by
-  unfold BitDemand.Plan.read
+theorem logical (p : Optimizer.Procedure) (pc : Nat) (l : ByteLayout) :
+    (p.readField pc l).logical = l := by
+  unfold Optimizer.Procedure.readField
   split
-  · split <;> first | assumption | rfl
   · rfl
+  · exact p.bitDemand.read_logical pc l
 
-theorem byte_plan (i : Native.ByteAccess.Index) (d : BitDemand.Plan) (pc : Nat) :
-    readPlan i (d.read pc .u8) false = .inlineByte (need i.bounds) := by
+theorem byte_plan (i : Native.ByteAccess.Index) (p : Optimizer.Procedure) (pc : Nat) :
+    readPlan i (p.readField pc .u8) false = .inlineByte (need i.bounds) := by
   rw [readPlan,logical]; rfl
 
 def readChecks (bounds : AccessBounds) : Transfer.Checks := ⟨classify bounds,false⟩
