@@ -15,7 +15,9 @@ In `adjacent`, the caller edits its tracks after `distance` returns.
 The two copies and their loans fill fresh local slots in one basic block.
 Each loan reaches only `distance`, which takes shared references and
 scalars and reads a pair of indexed points. Both loans can address
-the two paths directly. In `fields` the reader addresses only scalar
+the two paths directly. In `delegated`, the summary for `shifted`
+maps both paths to their indexed reads in `distance`.
+In `fields` the reader addresses only scalar
 members, so the native compiler can replace the local copy with the
 specific scalars it needs. An intervening write, a join, or a
 second observer ends this reasoning for a mutable source. The remaining

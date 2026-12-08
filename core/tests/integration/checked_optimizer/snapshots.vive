@@ -15,6 +15,11 @@ fn adjacent(edit tracks:Tracks, i:word) -> score:word
   score +%= saved.stamp
   tracks.stamp = score
 
+fn shifted(i offset:word, a b:&Path) -> score:word = distance(b, a, i)? +% offset
+fn delegated(edit tracks:Tracks, i:word) -> score:word
+  score = shifted(i, tracks.stamp, tracks.left, tracks.right)?
+  tracks.stamp = score
+
 fn fields(edit cursor:Cursor2D) -> score:word = measure(cursor.position, 7)?
 
 fn advance(edit cursor:Cursor2D) -> offset:word

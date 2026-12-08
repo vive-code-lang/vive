@@ -366,6 +366,10 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
     | .step (.object (.read _ src (.reg _) _)) ..
     | .step (.load _ src (.reg _)) .. =>
       if slots[src]!.ty.referent matches .array .. then indexedSlots := indexedSlots ||| bit src
+    | .step (.call name _ args _) .. =>
+      if let some mask := (ctx.lookup name args.length).indexedReads? then
+        for (arg, i) in args.zipIdx do
+          if mask.testBit i then indexedSlots := indexedSlots ||| bit arg
     | _ => pure ()
     -- Direct array writes replace inline values without changing the array's
     -- extent. Calls already distinguish these from writes to detached copies.
