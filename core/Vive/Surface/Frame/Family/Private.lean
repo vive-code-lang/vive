@@ -20,4 +20,8 @@ def placeName (text : String) := Identifier.valid text || privateName text
     original width for adjacency. -/
 def privateSymbol (text : String) := privatePrefix ++ text.drop privateStem.length ++ "i"
 
+/-- The two spellings name the same parameter at declaration. -/
+def Family.unbraced (key : String) :=
+  if key.front == '{' then (key.drop 1).dropRight 1 else key
+
 end Vive.Surface.Frame

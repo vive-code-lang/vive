@@ -95,15 +95,15 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
 
 private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (keys : LocalKeys) : RowOrigin :=
   {number := family.firstLine+j, file := some family.file,
-   fragment := if keys.isEmpty then none else some ⟨family.body[j]!,keys,family.locals?.getD #[]⟩}
+   fragment := if keys.isEmpty then none else some ⟨family.body[j]!,keys⟩}
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
-    (bindings : Bindings) (indentation := "") (keys : LocalKeys := []) :=
+    (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) :=
   expandLine family.file {family.origin j keys with caller := bindings} family.body[j]! family.indent
     (Assembly.bindings family.literal family.indent j bindings) indentation
 
 def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)
-    (bindings : Bindings) (indentation := "") (keys : LocalKeys := []) :=
+    (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) :=
   Assembly.expandLiteral family.file (family.origin j keys) family.body[j]! family.indent bindings indentation
 
 end Vive.Surface.Frame

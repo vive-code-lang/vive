@@ -121,7 +121,7 @@ structure Use where
   name : String
   family : DeclarationFamily
   bindings : Substitution.Bindings
-  keys : LocalKeys := []
+  keys : LocalKeys := {}
   values : Array Capture := #[]
   books : BookSource := Thunk.pure (.ok {})
   after? : Option Source.ArithmeticMode := none
@@ -377,9 +377,8 @@ def binding (origin : Option RowOrigin) (formal : String) : String × LocalMarks
   let env := (origin.map (·.caller)).getD {}
   let key := if env.contains formal then formal else Family.unbraced formal
   let text := env.getD key formal
-  let keys := ((origin.bind (·.fragment)).map (·.keys)).getD []
-  let roles := keys.find? (fun x => x.1 == key)
-  (text,(roles.map (·.2)).getD [])
+  let entry := (origin.bind (·.fragment)).bind (·.keys[key]?)
+  (text,(entry.map (·.marks)).getD [])
 
 def Operand.site (x : Operand) := atToken x.begin_.tokens x.begin_.pos
 
@@ -451,11 +450,12 @@ def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none)
   return args
 
 def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
-  if let some row := origin.filter (·.fragment.isSome) then values.filterMap fun x =>
-    if x.input.captured then none else
-    let roles := x.supplied?.getD (marks row x.begin_ x.last x.text)
-    if roles.isEmpty then none else some (x.key,roles)
-  else []
+  if let some row := origin.filter (·.fragment.isSome) then
+    values.foldl (fun (keys : LocalKeys) x =>
+      if x.input.captured then keys else
+      let roles := x.supplied?.getD (marks row x.begin_ x.last x.text)
+      if roles.isEmpty then keys else keys.insert x.key {marks:=roles}) {}
+  else {}
 
 def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin)
     (after? : Option Source.ArithmeticMode := none) : Use :=
@@ -511,9 +511,11 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
   if names.isEmpty then u else
     let address := (first :: active.root :: active.parents.map Prod.snd).map toString
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
+    let locals := (u.family.locals?.getD #[]).size
     let (bindings,keys) := names.toList.zipIdx.foldl (fun (bindings,keys) (key,i) =>
       let value := stem ++ toString i
-      (bindings.insert key value, (key,[(0,{width:=value.length})]) :: keys)) (u.bindings,u.keys)
+      let entry := { marks := [(0,{width:=value.length})], declared := i < locals : LocalKey }
+      (bindings.insert key value, keys.insert key entry)) (u.bindings,u.keys)
     {u with bindings,keys}
 
 /-- Expand a default under the preceding parameters' final bindings, retaining
@@ -536,7 +538,7 @@ def scopedArguments (u : Use) : Substitution.Bindings × LocalKeys := Id.run do
     let (value,roles) := markedDefault src env keys
     env := env.insert name value
     bindings := bindings.insert name value
-    if !roles.isEmpty then keys := (name,roles)::keys
+    if !roles.isEmpty then keys := keys.insert name {marks:=roles}
   return (bindings,keys)
 
 def Use.completed (u : Use) : Use :=

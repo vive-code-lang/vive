@@ -23,12 +23,25 @@ structure LocalMark where
   member? : Option String := none
 
 abbrev LocalMarks := List (Nat × LocalMark)
-abbrev LocalKeys := List (String × LocalMarks)
+
+/-- A forwarded expression carries its marks. Only a fresh local can
+    introduce a literal member with its own name. -/
+structure LocalKey where
+  marks : LocalMarks
+  declared : Bool := false
+
+abbrev LocalKeys := Std.HashMap String LocalKey
+
+/-- An interpolation first tries the braced key, then the bare name. -/
+def LocalKeys.find? (keys : LocalKeys) (key : String) : Option LocalKey :=
+  keys[key]? <|> do
+    let name := Family.unbraced key
+    guard (key == "{" ++ name ++ "}")
+    keys[name]?
 
 structure LocalRow where
   source : String
   keys : LocalKeys
-  locals : Array String := #[]
 
 /-- The template owning a generated row. Replaying replacements in
     reverse order recovers the authored column of each token. -/
@@ -57,10 +70,10 @@ decreasing_by exact s.prev_lt_of_pos i _h
 
 /-- Only the declaring fragment can tag a bare private selector.
     A passed field expression keeps a tag it already acquired. -/
-def LocalRow.annotate (scope : LocalRow) (suffix key : String) (mark : LocalMark) : LocalMark :=
-  if key.front != '{' && suffix.get ⟨key.utf8ByteSize⟩ != '{' &&
-      selected scope.source ⟨scope.source.utf8ByteSize - suffix.utf8ByteSize⟩ &&
-      scope.locals.contains key then {mark with member? := some key} else mark
+def LocalRow.annotate (scope : LocalRow) (suffix key : String) (declared : Bool) (mark : LocalMark) : LocalMark :=
+  if declared && key.front != '{' && suffix.get ⟨key.utf8ByteSize⟩ != '{' &&
+      selected scope.source ⟨scope.source.utf8ByteSize - suffix.utf8ByteSize⟩
+    then {mark with member? := some key} else mark
 
 /-- The replacement identifies the exact width of the registered private
     root. A lexical word may continue into an adjacent literal suffix. -/
@@ -73,9 +86,8 @@ def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) :
       let first := rest.foldl (fun pos edit => edit.original pos) e.start
       let suffix := scope.source.drop first
       let key := suffix.take e.removed
-      let mark := scope.keys.findSome? fun (name,marks) =>
-        if key == name || key == "{" ++ name ++ "}" then marks.lookup (off-e.start) else none
-      mark.map (scope.annotate suffix key)
+      (scope.keys.find? key).bind fun entry =>
+        (entry.marks.lookup (off-e.start)).map (scope.annotate suffix key entry.declared)
     else scope.mark? rest (e.original off)
 
 def RowOrigin.privateMark? (o : RowOrigin) (col : Nat) (text : String) : Option LocalMark := do

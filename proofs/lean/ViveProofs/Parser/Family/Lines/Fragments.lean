@@ -32,7 +32,7 @@ open Vive.Surface.Frame in
 private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bindings) (n : Nat) (a : FamilyFragment.Active) :
     Environment (u.scoped n a).bindings := by
   intro key value bound
-  rcases Fragment.scoped_binding bound with original | ⟨⟨i,_,rfl⟩,_⟩
+  rcases Fragment.scoped_binding bound with original | ⟨i,_,rfl,_⟩
   · exact h _ _ original
   have nums : Written ((n :: a.root :: a.parents.map Prod.snd).map toString) := by
     intro _ hit

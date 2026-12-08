@@ -136,9 +136,6 @@ def tableName : Parse Token := do
   expect "table"
   identifier
 
-def unbraced (key : String) :=
-  if key.front == '{' then (key.drop 1).dropRight 1 else key
-
 /-- An enclosing expansion can join a braced name into one token
     or supply the private symbol of a statement fragment. -/
 def joinedName (key : String) : Bool :=

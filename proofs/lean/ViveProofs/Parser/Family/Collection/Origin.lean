@@ -59,9 +59,9 @@ theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
   simp only [body,depth] at eq enough ok
   exact ⟨row,idx,eq,enough,ok⟩
 
-def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := []) : RowOrigin :=
+def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := {}) : RowOrigin :=
   {number:=d.firstLine+j, file:=some d.file,
-   fragment := if keys.isEmpty then none else some ⟨d.body[j]!,keys,d.locals?.getD #[]⟩}
+   fragment := if keys.isEmpty then none else some ⟨d.body[j]!,keys⟩}
 
 def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys)
     (env : Vive.Surface.Frame.Substitution.Bindings) :=

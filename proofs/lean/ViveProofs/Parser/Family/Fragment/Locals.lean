@@ -15,14 +15,15 @@ open FamilyFragment (Active)
 def localValue (first : Nat) (active : Active) (i : Nat) :=
   privateStem ++ String.intercalate "_" ((first :: active.root :: active.parents.map Prod.snd).map toString) ++ "_" ++ toString i
 
-def LocalBinding (u : Use) (first : Nat) (active : Active) (key value : String) :=
-  ∃ i, (key,i) ∈ u.privateKeys.toList.zipIdx ∧ value = localValue first active i
+def LocalBinding (u : Use) (first : Nat) (active : Active) (key value : String) (keys : LocalKeys) :=
+  ∃ i, (key,i) ∈ u.privateKeys.toList.zipIdx ∧ value = localValue first active i ∧
+    keys[key]? = some { marks := [(0,{width:=value.length})], declared := i < (u.family.locals?.getD #[]).size }
 
 /-- An added binding comes from a declared local and marks exactly its full spelling. -/
 theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]? = some v) :
-    u.bindings[key]? = some v ∨ LocalBinding u first active key v ∧ (key,[(0,{width:=v.length})]) ∈ (u.scoped first active).keys := by
+    u.bindings[key]? = some v ∨ LocalBinding u first active key v (u.scoped first active).keys := by
   let issued := fun (pair : Substitution.Bindings × LocalKeys) =>
-    pair.1[key]? = some v → u.bindings[key]? = some v ∨ LocalBinding u first active key v ∧ (key,[(0,{width:=v.length})]) ∈ pair.2
+    pair.1[key]? = some v → u.bindings[key]? = some v ∨ LocalBinding u first active key v pair.2
   have original : issued (u.bindings,u.keys) := .inl
   revert bound
   unfold Use.scoped
@@ -37,10 +38,11 @@ theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]?
     · rename_i same
       cases beq_iff_eq.mp same
       cases Option.some.inj eq
-      exact .inr ⟨⟨i,hit,rfl⟩,.head _⟩
-    · rcases earlier eq with kept | ⟨binding,mark⟩
+      exact .inr ⟨i,hit,rfl,by simp⟩
+    · rename_i different
+      rcases earlier eq with kept | ⟨j,mem,issued,mark⟩
       · exact .inl kept
-      · exact .inr ⟨binding,.tail _ mark⟩
+      · exact .inr ⟨j,mem,issued,by simpa [Std.HashMap.getElem?_insert, different] using mark⟩
 
 private theorem delimiter (n : Nat) : '_' ∉ (toString n).toList := by
   intro h
@@ -146,6 +148,16 @@ theorem privateSymbol_address (eq : privateSymbol (localValue first active i) = 
   obtain ⟨a,b,c,d,_⟩ := privateIndexed_address (congrArg (· ++ "") eq)
   exact ⟨a,b,c,d⟩
 
+private theorem lookup {keys : LocalKeys} (hit : keys.find? key = some entry) :
+    ∃ name, keys[name]? = some entry ∧ (key = name ∨ key = "{" ++ name ++ "}") := by
+  cases eq : keys[key]? with
+  | some _ =>
+    simp [LocalKeys.find?,eq] at hit
+    exact ⟨key,by simpa [hit] using eq,.inl rfl⟩
+  | none =>
+    simp [LocalKeys.find?,eq,guard,Option.bind_eq_some] at hit
+    exact ⟨_,hit.2,.inr hit.1⟩
+
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
     translate its position back across any later indentation changes. -/
@@ -155,24 +167,22 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       let j := after_.foldl (fun n edit => edit.original n) e.start
       let key := (source.source.drop j).take e.removed
       e.start ≤ x ∧ x < e.start + e.inserted ∧
-      ∃ name positions issued, (name,positions) ∈ source.keys ∧
-        (key = name ∨ key = "{" ++ name ++ "}") ∧ (x-e.start,issued) ∈ positions ∧
-        issued.width = mark.width ∧ source.annotate (source.source.drop j) key issued = mark := by
+      ∃ name entry issued, source.keys[name]? = some entry ∧
+        (key = name ∨ key = "{" ++ name ++ "}") ∧ (x-e.start,issued) ∈ entry.marks ∧
+        issued.width = mark.width ∧ source.annotate (source.source.drop j) key entry.declared issued = mark := by
   induction edits generalizing i with
   | nil => cases hit
   | cons e rest ih =>
     rw [LocalRow.mark?] at hit
     by_cases inside : e.start ≤ i ∧ i < e.start+e.inserted
-    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,Option.map_eq_some'] at hit
-      obtain ⟨issued,lookup,rfl⟩ := hit
-      obtain ⟨xs,⟨name,ps⟩,ys,all,found,_⟩ := List.findSome?_eq_some_iff.mp lookup
-      split at found <;> try contradiction
-      rename_i key
+    · simp only [if_neg (Nat.not_lt.mpr inside.1), if_pos inside.2,
+        Option.bind_eq_some,Option.map_eq_some'] at hit
+      obtain ⟨entry,at_,issued,found,rfl⟩ := hit
+      obtain ⟨name,registered,key⟩ := lookup at_
       obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
-      change ps = _ at eq
-      refine ⟨[],e,rest,rfl,inside.1,inside.2,name,ps,issued,by simp [all],?_,by simp [eq],?_,rfl⟩
-      · simpa only [Bool.or_eq_true,beq_iff_eq] using key
-      · unfold LocalRow.annotate; split <;> rfl
+      refine ⟨[],e,rest,rfl,inside.1,inside.2,name,entry,issued,registered,key,by simp [eq],?_,rfl⟩
+      unfold LocalRow.annotate
+      split <;> rfl
     · have again : source.mark? rest (e.original i) = some mark := by
         by_cases left : i < e.start
         · simpa [left,Replacement.original] using hit
