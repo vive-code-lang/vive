@@ -333,6 +333,20 @@ fn caller seed -> a b c
     assert observe(fn, 3) == (559, 407, 11)
     check_framed(work)
 
+    grouped = work / "grouped"
+    grouped.mkdir()
+    fn = export(grouped, """import ../rates.vive
+places: word
+signature Input x
+fn caller ..p:Input -> positional scoped custom
+  a = price(p.x)?
+  b = price(..p)?
+  c = price(..p fee: 5)?
+  return a b c
+""", [WORD])
+    assert observe(fn, 3) == (562, 562, 560)
+    check_framed(grouped)
+
     bad = work / "bad.vive"
     for body, reason in [
         ("x =>\n  let fee:word\n  return cost(..)?", "not definitely live"),
@@ -341,7 +355,9 @@ fn caller seed -> a b c
         ("x =>\n  row := Bad(x, Box(x))\n  return cost(..row)?", "expected word, found Box"),
         ("x =>\n  p := Box(x)\n  return cost(..p)?", "has no field 'fee'"),
         ("x =>\n  p := Box(x)\n  return cost(..p ..)?", "no visible place 'fee'"),
-        ("..p:Inputs => cost(..p)?", "has no member 'fee'"),
+        ("..p:Fee => cost(..p)?", "has no member 'x'"),
+        ("..p:Inputs => cost(..p fees: 1)?", "outside the forwarded range"),
+        ("..p:Invalid => cost(..p)?", "expected word, found Box"),
         ("x ..p:Fee =>\n  fee = 2\n  return cost(x, ..p ..)?", "ambiguous 'fee'"),
         ("fee => cost(..)?", "no visible place 'x'"),
     ]:
@@ -350,6 +366,7 @@ struct Box x
 struct Bad x:word fee:Box
 signature Inputs x
 signature Fee fee
+signature Invalid x, fee:Box
 fn cost(x, fee=7) => x + fee
 fn caller """ + body + "\n")
         result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)

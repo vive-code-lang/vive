@@ -252,6 +252,7 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
   let group := fun a => groupSource? scope (range a)
   unless args.any (fun a => (group a).isSome) do return args
   let paths := Std.HashMap.ofList ((target.bind (·.inputPaths?)).getD [])
+  let defaults := Std.HashMap.ofList ((target.bind (·.defaults?)).getD [])
   let named := fun a => namedArgument? (term a)
   let several := (args.filter fun a => (range a).isSome).length > 1
   let width := fun a => if several then (group a).bind (fun (r,_) => scope.widths[r]?) else none
@@ -286,7 +287,10 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
             else throw s!"ambiguous '{k}' between '{path}' and local '{k}', supply a named operand"
           | some r, none => pure (.name (name.toSite.token r))
           | none, some value => pure value
-          | none, none => throw s!"input group '{root}' has no member '{k}'"
+          | none, none =>
+            let some n := defaults[key f]?
+              | throw s!"input group '{root}' has no member '{k}'"
+            pure (defaultLiteral (term a).site n)
         return place e (operandMode (range a) (mode f e))
       result ← groupMembers memberKey supply (slots.take n) overrides result
     else

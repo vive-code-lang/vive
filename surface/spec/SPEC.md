@@ -153,9 +153,12 @@ default, all later input groups must have defaults. A positional
 logical call may omit any number of these trailing inputs.
 For a bare `..`, an explicit argument wins. Next use the visible
 place of the same name, then the default if the place is absent.
-A vacant, moved or ill-typed place is still an error. Field and
-qualified ranges, their lexical fallbacks and `..0` keep their
-own rules. A physical invocation and the native interface
+For a named input group such as `..p:Point`, a call with `..p` forwards
+the group members. An absent optional member uses the callee's declared
+default. Named overrides and any requested lexical fallback resolve
+before the default. A vacant, moved or ill-typed place is still an
+error. Record field ranges and `..0` keep their own rules. A physical
+invocation and the native interface
 still use the complete frame. Changing a default changes calls
 that omit it when those callers are rebuilt.
 
