@@ -3,7 +3,7 @@ import Vive.IEEE
 import Vive.Surface.Frame.Observations
 import Vive.Source.Call
 import Vive.Source.Syntax
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.TypePolicy
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Frame.Tables
 import Vive.Surface.Frame.Codes
@@ -21,8 +21,6 @@ structure MatchContext where
   outsideArm : Option Token := none
   family : Option (String × CodeGroup) := none
   deriving Inhabited
-
-export Source (ArithmeticMode)
 
 structure LogicalExits where
   qualifier : String := ""
@@ -78,8 +76,6 @@ structure Recovery where
   label : String
   keep : Nat
   deriving BEq, Hashable
-
-def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.defaultType
 
 /-- A lexical closure fixes the actual captured places at its declaration,
     even when later scopes shadow their names. -/

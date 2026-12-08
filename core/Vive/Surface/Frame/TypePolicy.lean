@@ -4,7 +4,13 @@ import Vive.Surface.Frame.TypeNames
 
 /-! Parse the type and arithmetic policy in a file-local defaults row.
     The lexical family pass and the header and body readers share this parser. -/
-namespace Vive.Surface.Frame.Logical
+namespace Vive.Surface.Frame
+
+export Source (ArithmeticMode)
+
+def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.defaultType
+
+namespace Logical
 
 def typeWord (stop : List String) : Parse String :=
   TypeNames.expandNotation <$> parseWord stop
@@ -42,4 +48,5 @@ def defaultsPolicy (text : String) : Except String Source.ArithmeticMode := do
     return (← Pass.finish policySuffix {s with pos := tokens.size-1-policyWidth tokens}).1
   return (← Pass.finish typePolicy s).1.2
 
-end Vive.Surface.Frame.Logical
+end Logical
+end Vive.Surface.Frame

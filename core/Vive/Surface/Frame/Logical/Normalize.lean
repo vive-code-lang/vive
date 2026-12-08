@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.TypePolicy
 
 /-! Direct logical signatures supply parentheses and separators at
     the source positions that start or end the corresponding groups. -/
