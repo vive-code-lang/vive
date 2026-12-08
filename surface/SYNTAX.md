@@ -983,6 +983,9 @@ the called parameter's access mode. Named overrides work here too. With
 several ranges, write `difference(..x, ..y)` to supply each complete group.
 A further bare `..` can fill the remaining operands. Qualified groups
 can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
+A local function can use the same groups. For example, inside
+`difference`, `let read = fn(..right:Cell) -> value:word` gives the
+body its own `right` and leaves the enclosing `left` available for capture.
 
 The [page log](../core/examples/page_log.vive) uses the same
 qualified inputs in two functions. In its `edit` block, `pages(..)?`

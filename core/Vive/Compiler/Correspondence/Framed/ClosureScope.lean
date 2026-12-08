@@ -18,14 +18,15 @@ private def Inherited.offer (r : Inherited) (key actual ty : String) : Inherited
   let c : Capture := ⟨key, actual, if ty.isEmpty then "word" else ty, .read⟩
   {r with candidates := r.candidates.push c, aliases := r.aliases.insert actual key}
 
-def inherited (s : Environment) (ctx : Context) (sig : Source.Signature) (storage : List String := []) : Inherited := Id.run do
-  let formals := sig.formals.map (·.name)
+def inherited (s : Environment) (ctx : Context) (h : Surface.Frame.Logical.Header) (storage : List String := []) : Inherited := Id.run do
+  let formals := Std.HashSet.ofList (h.declaration.procedure.get!.frame.formals.map (·.name))
+  let shadow := fun key => formals.contains key || h.hides ctx.source.body.logical.get!.inputGroups key
   let names := (s.scope.declared.union s.implicitPlaces).toList.mergeSort
   let mut r : Inherited := {}
   let mut stem := ctx.privateStem.val
   for key in names do
     stem := reserve stem key
-    if formals.contains key || s.scope.fieldNames.contains key then continue
+    if shadow key || s.scope.fieldNames.contains key then continue
     let actual := s.scope.names.bindings.getD key key
     if let some ty := s.types[actual]? then r := r.offer key actual ty
   -- A shadowed product needs an identifier-shaped root for its fields.
@@ -41,7 +42,7 @@ def inherited (s : Environment) (ctx : Context) (sig : Source.Signature) (storag
       actuals := actuals.push (r.aliases.get! slot, mode)
     r := {r with calls := r.calls.insert name {fn with actuals := actuals.toList}}
   for (key,path) in s.scope.fieldNames do
-    if formals.contains key then continue
+    if shadow key then continue
     let path := Surface.Frame.Closure.captureOwner path s.scope.names.place storage
     for actual in path.inputs do
       r := includeRoot r actual

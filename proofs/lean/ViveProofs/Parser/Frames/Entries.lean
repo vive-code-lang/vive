@@ -31,10 +31,10 @@ theorem Header.span (h : Header file marks s x t) : Span s t := by obtain ⟨_,s
 
 def Tail (path : String) (h : Frame.Logical.Header) (s : Cursor) (body : Array Token) (t : Cursor) :=
   if h.expression.isEmpty then
-    ∃ tokens, Body s tokens t ∧ ∃ bound, Frame.Logical.InputGroup.bind path h.inputGroups tokens = .ok bound ∧
+    ∃ tokens, Body s tokens t ∧ ∃ bound, Frame.Logical.InputGroup.bind path h tokens true = .ok bound ∧
       Frame.Logical.normalizeBody path bound = .ok body
   else
-    (token s).text = ";" ∧ (∃ prepared, Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray prepared h.inputGroups ∧
+    (token s).text = ";" ∧ (∃ prepared, Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray prepared h ∧
       prepared.tokens = body) ∧ advance s = t
 
 theorem tail_iff : Reads (Frame.logicalBody path h) s body t ↔ Tail path h s body t := by

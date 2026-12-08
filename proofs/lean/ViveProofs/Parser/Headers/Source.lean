@@ -17,12 +17,18 @@ open Declarations (except_bind_ok)
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[]) :=
   ∃ prep, Preparation path ts prep ∧ ∃ norm, Substituted prep.tokens table defaults qualifier norm ∧
-    ∃ h t, Procedure file defaults {path,tokens := Vive.Surface.Frame.Logical.InputGroup.prepend shared norm} h t ∧ Finished prep h out
+    ∃ h t, Procedure file defaults {path,tokens := Vive.Surface.Frame.Logical.InputGroup.prepend shared norm} h t ∧
+      Finished prep {h with headers := ⟨table,defaults⟩} out
 
 theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shared = .ok result ↔
     Tokens path file ts table defaults qualifier result shared := by
   simp only [parseTokens,except_bind_ok,Prod.exists,finish_iff,prepare_iff,substituted_iff,
     parseHeader_iff,finished_iff,Tokens]
+
+theorem Tokens.headers (h : Tokens path file ts table defaults qualifier out shared) :
+    out.headers = ⟨table,defaults⟩ := by
+  obtain ⟨_,_,_,_,_,_,_,done⟩ := h
+  cases done <;> rfl
 
 theorem Tokens.unique (a : Tokens path file ts table defaults qualifier x) (b : Tokens path file ts table defaults qualifier y) :
     x = y := Except.ok.inj ((parseTokens_iff.mpr a).symm.trans (parseTokens_iff.mpr b))

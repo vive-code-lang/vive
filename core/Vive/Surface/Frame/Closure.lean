@@ -83,19 +83,19 @@ def binding : Parse Binding := do
   return ⟨t, spec, moveAll, fn, ← parameters [], none⟩
 
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
-    (defaults : PlaceTypes) (ty? : Option String) (env : Option Environment)
+    (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result Logical.Header := do
+  let enclose := fun h : Logical.Header =>
+    {h with headers := parent.headers, inputGroups := h.visibleInputs parent.inputGroups}
   if let some e := env then
-    if b.params.isEmpty then return e.header site worker
-  let mut defaults := defaults
+    if b.params.isEmpty then return enclose (e.header site worker)
+  let mut headers := parent.headers
   if let some selection := b.selection? then
     let some ty := ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
-    defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
-  let t := b.fn.toSite.token
-  let ts := #[t "private", b.fn, t worker] ++ b.params ++ #[t "<eof>"]
-  let h ← Logical.parseTokens origin site.file ts (defaults := defaults)
+    headers := {defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}}
+  let h ← Logical.localHeader origin site.file headers b.fn worker b.params
   if b.selection?.isSome && h.inputs.length != 1 then site.problem "expected one resident binding"
-  return {h with declaration := calls.nominals.declaration h.declaration}
+  return enclose {h with declaration := calls.nominals.declaration h.declaration}
 
 /-- The child inherits lexical bindings, including already lifted closures.
     A place shadowed by a new formal can still be needed by an older closure.
@@ -106,14 +106,14 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
   let sig := h.declaration.procedure.get!.frame
   let scope := Std.HashSet.ofList (sig.formals.map (·.name))
   let logical ← liftM <| h.exits s.logical.get!.arithmetic s.logical.get!.qualifier
-  let logical := logical.inheritInputs s.logical.get!
   let mut types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let mut captures : Array Capture := #[]
   let mut names : Std.HashMap String String := {}
   let mut outer : Std.HashSet String := {}
   let visible := s.cursor.placeNames.insertMany s.cursor.procedureNames.keys
+  let shadow := fun key => scope.contains key || h.hides s.logical.get!.inputGroups key
   for n in visible.toList.mergeSort do
-    if scope.contains n || s.cursor.fieldNames.contains n then continue
+    if shadow n || s.cursor.fieldNames.contains n then continue
     let actual := (s.binding? n).getD n
     let some ty := s.types[actual]? | continue
     let ty := if ty.isEmpty then "word" else ty
@@ -123,7 +123,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     captures := captures.push ⟨n,actual,ty,.read⟩
   -- Hidden inputs are still captured but cannot satisfy an unwritten argument.
   let lexical := scope.union outer
-  let paths := (s.cursor.fieldNames.toList.filter (!scope.contains ·.1)).map fun (key,path) =>
+  let paths := (s.cursor.fieldNames.toList.filter (!shadow ·.1)).map fun (key,path) =>
     (key,captureOwner path s.path storage)
   let hidden := s.localCalls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
   for actual in hidden ++ paths.flatMap (·.2.inputs) do
@@ -202,7 +202,7 @@ def read (run : Compile Unit) : Compile Unit := do
   let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
   let env ← b.spec.mapM (Environment.resolve site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
-  let h ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes ty? env worker)
+  let h ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical.get! ty? env worker)
   let tokens ← if h.expression.isEmpty then syntaxP <| bracedBody t.text
     else pure (← liftM <| h.expressionBody parent.cursor.path).tokens
   discard <| accept ";"

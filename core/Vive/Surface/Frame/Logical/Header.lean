@@ -153,7 +153,32 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
   let prepared ← prepareHeader path input
   let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
   let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
-  completeHeader path tokens prepared h
+  completeHeader path tokens prepared {h with headers := ⟨signatures,defaults⟩}
+
+/-- Exclude roots shadowed by a local formal or another group. -/
+def Header.visibleInputs (h : Header) (outer : Source.InputGroups) : Source.InputGroups := Id.run do
+  let inner := h.inputGroups
+  if outer.widths.isEmpty then return inner
+  let formals := h.declaration.procedure.get!.frame.formals
+  let shadow := formals.filterMap fun f =>
+    if outer.widths.contains f.name then some f.name
+    else (outer.paths[f.name]?).bind List.head?
+  if inner.widths.isEmpty && shadow.isEmpty then return outer
+  let hidden := Std.HashSet.ofList shadow
+  let visible := outer.paths.toList.filter fun (_,path) =>
+    !inner.widths.contains path.head! && !hidden.contains path.head!
+  return .ofPaths (inner.paths.toList ++ visible)
+
+/-- A hidden group's physical slots remain available to earlier workers
+    but cannot become captures under their generated names. -/
+def Header.hides (h : Header) (outer : Source.InputGroups) (name : String) : Bool :=
+  h.inputGroups.widths.contains name ||
+    (outer.paths.contains name && !h.inputGroups.paths.contains name)
+
+def localHeader (path : String) (file : Option String) (scope : HeaderScope)
+    (fn : Token) (worker : String) (params : Array Token) :=
+  let t := fn.toSite.token
+  parseTokens path file (#[t "private", fn, t worker] ++ params ++ #[t "<eof>"]) scope.signatures scope.defaults
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do

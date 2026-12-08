@@ -171,7 +171,7 @@ private def Result (path : String) (ts : Array Token) : Except String (Array Tok
   | .ok result => Traced ts.toList result.toList ∧ result.back? = ts.back?
   | .error msg => Invalid path ts msg
 
-private theorem emitted (path : String) (inputs : Vive.Source.InputGroups) (ts out : Array Token)
+private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroups) (ts out : Array Token)
     (i : Nat) (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList) :
     Result path ts (write path inputs ts i out) := by
   rw [write]
@@ -203,18 +203,25 @@ private theorem emitted (path : String) (inputs : Vive.Source.InputGroups) (ts o
 termination_by ts.size-i
 decreasing_by all_goals omega
 
-private theorem applied (path : String) (inputs : Vive.Source.InputGroups) (ts : Array Token) :
-    Result path ts (Frame.Logical.InputGroup.bind path inputs ts) := by
+private theorem applied (path : String) (inputs : Header) (ts : Array Token) (braced := false) :
+    Result path ts (Frame.Logical.InputGroup.bind path inputs ts braced) := by
   unfold Frame.Logical.InputGroup.bind
   split
   · exact ⟨.refl,rfl⟩
   · rename_i live
-    simp only [Bool.or_eq_true,not_or,Array.isEmpty,decide_eq_true_eq] at live
-    exact emitted path inputs ts _ 0 (by omega) (by change Traced ts.toList []; simp [Traced])
+    simp only [Array.isEmpty,decide_eq_true_eq] at live
+    have run (contexts : Nat → Vive.Source.InputGroups) : Result path ts
+        (write path contexts ts 0 (Array.mkEmpty ts.size)) :=
+      emitted path contexts ts _ 0 (by omega) (by change Traced ts.toList []; simp [Traced])
+    split
+    · exact run _
+    · split
+      · exact ⟨.refl,rfl⟩
+      · exact run _
 
-theorem sites (ok : Frame.Logical.InputGroup.bind path inputs ts = .ok out) :
+theorem sites (ok : Frame.Logical.InputGroup.bind path inputs ts braced = .ok out) :
     Traced ts.toList out.toList ∧ out.back? = ts.back? := by
-  have h := applied path inputs ts
+  have h := applied path inputs ts braced
   rw [ok] at h
   exact h
 
@@ -226,10 +233,10 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     (∃ msg, Frame.Logical.CodeScope.read path raw codes.codes header.codeNames = .error msg ∧ Total.Diagnostic path msg) ∨
     (∃ bound, Frame.Logical.CodeScope.read path raw codes.codes header.codeNames = .ok bound ∧
       ((∃ out, Static.Expansion codes path (placeCalls bound.2) out ∧
-         ((∃ selected, Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths out) = .ok selected ∧
+         ((∃ selected, Frame.Logical.InputGroup.bind path header (Frame.selectPaths out) = .ok selected ∧
             ((∃ ts, Frame.Logical.CodeScope.resolve path bound.1 selected = .ok ts) ∨
              (∃ msg, Frame.Logical.CodeScope.resolve path bound.1 selected = .error msg ∧ Total.Diagnostic path msg))) ∨
-          (∃ msg, Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths out) = .error msg ∧
+          (∃ msg, Frame.Logical.InputGroup.bind path header (Frame.selectPaths out) = .error msg ∧
             InputGroup.Invalid path (Frame.selectPaths out) msg))) ∨
        (∃ msg, expandStatic codes path (placeCalls bound.2) = .error msg ∧ Total.Diagnostic path msg))) := by
   cases e : Frame.Logical.CodeScope.read path raw codes.codes header.codeNames with
@@ -242,9 +249,9 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
     refine .inr ⟨bound,rfl,?_⟩
     rcases Static.results (codes := codes) (path := path) marker with ⟨ts,exp⟩ | err
     · refine .inl ⟨ts,exp,?_⟩
-      cases g : Frame.Logical.InputGroup.bind path header.inputGroups (Frame.selectPaths ts) with
+      cases g : Frame.Logical.InputGroup.bind path header (Frame.selectPaths ts) with
       | error msg =>
-        have bad := InputGroup.applied path header.inputGroups (Frame.selectPaths ts)
+        have bad := InputGroup.applied path header (Frame.selectPaths ts)
         rw [g] at bad
         exact .inr ⟨msg,rfl,bad⟩
       | ok selected =>
@@ -274,7 +281,7 @@ private theorem written (codes path raw) :
   cases Frame.Logical.Static.expandWithQueries codes path raw <;> rfl
 
 def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.CodeSelection)
-    (raw : Array Token) (result : ScopedBody) (inputs : Vive.Source.InputGroups) :=
+    (raw : Array Token) (result : ScopedBody) (inputs : Header) :=
   ∃ bound placed expanded grouped resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
@@ -388,25 +395,25 @@ theorem Prepared.sites (h : Prepared path codes names raw result inputs) :
     ((last.trans before).trans (ending.trans suffix)).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
-    Prepared path codes h.codeNames (inlineBody h).toArray result h.inputGroups := by
+    Prepared path codes h.codeNames (inlineBody h).toArray result h := by
   let site := h.expression[0]!.toSite
   let ts := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression else #[site.token "return"] ++ h.expression
   have same : (ts.push (site.token "<eof>")).toList = inlineBody h := by
     unfold ts inlineBody site
     dsimp only
     split <;> simp_all
-  change prepareBody path (ts.push (site.token "<eof>")) codes h.codeNames h.inputGroups = .ok result ↔ _
+  change prepareBody path (ts.push (site.token "<eof>")) codes h.codeNames h = .ok result ↔ _
   rw [←same,prepare_iff]
 
 /-- The selected authored tokens yield exactly this located,
     braced sequence after preprocessing and offside expansion. -/
 def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Family.Scope)
     (sites : Array Frame.RowOrigin) (tokens : ScopedBody) :=
-  ∃ raw, Input h path source firstLine sites raw ∧ Prepared path codes h.codeNames raw tokens h.inputGroups
+  ∃ raw, Input h path source firstLine sites raw ∧ Prepared path codes h.codeNames raw tokens h
 
 theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
     h.body path source firstLine codes sites = .ok out ↔ Grammar.Lexer.Silent true source.toList ∧
-      Prepared path codes h.codeNames (inlineBody h).toArray out h.inputGroups := by
+      Prepared path codes h.codeNames (inlineBody h).toArray out h := by
   simp only [Frame.Logical.Header.body,if_neg ne,bind_result,←expression_iff]
   constructor
   · rintro ⟨ts,scan,body⟩

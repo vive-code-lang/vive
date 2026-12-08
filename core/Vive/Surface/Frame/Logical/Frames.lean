@@ -14,6 +14,7 @@ structure Header where
   expression : Array Token
   codeNames : List CodeSelection := []
   inputGroups : Source.InputGroups := ((declaration.procedure.bind (·.frame.logical)).getD {}).inputGroups
+  headers : HeaderScope := {}
   deriving Inhabited
 
 def access : Parse (List String) := do

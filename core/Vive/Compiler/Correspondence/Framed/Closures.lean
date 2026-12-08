@@ -21,7 +21,6 @@ private def lookupReceiver (ctx : Context) (site : Source.Line) (spec stem : Str
 private def child (ctx : Context) (h : Header) (r : Inherited) : Core.Result (Context × Environment) := do
   let some owner := ctx.source.body.logical | throw "expected a logical closure scope"
   let exits ← h.exits owner.arithmetic owner.qualifier
-  let exits := exits.inheritInputs owner
   let source := {ctx.source with declaration := h.declaration
                                  signature := h.declaration.procedure.get!.frame
                                  body := {ctx.source.body with logical := some exits}}
@@ -37,10 +36,10 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let site : Source.Line := ⟨b.key.line, .text [], ctx.source.declaration.header.file, b.key.column⟩
   let recv ← liftM (b.spec.mapM (lookupReceiver ctx site · stem name.params))
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
-  let h ← liftM (b.header ctx.origin site ctx.calls ctx.source.defaults ty? recv worker)
+  let h ← liftM (b.header ctx.origin site ctx.calls ctx.source.defaults ctx.source.body.logical.get! ty? recv worker)
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
-  let r := inherited (← get) ctx h.declaration.procedure.get!.frame storage
+  let r := inherited (← get) ctx h storage
   let (inner, start) ← liftM (child ctx h r)
   let parent ← get
   let path := parent.program.scopePath ++ [parent.nextChild]

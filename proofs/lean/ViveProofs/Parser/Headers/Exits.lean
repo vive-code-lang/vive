@@ -22,7 +22,7 @@ def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) 
   let success := h.outputs.map Parameter.name
   { qualifier, floatParam, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, resultDefaults := h.outputs.filterMap (·.defaultValue?), failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
-    openings := h.inputs.filterMap (·.opening?), inputGroups := h.inputGroups
+    openings := h.inputs.filterMap (·.opening?), inputGroups := h.inputGroups, headers := h.headers
     readOnly := Schema.readOnlyNames h.inputs, declaration := h.declaration.header }
 
 def Exits (h : Header) (mode : ArithmeticMode) (qualifier : String) (out : LogicalExits) :=
@@ -83,6 +83,10 @@ theorem Exits.opening (h : Exits source m q out) (valid : Checked defaults sourc
     exact bne_iff_ne.mp (List.mem_filter.mp mem).2
   · rintro ⟨x,mem,_,mark⟩
     exact ⟨x,mem,mark⟩
+
+theorem Exits.headers (h : Exits source m q out) : out.headers = source.headers := by
+  obtain ⟨_,_,rfl⟩ := h
+  rfl
 
 theorem Exits.read_only (h : Exits source m q out) :
     n ∈ out.readOnly ↔ ∃ x ∈ source.inputs, x.mode.isEmpty ∧ x.name = n := by

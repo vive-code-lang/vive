@@ -815,8 +815,10 @@ private fn place_at data:bytes i -> spot:Position@data
   at = i
   pack spot at
 private fn compare ..a:Row ..b:Row -> choice:Position@a.data
-  index = if a.data[a.spot.index] < b.data[b.spot.index] then a.spot.index else 0
-  pack choice index
+  let pick = fn(..a:Row) -> selected:Position@a.data
+    index = if a.data[a.spot.index] < b.data[b.spot.index] then a.spot.index else 0
+    pack selected index
+  return pick(..a)?
 fn caller src:bytes peer:bytes -> x y z
   using here := place_at(src 1)?
   using there := place_at(peer 0)?
@@ -847,6 +849,7 @@ fn caller ..row:Inputs -> :view<word>
         (source.replace("caller ..left:Region", "caller ..left:Region left"), b"duplicate input name"),
         (borrowed, b"must remain live on both exits"),
         (anchored.replace("src here peer there", "src there peer here"), b"different view"),
+        (anchored.replace("selected:Position@a.data", "selected:Position@b.data"), b"different view"),
     ]:
         bad.write_text(text)
         r = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", bad, "caller", "vive_bad"],
