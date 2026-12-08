@@ -28,14 +28,18 @@ places entry:MapEntry<K,V>
 signature: value:V
 places query:ref<K>
 
-fn map_len<K,V> map:&HashMap<K,V> -> size = map.cells.len
+namespace map for HashMap
+
+fn len<K,V> map:&HashMap<K,V> -> size = map.cells.len
 
 # The map grows before inserting a new key into a three-quarters-full table.
-fn map_capacity_ref<K,V> map:&HashMap<K,V> -> count = hm_live_capacity(map.cells.capacity)?
+fn capacity_ref<K,V> map:&HashMap<K,V> -> count = hm_live_capacity(map.cells.capacity)?
 
-fn map_clear<K,V> edit map
+fn clear<K,V> edit map
   with edit map
     sparse_clear map.cells either
+
+namespace
 
 # Only the table needs a placement hash. Structural hashes remain observable
 # through value.hash and ref.hash, and packed-byte queries use the same fold.
@@ -226,7 +230,7 @@ fn ref<K,V> edit map query -> value
   entry .. ?
   drop(stored)
 
-namespace map
+namespace map for HashMap
 
 fn take_entry<K,V> edit map key -> stored, out:V
   query = &key
@@ -289,7 +293,7 @@ private position_by<P,K,V> edit map ..ByteSearch hash -> pos ! pos
   fail
 
 # Returned references borrow the collection. An independent query may end here.
-namespace map
+namespace map for HashMap
 
 fn get_key_value<K,V> ..KeyQuery -> key:&K@map, value:&V@map
   hm_lookup .. ?

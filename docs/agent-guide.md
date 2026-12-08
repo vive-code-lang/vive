@@ -969,7 +969,7 @@ For arbitrary byte keys use `HashMap<PackedBytes,V>`. `map_put_bytes(edit m, lab
 
 For a **borrowed** lookup with `m:&HashMap<PackedBytes,V>` use `invoke map_get_bytes m key resident ?`. The result lends `&V` from m. If V owns a buffer field, `return resident.data[..]` can lend `u8[]@m`. Use `bytes@src` for a window of an incoming byte view.
 
-Use `map_len(&m)?` for size. Fields are private.
+Use `m.len()` or `map_len(&m)?` for size. Fields are private.
 
 | Call | Behavior |
 | --- | --- |

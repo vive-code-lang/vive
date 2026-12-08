@@ -73,7 +73,13 @@ includes these operations and adds lookups and removals by packed byte string.
 To keep the payload in your own rows, use a
 [byte index](map.md#assign-ordinals-to-borrowed-byte-strings).
 
-`map_init` reserves space for a number of live bindings in `HashMap<K,V>`. Choose the write operation by deciding what should happen when a key is already present. For a new key, allocation refusal returns the map, offered key and value. [Storage operations](owned_map_storage.vive)
+A typed `..0` starts an empty map. Use `map_init` to reserve space for
+a number of live bindings. On a `HashMap<K,V>` called `ids`, read the
+count with `ids.len()`. With a key in a local variable, `ids.get(edit key)?`
+borrows the value, `ids.copy(edit key)?` returns a copy and
+`ids.remove(edit key)?` removes the binding and returns its value.
+
+Choose the write operation by deciding what should happen when a key is already present. For a new key, allocation refusal returns the map, offered key and value. [Storage operations](owned_map_storage.vive)
 
 | Operation | Existing key | Missing key |
 | --- | --- | --- |
@@ -102,7 +108,7 @@ fn number(edit ids:HashMap<word,word>, keys:view<word>, edit out:mutview<word>)
     out[i] = map_intern(edit ids, keys[i])?
 ```
 
-Use `map_intern_row(edit ids, move key, edit rows, move initial)?` when
+Use `ids.intern_row(move key, edit rows, move initial)?` when
 each ID indexes a row in `buffer<T>`. Start with an empty map, keep it
 append-only and use this operation for every insertion. The vector can
 hold prefilled rows beyond the current key count. A new key takes the

@@ -22,13 +22,13 @@ fn indexed_rows() -> stopped:word
   for i in ..18
     next = i >> 1
     key offered = offer(i)?
-    n = ids.map_len()
+    n = ids.len()
     count = rows.len
-    if !try map_intern_row ids key rows offered id
+    if !try ids.intern_row(move key, edit rows, move offered, id)
       using on fail key
       using on fail offered
       guard packed_get(&key, 0)? == next, packed_get(&offered.tag, 0)? == i
-      guard ids.map_len() == n, rows.len == count
+      guard ids.len() == n, rows.len == count
       first = i
       map_intern_row ids key rows offered id ?
     guard id == next, rows.len == id + 1
