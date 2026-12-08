@@ -41,6 +41,7 @@ import ViveProofs.Scheduling
 import ViveProofs.Signatures
 import ViveProofs.Specification.Modules
 import ViveProofs.Surface
+import ViveProofs.Surface.SharedResult
 import ViveProofs.Tables
 import ViveProofs.Traversal.Scheduled
 import ViveProofs.Traversal.Stores

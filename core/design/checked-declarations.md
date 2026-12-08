@@ -398,6 +398,29 @@ one row. The scheduling check compares the actual worker actions and edges.
 | `workerSafety`, `isolation` | The [verdicts](../Vive/Compiler/Coverage/Policies.lean) decide whether every procedure reachable from a concrete root by calls or callbacks satisfies its [effect policy](../std/sync.md). The query analyzes the selected bodies in a module that also registers other methods. [Storage restrictions](../Vive/Core/CallEffects/Storage/Resolve.lean) follow nested type arguments and record fields to their provider. A [refuted static policy](../../proofs/lean/ViveProofs/Diagnostics/Policies.lean) carries the policy name and a path in `firstUnsupported.path`. Each hop records a feasible call PC or a declared callback. The final diagnostic identifies the offending worker, its source name, location and reason. An instruction issue includes its PC and source words. |
 | `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
 
+To check **which shared input supplies a returned window**, run the
+[Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
+It selects a record field on one branch and a stored row on the other.
+
+```sh
+cd proofs/lean
+lake env lean checks/SharedResult.lean
+```
+
+For your own file, use `Vive.Source.load` and `ViveProofs.Surface.certify`
+to obtain the selected graph. Pass the graph, its worker and the zero-based
+result slot to [`ViveProofs.Surface.SharedResult.check`](../../proofs/lean/ViveProofs/Surface/SharedResult.lean).
+On success, `.down` proves `Returns`. For every successful Reference exit
+from a frame of the declared size, `Trail` identifies the named input by slot
+and follows the fields, cell indices and ranges read on the executed path.
+`Issued` links the resulting interval to the exact value retained on that
+path. Two inputs may contain identical bytes.
+
+This optional reader follows one chain at a time within a worker. It can
+decline a valid program that passes the result through another worker or
+combines several live chains. It gives no termination or native address
+guarantee. The ordinary `byteOrigins` query is unchanged.
+
 These proofs require a valid starting state. Live owners have distinct
 identities, held capacity covers the live storage and writable input
 ranges are exclusive. Incoming references in an anchored record must
