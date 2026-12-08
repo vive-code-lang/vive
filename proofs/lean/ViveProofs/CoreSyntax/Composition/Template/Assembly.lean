@@ -105,24 +105,52 @@ private def boundary (hd : String) (xs : List String) := xs.findIdx (fun s => de
 private def alternative (hd : String) (rows : List String) (i : Nat) :=
   rows[i]?.any fun other => depth hd == depth other && words false other == ["static","else"]
 
+private def localName? (path heading : String) : Option String := do
+  guard ((words false heading).take 2 == ["static","let"])
+  let tokens ← (lexFrame path heading 1).toOption
+  let (key,_) ← (Pass.finish Frame.StaticWord.binder {path,tokens,pos := 2}).toOption
+  return key
+
+/-- An else belongs to the predicate and an end belongs to the leaf.
+    Subsequent declarations resume in the enclosing scope. -/
+private def region? (outer : Bool) (hd : String) (rows : List String) : Option (Fin rows.length) := do
+  guard (!outer)
+  let i := boundary hd rows
+  let stop := if alternative hd rows i then i + 1 + boundary hd (rows.drop (i+1))
+    else if rows[i]?.any (fun row => words true row == ["end"]) then i+1
+    else i
+  if h : rows[stop]?.isSome then some ⟨stop,by simpa using h⟩ else none
+
+private def sibling (hd : String) (rows : List String) :=
+  rows.head?.any (fun row => depth row == depth hd)
+
 /-- Each header introduces names only for its indented body. A
     predicate inside a family or loop checks both arms under the
     incoming names. Each leaf is a complete assembly declaration. -/
 def Scoped (sg cg : Rules) (path : String) (outer : Bool) (names : Array String) : List String → Prop
   | [] => False
   | hd::xs =>
-    match selector? path hd outer with
-    | some (rule,params) => Sentence sg rule path hd .mixed ∧ nested hd xs ∧
-        Scoped sg cg path false (names ++ params) xs
+    match localName? path hd with
+    | some name => outer = false ∧ Sentence sg "family-declaration" path hd.trimLeft .logical ∧
+        sibling hd xs ∧ Scoped sg cg path false (names.push name) xs
     | none =>
-      match Staged.command hd hd with
-      | .predicate value =>
-        let i := boundary hd xs
-        let after := xs.drop (i+1)
-        outer = false ∧ Sentence sg "logical-value" path value .mixed ∧
-          Scoped sg cg path false names (xs.take i) ∧
-          (i = xs.length ∨ alternative hd xs i ∧ nested hd after ∧ Scoped sg cg path false names after)
-      | _ => resolved names hd ∧ MixedAssembly sg cg path hd (operands names xs) ∧ ∀ s ∈ hd::xs, Symbolic names s
+      match region? outer hd xs with
+      | some stop =>
+        sibling hd (xs.drop stop.val) ∧
+        Scoped sg cg path false names (hd :: xs.take stop.val) ∧ Scoped sg cg path false names (xs.drop stop.val)
+      | none =>
+        match selector? path hd outer with
+        | some (rule,params) => Sentence sg rule path hd .mixed ∧ nested hd xs ∧
+            Scoped sg cg path false (names ++ params) xs
+        | none =>
+          match Staged.command hd hd with
+          | .predicate value =>
+            let i := boundary hd xs
+            let after := xs.drop (i+1)
+            outer = false ∧ Sentence sg "logical-value" path value .mixed ∧
+              Scoped sg cg path false names (xs.take i) ∧
+              (i = xs.length ∨ alternative hd xs i ∧ nested hd after ∧ Scoped sg cg path false names after)
+          | _ => resolved names hd ∧ MixedAssembly sg cg path hd (operands names xs) ∧ ∀ s ∈ hd::xs, Symbolic names s
 termination_by lines => lines.length
 decreasing_by all_goals simp_wf <;> omega
 
@@ -134,18 +162,28 @@ private def decideScopes (c : Closed sg) (r : Ebnf.Reference md) (path : String)
     have size : xs.length ≤ n := by simpa using h
     unfold Scoped
     split
-    · rename_i rule params _
-      letI := sentence c rule path hd .mixed
-      letI := decideScopes c r path false (names ++ params) n xs size
+    · rename_i name _
+      letI := sentence c "family-declaration" path hd.trimLeft .logical
+      letI := decideScopes c r path false (names.push name) n xs size
       infer_instance
     · split
-      · rename_i value _
-        letI := sentence c "logical-value" path value .mixed
-        letI := decideScopes c r path false names n (xs.take (boundary hd xs)) (by simp; omega)
-        letI := decideScopes c r path false names n (xs.drop (boundary hd xs+1)) (by simp; omega)
+      · rename_i stop _
+        letI := decideScopes c r path false names n (hd :: xs.take stop.val) (by simp; omega)
+        letI := decideScopes c r path false names n (xs.drop stop.val) (by simp; omega)
         infer_instance
-      · letI := mixedAssembly c r path hd (operands names xs)
-        infer_instance
+      · split
+        · rename_i rule params _
+          letI := sentence c rule path hd .mixed
+          letI := decideScopes c r path false (names ++ params) n xs size
+          infer_instance
+        · split
+          · rename_i value _
+            letI := sentence c "logical-value" path value .mixed
+            letI := decideScopes c r path false names n (xs.take (boundary hd xs)) (by simp; omega)
+            letI := decideScopes c r path false names n (xs.drop (boundary hd xs+1)) (by simp; omega)
+            infer_instance
+          · letI := mixedAssembly c r path hd (operands names xs)
+            infer_instance
 
 def scoped_ (c : Closed sg) (r : Ebnf.Reference md) (path : String) (outer : Bool) (names : Array String)
     (lines : List String) : Decidable (Scoped sg r.rules path outer names lines) :=

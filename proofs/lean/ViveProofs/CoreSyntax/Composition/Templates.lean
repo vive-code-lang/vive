@@ -67,7 +67,7 @@ def Syntax (sg cg : Rules) (path : String) : Command → Prop
   | .instructions | .alternative => True
   | .loop s => Sentence sg "static-header" path s .mixed
   | .predicate s => Sentence sg "logical-value" path s .mixed
-  | .local_ s => Sentence sg "logical-line" path s .logical
+  | .local_ s => Sentence sg (if bodyMarker s then "logical-line" else "family-declaration") path s .logical
   | .call s => Sentence sg "fragment-call" path s .mixed
   | .member s => Member cg s ∨ Target cg s
 

@@ -124,7 +124,7 @@ static for bank isa in Banks
   let missing := sourceTemplate.replace "16, 4" "16, missing"
   if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
     throwError "the second substitution produces a table entry outside the Core grammar"
-  for name in ["float_to_int", "byte_translate"] do
+  for name in ["float_to_int", "byte_translate", "int32_rows"] do
     let path := s!"../../core/std/native/{name}.vive"
     discard <| IO.ofExcept (pair.read path (← IO.FS.readFile path))
   for name in ["binary16_rows", "float16_rows_api", "float16_rows"] do
