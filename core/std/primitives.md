@@ -94,7 +94,10 @@ store also refuses.
 
 ## Parse a packet
 
-[`byte_prefix_word(src index)?`](byte_io.vive) reads up to eight
+Select [`byte_words`](byte_words.vive) for padded reads and the
+`word_identity` map. [`byte_io`](byte_io.vive) also exports both.
+
+`byte_prefix_word(src index)?` reads up to eight
 bytes starting at `index`, most significant byte first. It fills any
 missing low bytes with zeros. For example, `byte_prefix_word("abcd", 2)?`
 returns `0x6364000000000000`. It refuses when `index >= src.len`.

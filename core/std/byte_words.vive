@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+places: word
+
+# Preserve an element when a byte map only rearranges or re-encodes it.
+fn word_identity(element)
+  return
+
+# Left-align the last count bytes in a word, for 0 < count < 8.
+# Two overlapping loads cover a view shorter than eight bytes.
+fragment ByteSuffix src count:expr lane
+  if src.len >= 8
+    lane = src.u64be[src.len - 8]
+  else
+    lane = src[0]
+    static for width format in [2 u16be, 4 u32be]
+      if src.len >= width
+        last = src.len - width
+        high = src.format[0]
+        lane = (high <<% (8 * last)) | src.format[last]
+  lane <<%= (8 -% count) *% 8
+
+# Read up to eight bytes as a left-aligned big-endian word.
+fn byte_prefix_word src:bytes index =>
+  size = src.len
+  guard index < size
+  if size >= 8
+    last = size - 8
+    if index <= last return src.u64be[index]
+  expand ByteSuffix(src, size -% index, lane)
+  return lane

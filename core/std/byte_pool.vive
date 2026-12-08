@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports byte_io byte_index owned_vector splitmix64 swap
+imports byte_words byte_index owned_vector splitmix64 swap
 defaults word wrapping
 signature edit: policy:&BytePool<P>
 signature: ..table:&ByteTable<P> ..pool:&BytePool<P> query:bytes

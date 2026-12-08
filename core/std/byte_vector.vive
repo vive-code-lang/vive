@@ -1,4 +1,4 @@
-imports byte_io word_byte_search owned_vector
+imports byte_words word_byte_search owned_vector
 
 # The live buffer is the contiguous byte sequence. Public capacity retains
 # its byte count even when the allocation rounds up to a complete word.

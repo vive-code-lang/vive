@@ -1,4 +1,4 @@
-import byte_io.vive
+imports byte_words
 signature edit: dst:mutbytes
 
 map byte_copy_bulk u8 u8 word_identity

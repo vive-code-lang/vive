@@ -1,4 +1,4 @@
-import byte_io.vive
+imports byte_words
 
 # Reverse the bytes within each element.
 map byte_swap16 u16le u16be word_identity
