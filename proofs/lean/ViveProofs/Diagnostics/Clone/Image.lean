@@ -26,20 +26,20 @@ private theorem mapped {α β : Type} {f : α → Result β} {xs : List α} {ys 
     | succ i => exact rest _ _ hit
 
 private theorem linked {names : Std.HashSet String} {ds : List Proc} {i : Nat} (hit : ds[i]? = some out)
-    (ran : Output g named keyName q inst sym out clock) :
+    (ran : Output g named keyName q inst sym out) :
     ∃ d, (ds.map (fun x => if names.contains x.name then {x with isPrivate := false} else x))[i]? = some d ∧
-      Output g named keyName q inst sym d clock := by
+      Output g named keyName q inst sym d := by
   rw [List.getElem?_map,hit]
   refine ⟨_,rfl,?_⟩
   dsimp only
   split <;> exact ran
 
-def InstanceRows (g : Checked) (image : ConcreteImage) (copies : List Proc) (clock := concurrent g image.named) :=
+def InstanceRows (g : Checked) (image : ConcreteImage) (copies : List Proc) :=
   copies.length = image.named.length ∧ ∀ (i : Nat) inst sym, image.named[i]? = some (inst,sym) →
-    ∃ q, g.findProc? inst.name = some q ∧ ∃ out, copies[i]? = some out ∧ Output g image.named image.keyName q inst sym out clock
+    ∃ q, g.findProc? inst.name = some q ∧ ∃ out, copies[i]? = some out ∧ Output g image.named image.keyName q inst sym out
 
-theorem image (made : ConcreteImage.build g entry all requests imageLayout = .ok result) :
-    ∃ copies generated, result.program.procs = copies ++ generated ∧ InstanceRows g result copies (ImageLayout.clock imageLayout g result.named) ∧
+theorem image (made : ConcreteImage.build g entry all requests = .ok result) :
+    ∃ copies generated, result.program.procs = copies ++ generated ∧ InstanceRows g result copies ∧
       Keys.generate g.records requests result.keyName (helperSymbol entry) = .ok generated := by
   unfold ConcreteImage.build at made
   obtain ⟨copies,run,made⟩ := Result.bind_ok made

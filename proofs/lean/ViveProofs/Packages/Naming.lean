@@ -127,7 +127,7 @@ private theorem distinct (entry : String) (xs : List ProcInstance) (h : xs.Nodup
   · exact instance_apart entry i
   · exact fun eq => Nat.ne_of_lt lt (instance_inj eq)
 
-theorem numbered (h : ConcreteImage.build p entry xs requests imageLayout = .ok image) (nodup : xs.Nodup) :
+theorem numbered (h : ConcreteImage.build p entry xs requests = .ok image) (nodup : xs.Nodup) :
     (image.named.map Prod.snd).Nodup := by
   obtain ⟨_,_,rest⟩ := Result.bind_ok h
   obtain ⟨_,_,done⟩ := Result.bind_ok rest

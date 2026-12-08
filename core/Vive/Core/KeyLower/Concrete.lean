@@ -33,18 +33,6 @@ def helperSymbol (entry : String) : String → String :=
   let stem := freshPrefix entry ++ "lib_"
   fun n => stem ++ n
 
-/-- Shared package workers need a layout determined independently of
-    the other exported roots. An image for executing an entry can
-    account for the reachable workers' scheduling clocks. -/
-inductive ImageLayout where
-  | entry
-  | shared
-
-def ImageLayout.clock (mode : ImageLayout) (p : Checked) (named : List (ProcInstance × String)) :=
-  match mode with
-  | .entry => concurrent p named
-  | .shared => false
-
 /-- A checked call may select a private worker from another module. Make
     its concrete name linkable until pruning restores visibility. Indirect
     table slots retain their declaring module and its trust requirement. -/
@@ -53,14 +41,13 @@ def markPrivate (names : _root_.Std.HashSet String) (d : Proc) :=
     names.insert d.name else names
 
 def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
-    (requests : List (Keys.Kind × Ty)) (layout : ImageLayout := .entry) : Result ConcreteImage := do
+    (requests : List (Keys.Kind × Ty)) : Result ConcreteImage := do
   let stem := freshPrefix entry ++ "proc_"
   let nameAt := fun (index : Nat) => stem ++ toString index
   let named := all.mapIdx fun index inst =>
     (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
   let keyName := keySymbol entry
-  let clock := layout.clock p named
-  let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName clock
+  let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName
   let derived ← Keys.generate p.records requests keyName (helperSymbol entry)
   let privateNames := procs.foldl markPrivate {}
   let linked := procs.map fun d =>

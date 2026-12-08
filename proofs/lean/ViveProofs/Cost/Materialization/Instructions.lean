@@ -58,7 +58,7 @@ theorem inputs (src : check raw = .ok p) (found : p.instancesFrom roots = .ok al
   trivial
 
 theorem reifies (ready : Inputs p named d bs ins) :
-    ∃ emitted, reifyInstruction p named key d bs locals line ins more clock = .ok emitted := by
+    ∃ emitted, reifyInstruction p named key d bs locals line ins more = .ok emitted := by
   unfold reifyInstruction
   dsimp only
   split <;> try exact ⟨_,rfl⟩

@@ -9,7 +9,7 @@ namespace ViveProofs.Packages.Reselection
 open Vive.Core KeyLower
 open Instances (concrete Needed Requested Edge)
 
-variable {p g : Checked} (keep : p.specializeRoots roots imageLayout = .ok (g,[])) (plain : Resolution.Concrete p)
+variable {p g : Checked} (keep : p.specializeRoots roots = .ok (g,[])) (plain : Resolution.Concrete p)
 
 private theorem no_dispatch (req : ProcInstance) (missing : p.methods.lookup req.name = none) :
     p.selectMethod req = .ok req := by

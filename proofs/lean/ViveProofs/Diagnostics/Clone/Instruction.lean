@@ -7,30 +7,38 @@ namespace ViveProofs.Diagnostics.Clone
 open Vive.Core KeyLower
 open Vive.Source (Instruction)
 
-private def bounded (t : List Instruction × Option (Slot × String)) := t.1.length = 1 ∨ t.1.length = 2
+private def bounded (i : Instr) (t : List Instruction × Option (Slot × String)) :=
+  t.1.length = 1 ∧ t.2 = none ∨ t.1.length = 2 ∧ (keyOperand? i).isSome
 
-private theorem one : bounded ([x],extra) := .inl rfl
-private theorem two : bounded ([x,y],extra) := .inr rfl
+private theorem one : bounded i ([x],none) := .inl ⟨rfl,rfl⟩
+private theorem two (key : (keyOperand? i).isSome) : bounded i ([x,y],extra) := .inr ⟨rfl,key⟩
 
-private theorem arity (proc named keyName d bindings locals line ins next) :
-    Result.Ensures bounded (reifyInstruction proc named keyName d bindings locals line ins next) := by
+private theorem arity (run : reifyInstruction proc named keyName d bindings locals line ins next = .ok t) : bounded ins t := by
+  suffices h : Result.Ensures (bounded ins) (reifyInstruction proc named keyName d bindings locals line ins next) by
+    unfold Result.Ensures at h
+    exact h _ run
   unfold reifyInstruction
   dsimp only
   repeat' first
     | intro _
     | exact one
-    | exact two
+    | exact two rfl
     | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
     | split
 
 theorem width (ran : reifyInstruction proc named keyName d bindings locals line ins next = .ok (rows,extra)) :
     0 < (segment bindings line rows extra).length ∧ (segment bindings line rows extra).length ≤ 3 := by
-  have b := arity proc named keyName d bindings locals line ins next
-  unfold Result.Ensures at b
-  have n := b _ ran
-  change rows.length = 1 ∨ rows.length = 2 at n
+  have n : rows.length = 1 ∨ rows.length = 2 := Or.imp And.left And.left (arity ran)
   cases extra <;> simp only [segment,List.length_append,List.length_map,Option.toList,List.length_cons,List.length_nil]
   all_goals omega
+
+/-- A non-key instruction occupies one row in the reconstructed body. -/
+theorem ordinary_width (plain : keyOperand? ins = none)
+    (ran : reifyInstruction proc named keyName d bindings locals line ins next = .ok (rows,extra)) :
+    (segment bindings line rows extra).length = 1 := by
+  rcases arity ran with ⟨n,rfl⟩ | ⟨_,key⟩
+  · simpa [segment] using n
+  · simp [plain] at key
 
 theorem fault : reifyInstruction p named keyName d bindings locals line .fault next = .ok ([.text ["fault"]],none) := rfl
 

@@ -108,19 +108,19 @@ theorem Admission.prepared_unbound (empty : p.bindings = []) (done : prepareBind
   cases done
   simpa only [Methods.inherit_methods,ByteLiterals.intern_methods] using table
 
-theorem KeyLower.ConcreteImage.no_bindings (built : ConcreteImage.build p entry all requests imageLayout = .ok image) :
+theorem KeyLower.ConcreteImage.no_bindings (built : ConcreteImage.build p entry all requests = .ok image) :
     image.program.bindings = [] := by
   obtain ⟨_,_,built⟩ := bind_ok built
   obtain ⟨_,_,built⟩ := bind_ok built
   cases built
   rfl
 
-theorem KeyLower.ConcreteImage.recheck_unbound (built : ConcreteImage.build p entry all requests imageLayout = .ok image)
+theorem KeyLower.ConcreteImage.recheck_unbound (built : ConcreteImage.build p entry all requests = .ok image)
     (hit : image.recheck = .ok out) : out.methods.Unbound := by
   obtain ⟨_,done,rfl⟩ := image.recheck_prepared hit
   exact Admission.prepared_unbound (no_bindings built) done
 
-theorem KeyLower.ConcreteImage.recheck_noDefaults (built : ConcreteImage.build p entry all requests imageLayout = .ok image)
+theorem KeyLower.ConcreteImage.recheck_noDefaults (built : ConcreteImage.build p entry all requests = .ok image)
     (hit : image.recheck = .ok out) : out.methods.NoDefaults :=
   (image.recheck_unbound built hit).noDefaults
 

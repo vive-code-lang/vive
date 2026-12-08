@@ -31,10 +31,11 @@ private def service : IO Checked := do
     return a.unit
   let prog ← IO.ofExcept (Compiler.Package.link units)
   let root ← bySource prog "service.main"
-  let shared := (← IO.ofExcept (prog.specializeRoots [root.decl.name] .shared)).1
-  let commit ← bySource shared "commit"
-  unless (Examples.DurableKV.journal? shared commit.decl.name "vv_os_write" "vv_os_sync").isSome do
-    throw <| IO.userError "missing journal proof on the shared package layout"
+  -- Check the journal on its own and then through the parallel service.
+  let commit ← bySource prog "commit"
+  let linked := (← IO.ofExcept (prog.specializeRoots [commit.decl.name])).1
+  unless (Examples.DurableKV.journal? linked commit.decl.name "vv_os_write" "vv_os_sync").isSome do
+    throw <| IO.userError "missing standalone journal proof"
   return (← IO.ofExcept (prog.prepareRoots root.decl.name)).1
 
 private def called (id : String) : Instr → Bool

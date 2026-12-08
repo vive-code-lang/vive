@@ -19,7 +19,7 @@ def Requires (p : Checked) (roots : List String) (grant : String) :=
 private theorem direct {k p : Checked} (same : k.records = p.records) (q : CheckedProc) :
     Grants.Direct k q n ↔ Grants.Direct p q n := by unfold Grants.Direct; rw [same]
 
-theorem requires_iff {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,[])) :
+theorem requires_iff {p : Checked} (ran : p.specializeRoots roots = .ok (g,[])) :
     Requires p roots grant ↔ ∃ q ∈ g.procs, Grants.Direct g q grant := by
   have rs : g.records = p.records := (KeyLower.sourceGraph_workers (search ran)).1
   constructor

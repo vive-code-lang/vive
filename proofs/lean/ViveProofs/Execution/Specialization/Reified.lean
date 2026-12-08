@@ -31,10 +31,6 @@ private theorem fixed {pair : ResultRows} (new : pair.1.all (fun cmd => !heads.c
 private theorem plainWord (h : Ground w (raw line)) : Commands w ([.text (raw line)],extra) := by
   simpa [Commands,Instruction.words]
 
-private theorem jump (h : Ground w (raw line)) : Commands w ([.text (raw line),.text ["jump",name]],extra) := by
-  simp only [Commands,List.forall_mem_cons,List.not_mem_nil,Instruction.words]
-  exact ⟨h,Ground.plain (by simp [heads]),fun _ h => h.elim⟩
-
 private theorem branch (h : Ground w (raw line)) : Commands w ([.text (raw line ++ ["->",a,b])],extra) := by
   intro cmd mem
   cases List.mem_singleton.mp mem
@@ -63,12 +59,9 @@ private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Or
       case compareKeys => exact (noCmp _ _ _ rfl).elim
       case relateRefs => exact (noRef _ _ _ _ rfl).elim
       all_goals exact ⟨rfl,fun h => by cases h⟩)
-    repeat' first
-      | simp only [ensures_pure]
-      | exact plainWord keep
-      | exact jump keep
-      | exact branch keep
-      | split
+    split <;> apply (ensures_pure _).mpr
+    · exact branch keep
+    · exact plainWord keep
   all_goals repeat' first
     | simp only [ensures_bind,ensures_pure,ensures_throw]
     | exact fixed rfl

@@ -11,7 +11,7 @@ open Result
 
 namespace KeyLower
 
-theorem ConcreteImage.build_records (done : ConcreteImage.build p entry all wanted imageLayout = .ok image) :
+theorem ConcreteImage.build_records (done : ConcreteImage.build p entry all wanted = .ok image) :
     image.program.records = p.records := by
   unfold ConcreteImage.build at done
   obtain ⟨_, _, done⟩ := bind_ok done
@@ -23,7 +23,7 @@ theorem ConcreteImage.prune_records (image : ConcreteImage)
     (done : image.prune checked entry roots = .ok graph) : graph.records = checked.records :=
   (image.prune_workers done).1
 
-theorem lowerInstances_records (done : lowerInstances p entry all keep roots imageLayout = .ok result) :
+theorem lowerInstances_records (done : lowerInstances p entry all keep roots = .ok result) :
     result.1.records.Perm p.records := by
   rcases lowerInstances_build done with ⟨_, eq⟩ | ⟨_, _, _, built, accepted, pruned⟩
   · rw [eq]

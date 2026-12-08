@@ -70,7 +70,7 @@ private theorem pruned_names {img : ConcreteImage} (h : img.prune checked entry 
   split <;> rfl
 
 private theorem rechecked_calls (lib : Templates.Library)
-    (built : ConcreteImage.build p root all wanted imageLayout = .ok img) (ok : img.recheck = .ok g) : ConcreteCalls g := by
+    (built : ConcreteImage.build p root all wanted = .ok img) (ok : img.recheck = .ok g) : ConcreteCalls g := by
   have headers := Images.built_headers built (.inr lib)
   have mono (t : CheckedProc) (mem : t ∈ g.procs) : t.decl.params = [] := img.recheck_parameters headers ok mem
   obtain ⟨_,made⟩ := img.recheck_bodies ok
@@ -84,7 +84,7 @@ private theorem rechecked_calls (lib : Templates.Library)
 /-- Every retained declaration occurs at a unique symbol in the final
     graph for a batch of roots, including the generated key workers. -/
 theorem selected_names (library : Templates.Library) {p : Checked}
-    (run : p.specializeRoots roots imageLayout = .ok (g,named)) : (g.procs.map (·.decl.name)).Nodup := by
+    (run : p.specializeRoots roots = .ok (g,named)) : (g.procs.map (·.decl.name)).Nodup := by
   cases roots with
   | nil => cases run; simp
   | cons root rs =>

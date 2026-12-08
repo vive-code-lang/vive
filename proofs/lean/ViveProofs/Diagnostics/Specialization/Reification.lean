@@ -35,10 +35,6 @@ private theorem direct : Bound line op ([.text (raw line)],extra) := by
   simp [Bound,Present,Instruction.words]
   exact .inr
 
-private theorem jump : Bound line op ([.text (raw line),.text ["jump",name]],extra) := by
-  simp [Bound,Present,Instruction.words]
-  exact .inr
-
 private theorem branch : Bound line op ([.text (raw line ++ ["->",a,b])],extra) := by
   rintro ⟨cmd,mem,eq⟩
   cases List.mem_singleton.mp mem
@@ -52,7 +48,6 @@ private theorem bound (p named keyName d bindings locals line ins next) :
   repeat' first
     | exact explicit
     | exact direct
-    | exact jump
     | exact branch
     | exact safe rfl
     | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
@@ -78,7 +73,7 @@ private theorem present {written : Line} (mem : written ∈ Clone.segment bindin
   exact ⟨item,hit,eq⟩
 
 /-- An emitted fault requires an explicit source fault at the PC.
-    The structural keys, temporaries and fallthrough jumps cannot
+    The structural keys, temporaries and continuations cannot
     introduce one on a body whose fault spellings were decoded. -/
 theorem reified (typed : raw line = ["fault"] → FaultOrCall ins)
     (run : reifyInstruction p named keyName d bindings locals line ins next = .ok (code,extra))

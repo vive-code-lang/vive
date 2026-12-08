@@ -29,7 +29,7 @@ structure Indexed (p : Checked) (named : Named) : Prop where
   distinct : (named.map Prod.fst).Nodup
   covers : Covers p [] (named.map Prod.fst)
 
-theorem indexed (h : p.specializeRoots roots imageLayout = .ok (graph,named)) : Indexed p named := by
+theorem indexed (h : p.specializeRoots roots = .ok (graph,named)) : Indexed p named := by
   have iv := Instances.native h
   cases named with
   | nil => exact ⟨by simp,by constructor <;> simp⟩
@@ -133,7 +133,7 @@ theorem selected (h : Indexed p named) :
   · exact ⟨{},rfl,fun n k => by simp [no_binding (List.isEmpty_iff.mp empty)]⟩
 
 /-- Applies directly after the native planner's multi-root specialization. -/
-theorem native (ran : p.specializeRoots roots imageLayout = .ok (graph,named)) :
+theorem native (ran : p.specializeRoots roots = .ok (graph,named)) :
     ∃ table, selectedProviders p named = .ok table ∧
       ∀ n k, k ∈ table.getD n [] ↔ Requires p named n k :=
   selected (indexed ran)

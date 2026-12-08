@@ -120,7 +120,7 @@ theorem lexical_types (src : Vive.Compiler.fromFiles fs = .ok p) (run : p.instan
   exact reached_types ok cb run inputs (((instances_exact run).2 i).mp member)
 
 theorem specialized_types (src : Vive.Compiler.fromFiles fs = .ok p)
-    (run : p.specializeRoots roots layout = .ok (g,named)) (visit : Needed p (roots.map Instances.concrete) i) :
+    (run : p.specializeRoots roots = .ok (g,named)) (visit : Needed p (roots.map Instances.concrete) i) :
     Applied p i := by
   have choose := native run
   apply lexical_types src (Instances.specialized run) ?_ ((choose.needed i).mpr visit)

@@ -15,7 +15,7 @@ def Exclusive (g : Checked) (f : String → String) :=
   ∀ q ∈ g.procs, ∀ r ∈ g.procs, f q.decl.name = f r.decl.name → q = r
 
 theorem selected (b : Basis p roots trust archive w g prov) (plain : w.named = []) :
-    p.specializeRoots roots .shared = .ok (g,[]) := by rw [←plain]; exact b.selected
+    p.specializeRoots roots = .ok (g,[]) := by rw [←plain]; exact b.selected
 
 theorem schema (b : Basis p ns trusted saved w g prov) (v : w.named = []) :
     w.graph.records = p.records ∧ (p.residentEdits = [] → w.graph.residentEdits = []) := by
@@ -59,7 +59,7 @@ def seeds (g : Checked) (f : String → String) (seed : CheckedProc → Prop) (u
 def Propagates (g : Checked) (f : String → String) (seed : CheckedProc → Prop) :=
   Inherits (Rebase.Uses f g) (seeds g f seed)
 
-variable {p g : Checked} (keep : p.specializeRoots roots .shared = .ok (g,[])) (mono : Resolution.Concrete p)
+variable {p g : Checked} (keep : p.specializeRoots roots = .ok (g,[])) (mono : Resolution.Concrete p)
     (unique : Exclusive g f)
 
 include keep unique in

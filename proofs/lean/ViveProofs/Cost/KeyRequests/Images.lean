@@ -28,7 +28,7 @@ private theorem declaration {n : Nat} (listing : KeySources.Ordered lib rs name 
   cases Option.some.inj (same.symm.trans h)
   exact ⟨_,row,derived⟩
 
-private theorem shape (built : ConcreteImage.build p entry all keys layout = .ok img) :
+private theorem shape (built : ConcreteImage.build p entry all keys = .ok img) :
     img.named.length = all.length ∧ img.keyName = keySymbol entry := by
   obtain ⟨_,_,built⟩ := bind_ok built
   obtain ⟨_,_,built⟩ := bind_ok built
@@ -37,8 +37,8 @@ private theorem shape (built : ConcreteImage.build p entry all keys layout = .ok
 
 /-- Replanning a subset of the workers preserves key names whenever
     the two entries use the same generated namespace. -/
-theorem names_agree (a : ConcreteImage.build p root all keys layout = .ok full)
-    (b : ConcreteImage.build q entry selected needed mode = .ok part)
+theorem names_agree (a : ConcreteImage.build p root all keys = .ok full)
+    (b : ConcreteImage.build q entry selected needed = .ok part)
     (same : freshPrefix root = freshPrefix entry) : full.keyName = part.keyName := by
   simp only [(shape a).2,(shape b).2,keySymbol,same]
 
@@ -50,7 +50,7 @@ def Emitted (p : Checked) (entry : String) (img : ConcreteImage) (pc : Nat) (k :
 /-- Every structurally demanded worker has its exact position after
     the selected instances. A dependency therefore occurs at a smaller
     declaration index than the worker that uses it. -/
-theorem image (requests_ : requests p all = .ok keys) (built : ConcreteImage.build p entry all keys layout = .ok img)
+theorem image (requests_ : requests p all = .ok keys) (built : ConcreteImage.build p entry all keys = .ok img)
     (use_ : Demand p all k) : Emitted p entry img (all.length + keys.idxOf k) k := by
   have mem := ((receipt requests_).exact_ k).mpr use_
   obtain ⟨copies,generated,rows,ids,lib⟩ := Diagnostics.Clone.image built
@@ -64,7 +64,7 @@ theorem image (requests_ : requests p all = .ok keys) (built : ConcreteImage.bui
   exact pick
 
 theorem dependency (requests_ : requests p all = .ok keys)
-    (built : ConcreteImage.build p entry all keys layout = .ok img)
+    (built : ConcreteImage.build p entry all keys = .ok img)
     (use_ : Demand p all key) (recipe_ : Recipe p.records key children) (mem : k ∈ children) :
     ∃ i j, i < j ∧ Emitted p entry img i k ∧ Emitted p entry img j key := by
   have ok := receipt requests_

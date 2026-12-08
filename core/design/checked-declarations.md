@@ -365,10 +365,12 @@ the callable entry passes admission and its source contract holds for every
 schedule, the selected call returns a permitted result at every sufficient
 fuel budget.
 
-For example, inspect `./dev coverage core/std/tests/sync/tasks.vive grouped`. Its linked
-worker takes an extra jump after releasing a loan. The interleaving proof
-allows that jump and the built-in round-robin schedule can allocate a
-different tick to the next action.
+For example, `./dev coverage core/std/tests/sync/tasks.vive grouped` reports
+`proved` for both `sourceSchedule` and `sourceInterleaving`. During
+specialization an ordinary step keeps its continuation on the same row,
+even when it must skip the next block. [`ordinary_width`](../../proofs/lean/ViveProofs/Diagnostics/Clone/Instruction.lean)
+proves that each reified instruction without a structural key occupies
+one row. The scheduling check compares the actual worker actions and edges.
 
 ### What survives execution?
 

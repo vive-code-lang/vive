@@ -36,17 +36,17 @@ theorem plain (headers : Headers img.program) (role_ : Declared img.program) (em
 open ViveProofs.Typing.Producer.Templates (Library)
 
 theorem recheck (source : CheckedForms p) (lib : wanted = [] ∨ Library)
-    (made : ConcreteImage.build p entry all wanted layout = .ok img) (run : img.recheck = .ok graph) :
+    (made : ConcreteImage.build p entry all wanted = .ok img) (run : img.recheck = .ok graph) :
     graph.methods = [] :=
   plain (ViveProofs.Typing.Producer.Images.built_headers made lib) (built source lib made) (ConcreteImage.no_bindings made) run
 
 theorem files (read_ : Vive.Compiler.fromFiles files_ = .ok p) (lib : wanted = [] ∨ Library)
-    (made : ConcreteImage.build p entry all wanted layout = .ok img) (run : img.recheck = .ok graph) :
+    (made : ConcreteImage.build p entry all wanted = .ok img) (run : img.recheck = .ok graph) :
     graph.methods = [] :=
   recheck (fun _ h => fromFiles read_ h) lib made run
 
 theorem generated {p : Checked} (source : CheckedForms p) (library : Library)
-    (run : p.specializeRoots roots layout = .ok (g,named)) :
+    (run : p.specializeRoots roots = .ok (g,named)) :
     (g.methods = p.methods ∧ named = []) ∨ g.methods = [] := by
   cases roots with
   | nil => cases run;exact .inl ⟨rfl,rfl⟩
@@ -66,7 +66,7 @@ theorem generated {p : Checked} (source : CheckedForms p) (library : Library)
       exact .inr (cut.2.2.1.trans (recheck source (.inr library) made again))
 
 theorem files_specialized (read_ : Vive.Compiler.fromFiles files_ = .ok p) (lib : Library)
-    (run : p.specializeRoots roots layout = .ok (g,named)) :
+    (run : p.specializeRoots roots = .ok (g,named)) :
     (g.methods = p.methods ∧ named = []) ∨ g.methods = [] := generated (fun _ m => fromFiles read_ m) lib run
 
 end ViveProofs.Packages.Resolution.Roles

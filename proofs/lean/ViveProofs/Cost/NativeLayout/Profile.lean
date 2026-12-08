@@ -40,14 +40,14 @@ theorem Profile.rechecked {img : KeyLower.ConcreteImage} (h : Separate img.progr
   obtain ⟨_,ready,rfl⟩ := img.recheck_prepared run
   exact .prepared ready h
 
-theorem Profile.lowered (h : Profile p.records) (run : KeyLower.lowerInstances p entry all keep extra layout = .ok result) :
+theorem Profile.lowered (h : Profile p.records) (run : KeyLower.lowerInstances p entry all keep extra = .ok result) :
     Profile result.1.records := by
   rcases KeyLower.lowerInstances_build run with ⟨_,eq_⟩|⟨_,_,_,build_,checked_,cut⟩
   · rw [eq_];exact h
   rw [cut.1]
   exact .rechecked (by rw [KeyLower.ConcreteImage.build_records build_];exact h.products) checked_
 
-theorem Profile.selected {p : Checked} (h : Profile p.records) (run : p.specializeRoots roots mode = .ok (g,named)) : Profile g.records := by
+theorem Profile.selected {p : Checked} (h : Profile p.records) (run : p.specializeRoots roots = .ok (g,named)) : Profile g.records := by
   cases roots
   · cases run; exact h
   obtain ⟨_,_,run⟩ := Result.bind_ok run
@@ -71,7 +71,7 @@ theorem source (run : Vive.Compiler.fromSource text = .ok p) : Profile p.records
 
 /-- After lexical admission and specialization the native layout
     pass succeeds exactly when each required type is representable. -/
-theorem selected_layout (read : Vive.Compiler.fromFiles fs = .ok p) (run : p.specializeRoots roots mode = .ok (g,named)) (types) :
+theorem selected_layout (read : Vive.Compiler.fromFiles fs = .ok p) (run : p.specializeRoots roots = .ok (g,named)) (types) :
     (∃ layout, Layout.make g types = .ok layout) ↔ Layout.Complete g.records types :=
   ((files read).selected run).make_iff types
 

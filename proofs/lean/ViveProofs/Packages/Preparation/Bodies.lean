@@ -22,11 +22,11 @@ theorem inventory_sites (known : Instances.Workers g roots) (exact_ : WorkerLook
   cases lookup
   exact (CheckedProc.callSites_ok_iff q).mpr sites
 
-theorem sites {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
+theorem sites {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
     ∀ q ∈ g.procs, q.callSites.isOk :=
   inventory_sites (Instances.native ran).workers (WorkerLookup.specialized ran)
 
-theorem selected {p : Checked} (library : Library) (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
+theorem selected {p : Checked} (library : Library) (ran : p.specializeRoots roots = .ok (g,named)) :
     Materialized g :=
   fun q m => ⟨ViveProofs.Typing.Producer.Images.specialized_monomorphic library ran q m,sites ran q m⟩
 

@@ -39,7 +39,7 @@ private theorem checked_targets (inventory : Workers g roots) (lookup : WorkerLo
   rw [direct recv absent] at callee
   exact ⟨absent,Option.isSome_iff_exists.mpr ⟨_,callee⟩⟩
 
-theorem targets {p : Checked} (run : p.specializeRoots roots imageLayout = .ok (g,named)) : Targets g := by
+theorem targets {p : Checked} (run : p.specializeRoots roots = .ok (g,named)) : Targets g := by
   apply checked_targets (native run).workers (WorkerLookup.specialized run)
   intro q member name ts site
   rcases ViveProofs.Typing.Producer.Images.stages run with empty | ⟨_,reuse⟩ | ⟨root,all,wants,img,checked,built,ok,pruned⟩
@@ -73,7 +73,7 @@ theorem retained_call {p : Checked} (workers : Instances.Workers p roots) (found
   rw [direct (Resolution.requested sel) plain] at hit
   exact ⟨d,hit⟩
 
-theorem selected_root {p : Checked} (run : p.specializeRoots roots imageLayout = .ok (g,named)) (member : n ∈ roots) :
+theorem selected_root {p : Checked} (run : p.specializeRoots roots = .ok (g,named)) (member : n ∈ roots) :
     ∃ q, g.findProc? (workerName named n) = some q := by
   obtain ⟨used,ran,_⟩ := (native run).workers
   have cover := covers ran

@@ -49,7 +49,7 @@ theorem pruned {img : ConcreteImage} (ran : img.prune checked entry others = .ok
   rw [name,source got q h]
   rfl
 
-theorem specialized {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (graph,named)) : Exact graph := by
+theorem specialized {p : Checked} (ran : p.specializeRoots roots = .ok (graph,named)) : Exact graph := by
   cases roots with
   | nil => cases ran; simp [Exact]
   | cons entry rest =>

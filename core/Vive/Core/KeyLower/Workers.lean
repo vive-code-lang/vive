@@ -61,9 +61,9 @@ theorem ConcreteImage.prune_workers (image : ConcreteImage)
   cases done
   exact ⟨rfl, rfl, rfl, kept⟩
 
-theorem lowerInstances_prune (done : lowerInstances p entry all keep roots imageLayout = .ok result) :
+theorem lowerInstances_prune (done : lowerInstances p entry all keep roots = .ok result) :
     (keep = true ∧ result.1 = p) ∨
-      ∃ wanted image checked edits, ConcreteImage.build p entry all wanted imageLayout = .ok image ∧
+      ∃ wanted image checked edits, ConcreteImage.build p entry all wanted = .ok image ∧
         image.recheck = .ok checked ∧ result.2 = image.named ∧
         image.prune {checked with residentEdits := edits} entry roots = .ok result.1 := by
   unfold lowerInstances at done
@@ -87,9 +87,9 @@ theorem lowerInstances_prune (done : lowerInstances p entry all keep roots image
       | contradiction
       | split at done
 
-theorem lowerInstances_build (done : lowerInstances p entry all keep roots imageLayout = .ok result) :
+theorem lowerInstances_build (done : lowerInstances p entry all keep roots = .ok result) :
     (keep = true ∧ result.1 = p) ∨
-      ∃ wanted image checked, ConcreteImage.build p entry all wanted imageLayout = .ok image ∧
+      ∃ wanted image checked, ConcreteImage.build p entry all wanted = .ok image ∧
         image.recheck = .ok checked ∧ Pruned checked result.1 := by
   rcases lowerInstances_prune done with kept | ⟨rs,img,q,_,built,rechecked,_,prune⟩
   · exact .inl kept
