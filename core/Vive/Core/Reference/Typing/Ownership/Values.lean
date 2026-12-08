@@ -68,9 +68,10 @@ private theorem part {r : Record} (h : v ∈ (r.caseFields args tag).map (·.1.t
   simp only [Record.caseFields,List.zipIdx_map_fst] at in_
   exact List.mem_map_of_mem (List.mem_of_mem_drop (List.mem_of_mem_take in_))
 
-private theorem nominal {r : Record} (found : rs.find? (·.name == n) = some r)
+private theorem nominal {r : Record} (found : findDecl? rs Record.name n = some r)
     (native : r.isHostOwned = false) (covers : ∀ t ∈ (r.fieldsAt args).map Field.ty, P t) :
     Outer P (layout rs (.named n args)) := by
+  rw [findDecl?_eq] at found
   simp only [layout,found,native,Bool.false_eq_true,↓reduceIte]
   split
   · exact covers
@@ -95,7 +96,7 @@ theorem inert_permission (h : Ty.useParams rs use t = some []) (unshared : (use 
     exact elems _ rfl _ (by simp)
   case named n args =>
     obtain ⟨step, hit⟩ := Option.isSome_iff_exists.mp ok
-    cases eq : rs.find? (·.name == n) with
+    cases eq : findDecl? rs Record.name n with
     | none => simp [eq] at hit
     | some r =>
       by_cases allowed : (r.derives.contains use && !r.isResource && !r.isHostOwned &&
@@ -107,9 +108,6 @@ theorem inert_permission (h : Ty.useParams rs use t = some []) (unshared : (use 
       · simp only [eq,bind,Option.bind,guard,allowed,if_false] at hit; contradiction
 
 open Typing
-
-private theorem chosen {r : Record} (found : findDecl? rs Record.name name = some r) :
-    rs.find? (·.name == name) = some r := by simpa [findDecl?] using found
 
 private theorem fields {r : Record} (duty : k = Duty.copy ∨ k = .forget)
     (found : findDecl? rs Record.name name = some r)
@@ -141,8 +139,8 @@ theorem inert_declared (nominals : ∀ r ∈ rs, Nominal rs r) (closed_ : Typing
     case var unknown => contradiction
     case named found count _ _ _ args =>
       obtain ⟨plain_,rfl⟩ := fields duty found read
-      have original := nominals _ (List.mem_of_find?_eq_some (chosen found))
-      exact nominal (chosen found) plain_ (fun v h => ⟨valid v h, original.field count (by assumption) h⟩)
+      have original := nominals _ (List.mem_of_find?_eq_some ((findDecl?_eq ..).symm.trans found))
+      exact nominal found plain_ (fun v h => ⟨valid v h, original.field count (by assumption) h⟩)
     case array elem =>
       intro u member
       obtain rfl := List.eq_of_mem_replicate member
