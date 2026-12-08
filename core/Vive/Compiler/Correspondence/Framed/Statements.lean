@@ -260,10 +260,6 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     closeTo keep
     Framed.goto site (if quit then stop else next)
 
-private def marked : Expr → Bool
-  | .unary t _ => ["edit", "move", "&"].contains t.text
-  | _ => false
-
 /-- The reader labels a propagated refusal when it builds the exit block. -/
 private def sourceInstruction (row : Site × Command) : Source.Instruction :=
   match row.2 with
@@ -286,39 +282,17 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
     unless Surface.Frame.Logical.Calls.writtenArguments opening.val next.val do return none
     unless (← callee? (first.val.toSite.token op.target)).isSome do return none
     return some (← liftM (words.read ctx Surface.Frame.valueExpression))
-  -- An override in a standalone logical call selects an input even
-  -- when expanding the whole frame would introduce vacant results.
-  if sig.logical && words.any (·.val.text == ":") then
-    if let .ok e := words.read ctx Surface.Frame.valueExpression then
-      if let some (_,args) := invocation e then
-        if args.any (fun a => (Surface.Frame.namedArgument? a).isSome) then return some e
-  if op.windows?.isSome then
-    let .ok e := words.read ctx Surface.Frame.valueExpression | return none
-    let some (_,args) := invocation e | return none
-    let granted := args.any fun a => match a with
-      | .unary _ (.window ..) | .window (.field ..) .. | .window (.index ..) .. => true
-      | _ => false
-    if !granted then return none
-  if op.operands.contains ".." then
-    let .ok e := words.read ctx Surface.Frame.valueExpression | return none
-    let some (_, args) := invocation e | return none
-    let before := op.operands.idxOf ".."
-    let inputs := (suffix matches .edge .propagate) && op.windows?.isNone &&
-      sig.logicalGap before (op.operands.length-1-before)
-    let mut inputs := inputs
-    if inputs && (args.toList.filter Surface.Frame.rangeArgument).length == 1 then
-      let st ← get
-      if let some names := sig.directTupleNames? before st.hasInput then
-        let (direct, vacantOutputs?) := Surface.Frame.directTuple st.singleVisit st.types (names.map st.scope.names.place)
-          st.vacantOutputs? fun used => Surface.Frame.VacantOutputs.scan used c.source.signature
-            st.program.locals (fun (name, ty) => if ty.contains '=' then none else some name)
-            st.program.commands sourceInstruction
-        modify fun s => {s with vacantOutputs?}
-        inputs := !direct
-    return if inputs || args.any marked || sig.logical && args.any Surface.Frame.evaluatesInput then some e else none
-  let physical := (suffix matches .edge .propagate) && op.operands.length == sig.frame.entry.length &&
-    sig.frame.formals.any (!·.live)
-  if physical then return none
+  match Surface.Frame.argumentRole (words.cursor ctx) sig false with
+  | .frame => return none
+  | .tuple names =>
+    let st ← get
+    let (direct, vacantOutputs?) := Surface.Frame.directTuple st.singleVisit st.types (names.map st.scope.names.place)
+      st.vacantOutputs? fun used => Surface.Frame.VacantOutputs.scan used c.source.signature
+        st.program.locals (fun (name, ty) => if ty.contains '=' then none else some name)
+        st.program.commands sourceInstruction
+    modify fun s => {s with vacantOutputs?}
+    if direct then return none
+  | .expression | .result => pure ()
   return some (← liftM (words.read ctx Surface.Frame.valueExpression))
 
 def atom (words : Phrase) (last := false) : Read Unit := do

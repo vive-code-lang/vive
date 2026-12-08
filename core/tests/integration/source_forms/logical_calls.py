@@ -158,6 +158,7 @@ fn caller key -> hits low high
 
 def check_vacant_tuple_paths(work):
     fn = export(work, """places: word
+struct Pair low high:word
 private fn split k -> low high
   low high = k, k +% 1
 private fn choose k -> low high
@@ -165,13 +166,16 @@ private fn choose k -> low high
     split(k, ..)?
     return
   split(0, ..)?
+private fn advance(edit row:Pair)
+  place ..row
+  split(high, ..)?
 fn caller seed -> first second third
   let low high
   k = seed +% 1
   choose(..)?
-  first = low
-  split(high, ..)?
-  return first low high
+  row := Pair(low high)
+  advance(edit row)?
+  return low row.low row.high
 """, [WORD])
     assert observe(fn, 2) == (3, 4, 5)
     assert observe(fn, 3) == (0, 1, 2)
