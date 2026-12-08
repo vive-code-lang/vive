@@ -87,11 +87,11 @@ def prefixBinary (op : Bin) (x y : Nat) : Bool :=
   | .shr => decide (x < UInt32.size ∧ y < 32)
   | _ => false
 
-/-- A contiguous byte scan consumes one byte, combines it with its previous
-    state and stores the new byte, optionally XORed with an invariant word.
-    Only the final byte-store test may depend on the carried state. -/
+/-- A packed bitwise scan consumes one cell, combines it with its previous
+    state and stores the new cell, optionally XORed with an invariant word.
+    Only the final store test may depend on the carried state. -/
 private def Body.bitwiseMask? (body : Body) (cursors : Array Nat)
-    (r : Reduction) (site : Nat) (stored : Value) : Option Value := do
+    (r : Reduction) (site : Nat) (stored : Value) (layout : ByteLayout) : Option Value := do
   let .term i := r.value | none
   guard (body.terms[i]! matches .read _)
   let mask ← if stored == .term site then pure (.literal 0) else do
@@ -111,7 +111,7 @@ private def Body.bitwiseMask? (body : Body) (cursors : Array Nat)
       -- do not apply. Use the same binary operators.
       terms := terms.push (prefixBinary op 0 0 && invariant terms a && invariant terms b)
     | _ => return ← none
-  guard (invariant terms mask && body.tests.all fun t => t.left == stored && t.acceptsUpper 255)
+  guard (invariant terms mask && body.tests.all fun t => t.left == stored && t.acceptsUpper layout.maxValue.toNat)
   return mask
 
 private def Body.storedPrefix? (body : Body) (cursors : Array Nat)
@@ -120,8 +120,8 @@ private def Body.storedPrefix? (body : Body) (cursors : Array Nat)
   let [(dst,stored)] := body.fields.toList | none
   guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient && dst.contiguous)
   if r.op.isBitwise then
-    guard (src.layout == .u8 && dst.layout == .u8 && src.contiguous)
-    let mask ← body.bitwiseMask? cursors r site stored
+    guard (src.layout == dst.layout && src.contiguous && (src.layout matches .u8 | .u16le | .u32le))
+    let mask ← body.bitwiseMask? cursors r site stored dst.layout
     return ⟨site,r,src,dst,.bitwise mask⟩
   guard (r.op == .greatest || r.op == .least)
   guard (src.layout == .u32le && (src.contiguous || src.descending) && dst.layout == .u32le)

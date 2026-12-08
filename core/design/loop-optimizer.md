@@ -446,18 +446,26 @@ Overlapping streams, wide inputs and the tail use the checked loop.
 
 ### Save a running AND, OR or XOR
 
-[These byte scans](../tests/integration/typed_lanes/words.vive) combine
-each input with the previous result. They can apply an invariant XOR
-mask when writing. The next step always uses the unmasked result.
+[These scans](../tests/integration/typed_lanes/words.vive) combine each
+input with the previous result. They can apply an invariant XOR mask
+to every store. The next step always uses the unmasked result.
 
-The planner groups 16 consecutive bytes when the reads and writes can
-overlap safely. Each shuffle combines adjacent prefixes. For XOR, using
-the first byte twice would cancel it. The shuffles fill empty positions
-with zero instead. Complementing the bytes expresses AND as OR so it
-can use the same shuffles. The last byte supplies the carry into the
-next group. If the word operands are too wide or a write could change
-a later read within the group, the original loop preserves the order
-of accesses and any refusal. The [Lean proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+A shuffle combines adjacent prefixes within a 16-byte vector. The
+last cell seeds the next vector. When there is no previous cell, XOR
+and OR use zero. AND uses all ones, or complements the inputs and
+computes OR. This avoids counting the first cell twice.
+
+| Input and output | Cells per vector | Cells per loop backedge |
+| --- | ---: | ---: |
+| `u8` | 16 | 16 |
+| `u16le` | 8 | 8 |
+| `u32le` | 4 | 16 |
+
+Each vector writes before the next one reads. If a write could change
+a later input in the **same vector**, the loop uses scalar order.
+It also uses scalar order for a short tail, a mask that does not
+fit the cell or an oversized OR or XOR seed. Wider cells need a
+little-endian host for the shuffle path. The [Lean proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
 covers the prefix arithmetic. The C compiler implements the shuffles.
 
 ## What a region can change

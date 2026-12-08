@@ -796,26 +796,30 @@ def word_frames():
     yield Frame("distance_bins", (src[:-1], limits), bytes(len(bins)), (), False, bins[:-1] + bytes(1))
     # Carries cross vector boundaries. On a shifted write, the next
     # group must see the bytes published by its predecessor.
-    bank = bytes((i * 37 + 3) % 256 for i in range(53))
-    for name, op in (("running_and", int.__and__), ("running_or", int.__or__), ("running_xor", int.__xor__)):
-        for src, dst, count, seed, mask in [
-            (0, 0, 49, 255, 255), (0, 1, 33, 11, 0), (1, 0, 33, 83, 42),
-            (0, 16, 50, 9, 0), (16, 0, 50, 25, 0), (0, 0, 32, full, 0),
-            (0, 0, 17, 256, 511), (0, 0, 17, 10, full),
-        ]:
-            state = seed
-            out = bytearray(bank)
-            ok = True
-            for i in range(count):
-                if max(src, dst) + i >= len(out):
-                    ok = False
-                    break
-                state = op(state, out[src + i])
-                if state ^ mask > 255:
-                    ok = False
-                    break
-                out[dst + i] = state ^ mask
-            yield Frame(name, (), bank, (src, dst, count, seed, mask), ok, bytes(out), state if ok else None)
+    for cell, size in (("u8", 1), ("u16le", 2), ("u32le", 4)):
+        bank = bytes((i * 37 + 3) % 256 for i in range(53 * size))
+        limit = (1 << (8 * size)) - 1
+        for name, op in (("and", int.__and__), ("or", int.__or__), ("xor", int.__xor__)):
+            for args in [
+                (0, 0, 49, limit, limit), (0, 1, 33, 11, 0), (1, 0, 33, 83, 42),
+                (0, 16, 50, 9, 0), (16, 0, 50, 25, 0), (0, 0, 32, full, 0),
+                (0, 0, 17, limit + 1, 2 * limit + 1), (0, 0, 17, 10, full),
+            ]:
+                src, dst, count, state, mask = args
+                out = bytearray(bank)
+                ok = True
+                for i in range(count):
+                    if max(src, dst) + size > len(out):
+                        ok = False
+                        break
+                    state = op(state, int.from_bytes(out[src:src + size], "little"))
+                    if state ^ mask > limit:
+                        ok = False
+                        break
+                    out[dst:dst + size] = (state ^ mask).to_bytes(size, "little")
+                    src += size
+                    dst += size
+                yield Frame(f"running_{name}_{cell}", (), bank, args, ok, bytes(out), state if ok else None)
     # A new peak at a group boundary, then a group whose peak never changes.
     raw = [3] * 16 + [91, 4] * 17 + [100]
     flipped = 1 << 31
