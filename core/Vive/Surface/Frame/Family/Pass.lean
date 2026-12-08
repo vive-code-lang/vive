@@ -31,7 +31,7 @@ def classify (masked : Bool) (line : String) : Kind :=
   else if hasCodeLookup row then .lookup
   else if Source.projectedCollection row then .project
   else if FamilyDirective.defines row then .definition
-  else if FamilyDirective.starts row "instantiate" then .instance_
+  else if FamilyDirective.applies row then .instance_
   else if FamilyDirective.selection row then if StaticBlock.byName line then .iteration else .selection
   else .literal
 

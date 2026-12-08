@@ -26,24 +26,24 @@ theorem switch_flow (s : Buffer) (line : Nat) (mode) : Flow s (marks line s.arit
   · rfl
   · simp [Buffer.add,marker,Mode.marker]
 
-def enclosed (line : Nat) (prior from_ final : ArithmeticMode) (body : List ExpandedRow) :=
-  (marks line prior from_ ++ body) ++ marks line final prior
+def enclosed (line : Nat) (prior from_ final after_ : ArithmeticMode) (body : List ExpandedRow) :=
+  (marks line prior from_ ++ body) ++ marks line final after_
 
 def Named (u : Use) (line : Nat) (prior : ArithmeticMode) (rows : List ExpandedRow) :=
   ∃ body final, Instance u "" body ∧ current u.family.arithmetic body final ∧
-    rows = enclosed line prior u.family.arithmetic final body
+    rows = enclosed line prior u.family.arithmetic final (u.after?.getD prior) body
 
 private theorem instance_iff {u : Use} :
     copy (fun i => u.family.expandRow i u.bindings "" u.keys) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" body ∧ Flow s body t :=
   copy_iff named_row
 
 /-- Both flat copies and loop expansion run in the definition's mode,
-    then restore the caller's mode at the invocation site. -/
+    then select the caller's requested mode at the invocation site. -/
 theorem enclosed_iff {s : Buffer} {run : Except String Buffer} {made : List ExpandedRow → Prop}
     (read : ∀ {mid}, run = .ok mid ↔ ∃ body, made body ∧ Flow (s.selectMode line first) body mid) :
-    (run >>= fun mid => pure (mid.selectMode line s.arithmetic)) = .ok t ↔
+    (run >>= fun mid => pure (mid.selectMode line after_)) = .ok t ↔
       ∃ rows, (∃ body final, made body ∧ current first body final ∧
-        rows = enclosed line s.arithmetic first final body) ∧ Flow s rows t := by
+        rows = enclosed line s.arithmetic first final after_ body) ∧ Flow s rows t := by
   let base := s.selectMode line first
   have open_ := switch_flow s line first
   have mode : base.arithmetic = first := switch_mode ..
@@ -54,31 +54,31 @@ theorem enclosed_iff {s : Buffer} {run : Except String Buffer} {made : List Expa
     have effect : current base.arithmetic body mid.arithmetic := flow.2
     rw [mode] at effect
     cases close
-    exact ⟨_,⟨body,_,rows,effect,rfl⟩,(open_.append flow).append (switch_flow mid line s.arithmetic)⟩
+    exact ⟨_,⟨body,_,rows,effect,rfl⟩,(open_.append flow).append (switch_flow mid line after_)⟩
   · rintro ⟨_,⟨body,m,rows,effect,rfl⟩,done⟩
     let mid := body.foldl Buffer.add base
     have flow : Flow base body mid := flow_iff.mp rfl
     rw [←mode] at effect
     have eq := current_unique flow.2 effect
     subst m
-    have close := (open_.append flow).append (switch_flow mid line s.arithmetic)
+    have close := (open_.append flow).append (switch_flow mid line after_)
     rw [read.mpr ⟨body,rows,flow⟩,←close.unique done]; rfl
 
 theorem named_iff : named u line s = .ok t ↔ ∃ rows, Named u line s.arithmetic rows ∧ Flow s rows t :=
   enclosed_iff instance_iff
 
-theorem restored (h : named u line s = .ok t) : t.arithmetic = s.arithmetic := by
+theorem caller_mode (h : named u line s = .ok t) : t.arithmetic = u.after?.getD s.arithmetic := by
   obtain ⟨mid,_,eq⟩ := Vive.Core.Result.bind_ok h
   cases eq
   exact switch_mode mid line _
 
-theorem Named.restored (h : Named u line prior rows) : current prior rows prior := by
+theorem Named.caller_mode (h : Named u line prior rows) : current prior rows (u.after?.getD prior) := by
   let s : Buffer := {arithmetic:=prior}
   let t := rows.foldl Buffer.add s
   have flow : Flow s rows t := flow_iff.mp rfl
   have ok := named_iff.mpr ⟨rows,h,flow⟩
   have cur := flow.2
-  rw [Output.restored ok] at cur
+  rw [Output.caller_mode ok] at cur
   exact cur
 
 end Output

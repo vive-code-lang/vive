@@ -38,9 +38,12 @@ def control (row : Substring) :=
   let key := keyword? row
   key == some "for" || staged key
 
-def assembly (row : Substring) :=
-  (after row "asm").any fun tail =>
-    (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some "fragment"
+def pair (row : Substring) (first second : String) :=
+  (after row first).any fun tail =>
+    (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some second
+
+def assembly (row : Substring) := pair row "asm" "fragment"
+def applies (row : Substring) := starts row "instantiate" || pair row "defaults" ".."
 
 def statement (row : Substring) := starts row "fragment" || assembly row
 def defines (row : Substring) := starts row "family" || statement row
@@ -48,6 +51,6 @@ def defines (row : Substring) := starts row "family" || statement row
 def invokes (row : Substring) := row.front.isWhitespace && starts row.trimLeft "expand"
 
 def any (row : Substring) :=
-  selection row || defines row || starts row "instantiate" || invokes row
+  selection row || defines row || applies row || invokes row
 
 end Vive.Surface.Frame.FamilyDirective

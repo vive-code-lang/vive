@@ -9,13 +9,21 @@ namespace Vive.Surface.Frame.Logical
 def typeWord (stop : List String) : Parse String :=
   TypeNames.expandNotation <$> parseWord stop
 
-def policySuffix : Parse Source.ArithmeticMode := do
+def arithmeticPolicy : Parse Source.ArithmeticMode := do
   let token ← Surface.take
   let ambient ← Surface.accept "ambient"
   let some mode := Source.ArithmeticMode.read? token.text ambient
     | Surface.syntaxError token "expected checked or wrapping after the default type"
+  return mode
+
+def policySuffix : Parse Source.ArithmeticMode := do
+  let mode ← arithmeticPolicy
   Surface.expect "<eof>"
   return mode
+
+/-- The final arithmetic mode occupies one or two tokens before the end marker. -/
+def policyWidth (tokens : Array Token) :=
+  if tokens[tokens.size-2]?.any (·.text == "ambient") then 2 else 1
 
 def typePolicy : Parse (String × Source.ArithmeticMode) := do
   Surface.expect "defaults"
@@ -24,5 +32,14 @@ def typePolicy : Parse (String × Source.ArithmeticMode) := do
 
 def readTypePolicy (path : String) (line : Nat) (text : String) : Except String (String × Source.ArithmeticMode) := do
   return (← Pass.finish typePolicy {path,tokens := ← lexFrame path text line}).1
+
+/-- A family can have operands named `checked` and `wrapping`. During
+    definition collection their arity is still unknown, so read its mode from the end. -/
+def defaultsPolicy (text : String) : Except String Source.ArithmeticMode := do
+  let tokens ← lexFrame "<source>" text 1
+  let s : Cursor := {path := "<source>",tokens}
+  if tokens[1]?.any (·.text == "..") then
+    return (← Pass.finish policySuffix {s with pos := tokens.size-1-policyWidth tokens}).1
+  return (← Pass.finish typePolicy s).1.2
 
 end Vive.Surface.Frame.Logical

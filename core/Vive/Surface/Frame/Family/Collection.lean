@@ -23,8 +23,8 @@ structure State where
   families : DeclarationFamilies := {}
 
 def misplaced (line : String) :=
-  ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
-    FamilyDirective.assembly line.toSubstring
+  let row := line.toSubstring
+  FamilyDirective.starts row "import" || FamilyDirective.defines row || FamilyDirective.applies row
 
 def misplacedAt? (body : FamilyBody) (j := 0) (codes := false) : Option Nat :=
   if h : j < body.rows.size then

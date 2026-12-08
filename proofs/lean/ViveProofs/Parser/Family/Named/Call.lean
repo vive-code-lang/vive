@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Named.Signature
 import ViveProofs.Parser.Family.Named.Range
+import ViveProofs.Parser.Family.Mode.Directive
 
 /-! An application resolves its callee in the current environment,
     checks the template context and reads one constant per formal.
@@ -22,10 +23,10 @@ theorem opening_span : Span s (opening s) := by
   · exact .advance
   · exact .refl
 
-def Supplied (origin : Option Frame.RowOrigin) (params : Array Frame.TemplateFormal) (s : Cursor) (xs : List Operand) (t : Cursor) :=
-  ∃ u, Arranged origin (paren s) params.toList (opening s) xs u ∧ Required (paren s) ")" u t
+def Supplied (origin : Option Frame.RowOrigin) (params : Array Frame.TemplateFormal) (s : Cursor) (xs : List Operand) (t : Cursor) (policy := false) :=
+  ∃ u, Arranged origin (paren s) params.toList (opening s) xs u policy ∧ Required (paren s) ")" u t
 
-theorem supplied_iff : Reads (Frame.DeclarationFamily.operands params origin) s xs t ↔ Supplied origin params s xs t := by
+theorem supplied_iff : Reads (Frame.DeclarationFamily.operands params origin policy) s xs t ↔ Supplied origin params s xs t policy := by
   unfold Frame.DeclarationFamily.operands Supplied
   by_cases left : (token s).text = "("
   · simp [left,opening,paren,arranged_iff,Required,and_assoc,exists_and_left]
@@ -35,20 +36,47 @@ theorem supplied_iff : Reads (Frame.DeclarationFamily.operands params origin) s 
   · have bare : ((token s).text == "(") = false := by simpa using left
     simp [left,bare,opening,paren,arranged_iff,Required,and_assoc,exists_and_left]
 
-def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) :=
-  ∃ xs, Supplied origin out.family.parameters s xs t ∧ out = bound out.name out.family xs origin
+def requested (kind : Bool) (s : Cursor) := !kind && (token s).text == "defaults"
+
+def lead (kind : Bool) (s : Cursor) := if requested kind s then advance s else s
+
+def keyword (kind : Bool) (s : Cursor) := if requested kind s then ".." else invocation kind
+
+theorem lead_span : Span s (lead kind s) := by
+  unfold lead; split
+  · exact .advance
+  · exact .refl
+
+theorem callHead_iff : Reads (Frame.DeclarationFamily.callHead kind) s p t ↔
+    (token (lead kind s)).text = keyword kind s ∧ p = requested kind s ∧ advance (lead kind s) = t := by
+  unfold Frame.DeclarationFamily.callHead lead keyword requested invocation
+  by_cases d : (token s).text = "defaults"
+  · cases kind <;> simp [d,and_assoc] <;> simp [and_comm]
+  · have no : ((token s).text == "defaults") = false := by simp [d]
+    cases kind <;> simp [d,no,and_assoc] <;> simp [and_comm]
+
+def Tail (policy : Bool) (s : Cursor) (mode : Option Vive.Source.ArithmeticMode) (t : Cursor) :=
+  if policy then ∃ m, Mode.ArithmeticPolicy s m t ∧ mode = some m else mode = none ∧ s = t
+
+theorem callMode_iff : Reads (Frame.DeclarationFamily.callMode policy) s m t ↔ Tail policy s m t := by
+  cases policy <;> simp [Frame.DeclarationFamily.callMode,Tail,Mode.arithmetic_policy_iff,and_assoc,eq_comm]
+
+def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cursor) (policy : Bool) :=
+  ∃ xs end_, Supplied origin out.family.parameters s xs end_ policy ∧ Tail policy end_ out.after? t ∧
+    out = bound out.name out.family xs origin out.after?
 
 def Application (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)
     (s : Cursor) (out : Use) (t : Cursor) :=
-  Prefix (invocation statements) s ∧ (name s).text = out.name ∧ fs.lookup? out.name = some out.family ∧
-    out.family.statements = statements ∧ Arguments origin (afterName s) out t
+  Prefix (keyword statements s) (lead statements s) ∧ (name (lead statements s)).text = out.name ∧
+    fs.lookup? out.name = some out.family ∧ out.family.statements = statements ∧
+    Arguments origin (afterName (lead statements s)) out t (requested statements s)
 
 abbrev UseSpec := Application none
 
 theorem call_under : Reads (call fs stmts origin) s out t ↔ Application origin fs stmts s out t := by
-  unfold call Application Prefix invocation name afterName
-  simp only [reads_bind,reads_expect,reads_identifier,and_assoc,exists_and_left,exists_eq_left']
-  cases lk : fs.lookup? (token (advance s)).text with
+  unfold call Application Prefix name afterName
+  simp only [reads_bind,callHead_iff,reads_identifier,and_assoc,exists_and_left,exists_eq_left',exists_eq_left]
+  cases lk : fs.lookup? (token (advance (lead stmts s))).text with
   | none =>
     simp
     intro _ _ key hit
@@ -56,15 +84,15 @@ theorem call_under : Reads (call fs stmts origin) s out t ↔ Application origin
     cases hit
   | some f =>
     by_cases kind : f.statements = stmts
-    · simp [kind,and_assoc,exists_and_left,supplied_iff]
+    · simp [kind,and_assoc,exists_and_left,supplied_iff,callMode_iff]
       intro _ _
       constructor
-      · rintro ⟨xs,src,rfl⟩
-        exact ⟨rfl,lk,kind,xs,src,rfl⟩
-      · rintro ⟨eq,hit,_,xs,src,chosen⟩
+      · rintro ⟨xs,end_,src,m,tail,rfl⟩
+        exact ⟨rfl,lk,kind,xs,end_,src,tail,rfl⟩
+      · rintro ⟨eq,hit,_,xs,end_,src,tail,chosen⟩
         rw [←eq,lk] at hit
         cases Option.some.inj hit
-        exact ⟨xs,src,by simpa [eq] using chosen.symm⟩
+        exact ⟨xs,end_,src,out.after?,tail,by simpa [eq] using chosen.symm⟩
     · simp [kind]
       intro _ _ eq hit ctx
       rw [←eq,lk] at hit

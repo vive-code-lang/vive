@@ -74,12 +74,12 @@ private theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan b
     exact Total.After.syntaxError (α:=Unit) (token s) "expected a fragment input" s earlier
   · exact (run s bare).span
 
-private theorem operands_end (params origin) : Ends (Frame.DeclarationFamily.operands params origin) := by
+private theorem operands_end (params origin policy) : Ends (Frame.DeclarationFamily.operands params origin policy) := by
   intro base term
   have one (b f) : Total.After base (Frame.DeclarationFamily.operand f b) := by
-    have mark := valueSpan_end b term
+    have mark := valueSpan_end (b || f.key == "..") term
     have grouped := valueSpan_end false term
-    have syntactic := argument_end b term
+    have syntactic := argument_end (b || f.key == "..") term
     unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling Frame.DeclarationFamily.textual
     resolve syntactic
   have values (p sep fs) : Total.After base (Frame.DeclarationFamily.actuals p sep fs) := by
@@ -91,19 +91,32 @@ private theorem operands_end (params origin) : Ends (Frame.DeclarationFamily.ope
     apply Total.After.bind _ _ (values p false _)
     intro args
     cases Frame.DeclarationFamily.fill origin args i omitted <;> resolve Total.After.syntaxError
-  have args (p fs) : Total.After base (Frame.DeclarationFamily.arguments origin p fs) := by
+  have args (p fs) : Total.After base (Frame.DeclarationFamily.arguments origin p fs policy) := by
     unfold Frame.DeclarationFamily.arguments
     apply Total.After.bind _ _ Total.After.get
     intro s
-    cases Frame.DeclarationFamily.layout p s fs <;> resolve spread
+    cases Frame.DeclarationFamily.layout p s fs policy <;> resolve spread
   unfold Frame.DeclarationFamily.operands
   resolve Total.After.expect
 
 private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs kind origin) := by
   intro base term
-  have values (params) := operands_end params origin term
+  have values (params policy) := operands_end params origin policy term
+  have front : Total.After base (Frame.DeclarationFamily.callHead kind) := by
+    unfold Frame.DeclarationFamily.callHead
+    resolve Total.After.expect
+  have mode : Total.After base Frame.Logical.arithmeticPolicy := by
+    unfold Frame.Logical.arithmeticPolicy
+    apply Total.After.bind _ _ Total.After.take
+    intro t
+    apply Total.After.bind _ _ (Total.After.accept _)
+    intro a
+    cases Vive.Source.ArithmeticMode.read? t.text a <;> resolve Total.After.syntaxError
+  have suffix (policy) : Total.After base (Frame.DeclarationFamily.callMode policy) := by
+    unfold Frame.DeclarationFamily.callMode
+    resolve mode
   unfold Frame.DeclarationFamily.call
-  apply Total.After.bind _ _ (Total.After.expect _)
+  apply Total.After.bind _ _ front
   intro _
   apply Total.After.bind _ _ Total.After.identifier
   intro name

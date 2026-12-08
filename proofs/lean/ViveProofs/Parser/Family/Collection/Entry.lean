@@ -30,10 +30,10 @@ def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
   ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,e.locals?,e.assembly⟩
 
 def Forbidden (raw : List Char) :=
-  (∃ tag ∈ ["import","family","fragment","instantiate"], Directive.Starts raw tag) ∨ Directive.Assembly raw []
+  Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw []
 
 theorem misplaced_iff : misplaced line ↔ Forbidden line.toList := by
-  simp only [misplaced,Forbidden,Bool.or_eq_true,List.any_eq_true,Directive.starts_row,Directive.assembly_row]
+  simp only [misplaced,Forbidden,Bool.or_eq_true,Directive.starts_row,Directive.defines_row,Directive.Defines,Directive.applies_row,or_assoc]
 
 def Allowed (indent : Nat) (codes : Bool) : List String → Prop
   | [] => True

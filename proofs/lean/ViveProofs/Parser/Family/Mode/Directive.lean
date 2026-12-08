@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Arithmetic
 import ViveProofs.Text.Join
+import ViveProofs.Parser.Cursor
 import ViveProofs.Parser.Family.Directive.Copied
 import ViveProofs.CoreSyntax.Unicode.Sentence
 
@@ -31,8 +32,22 @@ theorem parse_iff : ArithmeticMode.parse? xs = some mode ↔ xs = words mode := 
   obtain ⟨m,a⟩ := mode
   cases a <;> unfold ArithmeticMode.parse? <;> split <;> simp_all [read_iff,words]
 
+open Vive.Surface (Cursor)
+
+def ArithmeticPolicy (s : Cursor) (mode : ArithmeticMode) (t : Cursor) :=
+  let ambient := (token (advance s)).text == "ambient"
+  ArithmeticMode.read? (token s).text ambient = some mode ∧ (if ambient then advance (advance s) else advance s) = t
+
+theorem arithmetic_policy_iff {m : ArithmeticMode} : Reads Vive.Surface.Frame.Logical.arithmeticPolicy s m t ↔ ArithmeticPolicy s m t := by
+  by_cases h : (token (advance s)).text = "ambient"
+  · cases e : ArithmeticMode.read? (token s).text true <;>
+      simp [Vive.Surface.Frame.Logical.arithmeticPolicy,ArithmeticPolicy,h,e,accept_bind,and_assoc,eq_comm,and_comm]
+  · have no : ((token (advance s)).text == "ambient") = false := by simp [h]
+    cases e : ArithmeticMode.read? (token s).text false <;>
+      simp [Vive.Surface.Frame.Logical.arithmeticPolicy,ArithmeticPolicy,no,h,e,accept_bind,and_assoc]
+
 def Selects (row : String) (mode : ArithmeticMode) :=
-  (Directive.Starts row.toList "defaults" ∧ ∃ ty, Vive.Surface.Frame.Logical.readTypePolicy "<source>" 1 row = .ok (ty,mode)) ∨
+  (Directive.Starts row.toList "defaults" ∧ Vive.Surface.Frame.Logical.defaultsPolicy row = .ok mode) ∨
   (¬Directive.Starts row.toList "defaults" ∧ Directive.Starts row.toList keyword ∧ Sentence row.toList (keyword :: words mode))
 
 theorem selects_iff (row : String) : arithmeticMode? row.toSubstring = some mode ↔ Selects row mode := by
@@ -46,7 +61,7 @@ theorem selects_iff (row : String) : arithmeticMode? row.toSubstring = some mode
       change row.extract ⟨0⟩ ⟨row.utf8ByteSize⟩ = _
       rw [src.size,h.extract]; rfl
     rw [eq]
-    cases e : Vive.Surface.Frame.Logical.readTypePolicy "<source>" 1 row <;> simp [e,Except.toOption,Prod.ext_iff]
+    cases e : Vive.Surface.Frame.Logical.defaultsPolicy row <;> simp [e,Except.toOption]
   simp only [combined,Bool.false_eq_true,↓reduceIte,false_and,not_false_eq_true,true_and,false_or]
   unfold Vive.Source.tokens
   by_cases head : Vive.Surface.Frame.FamilyDirective.starts row.toSubstring "arithmetic"

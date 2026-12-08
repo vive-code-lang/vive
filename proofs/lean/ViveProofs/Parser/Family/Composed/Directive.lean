@@ -11,14 +11,14 @@ open Vive.Surface.Frame (StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
-open Vive.Surface.Frame.FamilyDirective (starts control)
+open Vive.Surface.Frame.FamilyDirective (starts applies control)
 open Vive.Surface.Frame.FamilyOutput (directive composed)
 open Text (width window Suffix)
 
 def margin (body : FamilyBody) (mask : Nat → Bool) (i : Nat) :=
   if mask (body.first+i+1) then [] else body.rows[i]!.toList.drop body.indent
 
-def Apply (body : FamilyBody) (mask : Nat → Bool) (i : Nat) := Directive.Starts (margin body mask i) "instantiate"
+def Apply (body : FamilyBody) (mask : Nat → Bool) (i : Nat) := Directive.Applies (margin body mask i) []
 def Select (body : FamilyBody) (mask : Nat → Bool) (i : Nat) := Directive.Control (margin body mask i) []
 
 private theorem offset (s : String) (n : Nat) :
@@ -49,7 +49,10 @@ theorem start_iff : starts (directive body mask i) key ↔ Directive.Starts (mar
   rw [eq]
   exact Directive.starts_iff h
 
-theorem apply_iff : starts (directive body mask i) "instantiate" ↔ Apply body mask i := start_iff
+theorem apply_iff : applies (directive body mask i) ↔ Apply body mask i := by
+  obtain ⟨_,_,h,eq⟩ := margin_eq body mask i
+  rw [eq]
+  exact Directive.applies_iff h
 
 theorem select_iff : control (directive body mask i) ↔ Select body mask i := by
   obtain ⟨_,_,h,eq⟩ := margin_eq body mask i
@@ -84,7 +87,7 @@ private theorem check_iff (test : Nat → Bool) (xs : List Nat) :
     split <;> simp_all [Id.run,yes]
 
 theorem needed_iff : composed mask b ↔ Needed mask b := by
-  let test i := starts (directive b.body mask i) "instantiate" || control (directive b.body mask i)
+  let test i := applies (directive b.body mask i) || control (directive b.body mask i)
   let n := b.body.rows.size
   unfold composed
   rw [Std.Range.forIn_eq_forIn_range']

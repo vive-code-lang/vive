@@ -886,7 +886,13 @@ followed by `arithmetic mode`. For example, `defaults Count wrapping` uses
 the type `Count` for unannotated places and wrapping word arithmetic in
 subsequent logical bodies. The mode may include `ambient`. Each setting
 has the same scope and precedence as its separate declaration, including
-within a declaration family. [Source examples](../../core/tests/integration/source_forms/logical_calls.py)
+within a declaration family.
+
+The declaration `defaults ..Name args mode` instantiates the named family
+with its ordinary arguments and selects `mode` for the following declarations.
+For example, `defaults ..Counters word wrapping` applies `instantiate Counters word`
+followed by `arithmetic wrapping`. Procedures in the family use the modes
+at their definition sites. The final mode may include `ambient`. [Source examples](../../core/tests/integration/source_forms/logical_calls.py)
 
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 

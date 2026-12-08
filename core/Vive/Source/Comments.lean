@@ -48,7 +48,7 @@ private def bindsInstructions (row : Rows.Row) : Bool :=
 def enter (row : Rows.Row) : Region :=
   if FamilyDirective.selection row.slice then .family true
   else if FamilyDirective.defines row.slice then .family false (some row)
-  else if staticCodes row.slice || staticTable row.slice || FamilyDirective.starts row.slice "instantiate" then .family false
+  else if staticCodes row.slice || staticTable row.slice || FamilyDirective.applies row.slice then .family false
   else if Bodies.logicalHead row.slice || Surface.Frame.Interface.starts row.slice then .logical
   else if Braced.starts row.slice then
     match Braced.ending row "" true with

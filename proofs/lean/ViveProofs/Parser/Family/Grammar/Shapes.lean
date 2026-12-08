@@ -42,6 +42,8 @@ def definition (kind : Bool) :=
   if kind then optional (literal "asm") ⋅ literal "fragment" ⋅ ref "template-head" ⋅ optional locals
   else literal "family" ⋅ ref "template-head"
 def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ident ⋅ ref "template-arguments"
+def arithmeticMode := Rule.alt (literal "checked") (literal "wrapping") ⋅ optional (literal "ambient")
+def familyPolicy := literal "defaults" ⋅ literal ".." ⋅ ident ⋅ ref "template-arguments" ⋅ ref "arithmetic-mode"
 def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 
@@ -73,6 +75,7 @@ def named : Rules := [
   ("fragment-part", brackets "{" "}"), ("fragment-input", adjacentItems inputPart), ("template-argument", ref "fragment-input"),
   ("template-arguments", arguments), ("template-arguments", many actual),
   (definitionName true, definition true), (definitionName false, definition false),
+  ("arithmetic-mode", arithmeticMode), (useName false, familyPolicy),
   (useName true, use true), (useName false, use false)]
 
 structure Schema (g : Rules) : Prop where

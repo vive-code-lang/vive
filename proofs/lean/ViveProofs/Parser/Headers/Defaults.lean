@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Groups
+import ViveProofs.Parser.Family.Mode.Directive
 import ViveProofs.Grammar.Lexer.Scanning
 import ViveProofs.Parser.Declarations.Module
 import Std.Data.HashMap.Lemmas
@@ -118,19 +119,16 @@ def Scanned (path : String) (line : Nat) (text : String) (ts : Array Token) :=
 open Vive.Source (ArithmeticMode)
 open Vive.Surface.Frame.Logical (typePolicy readTypePolicy placeSettings readPlaceSettings)
 
+open Family.Mode (ArithmeticPolicy arithmetic_policy_iff)
+
 def PolicyTail (s : Cursor) (mode : ArithmeticMode) (t : Cursor) :=
-  let ambient := (token (advance s)).text == "ambient"
-  let end_ := if ambient then advance (advance s) else advance s
-  ArithmeticMode.read? (token s).text ambient = some mode ∧ (token end_).text = "<eof>" ∧ advance end_ = t
+  ∃ end_, ArithmeticPolicy s mode end_ ∧ (token end_).text = "<eof>" ∧ advance end_ = t
 
 theorem policy_tail_iff {m : ArithmeticMode} : Reads Vive.Surface.Frame.Logical.policySuffix s m t ↔ PolicyTail s m t := by
-  by_cases h : (token (advance s)).text = "ambient"
-  · cases e : ArithmeticMode.read? (token s).text true <;>
-      simp [Vive.Surface.Frame.Logical.policySuffix,PolicyTail,h,e,accept_bind,and_assoc,eq_comm,and_comm]
-  · have no : ((token (advance s)).text == "ambient") = false := by simp [h]
-    cases e : ArithmeticMode.read? (token s).text false <;>
-      simp [Vive.Surface.Frame.Logical.policySuffix,PolicyTail,no,h,e,accept_bind,and_assoc]
-    all_goals simp only [and_assoc,and_comm,and_left_comm]
+  simp [Vive.Surface.Frame.Logical.policySuffix,PolicyTail,arithmetic_policy_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨_,u,mode,term,done,rfl⟩; exact ⟨u,mode,term,done⟩
+  · rintro ⟨u,mode,term,done⟩; exact ⟨m,u,mode,term,done,rfl⟩
 
 def Policy (s : Cursor) (ty : String) (mode : ArithmeticMode) (t : Cursor) :=
   (token s).text = "defaults" ∧ ∃ u, TypeWord ["checked","wrapping"] (advance s) ty u ∧ PolicyTail u mode t

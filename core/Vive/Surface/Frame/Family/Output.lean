@@ -25,10 +25,9 @@ def Buffer.selectMode (s : Buffer) (line : Nat) (mode : ArithmeticMode) : Buffer
   | remaining+1, s => do copy render (i+1) remaining (s.add (← render i))
 
 def named (u : DeclarationFamily.Use) (line : Nat) (s : Buffer) : Except String Buffer := do
-  let before := s.arithmetic
   let initial := s.selectMode line u.family.arithmetic
   let rows ← copy (fun j => u.family.expandRow j u.bindings "" u.keys) 0 u.family.body.size initial
-  return rows.selectMode line before
+  return rows.selectMode line (u.after?.getD s.arithmetic)
 
 def selected (path : String) (b : StaticBlock) (s : Buffer) :=
   b.family.rows.foldlM (init:=s) fun out vs =>

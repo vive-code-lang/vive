@@ -7,7 +7,7 @@ namespace Vive.Surface.Frame
 
 def arithmeticMode? (line : Substring) : Option Source.ArithmeticMode :=
   if FamilyDirective.starts line "defaults" then
-    (Logical.readTypePolicy "<source>" 1 line.toString).toOption.map Prod.snd
+    (Logical.defaultsPolicy line.toString).toOption
   else if !FamilyDirective.starts line "arithmetic" then none else
     match Source.lineTokens line with
     | "arithmetic" :: policy => Source.ArithmeticMode.parse? policy

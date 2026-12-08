@@ -17,6 +17,9 @@ private theorem whole (row : String) : window row 0 row.toList = row.toSubstring
 theorem starts_row (row : String) : starts row.toSubstring tag ↔ Starts row.toList tag := by
   rw [←whole,starts_iff (all row)]
 
+theorem applies_row (row : String) : applies row.toSubstring ↔ Applies row.toList [] := by
+  rw [←whole,applies_iff (all row)]
+
 theorem selection_row (row : String) : selection row.toSubstring ↔ Selection row.toList [] := by
   rw [←whole,selection_iff (all row)]
 

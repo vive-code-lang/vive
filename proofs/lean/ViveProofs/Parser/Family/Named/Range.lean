@@ -90,18 +90,18 @@ theorem expanded_iff : Reads (readRange origin p fs omitted i) s xs t ↔ Expand
     exact ⟨args,t,got,by simp [replaced_iff.mpr put]⟩
 
 def Arranged (origin : Option RowOrigin) (p : Bool) (fs : List TemplateFormal) (s : Cursor)
-    (xs : List Operand) (t : Cursor) :=
-  match layout p s fs with
+    (xs : List Operand) (t : Cursor) (policy := false) :=
+  match layout p s fs policy with
   | .direct => Chosen p false fs s xs t
   | .invalid => False
   | .gap left _ omitted _ => Expanded origin p fs omitted left.length s xs t
 
-theorem arranged_iff : Reads (arguments origin p fs) s xs t ↔ Arranged origin p fs s xs t := by
+theorem arranged_iff : Reads (arguments origin p fs policy) s xs t ↔ Arranged origin p fs s xs t policy := by
   unfold arguments Arranged
   simp only [reads_bind,reads_get,and_assoc,exists_eq_left']
-  cases e : layout p s fs <;> simp [e,chosen_iff,expanded_iff]
+  cases e : layout p s fs policy <;> simp [e,chosen_iff,expanded_iff]
 
-theorem Arranged.raw (h : Arranged origin p fs s xs t) :
+theorem Arranged.raw (h : Arranged origin p fs s xs t policy) :
     ∃ params args, Chosen p false params s args t := by
   unfold Arranged at h
   split at h
@@ -127,14 +127,14 @@ theorem alignment (h : Frame.alignArguments parts fs id = .gap left marker mid r
       exact ⟨by omega,rfl⟩
     · cases h
 
-theorem layout_bounds (h : layout p s fs = .gap left marker mid right) :
+theorem layout_bounds (h : layout p s fs policy = .gap left marker mid right) :
     left.length + mid.length + right.length = fs.length ∧ mid = (fs.drop left.length).take mid.length := by
   unfold layout at h
   split at h
   · exact alignment h
   · cases h
 
-theorem Arranged.length (h : Arranged origin p fs s xs t) : xs.length = fs.length := by
+theorem Arranged.length (h : Arranged origin p fs s xs t policy) : xs.length = fs.length := by
   unfold Arranged at h
   split at h
   · exact h.length

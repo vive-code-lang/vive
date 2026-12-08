@@ -93,6 +93,11 @@ theorem control_iff (h : Suffix src i (row ++ rest)) : control (window src i row
 theorem assembly_iff (h : Suffix src i (row ++ rest)) : assembly (window src i row) ↔ Assembly row rest :=
   pair_iff h
 
+def Applies (row rest : List Char) := Starts row "instantiate" ∨ Pair "defaults" ".." row rest
+
+theorem applies_iff (h : Suffix src i (row ++ rest)) : applies (window src i row) ↔ Applies row rest := by
+  rw [applies,Applies,Bool.or_eq_true,starts_iff h,pair,pair_iff h]
+
 def Statement (row rest : List Char) := Starts row "fragment" ∨ Assembly row rest
 
 def Definition (row rest : List Char) := Starts row "family" ∨ Statement row rest
@@ -115,11 +120,11 @@ theorem invokes_iff (h : Suffix src i (row ++ rest)) : invokes (window src i row
   | cons c cs => rw [h.front_window]; rfl
 
 def Recognized (row rest : List Char) :=
-  Selection row rest ∨ Definition row rest ∨ Starts row "instantiate" ∨ Invocation row
+  Selection row rest ∨ Definition row rest ∨ Applies row rest ∨ Invocation row
 
 theorem any_iff (h : Suffix src i (row ++ rest)) :
     Vive.Surface.Frame.FamilyDirective.any (window src i row) ↔ Recognized row rest := by
   simp only [Vive.Surface.Frame.FamilyDirective.any,Recognized,defines_iff h,Bool.or_eq_true,
-    selection_iff h,starts_iff h,invokes_iff h,or_assoc]
+    selection_iff h,applies_iff h,invokes_iff h,or_assoc]
 
 end ViveProofs.Parser.Family.Directive

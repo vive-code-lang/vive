@@ -1975,6 +1975,12 @@ defaults word wrapping
 fn previous n => n - 1
 ```
 
+A family can define the place types and signatures shared by several files.
+Use `defaults ..Counters word wrapping` to instantiate `Counters` with the
+argument `word` and select wrapping arithmetic for subsequent declarations.
+Procedures inside `Counters` use the arithmetic mode where they were defined.
+[Example with checked and wrapping subtraction](../core/tests/integration/source_forms/logical_calls.py)
+
 ### Use the caller’s floating-point environment
 
 For a module of native floating formulas, add `ambient` to the word

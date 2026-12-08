@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.TypePolicy
 import Vive.Surface.Frame.Substitution
 import Vive.Surface.Frame.Range
 import Vive.Source.AssemblyText
@@ -164,6 +165,7 @@ structure Use where
   keys : LocalKeys := []
   values : Array Capture := #[]
   books : BookSource := Thunk.pure (.ok {})
+  after? : Option Source.ArithmeticMode := none
 
 /-- Read a literal table as one template argument. The static loop
     consuming it checks the shape of the rows against its binders. -/
@@ -313,7 +315,7 @@ def spelling (capture bare : Bool) : Parse String :=
 
 def operand (f : TemplateFormal) (bare : Bool) : Parse Operand := do
   let start ← get
-  let text ← spelling f.input.captured bare
+  let text ← spelling f.input.captured (bare || f.key == "..")
   return ⟨f.key,text,start,← get,f.input,none⟩
 
 def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
@@ -386,20 +388,22 @@ def readRange (origin : Option RowOrigin) (paren : Bool) (fields omitted : List 
   let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
   return result
 
-def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) :=
-  if s.tokens.any (·.text == "..") then
-    alignArguments (slots paren s fields) fields id
+def layout (paren : Bool) (s : Cursor) (fields : List TemplateFormal) (policy := false) :=
+  if s.tokens.any (·.text == "..") s.pos then
+    let args := slots paren s fields
+    let tail := if policy && !paren then Logical.policyWidth s.tokens else 0
+    alignArguments (args.take (args.length - tail)) fields id
   else ArgumentRange.direct
 
-def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) : Parse (List Operand) := do
-  match layout paren (← get) fields with
+def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List TemplateFormal) (policy := false) : Parse (List Operand) := do
+  match layout paren (← get) fields policy with
   | .direct => actuals paren false fields
   | .invalid => syntaxError (← peek) "expected one forwarded argument range within the declared parameters"
   | .gap before _ omitted _ => readRange origin paren fields omitted before.length
 
-def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none) : Parse (List Operand) := do
+def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none) (policy := false) : Parse (List Operand) := do
   let paren ← accept "("
-  let args ← arguments origin paren params.toList
+  let args ← arguments origin paren params.toList policy
   if paren then expect ")"
   return args
 
@@ -410,16 +414,30 @@ def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
     if roles.isEmpty then none else some (x.key,roles)
   else []
 
-def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=
+def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin)
+    (after? : Option Source.ArithmeticMode := none) : Use :=
   ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
-    forwarded origin args, (args.filterMap Operand.capture?).toArray, Thunk.pure (.ok {})⟩
+    forwarded origin args, (args.filterMap Operand.capture?).toArray, Thunk.pure (.ok {}),after?⟩
+
+def callHead (statements : Bool) : Parse Bool := do
+  if !statements && (← peek).text == "defaults" then
+    expect "defaults"
+    expect ".."
+    return true
+  expect (if statements then "expand" else "instantiate")
+  return false
+
+def callMode (policy : Bool) : Parse (Option Source.ArithmeticMode) := do
+  if policy then return some (← Logical.arithmeticPolicy)
+  return none
 
 def call (families : TemplateScope) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
-  expect (if statements then "expand" else "instantiate")
+  let policy ← callHead statements
   let name ← identifier
   let some family := families.lookup? name.text | syntaxError name (families.unknown name.text)
   if family.statements != statements then syntaxError name "template used in the wrong context"
-  return bound name.text family (← operands family.parameters origin) origin
+  let args ← operands family.parameters origin policy
+  return bound name.text family args origin (← callMode policy)
 
 def application (path line : String) (number : Nat) (families : TemplateScope) (statements := false) :=
   readLine (call families statements) path line number

@@ -63,7 +63,7 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
       mark.seq ((Syntax.literal first.1.1).seq ((headSyntax valid from_.plain first).seq added))
     exact shape.grant (valid.forms _ _ (by simp [named]))
 
-private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied origin params s xs t) :
+private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied origin params s xs t policy) :
     Syntax g (ref "template-arguments") s t := by
   obtain ⟨v,arranged,end_⟩ := h
   obtain ⟨_,_,cells⟩ := arranged.raw
@@ -77,13 +77,40 @@ private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Suppli
     subst t
     exact (plain_actuals valid raw cells).grant (valid.forms _ _ (by simp [named]))
 
+private theorem arithmeticSyntax (valid : Schema g) (h : Mode.ArithmeticPolicy s m t) :
+    Syntax g (ref "arithmetic-mode") s t := by
+  obtain ⟨word_,rfl⟩ := h
+  have op : Syntax g (.alt (.literal "checked") (.literal "wrapping")) s (advance s) := by
+    unfold Vive.Source.ArithmeticMode.read? at word_
+    split at word_
+    · exact (Syntax.literal (by assumption)).left
+    · exact (Syntax.literal (by assumption)).right
+    · cases word_
+  have suffix_ : Syntax g (.optional (.literal "ambient")) (advance s)
+      (if (token (advance s)).text == "ambient" then advance (advance s) else advance s) := by
+    split
+    next h => exact (Syntax.literal (beq_iff_eq.mp h)).present
+    next => exact Syntax.absent
+  exact (op.seq suffix_).grant (valid.forms _ arithmeticMode (by simp [named]))
+
 theorem invocation (valid : Schema g) (raw : Input s) (h : Declared.Application origin fs kind s out t) :
     Syntax g (ref (useName kind)) s t := by
-  obtain ⟨⟨tag,id⟩,_,_,_,_,args,_⟩ := h
-  have word_ := Syntax.ident (g:=g) (raw.plain.advance _ id)
-  have shape : Syntax g (use kind) s t :=
-    (Syntax.literal tag).seq (word_.seq (operands valid raw.advance.advance args))
-  exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
+  obtain ⟨⟨tag,id⟩,_,_,_,_,end_,args,tail,_⟩ := h
+  have input_ := (raw.span (Declared.lead_span (kind:=kind))).advance
+  have name_ := Syntax.ident (g:=g) (input_.plain _ id)
+  have cells := operands valid input_.advance args
+  by_cases p : Declared.requested kind s
+  · have head_ : kind = false ∧ (token s).text = "defaults" := by simpa [Declared.requested] using p
+    obtain ⟨rfl,start_⟩ := head_
+    simp only [Declared.lead,Declared.keyword,Declared.Tail,p,↓reduceIte] at tag name_ cells tail
+    obtain ⟨_,mode,_⟩ := tail
+    have shape : Syntax g familyPolicy s t :=
+      (Syntax.literal start_).seq ((Syntax.literal tag).seq (name_.seq (cells.seq (arithmeticSyntax valid mode))))
+    exact shape.grant (valid.forms _ _ (by simp [named]))
+  · simp only [Declared.lead,Declared.keyword,Declared.Tail,p,↓reduceIte] at tag name_ cells tail
+    obtain ⟨_,rfl⟩ := tail
+    have shape : Syntax g (use kind) s end_ := (Syntax.literal tag).seq (name_.seq cells)
+    exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
 
 theorem whole (h : Syntax g rule {path,tokens:=ts} t) (last : t.pos+1=ts.size) :
     Derives g vocabulary rule ts.toList.dropLast := by

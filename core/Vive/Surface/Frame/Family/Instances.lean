@@ -14,7 +14,7 @@ def directive (body : FamilyBody) (mask : Nat → Bool) (i : Nat) : Substring :=
 def composed (mask : Nat → Bool) (b : StaticBlock) : Bool := Id.run do
   for i in [:b.body.rows.size] do
     let row := directive b.body mask i
-    if FamilyDirective.starts row "instantiate" || FamilyDirective.control row then return true
+    if FamilyDirective.applies row || FamilyDirective.control row then return true
   return false
 
 /-- Sibling blocks and copies of a table share one deindented view. -/
@@ -97,12 +97,12 @@ def namedSelection (codes : Codes) (u : DeclarationFamily.Use) (line : Nat) (out
       let row ← body.expandRow f.file i env
       return s.add {row with origin := {row.origin with file := some f.file}}}
   let result ← selectionRows writer body (relativeRows body) u.bindings 0 (out.selectMode line f.arithmetic) none
-  return result.selectMode line out.arithmetic
+  return result.selectMode line (u.after?.getD out.arithmetic)
 
 def emit (codes : Codes) (path : String) (fs : TemplateScope) (head : Substring)
     (body : FamilyBody) (env : Substitution.Bindings) (i : Nat) (out : Buffer) : Except String Buffer := do
   let row ← body.expandRow path i env
-  if FamilyDirective.starts head "instantiate" then
+  if FamilyDirective.applies head then
     let number := body.first+i+1
     let use ← (DeclarationFamily.invoke path row fs false).mapError
       (LocatedMessage.locate (fun _ => some row.origin) (some path))

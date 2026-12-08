@@ -2478,6 +2478,31 @@ fn caller n tag -> inside outside manual
     check_framed(work)
 
 
+def check_family_defaults(work):
+    fn = export(work, """family Sample operation
+  places: word
+  signature: tag:u8
+  fn operation n => n - 1
+defaults ..Sample checked wrapping
+family Following
+  fn later n => n - 1
+private fn current n => n - 1
+
+arithmetic checked
+instantiate Following
+fn caller n tag -> inner outer inherited
+  inner = word(tag)
+  if try checked n hit
+    inner = hit
+  outer = current(n)?
+  inherited = later(n)?
+""", [WORD, c.c_uint8])
+    maximum = (1 << 64) - 1
+    assert observe(fn, 0, 13) == (13, maximum, maximum)
+    assert observe(fn, 2, 13) == (1, 1, 1)
+    check_framed(work)
+
+
 def check_ambient_mode(work):
     for prefix in ("arithmetic checked ambient\nfn caller", "defaults f64 wrapping ambient\nfn caller",
                    "fn caller [wrapping ambient]"):
@@ -3651,7 +3676,7 @@ def main():
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,
-        check_word_conditions, check_type_policy, check_ambient_mode, check_prefix_count,
+        check_word_conditions, check_type_policy, check_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,

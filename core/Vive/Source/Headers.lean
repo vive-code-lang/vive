@@ -264,7 +264,7 @@ private def scan (src : String) (requests : Bool)
         else info := {info with groups := info.groups.push r}
     if !requests then continue
     if let some read := replacement then
-      if Frame.FamilyDirective.starts r.slice "instantiate" ||
+      if Frame.FamilyDirective.applies r.slice ||
           Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
         if let some dims := read () then return dims
         replacement := none
