@@ -35,7 +35,8 @@ a flat sequence as rows of different lengths without copying them.
 For fixed widths, visit corresponding positions in two views with
 [`Chunks`](borrowed-iteration.md#compare-aligned-chunks).
 To [fill cells in order](borrowed-iteration.md#fill-cells-in-order),
-use `Fill` or `FillRange` from the same module.
+use `Fill` or `FillRange` from the same module. `Append` writes one
+cell and advances a count after the write succeeds.
 
 See [in-flight work and pool reservations](in_flight.md) to keep an owner alive across retries and return unused items after completion.
 
