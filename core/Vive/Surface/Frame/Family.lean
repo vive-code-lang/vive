@@ -13,12 +13,39 @@ def bindName (bindings : Std.HashMap String String) (name : String) : String :=
     base ++ Substitution.text (name.drop base.length) bindings
   else Substitution.text name bindings
 
+/-- Only a finite initializer or a positional constructor introduces
+    an element template. Ordinary names, subscripts and calls do not. -/
+def elementClose? (ts : Array Token) (i : Nat) : Option String := do
+  guard (i ≥ 2 && ts[i]!.text == "static" && ts[i+1]?.any (·.text == "for"))
+  match ts[i-2]!.text, ts[i-1]!.text with
+  | "=", "[" | ":=", "[" => some "]"
+  | ".", "(" => some ")"
+  | _, _ => none
+
+/-- A binder inside a list ends with its delimiter, even in a larger
+    expression on the same line. Nested calls and windows stay intact. -/
+def elementEnd? (ts : Array Token) (line i : Nat) (closing : List String) : Option Nat :=
+  if h : i < ts.size then
+    let t := ts[i]
+    if t.line != line then none else
+    match t.text with
+    | "(" => elementEnd? ts line (i+1) (")" :: closing)
+    | "[" => elementEnd? ts line (i+1) ("]" :: closing)
+    | ")" | "]" =>
+      if closing.head? != some t.text then none
+      else if closing.tail.isEmpty then some i
+      else elementEnd? ts line (i+1) closing.tail
+    | _ => elementEnd? ts line (i+1) closing
+  else none
+termination_by ts.size-i
+
 private structure Scope where
   column : Nat
   selector : Nat
   body : Nat
   outer : Substitution.Bindings
   inner : Substitution.Bindings
+  end? : Option Nat
 
 private def selectorEnd (ts : Array Token) (start : Nat) :=
   match ts[start]?.map (·.text) with
@@ -35,13 +62,14 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
     let (key,s) ← (Pass.finish StaticWord.binder {path := "",tokens := ts,pos := i+2}).toOption
     let brace := "{" ++ Family.unbraced key ++ "}"
     let inner := (outer.erase key).insert brace brace
-    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,inner⟩
+    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,inner,none⟩
   guard (keyword.text == "for" || keyword.text == "expand")
   let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
   let names := head.names.filter (·.startsWith "{")
   guard (!names.isEmpty)
   let inner := names.foldl (fun env name => env.insert name name) outer
-  return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner⟩
+  let stop := (elementClose? ts i).bind fun close => elementEnd? ts ts[i]!.line s.pos [close]
+  return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner,stop⟩
 
 def rowEnvironments (ts : Array Token) (outer : Substitution.Bindings) : Array Substitution.Bindings := Id.run do
   if !ts.any (·.text == "static") then return #[]
@@ -51,6 +79,7 @@ def rowEnvironments (ts : Array Token) (outer : Substitution.Bindings) : Array S
     let token := ts[i]!
     if i > 0 && token.line != ts[i-1]!.line then
       stack := stack.dropWhile fun s => i >= s.body && token.column <= s.column
+    if stack.head?.any (fun s => s.end? == some i) then stack := stack.tail
     let env := match stack.head? with
       | none => outer
       | some s =>

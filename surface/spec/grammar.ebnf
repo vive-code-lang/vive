@@ -431,7 +431,12 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 (* In the single right-hand expression of a multiple assignment or
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
-frame-primary = tuple-column | column-test | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
+(* A template supplies all elements of a positional constructor or a typed
+   byte table initializer. Its selection and body occupy one physical line. *)
+static-elements = "static", "for", family-parameters, "in",
+                  ( family-rows | code-name | family-name | "..", family-name ), "=>", logical-value ;
+frame-primary = ".", "(", static-elements, ")" | "[", static-elements, "]"
+              | tuple-column | column-test | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;

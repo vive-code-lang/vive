@@ -9,7 +9,7 @@ import ViveProofs.Parser.Layout.Calls.Preservation
 import ViveProofs.Grammar.Lexer.Silent
 import ViveProofs.Parser.Layout.Static.Sites
 import ViveProofs.Parser.Layout.Static.Levels
-import ViveProofs.Parser.Layout.Static.Total
+import ViveProofs.Parser.Layout.Static.Elements
 
 /-! The two ways to author a logical body. An indented source string
     supplies the exact mixed scalar scan. An inline header supplies its
@@ -44,15 +44,6 @@ theorem Input.marker (h : Input header path source firstLine sites raw) : EndMar
     rw [←Array.getLast?_toList]
     simp [inlineBody,Site.token]
 
-open Static in
-private theorem finish {ts out : Array Token} (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList) :
-    Traced ts.toList (out.push ts.back!).toList ∧ (out.push ts.back!).back? = ts.back? := by
-  have last : ts.size-1 < ts.size := by omega
-  have mem : ts[ts.size-1] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem last)
-  have keep : Origin ts.toList ts[ts.size-1] := ⟨_,mem,.refl⟩
-  simp only [Array.push_toList,Array.back?_push,Array.back!,getElem!_pos ts (ts.size-1) last]
-  exact ⟨prior.append (by simpa [Traced] using keep),by simp [Array.back?,last]⟩
-
 namespace CodeScope
 open Frame.Logical.CodeScope Static
 
@@ -83,7 +74,7 @@ private theorem emitted (edit : Nat → Except String Spelling) (ts out : Array 
         simp [Traced]
         exact ⟨_,mem,rfl,rfl,Nat.le_refl _,.inr rfl⟩)
   · cases ok
-    exact finish nonempty prior
+    exact Traced.finish nonempty prior
 termination_by ts.size-i
 
 private theorem applied (ok : Frame.Logical.CodeScope.apply path raw pos active edit = .ok result) :
@@ -199,7 +190,7 @@ private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroup
         · exact ⟨_,mem,_,rfl⟩
         · exact next
     · exact next
-  · exact finish nonempty prior
+  · exact Traced.finish nonempty prior
 termination_by ts.size-i
 decreasing_by all_goals omega
 
@@ -273,33 +264,41 @@ private def observed (codes : Frame.Family.Scope) (path : String) (raw : Array T
   | .error _ => {}
   | .ok w => w.queries
 
-private theorem written (codes path raw) :
+private theorem blocks (codes path raw) :
     Frame.Logical.Static.expandWithQueries codes path raw = (do
       let ts ← expandStatic codes path raw
       return ⟨ts,observed codes path raw⟩) := by
   unfold expandStatic Frame.Logical.Static.expand observed
   cases Frame.Logical.Static.expandWithQueries codes path raw <;> rfl
 
+private theorem written (codes path raw) :
+    Frame.Logical.Static.prepare codes path raw = (do
+      let ts ← expandStatic codes path raw
+      Frame.Logical.Static.Elements.expand codes path ⟨ts,observed codes path raw⟩) := by
+  rw [Static.Elements.prepare_eq,blocks]
+  simp only [bind_assoc,pure_bind]
+
 def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.CodeSelection)
     (raw : Array Token) (result : ScopedBody) (inputs : Header) :=
-  ∃ bound placed expanded rules grouped resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
+  ∃ bound placed expanded elements rules grouped resolved tokens, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
-    ResultRules.Expansion expanded false rules ∧
+    Frame.Logical.Static.Elements.expand codes path ⟨expanded,observed codes path placed⟩ = .ok elements ∧
+    ResultRules.Expansion elements.tokens false rules ∧
     Frame.Logical.InputGroup.bind path inputs (Frame.selectPaths rules) = .ok grouped ∧
     Frame.Logical.CodeScope.resolve path bound.1 grouped = .ok resolved ∧
     WrittenBody path (markedInputs resolved) codes tokens ∧
     (⟨tokens,⟨Frame.Logical.CodeScope.symbols bound.1 tokens,
-       Frame.Logical.CodeScope.queries codes.codes bound.1 resolved (observed codes path placed)⟩⟩ : ScopedBody) = result
+       Frame.Logical.CodeScope.queries codes.codes bound.1 resolved elements.queries⟩⟩ : ScopedBody) = result
 
 theorem prepare_iff : prepareBody path raw codes names inputs = .ok result ↔ Prepared path codes names raw result inputs := by
   simp only [prepareBody,written,bind_assoc,pure_bind,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff,ResultRules.expansion]
   simp [pure,Except.pure,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨a,b,r,c,hc,u,hu,g,hg,d,hd,e,he,f,hf,end_⟩
-    exact ⟨a,b,r,c,hc,u,hu,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
-  · rintro ⟨a,b,r,c,hc,u,hu,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
-    exact ⟨a,b,r,c,hc,u,hu,g,hg,d,hd,e,he,f,hf,end_⟩
+  · rintro ⟨a,b,r,c,hc,u,hu,j,hj,g,hg,d,hd,e,he,f,hf,end_⟩
+    exact ⟨a,b,r,c,hc,u,hu,j,hj,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
+  · rintro ⟨a,b,r,c,hc,u,hu,j,hj,g,hg,d,hd,f,⟨e,he,hf⟩,end_⟩
+    exact ⟨a,b,r,c,hc,u,hu,j,hj,g,hg,d,hd,e,he,f,hf,end_⟩
 
 namespace Arguments
 open Frame.Logical.Arguments Static
@@ -378,16 +377,17 @@ private theorem selection_sites (ts : Array Token) :
 theorem Prepared.sites (h : Prepared path codes names raw result inputs) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
       WrittenBody path expanded codes result.tokens := by
-  obtain ⟨body,placed,_,ts,_,words,_,scope,calls,sel,rules,group,resolve,braced,rfl⟩ := h
+  obtain ⟨body,placed,_,_,ts,_,words,_,scope,calls,sel,elts,rules,group,resolve,braced,rfl⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope
+  obtain ⟨made,stop⟩ := Static.Elements.sites elts
   obtain ⟨ordered,lastRule⟩ := rules.sites
   obtain ⟨selected,suffix⟩ := selection_sites ts
   obtain ⟨members,ending⟩ := InputGroup.sites group
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
   obtain ⟨sites,last⟩ := Arguments.marked words
-  exact ⟨_,((((origins.trans (Calls.locations body.2)).trans (sel.all.trans ordered)).trans (selected.trans members)).trans matched).trans sites,
-    ((last.trans before).trans (ending.trans (suffix.trans lastRule))).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
+  exact ⟨_,((((origins.trans (Calls.locations body.2)).trans ((sel.all.trans made).trans ordered)).trans (selected.trans members)).trans matched).trans sites,
+    ((last.trans before).trans (ending.trans (suffix.trans (lastRule.trans stop)))).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes h.codeNames (inlineBody h).toArray result h := by

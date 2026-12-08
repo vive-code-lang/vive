@@ -1645,6 +1645,43 @@ fn caller(high low:word) -> a b c:word
     assert check.returncode == 1 and b"needs an expected record type" in check.stderr
 
 
+def check_static_table(work):
+    fn = export(work, """places: word
+fn caller start index -> first last size
+  on fail return ..0
+  let data:u8[6] = .(2 3 5 7 11 13)
+  let rows:bytes[] = [static for i in [1 3 0] => data[start + i,2]]
+  row := rows[index]
+  return row[0], row[1], row.len
+""", [WORD, WORD])
+    assert observe(fn, 0, 0) == (3, 5, 2)
+    assert observe(fn, 1, 1) == (11, 13, 2)
+    assert observe(fn, 0, 3) == (0, 0, 0)
+    # Row zero fits, but constructing the next window refuses.
+    assert observe(fn, 2, 0) == (0, 0, 0)
+
+
+def check_static_elements(work):
+    fn = export(work, """places: word
+private fn step edit seen, index stop -> x
+  seen = seen * 10 + index
+  guard index != stop
+  return index
+private fn digits a:word[3] n -> count order
+  return n, a[0]*100 + a[1]*10 + a[2]
+fn caller stop -> seen count order
+  seen = 0
+  on fail return seen 88 99
+  static expand i, n in [2 3 1]
+    v{i} = n
+  static for {i} in [3]
+    count, order = digits(.(static for {i} in ..{i} => step(edit seen, v{i}, stop)?), {i})?
+""", [WORD])
+    assert observe(fn, 0) == (231, 3, 231)
+    assert observe(fn, 3) == (23, 88, 99)
+    check_framed(work)
+
+
 def check_array_constructor(work):
     source = """places: word
 type Pair<T> = T[2]
@@ -1668,7 +1705,7 @@ fn caller(first second) -> seen left right
     check_framed(work)
 
     bad = work / "bad.vive"
-    for values in ("7", "7 9 0", "7 .."):
+    for values in ("7", "7 9 0", "7 ..", "static for i in ..3 => i"):
         bad.write_text(source.replace(".(7 9)", f".({values})"))
         check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
         assert check.returncode == 1 and b"requires 2 positional elements" in check.stderr
@@ -4758,7 +4795,7 @@ def main():
         check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
-        check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_array_constructor, check_checked_constructor,
+        check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_static_elements, check_static_table, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
         check_indexed_methods, check_tested_method, check_signed_coordinates,
         check_indexed_places, check_computed_places, check_indexed_header,

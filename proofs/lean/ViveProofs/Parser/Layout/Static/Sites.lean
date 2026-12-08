@@ -41,6 +41,14 @@ theorem Traced.append (a : Traced ts xs) (b : Traced ts ys) : Traced ts (xs++ys)
 theorem Traced.cons (h : Origin ts t) (tail : Traced ts xs) : Traced ts (t :: xs) :=
   List.forall_mem_cons.mpr ⟨h,tail⟩
 
+theorem Traced.finish {ts out : Array Token} (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList) :
+    Traced ts.toList (out.push ts.back!).toList ∧ (out.push ts.back!).back? = ts.back? := by
+  have last : ts.size-1 < ts.size := by omega
+  have mem : ts[ts.size-1] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem last)
+  have keep : Origin ts.toList ts[ts.size-1] := ⟨_,mem,.refl⟩
+  simp only [Array.push_toList,Array.back?_push,Array.back!,getElem!_pos ts (ts.size-1) last]
+  exact ⟨prior.append (by simpa [Traced] using keep),by simp [Array.back?,last]⟩
+
 private theorem earlier {ts : Array Token} (live : i+1 < ts.size) : ts[i]! ∈ ts.toList.dropLast := by
   have pos : i < ts.pop.size := by simp; omega
   have mem := Array.getElem_mem (xs:=ts.pop) pos
@@ -80,7 +88,7 @@ private theorem copied (live : i+1 < ts.size) : Traced ts.toList.dropLast (copie
     obtain ⟨raw,ok,rfl⟩ := List.mem_map.mp mem
     exact ⟨raw,ok,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
-private theorem bound (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
+theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
   intro t mem
   obtain ⟨i,j,_,pos,last,_,_,rfl⟩ := Template.Instantiated.origin h mem
   have live : i < p.source.size := Nat.lt_of_lt_of_le pos last
@@ -98,7 +106,7 @@ private theorem brace (p : Pattern) (text : String) : Origin p.origins (p.anchor
 private theorem enclosed (h : Pattern.Binds p row made)
     (nested : Traced (made.push p.marker).toList.dropLast body.toList.dropLast) :
     Traced p.origins (p.block body) := by
-  have more : Traced p.origins body.toList.dropLast := (bound h).trans (by simpa using nested)
+  have more : Traced p.origins body.toList.dropLast := h.traced.trans (by simpa using nested)
   have last (text : String) : Traced p.origins [p.anchor.toSite.token text] :=
     Traced.cons (brace p text) (by simp [Traced])
   unfold Pattern.block

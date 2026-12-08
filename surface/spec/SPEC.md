@@ -1824,6 +1824,18 @@ bound must be a nonnegative integer literal after enclosing parameters
 are substituted. A bound of zero produces no instances. The same range
 works in declaration loops and in a procedure's `static expand`.
 
+In a logical procedure, `.(static for i in ..4 => base + i)` supplies
+the four operands of a positional constructor. A local byte table can
+use `let rows:bytes[] = [static for n in ..4 => data[n,1]]`.
+The selection, expression and closing delimiter occupy one physical
+line. Element templates cannot nest. The expression supplies the entire
+list, one operand per row in
+selection order. The regular constructor or table checks its length,
+types and loans. Each selected expression is evaluated in turn, and
+a refusal prevents later operands from running. An empty selection
+emits no operands. Braced binders in nested procedure selections
+shadow interpolation only through the closing delimiter.
+
 In a logical procedure body, `{(` begins a computed word. After static
 substitution the expression through the closing `}` must contain only
 integer literals, parentheses, `Family.len` for a selected code family

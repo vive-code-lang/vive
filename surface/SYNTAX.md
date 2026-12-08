@@ -690,6 +690,18 @@ For a fixed array, list one value per element. With
 To replace the pair together, write `sample.values = .(left right)?`.
 If either conversion refuses, the previous pair stays in the field.
 
+When the elements follow a pattern, write the pattern once.
+
+```vive
+let offsets:word[4] = .(static for i in ..4 => base + i)
+let chunks:bytes[] = [static for n in [2 0 1] => data[4*n,4]]
+```
+
+The selection expands at compile time. The expressions run in the
+order shown, stopping on refusal. The second line borrows four bytes
+at offsets 8, 0 and 4. Use one selection for the entire initializer
+and keep it on one line.
+
 For a live `row:Sample<u16>`, use `set row(low, high)?` to update just
 these two fields. If only `high` is too large, `row.low` already holds
 the new value. When callers need both changes to succeed together,
