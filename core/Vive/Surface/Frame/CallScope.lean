@@ -26,7 +26,7 @@ abbrev MemberNames := Std.HashMap MemberKey (List (String × String))
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
   if let some method := c.frame.providerMethod? then
     let key := MemberKey.provider method
-    return ns.insert key ((name,method) :: ns.getD key [])
+    return ns.insert key ((name,c.modulePath.getD "") :: ns.getD key [])
   let some id := c.frame.member | return ns
   if id.siblings.head? != some id.name then return ns
   let stem := name.dropRight (id.name.length + 1)
@@ -746,9 +746,9 @@ private def physicalName (root name : String) : Bool :=
 private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : String) : Except String (Option String) := do
   let stem := (method.splitOn "<").head!
   let mut found := none
-  for (name,_) in s.spellings (.provider stem) do
+  for (name,owner) in s.spellings (.provider stem) do
     let some c := s.find? name | continue
-    if c.frame.providerMethod? != some stem then continue
+    if c.modulePath.getD "" != owner then continue
     let some arg := c.frame.formals.find? (·.live) | continue
     let some ty := arg.type | continue
     let some t := ({s with parameters := c.typeParams} : Callables).storageType? ty | continue

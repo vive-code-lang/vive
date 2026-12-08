@@ -774,7 +774,11 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles imports file)
   let scope := files.nominalScope sources scopes
   let nominalTypes := files.headerTypes scope seed types dimensions
-  let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
+  -- Repeated imports can offer different local names for one declaration.
+  let seedCalls := ({} : Surface.Frame.Callables).publish seed
+  let members := seed.members.fold (fun m key rows =>
+    if key matches .provider _ then m.insert key rows else m) seedCalls.members
+  let mut publicCalls := {seedCalls with members}
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
   let mut codeGroups : CodeOrigins := {}

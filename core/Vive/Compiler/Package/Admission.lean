@@ -85,6 +85,15 @@ def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List 
       out := out.push item
   return out.toList
 
+/-- Receiver spellings are published by the individual imports. Compare
+    their shared declaration with the lexical spelling removed. -/
+def headerContract (h : Source.Module) : Source.Module :=
+  {h with declarations := h.declarations.map fun d =>
+    {d with procedure := d.procedure.map fun p => {p with frame.providerMethod? := none}}}
+
+def unionHeaders (headers : List Source.Module) : Result (List Source.Module) :=
+  @unionBy Source.Module ⟨fun h => toJson (headerContract h)⟩ headers (fun h => h.file.getD "")
+
 def coalesce (units : List Unit) : Result Unit := do
   let mut members : Std.HashMap String Member := {}
   let mut order := #[]
@@ -98,7 +107,7 @@ def coalesce (units : List Unit) : Result Unit := do
       order := order.push n
       members := members.insert n m
   return {
-    headers := ← unionBy (units.flatMap (·.headers)) fun h => h.file.getD ""
+    headers := ← unionHeaders (units.flatMap (·.headers))
     records := ← unionBy (units.flatMap (·.records)) (·.name)
     slices := ← unionBy (units.flatMap (·.slices)) (·.source.name)
     residents := ← unionBy (units.flatMap (·.residents)) Prod.fst

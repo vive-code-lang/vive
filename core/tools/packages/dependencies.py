@@ -134,7 +134,7 @@ class Visibility:
                         overrides = "overrides/" + encode([name, receiver])
                         self.owners[overrides].setdefault(i, []).append(encode(types))
                 continue
-            if key == "vocabulary":
+            if key == "vocabulary" or key.startswith("provider/"):
                 if not value:
                     continue
             else:
@@ -154,8 +154,6 @@ class Visibility:
                 if key.startswith("module/"):
                     for name in module_aliases(value):
                         self.owners["lookup/" + name].setdefault(i, []).append(key)
-            if key.startswith("proc/") and (method := value[0].get("providerMethod")):
-                self.owners["provider/" + method].setdefault(i, set()).add(key)
             self.owners[key][i] = value
         for n, value in native.items():
             self.owners["native/" + n][i] = value

@@ -7,7 +7,7 @@ open Lean (fromJson? toJson)
 open Vive.Core
 open scoped Vive.Compiler.Package.WordCodec
 
-open Vive.Compiler.Package (Member coalesce mergeMethods unionBy)
+open Vive.Compiler.Package (Member coalesce mergeMethods unionBy headerContract unionHeaders)
 open Declarations.Directory
 
 theorem map_then (a : Result α) (k : α → Result β) (f : β → γ) :
@@ -72,7 +72,7 @@ private theorem batch_eq (xs : List Member) : batch (xs.map member) = (batch xs)
 private theorem coalesce_eq (us : List Image) : coalesce us = (do
     let ms ← batch (us.flatMap (·.members))
     return {
-      headers := ← unionBy (us.flatMap (·.headers)) fun h => h.file.getD ""
+      headers := ← unionHeaders (us.flatMap (·.headers))
       records := ← unionBy (us.flatMap (·.records)) (·.name)
       slices := ← unionBy (us.flatMap (·.slices)) (·.source.name)
       residents := ← unionBy (us.flatMap (·.residents)) Prod.fst
@@ -84,14 +84,23 @@ private theorem coalesce_eq (us : List Image) : coalesce us = (do
 theorem table (us : List Image) : mergeMethods (us.map image) = mergeMethods us := by
   unfold mergeMethods; simp only [List.forIn_map]; rfl
 
+private theorem contract_wire (x : Vive.Source.Module) : toJson (headerContract (header x)) = toJson (headerContract x) := by
+  have commute : headerContract (header x) = header (headerContract x) := by
+    simp only [headerContract,header,Array.map_map]
+    rfl
+  rw [commute]
+  exact write_header _
+
 theorem coalesce_image (us : List Image) : coalesce (us.map image) = (coalesce us).map image := by
-  have hs (xs : List Vive.Source.Module) := Declarations.transport_rows (f := header) (key := fun h => h.file.getD "") (fun _ => rfl) write_header xs
+  have hs (xs : List Vive.Source.Module) : unionHeaders (xs.map header) = (unionHeaders xs).map (List.map header) := by
+    letI : Lean.ToJson Vive.Source.Module := ⟨fun h => toJson (headerContract h)⟩
+    exact Declarations.transport_rows (f := header) (key := fun h => h.file.getD "") (fun _ => rfl) contract_wire xs
   have ss (xs : List SliceInterface) := Declarations.transport_rows (f := slice) (key := fun s => s.source.name) (fun _ => rfl) write_slice xs
   simp only [coalesce_eq,table,List.flatMap_map,image,←List.map_flatMap,batch_eq,hs,ss,map_then,then_map]
   rfl
 
 private theorem joinedHeaders (h : coalesce us = .ok d) :
-    unionBy (us.flatMap (·.headers)) (fun h => h.file.getD "") = .ok d.headers := by
+    unionHeaders (us.flatMap (·.headers)) = .ok d.headers := by
   rw [coalesce_eq] at h
   obtain ⟨_,_,h⟩ := Result.bind_ok h
   obtain ⟨_,read,h⟩ := Result.bind_ok h

@@ -455,18 +455,28 @@ def packed_diamond(work):
     work.mkdir()
 
     # The middle package carries a typed operation that only its consumer uses.
-    def pack(name, body, *deps):
+    def pack(name, body, *deps, error=None):
         p = package(work, name, body)
         with (p / "vive.toml").open("a") as manifest:
             for dep in deps:
                 manifest.write(f'{dep}={{artifact="../{dep}.vpkg"}}\n')
-        invoke(p, "pack", "-o", work / (name + ".vpkg"))
+        invoke(p, "pack", "-o", work / (name + ".vpkg"), error=error)
 
     pack("numbers", "struct Number value:word\ntype Count = Number\n")
     pack("scoring", "fn Number_score(n:&Number) -> s:word = n.value\n", "numbers")
     pack("adapter", "fn identity(n:word) -> m:word = n\n", "scoring")
     pack("consumer", "type Counted = Count\nfn score_of(n:Counted) -> s:word = n.score()?\n",
          "numbers", "adapter")
+
+    # Both branches pack the same full name. Only one exports its receiver spelling.
+    reader = "fn score_of(n:Count) -> s:word = n.score()?\n"
+    for marked, unmarked in (("left", "right"), ("right", "left")):
+        for branch in ("left", "right"):
+            receiver = " for Number" if branch == marked else ""
+            pack("scoring", f"namespace grade{receiver}\nfn score(n:&Number) -> s:word = n.value\n", "numbers")
+            pack(branch, f"fn {branch}_id(x:word) -> y:word = x\n", "scoring")
+        pack("consumer", reader, "left", "right")
+        pack("consumer", reader, unmarked, error="n.score")
 
 
 def receiver_calls(work):

@@ -42,6 +42,7 @@ def contracts(image, *, published=None):
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
     frames = {}
+    providers = {}
     selected_fields = {}
     field_defaults = {}
     vocabulary = []
@@ -54,7 +55,10 @@ def contracts(image, *, published=None):
             proc = d.get("procedure")
             if proc:
                 if words[0] != "private":
-                    frames[proc["name"].partition("<")[0]] = proc["frame"]
+                    name = proc["name"].partition("<")[0]
+                    frames[name] = proc["frame"]
+                    if method := proc["frame"].get("providerMethod"):
+                        providers.setdefault(method, set()).add("proc/" + name)
             elif words[0] == "record" and "(" in words:
                 # The checked layout keeps only stored fields. Clients also
                 # observe the selections in the canonical source header.
@@ -72,8 +76,6 @@ def contracts(image, *, published=None):
         if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
             raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
         frame = frames.get(s["name"], {})
-        if method := frame.get("providerMethod"):
-            s["providerMethod"] = method
         if logical := frame.get("logical"):
             s["logicalCall"] = logical
         if published is not None:
@@ -95,6 +97,9 @@ def contracts(image, *, published=None):
         if name in field_defaults:
             r = dict(r, fieldDefaults=field_defaults[name])
         index["type/" + name] = r
+    for method, candidates in providers.items():
+        if public := sorted(candidates & index.keys()):
+            index["provider/" + method] = public
     for name, template in image.get("templates") or ():
         index["template/" + name] = template
     index["vocabulary"] = vocabulary + image["slices"]
@@ -142,7 +147,7 @@ def native_facts(image):
 def declaration_versions(index, old, revision):
     """Track what expansion, native layout and source diagnostics can each observe."""
     def declarations(api):
-        return {k for k in api if not k.startswith(("proc/", "impl/"))}
+        return {k for k in api if not k.startswith(("proc/", "impl/", "provider/"))}
 
     def fields(record):
         if record and not (record["isPrivate"] or record["isResource"] or record["cases"]):

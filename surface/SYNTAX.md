@@ -1225,6 +1225,12 @@ free `push` is in scope, `rows.items.push(move item)?` calls
 `Vector<T>` works too. If two libraries offer that method for the
 same type, call the function by its full name.
 
+This also works through a packed library. If two dependencies import the
+same function and only one publishes the method, the shorter spelling
+is available through that dependency. Hiding it leaves the other
+dependency’s full name usable. Both imports must still agree on the
+function’s signature, permissions and definition.
+
 To use the same arithmetic on several integer types, [bind a typed
 method in a declaration loop](design/private-domain-generics.md#share-integer-arithmetic-in-logical-functions).
 
