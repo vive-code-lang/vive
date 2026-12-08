@@ -1499,6 +1499,15 @@ static inline bool vv_slots_move_within_mode(vv_slots *s, uint64_t first, uint64
         return false;
     size_t count = (size_t)(stop - first);
     if (!count) return true;
+    unsigned char *data = s->data;
+    /* Distinct slots cannot overlap. Copy one resident at its known stride. */
+    if (!runs && count == 1 && first != dest) {
+        if (!s->used[first] || s->used[dest] == 1) return false;
+        memcpy(data + dest * stride, data + first * stride, stride);
+        s->used[first] = 0;
+        s->used[dest] = 1;
+        return true;
+    }
     if (runs ? !vv_occupancy_range(s->used, s->cap, first, stop, true) :
                memchr(s->used + first, 0, stop - first) != NULL) return false;
     if (first == dest) return true;
@@ -1508,7 +1517,6 @@ static inline bool vv_slots_move_within_mode(vv_slots *s, uint64_t first, uint64
     size_t outgoing = dest < first ? stop - exposed : first;
     if (runs ? !vv_occupancy_range(s->used, s->cap, incoming, incoming+exposed, false) :
                memchr(s->used + incoming, 1, exposed) != NULL) return false;
-    unsigned char *data = s->data;
     memmove(data + dest * stride, data + first * stride, count * stride);
     if (runs) {
         vv_occupancy_set(s->used, s->cap, outgoing, outgoing+exposed, false);
