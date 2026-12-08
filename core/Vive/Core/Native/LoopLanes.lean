@@ -97,6 +97,12 @@ private def laneWidths (plan : Plan p) (fields : Array (Span × Value))
       widths := terms[i]!.operands.foldl demand widths
   return widths
 
+private def vectorize := "#pragma clang loop vectorize(assume_safety)"
+
+def independence (gnu : Bool) : Array String :=
+  #["#ifdef __clang__",vectorize] ++
+    (if gnu then #["#elif defined(__GNUC__)","#pragma GCC ivdep"] else #[]) ++ #["#endif"]
+
 /-- Every store and input stream must be independent across laps to
     advertise vector safety. A full-word table map has no narrow
     stores to pack and no sample to reuse inside a group. Expose one
@@ -104,13 +110,8 @@ private def laneWidths (plan : Plan p) (fields : Array (Span × Value))
 private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
     (move : Option FieldMove) (wholeRows : Bool) : Array String := Id.run do
   let independent := schedule.direct && (plan.stridedMapCandidate || wholeRows) && !(move matches some (.descending _))
-  let vectorize := "#pragma clang loop vectorize(assume_safety)"
-  let mut lines := #[]
-  if independent && !plan.hasGather then
-    lines := #["#ifdef __clang__", vectorize]
-    if wholeRows || (move matches some .paired) then
-      lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
-    lines := lines.push "#endif"
+  let mut lines := if independent && !plan.hasGather then
+    independence (wholeRows || (move matches some .paired)) else #[]
   -- Expand only the inner group of a proved row. The host can then
   -- combine its stores even in a cold arm of a profiled function.
   if plan.mapExtent matches .rows _ none then

@@ -4,6 +4,7 @@ import Vive.Core.Optimize.Loops.Ordered
 import Vive.Core.Native.ByteAccess
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Debug
+import Vive.Core.Native.LoopLanes
 
 namespace Vive.Core.Native.LoopOrdered
 
@@ -257,7 +258,7 @@ private def preflight (e : Emitter) (c : Counted) (flag : String) (minimum : Nat
 
 private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (region : Region) (c : Approved e.proc region) (holds : c.supported e.elisions.descriptors)
-    (version minimum : Nat) (fold : List Statement) : Result Statement := do
+    (version minimum : Nat) (fold : List Statement) (independent := false) : Result Statement := do
   let t := c.trip
   if let some bulk := c.bulk then
     return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {",
@@ -310,6 +311,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
   for (item,i) in c.motion.items.toList.zipIdx do
     body := body.push s!"uint64_t {cached i} = {initialWord e cached item.init};"
+  if independent then body := body ++ (LoopLanes.independence true).map Statement.text
   body := body ++ #[Statement.text "for (uint64_t lap = 0; lap < laps; ++lap) {", Statement.jump (block region.header)]
   for pc in region.members do
     let stmt ← if pc == t.test then do
@@ -386,5 +388,32 @@ def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
       if holds : c.supported e.elisions.descriptors then emitCounted e cleanup mode region c holds i minimum (if i == 0 then fold else [])
       else pure (Statement.text "")
     return Statement.join "\n" code
+
+/-- Remember the highest-scoring displaced scalar schedule at each header. -/
+def alternatives (choice : Selection p stored) : Std.HashMap Nat Nat := Id.run do
+  let mut best : Std.HashMap Nat Nat := {}
+  for i in [:choice.offers.size] do
+    let o := choice.offers[i]!
+    if choice.dispositionAt i == .overlap && o.kind != .lanes &&
+        (best[o.entry]?).all (fun j => choice.quotes[i]!.score > choice.quotes[j]!.score) then
+      best := best.insert o.entry i
+  return best
+
+/-- Keep the counted worker when it tests every unresolved access for the
+    whole split. Only its fitted loop receives the independence directives. -/
+def planes? (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+    (choice : Selection e.proc e.storedWords) (alternatives : Thunk (Std.HashMap Nat Nat))
+    (plan : Lanes.Plan e.proc) : Option (Result Statement) := do
+  guard (plan.splitsWords && plan.expandedInstructions == 0 && !plan.hasGather)
+  let i ← alternatives.get[plan.header]?
+  let offer := choice.offers[i]!
+  let .ordered ordered@(.counted r #[c]) := offer.implementation | none
+  guard (offer.cost.trips.isNone && c.bulk.isNone && !c.motion.items.isEmpty &&
+    ordered.coversAccesses (fun pc => e.inBounds pc mode))
+  guard (plan.independentPlanes e.admittedByteLoans)
+  if h : c.supported e.elisions.descriptors then
+    let minimum := (offer.cost.quote choice.prices).breakEven.getD 0
+    return emitCounted e cleanup mode r c h 0 minimum [] true
+  else none
 
 end Vive.Core.Native.LoopOrdered

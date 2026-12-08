@@ -428,6 +428,13 @@ both sides afresh. For a fitted loop that splits a wide word into
 narrower fields, the planner can use this evidence to scatter the
 fields into separate rows without testing each pair before the loop.
 
+For a dynamic count, the highest-scoring alternative may already check
+every address needed by the whole loop. In that case the C backend can
+reuse the counted loop with the same independence directives. In
+[`split_views`](../tests/integration/typed_lanes/maps.vive), a short second
+window takes the original path and preserves the first write of the
+refusing iteration.
+
 In [`lookup_scale`](../tests/integration/typed_lanes/maps.vive), a four-bit
 key selects the last four bytes of an eight-byte record. Any key fits if
 the table has 128 bytes. The loop report lists that extent and any output

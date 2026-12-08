@@ -192,6 +192,7 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let during := (e.effects.summary e.proc.decl.name).during
   let share := floating && !(during.external || during.allocation || during.release)
   let mut declarations := if share then #[Statement.text "  const uint64_t worker_env = vv_ieee_group();"] else #[]
+  let alternatives := Thunk.mk fun _ => LoopOrdered.alternatives choice
   let mut rowGates : Std.HashMap Nat Statement := {}
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
@@ -305,7 +306,10 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
         pure (gate ++ (← LoopOrdered.render e plans mode plan (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.lanes plan) => do
         let repeated ← RepeatedLanes.render e plan plans mode (choice.minimumTrips i)
-        pure (gate ++ rowGates.getD i (.text "") ++ repeated ++ Statement.text (LoopLanes.render e plan (choice.minimumTrips i) share) ++ "\n" ++ original)
+        let worker ← match LoopOrdered.planes? e plans mode choice alternatives plan with
+          | some full => full
+          | none => pure (Statement.text (LoopLanes.render e plan (choice.minimumTrips i) share))
+        pure (gate ++ rowGates.getD i (.text "") ++ repeated ++ worker ++ "\n" ++ original)
       | some (.exchange loop) =>
         pure (gate ++ e.exchangeRun loop ++ "\n" ++ original)
       | some (.splitLanes split) =>

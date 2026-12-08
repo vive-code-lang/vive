@@ -1,5 +1,6 @@
 pub imports channels
 import ../../../std/view_fold.vive
+import ../../../std/byte_views.vive
 import ../../fixtures/media/planar.vive
 
 fragment AddRows output start
@@ -110,6 +111,13 @@ fn split_halves(src:bytes, edit dst:mutbytes, offset count:word)
     value := src.u32le[4 *% i]
     dst.u16le[2 *% i] = value & 65535
     dst.u16le[offset +% 2 *% i] = value >> 16
+
+fn split_views(src:bytes, edit dst:mutbytes, offset count:word)
+  low high := byte_split_mut(edit dst, offset)?
+  for i in ..count
+    x := src.u32le[4 *% i]
+    low.u16le[2 *% i] = x & 65535
+    high.u16le[2 *% i] = x >> 16
 
 fn square_planes(edit dst:mutbytes, start limit:word)
   for i in start..limit
