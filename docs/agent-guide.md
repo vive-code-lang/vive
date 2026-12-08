@@ -594,6 +594,7 @@ fn check_quote(src expected:bytes) -> :word
 
 | Module | Operations |
 | --- | --- |
+| `leb128_read` | `next value = src.uleb64_prefix(at)?` reads one canonical integer. Select `bounded=0` to truncate excess bits in a terminating tenth byte, or `minimal=0` to accept a redundant zero group. `if try uleb64_prefix src at bounded minimal next value issue` receives a `UlebFault` code on refusal. |
 | `leb128` | `next value := uleb64_read(src, at)?` reads one canonical integer. Require `next == src.len` if trailing input is forbidden. `end := uleb64_write(dst, at, n)?` can write a prefix. To preflight, count one byte plus one for each nonzero successive `n >> 7`. |
 | `serialization` | `frame_read` checks a canonical unsigned LEB128 length and payload. `frame_write(src, edit dst, at)?` checks space for both before writing and returns the end. |
 | `json` | `json_quote` checks encoding and space first. `next size := json_unquote(src, at, edit dst)?` decodes one token into the destination prefix. A failed decode can leave partial output. |

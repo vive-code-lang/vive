@@ -1848,6 +1848,7 @@ def codecs(work):
         (native.vive_hex_suffix, view + [word, out]),
         (native.vive_write, view + view + [word, out]),
         (native.vive_read, view + [word, out, out, out]),
+        (native.vive_uleb_prefix, view + [word, word, word, out, out, out]),
         (native.vive_uleb_read, view + [word, out, out]),
         (native.vive_uleb_write, view + [word, word, out]),
     ):
@@ -1907,6 +1908,18 @@ def codecs(work):
     assert native.vive_uleb_read(buf, 10, 0, end, size) and size.value == 2**64-1
     for malformed in (b"\x80\0", b"\x80"*9+b"\2"):
         assert not native.vive_uleb_read(malformed, len(malformed), 0, end, size)
+    status = word()
+    overflow = b"\x81" + b"\x80" * 8 + b"\x03"
+    for raw, bounded, minimal, expected in (
+        (b"\x80", 0, 0, (1, 0, 0)),
+        (b"\x80" * 10, 0, 0, (2, 0, 0)),
+        (overflow, 1, 0, (2, 0, 0)),
+        (overflow, 0, 1, (0, 11, 2**63 + 1)),
+        (b"\x80\0", 1, 1, (3, 0, 0)),
+        (b"\x80\0!", 1, 0, (0, 3, 0)),
+    ):
+        assert native.vive_uleb_prefix(b"!" + raw, len(raw) + 1, 1, bounded, minimal, status, end, size)
+        assert (status.value, end.value, size.value) == expected
 
 
 def static_bytes(work):

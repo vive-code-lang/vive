@@ -13,3 +13,8 @@ fn digest(src:bytes, seed:word) -> result:word
   crc = seed ^ 0xffffffff
   crc32_ieee_update(src, edit crc)?
   return crc ^ 0xffffffff
+
+# Host callers receive zero on success or the one-based refusal code.
+fn read_prefix src:bytes offset bounded minimal:word -> code next value:word
+  if try uleb64_prefix src offset bounded minimal end bits issue then return 0 end bits
+  return issue +% 1, 0, 0

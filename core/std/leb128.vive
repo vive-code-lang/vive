@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import leb128_read.vive
+
 # Write the shortest unsigned LEB128 representation. A short buffer
 # retains the groups that fit. The next position is published on success.
 fn uleb64_write dst:mutbytes offset value:word -> next:word
@@ -21,14 +23,7 @@ fn uleb32_write dst:mutbytes offset value:word -> next:word
 fn uleb64_read src:bytes offset:word -> next value:word
   at, acc, shift = offset, 0, 0
   group:
-  byte = src[at]?
-  at +%= 1
-  if shift == 63
-    guard byte == 1
-  acc |= (byte & 127) <<% shift
-  if byte < 128
-    if shift
-      guard byte != 0
+  expand UlebGroup src at acc shift 0
     return at, acc
   shift +%= 7
   goto group

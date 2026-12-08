@@ -42,10 +42,25 @@ A frame contains the payload length as canonical unsigned LEB128 followed by exa
 | --- | --- |
 | `frame_write src dst at → next` | Checks space for the length and the entire payload before writing. Returns the first byte position after the frame. |
 | `frame_read src at → first count next` | Validates the length and presence of all payload bytes. Borrow the original payload as `src[first,count]`, then resume at `next`. |
+| `uleb64_prefix(src, at, bounded=1, minimal=1) → next value ! issue` | Reads an unsigned prefix with optional bounds and precise refusal codes. |
 | `uleb64_read src at → next value` | Reads one canonical unsigned word. Truncated, redundant and overflowing encodings refuse. |
 | `uleb64_write dst at value → next`, `uleb32_write dst at value → next` | Write a number directly. A short destination can retain an encoded prefix. The 32-bit writer checks its value range first. |
 
 For example, `02 68 69 00` contains the bytes of `hi` followed by an empty frame. Reading at 0 returns `first = 1`, `count = 2`, `next = 3`. Reading at 3 returns `first = 4`, `count = 0`, `next = 4`. Both reads use the same input storage.
+
+Use the read-only `leb128_read` module when scanning a byte stream.
+`leb128` also exports `uleb64_prefix`. The defaults require a minimal
+encoding that fits in 64 bits. The reader stops at the first byte with
+its high bit clear and returns the position just after it. On refusal,
+`issue` identifies the first problem. [Reader source](leb128_read.vive)
+
+* `UlebFault::Short` means the input ended before a terminator.
+* `UlebFault::Invalid` means the tenth byte continues, or its payload
+  exceeds one bit in bounded mode. With `bounded=0`, a terminating
+  tenth byte contributes its low bit and the higher payload bits are
+  truncated.
+* `UlebFault::Noncanonical` means a multibyte encoding ends in a zero
+  group. With `minimal=0`, the reader accepts that group.
 
 ## Call the codecs from a host
 
