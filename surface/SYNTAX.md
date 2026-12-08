@@ -171,7 +171,9 @@ literal default. In `fn fault(kind:word, detail:word=0)`, a call to
 to include a location. A group such as `low high:u8=255` supplies
 255 for each omitted value. `fault(..)?` takes `kind` from the caller and
 uses a visible `detail` or its declared default. Record and qualified
-ranges select their own members. A physical invocation supplies its full frame.
+ranges select their own members. For a single named result, a binding
+such as `sold = quote(..)?` selects the logical inputs and their defaults.
+A physical invocation supplies its full frame.
 
 ### Forward arguments by name
 
