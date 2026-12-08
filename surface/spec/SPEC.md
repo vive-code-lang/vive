@@ -4433,6 +4433,13 @@ receiver and index are evaluated once. Use `edit data[..]` for an
 exclusive window. These forms work as local bindings and call
 arguments, including explicit `invoke` operands.
 
+For `rows:bytes[]`, `rows[i][..n]` selects the byte descriptor at `i`
+before evaluating `n`. The selection uses the same parent loan and
+checked index as `row := rows[i]`. An invalid index propagates failure
+before the bounds or later arguments run. The shared window uses the
+ordinary fit and refusal rules for `row[..n]`. Reading its length or
+indexing a byte checks the window first.
+
 In a frame, `data[first..stop]` excludes `stop`. Omitting `stop`
 uses the immediate receiver's `.len`. The receiver, start and limit
 are evaluated once, in that order. A reversed interval refuses even

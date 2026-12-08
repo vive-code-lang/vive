@@ -52,14 +52,14 @@ def byteAccess (e : Expr) : Read (Expr × Nat) := do
   if let some (src,field) ← packedMember? e then
     if field.offset.isNone then
       return (.field src (e.site.token field.format.spelling),field.format.layout.bytes)
-  let layout ← match e with
-    | .window .. => do
-      pure ((← (← read).calls.byteReceiver? declaredType? e).bind (·.2.packedFormat?))
-    | _ => cellFormat? e
+  let extent ← if e matches .window .. then (← read).calls.byteReceiver? declaredType? e
+    else byteProjection? e
+  if let some (base,.bytes) := extent then
+    return (.field base (base.site.token "u8"), 1)
+  let layout ← if e matches .window .. then pure (extent.bind (·.2.packedFormat?))
+    else cellFormat? e
   if let some fmt := layout then
     return (.field e (e.site.token (if fmt.isPacket then "u8" else fmt.spelling)), fmt.layout.bytes)
-  if let some (base, .bytes) ← byteProjection? e then
-    return (.field base (base.site.token "u8"), 1)
   return (e, 1)
 
 def borrowType (e : Expr) : Read String := do

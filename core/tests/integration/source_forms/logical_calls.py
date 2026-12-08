@@ -4220,6 +4220,37 @@ fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
     check_framed(work)
 
 
+def check_byte_table_window(work):
+    class Bytes(c.Structure):
+        _fields_ = [("data", BYTE), ("len", c.c_size_t)]
+
+    fn = export(work, """places: word
+private fn tick(edit visits, n) -> value
+  visits += 1
+  return n
+private fn width(part:bytes, extra) -> n = part.len + extra
+fn caller(rows:bytes[], row size) -> used steps value
+  visits := 0
+  on fail return 0, visits, 0
+  part := rows[tick(edit visits, row)?][..tick(edit visits, size)?]
+  tail := width(rows[tick(edit visits, row)?][size..], tick(edit visits, 1)?)?
+  if try width(rows[row][..size + 1], 0, more)
+    first := rows[row][..size][tick(edit visits, 0)?]
+    return more + rows[row][..size].len, visits, first
+  return part.len, visits, tail
+""", [c.POINTER(Bytes), c.c_size_t, WORD, WORD])
+    data = (c.c_uint8 * 3)(42, 17, 91)
+    rows = (Bytes * 2)(Bytes(data, 3), Bytes(None, 0))
+    assert observe(fn, rows, 2, 0, 1) == (3, 5, 42)
+    assert observe(fn, rows, 2, 0, 3) == (3, 4, 1)
+    assert observe(fn, rows, 2, 1, 0) == (0, 4, 1)
+    # Row lookup, prefix fit and byte access refuse at distinct points.
+    assert observe(fn, rows, 2, 2, 1) == (0, 1, 0)
+    assert observe(fn, rows, 2, 0, 4) == (0, 2, 0)
+    assert observe(fn, rows, 2, 0, 0) == (0, 5, 0)
+    check_framed(work)
+
+
 def check_nested_window(work):
     source = """places: word
 packed Block samples:u24be
@@ -4663,7 +4694,7 @@ def main():
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_signed_rounding, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_match_calls, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
+        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_byte_table_window, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_match_calls, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

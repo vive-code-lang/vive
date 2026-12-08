@@ -77,7 +77,10 @@ def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Gra
     if (producer? (parent e)).isSome then
       let r ← received e i p q stop slot path
       return ⟨fun _ => .inl ⟨r⟩⟩
-    if (fullMember? e i).isSome || Surface.Frame.clipped (parent e) || (rawSequence? p scope e).isSome then
+    -- A descriptor lookup records its index in the cell read. The grant
+    -- keeps its result from that opening through the invocation.
+    let descriptor := grant.indices.isEmpty && (parent e matches .index ..)
+    if descriptor || (fullMember? e i).isSome || Surface.Frame.clipped (parent e) || (rawSequence? p scope e).isSome then
       let r ← opened e i p q stop slot path
       return ⟨fun _ => .inr (.inl ⟨r⟩)⟩
     let x ← readPath scope e i grant

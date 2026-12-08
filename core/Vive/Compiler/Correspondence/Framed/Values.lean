@@ -296,6 +296,8 @@ where
 private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     (first count : Input) : Term :=
   let parent : Read SequencePlace := do
+    if base matches .index .. then
+      if (← declaredType? base) == some .bytes then return ⟨← root.eval none,[]⟩
     if let some src ← sequencePlace base root.coordinates then return src
     let (place,keys) ← address base
     return ⟨".".intercalate (place::keys),[]⟩

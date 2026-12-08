@@ -616,6 +616,8 @@ fn check_quote(src expected:bytes) -> :word
 
 `f(data[..cut], edit data[cut..])?` lends a prefix for reading and a disjoint suffix for writing. Both must fit. A signed index checks nonnegativity **after** evaluating its expression at the declared width. Unrestricted scalar slices can supply temporary shared native views. Such loans cannot grant writes or escape. `u8[3][2]` holds two rows of three bytes.
 
+For `rows:bytes[]`, `part := rows[i][..n]` checks the row index, then borrows the first `n` bytes of that row for reading. You can also pass `rows[i][..n]` directly to a helper.
+
 ### Choose what each visit does
 
 `rows.vive`

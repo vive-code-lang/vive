@@ -1573,6 +1573,12 @@ private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compi
   let (place,_) ← residentPlace e path index
   return some (String.intercalate "." (place.root :: place.fields))
 
+/-- An indexed byte descriptor is a value lent by its table. Resolve it
+    before the window bounds, using the same read as a separate binding. -/
+private def byteElement (e : Expr) : Compile Bool := do
+  unless e matches .index .. do return false
+  return (← declaredByteType? e) == some .bytes
+
 private def wholeOctets (src : Expr) (site : Site) (ty : Core.Ty) : Expr :=
   let count := match ty.referent with
     | .array count _ => if (placePath src).isNone then .name (site.token "..") else .literalAt site count
@@ -1599,7 +1605,7 @@ mutual
       let place := {n with text := ".".intercalate (n.text :: fields)}
       if editing then writablePlace place else resolve place.text
     let some ty ← declaredByteType? src | problem name "unknown packed field source"
-    unless root?.isSome || (ty matches .array _ .octet) do
+    unless root?.isSome || (ty matches .array _ .octet) || (base matches .window ..) && ty == .bytes do
       problem name "packed fields require an array of u8"
     unless Callables.byteStorage ty do
       problem name "packed fields require a contiguous sequence of u8"
@@ -1774,6 +1780,7 @@ mutual
     (producer? e).elim (pure e) (selectProducer e)
 
   private partial def cutSource (parent : Expr) (edit : Bool) (target : Option String := none) : Compile Expr := do
+    if ← byteElement parent then return .name (parent.site.token (← value parent))
     unless clipped parent do return parent
     let edit := edit || (target.bind (← get).calls.storageType?).any Core.Ty.isExclusiveView
     let bind_ := fun (p : Expr) => do
@@ -2019,7 +2026,7 @@ mutual
             emit s (["fp.from_bits",out,r] ++ if p == .binary32 then ["?"] else [])
             return ← assignSlot s dest out
           return r
-      if let some (src,.bytes) ← byteProjection? base then
+      if let some (src,.bytes) ← byteExtent? base then
         let r ← resultPlace dest
         withPackedRead src idx fun root op => do
           emit s [op,r,root,← coordinateInput idx,"u8","?"]
@@ -2302,7 +2309,7 @@ mutual
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
-          let projected := (root matches .window ..) || (← byteProjection? root).isSome
+          let projected := (root matches .window ..) || (← byteElement root) || (← byteProjection? root).isSome
           let name ← if projected then
             value (if mode == "edit" then .unary (a.site.token "edit") root else root)
           else if let some path ← sharedSequence? root (f.type.getD "") coordinateInput then pure path else do
@@ -2595,6 +2602,11 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
       unless mark.text == declared.argument || mark.text == declared.parameter do
         problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
     edits := edits - arg.edits
+    let mut arg := arg
+    if let .resident (.window root _ first count) := arg then
+      if ← byteElement root then
+        arg := .window (← value root) first count
+        if mayEdit root then saved := {}
     let actual ← match arg with
       | .place name | .window name .. => do
         if let some expr := projections.lookup name then
