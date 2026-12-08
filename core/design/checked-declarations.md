@@ -589,9 +589,9 @@ above to see the helper and its caller in one report.
 [Reader](../Vive/Compiler/Rendered/Compaction/Product.lean) · [Reference worker](../Vive/Core/Reference/Library/Compaction/Finish.lean) · [C interpreter](../Vive/C/Compaction/Worker.lean) · [Correspondence](../../proofs/lean/ViveProofs/Renderer/Compaction/Finish/Correspondence.lean)
 
 `renderedVectorInto` checks the complete consuming-vector operations
-in the emitted unit. Try
-`./dev coverage core/bench/vector-cursor-slice/workload.vive cursor_owner`
-to see each source name, type, native symbol and operation. The reader
+in the emitted unit. For a borrowed view of the unread elements, run
+`./dev coverage core/bench/vector-cursor-slice/view.vive inspect`.
+The report lists each source name, type, native symbol and operation. The reader
 checks the wrapper's single cursor field, the pointer typedefs for a
 shared view, the full worker bodies and the linked finish helper.
 The input consists of initialized elements in a valid backing with
@@ -672,8 +672,8 @@ the modeled C pointer accesses, arithmetic and typed assignments.
 [Unit reader](../Vive/Compiler/Optimization/Exchange/Unit.lean) · [Entry assumptions](../../proofs/lean/ViveProofs/Renderer/Exchange/Bindings.lean) · [Execution theorem](../../proofs/lean/ViveProofs/Renderer/Exchange/Product.lean)
 
 `renderedVectorDrain` checks reversal, rotation and the seven drain
-methods in the selected C unit. For example, run
-`./dev coverage core/bench/vector-cursor-slice/workload.vive cursor_owner`.
+methods in the selected C unit. To check a drain that borrows its inner
+iterator’s slice, run `./dev coverage core/bench/vector-cursor-slice/view.vive inspect`.
 The report lists each method present in that graph. The certificate ties
 the declared Core signature and its instruction body to the parsed C
 worker and its callees. Each exchange moves every declared leaf once,
