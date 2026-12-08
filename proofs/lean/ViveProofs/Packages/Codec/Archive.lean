@@ -11,6 +11,8 @@ open scoped Vive.Compiler.Package.WordCodec
 
 open Vive.Compiler.Package (FrameMasks Body)
 
+attribute [local simp] lookup_optional optional_default List.lookup_append
+
 record_codec Footprint
 payload_codec Footprint
 variant_codec AccessPayload
@@ -64,7 +66,7 @@ private theorem maybeBody (b : Option Body) : fromJson? (toJson b) = .ok (b.map 
 private theorem bodies (bs : List Body) : fromJson? (toJson bs) = .ok (bs.map body) := read_body.list bs
 private theorem headers (hs : List Vive.Source.Module) : fromJson? (toJson hs) = .ok (hs.map header) := read_header.list hs
 
-attribute [local simp] signature maybeBody bodies headers lookup_optional optional_default List.lookup_append
+attribute [local simp] maybeBody bodies headers
 theorem read_member : Reconstruct member := by intro x; unfold member; restore_fields
 private theorem members (ms : List Member) : fromJson? (toJson ms) = .ok (ms.map member) := read_member.list ms
 private theorem slices (ss : List SliceInterface) : fromJson? (toJson ss) = .ok (ss.map slice) := read_slice.list ss
