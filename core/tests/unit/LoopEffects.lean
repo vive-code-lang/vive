@@ -94,7 +94,7 @@ private def joinedWindows : Bool := Id.run do
     .step (.len 1 4) 6 6, .ret true, .ret false] [span "a",span "b",span "choice"]
   let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p #[2,3,4]
   return b.separationAt 2 false 2 3 == .proved &&
-    b.at? 5 4 == some ⟨.formal 0,none,some 4⟩ &&
+    b.at? 5 4 == some ⟨.formal 0,none,some 4,{}⟩ &&
     (b.at? 7 4).isNone
 
 #guard joinedWindows
@@ -109,8 +109,8 @@ private def rowWindows : Bool := Id.run do
     .step (.openWindow ⟨5,3,.lit 6,.lit 4,some ⟨.lit (0-2),.lit 3,.reg 2⟩⟩) 3 4,
     .ret true, .ret false, .ret false] [view "parent",view "fixed",view "row"]
   let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p #[1,4,5]
-  return b.at? 3 4 == some ⟨.formal 0,some 13,some 4⟩ &&
-    b.at? 3 5 == some ⟨.formal 0,none,some 4⟩ &&
+  return b.at? 3 4 == some ⟨.formal 0,some 13,some 4,{}⟩ &&
+    b.at? 3 5 == some ⟨.formal 0,none,some 4,{}⟩ &&
     b.separationAt 3 true 4 5 == .guard 4 5 &&
     b.separationAt 3 true 5 1 == .proved && b.separationAt 3 false 5 1 == .guard 5 1 &&
     (b.at? 4 5).isNone && b.at? 4 4 == b.at? 3 4
@@ -185,3 +185,36 @@ private def scaledFits (bias delta : UInt64) : Bool := Id.run do
     check ((5,⟨0,2,.aboveBase⟩) :: high) == (bias == 0 && delta == 0)
 
 #guard scaledFits 0 0 && scaledFits 0x8000000000000000 0 && scaledFits 0 1
+
+-- The second cut shares its parent's separation from the first prefix.
+-- A view rebound to either child at a join keeps only that outer cut.
+private def nestedCuts : Bool := Id.run do
+  let view := fun name => formal name .bytes
+  let slot := fun name => { (view name) with live := false }
+  let cut := proc "cut" [view "data",formal "offset" .word,slot "left",slot "right"] #[.ret false]
+  let row := proc "row" [view "data",formal "offset" .word] #[
+    .step (.call "cut" [] [0,1,2,3] []) 1 6,
+    .step (.call "cut" [] [3,1,4,5] []) 2 6,
+    .step (.openWindow ⟨6,5,.lit 0,.lit 1,none⟩) 3 6,
+    .step (.cmp .eq (.reg 1) (.lit 4)) 4 5,
+    .step (.openWindow ⟨6,4,.lit 0,.lit 1,none⟩) 5 6,
+    .ret true, .ret false] (["prefix","tail","low","high","item"].map slot) [cut.decl]
+  let effect : CallSummary := { success := some {descriptors := 12}, refusal := some {}, split? := some ⟨0,2,3⟩ }
+  let plan := EffectPlan.build {records := [], procs := [row]} {} { lookup := fun _ _ => effect }
+  let backing := plan.backings row #[2,4,6]
+  let apart := fun pc i => (backing.at? pc i).any fun x =>
+    (backing.at? pc 6).any (x.splitApart ·)
+  -- Keep the previous prefix across a second trip through the same
+  -- instruction. Reducing the width makes it overlap the new tail.
+  let repeatCut := proc "repeatCut" row.decl.args #[
+    .step (.openWindow ⟨4,0,.lit 0,.reg 1,none⟩) 1 4,
+    .step (.call "cut" [] [0,1,2,3] []) 2 4,
+    .step (.openWindow ⟨4,2,.lit 0,.reg 1,none⟩) 3 4,
+    .step (.bin .sub 1 (.reg 1) (.lit 1)) 1 4, .ret false] row.decl.locals [cut.decl]
+  let paths := plan.backings repeatCut #[2,3,4]
+  let some old := paths.at? 2 4 | return false
+  let some x := paths.at? 2 2 | return false
+  let some y := paths.at? 2 3 | return false
+  return apart 3 2 && apart 3 4 && apart 5 2 && !apart 5 4 && x.splitApart y && !old.splitApart y
+
+#guard nestedCuts

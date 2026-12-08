@@ -14,20 +14,45 @@ inductive BackingRoot where
   | local (i : Nat)
   deriving BEq, Inhabited, Repr
 
+/-- Sites where the view descends from the first or the second result
+of a checked split. New descendants reuse their parent's histories. -/
+structure SplitHistory where
+  left : Nat := 0
+  right : Nat := 0
+  deriving DecidableEq, BEq, Inhabited, Repr
+
+namespace SplitHistory
+
+def contains (s : SplitHistory) (pc : Nat) (side : Bool) : Bool :=
+  (if side then s.right else s.left).testBit pc
+
+def inherit (s : SplitHistory) (pc : Nat) (side : Bool) : SplitHistory :=
+  if side then {s with right := s.right ||| (1 <<< pc)}
+  else {s with left := s.left ||| (1 <<< pc)}
+
+def intersect (s t : SplitHistory) : SplitHistory :=
+  if s = t then s else ⟨s.left &&& t.left, s.right &&& t.right⟩
+
+def apart (s t : SplitHistory) : Bool :=
+  s.left &&& t.right != 0 || s.right &&& t.left != 0
+
+end SplitHistory
+
 /-- Offsets are relative to the root in its storage units. An unknown offset
     still retains the provenance shared by all incoming paths. -/
 structure Backing where
   root : BackingRoot
   offset : Option Nat := some 0
   size : Option Nat := none
+  splits : SplitHistory := {}
   deriving BEq, Inhabited, Repr
 
-private def common (a b : Option Backing) : Option Backing := do
+def Backing.common (a b : Option Backing) : Option Backing := do
   let a ← a
   let b ← b
   guard (a.root == b.root)
   return ⟨a.root, if a.offset == b.offset then a.offset else none,
-    if a.size == b.size then a.size else none⟩
+    if a.size == b.size then a.size else none, a.splits.intersect b.splits⟩
 
 private abbrev Row := Array (Option Backing)
 
@@ -45,11 +70,24 @@ private def parent? : Op → Option (Nat × Nat)
   | .borrow dst src ⟨false,[]⟩ => some (dst,src)
   | _ => none
 
-private def dependencies (p : CheckedProc) (wanted : Array Nat) : Array Nat := Id.run do
+private abbrev SplitSites := Std.HashMap Nat LoanSplit
+
+private def splitSite? (effects : EffectPlan) (op : Op) : Option LoanSplit := do
+  let .call name [] args windows := op | none
+  let cut ← (effects.summary name args.length).split?
+  cut.actual? args windows
+
+private def dependencies (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) :
+    Array Nat × SplitSites := Id.run do
   let mut sources : Array (List Nat) := Array.replicate p.decl.slots.length []
-  for ins in p.code do
-    if let .step op .. := ins then
+  let mut sites : SplitSites := {}
+  for pc in [:p.code.size] do
+    if let .step op .. := p.code[pc]! then
       if let some (dst,src) := parent? op then sources := sources.modify dst (src :: ·)
+      else if let some cut := splitSite? effects op then
+        sites := sites.insert pc cut
+        sources := sources.modify cut.left (cut.parent :: ·)
+        sources := sources.modify cut.right (cut.parent :: ·)
   let mut seen := 0
   let mut pending := wanted.toList
   let mut selected := #[]
@@ -60,13 +98,13 @@ private def dependencies (p : CheckedProc) (wanted : Array Nat) : Array Nat := I
       seen := seen ||| (1 <<< i)
       selected := selected.push i
       pending := sources[i]! ++ pending
-  return selected
+  return (selected,sites)
 
 private def word? (p : CheckedProc) (pc : Nat) : Arg → Option Nat
   | .lit w => some w.toNat
   | .reg i => match p.graph.valueAt? pc i with | some (.literal w) => some w.toNat | _ => none
 
-private def entry (p : CheckedProc) (slots : Array Slot) (i : Nat) : Option Backing := do
+def Backing.entry (p : CheckedProc) (slots : Array Slot) (i : Nat) : Option Backing := do
   let s := slots[i]!
   if i < p.decl.args.length && s.live && !s.ty.isScalar then return {root := .formal i}
   match ← s.byteSource with
@@ -79,7 +117,7 @@ private def entry (p : CheckedProc) (slots : Array Slot) (i : Nat) : Option Back
 private def Backing.subrange (b : Backing) (start count : Option Nat) : Backing :=
   {b with offset := (· + ·) <$> b.offset <*> start, size := count}
 
-private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
+def Backing.generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
     (get : Nat → Option Backing) (op : Op) : Option (Nat × Backing) := do
   match op with
   | .move src dst => return (dst, ← get src)
@@ -97,6 +135,50 @@ private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
   | .put dst _ => return (dst,{(← get dst) with size := none})
   | _ => none
 
+@[inline] def Backing.transfer (cursor : EffectCursor) (p : CheckedProc) (slots : Array Slot)
+    (indices : Array (Option Nat)) (sel : Array Nat) (sites : SplitSites)
+    (pc : Nat) (incoming : Row) (exit : SSA.Exit) : Row :=
+  match p.code[pc]! with
+  | .step op .. =>
+    let get := fun i => indices[i]!.bind fun j => incoming[j]!
+    let put := fun (r : Row) (i : Nat) v => (indices[i]!).elim r fun j => r.set! j v
+    let changed := cursor.onOp op exit
+    let kept := if changed.external then Array.replicate sel.size none
+      else if changed.descriptors != 0 then
+        incoming.mapIdx fun j value => if changed.descriptors.testBit sel[j]! then none else value
+      else incoming
+    if exit != .success then kept else
+    let out := match sites[pc]? with
+      | none => kept
+      | some cut => if changed.external then kept else
+        let child (side : Bool) := (get cut.parent).map fun b =>
+          {root := b.root, offset := none, splits := b.splits.inherit pc side : Backing}
+        put (put kept cut.left (child false)) cut.right (child true)
+    match Backing.generated? p slots pc get op with
+    | none => out
+    | some (home,view) => put out home (some view)
+  | _ => incoming
+
+private abbrev Rows := Array (Option Row)
+private abbrev State := List Nat × Rows
+
+@[inline] def Backing.arrive (step : SSA.Exit → Row) (st : State) (to : Nat × SSA.Exit) : State :=
+  let (work,rows) := st
+  let (dst,exit) := to
+  let out := step exit
+  let merged := (rows[dst]!).elim out fun old => old.zipWith Backing.common out
+  if rows[dst]! != some merged then (dst :: work, rows.set! dst (some merged)) else (work,rows)
+
+@[specialize] def Backing.solve (next : Nat → Row → SSA.Exit → Row) (p : CheckedProc)
+    (work : List Nat) (rows : Rows) : Option Rows :=
+  match work with
+  | [] => some rows
+  | pc :: rest =>
+    let step := next pc rows[pc]!.get!
+    let state := (SSA.successors p.code[pc]!).foldl (Backing.arrive step) (rest,rows)
+    solve next p state.1 state.2
+partial_fixpoint
+
 /-- Solve only the requested places and the places from which their windows
     can be derived. Each join can lose an exact offset, extent, or root once.
     A failed preflight preserves the original row, even if the callee's
@@ -104,39 +186,21 @@ private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
 def _root_.Vive.Core.EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) : Backings p := Id.run do
   let slots := p.decl.slots.toArray
   let cursor := effects.atProc p
-  let selected := dependencies p wanted
+  let (selected,sites) := dependencies effects p wanted
   let mut indices : Array (Option Nat) := Array.replicate slots.size none
   for (i,j) in selected.toList.zipIdx do indices := indices.set! i (some j)
   let mut rows : Array (Option Row) := Array.replicate p.code.size none
   if p.code.isEmpty || selected.isEmpty then return ⟨indices,rows⟩
-  rows := rows.set! 0 (some (selected.map (entry p slots)))
-  let mut work := [0]
-  while true do
-    let pc :: rest := work | break
-    work := rest
-    let incoming := rows[pc]!.get!
-    let ins := p.code[pc]!
-    let get := fun i => indices[i]!.bind fun j => incoming[j]!
-    for (dst,exit) in SSA.successors ins do
-      let mut out := incoming
-      if let .step op .. := ins then
-        let changed := cursor.onOp op exit
-        if changed.external then out := Array.replicate selected.size none
-        else if changed.descriptors != 0 then
-          out := incoming.mapIdx fun j value => if changed.descriptors.testBit selected[j]! then none else value
-        if exit == .success then
-          if let some (home,view) := generated? p slots pc get op then
-            if let some j := indices[home]! then out := out.set! j (some view)
-      let merged := (rows[dst]!).elim out fun old => old.zipWith common out
-      if rows[dst]! != some merged then
-        rows := rows.set! dst (some merged)
-        work := dst :: work
-  return ⟨indices,rows⟩
+  rows := rows.set! 0 (some (selected.map (Backing.entry p slots)))
+  let result := Backing.solve (Backing.transfer cursor p slots indices selected sites) p [0] rows
+  return ⟨indices, result.getD #[]⟩
 
 def Backing.apart (a b : Backing) : Bool :=
   a.root == b.root && (a.size == some 0 || b.size == some 0 ||
     ((fun x n y => decide (x+n ≤ y)) <$> a.offset <*> a.size <*> b.offset).getD false ||
     ((fun x n y => decide (x+n ≤ y)) <$> b.offset <*> b.size <*> a.offset).getD false)
+
+def Backing.splitApart (a b : Backing) : Bool := a.splits.apart b.splits
 
 def Backing.apartByLoan (d : Proc) (x y : Backing) : Bool :=
   match x.root, y.root with

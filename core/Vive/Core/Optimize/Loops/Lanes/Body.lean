@@ -677,9 +677,9 @@ def Plan.spans (plan : Plan p) : List Span :=
 def Plan.splitsWords (plan : Plan p) : Bool := Id.run do
   if plan.body.stores.size < 2 || plan.hasFloat then return false
   let some first := plan.body.stores[0]? | return false
-  let view := first.window.first.view
-  return plan.body.reads.any (·.layout.bytes > 1) &&
-    plan.body.stores.all (·.window.first.view == view)
+  let width := plan.body.reads.foldl (fun n src => max n src.layout.bytes) 0
+  let same := plan.body.stores.all (·.window.first.view == first.window.first.view)
+  return width > 1 && (same || plan.body.stores.all (·.window.first.layout.bytes < width))
 
 private def Plan.integerMap (plan : Plan p) : Bool :=
   plan.body.stores.size == 1 && plan.fittedMap && plan.reductions.isEmpty && !plan.hasFloat &&
@@ -849,7 +849,7 @@ inductive SeparationRule where
 private def Plan.originsDisjoint? (plan : Plan p) (admitted : Bool) (src dst : Nat) : Option SeparationRule := do
   let x ← plan.origins[src]?
   let y ← plan.origins[dst]?
-  if x.apart y then return .disjointViews
+  if x.apart y || x.splitApart y then return .disjointViews
   guard (admitted && x.apartByLoan p.decl y)
   return .admittedLoans
 

@@ -416,6 +416,18 @@ expression reads from the shared array using its declared storage
 width. The [package guide](packages.md) describes how the compiler
 proves refusal outside the declared rows.
 
+When a checked call splits a byte view into disjoint windows, the
+[backing analysis](../Vive/Core/Optimize/Loops/Backing.lean) tracks which
+side each result occupies. Subwindows inherit that side, so a chain of
+`byte_split_mut` calls can lend several rows to one lane map. At a join
+only the cuts shared by both inputs survive. A
+[proof of the compiler query](../Vive/Core/Optimize/Loops/SplitHistoryProof.lean)
+shows that a split instruction cannot see evidence from an earlier
+visit to that same instruction. A successful call can therefore assign
+both sides afresh. For a fitted loop that splits a wide word into
+narrower fields, the planner can use this evidence to scatter the
+fields into separate rows without testing each pair before the loop.
+
 In [`lookup_scale`](../tests/integration/typed_lanes/maps.vive), a four-bit
 key selects the last four bytes of an eight-byte record. Any key fits if
 the table has 128 bytes. The loop report lists that extent and any output
