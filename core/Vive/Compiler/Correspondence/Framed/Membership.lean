@@ -49,7 +49,7 @@ theorem mask_iff (x : Nat) (values : List Nat) :
       simp [mask, eq, ne, ih]
 
 inductive Members where
-  | words (values : List Input)
+  | words (values : List Int)
   | bounds (lo hi : Input) (inclusive : Bool)
   | bytes (values : List Nat)
 
@@ -57,8 +57,11 @@ def members? (kind : String) (args : List Input) : Option (Input × Members) := 
   let x :: rest := args | none
   match kind, rest with
   | "in []", vals =>
-    guard (vals.all fun a => (a.term matches .literal ..) || (negative? a.term).isSome)
-    return (x, .words vals)
+    let keys ← vals.mapM fun a => match a.term with
+      | .literal _ n => some (n : Int)
+      | .unary { text := "-", .. } (.literal _ n) => some (-(n : Int))
+      | _ => none
+    return (x, .words keys)
   | kind, [lo, hi] => return (x, .bounds lo hi (← Surface.inclusiveRange? kind))
   | "in bytes", [lit] =>
     let .name t := lit.term | none
@@ -66,16 +69,16 @@ def members? (kind : String) (args : List Input) : Option (Input × Members) := 
     return (x, .bytes (data.toList.map UInt8.toNat))
   | _, _ => none
 
-private def equalMember (site : Site) (x y : String) (edge : Core.Check.Continuation) : Read Unit := do
-  if (← typeOf x).any (← read).source.environment.shapes.signedInteger then
+private def equalMember (site : Site) (signed : Bool) (x y : String) (edge : Core.Check.Continuation) : Read Unit := do
+  if signed then
     let (op,l,r) ← operands site ⟨.eq,false,false⟩ x y
     effect site op [l,r] edge
   else effect site "eq" [x,y] edge
 
-private def equalAny (site : Site) (x : String) (words : List String) (hit : String) : Read Unit := do
+private def equalAny (site : Site) (signed : Bool) (x : String) (words : List String) (hit : String) : Read Unit := do
   for w in words do
     let next ← label
-    equalMember site x w (.branch hit next)
+    equalMember site signed x w (.branch hit next)
     mark site next
 
 private def groupMask (site : Site) (x : String) (data : List Nat) (last : Nat) : Read String := do
@@ -104,7 +107,7 @@ private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (h
   let yes ← match hit with | some name => pure name | none => label
   let count := data.foldl (fun n x => max n (x/64+1)) 0
   let layout ← if data.length ≤ count then do
-    equalAny site x (data.map toString) yes
+    equalAny site false x (data.map toString) yes
     effect site "lt" ["0", "0"] (.otherwise miss)
     pure none
   else do
@@ -123,23 +126,23 @@ private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (h
 private def canBeNegative (x : Input) : Read Bool :=
   return (← read).source.environment.shapes.canBeNegative (← x.typeHint true)
 
-private def inputs (subject : Input) (list : List Input) : Read (String × List String × Bool) := do
+private def inputs (subject : Input) (list : List Int) : Read (Bool × String × List String) := do
   let signed := (← read).source.environment.shapes.signedInteger (← subject.typeHint true)
   let x ← if signed then subject.word else subject.wordInput
-  let values ← list.mapM (·.number subject none)
-  return (x,values,!signed && list.all (fun m => m.term matches .literal ..))
+  if !signed && list.any (· < 0) then throw "expected a signed set subject"
+  return (signed,x,list.map toString)
 
 def Members.decision (token : Expr) (site : Site) (subject : Input) (members : Members) : Decision := fun ctx => do
   let (yes, no) := successors ctx
   match members with
   | .words ws =>
-    let (x,ws,wordSite) ← inputs subject ws
-    if (← typeOf x).any (← read).source.environment.shapes.signedInteger then
+    let (signed,x,ws) ← inputs subject ws
+    if signed then
       if let some last := ws.getLast? then
-        equalAny site x ws.dropLast yes
-        return ← equalMember site x last (.branch yes no)
-    if wordSite then query token x (.words true) yes no
-    equalAny site x ws yes
+        equalAny site signed x ws.dropLast yes
+        return ← equalMember site signed x last (.branch yes no)
+    unless signed do query token x (.words true) yes no
+    equalAny site signed x ws yes
     goto site no
   | .bounds low high inclusive =>
     let types ← [subject,low,high].mapM (·.typeHint true)
@@ -162,16 +165,16 @@ def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Mem
     Read Bool := do
   if let .words ws := members then
     if ws.isEmpty then return false
-    let (x,ws,wordSite) ← inputs subject ws
+    let (signed,x,ws) ← inputs subject ws
     let some last := ws.getLast? | return false
     let next ← label
     if negated then
-      if wordSite then query token x (.words false) fail next
-      equalAny site x ws fail
+      unless signed do query token x (.words false) fail next
+      equalAny site signed x ws fail
     else
-      if wordSite then query token x (.words false) next fail
-      equalAny site x ws.dropLast next
-      equalMember site x last (.otherwise fail)
+      unless signed do query token x (.words false) next fail
+      equalAny site signed x ws.dropLast next
+      equalMember site signed x last (.otherwise fail)
     mark site next
     return true
   if negated then return false

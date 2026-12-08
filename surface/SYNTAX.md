@@ -1500,8 +1500,9 @@ from `Event`.
 
 Write `event in [Start Stop]` to group plain names on one line.
 Numbers work too. For example, `x in [-128 0 127]` compares an `i8`
-against three values. A call such as `next(edit cursor)? in [-1 1]`
-runs once and compares its result at the declared integer width.
+against three values. Negative members require a signed subject.
+A call such as `next(edit cursor)? in [-1 1]` runs once and compares
+its result at the declared integer width.
 
 The family prefix applies to every name in `event in Event::[Start Stop]`.
 Use commas if you qualify individual values, as in

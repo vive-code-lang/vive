@@ -51,16 +51,16 @@ private def integerPredicate (site : Site) (op x y : String) : Compile String :=
   emit site ["bool-word",bits,pred]
   return bits
 
-private def memberTest (site : Site) (x member : String) (action : List String) : Compile Unit := do
-  if (← placeType x).any (← get).shapes.signedInteger then
+private def memberTest (site : Site) (signed : Bool) (x member : String) (action : List String) : Compile Unit := do
+  if signed then
     let pred ← integerPredicate site "eq" x member
     emit site (["eq",pred,"1"] ++ action)
   else emit site (["eq",x,member] ++ action)
 
-private def compareMembers (site : Site) (x : String) (members : Array String) (hit : String) : Compile Unit := do
+private def compareMembers (site : Site) (signed : Bool) (x : String) (members : Array String) (hit : String) : Compile Unit := do
   for member in members do
     let next ← freshLabel
-    memberTest site x member ["->",hit,next]
+    memberTest site signed x member ["->",hit,next]
     mark site next
 
 private def byteSet (site : Site) (x : String) (literal : Token) (yes : Option String) (refusal : List String) : Compile Unit := do
@@ -70,7 +70,7 @@ private def byteSet (site : Site) (x : String) (literal : Token) (yes : Option S
   -- mask, use the same short-circuit chain as a list of word literals.
   if data.size ≤ masks.size then
     let hit ← match yes with | some label => pure label | none => freshLabel
-    compareMembers site x (data.map toString) hit
+    compareMembers site false x (data.map toString) hit
     emit site (["lt","0","0"] ++ refusal)
     if yes.isNone then mark site hit
   else
@@ -1716,12 +1716,20 @@ mutual
 
   /-- Set members are literals. The subject is the only expression that
       can edit state, and its signed type gives negative literals their context. -/
-  private partial def memberInputs (args : Array Expr) : Compile (String × Array String) := Observe.group do
+  private partial def memberInputs (args : Array Expr) : Compile (Bool × String × Array String) := Observe.group do
     let subject := args[0]!
     let signed := (← get).shapes.signedInteger (← bindingHint true subject)
     let x ← if signed then word subject else wordInput subject
-    let members ← (args.extract 1 args.size).mapM (intOperand · subject)
-    return (x,members)
+    let members ← (args.extract 1 args.size).mapM fun e => do
+      match e with
+      | .literal t n =>
+        if n > wordMax then problem t "integer does not fit in a word"
+        return toString n
+      | .unary t@{text := "-", ..} (.literal _ n) =>
+        if !signed && n != 0 then problem t "a negative set member needs a signed subject"
+        return toString (-(n : Int))
+      | _ => problem (e.site.token "") "expected an integer set member"
+    return (signed,x,members)
 
   private partial def materialize (e : Expr) (dest : Option String) : Compile String := do
     let dst ← resultPlace dest
@@ -2436,12 +2444,12 @@ mutual
         let #[subject,.name literal] := args | problem t "expected a byte literal"
         return ← byteSet t.toSite (← wordInput subject) literal (some yes) ["else",no]
       if t.text == "in []" then
-        let (subject,members) ← memberInputs args
-        if (← placeType subject).any (← get).shapes.signedInteger then
+        let (signed,subject,members) ← memberInputs args
+        if signed then
           if let some last := members.back? then
-            compareMembers t.toSite subject members.pop yes
-            return ← memberTest t.toSite subject last ["->",yes,no]
-        compareMembers t.toSite subject members yes
+            compareMembers t.toSite signed subject members.pop yes
+            return ← memberTest t.toSite signed subject last ["->",yes,no]
+        compareMembers t.toSite signed subject members yes
         return ← jump t.toSite no
       if let some inclusive := inclusiveRange? t.text then
         let types ← args.mapM (bindingHint true)
@@ -3014,14 +3022,14 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
     if t.text == "in []" && args.size > 1 then
       if negated then
         if let ["else",target] := refusal then
-          let (subject,members) ← memberInputs args
-          compareMembers t.toSite subject members target
+          let (signed,subject,members) ← memberInputs args
+          compareMembers t.toSite signed subject members target
           return
       else
-        let (subject,members) ← memberInputs args
+        let (signed,subject,members) ← memberInputs args
         let matched ← freshLabel
-        compareMembers t.toSite subject members.pop matched
-        memberTest t.toSite subject members.back! refusal
+        compareMembers t.toSite signed subject members.pop matched
+        memberTest t.toSite signed subject members.back! refusal
         return ← mark t.toSite matched
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then

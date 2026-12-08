@@ -225,7 +225,7 @@ def main():
         proof, = json.loads(subprocess.check_output([VIVE, 'coverage', SOURCE, 'slot_value']))['exports']
         evaluation = proof['proofs']['sourceEvaluation']
         assert evaluation['status'] == 'proved', evaluation
-        exercise(root, 'member_step', [i16], i16, [(-8, -7), (-3, -2), (-4, None), (8, 9), (32767, None)])
+        exercise(root, 'member_step', [i16], i16, [(-8, -7), (-3, -2), (-1, 0), (-4, None), (8, 9), (32767, None)])
         exercise(root, 'next_step', [i64, i16], i16, [
             (-2**63, -2, -1), (0, 32767, 1), (0, -1, 1), (1, -1, None),
         ])
@@ -306,6 +306,8 @@ def main():
                      'fn bad(val x:i64) -> out:u16 = pass(move x)?',
                      'fn bad() -> y:i8 = u8.max',
                      'fn bad(x:i16) -> y:word = x', 'fn bad(x:u8) -> y:i8 = x',
+                     'fn bad(x:word) -> r:word = x in [1 -1]',
+                     'fn bad(x:i8) -> r:word = x in "A"',
                      'fn bad(a:i8, b:u8) -> result:i16 = min(a b)',
                      'fn bad(a:u64, b:i64) -> result:i64 = max(a b)',
                      'fn bad(a:u8, b:i8) -> result:bool = a < b',

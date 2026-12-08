@@ -27,6 +27,7 @@ inductive Pattern (α β : Type) where
 
 def literal : Expr → Option Nat
   | .literal _ v => some v
+  | .unary {text := "-", ..} (.literal _ 0) => some 0
   | _ => none
 
 def written (e : Expr) (style : Style α β) : Option (Pattern α β) := do
