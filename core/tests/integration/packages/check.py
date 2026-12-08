@@ -1847,11 +1847,14 @@ def inline_exports(work):
     manifest = """[package]
 name = "ratios"
 version = "1"
-sources = ["lib.vive", "lanes.vive"]
+sources = "lib.vive lanes.vive"
 [dependencies]
 sums = "../sums"
 [[exports]]
-procedures = ["ratio", "typed", "mix", "lookup", "segment", "first_byte", "advance"]
+procedures = '''
+  ratio typed mix lookup
+  segment first_byte advance
+'''
 inline = true
 [exports.aliases]
 main = "vive_lanes"

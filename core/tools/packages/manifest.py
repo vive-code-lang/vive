@@ -58,6 +58,11 @@ def selection_table(native, option, keys, values):
     return inputs
 
 
+def name_list(entries):
+    """Split a whitespace-delimited name list while preserving array entries verbatim."""
+    return entries.split() if isinstance(entries, str) else entries
+
+
 def export_groups(path, entries, native):
     """Expand named procedures and aliases into the ordinary public symbol plan."""
     placement = {k: list(native.get(k, [])) for k in ("inline", "local", "call_sites", "bound_calls")}
@@ -73,12 +78,12 @@ def export_groups(path, entries, native):
         if unknown := group.keys() - {"prefix", "procedures", "aliases"} - placement.keys():
             raise ValueError(f"{where}: unknown option {min(unknown)!r}")
         prefix = group.get("prefix", "vive_")
-        names = group.get("procedures", [])
+        names = name_list(group.get("procedures", []))
         aliases = group.get("aliases", {})
         if not isinstance(prefix, str):
             raise ValueError(f"{where}: prefix must be a string")
         if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
-            raise ValueError(f"{where}: procedures must be a list of names")
+            raise ValueError(f"{where}: procedures must be an array of names or a whitespace-separated string")
         if not isinstance(aliases, dict) or not all(isinstance(s, str) for s in aliases.values()):
             raise ValueError(f"{where}: aliases must map procedures to C symbols")
         if not names and not aliases:
@@ -190,13 +195,13 @@ def resolve(root, requested):
         decl = data["package"]
         modules = data.get("module", [])
         templates = [os.path.normpath(name) for name in decl.get("templates", ())]
-        sources = list(decl.get("sources", [] if modules or templates else ["lib.vive"]))
+        sources = list(name_list(decl.get("sources", [] if modules or templates else ["lib.vive"])))
         providers = dict(data.get("providers", {}))
         for feature in (() if binary else choices):
             if feature not in data.get("features", {}):
                 raise ValueError(f"{path} has no feature {feature!r}")
             configuration = data["features"][feature]
-            sources.extend(configuration.get("sources", []))
+            sources.extend(name_list(configuration.get("sources", [])))
             providers.update(configuration.get("providers", {}))
         native = data.get("native", {})
         exports, placement = export_groups(path, data.get("exports", {}), native)

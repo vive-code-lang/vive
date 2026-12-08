@@ -168,7 +168,7 @@ together. A manifest can use either this form or the flat `[exports]` table.
 ```toml
 [[exports]]
 prefix = "vive_packet_"
-procedures = ["read", "write"]
+procedures = "read write"
 local = true
 
 [[exports]]
@@ -181,6 +181,11 @@ This exports `read` as `vive_packet_read`, `write` as `vive_packet_write`
 and `checksum` as `vive_crc`. The default prefix is `vive_`. Alias values
 are complete symbols. A group can contain both procedures and
 aliases. Each procedure and each C symbol must occur only once.
+
+Use an array or a whitespace-separated string for grouped `procedures`
+and for `sources` in a package or feature. A multiline TOML string can
+group related names on one line. Both forms preserve order. Write
+each source path in full and use an array if a path contains whitespace.
 
 The optional booleans `local`, `inline`, `call_sites` and `bound_calls` apply to every
 symbol in their group, including aliases. The corresponding `[native]`
