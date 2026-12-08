@@ -303,21 +303,21 @@ asm fragment SeparatePlanes stripe planes
         vpextrq $1, %xmm3, (%r9,%r11)
     lea (%r9,%[dp],{planes}), %r9
 
-# Map each output byte to its source row and field. A shuffle
-# mask supplies only the bytes from its input. Permute the first
-# two vectors before filling in the bytes of the third.
+# Shuffle each input separately, or permute a pair and fill from the third.
 asm fragment PlaneMasks stripe planes span masks parts item
   static for part in ..3
     static for mask in ..masks
-      static for i in ..stripe
-        static let column = part * planes + i / span
-        static let row = i % span / item
-        static let source = (row * parts + column) * item + i % item
-        static let shuffle = if source / stripe == mask then source % stripe else 128
-        static let third = if source >= 2 * stripe then source - stripe else i
-        static let pair = if mask then third else source
-        static let key = if masks == 3 then shuffle else pair
-        .byte {key}
+      static for plane in ..planes
+        static let column = part * planes + plane
+        static for i in ..span
+          static let source = (i / item * parts + column) * item + i % item
+          static if masks == 3
+            static let shuffle = if source / stripe == mask then source % stripe else 128
+            .byte {shuffle}
+          static else
+            static let third = if source >= 2 * stripe then source - stripe else plane * span + i
+            static let pair = if mask then third else source
+            .byte {pair}
 
 # A result contains one third of the columns. The first step leaves
 # whole blocks, so a short step repeats cells inside the fitted planes.
