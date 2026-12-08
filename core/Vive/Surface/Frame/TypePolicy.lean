@@ -13,7 +13,7 @@ def arithmeticPolicy : Parse Source.ArithmeticMode := do
   let token ← Surface.take
   let ambient ← Surface.accept "ambient"
   let some mode := Source.ArithmeticMode.read? token.text ambient
-    | Surface.syntaxError token "expected checked or wrapping after the default type"
+    | Surface.syntaxError token "expected checked or wrapping in defaults"
   return mode
 
 def policySuffix : Parse Source.ArithmeticMode := do
