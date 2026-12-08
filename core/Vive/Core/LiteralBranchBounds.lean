@@ -25,7 +25,7 @@ theorem maskedValue_eq (onTrue onFalse : UInt64) (test : Bool) :
     rw [UInt64.neg_one_and, UInt64.xor_comm onTrue onFalse, ← UInt64.xor_assoc]
     simp
 
-private theorem Arm.exec_steps (arm : Arm proc pc) (s : Slots) :
+theorem Arm.exec_steps (arm : Arm proc pc) (s : Slots) :
     ∃ steps, 1 ≤ steps ∧ steps ≤ 2 ∧ ∀ fuel,
       exec program policy (steps+fuel) ⟨proc,pc,s⟩ stack m =
         exec program policy fuel ⟨proc,arm.finish,s.set! arm.dst (some (.word arm.value))⟩ stack m := by

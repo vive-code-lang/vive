@@ -73,3 +73,17 @@ fn limit_masks(data:bytes, seed mode:word) -> out:word
     last = (value == 0xffffffff) & (value < seed)
     result |= inside | last
   return result
+
+fn range_masks(data:bytes, seed mode:word) -> out:word
+  result = 0
+  for i, value in data.u32le
+    mag = value & 0x7fffffff
+    if seed
+      result |= mag in 1..seed || (mode < mag && mag < 0x7f800000)
+  return result
+
+fn guarded_masks(data:bytes, seed mode:word) -> out:word
+  result = 0
+  for i, value in data.u32le
+    result |= value in 1..seed && data[mode] != 0
+  return result

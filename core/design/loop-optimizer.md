@@ -490,6 +490,20 @@ the saturation mask once before entering the loop. The independent
 [renderer proof](../../proofs/lean/ViveProofs/Renderer/Words/Narrow.lean)
 uses only the interval bound and strictness to establish the result.
 
+For example, write `low < x && x < high` in a loop that accumulates
+bits. On the speed path, the compiler can evaluate both comparisons
+and combine their results as one mask. Every operand must be a word
+already available at the first test. Calls, loads and checks that can
+refuse still short-circuit. A common suffix belongs to at most one
+combined expression, even if many other branches lead to it.
+
+[The execution proof](../Vive/Core/BooleanMaskBounds.lean) relates the
+mask to the original branches when the comparisons agree on the path
+taken. The C reader cannot yet certify a compound mask in one step.
+To check the scalar export, run
+`vive coverage FILE ENTRY --without loop-lowering`. The size profile
+also keeps the original branches.
+
 The [word bounds table](../Vive/Core/StoredWord/Frame.lean)
 shares unchanged slot ranges between instructions. When a word
 changes, the solver copies the path to one small block. A sole

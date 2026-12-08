@@ -45,6 +45,7 @@ import Vive.Core.StripLoopBounds
 import Vive.Core.RepeatedStoreBounds
 import Vive.Core.IndexedFillBounds
 import Vive.Core.LiteralBranchBounds
+import Vive.Core.BooleanMaskBounds
 import Vive.Core.CursorClose
 import Vive.Core.CursorVacancy
 import Vive.Core.ResultRanges

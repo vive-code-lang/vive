@@ -302,11 +302,45 @@ private def Emitter.invariantLimit (e : Emitter) (pc : Nat) (arg : Arg) : Bool :
 private def Emitter.clippedTest (e : Emitter) (pc : Nat) (op : Cmp) (x y : Arg) : Bool :=
   let bound := e.storedWords.upper? pc
   op == .lt && (((bound x).any (· < UInt32.size - 1) && e.invariantLimit pc y) ||
-    ((bound y).any (· < UInt32.size) && e.invariantLimit pc x)) && e.maskProducers.get.contains pc
+    ((bound y).any (· < UInt32.size) && e.invariantLimit pc x))
 
 private def clippedLimit (raw : String) : String :=
   let word := s!"(uint64_t)({raw})"
   s!"(uint32_t)({word} | (0 - (({word} >> 32) != 0)))"
+
+private def Emitter.lowInput (e : Emitter) (pc : Nat) (clip : Bool) (x : Arg) : String :=
+  let word := C.word e.place x
+  if clip && !e.fits32 pc x then clippedLimit word else s!"(uint32_t)({word})"
+
+private def joinedMask (both : Bool) (terms : Array String) :=
+  String.intercalate (if both then " & " else " | ") terms.toList
+
+/-- Accumulate one associative group in source order. Give mixed child
+    groups fresh locals so C expression depth is independent of tree depth. -/
+private def Emitter.maskTerms (e : Emitter) (outer : Bool) (defs terms : Array String) :
+    BooleanMasks.Predicate → Array String × Array String
+  | .bit b => (defs,terms.push (if b then "1" else "0"))
+  | .test pc op x y pos =>
+    let clip := e.clippedTest pc op x y
+    let arg := if clip || (e.fits32 pc x && e.fits32 pc y) then e.lowInput pc clip else e.arg
+    let test := (if pos then "(" else "!(") ++ C.compare op (arg x) (arg y) ++ ")"
+    (defs,terms.push test)
+  | .join both x y =>
+    let (held,group) := if both == outer then (none,terms) else (some terms,#[])
+    let (defs,group) := e.maskTerms both defs group x
+    let (defs,group) := e.maskTerms both defs group y
+    match held with
+    | none => (defs,group)
+    | some parent =>
+      let name := s!"predicate_{defs.size}"
+      let decl := s!"const uint32_t {name} = {joinedMask both group};"
+      (defs.push decl,parent.push name)
+
+private def Emitter.maskAssignment (e : Emitter) (m : BooleanMasks.Choice) : String :=
+  let both := match m.value with | .join op .. => op | _ => false
+  let (defs,terms) := e.maskTerms both #[] #[] m.value
+  let result := e.place m.dst ++ " = " ++ joinedMask both terms ++ ";"
+  if defs.isEmpty then result else "{\n" ++ String.intercalate "\n" (defs.push result).toList ++ "\n}"
 
 /-- A narrow trailing count isolates the lowest bit. Keep that arithmetic
     with a narrow producer so it can vectorize. For a word carried around
@@ -392,7 +426,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let r := e.place
   let a := e.arg
-  let low := fun operand => s!"(uint32_t)({C.word r operand})"
+  let low := e.lowInput pc false
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
   let knownCell := fun dense => e.knownCells.get[pc]?.join.bind (ElementCheck.Claim.decision dense)
@@ -514,6 +548,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
         let mask := LiteralBranches.mask choice.onTrue.value choice.onFalse.value
         return r choice.onTrue.dst ++ " = " ++ a (.lit choice.onFalse.value) ++
           " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
+    if e.loopLowering && !e.loops.info.regions.isEmpty && e.loops.info.directOwners[pc]! < e.loops.info.regions.size then
+      if let some m := e.masks.get[pc]?.join then
+        unless e.discardedDivResults.contains m.dst do
+          return Statement.target Target.speed (e.maskAssignment m ++ " " ++ go m.finish) (cond test yes no)
     return cond test yes no
   | .select f dst x y t v =>
     let fits := e.fits32 pc
@@ -526,12 +564,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
         -- Literal alternatives fix the minimum width of the selection.
         -- For dynamic results a narrow test can still feed a wide choice.
         let predicate := (t,v) matches (.lit 1,.lit 0) | (.lit 0,.lit 1)
-        let clip := !narrow && predicate && e.clippedTest pc f x y
+        let clip := !narrow && predicate && e.clippedTest pc f x y && e.maskProducers.get.1.contains pc
         let small := clip || (narrow && fits t && fits v)
         let useLow := small || (narrow && !((t,v) matches (.lit _,.lit _)))
-        let cmp := if useLow then
-            fun x => if clip && !fits x then clippedLimit (C.word r x) else low x
-          else a
+        let cmp := if useLow then e.lowInput pc clip else a
         let read := if useLow then C.word r else a
         let choose := if small then "vv_select32" else "vv_select"
         s!"{choose}({C.compare f (cmp x) (cmp y)}, {read t}, {read v})"

@@ -13,15 +13,23 @@ PROGRAM = HERE / "words.vive"
 MASK = (1 << 32) - 1
 WORD = (1 << 64) - 1
 NAMES = ("rolling", "fields", "counts", "upper", "wide_paths", "bits32", "bits64", "mixed32",
-         "accumulate", "observe_high", "union_masks", "peak_quotient", "tag_bits", "limit_masks")
+         "accumulate", "observe_high", "union_masks", "peak_quotient", "tag_bits", "limit_masks",
+         "range_masks", "guarded_masks")
 
 PRODUCTS = ("signed_product","product_bypass","product_call","product_literal")
 
 
 def result(name, data, seed, mode):
     state = seed & MASK
-    if name == "limit_masks":
+    if name in ("limit_masks", "range_masks", "guarded_masks"):
         values = (int.from_bytes(data[i:i + 4], "little") for i in range(0, len(data) - 3, 4))
+        if name == "range_masks":
+            mags = (v & 0x7fffffff for v in values)
+            return int(bool(seed) and any(1 <= m < seed or mode < m < 0x7f800000 for m in mags))
+        if name == "guarded_masks":
+            if not any(1 <= v < seed for v in values):
+                return 0
+            return int(data[mode] != 0) if mode < len(data) else None
         return int(any(((v & 0x7fffffff) < (seed | mode) and mode < v) or
                        (v == MASK and v < seed) for v in values))
     if name == "tag_bits":
@@ -85,6 +93,9 @@ def cases():
     for seed, mode in ((MASK, MASK - 1), (MASK, MASK), (MASK + 1, MASK), (MASK, MASK + 1)):
         data = MASK.to_bytes(4, "little")
         yield "limit_masks", data, seed, mode, result("limit_masks", data, seed, mode)
+    for mag in (0, 1, 2, 0x7f7fffff, 0x7f800000):
+        data = mag.to_bytes(4, "little")
+        yield "range_masks", data, 2, 2, result("range_masks", data, 2, 2)
     for sample in range(24):
         data = rng.randbytes(sample)
         for seed in (*seeds, rng.getrandbits(64)):
@@ -117,6 +128,27 @@ def product_cases():
             yield name,bytes(n),WORD,0,None
 
 
+def long_predicates(out, compiler, cc):
+    # Check the optimized translation with the C compiler's stock parser depth.
+    program, source = out / "long.vive", out / "long.c"
+    for mixed in (False, True):
+        predicate = "v < 19000"
+        for i in reversed(range(511)):
+            compare, op = (">=", "&&") if mixed and i % 2 else ("<", "||")
+            predicate = f"v {compare} {100 + 37*i} {op} ({predicate})"
+        program.write_text(f"""fn scan(data:bytes, enabled:word) -> out:word
+  found = 0
+  for i, v in data.u32le
+    if enabled
+      mask := {predicate}
+      found |= mask & 65535
+  return found
+""")
+        with source.open("wb") as file:
+            subprocess.run([compiler, "export", program, "scan", "vive_scan"], stdout=file, check=True)
+        subprocess.run([cc, "-std=c11", "-O3", "-fsyntax-only", "-I", CORE / "runtime", source], check=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
@@ -126,6 +158,7 @@ def main():
     rows = [*cases(), *product_cases()]
     with tempfile.TemporaryDirectory(prefix="vive-word-shifts-") as temp:
         out = Path(temp)
+        long_predicates(out, args.native_c.resolve(), args.cc)
         casefile = out / "cases.txt"
         with casefile.open("w") as stream:
             for name, data, seed, mode, expected in rows:
