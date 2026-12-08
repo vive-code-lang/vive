@@ -59,7 +59,35 @@ end"
   unless a == c && b == "convert" && d == b && (plan.choices[a]?).any (·.arguments == args) do
     throw (IO.userError "expected the fixed calls to share one specialization")
 
+-- The relay's own instructions cost the same with a fixed selector.
+-- Its callers agree on the selector but supply different payloads.
+private def forwarded : IO Unit := do
+  let text := "proc pair in a?:word b?:word ok = a b err =
+  locals p:word q:word
+  call relay 1 8 p ?
+  call relay 1 16 q ?
+  set a p
+  set b q
+  return ok
+end
+private proc relay in tag:word x:word y?:word ok = y err =
+  call pick tag x y ?
+  return ok
+end
+private proc pick in tag:word x:word y?:word ok = y err =
+  eq tag 1 -> keep other
+keep: set y x
+  return ok
+other: set y 0
+  return ok
+end"
+  let checked ← IO.ofExcept (Compiler.fromSource text)
+  let plan := ContextCalls.prepare checked "pair" (InputPlan.analyze checked)
+  unless (plan.choices["pick"]?).any (·.arguments == [(0,1)]) do
+    throw (IO.userError "relay lost the shared selector or fixed a varying payload")
+
 def main : IO Unit := do
+  forwarded
   refined 8
   refined 16
   exactAccesses

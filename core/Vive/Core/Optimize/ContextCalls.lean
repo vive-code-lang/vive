@@ -65,7 +65,7 @@ private def issued (code : List (Instr × Nat)) : Nat :=
     | .step op yes no => max 1 (Loops.Work.operation op (yes != no && op.canTakeFailure)).units
     | _ => 1) 0
 
-/-- Known formal inputs of earlier workers specialized in place. -/
+/-- Formal inputs shared by every incoming site of an earlier worker. -/
 private abbrev SharedInputs := Std.HashMap String (Std.HashMap Nat UInt64)
 
 @[inline] private def Site.literal? (s : Site) (inputs : Option (Std.HashMap Nat UInt64))
@@ -301,8 +301,16 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
     if q.code.size > work then continue
     let rows := classes.rows q (!q.decl.isPrivate) known
     if rows.isEmpty then continue
-    let common := if q.decl.isPrivate then none else uniform? rows
-    let mut entries := if common.isSome then [] else groups rows
+    let uniform := uniform? rows
+    -- Every incoming site agrees on these formals. A forwarding
+    -- worker can carry them into its calls without rewriting its body.
+    if let some (group, _) := uniform then
+      known := known.insert name (.ofList group.arguments)
+    let common := if q.decl.isPrivate then none else uniform
+    let mut entries := match common, uniform with
+      | some _, _ => []
+      | none, some (group, false) => [group]
+      | none, _ => groups rows
     unless common.isSome || entries.any (!·.arguments.isEmpty) do continue
     let original := issued (q.reachable.toOption.getD [])
     let mut variants := #[]
@@ -356,7 +364,6 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         newWorkers := newWorkers.push ⟨worker,q,member,by simp [worker,v.original],v.positions,v.source⟩
         for site in v.group.sites do redirect := redirect.insert (site.caller.decl.name,site.pc) target
       else
-        known := known.insert name (.ofList v.group.arguments)
         replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions,v.source⟩
       chosen := chosen.insert target ⟨name,v.group.arguments,count,original,v.residual⟩
       budget := budget-charge

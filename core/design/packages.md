@@ -1112,10 +1112,11 @@ otherwise prevent the native compiler from inlining hot calls. This
 rule estimates cost from reachable instructions. It cannot predict
 every native inlining decision.
 
-When a caller already has one specialized body, a later worker in the same
-unit can inherit the caller's known inputs. The argument must still hold the
-original input at the call. A call from another entry or one of several
-versions cannot supply that value on its own.
+A later worker can inherit inputs that agree at every call to its
+caller, even if rewriting the caller would save nothing. For example,
+`relay(1, 8)?` and `relay(1, 16)?` agree only on the first input. If
+`relay` passes both inputs to `pick` unchanged, `pick` can specialize
+the first one. Public entry points and opaque calls supply no such facts.
 
 If the shared inputs save too little work and the calls supply different
 tuples, the [planner](../Vive/Core/Optimize/ContextCalls.lean) groups the
