@@ -102,8 +102,8 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       let some w := input.window? | throw "an edit binding requires a window"
       w.open arg.site true dst
     {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
-            indexReads := input.coordinates.map Input.wordInput}
-  else if e.windowEnd?.isSome then scalar e fun _ => input.toInput.wordInput
+            indexReads := input.coordinates.map Input.coordinateInput}
+  else if e.windowEnd?.isSome then scalar e fun _ => input.toInput.coordinateInput
   else if t.text == ".." then contextualScalar e fun expected dst => do
     let .literal site 0 := input.term | return ← input.eval dst
     let some ty := (← dst.mapM typeOf).join <|> expected | throw "..0 needs a destination type"
@@ -289,8 +289,8 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     let some at_ := edit | return ← value.eval none
     let mark := at_.token "edit"
     (unaryTerm (.unary mark value.term) mark value.term value).eval none
-  let window : WindowRead := ⟨base,parent,i,first.wordInput,n,count.wordInput,acquire,
-    root.coordinates.map Input.wordInput⟩
+  let window : WindowRead := ⟨base,parent,i,first.coordinateInput,n,count.coordinateInput,acquire,
+    root.coordinates.map Input.coordinateInput⟩
   let resolve := bitSlice? root.toInput first n
   let selected := fun dst => do
     if let some bits ← resolve then return ← bits.eval dst
@@ -416,7 +416,7 @@ private def readPacked (site : Site) (path : String) (args : List Input) (index 
   let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
   packedRead site fmt.precision dst fun out => do
     let held ← holdBefore order.term (← order.wordInput) index.term
-    let i ← index.wordInput
+    let i ← index.coordinateInput
     consumes [held]
     packed site path held.saved fun base layout =>
       effect site "bytes.read" [out, base, i, layout] .propagate
@@ -500,6 +500,8 @@ def valueInto (e : Expr) (dst : String) : Read String :=
 
 def wordInput (e : Expr) := (term e).toInput.wordInput
 
+def coordinateInput (e : Expr) := (term e).toInput.coordinateInput
+
 def word (e : Expr) := (term e).toInput.word
 
 def pair (a b : Expr) (compared := false) :=
@@ -514,7 +516,7 @@ def floatPayload (e : Expr) (p : IEEE.Precision) : Read String := do
   return bits
 
 def packedPair (index e : Expr) (fmt : Option IEEE.Precision) : Read (String × String) := do
-  let held ← holdBefore index (← wordInput index) e
+  let held ← holdBefore index (← coordinateInput index) e
   let v ← fmt.elim (wordInput e) (floatPayload e)
   consumes [held]
   return (held.saved,v)
@@ -582,7 +584,7 @@ theorem path_coordinates (hit : PlacePath.parse e = some path) :
 /-- An edit uses the word reader for every authored coordinate, in
     order and with the original expression sites. -/
 theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark : t.text = "edit") :
-    (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.wordInput) := by
+    (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.coordinateInput) := by
   rw [term.eq_def]
   by_cases cut : clipped e = true <;>
     simp [extendPath,scalar,scalarInput,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]

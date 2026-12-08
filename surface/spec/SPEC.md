@@ -2956,6 +2956,13 @@ original type. For a conversion that can refuse, use an explicit cast
 or a checked record constructor.
 [Integer example](../../core/tests/integration/integers/README.md)
 
+A storage subscript accepts a signed integer. A negative completed
+coordinate takes the existing refusal path before accessing storage.
+For `i:i8`, `row[i + 1]` evaluates the addition at eight bits, including
+its checked or wrapping policy. If `i` is −1, the resulting coordinate
+is zero. Reads, writes and loans evaluate each coordinate once and
+preserve effects completed before refusal.
+
 When a logical call returns one fresh integer on success, its consumer
 can widen the result. A fresh boolean result can also supply a word,
 including through aliases. False yields zero and true yields one.

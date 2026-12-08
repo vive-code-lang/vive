@@ -63,8 +63,8 @@ private def readAll (saved : Saved) : (xs : List Operand) → Read ({rows : List
   | .window root start count :: xs => do
     let ty := (← nameType root).bind (← read).calls.storageType?
     let stride := (ty.bind Core.Ty.packedFormat?).elim 1 (·.layout.bytes)
-    let width := limit (.name (count.value.site.token root)) root count.value (wordInput count.value)
-    let (cut,next) ← readCut start count (wordInput start.value) width stride saved
+    let width := limit (.name (count.value.site.token root)) root count.value (coordinateInput count.value)
+    let (cut,next) ← readCut start count (coordinateInput start.value) width stride saved
     let (rest,next) ← readAll next xs
     return (⟨.window root cut.val :: rest.val, by
       simp [rest.property,cut.property,Operand.source,Row.syntax]⟩,next)

@@ -86,7 +86,7 @@ private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.
   let cursor := Phrase.cursor (← syntaxContext) []
   let (indices,seen) ← b.capture seen s.scope.names.place fun t => do
     if let some n := t.text.toNat? then return Surface.PlaceIndex.literal n
-    let value ← wordInput (cursor.placeExpr t)
+    let value ← coordinateInput (cursor.placeExpr t)
     if ctx.source.body.logical.any (·.readOnly.contains value) then return Surface.PlaceIndex.saved value
     let saved ← temporary
     effect t.toSite "set" [saved,value]
@@ -109,7 +109,7 @@ private def holdArray (base : Expr) : Read (Expr × Option OctetTarget) := do
   let some (.array count .octet) := (← read).calls.storageType? p.ty | throw "expected an indexed octet array"
   request p.root .edit
   let coords ← p.path.coordinates.mapM fun e => do
-    let x ← hold e (← wordInput e) true
+    let x ← hold e (← coordinateInput e) true
     return (x.saved,← savedIndex e x.saved)
   let some old := p.path.atIndices (coords.reverse.map Prod.snd) | throw "missing indexed receiver"
   return (.field old.val.rebuild tag,some ⟨p,count,coords.map Prod.fst⟩)
@@ -150,7 +150,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
       | _ => pure (base,none)
     let (base,packed) ← holdArray base
     let format := Surface.Frame.PackedLayout.access? base
-    let held ← holdBefore offset (← wordInput offset) e
+    let held ← holdBefore offset (← coordinateInput offset) e
     let i ← byteOffset at_ held.saved width
     let rhs ← if let some op := origin.update then do
       let position ← if let some n := i.toNat? then pure (.literalAt offset.site n)

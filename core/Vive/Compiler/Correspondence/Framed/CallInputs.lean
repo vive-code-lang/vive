@@ -85,7 +85,7 @@ private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
   | none =>
     let input := placeTerm ref
     let eval := if mode == "&" then input.borrow ref.site else input.eval
-    {input.toInput with term,eval,indexReads := input.coordinates.map Input.wordInput}
+    {input.toInput with term,eval,indexReads := input.coordinates.map Input.coordinateInput}
 
 def numeral (t : Token) (n : Nat) : Term :=
   let e := Expr.literal t n

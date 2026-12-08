@@ -2054,6 +2054,12 @@ If `result` is an `i16`, write `result = floor +% 1`. The addition
 wraps at eight bits before the result widens. Use `i16(floor) + 1`
 to add at sixteen bits instead.
 
+You can use a signed integer as a storage index. For `i:i8`,
+`items[i + 1]` reads element zero when `i` is −1. The addition
+happens in `i8` before the access checks that its result is
+nonnegative and within bounds. The same rule applies when you
+write `items[i]` or borrow `&items[i]`.
+
 For a byte index `i`, `items[i + 1]` refuses at 255. Write
 `items[i +% 1]` to wrap to zero or `items[word(i) + 1]` to reach
 index 256. Each access still checks the bounds of `items`.

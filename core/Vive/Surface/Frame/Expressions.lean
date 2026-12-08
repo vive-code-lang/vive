@@ -1605,10 +1605,19 @@ mutual
     emit e.site ["bool-word",dst,result]
     return dst
 
-  /-- Coordinates and word intrinsics take the completed value. Keep
-      each operation in its operand domain, then widen if every value fits. -/
+  /-- Word inputs take the completed value. Keep each operation in
+      its operand domain, then widen if every value fits. -/
   private partial def wordInput (e : Expr) : Compile String :=
     word e none (some "word")
+
+  /-- A storage coordinate can be signed. Evaluate the entire index
+      before requiring a nonnegative word for the access. -/
+  private partial def coordinateInput (e : Expr) : Compile String := do
+    let src ← wordInput e
+    unless (← placeType src).any (← get).shapes.canBeNegative do return src
+    let dst ← freshWord
+    integerInto e.site none dst src
+    return dst
 
   private partial def readPath (e : Expr) (path : IndexedPath) (dest : Option String) : Compile String := do
     let out ← match dest with | some d => pure d | none => freshSlot path.ty
@@ -1618,9 +1627,9 @@ mutual
       if path.steps[0]?.any (·.kind == "view") then
         let place ← resolvePlace (e.site.token "[") path.base
         let root := String.intercalate "." (place.root :: place.fields)
-        accessView e.site root path.ty path.steps (fun _ idx => wordInput idx) .read out
+        accessView e.site root path.ty path.steps (fun _ idx => coordinateInput idx) .read out
       else
-        let (place,loans) ← residentPlace e path wordInput
+        let (place,loans) ← residentPlace e path coordinateInput
         if place.fields.isEmpty then emit e.site ["dup",out,place.root]
         else emit e.site (["read.place",out,place.root] ++ place.fields)
         for loan in loans do emit e.site ["drop",loan]
@@ -1629,7 +1638,7 @@ mutual
       if fields.isEmpty then
         let .index base s idx := item | problem (e.site.token "[") "expected indexed place"
         let row ← word base
-        readIndexed s "array" path.ty row (← wordInput idx) out
+        readIndexed s "array" path.ty row (← coordinateInput idx) out
         emit s ["clear",row]
       else
         let row ← word item
@@ -1791,7 +1800,7 @@ mutual
             return out
     if e matches .field .. | .index .. then
       if let some path ← hostPath? e then
-        let out ← readHost wordInput path dest
+        let out ← readHost coordinateInput path dest
         if dest == some out then return out
         return ← assignSlot e.site dest out
     match e with
@@ -1802,19 +1811,19 @@ mutual
       unless (← get).cursor.logicalFrame do problem token "expected a window with offset and count"
       let target ← dest.elim (pure none) placeType
       if let some w ← arrayWindow? e then
-        return ← w.openView site wordInput (e matches .unary ..) dest expected
+        return ← w.openView site coordinateInput (e matches .unary ..) dest expected
       let parent ← cutSource parent (e matches .unary ..) target
       let some (op,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..) target
         | problem token "expected a contiguous sequence and compatible window access"
       let input := ((← byteProjection? parent).map Prod.fst).getD parent
-      let src ← if let some path ← sharedSequence? input ty wordInput then pure path else do
+      let src ← if let some path ← sharedSequence? input ty coordinateInput then pure path else do
         let place ← resolvePlace token input
         pure (".".intercalate (place.root :: place.fields))
       let storage ← declaredByteType? input
       let op := Callables.projectedWindow storage op
       let width := windowCount parent src count
       let stride := (← cellFormat? (some ty)).elim 1 (·.layout.bytes)
-      let (a,n,_) ← Observe.group (windowBounds wordInput first width false {} stride)
+      let (a,n,_) ← Observe.group (windowBounds coordinateInput first width false {} stride)
       let dst ← dest.elim (freshSlot ty) pure
       if Callables.needsSlice storage ((← placeType dst).bind (← get).calls.storageType?) then
         let tmp ← freshSlot "slice<u8>"
@@ -1841,7 +1850,7 @@ mutual
         return dst
       if op.text == "&" then
         if let some path ← borrowedPath? op arg then
-          let (p,_) ← residentPlace arg path wordInput dest
+          let (p,_) ← residentPlace arg path coordinateInput dest
           if p.fields.isEmpty then return p.root
           return ← p.borrow op dest
         return ← (← resolvePlace op arg).borrow op dest
@@ -1935,7 +1944,7 @@ mutual
           let place ← resolvePlace (s.token "[") base
           let root ← if place.fields.isEmpty then pure place.root else place.borrow (s.token "[") none
           let out ← match dest with | some d => pure d | none => freshSlot elem
-          readIndexed s kind elem root (← wordInput idx) out (root != place.root)
+          readIndexed s kind elem root (← coordinateInput idx) out (root != place.root)
           return out
       if let some path ← indexedPath? e then return ← readPath e path dest
       if let .name t := base then
@@ -1943,9 +1952,9 @@ mutual
           if let .bytes pool := kind then
             match pool.get with
             | .error msg => problem t msg
-            | .ok data => return ← byteCell s data (← wordInput idx) dest
+            | .ok data => return ← byteCell s data (← coordinateInput idx) dest
           let r ← if kind matches .floating _ then freshWord else resultPlace dest
-          let index ← wordInput idx
+          let index ← coordinateInput idx
           -- An out-of-range lookup preserves the index. Other destinations publish on success.
           if index == r then emit s ["call",t.text,r,"?"]
           else emit s ["call",t.text,index,"=>",r,"?"]
@@ -1957,30 +1966,30 @@ mutual
       if let some (src,.bytes) ← byteProjection? base then
         let r ← resultPlace dest
         withPackedRead src idx fun root op => do
-          emit s [op,r,root,← wordInput idx,"u8","?"]
+          emit s [op,r,root,← coordinateInput idx,"u8","?"]
         return r
       if let some (_,fmt) ← cellLayout? base then
         return ← packedRead s fmt.precision dest fun r =>
           withPackedRead base idx fun root op => do
-            let offset ← cellOffset s fmt.bytes (← wordInput idx)
+            let offset ← cellOffset s fmt.bytes (← coordinateInput idx)
             emit s [op,r,root,offset,fmt.raw,"?"]
       let layout := PackedLayout.access? base
       return ← packedRead s (layout.bind (·.precision)) dest fun r => do
         match base with
         | .name t =>
           let (root,op) ← viewAccess t .load
-          emit s [op,r,root,← wordInput idx,"?"]
+          emit s [op,r,root,← coordinateInput idx,"?"]
         | .field input format =>
           let some fmt := layout | problem format "unknown byte layout"
           withPackedRead input idx fun root op => do
-            emit s [op,r,root,← wordInput idx,fmt.raw,"?"]
+            emit s [op,r,root,← coordinateInput idx,fmt.raw,"?"]
         | .call t #[order] =>
           let [name,_] := t.text.splitOn "." | problem t "expected view.layout(endian)"
           let some fmt := layout | problem t "unknown packed layout"
           withPackedView (.name {t with text := name}) false fun root op => do
             let (endian,index) ← Observe.group do
               let endian ← holdBefore order (← wordInput order) idx
-              return (endian,← wordInput idx)
+              return (endian,← coordinateInput idx)
             endianAccess s fmt.raw endian fun name => emit s [op,r,root,index,name,"?"]
         | _ => problem (s.token "[") "expected a named view"
     | .call t args =>
@@ -2155,7 +2164,7 @@ mutual
   private partial def input (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do
     if ty == some "word" then return ← word e none expected
     if let some t := ty then
-      if let some path ← sharedSequence? e t wordInput then return path
+      if let some path ← sharedSequence? e t coordinateInput then return path
       if ← isFloatType t then
         if (decimalAtom? e).isSome || (← decimalOnly e) then return ← value e (some (← freshSlot t))
       if !(e matches .name _) && ((← get).shapes.boolean t || (← isFixedInteger t)) then
@@ -2218,13 +2227,13 @@ mutual
         let range := if bits then none else some arg
         let indexed := (fieldPath (residentRoot arg)).1 matches .index ..
         let sibling := indexed && mode.isEmpty && (range matches some (.window ..)) && args.any (editsWindow arg)
-        if let some view ← windowOperand? t callee f mode arg wordInput then
+        if let some view ← windowOperand? t callee f mode arg coordinateInput then
           names := names.insert f.name view
           if mayEdit arg then saved := {}
           i := i+1
           continue
         if (indexed && mode == "edit") || sibling then
-          let (next,bounds) ← residents.add wordInput t callee f arg mode (i < last) saved
+          let (next,bounds) ← residents.add coordinateInput t callee f arg mode (i < last) saved
           residents := next
           saved := bounds
           names := names.insert f.name f.name
@@ -2237,14 +2246,14 @@ mutual
           let projected := (root matches .window ..) || (← byteProjection? root).isSome
           let name ← if projected then
             value (if mode == "edit" then .unary (a.site.token "edit") root else root)
-          else if let some path ← sharedSequence? root (f.type.getD "") wordInput then pure path else do
+          else if let some path ← sharedSequence? root (f.type.getD "") coordinateInput then pure path else do
             let place ← resolvePlace (site.token "[") root
             captureUse place.root (callee.mode f)
             pure (String.intercalate "." (place.root :: place.fields))
           if mayEdit root then saved := {}
           let receiver := if projected then .name (root.site.token name) else root
           let width := windowCount receiver name count
-          let (value,next) ← windowActual wordInput name first width (i < last) saved
+          let (value,next) ← windowActual coordinateInput name first width (i < last) saved
           saved := next
           names := names.insert f.name name
           windows := windows.insert f.name value
@@ -2497,7 +2506,7 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
     | .place _ => actuals := actuals.push actual
     | .window _ first count =>
       let width := windowCount (.name (target.toSite.token actual)) actual count
-      let (value,next) ← windowActual wordInput actual first width (edits > 0) saved
+      let (value,next) ← windowActual coordinateInput actual first width (edits > 0) saved
       saved := next
       actuals := actuals.push value
     | .resident e =>
@@ -2512,7 +2521,7 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
         if mayEdit e then saved := {}
         continue
       let marker := mode.argument
-      if let some view ← windowOperand? target c f marker e wordInput then
+      if let some view ← windowOperand? target c f marker e coordinateInput then
         actuals := actuals.push view
         if mayEdit e then saved := {}
         continue
@@ -2522,7 +2531,7 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
           | _ => false
       unless marker == "edit" || sibling do
         problem target s!"{f.name} must be an edit input to select a resident"
-      let (next,bounds) ← residents.add wordInput target c f e marker (edits > 0) saved
+      let (next,bounds) ← residents.add coordinateInput target c f e marker (edits > 0) saved
       residents := next
       saved := bounds
       actuals := actuals.push f.name
@@ -2546,7 +2555,7 @@ def expressionTo (dest : String) (e : Expr) : Compile Unit := do
 
 def savePlaceIndex (t : Token) : Compile PlaceIndex := do
   if let some n := t.text.toNat? then return .literal n
-  let value ← wordInput ((← get).cursor.placeExpr t)
+  let value ← coordinateInput ((← get).cursor.placeExpr t)
   if (← get).logical.any (·.readOnly.contains value) then return .saved value
   let saved ← freshWord
   emit t.toSite ["set",saved,value]
@@ -2716,7 +2725,7 @@ private def captureIndices (steps : Array IndexedStep) (later : Option Expr) : C
   let lastEdit ← lastInputEdit steps IndexedStep.index
   let mut indices := #[]
   for step in steps do
-    let src ← wordInput step.index
+    let src ← coordinateInput step.index
     let idx ← match later with
       | some rhs => if indices.size < lastEdit then hold step.index src true else holdBefore step.index src rhs
       | none => hold step.index src true
@@ -2747,7 +2756,7 @@ private def withFieldWriter (t : Token) (source : Expr)
     let (input,start,size) ← match source with
       | .window _ site from_ width => do
         let width := windowCount input "" width true
-        let (first,n,_) ← Observe.group (windowBounds wordInput from_ width true {} 1)
+        let (first,n,_) ← Observe.group (windowBounds coordinateInput from_ width true {} 1)
         let coord := fun s => s.toNat?.elim (Expr.name (site.token s)) (Expr.literalAt site)
         let window := Expr.window input site (coord first) (coord n)
         withPackedView window false fun _ _ => pure ()
@@ -2856,7 +2865,7 @@ def store (field : Bool) : Compile Unit := do
       pure (field,info)
     let (endian,idx,v) ← Observe.group do
       let endian ← endian.mapM fun order => do hold order (← wordInput order) (mayEdit index || mayEdit rhs)
-      let raw ← holdBefore index (← wordInput index) rhs
+      let raw ← holdBefore index (← coordinateInput index) rhs
       let idx ← match implicitLayout with
         | none => pure raw
         | some (_,fmt) => cellOffset site fmt.bytes raw

@@ -1284,6 +1284,31 @@ fn caller(index cut mode) -> result low high
     check_framed(work)
 
 
+def check_signed_coordinates(work):
+    for policy in ("checked", "wrapping"):
+        dst = work / policy
+        dst.mkdir()
+        fn = export(dst, f"""places: word
+arithmetic {policy}
+struct Row value:word
+private fn pick(edit count, index:i8) -> selected:i8
+  count += 1
+  return index
+private fn combine(cell:&Row, other) => cell.value + other
+fn caller(i:i8) -> accepted value visits
+  let cells:Row[129] = ..0
+  visits = 0
+  on fail return 0 0 visits
+  cells[pick(edit visits, i)? + 1].value = 7
+  item = cells[i + 1].value
+  value = combine(&cells[i + 1], item)?
+  accepted = 1
+""", [c.c_int8])
+        for i in range(-128, 128):
+            assert observe(fn, i) == ((1, 14, 1) if -1 <= i < 127 else (0, 0, 1))
+        check_framed(dst)
+
+
 def check_indexed_places(work):
     fn = export(work, """struct Cell low high extra:word
 private fn advance(edit low high:word, amount:word)
@@ -3622,7 +3647,7 @@ def main():
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_array_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
-        check_indexed_methods, check_indexed_places, check_indexed_header,
+        check_indexed_methods, check_signed_coordinates, check_indexed_places, check_indexed_header,
         check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_result_index, check_resident_windows, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals,

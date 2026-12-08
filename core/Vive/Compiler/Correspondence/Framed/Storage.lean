@@ -19,7 +19,7 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   | .field site owner field _ => effect site "field" [dst, from_, owner ++ "." ++ field]
   | .index site _ _ =>
     let some pos := coordinate | throw "missing host index"
-    effect site "get" [dst, from_, ← pos.wordInput] .propagate
+    effect site "get" [dst, from_, ← pos.coordinateInput] .propagate
   | .length site => effect site "len" [dst, from_]
   if directly then return dst
   put base.term.site target dst
@@ -35,7 +35,7 @@ private def cellQuery (step : Subscript) (site : Site) (base : Expr) (pos : Inpu
   let before ← checkpoint pos.term.site
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let index ← pos.wordInput
+  let index ← pos.coordinateInput
   let ready ← checkpoint pos.term.site
   let published ← publishCell site step row index out borrowed
   if snapshot then effect site "clear" [row]
@@ -192,7 +192,7 @@ private def wholeArray (origin : Expr) (p : Selected) (positions : Array Input) 
     start, count, readStart := pure "0"
     readCount := throw "missing full array extent"
     acquire := fun _ => throw "expected a selected physical array"
-    indexReads := positions.map Input.wordInput }
+    indexReads := positions.map Input.coordinateInput }
   return {term := .window origin site start count, eval := w.open site false,
           hint? := some (fun _ => pure "bytes"), window? := some w}
 
@@ -222,7 +222,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
       if let some pos := index then
         let (wire,width) ← byteAccess base.term
         if let some fmt := Surface.Frame.PackedLayout.access? wire then
-          let position := do byteOffset e.site (← pos.wordInput) width
+          let position := do byteOffset e.site (← pos.coordinateInput) width
           if affects false src pos.term then return ← readSnapshot (affects true src) e.site src base array fmt position dst
           if let some w := whole then return ← readWindow e.site w fmt position dst
       if let .field _ key := e then
@@ -260,8 +260,8 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
   if root.term matches .window .. then
     let (typed,width) ← byteAccess base.term
     if let some fmt := Surface.Frame.PackedLayout.access? typed then
-      return ← readWindow e.site root fmt (do byteOffset e.site (← pos.wordInput) width) dst
-  load e.site base.term pos.wordInput dst
+      return ← readWindow e.site root fmt (do byteOffset e.site (← pos.coordinateInput) width) dst
+  load e.site base.term pos.coordinateInput dst
 
 private def readPlace (affects : Bool → Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
@@ -409,7 +409,7 @@ private def positions (rhs : Expr) (remaining : Nat) : (xs : List Input) →
     let state ← get
     let scope := PlaceScope.mk state.scope.names state.types ctx.source.environment.shapes
     let first ← checkpoint x.term.site
-    let index ← x.wordInput
+    let index ← x.coordinateInput
     let ready ← checkpoint x.term.site
     let r ← if count > 0 then hold x.term index true else holdBefore x.term index rhs
     let c := Windows.Coordinate.mk x.term scope index r.saved first ready ready

@@ -21,6 +21,13 @@ def Input.word (x : Input) : Read String :=
 def Input.wordInput (x : Input) : Read String :=
   x.readAs none (some "word") >>= boolWord x.term.site
 
+def Input.coordinateInput (x : Input) : Read String := do
+  let src ← x.wordInput
+  unless (← typeOf src).any (← read).source.environment.shapes.canBeNegative do return src
+  let dst ← temporary
+  integerInto x.term.site none dst src
+  return dst
+
 def Input.number (x other : Input) (dst : Option String) : Read String := do
   if (x.term matches .field ..) && !mayWrite other.term then
     if let some fields := components x.term then
