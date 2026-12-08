@@ -633,13 +633,14 @@ fn shift(edit rows:mutview<Point>, dx:i16)
 
 fn shifted(dx:i16) -> :word
   let ps:Point[2] = .(Point(0, -2), Point(4, 3))
-  shift(edit ps[..], dx)?
-  return distance(ps[..])?
+  shift(edit ps, dx)?
+  return distance(ps)?
 ```
 
 `shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `CloudPoint` (§11).
 
-- For a record array or vector **name the slice** with `let xs:Row[] = items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, `for x in &xs` borrows. `row(x y)` opens selected fields.
+- Pass an array or vector directly to a helper that takes `Row[]`. The call borrows its live elements. For a vector, the caller reads the length before computing the next argument. Use `items[first,count]` for a shorter interval.
+- To keep a slice in the current procedure, write `let xs:Row[] = items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, and `for x in &xs` borrows. `row(x y)` opens selected fields.
 - On native views use `for i, place row in rows` to access fields without copying. `in &rows` fails for `view<T>` and `mutview<T>`. `for place ..row in rows` opens all direct fields.
 - `for set x in xs` updates a local, unchanged on empty input. `over start..stop` sets a half-open range once. Every reached access must fit.
 - `where predicate` filters visits. **The first source sets the default extent.** A shorter later source at the same index can refuse after earlier edits.
@@ -656,7 +657,7 @@ fn sample() -> :word
   let a:u8[2] = .(128 255)
   let b:u8[2] = .(0 255)
   let dst:u8[2] = ..0
-  blend(a[..], b[..], edit dst[..])?
+  blend(a, b, edit dst)?
   return word(dst[0]) + dst[1]
 ```
 
@@ -908,7 +909,7 @@ fn distinct(input:word[]) -> values:Vector<word>
 
 fn last() -> :word
   let input:word[5] = .(6 6 2 4 2)
-  using xs := distinct(input[..])?
+  using xs := distinct(input)?
   guard xs.len == 3
   return vector_pop(edit xs)?
 ```
@@ -1656,6 +1657,7 @@ At `4 3 19`, `budget` returns 7. At `4 3 9` it refuses. A nonzero high product r
 | `set n 0`, `add n n 1` | Destination first for scalar instructions. Operands are slots or literals. |
 | `lt a b ?`, `eq a b else done` | Continue if true. Otherwise refuse or go to a named label. |
 | `select.lt out a b x y` | Copy x if a < b, otherwise y. Both must be live. Also `select.eq` and `select.le`. |
+| `select.nz step reverse back front` | Set `step` to `back` for a nonzero flag and `front` for zero. Both words must be live. |
 | `jump again`, `again:` | Unconditional jump and label in a physical `proc`. In a logical `fn` use `goto again`. |
 | `call f a b out -> hit miss` | Supply every frame position. Branch with the selected set of live places. |
 | `move source dest` | **Source first**. Transfer into a vacant slot, leaving the source vacant. |
