@@ -656,51 +656,6 @@ def Plan.checkConversion (plan : Plan p) : Term → Bool
   | .fromInt32 _ signed a => !plan.fitsInt32 signed a
   | term => term.checkedConversion
 
-/-- Integer predicates that request scalar replay before the first FP operation. -/
-structure QuotientPreflight where
-  first : Nat
-  tests : Array Test
-
-/-- Every result has magnitude at most 2^53. Exact integer inputs
-    establish the bound. A divisor has magnitude at least one, so the
-    bound holds through a chain of quotients under each rounding mode.
-    Unsigned truncation requires nonnegative operands. Only division
-    and truncation may consume intermediate floating encodings. -/
-def Plan.quotientPreflight? (plan : Plan p) (used : Array Bool)
-    (writes : Array (Nat × Value)) : Option QuotientPreflight := do
-  let terms := plan.body.terms
-  guard (terms.any (· matches .trunc .binary64 ..))
-  let nonnegative := terms.any (· matches .trunc _ .u64 _)
-  let floating : Value → Bool := fun v =>
-    if let .term j := v then terms[j]! matches .scalar _ | .fromInt32 .binary64 .. else false
-  guard (!(writes.any (floating ∘ Prod.snd) || plan.body.fields.any (floating ∘ Prod.snd)))
-  let mut first := none
-  let mut tests := #[]
-  for h : i in [:terms.size] do
-    unless used[i]! do continue
-    match terms[i] with
-    | .scalar (.ofWord .binary64 a) =>
-      let position := first.getD i
-      if let .term j := a then guard (j < position)
-      first := some position
-      if plan.wordCap a > binary64WordLimit then
-        tests := tests.push ⟨.lt, .literal (UInt64.ofNat binary64WordLimit), a, true⟩
-    | .fromInt32 .binary64 signed a =>
-      guard (!(signed && nonnegative) && plan.fitsInt32 signed a)
-      let position := first.getD i
-      if let .term j := a then guard (j < position)
-      first := some position
-    | .scalar (.binary .binary64 .div a (.term j)) =>
-      guard (floating a)
-      let d ← match terms[j]! with
-        | .scalar (.ofWord .binary64 d) | .fromInt32 .binary64 _ d => some d
-        | _ => none
-      tests := tests.push ⟨.eq, d, .literal 0, true⟩
-    | .trunc .binary64 k x => guard (k.power ≥ 63 && floating x)
-    | .scalar _ | .fromInt32 .. | .trunc .. => none
-    | other => guard (!(other.operands.any floating))
-  return ⟨←first, tests⟩
-
 def Plan.spans (plan : Plan p) : List Span :=
   plan.body.requiredSpans.eraseDups
 

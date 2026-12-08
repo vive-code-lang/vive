@@ -161,13 +161,14 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         s!"{window t.source} and {window t.destination} cover the prefix",
         "the final lap runs in source order with the live backing and scalar outputs"])
     let fitted := v.fittedMap || v.fittedReduction
-    let minimum := v.compactionWidth?.getD (if fitted then 1 else o.cost.lanes)
+    let groups := Thunk.mk fun _ => Native.LoopLanes.grouping v
+    let minimum := Native.LoopLanes.minimumCount v groups (if fitted then 1 else o.cost.lanes)
     let minimum := v.maskWidth?.getD minimum
     let minimum := if v.extremumPrefix.isSome then v.groupWidth * Native.PrefixLanes.tiles else minimum
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       (v.physicalSpans view.admittedByteLoans).map (fun span => s!"{window span} covers the prefix")
     if !v.tables.isEmpty then
-      if let some n := (Vive.Core.Native.LoopLanes.grouping v).period then
+      if let some n := groups.get.period then
         guards := guards ++ [s!"complete groups of {n} lanes before the checked tail"]
     let laneOutputs := Report.LaneOutput.ofPlan v view.admittedByteLoans
     guards := guards ++ v.tables.flatMap fun (table,bytes) =>
@@ -193,7 +194,13 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         | .trunc _ .u64 _ => some "nonnegative u64 truncation encodings below 2^63"
         | _ => none
       unless ranges.isEmpty do
-        guards := guards ++ [s!"each lane requires {String.intercalate ", " ranges.eraseDups}, otherwise restore floating status and resume at ^{v.header} before writing the group"]
+        guards := guards ++ [s!"each lane requires {String.intercalate ", " ranges.eraseDups}, otherwise resume at ^{v.header} with the writes and floating status of the completed prefix"]
+        if v.fittedMap && v.reductions.isEmpty then
+          if let some proof := v.conversionPreflight? (v.usedTerms false) v.writebacks then
+            guards := guards ++ [match proof.tests.size with
+              | 0 => "operand bounds prove the conversions"
+              | 1 => "one integer test can establish the conversion bounds before arithmetic"
+              | n => s!"{n} integer tests can establish the conversion bounds before arithmetic"]
     if !fitted && !v.body.tests.isEmpty then
       guards := guards ++ [s!"all {v.body.tests.size} checked predicate(s) pass in every lane before committing, otherwise resume at ^{v.header}"]
     let label := if v.fittedMap then

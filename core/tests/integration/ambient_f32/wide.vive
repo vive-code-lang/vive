@@ -179,6 +179,15 @@ fn row_quotient_shifted(a:bytes, edit bank:mutbytes, origin count:word)
     offset = i <<% 3
     bank.u64le[origin +% offset] = quotient(a.u64le[offset] bank.u64le[offset])?
 
+fn row_trial(a:bytes, b:bytes, edit out:mutbytes, count:word)
+  with ambient
+    for i in 0..count
+      offset = i <<% 3
+      d = b.u64le[offset]
+      inv := 1.0 / f64(d)
+      digit = a.u64le[offset] & 0xfffffffffffff
+      out.u64le[offset] = ambient_f64_trunc_u64(f64(digit) * inv + 0.5)?
+
 fn row_signed_quotient(a:bytes, b:bytes, edit out:mutbytes, count:word)
   with ambient
     for i in 0..count

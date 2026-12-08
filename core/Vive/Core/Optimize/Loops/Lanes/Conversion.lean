@@ -1,0 +1,89 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Lanes.Body
+
+namespace Vive.Core.Loops.Lanes
+
+/-- Each test requests scalar replay before the first floating operation. -/
+structure ConversionPreflight where
+  first : Nat
+  tests : Array Test
+
+/-- Endpoints ±2^power are representable under every rounding mode. -/
+private structure Magnitude where
+  power : Nat
+  nonnegative : Bool
+
+private def bitsFor (n : Nat) := if n ≤ 1 then 0 else (n - 1).log2 + 1
+
+private def Magnitude.operand? (ranges : Array (Option Magnitude)) : Value → Option Magnitude
+  | .term i => ranges[i]!
+  | .literal raw => do
+    let .finite neg m e := IEEE.decode .binary64 raw.toBitVec | none
+    let power := (Int.ofNat (bitsFor m) + e).toNat
+    guard (power < 63)
+    return ⟨power, !neg || m == 0⟩
+  | .input _ => none
+
+private def Magnitude.binary (op : IEEE.Binary) (x y : Magnitude) : Magnitude :=
+  let positive := x.nonnegative && y.nonnegative
+  match op with
+  | .add => ⟨max x.power y.power + 1, positive⟩
+  | .sub => ⟨max x.power y.power + (if positive then 0 else 1), false⟩
+  | .mul => ⟨x.power + y.power, positive⟩
+  | .div => ⟨x.power, positive⟩  -- Requires a divisor of magnitude at least one.
+
+private def available (first : Nat) : Value → Bool
+  | .term j => j < first
+  | _ => true
+
+/-- Infer bounds on binary64 terms in definition order. Only integers
+    available before the first floating effect can be tested dynamically.
+    A later integer can still be used with a proved bound, for example
+    a masked remainder formed from an earlier truncation. -/
+def Plan.conversionPreflight? (plan : Plan p) (used : Array Bool)
+    (writes : Array (Nat × Value)) : Option ConversionPreflight := do
+  let terms := plan.body.terms
+  guard (terms.any (· matches .trunc .binary64 ..))
+  let floating : Value → Bool := fun v =>
+    if let .term j := v then terms[j]! matches .scalar _ | .fromInt32 .. else false
+  guard (!(writes.any (floating ∘ Prod.snd) || plan.body.fields.any (floating ∘ Prod.snd)))
+  let mut ranges := Array.replicate terms.size none
+  let mut first := terms.size
+  let mut tests := #[]
+  for h : i in [:terms.size] do
+    unless used[i]! do continue
+    let t := terms[i]
+    if t.changesFPStatus then first := min first i
+    match t with
+    | .scalar (.ofWord .binary64 a) =>
+      guard (!floating a)
+      let cap := plan.wordCap a
+      if cap > binary64WordLimit then
+        guard (available first a)
+        tests := tests.push ⟨.lt, .literal binary64WordLimit.toUInt64, a, true⟩
+      ranges := ranges.set! i (some ⟨bitsFor (min cap binary64WordLimit), true⟩)
+    | .fromInt32 .binary64 signed a =>
+      guard (!floating a && plan.fitsInt32 signed a)
+      let cap := if signed then (a.range plan.ranges.get.facts).radius else plan.wordCap a
+      let positive := !signed || plan.wordCap a < 2^31
+      ranges := ranges.set! i (some ⟨bitsFor cap, positive⟩)
+    | .scalar (.binary .binary64 op a b) =>
+      let bound := Magnitude.binary op (← Magnitude.operand? ranges a) (← Magnitude.operand? ranges b)
+      guard (bound.power < 63)
+      if op matches .div then
+        -- An integer denominator has magnitude at least one unless zero.
+        let .term j := b | none
+        let d ← match terms[j]! with
+          | .scalar (.ofWord .binary64 d) | .fromInt32 .binary64 _ d => some d
+          | _ => none
+        guard (available first d)
+        tests := tests.push ⟨.eq, d, .literal 0, true⟩
+      ranges := ranges.set! i (some bound)
+    | .trunc .binary64 kind x =>
+      let bound ← Magnitude.operand? ranges x
+      guard (bound.power < min kind.power 63 && (kind.signed || bound.nonnegative))
+    | .scalar _ | .fromInt32 .. | .trunc .. => none
+    | other => guard (!(other.operands.any floating))
+  return ⟨first, tests⟩
+
+end Vive.Core.Loops.Lanes

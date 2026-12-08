@@ -22,7 +22,7 @@ inductive Batch where
   | fitted (length : String)
   | fixed (length : Nat)
   | floating
-  | checked (proof : QuotientPreflight)
+  | checked (proof : ConversionPreflight)
   | guarded
 
 def Batch.extent : Batch → String
@@ -61,6 +61,12 @@ def grouping (plan : Plan p) : Grouping :=
   let batch := if direct then Batch.fitted "lane_count" else
     if effects.staged then .floating else .fixed (compact.getD plan.groupWidth)
   { effects, period, batch, tests := plan.pendingTests }
+
+/-- Short inputs cannot enter a checked conversion or compaction group. -/
+def minimumCount (plan : Plan p) (groups : Thunk Grouping) (minimum : Nat) :=
+  let minimum := max minimum (plan.compactionWidth?.getD 0)
+  if plan.hasFloat && plan.fittedMap && groups.get.effects.mayRefuse then
+    max minimum (PackedLanes.mapLanes plan) else minimum
 
 /-- Keep a bit field at the width of the operation that consumes it.
     Stop at narrow arithmetic: its smaller lanes can be useful. -/
@@ -480,7 +486,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
       plan.reductions.isEmpty && move.isNone && paired.isNone && schedule.period.isNone then
     if effects.check == .beforeEffects && effects.observe.isEmpty && schedule.tests.isEmpty then
       schedule := { schedule with batch := .guarded }
-    else if let some proof := plan.quotientPreflight? (plan.termsFor schedule.tests) writes then
+    else if let some proof := plan.conversionPreflight? (plan.termsFor schedule.tests) writes then
       schedule := { schedule with batch := .checked proof }
   let count := schedule.batch.extent
   let body? := group? e plan writes schedule mask place (paired := paired.isSome || packed)
@@ -565,11 +571,7 @@ def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) : 
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let groups := Thunk.mk fun _ => grouping plan
   let orderedBody := ordered e plan writes groups share
-  let minimum := max minimum (plan.compactionWidth?.getD 0)
-  -- Both floating paths require a full group before they can take a
-  -- checked conversion. Skip clipping and separation on shorter rows.
-  let minimum := if plan.hasFloat && plan.fittedMap && groups.get.effects.mayRefuse then
-    max minimum (PackedLanes.mapLanes plan) else minimum
+  let minimum := minimumCount plan groups minimum
   let covered := match plan.mapExtent with
     | .batch n _ => n
     | _ => 1

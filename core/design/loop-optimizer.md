@@ -1156,25 +1156,34 @@ one output stream, it preserves even a write into the next cell's input.
 Only the packed loop then needs to check for overlap. Short inputs skip
 group setup.
 
-For a chain of binary64 divisions ending in a word conversion, the
-[planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can often decide
-whether to replay from the original integers alone.
+The [conversion planner](../Vive/Core/Optimize/Loops/Lanes/Conversion.lean)
+can often decide whether a group needs replay from the original integers.
+It bounds each binary64 result by a power of two and tracks whether
+that result can be negative.
 
-1. Integers of magnitude at most $2^{53}$ convert exactly. This includes
-   all signed and unsigned 32-bit inputs. The group checks larger word
-   inputs against that limit.
-2. Every nonzero integer divisor has magnitude at least one. Its
-   quotient stays in the same interval, even after rounding, because
-   both endpoints are representable.
-3. Every result fits a signed 64-bit integer. For unsigned truncation
-   the plan also requires nonnegative inputs.
+- Integers of magnitude at most $2^{53}$ convert exactly. For a wider
+  word the group can test that limit before conversion.
+- With magnitude bounds $2^a$ and $2^b$, the product fits within
+  $2^{a+b}$. Addition and subtraction need at most one extra bit over
+  the larger operand. Division by a nonzero integer keeps the bound
+  of the numerator.
+- The bound must fit the destination and the native signed conversion.
+  An unsigned destination also needs a nonnegative result.
 
-The operands must be available before the first conversion. Only
-division and truncation can use the intermediate encodings. The group
-checks each divisor for zero before running any floating operation.
+For example, the [trial digit](../tests/integration/ambient_f32/wide.vive)
+computes `digit * (1.0 / divisor) + 0.5`. The masked digit and the
+reciprocal have known bounds. Only the divisor needs a runtime test.
+All tests use inputs available before the first floating effect.
+A later masked integer can use its proved bound without an early read.
 If a check fails, the scalar loop preserves the writes and flags
 through the first refusal. If the checks pass, the whole group runs
 under the caller’s rounding mode without saving and restoring flags.
+
+The [rounding and truncation lemmas](../../proofs/lean/ViveProofs/Arithmetic/Ambient/Threshold.lean)
+show that all modeled rounding directions respect a representable
+power-of-two bound and that a bounded encoding can be converted.
+The compiler's propagation of these bounds and the emitted native
+instructions are exercised by differential tests.
 
 The ordinary C emitter uses the same integer tests for a fitted map.
 Only dependencies of those tests run during preflight. Floating operations

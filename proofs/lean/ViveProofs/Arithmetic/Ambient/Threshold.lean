@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.IEEE.Ambient.Integer
-import ViveProofs.Arithmetic.Floating.Encoding
+import ViveProofs.Arithmetic.Ambient.Rounding
 
 /-!
 # Exact truncation thresholds
@@ -162,5 +162,83 @@ theorem finite_iff (h : Valid p v) (k : IntKind) :
       fun lt => e (magnitude_finite (bound_fits ..) lt)
     simp only [hi, value, e, ↓reduceIte]
     split <;> simp [integral]
+
+/-- A representable magnitude bound below the destination limit admits truncation.
+    A negative operand going to an unsigned destination must truncate to zero. -/
+theorem truncate_of_bound (p : Precision) (bits : Raw p) (dst : IntKind) (fits : k < dst.power)
+    (small : magnitude p (unpack p bits) ≤ p.integerLimit k)
+    (sign : (unpack p bits).negative → dst.signed ∨ magnitude p (unpack p bits) < p.integerLimit 0) :
+    ∃ z, integral (decode p bits) = some z ∧ z.natAbs ≤ 2^k ∧ dst.contains z ∧
+      truncate? p dst bits = some (wire z) := by
+  let v := unpack p bits
+  have valid : Valid p v := unpack_valid p bits
+  have top : magnitude p v < limit p k true :=
+    Nat.lt_of_le_of_lt small (Nat.lt_add_of_pos_right (Nat.two_pow_pos _))
+  have finite := magnitude_finite (Nat.le_trans (Nat.le_of_lt fits) (power_fits dst)) top
+  let q := whole (significand p v) (scale p v)
+  have size : q ≤ 2^k := Nat.lt_succ_iff.mp ((magnitude_iff valid k true).mp top)
+  have room : q < 2^dst.power := Nat.lt_of_le_of_lt size (Nat.pow_lt_pow_of_lt (by decide) fits)
+  let z : Int := if v.negative then -(q : Int) else q
+  have decoded : integral (decode p bits) = some z := by
+    rw [decode_eq, value, if_pos finite, integral]
+  have allowed : dst.contains z := by
+    have cap : (q : Int) < 2^dst.power := by exact_mod_cast room
+    unfold IntKind.contains z
+    by_cases neg : v.negative
+    · rcases sign neg with signed | tiny
+      · simp only [signed,neg,↓reduceIte]; omega
+      · have : q = 0 := Nat.lt_one_iff.mp ((magnitude_iff valid 0 false).mp (by simpa [limit] using tiny))
+        omega
+    · simp only [neg,Bool.false_eq_true,↓reduceIte]; omega
+  exact ⟨z,decoded,by unfold z; split <;> simpa using size,allowed,by simp [truncate?,decoded,allowed]⟩
+
+private theorem scaled_le (n d k : Nat) (t : Int) :
+    n * 2^(-((k : Int)-t)).toNat ≤ d * 2^((k : Int)-t).toNat ↔
+      n * 2^t.toNat ≤ d * 2^(-t).toNat * 2^k := by
+  let h := min k t.toNat
+  have a : (-((k : Int)-t)).toNat + h = t.toNat := by dsimp [h]; omega
+  have b : ((k : Int)-t).toNat + h = (-t).toNat + k := by dsimp [h]; omega
+  rw [← Nat.mul_le_mul_right_iff (Nat.two_pow_pos h)]
+  simp only [Nat.mul_assoc, ← Nat.pow_add, a, b]
+
+/-- Every rounding direction respects a representable power-of-two bound. -/
+theorem Rounds.magnitude_le (r : Rounds p dir s n d t x) (den : 0 < d) (hk : k ≤ 64)
+    (hi : n * 2^t.toNat ≤ d * 2^(-t).toNat * 2^k) :
+    magnitude p (unpack p x) ≤ p.integerLimit k := by
+  cases r with
+  | zero =>
+    have zero : magnitude p (unpack p (Vive.IEEE.zero p s)) = 0 := by cases p <;> cases s <;> decide
+    rw [zero]; exact Nat.zero_le _
+  | @positive e q v hn grid cell result =>
+    have cap : 64 < p.bias := by cases p <;> decide
+    have next : Below n d (((k+1 : Nat) : Int)-t) :=
+      (below_scaled ..).mpr (Nat.lt_of_le_of_lt hi (Nat.mul_lt_mul_of_pos_left
+        (Nat.pow_lt_pow_succ (by decide)) (Nat.mul_pos den (Nat.two_pow_pos _))))
+    have top : e ≤ k := by
+      rcases grid.2.1 with h | h
+      · omega
+      by_cases over : (k : Int) < e
+      · exact (h (next.mono (by omega))).elim
+      · omega
+    have atTop (eq : e = k) : q ≤ p.unit := by
+      apply Cell.le cell (Nat.mul_pos den (Nat.two_pow_pos _))
+      apply (scaled_le n d p.fractionBits _).mp
+      rw [show (p.fractionBits : Int) - gridShift p t e = (k : Int) - t by unfold gridShift; omega]
+      exact (scaled_le n d k t).mpr hi
+    have positive := unit_pos p
+    have place : v.exponent < p.bias.toNat + k ∨ (v.exponent = p.bias.toNat + k ∧ v.fraction = 0) := by
+      by_cases eq : e = k
+      · have := atTop eq
+        cases result <;> dsimp only <;> omega
+      · cases result <;> dsimp only <;> omega
+    have ok : v.exponent ≠ p.special := by have := special_bias p; omega
+    rw [emit,clip,if_neg (fun h => ok h.2),unpack_encode result.valid]
+    rcases place with low | ⟨eq,zero⟩
+    · have frac := result.valid.2
+      have up := Nat.mul_le_mul_right p.unit (Nat.succ_le_of_lt low)
+      unfold magnitude Precision.integerLimit
+      rw [Nat.succ_mul] at up
+      omega
+    · simp [magnitude, Precision.integerLimit, eq, zero]
 
 end ViveProofs.Arithmetic.Ambient

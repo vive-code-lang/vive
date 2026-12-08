@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.PackedTranspose
+import Vive.Core.Optimize.Loops.Lanes.Conversion
 import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Lanes.Prefix
 import Vive.Core.Native.LaneAccess
@@ -337,7 +338,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     let first := fields[0]!.1
     guard (plan.spans.all (first.sameStride ·))
   -- Keep scalar NaN payload selection when folding admits a new packed group.
-  let early? := plan.quotientPreflight? used writes
+  let early? := plan.conversionPreflight? used writes
   let checks := if early?.isSome || direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
   let shared := (checks.map (sharedExponents plan.body used)).getD {}
