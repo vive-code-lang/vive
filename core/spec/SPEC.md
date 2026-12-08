@@ -359,7 +359,9 @@ A value expression can call a procedure in the same file, including a later or p
 Logical signatures retain the input modes and ordered results for both
 exits alongside the physical frame. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
-the results. Specialization substitutes the concrete types and the
+the results. A wildcard in a Surface input opens direct field paths after
+reserving the explicit parameter, result and field names of the header.
+Specialization substitutes the concrete types and the
 caller's places for formal loan origins. The lowered call passes all
 physical places in frame order. Core checks each actual's type and
 authority, the two exit contexts and any live loans at the call.

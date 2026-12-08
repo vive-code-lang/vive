@@ -133,6 +133,20 @@ def read (path : String) (tokens : Array Token) (codes : Codes) : Except String 
 
 end Layout
 
+/-- An explicitly named formal or selected field keeps its spelling when a
+    header opens an entire record. Two implicit names still need a selection. -/
+def Header.bindings (h : Header) : List PlaceBinding := Id.run do
+  let openings := h.inputs.filterMap (·.opening?)
+  unless openings.any (fun b => b.names matches .fields []) do return openings
+  let formals := h.declaration.procedure.get!.frame.formals.map (·.name)
+  let selected := openings.flatMap fun b => match b.names with
+    | .alias name => [name.text]
+    | .fields names => names
+    | .remaining _ => []
+  let bound := Std.HashSet.ofList (formals ++ selected)
+  return openings.map fun b =>
+    if b.names matches .fields [] then {b with names := .remaining bound} else b
+
 def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
     (qualifier := "") : Except String LogicalExits := do
   let procedure := h.declaration.procedure.get!
@@ -151,7 +165,7 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     declaration := h.declaration.header
     inputGroups := h.inputGroups, headers := h.headers
-    openings := h.inputs.filterMap (·.opening?)
+    openings := h.bindings
     readOnly := Schema.readOnlyNames h.inputs
   }
 

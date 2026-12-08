@@ -651,9 +651,11 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     path := {path with ty,items := path.items ++ [(idx,fs)]}
   match b.names with
   | .alias name => return [(name,path)]
-  | .fields [] =>
+  | .fields [] | .remaining _ =>
     let record := ((calls.storageType? path.ty).map (·.referent.spelling)).getD path.ty
-    return (← shapes.fields record).map fun (field,ty) => (b.target.toSite.token field,path.append [field] ty)
+    let bound := if let .remaining names := b.names then names else {}
+    return (← shapes.fields record).filterMap fun (field,ty) =>
+      if bound.contains field then none else some (b.target.toSite.token field,path.append [field] ty)
   | .fields fields =>
     fields.mapM fun field => do
       let .ok (ty,fs) := fieldsAt shapes path.ty [field] | throw s!"unknown field '{b.spelling}.{field}'"

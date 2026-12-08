@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.Types.Declaration
 /-! Exit elaboration records both result lists and the cleanup of
     precisely the consumed places absent from the chosen completion. -/
 namespace ViveProofs.Parser.Headers
-open Vive.Surface.Frame (LogicalExits)
+open Vive.Surface.Frame (LogicalExits PlaceBinding)
 open Vive.Surface.Frame.Logical (Header Parameter Schema)
 open Vive.Source (ArithmeticMode)
 open Declarations (except_bind_ok)
@@ -22,7 +22,7 @@ def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) 
   let success := h.outputs.map Parameter.name
   { qualifier, floatParam, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, resultDefaults := h.outputs.filterMap (·.defaultValue?), failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
-    openings := h.inputs.filterMap (·.opening?), inputGroups := h.inputGroups, headers := h.headers
+    openings := h.bindings, inputGroups := h.inputGroups, headers := h.headers
     readOnly := Schema.readOnlyNames h.inputs, declaration := h.declaration.header }
 
 def Exits (h : Header) (mode : ArithmeticMode) (qualifier : String) (out : LogicalExits) :=
@@ -69,20 +69,51 @@ theorem Exits.clear_failure (h : Exits source m q out) :
   obtain ⟨_,_,rfl⟩ := h
   exact release_mem _ _
 
-/-- The selected paths are bound only for live inputs. -/
+private def written (h : Header) := h.inputs.filterMap (·.opening?)
+
+private def wildcard (b : PlaceBinding) : Bool := b.names matches .fields []
+
+def reservedNames (h : Header) : Std.HashSet String :=
+  let formals := h.declaration.procedure.get!.frame.formals.map (·.name)
+  let selected := (written h).flatMap fun b => match b.names with
+    | .alias name => [name.text]
+    | .fields names => names
+    | .remaining _ => []
+  Std.HashSet.ofList (formals ++ selected)
+
+def scopedOpening (h : Header) (b : PlaceBinding) : PlaceBinding :=
+  if wildcard b then {b with names := .remaining (reservedNames h)} else b
+
+theorem bindings_eq (h : Header) : h.bindings = (written h).map (scopedOpening h) := by
+  change (if (written h).any wildcard then (written h).map (scopedOpening h) else written h) = _
+  split
+  · rfl
+  · rename_i absent
+    have keep : ∀ b ∈ written h, scopedOpening h b = b := by
+      intro b mem
+      unfold scopedOpening
+      split
+      · rename_i yes
+        exact (absent (List.any_eq_true.mpr ⟨b,mem,yes⟩)).elim
+      · rfl
+    simpa using (List.map_congr_left (g := id) keep).symm
+
+/-- Each prepared path comes from a live input, preserving its explicit
+    binding or filtering the header wildcard by the reserved names. -/
 theorem Exits.opening (h : Exits source m q out) (valid : Checked defaults source) :
-    b ∈ out.openings ↔ ∃ x ∈ source.inputs, x.mode ≠ "out" ∧ x.opening? = some b := by
+    b ∈ out.openings ↔ ∃ x ∈ source.inputs, x.mode ≠ "out" ∧
+      ∃ marked, x.opening? = some marked ∧ scopedOpening source marked = b := by
   obtain ⟨_,_,rfl⟩ := h
-  simp only [completion,List.mem_filterMap]
+  simp only [completion,bindings_eq,written,List.mem_map,List.mem_filterMap]
   constructor
-  · rintro ⟨x,mem,mark⟩
-    refine ⟨x,mem,?_,mark⟩
+  · rintro ⟨selected,⟨x,mem,mark⟩,eq⟩
+    refine ⟨x,mem,?_,selected,mark,eq⟩
     obtain ⟨_,_,⟨empty,_⟩ | ⟨_,_,_,_,_,inputs,_⟩⟩ := valid
     · simp [empty] at mem
     rw [inputs] at mem
     exact bne_iff_ne.mp (List.mem_filter.mp mem).2
-  · rintro ⟨x,mem,_,mark⟩
-    exact ⟨x,mem,mark⟩
+  · rintro ⟨x,mem,_,selected,mark,eq⟩
+    exact ⟨selected,⟨x,mem,mark⟩,eq⟩
 
 theorem Exits.headers (h : Exits source m q out) : out.headers = source.headers := by
   obtain ⟨_,_,rfl⟩ := h

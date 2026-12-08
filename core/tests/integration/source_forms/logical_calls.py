@@ -2299,6 +2299,25 @@ fn caller(n) -> first last accepted
     assert observe(fn, 3) == (3, 4, 1)
     assert observe(fn, 8) == (8, 7, 0)
     check_framed(work)
+    named = work / "names"
+    named.mkdir()
+    fn = export(named, """places: word
+struct Entry value count step total tag:word
+type Snapshot = Entry
+private fn advance(edit lhs.value:Entry, edit ..source:Snapshot, edit rhs(count):Entry, step) -> total
+  value += step
+  count += tag
+  tag += 1
+  total = source.total + tag
+fn caller(n) -> first second summary
+  lhs := Entry(..0)
+  rhs := Entry(..0)
+  source := Entry(11 22 33 44 55)
+  result = advance(edit lhs, edit source, edit rhs, n)?
+  return lhs.value, rhs.count, result
+""", [WORD])
+    assert observe(fn, 6) == (6, 55, 100)
+    check_framed(named)
     bad = work / "bad.vive"
     # Capturing an edit of the same record conflicts with the closure's shared input.
     bad.write_text(source.replace("    return width", "    low = 1\n    return width"))
@@ -2310,7 +2329,6 @@ fn caller(n) -> first last accepted
         ("s(low):&Span", "low = 1\n  return 0", "read-only"),
         ("s[0](low):&slots<Span>", "low = 1\n  return 0", "exclusive slice parameter"),
         ("?..s:Span", "return 0", "vacant parameter"),
-        ("..s:Span, low:word", "return high", "duplicate local 'low'"),
         ("s(low)", "return low", "missing type for 's'"),
         ("..s:Span, ..other:Span", "return high", "duplicate local 'low'"),
         ("..s:ref<Span>", "low = 1\n  return high", "read-only"),

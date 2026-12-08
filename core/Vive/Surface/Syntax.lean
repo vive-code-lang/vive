@@ -177,6 +177,7 @@ namespace Frame
 inductive PlaceNames where
   | alias (name : Token)
   | fields (names : List String) -- empty opens the whole record
+  | remaining (bound : Std.HashSet String)
 
 structure PlaceBinding where
   target : Token

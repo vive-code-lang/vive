@@ -351,7 +351,7 @@ fn measure(dx dy:word) -> :word
 | Fill remaining fields with checked zeroes | `Region(..0)`, `let cells:Point[4] = ..0` |
 | Copy selected fields | `x y := ..p` or `x := p.x` |
 | Name fields as places | `place ..p`, `place p(x y)`, `place horizontal = p.x` |
-| Open header fields | `fn distance(..p:&Point) -> :word`, `fn reset(edit p(x):Point)` |
+| Open header fields | `..p:&Point` skips explicitly bound names. `edit p(x):Point` selects x. |
 | Update in order | `set p(x, y: x + 1)` takes x from the local x |
 | Transfer fields | `pack pair left right`, `unpack pair left right` with appropriate live sources and vacant destinations |
 

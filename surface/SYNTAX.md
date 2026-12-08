@@ -1146,6 +1146,12 @@ reads the `value` field through `meter(value):&Meter`. A caller
 passes `&meter`. In `fn compare &meter other` only `meter` gets
 the loan. The name needs its own type declaration.
 
+In `fn reset(edit ..p:Point, x:word)`, writing `y = x` copies the
+argument into `p.y`. Use `p.x` for the stored coordinate. Named parameters,
+results and selected fields take precedence over a wildcard in either
+order. If two wildcard inputs have an available name in common, select
+the fields of one input explicitly. [Checked assignments](../core/tests/integration/source_forms/logical_calls.py)
+
 Use a [place selection](#name-a-place-and-choose-its-lifetime) in a
 header when the procedure works with one row of a larger collection.
 If several procedures need the same selection, put it in the role.
