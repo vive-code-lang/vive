@@ -2789,8 +2789,9 @@ spaces, as in `expand Match Op::lt compare_lt`. A call without operands
 can use just the template name, as in `instantiate ByteBuffers`. Use
 the parenthesized argument list when passing a table of rows.
 
-Give a fragment its own scratch names with `local`. Each expansion
-gets fresh names, even inside another expansion.
+Give a fragment its own scratch names with `local`. Include its
+`static let` names so a compile-time constant cannot shadow a caller's
+argument. Each expansion gets fresh names, even inside another expansion.
 
 ```vive
 fragment Swap a b local saved
