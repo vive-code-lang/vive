@@ -793,6 +793,19 @@ proc delta in n:word out?:word ok = out err =
         assert any(report["sources"][name]["name"] == "delta" for name in callees)
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 10 + step * size * 5)
 
+    manifest = work / "vive.toml"
+    config = manifest.read_text()
+    for selector in ("lib.vive", "lib.vive#delta"):
+        manifest.write_text(config + f'[native]\nseparate=["{selector}"]\n')
+        report = json.loads(subprocess.check_output(
+            [driver, "package", "loops", work, "--cache", work/"cache", "--entry", "total"]))
+        caller = next(unit for unit in report["units"].values() if unit["profiles"])
+        if selector == "lib.vive":
+            assert caller["imports"] and "separateCalls" not in caller
+        else:
+            assert list(caller["separateCalls"].values()) == [selector]
+    manifest.write_text(config)
+
     # Making offsets constant changes the import cost at the same graph size.
     prefix = original.replace("  set out n", "  locals seed:word offset:word\n  set out n")
     steps = "".join(f"  add offset seed {i}\n  add out out offset\n" for i in range(1, 13))

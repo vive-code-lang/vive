@@ -3361,6 +3361,10 @@ each unit lists its generated C `file`, locally imported bodies (`imports`),
 external worker symbols (`calls`) and loop `profiles` for speed and size.
 The `sources` table maps worker symbols to declaration names and locations.
 Prebuilt objects list their archive and calls without loop profiles.
+For calls that cross an explicit `native.separate` boundary, a unit’s
+`separateCalls` maps the linked symbol to its selector. A source file
+selector applies across files. A `file#worker` selector also applies to
+callers in that file. The import budget applies independently.
 An imported body is available for inlining. The final machine code also
 depends on the C compiler and target flags.
 

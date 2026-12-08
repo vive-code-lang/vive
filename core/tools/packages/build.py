@@ -335,7 +335,7 @@ def unit_filename(symbol):
     return "unit_" + sha256(symbol.encode()).hexdigest() + ".c"
 
 
-def loop_report(link, plan_key, entry, packages, images, installed, store, work, compiler):
+def loop_report(link, plan_key, entry, packages, images, installed, store, work, compiler, identity, separate):
     # Follow the selected export only after planning the whole library.
     # Removing other roots before planning could change worker placement.
     pending = [entry] if entry else list(link["order"])
@@ -368,12 +368,31 @@ def loop_report(link, plan_key, entry, packages, images, installed, store, work,
         relevant.update(p["plan"]["instance"] for p in profiles)
     declarations = {m["signature"]["name"]: m["signature"]
                     for pkg in packages for m in images.header(pkg)["members"]}
-    sources = {}
+    sources, origins = {}, {}
     for name in sorted(relevant):
         source = link["nodes"].get(name, {}).get("source")
         if source in declarations:
             decl = declarations[source]
             sources[name] = dict(name=decl["sourceName"], location=decl["location"])
+            origins[name] = decl["origin"]
+    for name, unit in units.items():
+        if "archive" in unit:
+            continue
+        caller = origins.get(unit["root"])
+        contacts = set(link["units"][name]["uses"]["boundaries"])
+        blocked = {}
+        for callee in unit["calls"]:
+            if callee not in contacts or callee not in origins:
+                continue
+            origin = origins[callee]
+            path = origin.removeprefix(identity + "/")
+            if callee in separate:
+                source = sources[callee]["name"] or link["nodes"][callee]["source"]
+                blocked[callee] = path + "#" + source
+            elif caller != origin and origin in separate:
+                blocked[callee] = path
+        if blocked:
+            unit["separateCalls"] = blocked
     return dict(units=units, sources=sources)
 
 
@@ -640,7 +659,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if args.action == "loops":
         if args.entry and args.entry not in entries:
             raise ValueError(f"{root.path}: unknown export {args.entry!r}")
-        return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler), None
+        return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler,
+                           root.identity, separate), None
     plan, linked = planning.linked_plan(link, installed, emit_only)
     protected = planning.fp_companions(link["units"], linked, args.action == "pack")
     layouts = planning.worker_frames(link["units"])
