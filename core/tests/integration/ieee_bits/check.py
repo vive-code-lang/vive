@@ -330,6 +330,25 @@ def row_library(work, module, variant, foreign=False):
     dest = work/variant
     subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source, dest,
                     '--public-prefix', 'vive_', *grants], check=True)
+    if foreign:
+        (dest/'round_flags.c').write_text("""
+#include <fenv.h>
+static fenv_t saved;
+void seed_round(void) {
+    feholdexcept(&saved);
+    fesetround(FE_DOWNWARD);
+    feraiseexcept(FE_DIVBYZERO);
+}
+int retained_flags(void) {
+    int flags = fetestexcept(FE_ALL_EXCEPT);
+    fesetenv(&saved);
+#if defined(__aarch64__)
+    return flags == FE_DIVBYZERO;
+#else
+    return (flags & FE_DIVBYZERO) != 0;
+#endif
+}
+""")
     flags = ['-DVIVE_DISABLE_ASM'] if variant == 'portable' else []
     target = work/f'{variant}.so'
     subprocess.run([os.getenv('CC', 'cc'), '-shared', '-fPIC', '-O2', *flags, '-I', CORE/'runtime',
@@ -434,6 +453,24 @@ def int32_rows(work):
             else:
                 assert success
                 assert dst.raw == struct.pack('<I', 0x5a800000 + up)*17 + struct.pack('<I', 0xda800000 + down)*17
+
+        if variant != 'checked':
+            # An odd packed row crosses the vector boundary. The final
+            # negative NaN saturates high, just like the initial one.
+            words = struct.pack('<7I', 0xffc00001, 0x7f800000, 0xff800000,
+                                0x4f800000, 0x40200000, 0xc0200000, 0xffc00001)
+            for policy, hi, lo, neg in ((4, 0xffffffff, 0, 0), (5, 0x7fffffff, 0x80000000, 0xfffffffd)):
+                expected = struct.pack('<7I', hi, hi, lo, hi, 2, neg, hi)
+                buf = C.create_string_buffer(words, len(words))
+                args = (1, 7, 28, 4, 32, policy, 4)
+                assert not rows(buf, len(buf), words, len(words)-1, *args) and buf.raw == words
+                lib.seed_round()
+                ok = rows(buf, len(buf), words, len(words), *args)
+                assert lib.retained_flags() and ok and buf.raw == expected
+                buf.raw = words
+                lib.seed_round()
+                ok = pack(buf, len(buf), 32, policy, 4)
+                assert lib.retained_flags() and ok and buf.raw == expected
 
         src = struct.pack('<4I', 0xff800001, 0xff800000, 0x40200000, 0xc0600000) * 9
         for direction in (0, 4) if variant != 'checked' else (0,):

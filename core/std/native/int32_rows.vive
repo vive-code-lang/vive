@@ -115,7 +115,59 @@ asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
         transfer 4,{size}
         .endif
 
+# Round in the caller's mode. FMINNM sends a rounded NaN to the upper
+# endpoint. Mask that endpoint before conversion so saturation doesn't
+# add an invalid flag. Keep scalar store order if invalid or denormal traps.
+asm fragment Int32ArmWords key
+  static for signed limit convert in [0 0x4f800000 fcvtzu, 1 0x4f000000 fcvtzs]
+    static if signed == key % 2
+      instructions lower:v1.4s upper:v3.4s
+        mrs x9, fpcr
+        mov %[accepted], #0
+        tbnz x9, #8, 3f
+        tbnz x9, #15, 3f
+        cmp %[src_len], #0
+        csel x9, %[src], %[dst], ne
+        mov x10, %[dst]
+        mov x11, %[total]
+        mov w12, #{limit}
+        dup @upper, w12
+        .if {signed}
+        fneg @lower, @upper
+        .else
+        movi @lower, #0
+        .endif
+      static for lanes bytes reg in [4 16 q0, 1 4 s0]
+        instructions value:v0.4s lower:v1.4s end:v2.4s upper:v3.4s
+          cmp x11, #{lanes}
+          b.lo 2f
+          1: ldr {reg}, [x9], #{bytes}
+          frinti @value, @value
+          fminnm @value, @value, @upper
+          fmaxnm @value, @value, @lower
+          fcmeq @end, @value, @upper
+          bic v0.16b, v0.16b, v2.16b
+          {convert} @value, @value
+          .if {signed}
+          ushr @end, @end, #1
+          .endif
+          orr v0.16b, v0.16b, v2.16b
+          str {reg}, [x10], #{bytes}
+          sub x11, x11, #{lanes}
+          cmp x11, #{lanes}
+          b.hs 1b
+          2:
+      instructions
+        mov %[accepted], #1
+        3:
+
 static for key, _ read fp clamp in Int32Rules
+  static if !read && fp == 32
+    private asm fn int32_{key}_words_native edit dst, src total -> accepted:word
+      target aarch64 __ARM_NEON __AARCH64EL__
+      clobber x[9..13] v[0..4]
+      expand Int32ArmWords key
+    end
   static for size lanes feature nearby lane reg store in Int32Shapes
     private asm fn int32_{key}_{size}_{nearby}_native edit dst, src delta first count total pitch
       target x86_64 cpu.{feature}

@@ -102,6 +102,10 @@ family Int32Layout name ambient Kernels
     static for key, _ read fp _ in Int32Rules
       if policy == key
         static for provider in Kernels
+          static if !read && fp == 32
+            if size == 4 && advance == 4 && columns == total
+              if try {provider}_{key}_words_native dst src total accepted
+                if accepted return
           if i64_magnitude(advance)? <= i32.max / 15 && (advance == unit || !advance || available >= 4)
             early = fp == 32 && !read && size == 8 && step != 4
             mask = 0
