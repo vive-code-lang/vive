@@ -1749,7 +1749,17 @@ levels/check
 
 At offset 2 out stays 513. A flat C export returns **bool**. Only true publishes fresh results, **even for slots live on both Vive exits**. Expose error data by returning status and payload as success values. To return false with data, edit a struct. Entry refusal changes nothing. Completed edits survive refusal.
 
-Start each history with its own zeroed `vv_slot_state`. Capacity is zero. `slots.put` cannot grow it. `expand EnsureState s (create()?)` creates and installs slot zero only when empty. Call `update(edit s[0], x)?`. `state_store(edit s, i, move item)?` grows or replaces, drops the old item on success and returns the new one on refusal. Protect with `using on fail item`. `s:&slots<T>` takes `const vv_slot_state *`. Native faults invalidate edited handles. Dispose to release residents and reset.
+Start each history with its own zeroed `vv_slot_state`. `expand EnsureState s (create()?)` constructs slot zero only when empty. Once it's occupied, use `update(edit s[0], x)?`. A shared `s:&slots<T>` takes `const vv_slot_state *`. A native fault invalidates edited handles. Dispose of the handle to release its residents and reset it.
+
+Choose a [slot operation](../core/std/slot_state.vive) by who keeps the item on refusal.
+
+| What the caller needs | Operation |
+|---|---|
+| Secure space before constructing an item | `s.state_reserve_index(i)?` checks the key and grows capacity without changing any resident. |
+| Fill a vacant, reserved slot | `s.state_put(i, move item)?` returns the item on refusal. `s.state_insert(i, move item)?` drops it. |
+| Grow or replace in one call | `s.state_store(i, move item)?` drops the old resident on success and returns the incoming item on refusal. |
+
+For a fresh item, `s.state_store(i, create()?)?` takes care of disposal on refusal. For a named item that comes back on refusal, indent the transfer under `using on fail item`. This ends the handler before a later call can fail with `item` already moved. For dense rows, see [resizing and replacing a vector or small buffer](../core/std/owned-vector.md).
 
 Match headers and runtime (`vive/runtime` in a wheel). Keep writes disjoint. **Never copy or guess an owner’s representation.** End loans before editing, moving or releasing owners. Dispose before unloading.
 

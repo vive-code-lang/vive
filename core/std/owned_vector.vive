@@ -107,6 +107,11 @@ fn grow_to<T>(vec, stop, value:T)
   buffer.reserve vec stop ?
   extend_to(edit vec, stop, value)?
 
+# Keep exactly stop initialized elements, retaining spare capacity.
+fn resize<T>(vec, stop, value:T)
+  if stop < vec.len then truncate(edit vec, stop)?
+  else grow_to(edit vec, stop, value)?
+
 # Write count copies at an initialized position, growing the live prefix
 # within its reserved capacity. A surviving suffix stays in place.
 fn fill_reserved<T>(vec, at count, value:T)

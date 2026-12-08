@@ -23,6 +23,9 @@ fn finish() -> :word
 ```
 
 `small_push_reserved` appends one row and refuses when full.
+`rows.small_assign(src)?` replaces the rows from a slice.
+`rows.small_fill(n, seed)?` writes `n` copies of `seed`. Both keep the
+existing rows through reservation and reuse the backing when available.
 `small_reserve` takes the total capacity you need and keeps the live rows.
 `small_reset` makes room and starts a new, empty sequence. If allocation
 fails, both operations leave the live rows unchanged.
@@ -54,7 +57,10 @@ With [owned_vector.vive](owned_vector.vive), write
 When the final size is known, `rows.vector_grow_to(stop, seed)?`
 preserves the live prefix and fills any new cells with `seed`. If
 `stop` exceeds capacity, the call reserves exactly `stop` cells.
-A shorter request preserves the current length. For incremental growth,
+A shorter request preserves the current length.
+`rows.vector_resize(stop, seed)?` sets the length to `stop`, keeping
+the prefix, discarding any excess, and filling new elements with `seed`.
+For incremental growth,
 `vector_push` reserves geometrically.
 
 After reserving storage, call `vector_extend_to(edit rows, stop, seed)?`
@@ -80,6 +86,11 @@ item stays at its index, and empty slots remain vacant.
 Both operations read the requested length once, before resizing. For
 example, `expand ReserveTo(rows, rows[1].stamp + 2)` checks the sum
 at the width of `stamp` and widens the result to `word`.
+
+When you have a sparse key, use `rows.state_reserve_index(key)?` from
+[`slot_state`](slot_state.vive). It checks `key + 1` even in a caller
+with wrapping arithmetic. You can [reserve before constructing a
+resident](../tests/integration/allocators/pins.vive).
 
 ## Copy a typed slice
 

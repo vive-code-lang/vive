@@ -20,6 +20,15 @@ fn small_reserve<T>(owner, count:word)
     buffer.put backing first ?
     inline = 0
 
+# Replace the live prefix, retaining its backing once allocated.
+fn small_assign<T>(owner, src:T[])
+  if src.len == 1 && !backing.capacity
+    single[0] = src[0]
+    inline = 1
+    return
+  vector_assign(edit backing, src)?
+  inline = 0
+
 # Reserve before clearing. A successful reset can discard the inline row in place.
 fn small_reset<T>(owner, count:word)
   if count > 1 then buffer.reserve backing count ?
@@ -34,6 +43,12 @@ fn small_push_reserved<T>(owner, row:T)
     guard !inline
     single[0] = row
     inline = 1
+
+# Initialize all requested rows from the same value.
+fn small_fill<T>(owner, count:word, row:T)
+  small_reset(edit owner, count)?
+  if count == 1 then small_push_reserved(edit owner, row)?
+  else if count then vector_extend_to(edit backing, count row)?
 
 # Lend just the initialized rows and restore the owner after the edit.
 fragment EditSmall cells owner local active kind part

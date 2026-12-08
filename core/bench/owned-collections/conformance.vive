@@ -681,9 +681,32 @@ fn small_rows() -> result:word
     cells[1].start = cells[0].start + cells[0].width
     cells[1].width += cells[0].width
   check_prefix(&rows, 2)?
-  if !try small_reset rows 4
+  # Shrink within retained capacity, then fill the new tail on expansion.
+  using source:Vector<Interval> = ..0
+  seed := Interval(5 9)
+  if !try vector_resize source 2 seed return 1
+  source.vector_resize(1 seed)?
+  source.vector_resize(2, Interval(14 16))?
+  using single:SmallBuffer<Interval> = ..0
+  single.small_assign(source[..1])?
+  check_prefix(&single, 1)?
+  rows.small_fill(1 seed)?
+  check_prefix(&rows, 1)?
+  rows.small_assign(source[..])?
+  check_prefix(&rows, 2)?
+  if !try small_fill rows 257 seed
     check_prefix(&rows, 2)?
     return 1
+  check_prefix(&rows, 257)?
+  rows.small_fill(1 seed)?
+  check_prefix(&rows, 1)?
+  rows.small_fill(0 seed)?
   empty := rows.small_items()?
   guard !empty.len
+  next := Interval(14 16)
+  rows.small_fill(257 next)?
+  prefix := rows.small_items()?
+  guard prefix.len == 257
+  for item in prefix
+    guard item == next
   return 2
