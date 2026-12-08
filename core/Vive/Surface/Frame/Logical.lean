@@ -7,7 +7,7 @@ import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Logical.ColumnTest
-import Vive.Surface.Frame.Logical.ResultRules
+import Vive.Surface.Frame.Logical.AssignmentRules
 import Vive.Surface.Frame.Family
 import Vive.Surface.Frame.Codes
 
@@ -82,6 +82,26 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
       s!"expected an indented block after '{first.text}', start its body beyond column {first.column}"
   return emission
 
+/-- Read the whole group before inserting statement delimiters when
+    a destination introduces ordered values. -/
+def assignmentEnd (ts : Array Token) (i last : Nat) :=
+  if ResultRules.assignmentHead ts i last then
+    Calls.through (ts.size-1) (fun j => Calls.sameLine ts (j-1) j || ts[j]!.column > ts[i]!.column) last
+  else last
+
+theorem assignment_forward (ts : Array Token) (i last : Nat) : last ≤ assignmentEnd ts i last := by
+  unfold assignmentEnd
+  split
+  · exact Calls.forward _ _ _
+  · exact Nat.le_refl _
+
+def renderRegion (path : String) (ts : Array Token) (codes : Codes) (enabled : Bool)
+    (i stop : Nat) (row : Nat × Bool) : Except String Emission := do
+  if stop == row.1 then return ← render path ts codes i stop row.2
+  let raw := ts.extract i stop
+  let group ← if enabled then codes.resolve path raw else pure raw
+  AssignmentRules.indented path group
+
 def boundary (head : Token) (out : Array Token) :=
   if head.text == "\n" then out else out.push head
 
@@ -97,8 +117,9 @@ def walk (path : String) (tokens : Array Token) (codes : Codes) (hasCodes : Bool
     else
       have progress : pos < (scan tokens tokens[pos].line hasCodes pos false).1 := scan_progress active
       let row := scan tokens head.line hasCodes pos false
-      let stop := row.1
-      let emission ← render path tokens codes pos stop row.2
+      have extended := assignment_forward tokens pos (scan tokens tokens[pos].line hasCodes pos false).1
+      let stop := assignmentEnd tokens pos row.1
+      let emission ← renderRegion path tokens codes hasCodes pos stop row
       let level := if emission.ending.opens then tokens[stop]!.column else head.column
       let parents := if emission.ending.opens then head.column :: parents else parents
       walk path tokens codes hasCodes stop level parents (emission.write out)

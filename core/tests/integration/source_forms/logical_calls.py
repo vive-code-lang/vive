@@ -1148,6 +1148,63 @@ def check_ordered_value(work):
         assert bad.returncode == 1 and f":{location}: S_SYNTAX: {message}".encode() in bad.stderr
 
 
+def check_ordered_assignment(work):
+    source = Path(__file__).with_name("ordered_assignment.vive").read_text()
+    update = export(work, source, [WORD])
+    check_framed(work)
+    assert observe(update, 0) == (17, 3, 1)
+    assert observe(update, 1) == (17, 5, 0)
+    assert observe(update, 4) == (13, 3, 1)
+    assert observe(update, 7) == (99, 5, 1)
+
+
+def check_indexed_assignment(work):
+    index = export(work, """places: word
+private fn store(edit cells:word[1], i, flag)
+  cells[i] =
+    static for n in [1 2]
+      flag == n => 22 + n
+fn caller i flag -> cell accepted extra
+  let cells:word[1] = ..0
+  cells[0] = 5
+  status = 0
+  if try store(cells i flag)
+    status = 1
+  return cells[0], status, 9
+""", [WORD, WORD])
+    check_framed(work)
+    assert observe(index, 1, 0) == (5, 1, 9)
+    assert observe(index, 1, 1) == (5, 0, 9)
+    assert observe(index, 0, 1) == (23, 1, 9)
+
+    assert observe(index, 0, 2) == (24, 1, 9)
+
+
+def check_braced_assignment(work):
+    pair = export(work, """frame module writes;
+fn caller(x:word) -> a:word, b:word, c:word {
+  a, b = {
+    x == 1 => 1, 2;
+    _ => 9, 7;
+  }
+  c = a;
+}
+""", [WORD])
+    check_framed(work)
+    assert observe(pair, 0) == (9, 7, 9)
+    assert observe(pair, 1) == (1, 2, 1)
+
+    invalid = work / "bad.vive"
+    for body, message in [
+        ("    i => 7", "not definitely live"),
+        ("    i =>", "expected a selected value"),
+        ("    _ => 8\n    i => 7", "expected the fallback to be last"),
+    ]:
+        invalid.write_text(f"fn get(i:word) -> out:word\n  value =\n{body}\n  out = value\n")
+        bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", invalid], capture_output=True)
+        assert bad.returncode == 1 and message.encode() in bad.stderr, bad.stderr
+
+
 def check_early_rules(work):
     fn = export(work, """places: word
 fn caller n target -> position stop, kind=0
@@ -4157,7 +4214,7 @@ def main():
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
-        check_edit_defaults, check_qualified_inputs, check_anonymous_results, check_terminal_results, check_ordered_value, check_early_rules, check_rule_fallback_names, check_braced_rules, check_alias_order, check_generic_order,
+        check_edit_defaults, check_qualified_inputs, check_anonymous_results, check_terminal_results, check_ordered_value, check_ordered_assignment, check_indexed_assignment, check_braced_assignment, check_early_rules, check_rule_fallback_names, check_braced_rules, check_alias_order, check_generic_order,
         check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,

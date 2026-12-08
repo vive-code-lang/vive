@@ -20,7 +20,7 @@ theorem Rows.bound (h : Rows path ts codes flag i level parents output) (live : 
   | done => omega
   | delimiter _ align | line _ align => exact align.bound
 
-theorem Printed.opens_iff (h : Printed path ts codes flag i j e)
+theorem Region.opens_iff (h : Region path ts codes flag i j e)
     (next : Rows path ts codes flag j (levelAt ts i j e) (parentsAt ts i e parents) output) :
     e.ending.opens = true ↔ Deeper ts i j := by
   refine ⟨h.child,?_⟩
@@ -33,7 +33,7 @@ theorem Printed.opens_iff (h : Printed path ts codes flag i j e)
 
 /-- Applying a pending open and the subsequent alignment gives exactly
     an EBNF shift from the just-finished line's column stack. -/
-theorem Printed.shift (h : Printed path ts codes flag i j e)
+theorem Region.shift (h : Region path ts codes flag i j e)
     (pops : aligned ts[j]! (levelAt ts i j e) (parentsAt ts i e parents) k stack) :
     Shift ts[j]! (col ts i :: parents)
       (if e.ending.opens then [indent ts[j]!] else List.replicate k (dedent ts[j]!))

@@ -204,6 +204,17 @@ cleanup follow the same rules as a written return. In a `match`, the
 outer rows select patterns and each arm can contain return rules.
 [Located return rules](../../proofs/lean/ViveProofs/Parser/Layout/ResultRules.lean) · [Effectful conditions and outcomes](../../core/tests/integration/source_forms/ordered_value.vive)
 
+An ordinary assignment can introduce an ordered group with `destination =`
+at the end of the line. Each indented row has the form `condition => values`.
+The first true condition performs its ordinary assignment, including
+the destination's index checks, conversions and any refusal. A refusal
+takes the surrounding handler. When every condition is false, execution
+reaches the following statement with the destination in its prior state.
+A final `_ => values` supplies the assignment on that path. A fresh
+place must be initialized on every path that reaches a read. Braced
+bodies use `destination = { condition => values; _ => values; }`.
+[Ordered assignments](../SYNTAX.md#assign-the-first-matching-value) · [Located stores](../../proofs/lean/ViveProofs/Parser/Layout/AssignmentRules.lean)
+
 A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
 A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.

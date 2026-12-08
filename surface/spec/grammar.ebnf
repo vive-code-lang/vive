@@ -297,6 +297,12 @@ logical-procedure = logical-introducer, frame-word, [ "cold" ], [ "open", "in", 
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
+assignment-destination = destination-names | frame-place, { ",", frame-place } ;
+assignment-rule = ( "_" | logical-condition ), "=>", logical-results ;
+ordered-assignment = assignment-destination, "=", NEWLINE, INDENT,
+                     assignment-rule, NEWLINE, { assignment-rule, NEWLINE }, DEDENT ;
+braced-assignment = assignment-destination, "=", "{", assignment-rule, ";", { assignment-rule, ";" }, "}" ;
+(* Only the last row may supply the unconditional '_' fallback. *)
 conditional-rule = logical-condition, "=>", logical-results ;
 (* The final value belongs to an anonymous single-result declaration,
    at the first statement's indentation. A call resolved to one
@@ -446,7 +452,7 @@ logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { 
                  | "static", "let", family-parameter, "=", logical-value
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = logical-inline | logical-alternate | ( fragment-call | lexical-head | indexed-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | lexical-head | indexed-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),
@@ -571,7 +577,7 @@ braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = lexical-head, frame-block, ";" ;
 lexical-head = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn", [ logical-signature ] ;
-logical-statement = conditional-rule, ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
+logical-statement = braced-assignment | conditional-rule, ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"
                   | ( "break" | "continue" ), ";"

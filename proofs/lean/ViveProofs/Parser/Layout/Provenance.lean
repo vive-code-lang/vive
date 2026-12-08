@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Resolution.Sites
 import ViveProofs.Parser.Layout.Transform
+import ViveProofs.Parser.Layout.AssignmentRules
 import ViveProofs.Parser.Layout.Calls.Preservation
 
 /-! Each braced token from line expansion or a stack transition
@@ -73,6 +74,18 @@ theorem Printed.sites (h : Printed path ts codes flag i j e) (live : i+1 < ts.si
   | block t | binding t =>
     simp only [end_,Anchored] at term
     simp [opened,semi,term,first,contents]
+
+theorem Region.anchored (h : Region path ts codes flag i j e) (live : i+1 < ts.size) :
+    Anchored ts[i]!.toSite e.ending := by
+  cases h with
+  | ordinary line _ => exact line.anchored live
+  | assigned _ _ _ _ ready => rw [indented_complete ready]; trivial
+
+theorem Region.sites (h : Region path ts codes flag i j e) (live : i+1 < ts.size) (src : Sites p ts.toList) :
+    Sites p (spelling e) := by
+  cases h with
+  | ordinary line _ => exact line.sites live src
+  | assigned _ _ _ input ready => exact AssignmentRules.indented_sites ready (input.sites (src.extract _ _))
 
 private theorem closes_sites (at_ : p t.toSite) : Sites p (closes t k) := by
   intro s mem

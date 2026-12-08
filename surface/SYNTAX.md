@@ -490,6 +490,29 @@ with `?`. A refusal takes the same path as in an explicit conditional return.
 Inside a `match`, each outer row selects a pattern. A statement within an
 arm can use a return rule. See the [example with effects](../core/tests/integration/source_forms/ordered_value.vive).
 
+### Assign the first matching value
+
+Put the common destination before `=` and indent each condition with
+the value it assigns. A true condition makes the assignment and ends
+the group. Execution resumes at the following statement.
+
+```vive
+places: word
+fn schedule high ready -> priority dispatch
+  priority = 1
+  priority =
+    high => 3
+    ready => 2
+  dispatch = priority > 1
+```
+
+If both inputs are set, `high` wins. With both inputs zero, `priority`
+keeps its initial value of 1. To initialize a fresh place on all paths,
+remove the initial assignment and add `_ => 1` as the last row. A
+destination such as `ready[i]` checks its index on the selected branch.
+A tuple such as `rank time =` assigns both places from the same row.
+[Effects and refusals](../core/tests/integration/source_forms/ordered_assignment.vive)
+
 ### Bind and return several results
 
 Use `:=` to introduce several locals with different types in one scope.

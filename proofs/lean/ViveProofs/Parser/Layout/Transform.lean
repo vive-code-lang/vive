@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Rendering
+import ViveProofs.Parser.Layout.Region
 
 /-! The layout judgment relates an input index and its active column
     stack to a suffix of the resulting token stream. Every dedent,
@@ -40,7 +40,7 @@ inductive Rows (path : String) (ts : Array Token) (codes : Frame.Codes) (enabled
       (br : Delimiter ts[i]!) (rest : Rows path ts codes enabled (i+1) (col ts i) stack suffix) :
       Rows path ts codes enabled i level parents (closes ts[i]! k ++ separator ts[i]! ++ suffix)
   | line (live : i+1 < ts.size) (pops : aligned ts[i]! level parents k stack)
-      (plain : ¬Delimiter ts[i]!) (row : Printed path ts codes enabled i j e)
+      (plain : ¬Delimiter ts[i]!) (row : Region path ts codes enabled i j e)
       (rest : Rows path ts codes enabled j (levelAt ts i j e) (parentsAt ts i e stack) suffix) :
       Rows path ts codes enabled i level parents (closes ts[i]! k ++ spelling e ++ suffix)
 
@@ -50,13 +50,13 @@ private theorem delimiter_iff : (x.text == "{" || x.text == "}" || x.text == "\n
 private theorem step_iff (live : i+1 < ts.size) : walk path ts codes enabled i level parents acc = .ok result ↔
     ∃ k stack out, aligned ts[i]! level parents k stack ∧ out.toList = acc.toList ++ closes ts[i]! k ∧
       ((Delimiter ts[i]! ∧ walk path ts codes enabled (i+1) (col ts i) stack (boundary ts[i]! out) = .ok result) ∨
-        (¬Delimiter ts[i]! ∧ ∃ j e, Printed path ts codes enabled i j e ∧
+        (¬Delimiter ts[i]! ∧ ∃ j e, Region path ts codes enabled i j e ∧
           walk path ts codes enabled j (levelAt ts i j e) (parentsAt ts i e stack) (e.write out) = .ok result)) := by
   rw [walk,dif_pos live]
   dsimp only
   have inside : i < ts.size := by omega
   rw [←getElem!_pos ts i inside,bind_result]
-  simp only [Prod.exists,align_iff,delimiter_iff,← print_iff live,aligned,closes,levelAt,parentsAt,col]
+  simp only [Prod.exists,align_iff,delimiter_iff,← region_iff live,aligned,closes,levelAt,parentsAt,col]
   split <;> simp_all only [bind_result,not_false_eq_true,not_true_eq_false,true_and,false_and,or_false,false_or]
   all_goals
     constructor
@@ -74,7 +74,7 @@ private theorem produced (h : walk path ts codes enabled i level parents acc = .
     rcases tail with ⟨delim,tail⟩ | ⟨plain,j,e,row,tail⟩
     · obtain ⟨suffix,rest,eq⟩ := produced tail
       exact ⟨_,.delimiter live pops delim rest,by simpa [emitted_boundary,aligned,List.append_assoc] using eq⟩
-    · have progress := row.extent.progress live
+    · have progress := row.progress live
       obtain ⟨suffix,rest,eq⟩ := produced tail
       exact ⟨_,.line live pops plain row rest,by simpa [writes,aligned,List.append_assoc] using eq⟩
   · rw [walk,dif_neg live] at h

@@ -29,13 +29,17 @@ theorem advances (ts : Array Token) (braced : Bool) (i : Nat) (h : i+1 < ts.size
     simp only [↓reduceIte]
     omega
 
+/-- An assignment ending at the line boundary introduces ordered value rows. -/
+def assignmentHead (ts : Array Token) (start last : Nat) :=
+  start+1 < last && ts[last-1]!.text == "=" && !Layout.Line.updates.contains ts[last-2]!.text
+
 /-- Remember the indentation of active match arms. Their own child
     rows can return a value, just like a loop or a procedure body. -/
 def arms (ts : Array Token) (start last : Nat) (levels : List Nat) :=
   let head := ts[start]!
   let parents := levels.dropWhile (· > head.column)
   let column := ts[last]!.column
-  if head.text == "match" && column > head.column then column :: parents else parents
+  if (head.text == "match" || assignmentHead ts start last) && column > head.column then column :: parents else parents
 
 def rule? (ts : Array Token) (braced : Bool) (levels : List Nat) (start last : Nat) : Option (Arm last) := do
   if braced then
