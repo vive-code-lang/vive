@@ -360,7 +360,8 @@ def residentOperand (x : Input) : Read Bool := return (← x.resident?).isSome
 
 def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) : Read (List String) := do
-  let actuals := if c.fieldNames.isEmpty then given else ((c.arguments given).toOption.map Prod.snd).getD given
+  let actuals := if c.fieldNames.isEmpty && c.receiver.isNone then given
+    else ((c.arguments given).toOption.map Prod.snd).getD given
   let selected ← actuals.anyM residentOperand
   let values ← if selected then c.resident given dest expected else c.bind given dest expected
   let [src] := values | return values

@@ -2264,11 +2264,9 @@ struct Row data:u8[6] calls:word
 type Holder = cell<Row>
 signature edit: ..box:Holder
 
-private increment(value:word) => value + 1
-
 private next box =>
   before = calls
-  box.calls = box.calls.increment()?
+  box.calls += 1
   data[0] = 7
   return before
 
@@ -2281,6 +2279,10 @@ private apply box offset
   data.LE16[next(..)?] += change(..)?
   data.u16be[offset] = data.LE16[1]
 
+private pack_count(edit value:word) =>
+  value = value << 16
+  value
+
 fn caller offset -> success value visits
   let row:Row = ..0
   let init:Initial[1] = ..0
@@ -2292,7 +2294,7 @@ fn caller offset -> success value visits
   ok = 0
   if try apply(edit box, offset) then ok = 1
   snapshot = box.data.u32le[0]
-  packed = (box.calls << 16) | box[0].data.u16be[4]
+  packed = box.calls.pack_count()? | box[0].data.u16be[4]
   return ok snapshot packed
 """, [WORD])
     assert observe(fn, 4) == (1, 0x06040207, 0x20604)
