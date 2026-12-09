@@ -228,7 +228,7 @@ private def Body.stableBias (body : Body) (bias : Value) (cursors : Array Nat) (
 /-- A two-state update may inspect the current cell and its incoming
     state. Its comparison operands fit the source width, and the
     recurrence produces a canonical boolean. -/
-private def Body.isPredicate (body : Body) (rule : Value) (slot : Nat)
+def Body.isPredicate (body : Body) (rule : Value) (slot : Nat)
     (layout : ByteLayout) (cursors : Array Nat) : Bool := Id.run do
   let bits := layout.bytes * 8
   let top := layout.maxValue.toNat

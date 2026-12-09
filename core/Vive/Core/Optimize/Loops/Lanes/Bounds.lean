@@ -834,3 +834,58 @@ theorem Reduction.flush32 (r : Reduction) (plan : Plan p) (add : r.op = .add) (w
   · exact r.batch_fits plan add (by decide : 32 < 64) within
 
 end Vive.Core.Loops.Lanes
+
+namespace Vive.Core.Loops.Lanes.Prefix.Predicate
+
+private theorem admitted {body : Body} (ok : body.isPredicate rule slot layout cursors) :
+    let limit := fun i => if i = slot then layout.maxValue.toNat else UInt64.size-1
+    rule.boundWith (body.upperWith limit) limit ≤ 1 := by
+  apply Nat.le_of_not_gt
+  intro bad
+  simp only [Body.isPredicate, beq_iff_eq, if_pos bad, Id.run, pure, Bool.false_eq_true] at ok
+
+/-- The transition is evaluated in the prepared lane DAG with only its
+    incoming carry changed. Failed preparation yields no sample. -/
+def update? (plan : Plan p) (rule : Value) (slot : Nat) (inputs : Nat → Inputs)
+    (i : Nat) (x : UInt64) : Option UInt64 :=
+  let lane := inputs i
+  let input := {lane with slots := lane.slots.set! slot (some (.word x))}
+  (plan.body.prepare? input).bind (rule.eval? input)
+
+theorem update_bit {plan : Plan q} {inputs : Nat → Inputs} {layout : ByteLayout}
+    (accepted : plan.body.isPredicate rule slot layout plan.cursors)
+    (held : slot ∉ (inputs i).cursors) (valid : slot < (inputs i).slots.size)
+    (small : x ≤ layout.maxValue) (got : update? plan rule slot inputs i x = some y) : Bit y := by
+  let input := {inputs i with slots := (inputs i).slots.set! slot (some (.word x))}
+  have seed : input.word slot = some x := by
+    simp [input,Inputs.word,Reference.liveAt,Except.toOption,Array.set!_eq_setIfInBounds,valid,held]
+  let limit := fun i => if i = slot then layout.maxValue.toNat else UInt64.size-1
+  have known : input.limits limit := by
+    intro j w seen
+    by_cases h : j = slot
+    · subst j
+      simp only [seed,Option.some.injEq] at seen
+      simpa [limit, ← seen] using UInt64.le_iff_toNat_le.mp small
+    · simpa only [limit,if_neg h] using Nat.le_sub_one_of_lt w.toNat_lt
+  obtain ⟨ts, ready, seen⟩ := Option.bind_eq_some.mp got
+  have bounds := plan.body.values_bounded_with known (Option.filter_eq_some.mp ready).1
+  exact bit_of_bound (Nat.le_trans (rule.boundWith_of_eval bounds known seen) (admitted accepted))
+
+theorem prepared {plan : Plan p} {inputs : Nat → Inputs} {first : Option UInt64} {layout : ByteLayout}
+    (accepted : plan.body.isPredicate rule slot layout plan.cursors)
+    (home : ∀ i, i < n → slot ∉ (inputs i).cursors ∧ slot < (inputs i).slots.size)
+    (entry : first.isSome ∨ seed ≤ 1)
+    (cell : ∀ x, first = some x → x ≤ layout.maxValue) (rows : Nat → Transfer)
+    (ready : ∀ i, i < n → input? layout first (update? plan rule slot inputs) i = some (rows i))
+    (live : j < n) (fits : j < 2^r) :
+    let out := (network ⟨0,layout.maxValue⟩ Transfer.follow rows r j).apply (seed &&& layout.maxValue)
+    ordered? first (update? plan rule slot inputs) seed (j+1) = some out ∧ (j ≠ 0 ∨ first = none → Bit out) := by
+  apply prefixResult layout first _ _ (entry.imp_right fun h => bit_of_bound h) ?_ rows ready live fits
+  intro i hi x available y got
+  apply update_bit accepted (home i hi).1 (home i hi).2 _ got
+  rcases available with (rfl|rfl)|raw
+  · exact UInt64.zero_le
+  · cases layout <;> decide
+  · exact cell x raw
+
+end Vive.Core.Loops.Lanes.Prefix.Predicate

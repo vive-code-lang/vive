@@ -1147,127 +1147,116 @@ theorem keyedCarry (largest : Bool) (bias : UInt64) (read : Nat → UInt64) (see
   simp [UInt64.xor_assoc]
 end Vive.Core.Loops.Lanes.Prefix
 
-
 namespace Vive.Core.Loops.Lanes.Prefix.Predicate
 
-abbrev Word := UInt64
-
-/-- A predicate's dependence on its previous bit is itself a bit. -/
+/-- One unsigned cell and the bits of its incoming state that it propagates. -/
 structure Transfer where
-  value : Word
-  keep : Bool
+  generate : UInt64
+  propagate : UInt64
 
-def Transfer.apply (t : Transfer) (s : Word) :=
-  t.value ^^^ (if t.keep then s else 0)
+def Transfer.apply (a : Transfer) (x : UInt64) := a.generate ^^^ (a.propagate &&& x)
+def Transfer.follow (a b : Transfer) : Transfer := ⟨a.apply b.generate, a.propagate &&& b.propagate⟩
 
-def Transfer.follow (t before : Transfer) : Transfer :=
-  ⟨t.apply before.value,t.keep && before.keep⟩
+theorem follow_apply (a b : Transfer) (x : UInt64) :
+    (a.follow b).apply x = a.apply (b.apply x) := by
+  apply UInt64.toNat_inj.mp
+  simp only [Transfer.follow, Transfer.apply, UInt64.toNat_xor, UInt64.toNat_and,
+    Nat.and_xor_distrib_left, Nat.xor_assoc, Nat.and_assoc]
 
-def Transfer.identity : Transfer := ⟨0,true⟩
+abbrev Bit (x : UInt64) := x = 0 ∨ x = 1
 
-theorem follow_apply (t u : Transfer) (s : Word) :
-    (t.follow u).apply s = t.apply (u.apply s) := by
-  rcases t with ⟨a,k⟩
-  rcases u with ⟨b,j⟩
-  cases k <;> cases j <;> simp [Transfer.apply,Transfer.follow,UInt64.xor_assoc]
+theorem bit_of_bound (h : x.toNat ≤ 1) : Bit x := by
+  simp only [Bit, ← UInt64.toNat_inj, UInt64.reduceToNat]
+  omega
 
-def bit (x : Word) : Prop := x = 0 ∨ x = 1
+private theorem low_bit (layout : ByteLayout) : layout.maxValue &&& 1 = 1 := by cases layout <;> decide
 
-theorem bit_of_bound (s : Word) (bound : s ≤ 1) : bit s := by
-  unfold bit
-  bv_decide
+/-- The vector negation and the all-ones padding both use the cell's width. -/
+def sample (layout : ByteLayout) (zero one : UInt64) : Transfer :=
+  ⟨zero, -(one ^^^ zero) &&& layout.maxValue⟩
 
-def transfer (f : Word → Word) : Transfer := ⟨f 0,f 0 != f 1⟩
+theorem sample_apply (layout : ByteLayout) (hx : Bit x) (h₀ : Bit zero) (h₁ : Bit one) :
+    (sample layout zero one).apply x = if x = 0 then zero else one := by
+  rcases hx with rfl | rfl
+  · simp [Transfer.apply, sample]
+  simp only [Transfer.apply, sample, UInt64.and_assoc, low_bit]
+  rcases h₀ with rfl | rfl <;> rcases h₁ with rfl | rfl <;> decide
 
-theorem transfer_apply (f : Word → Word) (s : Word) (hb : bit s) (hf : ∀ x, bit (f x)) :
-    (transfer f).apply s = f s := by
-  rcases hf 0 with a | a <;> rcases hf 1 with b | b <;> rcases hb with rfl | rfl <;>
-    simp [transfer,Transfer.apply,a,b]
-
-/-- The C comparison supplies the identity or zero mask in each lane. -/
-theorem masked (a b s : Word) (ha : bit a) (hb : bit b) :
-    -(a ^^^ b) &&& s = if a != b then s else 0 := by
-  rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> simp <;> bv_decide
-
-def input (first : Option Word) (f : Nat → Word → Word) (i : Nat) : Transfer :=
+/-- A raw first cell may have high bits. Evaluate the second update on
+    that cell and stop propagation at both positions. -/
+def input? (layout : ByteLayout) (first : Option UInt64)
+    (eval : Nat → UInt64 → Option UInt64) (i : Nat) : Option Transfer :=
   match first,i with
-  | some x,0 => ⟨x,false⟩
-  | some x,1 => ⟨f 1 x,false⟩
-  | _,_ => transfer (f i)
+  | some x,0 => some ⟨x,0⟩
+  | some x,1 => (eval 1 x).map fun y => ⟨y,0⟩
+  | _,_ => do return sample layout (← eval i 0) (← eval i 1)
 
-def point (first : Option Word) (f : Nat → Word → Word) (i : Nat) (s : Word) : Word :=
-  if i = 0 then first.getD (f i s) else f i s
+def ordered? (first : Option UInt64) (eval : Nat → UInt64 → Option UInt64) (seed : UInt64) : Nat → Option UInt64
+  | 0 => some seed
+  | i+1 => if i = 0 ∧ first.isSome then first else (ordered? first eval seed i).bind (eval i)
 
-def applySteps (f : Nat → Word → Word) (s : Word) : Nat → Word
-  | 0 => s
-  | n+1 => f n (applySteps f s n)
+private def state (t : Nat → Transfer) (seed : UInt64) : Nat → UInt64
+  | 0 => seed
+  | i+1 => (t i).apply (state t seed i)
 
-/-- First publish the original cell and its successor when ordinal
-    zero initializes the state. The following inputs only see a bit. -/
-theorem matchesInput (first : Option Word) (f : Nat → Word → Word) (s : Word)
-    (seed : first.isSome ∨ bit s) (ok : ∀ i x, bit (f i x)) (n : Nat) :
-    applySteps (fun i => (input first f i).apply) s n = applySteps (point first f) s n := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [applySteps,applySteps,ih]
-    rcases n with _|_|n
-    · cases first with
+private theorem regular (layout : ByteLayout) {f : UInt64 → Option UInt64} {t : Transfer}
+    (ready : (do return sample layout (← f 0) (← f 1)) = some t)
+    (bound : ∀ x, Bit x → ∀ y, f x = some y → Bit y) (bit : Bit x) :
+    f x = some (t.apply x) ∧ Bit (t.apply x) := by
+  simp only [bind, Option.bind_eq_some, pure, Option.some.injEq] at ready
+  obtain ⟨a,h,b,k,rfl⟩ := ready
+  have low := bound 0 (.inl rfl) a h
+  have high := bound 1 (.inr rfl) b k
+  rw [sample_apply layout bit low high]
+  rcases bit with rfl | rfl <;> simp [h,k,low,high]
+
+/-- Every live lane and the carry into the next tile follow the scalar
+    recurrence. A sample need only succeed on the states the shuffle uses. -/
+theorem prefixResult (layout : ByteLayout) (first : Option UInt64)
+    (f : Nat → UInt64 → Option UInt64) (seed : UInt64)
+    (entry : first.isSome ∨ Bit seed)
+    (bound : ∀ i, i < n → ∀ x, Bit x ∨ first = some x → ∀ y, f i x = some y → Bit y)
+    (read : Nat → Transfer) (prepared : ∀ i, i < n → input? layout first f i = some (read i))
+    (live : j < n) (fits : j < 2^r) :
+    let out := (network ⟨0,layout.maxValue⟩ Transfer.follow read r j).apply (seed &&& layout.maxValue)
+    ordered? first f seed (j+1) = some out ∧ (j ≠ 0 ∨ first = none → Bit out) := by
+  let prev := seed &&& layout.maxValue
+  let v := state read prev
+  have exactLane (i) (hi : i < n) :
+      ordered? first f seed (i+1) = some (v (i+1)) ∧ (i ≠ 0 ∨ first = none → Bit (v (i+1))) := by
+    induction i with
+    | zero =>
+      have h := prepared 0 hi
+      cases first with
+      | some x =>
+        have raw : read 0 = ⟨x,0⟩ := (Option.some.inj h).symm
+        simp [ordered?,v,state,raw,Transfer.apply]
       | none =>
-        have h : bit s := by simpa using seed
-        exact transfer_apply (f 0) s h (ok 0)
-      | some x => simp [input,point,Transfer.apply]
-    · cases first with
-      | none =>
-        exact transfer_apply (f 1) (f 0 s) (ok 0 s) (ok 1)
-      | some x => simp [input,point,Transfer.apply,applySteps]
-    · have h : bit (applySteps (point first f) s (n+2)) := ok (n+1) _
-      simpa [input,point] using transfer_apply (f (n+2)) _ h (ok (n+2))
-
-/-- Each shuffle composes the later function after the earlier one. -/
-def round (read : Nat → Transfer) : Nat → Nat → Transfer
-  | 0,j => read j
-  | r+1,j => (round read r j).follow (if j < 2^r then Transfer.identity else round read r (j-2^r))
-
-def window (read : Nat → Transfer) : Nat → Nat → Word → Word
-  | 0,_,s => s
-  | k+1,j,s => (read j).apply (window read k (j-1) s)
-
-private theorem split (read : Nat → Transfer) (a b j : Nat) (s : Word) :
-    window read (a+b) j s = window read b j (window read a (j-b) s) := by
-  induction b generalizing j with
-  | zero => rfl
-  | succ b ih =>
-    rw [Nat.add_succ,window,window,ih]
-    have h : j-1-b = j-(b+1) := by omega
-    rw [h]
-
-private theorem interval (read : Nat → Transfer) (r j : Nat) (s : Word) :
-    (round read r j).apply s = window read (min (2^r) (j+1)) j s := by
-  induction r generalizing j s with
-  | zero =>
-    rw [Nat.pow_zero,Nat.min_eq_left (by omega),window,window,round]
-  | succ r ih =>
-    rw [round,follow_apply,ih]
-    by_cases early : j < 2^r
-    · rw [if_pos early]
-      simp only [Transfer.apply,Transfer.identity,↓reduceIte,UInt64.zero_xor]
-      rw [Nat.pow_succ,Nat.min_eq_right (by omega),Nat.min_eq_right (by omega)]
-    · rw [if_neg early,ih,Nat.min_eq_left (by omega),← split]
-      congr 1
-      rw [Nat.pow_succ]
-      omega
-
-private theorem allInputs (read : Nat → Transfer) (j : Nat) (s : Word) :
-    window read (j+1) j s = applySteps (fun i => (read i).apply) s (j+1) := by
-  induction j with
-  | zero => rfl
-  | succ j ih => rw [window,applySteps,Nat.add_sub_cancel,ih]
-
-theorem prefixResult (first : Option Word) (f : Nat → Word → Word) (seed : Word)
-    (entry : first.isSome ∨ bit seed) (ok : ∀ i x, bit (f i x)) (r j : Nat) (fits : j < 2^r) :
-    (round (input first f) r j).apply seed = applySteps (point first f) seed (j+1) := by
-  rw [interval,Nat.min_eq_right (by omega),allInputs,matchesInput first f seed entry ok]
+        have bit : Bit seed := by simpa using entry
+        have full : prev = seed := by rcases bit with a | a <;> simp [prev,a,UInt64.and_comm 1,low_bit]
+        obtain ⟨same,small⟩ := regular layout h (fun x hx => bound 0 hi x (.inl hx)) bit
+        simpa [ordered?,v,state,full] using And.intro same small
+    | succ i ih =>
+      obtain ⟨last,bit⟩ := ih (by omega)
+      have h := prepared (i+1) hi
+      have step : f (i+1) (v (i+1)) = some (v (i+2)) ∧ Bit (v (i+2)) := by
+        by_cases exception : i = 0 ∧ first.isSome
+        · rcases exception with ⟨rfl,has⟩
+          obtain ⟨x,rfl⟩ := Option.isSome_iff_exists.mp has
+          obtain ⟨y,got,tr⟩ := Option.map_eq_some.mp h
+          have one : v 1 = x := (Option.some.inj last).symm
+          have two : v 2 = y := by simp [v,state,←tr,Transfer.apply]
+          rw [one,two]
+          exact ⟨got,bound 1 hi x (.inr rfl) y got⟩
+        · have before : i ≠ 0 ∨ first = none := by cases first <;> simp_all
+          apply regular layout _ (fun x hx => bound (i+1) hi x (.inl hx)) (bit before)
+          cases first <;> cases i <;> first | exact h | simp at exception
+      rw [ordered?,if_neg (by simp),last]
+      exact ⟨step.1,fun _ => step.2⟩
+  have neutral : (Transfer.mk 0 layout.maxValue).apply (v 0) = v 0 := by
+    simp [v,state,prev,Transfer.apply,UInt64.and_comm layout.maxValue,UInt64.and_assoc]
+  have lane := network_ordered Transfer.apply v read (fun _ _ => rfl) neutral follow_apply r j live
+  rw [show j+1-2^r = 0 by omega] at lane
+  simpa only [← lane,v,state,prev] using exactLane j live
 
 end Vive.Core.Loops.Lanes.Prefix.Predicate
-

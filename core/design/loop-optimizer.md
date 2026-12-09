@@ -563,7 +563,12 @@ operands and shifts. All of the scan's loads, overlap conditions,
 stores and tail use the input cell width. The
 [examples](../tests/integration/typed_lanes/words.vive) cover signed
 ordering and toggling. The [proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
-relates each composed interval to the sequential updates.
+shows that every prefix, including its outgoing carry, equals the
+sequential updates. If the planner admits the rule and the scalar
+lane evaluations succeed at the sampled states, the
+[bound proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+establishes that later results are bits. The speed export can fall
+outside the independent C reader, as with other vector scans.
 
 A helper can choose the update from an input that stays fixed across
 the loop. When ordinary planning fails, the planner tries literal
