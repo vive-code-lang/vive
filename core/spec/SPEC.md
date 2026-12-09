@@ -713,6 +713,10 @@ A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized e
 
 A read-only `bytes` result may name a retained reference or `slice<u8>` as its origin. The projection may follow references to a byte array or a byte buffer, including one in an occupied indexed slot. Its initialized octets provide the backing through the result’s last use. The reference machine retains their immutable contents. Native code uses the original address. Storage owned by the returning frame and temporary representations of other element types cannot escape this way. A local byte window can also name a shared local reference initialized before it lends. Releasing an intermediate projection preserves the declared lender. Ending the named reference while the window remains live is an error.
 
+A shared reference to a `buffer<u8>` can also lend a `view<u8>`.
+The view covers initialized elements and keeps the buffer borrowed
+until its last use.
+
 A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `slice<T>` input borrows the live elements of a `buffer<T>` place. In a typed Surface call, `p.rows` or `&p.rows` supplies `p.rows[..]`, with the length read at that argument's position. The temporary slice follows the same rules for simultaneous edits and returned references as the explicit window. Use `p.rows[first,count]` to supply a shorter interval.
 
 A synchronous call can borrow inline storage or a directly held buffer

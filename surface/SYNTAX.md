@@ -2894,6 +2894,10 @@ To choose between two shared sources, write
 Only the selected arm runs. For an explicit `invoke`, bind the view
 to a local first.
 
+Given `data:&buffer<u8>`, write `let part:view<u8> = data[first,count]`
+to read a window in place. The bounds use the initialized length.
+Finish using `part` before editing the buffer.
+
 A local window can select a shared input or borrow stored bytes through
 a field or a slot. To read from an owner that you need to edit later,
 bind a shared reference first.

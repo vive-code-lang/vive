@@ -1748,6 +1748,11 @@ to the `columns` margin starts the entries or an `order by name` directive.
 
 Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in `event:u8<Event>`. Every cell in that column must be a bare member of `Event`. The usual import rules apply. Without the annotation, a cell accepts a word literal or a qualified member such as `Event::Start`. Both forms check the value against the declared `u8`, `u16`, `u32` or `u64` width and emit the same numeric attribute.
 
+With `event:u8<Event> = ..`, each omitted cell selects the member of
+`Event` with the same name as its row. A grouped row `(Start Resume)`
+selects `Event::Start` and `Event::Resume` separately. Both must exist
+and fit the column width. An explicit cell overrides this default.
+
 Use `flags:u16<Event.mask>=0` to select one bit by member name. A `Start` cell stores `1 << Event::Start`, so an ordinal of zero sets the lowest bit. A `0` cell stores the empty mask. The family must be visible and the selected bit must fit the declared width.
 
 Give a column a default with `event:u8<Event> = Start` or `cost:u16=40`. A positional row supplies columns in declaration order. After the last required column, it may stop or give remaining overrides in declaration order as `name: value`. A row with fewer cells than the position of the last required column supplies each required cell in order. In a row with named overrides, place each `name: value` at the defaulted column’s position among the required cells. For `columns event:u8<Event> = Start cost:u16 label:bytes = ""`, the row `Begin 40` takes the default event and label, and `Begin 40 label: "ready"` overrides the label. The rows `End Stop 12`, `End event: Stop 12` and `End Stop 12 ""` all supply the same three values. `End Stop 12 label: "done"` names the final override. A row may name a defaulted column once. The compiler restores the full row before checking types, resolving names or selecting a lookup key. In braced declarations, leave a space between `>` and `=`.
@@ -4435,6 +4440,10 @@ The durable key-value server uses anchors to enforce two different application r
 #### Lending bytes to a call
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes`. Of these three, only a directly held exclusive buffer can lend `mutbytes`. A mutable byte view can in turn supply one or more shared inputs to a synchronous call. Pass the whole place or use `data[first,count]` to bound the extent. Bounds and separation must hold before transfer. Shared windows may overlap. A writer needs a range disjoint from every other active loan. On either ordinary exit, the caller regains its original storage and access, including any writes the callee completed before refusal. [Returned loans and byte windows](../../core/spec/SPEC.md#vc-005)
+
+A shared reference to a `buffer<u8>` can also lend a `view<u8>`.
+The view covers initialized elements and keeps the buffer borrowed
+until its last use.
 
 A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `slice<T>` input borrows the live elements of a `buffer<T>` place. In a typed Surface call, `p.rows` or `&p.rows` supplies `p.rows[..]`, with the length read at that argument's position. The temporary slice follows the same rules for simultaneous edits and returned references as the explicit window. Use `p.rows[first,count]` to supply a shorter interval.
 
