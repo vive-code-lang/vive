@@ -21,24 +21,27 @@ a fresh compiler process. None of these clocks times the compiled program.
 
 ## Measure joins in the checker
 
-These two Core procedures XOR the integers from 1 through the smaller of
+These Core procedures XOR the integers from 1 through the smaller of
 the input and the branch count. In `diamonds`, each branch initializes a
 different local on only one path. A revised frame can make the checker
 revisit later joins. In `ladder`, the frame has two slots and each branch
 can enter a different point in one shared suffix. This exposes the cost
 of ordering pending arrivals even when their slot states agree.
+In `dispatch`, each loop iteration selects one arm, writes a local
+unique to that arm, and rejoins before advancing the cursor. This
+exposes repeated traversal of the loop as slot states change.
 
 ```sh
 work=$(mktemp -d)
-for shape in diamonds ladder; do
+for shape in diamonds ladder dispatch; do
   python3 benchmarks/studies/core/surface_lift/scaling.py --flow "$shape" \
     --work "$work" --output "$work/$shape.json"
 done
 ```
 
 Only `core/.lake/build/bin/vive` is needed. Use `--compiler PATH` to
-compare another build on the same files. Each row gives the source branch
-and slot counts and the elapsed milliseconds for fresh `vive check`
+compare another build on the same files. Each row gives the number of arms
+and slots and the elapsed milliseconds for fresh `vive check`
 processes after one warmup, including startup and parsing. Use `--sizes`
 to vary the branch count, for instance `--sizes 1024 2048 4096` for the
 ladder. Compare each shape across builds because their frame widths differ.

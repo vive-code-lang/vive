@@ -28,6 +28,15 @@ structure Layout (edges : Array (List Nat)) where
 
 def Layout.position (l : Layout edges) (pc : Nat) := rankOf l.rank pc
 
+/-- Use reverse postorder as worklist priority, delaying a header
+    until after the last backedge into it. -/
+def Layout.afterPredecessors (layout : Layout edges) : Array Nat := Id.run do
+  let mut ranks := layout.rank
+  for i in [:layout.order.size] do
+    for dst in edges[layout.order[i]!]! do
+      if ranks[dst]! ≤ i then ranks := ranks.set! dst (i+1)
+  return ranks
+
 theorem Layout.source (l : Layout edges) (i : Nat) (inside : i < l.order.size) :
     l.position l.order[i]! = i := l.inverse i inside
 

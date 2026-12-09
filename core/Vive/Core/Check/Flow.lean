@@ -107,8 +107,9 @@ structure Config where
   predecessors : Array Nat
   materialize : Bool
   possible : Nat → Op → Bool
-  order : Thunk (Option (ControlFlow.Layout (code.map Instr.successors))) :=
-    Thunk.mk fun _ => ControlFlow.reversePostorder? (code.map Instr.successors)
+  order : Thunk (Array Nat) := Thunk.mk fun _ =>
+    let edges := code.map Instr.successors
+    (ControlFlow.reversePostorder? edges).elim #[] (·.afterPredecessors)
   returnPlan : {plan : ReturnPlan // plan = Check.returnPlan scope.decl} := ⟨_,rfl⟩
   lenders : {names : Std.HashSet String //
     names = WindowOrigins.lenders (fun i => (scope.slot i).origins) returnedWindows} := ⟨_,rfl⟩
@@ -325,11 +326,12 @@ private def singleExit (c : Config) (pc : Nat) (input : Payload) (rest : List Ed
 open Analysis.Worklist
 
 /-- Process transient inputs while their issuer is current and finish
-    terminal visits immediately. Among joins, combine earlier inputs
-    before expanding their successors in reverse postorder. -/
+    terminal visits immediately. Order retained joins by reverse
+    postorder, delaying headers so arrivals in a loop can merge
+    before the next iteration. -/
 def priority (c : Config) (e : Edge) : Nat :=
   if !retains c e.1 || (c.code[e.1]! matches .ret _ | .fault) then 0
-  else (c.order.get.elim e.1 (·.position e.1)) + 1
+  else c.order.get[e.1]?.getD e.1 + 1
 
 abbrev arrange (c : Config) := Ordered.prepend (priority c)
 

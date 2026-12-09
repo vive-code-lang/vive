@@ -153,14 +153,16 @@ both arbitrary-precision masks and the compiler's indexed words for wide frames.
 
 [Frame admission](../Vive/Core/Check/Flow.lean) processes a transient
 frame while its predecessor is still current. For states it keeps at joins,
-it visits earlier blocks in reverse postorder first. This lets several
-incoming paths contribute before a changed value propagates down a shared
-suffix. A backedge can still cause another visit. If two paths are invalid,
+it starts with each instruction’s position in reverse postorder.
+A loop header gets a priority just after the last instruction with a
+backedge to it. This lets pending arrivals at a join inside the loop
+merge before another pass around the loop. If two paths are invalid,
 the first diagnostic follows this visit order.
 
 The [priority queue](../Vive/Analysis/OrderedWorklist.lean) merges sorted
-runs of pending edges. Its proof relates the implementation to a single
-ordered list, including duplicate edges and the first error. The
+runs of pending edges. For any priority function its proof relates the
+implementation to a single list ordered by that function, including
+duplicate edges and the first error. The
 [checker benchmark](../../benchmarks/studies/core/surface_lift/README.md#measure-joins-in-the-checker)
 varies the frame width and the number of pending branches separately.
 
