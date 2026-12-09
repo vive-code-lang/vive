@@ -73,7 +73,7 @@ theorem loaded_header {files : Files} {path : String}
   selected_header (Loader.fresh run new found) hit books
 
 theorem requested_header {files : Files} {path : String} (run : files.bindFrameImports focus seed symbol types = .ok result)
-    (file_ : (name,src) ∈ files.texts) (active : Directive.Requested src)
+    (file_ : (name,src) ∈ files.texts) (active : Directive.Wanted src deps)
     (found : result.preparedFrames[path]? = some p) (hit : p.headers[n]? = some h)
     (books : Lines.Projection.Books (Loader.fileCodes files path)) : Published files path p n h :=
   selected_header (Loader.requested run file_ active found) hit books

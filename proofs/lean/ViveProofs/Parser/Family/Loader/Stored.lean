@@ -75,18 +75,22 @@ theorem fresh {files : Files} {key : String} (binding : files.bindFrameImports f
   · rw [empty] at kept; cases kept
   · exact taken
 
-private theorem needs (req : Directive.Requested src) : Vive.Source.needsFrameImports src flag := by
+private theorem needs (req : Directive.Wanted src deps) : Vive.Source.needsFrameImports src flag := by
   obtain ⟨rs,pos,doc⟩ := CoreSyntax.File.Document.exists src
-  obtain ⟨r,mem,hit⟩ := doc.any_iff.mp (Directive.requested_iff.mpr req)
   unfold Vive.Source.needsFrameImports
-  exact doc.any_iff.mpr ⟨r,mem,by simp [hit]⟩
+  rcases req with family|named
+  · obtain ⟨r,mem,hit⟩ := doc.any_iff.mp (Directive.requested_iff.mpr family)
+    exact doc.any_iff.mpr ⟨r,mem,by simp [hit]⟩
+  · have logical := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp named).1).2
+    obtain ⟨r,mem,hit⟩ := doc.any_iff.mp logical
+    exact doc.any_iff.mpr ⟨r,mem,by simp [hit]⟩
 
-theorem invoked {files : Files} (member : (name,src) ∈ files.texts) (req : Directive.Requested src) :
+theorem invoked {files : Files} (member : (name,src) ∈ files.texts) (req : Directive.Wanted src deps) :
     name ∈ callers files focus seed := by
   apply List.mem_filterMap.mpr
   exact ⟨(name,src),member,by simp [needs req]⟩
 
-theorem populated {files : Files} (member : (name,src) ∈ files.texts) (req : Directive.Requested src) :
+theorem populated {files : Files} (member : (name,src) ∈ files.texts) (req : Directive.Wanted src deps) :
     callers files focus seed ≠ [] := by
   have present : name ∈ callers files focus seed := invoked member req
   intro empty
@@ -94,7 +98,7 @@ theorem populated {files : Files} (member : (name,src) ∈ files.texts) (req : D
   contradiction
 
 theorem requested {files : Files} {key : String} (binding : files.bindFrameImports focus seed symbol types = .ok result)
-    (member : (name,src) ∈ files.texts) (req : Directive.Requested src) (hit : result.preparedFrames[key]? = some p) :
+    (member : (name,src) ∈ files.texts) (req : Directive.Wanted src deps) (hit : result.preparedFrames[key]? = some p) :
     Selected files key p := by
   obtain ⟨_,linked,keep|fresh⟩ := bound binding
   · have text := (installed linked).1.1
@@ -104,7 +108,7 @@ theorem requested {files : Files} {key : String} (binding : files.bindFrameImpor
     exact selected linked env ((table key p).mp hit)
 
 theorem imported_iff {files : Files} (binding : files.bindFrameImports focus seed symbol types = .ok result)
-    (member : (file,src) ∈ files.texts) (req : Directive.Requested src) :
+    (member : (file,src) ∈ files.texts) (req : Directive.Wanted src deps) :
     (result.frameImports.getD file {}).templates.lookup? name = some d ↔ Scope.Visible files file name d := by
   obtain ⟨linked,installed_,choice⟩ := bound binding
   have names := installed installed_
