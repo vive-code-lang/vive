@@ -231,8 +231,7 @@ def columns (d : Declaration) (locate : Line → Line) : Except String (Array Co
   let some fields := schema? d | return #[]
   readColumns d.header.words[1]! (locate d.body[0]!) fields
 
-def byteIndex? (fields : Array Column) (family field : String) :=
-  let name := family ++ "_" ++ field
+def byteIndex? (fields : Array Column) (name : String) :=
   fields.findIdx? fun col => col.name == name && (col.encoding matches .bytes)
 
 def Column.numericTable? (c : Column) : Option (String × TableKind) :=
@@ -314,11 +313,22 @@ private def arityError (name : String) (count : Nat) (cells : List String) : Str
   | some label => s!"unexpected cell label '{label}': supply a value for a defaulted column in declaration order"
   | none => s!"'{name}' needs {count} column values"
 
+private def prepare (attrs : CodeGroup.Attributes) (d : Declaration) : Except String Declaration :=
+  match attrs with
+  | .source .. => qualify d id
+  | .compiled _ => pure d
+
 /-- An imported source header can precede elaboration of its own columns.
     A compiled header stores exact values, including hex-encoded byte cells. -/
-def readAttributes : CodeGroup.Attributes → Except String Declaration
-  | .source raw _ => qualify raw.get id
-  | .compiled ready => pure ready
+def readAttributes (attrs : CodeGroup.Attributes) : Except String Declaration :=
+  prepare attrs attrs.declaration
+
+/-- Select the dense row before qualifying its fields. Repeated static
+    reads pay for the selected row and its schema. -/
+def readRow (attrs : CodeGroup.Attributes) (table : String) (index : Nat) : Except String Declaration := do
+  let d := attrs.declaration
+  let some row := d.body[index+1]? | throw s!"missing row in '{table}'"
+  prepare attrs {d with body := #[d.body[0]!,row]}
 
 /-- Read the same hex bytes from the checked source cell and the archived header. -/
 def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Line) :
@@ -328,18 +338,31 @@ def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Lin
   | .compiled _ => pure raw
   | .source .. => cell {} row col raw
 
-/-- Join the selected column in final member order. Each cell is decoded before
-    joining, so escapes and embedded zeroes retain their own boundaries. -/
+/-- Materialize the selected rows of one byte column as a literal. -/
+def columnToken (attrs : CodeGroup.Attributes) (d : Declaration) (name label : String) : Except String String := do
+  let fields ← columns d id
+  let some j := byteIndex? fields name | throw s!"expected a bytes column '{label}'"
+  let parts ← (d.body.extract 1 d.body.size).mapM (byteValue attrs fields[j]! j)
+  return byteToken (String.join parts.toList)
+
 def joinedColumn (codes : Codes) (label : String) : Except String String := do
   let [family,field] := label.splitOn "." | throw "expected ..Family.column in a byte cell"
   let some group := codes.group? family | throw s!"unknown code family '{family}'"
-  let error := s!"expected a bytes column '{label}'"
-  let some attrs := group.attributes | throw error
+  let some attrs := group.attributes | throw s!"expected a bytes column '{label}'"
   let d ← readAttributes attrs
-  let fields ← columns d id
-  let some j := byteIndex? fields d.header.words[1]! field | throw error
-  let parts ← (d.body.extract 1 d.body.size).mapM (byteValue attrs fields[j]! j)
-  return byteToken (String.join parts.toList)
+  columnToken attrs d (d.header.words[1]! ++ "_" ++ field) label
+
+/-- Use the ordinary qualified cell reader to resolve a named piece.
+    A quoted piece and the current member spelling pass through. -/
+def projectedPiece (codes : Codes) (token : String) : Except String String := do
+  if token.startsWith ".." && token != ".." then return ← joinedColumn codes (token.drop 2)
+  if token.front == '"' then return token
+  let some key := CodeLabel.joined? token codes | return token
+  let .column table := key.read | return token
+  let some group := codes.group? key.family | throw s!"unknown code family '{key.family}'"
+  let index ← group.value key.family key.member
+  let some attrs := group.attributes | throw s!"missing column '{table}'"
+  columnToken attrs (← readRow attrs table index) table token
 
 def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
   let some attrs := group.attributes | do

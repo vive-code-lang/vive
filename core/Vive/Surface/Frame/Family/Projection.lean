@@ -160,9 +160,7 @@ def fragments (grouped : Bool) (path : String) (families : TemplateScope) (codes
 def splicePieces (codes : Codes) (inside : Bool) : List String → Except String (List String)
   | [] => return []
   | token :: rest => do
-    let piece ← if inside && token.startsWith ".." && token != ".." then
-      CodeColumns.joinedColumn codes (token.drop 2)
-    else pure token
+    let piece ← if inside then CodeColumns.projectedPiece codes token else pure token
     let active := token == "(" || (inside && token != ")")
     return piece :: (← splicePieces codes active rest)
 

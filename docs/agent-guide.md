@@ -1316,7 +1316,7 @@ fn allowed(state:word): word
     _ => fail
 ```
 
-Codes increment from zero or an assigned value. Integer columns take `u8 u16 u32 u64` (`u64` for word). `Op::Flush.weight` is 8. `Op_weight[i]` checks bounds. Bind `n := Op.len` before `if try`. Use `tag in Status::*` or `tag in Status::[New Done]`. `codes: Status` enables `::Done`, `codes: Status::*` bare names. Below 64 the mask is `1 << code`. `maskof(Op, Read, Write: writable)` adds Write conditionally. `nameof(Status, tag)` returns bytes or refuses gaps. Group rows with `(Scan Poll) ("task-" ..) 4`. In `static codes`, `(..Op.text)` joins all rows.
+Codes increment from zero or an assigned value. Integer columns take `u8 u16 u32 u64` (`u64` for word). `Op::Flush.weight` is 8. `Op_weight[i]` checks bounds. Bind `n := Op.len` before `if try`. Use `tag in Status::*` or `tag in Status::[New Done]`. `codes: Status` enables `::Done`, `codes: Status::*` bare names. Below 64 the mask is `1 << code`. `maskof(Op, Read, Write: writable)` adds Write conditionally. `nameof(Status, tag)` returns bytes or refuses gaps. In `static codes`, `(Scan Poll) (.. ..Op.text Op::Read.text) 4` joins name, column and cell.
 
 `palette.vive`
 

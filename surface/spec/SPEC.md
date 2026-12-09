@@ -1790,8 +1790,10 @@ to insert all the byte values in that column. The source family must
 be visible to a static loop at this declaration, and `field` must have
 type `bytes`. The compiler joins the decoded cells in their final row
 order, including any `order by name` applied in the source family.
-Include separators in the contributing cells. The selector can use loop bindings, as in
-`("[" ..Arg{kind}.label "]")`. The resulting cell is a literal for
+Include separators in the contributing cells. To insert one cell, use
+`Family::Member.field`. The member is selected by its assigned row
+number and the field must have type `bytes`. Both pieces can use loop
+bindings, as in `(Kind::tag.annotation ..Arg{kind}.label)`. The resulting cell is a literal for
 indexing, lookup and export. [Example](../SYNTAX.md#share-column-types-across-tables) · [Splice order](../../proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean)
 
 Indexed columns follow their family through direct and transitive imports. Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. A logical procedure can index the column as `Family_column[row]` to borrow the selected literal as immutable `bytes`. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
@@ -2494,7 +2496,9 @@ code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | ratio-cel
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;
-projected-piece = byte-part | family-parameter | "..", ( code-name | family-name ), ".", ( code-name | family-name ) ;
+projected-key = code-name | family-name ;
+projected-piece = byte-part | family-parameter | "..", projected-key, ".", projected-key
+                | projected-key, ":", ":", projected-key, ".", projected-key ;
 projected-bytes = "(", projected-piece, { projected-piece }, ")" ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT

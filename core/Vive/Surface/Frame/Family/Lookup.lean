@@ -48,7 +48,7 @@ abbrev Key := Array UInt8 × Nat
 
 def column (d : Source.Declaration) (field : String) : Except String Nat := do
   let columns ← CodeColumns.columns d id
-  let some index := CodeColumns.byteIndex? columns d.header.words[1]! field
+  let some index := CodeColumns.byteIndex? columns (d.header.words[1]! ++ "_" ++ field)
     | d.header.problem s!"lookup requires a bytes column named '{field}'"
   return index
 

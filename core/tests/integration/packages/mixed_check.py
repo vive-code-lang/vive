@@ -630,8 +630,8 @@ codes(Variant) {
     # Both declaration syntaxes must also work from an archived header.
     reporting = """codes: Groups, Limit
 static codes ReportedKey lookup key_reported by text columns text:bytes
-  static for part in [Pieces]
-    (first second) (.. "/" ..Labels.label ..{part}.value)
+  static for (part,tag) in [(Pieces,Ending)]
+    (first second) (.. "/" ..Labels.label ..{part}.value {part}::tag.value)
 static for (member,wire,_,_) in Channel
   private fn reported_{member}() -> n:word = wire
 private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
@@ -664,7 +664,7 @@ fn reported() -> value:word
   guard Index_group[0] == 3 && Index_id[0] == 1
   guard index_key(Index_label[2])? == 2
   guard io_key("io/input\\0")? == 0, io_key("io/output\\0")? == 1
-  guard key_reported("second/one\\xffA\\x007")? == 1
+  guard key_reported("second/one\\xffA\\x007\\x007")? == 1
   guard Index_group[2] == 17 && Tokens_row[2] == 2
   static for (_,left) in Groups
     static for (_,right) in Groups
@@ -831,6 +831,10 @@ int main(int argc, char **argv) {
 
     source = app/'lib.vive'
     valid = source.read_text()
+    source.write_text(valid.replace('{part}::tag.value', 'Labels::First.ordinal'))
+    command('check', app, cache, error="expected a bytes column 'Labels::First.ordinal'")
+    source.write_text(valid.replace('{part}::tag.value', 'Pieces::Absent.value'))
+    command('check', app, cache, error="unknown code 'Pieces::Absent'")
     source.write_text(valid.replace('..Labels.label', '..Labels.ordinal'))
     command('check', app, cache, error="expected a bytes column 'Labels.ordinal'")
     source.write_text(valid.replace('..Labels.label', '..ReplayKey.text'))

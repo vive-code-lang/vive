@@ -81,20 +81,14 @@ def value (path : String) (tokens : Array Token) (site : Site) : Except String I
     {path,tokens := tokens.push (eof.token "<eof>"), logicalFrame := true}
   eval path e
 
-/-- Select one dense row before qualifying its cells. A static loop may
-    read a different row at each iteration. -/
 def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
   let some attrs := group.attributes | throw s!"missing column '{table}'"
-  let d := attrs.declaration
-  let some row := d.body[index+1]? | throw s!"missing row in '{table}'"
-  let d := {d with body := #[d.body[0]!,row]}
-  let d ← (match attrs with
-    | .source .. => CodeColumns.qualify d id
-    | .compiled _ => .ok d)
+  let d ← CodeColumns.readRow attrs table index
+  let row := d.body[1]!
   let fields ← CodeColumns.columns d id
   let some (⟨field,.unsigned width⟩,j) := fields.zipIdx.find? (·.1.name == table)
     | throw s!"expected an unsigned code column, got '{table}'"
-  let some raw := d.body[1]!.words[j+1]? | throw s!"missing cell in '{table}'"
+  let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
   CodeColumns.cell (attrs.scope codes) row ⟨field,.unsigned width⟩ raw
 
 def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Array Token) :=

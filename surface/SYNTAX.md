@@ -1721,7 +1721,8 @@ To give each name the same prefix, write the first row as
 before joining the pieces at compile time.
 
 In a `static codes` cell, `..Part.text` inserts the bytes from every
-row of `Part.text` in declaration order.
+row of `Part.text` in declaration order. Use `Part::extension.text`
+to insert just the extension.
 
 ```vive
 codes Part columns text:bytes
@@ -1730,9 +1731,10 @@ codes Part columns text:bytes
 
 static codes Output columns path:bytes
   report ("results/" ..Part.text)
+  backup ("backup" Part::extension.text)
 ```
 
-`Output::report.path` is `"results/summary.csv"`. Include any separators
+The paths are `"results/summary.csv"` and `"backup.csv"`. Include any separators
 in the pieces you collect. You can read the column from a visible catalog
 in an imported file or compiled package.
 
