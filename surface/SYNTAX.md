@@ -449,8 +449,17 @@ it. Use `move row` to transfer an existing local.
 
 ### Return one value
 
-Use `=>` for one result of the module’s default place type. Write
-`-> :Type` to specify its type. A framed call supplies the destination
+Write the result type after a parenthesized input list.
+
+```vive
+struct Point x y:word
+fn point(x y:word): Point = .(..)
+fn origin(): Point = point(0, 0)?
+```
+
+With bare inputs, write `fn point x y:word -> :Point = .(..)`.
+Both forms leave the result unnamed. `-> Point` names a place called
+`Point`. Use `=>` for a result of the module’s default place type. A framed call supplies the destination
 by position after the inputs. Keep the name when callers use it to
 forward a result.
 
@@ -458,7 +467,7 @@ forward a result.
 it chooses a fresh destination, even when an input is named `result`.
 
 An expression beginning with `=>` belongs to the function that
-computes it. To share the result type, write `signature Read(x) -> :word`
+computes it. To share the result type, write `signature Read(x): word`
 and `fn peek: Read = x` under `places: word`.
 
 An indented function with one anonymous result can end with a value

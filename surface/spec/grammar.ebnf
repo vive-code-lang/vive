@@ -340,9 +340,10 @@ logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
                     | logical-exits ;
 input-defaults = default-group, { ",", default-group } ;
 default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", signed-integer ;
-procedure-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-defaults ] ] | input-defaults ), ")"
-                 | named-input, { [ "," ], named-input } ;
-grouped-signature = procedure-inputs, [ logical-exits ] ;
+parenthesized-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-defaults ] ] | input-defaults ), ")" ;
+procedure-inputs = parenthesized-inputs | named-input, { [ "," ], named-input } ;
+grouped-signature = procedure-inputs, [ logical-exits ]
+                  | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
 logical-exits = "->", ( ":", frame-word | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
 named-outputs = logical-output, { [ "," ], logical-output }

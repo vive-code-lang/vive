@@ -111,7 +111,7 @@ fn settle(val balance, amount) -> left short
 ### Spell the types and modes once
 
 - `fn f(a b:word, edit row:Row, val step:u8)` groups adjacent names by type and mode. Header parentheses are optional. Separate expression operands with commas.
-- Anonymous result `-> :word` or `=>` with `places: word`. Named result `-> size:word` or `-> size` with that default. `-> word` **names a place**. Single expression `fn twice x:word -> :word = x * 2`.
+- `fn twice(x:word): word = x * 2` returns one anonymous word. Bare inputs take `-> :word`. With `places: word`, `=>` is anonymous and `-> size` means `-> size:word`. `-> word` **names a place**.
 - `-> hi lo:u8 count:word` gives both hi and lo type u8. `! count reason:u8` types names individually, keeping count’s type. Separate unlike groups with commas.
 - `places row:Row done:bool` gives named defaults to bodies and headers. `signature: row:Row` applies to headers. `signature edit: row:Row` adds a mode. Explicit annotations win. Defaults stay local to the file.
 - With outputs filled, end the body or `return`. `return a, b + 1` publishes in order. `fail` exits directly, `fail code` supplies its result. A false `guard` or failed bounds check propagates refusal and must satisfy that exit.

@@ -164,7 +164,7 @@ that omit it when those callers are rebuilt.
 
 A private logical procedure can start with `private` and its name. For instance, `private identity n => n` declares the same procedure as `private fn identity n => n`. Use the explicit `fn` if the name starts with a declaration keyword such as `table`, or with a quoted token. The same rule applies in braced modules.
 
-A logical procedure can publish one value without giving its destination a name. `fn identity n => n` uses the module’s `places:` default as the result type. An indented body can follow `=>` on the next line. The typed form `fn identity n:word -> :word` also accepts an indented body or an expression introduced by `=`. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in `if try identity(.., answer)`. The destination is vacant on entry and becomes live on success.
+A logical procedure can publish one value without giving its destination a name. `fn identity n => n` uses the module’s `places:` default as the result type. An indented body can follow `=>` on the next line. A colon after parenthesized inputs specifies the result type, as in `fn identity(n:word): word` or `fn empty(): Row`. The form `-> :Type` also works with bare inputs. Both typed forms accept an indented body or an expression introduced by `=`. An unannotated `-> Row` always names a place, even if `Row` is a visible type. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in `if try identity(.., answer)`. The destination is vacant on entry and becomes live on success.
 
 For an anonymous result, the last outermost line of an indented body
 may be a value. The line supplies the success role in the same way
@@ -2645,9 +2645,10 @@ logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
                     | logical-exits ;
 input-defaults = default-group, { ",", default-group } ;
 default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", signed-integer ;
-procedure-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-defaults ] ] | input-defaults ), ")"
-                 | named-input, { [ "," ], named-input } ;
-grouped-signature = procedure-inputs, [ logical-exits ] ;
+parenthesized-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-defaults ] ] | input-defaults ), ")" ;
+procedure-inputs = parenthesized-inputs | named-input, { [ "," ], named-input } ;
+grouped-signature = procedure-inputs, [ logical-exits ]
+                  | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
 logical-exits = "->", ( ":", frame-word | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
 named-outputs = logical-output, { [ "," ], logical-output }

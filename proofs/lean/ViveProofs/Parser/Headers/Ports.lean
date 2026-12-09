@@ -37,6 +37,9 @@ def Results (types : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor)
       ∃ ty, TypeWord [",","!","=","<eof>"] (advance (advance s)) ty t ∧
         [{name := anonymousResult, ty}] = ps
     else NamedResults ["!","=","<eof>"] types (advance s) ps t
+  else if (token s).text = ":" then
+    ∃ ty, TypeWord [",","!","=","<eof>"] (advance s) ty t ∧
+      [{name := anonymousResult, ty}] = ps
   else [] = ps ∧ s = t
 
 theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
@@ -46,7 +49,8 @@ theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := b
   by_cases arrow : (token s).text = "->"
   · by_cases colon : (token (advance s)).text = ":" <;>
       simp [results,value,arrow,colon,accept_bind,typeWord_iff,NamedResults,reads_ite,group_iff,parameters_iff,and_assoc,exists_and_left,exists_eq_left']
-  · simp [results,value,arrow,accept_bind,and_assoc,exists_and_left]
+  · by_cases colon : (token s).text = ":" <;>
+      simp [results,value,arrow,colon,accept_bind,typeWord_iff,and_assoc,exists_and_left]
 
 theorem Results.span (h : Results ty s ps t) : Span s t := by
   unfold Results at h
@@ -56,7 +60,9 @@ theorem Results.span (h : Results ty s ps t) : Span s t := by
   · split at h
     · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans (Span.advance.trans ty.span)
     · exact Span.advance.trans h.span
-  · rw [←h.2]; exact .refl
+  · split at h
+    · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans ty.span
+    · rw [←h.2]; exact .refl
 
 theorem Results.valid (h : Results ty s ps t) :
     ∀ x ∈ ps, (Grammar.Lexical.Name x.name true ∨ x.name = anonymousResult) ∧ x.mode = "" := by
@@ -69,7 +75,9 @@ theorem Results.valid (h : Results ty s ps t) :
     · intro x hx
       obtain ⟨valid,mode⟩ := h.valid x hx
       exact ⟨.inl valid,mode⟩
-  · rw [←h.1]; simp
+  · split at h
+    · obtain ⟨_,_,rfl⟩ := h; simp
+    · rw [←h.1]; simp
 
 def ErrorPlace (s : Cursor) (p : FailurePlace) (t : Cursor) :=
   ∃ u, Symbol s p.1 u ∧ ∃ v, Annotation ["=","<eof>"] u p.2 v ∧

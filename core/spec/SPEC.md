@@ -373,7 +373,9 @@ In the example, `src` and `pos` are live at entry. The Surface body reads a big-
 A value expression can call a procedure in the same file, including a later or private declaration. It evaluates word arguments into temporaries and preserves the extent of borrowed views. A refused call follows the caller's failure exit. The checker resolves the signatures used by the body. For multiple incoming views and other result layouts, consult the corresponding [Surface call form](../../surface/spec/SPEC.md#resolved-frame-calls).
 
 Logical signatures retain the input modes and ordered results for both
-exits alongside the physical frame. An imported call uses the declaring
+exits alongside the physical frame. The Surface forms `fn f(x:T): U`
+and `fn f(x:T) -> :U` share one anonymous slot of type `U`. It is
+vacant on entry and live only on success. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
 the results. A wildcard in a Surface input opens direct field paths after
 reserving the explicit parameter, result and field names of the header.

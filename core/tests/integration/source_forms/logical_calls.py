@@ -1153,6 +1153,31 @@ fn caller src:bytes -> x y z:word
         assert r.returncode == 1 and why in r.stderr, r.stderr
 
 
+def check_typed_result(work):
+    source = """places: word
+struct Plan count
+signature Make(Plan): Plan ! reason:word
+private make: Make
+  if !Plan fail 27
+  .(Plan)
+private empty(): Plan = .(0)
+private named(value) -> Plan = value
+fn caller n -> count echoed why
+  if try make(n, plan, reason)
+    return plan.count, named(n)?, 0
+  zero := empty()?
+  return zero.count, 0, reason
+"""
+    fn = export(work, source, [WORD])
+    check_framed(work)
+    assert observe(fn, 8) == (8, 8, 0)
+    assert observe(fn, 0) == (0, 0, 27)
+    original = work / "original.vive"
+    original.write_text(source.replace("): Plan", ") -> :Plan"))
+    unit = subprocess.check_output([CORE / ".lake/build/bin/nativeC", "export", original, "caller", "vive_caller"])
+    assert unit == (work / "caller.c").read_bytes()
+
+
 def check_anonymous_results(work):
     source = """places: u32
 signature Input result
@@ -4853,7 +4878,7 @@ def main():
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
-        check_edit_defaults, check_qualified_inputs, check_anonymous_results, check_terminal_results, check_ordered_value, check_ordered_assignment, check_indexed_assignment, check_braced_assignment, check_early_rules, check_rule_fallback_names, check_braced_rules, check_alias_order, check_generic_order,
+        check_edit_defaults, check_qualified_inputs, check_typed_result, check_anonymous_results, check_terminal_results, check_ordered_value, check_ordered_assignment, check_indexed_assignment, check_braced_assignment, check_early_rules, check_rule_fallback_names, check_braced_rules, check_alias_order, check_generic_order,
         check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,

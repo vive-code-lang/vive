@@ -19,11 +19,12 @@ def results (types : PlaceTypes) : Parse (List Parameter) := do
   if t.text == "=>" then
     let some ty := types.defaultType | Surface.syntaxError t "an anonymous result needs a default place type"
     return [{name := anonymousResult, ty}]
-  unless ← Surface.accept "->" do return []
+  let arrow ← Surface.accept "->"
   let stop := ["!","=","<eof>"]
   if ← Surface.accept ":" then
     let ty ← typeWord ("," :: stop)
     return [{name := anonymousResult, ty}]
+  unless arrow do return []
   if stop.contains (← Surface.peek).text then return []
   let required ← parameterGroup stop .results types
   unless ← Surface.accept "," do return required
