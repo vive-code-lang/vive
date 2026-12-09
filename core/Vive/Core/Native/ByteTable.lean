@@ -7,12 +7,22 @@ namespace Vive.Core.Native.ByteTable
 /-- A count must denote the same length across different loop visits. -/
 private def fixed (v : SSA.Value) := v matches .literal .. | .input ..
 
-private def count? (g : SSA.Graph) (calls : Thunk SSA.Substitution) (row : SSA.Value) : Option SSA.Value := do
+/-- A fixed array has the same extent on every visit, even through a loan. -/
+private def extent? (g : SSA.Graph) (slots : Thunk (Array Slot)) (word : SSA.Word) : Option SSA.Value := do
+  let v ← word.value?
+  if fixed v then return v
+  let .result pc _ true := v | none
+  let .step (.len _ array) .. := g.sites[pc]!.instruction | none
+  match slots.get[array.home]!.ty with
+  | .array n _ | .ref (.array n _) => return .literal n.toUInt64
+  | _ => none
+
+private def count? (g : SSA.Graph) (slots : Thunk (Array Slot)) (calls : Thunk SSA.Substitution) (row : SSA.Value) : Option SSA.Value := do
   let .result at_ _ true := row | none
   match g.sites[at_]!.instruction with
-  | .step (.openWindow w) .. => w.count.value?.filter fixed
+  | .step (.openWindow w) .. => extent? g slots w.count
   | .step (.object (.view _ _ _ n ⟨layout,.toBytes⟩)) .. =>
-    let k ← n.value?.filter fixed
+    let k ← extent? g slots n
     if layout.size == 1 then return k
     let .literal count := k | none
     let bytes := count.toNat * layout.size
@@ -23,19 +33,20 @@ private def count? (g : SSA.Graph) (calls : Thunk SSA.Substitution) (row : SSA.V
 
 /-- Project the incoming descriptors to counts, then collapse equal columns
     with the ordinary SSA join solver. Never identify the row pointers. -/
-private def joined (p : CheckedProc) (calls : Thunk SSA.Substitution) : SSA.Substitution := Id.run do
-  let slots := p.decl.slots.toArray
+private def joined (p : CheckedProc) (slots : Array Slot) (count : SSA.Value → Option SSA.Value) : SSA.Substitution := Id.run do
   let params := p.graph.parameters.filter fun x =>
     x.value.home?.any fun i => slots[i]!.ty == .bytes
   let mut lengths : SSA.Substitution := {}
   for x in params do
     for v in x.inputs do
-      if let some k := count? p.graph calls v then lengths := lengths.insert v k
+      if let some k := count v then lengths := lengths.insert v k
   return lengths.simplify params
 
 private def lengths (p : CheckedProc) (calls : Thunk SSA.Substitution) : SSA.Value → Option SSA.Value :=
-  let joins := Thunk.mk fun _ => joined p calls
-  fun v => if v matches .param .. then (joins.get[v]?).filter fixed else count? p.graph calls v
+  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  let count := count? p.graph slots calls
+  let joins := Thunk.mk fun _ => joined p slots.get count
+  fun v => if v matches .param .. then (joins.get[v]?).filter fixed else count v
 
 private abbrev Widths := Std.HashMap Nat UInt64
 

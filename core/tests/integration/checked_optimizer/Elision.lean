@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Core.Native.GuardedAccess
+import Vive.Core.Native.ByteTable
 import Vive.Core.Native.BoundsProof
 
 open Vive.Core Optimizer
@@ -345,7 +346,18 @@ fn masks(a:bytes, edit d:mutbytes, key n:word)
     | .splitLanes s => s.arms.all fun p => !p.independentLaps false && p.independentLaps true
     | _ => false) "byte-map independence needs evidence for the source and destination"
 
+private def wholeRows : IO Unit := do
+  for n in [2,3] do
+    let g ← IO.ofExcept (Vive.Compiler.fromSource s!"fn pick(a:&u8[2], b:&u8[{n}], i:word) -> :word
+  let rows:bytes[] = [a[..] b[..]]
+  row := rows[i]
+  return row.len")
+    let p ← IO.ofExcept (g.procedure "pick")
+    check ((Native.ByteTable.plan p fun _ => none).isEmpty == (n != 2))
+      "whole-array loans share a table width exactly when their counts agree"
+
 def main : IO Unit := do
+  wholeRows
   selectedBytes
   narrowStores
   independentEdits

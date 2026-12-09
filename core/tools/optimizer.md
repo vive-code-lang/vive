@@ -74,8 +74,9 @@ fn pick(left right:bytes, width which offset:word) -> byte:word
 
 Each window checks its length when it is created. The worker can keep
 the two pointers and a single length because the count in both windows
-is the same input. It can also use this layout for constant sizes and
-for branches whose incoming windows agree. A fresh row from a directly
+is the same input. A whole fixed array has the count from its type,
+even through a reference. Other constant sizes and branches whose
+incoming windows agree also qualify. A fresh row from a directly
 called worker qualifies if every successful return establishes the same
 constant byte count. The planner uses the checked body in this unit and
 takes no length from a refusal or a foreign declaration. The table index and byte
