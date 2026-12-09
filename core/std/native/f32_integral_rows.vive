@@ -41,13 +41,13 @@ asm fragment RoundAvx512 is_floor
         vfixupimmps $0, rule, raw, temp
         vptestmd exponent, raw, mask
         vpandd sign, raw, value
-        vrndscaleps $1, {sae}, temp, value{%k1}
+        vrndscaleps $1, {sae}, temp, value{@mask}
       static if !is_floor
         # Unsigned min clips the invalid INT_MIN sentinel on positive
         # overflow. For negative overflow the sentinel is the endpoint.
         vptestnmd sign, raw, mask
         vcvtps2dq {rn-sae}, raw, value
-        vpminud endpoint, value, value{%k1}
+        vpminud endpoint, value, value{@mask}
         vfixupimmps $0, rule, raw, value
       vmovdqu32 value, {offset}(%rdi,%rax)
     add $128, %rax

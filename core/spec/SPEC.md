@@ -3488,7 +3488,11 @@ After any labels and the mnemonic, the reader splits operands at commas
 outside parentheses, brackets, braces and quoted text. It replaces a whole
 `@role` token with its physical spelling, carrying along any attached brace
 suffixes and the original whitespace. For example, `@sum{%k1}{z}` gives
-`%xmm0{%k1}{z}` when `sum:%xmm0`. An address like `(%rax,%rsi,4)`, a named
+`%xmm0{%k1}{z}` when `sum:%xmm0`. In an address or brace suffix, a marked name can occupy a
+complete component delimited by parentheses, brackets, braces or commas.
+With `index:%rsi mask:%k1`, `(%rax,@index,4)` gives `(%rax,%rsi,4)` and
+`@sum{@mask}` gives `%xmm0{%k1}`. This spelling works in both kinds of
+header and preserves surrounding whitespace. A physical register, a named
 parameter like `%[sum]` and directive arguments keep their literal spellings.
 An `instructions .. low high:%zmm[2..4]` header opens its roles. The
 whole operands `low` and `@low` both denote `%zmm2`, and `low{%k1}`

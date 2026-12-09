@@ -212,6 +212,8 @@ def check():
     add #64, @width
     .literal @width, @spare
     width width(%r8,@spare,4), @width
+    load [ @width, #4 ], [@spare]
+    masked @width{@spare}{z}, (@width+1,@other)
     width 'abc, @spare, def', @width
     masked @width{%k1}{z}, @spare
     | width @width, @spare
@@ -230,7 +232,8 @@ def check():
         for row in (
             b"nop; width: nop", b"/* here */ width: nop", br'\"width\": nop', b"jmp width",
             b"nop # text, @width", b"add #64, %%r8", b".literal @width, @spare",
-            b"width width(%%r8,@spare,4), %%r8", b"width 'abc, @spare, def', %%r8",
+            b"load [ %%r8, #4 ], [%%r9]", b"masked %%r8%{%%r9%}%{z%}, (@width+1,@other)",
+            b"width width(%%r8,%%r9,4), %%r8", b"width 'abc, @spare, def', %%r8",
             b"masked %%r8%{%%k1%}%{z%}, %%r9", b"width @width, @spare",
             b"mark%=: mov %k[width], %%r9", b"spare @width, @spare",
             b"r8: movq %%r8, %%r9", b"1: masked %%r8%{%%k1%}%{z%}, %%r9",

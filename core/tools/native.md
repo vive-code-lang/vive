@@ -278,7 +278,10 @@ also declares both registers as clobbers. A range must match its role
 count exactly. With `instructions .. low high:!%zmm[0..2]` you can write the first row as
 `vaddps (%rax), low, low{%k1}`. Specify a single
 register as `sum:%xmm0` or `sum:v0.4s` for the chosen target. Address
-expressions, named host operands and labels use ordinary assembly syntax.
+expressions and brace suffixes accept a marked role as a complete component.
+For example, with `instructions .. src:%rax x:%zmm0 mask:%k1`, the row
+`vmovdqu32 (@src), x{@mask}{z}` uses `(%rax), %zmm0{%k1}{z}`.
+In both kinds of header, write the `@` inside the address and mask.
 
 The host compiler must accept the clobber spelling. For example, on Arm
 `value:!v1.4s` declares `v1`, which also covers a write through `q1`.

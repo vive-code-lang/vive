@@ -75,6 +75,24 @@ def operand (roles : Roles) (chars : List Char) : List Char := Id.run do
   let suffix := rest.drop name.length
   return if decorated (String.mk suffix) then space ++ reg.toList ++ suffix else chars
 
+/-- The part is reversed. A marked role in an address or decorator
+    occupies one complete component between delimiters. -/
+private def component (roles : Roles) (part : List Char) : List Char := Id.run do
+  let trailing := part.takeWhile Char.isWhitespace
+  let token := part.drop trailing.length
+  let name := token.takeWhile (fun c => c.isAlphanum || c == '_')
+  let '@' :: before := token.drop name.length | return part
+  let start :: older := before.dropWhile Char.isWhitespace | return part
+  unless ['(', '[', '{', ','].contains start do return part
+  if (older.takeWhile (· == '\\')).length % 2 == 1 then return part
+  if start == '[' then
+    match older with
+    | '%' :: _ => return part
+    | mode :: '%' :: _ => if mode.isAlpha then return part
+    | _ => pure ()
+  let some reg := roles.bindings[String.mk name.reverse]? | return part
+  return trailing ++ reg.toList.reverse ++ before
+
 private def operands (roles : Roles) (depth : Nat) (quoted : Option Char) (part : List Char) : List Char → List Char
   | [] => operand roles part.reverse
   | '\\' :: c :: rest => operands roles depth quoted (c :: '\\' :: part) rest
@@ -83,7 +101,9 @@ private def operands (roles : Roles) (depth : Nat) (quoted : Option Char) (part 
       operands roles depth (if c == quote then none else quoted) (c :: part) rest
     else if c == '"' || c == '\'' then operands roles depth (some c) (c :: part) rest
     else if c == '(' || c == '[' || c == '{' then operands roles (depth+1) none (c :: part) rest
-    else if c == ')' || c == ']' || c == '}' then operands roles (depth-1) none (c :: part) rest
+    else if depth > 0 && (c == ')' || c == ']' || c == '}') then
+      operands roles (depth-1) none (c :: component roles part) rest
+    else if depth > 0 && c == ',' then operands roles depth none (c :: component roles part) rest
     else if depth == 0 && c == ',' then operand roles part.reverse ++ [c] ++ operands roles 0 none [] rest
     else if depth == 0 && (c == ';' || (c == '#' && (rest.isEmpty || rest.head?.any Char.isWhitespace || part.any (!·.isWhitespace))) ||
         (c == '/' && (rest.head? == some '/' || rest.head? == some '*'))) then
