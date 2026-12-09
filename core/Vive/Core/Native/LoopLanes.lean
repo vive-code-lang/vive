@@ -42,14 +42,22 @@ def Batch.capacity : Batch → String
   | .checked _ | .guarded => Batch.floating.extent
   | batch => batch.extent
 
+inductive TableAccess
+  | indirect
+  | flat
+  | grouped
+  deriving BEq
+
 structure Grouping where
   batch : Batch
   tests : Array Test
   effects : FloatingEffects
   period : Option Nat
-  bindBases : Bool
+  tables : TableAccess
 
 def Grouping.direct (g : Grouping) := g.batch matches .fitted _
+
+def Grouping.tableTail (g : Grouping) := g.tables == .grouped && g.period.isNone
 
 def Grouping.replay (g : Grouping) (lanes := PackedTranspose.recordLanes) : Grouping :=
   let size := if lanes == PackedTranspose.recordLanes then Batch.floating else .fixed lanes
@@ -60,20 +68,28 @@ def grouping (plan : Plan p) (slots : Array Slot) : Grouping :=
   let compact := plan.compactionWidth?
   let total := plan.fittedMap || plan.fittedReduction
   let direct := total && compact.isNone && !effects.staged
-  -- An owned table has its own storage. Let the host unroll these lookups
-  -- over the whole fitted span, including rows shorter than one group.
-  let bindBases := plan.tables.any (fun (i,_) => slots[i]!.ty matches .array .. | .buf ..) && !plan.hasFloat
+  let gather := direct && plan.hasGather && plan.reductions.isEmpty && !plan.hasFloat
+  let tests := plan.pendingTests
+  let tables : TableAccess := Id.run do
+    if plan.hasFloat then return .indirect
+    let mut typed := false
+    for (i,_) in plan.tables do
+      let ty := slots[i]!.ty
+      if ty matches .array .. | .buf .. then return .flat
+      if !ty.isByteView then typed := true
+    return if gather && typed && tests.isEmpty then .grouped else .indirect
   let period := (plan.packedWord?.bind PackedWord.period?) <|> plan.samplePeriod? <|> do
-    guard (direct && plan.hasGather && !bindBases && plan.reductions.isEmpty && !plan.hasFloat)
+    guard (gather && tables == .indirect)
     return plan.groupWidth
   let batch := if direct then Batch.fitted "lane_count" else
     if effects.staged then .floating else .fixed (compact.getD plan.groupWidth)
-  { effects, period, batch, bindBases, tests := plan.pendingTests }
+  { effects, period, batch, tables, tests }
 
 /-- Short inputs cannot enter a checked conversion or compaction group. -/
 def minimumCount (plan : Plan p) (groups : Thunk Grouping) (minimum : Nat) :=
   let minimum := max minimum (plan.compactionWidth?.getD 0)
-  if plan.hasFloat && plan.fittedMap && groups.get.effects.mayRefuse then
+  if !plan.tables.isEmpty && groups.get.tableTail then 1
+  else if plan.hasFloat && plan.fittedMap && groups.get.effects.mayRefuse then
     max minimum (PackedLanes.mapLanes plan) else minimum
 
 /-- Keep a bit field at the width of the operation that consumes it.
@@ -147,17 +163,20 @@ private def castGroups (plan : Plan p) (admitted : Bool) : Bool := Id.run do
   unless plan.body.terms.any (· matches .fromInt32 .binary32 ..) do return false
   return plan.independentLaps admitted
 
-private def castIteration (count : String) (body : Array String) : Array String :=
-  -- Targets with an explicit packed conversion already consumed complete groups.
-  -- Give a fixed trip count to the ordinary vectorizer on other targets.
-  #["#ifndef VV_IEEE_LANES",
-    s!"      const uint64_t complete = {count} - {count} % VV_IEEE_GROUP;",
-    "      for (uint64_t group = 0; group < complete; group += VV_IEEE_GROUP)",
-    "#if defined(__GNUC__)", "#pragma GCC ivdep", "#endif",
-    "        for (unsigned i = 0; i < VV_IEEE_GROUP; ++i) {",
-    "          const uint64_t lane = group + i;"] ++ body ++
-  #["#else", "      const uint64_t complete = 0;", "#endif",
-    s!"      for (uint64_t lane = complete; lane < {count}; ++lane)" ++ " {"] ++ body
+private def completeIteration (count : String) (body : Array String) (tableWidth? : Option Nat) : Array String :=
+  -- Packed conversions already consumed full groups on some targets.
+  -- Borrowed tables use the selected width and preserve load/store order.
+  let cast := tableWidth?.isNone
+  let width := tableWidth?.elim "VV_IEEE_GROUP" toString
+  let hint := if cast then #["#if defined(__GNUC__)", "#pragma GCC ivdep", "#endif"] else #[]
+  let groups := #[
+    s!"      const uint64_t complete = {count} - {count} % {width};",
+    s!"      for (uint64_t group = 0; group < complete; group += {width})"] ++ hint ++ #[
+    s!"        for (unsigned i = 0; i < {width}; ++i)" ++ " {",
+    "          const uint64_t lane = group + i;"] ++ body
+  let groups := if cast then #["#ifndef VV_IEEE_LANES"] ++ groups ++
+    #["#else", "      const uint64_t complete = 0;", "#endif"] else groups
+  groups ++ #[s!"      for (uint64_t lane = complete; lane < {count}; ++lane)" ++ " {"] ++ body
 
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
@@ -171,7 +190,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   if plan.body.floatMode == .predicated then return none
   let arg := e.arg
   let mut lines := #[]
-  let ⟨batch, tests, effects, _, bindBases⟩ := schedule
+  let ⟨batch, tests, effects, _, tables⟩ := schedule
   let prechecked := batch matches .checked _
   let guarded := batch matches .guarded
   let count := batch.extent
@@ -182,7 +201,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let ⟨initial,source,captured⟩ :=
-    PackedLanes.inputs plan place arg "lane_env" (share && !casts) (fitted && bindBases)
+    PackedLanes.inputs plan place arg "lane_env" (share && !casts) (fitted && tables != .indirect)
   lines := lines ++ initial
   let mix := fun (x : String) => s!"VV_IEEE_MIX(lane_env, {x})"
   let exprs : Syntax := {
@@ -357,9 +376,10 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   payload := payload ++ final regular
   payload := payload ++ #["      }"]
   let completeGroups := fitted && schedule.period.isNone && move.isNone && !paired &&
-    castGroups plan e.admittedByteLoans
-  let mapped := if completeGroups then castIteration count payload else
-    iteration plan count schedule move wholeRows ++ payload
+    (schedule.tableTail || castGroups plan e.admittedByteLoans)
+  let mapped := if completeGroups then
+      completeIteration count payload (if schedule.tableTail then some plan.groupWidth else none)
+    else iteration plan count schedule move wholeRows ++ payload
   lines := lines ++ mapped
   unless fitted || effects.observe.isEmpty do
     -- Observe every result without putting a compiler barrier in the lane loop.

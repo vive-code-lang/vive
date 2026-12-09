@@ -124,6 +124,10 @@ can reach. Byte views use bytes. Typed arrays, buffers and slices use
 elements. When an integer lookup uses an owned table and every stream
 fits, the native loop can use the entire span. It reads the byte-view
 base addresses once and keeps the element reads in their original order.
+A borrowed typed table with no failing lane test can use the same
+prefix in groups of the selected width. The final partial group
+reads and writes in order, even when the entire row is shorter than
+one group.
 
 A loop that dispatches on one stable value can use a fitted map for
 each explicit key and for the default. In `selected_word`, mode 3
