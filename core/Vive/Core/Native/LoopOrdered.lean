@@ -297,6 +297,26 @@ private def clippedGuard (e : Emitter) (c : Counted) : Array Statement := Id.run
   start := start.push s!"uint64_t laps = stop > {first} ? stop - {first} : 0;"
   return start.push "if (laps) {"
 
+/-- Only one instruction writes memory in this fitted loop. Its byte field
+    belongs to a caller-supplied descriptor. On entry, establish that the
+    descriptor itself lies outside the writable view. The original path
+    covers overlap, short windows and all original failures. -/
+private def storeDescriptor? (e : Emitter) (region : Region) (c : Counted) : Option Nat := do
+  guard (c.spans.size == 1 && !c.motion.items.isEmpty)
+  let s := c.spans[0]!
+  guard (s.view < e.argumentCount && !e.supplied.val.contains s.view)
+  guard (e.slots[s.view]!.ty == .mutbytes && s.step == (s.width : Int))
+  let .step (.byteStore view ..) .. := e.proc.code[s.pc]! | none
+  guard (s.view == view)
+  let localScalar := fun (i : Nat) => i >= e.argumentCount && e.slots[i]!.ty.isScalar &&
+    !e.fieldHomes.contains i && (e.sharedInput? i).isNone
+  guard (region.members.all fun pc => match e.proc.code[pc]! with
+    | .jump _ | .step (.cmp ..) .. => true
+    | .step (.set i _) .. | .step (.bin _ i ..) .. => localScalar i
+    | .step (.byteStore ..) .. => pc == s.pc
+    | _ => false)
+  return s.view
+
 private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (region : Region) (c : Approved e.proc region) (holds : c.supported e.elisions.descriptors)
     (version minimum : Nat) (fold : List Statement) (split : Option (PLift (clips c)) := none) : Result Statement := do
@@ -307,12 +327,15 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   let stem := s!"{label region.header}_ordered_{version}_"
   let block := fun pc : Nat => stem ++ toString pc
   let cached := fun i : Nat => stem ++ "word_" ++ toString i
+  let descriptor := if split.isNone && fold.isEmpty then (storeDescriptor? e region c).map e.place else none
+  let saved := stem ++ "dst"
+  let viewName := descriptor.map fun _ => saved
   let step := fun pc op yes no gate =>
     let reuseDivisor := fun src d =>
       e.invariantRegister pc d && !e.invariantRegister pc (.reg src) &&
         !c.guards.any (fun (slot,_) => d == .reg slot)
     let plan := Instructions.arithmetic op pc yes c.arithmetic.highZero reuseDivisor
-    emitOp e cleanup pc op yes no mode gate (arithmetic := plan)
+    emitOp e cleanup pc op yes no mode gate (arithmetic := plan) (writeView? := viewName)
   if c.motion.items.isEmpty then
     let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
       m.insert (label pc) (block pc)
@@ -350,8 +373,11 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         positions := positions.insert key name
         pure name
     sites := GuardedAccess.stream sites c holds field (some position)
+  let disjoint := descriptor.elim "" fun src =>
+    s!" && !vv_byte_ranges_overlap(&{src}, sizeof({src}), {src}.data, {src}.len)"
   let mut body : Array Statement := if split.isSome then clippedGuard e c else #[
-    "{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {"]
+    "{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ disjoint ++ ") {"]
+  if let some src := descriptor then body := body.push s!"const vv_mutbytes {saved} = {src};"
   body := body ++ fold.toArray
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
   for (item,i) in c.motion.items.toList.zipIdx do

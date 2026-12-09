@@ -448,7 +448,8 @@ def byteTableName (pc : Nat) : String := "vv_rows" ++ toString pc
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
-    (fitsBinary32 := false) (fittedWindow := false) (arithmetic : Instructions.Arithmetic := .scalar) : Result Statement := do
+    (fitsBinary32 := false) (fittedWindow := false) (arithmetic : Instructions.Arithmetic := .scalar)
+    (writeView? : Option String := none) : Result Statement := do
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let r := e.place
   let a := e.arg
@@ -712,7 +713,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let src ← if !octets && layout == .u8 then e.contents i else pure (r i)
     return ByteAccess.read (r dst) src ⟨idx,position idx,address⟩ (e.toProcedure.readField pc layout) octets yes no
   | .byteStore i idx val layout =>
-    return ByteAccess.write (r i) ⟨idx,position idx,address⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
+    return ByteAccess.write (writeView?.getD (r i)) ⟨idx,position idx,address⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
   | .openSpan dst i start count =>
     let src ← e.contents i
     return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++
