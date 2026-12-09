@@ -480,8 +480,7 @@ def displaced (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
   let offer := choice.offers[i]!
   let .ordered plan := offer.implementation | return .text ""
   unless offer.kind == .ordered do return .text ""
-  let body ← render e cleanup mode plan (offer.minimumTrips choice.prices)
-  return Statement.text " else {\n" ++ body ++ "\n}"
+  render e cleanup mode plan (offer.minimumTrips choice.prices)
 
 /-- Share one counted loop for the full range and a shortened prefix.
     The original header handles the first incomplete row. -/

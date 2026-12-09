@@ -95,6 +95,16 @@ structure StoredPrefix where
   dst : Span
   output : PrefixOutput
 
+/-- A stored carry can use a packed network or execute consecutive
+    fitted cells in source order. -/
+inductive PrefixPlan where
+  | packed (scan : StoredPrefix)
+  | ordered
+
+def PrefixPlan.sharedPublication : PrefixPlan → Bool
+  | .packed scan => (scan.output matches .modular (.predicate _) .. | .modular (.constant _) ..)
+  | .ordered => true
+
 def prefixBinary (op : Bin) (x y : Nat) : Bool :=
   match op with
   | .add | .sub | .mul | .band | .bor | .xor => true
@@ -253,8 +263,20 @@ def Body.isPredicate (body : Body) (rule : Value) (slot : Nat)
         if cursors.contains k then return false
   return true
 
+/-- A variable shift depends on the previous cell and this cell's count.
+    Once the helper's selector is fixed, keep the typed rule in order. -/
+private def Body.usesVariableShift (body : Body) (carry : Value) : Bool := Id.run do
+  let used := body.liveTerms [carry] false
+  for i in [:used.size] do
+    if used[i]! then
+      match body.terms[i]! with
+      | .binary .shl _ b | .binary .shr _ b | .binary (.ashr _) _ b =>
+        if b.literal?.isNone then return true
+      | _ => pure ()
+  return false
+
 private def Body.modularPrefix? (body : Body) (cursors : Array Nat)
-    (slot site ordinal : Nat) : Option StoredPrefix := do
+    (slot site ordinal : Nat) (helperSelected : Bool) : Option PrefixPlan := do
   let [src] := body.reads.toList | none
   let [(dst,stored)] := body.fields.toList | none
   guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient && !body.terms.any Term.changesFPStatus)
@@ -288,9 +310,10 @@ private def Body.modularPrefix? (body : Body) (cursors : Array Nat)
     if let .literal v := arg then return (join,.constant (if op matches .sub then -v else v))
     guard (body.node? arg matches some (.read _))
     pure (join,if op matches .sub then .negated else .direct)
-  let (op,input) ← narrow <|> (do
+  let packed := narrow <|> (do
     guard (body.isPredicate carry slot src.layout cursors)
     return (.xor,.predicate carry))
+  guard (packed.isSome || (helperSelected && body.usesVariableShift carry))
   guard (body.fittedMap (Thunk.mk fun _ => body.upperBounds))
   let used := body.liveTerms [stored] false (some site)
   guard used[site]!
@@ -305,7 +328,9 @@ private def Body.modularPrefix? (body : Body) (cursors : Array Nat)
     | _ => return ← none
     for value in t.operands do
       if let .input j := value then guard (j != slot && !cursors.contains j)
-  return ⟨site,slot,op,src,dst,.modular input stored initial.isSome⟩
+  if let some (op,input) := packed then
+    return .packed ⟨site,slot,op,src,dst,.modular input stored initial.isSome⟩
+  return .ordered
 
 /-- The same extent is used for costing, separation and native emission. -/
 inductive MapExtent where
@@ -346,7 +371,7 @@ structure Plan (p : CheckedProc) where
   transfer_eq : transfer = body.transfer? counter reductions wordBounds
   fittedMap : Bool
   fitted_eq : fittedMap = body.fittedMap wordBounds
-  storedPrefix : Option StoredPrefix := none
+  storedPrefix : Option PrefixPlan := none
 
 /-- Storage in a packed lane can omit bits that no consumer observes.
     Forward range queries continue to describe the original Core value. -/
@@ -890,7 +915,7 @@ and guard a function of the ordinal and stable inputs. Independent reductions
 are the only additional loop-carried words that a group can update. -/
 private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (cmp : Cmp) (left right : Arg) (yes no : Nat)
-    (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) : Option (ArmPlanner p) := do
+    (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) (helperSelected : Bool) : Option (ArmPlanner p) := do
   let inside := fun pc => members.binSearchContains pc (· < ·)
   let taken := inside yes
   guard (taken != inside no)
@@ -929,7 +954,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     for i in [:lap.body.terms.size] do
       if lap.body.terms[i]!.changesFPStatus then guard terms[i]!
     let ok := fun | Value.input i => fixed i | .literal _ => true | .term k => terms[k]!
-    let scan : Option StoredPrefix ←
+    let scan : Option PrefixPlan ←
       if writes.all (fun w => ok w.2) && reductions.all (fun r => ok r.value) &&
           lap.body.tests.all (fun t => ok t.left && ok t.right) &&
           lap.body.fields.all (fun (_,v) => ok v) then pure none
@@ -939,8 +964,8 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         | [],[r] =>
           guard (ok r.value)
           let some (.term site) := lap.frame[r.slot]! | none
-          some <$> lap.body.storedPrefix? cursors r site
-        | [(slot,.term site)],[] => some <$> lap.body.modularPrefix? cursors slot site counter
+          (some ∘ PrefixPlan.packed) <$> lap.body.storedPrefix? cursors r site
+        | [(slot,.term site)],[] => some <$> lap.body.modularPrefix? cursors slot site counter helperSelected
         | _,_ => none
     guard (!lap.body.stores.isEmpty || !reductions.isEmpty || !lap.body.tests.isEmpty)
     let body := lap.body
@@ -956,9 +981,9 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     return (plan,decision)
 
 private def prepareArms? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
-    (unitCursors : Array Nat) (known : List (Nat × UInt64)) : Option (ArmPlanner p) :=
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (helperSelected := false) : Option (ArmPlanner p) :=
   match h : p.code[head]? with
-  | some (.step (.cmp cmp left right) yes no) => compileLap effects p head members unitCursors known cmp left right yes no h
+  | some (.step (.cmp cmp left right) yes no) => compileLap effects p head members unitCursors known cmp left right yes no h helperSelected
   | _ => none
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
@@ -1174,8 +1199,8 @@ private def pairedStores (p : CheckedProc) (members : Array Nat) : Bool := Id.ru
     and floating-point effects can commit as a group. -/
 def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
-    (retained : HeaderBounds) (admit : RowAdmission) : Option (Plan p ⊕ Split p) := do
-  let prepare ← prepareArms? effects p head members unitCursors known
+    (retained : HeaderBounds) (admit : RowAdmission) (helperSelected := false) : Option (Plan p ⊕ Split p) := do
+  let prepare ← prepareArms? effects p head members unitCursors known helperSelected
   let make := fun selected joinStore => do
     let (plan,condition) ← prepare selected joinStore
     let plan := plan.fitInputs stored retained
@@ -1185,7 +1210,7 @@ def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (member
   let arm := fun selected => make selected false
   if pairedStores p members then
     if let some (plan,_) := make none true then
-      if plan.storedPrefix.any (fun scan => scan.output matches .modular (.predicate _) .. | .modular (.constant _) ..) then
+      if plan.storedPrefix.any PrefixPlan.sharedPublication then
         return .inl plan
   let uniform : Option (Plan p) := do
     guard (members.any (fun pc => selectsLoad p pc || p.code[pc]! matches .step (.len ..) ..))

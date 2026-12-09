@@ -281,7 +281,14 @@ private def callOffer {stored : StoredWord.Plan p} (choices : Lanes.CallChoices 
   let first :: rest := choices.arms | none
   guard (rest.all (fun arm => arm.naturalBatch == first.naturalBatch))
   let price := fun plan => (lanesOffer (stored := stored) plan members index trips regionWork).cost
-  let c := (rest.map price).foldl joinedPrice (price first)
+  -- The packed arms justify dispatch. An ordered extension adds code
+  -- but processes one cell at a time, so it earns no vector savings.
+  let c := rest.foldl (fun cost arm =>
+    let combined := joinedPrice cost (price arm)
+    if arm.storedPrefix matches some .ordered then
+      {cost with addedInstructions := combined.addedInstructions,
+                 expandedInstructions := combined.expandedInstructions}
+    else combined) (price first)
   let other := fallback.map fun plan => (orderedOffer (stored := stored) plan index trips regionWork).cost
   let cost := {c with
     entry := c.entry + {branches := 2}
@@ -410,13 +417,14 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
         f.effects.get.stableExtent view && EntrySpan.coversRows entry r counter view dst inputs bytes
       -- A caller can supply different literal selectors at different calls.
       -- When no common input enabled a map, try the local words for this lap.
-      let choose := fun constants => Lanes.choice? effects p r f admitRows constants stored retained
+      let choose := fun helperSelected constants =>
+        Lanes.choice? effects p r f admitRows constants stored retained helperSelected
       let common := inputWords r
       let (values,candidate) :=
-        if let some found := choose common then (common,some found)
+        if let some found := choose false common then (common,some found)
         else
           let literals := localWords r
-          if literals.isEmpty then (common,none) else (literals,choose literals)
+          if literals.isEmpty then (common,none) else (literals,choose false literals)
       match candidate with
       | none =>
         let some variants := Lanes.callChoices? selectors p r values choose | continue

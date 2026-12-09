@@ -899,12 +899,18 @@ def word_frames():
         if name in ("compare", "toggle"):
             values = [sign] + [1] * 17 + [0, sign, 0, 1, 1, 1, bits] * 7
             bank = b"".join(v.to_bytes(size, "little") for v in values)
-        for src, dst, first, limit, seed, flip in [
+        inputs = [
             (0, 0, 0, 61, 17, sign), (1, 1, 1, 64, full, sign),
             (0, 1, 2, 65, 3, 0), (0, 16, 3, 70, sign, sign),
             (0, 0, 3, 61, 1, sign), (0, 0, 0, 64, full, 0), (0, 0, 0, 64, 17, 1),
             (0, 0, 0, 61, 0, sign), (16, 0, 0, 70, 0, full), (0, 0, 4, 4, full, 0),
-        ]:
+        ]
+        if name == "compare":
+            inputs += [
+                (0, 1, 0, 71, 17, 2), (2, 0, 1, 61, full, 4), (0, 0, 0, 65, 0, 3),
+                (0, 1, 0, 71, 17, 5), (2, 0, 1, 61, full, 1),
+            ]
+        for src, dst, first, limit, seed, flip in inputs:
             args = (src, dst, first, limit, seed, flip)
             state, ok = seed, True
             out = bytearray(bank)
@@ -921,6 +927,14 @@ def word_frames():
                         state = int(state == x)
                     elif flip == 1:
                         state = ~state & 255
+                    elif flip == 2:
+                        state = (state << (x & 63)) & 255
+                    elif flip == 3:
+                        state = ((state >> (x & 63)) + x) & 255
+                    elif flip == 4:
+                        state = (state >> (x & 63)) & 255
+                    elif flip == 5:
+                        state = (state + 37) & 255
                     elif flip == 128:
                         state = int((state ^ flip) < (x ^ flip))
                     else:

@@ -1102,6 +1102,35 @@ theorem fixedCarry (layout : ByteLayout) (w : widthOK layout)
   rw [roundProjects layout w op hop,lowCombine layout w op hop,padded_carried _ _ _ _ _ fits,
     fixedProjects layout w op hop]
 
+/-- Invert the first update so that the entire tile uses one operand.
+    A constant subtraction is addition of its negated operand. -/
+theorem fixedSeed (layout : ByteLayout) (w : widthOK layout)
+    (op : Bin) (ok : op = .add ∨ op = .xor) (first cell : UInt64) (n : Nat) :
+    orderedLow layout op (fun _ => cell) (if op matches .add then first - cell else first ^^^ cell) (n+1) =
+      orderedLow layout op (fun _ => cell) first n := by
+  induction n with
+  | zero =>
+    rcases ok with rfl | rfl
+    · rw [if_pos rfl,← orderedProjects layout w .add (c:=.add) rfl]
+      simp [ordered,orderedLow,Combine.eval,Combine.apply,IR.Bin.eval,operand,UInt64.sub_add_cancel]
+    · rw [if_neg (by decide),← orderedProjects layout w .xor (c:=.xor) rfl]
+      simp [ordered,orderedLow,Combine.eval,Combine.apply,IR.Bin.eval,operand,UInt64.xor_assoc]
+  | succ n ih => rw [orderedLow,ih,orderedLow]
+
+/-- A complete tile with even width needs no carry broadcast for constant XOR. -/
+theorem xorCarry (layout : ByteLayout) (w : widthOK layout)
+    (cell seed : UInt64) (n : Nat) (even : n % 2 = 0) :
+    orderedLow layout .xor (fun _ => cell) seed n = low layout seed := by
+  rw [← orderedProjects layout w .xor (c:=.xor) rfl]
+  have pairs (k : Nat) : ordered .xor (fun _ => cell) seed (2*k) = seed := by
+    induction k with
+    | zero => rfl
+    | succ k ih =>
+      rw [show 2*(k+1)=2*k+1+1 by omega,ordered,ordered,ih]
+      simp [Combine.eval,Combine.apply,IR.Bin.eval,UInt64.xor_assoc]
+  change low layout (ordered .xor (fun _ => cell) seed n) = low layout seed
+  rw [show n=2*(n/2) by omega,pairs]
+
 end Vive.Core.Loops.Lanes.Prefix.Narrow
 
 

@@ -578,7 +578,12 @@ For a fixed operand such as a bit mask, the group broadcasts that
 operand after publishing the optional first cell. For example,
 `state = if !i then x else (state ^ 255) & 255` alternates the
 initial byte and its complement. `Prefix.Narrow.fixedCarry` applies
-the same modular carry proof to this stream.
+the same modular carry proof to this stream. For a fixed addend or
+XOR mask, the worker can reverse one update to find a seed just
+before the first input. One operand now works for the entire tile.
+An even number of identical XOR updates restores the incoming carry.
+The [seed and carry proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+also apply when the result narrows to the width of the stored cells.
 
 ### Store a running predicate
 
@@ -611,6 +616,15 @@ selects a packed prefix when its value matches and the group is long
 enough. It uses the displaced scalar schedule for the other inputs
 when that schedule is available. The report lists the selected
 values, and the cost includes the specialized and scalar bodies.
+
+Once a helper has a packed mode, the planner can also keep a
+variable shift in source order. It loads a cell, updates the carry
+and stores the result before advancing. These extra choices come
+from tests of the same input in either the helper or a direct
+callee, including a single missing integer between two tested
+values. Every choice must pass the loop checks. An ordered choice
+counts toward code size. Only packed choices contribute estimated
+vector savings. A short trip or any other value uses the original schedule.
 
 A predicate or fixed-operand scan can also choose how to publish
 each prefix using an invariant word. If both paths store one value

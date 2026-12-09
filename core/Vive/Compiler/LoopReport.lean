@@ -171,7 +171,8 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let minimum := v.maskWidth?.getD minimum
     let minimum := match v.storedPrefix with
       | none => minimum
-      | some scan =>
+      | some .ordered => 1
+      | some (.packed scan) =>
         let (lanes,tiles) := Native.PrefixLanes.grouping v scan
         lanes * tiles
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
@@ -186,7 +187,9 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       (v.tableConflicts view.admittedByteLoans table).map fun dst =>
         s!"table {slot table} and {slot dst} are disjoint"
     for output in laneOutputs do guards := guards ++ output.guards slot
-    if let some scan := v.storedPrefix then
+    if let some .ordered := v.storedPrefix then
+      return {label := "ordered shift prefix", guards := some guards, laneOutputs}
+    if let some (.packed scan) := v.storedPrefix then
       if !(scan.output matches .extrema ..) then
         let (n,_) := Native.PrefixLanes.grouping v scan
         let tests := (v.withBatch n).cSeparationTests "lane_count" slot arg view.admittedByteLoans

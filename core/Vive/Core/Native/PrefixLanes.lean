@@ -226,6 +226,16 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
       output := "x ^ flip"
       setup := pub.setup.push s!"    const V flip = zero + {complement mask};"}
   | .modular input stored first =>
+    -- Seed an invertible transition one step before the raw first cell.
+    -- The same fixed operand now applies to every lane of every vector.
+    let prior? := match input with
+      | .negated => some "(first + first)"
+      | .constant x =>
+        match combine with
+        | .add => some s!"(first - {arg (.lit x)})"
+        | .xor => some s!"(first ^ {arg (.lit x)})"
+        | _ => none
+      | _ => none
     let mut key := if invert then "(~x)" else "x"
     match input with
     | .direct => pure ()
@@ -233,7 +243,7 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
       let val := arg (.lit (if invert then ~~~v else v))
       let assign := s!"      x = zero + ({cell}){val};"
       let head := carry "x"
-      let lines := if first then
+      let lines := if first && prior?.isNone then
         #[s!"      {cell} start = {head};", assign, s!"      if (!{place plan.counter}) {head} = start;"]
         else #[assign]
       pub := {pub with input := pub.input ++ lines}
@@ -253,12 +263,10 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
       key := "(x ^ bias)"
     if first && !(input matches .predicate _) then
       let atZero := s!"    if (!{place plan.counter}) "
-      -- Every identity except subtraction already yields the first input.
-      -- The additive scan of -x needs 2*first - first = first.
-      let init := if input matches .negated then
+      let init := if let some prior := prior? then
         #[atZero ++ "{",s!"      {cell} first;",
           s!"      (memcpy)(&first, {source}, sizeof(first));",
-          s!"      prev = zero + ({cell})(first + first);","    }"]
+          s!"      prev = zero + ({cell}){prior};","    }"]
         else #[atZero ++ s!"prev = {unit combine};"]
       pub := {pub with setup := pub.setup ++ init}
     let (suffix,output) ← lowResult? plan.body scan.site stored cell key arg
@@ -287,7 +295,10 @@ private def packed? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
   let mut lines := pub.prelude ++ #[s!"  if ({test}) " ++ "{",
     s!"    typedef {cellType scan} V{attr};",
     "    const V zero = {0};"] ++ pub.setup ++ #["    do {"]
-  let mut tile := #["      V x;",s!"      (memcpy)(&x, {address scan.src}, sizeof(V));"] ++ pub.input
+  let mut tile := #["      V x;"]
+  unless (scan.output matches .modular (.constant _) ..) && (combine == .xor || combine == .add) do
+    tile := tile.push s!"      (memcpy)(&x, {address scan.src}, sizeof(V));"
+  tile := tile ++ pub.input
   let truth := scan.output matches .modular (.predicate _) ..
   let join := fun x =>
     if truth then s!"      x ^= p & {x};"
@@ -301,7 +312,10 @@ private def packed? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
     tile := tile.push (join shifted)
     if truth then tile := tile.push s!"      p &= {shuffle n "p" index "~zero"};"
   tile := tile ++ #[join "prev"] ++ pub.suffix ++ #[s!"      const V out = {pub.output};",
-    s!"      (memcpy)({address scan.dst}, &out, sizeof(V));",s!"      prev = {last};"]
+    s!"      (memcpy)({address scan.dst}, &out, sizeof(V));"]
+  -- An even number of identical XOR steps restores the incoming carry.
+  unless combine == .xor && n % 2 == 0 && (scan.output matches .modular (.constant _) ..) do
+    tile := tile.push s!"      prev = {last};"
   for i in plan.cursors do tile := tile.push s!"      {place i} += {n};"
   if tiles == 1 then lines := lines ++ tile
   else

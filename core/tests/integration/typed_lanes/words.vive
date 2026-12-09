@@ -151,11 +151,18 @@ fn divide_pairs src:bytes edit dst:mutbytes
     dst.u32le[at] = q
     dst.u32le[at +% 4] = r
 
+private shift_cell how prev x =>
+  how == 2 => (prev <<% x) & 255
+  how == 4 => (prev >>% x) & 255
+  how < 4 => ((prev >>% x) +% x) & 255
+  ((prev >> 1) +% x) & 255
+
 private compare_cell how prev x =>
   how == 0 => prev == x
   how == 1 => ~prev & 255
+  how == 5 => (prev +% 37) & 255
   how == 128 => (prev ^ 128) < (x ^ 128)
-  ((prev >> 1) +% x) & 255
+  shift_cell(..)?
 
 fn prefix_compare edit bank:mutbytes src dst first limit seed how =>
   state = seed

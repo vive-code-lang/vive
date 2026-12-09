@@ -9,6 +9,7 @@ import Vive.Core.CByteIO
 import Vive.C.Word
 
 namespace Vive.Core.Native.LoopLanes
+open Vive.C (Statement)
 
 open Loops.Lanes
 
@@ -521,7 +522,14 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
       let backward := reversed || descendingInput plan e.admittedByteLoans
       for s in Span.endpoints spans do
         lines := lines.push (s.cClipPrefix arg (extent s.view) (reverse := backward))
-  if let some scan := plan.storedPrefix then
+  -- The next value depends on this lap's carry. Reuse the ordinary
+  -- typed cell and retire it before evaluating its successor.
+  if let some .ordered := plan.storedPrefix then
+    let schedule := {groups.get with batch := .fitted "1"}
+    let some body := group? e plan writes schedule (place := place) | return "{}"
+    let advance := plan.cursors.map fun i => s!"    {place i} += 1;"
+    return block (lines ++ #["  while (lane_count) {"] ++ body ++ advance ++ #["    --lane_count;","  }"])
+  if let some (.packed scan) := plan.storedPrefix then
     let some body := PrefixLanes.render? e plan scan arg place | return "{}"
     return block (lines ++ body)
   if let some transfer := plan.bulkTransfer? move then
@@ -678,16 +686,18 @@ def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) : 
   if let some split := plan.resultSplit? then renderArms e split minimum share
   else renderPlan e plan minimum share
 
-def renderChoices (e : Emitter) (choices : Loops.Lanes.CallChoices e.proc) (minimum : Nat) : String :=
+def renderChoices (e : Emitter) (choices : Loops.Lanes.CallChoices e.proc) (minimum : Nat)
+    (fallback : Statement) : Statement :=
   let field := e.arg (.reg choices.selector)
   let first := choices.arms.head?
   let ready := first.map (fun v => enough e v (max minimum v.naturalBatch))
-  let tests := choices.variants.toList.map (fun v => s!"{field} == {e.arg (.lit v.1)}")
-  let guard_ := "(" ++ String.intercalate " || " tests ++ ") & (" ++ ready.getD "0" ++ ")"
   let options := choices.variants.toList.map fun (key,variant) =>
     let body := variant.elim (fun v => render e v) (fun x => renderArms e x 0 false)
     s!"case {e.arg (.lit key)}:" ++ " {\n" ++ body ++ "\nbreak; }"
-  s!"if ({guard_}) " ++ "{\n" ++ s!"switch ({field}) " ++ "{\n" ++
-    String.intercalate "\n" options ++ "\n}\n}"
+  -- A short trip and an unselected value both enter the displaced schedule.
+  let head := "{\nbool selected = (" ++ ready.getD "0" ++ ");\nif (selected) {\n" ++
+    s!"switch ({field}) " ++ "{\n" ++ String.intercalate "\n" options ++
+    "\ndefault: selected = false;\n}\n}\nif (!selected) {\n"
+  Statement.text head ++ fallback ++ "\n}\n}"
 
 end Vive.Core.Native.LoopLanes

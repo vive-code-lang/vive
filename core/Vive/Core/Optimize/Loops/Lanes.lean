@@ -10,7 +10,7 @@ def unitCursors (facts : Facts p) : Array Nat :=
 
 def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
     (admit : RowAdmission) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p := none)
-    (retained : HeaderBounds := Thunk.pure none) : Option (Plan p ⊕ Split p) := do
+    (retained : HeaderBounds := Thunk.pure none) (helperSelected := false) : Option (Plan p ⊕ Split p) := do
   let cursors := unitCursors facts
   guard (!cursors.isEmpty)
   let slots := Thunk.mk fun _ => p.decl.slots.toArray
@@ -18,7 +18,7 @@ def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : 
     | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) .. => true
     | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView
     | _ => false)
-  compileChoice? effects p region.header region.members cursors known stored retained admit
+  compileChoice? effects p region.header region.members cursors known stored retained admit helperSelected
 
 /-- Plans for a literal supplied to a helper by an invariant scalar.
     Each option can retain its usual choice of publication expression. -/
@@ -44,12 +44,32 @@ private def literalTest? : Instr → Option Key
 private structure Helper where
   size : Nat
   keys : Thunk (Array Key)
+  forwarded : Thunk (Array Key)
 
 structure SelectorIndex where
   private mk ::
   slots : Array Slot
   written : Std.HashSet Key
   helpers : Std.HashMap String Helper
+
+/-- Map a direct callee's literal tests to the helper's parameters.
+    These values are hints. Each resulting plan must prove stability. -/
+private def forwardedKeys (effects : EffectPlan) (q : CheckedProc) (direct : Array Key) : Array Key := Id.run do
+  let n := q.decl.args.length
+  let mut keys := direct
+  let mut room := Lap.allowance q.code.size
+  for line in q.code do
+    let .step (.call inner [] args _) .. := line | continue
+    unless args.any (· < n) do continue
+    let some callee := effects.procedure? inner | continue
+    if callee.code.size > room then continue
+    room := room - callee.code.size
+    let actual := args.toArray
+    for test in callee.code do
+      let some (i,x) := literalTest? test | continue
+      if let some src := actual[i]? then
+        if src < n then keys := keys.push (src,x)
+  return keys
 
 /-- A source-level equality test already selects that value. Prefer
     values introduced by the helper and avoid offering duplicate cases.
@@ -65,11 +85,12 @@ def selectorIndex (effects : EffectPlan) (p : CheckedProc) : SelectorIndex := Id
       let some q := effects.procedure? name | continue
       let n := q.decl.args.length
       let hints := Thunk.mk fun _ => q.code.filterMap (fun op => (literalTest? op).filter (·.1 < n))
-      helpers := helpers.insert name ⟨q.code.size,hints⟩
+      let forwarded := Thunk.mk fun _ => forwardedKeys effects q hints.get
+      helpers := helpers.insert name ⟨q.code.size,hints,forwarded⟩
   return ⟨p.decl.slots.toArray,chosen,helpers⟩
 
 private def selectorHints (index : Thunk SelectorIndex) (p : CheckedProc) (r : Region)
-    (known : List Key) : Array Key × Nat := Id.run do
+    (known : List Key) (more := false) : Array Key × Nat := Id.run do
   let mut seen : Std.HashSet Key := {}
   let mut keys := #[]
   let mut visits := 0
@@ -81,7 +102,7 @@ private def selectorHints (index : Thunk SelectorIndex) (p : CheckedProc) (r : R
     if visits + callee.size > limit then continue
     visits := visits + callee.size
     let actual := args.toArray
-    for (i,n) in callee.keys.get do
+    for (i,n) in (if more then callee.forwarded.get else callee.keys.get) do
       let slot := actual[i]!
       let key := (slot,n)
       if sources.written.contains key || seen.contains key then continue
@@ -90,29 +111,47 @@ private def selectorHints (index : Thunk SelectorIndex) (p : CheckedProc) (r : R
       keys := keys.push key
   return (keys,visits)
 
+/-- A singleton between two tested values can be the remaining arm
+    of an opcode range. Offer the exact value to the same checked planner. -/
+private def withSingletons (keys : Array Key) : Array Key := Id.run do
+  let names := Std.HashSet.ofArray keys
+  let mut values := keys
+  for (slot,x) in keys do
+    if x + 2 > x && names.contains (slot,x+2) && !names.contains (slot,x+1) then
+      values := values.push (slot,x+1)
+  return values
+
 /-- Try literal tests from a helper only after ordinary planning has
     exhausted its facts. All arms must cover this same loop, keep the
     selector and publish a prefix. -/
 def callChoices? (index : Thunk SelectorIndex) (p : CheckedProc) (r : Region) (known : List (Nat × UInt64))
-    (choose : List (Nat × UInt64) → Option (Plan p ⊕ Split p)) : Option (CallChoices p) := do
+    (choose : Bool → List (Nat × UInt64) → Option (Plan p ⊕ Split p)) : Option (CallChoices p) := do
   guard (r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) ..)
   guard (r.members.any fun pc => p.code[pc]! matches .step (.byteStore ..) ..)
   let (keys,helperSize) := selectorHints index p r known
   let mut budget := Lap.allowance (r.members.size + p.decl.slots.length + helperSize)
   let mut selector := none
-  let mut variants := #[]
-  for (slot,x) in keys do
-    if selector.any (· != slot) then continue
-    if r.members.size > budget then break
-    budget := budget - r.members.size
-    let some plan := choose ((slot,x) :: known) | continue
-    let eligible := fun (arm : Plan p) =>
-      arm.stableInput slot && arm.storedPrefix.isSome
-    let arms := branches plan
-    budget := arms.foldl (fun b a => b - a.expandedInstructions) budget
-    unless arms.all eligible do continue
-    selector := some slot
-    variants := variants.push (x,plan)
+  let mut variants : Array (UInt64 × (Plan p ⊕ Split p)) := #[]
+  -- Extend only a dispatch that already has a packed arm, preserving
+  -- the selected counter, selector and ordinary fallback.
+  for ordered in [false,true] do
+    if ordered && (selector.isNone || budget < r.members.size) then break
+    let inputs := if ordered then withSingletons (selectorHints index p r known true).1 else keys
+    let packed := Std.HashSet.ofArray (variants.map Prod.fst)
+    for (slot,x) in inputs do
+      if ordered && (packed.contains x || index.get.written.contains (slot,x)) then continue
+      if selector.any (· != slot) then continue
+      if r.members.size > budget then break
+      budget := budget - r.members.size
+      let some plan := choose ordered ((slot,x) :: known) | continue
+      let eligible := fun (arm : Plan p) =>
+        arm.stableInput slot && arm.storedPrefix.isSome
+      let arms := branches plan
+      budget := arms.foldl (fun b a => b - a.expandedInstructions) budget
+      unless arms.all eligible do continue
+      if ordered && !arms.any (fun a => a.storedPrefix matches some .ordered) then continue
+      selector := some slot
+      variants := variants.push (x,plan)
   return ⟨← selector, variants⟩
 
 def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
