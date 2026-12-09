@@ -2478,8 +2478,9 @@ family-parameters = family-parameter, { family-parameter } | "(", family-names, 
                   | family-parameter, ",", family-parameter, { family-parameter } ;
 family-instance = "instantiate", IDENT, template-arguments
                 | "defaults", "..", IDENT, template-arguments, [ arithmetic-mode ] ;
-fragment-call = "expand", ( IDENT | family-name ), template-arguments
-              | IDENT, template-arguments ;
+(* The argument reader binds a name after the statement has been selected. *)
+template-use = ( IDENT | family-name ), template-arguments ;
+fragment-call = "expand", template-use ;
 (* An unmarked template parameter accepts parenthesized text with one or
    more nonempty fragment-input groups separated by commas.
    An annotated fragment parameter captures one value expression.
@@ -2778,6 +2779,11 @@ frame-primary = ".", "(", static-elements, ")" | "[", static-elements, "]"
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
+(* In a logical statement, only a visible literal fragment without an
+   ordinary binding can use this form. Its first input is separated from
+   the name. Grouped expressions may follow that first input. *)
+direct-fragment-call = IDENT, fragment-start, { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
+fragment-start = family-constant | "&", family-symbol | argument-range ;
 logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call | logical-place-call ) ;
 logical-using = "using", [ "on", "fail" ], CORE-NAME, [ ( ":=" | ":", frame-word, "=" ), logical-value ]
               | "using", "on", "fail", CORE-NAME, "=", logical-value ;
@@ -2790,7 +2796,7 @@ logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
 logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
-                 | fragment-call | lexical-expression
+                 | fragment-call | direct-fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | ( frame-assignment | destination-names, "=", logical-results ), [ "or", "return", [ logical-results ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
@@ -2807,7 +2813,7 @@ logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { 
                  | "static", "let", family-parameter, "=", logical-value
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | lexical-head | indexed-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | indexed-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),

@@ -59,7 +59,8 @@ def Invoked (g : Grammar.Rules) (path : String) (fs : Context) (a : Active) (x :
   let p := file path x.caller
   ∃ ts raw, Scanned p x.caller.text x.caller.origin.number ts ∧
     Whole (Declared.Application (Declared.origin x.caller) fs.families true) p ts raw ∧
-    x.use = scopedIn fs raw x.caller.origin.number a ∧ Derives g vocabulary (.ref "fragment-call") ts.toList.dropLast
+    x.use = scopedIn fs raw x.caller.origin.number a ∧
+    Derives g vocabulary (.ref (Form.invocationName true (Declared.short true {path:=p,tokens:=ts}))) ts.toList.dropLast
 
 theorem Edge.grammar (h : Edge path fs a x) (schema : Form.Schema g) : Invoked g path fs a x := by
   obtain ⟨raw,⟨ts,scan,t,parsed,stop⟩,eq⟩ := h.use.1

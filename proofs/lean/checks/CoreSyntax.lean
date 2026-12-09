@@ -132,7 +132,7 @@ static for bank isa in Banks
     let (path,source) := files.texts.head!
     let imports := files.frameImports.getD path {}
     discard <| IO.ofExcept (pair.read path source)
-    let actual ← IO.ofExcept (pair.prepare path source imports.families (codes := imports.codes))
+    let actual ← IO.ofExcept (pair.prepare path source (imports.bodyTemplates source (some path)) (codes := imports.codes))
     let cached := files.preparedFrames.getD path {}
     unless actual.out.map (·.source) == cached.expansion.map (·.source) do
       throwError "different expansion of {name}"

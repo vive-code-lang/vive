@@ -43,13 +43,15 @@ def locals := literal "local" ⋅ localName ⋅ many (optional (literal ",") ⋅
 def definition (kind : Bool) :=
   if kind then optional (literal "asm") ⋅ literal "fragment" ⋅ ref "template-head" ⋅ optional locals
   else literal "family" ⋅ ref "template-head"
-def shortUse := ident ⋅ ref "template-arguments"
+def templateUse := ident ⋅ ref "template-arguments"
 
-def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ident ⋅ ref "template-arguments"
+def use (kind : Bool) := literal (Declared.invocation kind) ⋅ (if kind then ref "template-use" else templateUse)
 def arithmeticMode := Rule.alt (literal "checked") (literal "wrapping") ⋅ optional (literal "ambient")
 def familyPolicy := literal "defaults" ⋅ literal ".." ⋅ ident ⋅ ref "template-arguments" ⋅ .optional (ref "arithmetic-mode")
 def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
+
+def invocationName (kind short : Bool) := if short then "template-use" else useName kind
 
 def hole := literal "{" ⋅ Rule.token "CORE-NAME" ⋅ literal "}"
 def suffix := Rule.alt word (.alt (.token "INT") hole)
@@ -81,7 +83,7 @@ def named : Rules := ValueShapes.operators ++ [
   ("template-arguments", arguments), ("template-arguments", many actual),
   (definitionName true, definition true), (definitionName false, definition false),
   ("arithmetic-mode", arithmeticMode), (useName false, familyPolicy),
-  (useName true, use true), (useName true, shortUse), (useName false, use false)]
+  (useName true, use true), ("template-use", templateUse), (useName false, use false)]
 
 structure Schema (g : Rules) : Prop where
   keywords : DeclaredKeywords g
