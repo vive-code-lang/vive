@@ -9,8 +9,8 @@ places dst:mutbytes src:bytes
 # in the other lanes. 0x88 replaces either NaN by positive zero.
 asm fragment RoundAvx512 is_floor
   target x86_64 cpu.avx512f
-  clobber rax rsi rdi rdx zmm[0..7] k1
-  instructions .. raw temp value rule endpoint exponent sign:%zmm[0..7]
+  clobber rax rsi rdi rdx
+  instructions .. raw temp value rule endpoint exponent sign:!%zmm[0..7] mask:!%k1
     lea (%[dst],%[dst_len]), %rdi
     lea (%[src],%[src_len]), %rsi
     test %[src_len], %[src_len]
@@ -39,13 +39,13 @@ asm fragment RoundAvx512 is_floor
       static if is_floor
         vmovdqa32 endpoint, temp
         vfixupimmps $0, rule, raw, temp
-        vptestmd exponent, raw, %k1
+        vptestmd exponent, raw, mask
         vpandd sign, raw, value
         vrndscaleps $1, {sae}, temp, value{%k1}
       static if !is_floor
         # Unsigned min clips the invalid INT_MIN sentinel on positive
         # overflow. For negative overflow the sentinel is the endpoint.
-        vptestnmd sign, raw, %k1
+        vptestnmd sign, raw, mask
         vcvtps2dq {rn-sae}, raw, value
         vpminud endpoint, value, value{%k1}
         vfixupimmps $0, rule, raw, value
@@ -58,7 +58,7 @@ asm fragment RoundAvx512 is_floor
 # after the batch, including any raised before the call.
 asm fragment RoundNeon operation
   target aarch64 __ARM_NEON __AARCH64EL__
-  clobber x[9..15] v[0..2]
+  clobber x[9..15] v0 v1
   instructions
     cmp %[src_len], #0
     csel x9, %[src], %[dst], ne
