@@ -132,10 +132,9 @@ def cpp_functions(package, exports):
     # A deduced member type would instantiate unused workers in debug builds.
     return (f"""
 #if defined(VIVE_CPP_NAMES) && defined(VIVE_CPP_SPANS) && __cplusplus >= 202002L && !defined({package})
-#if !defined(VV_HEADER_ENTRY)
-extern "C++" {{ namespace vive {{ namespace {{ template<auto F> constexpr auto entry_address(); }} }} }}
-#endif
-extern "C++" {{ namespace vive::functions {{ namespace {{
+extern "C++" {{ namespace vive {{
+namespace {{ template<auto F> constexpr auto entry_address(); }}
+namespace functions {{ namespace {{
 #define VV_CPP_FUNCTION(name, symbol) static constexpr decltype(::vive::borrowed::symbol)& name = *_select<&::vive::borrowed::symbol>();
 template<class = void> class _functions_{package} {{
   template<auto F> static constexpr auto _select() {{
@@ -147,7 +146,7 @@ public:
 }};
 #undef VV_CPP_FUNCTION
 using {package} = _functions_{package}<>;
-}} }} }}
+}} }} }} }}
 #endif
 """).encode()
 

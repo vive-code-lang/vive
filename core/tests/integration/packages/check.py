@@ -1965,6 +1965,30 @@ int main(void) {
     assert "cyclic" in invoke(app, cache, "check", success=False)
 
 
+def pure_function_names(work):
+    app = work / "pure"
+    app.mkdir()
+    (app / "lib.vive").write_text("fn accept x:word\n  guard x < 42\n")
+    (app / "vive.toml").write_text('[package]\nname="pure"\nversion="1"\n'
+                                   '[[exports]]\nprocedures="accept"\ninline=true\n'
+                                   '[native]\nsplit_headers=true\n')
+    archive = invoke(app, work/"cache", "build", "--kind", "static")["output"]
+    invoke(app, work/"cache", "emit", "-o", app/"units")
+    src = app / "read.cc"
+    for body in (False, True):
+        header = '#include "units/inline/lib.h"\n' if body else ""
+        target = "VIVE_INLINE_FN(vive_accept)" if body else "vive_accept"
+        src.write_text('#define VIVE_CPP_NAMES\n#define VIVE_CPP_SPANS\n'
+                       '#include "units/package-decls.h"\n' + header + f"""
+using calls = vive::functions::pure;
+static_assert(&calls::accept == &{target});
+int main() {{ return !calls::accept(41) || calls::accept(42); }}
+""")
+        args = ["-I", ROOT/"core/runtime"] if body else [archive]
+        subprocess.run(["c++", "-std=c++20", src, *args, "-o", app/"read"], check=True)
+        subprocess.run([app/"read"], check=True)
+
+
 def inline_exports(work):
     sums = work / "sums"
     sums.mkdir()
@@ -2181,6 +2205,7 @@ if __name__ == "__main__":
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
         static_bytes(Path(directory))
+        pure_function_names(Path(directory))
         inline_exports(Path(directory))
         masked_calls(Path(directory))
         ambient_calls(Path(directory))
