@@ -10,6 +10,10 @@ namespace Vive.Core.Check
 def partition (slot : Nat → Slot) (root : Nat) (members : List Nat) : Bool :=
   !members.isEmpty && members.zipIdx.all fun (i,j) => (slot i).placeHome == some (root,j)
 
+/-- Opening field places leaves the value in its original home. Its
+    nominal obligation survives even when the fields own nothing. -/
+def keepsOwner (r : Record) : Bool := r.isResource || r.disposer.isSome
+
 /-- Destruction order for whole owners, including projected homes. -/
 @[inline] def ownerOrder (d : Proc) (slots : Array Slot) : List Nat :=
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>

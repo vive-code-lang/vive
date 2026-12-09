@@ -1190,7 +1190,9 @@ A live `mutview<T>` can lend a shared `view<T>` of the same element type to a ca
 It cannot derive copy, forget or share. On disposal the host receives
 every word in field order as a `uint64_t` argument and returns `void`.
 Moving the token or relocating its enclosing store preserves custody.
-Unpacking in the declaring module takes custody of the fields and
+Editing a field in place keeps the token live for fault cleanup. Its
+disposer receives the current words. Explicitly unpacking the token
+in the declaring module takes custody of the fields and
 suppresses the call for that token. An explicit `resource` still
 needs its own terminal operation.
 

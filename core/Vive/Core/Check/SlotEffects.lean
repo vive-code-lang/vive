@@ -143,7 +143,7 @@ def Check.pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
     unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
     return (member,root)
 
-/-- Open the payload fields and retain a resource or scoped partition
+/-- Open the payload fields and retain an owning or scoped partition
     in its original home when the fields occupy that home's places. -/
 def Check.openPayload (scope : TransferScope) (s : Live) (src : Nat) (fields : List Nat) (inplace : Bool) :
     Result Live := do
@@ -153,8 +153,8 @@ def Check.openPayload (scope : TransferScope) (s : Live) (src : Nat) (fields : L
   if inplace then
     if let .named n _ := (slot src).ty then
       let r ← findRecord p n
-      if r.isResource || r.isScoped then
-        state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) r.isResource)
+      if keepsOwner r || r.isScoped then
+        state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) (keepsOwner r))
   return fields.foldl (fun a i => mark a i true) state
 
 /-- Establish the retained origins of positions and borrowed fields. -/

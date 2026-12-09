@@ -80,6 +80,12 @@ private record Envelope ticket:Ticket cache:Cache<Ticket> tag:u8
 fn consume(id:word)
   ticket := Ticket(id)
   drop ticket
+private fn revise(edit ticket:Ticket)
+  ticket.id += 1
+  fault()
+fn interrupted(id:word)
+  using ticket := Ticket(id)
+  revise(edit ticket)?
 fn initialize(id:word)
   let row:Envelope = .(Ticket(id), ..0, u8(id))
   drop row
@@ -113,6 +119,7 @@ sources=[]
 tickets={artifact="../tickets.vpkg"}
 [exports]
 consume="vive_consume"
+interrupted="vive_interrupted"
 initialize="vive_initialize"
 reserve="vive_reserve"
 """ + grant + 'inline=["vive_consume"]\n'
@@ -127,6 +134,9 @@ reserve="vive_reserve"
 uint64_t released;
 int main() {
     vv_buffer_state rows{};
+    // The nested fault releases the edited token exactly once.
+    if (vive_interrupted(7) || released != 8) return 1;
+    released = 0;
     if (!vive_reserve(&rows)) return 1;
     vv_buffer_state_dispose(&rows);
     if (!vive_consume(2) || !(vive_consume)(3) || released != 5) return 1;

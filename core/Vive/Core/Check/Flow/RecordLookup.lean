@@ -44,7 +44,7 @@ theorem Products.payload (h : Products c g) (slot : Nat) (xs : List Nat) :
       apply Edits.with_result
       intro r found
       simp only [h.lookup found]
-      by_cases keep : r.isResource ∨ r.isScoped <;>
+      by_cases keep : keepsOwner r ∨ r.isScoped <;>
         simp [keep,retaining,mark,Array.set!,ensures_pure,fillGroup] <;> rfl
   simp only [if_neg place,guard]
   exact Edits.out rfl

@@ -210,15 +210,15 @@ theorem writeState_occupied (g : Env) (op : Op) (i : Nat) : occupied (writeState
   unfold writeState
   repeat' first | rfl | exact home | apply loan | split | dsimp only
 
-/-- An unpack takes just its record. Resource and scoped partitions
+/-- An unpack takes just its record. Owning and scoped partitions
     continue to retain the original parents after that take. -/
 def retainedPartition (g : Env) (op : Op) : Option (Nat × Bool) := do
   let .unpack a _ := op | none
   guard (partitioned g op)
   let .named n _ := g.ty a | none
   let r ← g.record n
-  guard (r.isResource || r.isScoped)
-  return (a,r.isResource)
+  guard (Check.keepsOwner r || r.isScoped)
+  return (a,Check.keepsOwner r)
 
 def takeState (g : Env) (f : Frame) (op : Op) : SlotState :=
   match retainedPartition g op with

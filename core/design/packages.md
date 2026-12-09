@@ -2205,6 +2205,9 @@ in `[native].trust`. The [host](../tests/integration/allocators/pins.c)
 implements `bool retain_page(uint64_t page)` and
 `void release_page(uint64_t page)`. A successful retain owns one
 reference. An invalid page refuses before the token is constructed.
+If you edit a token’s fields in place, fault cleanup calls its disposer
+with the current words. Keep those words valid for release throughout
+the edit. Use an explicit `unpack` to take over the release obligation.
 
 `windows.store(i, move item)?` calls `state_store`. It moves the item to
 index `i`, growing the store if needed.

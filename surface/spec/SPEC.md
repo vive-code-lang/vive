@@ -4843,9 +4843,10 @@ gives the native disposer one C function. A pin can be a field of an
 ordinary record or a resident of an owning collection. Moving it
 transfers the release obligation. Dropping the containing value, including
 during fault cleanup, releases the live pin. Only the declaring module
-can pack or unpack a pin. Unpacking lets that module return the obligation
-to the host. A borrowed view into the allocation still needs its own
-lender. [Requirements and C signature](../../core/spec/SPEC.md#vc-001)
+can pack or unpack a pin. Field edits keep the pin live for disposal
+with its current words, even on a fault. Explicit unpacking lets that
+module return the obligation to the host. A borrowed view into the
+allocation still needs its own lender. [Requirements and C signature](../../core/spec/SPEC.md#vc-001)
 · [Worked example](../../core/design/packages.md#retain-a-host-owner)
 
 #### Choosing a C allocator
