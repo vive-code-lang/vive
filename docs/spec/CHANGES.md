@@ -10498,3 +10498,5 @@ Interface review at `1766e25cacafa07d78caa461439536ad5bcf1fb8`: Reviewed draft 4
 Interface review at `1c889e765c3937ca84d92685775873051a474f23`: Reviewed the interval proof for deciding a branch from both operand bounds.
 
 Interface review at `34a2506c73b4e925ef86d2defebfe9f1ee52e988`: Reviewed typed results, shared projections and lender rules, native entry names, fixed queries, strided maps and prefix scans, numerical and collection workers, and source and execution proofs.
+
+Interface review at `fe3d6d00590d7669e54fd3fc739b923b6825308f`: Reviewed the arithmetic proofs and the generated C coverage boundary for narrow and biased prefix scans.

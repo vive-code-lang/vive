@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "34a2506c73b4e925ef86d2defebfe9f1ee52e988",
+  "reviewed_commit": "fe3d6d00590d7669e54fd3fc739b923b6825308f",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19711,5 +19711,5 @@
       "path": "proofs/lean/checks/SharedResult.lean"
     }
   ],
-  "review_reason": "Reviewed typed results, shared projections and lender rules, native entry names, fixed queries, strided maps and prefix scans, numerical and collection workers, and source and execution proofs."
+  "review_reason": "Reviewed the arithmetic proofs and the generated C coverage boundary for narrow and biased prefix scans."
 }
