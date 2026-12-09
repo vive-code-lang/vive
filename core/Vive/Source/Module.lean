@@ -740,7 +740,9 @@ def Files.headerScopes (files : Files) (sources : ExpandedTexts) (types : String
   let index := Thunk.mk fun _ => templates.fold (fun idx n row => idx.insert n (row :: idx.getD n [])) (templateIndex available)
   let published := files.templateProviders templates available edges index
   let imports := Std.HashMap.ofList (files.texts.map fun (file,_) =>
-    (file,Thunk.mk fun _ => files.importedFamilies available file templates published))
+    (file,Thunk.mk fun _ =>
+      let providers := if (files.dependencies.getD file []).contains file then available.erase file else available
+      files.importedFamilies providers file templates published))
   let select := fun path => (imports[path]?).elim (templates : Surface.Frame.TemplateScope) Thunk.get
   let mut plans := #[]
   for p in providers do plans ← (p.plan (select p.path) plans).mapError p.locate

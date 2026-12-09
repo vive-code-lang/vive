@@ -264,6 +264,8 @@ fn run() -> result:word
     invoke(files)
     b.write_text("imports a\npub signature Second ..First\n")
     invoke(files, error="cyclic signature")
+    b.write_text("imports b\npub signature Second ..Late\npub signature Late value:word\n")
+    invoke(files, error="unknown signature")
 
 
 def public_templates(work):
