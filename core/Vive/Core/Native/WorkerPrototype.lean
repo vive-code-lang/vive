@@ -1,3 +1,4 @@
+import Vive.Core.SSA.ArrayLength
 import Vive.Core.Optimize.Entries
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.HostABI.Adapters
@@ -138,18 +139,24 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
   let mut seen : Std.HashSet String := {}
   let mut shared : Std.HashSet String := {}
   let mut adapters : Std.HashMap String (Array Bool) := {}
+  let edits := workers.head?.elim [] (·.graph.residentEdits)
+  let residents := Std.HashMap.ofList edits
+  let mut indexed : Std.HashSet String := {}
   for w in workers do
     if !w.runsBody then continue
     let d := w.proc.decl
     let mut calls := []
     let mut lengths := []
     let mut places : Std.HashSet Nat := {}
-    for ins in w.proc.code do
-      match ins with
+    for pc in [:w.proc.code.size] do
+      match w.proc.code[pc]! with
       | .step (.len _ src) .. => lengths := src :: lengths
       | .step (.object (.lend dst _ extent _)) .. =>
         if extent matches .fixed .. | .place _ then places := places.insert dst
       | .step (.call name _ args windows) yes no =>
+        if let some edit := residents[name]? then
+          if w.proc.graph.passesIndexedLength (fun i => w.slots[i]!.ty) pc edit.root edit.index then
+            indexed := indexed.insert name
         if calls.isEmpty && !d.locals.isEmpty && windows.isEmpty && w.loops.offers.isEmpty &&
             CallPlacement.propagates w.proc yes no && (CallPlacement.forwardTarget? w.proc true).isSome &&
             w.canSpecialize then
@@ -166,9 +173,14 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     if (isEntry d.name || d.isPrivate) && w.canSpecialize then
       -- Loop versions can repeat one checked call at several native sites.
       edges := edges.insert d.name (lengths,if w.loops.offers.isEmpty then calls else [])
-  if let some w := workers.head? then
-    for (name,edit) in w.graph.residentEdits do shared := (shared.insert name).insert edit.target
   let mut chosen : Std.HashMap String InlineRoot := {}
+  for (_,edit) in edits do shared := shared.insert edit.target
+  for (name,_) in edits do
+    -- Expose a sole adapter's guard when its caller already selected
+    -- the same row to obtain the fixed length of a nested array.
+    if indexed.contains name && edges.contains name && !shared.contains name then
+      chosen := chosen.insert name ⟨name,.always⟩
+    shared := shared.insert name
   let mut pending := roots.map (fun n => (n,#[]))
   while true do
     let (name,fixed) :: rest := pending | break

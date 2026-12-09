@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.SSA.ArrayLength
 import Vive.Core.SSA.Substitution
 
 namespace Vive.Core.Native.ByteTable
@@ -11,11 +12,8 @@ private def fixed (v : SSA.Value) := v matches .literal .. | .input ..
 private def extent? (g : SSA.Graph) (slots : Thunk (Array Slot)) (word : SSA.Word) : Option SSA.Value := do
   let v ← word.value?
   if fixed v then return v
-  let .result pc _ true := v | none
-  let .step (.len _ array) .. := g.sites[pc]!.instruction | none
-  match slots.get[array.home]!.ty with
-  | .array n _ | .ref (.array n _) => return .literal n.toUInt64
-  | _ => none
+  let (_,n) ← g.arrayLength? (fun i => slots.get[i]!.ty) v
+  return .literal n.toUInt64
 
 private def count? (g : SSA.Graph) (slots : Thunk (Array Slot)) (calls : Thunk SSA.Substitution) (row : SSA.Value) : Option SSA.Value := do
   let .result at_ _ true := row | none
