@@ -58,7 +58,7 @@ asm fragment RoundAvx512 is_floor
 # after the batch, including any raised before the call.
 asm fragment RoundNeon operation
   target aarch64 __ARM_NEON __AARCH64EL__
-  clobber x[9..14] v[0..1]
+  clobber x[9..15] v[0..2]
   instructions
     cmp %[src_len], #0
     csel x9, %[src], %[dst], ne

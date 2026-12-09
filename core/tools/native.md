@@ -236,8 +236,11 @@ template verbatim. Named operands like
 `%[slot]`, modifiers like `%k[slot]` and unique labels using `%=` pass
 through to the host compiler. Start the next target or shared fragment
 at the header's indentation. A `clobber` list can name a register
-family, so `k[1..3]` declares `k1` and `k2`. Each name still has to
-be valid for the selected target. [Example with a read-only slice](../tests/integration/native_assembly/segments.vive)
+family. The upper endpoint is excluded, so `k[1..3]` declares `k1`
+and `k2`. Include registers written through aliases. For example, on
+AArch64, `mov w14, #0` writes `x14` and `ldp q0, q1, [x9], #32`
+writes `v0`, `v1` and `x9`. See [the rounding loop](../std/native/f32_integral_rows.vive)
+and [a read-only slice](../tests/integration/native_assembly/segments.vive).
 
 To advance a pointer or count in a loop, name the inputs you change.
 After checking that at least eight bytes remain, this target can

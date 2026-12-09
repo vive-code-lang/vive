@@ -5,6 +5,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import struct
 import subprocess
 import tempfile
@@ -568,6 +569,21 @@ def binary16_rows(work, cases):
             assert inplace(buf, len(buf), policy) and buf.raw == expected + raw[len(expected):]
 
 
+def check_row_registers(unit):
+    # The row kernels use named operands for inputs. Literal numbered Arm
+    # registers and x86 vector registers are scratch, including narrow aliases.
+    # Test the expanded clobbers even on a host that skips that target.
+    def registers(text):
+        names = re.findall(r'\b([wxvq]|[xyz]mm|k)(\d+)\b', text)
+        bank = {'w': 'x', 'q': 'v', 'xmm': 'zmm', 'ymm': 'zmm'}
+        return {bank.get(kind, kind) + number for kind, number in names}
+
+    for block in re.findall(r'__asm__\s+volatile\s*\((.*?)\);', unit.read_text(), re.S):
+        body, clobbers = block.rsplit(':', 1)
+        missing = registers(body) - registers(clobbers)
+        assert not missing, (unit.name, missing)
+
+
 def f32_integral_rows(work):
     # Each triple holds the binary32 input, its floor, and its nearest i32.
     cases = [
@@ -578,6 +594,9 @@ def f32_integral_rows(work):
     ]
     for variant in ('native', 'portable'):
         lib = row_library(work, 'native/f32_integral_rows', variant)
+        if variant == 'native':
+            for unit in (work/variant).glob('vive_*.c'):
+                check_row_registers(unit)
         for column, fn in enumerate((lib.vive_f32_floor_flush_row, lib.vive_f32_to_i32_nearest_even_row), 1):
             fn.argtypes = [C.c_void_p, C.c_size_t] * 2
             fn.restype = C.c_bool
