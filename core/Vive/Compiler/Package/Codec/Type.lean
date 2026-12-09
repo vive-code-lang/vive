@@ -41,6 +41,7 @@ def write : Ty → Json
   | .destinations t => element "destinations" (write t)
   | .destination t => element "destination" (write t)
   | .array n t => object "array" [("count",toJson n),("elem",write t)]
+  | .arrayPrefix n t => object "arrayPrefix" [("count",toJson n),("elem",write t)]
   | .view w t => object "view" [("writable",toJson w),("elem",write t)]
   | .named name args =>
     let values := args.attach.toArray.map fun t => write t.val
@@ -51,7 +52,7 @@ decreasing_by
 
 /-- Constructor priority for inputs carrying more than one tag. -/
 private def alternatives := ["destination","fp","cell","buf","integer","host","var","ref",
-  "compact","slots","slice","destinations","array","named","view","packedBytes"]
+  "compact","slots","slice","destinations","array","arrayPrefix","named","view","packedBytes"]
 
 private def literal : String → Option Ty
   | "boolean" => some .boolean
@@ -79,6 +80,7 @@ private def payload (read : Part j → Option Ty) (tag : String) (p : Part j) : 
   | "destinations" => (child ()).map Ty.destinations
   | "destination" => (child ()).map Ty.destination
   | "array" => return .array (← p.get "count") (← child ())
+  | "arrayPrefix" => return .arrayPrefix (← p.get "count") (← child ())
   | "view" => return .view (← p.get "writable") (← child ())
   | "packedBytes" => return .packedBytes (← p.get "writable") (← Core.PackedFormat.parse? (← p.get "format"))
   | "named" => return .named (← p.get "name") (← (← p.field "args").arguments read)

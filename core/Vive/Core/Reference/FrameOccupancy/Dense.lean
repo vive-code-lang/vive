@@ -43,7 +43,7 @@ def dense (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Optio
     if buf ≠ item ∧ a[item]!.fits k then
       let valid := match a[buf]! with
         | .data (.product ts) => ts.all (fun t => layout rs t == k)
-        | .data (.buffer t) => layout rs t == k
+        | .data (.arrayPrefix _ t) | .data (.buffer t) => layout rs t == k
         | _ => false
       if valid then some ⟨a.set! item (Fact.store k),some a⟩ else none
     else none
@@ -115,6 +115,30 @@ theorem cell_consumed (seen : Matches rs args a s) (kind : a[src]! = .data (.cel
     refine ⟨Nat.le_refl _, fun key => ?_⟩
     have cost := resize key
     cases key <;> simp [Asset.held,Asset.released,Asset.quota] at cost ⊢ <;> omega
+
+private theorem recordExchange (seen : Matches rs args a s)
+    (raw : runOp policy s m (.exchange buf idx item) = .ok out)
+    (hit : a[buf]! = .data shape) (fit : buf ≠ item ∧ a[item]!.fits k)
+    (read : liveAt s buf = .ok (.record xs))
+    (replace : ∀ (i : Nat) old v, xs[i]? = some old → Shaped rs k v →
+      Shaped rs k old ∧ Shaped rs shape (.record (xs.set i v))) :
+    Handled rs args s m out ⟨a.set! item (Fact.store k),some a⟩ := by
+  obtain ⟨_,found,next⟩ := Result.bind_ok raw
+  rw [read] at found
+  cases found
+  obtain ⟨i,_,done⟩ := Result.bind_ok next
+  dsimp only at done
+  split at done
+  · rename_i old oldAt
+    obtain ⟨v,held,done⟩ := Result.bind_ok done
+    cases done
+    obtain ⟨oldType,record⟩ := replace _ _ _ oldAt (seen.value fit.2 held)
+    refine ⟨(seen.update hit record).put item (Fact.stored oldType),fun _ => preserved fun a => ?_⟩
+    exact a.pair (inFrame (source_slot read)) (inFrame (source_slot held)) fit.1 (by
+      have move := weight.replace a.value oldAt v
+      simp only [source_slot read,source_slot held,Asset.some,Asset.record]
+      omega)
+  · cases done; exact .no seen
 
 theorem dense_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : dense rs a typed op = some e) :
@@ -218,24 +242,26 @@ theorem dense_sound (seen : Matches rs args a s)
       obtain ⟨v,read,next⟩ := Result.bind_ok raw
     · cases seen.value (shape := .product shape) (.inr (by rw [hit];rfl)) read with
       | @product _ vs width items =>
-        obtain ⟨i,_,done⟩ := Result.bind_ok next
-        dsimp only at done
-        split at done
-        · rename_i old oldAt
-          obtain ⟨v,held,done⟩ := Result.bind_ok done
-          cases done
-          have idx : i.toNat < vs.length := (List.getElem?_eq_some_iff.mp oldAt).1
-          have inTypes : i.toNat < shape.length := by omega
-          have same := beq_iff_eq.mp (List.all_eq_true.mp compatible _ (List.getElem_mem inTypes))
-          obtain ⟨oldType,record⟩ := replaceField (.product width items) (getElem?_pos shape i.toNat inTypes)
-            (same.symm ▸ seen.value fit.2 held)
-          rw [same,getElem!_pos vs i.toNat idx,(List.getElem?_eq_some_iff.mp oldAt).2] at oldType
-          refine ⟨(seen.update hit record).put item (Fact.stored oldType),fun _ => preserved fun a => ?_⟩
-          exact a.pair (inFrame (source_slot read)) (inFrame (source_slot held)) fit.1 (by
-            have move := weight.replace a.value oldAt v
-            simp only [source_slot read,source_slot held,Asset.some,Asset.record]
-            omega)
-        · cases done; exact .no seen
+        apply recordExchange seen raw hit fit read
+        intro i old v oldAt held
+        have idx := (List.getElem?_eq_some_iff.mp oldAt).1
+        have inTypes : i < shape.length := by omega
+        have same := beq_iff_eq.mp (List.all_eq_true.mp compatible _ (List.getElem_mem inTypes))
+        obtain ⟨oldType,record⟩ := replaceField (.product width items) (getElem?_pos shape i inTypes)
+          (same.symm ▸ held)
+        rw [same,getElem!_pos vs i idx,(List.getElem?_eq_some_iff.mp oldAt).2] at oldType
+        exact ⟨oldType,record⟩
+    · rename_i cap
+      cases seen.value (shape := .arrayPrefix cap shape) (.inr (by rw [hit];rfl)) read with
+      | arrayPrefix room items =>
+        apply recordExchange seen raw hit fit read
+        rw [←beq_iff_eq.mp compatible]
+        intro i old v oldAt held
+        refine ⟨items _ (List.mem_of_getElem? oldAt),.arrayPrefix (by simpa using room) ?_⟩
+        intro x member
+        rcases List.mem_or_eq_of_mem_set member with prev | rfl
+        · exact items x prev
+        · exact held
     · cases seen.value (shape := .buffer shape) (.inr (by rw [hit];rfl)) read with
       | @buffer xs _ cap items =>
         obtain ⟨_,_,next⟩ := Result.bind_ok next

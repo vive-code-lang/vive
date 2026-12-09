@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Host
+import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Typing.Objects
 import Vive.Core.Reference.ElementLoan
 
@@ -241,6 +242,28 @@ def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opt
     if !edit then some {yes := a}
     else if a[dst]!.fits target ∧ shape.describes rs t ∧ shape.plain then some {yes := a.set! dst (Fact.store target)}
     else none
+  | .object (.beginPrefix dst n) => do
+    let .arrayPrefix _ t := typed dst | none
+    if disposable rs a[dst]! then return { yes := a.set! dst (.data (.arrayPrefix n t)) }
+    none
+  | .object (.openPrefix dst src n) => do
+    let .arrayPrefix _ t := typed dst | none
+    if src ≠ dst ∧ disposable rs a[dst]! ∧ a[src]!.fits (layout rs (.array n t)) then
+      return { yes := (a.set! src .vacant).set! dst (.data (.arrayPrefix n t)) }
+    none
+  | .object (.closePrefix dst src n) => do
+    let some (.arrayPrefix size t) := a[src]!.kind | none
+    if src ≠ dst ∧ disposable rs a[dst]! ∧ size = n then
+      return ⟨(a.set! src .vacant).set! dst (.data (layout rs (.array n t))),some a⟩
+    none
+  | .object (.pushPrefix home item n) => do
+    let .data (.arrayPrefix size t) := a[home]! | none
+    if home ≠ item ∧ a[item]!.fits (layout rs t) ∧ size = n then return ⟨a.set! item .vacant,some a⟩
+    none
+  | .object (.popPrefix home item) => do
+    let .data (.arrayPrefix _ t) := a[home]! | none
+    if home ≠ item ∧ disposable rs a[item]! then return ⟨a.set! item (Fact.store (layout rs t)),some a⟩
+    none
   | .object (.fill dst src n) => do
     let .product ts := typed dst | none
     if disposable rs a[dst]! ∧ disposable rs a[src]! ∧ n = ts.length ∧
@@ -311,6 +334,19 @@ theorem objects_sound (seen : Matches rs args a s)
           simpa [array,ObjectShape.describes,LoanExtent.element] using ok.2.1
         have plain : array.plain := by simpa [array,ObjectShape.plain,LoanExtent.element] using ok.2.2
         rw [inline_zero key (represents spec) plain before,inline_zero key (represents spec) plain after]
+    case' beginPrefix | openPrefix | closePrefix | pushPrefix | popPrefix =>
+      split at check <;> try contradiction
+      split at check <;> cases check
+      rename_i size t kind ok
+    case beginPrefix => exact ArrayPrefix.began seen (room seen ok) raw
+    case openPrefix => exact ArrayPrefix.opened seen ok.1 (room seen ok.2.1) ok.2.2 raw
+    case closePrefix =>
+      rw [ok.2.2] at kind
+      exact ArrayPrefix.closed seen ok.1 (room seen ok.2.1) kind raw
+    case pushPrefix =>
+      rw [ok.2.2] at kind
+      exact ArrayPrefix.pushed seen ok.1 kind ok.2.1 raw
+    case popPrefix => exact ArrayPrefix.popped seen ok.1 kind (room seen ok.2) raw
     case fill dst src n =>
       split at check <;> try contradiction
       rename_i ts kind

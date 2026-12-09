@@ -11,6 +11,7 @@ open Vive.Analysis.Postorder
 
 inductive Link (rs : List Record) : Ty → Ty → Prop
   | array : Link rs (.array n t) t
+  | arrayPrefix : Link rs (.arrayPrefix n t) (.array n t)
   | ref : Link rs (.ref t) t
   | field (row : rs.find? (·.name == n) = some r) (mem : f ∈ r.fieldsAt args) :
       Link rs (.named n args) f.ty
@@ -24,6 +25,7 @@ theorem actual (link : Edge (declarationDependencies p) t u) : Link p.records t 
   · cases site; cases mem
   split at site
   · cases (Layout.child site).mp mem; exact .array
+  · cases (Layout.child site).mp mem; exact .arrayPrefix
   · rcases (Layout.child site).mp mem with ⟨r,found,_,parts | slot⟩
     · obtain ⟨f,m,rfl⟩ := parts
       exact .field found m
@@ -81,6 +83,9 @@ theorem object {p : Checked} (input : Separate p.records) (t : Ty) (layout : Inl
     intro x link
     cases link with
     | array => exact ih _ List.mem_cons_self (array h)
+    | arrayPrefix =>
+      obtain ⟨_,read⟩ := completed h
+      simp [ObjectShape.ofType,Ty.isScalar,throw,throwThe,bind,Except.bind,pure,Except.pure] at read
     | ref => exact (reference h).elim
     | field row mem => exact ih _ (stored row mem) ((fields h row).2 _ mem)
     | method row mem _ _ =>
@@ -141,6 +146,11 @@ theorem accessible (input : Separate p.records) (layouts : Inline.Layouts p.reco
     intro x link
     cases link with
     | array | ref => exact ih _ List.mem_cons_self
+    | arrayPrefix =>
+      apply descend
+      intro _ link
+      cases link
+      exact ih _ List.mem_cons_self
     | field row mem => exact ih _ (stored row mem)
     | method row m slot layout =>
       have selected {v : Ty × MethodMode} (h : methodLayout? v = some x) : v.1 = x := by

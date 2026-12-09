@@ -11,11 +11,12 @@ open Analysis.Reachable (admits_iff_finite_solution)
 inductive Embeds (rs : List Record) : Ty → Prop where
   | owned (row : rs.find? (·.name == n) = some r) (host : r.isHostOwned) : Embeds rs (.named n args)
   | array (child : Embeds rs t) : Embeds rs (.array k t)
+  | arrayPrefix (child : Embeds rs t) : Embeds rs (.arrayPrefix k t)
   | field (row : rs.find? (·.name == n) = some r) (value : r.isHostOwned = false)
       (member : f ∈ r.fieldsAt args) (child : Embeds rs f.ty) : Embeds rs (.named n args)
 
 def inlineFields (rs : List Record) : Ty → Option ParamStep
-  | .array _ e => some (.element e)
+  | .array _ e | .arrayPrefix _ e => some (.element e)
   | .named name args =>
     match rs.find? (·.name == name) with
     | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))
@@ -30,7 +31,7 @@ private theorem rejects (use_ : Embeds rs t) : ¬(t.collectParams (inlineFields 
     intro h
     obtain ⟨ts,ok,_⟩ := Ty.collectParams_step h
     simp [ParamStep.children,inlineFields,lookup,host] at ok
-  | array _ ih =>
+  | array _ ih | arrayPrefix _ ih =>
     intro h
     obtain ⟨ts,ok,inside⟩ := Ty.collectParams_step h
     simp [ParamStep.children,inlineFields] at ok
@@ -50,6 +51,10 @@ private theorem clear {ts : List Ty} (s : Shapes rs roots ts) (m : t ∈ ts) (sa
     refine ⟨[t],rfl,?_⟩
     simpa using (show t ∈ ts ∧ ¬Embeds rs t from
       ⟨s.components _ m List.mem_cons_self,fun h => safe (.array h)⟩)
+  case arrayPrefix k t =>
+    refine ⟨[t],rfl,?_⟩
+    simpa using (show t ∈ ts ∧ ¬Embeds rs t from
+      ⟨s.components _ m List.mem_cons_self,fun h => safe (.arrayPrefix h)⟩)
   case named n args =>
     cases h : rs.find? (·.name == n)
     · exact ⟨[],by simp [contents,ParamStep.children,inlineFields,h],by simp⟩

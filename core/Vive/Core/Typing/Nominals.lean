@@ -9,7 +9,7 @@ namespace Vive.Core.Typing.Nominals
 
 def parts : Ty → List Ty
   | .named _ ts => ts
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t
+  | .view _ t | .array _ t | .arrayPrefix _ t | .destinations t | .destination t | .cell t | .buf t
   | .slots t | .compact t | .ref t | .slice t => [t]
   | _ => []
 

@@ -13,7 +13,7 @@ inductive Kind where
   | buffer
   | child
   | sparse
-  | array
+  | array (count : Nat)
   | view (shape : ObjectShape)
   | cell
   deriving DecidableEq
@@ -32,7 +32,7 @@ def kind : Container → Kind
   | .buffer .. => .buffer
   | .child .. => .child
   | .sparse .. => .sparse
-  | .array .. => .array
+  | .array xs => .array xs.length
   | .view shape _ => .view shape
   | .cell .. => .cell
 

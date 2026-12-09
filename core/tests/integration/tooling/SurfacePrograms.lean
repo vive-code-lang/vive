@@ -328,6 +328,23 @@ private def framedEdits (catalog : Catalog) (p : Checked)
     if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
+private def ownedArrayEdit : IO Unit := do
+  let (arrays,p) ← unit "fn touch(edit x:owner, mode:word)
+  guard !mode
+fn edit_row(edit rows:owner[3], i mode:word)
+  touch(edit rows[i], mode)?"
+  let (g,ids) ← IO.ofExcept (p.prepareRoots "edit_row")
+  let some q := g.procs.find? (fun p => p.code.any (· matches .step (.object (.openPrefix ..)) ..))
+    | throw (IO.userError "missing fixed-array edit")
+  let some req := ResidentEdit.request? (← IO.ofExcept (Whole.read (fileCatalog arrays p) ids q.decl.name))
+    | throw (IO.userError "missing fixed-array request")
+  let picked ← IO.ofExcept (ResidentEdit.bindWorker req p ids g q)
+  let pc := picked.adapter.proof.call.no
+  let .step (.exchange a _ item) yes no := q.code[pc]! | throw (IO.userError "missing restoration")
+  let wrong := q.withCode (q.code.set! pc (.step (.exchange a (.lit 0) item) yes no))
+  if (ResidentEdit.selected? g wrong).isSome then
+    throw (IO.userError "accepted refusal restoring the wrong resident")
+
 private def framedSyntax : IO Unit := do
   let choice ← IO.FS.readFile "tests/integration/source_forms/local_choice.vive"
   for source in [choice, choice.replace "=> if" "-> :word = if"] do
@@ -1012,6 +1029,7 @@ def main : IO Unit := do
   returnOrder
   inputOrder
   framedSyntax
+  ownedArrayEdit
   recordABI
   mixed
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]

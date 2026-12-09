@@ -19,6 +19,7 @@ inductive Typing.Formed (lookup : String → Option Record) (params : List Strin
   | destination : Formed lookup params false elem → Formed lookup params true (.destination elem)
   | destinations : Formed lookup params false elem → Formed lookup params localOK (.destinations elem)
   | array : Formed lookup params false elem → Formed lookup params localOK (.array count elem)
+  | arrayPrefix : Formed lookup params false elem → Formed lookup params true (.arrayPrefix count elem)
   | cell : Formed lookup params false elem → Formed lookup params localOK (.cell elem)
   | buf : Formed lookup params false elem → Formed lookup params localOK (.buf elem)
   | slots : Formed lookup params false elem → Formed lookup params localOK (.slots elem)
@@ -46,6 +47,9 @@ def validType (record : String → Result Record) (params : List String) (scoped
   | .destination e =>
     if scopedSlot then validType record params false e
     else throw "a destination needs its exact arena view"
+  | .arrayPrefix _ e =>
+    if scopedSlot then validType record params false e
+    else throw "an array prefix cannot be stored or used as a type argument"
   | .destinations e | .array _ e | .cell e | .buf e | .slots e | .compact e => validType record params false e
 
 private def validArguments (record : String → Result Record) (params : List String) : List Ty → Result Unit
@@ -86,12 +90,12 @@ theorem validType_iff (record : String → Result Record) (params : List String)
       apply Decidable.byContradiction; intro bad
       simp [validType,bad,throw] at h
     · intro h; cases h; simp_all [validType,pure,Except.pure]
-  case destination elem ih =>
+  case destination elem ih | arrayPrefix _ elem ih =>
     cases localOK with
     | false => simp [validType,throw]; intro h; cases h
     | true =>
       rw [validType,if_pos rfl,ih false]
-      exact ⟨.destination,fun h => by cases h; assumption⟩
+      exact ⟨fun h => by constructor; exact h,fun h => by cases h; assumption⟩
   all_goals rw [validType]
   all_goals first
     | exact ⟨fun _ => by constructor, fun _ => rfl⟩

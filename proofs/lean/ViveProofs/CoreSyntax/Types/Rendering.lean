@@ -35,7 +35,7 @@ private theorem nominal (n : String) (args : List Ty) : Formatted n args (.named
   left
   cases args <;> simp [applied,Ty.spelling,Ty.spell] <;> rfl
 
-private theorem formatted (h : Scope scope) (run : scope.resolveApp [] name ts = .ok t) : Formatted name ts t := by
+private theorem formatted (h : Scope scope) (regular : name ≠ "array") (run : scope.resolveApp [] name ts = .ok t) : Formatted name ts t := by
   rcases scope with ⟨aliases,rs,hosts⟩
   have empty : aliases = ∅ := h.1
   subst aliases
@@ -47,6 +47,7 @@ private theorem formatted (h : Scope scope) (run : scope.resolveApp [] name ts =
   case some v =>
     cases ts <;> cases run
     exact .inl (builtin lookup)
+  simp only [beq_iff_eq,regular,↓reduceIte,pure_bind] at run
   split at run
   · rename_i known
     split at run
@@ -101,7 +102,7 @@ theorem Printed.app (h : Scope scope) (head : Header.Name n) (kind : Regular n (
     obtain ⟨y,hit,rfl⟩ := List.mem_map.mp m
     exact (all_ y hit).token
   have both : Token t.spelling ∧ Application t.spelling n (ts.map Ty.spelling) := by
-    rcases formatted h found with standard|⟨x,rfl,rfl,shape⟩
+    rcases formatted h kind.1 found with standard|⟨x,rfl,rfl,shape⟩
     · rw [standard]
       exact ⟨Token.applied (Token.name head) labels,application head labels⟩
     rw [shape]
@@ -109,11 +110,30 @@ theorem Printed.app (h : Scope scope) (head : Header.Name n) (kind : Regular n (
   obtain ⟨_,terms,meanings⟩ := components all_
   exact ⟨both.1,_,.named both.2 kind terms,.app (ordinary h meanings found) meanings found⟩
 
+private theorem printedPrefix (item : Printed scope t) (read : scope.resolveApp [] "array" [t] = .ok ty) :
+    Printed scope ty := by
+  obtain ⟨_,n,e,rfl,rfl⟩ := prefix_lookup.mp read
+  let args := [(Ty.array n e).spelling,"prefix"]
+  have shape : (Ty.arrayPrefix n e).spelling = applied "array" args := by
+    simp [args,Ty.spelling,Ty.spell,applied,String.intercalate,String.intercalate.go,String.append_assoc] <;> rfl
+  have tokens : ∀ s ∈ args, Token s := by simpa [args] using And.intro item.token (Token.name prefixName)
+  constructor <;> rw [shape]
+  · exact Token.applied (.name (by decide)) tokens
+  obtain ⟨_,form,meaning⟩ := item.means
+  exact ⟨_,.arrayPrefix (application (by decide) tokens) form,.app rfl (.cons meaning .nil) read⟩
+
 private theorem roundtrip (ok : Scope scope) (f : Form src expr) :
     ∀ {t}, Meaning (scope.resolveApp []) expr t → Printed scope t := by
-  refine f.induct (P := fun _ e => ∀ {u}, Meaning (scope.resolveApp []) e u → Printed scope u) ?_ ?_ ?_
+  refine f.induct (P := fun _ e => ∀ {u}, Meaning (scope.resolveApp []) e u → Printed scope u) ?_ ?_ ?_ ?_
   · intro _ _ _ _ _ _ _ positive ih t h
     cases h with | array el => exact (ih el).array positive
+  · intro _ _ _ _ ih t h
+    cases h with
+    | packed bad => contradiction
+    | app _ fields lookup =>
+      cases fields with | cons item rest =>
+        cases rest
+        exact printedPrefix (ih item) lookup
   · intro _ _ _ _ valid t h
     cases h
     exact Printed.integer ok (Arithmetic.parseRange_representable ((Arithmetic.parseRange_iff ..).mpr valid))

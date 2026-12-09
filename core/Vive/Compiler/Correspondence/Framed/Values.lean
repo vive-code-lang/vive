@@ -120,7 +120,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
     let .literal site 0 := input.term | return ← input.eval dst
     let some ty := (← dst.mapM typeOf).join <|> expected | throw "..0 needs a destination type"
     let ctx ← read
-    let shape ← liftM (ctx.source.environment.shapes.zeroShape ty ctx.calls.emptyConstructor?)
+    let shape ← liftM (ctx.calls.zeroLayout ctx.source.environment.shapes ty)
     zero site.toSite shape dst
   else if t.text == "!" then negation e input
   else if t.text == "~" then complement e t input

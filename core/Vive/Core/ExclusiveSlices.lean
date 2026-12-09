@@ -59,7 +59,7 @@ private partial def freshPrefix (procs : List Proc) (n := 0) : String :=
 private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
     (kind : EditOwner) (item : Slot) (extra : List Slot) : Proc × Option ResidentCall := Id.run do
   let owner := match kind with
-    | .array count => [slot n.root (.array count item.ty)]
+    | .array count | .ownedArray count => [slot n.root (.array count item.ty)]
     | .buffer => [slot n.root (.buf item.ty)]
     | .view => [slot n.root (.view true item.ty)]
     | .slots => [slot n.root (.slots item.ty)]
@@ -84,6 +84,21 @@ private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
   let resident : ResidentCall := {
     target := sourceName, root := 0, window := if kind == .child then some (1,2) else none, index := owner.length
     stateArgs := List.range' (owner.length+1) extra.length }
+  if let .ownedArray count := kind then
+    -- Park the prefix and keep the final resident outside it. For an
+    -- interior edit exchange that item with the selected one, returning
+    -- each to its original position on both ordinary callback exits.
+    let select := fun label => loc d ["prefix.exchange",cur,n.cut,item.name,"else",label]
+    let put := fun label => loc d ["prefix.put",cur,item.name,"else",label]
+    let close := fun label => loc d ["array.close",n.root,cur,"else",label]
+    return ({worker with
+      locals := {name := cur, ty := .arrayPrefix count item.ty} :: worker.locals,
+      labels := [("invoke",4),("keep_yes",5),("put_yes",6),("close_yes",7),
+                 ("keep_no",9),("put_no",10),("close_no",11),(n.refusal,12)],
+      body := #[loc d ["lt",n.cut,toString count,"else",n.refusal], loc d ["array.open",cur,n.root],
+        loc d ["prefix.take",cur,item.name,"else","close_no"], select "invoke", invoke,
+        select "put_yes", put "put_yes", close "close_yes", loc d ["return","ok"],
+        select "put_no", put "put_no", close "close_no", loc d ["return","err"]]}, some resident)
   if kind == .view || (kind matches .array _) then
     -- The root and index stay parked while the callback edits the element.
     -- Byte-backed views validate the snapshot and preserve padding on write.
@@ -166,6 +181,7 @@ abbrev Editors := EditTargets × List (Proc × Option ResidentCall)
 def editName (stem spelling : String) (callee : Proc) (kind : EditOwner) : String :=
   let store := match kind with
     | .array count => s!"array{count}"
+    | .ownedArray count => s!"ownedArray{count}"
     | .buffer => "buffer"
     | .view => "view"
     | .slots => "slots"

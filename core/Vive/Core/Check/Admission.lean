@@ -47,7 +47,7 @@ private partial def nominal (records : Std.HashMap String Record) (seen : Reache
     let seen := r.fields.foldl (fun acc f => nominal records acc f.ty) seen
     return r.anchor.elim seen (nominal records seen)
   | .host (.record n) | .host (.slice (.record n)) => nominal records seen (.named n [])
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t => nominal records seen t
+  | .view _ t | .array _ t | .arrayPrefix _ t | .destinations t | .destination t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t => nominal records seen t
   | _ => seen
 
 def recordTerms (records : Std.HashMap String Record) (types : List Ty) :=

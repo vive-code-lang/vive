@@ -25,6 +25,7 @@ inductive Atom where
   | item
   | kept
   | updated
+  | front | last | parked | restored | tail
   deriving DecidableEq
 
 abbrev Cell := Adapter.Symbol Word Atom
@@ -46,6 +47,10 @@ def Input.vacant (x : Input) := match x.owner with
   | .cell _ => .buffer 1 #[]
   | _ => x.owner.value
 
+def Input.array (x : Input) : List Value := match x.owner with | .array xs => xs | _ => []
+def Input.front (x : Input) := x.array.dropLast
+def Input.last (x : Input) := x.array.getLast?.getD (.word 0)
+
 def object (x : Input) (y : Answer) : Atom → Value
   | .owner => x.owner.value
   | .old => x.old
@@ -56,6 +61,11 @@ def object (x : Input) (y : Answer) : Atom → Value
   | .item => y.item
   | .kept => .compact x.cap (kept x.cells x.pos y.item)
   | .updated => y.owner x
+  | .front => .record x.front
+  | .last => x.last
+  | .parked => .record (x.front.set x.index.toNat x.last)
+  | .restored => .record (x.front.set x.index.toNat y.item)
+  | .tail => if x.index.toNat < x.front.length then x.last else y.item
 
 def memory (x : Input) (y : Answer) : Nat → Memory
   | 0 => x.mem

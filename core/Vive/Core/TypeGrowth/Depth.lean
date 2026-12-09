@@ -12,7 +12,7 @@ open TypeBindings (Env)
 
 mutual
   def depth : Ty → Nat
-    | .view _ t | .array _ t | .cell t | .buf t | .compact t | .slots t
+    | .view _ t | .array _ t | .arrayPrefix _ t | .cell t | .buf t | .compact t | .slots t
     | .ref t | .slice t | .destinations t | .destination t => depth t+1
     | .named _ ts => depths ts+1
     | _ => 0
@@ -48,7 +48,7 @@ private theorem bounded_subst (t : Ty) (env : Env) (limit : Nat) : ∀ wrap, Bel
     have := ih (by simpa [variables] using ok)
     simp only [Ty.subst,depth]
     omega
-  case array ih | view ih | destinations ih | destination ih | cell ih | buf ih | slots ih |
+  case array ih | arrayPrefix ih | view ih | destinations ih | destination ih | cell ih | buf ih | slots ih |
     compact ih | ref ih | slice ih =>
     intro wrap ok
     have := ih true (by simpa [variables] using ok)

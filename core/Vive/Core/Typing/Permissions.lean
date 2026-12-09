@@ -42,7 +42,7 @@ def Duty.children (rs : List Record) (k : Duty) : Ty → Option (List Ty)
     return (r.fieldsAt args).map (·.ty)
   | .array _ t => if k == .order || k == .key || k == .integer then none else some [t]
   | .cell t | .buf t | .slots t => if k == .dispose || k == .mobile || k == .share then some [t] else none
-  | .compact t => if k == .dispose then some [t] else none
+  | .compact t | .arrayPrefix _ t => if k == .dispose then some [t] else none
   | .destination t | .destinations t => if k == .mobile then some [t] else none
   | ty =>
     let allowed : Bool := match k with

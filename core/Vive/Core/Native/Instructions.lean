@@ -96,7 +96,7 @@ private def restoreCell (e : Emitter) (fact : SlotRestore.Vacancy) (t : Ty) (cel
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
   | .destinations t | .ref (.destinations t)
-  | .cell t | .ref (.cell t) | .array _ t | .ref (.array _ t) | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
+  | .cell t | .ref (.cell t) | .array _ t | .ref (.array _ t) | .arrayPrefix _ t | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
   | _ => throw "expected native element storage"
 
 /-- A faulting callee settled every actual slot it received. A caller's
@@ -837,8 +837,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return guarded (r i ++ ".len != 0") (e.layout.transfer (← elemType e i) (r elem) place)
   | .exchange i idx elem =>
     let t ← elemType e i
-    let cell := e.layout.typedCell t (r i) (a idx)
-    let length := match ← e.typeAt i with | .array n _ => toString n | _ => r i ++ ".len"
+    let ty ← e.typeAt i
+    let storage := if ty matches .arrayPrefix .. then r i ++ ".f0" else r i
+    let cell := e.layout.typedCell t storage (a idx)
+    let length := match ty with | .array n _ => toString n | _ => r i ++ ".len"
     let unchanged := if t matches .named .. then e.unchangedFields.get.getD pc {} else {}
     let condition := a idx ++ " < " ++ length
     if e.writtenPrefixes.get.contains pc then

@@ -25,7 +25,12 @@ def Check.checkCaseAnchor (p : Program) (r : Record) (t : Ty) : Result Unit := d
       let .single root := roots | throw "a stored position needs each of its exact roots"
       unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
 
-def Check.checkField (p : Program) (find : String → Result Record) (r : Record) (f : Field) : Result Unit :=
+private def completeType : Ty → Result Unit
+  | .arrayPrefix .. => throw "an array prefix must be a local slot"
+  | _ => pure ()
+
+def Check.checkField (p : Program) (find : String → Result Record) (r : Record) (f : Field) : Result Unit := do
+  completeType f.ty
   let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
   let position := r.anchorField.isSome || role || r.sameRootField p.records f
   if r.isHostView then
@@ -127,6 +132,7 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Uni
     for name in names do
       unless formals.contains name do throw s!"unknown return argument '{name}'"
   for s in d.args do
+    completeType s.ty
     if !s.live && s.ty.isHostBorrow && (d.liveOnExit true s || d.liveOnExit false s) then
       throw "borrowed host values cannot escape as results"
   unique "label" (d.labels.map Prod.fst)

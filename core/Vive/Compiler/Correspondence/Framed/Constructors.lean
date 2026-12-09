@@ -30,6 +30,18 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
   | .factory _ ctor => effect s "call" [ctor,out] .propagate
   | .store _ kind => effect s (kind ++ ".init") [out,"0"] .propagate
   | .array _ elem => effect s "array.fill" [out,← zero s elem]
+  | .freshArray ty child =>
+    let storage := "array<" ++ ty ++ ",prefix>"
+    let cursor ← temporary storage
+    let again ← label
+    effect s "array.begin" [cursor]
+    mark s again
+    discard <| stageFields do
+      discard <| retainField s storage cursor
+      let item ← retainField s child.ty (← zero s child)
+      effect s "prefix.put" [cursor,item] .propagate
+      return []
+    effect s "array.close" [out,cursor] (.otherwise again)
   | .record _ members =>
     let fields ← stageFields <| members.mapM fun child => do
       retainField s child.ty (← zero s child)

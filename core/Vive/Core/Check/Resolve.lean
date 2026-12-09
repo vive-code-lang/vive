@@ -186,6 +186,11 @@ def Check.openView (records : List Record) (d : OperandScope) (a b offset count 
   let opening ← ObjectShape.opening records parent target
   return .object (.view dst src (← d.word offset) (← d.word count) opening)
 
+def Check.prefixCell (d : OperandScope) (name : String) : Result (Nat × Nat × Ty) := do
+  let index ← d.index name
+  let .arrayPrefix n elem := (d.slot index).ty | throw "expected an inline array prefix"
+  return (index,n,elem)
+
 def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
@@ -376,6 +381,22 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     return .cellTake (← d.typed a (.cell (d.slot item).ty)) item
   | ["cell.borrow", a, b] => cellBorrow a b (.lit 0)
   | ["cell.borrow", a, b, x] => cellBorrow a b (← w x)
+  | ["array.begin", out] =>
+    let (cursor,n,_) ← prefixCell d out
+    return .object (.beginPrefix cursor n)
+  | ["array.open", out, src] =>
+    let (cursor,n,elem) ← prefixCell d out
+    return .object (.openPrefix cursor (← d.typed src (.array n elem)) n)
+  | ["array.close", out, src] =>
+    let (cursor,n,elem) ← prefixCell d src
+    return .object (.closePrefix (← d.typed out (.array n elem)) cursor n)
+  | [op@"prefix.put", src, value] | [op@"prefix.take", src, value] =>
+    let (cursor,n,elem) ← prefixCell d src
+    let item ← d.typed value elem
+    return .object (if op == "prefix.put" then .pushPrefix cursor item n else .popPrefix cursor item)
+  | ["prefix.exchange", src, index, value] =>
+    let (cursor,_,elem) ← prefixCell d src
+    return .exchange cursor (← w index) (← d.typed value elem)
   | ["array.fill", a, b] =>
     let dst ← i a
     let .array n elem := (d.slot dst).ty | throw "expected an array"

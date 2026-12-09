@@ -13,15 +13,27 @@ variable {k : Kind} {n : Nat} {policy : RunPolicy} {mem : Memory}
 def Kind.width : Kind → Nat | .child => 4 | _ => 2
 
 private def accepts : Kind → Layout → Bool
-  | .buffer,.buffer _ | .child,.buffer _ | .sparse,.indexed _ | .array,.product _ | .view _,.bytes => true
+  | .buffer,.buffer _ | .child,.buffer _ | .sparse,.indexed _ | .view _,.bytes => true
+  | .array n,.product fields => n == fields.length
   | .cell,.cell _ => true
   | _,_ => false
 
 private def has (rs : List Record) (d : Proc) (i : Nat) (check : Layout → Bool) :=
   d.args[i]?.any fun a => a.live && check (layout rs a.ty)
 
+/-- Check the declared count without constructing the component layout. -/
+private def ownerType (rs : List Record) (k : Kind) (ty : Ty) : Bool :=
+  if let .array count _ := ty then k == .array count else accepts k (layout rs ty)
+
+private theorem ownerType_sound (h : ownerType rs k ty = true) : accepts k (layout rs ty) = true := by
+  unfold ownerType at h
+  split at h
+  · have eq := eq_of_beq h
+    simp [eq,accepts,layout]
+  · exact h
+
 def Header (rs : List Record) (d : Proc) (k : Kind) (n : Nat) :=
-  d.args.length = k.width + n ∧ has rs d 0 (accepts k) = true ∧
+  d.args.length = k.width + n ∧ d.args[0]?.any (fun a => a.live && ownerType rs k a.ty) = true ∧
     (List.range' 1 (k.width - 1)).all (fun i => has rs d i (· == .word)) = true
 
 instance : Decidable (Header rs d k n) := by unfold Header; infer_instance
@@ -64,7 +76,12 @@ private theorem header (h : Header rs d k n) (typed : Composition.Inputs rs d ar
     ∃ owner : Container, ∃ index, owner.kind = k ∧
       owner.header owner.value index = (List.range k.width).map (fun i => args[i]!) := by
   obtain ⟨lo,one⟩ := word h typed 1 (by cases k <;> simp [Kind.width, List.range'])
-  obtain ⟨l,v,ok,zero_,shape⟩ := stored typed h.2.1
+  have present : has rs d 0 (accepts k) := by
+    have host := h.2.1
+    unfold has
+    cases hit : d.args[0]? <;> simp [hit] at host ⊢
+    exact ⟨host.1,ownerType_sound host.2⟩
+  obtain ⟨l,v,ok,zero_,shape⟩ := stored typed present
   unfold accepts at ok
   split at ok <;> try contradiction
   · cases shape
@@ -84,11 +101,12 @@ private theorem header (h : Header rs d k n) (typed : Composition.Inputs rs d ar
   · cases shape
     change ∃ owner : Container, ∃ i, owner.kind = _ ∧ owner.header owner.value i = [args[0]!,args[1]!]
     rw [zero_,one]
-    exact ⟨.array _,lo,rfl,rfl⟩
-  · cases shape
-    change ∃ owner : Container, ∃ i, owner.kind = _ ∧ owner.header owner.value i = [args[0]!,args[1]!]
-    rw [zero_,one]
     exact ⟨.view _ _,lo,rfl,rfl⟩
+  · cases shape with
+    | product size _ =>
+      change ∃ owner : Container, ∃ i, owner.kind = _ ∧ owner.header owner.value i = [args[0]!,args[1]!]
+      rw [zero_,one]
+      exact ⟨.array _,lo,congrArg Kind.array ((eq_of_beq ok).trans size).symm,rfl⟩
   · cases shape
     change ∃ owner : Container, ∃ i, owner.kind = _ ∧ owner.header owner.value i = [args[0]!,args[1]!]
     rw [zero_,one]

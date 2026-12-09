@@ -560,6 +560,23 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
   | .restore root view count elem edit =>
     let (v,updated) ← returnElements slots mem view root count elem edit
     return ⟨true,slots.set! root (some v),updated⟩
+  | .beginPrefix dst _ => return publish dst (.record [])
+  | .openPrefix dst src _ =>
+    let v ← liveAt slots src
+    return ⟨true, (slots.set! src none).set! dst (some v),mem⟩
+  | .closePrefix dst src count =>
+    let .record xs ← liveAt slots src | throw "reference: expected an inline array prefix"
+    if xs.length != count then return refused
+    return ⟨true, (slots.set! src none).set! dst (some (.record xs)),mem⟩
+  | .pushPrefix home item count =>
+    let .record xs ← liveAt slots home | throw "reference: expected an inline array prefix"
+    if xs.length >= count then return refused
+    let v ← liveAt slots item
+    return ⟨true, (slots.set! item none).set! home (some (.record (xs ++ [v]))),mem⟩
+  | .popPrefix home item =>
+    let .record xs ← liveAt slots home | throw "reference: expected an inline array prefix"
+    let some v := xs.getLast? | return refused
+    return ⟨true, (slots.set! home (some (.record xs.dropLast))).set! item (some v),mem⟩
   | .fill dst src count =>
     return publish dst (.record (List.replicate count (← liveAt slots src)))
   | .view dst src off count opening =>

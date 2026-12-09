@@ -502,6 +502,13 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     Reconstruct just the owner's hole, then use its normal disposer. -/
 private def Layout.residentUnwind (l : Layout) (store : Ty) (root index : String) : Option String :=
   match store with
+  | .array count elem =>
+    -- The checked prefix holds the last element in the selected slot.
+    -- The direct call left it at the end, so visit it at the same turn.
+    let last := count - 1
+    let pos := s!"j == {index} ? {last} : j"
+    let drop := l.drop elem (l.typedCell elem root pos)
+    some (s!"for (size_t j = {last}; j-- > 0;) " ++ "{ " ++ drop ++ " }")
   | .cell elem => some (l.cellFree elem (root ++ ".data"))
   | .slots elem =>
     some (l.slotFunction elem "vacate" ++ s!"(&{root}, {index}); " ++ l.drop store root)

@@ -17,7 +17,7 @@ mutual
       match known[name]? with
       | none => .error name
       | some selected => arguments known ts selected
-    | .array _ t | .ref t | .slice t => params known t
+    | .array _ t | .arrayPrefix _ t | .ref t | .slice t => params known t
     | _ => .ok []
   termination_by t => sizeOf t
 

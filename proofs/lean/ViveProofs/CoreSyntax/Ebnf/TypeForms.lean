@@ -23,6 +23,11 @@ private theorem three (n a b c : String) : applied n [a,b,c] = n ++ "<" ++ a ++ 
   change n ++ "<" ++ (a ++ "," ++ b ++ "," ++ c) ++ ">" = _
   simp [String.append_assoc]
 
+private theorem prefix_type (rules : Supplies g constructors) (name : Header.Name "array") (child : Packed g storageType elem) :
+    Packed g storageType (applied "array" [elem,"prefix"]) := by
+  have mark : Packed g storageType "prefix" := named_type rules Types.prefixName (args := []) (by simp)
+  exact named_type rules name (by simpa using And.intro child mark)
+
 private theorem source_range (rules : Supplies g constructors) (num : Numbers g) (r : Arithmetic.RangeAdmission xs d) :
     Packed g storageType (applied "range" (xs.map compact)) := by
   match xs with
@@ -42,6 +47,9 @@ theorem source_type (rules : Supplies g constructors) (num : Numbers g) (input :
     rw [head.explicit (by decide)]
     simp only [List.map_cons,List.map_nil,two,Types.packed_nat count]
     exact array_type rules child count
+  · intro s elem t head child
+    rw [head.explicit (by decide)]
+    exact prefix_type rules (Types.Head.name head) child
   · intro s args d head range
     rw [head.explicit (by decide)]
     exact source_range rules num range
@@ -75,12 +83,15 @@ theorem rendered_type (rules : Supplies g constructors) (num : Numbers g) (input
   · intro s elem size n t _ _ _ child
     rw [TypeExpr.render]
     exact array_type rules child (Text.Fields.natural n)
+  · intro s elem t head child
+    rw [TypeExpr.render]
+    simpa [two,String.append_assoc] using prefix_type rules (Types.Head.name head) child
   · intro s args d _ _
     rw [TypeExpr.render]
     exact domain rules num d
-  · intro s n args ts head _ children
+  · intro s n args ts head kind children
     have spelling : (TypeExpr.app n ts).render = applied n (ts.map TypeExpr.render) := by
-      cases ts <;> simp [TypeExpr.render,applied]
+      cases ts <;> simp [TypeExpr.render,applied,kind.1]
     rw [spelling]
     apply named_type rules (Types.Head.name head)
     intro x mem

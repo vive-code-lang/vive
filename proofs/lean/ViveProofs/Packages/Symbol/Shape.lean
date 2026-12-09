@@ -4,7 +4,7 @@ import ViveProofs.Packages.Symbol.Tag
 import ViveProofs.CoreSyntax.Types.Rendering.Numbers
 
 /-! A printed native type application has one head tag, its ordered
-    child types, and a fixed number of trailing numeric parameters. -/
+    child types, and a fixed number of trailing parameters. -/
 namespace ViveProofs.Packages.Symbol.Encoding
 open Vive.Core.Naming
 open Vive.Core Vive.Compiler.Package CoreSyntax.Types.Rendering
@@ -31,6 +31,7 @@ def shape : Ty → Shape
   | .word => standard "word" | .octet => standard "u8" | .owner => standard "owner" | .span => standard "span"
   | .bytes => standard "bytes" | .mutbytes => standard "mutbytes"
   | .array n e => standard "array" [e] [toString n]
+  | .arrayPrefix n e => standard "array" [.array n e] ["prefix"]
   | .view w e => standard (if w then "mutview" else "view") [e]
   | .cell e => standard "cell" [e] | .buf e => standard "buffer" [e]
   | .slots e => standard "slots" [e] | .compact e => standard "compact" [e]
@@ -109,7 +110,10 @@ private def rebuild (s : Shape) : Ty :=
     | "range" => .integer { lo := (s.parameters[0]?.bind String.toInt?).getD 0
                             hi := (s.parameters[1]?.bind String.toInt?).getD 0
                             rep := (s.parameters[2]?.bind IntRep.ofName?).getD IntDomain.octet.rep }
-    | "array" => .array ((s.parameters[0]?.bind String.toNat?).getD 0) x
+    | "array" =>
+      if s.parameters.headD "" = "prefix" then
+        match x with | .array n e => .arrayPrefix n e | _ => .word
+      else .array ((s.parameters[0]?.bind String.toNat?).getD 0) x
     | "bytes" => Ty.bytesOf false (s.parameters.head?.bind PackedFormat.parse?)
     | "mutbytes" => Ty.bytesOf true (s.parameters.head?.bind PackedFormat.parse?)
     | "view" => .view false x | "mutview" => .view true x
@@ -159,7 +163,12 @@ private theorem recovers (t : Ty) : rebuild (shape t) = t := by
     · rfl
   · rename_i p; cases p <;> rfl
   · rename_i n e
-    change Ty.array (((toString n).toNat?).getD 0) e = _
+    have numeral : toString n ≠ "prefix" := by
+      intro h
+      have := (Wire.Numeral.rendered n).digits 'p' (by rw [h]; decide)
+      contradiction
+    change (if toString n = "prefix" then _ else Ty.array (((toString n).toNat?).getD 0) e) = _
+    rw [if_neg numeral]
     rw [(Wire.Numeral.rendered n).parse]; rfl
   · rename_i w e; cases w <;> rfl
 
@@ -168,14 +177,23 @@ private theorem recovers (t : Ty) : rebuild (shape t) = t := by
 theorem shape_unique (h : shape a = shape b) : a = b :=
   (recovers a).symm.trans ((congrArg rebuild h).trans (recovers b))
 
-theorem smaller (m : u ∈ (shape t).children) : sizeOf u < sizeOf t := by
+/-- A prefix label spells its dense array as a child of the same size. -/
+noncomputable def weight (t : Ty) := 2 * sizeOf t + if t matches .arrayPrefix .. then 1 else 0
+
+private theorem weight_mono (h : sizeOf u < sizeOf t) : weight u < weight t := by
+  unfold weight
+  split <;> split <;> omega
+
+theorem smaller (m : u ∈ (shape t).children) : weight u < weight t := by
   unfold shape at m
   split at m <;> simp only [standard,List.not_mem_nil,List.mem_singleton] at m
-  all_goals try {subst u; simp_wf <;> omega}
+  all_goals try {subst u; apply weight_mono; simp_wf <;> omega}
   · split at m <;> try contradiction
     split at m <;> contradiction
   · have := List.sizeOf_lt_of_mem m
+    apply weight_mono
     simp_wf; omega
+  · subst u; simp [weight]
 
 def parts (t : Ty) := (shape t).children.map typeLabel ++ (shape t).parameters
 
@@ -195,6 +213,10 @@ theorem formula (t : Ty) : typeLabel t = applied (shape t).tag.label (parts t) :
     cases ts <;> rw [Ty.spell] <;> dsimp only [symbolSpellings]
     all_goals (try split) <;> simp [applied,Tag.label,typeLabel,symbolSpellings]
 
+  · rename_i n e
+    change _ = applied "array" [typeLabel (.array n e), "prefix"]
+    simp [typeLabel, Ty.spell, applied, String.intercalate, String.intercalate.go, String.append_assoc] <;> rfl
+
 theorem parameters (t : Ty) (m : x ∈ (shape t).parameters) : Token x := by
   unfold shape at m
   split at m <;> try contradiction
@@ -209,6 +231,8 @@ theorem parameters (t : Ty) (m : x ∈ (shape t).parameters) : Token x := by
       exact Token.literal a b
   · cases List.mem_singleton.mp m
     exact .natural (natural_rendered _)
+  · cases List.mem_singleton.mp m
+    exact .name CoreSyntax.Types.prefixName
   · cases List.mem_singleton.mp m
     exact .name (format_name _)
 

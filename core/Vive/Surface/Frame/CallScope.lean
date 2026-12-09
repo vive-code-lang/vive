@@ -318,9 +318,11 @@ def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.For
         throw s!"cannot infer the type of '{f.name}'. Declare the result type or supply type arguments"
   return resolved
 
+private def typeScope (s : Callables) : Core.TypeScope :=
+  (s.aliasScope.bind fun f => f.get.toOption).getD {}
+
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
-  let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
-  (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
+  (s.typeScope.resolve s.parameters (ty.splitOn "@").head!).toOption
 
 def zeroFactory (name : String) := "__vive_empty_" ++ name
 
@@ -334,8 +336,12 @@ def emptyConstructor? (calls : Callables) (ty : String) : Except String (Option 
     throw s!"private procedure '{ctor}' conflicts with the declared empty constructor of '{name}'"
   return some (zeroFactory t.spelling)
 
+def zeroLayout (calls : Callables) (shapes : RecordShapes) (ty : String) : Except String ZeroShape :=
+  shapes.zeroShape ty calls.emptyConstructor? fun element =>
+    (calls.storageType? element).any (shapes.canUse calls.typeScope fun r => r.duplicate && r.forget)
+
 def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :=
-  (calls.storageType? ty).any shapes.forgettable
+  (calls.storageType? ty).any (shapes.canUse calls.typeScope RecordShape.forget)
 
 /-- A backedge can revisit a fresh scalar place or an unbound, forgettable
     value. Core checks that all loans have ended before the clear. -/

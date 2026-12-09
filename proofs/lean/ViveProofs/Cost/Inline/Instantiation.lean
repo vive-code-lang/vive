@@ -51,7 +51,7 @@ theorem instantiate {rs : List Record} (assign : Assigned rs bs) (t : Ty)
     intro u m
     obtain ⟨t,h,rfl⟩ := List.mem_map.mp m
     exact ih t h (fun x hx => valid _ (List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨t,h,hx⟩)))
-  case array _ t ih | ref t ih | slice t ih =>
+  case array _ t ih | arrayPrefix _ t ih | ref t ih | slice t ih =>
     rw [Check.recordDeps] at valid
     rw [Ty.subst]
     refine unary ?_ (ih valid)

@@ -23,6 +23,7 @@ private partial def typeJson (t : Ty) : Value := Id.run do
       ("arguments", .array (args.map typeJson))]
   | .view w e => return unary (if w then "mutview" else "view") e
   | .array n e => return object [("kind", .string "array"), ("count", encode n), ("element", typeJson e)]
+  | .arrayPrefix n e => return object [("kind", .string "arrayPrefix"), ("count", encode n), ("element", typeJson e)]
   | .buf e => return unary "buffer" e
   | .slots e => return unary "slots" e
   | .destinations e => return unary "destinations" e

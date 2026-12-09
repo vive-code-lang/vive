@@ -118,9 +118,10 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
         pure <| (r.fieldsAt args).zipIdx.reverse.filterMap fun (f,i) =>
           let d := l.drop f.ty ("p->" ++ l.field t i)
           if d.isEmpty then none else some d
-    | .array n e =>
-      let d := l.drop e "p->data[i]"
-      pure (if d.isEmpty then [] else [s!"for (size_t i = {n}; i-- > 0;) " ++ "{ " ++ d ++ " }"])
+    | .array n e | .arrayPrefix n e =>
+      let count := if t matches .arrayPrefix .. then "p->len" else toString n
+      let d := l.drop e (if t matches .arrayPrefix .. then "p->f0.data[i]" else "p->data[i]")
+      pure (if d.isEmpty then [] else [s!"for (size_t i = {count}; i-- > 0;) " ++ "{ " ++ d ++ " }"])
     | .cell e => pure [l.drop e (l.typedCell e "(*p)" "0"), l.cellFree e "p->data"]
     | .buf e =>
       let d := l.drop e (l.typedCell e "(*p)" "--p->len")
@@ -156,7 +157,7 @@ def Layout.linkedImports? (l : Layout) :=
 /-- The types for which this layout emits named destructor helpers. -/
 def Layout.dropTypes (l : Layout) (p : Checked) :=
   l.types.filter fun t => match t with
-    | .array .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ =>
+    | .array .. | .arrayPrefix .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ =>
       l.imports?.all (fun i => !i.stores.contains t && Foreign.headerValue p.records t) &&
         (t.dropParams p.records).isSome && (l.hostBinding t).isNone
     | _ => false
@@ -246,6 +247,8 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
       return some {text := ← headerProduct p l t}
     match t with
     | .array .. => return some (declare t (← objectDeclaration p l t))
+    | .arrayPrefix n elem =>
+      return some {text := "typedef struct { " ++ l.ctype (.array n elem) ++ " f0; size_t len; } " ++ l.ctype t ++ ";"}
     | .named .. => return some (declare t (← emitRecord p l t locate))
     | .ref e =>
       let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""

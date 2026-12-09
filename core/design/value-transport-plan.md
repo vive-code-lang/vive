@@ -25,6 +25,15 @@ callers keep their copies across a sibling edit, a returned reference
 or a foreign address comparison. [Source fixture](../tests/integration/checked_optimizer/snapshots.vive)
 Write `&position` when you intend to lend the original field.
 
+A private fixed array can occupy the first field of its construction prefix.
+Opening or closing it then changes which slot owns the cells. A short prefix
+still refuses to close. Both places must have definite occupancy and be
+separate from other field assignments. The compiler checks every operand,
+including a call output the callee might write before refusing.
+[Placement and transfer proofs](../Vive/Core/Native/Transfers/Prefix.lean)
+use the checked slot states and the host's address for the first field.
+[Fault and cleanup example](../bench/slice-edit/exception.vive)
+
 In `borrowed_copy`, the caller reads a big-endian word into `raw`, copies it into `copy`, borrows `copy`, then overwrites `raw`. The helper reads through the borrow. With 42 in the input and 3 as the replacement, the result must be `3 ^ 42 = 41`. A rewrite that treats the two slots as interchangeable after the assignment would compute `3 ^ 3 = 0`. [Source fixture](../tests/integration/checked_optimizer/accesses.vive) · [Independent expected results](../tests/integration/fixed_byte_reads.py)
 
 From the repository root with the [Core toolchain](../README.md#try-it), inspect the borrow, follow it into C, and check the result.

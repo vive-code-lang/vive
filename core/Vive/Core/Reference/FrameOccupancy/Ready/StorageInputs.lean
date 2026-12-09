@@ -18,7 +18,7 @@ def StorageRead.accepts (indirect : Bool) (k : Layout) : StorageRead → Bool
       (!indirect && (k matches .span | .bytes | .slice _))
   | .reserve => !indirect && (k matches .owner | .buffer _ | .indexed _)
   | .release => !indirect && (k matches .buffer _ | .indexed _)
-  | .exchange => !indirect && (k matches .product _ | .buffer _)
+  | .exchange => !indirect && (k matches .product _ | .arrayPrefix .. | .buffer _)
   | .cell => (k matches .product _ | .buffer _ | .cell _ | .indexed _) ||
       (!indirect && (k matches .slice _))
   | .variant borrowed => indirect == borrowed && (k matches .choice _)

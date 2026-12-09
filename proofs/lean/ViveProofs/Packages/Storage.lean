@@ -13,7 +13,7 @@ def fields (rs : List Record) := Std.HashMap.ofList (rs.map fun r => (r.name,r))
 
 def children (rs : List Record) : Ty → Result (List Ty)
   | .named n args => return ((fields rs)[n]?).toList.flatMap fun r => (r.fieldsAt args).map (·.ty)
-  | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e
+  | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e
   | .slice e | .view _ e => return [e]
   | _ => return []
 

@@ -47,6 +47,7 @@ def TypeExpr.parse : Nat → String → Result TypeExpr
     let (name, args) ← typeApplication source
     if name == "array" then
       let [elem,size] := args | throw "expected array<type,count>"
+      if size == "prefix" then return .app "array" [← TypeExpr.parse fuel elem]
       let some n := size.toNat? | throw "array length must be a positive integer"
       if n == 0 then throw "array length must be a positive integer"
       return .array n (← TypeExpr.parse fuel elem)
@@ -58,6 +59,7 @@ def TypeExpr.read (s : String) := TypeExpr.parse (s.length + 1) s
 def TypeExpr.render : TypeExpr → String
   | .array n elem => s!"array<{elem.render},{n}>"
   | .integer d => d.spelling
+  | .app "array" [elem] => s!"array<{elem.render},prefix>"
   | .app n [] => n
   | .app n args => n ++ "<" ++ String.intercalate "," (args.map TypeExpr.render) ++ ">"
 

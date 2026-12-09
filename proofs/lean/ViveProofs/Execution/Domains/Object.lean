@@ -87,6 +87,63 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
     split at done <;> try (cases done; exact h.values)
     split at done <;> cases done <;> try exact h.values
     exact h.values.put (decoded shape.2.2 (by assumption))
+  case beginPrefix dst n =>
+    obtain ⟨_,_,ty⟩ := shape
+    cases run
+    apply h.values.put
+    rw [ty]
+    exact .mk True.intro (.arrayPrefix (by simp) (by simp))
+  case openPrefix dst src n =>
+    obtain ⟨_,_,target,source⟩ := shape
+    obtain ⟨v,read,done⟩ := Result.bind_ok run
+    cases done
+    apply (h.values.clear src).put
+    have old := (h.read read).children
+    rw [source,layout] at old
+    have full := old
+    rw [target]
+    cases old with
+    | plain => contradiction
+    | product len _ =>
+      simp only [List.length_replicate] at len
+      exact .mk True.intro (.arrayPrefix (by omega) (full.arrayItems len.symm))
+  case' closePrefix dst src n =>
+    obtain ⟨_,_,source,target⟩ := shape
+  case' pushPrefix home item n =>
+    have source : g.ty home = .arrayPrefix n (g.ty item) := shape
+  case' popPrefix home item =>
+    obtain ⟨_,source⟩ := pop_prefix_type shape
+  case' closePrefix | pushPrefix | popPrefix =>
+    obtain ⟨v,read,done⟩ := Result.bind_ok run
+    have old := (h.read read).children
+    rw [source,layout] at old
+    cases old <;> try contradiction
+    rename_i vs size items
+    dsimp only at done
+    split at done <;> try (cases done; exact h.values)
+  case closePrefix =>
+    rename_i full
+    cases done
+    apply (h.values.clear src).put
+    rw [target]
+    exact Valid.array items (by simpa using full)
+  case pushPrefix =>
+    simp only [pure_bind] at done
+    obtain ⟨v,held,done⟩ := Result.bind_ok done
+    cases done
+    apply (h.values.clear item).put
+    rw [source]
+    refine .mk True.intro (.arrayPrefix (by simp; omega) ?_)
+    exact List.forall_mem_append.mpr ⟨items,by simpa using h.read held⟩
+  case popPrefix =>
+    rename_i v atI
+    obtain ⟨rest,rfl⟩ := List.getLast?_eq_some_iff.mp atI
+    cases done
+    refine (h.values.put ?_).put (items v (by simp))
+    rw [source]
+    simp only [List.dropLast_append_of_ne_nil (by simp : [v] ≠ []),show [v].dropLast = [] from rfl,List.append_nil]
+    refine .mk True.intro (.arrayPrefix (by simp only [List.length_append] at size; omega) ?_)
+    exact (List.forall_mem_append.mp items).1
   case fill d src n =>
     obtain ⟨v,held,done⟩ := Result.bind_ok run
     cases done

@@ -180,8 +180,71 @@ private def Emitter.constructorHomes (e : Emitter) : Std.HashMap Nat (Nat × Lis
     homes := homes.insert tmp (root,field.elim path (· :: path))
   return homes
 
+namespace PrefixHome
+
+abbrev Pairs := Std.HashMap Nat Nat
+
+def handoff (op : Op) (a c : Nat) : Bool :=
+  match op with
+  | .object (.openPrefix dst src _) | .object (.closePrefix src dst _) => dst == c && src == a
+  | _ => false
+
+def touched (op : Op) : List Nat :=
+  op.foldOperands [] (fun xs _ i => i :: xs) (fun xs _ => xs)
+
+/-- Require the other home to be vacant, even when a callee is writing
+    an output that will remain vacant after refusal. -/
+def conflicts (q : CheckedProc) (pairs : Pairs) (pc : Nat) : List Nat :=
+  match q.code[pc]? with
+  | some (.step op ..) =>
+    let ids := (touched op).filter pairs.contains
+    let used := Std.HashSet.ofList ids
+    ids.filter fun i => pairs[i]?.any fun j =>
+      (q.occupiedAt pc j || used.contains j) && !handoff op i j && !handoff op j i
+  | _ => []
+
+def blocked (q : CheckedProc) (pairs : Pairs) : Std.HashSet Nat :=
+  .ofList ((List.range q.code.size).flatMap (conflicts q pairs))
+
+def compatible (blocked : Std.HashSet Nat) (pairs : Pairs) (a c : Nat) : Bool :=
+  pairs[a]? == some c && pairs[c]? == some a && !blocked.contains a && !blocked.contains c
+
+abbrev Homes := Std.HashMap Nat (Nat × List Nat)
+
+def install (q : CheckedProc) (pairs : Pairs) (homes : Homes) (candidates : List (Nat × Nat)) :=
+  let exclude := blocked q pairs
+  candidates.foldl (fun (map : Homes) (a,c) => if compatible exclude pairs a c then map.insert a (c,[0]) else map) homes
+
+def reserved (homes : Homes) : Std.HashSet Nat :=
+  .ofList (homes.toList.flatMap fun (field,(root,_)) => [field,root])
+
+/-- An occupied bit is definite for a non-forgettable unpartitioned local. -/
+def fresh (e : Emitter) (used : Std.HashSet Nat) (i : Nat) : Bool :=
+  i ≥ e.argumentCount && !used.contains i && !e.slots[i]!.canForget
+
+def candidate? (e : Emitter) (used : Std.HashSet Nat) : Instr → Option (Nat × Nat)
+  | .step (.object (.closePrefix dst src _)) .. =>
+    if fresh e used dst && fresh e used src then some (dst,src) else none
+  | _ => none
+
+def implicitAccess : Instr → Bool
+  | .step op .. => op.implicitFrame
+  | _ => false
+
+def plan (e : Emitter) (homes : Homes) : Homes :=
+  let code := e.proc.code
+  if e.debugInfo.isSome || e.proc.occupancy.size != code.size ||
+      !e.proc.decl.locals.any (fun s => s.ty matches .arrayPrefix ..) || code.any implicitAccess then homes
+  else
+    let candidates := (code.filterMap (candidate? e (reserved homes))).toList
+    if candidates.isEmpty then homes else
+      let pairs := candidates.foldl (fun (map : Pairs) (a,c) => (map.insert a c).insert c a) {}
+      install e.proc pairs homes candidates
+
+end PrefixHome
+
 def Lowering.emitter (l : Lowering) (frame : Optimizer.Workers.Frame) : Emitter :=
   let e : Emitter := {toModule := l.toModule, toFrame := frame, libraryScans := l.libraryScans, copySymbol := l.copySymbol}
-  {e with fieldHomes := e.constructorHomes}
+  {e with fieldHomes := PrefixHome.plan e e.constructorHomes}
 
 end Vive.Core.Native

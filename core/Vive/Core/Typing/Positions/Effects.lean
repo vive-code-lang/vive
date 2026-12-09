@@ -135,6 +135,20 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
       have formed := slot_type slots view (by intro eq; cases eq)
       simp only [LoanExtent.sourceType,supplied formed] at pos
       contradiction
+  case object.beginPrefix =>
+    obtain ⟨_,_,dst⟩ := typed
+    rw [dst] at pos; contradiction
+  case object.openPrefix | object.closePrefix =>
+    obtain ⟨_,_,left,right⟩ := typed
+    first | rw [left] at pos | rw [right] at pos
+    contradiction
+  case object.popPrefix =>
+    obtain ⟨_,ty⟩ := pop_prefix_type (g := g) typed
+    have formed := slot_type slots ty (by intro eq; cases eq)
+    cases formed
+    rename_i child
+    rw [supplied child] at pos
+    contradiction
   case object.lend d _ _ _ =>
     have win := (Ty.elementLoan_spec typed).2.1
     cases t : g.ty d <;> rw [t] at pos win <;> contradiction

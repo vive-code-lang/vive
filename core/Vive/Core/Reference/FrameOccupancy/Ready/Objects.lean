@@ -15,13 +15,24 @@ def ObjectOperands (row : Facts) : ObjectOp Nat Arg → Prop
   | .lend _ src extent elem =>
     row[src]!.present = some true ∧ (extent = .slice → row[src]!.fits (.slice elem)) ∧
       ((extent matches .buffer _) → row[src]!.fits (.buffer elem))
-  | .fill _ src _ => row[src]!.present = some true
+  | .beginPrefix .. => True
+  | .openPrefix _ src _ | .fill _ src _ => row[src]!.present = some true
+  | .closePrefix _ src _ | .popPrefix src _ => (row[src]!.kind matches some (.arrayPrefix ..))
+  | .pushPrefix src item _ => (row[src]!.kind matches some (.arrayPrefix ..)) ∧ row[item]!.present = some true
   | .view _ src off count _ => row[src]!.fits .bytes ∧ WordOperand row off ∧ WordOperand row count
   | .read _ src index _ | .project _ src index _ => row[src]!.fits .bytes ∧ WordOperand row index
   | .write dst index src _ => row[dst]!.fits .bytes ∧ WordOperand row index ∧ row[src]!.present = some true
 
 instance (row op) : Decidable (ObjectOperands row op) := by
   cases op <;> unfold ObjectOperands <;> infer_instance
+
+private theorem Matches.arrayPrefix (seen : Matches rs args row slots)
+    (ok : row[i]!.kind matches some (.arrayPrefix ..)) : ∃ xs, liveAt slots i = .ok (.record xs) := by
+  split at ok <;> try contradiction
+  rename_i n t eq
+  obtain ⟨_,read,typed⟩ := seen.operand (.inr eq)
+  cases typed
+  exact ⟨_,read⟩
 
 theorem Matches.runsObject (seen : Matches rs args row slots) (ok : ObjectOperands row op) :
     ∃ outcome, runOp policy slots mem (.object op) = .ok outcome := by
@@ -63,7 +74,17 @@ theorem Matches.runsObject (seen : Matches rs args row slots) (ok : ObjectOperan
       obtain ⟨_,value,shape⟩ := seen.operand (ok.2.2 rfl)
       cases shape
       simp [runOp,objectOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
-  | fill =>
+  | beginPrefix => exact ⟨_,rfl⟩
+  | closePrefix | popPrefix =>
+    obtain ⟨_,value⟩ := seen.arrayPrefix ok
+    simp only [runOp,objectOp,value,bind,Except.bind]
+    split <;> exact ⟨_,rfl⟩
+  | pushPrefix =>
+    obtain ⟨_,value⟩ := seen.arrayPrefix ok.1
+    obtain ⟨_,item⟩ := seen.live ok.2
+    simp only [runOp,objectOp,value,item,bind,Except.bind]
+    split <;> exact ⟨_,rfl⟩
+  | openPrefix | fill =>
     obtain ⟨_,value⟩ := seen.live ok
     simp [runOp,objectOp,value,bind,Except.bind,pure,Except.pure]
   | view =>

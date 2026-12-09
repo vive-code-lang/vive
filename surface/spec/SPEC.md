@@ -1322,13 +1322,17 @@ completed record. Ordinary callable resolution still takes priority.
 [Executable examples](../../core/tests/integration/source_forms/logical_calls.py)
 
 With a known destination type, `..0` can also initialize the whole
-place. For example, `let rows:array<Sample,4> = ..0` has the same
-element values as initializing a `Sample` and using `array.fill`.
-In either form, `..0` descends into fixed arrays and visible
+place. The fill descends into fixed arrays and visible
 records whose fields can each be initialized this way.
 An integer initialized to zero must admit that value.
 Booleans receive `false` and floats receive positive zero. An array
-copies one initialized element. For a `buffer<T>` or `slots<T>`, the
+copies one initialized element if its type allows both copying and
+forgetting. Otherwise it initializes each element independently in
+index order. A refused initializer drops the completed elements.
+A helper taking `edit rows[i]` can modify a selected owner within the
+fixed array. An invalid index refuses before the helper runs. On
+either return edge the array retains the element with all edits the
+helper made. For a `buffer<T>` or `slots<T>`, the
 initializer creates a fresh empty store with the ordinary checked
 zero-capacity operation. It needs no value of `T`.
 

@@ -18,7 +18,10 @@ abbrev Printable (s : ObjectShape) := aligned s ∧ concrete s
 abbrev Subview (pr : ObjectShape.Projection) :=
   pr.count < 2^64 ∧ pr.offset+pr.count*pr.layout.size ≤ pr.parent.layout.size
 
+/-- The object script covers layout and value access. Materialized loans and
+    transfers of an initialized array prefix require a model of custody. -/
 def Inspectable : Op → Prop
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
   | .lend .. | .restore .. => False
   | .fill .. => True
   | .view _ _ _ _ l => Geometric l.layout
@@ -39,6 +42,7 @@ def declared (e : Emitter) (t : Ty) : Option C.Objects.Layout := do
 def context (e : Emitter) (op : Op) : Option Context := do
   let ty := (types e).ty
   match op with
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
   | .lend .. | .restore .. => none
   | .fill .. => return .fill
   | .view dst src _ _ opening =>
@@ -67,6 +71,7 @@ def copies (mode : LoadMode) (s : ObjectShape) : Copies :=
 
 def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (mode : LoadMode) : Option Command := do
   match op with
+  | .beginPrefix .. | .openPrefix .. | .closePrefix .. | .pushPrefix .. | .popPrefix ..
   | .lend .. | .restore .. => none
   | .fill dst src n => return .fill (← h.place dst) (← h.place src) n yes
   | .view dst src off count l =>

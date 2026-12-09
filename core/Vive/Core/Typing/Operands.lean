@@ -141,7 +141,7 @@ def Env.payload (g : Env) (t : Ty) (tag : Nat) (opening borrowed : Bool) : Optio
   return (r.caseFields args tag).map fun (f,_) => if borrowed then .ref f.ty else f.ty
 
 private def element : Ty → Option Ty
-  | .destinations t | .destination t | .array _ t | .cell t | .buf t | .slots t | .compact t | .view _ t | .slice t => some t
+  | .destinations t | .destination t | .array _ t | .arrayPrefix _ t | .cell t | .buf t | .slots t | .compact t | .view _ t | .slice t => some t
   | _ => none
 
 private def sized (t : Ty) := t.referent matches .array .. | .buf _ | .compact _ | .owner |
@@ -176,6 +176,11 @@ def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .lend v a n t => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t)
   | .restore a v n t edit => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t) ∧ edit = (g.ty v).isExclusiveView
   | .fill d a n => g.ty d = .array n (g.ty a)
+  | .beginPrefix d n => Found (element (g.ty d)) fun t => g.ty d = .arrayPrefix n t
+  | .openPrefix d a n | .closePrefix a d n =>
+      Found (element (g.ty d)) fun t => g.ty d = .arrayPrefix n t ∧ g.ty a = .array n t
+  | .pushPrefix d item n => g.ty d = .arrayPrefix n (g.ty item)
+  | .popPrefix d item => (g.ty d matches .arrayPrefix ..) ∧ element (g.ty d) = some (g.ty item)
   | .view d a _ _ opening => (g.ty d).isWindow ∧ (g.ty a).isWindow ∧
       ((g.ty d).isExclusiveView → (g.ty a).isExclusiveView) ∧
       (ObjectShape.opening g.records (g.ty a) (g.ty d)).toOption = some opening
@@ -188,6 +193,14 @@ def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .write a _ v shape => g.ty a = .view true (g.ty v) ∧ shape.describes g.records (g.ty v)
 
 instance : Decidable (Object g op) := by unfold Object; split <;> infer_instance
+
+theorem pop_prefix_type (op : Typing.Object g (.popPrefix h i)) :
+    ∃ n, g.ty h = .arrayPrefix n (g.ty i) := by
+  obtain ⟨b,e⟩ := op
+  split at b <;> try contradiction
+  rename_i n ty eq
+  rw [eq] at e
+  exact ⟨n,by rw [eq,Option.some.inj e]⟩
 
 def Bank (g : Env) : IR.Bank → Prop
   | .save n _ => n < g.slots.size
@@ -276,7 +289,7 @@ def Shape (g : Env) : Op → Prop
   | .len d a => g.ty d = .word ∧ sized (g.ty a)
   | .capacity d a => g.ty d = .word ∧ ((g.ty a).referent matches .buf _)
   | .put a e | .take a e => g.ty a = .buf (g.ty e)
-  | .exchange a _ e => (g.ty a matches .array .. | .buf _) ∧ element (g.ty a) = some (g.ty e)
+  | .exchange a _ e => (g.ty a matches .array .. | .arrayPrefix .. | .buf _) ∧ element (g.ty a) = some (g.ty e)
   | .copyFromSlice a _ _ s | .appendSlice a s =>
       (g.ty a matches .buf _) ∧ (element (g.ty a)).map Ty.slice = some (g.ty s)
   | .compactOpen c b _ | .compactClose b c =>

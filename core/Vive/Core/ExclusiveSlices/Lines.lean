@@ -1,6 +1,7 @@
 import Vive.Core.SourceScope
 import Vive.Core.ValueInputs
 import Vive.Source.Call
+import Vive.Core.Requirements.Structural
 import Vive.Core.Aliases
 import Vive.Core.FieldProjection
 
@@ -36,7 +37,7 @@ private def calleeName (target name : String) : String :=
   | _ => name
 
 inductive EditOwner where
-  | child | buffer | cell | slots | view | array (count : Nat)
+  | child | buffer | cell | slots | view | array (count : Nat) | ownedArray (count : Nat)
   deriving BEq, Hashable
 
 abbrev EditTargets := Std.HashMap (String × EditOwner) String
@@ -48,7 +49,9 @@ def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
     let (_,field) ← (FieldProjection.resolve records d.layoutSite (← slot root) path).toOption
     pure field
   match ty with
-  | some (Ty.array count _) => .array count
+  | some (Ty.array count elem) =>
+    if elem.useParams records .duplicate == some [] && elem.useParams records .forget == some []
+      then .array count else .ownedArray count
   | some (Ty.buf _) => .buffer
   | some (Ty.cell _) => .cell
   | some (Ty.slots _) => .slots

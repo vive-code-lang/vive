@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Delta
 import Vive.Core.Reference.FrameOccupancy.Host
+import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Reference.Typing.Simple
 import Vive.Core.Disposal.Specialization
 
@@ -87,6 +88,11 @@ theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s)
 
 theorem typed_view_layout (h : Ty.isTypedView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
 
+theorem prefix_distinct {g : Env} (ty : g.ty h = Ty.arrayPrefix n (g.ty i)) : h ≠ i := by
+  rintro rfl
+  have size := congrArg sizeOf ty
+  simp at size
+
 theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     (ran : runOp policy s m (.object op) = .ok out) (pass : out.ok) (reads : Reads g f (.object op)) (fresh : Fresh m (.object op)) :
     Realizes g (result g f (.object op) true) out.slots := by
@@ -111,6 +117,53 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     obtain ⟨root,exclusive⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
     rw [root]
     exact FrameOccupancy.Composition.restore_typed (FrameOccupancy.Composition.loanShape shape.1 exclusive) read
+  case beginPrefix d n =>
+    obtain ⟨t,_,ty⟩ := shape
+    cases ran
+    apply st.write (writeState_occupied _ _ _)
+    rw [ty]
+    exact .arrayPrefix (by simp) (by simp)
+  case openPrefix d a n =>
+    obtain ⟨t,_,dst,src⟩ := shape
+    obtain ⟨v,read,done⟩ := Result.bind_ok ran
+    cases done
+    have before := (st.slot a).typed _ (source_slot read)
+    rw [src] at before
+    apply (st.clear a).write (writeState_occupied _ _ _)
+    rw [dst]
+    exact before.openArray
+  case closePrefix d a n =>
+    obtain ⟨t,_,src,dst⟩ := shape
+    obtain ⟨_,read,typed⟩ := st.read (reads.2.1 (.take,a) List.mem_cons_self).1.1
+    rw [src] at typed
+    rcases FrameOccupancy.Composition.closePrefix read typed ran with ⟨rfl,item⟩ | rfl
+    · exact (st.clear a).write (writeState_occupied _ _ _) (dst.symm ▸ item)
+    · contradiction
+  case pushPrefix h i n =>
+    change g.ty h = .arrayPrefix n (g.ty i) at shape
+    have held := (reads.2.1 (.update,h) (List.mem_cons_of_mem _ List.mem_cons_self)).1.1
+    obtain ⟨_,read,typed⟩ := st.read held
+    obtain ⟨_,value,item⟩ := st.read (reads.2.1 (.take,i) List.mem_cons_self).1.1
+    rw [shape] at typed
+    rcases FrameOccupancy.Composition.pushPrefix read typed value item ran with ⟨_,_,rfl,after⟩ | rfl
+    · simp only [Array.set!_eq_setIfInBounds]
+      rw [Array.setIfInBounds_comm _ _ (prefix_distinct shape).symm]
+      apply Realizes.clear
+      apply st.describes.realizes (args := #[])
+      apply st.facts.update (live_fact held)
+      rw [shape]; exact after
+    · contradiction
+  case popPrefix h i =>
+    obtain ⟨_,ty⟩ := pop_prefix_type shape
+    have held := (reads.2.1 (.update,h) (List.mem_cons_of_mem _ List.mem_cons_self)).1.1
+    obtain ⟨_,read,typed⟩ := st.read held
+    rw [ty] at typed
+    rcases FrameOccupancy.Composition.popPrefix read typed ran with ⟨_,_,_,rfl,after,item⟩ | rfl
+    · refine Realizes.write ?_ (writeState_occupied _ _ _) item
+      apply st.describes.realizes (args := #[])
+      apply st.facts.update (live_fact held)
+      rw [ty]; exact after
+    · contradiction
   case fill d src n =>
     obtain ⟨v, held, done⟩ := Result.bind_ok ran
     cases done

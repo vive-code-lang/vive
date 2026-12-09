@@ -101,7 +101,15 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
     obtain ⟨_,_,_,target⟩ := shape
     rw [target] at read
     cases narrow <;> contradiction
-  case cellTake | take | stake | compactNext | compactNextBack =>
+  case object.beginPrefix =>
+    obtain ⟨_,_,dst⟩ := shape
+    rw [dst] at read; contradiction
+  case object.openPrefix | object.closePrefix =>
+    obtain ⟨_,_,left,right⟩ := shape
+    first | rw [left] at read | rw [right] at read
+    contradiction
+  case' object.popPrefix => obtain ⟨_,shape⟩ := pop_prefix_type (g := g) shape
+  case object.popPrefix | cellTake | take | stake | compactNext | compactNextBack =>
     have form := (rule.sig.declared bounds.2).1
     rw [shape] at form
     cases form

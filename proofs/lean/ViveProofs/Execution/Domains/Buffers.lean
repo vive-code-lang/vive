@@ -46,21 +46,19 @@ theorem State.exchange (h : State g s) (typed : Shape g (.exchange buf idx item)
     rw [ty,layout] at data
     have full := data
     cases data <;> try contradiction
-  case product vs len fields =>
+  case' product vs len fields =>
+    have items := full.arrayItems (by simpa using len.symm)
+  case product | arrayPrefix vs len items =>
     obtain ⟨i,_,done⟩ := Result.bind_ok next
     dsimp only at done
     split at done <;> try (cases done; exact h.values)
     rename_i old atI
     obtain ⟨v,held,done⟩ := Result.bind_ok done
     cases done
-    have items (w) (mem : w ∈ vs) : Valid g.records (g.ty item) w := by
-      obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp mem
-      have within := (List.getElem?_eq_some_iff.mp hit).1
-      refine full.field ?_ hit
-      rw [getElem?_pos _ _ (by omega),List.getElem_replicate]
     apply (h.values.put ?_).put (items _ (List.mem_of_getElem? atI))
     rw [ty]
-    apply Valid.array _ (by simpa using len.symm)
+    first | apply Valid.array _ (by simpa using len.symm)
+          | refine .mk True.intro (.arrayPrefix (by simpa using len) ?_)
     intro w hit
     rcases List.mem_or_eq_of_mem_set hit with prev | rfl
     · exact items w prev

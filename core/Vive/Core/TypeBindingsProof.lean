@@ -95,7 +95,7 @@ private theorem all_types (t : Ty) : All sol t := by
     intro seed agree
     rw [collect]
     exact variable_ agree
-  case named h | array h | view h | cell h | buf h | slots h | compact h |
+  case named h | array h | arrayPrefix h | view h | cell h | buf h | slots h | compact h |
       ref h | slice h | destinations h | destination h =>
     intro seed agree
     obtain ⟨bs,hit,ext,ok,keep⟩ := h seed agree

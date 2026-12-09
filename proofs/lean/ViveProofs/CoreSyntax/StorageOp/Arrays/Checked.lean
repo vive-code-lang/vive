@@ -16,6 +16,18 @@ open Check (resolveOp)
 open Header (bind_iff)
 open SystemOp (typed_iff word_iff)
 
+private theorem prefixCell_iff : Check.prefixCell s a = .ok (i,n,t) ↔ SystemOp.Typed s a (.arrayPrefix n t) i := by
+  constructor
+  · intro h
+    obtain ⟨j,found,more⟩ := bind_iff.mp h
+    split at more <;> try contradiction
+    cases Except.ok.inj more
+    exact ⟨found,by assumption⟩
+  · rintro ⟨ix,ty⟩
+    refine bind_iff.mpr ⟨i,ix,?_⟩
+    rw [ty]
+    rfl
+
 theorem checked_iff (h : Active arrayOps key) :
     resolveOp p s (key::args) = .ok op ↔ Meaning p.records s (key::args) op := by
   inline_cases Meaning via Meaning.match_1 with h on key
@@ -24,7 +36,8 @@ theorem checked_iff (h : Active arrayOps key) :
     ←array_length_iff (p := p),←slice_open_iff (p := p),←slice_length_iff (p := p),←slice_get_iff (p := p),
     ←slice_equal_iff (p := p)]
   all_goals try rfl
-  all_goals simp only [Find,Args.three,Table,bind_iff,typed_iff,pure_bind,refused_bind,forbid,Types.each_iff,
+  all_goals simp only [Prefix,Args.one,Args.two,Prod.exists,prefixCell_iff,word_iff,
+    Find,Args.three,Table,bind_iff,typed_iff,pure_bind,refused_bind,forbid,Types.each_iff,
     Bool.or_eq_true,decide_eq_true_eq,not_or,Nat.not_lt,pure,Except.pure,Except.ok.injEq,exists_and_left,and_assoc,true_and,exists_const]
   all_goals rfl
 

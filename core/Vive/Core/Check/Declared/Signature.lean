@@ -79,6 +79,27 @@ theorem decl_slots (checked : checkDecl p d concrete = .ok ()) : checkSlotDeclar
   obtain ⟨_,slot,_⟩ := bind_ok checked
   exact slot
 
+/-- Only a vacant local may hold a partially initialized array. -/
+theorem prefix_local (ok : checkDecl p d mode = .ok ()) (mem : s ∈ d.slots)
+    (ty : s.ty = .arrayPrefix n t) : s ∈ d.locals ∧ s.live = false := by
+  rcases List.mem_append.mp mem with arg | local_
+  · unfold checkDecl at ok
+    iterate 6 obtain ⟨_,_,ok⟩ := bind_ok ok
+    obtain ⟨_,args,_⟩ := bind_ok ok
+    have complete : ∀ a ∈ d.args, a.ty ≠ .arrayPrefix n t := by
+      refine each args ?_
+      intro a _ _ step
+      obtain ⟨_,checked,step⟩ := bind_ok step
+      split at step <;> try contradiction
+      exact ⟨⟨_,(Except.ok.inj step).symm⟩,fun eq => by rw [eq] at checked; contradiction⟩
+    exact (complete s arg ty).elim
+  have init := initial_locals (decl_slots ok) s local_
+  refine ⟨local_,init.live.trans ?_⟩
+  apply Bool.eq_false_iff.mpr
+  intro bytes
+  rw [init.bytes bytes] at ty
+  contradiction
+
 theorem roots_eq {g h : Env} (look : SameLookup g.records h.records) (decl : g.caller = h.caller) :
     RootsMatch g s = RootsMatch h s := by
   unfold RootsMatch

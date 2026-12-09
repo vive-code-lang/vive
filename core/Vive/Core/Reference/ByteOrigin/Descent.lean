@@ -79,7 +79,7 @@ private def edge (rs : List Record) (t : Ty) := ((match t with
   | _ => none),layout rs t)
 
 private def children (rs : List Record) : Layout → List (Option String × Layout)
-  | .reference t | .slice t | .buffer t | .indexed t | .cell t | .cursor t => [edge rs t]
+  | .reference t | .slice t | .buffer t | .indexed t | .cell t | .arrayPrefix _ t | .cursor t => [edge rs t]
   | .product ts => ts.map (edge rs)
   | .choice tags => tags.map (fun ts => (none,.product ts))
   | _ => []
@@ -93,7 +93,7 @@ private partial def discover (rs : List Record) (expanded : List String) (seen :
 
 private def allowed (rs : List Record) (group : List Layout) : Layout → Bool
   | .value | .bytes | .text => false
-  | .reference t | .slice t | .buffer t | .indexed t | .cell t | .cursor t => group.contains (layout rs t)
+  | .reference t | .slice t | .buffer t | .indexed t | .cell t | .arrayPrefix _ t | .cursor t => group.contains (layout rs t)
   | .product ts => ts.all fun t => group.contains (layout rs t)
   | .choice tags => tags.all fun ts => group.contains (.product ts)
   | _ => true
@@ -130,6 +130,7 @@ private theorem without {value : Value} (shaped : Shaped rs k value) {group : Li
   | reference _ ih => intro seen; cases seen with | ref inside => exact ih (check _ on) inside
   | slice _ _ ih => intro seen; cases seen with | slice hit _ _ inside => exact ih _ (Array.mem_of_getElem? hit) (check _ on) inside
   | buffer _ ih => intro seen; cases seen with | buffer hit inside => exact ih _ hit (check _ on) inside
+  | arrayPrefix _ _ ih => intro seen; cases seen with | field hit inside => exact ih _ hit (check _ on) inside
   | indexed _ _ ih => intro seen; cases seen with | indexed hit inside => exact ih _ hit (check _ on) inside
   | cell _ ih => intro seen; cases seen with | buffer hit inside => simp at hit; cases hit; exact ih (check _ on) inside
   | cursor _ ih => intro seen; cases seen with | compact hit inside => exact ih _ hit (check _ on) inside

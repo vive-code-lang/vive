@@ -10,8 +10,9 @@ open Typing.Nominals (Admitted Shapes parts finite_types)
 
 private def methods (rs : List Record) := rs.flatMap fun r => r.vtable.flatMap fun m => m.2.filterMap methodLayout?
 
-private theorem closed {types : List Ty} (s : Shapes rs (roots++methods rs) types) (h : t ∈ types) (use_ : Child rs t u) : u ∈ types := by
+private theorem closed {types : List Ty} (s : Shapes rs (roots++methods rs) types) (h : t ∈ types) (use_ : Child rs t u) (ordinary : ∀ n e, t ≠ .arrayPrefix n e) : u ∈ types := by
   cases t
+  case arrayPrefix n e => exact (ordinary n e rfl).elim
   case named n args =>
     obtain ⟨r,row,_,field|method⟩ := use_
     · obtain ⟨_,m,rfl⟩ := field
@@ -26,7 +27,20 @@ theorem bounded_types (ok : Admitted rs) (roots : List Ty) :
     ∃ types, roots ⊆ types ∧ ∀ t ∈ types, ∀ u, Child rs t u → u ∈ types := by
   obtain ⟨rank,limit,r,b⟩ := ok.ranks
   obtain ⟨ts,s⟩ := finite_types r b (roots ++ methods rs)
-  exact ⟨ts,fun _ h => s.initial (List.mem_append_left _ h),fun _ h _ e => closed s h e⟩
+  let arrays := ts.filterMap fun | .arrayPrefix n e => some (Ty.array n e) | _ => none
+  refine ⟨ts ++ arrays,fun _ h => List.mem_append_left _ (s.initial (List.mem_append_left _ h)),?_⟩
+  intro t ht u hu
+  rcases List.mem_append.mp ht with h | h
+  · by_cases cursor : ∃ n e, t = .arrayPrefix n e
+    · obtain ⟨n,e,rfl⟩ := cursor
+      cases hu
+      exact List.mem_append_right _ (List.mem_filterMap.mpr ⟨_,h,rfl⟩)
+    · exact List.mem_append_left _ (closed s h hu (by simpa using cursor))
+  obtain ⟨x,prior,eq⟩ := List.mem_filterMap.mp h
+  split at eq <;> try contradiction
+  cases Option.some.inj eq
+  cases hu
+  exact List.mem_append_left _ (s.components _ prior List.mem_cons_self)
 
 theorem finite_required (ok : Admitted rs) (roots : List Ty) :
     ∃ types : List Ty, ∀ t, t ∈ types ↔ Required rs roots t := by

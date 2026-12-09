@@ -61,6 +61,11 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
     let loan ← s .read v
     return .object (.restore (← s (if edit then .write else .read) a) loan n t edit)
   | .object (.fill d e n) => return .object (.fill (← s .write d) (← s .read e) n)
+  | .object (.beginPrefix d n) => return .object (.beginPrefix (← s .write d) n)
+  | .object (.openPrefix d a n) => return .object (.openPrefix (← s .write d) (← s .take a) n)
+  | .object (.closePrefix d a n) => return .object (.closePrefix (← s .write d) (← s .take a) n)
+  | .object (.pushPrefix a e n) => return .object (.pushPrefix (← s .update a) (← s .take e) n)
+  | .object (.popPrefix a e) => return .object (.popPrefix (← s .update a) (← s .write e))
   | .object (.view d a i n shape) => return .object (.view (← s .write d) (← s .address a) (← w i) (← w n) shape)
   | .object (.project d a i shape) => return .object (.project (← s .write d) (← s .address a) (← w i) shape)
   | .object (.read d a i shape) => return .object (.read (← s .write d) (← s .read a) (← w i) shape)

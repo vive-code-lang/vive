@@ -54,7 +54,7 @@ def worker? (k : Kind) (n : Nat) (p : Checked) (q : CheckedProc) : Option (Worke
 
 def candidates (g : Checked) (q : CheckedProc) : List Kind := match (q.decl.args.head?.map (·.ty) : Option Ty) with
   | some (.buf _) => [.buffer,.child]
-  | some (.array ..) => [.array]
+  | some (.array n _) => [.array n]
   | some (.slots _) => [.sparse]
   | some (.cell _) => [.cell]
   | some (.view true ty) => ((ObjectShape.ofType g.records ty).toOption.map Kind.view).toList

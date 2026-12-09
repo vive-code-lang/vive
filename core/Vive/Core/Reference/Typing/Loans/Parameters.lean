@@ -39,10 +39,17 @@ theorem consuming (sig : Signature g)
     try simp [mutates,Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at hit
   all_goals
     operand_facts at bounds
-    simp only [Shape,Destination] at shape
+    simp only [Shape,Object,Destination] at shape
     try subst i
   case pack | inject => exact .inl hit
   case drop => exact .inl rfl
+  case object.openPrefix | object.closePrefix =>
+    obtain ⟨_,_,l,r⟩ := shape
+    first | rw [l] at loan | rw [r] at loan
+    contradiction
+  case object.popPrefix =>
+    obtain ⟨_,ty⟩ := pop_prefix_type (g := g) shape
+    rw [ty] at loan; contradiction
   case cellStorage dst src narrow =>
     obtain ⟨_,_,source,_⟩ := shape
     rw [source] at loan
@@ -71,8 +78,8 @@ theorem consuming (sig : Signature g)
     replace bounds := bounds.2.1
   case' exchange =>
     replace bounds := bounds.2
-    rcases (exchange_types types.1).1 with ⟨_,eq⟩ | eq <;> replace shape := eq
-  case' put | sput | compactKeep | cellNew => replace bounds := bounds.2
+    rcases (exchange_types types.1).1 with ⟨_,eq⟩ | ⟨_,eq⟩ | eq <;> replace shape := eq
+  case' object.pushPrefix | put | sput | compactKeep | cellNew => replace bounds := bounds.2
   all_goals try rcases hit with e | e <;> subst i
   all_goals
     first

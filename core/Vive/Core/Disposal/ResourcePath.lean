@@ -6,6 +6,7 @@ namespace Vive.Core.Disposal
 /-- Edges follow owned storage, independently of how the checker walks a recursive type. -/
 inductive OwnedEdge (records : List Record) : Ty → Ty → Prop where
   | array : OwnedEdge records (.array n t) t
+  | arrayPrefix : OwnedEdge records (.arrayPrefix n t) t
   | buffer : OwnedEdge records (.buf t) t
   | slots : OwnedEdge records (.slots t) t
   | cell : OwnedEdge records (.cell t) t
@@ -32,7 +33,7 @@ private abbrev children (records : List Record) := ParamStep.children (Ty.dropSt
 private theorem OwnedEdge.expands (edge : OwnedEdge rs t child) :
     ∃ cs, children rs t = .ok cs ∧ child ∈ cs := by
   cases edge with
-  | array | buffer | slots | cell | compact => exact ⟨_, rfl, List.mem_cons_self⟩
+  | array | arrayPrefix | buffer | slots | cell | compact => exact ⟨_, rfl, List.mem_cons_self⟩
   | field found ordinary visible member =>
     exact ⟨_, by simp [children,ParamStep.children,Ty.dropStep,findDecl?_eq,found,ordinary,visible],
       List.mem_map_of_mem member⟩

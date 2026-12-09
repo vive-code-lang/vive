@@ -82,7 +82,7 @@ theorem checked (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) 
     simp only [Check.transfer] at ok
     obtain ⟨_,action,_⟩ := Result.bind_ok ok
     obtain ⟨_,tested,rest⟩ := Result.bind_ok action
-  case neg.h_9 =>
+  case neg.h_10 =>
     obtain ⟨_,_,more⟩ := Result.bind_ok rest
     obtain ⟨_,x,more⟩ := Result.bind_ok more
     obtain ⟨_,y,_⟩ := Result.bind_ok more

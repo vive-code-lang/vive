@@ -12,7 +12,7 @@ mutual
   /-- One unit per constructor and one per nominal argument list cell. -/
   def volume (ty : Ty) := 1 + match ty with
     | .named _ args => args.length + volumes args
-    | .array _ t | .view _ t | .cell t | .buf t | .slots t | .compact t
+    | .array _ t | .arrayPrefix _ t | .view _ t | .cell t | .buf t | .slots t | .compact t
     | .ref t | .slice t | .destinations t | .destination t => volume t
     | _ => 0
 
@@ -30,7 +30,7 @@ mutual
     match p,t with
     | .named f xs, .named a ys => if f == a then parent (compareArgs xs ys) else (false,1)
     | .view u f, .view v a => if u == v then parent (compareTypes f a) else (false,1)
-    | .array m f, .array n a => if m == n then parent (compareTypes f a) else (false,1)
+    | .array m f, .array n a | .arrayPrefix m f, .arrayPrefix n a => if m == n then parent (compareTypes f a) else (false,1)
     | .destinations f, .destinations a | .destination f, .destination a
     | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
     | .ref f, .ref a | .slice f, .slice a => parent (compareTypes f a)

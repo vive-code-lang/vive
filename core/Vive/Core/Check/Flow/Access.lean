@@ -51,7 +51,7 @@ theorem duties_of_move (one : simple op)
     (move_ : ∀ a b, op = .move a b → Ensures (fun _ => Obligations g s op) (transfer c pc (SlotState.hasLoan s) s op)) :
     Ensures (fun _ => Obligations g s op) (transfer c pc (SlotState.hasLoan s) s op) := by
   cases op
-  case' bank v | destination v => cases v
+  case' bank v | destination v | object v => cases v
   case' caseOf _ _ _ b => cases b
   all_goals try contradiction
   all_goals dsimp only [Obligations]

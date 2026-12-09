@@ -88,6 +88,7 @@ def TypeScope.instantiate (bindings : List (String × Ty)) : Ty → Ty
   | .named n args => .named n (args.map (instantiate bindings))
   | .view w e => .view w (instantiate bindings e)
   | .array n e => .array n (instantiate bindings e)
+  | .arrayPrefix n e => .arrayPrefix n (instantiate bindings e)
   | .destinations e => .destinations (instantiate bindings e)
   | .destination e => .destination (instantiate bindings e)
   | .cell e => .cell (instantiate bindings e)
@@ -116,6 +117,9 @@ def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : 
   if let some t := TypeExpr.builtinAtom n then
     arity n 0 ts.length
     return t
+  if n == "array" then
+    let [.array count elem] := ts | throw "expected a fixed array for a prefix"
+    return .arrayPrefix count elem
   if ["view","mutview","destinations","destination","cell","buffer","slots","compact","ref","slice","mutslice"].contains n then
     let [t] := ts | throw s!"expected {n}<type>"
     return match n with

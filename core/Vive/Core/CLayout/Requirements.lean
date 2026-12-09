@@ -15,6 +15,7 @@ def Represented (rs : List Record) : Ty → Prop
     determine the child layouts. A bound host object has its own storage. -/
 def Child (rs : List Record) (t u : Ty) : Prop :=
   match t with
+  | .arrayPrefix n e => u = .array n e
   | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e
       | .slots e | .compact e | .ref e | .slice e => u = e
   | .named n args => ∃ r, rs.find? (·.name == n) = some r ∧ r.isHostOwned = false ∧

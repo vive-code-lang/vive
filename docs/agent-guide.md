@@ -1136,7 +1136,7 @@ In parentheses, trailing ordinary or `val` integer groups accept literal default
 
 Call `fn Run_size(r:Run) -> :word` as `r.size()?`. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
-`derive zero` publishes a private record’s empty value, also through aliases.
+`derive zero` publishes a private record’s empty value, also through aliases. `using rows:buffer<word>[4] = ..0` constructs four independent empty buffers. A helper taking `edit rows[i]` can grow one. Edits survive refusal.
 
 `index.vive`
 
@@ -1155,7 +1155,7 @@ fn initial_mask(): word
   return index_mask(&cache.index)?
 ```
 
-`initial_mask()` yields `word.max` with empty rows and zero hits. For `derive zero` give integer literals or constants in field order. Other fields use `..0`. Explicit construction keeps ordinary defaults. Array fills require copyable elements.
+`initial_mask()` yields `word.max` with empty rows and zero hits. For `derive zero` give integer literals or constants in field order. Other fields use `..0`. Explicit construction keeps ordinary defaults.
 
 ### Specialize an algorithm by type
 

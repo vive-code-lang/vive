@@ -9,7 +9,7 @@ namespace Vive.Core.CallPolicy.Storage
 def uses (provider : String → Bool) : Ty → Bool
   | .host .. => true
   | .named n ts => provider n || ts.attach.any (fun t => uses provider t.val)
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t
+  | .view _ t | .array _ t | .arrayPrefix _ t | .destinations t | .destination t | .cell t
   | .buf t | .slots t | .compact t | .ref t | .slice t => uses provider t
   | _ => false
 termination_by t => sizeOf t
@@ -19,7 +19,7 @@ decreasing_by
 
 def collect (caller : String) (edges : List (String × String)) : Ty → List (String × String)
   | .named n ts => ts.foldl (fun acc t => collect caller acc t) ((caller,n) :: edges)
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t
+  | .view _ t | .array _ t | .arrayPrefix _ t | .destinations t | .destination t | .cell t
   | .buf t | .slots t | .compact t | .ref t | .slice t => collect caller edges t
   | _ => edges
 termination_by t => sizeOf t

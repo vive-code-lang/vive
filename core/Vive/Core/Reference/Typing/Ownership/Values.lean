@@ -82,7 +82,7 @@ private theorem nominal {r : Record} (found : findDecl? rs Record.name n = some 
 /-- With all parameter requirements discharged, a value permitting
     duplication or forgetting contains zero owner assets. -/
 theorem inert_permission (h : Ty.useParams rs use t = some []) (unshared : (use == .share) = false) : Inert rs t := by
-  simp only [Ty.useParams,unshared,Bool.false_eq_true,↓reduceIte] at h
+  simp only [Ty.useParams,Ty.useFields,unshared,Bool.false_eq_true,↓reduceIte] at h
   apply closed h
   intro ty P ok empty elems
   cases ty <;> try contradiction
@@ -104,7 +104,7 @@ theorem inert_permission (h : Ty.useParams rs use t = some []) (unshared : (use 
       · have native : r.isHostOwned = false := by
           simp only [Bool.and_eq_true,Bool.not_eq_true'] at allowed
           exact allowed.1.1.2
-        exact nominal eq native (elems _ (by simp only [ParamStep.children,eq,bind,Option.bind,guard,allowed,if_true]))
+        exact nominal eq native (elems _ (by simp only [ParamStep.children,eq,bind,Option.bind,guard,allowed,if_true]; rfl))
       · simp only [eq,bind,Option.bind,guard,allowed,if_false] at hit; contradiction
 
 open Typing

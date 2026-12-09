@@ -3,14 +3,16 @@
 
 int main(void) {
     const uint64_t indices[] = {0, 1, 8, 2};
-    for (unsigned sparse=0; sparse<2; ++sparse)
+    for (unsigned kind=0; kind<3; ++kind)
     for (unsigned k=0; k<4; ++k) {
         uint64_t result=UINT64_MAX;
         trace_begin(-1);
-        bool ok=vive_fault_case(sparse, indices[k], &result);
+        bool ok=vive_fault_case(kind, indices[k], &result);
         assert(ok == (k != 1));
-        assert(result == (k == 0 || (k == 3 && !sparse) ? 1 : k == 1 ? UINT64_MAX : 0));
+        assert(result == (k == 0 || (k == 3 && kind != 1) ? 1 : k == 1 ? UINT64_MAX : 0));
         assert(!count && n_events == 4);
+        if (kind == 2 && !ok)
+            assert(events[0].head == 3 && events[1].head == 2 && events[2].head == 1 && events[3].head == 4);
         unsigned released=0;
         printf("%u %" PRIu64, ok, result);
         for (unsigned j=0; j<n_events; ++j) {

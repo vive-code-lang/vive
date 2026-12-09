@@ -46,6 +46,9 @@ private theorem decoded (ty : Ty) : reader.decode (write ty) = some ty := by
   case array n t ih =>
     change ((reader.decode (write t)) >>= fun x => some (Ty.array n x)) = _
     rw [ih]; rfl
+  case arrayPrefix n t ih =>
+    change ((reader.decode (write t)) >>= fun x => some (Ty.arrayPrefix n x)) = _
+    rw [ih]; rfl
   case view w t ih =>
     change ((reader.decode (write t)) >>= fun x => some (Ty.view w x)) = _
     rw [ih]; rfl

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.ResidentEdit.Cursor
 import Vive.Compiler.Correspondence.ResidentEdit.Cell
-import Vive.Compiler.Correspondence.ResidentEdit.Table
+import Vive.Compiler.Correspondence.ResidentEdit.Fixed
 import Vive.Compiler.Correspondence.ResidentEdit.View
 
 /-! Follow the generated wrapper's actual preflight and writeback.
@@ -23,6 +23,25 @@ private theorem dropLoan (slot : liveAt slots i = .ok (.reference v)) :
 private theorem project (slot : liveAt slots src = .ok (.reference v)) :
     runOp p slots m (.scalar d (.project src ⟨true,[]⟩)) = .ok ⟨true,slots.set! d (some v),m⟩ := by
   simp [runOp,scalarResult,readPlace,readRoot,readFields,slot,bind,Except.bind,pure,Except.pure]
+
+private def Kind.length : Kind → Nat | .array n => n | _ => 0
+
+/-- An exchange at the last resident declines. Both outcomes reach the same
+    symbolic frame when the two continuations coincide. -/
+def Case.exchanged? (b : Case) (op : Op) (s : Frame) (m : Nat) :
+    Option { out : Frame // ∀ u : Given b, ∃ ok, runOp u.x.policy (u.env.slots s) (u.env.memory m) op =
+      .ok ⟨ok,u.env.slots out,u.env.memory m⟩ } := do
+  let .exchange src pos d := op | none
+  if h : b.kind = .array b.kind.length ∧ b.present = true ∧ s.number? pos = some (.ref .index) then
+    if e : s[src]? = some (.object .front) ∧ s[d]? = some (.object .last) then
+      return ⟨(s.set! src (.object .parked)).set! d (.object .old),fun u => by
+        rw [Adapter.Env.put,Adapter.Env.put]
+        exact u.park h.1 h.2.1 (atom u e.1) (number u h.2.2) (atom u e.2)⟩
+    else if e : s[src]? = some (.object .parked) ∧ s[d]? = some (.object .item) then
+      return ⟨(s.set! src (.object .restored)).set! d (.object .tail),fun u => by
+        rw [Adapter.Env.put,Adapter.Env.put]
+        exact u.restore (atom u e.1) (number u h.2.2) (atom u e.2)⟩
+  none
 
 private def primitive (b : Case) (op : Op) (s : Frame) (m : Nat) : Option (Adapter.Effect (world b) op s m) :=
   match op with
@@ -107,8 +126,37 @@ private def primitive (b : Case) (op : Op) (s : Frame) (m : Nat) : Option (Adapt
         rw [u.insert kind ok (atom u slot) (number u idx) (atom u item)]
         simp only [Adapter.Env.put] <;> rfl⟩
     else none
+  | .object (.openPrefix d src count) =>
+    if h : b.kind = .array count ∧ s[src]? = some (.object .owner) then
+      some ⟨true,(s.set! src .vacant).set! d (.object .owner),m,fun u => by
+        dsimp only [world]
+        rw [Given.openFixed (atom u h.2)]
+        simp only [Adapter.Env.put] <;> rfl⟩
+    else none
+  | .object (.popPrefix src d) =>
+    if h : b.kind = .array b.kind.length ∧ b.present = true ∧ s[src]? = some (.object .owner) then
+      some ⟨true,(s.set! src (.object .front)).set! d (.object .last),m,fun u => by
+        dsimp only [world]
+        rw [u.popFixed h.1 h.2.1 (atom u h.2.2)]
+        simp only [Adapter.Env.put] <;> rfl⟩
+    else none
+  | .object (.pushPrefix d src count) =>
+    if h : b.kind = .array count ∧ b.present = true ∧ s[d]? = some (.object .restored) ∧ s[src]? = some (.object .tail) then
+      some ⟨true,(s.set! src .vacant).set! d (.object .updated),m,fun u => by
+        obtain ⟨kind,ok,slot,item⟩ := h
+        dsimp only [world]
+        rw [u.pushFixed kind ok (atom u slot) (atom u item)]
+        simp only [Adapter.Env.put] <;> rfl⟩
+    else none
+  | .object (.closePrefix d src count) =>
+    if h : b.kind = .array count ∧ s[src]? = some (.object .updated) then
+      some ⟨true,(s.set! src .vacant).set! d (.object .updated),m,fun u => by
+        dsimp only [world]
+        rw [u.closeFixed h.1 (atom u h.2)]
+        simp only [Adapter.Env.put] <;> rfl⟩
+    else none
   | .borrowCell d src pos =>
-    if h : b.kind = .array ∧ s[src]? = some (.object .owner) ∧ s.number? pos = some (.ref .index) then
+    if h : b.kind = .array b.kind.length ∧ s[src]? = some (.object .owner) ∧ s.number? pos = some (.ref .index) then
       some ⟨b.present,if b.present then s.set! d (.object .loan) else s,m,fun u => by
         obtain ⟨kind,slot,idx⟩ := h
         dsimp only [world]
@@ -116,7 +164,7 @@ private def primitive (b : Case) (op : Op) (s : Frame) (m : Nat) : Option (Adapt
         by_cases present : b.present = true <;> simp only [present,↓reduceIte,Adapter.Env.put] <;> rfl⟩
     else none
   | .exchange src pos d =>
-    if h : b.kind = .array ∧ b.present = true ∧ s[src]? = some (.object .owner) ∧ s.number? pos = some (.ref .index) ∧ s[d]? = some (.object .item) then
+    if h : b.kind = .array b.kind.length ∧ b.present = true ∧ s[src]? = some (.object .owner) ∧ s.number? pos = some (.ref .index) ∧ s[d]? = some (.object .item) then
       some ⟨true,(s.set! src (.object .updated)).set! d (.object .old),m,fun u => by
         obtain ⟨kind,ok,slot,idx,item⟩ := h
         dsimp only [world]
@@ -169,8 +217,11 @@ private def compare (b : Case) (f : IR.Cmp) (a c : Number) : Option (Adapter.Com
   match f,a,c with
   | .lt,.ref .index,.ref .size =>
     if h : b.kind.dense then some ⟨b.present,fun u => u.guard_ h⟩ else none
-  | .lt,.ref .index,.lit 1 =>
-    if h : b.kind = .cell then some ⟨b.present,fun u => u.cellGuard h⟩ else none
+  | .lt,.ref .index,.lit n =>
+    if h : b.kind = .array n.toNat then some ⟨b.present,fun u => u.fixedGuard h⟩
+    else if h : b.kind = .cell ∧ n = 1 then
+      some ⟨b.present,fun u => by rw [h.2]; exact u.cellGuard h.1⟩
+    else none
   | _,_,_ => none
 
 private def calculate (b : Case) (f : IR.Bin) (a c : Number) : Option (Adapter.Calculation (world b) f a c) :=

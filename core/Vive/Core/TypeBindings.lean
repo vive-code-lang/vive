@@ -39,7 +39,7 @@ mutual
       if f != a || fs.length != ts.length then return bindings
       collectMany bindings fs ts
     | .view u f, .view v a => if !u || v then collect bindings f a else pure bindings
-    | .array m f, .array n a => if m == n then collect bindings f a else pure bindings
+    | .array m f, .array n a | .arrayPrefix m f, .arrayPrefix n a => if m == n then collect bindings f a else pure bindings
     | .view _ f, a@(.named ..) | .view false f, .ref a@(.named ..)
     | .view _ f, .buf a | .view _ f, .array _ a | .view false f, .ref (.array _ a) | .view false f, .slice a
     | .destinations f, .destinations a | .destination f, .destination a

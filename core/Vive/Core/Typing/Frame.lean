@@ -343,7 +343,7 @@ def Obligations (g : Env) (f : Frame) : Op → Prop
   | .destination (.fill view ticket _) | .destination (.cancel view ticket) =>
       f[ticket]? = some (.borrowed view)
   | .move src dst => ∀ origin ∈ (g.roots dst).toList, f[src]? = some (.loan origin)
-  | .take _ dst | .stake _ _ dst | .compactNext _ dst | .compactNextBack _ dst => Holds f dst false
+  | .object (.popPrefix _ dst) | .take _ dst | .stake _ _ dst | .compactNext _ dst | .compactNextBack _ dst => Holds f dst false
   | .hash _ a => Available f a
   | .equal a b | .compareKeys _ a b => Available f a ∧ Available f b
   | op@(.pack a ids) | op@(.inject a _ ids) => Product g f a ids true ∧ MutableAccess g f op a

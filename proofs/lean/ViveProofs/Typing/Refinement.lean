@@ -425,6 +425,7 @@ theorem path_obligations_of_fits (fit : Fits g a b) (typed : HasOperands g op)
     | cancel => exact loan_of_fits fit (ticket_fixed typed.1) h
     | _ => trivial
   | move => exact fun src hit => loan_of_fits fit (not_loan typed.1.2.2) (h src hit)
+  | object o => cases o <;> first | trivial | exact holds_of_fits fit h
   | take | stake | compactNext | compactNextBack => exact holds_of_fits fit h
   | hash => exact available_of_fits fit h
   | equal | compareKeys => exact ⟨available_of_fits fit h.1, available_of_fits fit h.2⟩

@@ -10,7 +10,7 @@ namespace Vive.Core.Check
 
 def recordDeps : Ty → List String
   | .named n args => n :: args.flatMap recordDeps
-  | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
+  | .view _ e | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
   | _ => []
 
 /-- The level of a declaration follows its deepest prerequisite. -/
@@ -24,7 +24,7 @@ def fieldInstances (records : Std.HashMap String Record) (caller : String) (edge
     let params := (records[name]?).map Record.params
     let edges := TypeGrowth.add edges caller name (params.getD []) args
     args.foldl (fieldInstances records caller) edges
-  | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances records caller edges e
+  | .view _ e | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances records caller edges e
   | _ => edges
 
 private def grouped (rank : Array Nat) (rows : List (Record × Nat)) (levels : Array (List Record)) :=

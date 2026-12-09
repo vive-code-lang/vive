@@ -56,7 +56,8 @@ theorem Attached.path (h : Attached x y) (loan : descriptor y = true) :
     Unknown layouts retain their obligations. -/
 private def independent (records : List Record) : Nat → Layout → Bool
   | _, .value | _, .reference _ | _, .slice _ => false
-  | 0, .product _ | 0, .choice _ => false
+  | 0, .product _ | 0, .choice _ | 0, .arrayPrefix .. => false
+  | n+1, .arrayPrefix _ t => independent records n (layout records t)
   | n+1, .product ts => ts.all (fun t => independent records n (layout records t))
   | n+1, .choice tags => tags.all (fun ts => independent records n (.product ts))
   | _, _ => true
@@ -70,6 +71,8 @@ theorem Shaped.plain (typed : Shaped rs k v) (ok : plain rs k = true) : Attached
   | zero => cases typed <;> first | contradiction | exact .plain rfl
   | succ n ih =>
     cases typed <;> first | contradiction | exact .plain rfl | skip
+    case arrayPrefix room items =>
+      exact .records (fun v hit => ih (items v hit) ok)
     case product ts vs len items =>
       apply Attached.records
       intro x mem

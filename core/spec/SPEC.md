@@ -1092,7 +1092,19 @@ Surface can initialize a typed place, constructor fields or fresh
 `val` and `take` inputs with `..0`. Each fresh input has its own slot.
 If a later input refuses before the call, the caller drops staged owners.
 Plain values expand to scalar constants, `pack` and
-`array.fill`. An empty buffer or slot store uses its checked `init`
+`array.fill`. For elements that require individual construction, a
+local `array<array<T,n>,prefix>` owns the initialized elements.
+`array.begin cur` starts empty and `array.open cur rows` moves a full
+array into the prefix. `prefix.put cur item` appends by move if space
+remains. `prefix.take cur item` moves the last element out if present.
+`prefix.exchange cur index item` swaps an initialized element with the
+item. `array.close rows cur` moves a full prefix into the array.
+Each checked operation retains its operands on refusal. Dropping the
+prefix disposes its initialized elements. This lets a constructor
+publish a complete array and an editor restore the modified element
+on either return edge.
+
+An empty buffer or slot store uses its checked `init`
 operation with zero capacity. A private Surface product can grant an
 empty value through `derive zero`. Where its representation is hidden
 or requires special initializers, the fill calls a checked procedure
@@ -1531,11 +1543,13 @@ storage-byte-op = ( "alloc" | "grow" | "owner.new" | "owner.grow" ), place, stor
                 | "bytes.equal", place, place, place ;
 storage-array-op = ( "view.open" | "view.int_bytes" | "slice.open" ), place, place, storage-word, storage-word
                  | "view.project", place, place, storage-word, { NAME }
+                 | "array.begin", place
+                 | ( "array.open" | "array.close" | "prefix.put" | "prefix.take" ), place, place
                  | ( "view.len" | "array.len" | "array.fill" | "slice.len" | "slice.view" ),
                    place, place
                  | "slice.table", place, place, { place }
                  | ( "view.read" | "array.get" | "slice.get" ), place, place, storage-word
-                 | ( "view.write" | "array.exchange" | "slice.exchange" ), place, storage-word, place
+                 | ( "view.write" | "array.exchange" | "prefix.exchange" | "slice.exchange" ), place, storage-word, place
                  | ( "slice.find_byte" | "slice.rfind_byte" | "slice.equal" | "slice.eq_words" ), place, place, place
                  | "slice.swap", place, storage-word, storage-word
                  | "slice.reverse", place ;

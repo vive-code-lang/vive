@@ -84,8 +84,13 @@ private theorem anchor_eq (hit : checkCaseAnchor p r t = .ok ()) (variant : !r.c
       split at hit <;> try contradiction
       exact (scoped_single rs).trans (eq_of_beq (by assumption))
 
+theorem prefix_not_field (ok : checkField p find r f = .ok ()) : f.ty ≠ .arrayPrefix n t := by
+  obtain ⟨_,good,_⟩ := bind_ok ok
+  intro eq; rw [eq] at good; contradiction
+
 theorem field_type (hit : checkField p (findRecord p) r f = .ok ()) : Typing.FieldType p.records r f := by
   unfold checkField at hit
+  obtain ⟨_,_,hit⟩ := bind_ok hit
   unfold Typing.FieldType
   simp only at hit ⊢
   generalize f.ty = t at hit ⊢

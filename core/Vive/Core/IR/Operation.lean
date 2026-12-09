@@ -121,14 +121,22 @@ inductive ObjectOp (Slot Word : Type) where
   | project (dst src : Slot) (index : Word) (projection : ObjectShape.Projection)
   | read (dst src : Slot) (index : Word) (shape : ObjectShape)
   | write (dst : Slot) (index : Word) (src : Slot) (shape : ObjectShape)
+  | openPrefix (dst src : Slot) (count : Nat)
+  | closePrefix (dst src : Slot) (count : Nat)
+  | pushPrefix (home item : Slot) (count : Nat)
+  | popPrefix (home item : Slot)
+  | beginPrefix (dst : Slot) (count : Nat)
   deriving Repr, Inhabited
 
 def ObjectOp.destination : ObjectOp S W → S
-  | .lend dst .. | .restore dst .. | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst .. => dst
+  | .lend dst .. | .restore dst .. | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst ..
+  | .beginPrefix dst .. | .openPrefix dst .. | .closePrefix dst .. | .pushPrefix dst .. | .popPrefix dst .. => dst
 
 /-- A typed store updates its backing region and retains the descriptor slot. -/
 def ObjectOp.slotWrites : ObjectOp S W → List S
   | .write .. => []
+  | .openPrefix dst src _ | .closePrefix dst src _
+  | .pushPrefix dst src _ | .popPrefix dst src => [dst,src]
   | op => [op.destination]
 
 /-- A reservation is an affine index bound to an exact view of an immovable arena. -/
@@ -253,7 +261,7 @@ def Op.readPlace (dst src : Nat) (ty : Ty) (path : PlacePath) : Op :=
 /-- Operations that accept explicit refusal propagation, even if an operand rules it out. -/
 def Operation.mayFail : Op → Bool
   | .destination op => (op matches .prepare .. | .claim ..)
-  | .object op => !(op matches .fill .. | .lend .. | .restore ..)
+  | .object op => !(op matches .fill .. | .beginPrefix .. | .openPrefix .. | .lend .. | .restore ..)
   | .boolEq .. | .caseOf .. | .openWindow .. => true
   | .host op => op.mayFail
   | .cellStorage _ _ narrow => narrow

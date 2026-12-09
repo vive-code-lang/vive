@@ -18,6 +18,7 @@ private inductive Settled (rs : List Record) : Ty → Prop
   | var : Settled rs (.var n)
   | named : findDecl? rs Record.name name = some r → (∀ t ∈ args, Settled rs t) → Settled rs (.named name args)
   | array : Settled rs t → Settled rs (.array count t)
+  | arrayPrefix : Settled rs t → Settled rs (.arrayPrefix count t)
   | buf : Settled rs t → Settled rs (.buf t)
   | cell : Settled rs t → Settled rs (.cell t)
   | slots : Settled rs t → Settled rs (.slots t)
@@ -30,7 +31,7 @@ private theorem formed (h : Formed (findDecl? rs Record.name) params loc t) (saf
     rw [ownsDestination_named,List.any_eq_false] at safe
     exact .named read (fun t ht => ih t ht (by simpa using safe t ht))
   all_goals simp [ownsDestination] at safe
-  all_goals first | exact .atomic trivial | exact .var | apply Settled.array | apply Settled.buf | apply Settled.cell | apply Settled.slots | apply Settled.compact
+  all_goals first | exact .atomic trivial | exact .var | apply Settled.array | apply Settled.arrayPrefix | apply Settled.buf | apply Settled.cell | apply Settled.slots | apply Settled.compact
   all_goals rename_i ih; exact ih safe
 
 private theorem slots (h : SlotType rs params t) (safe : ownsDestination t = false) : Settled rs t := by
@@ -62,6 +63,7 @@ private theorem Settled.subst (h : Settled rs t) (valid : ∀ b ∈ bindings, Se
     obtain ⟨_,mem,rfl⟩ := List.mem_map.mp h
     exact ih _ mem
   case array _ _ _ ih => exact .array ih
+  case arrayPrefix _ _ _ ih => exact .arrayPrefix ih
   case buf _ _ ih => exact .buf ih
   case cell _ _ ih => exact .cell ih
   case slots _ _ ih => exact .slots ih

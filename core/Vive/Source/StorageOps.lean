@@ -118,10 +118,12 @@ def arrayOps : Section where
   first := family "view.open" ["view.int_bytes","slice.open"] [.place,.place,.word,.word]
   more := [
     family "view.project" [] [.place,.place,.word] (some .name),
+    family "array.begin" [] [.place],
+    family "array.open" ["array.close","prefix.put","prefix.take"] [.place,.place],
     family "view.len" ["array.len","array.fill","slice.len","slice.view"] [.place,.place],
     family "slice.table" [] [.place,.place] (some .place),
     family "view.read" ["array.get","slice.get"] [.place,.place,.word],
-    family "view.write" ["array.exchange","slice.exchange"] [.place,.word,.place],
+    family "view.write" ["array.exchange","prefix.exchange","slice.exchange"] [.place,.word,.place],
     family "slice.find_byte" ["slice.rfind_byte","slice.equal","slice.eq_words"] [.place,.place,.place],
     family "slice.swap" [] [.place,.word,.word],
     family "slice.reverse" [] [.place]]

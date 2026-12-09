@@ -23,6 +23,14 @@ theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (
   simp only [Check.refElem,m.ty]
   split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
 
+private theorem Matched.prefixCell (m : Matched d g) :
+    Ensures (fun (i,n,t) => i < g.slots.size ∧ g.ty i = .arrayPrefix n t) (Check.prefixCell d name) := by
+  unfold Check.prefixCell
+  apply through m.checkedIndex
+  rintro i ⟨hi,_⟩
+  simp only [m.ty]
+  split <;> first | exact ensures_throw _ | exact (ensures_pure _).mpr ⟨hi,by assumption⟩
+
 private theorem Matched.compactElem (m : Matched d g) : Ensures (fun t => g.ty i = .compact t) (Check.compactElem d i) := by
   simp only [Check.compactElem,m.ty]
   split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
@@ -123,6 +131,7 @@ macro "operandsOf" m:ident lookup:ident origin:ident : tactic => `(tactic| (
     (Check.bufferSlot => apply through (Matched.bufferSlot $m); rintro _ ⟨_,_,_⟩)
     (Check.bufferElem => apply through (Matched.bufferElem $m); intro _ _)
     (Check.refElem => apply through (Matched.refElem $m); intro _ _)
+    (Check.prefixCell => apply through (Matched.prefixCell $m); rintro ⟨_,_,_⟩ ⟨_,_⟩)
     (Check.compactElem => apply through (Matched.compactElem $m); intro _ _)
     (HostView.slice => apply through (Matched.hostSlice $m); rintro ⟨_,_⟩ ⟨_,_⟩)
     (FieldProjection.field => apply through (field $lookup $origin); rintro ⟨_,_⟩ _)

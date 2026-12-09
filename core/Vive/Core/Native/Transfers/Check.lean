@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Transfers.Retention
-import Vive.Core.Native.Transfers.Local
+import Vive.Core.Native.Transfers.Prefix
 import Vive.Core.Native.Transfers.Unwind
 import Vive.Core.Native.Prepare
 import Vive.Core.Native.WorkerSelection

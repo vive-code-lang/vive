@@ -34,7 +34,31 @@ refused:
   return err
 end
 
-proc fault_case in sparse:word index:word result?:word ok = result err =
+# The last resident occupies the selected slot in the parked prefix.
+# A fault must therefore visit it at that slot's turn during cleanup.
+private proc choose_array in vec:buffer<owner> index:word ok = err =
+  locals cur:array<array<owner,4>,prefix> rows:array<owner,4> item:owner
+  array.begin cur
+next:
+  buffer.take vec item else finish
+  prefix.put cur item else full
+  jump next
+finish:
+  array.close rows cur else short
+  edit.call may_fault rows index else refused
+  drop rows
+  return ok
+refused:
+  drop rows
+  return err
+full:
+  drop item
+short:
+  drop cur
+  return err
+end
+
+proc fault_case in kind:word index:word result?:word ok = result err =
   locals vec:buffer<owner> item:owner i:word cut:word
   buffer.init vec 4 ?
   set i 0
@@ -45,12 +69,16 @@ fill:
   buffer.put vec item else bad_item
   jump fill
 edit:
-  eq sparse 0 else sparse_edit
+  eq kind 0 else other
   set cut 1
   split.call choose vec cut index else ordinary_refusal
   jump success
-sparse_edit:
+other:
+  eq kind 1 else array_edit
   call choose_slots vec index else ordinary_refusal
+  jump success
+array_edit:
+  call choose_array vec index else ordinary_refusal
 success:
   drop vec
   set result 1

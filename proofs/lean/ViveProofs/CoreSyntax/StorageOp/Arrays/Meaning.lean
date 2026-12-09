@@ -19,6 +19,9 @@ def Table (s : OperandScope) (dst home : String) (rows : List String) (op : Op) 
     s.arguments ≤ i ∧ s.arguments ≤ j ∧ Types.Each (fun row => Typed s row .bytes) rows ids ∧
     Operation.host (.table i j ids) = op
 
+def Prefix (s : OperandScope) (place : String) (next : Nat → Nat → Ty → Prop) :=
+  ∃ i n t, Typed s place (.arrayPrefix n t) i ∧ next i n t
+
 def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :=
   match ws with
   | ["slice.find_byte",a,b,x] => Find s false a b x op
@@ -29,6 +32,17 @@ def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :
   | ["view.len",a,b] => Length s a b op
   | ["view.read",a,b,i] => Read rs s a b i op
   | ["view.write",a,i,b] => Write rs s a i b op
+  | ["array.begin",a] => Prefix s a fun i n _ => Operation.object (.beginPrefix i n) = op
+  | ["array.open",a,b] => Prefix s a fun i n t =>
+    Args.one (fun j => Operation.object (.openPrefix i j n)) (Typed s b (.array n t)) op
+  | ["array.close",a,b] => Prefix s b fun i n t =>
+    Args.one (fun j => Operation.object (.closePrefix j i n)) (Typed s a (.array n t)) op
+  | ["prefix.put",a,b] => Prefix s a fun i n t =>
+    Args.one (fun j => Operation.object (.pushPrefix i j n)) (Typed s b t) op
+  | ["prefix.take",a,b] => Prefix s a fun i _ t =>
+    Args.one (fun j => Operation.object (.popPrefix i j)) (Typed s b t) op
+  | ["prefix.exchange",a,k,b] => Prefix s a fun i _ t =>
+    Args.two (Operation.exchange i) (SystemOp.Word s k) (Typed s b t) op
   | ["array.fill",a,b] => Fill rs s a b op
   | ["array.len",a,b] => ArrayLength s a b op
   | ["array.get",a,b,i] => Get s a b i op

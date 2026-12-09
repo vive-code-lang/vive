@@ -21,7 +21,7 @@ mutual
       if f != a then [.inspect 0] else
         .inspect (xs.length + ys.length) :: (if xs.length == ys.length then traces xs ys else [])
     | .view u f, .view v a => .inspect 0 :: (if !u || v then trace f a else [])
-    | .array m f, .array n a => .inspect 0 :: (if m == n then trace f a else [])
+    | .array m f, .array n a | .arrayPrefix m f, .arrayPrefix n a => .inspect 0 :: (if m == n then trace f a else [])
     | .view _ f, a@(.named ..) | .view false f, .ref a@(.named ..)
     | .view _ f, .buf a | .view _ f, .array _ a | .view false f, .ref (.array _ a) | .view false f, .slice a
     | .destinations f, .destinations a | .destination f, .destination a

@@ -9,7 +9,7 @@ namespace ViveProofs.Cost.Inline
 open Vive.Core Vive.Core.Check.Inline
 
 def stored (rs : List Record) : Ty → List Ty
-  | .array _ t | .ref t | .slice t => [t]
+  | .array _ t | .arrayPrefix _ t | .ref t | .slice t => [t]
   | .named name args => match findDecl? rs Record.name name with
     | none => []
     | some r => (r.fieldsAt args).map Field.ty

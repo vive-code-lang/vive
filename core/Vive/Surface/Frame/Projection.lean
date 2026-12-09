@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
+import Vive.Core.Requirements.Structural
 import Vive.Core.Syntax.Variants
 import Vive.IEEE
 import Vive.Source.Syntax
@@ -44,8 +45,11 @@ structure RecordShape where
   indexed : Option (String × String) := none
   anchored : Bool := false
   forget : Bool := false
+  duplicate : Bool := false
+  payloadTypes : Thunk (Option (List (String × Core.TypeExpr))) := Thunk.pure (some [])
   plainProduct : Bool := false
-  deriving Inhabited
+
+instance : Inhabited RecordShape := ⟨{parameters := []}⟩
 
 def RecordShape.product (shape : RecordShape) : Option ProductFields :=
   match shape.visible with | .product fs => some fs | _ => none
@@ -118,15 +122,21 @@ def productNames (words : List String) : List String := Id.run do
 
 /-- A client can project explicitly readable fields without receiving the
     ordered product used for construction and positional unpacking. -/
+private def payloadTypes (fields : List (String × String)) : Thunk (Option (List (String × Core.TypeExpr))) :=
+  Thunk.mk fun _ => fields.mapM fun (name,ty) => do return (name,← (Core.TypeExpr.read ty).toOption)
+
 def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : Source.RecordMembers) :
     Except String RecordShapes := do
   let anchored := members.anchor.isSome
   let readable := if members.fields.contains "read" then
     (fieldList members.productFields true).getD [] else []
-  if !anchored && readable.isEmpty then return shapes
+  let forget := !anchored && members.paired.isNone && members.derives.contains "forget"
+  let duplicate := !anchored && members.paired.isNone && members.derives.contains "copy"
+  if !anchored && readable.isEmpty && !forget && !duplicate then return shapes
   let (name,parameters) ← Core.typeApplication raw
   let visible := if readable.isEmpty then VisibleFields.hidden else .readable (.ofList readable)
-  return shapes.insert name {parameters,anchored,visible}
+  let types := payloadTypes ((fieldList members.productFields).getD [])
+  return shapes.insert name {parameters,anchored,visible,forget,duplicate,payloadTypes := types}
 
 partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
   if (Core.decimalInt? ty).isSome then return ty
@@ -459,10 +469,14 @@ private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × Li
 def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String × String) :=
   (shapes.application ((ty.splitOn "@").head!)).toOption.bind shapes.indexedApp?
 
-def RecordShapes.forgettable (shapes : RecordShapes) : Core.Ty → Bool
-  | .named name _ => (shapes.lookup? name).any (·.forget)
-  | .array _ elem => shapes.forgettable elem
-  | t => t.isScalar || (t matches .host _)
+def RecordShapes.canUse (shapes : RecordShapes) (resolve : Core.TypeScope)
+    (permitted : RecordShape → Bool) (ty : Core.Ty) : Bool :=
+  ty.isScalar || (ty.useFields fun name args => do
+    let shape ← shapes.lookup? name
+    guard (permitted shape)
+    let bindings := shape.parameters.zip args
+    (← shape.payloadTypes.get).mapM fun (field,t) => do
+      return {name := field, ty := ← (resolve.resolveExpr bindings t).toOption}) == some []
 
 private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int)) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
@@ -482,18 +496,22 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
   let members := Source.recordMembers fields
   let tokens := members.fields
   let anchored := members.anchor.isSome
-  let forget := kind == "host" || members.derives.contains "forget"
+  let permit := fun flag => kind == "host" ||
+    (kind != "resource" && !anchored && members.paired.isNone && members.derives.contains flag)
+  let forget := permit "forget"
+  let duplicate := permit "copy"
   if kind == "variant" then
     let mut cases := {}
     for row in Core.Syntax.Variants.alternatives (if tokens.head? == some "=" then tokens.drop 1 else tokens) do
       let tag :: payload := row | return shapes
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
-    return shapes.insert name {parameters := params, alternatives := cases, anchored, forget}
+    let types := payloadTypes (cases.toList.flatMap Prod.snd)
+    return shapes.insert name {parameters := params, alternatives := cases, anchored, forget, duplicate, payloadTypes := types}
   let some fs := fieldList members.productFields | return shapes
   let hostName := if kind == "host" then some name else none
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
-  return shapes.insert name {constructorDefaults, parameters := params, selectors := .ofList members.selectors, visible := .product (.ofList fs), hostName, anchored, forget, plainProduct}
+  return shapes.insert name {constructorDefaults, parameters := params, selectors := .ofList members.selectors, visible := .product (.ofList fs), hostName, anchored, forget, duplicate, payloadTypes := payloadTypes fs, plainProduct}
 
 def RecordShapes.add (shapes : RecordShapes) (words : List String) :=
   shapes.addFields words []
@@ -530,17 +548,18 @@ def RecordShapes.constructorFields (shapes : RecordShapes) (ty : String) (tag : 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   return (← shapes.constructorFields ty tag).1
 
-/-- A fixed array needs one initial value regardless of its length. -/
+/-- Repetition can share a temporary only if it can be copied and forgotten. -/
 inductive ZeroShape where
   | factory (ty ctor : String)
   | scalar (ty : String) (kind : Core.Ty)
   | store (ty kind : String)
   | array (ty : String) (element : ZeroShape)
+  | freshArray (ty : String) (element : ZeroShape)
   | record (ty : String) (fields : List ZeroShape)
   deriving Inhabited
 
 def ZeroShape.ty : ZeroShape → String
-  | .factory t _ | .scalar t _ | .store t _ | .array t _ | .record t _ => t
+  | .factory t _ | .scalar t _ | .store t _ | .array t _ | .freshArray t _ | .record t _ => t
 
 /-- Type arguments keep their calling scope. Box<Box<word>> is finite,
     but Box declaring another Box inline would recurse. -/
@@ -567,15 +586,19 @@ where
     node ty name args (some shape) (visit · next (name::parents))
 
 def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String)
-    (factory? : String → Except String (Option String)) : Except String ZeroShape :=
+    (factory? : String → Except String (Option String))
+    (repeatable : String → Bool := fun _ => true) : Except String ZeroShape :=
   shapes.foldLayout "..0" ty (fun t => ZeroShape.scalar t <$> shapes.scalar? t)
     fun ty name args shape inside => do
-      if let ("array", [elem,_]) := (name,args) then return .array ty (← inside elem)
+      let array := fun elem => do
+        let item ← inside elem
+        return if repeatable item.ty then ZeroShape.array ty item else .freshArray ty item
+      if let ("array", [elem,_]) := (name,args) then return ← array elem
       if name == "buffer" || name == "slots" then return .store ty name
       if let some target ← factory? ty then return .factory ty target
       let some shape := shape | throw s!"provide an initial value for '{ty}'"
       if let some (kind,elem) := shape.indexed then
-        if kind == "array" then return .array ty (← inside elem)
+        if kind == "array" then return ← array elem
         if kind == "buffer" || kind == "slots" then return .store ty kind
       unless shape.plainProduct || (shape.forget && shape.hostName.isNone) do throw s!"..0 cannot create an owning field of type '{ty}'"
       let some fields := shape.product | throw s!"..0 needs visible product fields for '{ty}'"

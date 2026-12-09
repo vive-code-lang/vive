@@ -39,6 +39,11 @@ theorem constructor_ (aliases : Templates scope) (bound : Bound xs) (children : 
     cases eq; exact atom hit
   split at read
   · split at read <;> try contradiction
+    cases read
+    cases children _ (.head _) with
+    | array elem => exact .arrayPrefix elem
+  split at read
+  · split at read <;> try contradiction
     rename_i child
     have ranged := children _ (.head _)
     split at read <;> cases read

@@ -18,7 +18,7 @@ private theorem token (t : Ty) : Token (typeLabel t) := by
   rw [formula]
   obtain ⟨a,b⟩ := (recognized t).atom
   exact .applied (.literal a b) (fun _ k => children t (fun u _ => token u) k)
-termination_by sizeOf t
+termination_by weight t
 decreasing_by exact smaller ‹_›
 
 private theorem delimited (t : Ty) : '<' ∉ (shape t).tag.label.toList :=
@@ -59,7 +59,7 @@ theorem typeLabel_inj {t u : Ty} (same : typeLabel t = typeLabel u) : t = u := b
   obtain ⟨tag,args,nums⟩ := split_label same
   have cs := recover args fun _ _ _ h => typeLabel_inj h
   exact shape_unique (by cases a : shape t; cases b : shape u; simp_all)
-termination_by sizeOf t
+termination_by weight t
 decreasing_by exact smaller ‹_›
 
 end ViveProofs.Packages.Symbol.Encoding

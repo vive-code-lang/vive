@@ -17,6 +17,7 @@ inductive Ty where
   | cell (elem : Ty) | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
   | ref (elem : Ty) | slice (elem : Ty)
   | destinations (elem : Ty) | destination (elem : Ty)
+  | arrayPrefix (count : Nat) (elem : Ty)
   deriving Repr, Inhabited
 
 namespace Ty
@@ -35,7 +36,7 @@ mutual
   def beq : Ty → Ty → Bool
     | .named x xs, .named y ys => x == y && beqArgs xs ys
     | .view u x, .view v y => u == v && beq x y
-    | .array m x, .array n y => m == n && beq x y
+    | .array m x, .array n y | .arrayPrefix m x, .arrayPrefix n y => m == n && beq x y
     | .destination x, .destination y | .destinations x, .destinations y
     | .cell x, .cell y | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
     | x, y => leafEq x y
@@ -64,6 +65,7 @@ def headHash : Ty → UInt64
   | .packedBytes w f => mixHash 23 (mixHash (hash w) (hash f.spelling))
   | .view w _ => mixHash 19 (hash w)
   | .array n _ => mixHash 18 (hash n)
+  | .arrayPrefix n _ => mixHash 24 (hash n)
   | .integer d => mixHash 17 (mixHash (hash d.lo) (hash d.hi))
   | .host h => mixHash 0 (hash h.spelling)
   | .boolean => 1 | .word => 2 | .octet => 3 | .fp .binary32 => 4 | .fp .binary64 => 5
@@ -76,7 +78,7 @@ instance : Hashable Ty where
   hash t := match t with
     | .named _ args => args.foldl (fun h a => mixHash h a.headHash) t.headHash
     | .destinations e | .destination e
-    | .view _ e | .array _ e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
+    | .view _ e | .array _ e | .arrayPrefix _ e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
     | _ => t.headHash
 
 def intDomain? : Ty → Option IntDomain
@@ -95,6 +97,7 @@ def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .named n args => .named n (args.map (fun a => a.subst bindings))
   | .view w e => .view w (e.subst bindings)
   | .array n e => .array n (e.subst bindings)
+  | .arrayPrefix n e => .arrayPrefix n (e.subst bindings)
   | .destinations e => .destinations (e.subst bindings)
   | .destination e => .destination (e.subst bindings)
   | .cell e => .cell (e.subst bindings)
@@ -124,6 +127,7 @@ structure Ty.Spellings where
   | .named n args => style.nominal n ++ "<" ++ String.intercalate "," (args.map fun t => Ty.spell style t) ++ ">"
   | .view w e => (if w then "mutview" else "view") ++ "<" ++ Ty.spell style e ++ ">"
   | .array n e => s!"array<{Ty.spell style e},{n}>"
+  | .arrayPrefix n e => s!"array<array<{Ty.spell style e},{n}>,prefix>"
   | .destinations e => "destinations<" ++ Ty.spell style e ++ ">"
   | .destination e => "destination<" ++ Ty.spell style e ++ ">"
   | .cell e => "cell<" ++ Ty.spell style e ++ ">"

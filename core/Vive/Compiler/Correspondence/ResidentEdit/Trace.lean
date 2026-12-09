@@ -71,9 +71,17 @@ def follow (b : Case) (p : Checked) (q : CheckedProc) : Nat → (pc : Nat) → (
       let next ← follow b p q fuel dst s m
       return ⟨_,_,_,next.count+1,fun u => .jump site (next.run u)⟩
     | some (.step op y n) => do
-      let effect ← (b.reader p).effect? op s m
-      let next ← follow b p q fuel (if effect.ok then y else n) effect.out effect.final
-      return ⟨_,_,_,next.count+1,fun u => .step site (effect.sound u) (next.run u)⟩
+      if let some effect := (b.reader p).effect? op s m then
+        let next ← follow b p q fuel (if effect.ok then y else n) effect.out effect.final
+        return ⟨_,_,_,next.count+1,fun u => .step site (effect.sound u) (next.run u)⟩
+      if same : n = y then
+        let out ← b.exchanged? op s m
+        let next ← follow b p q fuel y out.val m
+        return ⟨next.pc,next.slots,next.memory,next.count+1,fun u => by
+          obtain ⟨ok,run⟩ := out.property u
+          apply Direct.step site run
+          simpa only [same,ite_self] using next.run u⟩
+      none
     | _ => none
 
 def Given.entry (q : CheckedProc) (u : Given b) := Point.mk 0 (entrySlots q (u.x.args b.n)) u.x.mem

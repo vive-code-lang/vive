@@ -86,6 +86,36 @@ theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : D
     · rfl
     rename_i no
     exact (no (row_disposable (st.write_bound types (by write_port)) (by rw [dst]; rfl))).elim
+  case' beginPrefix | openPrefix | closePrefix | pushPrefix | popPrefix =>
+    have shape := types.1
+    have facts := sources reads
+    operand_facts at facts
+    have seen := st.facts (args := #[])
+  case beginPrefix dst n =>
+    obtain ⟨t,_,_⟩ := shape
+    have free := st.room perm types reads (i := dst) (by write_port) rfl
+    exact (FrameOccupancy.Composition.ArrayPrefix.began (t := t) seen free ran).cost enough
+  case openPrefix dst src n =>
+    obtain ⟨t,_,target,source⟩ := shape
+    have ne : src ≠ dst := by rintro rfl; rw [source] at target; contradiction
+    have free := st.room perm types reads (i := dst) (by write_port) rfl
+    exact (FrameOccupancy.Composition.ArrayPrefix.opened (t := t) seen ne free
+      (by rw [facts,source]; exact data_fits) ran).cost enough
+  case closePrefix dst src n =>
+    obtain ⟨t,_,source,target⟩ := shape
+    have ne : src ≠ dst := by rintro rfl; rw [source] at target; contradiction
+    have free := st.room perm types reads (i := dst) (by write_port) rfl
+    exact (FrameOccupancy.Composition.ArrayPrefix.closed (t := t) seen ne free
+      (by rw [facts,source]; rfl) ran).cost enough
+  case pushPrefix home item n =>
+    change g.ty home = .arrayPrefix n (g.ty item) at shape
+    exact (FrameOccupancy.Composition.ArrayPrefix.pushed (t := g.ty item) seen (prefix_distinct shape)
+      (by rw [facts.2,shape]; rfl) (by rw [facts.1]; exact data_fits) ran).cost enough
+  case popPrefix home item =>
+    obtain ⟨n,ty⟩ := pop_prefix_type shape
+    have free := st.room perm types reads (i := item) (by write_port) rfl
+    exact (FrameOccupancy.Composition.ArrayPrefix.popped (n := n) (t := g.ty item) seen (prefix_distinct ty)
+      (by rw [facts,ty]; rfl) free ran).cost enough
   case fill d src n =>
     have clean := dups _ List.mem_cons_self
     have room := st.room perm types reads (i := d) (by write_port) rfl

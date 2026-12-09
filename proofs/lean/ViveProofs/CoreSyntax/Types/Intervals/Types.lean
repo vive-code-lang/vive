@@ -23,6 +23,7 @@ inductive Ranged : Ty → Prop
   | var : Ranged (.var name)
   | named (items : ∀ t ∈ ts, Ranged t) : Ranged (.named name ts)
   | array (elem : Ranged t) : Ranged (.array n t)
+  | arrayPrefix (elem : Ranged t) : Ranged (.arrayPrefix n t)
   | view (elem : Ranged t) : Ranged (.view w t)
   | cell (elem : Ranged t) : Ranged (.cell t)
   | buf (elem : Ranged t) : Ranged (.buf t)
@@ -91,6 +92,7 @@ private theorem children (h : Each (fun (_ : String) t => Parsed t) args ts) : �
 
 theorem parsed (read : TypeExpr.read s = .ok t) : Parsed t :=
   Form.induct (P:=fun _ t => Parsed t) (read_iff.mp read) (fun _ _ _ x => .array x)
+    (fun _ x => .app (by simpa using x))
     (fun _ h => .integer (Arithmetic.parseRange_representable ((Arithmetic.parseRange_iff ..).mpr h)))
     (fun _ _ args => .app (children args))
 

@@ -58,6 +58,7 @@ inductive Layout where
   | indexed (elem : Ty)
   | cell (elem : Ty)
   | cursor (elem : Ty)
+  | arrayPrefix (count : Nat) (elem : Ty)
   deriving DecidableEq, Repr
 
 /-- Only the full octet domain has its own Reference constructor. -/
@@ -77,6 +78,7 @@ def layout (records : List Record) : Ty → Layout
   | .ref t => .reference t
   | .slice t => .slice t
   | .bytes | .mutbytes | .packedBytes .. | .view .. => .bytes
+  | .arrayPrefix n elem => .arrayPrefix n elem
   | .array n elem => .product (List.replicate n elem)
   | .buf t => .buffer t
   | .slots t => .indexed t
@@ -122,6 +124,8 @@ inductive Shaped [Resources] (records : List Record) : Layout → Value → Prop
       Shaped records (.cell t) (.buffer 1 #[v])
   | cursor (items : ∀ v ∈ c.contents, Shaped records (layout records t) v) :
       Shaped records (.cursor t) (.compact cap c)
+  | arrayPrefix (room : xs.length ≤ n) (items : ∀ v ∈ xs, Shaped records (layout records t) v) :
+      Shaped records (.arrayPrefix n t) (.record xs)
 
 theorem Shaped.extend {a b : Resources} (h : @Shaped a rs ty v) (weak : a.Extension b) : @Shaped b rs ty v := by
   induction h

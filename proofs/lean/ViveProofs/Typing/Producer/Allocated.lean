@@ -24,7 +24,7 @@ theorem Issued.projection (made : Issued q c t) (keep : SSA.allows q.graph pc a 
 namespace Allocated
 
 def popped : Op → Option Nat
-  | .take _ i | .stake _ _ i | .compactNext _ i | .compactNextBack _ i => some i
+  | .object (.popPrefix _ i) | .take _ i | .stake _ _ i | .compactNext _ i | .compactNextBack _ i => some i
   | _ => none
 
 def mutable : Op → Option Nat

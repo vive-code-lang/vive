@@ -86,7 +86,7 @@ theorem adapters (ok : lowerProc records scope ids edits n pairs bound src = .ok
     apply ranges <;> rfl
 
 def editPC : EditOwner → Nat
-  | .buffer | .child => 4
+  | .buffer | .child | .ownedArray _ => 4
   | .view | .slots => 1
   | .array _ | .cell => 3
 

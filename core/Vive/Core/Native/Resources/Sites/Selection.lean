@@ -17,7 +17,7 @@ structure Site where
   deriving Repr,DecidableEq
 
 def eligible : Ty → Bool
-  | .owner | .array .. | .named .. | .cell .. | .buf .. | .slots .. | .compact .. | .destinations .. | .destination .. => true
+  | .owner | .array .. | .arrayPrefix .. | .named .. | .cell .. | .buf .. | .slots .. | .compact .. | .destinations .. | .destination .. => true
   | _ => false
 
 def site (slots : Array Slot) : Instr × Nat → Option Site

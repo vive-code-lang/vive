@@ -9,7 +9,7 @@ namespace Vive.Core
 def Ty.storedTypes (byName : Std.HashMap String Record) (roots : List Ty) : Result (List Ty) :=
   let children : Ty → Result (List Ty)
     | .named n args => return (byName[n]?).toList.flatMap fun r => (r.fieldsAt args).map (·.ty)
-    | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e | .view _ e => return [e]
+    | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e | .view _ e => return [e]
     | _ => return []
   Analysis.Reachable.reachableFromRoots roots children
 

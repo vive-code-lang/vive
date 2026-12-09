@@ -1421,6 +1421,18 @@ private partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option Str
   | .factory _ ctor => emit s ["call",ctor,out,"?"]
   | .store _ kind => emit s [kind ++ ".init",out,"0","?"]
   | .array _ child => emit s ["array.fill",out,← zeroField s child]
+  | .freshArray ty child =>
+    let storage := "array<" ++ ty ++ ",prefix>"
+    let cursor ← freshSlot storage
+    let again ← freshLabel
+    emit s ["array.begin",cursor]
+    mark s again
+    discard <| stageFields do
+      discard <| retainField s storage cursor
+      let item ← retainField s child.ty (← zeroField s child)
+      emit s ["prefix.put",cursor,item,"?"]
+      return []
+    emit s ["array.close",out,cursor,"else",again]
   | .record _ members =>
     let operands ← stageFields <| members.mapM fun child => do
       retainField s child.ty (← zeroField s child)
@@ -1943,7 +1955,7 @@ mutual
       if op.text == ".." then
         let some ty := (← dest.mapM placeType).join <|> expected | problem op "..0 needs a destination type"
         let ctx ← get
-        let layout ← match ctx.shapes.zeroShape ty ctx.calls.emptyConstructor? with
+        let layout ← match ctx.calls.zeroLayout ctx.shapes ty with
           | .ok x => pure x
           | .error why => problem op s!"cannot fill '{ty}' with ..0: {why}"
         return ← zeroField arg.site layout dest

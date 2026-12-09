@@ -53,18 +53,23 @@ def ThreadAccess.step (access : ThreadAccess) (rs : List Record) : Ty → Option
     return .fields (r.fieldsAt args)
   | _ => none
 
-@[macro_inline] def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (List String) :=
-  if use == .share then t.collectParams (ThreadAccess.share.step records) else
+/-- Traverse the payloads a nominal declaration permits the caller to use.
+    Surface headers and resolved Core records share the parameter obligations. -/
+@[macro_inline] def Ty.useFields (t : Ty) (fields : String → List Ty → Option (List Field)) : Option (List String) :=
   t.collectParams fun
     | .boolean | .word | .octet | .integer _ | .fp _ | .host _ => some (.done [])
     | .var n => some (.done [n])
     | .array _ e => some (.element e)
-    | .named name args => do
-      let r ← findDecl? records Record.name name
-      guard (r.derives.contains use && !r.isResource && !r.isHostOwned &&
-        r.anchor.isNone && r.pairedFields.isNone)
-      return .fields (r.fieldsAt args)
+    | .named name args => ParamStep.fields <$> fields name args
     | _ => none
+
+@[macro_inline] def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (List String) :=
+  if use == .share then t.collectParams (ThreadAccess.share.step records) else
+  t.useFields fun name args => do
+    let r ← findDecl? records Record.name name
+    guard (r.derives.contains use && !r.isResource && !r.isHostOwned &&
+      r.anchor.isNone && r.pairedFields.isNone)
+    return r.fieldsAt args
 
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
@@ -72,7 +77,7 @@ def Ty.dropStep (rs : List Record) : Ty → Option ParamStep
     | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. | .view .. | .ref _ | .slice _ => some (.done [])
     | .var n => some (.done [n])
     | .destination _ | .destinations _ => none
-    | .array _ e | .cell e | .buf e | .slots e | .compact e => some (.element e)
+    | .array _ e | .arrayPrefix _ e | .cell e | .buf e | .slots e | .compact e => some (.element e)
     | .named name args => do
       let r ← findDecl? rs Record.name name
       if r.isResource then none else if r.isHostOwned then do
@@ -89,7 +94,7 @@ def Ty.hostOwnedBinding (rs : List Record) : Ty → Option HostOwnedBinding
 /-- Store descriptors do not embed their element payload in the descriptor. -/
 def Ty.embedsHostOwned (rs : List Record) (t : Ty) : Bool :=
   (t.collectParams fun
-    | .array _ e => some (.element e)
+    | .array _ e | .arrayPrefix _ e => some (.element e)
     | .named name args =>
       match rs.find? (·.name == name) with
       | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))

@@ -28,7 +28,7 @@ private theorem agree (p : Ty) (a b : Env) : ∀ wrap, Same a b (variables p wra
     intro wrap ok
     have eq := ih (by simpa [variables] using ok)
     simp only [Ty.subst,eq]
-  case array ih | view ih | destinations ih | destination ih | cell ih | buf ih | slots ih |
+  case array ih | arrayPrefix ih | view ih | destinations ih | destination ih | cell ih | buf ih | slots ih |
     compact ih | ref ih | slice ih =>
     intro wrap ok
     have eq := ih true (by simpa [variables] using ok)

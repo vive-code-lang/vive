@@ -10,7 +10,7 @@ open Framed.Indexed.Edits (cell? set)
 open Framed.Indexed.Edits.Workers (Storage vacate)
 variable {b : Case}
 
-private theorem array (u : Given b) (h : b.kind = .array) :
+private theorem array (u : Given b) (h : b.kind = .array n) :
     Storage .dense u.x.owner.value ∧ cell? u.x.owner.value u.x.index.toNat = u.x.read ∧
       set u.x.owner.value u.x.index.toNat u.y.item = u.y.owner u.x := by
   have eq := u.kind.trans h
@@ -18,7 +18,7 @@ private theorem array (u : Given b) (h : b.kind = .array) :
   cases x : u.x.owner <;> simp [x,Container.kind] at eq
   exact ⟨.array,rfl,rfl⟩
 
-theorem get (u : Given b) (k : b.kind = .array) (slot : liveAt s src = .ok u.x.owner.value)
+theorem get (u : Given b) (k : b.kind = .array n) (slot : liveAt s src = .ok u.x.owner.value)
     (i : readArg s arg = .ok u.x.index) :
     runOp p s m (.borrowCell dst src arg) =
       .ok ⟨b.present, if b.present then s.set! dst (some (.reference u.x.old)) else s,m⟩ := by
@@ -26,7 +26,7 @@ theorem get (u : Given b) (k : b.kind = .array) (slot : liveAt s src = .ok u.x.o
   rw [shape.borrow slot i,read,u.old]
   split <;> rename_i h <;> simp_all
 
-theorem swap (u : Given b) (k : b.kind = .array) (active : b.present = true) (slot : liveAt s dst = .ok u.x.owner.value)
+theorem swap (u : Given b) (k : b.kind = .array n) (active : b.present = true) (slot : liveAt s dst = .ok u.x.owner.value)
     (i : readArg s arg = .ok u.x.index) (item : liveAt s src = .ok u.y.item) :
     runOp p s m (.exchange dst arg src) =
       .ok ⟨true,(s.set! dst (some (u.y.owner u.x))).set! src (some u.x.old),m⟩ := by

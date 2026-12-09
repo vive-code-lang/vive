@@ -89,6 +89,8 @@ private def outside (e : Emitter) (pc view : Nat) (index : Arg) : String :=
 def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Statement := do
   let r := e.place
   let a := e.arg
+  let array := fun i => r i ++ ".f0"
+  let moveCells := fun (dst src : String) => if dst == src then "" else s!"memcpy({dst}.data, {src}.data, sizeof({dst}.data)); "
   let reject := fun (test : String) => "if (" ++ test ++ ") " ++ go no ++ " "
   match op with
   | .lend dst src n _ =>
@@ -101,6 +103,16 @@ def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Res
       | .slice | .buffer _ => (owner ++ ".data",owner ++ ".len")
     return r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){(" ++ ptr ++ " *)" ++ data ++ ", " ++ count ++ "}; " ++ go yes
   | .restore .. => return go yes
+  | .beginPrefix dst _ => return s!"{r dst}.len = 0; " ++ go yes
+  | .openPrefix dst src n => return moveCells (array dst) (r src) ++ s!"{r dst}.len = {n}; " ++ go yes
+  | .pushPrefix home item count =>
+    let cell := s!"{array home}.data[{r home}.len++]"
+    return reject s!"{r home}.len >= {count}" ++ e.layout.transfer (← e.typeAt item) cell (r item) ++ " " ++ go yes
+  | .popPrefix home item =>
+    let cell := s!"{array home}.data[--{r home}.len]"
+    return reject s!"{r home}.len == 0" ++ e.layout.transfer (← e.typeAt item) (r item) cell ++ " " ++ go yes
+  | .closePrefix dst src n =>
+    return reject s!"{r src}.len != {n}" ++ moveCells (r dst) (array src) ++ go yes
   | .fill dst src n =>
     if e.writtenPrefixes.get.contains pc then return go yes
     if let some init := zero? e pc dst yes then return init

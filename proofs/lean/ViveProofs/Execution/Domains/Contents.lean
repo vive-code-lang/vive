@@ -9,7 +9,7 @@ open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 open FrameOccupancy.Composition (layout Layout)
 
 def structured : Layout → Bool
-  | .choice .. | .product .. | .reference .. | .slice .. | .buffer .. | .indexed .. | .cell .. | .cursor .. => true
+  | .choice .. | .product .. | .arrayPrefix .. | .reference .. | .slice .. | .buffer .. | .indexed .. | .cell .. | .cursor .. => true
   | _ => false
 
 def relevant (rs : List Record) (ty : Ty) := refined ty || structured (layout rs ty)
@@ -24,6 +24,8 @@ inductive Contents (rs : List Record) : Layout → Value → Prop where
   | reference (item : Valid rs t v) : Contents rs (.reference t) (.reference v)
   | product (length : ts.length = vs.length) (fields : ∀ t v, (t,v) ∈ ts.zip vs → Valid rs t v) :
       Contents rs (.product ts) (.record vs)
+  | arrayPrefix (room : vs.length ≤ n) (items : ∀ v ∈ vs, Valid rs t v) :
+      Contents rs (.arrayPrefix n t) (.record vs)
   | choice (active : tags[tag.toNat]? = some ts) (fields : Contents rs (.product ts) (.record vs)) :
       Contents rs (.choice tags) (.record (.word tag :: vs))
   | slice (items : ∀ v ∈ xs, Valid rs t v) (bounds : hi ≤ xs.size) : Contents rs (.slice t) (.slice xs lo hi)
@@ -76,6 +78,13 @@ theorem Contents.field (h : Contents rs (.product ts) (.record vs)) (ty : ts[(i 
     have item := List.getElem_mem (l:=ts.zip vs) (show i < (ts.zip vs).length by rw [List.length_zip]; omega)
     rw [List.getElem_zip] at item
     exact fields _ _ item
+
+theorem Contents.arrayItems (h : Contents rs (.product (List.replicate n t)) (.record vs))
+    (size : vs.length = n) : ∀ v ∈ vs, Valid rs t v := by
+  intro v mem
+  obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp mem
+  have inside := (List.getElem?_eq_some_iff.mp hit).1
+  exact h.field (by rw [getElem?_pos _ _ (by simp; omega),List.getElem_replicate]) hit
 
 theorem Valid.array (items : ∀ v ∈ vs, Valid rs t v) (size : vs.length = n) : Valid rs (.array n t) (.record vs) := by
   refine .mk True.intro ?_

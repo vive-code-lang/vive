@@ -368,6 +368,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .destination (.finish dst pool) => unchanged do
     need pool; fresh dst
     return mark (mark s pool false) dst true
+  | .object (.beginPrefix dst _) => unchanged do fresh dst; pure (mark s dst true)
+  | .object (.openPrefix dst src _) | .object (.closePrefix dst src _) => unchanged do
+    need src
+    fresh dst
+    pure (mark (mark s src false) dst true)
   | .object (.fill dst elem _) => unchanged do fresh dst; read elem; pure (mark s dst true)
   | .object (.read dst view idx _) => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
   | .object (.write view idx src _) => unchanged do need view; word idx; read src; pure s
@@ -448,8 +453,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     fresh dst; read buf; word start; word limit; pure (mark s dst true)
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
     fresh dst; read buf; pure (mark s dst true)
-  | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
-  | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do
+  | .object (.pushPrefix buf elem _) | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
+  | .object (.popPrefix buf elem) | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do
     need buf; available elem; requireState d s elem false; pure (mark s elem true)
   | .cellNew dst src | .cellTake src dst | .cellStorage dst src _ => unchanged do
     need src

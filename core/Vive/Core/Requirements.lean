@@ -93,7 +93,7 @@ def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : Li
 mutual
 def ownsDestination : Ty → Bool
   | .destinations _ | .destination _ => true
-  | .array _ t | .cell t | .buf t | .slots t | .compact t => ownsDestination t
+  | .array _ t | .arrayPrefix _ t | .cell t | .buf t | .slots t | .compact t => ownsDestination t
   | .named _ ts => argumentsOwnDestination ts
   | _ => false
 

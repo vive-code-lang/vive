@@ -24,6 +24,7 @@ def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. => return []
   | .var n => throw ("unresolved native type parameter: " ++ n)
+  | .arrayPrefix n e => return [.array n e]
   | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
     let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
@@ -115,14 +116,14 @@ def exposedSlotTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
 def declarationDependencies (p : Checked) (t : Ty) : Result (List Ty) :=
   if Foreign.sharedInterface p.records t then .ok [] else
   match t with
-  | .array .. | .named .. | .ref _ => typeDependencies p t
+  | .array .. | .arrayPrefix .. | .named .. | .ref _ => typeDependencies p t
   | _ => .ok []
 
 private def alignedTypes (p : Checked) (types : List Ty) : Std.HashSet Ty := Id.run do
   let mut aligned : Std.HashSet Ty := {}
   for t in types do
     match t with
-    | .array _ elem => if aligned.contains elem then aligned := aligned.insert t
+    | .array _ elem | .arrayPrefix _ elem => if aligned.contains elem then aligned := aligned.insert t
     | .named name args =>
       if let some r := p.records.find? (·.name == name) then
         if r.alignment.isSome || (r.fieldsAt args).any (fun f => aligned.contains f.ty) then
@@ -189,7 +190,7 @@ def Layout.isPublicObject (l : Layout) : Ty → Bool
   | .compact _ => some "vv_compact"
   | .slots _ | .destinations _ => some "vv_slots"
   | .destination _ => some "size_t"
-  | .host _ | .cell _ | .ref _ => none
+  | .host _ | .cell _ | .ref _ | .arrayPrefix .. => none
   | t@(.array ..) | t@(.named ..) => if l.isPublicObject t then some (objectName t) else none
   | t => some (objectName t)
 
@@ -215,10 +216,12 @@ def Layout.setTag (l : Layout) (t : Ty) (tag : Nat) (place : String) : String :=
 def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
 
-/-- Only opaque values need a byte transfer. Source/destination vacancy is
-    already checked; this operation never interprets T's possibly uninitialized padding. -/
+/-- Move a checked value into vacant storage. A prefix transfers only
+    the initialized cells. Opaque storage preserves its bytes. -/
 def Layout.transfer (l : Layout) (t : Ty) (dst src : String) : String :=
   if dst == src then ""
+  else if t matches .arrayPrefix .. then
+    s!"{dst}.len = {src}.len; memcpy({dst}.f0.data, {src}.f0.data, {src}.len * sizeof(*{src}.f0.data));"
   else if (l.hostBinding t).isSome then
     "memcpy(&(" ++ dst ++ "), &(" ++ src ++ "), sizeof(" ++ l.ctype t ++ "));"
   else dst ++ " = " ++ src ++ ";"

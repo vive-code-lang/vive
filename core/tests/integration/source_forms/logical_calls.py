@@ -1765,6 +1765,36 @@ fn caller(first second) -> seen left right
         assert check.returncode == 1 and b"requires 2 positional elements" in check.stderr
 
 
+def check_owned_array(work):
+    (work / "bins.vive").write_text("""places: word
+private mobile record Bin read items:buffer<word> read total:word derive zero(total:7)
+record Wrap<T> bin:T derive copy forget
+type Row = Wrap<Bin>
+fn add(edit entry:Row, value:word)
+  place row = entry.bin
+  buffer.reserve row.items 1 ?
+  fresh := value
+  buffer.put row.items fresh ?
+  row.total += value
+  guard value & 1
+""")
+    fn = export(work, """imports bins
+type Trio<T> = T[3]
+fn caller(index value probe:word) -> ok total count:word
+  using rows:Trio<Row> = ..0
+  accepted = 0
+  if try add(edit rows[index], value)
+    accepted = 1
+  return accepted, rows[probe].bin.total, rows[probe].bin.items.len
+""", [WORD, WORD, WORD])
+    for index, value in ((0, 3), (1, 2), (2, 5), (3, 5)):
+        for probe in range(3):
+            edited = int(index == probe)
+            expected = (int(index < 3 and value % 2), 7 + value * edited, edited)
+            assert observe(fn, index, value, probe) == expected
+    check_framed(work)
+
+
 def check_checked_constructor(work):
     fn = export(work, """places: word
 type Route = range<1,200,u8>
@@ -4882,7 +4912,7 @@ def main():
         check_integer_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
-        check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_static_elements, check_static_table, check_array_constructor, check_checked_constructor,
+        check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_static_elements, check_static_table, check_array_constructor, check_owned_array, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
         check_indexed_methods, check_tested_method, check_signed_coordinates,
         check_indexed_places, check_computed_places, check_indexed_header,

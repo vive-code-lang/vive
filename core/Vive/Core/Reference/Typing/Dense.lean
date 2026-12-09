@@ -17,19 +17,19 @@ theorem cell_distinct {g : Env} (shape : g.ty container = .cell (g.ty item)) : c
   simp at size
 
 theorem exchange_types (shape : Shape g (.exchange a x i)) :
-    ((∃ n, g.ty a = .array n (g.ty i)) ∨ g.ty a = .buf (g.ty i)) ∧ a ≠ i := by
+    ((∃ n, g.ty a = .array n (g.ty i)) ∨ (∃ n, g.ty a = .arrayPrefix n (g.ty i)) ∨ g.ty a = .buf (g.ty i)) ∧ a ≠ i := by
   obtain ⟨kind, item⟩ := shape
-  have pair : (∃ n, g.ty a = .array n (g.ty i)) ∨ g.ty a = .buf (g.ty i) := by
+  have pair : (∃ n, g.ty a = .array n (g.ty i)) ∨ (∃ n, g.ty a = .arrayPrefix n (g.ty i)) ∨ g.ty a = .buf (g.ty i) := by
     split at kind <;> try contradiction
     all_goals
       rename_i t eq
       rw [eq] at item ⊢
       change some t = some (g.ty i) at item
       rw [Option.some.inj item]
-      first | exact .inl ⟨_, rfl⟩ | exact .inr rfl
+      first | exact .inl ⟨_, rfl⟩ | exact .inr (.inl ⟨_,rfl⟩) | exact .inr (.inr rfl)
   refine ⟨pair, ?_⟩
   rintro rfl
-  rcases pair with ⟨_, eq⟩ | eq <;> have size := congrArg sizeOf eq <;> simp at size
+  rcases pair with ⟨_, eq⟩ | ⟨_, eq⟩ | eq <;> have size := congrArg sizeOf eq <;> simp at size
 
 def singletonOp (op : Op) := op matches .cellNew .. | .cellTake .. | .cellStorage ..
 
@@ -69,7 +69,7 @@ theorem Realizes.derive_dense (st : Realizes g f s) (shape : Shape g op) (reads 
     obtain ⟨pair, ne⟩ := exchange_types shape
     have held := (reads.2.1 (.update, i) List.mem_cons_self).1.1
     have model := st.describes.update held (stored_kind _)
-    rcases pair with ⟨n, eq⟩ | eq
+    rcases pair with ⟨n, eq⟩ | ⟨n, eq⟩ | eq
     all_goals
       simp [FrameOccupancy.Composition.dense, ne, refs, eq, layout, data_fits] at model ⊢
       exact model

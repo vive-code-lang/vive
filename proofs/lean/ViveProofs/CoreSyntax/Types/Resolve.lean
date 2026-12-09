@@ -71,7 +71,7 @@ theorem range_iff (scope : TypeScope) (app : Application s "range" args) (full :
   constructor
   · rintro ⟨_,term,meaning⟩
     cases term with
-    | array a => have := app.unique a; simp at this
+    | array a | arrayPrefix a => have := app.unique a; simp at this
     | named a kind => obtain ⟨rfl,rfl⟩ := app.unique a; exact (full (kind.2 rfl)).elim
     | range a ann =>
       cases meaning
@@ -81,9 +81,35 @@ theorem range_iff (scope : TypeScope) (app : Application s "range" args) (full :
   · rintro ⟨_,rep,rfl⟩
     exact ⟨_,.range app rep,.integer⟩
 
+def Unshadowed (scope : TypeScope) (bound : List (String × Ty)) (name : String) : Prop :=
+  match scope with | ⟨_,_,hosts⟩ => bound.lookup name = none ∧ ¬hosts.contains name
+
+theorem prefix_lookup : TypeScope.resolveApp scope bound "array" [x] = .ok t ↔
+    Unshadowed scope bound "array" ∧ ∃ n e, x = .array n e ∧ t = .arrayPrefix n e := by
+  simp only [TypeScope.resolveApp, show scope.packetInput? "array" [x] = none by rfl,
+    show TypeExpr.builtinAtom "array" = none by rfl,beq_self_eq_true,↓reduceIte,pure_bind]
+  rcases scope with ⟨aliases,rs,hosts⟩
+  simp only [Unshadowed]
+  cases bound.lookup "array" with
+  | some _ => simp; intro bad; contradiction
+  | none =>
+    by_cases h : hosts.contains "array"
+    · simp [h]; intro bad; contradiction
+    simp only [h,not_false_eq_true,and_self,true_and,Bool.false_eq_true,↓reduceIte]
+    split
+    · rename_i eq; cases eq; simp [eq_comm,and_assoc,pure,Except.pure]
+    · rename_i none_
+      constructor
+      · intro bad; contradiction
+      · rintro ⟨n,e,rfl,rfl⟩
+        exact (none_ _ _ rfl).elim
+
 theorem array_iff (scope : TypeScope) (app : Application s "array" args) :
-    scope.resolve params s = .ok ty ↔ ∃ elem size n t, args = [elem,size] ∧ Text.Natural size n ∧ 0 < n ∧
-      scope.resolve params elem = .ok t ∧ ty = Ty.array n t := by
+    scope.resolve params s = .ok ty ↔
+      (∃ elem size n t, args = [elem,size] ∧ Text.Natural size n ∧ 0 < n ∧
+        scope.resolve params elem = .ok t ∧ ty = Ty.array n t) ∨
+      (∃ elem n t, args = [elem,"prefix"] ∧ scope.resolve params elem = .ok (.array n t) ∧
+        Unshadowed scope (params.map fun v => (v,.var v)) "array" ∧ ty = .arrayPrefix n t) := by
   rw [resolve_iff]
   constructor
   · rintro ⟨_,term,meaning⟩
@@ -93,9 +119,19 @@ theorem array_iff (scope : TypeScope) (app : Application s "array" args) :
     | array a count pos child =>
       cases meaning with
       | array t =>
-        exact ⟨_,_,_,_,(app.unique a).2,count,pos,(resolve_iff _).mpr ⟨_,child,t⟩,rfl⟩
-  · rintro ⟨_,_,_,_,rfl,count,pos,child,rfl⟩
-    obtain ⟨_,term,meaning⟩ := (resolve_iff _).mp child
-    exact ⟨_,.array app count pos term,.array meaning⟩
+        exact .inl ⟨_,_,_,_,(app.unique a).2,count,pos,(resolve_iff _).mpr ⟨_,child,t⟩,rfl⟩
+    | arrayPrefix a child =>
+      cases meaning with
+      | packed bad => contradiction
+      | app _ fields lookup =>
+        cases fields with | cons item rest =>
+          cases rest
+          obtain ⟨clear,_,_,rfl,rfl⟩ := prefix_lookup.mp lookup
+          exact .inr ⟨_,_,_,(app.unique a).2,(resolve_iff _).mpr ⟨_,child,item⟩,clear,rfl⟩
+  · rintro (⟨_,_,_,_,rfl,count,pos,child,rfl⟩ | ⟨_,_,_,rfl,child,clear,rfl⟩)
+    · obtain ⟨_,term,meaning⟩ := (resolve_iff _).mp child
+      exact ⟨_,.array app count pos term,.array meaning⟩
+    · obtain ⟨_,term,meaning⟩ := (resolve_iff _).mp child
+      exact ⟨_,.arrayPrefix app term,.app rfl (.cons meaning .nil) (prefix_lookup.mpr ⟨clear,_,_,rfl,rfl⟩)⟩
 
 end ViveProofs.CoreSyntax.Types
