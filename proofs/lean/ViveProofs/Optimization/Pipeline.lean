@@ -19,7 +19,7 @@ open Vive.Compiler.Optimization Selected
 open Vive.Compiler.Correspondence.Link (SameFrame)
 open FrameOccupancy.Composition (Inputs)
 
-private theorem lowering_admits (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
+private theorem lowering_admits (ran : Native.Lowering.prepare p root names observe (boundary := .host)
       (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
     (permit : directGate l.graph = .ok ()) :
     gate p root = .ok () ∧ gate l.graph root = .ok () ∧ directGate l.graph = .ok () := by
@@ -27,7 +27,9 @@ private theorem lowering_admits (ran : Native.Lowering.prepare p root names obse
   · rw [public_gate]
     cases raw : Capabilities.checkCallable p with
     | ok u => exact Capabilities.checkCallableRoot_valid raw
-    | error why => rw [callable_admission ran raw]; exact permit
+    | error why =>
+      have admitted : Capabilities.checkCallableRoot p root = directGate l.graph := callable_admission ran raw
+      rw [admitted]; exact permit
   · rw [public_gate]; exact Capabilities.checkCallableRoot_valid permit
 
 /-- An issued native callable under the default optimizer and direct host
@@ -47,15 +49,16 @@ theorem callable_issued (prepared : Native.prepareCallable p root symbol embedde
     | (change Except.error _ = .ok entry at prepared; cases prepared)
     | split at prepared
 
-/-- If the retained workers still need service capabilities, a rejected
+/-- If the retained host workers still need service capabilities, a rejected
 call returns the same diagnostic at every input and budget. -/
-theorem retained_denied (ran : Native.Lowering.prepare p root names observe (boundary := boundary)
+theorem retained_denied (ran : Native.Lowering.prepare p root names observe (boundary := .host)
       (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
     (raw : directGate p = .error previous) (needs : directGate l.graph = .error why)
     (found : p.findProc? root = some proc) :
     Scheduler.callable p proc args request fuel memory = .error why := by
   apply reject
-  rw [Provider.Calls.name_of found,public_gate,callable_admission ran raw]
+  have admitted : Capabilities.checkCallableRoot p root = directGate l.graph := callable_admission ran raw
+  rw [Provider.Calls.name_of found,public_gate,admitted]
   exact needs
 
 variable {source : Surface.Selected input src catalog root}

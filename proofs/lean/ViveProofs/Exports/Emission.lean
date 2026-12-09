@@ -133,7 +133,7 @@ theorem Emission.lowered {q : CheckedProc} (h : Emission r source graph name ent
     together with its routed accesses and issued bounds evidence. -/
 theorem Emission.optimized {q : CheckedProc} (h : Emission r source graph name entry product)
     (resolved : graph.findProc? name = some q) :
-    ∃ pr, let ctx : EffectContext := { lookup := fun _ => CallSummary.unknown, isCallback := r.abi.isCallback }
+    ∃ pr, let ctx : EffectContext := Native.CallBoundary.host.context (fun _ => CallSummary.unknown) r.abi
       Optimizer.run graph name true r.policy r.options.optimizer ctx = .ok pr ∧
         entry.lowering.graph = pr.graph ∧ Native.Bounds.Provenance entry.lowering name ctx := by
   have chosen := h.lowered resolved

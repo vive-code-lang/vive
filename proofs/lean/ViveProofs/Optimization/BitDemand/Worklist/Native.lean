@@ -70,7 +70,7 @@ theorem workerLoad {w : WorkerPlan}
     (made : Native.Instructions.emitOp (variantFrame variant w.toEmitter) plans pc (.byteLoad dst src idx width) yes no body none fp win = .ok stmt)
     (len : input.length.toNat = view.length) (base : readByteView s src = .ok view)
     (backed : CopyBytes.Backed m view) (position : readArg s idx = .ok input.pos) :
-    let c := SSA.WordFacts.contextOf w.proc ((assumptions l.graph root opts {lookup := imports,isCallback := abi.isCallback}).arguments w.proc.decl.name)
+    let c := SSA.WordFacts.contextOf w.proc ((assumptions l.graph root opts (boundary.context imports abi)).arguments w.proc.decl.name)
     let e := variantFrame variant w.toEmitter
     ∃ ins exits, let out := answer c ins exits
       Solution c ins exits out.1 out.2 ∧ WordFacts.Accurate c out.2 ∧

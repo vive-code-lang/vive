@@ -47,7 +47,7 @@ covers both forward joins and loop backedges after cloning. -/
 theorem prepared (valid : All g)
     (ran : Lowering.prepare g root stem watch fresh boundary layout inputPlan bounds opts separate imports abi = .ok out)
     (names : ViveProofs.Optimization.WordFacts.Feedback.Unique out.graph) :
-    let fs := formals out.graph root opts {lookup := imports,isCallback := abi.isCallback}
+    let fs := formals out.graph root opts (boundary.context imports abi)
     ∃ policy, Lowered out root fs policy ∧ ∀ q ∈ out.graph.procs, AtJoin policy fs q := by
   obtain ⟨policy,ps⟩ := BitDemand.Calls.prepared ran names
   exact ⟨policy,ps,fun q mem => joins _ _ q (lowered valid ran q mem)⟩

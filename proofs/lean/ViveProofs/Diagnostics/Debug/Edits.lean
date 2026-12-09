@@ -22,16 +22,30 @@ private theorem next {xs : List α} {edit : α → State → Id (ForInStep State
     (ready : SourcePC code initial.snd) (rule : ∀ x s, SourcePC s.snd (edit x s).run.value.snd) :
     SourcePC code (forIn xs initial edit).run.snd := ready.trans (.loop MProd.snd rule)
 
+private theorem fields {xs : Array (Nat × Nat)} {edit : Nat × Nat → Array Instr → Id (ForInStep (Array Instr))}
+    (rule : ∀ x s, SourcePC s (edit x s).run.value) :
+    SourcePC code (forIn xs code edit).run := by
+  rw [← Array.forIn_toList]
+  exact SourcePC.loop id rule
+
 theorem borrowed (q : CheckedProc) (inputs : InputPlan) (summary : String → CallSummary) :
-    SourcePC q.code (Borrows.lower q inputs summary).code := by
+    SourcePC q.code (Borrows.lower q inputs summary stable).code := by
   unfold Borrows.lower
   dsimp only [Id.run,bind,pure,Id.instMonad]
-  split <;> try exact .refl _
-  apply installed
+  split <;> apply installed
+  all_goals try
+    apply fields
+    rintro ⟨pc,home⟩ rows
+    dsimp only
+    split <;> first | exact .refl _ | exact .step
   simp only [Std.Range.forIn'_eq_forIn'_range',Std.Range.forIn_eq_forIn_range']
   apply next
   · dsimp only
-    apply SourcePC.loop' (init := (⟨false,q.code⟩ : State)) MProd.snd
+    refine SourcePC.trans ?_ (SourcePC.loop' MProd.snd ?_)
+    · apply fields
+      rintro ⟨pc,home⟩ rows
+      dsimp only
+      split <;> first | exact .refl _ | exact .step
     rintro pc h ⟨b,rows⟩
     dsimp only
     repeat' first | exact .refl _ | exact .step | split
@@ -127,7 +141,7 @@ theorem predicates (q : CheckedProc) inputs : SourcePC q.code (PredicateBranches
   · exact (branchInstall _ _).trans (SourcePC.allocated ..)
 
 theorem rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : SourcePC q.code out.code := by
-  let b := if opts.borrows then Borrows.lower q inputs (fun name => eff.summary name) else q
+  let b := if opts.borrows then Borrows.lower q inputs (fun name => eff.summary name) (eff.stableFields? q.decl.name) else q
   have hb : SourcePC q.code b.code := by unfold b; split <;> first | exact borrowed .. | exact .refl _
   let c := if opts.constants then PredicateBranches.lower (constants b inputs) (inputs.getD · []) else b
   have hc : SourcePC q.code c.code := by

@@ -42,7 +42,7 @@ theorem emitted (src : Vive.Compiler.fromFiles sources configure = .ok p)
     (sel : p.prepareRoots root = .ok (graph,named))
     (ran : Native.Lowering.prepare graph root stem watch fresh boundary layout inputPlan bounds opts separate imports abi = .ok out)
     (names : ViveProofs.Optimization.WordFacts.Feedback.Unique out.graph) :
-    let fs := formals out.graph root opts {lookup := imports,isCallback := abi.isCallback}
+    let fs := formals out.graph root opts (boundary.context imports abi)
     ∃ policy, Lowered out root fs policy ∧ ∀ q ∈ out.graph.procs, AtJoin policy fs q :=
   prepared (selected (files src) sel) ran names
 

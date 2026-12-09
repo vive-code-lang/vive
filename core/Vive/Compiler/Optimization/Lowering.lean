@@ -8,7 +8,7 @@ open Core Reference.FrameOccupancy
 
 /-- The optimizer stage used by the ordinary native lowering request.
 The callback classification is the one selected by its host-view ABI. -/
-def beforeLayout (p : Checked) (name : String) (admittedFields := false) :=
+def beforeLayout (p : Checked) (name : String) (admittedFields := true) :=
   Optimizer.run p name (ctx := {admittedFields, isCallback := (HostView.ABI.direct none).isCallback})
 
 /-- Every successful lowering under these optimizer settings retains

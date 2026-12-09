@@ -16,7 +16,7 @@ theorem transfer {w : WorkerPlan}
     {gate : Option (GuardedAccess w.proc w.elisions.descriptors)} {fp window : Bool}
     (ran : Lowering.prepare graph root names observe_ fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (unique : Unique l.graph)
-    (cert : Physical.Program l.graph root (assumptions l.graph root opts {lookup := imports, isCallback := abi.isCallback}).arguments mode true)
+    (cert : Physical.Program l.graph root (assumptions l.graph root opts (boundary.context imports abi)).arguments mode true)
     (worker : w ∈ (l.planWorkers reader_ kernels).workers) (ordinary : w.proc.decl.nativeLeaf.isNone)
     (entry : l.graph.findProc? root = some first)
     (entered : Provider.Arrival l.graph runPolicy (mode.grant l.graph) first initial w.proc start)

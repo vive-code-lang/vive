@@ -15,7 +15,7 @@ theorem optimized (ran : Optimizer.run graph root fresh policy options ctx = .ok
   Optimizer.run_procedures ran
 
 theorem preparedFrames (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
-    ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
+    ∃ pr, Optimizer.run graph entry fresh policy opts (boundary.context imports abi) = .ok pr ∧
       l.graph = pr.graph ∧ l.workerFrames = Optimizer.Workers.frames pr.graph pr.procedures l.inputs l.frames.banked
         l.faulty l.admittedFP := by
   obtain ⟨pr,computed,eq,_⟩ := Bounds.prepared_program ran

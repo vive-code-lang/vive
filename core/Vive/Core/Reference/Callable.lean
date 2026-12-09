@@ -5,16 +5,16 @@ import Vive.HostView.ABI
 
 /-! A public call needs the protocol grants of its reachable workers.
 The default native preparation uses the call graph after specialization
-and constant propagation. Reference uses the same graph for admission
+and constant propagation. Reference uses the checked host graph for admission
 when the original closure mentions a protocol, and executes the
 original workers. -/
 namespace Vive.Core.Capabilities
 
-def callableGraph (graph : Checked) (name : String) (admittedFields := false) : Result Checked := do
+def callableGraph (graph : Checked) (name : String) (admittedFields := true) : Result Checked := do
   let calls ← Optimizer.throughCalls graph name true {} {admittedFields, isCallback := (HostView.ABI.direct none).isCallback}
   return calls.called.graph
 
-def checkCallableRoot (graph : Checked) (name : String) (admittedFields := false) : Result Unit :=
+def checkCallableRoot (graph : Checked) (name : String) (admittedFields := true) : Result Unit :=
   match checkCallable graph with
   | .ok () => .ok ()
   | .error reason =>

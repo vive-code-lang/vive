@@ -18,7 +18,7 @@ theorem realized (ran : Optimizer.run graph root fresh policy opts ctx = .ok res
 theorem prepared {w : Optimizer.Procedure} (ran : Lowering.prepare graph root names observe_ fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (unique : Unique l.graph) (belongs : ∃ frame ∈ l.workerFrames, w = frame.toProcedure)
     (ordinary : w.proc.decl.nativeLeaf.isNone) :
-    Uses l.graph (assumptions l.graph root opts {lookup := imports, isCallback := abi.isCallback}) w := by
+    Uses l.graph (assumptions l.graph root opts (boundary.context imports abi)) w := by
   obtain ⟨pr,done,eq,_,members⟩ := Bounds.prepared_workers ran
   obtain ⟨f,mem,rfl⟩ := belongs
   rw [eq] at unique ⊢

@@ -40,7 +40,7 @@ structure Lowered (l : Lowering) (root : String) (fs : Formals) (policy : Policy
 
 theorem prepared (ran : Lowering.prepare src root names observe_ fresh boundary layout inputs opts options separate imports abi = .ok l)
     (unique : Unique l.graph) :
-    ∃ policy, Lowered l root (formals l.graph root options {lookup := imports,isCallback := abi.isCallback}) policy := by
+    ∃ policy, Lowered l root (formals l.graph root options (boundary.context imports abi)) policy := by
   obtain ⟨pr,done,eq,_,members⟩ := Native.Bounds.prepared_workers ran
   obtain ⟨p,law,assign⟩ := planned done (eq ▸ unique)
   refine ⟨p,?_⟩
