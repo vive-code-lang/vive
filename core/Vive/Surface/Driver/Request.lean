@@ -154,6 +154,10 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   let opts ← loadOptions r
   let path' := FilePath.mk path
   let supplied := opts.source <|> opts.files[path]? <|> (path'.fileName.bind (opts.files[·]?))
+  let path ← if op == "signature" && supplied.isNone then do
+    let std ← ModuleGraph.bundledFile path path' opts.files
+    pure (std.getD path').toString
+  else pure path
   let entry ← match supplied with
     | some text => pure (some text)
     | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none

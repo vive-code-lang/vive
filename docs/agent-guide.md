@@ -1255,7 +1255,7 @@ This **braced logical** closure captures the place n. Inputs 2 and 3 give 5 and 
 
 ## 11. Generate repeated code from one source
 
-Fragments generate statements, families generate declarations. Tabulation precomputes values.
+`vive signature FILE` lists fragments (statements) and families (declarations). Tabulation precomputes values.
 
 ### Codes and lookup tables
 

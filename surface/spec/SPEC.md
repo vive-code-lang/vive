@@ -7125,7 +7125,14 @@ The CLI must distinguish syntax, type and admission errors, unsupported capabili
 Use `surface/vive signature FILE` to list visible calls, or add
 `--entry NAME` to inspect one. A scalar module query uses its checked
 module. A framed query resolves the declaration headers and reports both
-logical results and the physical frame. For a private imported name,
+logical results and the physical frame. If the file can name ordinary
+families or fragments, `templates` lists them in name order. Each row
+reports the declaration site, ordered parameters, text defaults, capture
+types, whether an indented body is required, and an `instantiate` or
+`expand` call. Actual arguments are checked at expansion. Local names
+shadow imports. Ambiguous re-exports have no template row. A visible
+procedure and template of the same name can both appear under `--entry`,
+in `signatures` and `templates` respectively. For a private imported name,
 the diagnostic can identify the declaring file and its visibility. A
 mode mismatch identifies the formal and the required argument form.
 [Signature query](../README.md)

@@ -105,6 +105,20 @@ same arguments.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
+Omit `--entry` to see the procedures in `signatures` and any visible
+declaration families and statement fragments in `templates`. You can
+query a library before instantiating anything.
+
+```sh
+./surface/vive signature core/std/fold.vive --entry ViewFold
+./surface/vive signature core/std/insertion_sort.vive --entry SortBy
+```
+
+The suggested calls use only required arguments. `ViewFold` takes
+`name Item State combine` and defaults `width` to `0`. `SortBy` has
+`requires_body` set. Give it an indented [comparison](../core/std/README.md#sort-rows-or-indices-by-one-or-more-keys).
+Query the file that imports the library to see which names are in scope.
+
 For [grouped inputs](../core/examples/page_log.vive), the suggested
 call uses `pages(..previous, ..current, page_size)`. The parameter
 list spells out each input, such as `previous.stride`, and uses

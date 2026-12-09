@@ -188,9 +188,16 @@ def exercise(work):
 def check_std_import(work):
     draft = work / "translate.vive"
     draft.write_text("import std/byte_translate.vive\nfn convert(edit dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
-    report = subprocess.check_output([sys.executable, "-I", "-m", "vive", "signature", draft,
-                                      "--entry", "byte_lookup_rows"])
-    info, = json.loads(report)["signatures"]
+
+    def signature(file, name, section="signatures"):
+        args = [sys.executable, "-I", "-m", "vive", "signature", file, "--entry", name]
+        info, = json.loads(subprocess.check_output(args, cwd=work))[section]
+        return info
+
+    fold = signature("std/fold.vive", "ViewFold", "templates")
+    assert fold["calls"][0]["form"] == "instantiate"
+    info = signature(draft, "byte_lookup_rows")
+    assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
     assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)"
 
@@ -222,6 +229,7 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     override.parent.mkdir(exist_ok=True)
     override.write_text("fn bits_expand_msb8 x:word -> y:word\n  return x\n")
     assert run() == {"status": "ok", "result": 128}
+    assert Path(signature("std/bit_unpack.vive", "bits_expand_msb8")["declaration"]["file"]) == override.resolve()
 
 
 def channel_layouts(work):

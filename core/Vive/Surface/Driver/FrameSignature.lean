@@ -100,20 +100,52 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
     calls := templates target c paths
     frame := some ⟨c.frame.entry.map entryText,(c.frame.exitFields c.frame.ok).map displayPlace,c.frame.exitFields c.frame.err⟩ }
 
-def frameSignatureInfos (files : Source.Files) (only : Option String := none) : Except String (Array SignatureInfo) := do
-  let (path,_) :: _ := files.texts | throw "missing entry module"
-  let scope ← files.callScope path
-  match only with
-    | none => pure <| scope.toList.toArray.map fun (name,c) => frameSignatureInfo scope name c
-    | some target =>
-      if let some c ← scope.lookup target then
-        pure #[frameSignatureInfo scope target c]
-      else if let some why := scope.privateReason? (Source.Targets.name target) then
-        failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
-      else pure #[]
+private def templateParameter (f : TemplateFormal) : Json :=
+  Json.mkObj <| ("name", toJson f.key) :: match f.input with
+    | .text => []
+    | .capture ty => [("type",toJson (ty.elim "expr" Subtype.val))]
+    | .fallback value => [("default",toJson value)]
+
+private def templateReport (path name : String) (f : DeclarationFamily) : Json :=
+  let (kind, form) := if f.statements then ("fragment", "expand") else ("family", "instantiate")
+  let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map fun p => Family.unbraced p.key
+  let call := String.intercalate " " (form :: name :: args)
+  Json.mkObj [
+    ("name",name), ("kind",kind), ("scope",if f.file == path then "local" else "imported"),
+    ("declaration",Json.mkObj [("file",f.file),("line",toJson (f.firstLine - 1)),("column",1)]),
+    ("parameters",.arr (f.parameters.map templateParameter)),
+    ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker)),
+    ("calls",.arr #[Json.mkObj [("form",form),("text",call)]])]
+
+/-- The shared index includes the file's own definitions. They shadow imports
+    during expansion. Let the usual lexical lookup choose among the rest. -/
+private def templateReports (scope : TemplateScope) (path : String) (only : Option String) : Array Json := Id.run do
+  let candidates := scope.published.candidates.get
+  let names := if let some name := only then [name] else candidates.keys.mergeSort (· ≤ ·)
+  let mut reports := #[]
+  for name in names do
+    let local? := (candidates.getD name []).find? (·.file == path)
+    if let some f := local? <|> scope.lookup? name then
+      if !f.assembly then reports := reports.push (templateReport path name f)
+  return reports
 
 def frameSignatures (files : Source.Files) (only : Option String) : Except String Json := do
-  let infos ← frameSignatureInfos files only
-  signatureReport files.texts.head!.1 only infos
+  let (path,_) :: _ := files.texts | throw "missing entry module"
+  let scope ← files.callScope path
+  let imports := (files.frameImports.getD path {}).templates
+  let forms := templateReports imports path only
+  let infos ← match only with
+    | none => pure <| scope.toList.toArray.map fun (name,c) => frameSignatureInfo scope name c
+    | some target => do
+      if let some c ← scope.lookup target then
+        pure #[frameSignatureInfo scope target c]
+      else if !forms.isEmpty then pure #[]
+      else if let some why := scope.privateReason? (Source.Targets.name target) then
+        failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
+      else if (imports.published.providers target).length > 1 then
+        failAt path (Site.atPosition 1 1) "S_SIGNATURE" (imports.unknown target)
+      else pure #[]
+  if forms.isEmpty then return ← signatureReport path only infos
+  return (← signatureReport path none infos).setObjVal! "templates" (.arr forms)
 
 end Vive.Surface.Driver

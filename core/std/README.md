@@ -2,6 +2,11 @@
 
 Use the Core libraries to store values, borrow parts of a collection, process bytes, or call the host. The compiler checks a library call in the same procedure graph as its caller. Start with an example that moves a record through two containers. For value functions on built-in `Bytes` and `Words`, see the [Surface standard modules](../../surface/std/README.md).
 
+Run `vive signature std/fold.vive` with an installed wheel or
+`./surface/vive signature core/std/fold.vive` in the checkout
+to see the library's procedures and templates. Add `--entry ViewFold`
+to [inspect its arguments and invocation](../../surface/BUILDING.md#inspect-a-call).
+
 Use [ordered field operations](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 to copy selected fields or pass their names and values to a visitor.
 

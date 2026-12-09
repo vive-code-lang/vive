@@ -68,6 +68,50 @@ class Modules(unittest.TestCase):
             entry.write_text(entry.read_text().replace('as u;', 'as q;').replace('u.', 'q.'))
             self.assertEqual(load(entry).api(),checked.api())
 
+    def test_signature_finds_and_expands_library_templates(self):
+        files = {
+            'entry.vive': 'imports guide\nfn ViewFold(): word = 5\n',
+            'guide.vive': 'pub import std/fold.vive\npub import std/insertion_sort.vive\n',
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            user = dict(path=str(Path(folder) / 'entry.vive'), files=files)
+            report = request('signature', **user, entry='ViewFold')
+            function, = report['signatures']
+            fold, = report['templates']
+            self.assertEqual(function['scope'], 'local')
+            self.assertEqual((fold['kind'], fold['scope']), ('family', 'imported'))
+            self.assertEqual(fold['parameters'][-1], {'name': 'width', 'default': '0'})
+            sort, = request('signature', **user, entry='SortBy')['templates']
+            self.assertTrue(sort['requires_body'])
+            files['entry.vive'] += f"""type Item = word
+type State = word
+private combine(a b:word): word = a * 10 + b
+{fold['calls'][0]['text']}
+fn sorted(): word
+  let rows:word[3] = .(3 2 1)
+  end = 3
+  {sort['calls'][0]['text']}
+    if prior <= item break
+  name(rows[..], 0)?
+"""
+            self.assertEqual(request('run', **user, entry='sorted', inputs=[])['observation']['value'], 123)
+
+    def test_template_query_uses_the_callers_scope(self):
+        files = {
+            'entry.vive': 'imports guide\nfragment Copy x y:word\n  x = y\n',
+            'guide.vive': 'imports hidden\nfragment Copy out\n  out = 0\nprivate keep(): word = 9\n',
+            'hidden.vive': 'fragment Inner x\n  x = 1\n',
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            user = dict(path=str(Path(folder) / 'entry.vive'), files=files)
+            copy, = request('signature', **user)['templates']
+            self.assertEqual(copy['scope'], 'local')
+            self.assertEqual(copy['parameters'][1], {'name': 'y', 'type': 'word'})
+            for entry, error in [('Inner', 'S_SIGNATURE'), ('keep', 'S_VISIBILITY')]:
+                with self.assertRaises(Diagnostic) as refused:
+                    request('signature', **user, entry=entry)
+                self.assertEqual(refused.exception.code, error)
+
     def test_check_and_signature_share_logical_imports(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

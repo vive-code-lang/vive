@@ -4312,7 +4312,9 @@ When selecting an adapter for an exclusive slice or resident edit, a failed targ
 The query reports the declaration location, visibility, parameters and
 their modes, ordered results on success and refusal, and example call
 forms. A framed declaration also exposes its physical entry and exit
-places. A call with concrete operands still undergoes type, effect and
+places. Visible declaration families and statement fragments appear
+separately in `templates`, with their source arguments and invocation form.
+A call with concrete operands still undergoes type, effect and
 loan checking. [Signature query](../../surface/README.md)
 
 The Core `declarations` command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. [Declaration command](../design/checked-declarations.md)

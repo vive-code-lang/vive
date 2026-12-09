@@ -34,18 +34,23 @@ The version includes the Git commit used to build the wheel. The installed
 
 ## Look up a call
 
-A framed file can query imported signatures before its procedure bodies are
-complete. In a fresh directory, try the bundled byte translation library.
+Query a bundled module by its import path. A file at that path in your
+working directory takes precedence.
 
 ```sh
-echo 'import std/byte_translate.vive' > translate.vive
-vive signature translate.vive --entry byte_lookup_rows
+vive signature std/byte_translate.vive --entry byte_lookup_rows
+vive signature std/fold.vive --entry ViewFold
 ```
 
-The JSON report includes parameter modes, outcomes and the call
+The first JSON report includes parameter modes, outcomes and the call
 `byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)`.
-Omit `--entry` to list visible signatures. For a package, pass its directory
-and use the qualified name of a public callable.
+The second lists `ViewFold` under `templates`. It shows the required
+arguments for `instantiate ViewFold name Item State combine` and the
+default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
+
+Omit `--entry` to list visible signatures. Pass an unfinished framed file
+to see the names it imports. For a package, pass its directory and the
+qualified name of a public callable.
 
 Once the file typechecks, ask the compiler to shorten a call.
 
