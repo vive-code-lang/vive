@@ -410,7 +410,9 @@ def main : IO Unit := do
   optimizedCase "std/checked_word.vive" "word_shift_left_exact" [(1,63,some (2^63)),(1,64,none),(2,63,none)]
   tableCase
   widthCase
-  let graph ← Vive.Compiler.load "tests/integration/integers/kernels.vive"
+  let files ← Vive.Source.loadRoots ["tests/integration/integers/kernels.vive",
+    "tests/integration/integers/strided-bitmap.vive"]
+  let graph ← IO.ofExcept (Vive.Compiler.fromFiles files)
   let types := Typing.Family.prepare graph "update"
   let mut sites := 0
   let mut workers := 0

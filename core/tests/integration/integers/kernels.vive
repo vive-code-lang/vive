@@ -1,4 +1,3 @@
-import ../../../std/bit_unpack.vive
 import ../../../std/bitmap.vive
 import ../../../std/splitmix64.vive
 import ../../../std/signed_divmod.vive
@@ -214,9 +213,3 @@ fn edge_intersection first stop:word =>
   left right = first stop
   expand BitmapEdges left right left right head tail
   head & tail
-
-static for carrier in [word u32]
-  fn strided_{carrier} input width stride kept packing:word =>
-    value = input
-    expand StrideFields value width stride packing carrier kept
-    value

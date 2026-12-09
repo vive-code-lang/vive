@@ -241,7 +241,7 @@ def strided_fields(root):
             gather = sum(((value >> bit) & 1) << i for i, bit in enumerate(positions))
             spread = sum(((value >> i) & 1) << bit for i, bit in enumerate(positions))
             cases.extend([(value, width, stride, kept, 1, gather), (value, width, stride, kept, 0, spread)])
-        exercise(root, f'strided_{carrier}', [word] * 5, word, cases)
+        exercise(root, f'strided_{carrier}', [word] * 5, word, cases, HERE / 'strided-bitmap.vive')
 
 
 def main():

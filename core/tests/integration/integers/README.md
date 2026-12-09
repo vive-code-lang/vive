@@ -65,7 +65,7 @@ C lowering and the host compiler sit outside the scheduler theorem. See the [Cor
 
 ## Check the rendered C statement
 
-Run the statement reader on the [integer fixture](kernels.vive) from `core/`.
+Run the statement reader from `core/`. It checks the [integer](kernels.vive) and [strided bitmap](strided-bitmap.vive) fixtures together.
 
 ```sh
 lake build Vive.Core.Native.ScalarC.Emission Vive.Core.Native.ScalarC
