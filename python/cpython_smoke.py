@@ -8,6 +8,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import traceback
 import weakref
 
 import vive
@@ -34,7 +35,7 @@ def build(work):
     for name, inputs, outputs in (
         ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
         ("collect", 1, 1), ("replace", 4, 0), ("inspect", 4, 3),
-        ("extend", 2, 1),
+        ("extend", 2, 1), ("visit_lines", 3, 0),
         ("recover", 1, 1), ("names", 1, 1), ("choose", 3, 1),
     ):
         fn = getattr(lib, "vive_" + name)
@@ -227,6 +228,39 @@ def exercise(lib):
         assemble(kind, 2, 3)
 
 
+def exercise_threads(lib):
+    def lines(source, visit, report):
+        return lib.vive_visit_lines(id(source), id(visit), id(report))
+
+    seen = []
+    assert lines(b"a\nb\n", seen.append, None) and seen == [b"a", b"b"]
+    assert not lines(b"tail", None, None)
+    original = LookupError("line")
+
+    def visit(row):
+        raise original
+
+    def report(error):
+        assert error is original
+        assert lines(b"nested\n", seen.append, None)
+        error.__traceback__ = None
+
+    try:
+        lines(b"one\n", visit, report)
+    except LookupError as error:
+        assert error is original and seen[-1] == b"nested"
+        assert traceback.extract_tb(error.__traceback__)[-1].name == "visit"
+    else:
+        raise AssertionError("lost callback error")
+
+    try:
+        lines(b"one\n", visit, lambda _: 1 / 0)
+    except ZeroDivisionError:
+        pass
+    else:
+        raise AssertionError("lost reporting error")
+
+
 def exercise_views(lib):
     released = []
 
@@ -303,3 +337,4 @@ if __name__ == "__main__":
         library = build(Path(tmp))
         exercise(library)
         exercise_views(library)
+        exercise_threads(library)

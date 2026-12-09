@@ -10,6 +10,30 @@ fn py_retain raw -> :PyRef = .(retain(raw)?)
 fn py_detach take ref:PyRef -> raw
   unpack ref raw
 
+# Keep the original exception before calling Python again.
+private mobile record PyError kind:PyRef read value:PyRef trace:PyRef
+extern c noescape fetch_error -> kind value trace = vive_cpython_fetch_error(out:PyObject**, out:PyObject**, out:PyObject**) void
+extern c noescape restore_error kind value trace = PyErr_Restore(PyObject*, PyObject*, PyObject*) void
+extern c noescape retain_part item -> raw = Py_XNewRef(PyObject*) nullable
+
+fn py_save_error() -> :PyError
+  kind value trace = fetch_error()?
+  guard kind
+  return PyError(py_adopt(kind), py_adopt(value), py_adopt(trace))
+
+# Restoring a changed exception can run Python. Keep the original
+# references until normalization and traceback replacement finish.
+fn PyError_raise error:&PyError
+  restore_error(retain_part(error.kind.handle)?, retain_part(error.value.handle)?, retain_part(error.trace.handle)?)?
+  fail
+
+# A new error from the reporting body supersedes the saved exception.
+fragment PyReportError exception local saved
+  using saved := py_save_error()?
+    exception := saved.value.handle
+    ..body
+    saved.raise()?
+
 # Keep the owner through the current scope and name its raw handle.
 fragment Hold item owner:expr
   using owner

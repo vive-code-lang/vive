@@ -24,6 +24,13 @@ static inline PyObject *vive_cpython_bool(uint64_t flag) {
   Py_RETURN_FALSE;
 }
 
+static inline void vive_cpython_fetch_error(PyObject **kind, PyObject **value, PyObject **trace) {
+  PyErr_Fetch(kind, value, trace);
+#if PY_VERSION_HEX < 0x030C0000
+  if (*kind) PyErr_NormalizeException(kind, value, trace);
+#endif
+}
+
 static inline void vive_cpython_release(uint64_t ptr) {
   Py_XDECREF((PyObject *)(uintptr_t)ptr);
 }

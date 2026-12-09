@@ -2,8 +2,8 @@
 
 A native extension can use the `cpython` package to hold Python objects across
 callbacks and build lists or tuples from its own data. Use a 64-bit CPython
-3.10+ host with the GIL and development headers. Hold the GIL from entry through
-each disposal, including cleanup after an error.
+3.10+ host with the GIL and development headers. Keep the GIL for each call and
+disposal of a Python reference, including cleanup after an error.
 
 Add the dependency and the native grant to the host's `vive.toml`.
 
@@ -92,6 +92,61 @@ Python3_add_library(objects MODULE WITH_SOABI "${entry}" ${VIVE_SOURCES} ${VIVE_
 target_include_directories(objects PRIVATE ${VIVE_INCLUDE_DIRS})
 target_compile_features(objects PRIVATE c_std_11)
 ```
+
+## Release the GIL around native work
+
+Functions and methods start with the GIL held. Keep it for argument
+conversion, Python calls and disposal of Python references. To let
+other Python threads run during native work, grant
+`cpython@1/threads.vive` and map it to
+`packages/cpython/threads.h` under `native.headers`.
+
+```vive
+using detached := py_allow_threads()?
+  run_native(..)?
+```
+
+The scope saves the calling thread state and restores it on normal
+return, refusal and fault. Enter attached. Keep both guards on the
+calling OS thread. The compiler checks ownership of the guards.
+The host must ensure that every Python API call and Python finalizer
+runs attached. Keep any input objects alive outside the scope. If the
+native code uses a temporary FP environment, restore it before leaving
+the detached scope.
+
+For a synchronous callback on the same Python-created thread, use
+`py_ensure_gil()`. It works on both attached and detached calls and
+restores the prior state. Use it with the main interpreter while
+Python is running. Release conflicting loans and locks before entering
+Python. A callback or finalizer may reenter the same extension.
+Detach for a blocking wait if its completion requires Python.
+
+## Report a Python error before propagating it
+
+In [the line reader](../../../python/examples/cpython/lib.vive), each
+callback takes the GIL only for its own scope. Its refusal handler can
+call Python again with the pending exception.
+
+```vive
+using gil := py_ensure_gil()?
+  on fail
+    PyReportError error
+      using reply := py_call(report error)?
+  using reply := py_call(visit item)?
+```
+
+`PyReportError` saves the current exception and clears the error
+indicator. The body borrows its value. On fall-through the fragment
+restores the original type, value and traceback and refuses. If the
+body raises, its exception takes precedence. With no exception pending
+the fragment refuses without running the body.
+
+To span more than one call, use `using saved := py_save_error()?`,
+pass `saved.value.handle` to Python and end with `saved.raise()?`.
+You can move a saved error into a host frame. Keep it local to the
+invocation that raised it. Disposal releases
+the saved references, so it also requires the GIL. Restoration may
+call Python if a callback changed the exception's class or traceback.
 
 ## Keep an object through a callback
 

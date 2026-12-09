@@ -8,11 +8,13 @@ std = { modules = ["slot_state", "swap"] }
 cpython = { sdk = true }
 
 [native]
-trust = ["cpython@1/objects.vive", "region:cpython@1/objects.vive"]
-headers = { "cpython@1/objects.vive" = "packages/cpython/objects.h" }
+trust = ["cpython@1/threads.vive", "cpython@1/objects.vive", "region:cpython@1/objects.vive"]
+[native.headers]
+"cpython@1/objects.vive" = "packages/cpython/objects.h"
+"cpython@1/threads.vive" = "packages/cpython/threads.h"
 
 [[exports]]
 procedures = """
-  lookup echo assemble extend collect replace inspect recover names choose
+  lookup echo assemble extend collect replace inspect recover names choose visit_lines
   objects_exec first BOX_init BOX_clear fetch apply LABEL_init LABEL_clear label
 """

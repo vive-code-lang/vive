@@ -77,3 +77,20 @@ fn names aliases =>
 fn choose aliases names tag =>
   if aliases return py_detach(alias_name(names tag)?)?
   return py_detach(position_name(names tag)?)?
+
+# The bytes stay pinned. Python only runs at a record boundary.
+fn visit_lines source visit report
+  using input := py_view_bytes(source)?
+  data := input.bytes()?
+  using native := py_allow_threads()?
+    first = 0
+    for i in ..data.len
+      if data[i] != 10 continue
+      using gil := py_ensure_gil()?
+        using row := py_copy_bytes(data[first, i - first])?
+        on fail
+          PyReportError error
+            using reply := py_call(report error)?
+        using reply := py_call(visit row.owner.handle)?
+      first = i + 1
+    guard first == data.len
