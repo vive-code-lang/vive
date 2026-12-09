@@ -119,7 +119,10 @@ private def groupParameters (inputs : PublishedInputs) : Array Json :=
     Json.mkObj <| [("name",toJson name), ("type",toJson ty), ("mode",toJson (if p.mode == "" then "read" else p.mode))] ++
       opened ++ p.defaultValue?.toList.map (fun d => ("default",toJson (toString d)))
 
-private def templateReport (path name : String) (f : DeclarationFamily) : Json :=
+def templateName (key : String) (f : DeclarationFamily) :=
+  if f.inputs?.isSome then key.drop 2 else key
+
+private def templateReport (scope name : String) (f : DeclarationFamily) : Json :=
   let (file,line,column) := f.declarationSite
   let (kind,form,call,params) := match f.inputs? with
     | some inputs => ("signature","splice",Logical.publicKey name,groupParameters inputs)
@@ -128,7 +131,7 @@ private def templateReport (path name : String) (f : DeclarationFamily) : Json :
       let args : List String := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map fun (p : TemplateFormal) => Family.unbraced p.key
       (kind,form," ".intercalate (form :: name :: args),f.parameters.map templateParameter)
   Json.mkObj [
-    ("name",name), ("kind",kind), ("scope",if f.file == path then "local" else "imported"),
+    ("name",name), ("kind",kind), ("scope",scope),
     ("declaration",Json.mkObj [("file",file),("line",toJson line),("column",toJson column)]),
     ("parameters",.arr params),
     ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker)),
@@ -144,7 +147,14 @@ private def visibleTemplates (scope : TemplateScope) (path : String) (only : Opt
     let local? := (candidates.getD name []).find? (·.file == path)
     let f ← local? <|> scope.lookup? name
     guard (!f.assembly)
-    return (if f.inputs?.isSome then name.drop 2 else name,f)
+    return (templateName name f,f)
+
+def withTemplates (report : Json) (forms : List (String × DeclarationFamily))
+    (scope : DeclarationFamily → String) : Json :=
+  if forms.isEmpty then report else
+    let ordered := forms.mergeSort (·.1 ≤ ·.1)
+    let rows := ordered.toArray.map fun (name,f) => templateReport (scope f) name f
+    report.setObjVal! "templates" (.arr rows)
 
 def frameSignatures (files : Source.Files) (only : Option String) : Except String Json := do
   let (path,_) :: _ := files.texts | throw "missing entry module"
@@ -166,9 +176,7 @@ def frameSignatures (files : Source.Files) (only : Option String) : Except Strin
       else if let some (.error issue) := env.inputs?.bind (·.lookup target) then
         failAt path (Site.atPosition 1 1) "S_SIGNATURE" issue
       else pure #[]
-  if forms.isEmpty then return ← signatureReport path only infos
-  let ordered := forms.mergeSort (·.1 ≤ ·.1)
-  let reports := ordered.toArray.map fun (name,f) => templateReport path name f
-  return (← signatureReport path none infos).setObjVal! "templates" (.arr reports)
+  let report ← signatureReport path (if forms.isEmpty then only else none) infos
+  return withTemplates report forms fun f => if f.file == path then "local" else "imported"
 
 end Vive.Surface.Driver

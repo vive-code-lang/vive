@@ -221,8 +221,14 @@ fn run() -> result:word
     main.write_text("pub imports left\n")
     manifest = lib / "vive.toml"
     manifest.write_text(manifest.read_text().replace("[dependencies]", 'templates=["lib.vive"]\n[dependencies]'))
-    invoke(lib, "pack", "-o", work / "groups.vpkg")
+    report = invoke(lib, "signature", "--entry", "Update")
+    update, = report["templates"]
+    assert update["parameters"] == [{"name": "state", "type": "StoreCell", "mode": "edit", "opens": []},
+                                     {"name": "amount", "type": "u32", "mode": "read", "default": "5"}]
+    archive = work / "groups.vpkg"
+    invoke(lib, "pack", "-o", archive)
     shutil.rmtree(lib)
+    assert invoke(archive, "signature", "--entry", "Update") == report
     app = package(work, "use_groups", client)
     with (app / "vive.toml").open("a") as f:
         f.write('groups={artifact="../groups.vpkg"}\n')

@@ -5,6 +5,7 @@ import Vive.Compiler.Package.MemoFile
 import Vive.Compiler.Package.Reference
 import Vive.JsonInput
 import Vive.Surface.Package.Signature
+import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Compiler.Package
 open Lean Core
@@ -14,7 +15,23 @@ structure SignatureRequest where
   identity : String
   logical : Json
   entry : Option String := none
+  templates : Surface.Package.Templates := []
   deriving FromJson
+
+/-- An archive includes its dependencies. Report only this package's
+    published templates, using the same spelling as a source query. -/
+def SignatureRequest.report (r : SignatureRequest) : Result Json := do
+  let rows : Surface.Package.Templates := r.templates.filterMap fun (key,f) => do
+    guard (!f.assembly && f.file.startsWith (r.identity ++ "/"))
+    let name := Surface.Driver.templateName key f
+    guard (Surface.validName name && r.entry.all (· == name))
+    return (name,f)
+  let report ← if !rows.isEmpty && r.entry.isSome then do
+      -- Template names are unqualified. Still check all required definitions.
+      discard (Surface.Package.signatureModules r.logical)
+      Surface.Driver.signatureReport r.identity none #[]
+    else Surface.Package.callableSignatures r.identity r.logical r.entry
+  return Surface.Driver.withTemplates report rows (fun _ => "package")
 
 structure EditRequest extends SourceRequest where
   edits : String
@@ -252,8 +269,8 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let prepared ← IO.ofExcept (Surface.Package.prepare ⟨scope,#[],#[],#[],{}⟩ none)
       pure (toJson (editPositions prepared).toList)
     | "signature" => do
-      let r : SignatureRequest <- read input
-      IO.ofExcept (Surface.Package.callableSignatures r.identity r.logical r.entry)
+      let r : SignatureRequest ← read input
+      IO.ofExcept r.report
     | "refresh" => do
       let paths : List String ← read input
       let source :: imports := paths | throw (IO.userError "missing package for summary refresh")

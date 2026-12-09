@@ -591,7 +591,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         return json.loads(dest.read_bytes()), None
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "signature":
-        query = dict(identity=root.identity, logical=images.header(root).get("logical", {}), entry=args.entry)
+        header = images.header(root)
+        query = dict(identity=root.identity, logical=header.get("logical", {}), entry=args.entry,
+                     templates=header.get("templates", []))
         dest = work / "signatures.json"
         compiler("signature", write(work / "signature-request", query), dest)
         return json.loads(dest.read_bytes()), None

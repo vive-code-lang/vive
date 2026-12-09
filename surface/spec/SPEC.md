@@ -7188,14 +7188,19 @@ For a scalar signature, the [binding theorem](../../proofs/lean/ViveProofs/Wire/
 <a id="s-tool-002"></a>
 **S-TOOL-002 - Checked package signatures.** From the repository root, run `./vive package signature ROOT [--entry MODULE.MEMBER]` on a source package directory or its root `.vpkg` archive. The report describes public logical Surface functions in that package, including required numeric schemes. The query MUST admit the package and decode every logical module before selecting entries. Each map key must match its module's canonical origin. Missing or malformed [required definitions](#s-infer-005) invalidate even a query for a different member. Dependency and cache checks apply to both forms of input.
 
-Rows are sorted by qualified callable name. Each row gives the declaration origin, type binders, parameter names, types and access modes, result lists, and example import and call expressions. Interpret type names in the declaring module. A serialized member can have zero for an unknown line or column. Embedded definitions retain their source locations. The archive retains required bodies for checking. The report omits those bodies, native symbols and private finalizers.
+`templates` describes the root package's published declarations in the same
+form as the file query. Use an unqualified template name to select it. This
+lookup uses the stored declaration and its original source location.
+[Template lookup](../../core/design/packages.md#publish-source-templates)
+
+Rows in `signatures` are sorted by qualified callable name. Each row gives the declaration origin, type binders, parameter names, types and access modes, result lists, and example import and call expressions. Interpret type names in the declaring module. A serialized member can have zero for an unknown line or column. Embedded definitions retain their source locations. The archive retains required bodies for checking. The report omits those bodies, native symbols and private finalizers.
 
 A nonempty checked effect bound appears as `effects`. A package row reports the admitted contract, including a declared spawn bound even if its implementation never spawns. A monomorphic source query includes the checked requirements of private callees. An empty bound, including that of a pure numeric template, omits `effects` in the compact report. The canonical API distinguishes an absent annotation from an explicitly empty one. Callers must satisfy S-EFFECT-001.
 
 | Selection | Result |
 | --- | --- |
 | Private member or finalizer, even if malformed metadata marks the finalizer public | `S_VISIBILITY` |
-| Unknown or unqualified name | `S_SIGNATURE` |
+| Unknown name or unqualified procedure name | `S_SIGNATURE` |
 | Physical Core export without a logical member | `S_UNSUPPORTED`. Use the source signature query for the procedure. |
 
 [Signature projection](../../core/Vive/Surface/Package/Signature.lean) · [Design](../tests/queries/package-signatures/DESIGN.md) · [Expected reports](../tests/queries/package-signatures/EXPECTED.json) · [Effect cases](../tests/queries/package-signatures/EFFECTS.md) · [Recorded checks](../tests/queries/package-signatures/QUALIFIED.md)

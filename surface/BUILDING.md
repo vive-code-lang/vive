@@ -140,7 +140,7 @@ core/.lake/build/bin/vive check core/tests/integration/source_forms/frame_places
 core/.lake/build/bin/vive run core/tests/integration/source_forms/frame_places.vive tagged 32
 ```
 
-The reference call returns `{"status":"ok","result":2}`. A package query accepts the source directory or the root `.vpkg` archive and describes its public logical calls.
+The reference call returns `{"status":"ok","result":2}`. A package query accepts the source directory or the root `.vpkg` archive and describes its public logical calls and [published templates](../core/design/packages.md#publish-source-templates).
 
 ```sh
 ./vive package signature surface/tests/inference/package-numeric-schemes/library --entry extrema.maximum

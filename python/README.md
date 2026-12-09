@@ -49,8 +49,9 @@ arguments for `instantiate ViewFold name Item State combine` and the
 default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
 
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
-to see the names it imports. For a package, pass its directory and the
-qualified name of a public callable.
+to see the names it imports. For a package, pass its directory or `.vpkg`
+archive. Use the qualified name of a public procedure or the plain name
+of a published fragment, family or input group.
 
 Once the file typechecks, ask the compiler to shorten a call.
 

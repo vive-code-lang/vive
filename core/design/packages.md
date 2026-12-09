@@ -290,7 +290,12 @@ version = "1"
 templates = ["rows.vive"]
 ```
 
-Consumers use the declared name in `instantiate` or `expand`. A compiled
+Run `vive signature schema.vpkg` on an installed archive to see which
+templates the package publishes. A source package directory gives the
+same report. Add `--entry Name` to see the arguments and how to use one
+template. Other packages bundled into the archive keep their own catalogs.
+
+Consumers use the declared name in `instantiate`, `expand` or a header splice. A compiled
 archive carries the selected definitions, including their source locations.
 A statement fragment uses the caller’s names, arithmetic and refusal path.
 A nested `expand` also looks up its fragment in the caller’s scope.
