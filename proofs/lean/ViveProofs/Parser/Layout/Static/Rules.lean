@@ -69,7 +69,7 @@ def Pattern.Binds (p : Pattern) (values : Array String) (out : Array Token) :=
   Template.Instantiated p.names values p.shift p.source out
 
 def Pattern.outer (p : Pattern) (codes : Frame.Family.Scope) :=
-  Frame.Logical.Static.copyScope codes p.anchor.line p.source
+  if p.splice then Frame.Logical.Static.copyScope codes p.anchor.line p.source else none
 
 def Pattern.block (p : Pattern) (codes : Frame.Family.Scope) (n : Nat) (ts : Array Token) :=
   let ts := Frame.Logical.Static.copiedBody (p.outer codes) p.anchor.line n ts

@@ -148,12 +148,14 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
         return result.merge queries
     | .family selection =>
       let source := tokens.extract first body.stop
-      let outer := copyScope tables anchor.line source
+      -- A loop block already has a new lexical scope on each row.
+      let splice := tokens[i+1]!.text != "for"
+      let outer := if splice then copyScope tables anchor.line source else none
       let template := rowTemplate source
       let rows ← selection.rows.zipIdx.foldlM (fun (acc : Expanded) (row,n) => do
         let bound := bindRow selection.names row (body.shift+removed) template
         let nested ← expandWithQueries tables path (bound.push tokens.back!)
-        let tokens := enclose acc.tokens anchor (tokens[i+1]!.text != "for") nested.tokens outer n
+        let tokens := enclose acc.tokens anchor splice nested.tokens outer n
         return ({acc with tokens} : Expanded).merge nested.queries) {tokens := out,queries}
       if rows.queries.isEmpty then walkWithQueries tables path tokens body.stop active rows.tokens
       else
