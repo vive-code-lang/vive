@@ -4,6 +4,28 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 482 / contract 495 — Lend native windows and build Python extensions
+
+- A granted [direct provider](../../core/tests/integration/object_providers/README.md)
+  can borrow a writable window of unrestricted C elements. It receives a
+  pointer and element count. Only the member bytes in that window may
+  change on either exit. The descriptor and padding stay intact
+  (VC-003, VC-005, VC-013).
+- [C callers](../../core/tests/integration/packages/queue/frames.c) can
+  reuse checked address ranges or bind a call frame. Keep a bound frame
+  at its original address. Existing C++ callers can rebuild unchanged.
+- [Grouped exports](../../core/design/packages.md#group-public-procedures)
+  can use checked catalog keys. [Python extensions](../../core/packages/cpython/README.md)
+  can bind keywords, lend or construct objects of a registered class,
+  and scope thread state across native work. The adapter and any native
+  providers remain trusted. [Array access](../../core/packages/numpy/README.md)
+  is optional.
+- The standard library adds [storage and floating-point scopes](../../core/std/native-services.md)
+  and [binary16 to bfloat16 rows](../../core/std/primitives.md).
+  The row conversion has the same numerical result as widening through
+  binary32. Representation conversion leaves the host rounding and
+  exception state alone (VC-001, VC-016).
+
 ## Draft 481 / contract 494 — Preserve owners across field edits
 
 Fault cleanup releases a [host token](../../core/design/packages.md#retain-a-host-owner)
@@ -10594,3 +10616,5 @@ Interface review at `f75307c5bfef05d415c5257571f2c4fe6ff14fdb`: Review direct li
 Interface review at `8cf4b16b1752a40753a4089bfab32fe2473e85bb`: Include optional resident storage and CPython registration, subclass initialization and callback ordering in the reviewed interfaces
 
 Interface review at `bec660dd63eab73241ca52dc2caed2e715b832d4`: Retain nominal disposers through field edits, preserve each native class initializer and cover catalog row fragments in the grammar.
+
+Interface review at `4462bceddba0325cdfaf432e9e4bccda046c5c2d`: Lend writable typed views to direct providers, expose cached C entries, and build Python extensions from checked catalog rows.

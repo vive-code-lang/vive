@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "bec660dd63eab73241ca52dc2caed2e715b832d4",
+  "reviewed_commit": "4462bceddba0325cdfaf432e9e4bccda046c5c2d",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19805,7 +19805,61 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Tile.lean"
+    },
+    {
+      "path": "core/packages/cpython/arguments.vive"
+    },
+    {
+      "path": "core/packages/cpython/threads.h"
+    },
+    {
+      "path": "core/packages/cpython/threads.vive"
+    },
+    {
+      "path": "core/packages/numpy/numpy.h"
+    },
+    {
+      "path": "core/packages/numpy/numpy.vive"
+    },
+    {
+      "path": "core/packages/numpy/vive.toml"
+    },
+    {
+      "path": "core/runtime/default_fp.h"
+    },
+    {
+      "path": "core/runtime/host_files.h"
+    },
+    {
+      "path": "core/runtime/host_storage.c"
+    },
+    {
+      "path": "core/runtime/once_bytes.h"
+    },
+    {
+      "path": "core/std/native/default_fp.vive"
+    },
+    {
+      "path": "core/std/native/host_files.vive"
+    },
+    {
+      "path": "core/std/native/host_storage.vive"
+    },
+    {
+      "path": "core/std/native/once_bytes.vive"
+    },
+    {
+      "path": "core/tests/integration/packages/native_services/client.c"
+    },
+    {
+      "path": "core/tests/integration/packages/native_services/client.vive"
+    },
+    {
+      "path": "core/tests/integration/packages/native_services/vive.toml"
+    },
+    {
+      "path": "core/tests/integration/packages/queue/frames.c"
     }
   ],
-  "review_reason": "Retain nominal disposers through field edits, preserve each native class initializer and cover catalog row fragments in the grammar."
+  "review_reason": "Lend writable typed views to direct providers, expose cached C entries, and build Python extensions from checked catalog rows."
 }
