@@ -29,7 +29,7 @@ def Column (codes : Frame.Codes) (group : CodeGroup) (table : String) (index n :
 theorem column_iff : column codes g table i = .ok text ↔ ∃ n, Column codes g table i n ∧ text = toString n := by
   constructor
   · intro h
-    unfold column at h
+    unfold column Frame.CodeColumns.readRow at h
     split at h <;> try contradiction
     rename_i attrs found
     dsimp only at h
@@ -44,7 +44,7 @@ theorem column_iff : column codes g table i = .ok text ↔ ∃ n, Column codes g
     obtain ⟨n,value,fit,eq⟩ := (CodeColumns.number_iff ..).mp h
     exact ⟨n,⟨attrs,row,d,fields,name,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,eq⟩
   · rintro ⟨n,⟨attrs,row,d,fields,name,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,rfl⟩
-    unfold column
+    unfold column Frame.CodeColumns.readRow
     simp only [found,hit]
     refine (bind_result ..).mpr ⟨d,prep,(bind_result ..).mpr ⟨fields,cols,?_⟩⟩
     simp only [field,read]
