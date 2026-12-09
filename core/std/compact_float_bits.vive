@@ -93,8 +93,20 @@ private fn fp8_decode_canonical index:word -> :u32[256]
 # Indexed by the original unsigned byte, with binary32 bits for all
 # finite, infinite and NaN codes. Tabulate the usual four encodings.
 fn fp8_decode_table exponent_bits bias extend:word -> :u32[256]
-  if exponent_bits in 4..6 && bias == (1 << (exponent_bits - 1)) - 1
-    return fp8_decode_canonical(2 * (exponent_bits - 4) + (extend != 0))?
+  # The smallest nonzero code has exponent 1 - bias - fraction. If it
+  # stays normal in binary32, rebias each finite magnitude exactly.
+  fraction = 7 - exponent_bits
+  if exponent_bits in 4..6 && bias <= 127 - fraction
+    index = 2 * (exponent_bits - 4) + (extend != 0)
+    nominal = (1 << (exponent_bits - 1)) - 1
+    if bias == nominal return fp8_decode_canonical(index)?
+    cells := fp8_decode_canonical(index)?
+    terminal = if extend then 127 else 128 - (1 << fraction)
+    shift := (u32(nominal) - u32(bias)) << 23
+    for i in 1..terminal
+      cells[i] += shift
+      cells[128 + i] += shift
+    return cells
   return fp8_decode_build(..)?
 
 fragment DecodeCompactMagnitude drop sign_bit limit unordered local ..

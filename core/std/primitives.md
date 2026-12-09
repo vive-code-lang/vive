@@ -615,7 +615,10 @@ bits := table[0x38]
 The returned `u32[256]` holds the same bits as the scalar conversion for
 each unsigned byte, including the sign of a NaN. Width 4 with bias 7 and
 width 5 with bias 15 use tables evaluated at compile time for both settings
-of `extend`. Other supported formats build the table on demand.
+of `extend`. For either width, any nonnegative bias that keeps the
+smallest nonzero value normal in binary32 can reuse that table. The
+decoder shifts the exponent of each finite nonzero value by the bias
+difference. Other formats build each entry with the scalar conversion.
 
 For a custom widening loop, `expand AlignCompactMagnitude precision headroom result`
 reads `mag`, `fraction` and the bias difference `offset`. It normalizes

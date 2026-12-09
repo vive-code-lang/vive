@@ -306,7 +306,7 @@ def compact_float(lib):
         *args, expected = case
         assert fn(*args, out) and out.value == expected, (fn.__name__, args, hex(out.value), hex(expected))
 
-    for width, bias, extend in [(3, 3, 0), (4, 6, 1), (4, 7, 0), (4, 7, 1), (5, 15, 0), (5, 15, 1)]:
+    for width, bias, extend in [(3, 3, 0), (4, 6, 1), (4, 124, 1), (4, 7, 0), (4, 7, 1), (5, 15, 0), (5, 15, 1)]:
         assert decode(width, bias, extend, table)
         unit = 1 << (7 - width)
         terminal = 127 if extend else 128 - unit
