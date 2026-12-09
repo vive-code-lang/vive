@@ -24,7 +24,7 @@ abbrev args := ref "frame-value-arguments"
 abbrev spec := ref "frame-type-arguments"
 abbrev bound := ref "logical-bound"
 abbrev setItem := ref "logical-set-member"
-def binary := ref "binary-op" ⋅ pref
+def binary := alt (ref "binary-op") (literal "{" ⋅ core ⋅ literal "}") ⋅ pref
 def numeric := ref "numeric-op" ⋅ pref
 def interval := bound ⋅ alt (literal "..") (literal "..=") ⋅ bound
 def member := literal "in" ⋅ alt (ref "logical-membership-set") interval
@@ -147,7 +147,7 @@ theorem Rest.operator (h : Chain g (power+1) (advance s) t) (forms : Supplies g 
     have head := base.syntax forms
     have plain : AngleSyntax g (ref "binary-op") s (advance s) :=
       (AngleSyntax.literal rfl).grant (binary_op forms (by omega))
-    refine ⟨Series.single (plain.seq head).left,?_,?_⟩
+    refine ⟨Series.single (plain.left.seq head).left,?_,?_⟩
     · intro bound
       have num : AngleSyntax g (ref "numeric-op") s (advance s) :=
         (AngleSyntax.literal rfl).grant (numeric_op forms (by omega))

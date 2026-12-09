@@ -166,13 +166,13 @@ fn score a b:word -> total:word
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "shared literal rows" measures .logical)
 
   let rules := "static table Rules
-  > +% 1
+  < +% 1
   == *% 2
 
 fn score n:word -> points:word
   points = 5
   static for {test} update amount in Rules
-    if n {test} 4
+    if 4 {test} n
       points update= amount
   return points"
   discard <| IO.ofExcept (Vive.Source.parse rules)

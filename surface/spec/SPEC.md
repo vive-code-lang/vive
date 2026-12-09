@@ -1629,7 +1629,7 @@ fn score base extra:word -> result:word
 
 Here `base` and `extra` name the inputs of `score`. A second procedure can select the same rows with its own `base` and `extra`. An earlier declaration, a direct or transitive import, or an archived package header can supply a table. Its rows live in source metadata. To publish numeric codes or a spelling lookup, project the selected rows into a `static codes` declaration. [Imported example](../../core/tests/integration/packages/mixed_check.py)
 
-In named tables and literal lists, a cell can be a single `infix-op`. Separate it from neighboring cells. For example, `+% 1` supplies two cells and `+%1` is invalid. The substituted operator has its usual expression precedence. A numeric operator also works in a local update. When `combine` is `*%`, `total combine= x + y` means `total *%= x + y`. A written comma after `total` introduces another destination and cannot precede the operator.
+In named tables and literal lists, a cell can be a single `infix-op`. Separate it from neighboring cells. For example, `+% 1` supplies two cells and `+%1` is invalid. For a written expression such as `10 {op} 2 * 3`, braces identify the operator before substitution. The substituted operator has its usual expression precedence. A numeric operator also works in a local update. When `combine` is `*%`, `total combine= x + y` means `total *%= x + y`. A written comma after `total` introduces another destination and cannot precede the operator.
 
 Append `=` to a static table header to generate its rows with the
 selectors and fragments available to `static codes`. Each emitted line
@@ -2706,7 +2706,8 @@ plain-set-member = INT | IDENT | "-", INT ;
 plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
           | [ code-name ], ":", ":", "[", code-name, code-name, { code-name }, "]" ;
 logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
-logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
+(* A braced operator in a template must expand to a single infix-op. *)
+logical-value = frame-prefix, { ( binary-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" | "?" } ;
