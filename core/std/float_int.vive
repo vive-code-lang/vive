@@ -108,15 +108,20 @@ fragment TruncateFloatWord format bits negative exp nan value local sign fractio
 # Both roundings accept negative inputs only in (-1, 0].
 static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
   fn convert x:f64 -> result:word
-    static let one = 0x3ff0000000000000
     bits = x.bits
-    bits < one => up && bits
-    shift = (f64.exponent_bias + 63) -% (bits >> 52)
-    if shift < 64
-      expand AlignSignificand f64 bits aligned
-      return ((aligned - up) >> shift) + up
-    guard (bits ^ f64.msb_mask) < one
-    return 0
+    if bits >= f64.msb_mask
+      guard bits < 0xbff0000000000000
+      return 0
+    bits == 0 => 0
+    bits < 0x3ff0000000000000 => up
+    guard bits < 0x43f0000000000000  # 2^64
+    exponent = bits >> 52
+    significand = (bits & 0xfffffffffffff) | 0x10000000000000
+    # At this biased exponent and above, the entire significand is integral.
+    static let integral = f64.exponent_bias + f64.fraction_bits
+    exponent >= integral => significand << (exponent - integral)
+    # For positive m, ceil(m / 2^k) = floor((m - 1) / 2^k) + 1.
+    return ((significand - up) >> (integral - exponent)) + up
 
 fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncating local fraction capacity sign normal inf nan one bias neg mag top exponent fixed shift mask adjustment away rounded tiny upper carry sign_mask
   fraction = format.fraction_bits
