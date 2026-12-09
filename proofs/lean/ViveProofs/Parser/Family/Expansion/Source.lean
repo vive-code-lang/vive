@@ -14,11 +14,11 @@ open Vive.Core.Result (bind_ok)
 
 namespace Expansion
 open Vive.Source (expandFrame)
-open Directive (Requested)
+open Directive (Wanted)
 
 def File (file : Option String) (src : String) (deps : TemplateScope) (rows : List ExpandedRow)
     (codes : Vive.Surface.Frame.Codes := {}) :=
-  Requested src ∧ Generated (file.getD "<source>") src deps rows codes
+  Wanted src deps ∧ Generated (file.getD "<source>") src deps rows codes
 
 def mark (file : Option String) (deps : TemplateScope) (e : Vive.Surface.Frame.Expansion) :=
   let localFamilyFile := file.filter fun path => !deps.direct.fold (fun conflict _ family => conflict || family.file == path) false
@@ -44,7 +44,7 @@ private theorem mark_error (e : Except String (Option Vive.Surface.Frame.Expansi
   cases e <;> simp [bind,Except.bind,pure,Except.pure,Functor.map,Except.map]
 
 theorem source_iff : expandFrame file src deps codes = .ok (some out) ↔ ∃ rows, File file src deps rows codes ∧ capturedRows file deps rows = out := by
-  by_cases found : Requested src
+  by_cases found : Wanted src deps
   · rw [Directive.expand found]
     change (do return (← expandFamilies (file.getD "<source>") src deps codes).map (mark file deps)) = .ok (some out) ↔ _
     rw [mark_ok]
@@ -54,15 +54,15 @@ theorem source_iff : expandFrame file src deps codes = .ok (some out) ↔ ∃ ro
     · rintro ⟨rows,valid,eq⟩; exact ⟨_,⟨rows,valid,rfl⟩,eq⟩
   · rw [Directive.direct found]; simp [File,found]
 
-theorem original_iff : expandFrame file src deps codes = .ok none ↔ ¬Requested src ∨ Plain (file.getD "<source>") src deps codes := by
-  by_cases found : Requested src
+theorem original_iff : expandFrame file src deps codes = .ok none ↔ ¬Wanted src deps ∨ Plain (file.getD "<source>") src deps codes := by
+  by_cases found : Wanted src deps
   · rw [Directive.expand found]
     change (do return (← expandFamilies (file.getD "<source>") src deps codes).map (mark file deps)) = .ok none ↔ _
     rw [mark_none,plain_iff]; simp [found]
   · rw [Directive.direct found]; simp [found]
 
-theorem error_iff : expandFrame file src deps codes = .error msg ↔ Requested src ∧ Failure (file.getD "<source>") src deps msg codes := by
-  by_cases found : Requested src
+theorem error_iff : expandFrame file src deps codes = .error msg ↔ Wanted src deps ∧ Failure (file.getD "<source>") src deps msg codes := by
+  by_cases found : Wanted src deps
   · rw [Directive.expand found]
     change (do return (← expandFamilies (file.getD "<source>") src deps codes).map (mark file deps)) = .error msg ↔ _
     rw [mark_error,failure_iff]; simp [found]

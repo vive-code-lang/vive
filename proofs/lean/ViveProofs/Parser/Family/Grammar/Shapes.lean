@@ -43,6 +43,8 @@ def locals := literal "local" ⋅ localName ⋅ many (optional (literal ",") ⋅
 def definition (kind : Bool) :=
   if kind then optional (literal "asm") ⋅ literal "fragment" ⋅ ref "template-head" ⋅ optional locals
   else literal "family" ⋅ ref "template-head"
+def shortUse := ident ⋅ ref "template-arguments"
+
 def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ident ⋅ ref "template-arguments"
 def arithmeticMode := Rule.alt (literal "checked") (literal "wrapping") ⋅ optional (literal "ambient")
 def familyPolicy := literal "defaults" ⋅ literal ".." ⋅ ident ⋅ ref "template-arguments" ⋅ .optional (ref "arithmetic-mode")
@@ -79,7 +81,7 @@ def named : Rules := ValueShapes.operators ++ [
   ("template-arguments", arguments), ("template-arguments", many actual),
   (definitionName true, definition true), (definitionName false, definition false),
   ("arithmetic-mode", arithmeticMode), (useName false, familyPolicy),
-  (useName true, use true), (useName false, use false)]
+  (useName true, use true), (useName true, shortUse), (useName false, use false)]
 
 structure Schema (g : Rules) : Prop where
   keywords : DeclaredKeywords g

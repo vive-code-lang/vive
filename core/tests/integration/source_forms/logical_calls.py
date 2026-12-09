@@ -769,7 +769,7 @@ fragment When(dst, value)
   if !dst
     expand Twice ..
 fragment Apply(dst, box, saved:expr)
-  expand When dst (step(edit box)? + saved)
+  When dst (step(edit box)? + saved)
 
 family Program(name, initial)
   fn name start skip -> state result good
@@ -932,6 +932,34 @@ fn caller(source:&Box) -> ref:&Box@source
         assert bad.returncode == 1 and diagnostic in bad.stderr
 
 
+def check_direct_fragments(work):
+    source = """places: word
+fragment plus dst amount
+  dst += amount
+fragment step dst amount
+  dst += 2 * amount
+fragment set dst amount
+  dst += 3 * amount
+private step dst amount
+  guard amount != 0
+
+fn caller val n -> final used good
+  result := 0
+  set result 1
+  plus result n
+  step result n ?
+  expand step result n
+  expand set result n
+  static for item in [
+    plus step
+  ]
+    result += 1
+  return result, n, 1
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 4) == (27, 4, 1)
+
+
 def check_fragment_bodies(work):
     (work / "mutate.vive").write_text("""fragment Update(xs, index, item) local x
   x := index
@@ -940,7 +968,7 @@ def check_fragment_bodies(work):
   slots.put xs x item ?
 fragment EditPair(xs, low, high) local {key}
   expand Seed [1 {key}]
-  expand Update(xs, 0, low)
+  Update xs 0 low
     expand Update(xs, {key}, high)
       ..body
 fragment CopyRaw(dst) local {held}
@@ -960,7 +988,7 @@ fn caller(index) -> first second used
   x, y = 10, 20
   slots.put xs 0 x ?
   slots.put xs 1 y ?
-  expand EditPair(xs, x, y)
+  EditPair xs x y
     x += index
     y += x
   n = xs.len
@@ -4908,7 +4936,7 @@ def main():
         check_call_assignment, check_indexed_call_assignment, check_wide_call, check_consumed_argument,
         check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_mixed_template_input, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
-        check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_fragment_bodies, check_tuple_ranges,
+        check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_direct_fragments, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_qualified_inputs, check_typed_result, check_anonymous_results, check_terminal_results, check_ordered_value, check_ordered_assignment, check_indexed_assignment, check_braced_assignment, check_early_rules, check_rule_fallback_names, check_braced_rules, check_alias_order, check_generic_order,
         check_integer_choices,

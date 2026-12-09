@@ -95,13 +95,13 @@ private theorem arithmeticSyntax (valid : Schema g) (h : Headers.ArithmeticPolic
 theorem invocation (valid : Schema g) (raw : Input s) (h : Declared.Application origin fs kind s out t) :
     Syntax g (ref (useName kind)) s t := by
   obtain ⟨⟨tag,id⟩,_,_,_,_,end_,args,tail,_⟩ := h
-  have input_ := (raw.span (Declared.lead_span (kind:=kind))).advance
+  have input_ := raw.span (Declared.first_span (kind:=kind))
   have name_ := Syntax.ident (g:=g) (input_.plain _ id)
   have cells := operands valid input_.advance args
   by_cases p : Declared.requested kind s
   · have head_ : kind = false ∧ (token s).text = "defaults" := by simpa [Declared.requested] using p
     obtain ⟨rfl,start_⟩ := head_
-    simp only [Declared.lead,Declared.keyword,Declared.Tail,p,↓reduceIte] at tag name_ cells tail
+    simp only [Declared.introValid,Declared.first,Declared.short,Bool.false_and,Bool.false_eq_true,false_or,Declared.lead,Declared.keyword,Declared.Tail,p,↓reduceIte] at tag name_ cells tail
     have mode : Syntax g (.optional (ref "arithmetic-mode")) end_ t := by
       split at tail
       · obtain ⟨_,_,_,rfl⟩ := tail
@@ -111,10 +111,18 @@ theorem invocation (valid : Schema g) (raw : Input s) (h : Declared.Application 
     have shape : Syntax g familyPolicy s t :=
       (Syntax.literal start_).seq ((Syntax.literal tag).seq (name_.seq (cells.seq mode)))
     exact shape.grant (valid.forms _ _ (by simp [named]))
-  · simp only [Declared.lead,Declared.keyword,Declared.Tail,p,↓reduceIte] at tag name_ cells tail
+  · simp only [Declared.Tail,p,↓reduceIte] at tail
     obtain ⟨_,rfl⟩ := tail
-    have shape : Syntax g (use kind) s end_ := (Syntax.literal tag).seq (name_.seq cells)
-    exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
+    by_cases q : Declared.short kind s
+    · have yes : kind = true := (Bool.and_eq_true_iff.mp q).1
+      subst kind
+      simp only [Declared.first,q,↓reduceIte] at name_ cells
+      have shape : Syntax g shortUse s end_ := name_.seq cells
+      exact shape.grant (valid.forms _ _ (by simp [named,yes]))
+    · have keyword := Or.resolve_left tag q
+      simp only [Declared.first,q,Declared.lead,Declared.keyword,p,↓reduceIte] at keyword name_ cells
+      have shape : Syntax g (use kind) s end_ := (Syntax.literal keyword).seq (name_.seq cells)
+      exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
 
 theorem whole (h : Syntax g rule {path,tokens:=ts} t) (last : t.pos+1=ts.size) :
     Derives g vocabulary rule ts.toList.dropLast := by

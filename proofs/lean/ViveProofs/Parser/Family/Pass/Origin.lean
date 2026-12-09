@@ -33,8 +33,8 @@ theorem Document.direct (h : Document path text deps p lines es last codes) (at_
   cases hit <;> first | rfl | exact (same rfl).elim
 
 theorem Document.named {files : Vive.Source.Files}
-    (h : Document path text (files.importedFamilies inventory path) p lines es last codes)
-    (loaded : files.availableFamilies = .ok inventory) (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
+    (h : Document path text deps p lines es last codes)
+    (loaded : Scope.Imports files path deps) (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
     Declared.Document (Declared.UseSpec p.families false) path lines[e.first]! (e.first+1) u ∧
       Scope.Resolved files path text u.name u.family ∧ ∃ mode, Output.Named u (e.first+1) mode e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
@@ -42,8 +42,8 @@ theorem Document.named {files : Vive.Source.Files}
   exact ⟨call,(h.elected loaded).mp call.resolves.1,_,rows⟩
 
 theorem Document.repeated {files : Vive.Source.Files}
-    (h : Document path text (files.importedFamilies inventory path) p lines es last codes)
-    (loaded : files.availableFamilies = .ok inventory) (at_ : e ∈ es) (pick : e.cause = .repeated u) :
+    (h : Document path text deps p lines es last codes)
+    (loaded : Scope.Imports files path deps) (at_ : e ∈ es) (pick : e.cause = .repeated u) :
     Declared.Document (Declared.UseSpec p.families false) path lines[e.first]! (e.first+1) u ∧
       Scope.Resolved files path text u.name u.family ∧ ∃ scope mode, Composed.Expanded scope u (e.first+1) mode e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
@@ -52,8 +52,8 @@ theorem Document.repeated {files : Vive.Source.Files}
   exact ⟨call,(h.elected loaded).mp call.resolves.1,_,_,made⟩
 
 theorem Document.provider {files : Vive.Source.Files}
-    (h : Document path text (files.importedFamilies inventory path) p lines es last codes)
-    (loaded : files.availableFamilies = .ok inventory) (stored : (path,text) ∈ files.texts)
+    (h : Document path text deps p lines es last codes)
+    (loaded : Scope.Imports files path deps) (stored : (path,text) ∈ files.texts)
     (at_ : e ∈ es) (pick : e.cause = .instance_ u) :
     ∃ src mode, (u.family.file,src) ∈ files.texts ∧ Origin u.family.file src u.name u.family ∧
       Output.Named u (e.first+1) mode e.rows ∧

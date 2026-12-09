@@ -201,3 +201,24 @@ def Scope.check (s : Scope) (hasType hasCall hasCode : String → Bool) : Except
     unless known do a.site.problem s!"unknown {a.kind.description} '{a.target}'"
 
 end Vive.Source.LocalNames
+
+namespace Vive.Source.Bodies
+
+def isNamespace (s : Substring) :=
+  s.trimRight == "namespace".toSubstring || (RowHead.begins s ["namespace"] && (LocalNames.typeNamespace? s).isNone)
+
+def namespaceHeader (path : String) (line : Nat) (s : Substring) : Except String (String × Option String) :=
+  match lineTokens s with
+  | ["namespace"] => pure ("",none)
+  | ["namespace",name] =>
+    if Identifier.valid name then pure (name ++ "_",none)
+    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+  | ["namespace",name,"for",receiver] =>
+    if Identifier.valid name && Identifier.valid receiver then pure (name ++ "_",some receiver)
+    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace and receiver name"
+  | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+
+def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
+  Prod.fst <$> namespaceHeader path line s
+
+end Vive.Source.Bodies

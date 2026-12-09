@@ -71,8 +71,8 @@ def Authored (files : Files) (path text : String) (x : Hop) :=
     Origin d.file src x.use.name d ∧ ((initializers x.use x.caller)[x.index]? = some x.child ∨
       ∃ live : x.slot < d.body.size, Output.Located src d.body[x.slot] (site d x.slot x.use.keys) x.child)
 
-theorem Edge.authored {files : Files} (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts)
-    (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes) (edge : Edge path p a x) :
+theorem Edge.authored {files : Files} (loaded : Scope.Imports files path deps) (stored : (path,src) ∈ files.texts)
+    (h : Pass.Document path src deps p lines es last codes) (edge : Edge path p a x) :
     Authored files path src x := by
   obtain ⟨hit,kind⟩ := edge.use.resolved
   have chosen := (h.elected loaded).mp hit
@@ -94,8 +94,8 @@ theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g
   rw [tag] at sig syntax_
   exact ⟨source,lines,ts,name,written,stored,input,same,scan,sig,resolved,syntax_⟩
 
-theorem Chain.authored {files : Files} (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts)
-    (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes)
+theorem Chain.authored {files : Files} (loaded : Scope.Imports files path deps) (stored : (path,src) ∈ files.texts)
+    (h : Pass.Document path src deps p lines es last codes)
     (chain : Chain path p a r hs leaf) (mem : x ∈ hs) : Authored files path src x := by
   obtain ⟨pre,after_,eq⟩ := List.append_of_mem mem
   exact (chain.item eq).authored loaded stored h

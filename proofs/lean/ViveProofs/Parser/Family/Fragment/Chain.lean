@@ -24,7 +24,7 @@ def Issued (hop : Hop) :=
     Assigned hop.use (indentation hop.caller) hop.ordinal hop.slot hop.child
 
 structure Edge (path : String) (fs : Context) (active : Active) (hop : Hop) : Prop where
-  invoked : Invokes hop.caller
+  invoked : Called hop.caller active
   use : Call path fs hop.caller active hop.use
   row : Issued hop
 
@@ -68,7 +68,7 @@ theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
     | leaf _ rest | branch _ _ rest => exact ih rest
 
 theorem Series.chain (h : Series path fs m n rs ts) (at_ : Track ts k j p hs r) :
-    rs[j]? = some p ∧ Chain path fs {root:=n+j} p hs r := by
+    rs[j]? = some p ∧ Chain path fs (activeAt fs (n+j)) p hs r := by
   induction at_ generalizing n rs with
   | leaf =>
     cases h with | next root _ => cases root; exact ⟨rfl,.nil⟩
@@ -85,16 +85,26 @@ theorem Series.chain (h : Series path fs m n rs ts) (at_ : Track ts k j p hs r) 
 def names (hs : List Hop) := hs.map (·.use.name)
 def sites (hs : List Hop) := hs.map fun h => (h.use.name,h.caller.origin.number)
 
+def descend (a : Active) (hs : List Hop) := hs.foldl (fun state h => state.enter h.caller h.use) a
+
+@[simp] theorem descend_parents (a : Active) (hs : List Hop) :
+    (descend a hs).parents = (sites hs).reverse ++ a.parents := by
+  induction hs generalizing a with
+  | nil => rfl
+  | cons h hs ih =>
+    change (descend (a.enter h.caller h.use) hs).parents = _
+    rw [ih]
+    simp [sites,Active.enter]
+
 theorem Chain.item (h : Chain path fs a p hs r) (eq : hs = left ++ e :: right) :
-    Edge path fs {a with parents:=(sites left).reverse ++ a.parents} e := by
+    Edge path fs (descend a left) e := by
   induction left generalizing hs a p with
   | nil =>
     subst hs
     cases h with | next edge _ => exact edge
   | cons first xs ih =>
     subst hs
-    cases h with
-    | next _ tail => simpa [sites,Active.enter] using ih tail rfl
+    cases h with | next _ tail => exact ih tail rfl
 
 theorem Chain.finish (h : Chain path fs a p hs r) : r = (hs.getLast?.map Hop.child).getD p := by
   induction h with

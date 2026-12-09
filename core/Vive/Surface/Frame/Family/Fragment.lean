@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Prepared
+import Vive.Surface.Frame.Family.Direct
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Family.Assembly
 
@@ -12,12 +12,33 @@ open DeclarationFamily (Use)
 
 abbrev Active := DeclarationFamily.Active
 
+def Active.permit (active : Active) (r : ExpandedRow) := active.site?.bind (· r)
+
 def Active.enter (active : Active) (r : ExpandedRow) (u : Use) : Active :=
-  {active with parents := (u.name,r.origin.number)::active.parents}
+  let site? := (active.permit r).bind (Direct.nested u)
+  {active with parents := (u.name,r.origin.number)::active.parents, site?}
 
 abbrev Pending := ExpandedRow × Active
 
 def invokes (row : ExpandedRow) := FamilyDirective.invokes row.text.toSubstring
+
+/-- Declaration expansion can change physical line numbers. In
+    that case the next pass masks the emitted text and uses each
+    row's origin for error reporting. -/
+def commentMask (p : FamilyPass.Prepared) :=
+  if p.expanded then Source.Comments.hidden (Expansion.pack p.rows).source else p.hidden
+
+def entries (p : FamilyPass.Prepared) :=
+  p.families.published.rule?.elim {} fun allow => Direct.regions p allow (commentMask p)
+
+def startAt (sites : Direct.Sites) (i : Nat) : Active :=
+  {root := i, site? := sites[i]?.map (fun rule => fun _ => some rule)}
+
+def activeAt (p : FamilyPass.Prepared) (i : Nat) := startAt (entries p) i
+
+def calls (r : ExpandedRow) (active : Active) := invokes r || (active.permit r).isSome
+
+def interested (p : FamilyPass.Prepared) := !(entries p).isEmpty || p.rows.any invokes
 
 def file (path : String) (r : ExpandedRow) := r.origin.file.getD path
 
@@ -98,7 +119,7 @@ def drain (path : String) (fs : FamilyPass.Prepared) (stack : List Pending) (row
   match stack with
   | [] => return rows
   | (row,active)::tail =>
-    if invokes row then
+    if calls row active then
       let use ← resolve path fs row active
       let pending ← inserted use row (active.enter row use) tail
       drain path fs pending rows
@@ -111,7 +132,7 @@ structure Batch where
 
 def visit (path : String) (fs : FamilyPass.Prepared) (i : Nat) (masked : Bool) (row : ExpandedRow) (out : Batch) :
     Except String Batch := do
-  if !masked && invokes row then return ⟨true,← drain path fs [(row,{root:=i})] out.rows⟩
+  if !masked && calls row (activeAt fs i) then return ⟨true,← drain path fs [(row,activeAt fs i)] out.rows⟩
   else return {out with rows:=out.rows.push row}
 
 def walk (path : String) (fs : FamilyPass.Prepared) (src : Array ExpandedRow) (mask : Std.HashSet Nat)
@@ -121,12 +142,6 @@ def walk (path : String) (fs : FamilyPass.Prepared) (src : Array ExpandedRow) (m
     walk path fs src mask (pos+1) next
   else return out
 termination_by src.size-pos
-
-/-- Declaration expansion can change physical line numbers. In
-    that case the next pass masks the emitted text and uses each
-    row's origin for error reporting. -/
-def commentMask (p : FamilyPass.Prepared) :=
-  if p.expanded then Source.Comments.hidden (Expansion.pack p.rows).source else p.hidden
 
 /-- Symbols inside a literal table can spell fragment keywords. -/
 def tableMask (p : FamilyPass.Prepared) (comments : Std.HashSet Nat) : List Nat := Id.run do
@@ -145,7 +160,7 @@ def hidden (p : FamilyPass.Prepared) :=
   comments.insertMany (tableMask p comments)
 
 def execute (path : String) (p : FamilyPass.Prepared) : Except String Batch :=
-  if p.rows.any invokes then walk path p p.rows (hidden p) 0 ⟨p.expanded,#[]⟩
+  if interested p then walk path p p.rows (hidden p) 0 ⟨p.expanded,#[]⟩
   else pure ⟨p.expanded,p.rows⟩
 
 namespace Body
@@ -224,7 +239,7 @@ def collect (path : String) (fs : FamilyPass.Prepared) (stack : List Pending)
   | [] => return (out,items)
   | (r,active)::rest =>
     let masked := ignore at_
-    if !masked && invokes r then
+    if !masked && calls r active then
       let u ← resolve path fs r active
       let kids ← inserted u r (active.enter r u) []
       let marker := hole u
@@ -275,9 +290,10 @@ def notes (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) :=
   if mask.isEmpty then #[] else Source.Rows.all (Expansion.pack p.rows).source
 
 def read (path : String) (p : FamilyPass.Prepared) : Except String (Batch × Blocks) :=
-  if p.rows.any invokes then
+  let sites := entries p
+  if !sites.isEmpty || p.rows.any invokes then
     let mask := hidden p
-    let rows := p.rows.mapIdx fun i r => (r, ({root:=i+1} : Active))
+    let rows := p.rows.mapIdx fun i r => (r, startAt sites (i+1))
     collect path p rows.toList mask.contains (notes p mask) 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 

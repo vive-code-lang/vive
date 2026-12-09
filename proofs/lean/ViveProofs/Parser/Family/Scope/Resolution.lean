@@ -15,11 +15,13 @@ namespace Scope
 def Resolved (files : Files) (file text name : String) (member : DeclarationFamily) :=
   Prefer (Origin file text name) (Visible files file name) member
 
-theorem resolved_iff {files : Files} (table : files.availableFamilies = .ok inventory)
-    (scope : prepare file text (files.importedFamilies inventory file) = .ok visible) :
+def Imports (files : Files) (path : String) (deps : Vive.Surface.Frame.TemplateScope) :=
+  ∀ n d, deps.lookup? n = some d ↔ Visible files path n d
+
+theorem resolved_iff (names : Imports files file deps) (scope : prepare file text deps = .ok visible) :
     visible.lookup? name = some d ↔ Resolved files file text name d := by
   rw [(layers_iff.mp scope).lookup]
-  simp only [Resolved,Prefer,imported_iff table]
+  simp only [Resolved,Prefer,show ∀ n d, deps.lookup? n = some d ↔ Visible files file n d from names]
 
 theorem Resolved.source (h : Resolved files file text name d) :
     (d.file = file ∧ Origin file text name d) ∨

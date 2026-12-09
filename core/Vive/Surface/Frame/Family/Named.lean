@@ -62,7 +62,10 @@ def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 
+abbrev StatementRule := String → String → Bool
+
 structure PublishedTemplates where
+  rule? : Option StatementRule := none
   candidates : Thunk (Std.HashMap String (List DeclarationFamily)) := Thunk.pure {}
   visible : String → Bool := fun _ => false
   definitionMode? : DeclarationFamily → Option Source.ArithmeticMode := fun _ => none
@@ -80,6 +83,9 @@ structure TemplateScope where
   deriving Inhabited
 
 instance : Coe DeclarationFamilies TemplateScope := ⟨fun direct => {direct}⟩
+
+def TemplateScope.withRule (s : TemplateScope) (rule : Option StatementRule) :=
+  {s with published := {s.published with rule? := rule}}
 
 def TemplateScope.extend (s : TemplateScope) (defs : DeclarationFamilies) :=
   {s with direct := s.direct.union defs}
@@ -486,7 +492,8 @@ def callHead (statements : Bool) : Parse Bool := do
     expect "defaults"
     expect ".."
     return true
-  expect (if statements then "expand" else "instantiate")
+  if !statements || (← peek).text == "expand" then
+    expect (if statements then "expand" else "instantiate")
   return false
 
 /-- A declaration header can offer an arithmetic default on its first content row. -/
@@ -536,6 +543,7 @@ def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements :=
 /-- Root positions are physical ordinals after declarations expand.
     Nested positions belong to their provider's ordered body. -/
 structure Active where
+  site? : Option (ExpandedRow → Option (String → Bool)) := none
   root : Nat
   parents : List (String × Nat) := []
 

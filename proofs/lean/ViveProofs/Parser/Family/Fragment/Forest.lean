@@ -33,7 +33,7 @@ theorem leaves_append (xs ys : List Tree) : leaves (xs++ys) = leaves xs ++ leave
 
 def Ready (path : String) (fs : Context) (r : ExpandedRow) (active : Active) (u : Use)
     (kids : List ExpandedRow) :=
-  Invokes r ∧ Call path fs r active u ∧ SuppliedRows u r kids
+  Called r active ∧ Call path fs r active u ∧ SuppliedRows u r kids
 
 theorem Ready.unique (h : Ready path fs r a u xs) (k : Ready path fs r a v ys) : u = v ∧ xs = ys := by
   have eq := h.2.1.unique k.2.1
@@ -42,7 +42,7 @@ theorem Ready.unique (h : Ready path fs r a u xs) (k : Ready path fs r a v ys) :
 
 inductive Forest (path : String) (fs : Context) : List Pending → List Tree → Prop
   | empty : Forest path fs [] []
-  | leaf (plain : ¬Invokes r) (more : Forest path fs stack trees) :
+  | leaf (plain : ¬Called r a) (more : Forest path fs stack trees) :
       Forest path fs ((r,a)::stack) (.leaf r :: trees)
   | branch (ready : Ready path fs r a u kids)
       (nested : Forest path fs (under (a.enter r u) kids) children) (more : Forest path fs stack trees) :
@@ -80,7 +80,7 @@ theorem Forest.unique (h : Forest path fs ps ts) (k : Forest path fs ps us) : ts
 theorem Forest.final (h : Forest path fs ps ts) : ∀ r ∈ leaves ts, ¬ Invokes r := by
   induction h with
   | empty => simp [leaves]
-  | leaf plain _ ih => rw [leaves,List.forall_mem_cons]; exact ⟨plain,ih⟩
+  | leaf plain _ ih => rw [leaves,List.forall_mem_cons]; exact ⟨fun ok => plain (.inl ok),ih⟩
   | branch _ _ _ a b => rw [leaves,List.forall_mem_append]; exact ⟨a,b⟩
 
 end Fragment

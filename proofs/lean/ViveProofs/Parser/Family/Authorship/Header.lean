@@ -64,7 +64,7 @@ theorem selected_header (frame : Loader.Selected files path p) (hit : p.headers[
     simpa [CoreSyntax.Headers.input,which] using CoreSyntax.Headers.header_site exp hit
   | some e =>
     obtain ⟨a,r,read,_,site⟩ := prepared_header exp which hit chosen.present (imported chosen.inventory path) books
-    exact ⟨r,⟨table,src,ty,a,chosen,read,fun _ m => read.authored chosen.inventory chosen.present m⟩,site⟩
+    exact ⟨r,⟨table,src,ty,a,chosen,read,fun _ m => read.authored chosen.imports chosen.present m⟩,site⟩
 
 theorem loaded_header {files : Files} {path : String}
     (run : files.bindFrameImports focus seed symbol types = .ok result)

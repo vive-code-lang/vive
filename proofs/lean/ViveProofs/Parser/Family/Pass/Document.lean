@@ -82,8 +82,8 @@ theorem Document.covers (h : Document path text deps p lines es last codes) (liv
   exact ⟨e,mem,span,fun _ same k => h.walk.ordered.unique same mem k span⟩
 
 theorem Document.elected {files : Vive.Source.Files}
-    (h : Document path text (files.importedFamilies inventory path) p lines es last codes)
-    (loaded : files.availableFamilies = .ok inventory) :
+    (h : Document path text deps p lines es last codes)
+    (loaded : Scope.Imports files path deps) :
     p.families.lookup? name = some d ↔ Scope.Resolved files path text name d :=
   Scope.resolved_iff loaded (Scope.layers_iff.mpr h.scope)
 

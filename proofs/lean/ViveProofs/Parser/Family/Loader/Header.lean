@@ -14,7 +14,7 @@ open CoreSyntax.Headers (Bound mapped)
 open Fragment (packed joined)
 
 def Original (file : Option String) (text : String) (deps : TemplateScope) (codes : Vive.Surface.Frame.Codes := {}) :=
-  ¬Directive.Requested text ∨ Expansion.Plain (file.getD "<source>") text deps codes
+  ¬Directive.Wanted text deps ∨ Expansion.Plain (file.getD "<source>") text deps codes
 
 inductive Ready (text : String) (file : Option String) (deps : TemplateScope) (exports : Bool) (types : Vive.Source.HeaderBindings) :
     FrameSource → optParam Vive.Surface.Frame.Codes {} → Prop

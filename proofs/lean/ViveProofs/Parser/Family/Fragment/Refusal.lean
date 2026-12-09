@@ -13,8 +13,8 @@ open Vive.Core.Result (bind_ok)
 namespace Fragment
 
 inductive Fault (path : String) (fs : Context) (row : ExpandedRow) (active : Active) : String → Prop
-  | request (invoke : Invokes row) (bad : Refused path fs row active msg) : Fault path fs row active msg
-  | render (invoke : Invokes row) (ok : Call path fs row active u)
+  | request (invoke : Called row active) (bad : Refused path fs row active msg) : Fault path fs row active msg
+  | render (invoke : Called row active) (ok : Call path fs row active u)
       (bad : ProvisionFailed u (indentation row) msg) : Fault path fs row active msg
 
 inductive Rejected (path : String) (fs : Context) : List Pending → String → Prop

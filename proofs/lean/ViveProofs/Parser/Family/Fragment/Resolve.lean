@@ -18,6 +18,10 @@ def Invokes (r : ExpandedRow) := Directive.Invocation r.text.toList
 
 theorem invokes_iff : invokes r ↔ Invokes r := Directive.invokes_row _
 
+def Called (r : ExpandedRow) (a : Active) := Invokes r ∨ (a.permit r).isSome
+
+theorem calls_iff : calls r a ↔ Called r a := by simp [calls,Called,invokes_iff]
+
 @[simp] theorem scoped_name (u : Use) : (u.scoped n active).name = u.name := by
   unfold Use.scoped
   dsimp only

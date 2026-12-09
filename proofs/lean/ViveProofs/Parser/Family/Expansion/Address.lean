@@ -47,7 +47,7 @@ theorem selected (rs : Array ExpandedRow) (order : Option (Array (Placement rs.s
 
 def Reached (file : Option String) (src : String) (deps : TemplateScope) (i : Nat) (a : Address) (r : ExpandedRow)
     (codes : Vive.Surface.Frame.Codes := {}) :=
-  Directive.Requested src ∧ ∃ p ts, Trace (file.getD "<source>") src deps p ts codes ∧ Changed src p ∧
+  Directive.Wanted src deps ∧ ∃ p ts, Trace (file.getD "<source>") src deps p ts codes ∧ Changed src p ∧
     ∃ order place, Vive.Surface.Frame.FamilyFragment.Body.place (file.getD "<source>") (leaves ts).toArray (Fragment.blocks p ts) = .ok order ∧
       pick (leaves ts).toArray order i = some place ∧
       Track ts place.index a.index a.root a.hops a.leaf ∧ a.shift = place.shift ∧ r = align a.leaf a.indent
@@ -90,14 +90,14 @@ theorem Reached.unique (h : Reached file text deps i a x codes) (k : Reached fil
 theorem Reached.start (h : Reached file src deps i a r codes) :
     let path := file.getD "<source>"
     ∃ p lines es last, Pass.Document path src deps p lines es last codes ∧
-      Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p {root:=1+a.index} a.root a.hops a.leaf := by
+      Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p (Vive.Surface.Frame.FamilyFragment.activeAt p (1+a.index)) a.root a.hops a.leaf := by
   obtain ⟨_,p,_,trace,_,_,_,_,_,track,_⟩ := h
   obtain ⟨lines,es,last,doc⟩ := trace.declarations
   obtain ⟨at_,chain⟩ := Fragment.Series.chain trace.fragments track
   exact ⟨p,lines,es,last,doc,doc.origin_iff.mp (by simpa using at_),chain⟩
 
-theorem Reached.authored {files : Files} (h : Reached (some path) src (files.importedFamilies inventory path) i a r codes)
-    (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts) (mem : x ∈ a.hops) :
+theorem Reached.authored {files : Files} (h : Reached (some path) src deps i a r codes)
+    (loaded : Scope.Imports files path deps) (stored : (path,src) ∈ files.texts) (mem : x ∈ a.hops) :
     Authored files path src x := by
   obtain ⟨_,_,_,_,doc,_,chain⟩ := h.start
   exact chain.authored loaded stored doc mem

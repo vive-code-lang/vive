@@ -36,10 +36,14 @@ theorem text_books {f : Files} (frames : f.frames.isEmpty) (modules : f.surfaceM
   simp [Files.declaredModule?,Std.HashMap.getElem?_of_isEmpty frames,
     Std.HashMap.getElem?_of_isEmpty modules] at h
 
-structure Stored (files : Files) (table : FamilyMap) (path src : String) (ty : Vive.Source.HeaderBindings) (p : FrameSource) : Prop where
+structure Stored (files : Files) (table : FamilyMap) (path src : String) (ty : Selection) (p : FrameSource) : Prop where
   inventory : files.availableFamilies = .ok table
   present : (path,src) ∈ files.texts
-  ready : Ready src (some path) (files.importedFamilies table path) false ty p (fileCodes files path)
+  ready : Ready src (some path) (ty.templates (files.importedFamilies table path)) false ty.names p (fileCodes files path)
+
+theorem Stored.imports (s : Stored files table path src ty p) :
+    Scope.Imports files path (ty.templates (files.importedFamilies table path)) :=
+  fun _ _ => Scope.imported_iff s.inventory
 
 def Selected (files : Files) (path : String) (p : FrameSource) := ∃ env src types, Stored files env path src types p
 
@@ -51,7 +55,7 @@ private theorem selected (bound_ : start.bindFileNames = .ok linked) (loaded : l
   rw [available names] at loaded
   rw [names.1.1] at mem
   rw [imports names] at ready
-  refine ⟨env,src,ty file,loaded,mem,?_⟩
+  refine ⟨env,src,ty file src,loaded,mem,?_⟩
   unfold fileCodes
   rw [bound_]
   exact ready

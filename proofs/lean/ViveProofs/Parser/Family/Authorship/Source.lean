@@ -15,7 +15,7 @@ open Vive.Source.Rows (all)
 open Loader (Stored SourceRow)
 
 theorem origin (h : SourceRow files path p i r) :
-    ∃ table src ty addr, Stored files table path src ty p ∧ Loader.From files table path src i addr r ∧
+    ∃ table src ty addr, Stored files table path src ty p ∧ Loader.From files table path src ty i addr r ∧
       Trail files.texts path addr r := by
   obtain ⟨table,src,ty,a,stored,proof⟩ := h
   exact ⟨table,src,ty,a,stored,proof,reached proof.1 stored.present (imported stored.inventory path)⟩

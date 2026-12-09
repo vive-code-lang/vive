@@ -58,7 +58,7 @@ theorem Arguments.bindings (h : Arguments source s out t policy fs) (known : out
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
     (known : out.family.names.toList.Nodup) :
     ∃ ts xs end_ t, Scanned path row lineNum ts ∧
-      Supplied source out.family.parameters (afterName (lead kind {path,tokens:=ts})) xs end_ (requested kind {path,tokens:=ts}) ∧
+      Supplied source out.family.parameters (advance (first kind {path,tokens:=ts})) xs end_ (requested kind {path,tokens:=ts}) ∧
       Tail (requested kind {path,tokens:=ts}) end_ out.after? t (out.family.declaredMode? xs) ∧ t.pos+1 = ts.size ∧
       Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
   obtain ⟨ts,scan,t,form,last⟩ := h

@@ -50,10 +50,10 @@ theorem Series.root {i : Nat} (h : Series path fs mask n rs ts) (at_ : ts[i]? = 
   rw [Option.some.inj (hit.symm.trans at_)] at yes
   exact ⟨r,yes⟩
 
-def Triggered (mask : Nat → Prop) (n : Nat) (rs : List ExpandedRow) :=
-  ∃ (i : Nat) (r : ExpandedRow), rs[i]? = some r ∧ Trigger (mask (n+i)) r
+def Triggered (fs : Context) (mask : Nat → Prop) (n : Nat) (rs : List ExpandedRow) :=
+  ∃ (i : Nat) (r : ExpandedRow), rs[i]? = some r ∧ Trigger fs (n+i) (mask (n+i)) r
 
-theorem Series.changed (h : Series path fs mask n rs ts) : ts.any Tree.changed ↔ Triggered mask n rs := by
+theorem Series.changed (h : Series path fs mask n rs ts) : ts.any Tree.changed ↔ Triggered fs mask n rs := by
   rw [List.any_eq_true]
   constructor
   · rintro ⟨t,mem,yes⟩

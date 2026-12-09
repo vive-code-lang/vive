@@ -12,28 +12,28 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
-def Trigger (masked : Prop) (r : ExpandedRow) := ¬masked ∧ Invokes r
+def Trigger (fs : Context) (i : Nat) (masked : Prop) (r : ExpandedRow) := ¬masked ∧ Called r (activeAt fs i)
 
-private theorem trigger_iff {b : Bool} (h : b = true ↔ masked) : (!b && invokes r) = true ↔ Trigger masked r := by
-  cases b <;> simp_all [Trigger,invokes_iff]
+private theorem trigger_iff {b : Bool} (h : b = true ↔ masked) : (!b && calls r (activeAt fs i)) = true ↔ Trigger fs i masked r := by
+  cases b <;> simp_all [Trigger,calls_iff]
 
 def Tree.changed : Tree → Bool
   | .branch .. => true
   | .leaf .. => false
 
 inductive Root (path : String) (fs : Context) (i : Nat) (masked : Prop) (r : ExpandedRow) : Tree → Prop
-  | leaf (copy : ¬Trigger masked r) : Root path fs i masked r (.leaf r)
-  | branch (visible : ¬masked) (ready : Ready path fs r {root:=i} u kids)
-      (forest : Forest path fs (under (Active.enter {root:=i} r u) kids) ts) : Root path fs i masked r (.branch r u ts)
+  | leaf (copy : ¬Trigger fs i masked r) : Root path fs i masked r (.leaf r)
+  | branch (visible : ¬masked) (ready : Ready path fs r (activeAt fs i) u kids)
+      (forest : Forest path fs (under (Active.enter (activeAt fs i) r u) kids) ts) : Root path fs i masked r (.branch r u ts)
 
 theorem Root.row (h : Root path fs i mask r t) : t.row = r := by cases h <;> rfl
 
-theorem Root.changed (h : Root path fs i mask r t) : t.changed ↔ Trigger mask r := by
+theorem Root.changed (h : Root path fs i mask r t) : t.changed ↔ Trigger fs i mask r := by
   cases h with
   | leaf copy => simp [Tree.changed,copy]
   | branch show_ ready => simp [Tree.changed,Trigger,show_,ready.1]
 
-theorem Root.visible (h : Root path fs i mask r t) (live : ¬mask) : Forest path fs [(r,{root:=i})] [t] := by
+theorem Root.visible (h : Root path fs i mask r t) (live : ¬mask) : Forest path fs [(r,(activeAt fs i))] [t] := by
   cases h with
   | leaf copy => exact .leaf (fun yes => copy ⟨live,yes⟩) .empty
   | branch _ ok forest => exact .branch ok forest .empty
@@ -72,7 +72,7 @@ theorem visit_iff {b : Bool} (same : b = true ↔ mask) :
   constructor
   · intro h
     have found : ∃ t, Root path fs i mask r t := by
-      by_cases active : Trigger mask r
+      by_cases active : Trigger fs i mask r
       · rw [visit,if_pos ((trigger_iff same).mpr active)] at h
         obtain ⟨_,ok,_⟩ := bind_ok h
         obtain ⟨_,f,_⟩ := drain_iff.mp ok
@@ -85,15 +85,15 @@ theorem visit_iff {b : Bool} (same : b = true ↔ mask) :
   · rintro ⟨t,root,rfl⟩; exact root.read same
 
 def Problem (path : String) (fs : Context) (i : Nat) (mask : Prop) (r : ExpandedRow) (msg : String) :=
-  Trigger mask r ∧ Rejected path fs [(r,{root:=i})] msg
+  Trigger fs i mask r ∧ Rejected path fs [(r,(activeAt fs i))] msg
 
 theorem problem_iff {b : Bool} (same : b = true ↔ mask) :
     visit path fs i b r out = .error msg ↔ Problem path fs i mask r msg := by
   unfold Problem
   rw [←rejected_iff (out:=out.rows),visit]
-  by_cases active : Trigger mask r
+  by_cases active : Trigger fs i mask r
   · rw [if_pos ((trigger_iff same).mpr active)]
-    cases drain path fs [(r,{root:=i})] out.rows <;> simp [active,bind,Except.bind,pure,Except.pure]
+    cases drain path fs [(r,(activeAt fs i))] out.rows <;> simp [active,bind,Except.bind,pure,Except.pure]
   · rw [if_neg (mt (trigger_iff same).mp active)]
     simp [active,pure,Except.pure]
 

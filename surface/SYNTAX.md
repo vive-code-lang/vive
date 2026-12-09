@@ -1035,7 +1035,7 @@ in bytes and signed byte pitch.
 
 ```vive
 for i in ..rows
-  expand ByteWindows rows i
+  ByteWindows rows i
     bytes src inputs start width pitch,
     mutbytes dst outputs 0 width width
   for j in ..width

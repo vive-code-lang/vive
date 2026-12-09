@@ -22,9 +22,13 @@ def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s
   logicalHead row || Headers.indentedHead row || familyHead row || Bodies.isHeaderDirective row || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
+def directRequest (text : String) (scope : Surface.Frame.TemplateScope) :=
+  scope.published.rule?.isSome && Rows.any text Bodies.logicalHead &&
+    Rows.any text (Surface.Frame.FamilyFragment.Direct.possible scope)
+
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
     (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=
-  if Rows.any source familyHead then do
+  if Rows.any source familyHead || directRequest source families then do
     let expanded ← Surface.Frame.expandFamilies (file.getD "<source>") source families codes
     let localFamilyFile := file.filter fun path => !families.direct.fold (fun conflict _ family => conflict || family.file == path) false
     return expanded.map fun e => {e with localFamilyFile}
@@ -213,6 +217,17 @@ def prepareFrame (source : String) (file : Option String)
     (bindings : HeaderBindings := {}) (codes : Surface.Frame.Codes := {}) : Except String FrameSource :=
   expandedHeaders source file exportsOnly bindings (expandFrame file source families codes) codes
 
+private def FrameInterface.permit (env : Thunk (Option FrameInterface)) : Surface.Frame.StatementRule :=
+  fun qualifier name => env.get.any fun e => e.calls.permitsFragment e.shapes qualifier name
+
+def FrameInterface.bodyTemplates (imports : FrameInterface) (source : String) (file : Option String) :=
+  let templates := imports.templates
+  let env := Thunk.mk fun _ =>
+    (prepareFrame source file templates false {inputs? := imports.inputs?} imports.codes).toOption.map fun prepared =>
+      let scope := imports.includeProvider prepared.localScope
+      {scope with calls := scope.calls.indexProviders}
+  templates.withRule (some (FrameInterface.permit env))
+
 def hasEmbedded (src : String) :=
   Rows.any src Braced.starts
 
@@ -251,7 +266,10 @@ def parseCore (source : String) (file : Option String := none) (imports : FrameI
     (prepared? : Option FrameSource := none) : Except String Module := do
   let prepared ← match prepared? with
     | some p => pure p
-    | none => if needsFrameImports source then prepareFrame source file imports.templates (bindings := {inputs? := imports.inputs?}) (codes := imports.codes) else pure {}
+    | none =>
+      if needsFrameImports source then
+        prepareFrame source file (imports.bodyTemplates source file) false {inputs? := imports.inputs?} imports.codes
+      else pure {}
   if let some expanded := prepared.expansion then
     let (m,_) ← (coreBodies expanded.source file imports prepared false).mapError (expanded.locateError file)
     return {m with declarations := m.declarations.map (locateDeclaration expanded)}
@@ -800,6 +818,54 @@ def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Fra
   let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
   {nominals with provider? := nominalProvider? seed scope.index scope.visible[file]?}
 
+/-- Share the first header read between name publication and statement
+    selection. A repeated source path retains each provisional frame until
+    the last applicable declaration enters the cache. -/
+inductive HeaderDraft where
+  | declared (unit : Module)
+  | logical (source : String) (bindings : HeaderBindings) (codes : Surface.Frame.Codes)
+      (initial : Thunk (Except String FrameSource))
+
+def Files.headerDrafts (files : Files) (sources : ExpandedTexts) (plans : HeaderScopes) : List (String × HeaderDraft) :=
+  sources.map fun ((file,src),codes,expanded) =>
+    let draft := match files.declaredModule? file with
+      | some m => HeaderDraft.declared m
+      | none =>
+        let bindings := plans file
+        .logical src bindings codes (Thunk.mk fun _ => expandedHeaders src (some file) false bindings expanded.get codes)
+    (file,draft)
+
+def HeaderDraft.provider : HeaderDraft → Except String FrameInterface
+  | .declared m => FrameInterface.ofModule m true
+  | .logical _ _ _ initial => FrameSource.scope <$> initial.get
+
+def statementRule? (src : String) (templates : Surface.Frame.TemplateScope) (local_ : Surface.Frame.DeclarationFamilies)
+    (env? : Option FrameInterface) (initial : FrameSource) : Option Surface.Frame.StatementRule := do
+  let env ← env?
+  let text := (initial.expansion.map (·.source)).getD src
+  unless Rows.any text (Surface.Frame.FamilyFragment.Direct.possible (templates.extend local_)) do none
+  let env := env.includeProvider initial.localScope
+  return env.calls.indexProviders.permitsFragment env.shapes
+
+def finishHeader (file src : String) (templates : Surface.Frame.TemplateScope) (bindings : HeaderBindings)
+    (codes : Surface.Frame.Codes) (select : FrameSource → Option Surface.Frame.StatementRule)
+    (draft : Except String FrameSource) : Except String FrameSource := do
+  let initial ← draft
+  let some rule := select initial | return initial
+  prepareFrame src (some file) (templates.withRule (some rule)) false bindings codes
+
+def bindStatements (available : FamilyMap) (select : String → Surface.Frame.TemplateScope)
+    (imports : Std.HashMap String FrameInterface) (drafts : List (String × HeaderDraft)) :
+    Except String (Std.HashMap String FrameSource) := do
+  let mut result := {}
+  for (file,draft) in drafts do
+    let .logical src bindings codes initial := draft | continue
+    let templates := select file
+    let choose := statementRule? src templates (available.getD file {}) imports[file]?
+    let p ← finishHeader file src templates bindings codes choose initial.get
+    result := result.insert file p
+  return result
+
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
@@ -827,18 +893,12 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let members := seed.members.fold (fun m key rows =>
     if key matches .provider _ then m.insert key rows else m) seedCalls.members
   let mut publicCalls := {seedCalls with members}
-  let mut preparedFrames := {}
+  let drafts := files.headerDrafts sources bindings
   let mut headers : Std.HashMap String FrameInterface := {}
   let mut codeGroups : CodeOrigins := {}
   let mut shapes : Origins Surface.Frame.RecordShape := {}
-  for ((file,src),imported,expanded) in sources do
-    let mut provider : FrameInterface := {}
-    if let some m := files.declaredModule? file then
-      provider ← FrameInterface.ofModule m true
-    else
-      let prepared ← expandedHeaders src (some file) false (bindings file) expanded.get imported
-      provider := prepared.scope
-      preparedFrames := preparedFrames.insert file prepared
+  for (file,draft) in drafts do
+    let provider ← draft.provider
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
     publicCalls := publicCalls.publish provider.calls rename
     codeGroups := codeGroups.addProvider file provider
@@ -889,6 +949,8 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let visibleRows := if rowOrigins.isEmpty then env.codes.inheritedRows? else rowOrigins.lookup? paths
     imported := imported.insert file
       {env with published := published file,inputs? := (bindings file).inputs?,codes := {env.codes with inheritedRows? := visibleRows}}
+  let select := fun file => files.importedFamilies available file templates published
+  let preparedFrames ← bindStatements available select imported drafts
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
     some ⟨bindings, .ofList (sources.map fun ((file,_),groups,_) => (file,groups))⟩
     else none

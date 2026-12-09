@@ -34,13 +34,17 @@ theorem mask (h : Pass.Record path src imports p codes) : Mask (hidden p) (Prote
   rw [←comment_mask h i]
   simp only [Std.HashSet.contains_insertMany_list,Bool.or_eq_true]
 
-private theorem copies (ok : ∀ r ∈ rs, ¬Invokes r) :
+private theorem copies (idle : (entries fs).isEmpty) (ok : ∀ r ∈ rs, ¬Invokes r) :
     Series path fs m n rs (rs.map Tree.leaf) := by
   induction rs generalizing n with
   | nil => exact .nil
   | cons x xs ih =>
     obtain ⟨no,tail⟩ := List.forall_mem_cons.mp ok
-    exact .next (.leaf (fun yes => no yes.2)) (ih tail)
+    apply Series.next _ (ih tail)
+    apply Root.leaf
+    rintro ⟨_,visible|live⟩
+    · exact no visible
+    · simp [activeAt,startAt,Active.permit,Std.HashMap.getElem?_of_isEmpty idle] at live
 
 private theorem copied (xs : List ExpandedRow) :
     leaves (xs.map Tree.leaf) = xs ∧ (xs.map Tree.leaf).any Tree.changed = false := by
@@ -55,14 +59,16 @@ theorem execute_eq (path : String) (p : Prepared) :
   rw [execute]; split
   · rfl
   · rename_i none_
+    have idle : (entries p).isEmpty = true := by simp_all [interested]
     have allRows : ∀ r ∈ p.rows.toList, ¬Invokes r := by
       intro r mem yes
       apply none_
+      simp only [interested,idle,Bool.not_true,Bool.false_or]
       rw [←Array.any_toList,List.any_eq_true]
       exact ⟨r,mem,invokes_iff.mpr yes⟩
     symm
     refine (walk_iff (mask:=fun k => (hidden p).contains k) (fun _ => Iff.rfl)).mpr
-      ⟨_,copies allRows,?_⟩
+      ⟨_,copies idle allRows,?_⟩
     obtain ⟨output,unchanged⟩ := copied p.rows.toList
     simp [extend,initial,output,unchanged]
 

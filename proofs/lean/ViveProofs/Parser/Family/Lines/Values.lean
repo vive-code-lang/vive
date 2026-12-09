@@ -206,7 +206,7 @@ theorem arguments (doc : Declared.Document (Declared.Application origin fs mode)
   obtain ⟨ts,scan,t,spec,_⟩ := doc
   obtain ⟨xs,_,⟨_,hs,_⟩,_,eq⟩ := spec.2.2.2.2
   rw [eq]
-  exact environment _ (arranged hs ((stream scan).span (Declared.lead_span.trans (Declared.afterName_span.trans Declared.opening_span))))
+  exact environment _ (arranged hs ((stream scan).span (Declared.afterFirst_span.trans Declared.opening_span)))
 
 /-- Captures created by a forwarded name contain a complete operand
     from the same grammar as the caller's explicit arguments. -/
@@ -216,7 +216,7 @@ def Saved (u : DeclarationFamily.Use) :=
 theorem saved (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Saved u := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
   obtain ⟨xs,_,⟨_,hs,_⟩,_,eq⟩ := spec.2.2.2.2
-  have all := arranged hs ((stream scan).span (Declared.lead_span.trans (Declared.afterName_span.trans Declared.opening_span)))
+  have all := arranged hs ((stream scan).span (Declared.afterFirst_span.trans Declared.opening_span))
   intro v mem text roles got
   rw [eq] at mem
   change v ∈ (xs.filterMap DeclarationFamily.Operand.capture?).toArray.toList at mem

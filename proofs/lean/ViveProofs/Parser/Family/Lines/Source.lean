@@ -14,23 +14,23 @@ namespace Loader
 open Expansion (Reached Address)
 open Lines (Mapped Active Visited)
 
-def From (files : Files) (table : FamilyMap) (path text : String) (i : Nat) (addr : Address) (r : ExpandedRow) :=
-  Reached (some path) text (files.importedFamilies table path) i addr r (fileCodes files path) ∧ ∀ hop ∈ addr.hops, Fragment.Authored files path text hop
+def From (files : Files) (table : FamilyMap) (path text : String) (ty : Selection) (i : Nat) (addr : Address) (r : ExpandedRow) :=
+  Reached (some path) text (ty.templates (files.importedFamilies table path)) i addr r (fileCodes files path) ∧ ∀ hop ∈ addr.hops, Fragment.Authored files path text hop
 
 private theorem authored (h : Stored files table path text ty p) :
-    From files table path text i a r ↔ Reached (some path) text (files.importedFamilies table path) i a r (fileCodes files path) :=
-  ⟨And.left, fun hit => ⟨hit,fun _ mem => hit.authored h.inventory h.present mem⟩⟩
+    From files table path text ty i a r ↔ Reached (some path) text (ty.templates (files.importedFamilies table path)) i a r (fileCodes files path) :=
+  ⟨And.left, fun hit => ⟨hit,fun _ mem => hit.authored h.imports h.present mem⟩⟩
 
 theorem Stored.field_iff (h : Stored files table path text ty p) (loaded : p.expansion = some e)
     (books : Lines.Projection.Books (fileCodes files path)) :
-    Mapped e i r ↔ ∃ addr, From files table path text i addr r := by
+    Mapped e i r ↔ ∃ addr, From files table path text ty i addr r := by
   have src := h.ready.expand.trans (congrArg Except.ok loaded)
   simp only [authored h]
   exact Lines.reached_iff (Lines.imported h.inventory path) src books
 
 theorem Stored.visited_iff (h : Stored files table path text ty p) (loaded : p.expansion = some e)
     (books : Lines.Projection.Books (fileCodes files path)) :
-    Visited e i r ↔ (∃ addr, From files table path text i addr r) ∧ Active e i r := by
+    Visited e i r ↔ (∃ addr, From files table path text ty i addr r) ∧ Active e i r := by
   have src := h.ready.expand.trans (congrArg Except.ok loaded)
   simp only [authored h]
   exact Lines.physical_iff (Lines.imported h.inventory path) src books
@@ -38,13 +38,13 @@ theorem Stored.visited_iff (h : Stored files table path text ty p) (loaded : p.e
 theorem Stored.visits {i : Nat} (h : Stored files table path text ty p) (loaded : p.expansion = some e)
     (indexed : (all e.source)[i]? = some raw)
     (books : Lines.Projection.Books (fileCodes files path)) :
-    ∃ addr r, From files table path text i addr r ∧ r.text = raw.slice.toString ∧ e.site? raw.number = some r.origin := by
+    ∃ addr r, From files table path text ty i addr r ∧ r.text = raw.slice.toString ∧ e.site? raw.number = some r.origin := by
   have src := h.ready.expand.trans (congrArg Except.ok loaded)
   simp only [authored h]
   exact Lines.address (Lines.imported h.inventory path) src indexed books
 
 def SourceRow (files : Files) (path : String) (p : FrameSource) (i : Nat) (r : ExpandedRow) :=
-  ∃ table src ty addr, Stored files table path src ty p ∧ From files table path src i addr r
+  ∃ table src ty addr, Stored files table path src ty p ∧ From files table path src ty i addr r
 
 theorem Selected.row_iff (h : Selected files path p) (expanded : p.expansion = some e)
     (books : Lines.Projection.Books (fileCodes files path)) :

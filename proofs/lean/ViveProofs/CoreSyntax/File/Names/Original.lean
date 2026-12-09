@@ -13,10 +13,15 @@ theorem expand_original (raw : needsFrameImports text = false) :
   unfold expandFrame
   split
   · rename_i h
-    obtain ⟨r,m,head⟩ := doc.any_iff.mp h
     have bad : needsFrameImports text := by
-      unfold needsFrameImports
-      exact doc.any_iff.mpr ⟨r,m,by simp [head]⟩
+      rcases Bool.or_eq_true_iff.mp h with family|direct
+      · obtain ⟨r,m,head⟩ := doc.any_iff.mp family
+        unfold needsFrameImports
+        exact doc.any_iff.mpr ⟨r,m,by simp [head]⟩
+      · have logical := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp direct).1).2
+        obtain ⟨r,m,head⟩ := doc.any_iff.mp logical
+        unfold needsFrameImports
+        exact doc.any_iff.mpr ⟨r,m,by simp [head]⟩
     rw [raw] at bad
     contradiction
   · rfl

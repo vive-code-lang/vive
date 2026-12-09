@@ -47,13 +47,28 @@ theorem lead_span : Span s (lead kind s) := by
   · exact .advance
   · exact .refl
 
+def short (kind : Bool) (s : Cursor) := kind && (token s).text != "expand"
+
+def first (kind : Bool) (s : Cursor) := if short kind s then s else advance (lead kind s)
+theorem first_span : Span s (first kind s) := by
+  unfold first
+  split
+  · exact .refl
+  · exact lead_span.trans .advance
+
+theorem afterFirst_span : Span s (advance (first kind s)) := first_span.trans .advance
+
+def introValid (kind : Bool) (s : Cursor) := short kind s ∨ (token (lead kind s)).text = keyword kind s
+
 theorem callHead_iff : Reads (Frame.DeclarationFamily.callHead kind) s p t ↔
-    (token (lead kind s)).text = keyword kind s ∧ p = requested kind s ∧ advance (lead kind s) = t := by
-  unfold Frame.DeclarationFamily.callHead lead keyword requested invocation
-  by_cases d : (token s).text = "defaults"
-  · cases kind <;> simp [d,and_assoc] <;> simp [and_comm]
-  · have no : ((token s).text == "defaults") = false := by simp [d]
-    cases kind <;> simp [d,no,and_assoc] <;> simp [and_comm]
+    introValid kind s ∧ p = requested kind s ∧ first kind s = t := by
+  unfold Frame.DeclarationFamily.callHead introValid first short lead keyword requested invocation
+  cases kind
+  · by_cases d : (token s).text = "defaults"
+    · simp [d,and_assoc] <;> simp [and_comm]
+    · have no : ((token s).text == "defaults") = false := by simp [d]
+      simp [d,no,and_assoc] <;> simp [and_comm]
+  · by_cases e : (token s).text = "expand" <;> simp [e,and_assoc] <;> simp [and_comm]
 
 def Tail (policy : Bool) (s : Cursor) (mode : Option Vive.Source.ArithmeticMode) (t : Cursor)
     (declared : Option Vive.Source.ArithmeticMode) :=
@@ -97,16 +112,16 @@ def Arguments (origin : Option Frame.RowOrigin) (s : Cursor) (out : Use) (t : Cu
 
 def Application (origin : Option Frame.RowOrigin) (fs : TemplateScope) (statements : Bool)
     (s : Cursor) (out : Use) (t : Cursor) :=
-  Prefix (keyword statements s) (lead statements s) ∧ (name (lead statements s)).text = out.name ∧
+  (introValid statements s ∧ Named (first statements s) (token (first statements s)).text) ∧ (token (first statements s)).text = out.name ∧
     fs.lookup? out.name = some out.family ∧ out.family.statements = statements ∧
-    Arguments origin (afterName (lead statements s)) out t (requested statements s) fs
+    Arguments origin (advance (first statements s)) out t (requested statements s) fs
 
 abbrev UseSpec := Application none
 
 theorem call_under : Reads (call fs stmts origin) s out t ↔ Application origin fs stmts s out t := by
-  unfold call Application Prefix name afterName
+  unfold call Application
   simp only [reads_bind,callHead_iff,reads_identifier,and_assoc,exists_and_left,exists_eq_left',exists_eq_left]
-  cases lk : fs.lookup? (token (advance (lead stmts s))).text with
+  cases lk : fs.lookup? (token (first stmts s)).text with
   | none =>
     simp
     intro _ _ key hit

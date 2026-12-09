@@ -14,20 +14,20 @@ namespace Fragment
 
 private theorem drain_empty : drain path fs [] out = .ok out := by rw [drain]; rfl
 
-private theorem skip (copy : ¬Invokes r) :
+private theorem skip (copy : ¬Called r a) :
     drain path fs ((r,a)::tail) out = drain path fs tail (out.push r) := by
-  rw [drain,if_neg (mt invokes_iff.mp copy)]
+  rw [drain,if_neg (mt calls_iff.mp copy)]
 
 private theorem nest (ok : Ready path fs r a u kids) :
     drain path fs ((r,a)::tail) out = drain path fs (under (a.enter r u) kids ++ tail) out := by
-  rw [drain,if_pos (invokes_iff.mpr ok.1),resolve_iff.mpr ok.2.1]
+  rw [drain,if_pos (calls_iff.mpr ok.1),resolve_iff.mpr ok.2.1]
   simp only [bind,Except.bind,suppliedRows_iff.mpr ⟨kids,ok.2.2,rfl⟩]
 
 private theorem fault (h : Fault path fs r a msg) : drain path fs ((r,a)::tail) out = .error msg := by
   cases h with
-  | request inv bad => rw [drain,if_pos (invokes_iff.mpr inv),refused_iff.mpr bad]; rfl
+  | request inv bad => rw [drain,if_pos (calls_iff.mpr inv),refused_iff.mpr bad]; rfl
   | render inv picked bad =>
-    rw [drain,if_pos (invokes_iff.mpr inv),resolve_iff.mpr picked]
+    rw [drain,if_pos (calls_iff.mpr inv),resolve_iff.mpr picked]
     simp only [bind,Except.bind,suppliedFailed_iff.mpr bad]
 
 theorem Forest.resume (h : Forest path fs ps ts) (tail : List Pending) (out : Array ExpandedRow) :

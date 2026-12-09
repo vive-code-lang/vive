@@ -998,6 +998,14 @@ def mapOrigins (s : Callables) (locate : Source.Line → Source.Line) :=
   {s with own := s.own.map fun _ (c : Callable) => {c with origin := locate c.origin},
           hidden := s.hidden.map fun _ line => locate line}
 
+/-- Retain all spellings that an ordinary call could select. -/
+def permitsFragment (s : Callables) (shapes : RecordShapes) (qualifier name : String) : Bool :=
+  !intrinsic name && !["isolated","permit","invoke","edit","save","restore","copy","views","cleanup","tabulate"].contains name &&
+    !s.contains name && (s.localTarget? name).isNone && (s.memberTarget? name).isNone &&
+    (qualifier.isEmpty || !s.lexical (qualifier ++ name)) &&
+    !s.localTargets.prefixes.any (fun p => s.contains (p ++ name)) &&
+    !s.parameters.contains name && (shapes.lookup? (s.nominals.resolve name)).isNone
+
 end Callables
 
 /-- A resident worker forms the window when it receives the selected

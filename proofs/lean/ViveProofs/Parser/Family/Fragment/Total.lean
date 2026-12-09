@@ -46,7 +46,7 @@ theorem Call.smaller (h : Call path fs r active u) :
 
 theorem single (path : String) (fs : Context) (r : ExpandedRow) (active : Active) :
     Single path fs (r,active) := by
-  by_cases paid : Invokes r
+  by_cases paid : Called r active
   · cases pick : resolve path fs r active with
     | error msg => exact .inr ⟨msg,.first (.request paid (refused_iff.mp pick))⟩
     | ok u =>

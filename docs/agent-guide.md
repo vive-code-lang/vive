@@ -182,7 +182,7 @@ fn change(x y:i16): Delta = Delta(i32(x) - i32(y))
 
 `pages` rounds up without `n + per_page - 1`. `fits` admits empty intervals at the end. `next_index(255)` gives 256, `next_byte(255)` gives 0. Typed operands can widen together. An untyped literal or shift count won’t widen x. In `(x + 1) + y` a wider y arrives too late.
 
-In `std/bit_indices.vive`, `expand EachBit i mask` visits a snapshot’s set bits low to high. `DrainBits` clears before the body, `ScanBits` on advancing.
+In `std/bit_indices.vive`, `EachBit i mask` visits a snapshot’s set bits low to high. `DrainBits` clears before the body, `ScanBits` on advancing.
 
 In `std/bit_unpack.vive`, `bits_gather_lanes(x, k)?` packs the low k bits of each byte low first (k ≤ 8). `bits_spread_lanes` zeroes gaps. `expand StrideFields x 4 4 true u32 2` packs the low two nibbles per four into x, discarding the upper word half. `false` spreads. Choose power-of-two widths and strides, `0 ≤ kept ≤ stride`.
 
@@ -1334,7 +1334,7 @@ fn both(n:word) -> low high:word
   return cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. Test one instance first. Use `expand` for statements.
+Input 40 yields 15 and 40. Test one instance first. Call a visible fragment with `Name arg ...` in a function. Use `expand` for a shared name, an empty list or a grouped first argument.
 
 - Untyped parameters substitute syntax, repeating effects. `input:expr` or `input:word` captures once. Parenthesize compound arguments. `local ..` hides simple assignment targets, declarations and loop binders. List private destinations written only by calls. Expose outputs as parameters. `width = row.width` keeps the field spelling. In `fragment Add rows i local {row}`, `edit rows[i] as {row}_0?` preserves the caller’s `row_0`.
 - `..body` inserts the block under `expand`. Account for all exits through cleanup. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.

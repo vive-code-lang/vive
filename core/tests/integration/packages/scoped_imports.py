@@ -253,7 +253,9 @@ def public_templates(work):
   fn name() -> value:word
     expand Fill value
 fragment Fill dst
-  dst = 7
+  supply dst 7
+fragment supply dst n
+  dst = n
 """
     # A diamond has one provider. Hiding its last edge invalidates a warm read.
     (pkg / "owner.vive").write_text(source)
@@ -296,7 +298,7 @@ fn spare(i:word) -> n:word = i +% {offset}
   return shade(k)?
 fn paint(i:word) -> n:word
   tabulate 4
-  expand Tint i
+  Tint i
 fn trim(i:word) -> n:word = spare(i)?
 """, provider.name)
     with (app / "vive.toml").open("a") as manifest:

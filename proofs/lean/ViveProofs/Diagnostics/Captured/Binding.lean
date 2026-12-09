@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Captured.Physical
 import ViveProofs.CoreSyntax.File.Names.Original
+import ViveProofs.Parser.Family.Loader.Cache
 import Vive.Core.Result.Lists
 import ViveProofs.Diagnostics.Signatures.Origin
 
@@ -86,55 +87,34 @@ theorem bound (ok : Files.bindFrameImports start focus calls symbol types = .ok 
 theorem Named.reads (h : Named x y) (raw : Reads x key) : Reads y key :=
   ⟨h.2.2.2 _ raw.frame,by rw [h.2.2.1];exact raw.braces⟩
 
-private def Clean (key : String) (cache : Std.HashMap String FrameSource) := CoreSyntax.File.Original cache[key]?
-
-private theorem Clean.empty : Clean key ∅ := by simp [Clean,CoreSyntax.File.Original.none]
-
 def native (docs : Texts) (key : String) := ∀ t, (key,t) ∈ docs → CoreSyntax.File.direct t
 
-private theorem Clean.insert (old : Clean key cache) (raw : native docs key) (member : (path,src) ∈ docs)
-    (make : prepareFrame src file fam exports types imported = .ok p) : Clean key (cache.insert path p) := by
-  unfold Clean
-  rw [Std.HashMap.getElem?_insert]
-  split
-  · rename_i eq
-    have same := beq_iff_eq.mp eq
-    rw [same] at member
-    exact .prepared (raw _ member) make
-  · exact old
+private theorem bound_reads (read : Reads start key) (run : Files.bindFrameImports start focus calls sym ty = .ok out) :
+    Reads out key := by
+  unfold Files.bindFrameImports at run
+  obtain ⟨linked,install,run⟩ := bind_ok run
+  have found := (named install).reads read
+  rcases choice run with early | ok
+  · cases Except.ok.inj early
+    exact found
+  repeat' obtain ⟨_,_,ok⟩ := bind_ok ok
+  cases Except.ok.inj ok
+  exact ⟨found.frame,found.braces⟩
 
 theorem binding_preserves {start : Files} {key : String} (direct : native start.texts key) (read : Reads start key)
     (cache : CoreSyntax.File.Original start.preparedFrames[key]?)
     (fmt : CoreSyntax.File.standalone text) (bind_ : Files.bindFrameImports start focus calls sym ty = .ok out) :
     Textual out key text := by
-  unfold Files.bindFrameImports at bind_
-  obtain ⟨linked,install,bind_⟩ := Result.bind_ok bind_
-  have r := named install
-  have found := r.reads read
-  rcases choice bind_ with early | ok
-  · cases Except.ok.inj early
-    exact ⟨found,fmt,.inr (by rw [r.2.1];exact cache)⟩
-  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-  obtain ⟨state,headers,ok⟩ := Result.bind_ok ok
-  simp only [Files.expansions,List.forIn_map] at headers
-  have stored := SourceRows.loop (fun s => Clean key s.2.2.1) headers Clean.empty (by
-    rintro ⟨path,src⟩ mem ⟨codes,views,frames,calls,shapes⟩ old
-    rw [r.1] at mem
-    unfold Result.Ensures
-    intro after_ step
-    dsimp only at step
-    split at step
-    · obtain ⟨_,_,step⟩ := Result.bind_ok step
-      cases Except.ok.inj step
-      exact old
-    obtain ⟨_,made,step⟩ := Result.bind_ok step
-    cases Except.ok.inj step
-    exact old.insert direct mem made)
-  obtain ⟨codes,hs,frames,calls,shapes⟩ := state
-  repeat' obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-  cases Except.ok.inj ok
-  exact ⟨⟨found.frame,found.braces⟩,fmt,.inr stored⟩
+  refine ⟨bound_reads read bind_,fmt,.inr ?_⟩
+  obtain ⟨_,install,keep|fresh⟩ := Parser.Family.Loader.bound bind_
+  · rw [keep.2,(named install).2.1]
+    exact cache
+  cases hit : out.preparedFrames[key]? with
+  | none => exact .none
+  | some p =>
+    obtain ⟨_,_,_,stored,_⟩ := fresh
+    obtain ⟨⟨file,src⟩,mem,rfl,_,ready⟩ := Parser.Family.Scope.Last.hit ((stored key p).mp hit)
+    rw [(named install).1] at mem
+    exact .prepared (direct src mem) (Parser.Family.Loader.prepare_iff.mpr ready)
 
 end ViveProofs.Diagnostics.Captured

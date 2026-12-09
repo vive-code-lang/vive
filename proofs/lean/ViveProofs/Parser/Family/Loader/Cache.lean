@@ -28,22 +28,53 @@ def plans (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callable
   let types := f.headerTypes (f.nominalScope sources scopes) seed base (f.dimensions sources {})
   f.headerScopes sources types {} (Thunk.mk fun _ => f.publicImports)
 
-abbrev HeaderBindings := String → Vive.Source.HeaderBindings
+structure Selection where
+  names : Vive.Source.HeaderBindings
+  rule? : Option Vive.Surface.Frame.StatementRule
 
-def bindings (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) : HeaderBindings :=
-  (plans f env focus seed base).toOption.getD (fun _ => {})
+def Selection.templates (s : Selection) (base : Vive.Surface.Frame.TemplateScope) :=
+  base.withRule (s.rule? <|> base.published.rule?)
 
-def Candidate (f : Files) (env : FamilyMap) (types : HeaderBindings) (key : String) (item : String × String) (p : FrameSource) :=
-  item.1 = key ∧ f.declaredModule? key = none ∧ Ready item.2 (some key) (f.importedFamilies env key) false (types key) p (f.declarationCodes {} key)
+abbrev Choices := String → String → Selection
 
-def Prepared (f : Files) (env : FamilyMap) (types : HeaderBindings) (key : String) (p : FrameSource) :=
+def choose (f : Files) (env : FamilyMap) (scopes : Vive.Source.HeaderScopes)
+    (imports : HashMap String FrameInterface) (file src : String) : Selection :=
+  let names := scopes file
+  let deps := f.importedFamilies env file
+  let raw := prepareFrame src (some file) deps false names (f.declarationCodes {} file)
+  ⟨names,raw.toOption.bind (Vive.Source.statementRule? src deps (env.getD file {}) imports[file]?)⟩
+
+def bindings (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types)
+    (imports : HashMap String FrameInterface) : Choices :=
+  choose f env ((plans f env focus seed base).toOption.getD (fun _ => {})) imports
+
+private theorem replay (deps : Vive.Surface.Frame.TemplateScope) :
+    let draft := prepareFrame src (some file) deps false names codes
+    let choice : Selection := ⟨names,draft.toOption.bind select⟩
+    Vive.Source.finishHeader file src deps names codes select draft =
+      prepareFrame src (some file) (choice.templates deps) false names codes := by
+  dsimp only
+  cases made : prepareFrame src (some file) deps false names codes with
+  | error msg => exact made.symm
+  | ok header =>
+    simp only [Vive.Source.finishHeader,Except.toOption,Option.bind,bind,Except.bind]
+    cases rule : select header with
+    | none => exact made.symm
+    | some r => rfl
+
+def Candidate (f : Files) (env : FamilyMap) (types : Choices) (key : String) (item : String × String) (p : FrameSource) :=
+  let pick := types key item.2
+  item.1 = key ∧ f.declaredModule? key = none ∧
+    Ready item.2 (some key) (pick.templates (f.importedFamilies env key)) false pick.names p (f.declarationCodes {} key)
+
+def Prepared (f : Files) (env : FamilyMap) (types : Choices) (key : String) (p : FrameSource) :=
   Last (Candidate f env types key) f.texts p
 
-def Cached (files : Files) (env : FamilyMap) (types : HeaderBindings) (cache : Frames) :=
+def Cached (files : Files) (env : FamilyMap) (types : Choices) (cache : Frames) :=
   ∀ k v, cache[k]? = some v ↔ Prepared files env types k v
 
-private theorem insert {f : Files} (notDeclared : f.declaredModule? file = none)
-    (hit : prepareFrame src (some file) (f.importedFamilies env file) false (ty file) (f.declarationCodes {} file) = .ok loaded) (cache : Frames) :
+private theorem insert {f : Files} {ty : Choices} (notDeclared : f.declaredModule? file = none)
+    (hit : prepareFrame src (some file) ((ty file src).templates (f.importedFamilies env file)) false (ty file src).names (f.declarationCodes {} file) = .ok loaded) (cache : Frames) :
     (cache.insert file loaded)[key]? = some p ↔ Prefer (Candidate f env ty key (file,src)) (cache[key]? = some ·) p := by
   by_cases self : file = key
   · subst file; simp [Candidate,Prefer,Scope.Empty,notDeclared,←prepare_iff,hit]
@@ -55,11 +86,43 @@ private theorem skip {f : Files} (declared : f.declaredModule? file = some m) (c
   · subst file; simp [Candidate,Prefer,Scope.Empty,declared]
   · simp [Candidate,Prefer,Scope.Empty,self]
 
+private theorem completed {f : Files} (loaded : f.availableFamilies = .ok env)
+    (built : Vive.Source.bindStatements env (fun file => f.importedFamilies env file) imports
+      (f.headerDrafts (f.expansions env) scopes) = .ok cache) :
+    Cached f env (choose f env scopes imports) cache := by
+  unfold Vive.Source.bindStatements at built
+  obtain ⟨cache,read,equation⟩ := bind_ok built
+  cases Except.ok.inj equation
+  simp only [Files.headerDrafts,Files.expansions,List.forIn_map] at read
+  intro key val
+  have run := Scope.iterate read (pick:=Candidate f env (choose f env scopes imports) key)
+    (lookup:=fun s v => s[key]? = some v) (v:=val) (by
+      rintro ⟨file,src⟩ frames after_ step
+      dsimp only at step
+      cases kind : f.declaredModule? file <;> simp only [kind] at step
+      · obtain ⟨p,hit,step⟩ := bind_ok step
+        cases Except.ok.inj step
+        have inventory : f.availableFamilies.toOption.getD {} = env := by rw [loaded]; rfl
+        have same : f.declarationCodes {} file (Thunk.mk fun _ => f.declarationIndex {} {} env) =
+            f.declarationCodes {} file := by rw [inventory]
+        rw [same] at hit
+        let deps := f.importedFamilies env file
+        let codes := f.declarationCodes {} file
+        let names := scopes file
+        let select := Vive.Source.statementRule? src deps (env.getD file {}) imports[file]?
+        change Vive.Source.finishHeader file src deps names codes select
+          (prepareFrame src (some file) deps false names codes) = .ok p at hit
+        rw [replay] at hit
+        exact ⟨_,rfl,fun _ => insert (ty:=choose f env scopes imports) kind hit frames⟩
+      · cases Except.ok.inj step
+        exact ⟨_,rfl,fun _ => skip kind frames⟩)
+  exact run.trans (Scope.Search.no_initial (by simp [Scope.Empty]))
+
 theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol types = .ok result) :
     ∃ f, start.bindFileNames = .ok f ∧
       ((callers f focus seed = [] ∧ result = f) ∨
        (callers f focus seed ≠ [] ∧ ∃ env, f.availableFamilies = .ok env ∧
-          Cached f env (bindings f env focus seed types) result.preparedFrames ∧ Visible f (callers f focus seed) result.frameImports)) := by
+          Cached f env (bindings f env focus seed types result.frameImports) result.preparedFrames ∧ Visible f (callers f focus seed) result.frameImports)) := by
   unfold Files.bindFrameImports at bind_
   obtain ⟨linked,names,h⟩ := bind_ok bind_
   refine ⟨linked,names,?_⟩
@@ -75,41 +138,19 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
     obtain ⟨env,loaded,h⟩ := bind_ok h
     obtain ⟨scopes,plan,h⟩ := bind_ok h
     change plans linked env focus seed types = .ok scopes at plan
-    have eq : bindings linked env focus seed types = scopes := by unfold bindings; rw [plan]; rfl
     obtain ⟨state,read,h⟩ := bind_ok h
-    simp only [Files.expansions,List.forIn_map] at read
-    have made : Cached linked env (bindings linked env focus seed types) state.2.2.1 := by
-      rw [eq]
-      intro key val
-      have run := Scope.iterate read (pick:=Candidate linked env scopes key)
-        (lookup:=fun s (v : FrameSource) => s.2.2.1[key]? = some v) (v:=val) (by
-          rintro ⟨file,src⟩ ⟨codes,views,frames,calls,shapes⟩ after_ step
-          dsimp only at step
-          cases kind : linked.declaredModule? file <;> simp only [kind] at step
-          · obtain ⟨p,hit,step⟩ := bind_ok step
-            cases Except.ok.inj step
-            have inventory : linked.availableFamilies.toOption.getD {} = env := by rw [loaded]; rfl
-            have same : linked.declarationCodes {} file (Thunk.mk fun _ => linked.declarationIndex {} {} env) =
-                linked.declarationCodes {} file := by rw [inventory]
-            rw [same] at hit
-            exact ⟨_,rfl,fun _ => insert kind hit frames⟩
-          · obtain ⟨_,_,step⟩ := bind_ok step
-            cases Except.ok.inj step
-            exact ⟨_,rfl,fun _ => skip kind frames⟩)
-      exact run.trans (Scope.Search.no_initial (by simp [Scope.Empty]))
+    simp only [Files.headerDrafts,Files.expansions,List.forIn_map] at read
     have providers : Provides linked env state.2.1 := by
       intro key
       have setup := assign read (name:=Prod.fst) (key:=key) (want:=env.getD key {})
         (seen:=fun s => s.2.1[key]?.map FrameInterface.families) (by
-          rintro ⟨file,src⟩ ⟨codes,views,frames,calls,shapes⟩ after_ step
+          rintro ⟨file,src⟩ ⟨codes,views,calls,shapes⟩ after_ step
           dsimp only at step
-          cases kind : linked.declaredModule? file <;> simp only [kind] at step
-          all_goals
-            obtain ⟨_,_,step⟩ := bind_ok step
-            cases Except.ok.inj step
-            exact ⟨_,rfl,assigned (project:=FrameInterface.families) (value:=fun k => env.getD k {}) rfl⟩)
+          obtain ⟨_,_,step⟩ := bind_ok step
+          cases Except.ok.inj step
+          exact ⟨_,rfl,assigned (project:=FrameInterface.families) (value:=fun k => env.getD k {}) rfl⟩)
       simpa using setup
-    obtain ⟨codes,views,frames,calls,shapes⟩ := state
+    obtain ⟨codes,views,calls,shapes⟩ := state
     obtain ⟨_,_,h⟩ := bind_ok h
     obtain ⟨shapeMap,_,h⟩ := bind_ok h
     obtain ⟨out,visit,h⟩ := bind_ok h
@@ -130,8 +171,13 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
       change _ = (if key ∈ (keys.map bindPath).map Prod.fst then _ else _) at setup
       rw [proj] at setup
       simpa using setup
+    obtain ⟨frames,finished,h⟩ := bind_ok h
     cases Except.ok.inj h
-    exact ⟨env,loaded,made,visible⟩
+    refine ⟨env,loaded,?_,visible⟩
+    change Cached linked env (bindings linked env focus seed types out) frames
+    unfold bindings
+    rw [plan]
+    exact completed loaded finished
 
 end Loader
 
