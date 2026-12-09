@@ -99,6 +99,14 @@ Use `--at` with a program counter (PC), source location or instruction fragment.
 
 Here `scatter` lends an eight-byte window of its destination to `put_record` on each call. An `incoming byte extent` is a bound established by every call to the worker. A checked window supplies its count. A successful field access establishes a prefix that later calls can read. At a join only the shorter common prefix is available. Inspect the helper as the export root to start with unknown host lengths. A [package](../design/packages.md) may publish a helper's exact field access when every return agrees. The compiler follows copies and transparent calls to use that access in bounds, width and initialization analyses. A helper with an earlier write before refusal keeps its ordered effects.
 
+Borrow lowering can reuse a word field of a record argument or shared
+reference when the loop starts with that value already available. The
+first read stays under its original guard. Reuse requires the host or
+worker ABI to establish disjoint writable loans and the effect summary
+to preserve the argument and its storage. Callback reads retain their
+provider effects. A bare worker can receive a writable view into the
+record itself, so a store may change what its next iteration reads.
+
 A host table lookup preserves bounds on the other slots. For example, after
 `key = x & 65535` and `row := table[i]`, a 16-bit store of `key`
 needs no value-width check. The lookup and the store still need valid

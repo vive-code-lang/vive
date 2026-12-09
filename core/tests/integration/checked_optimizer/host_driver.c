@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#define _DEFAULT_SOURCE
+#include "vive_core.h"
+#include "bare_field.inc"
+#include "vive_observe_field.h"
+#include <sys/mman.h>
+#include <unistd.h>
 #include "vive_guarded.h"
 #include "vive_sum_pairs.h"
 #include "vive_dynamic.h"
@@ -67,7 +73,30 @@ static void inspect_callbacks(void) {
     assert(vive_cached(&edited, 1, &result) && cached_key == 1 && result == 27);
 }
 
+static void check_field_reuse(void) {
+    vv_obj_FieldPair pair = {.field_ready = 2, .field_observed = UINT64_MAX};
+    uint8_t separate[] = {21, 35};
+    assert(vive_observe_field(separate, 2, &pair, 2));
+    assert(separate[0] == 0 && separate[1] == 0);
+
+    // The first store changes the field tested by the second iteration.
+    uint8_t *overlap = (uint8_t *)&pair.field_observed;
+    assert(!vive_observe_field(overlap, 2, &pair, 2));
+    assert(pair.field_observed == UINT64_MAX);
+    assert(bare_observe_field((vv_mutbytes){overlap, 2}, &pair, 2));
+    assert(overlap[0] == 0 && overlap[1] == 1);
+
+    size_t page = (size_t)sysconf(_SC_PAGESIZE);
+    uint8_t *p = mmap(NULL, 2 * page, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
+    assert(p != MAP_FAILED && mprotect(p + page, page, PROT_NONE) == 0);
+    assert(vive_observe_field(separate, 2, (const void *)(p + page), 0));
+    const void *inactive = p + page - offsetof(vv_obj_FieldPair, field_observed);
+    assert(vive_observe_field(separate, 2, inactive, 2));
+    munmap(p, 2 * page);
+}
+
 int main(void) {
+    check_field_reuse();
     inspect_callbacks();
     inspect_batch();
     struct vv_host_Point rows[] = {{.field_value = 9}, {.field_value = 41}};

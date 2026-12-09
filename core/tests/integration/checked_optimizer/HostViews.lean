@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Core.Native
 import Vive.Core.KeyLower
 import Vive.Core.Optimize.Pipeline
 import Vive.Core.Run
@@ -11,8 +12,12 @@ private def run (graph : Checked) (name : String) (inputs : List HostInput) (exp
     throw (IO.userError s!"{name}: {repr report}, expected {expected}")
 
 def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected host fixture")
+  let [path,output] := args | throw (IO.userError "expected fixture and bare worker path")
   let graph ← Vive.Compiler.load path
+  let bare ← IO.ofExcept (Native.Lowering.prepare graph "observe_field" "bare_" false (boundary := .bare))
+  let unit ← IO.ofExcept bare.render
+  let symbol := bare.toModule.symbol "observe_field"
+  IO.FS.writeFile output (unit.render ++ s!"#define bare_observe_field {symbol}\n")
   for (name,guarded) in [("guarded",true),("dynamic",false)] do
     let plan ← IO.ofExcept (Optimizer.run (← IO.ofExcept (graph.reachable name)) name)
     let some worker := plan.procedures.find? (·.proc.decl.name == name) | throw (IO.userError name)

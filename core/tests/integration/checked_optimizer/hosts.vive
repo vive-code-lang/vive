@@ -123,3 +123,10 @@ next:
 done:
   return ok
 end
+
+struct FieldPair ready observed:word
+
+fn observe_field edit dst:mutbytes ..pair:&FieldPair count:word
+  if !count || !ready || !observed return
+  for i in ..count
+    dst[i] = observed +% 1 != 0

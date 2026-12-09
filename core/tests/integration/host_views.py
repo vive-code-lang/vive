@@ -15,12 +15,12 @@ def main():
     cc = os.environ.get("CC", "clang")
     runtime = CORE / "runtime"
     run = subprocess.run
-    run(["lake", "env", "lean", "--run", FIXTURES / "HostViews.lean", source], cwd=CORE, check=True)
     with tempfile.TemporaryDirectory(prefix="vive-host-views-") as tmp:
         out = Path(tmp)
+        run(["lake", "env", "lean", "--run", FIXTURES / "HostViews.lean", source, out / "bare_field.inc"], cwd=CORE, check=True)
         run([binary / "nativeC", "export-many", "--rust-bindings", source, out,
              "sum_pairs", "vive_sum_pairs", "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
-             "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
+             "observe_field", "vive_observe_field", "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
              "--value-root", "vive_observe_status"], check=True)
         rust_exports = [(source, name, out / f"{name}.rs")
                         for name in ("sum_pairs", "guarded", "dynamic", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
