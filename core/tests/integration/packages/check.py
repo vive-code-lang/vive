@@ -154,7 +154,7 @@ def native_services(work):
     exe = work / "host"
     invoke(source, work / "cache", "build", "--profile", "release", "--kind", "static",
            "--header", work / "native_services.h", "-o", lib)
-    subprocess.run(["cc", "-std=c11", "-I", work, "-I", ROOT / "runtime",
+    subprocess.run(["cc", "-std=c11", "-I", work, "-I", ROOT / "core/runtime",
                     source / "client.c", lib, "-lm", "-pthread", "-o", exe], check=True)
     subprocess.run([exe], cwd=work, check=True)
 
