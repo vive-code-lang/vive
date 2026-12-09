@@ -1,5 +1,6 @@
 """Transitive package lookups and policy selections agree on cold and warm builds."""
 from pathlib import Path
+from zipfile import ZipFile
 import json
 import shutil
 import subprocess
@@ -240,6 +241,20 @@ fn run() -> result:word
     invoke(app, error="unknown signature 'Delta'")
     main.write_text("fn use ..Pair left:word -> result:word = left\n")
     invoke(app, error="duplicate input name 'left'")
+
+    # Discovery and import must agree on the keys in a published catalog.
+    with ZipFile(archive) as src:
+        payload = {name: src.read(name) for name in src.namelist()}
+    main.write_text(client)
+    for key, problem in [("xxRead", "invalid package template key"), ("..Update", "conflicting package declaration")]:
+        api = json.loads(payload["interface.json"])
+        row = next(item for item in api["templates"] if item[0] == "..Read")
+        row[0] = key
+        with ZipFile(archive, "w") as dst:
+            for name, data in payload.items():
+                dst.writestr(name, json.dumps(api) if name == "interface.json" else data)
+        invoke(archive, "signature", "--entry", "Pair", error=problem)
+        invoke(app, error=problem)
 
     # Both files import each other. The groups first form an acyclic chain.
     files = package(work, "mutual_groups", "imports a\nfn read ..First -> result:word = value\n")

@@ -119,9 +119,6 @@ private def groupParameters (inputs : PublishedInputs) : Array Json :=
     Json.mkObj <| [("name",toJson name), ("type",toJson ty), ("mode",toJson (if p.mode == "" then "read" else p.mode))] ++
       opened ++ p.defaultValue?.toList.map (fun d => ("default",toJson (toString d)))
 
-def templateName (key : String) (f : DeclarationFamily) :=
-  if f.inputs?.isSome then key.drop 2 else key
-
 private def templateReport (scope name : String) (f : DeclarationFamily) : Json :=
   let (file,line,column) := f.declarationSite
   let (kind,form,call,params) := match f.inputs? with
@@ -147,7 +144,7 @@ private def visibleTemplates (scope : TemplateScope) (path : String) (only : Opt
     let local? := (candidates.getD name []).find? (·.file == path)
     let f ← local? <|> scope.lookup? name
     guard (!f.assembly)
-    return (templateName name f,f)
+    return (← Source.templateName? name f,f)
 
 def withTemplates (report : Json) (forms : List (String × DeclarationFamily))
     (scope : DeclarationFamily → String) : Json :=

@@ -49,6 +49,14 @@ structure FrameInterface where
 def FrameInterface.templates (env : FrameInterface) : Surface.Frame.TemplateScope :=
   ⟨env.families,env.published⟩
 
+/-- A published input group and a declaration family can share a name. -/
+def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option String := do
+  let name ← if d.inputs?.isSome then
+      (key.dropPrefix? (Surface.Frame.Logical.publicKey "")).map Substring.toString
+    else some key
+  guard (Surface.validName name)
+  return name
+
 def FrameInterface.inputTemplates (env : FrameInterface) : Surface.Frame.TemplateScope :=
   env.inputs?.elim {} fun groups => groups.imports.extend groups.own
 

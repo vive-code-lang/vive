@@ -21,10 +21,11 @@ structure SignatureRequest where
 /-- An archive includes its dependencies. Report only this package's
     published templates, using the same spelling as a source query. -/
 def SignatureRequest.report (r : SignatureRequest) : Result Json := do
-  let rows : Surface.Package.Templates := r.templates.filterMap fun (key,f) => do
+  let published ← readTemplates r.templates
+  let rows : Surface.Package.Templates := published.filterMap fun (key,f) => do
     guard (!f.assembly && f.file.startsWith (r.identity ++ "/"))
-    let name := Surface.Driver.templateName key f
-    guard (Surface.validName name && r.entry.all (· == name))
+    let name ← Source.templateName? key f
+    guard (r.entry.all (· == name))
     return (name,f)
   let report ← if !rows.isEmpty && r.entry.isSome then do
       -- Template names are unqualified. Still check all required definitions.

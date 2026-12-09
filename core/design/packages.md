@@ -279,8 +279,9 @@ families, fragments and public input groups available in dependent packages. Thi
 the files to the source roots. A root can use `pub imports fields` to
 publish the definitions it re-exports from `fields.vive`.
 Source and archive consumers see the same definitions. Reaching one
-file through several roots publishes it once. Two different definitions
-of one name conflict. Use a private import for implementation details.
+file through several roots publishes it once. Both lookup and import reject conflicting
+definitions. An input group can share its name with a family or fragment.
+`vive signature archive.vpkg --entry Name` shows both call forms. Use a private import for implementation details.
 A template-only library can omit `sources`.
 
 ```toml

@@ -266,8 +266,16 @@ structure LoadedSources where
   prepared : Surface.Package.Prepared
   editor : Bool
 
+/-- Apply the same key and collision rules to imported and queried templates. -/
+def readTemplates (items : Templates) : Result Templates := do
+  let unique ← unionBy items Prod.fst
+  for (key,f) in unique do
+    unless (Source.templateName? key f).isSome do
+      throw s!"invalid package template key '{key}'"
+  return unique
+
 def SourceRequest.families (r : SourceRequest) : Result Surface.Frame.DeclarationFamilies := do
-  return Std.HashMap.ofList (← unionBy (r.templateImports.getD []) Prod.fst)
+  return Std.HashMap.ofList (← readTemplates (r.templateImports.getD []))
 
 def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) (retainReaderTypes := false) :
     IO LoadedSources := do
