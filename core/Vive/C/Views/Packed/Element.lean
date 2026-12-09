@@ -17,6 +17,7 @@ def tokens (text : String) : Option Tokens := do
   unless text.contains '#' do return ← Scalar.Lexer.tokenize text
   let lines ← (text.splitOn "\n").mapM fun line =>
     match line with
+    | "#if !defined(VV_LANES_PORTABLE) && VV_HAS_BUILTIN(__builtin_shufflevector)"
     | "#ifdef VV_LITTLE_WORD" | "#ifdef VV_BIG_WORD" | "#else" | "#endif" => some [Token.symbol line]
     | _ => Scalar.Lexer.tokenize line
   return lines.flatten

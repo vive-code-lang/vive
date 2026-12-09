@@ -32,6 +32,7 @@ def target : Block → Block
   | .gate t => .gate (gate t)
   | .seeking p => .seeking p
   | .spanCopy p => .spanCopy p
+  | .prefixScan p => .prefixScan p
   | .lanes p => .lanes p
   | .scan p => .scan p
   | .copying p => .copying p

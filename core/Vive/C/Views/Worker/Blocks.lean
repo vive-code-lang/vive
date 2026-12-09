@@ -17,6 +17,7 @@ import Vive.C.Views.Motion.Syntax
 import Vive.C.Views.Seeking.Syntax
 import Vive.C.Views.SpanCopy.Syntax
 import Vive.C.Views.Lanes.Syntax
+import Vive.C.Views.Prefix.Syntax
 import Vive.C.Views.Worker.Product
 import Vive.C.Views.Packed.Memory
 import Vive.C.Scalar.Definitions
@@ -59,6 +60,7 @@ inductive Block where
   | byte (guard : Option Expr) (transfer : Transfer)
   | ret (success : Bool)
   | equal (dst left right : Place) (target : String)
+  | prefixScan (p : Prefix.Plan)
   deriving DecidableEq, Repr
 
 abbrev Worker := Scalar.Worker Block Variable
@@ -184,6 +186,7 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (p,tail) := Seeking.parse ts then return (.seeking p,tail)
     if let some (p,tail) := SpanCopy.read ts then return (.spanCopy p,tail)
     if let some (p,tail) := Lanes.read ts then return (.lanes p,tail)
+    if let some (p,tail) := Prefix.read ts then return (.prefixScan p,tail)
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
     if let some code := transfer ts then return code
     if let some (p,tail) := Affine.Parser.parse ts then return (.affine p,tail)
@@ -414,7 +417,7 @@ def Numeric.form : Block → Option Floating.Fragment
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .seeking _ | .spanCopy _ | .lanes _ | .scan _ | .copying _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .seeking _ | .prefixScan _ | .spanCopy _ | .lanes _ | .scan _ | .copying _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

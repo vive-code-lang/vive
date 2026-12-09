@@ -2,6 +2,7 @@
 import ViveProofs.Renderer.Views.Group.Transition
 import ViveProofs.Renderer.Views.Group.Division
 import ViveProofs.Renderer.Views.Group.Conditional
+import ViveProofs.Renderer.Views.Group.Prefix
 import ViveProofs.Renderer.Views.Projection.Scalar
 import ViveProofs.Renderer.Views.Projection.Access
 
@@ -147,6 +148,13 @@ theorem projectedStep (cur : Current im notes policy scope m f start pc s c loc 
     obtain ⟨_,simple,fetch,_⟩ := h
     rw [direct fetch simple]
     exact run_
+  | prefixScan fetch ready here at_ =>
+    have e := Choice.prefixScan (root:=root) (ins:=ins) ready
+    have next := cur.selected fetch e (e.includes (List.mem_cons_self ..)) here rfl
+    obtain ⟨out,ran,related⟩ := atProjected typed next stack edits site at_
+    refine ⟨out,ran,related.adjust ?_⟩
+    simp only [C.Views.Program.advance,fetch]
+    exact prefixScan typed cur stack ready true
   | choice fetch kind ready y n yes no =>
     obtain ⟨l,taken,offer_,match_⟩ := selectConditional (get:=C.Views.Program.resolve unit.definitions) (ls:=ls) typed cur site fetch ready kind
     have edge := ready.includes (List.mem_cons.mpr (taken.imp_right (List.mem_singleton.mpr ·)))

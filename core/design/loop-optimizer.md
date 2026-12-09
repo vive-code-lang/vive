@@ -534,10 +534,32 @@ tail. For 32-bit products each group contains sixteen scalar updates
 in source order. The
 [arithmetic proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
 relate the low bits of the [source recurrences](../tests/integration/typed_lanes/words.vive)
-to the output of the shuffle network. The independent C reader can
-report `renderedViews` as unsupported for a speed build that uses
-a vector scan. Run `vive coverage FILE PROC --without loop-lowering`
-to check the scalar path separately.
+to the output of the shuffle network. The C reader also follows a terminal,
+in-place byte scan such as these [running differences](../../proofs/lean/checks/ViewC.lean).
+
+```vive
+places: word
+fn differences edit bytes_:mutbytes first stop seed =>
+  carry = seed
+  for i in first..stop
+    value = bytes_[i]
+    carry = if i then (carry -% value) & 255 else value
+    bytes_[i] = carry
+  return carry
+```
+
+The reader checks the shuffle and carry indices, the store and
+the scalar continuation. It recognizes addition, subtraction,
+multiplication, OR and XOR followed by a byte mask. It checks
+[the dispatch](../../proofs/lean/ViveProofs/Renderer/Views/Group/Prefix.lean)
+with and without the shuffle. The whole-call speed model assumes
+unsigned byte vectors and `__builtin_shufflevector` are enabled.
+The C compiler implements these operations.
+
+Other schedules, including separate offsets, key comparisons and
+wider cells, can report `renderedViews` as unsupported for speed.
+Run `vive coverage FILE PROC --without loop-lowering` to check
+the scalar path separately.
 
 The same operations work for 64-bit cells. The native schedule
 groups scalar updates for the full-width product and extrema.

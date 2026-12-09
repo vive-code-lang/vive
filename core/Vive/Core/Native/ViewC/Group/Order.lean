@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ViewC.Prefix.Inputs
 import Vive.Core.Native.ViewC.Group.Bounded
 import Vive.Core.Native.ViewC.Seeking.Inputs
 import Vive.Core.Native.ViewC.SpanCopy.Inputs
@@ -52,10 +53,13 @@ inductive Choice (root : String) (f : Member p texts) (pc : Nat) : Instr → C.V
   | capacity (count : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count)
       (valid : CapacityCheck f c j) : Choice root f pc (.step (.cmp op a (.reg j)) y n) (.capacity c) c.trip.edges
 
+  | prefixScan (check : Native.ViewC.Prefix.Ready f pc t) : Choice root f pc ins (.prefixScan t) ⟨t.fallback,t.fallback⟩
+
 def choice? (root : String) (f : Member p texts) (pc : Nat) (ins : Instr) (b : C.Views.Block) : Option {t // Choice root f pc ins b t} :=
   match ins,b with
   | _,.seeking t => do return ⟨_,.seeking (← Native.ViewC.Seeking.check f pc t)⟩
   | _,.spanCopy t => do return ⟨_,.spanCopy (← Native.ViewC.SpanCopy.check f pc t)⟩
+  | _,.prefixScan t => do return ⟨_,.prefixScan (← Native.ViewC.Prefix.check f pc t)⟩
   | _,.lanes t => do return ⟨_,.lanes (← Native.ViewC.Lanes.check f pc t)⟩
   | .step (.cmp .lt (.reg i) (.reg j)) ..,.scan t => do
     return ⟨_,.scan (← scanCheck? f root t i j)⟩

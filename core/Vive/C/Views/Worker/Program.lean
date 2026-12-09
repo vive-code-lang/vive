@@ -3,6 +3,7 @@ import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Seeking.Path
 import Vive.C.Views.SpanCopy.Program
 import Vive.C.Views.Lanes.Path
+import Vive.C.Views.Prefix.Run
 import Vive.C.Views.Tiling.Run
 import Vive.C.Views.Relocate.WholeMove
 import Vive.C.Views.Copy.Model
@@ -222,6 +223,18 @@ def openLanes (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved) (host
   | some (0,_) => ordinary find w {f with label := p.fallback} ks host
   | some (n+1,out) => delay w ⟨p.fallback,out,f.heap⟩ ks ((n+1)*Lanes.cost w p-1)
 
+def openPrefix (find : Resolver) (w : Worker) (f : Frame) (ks : List Saved)
+    (host : ByteIO.Host) (p : Prefix.Plan) (enabled := true) :=
+  match p.run w f enabled with
+  | none => Next.undefined
+  | some none => ordinary find w {f with label := p.fallback} ks host
+  | some (some (n,r)) =>
+    let next := match r with
+      | .undefined => Next.undefined
+      | .running out => .go w out ks
+      | .returned ok slots heap => leave ok slots heap ks
+    pause f next (n-1)
+
 def openBatch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (b : Motion.Batch) :=
   match b.run w.vars f.slots with
   | some out => ordinary find w ⟨b.target,out,f.heap⟩ stack host
@@ -244,6 +257,7 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.calculation (.batch p)) => openBatch find w f stack host p
   | some (.seeking p) => openSeeking find w f stack host p
   | some (.spanCopy p) => openSpanCopy find w f stack host p
+  | some (.prefixScan p) => openPrefix find w f stack host p
   | some (.lanes p) => openLanes find w f stack host p
   | some (.scan p) => openScan find w f stack host p
   | some (.copying p) => openCopy find w f stack host p

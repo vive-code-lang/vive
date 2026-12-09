@@ -23,6 +23,26 @@ run_cmd do
     let some _ := ViveProofs.Libraries.Authored.ByteFields.Prefix.check? graph a.original
       | throwError "incorrect padded prefix in the exported worker"
 
+run_cmd do
+  -- The scalar arm at ordinal zero copies the byte. Nonzero
+  -- starts subtract from the incoming word before masking.
+  let scan := "places: word
+fn differences edit bytes_:mutbytes first stop seed =>
+  carry = seed
+  for i in first..stop
+    value = bytes_[i]
+    carry = if i then (carry -% value) & 255 else value
+    bytes_[i] = carry
+  return carry"
+  let src ← IO.ofExcept (Vive.Compiler.fromSource scan)
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "differences")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "differences" src (some true))
+  for (before,after_) in [("!defined(VV_LANES_PORTABLE)","defined(VV_LANES_PORTABLE)"),
+      ("first + first","first"),(",16,0,1,2",",16,0,2,2"),("x,x,15,15","x,x,14,15")] do
+    let wrong := hot.product.unit.definitions.map (·.replace before after_)
+    if (Native.ViewC.Group.readGroup hot.graph "differences" hot.header.wrapper.target {hot.product.unit with definitions := wrong}).isOk then
+      throwError "accepted a changed byte scan at {before}"
+
 run_cmd
   -- The copied loop captures the XOR once and increments its
   -- private byte address. A short final field still refuses.

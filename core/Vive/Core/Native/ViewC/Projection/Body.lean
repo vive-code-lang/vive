@@ -41,6 +41,8 @@ inductive Landing (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : N
   | choice (fetch : f.worker.fetch loc = some b) (kind : conditional b) (ok : Group.Choice root f pc i b d)
       (y : C.Views.Control.Attached f.worker d.yes pc) (n : C.Views.Control.Attached f.worker d.no pc)
       (yes : At f plan pc d.yes i) (no : At f plan pc d.no i)
+  | prefixScan (fetch : f.worker.fetch loc = some (.prefixScan t)) (ready : Native.ViewC.Prefix.Ready f pc t)
+      (here : C.Views.Control.Attached f.worker t.fallback pc) (at_ : At f plan pc t.fallback i)
 
 private def ordinary? (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) :
     Option (PLift (At f plan pc loc i)) :=
@@ -57,6 +59,9 @@ private def landed? (f : Member p texts) (plan : AccessPlan p root f.proc) (pc :
   | some b => do
     if simple : Group.plain b then
       return ⟨.direct ⟨b,simple,fetch,(← step? f plan pc loc i (C.Views.Control.target b)).down⟩⟩
+    if let .prefixScan t := b then
+      if h : f.worker.fetch loc = some (.prefixScan t) ∧ C.Views.Control.Attached f.worker t.fallback pc then
+        return ⟨.prefixScan h.1 (← Native.ViewC.Prefix.check f pc t) h.2 (← ordinary? f plan pc t.fallback i).down⟩
     if kind : conditional b then
       let ⟨d,ok⟩ ← Group.choice? root f pc i b
       if h : C.Views.Control.Attached f.worker d.yes pc ∧ C.Views.Control.Attached f.worker d.no pc then
