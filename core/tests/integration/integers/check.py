@@ -231,9 +231,9 @@ def byte_lanes(root):
 def strided_fields(root):
     word = c.c_uint64
     value = 0xf731054e19b2cda9
-    shapes = [(1, 1, 1), (1, 4, 1), (0, 4, 1), (3, 2, 1), (4, 4, 2),
+    shapes = [(1, 1, 1), (1, 4, 1), (1, 8, 1), (0, 4, 1), (3, 2, 1), (4, 4, 2),
               (2, 8, 6), (2, 8, 0), (65, 2, 1), (1, 128, 7)]
-    for carrier, size in (('word', 64), ('u32', 32)):
+    for carrier, size in (('word', 64), ('u32', 32), ('u16', 16), ('u8', 8)):
         cases = [(value, 1, 0, 1, 1, None)]
         for width, stride, kept in shapes:
             field = min(1 << (max(width, 1) - 1).bit_length(), size // stride)

@@ -17,6 +17,10 @@ fragment StrideFields value width:word stride:word packing:word carrier=word kep
     # modulo 16, so copies add without carries.
     nibbles = ((value & (carrier.max / 15)) *% 0x1248) & 0xf000f000f000f000
     value = (nibbles *% 0x1001001001) >> 48
+  else if !packing && width == 1 && stride == 8 && retained == 1
+    # Put one nibble in each 32-bit half, then spread its four flags.
+    halves = ((value & 255) *% 0x10000001) & 0xf0000000f
+    value = (halves *% 0x204081) & (carrier.max / 255)
   else
     slots = carrier.bit_width / stride
     count = slots * retained
@@ -47,22 +51,20 @@ fragment StrideFields value width:word stride:word packing:word carrier=word kep
 # least significant lane first. Spread puts the fields back.
 # Each direction clears unused bits. The lanes32 forms take the low
 # four byte lanes and return a word.
-static for suffix carrier lift scale shift in [
-  lanes word 0 0x0102040810204080 56,
-  lanes32 u32 7 0x204081 28
+static for suffix carrier scale shift in [
+  lanes word 0x0002040810204081 56,
+  lanes32 u32 0x204081 28
 ]
   static for op packing in [gather true, spread false]
     fn bits_{op}_{suffix} input width -> result
       guard width <= 8
-      if width == 1
-        # At width one each retained bit moves by a multiple of seven.
-        if packing return ((((input & 0x0101010101010101) <<% lift) *% scale) & carrier.max) >> shift
-        pair = (input & 15) | (input.bits[4,4] << 32)
-        return (pair *% 0x204081) & (carrier.max / 255)
+      if packing && width == 1
+        # The multiplier gathers high byte bits at seven-bit intervals.
+        high = (input <<% 7) & ((carrier.max / 255) << 7)
+        return ((high *% scale) & carrier.max) >> shift
       value = input & carrier.max
-      # For power-of-two fields smaller than a byte the one-field
-      # merge advances by 8 / bits fields between byte lanes.
-      static for bits in [2 4]
+      # Each byte holds 8 / bits fields.
+      static for bits in [1 2 4]
         if width == bits
           expand StrideFields value bits (8 / bits) packing carrier
           return value
