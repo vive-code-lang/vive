@@ -159,6 +159,13 @@ fn cost() -> total:word
   discard <| IO.ofExcept (Vive.Source.parse columns)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "columns" columns .logical)
 
+  let labels := "fragment Labels suffix=\" patch\"
+  FIX fix (\"Apply\" suffix)
+static codes Actions columns label:bytes help:bytes
+  expand Labels"
+  discard <| IO.ofExcept (Vive.Source.parse labels)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "projected byte groups" labels .logical)
+
   let measures := "static table Measures
   a 3, (b, 7)
   a 3

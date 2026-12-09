@@ -28,7 +28,7 @@ logical-declaration = local-names | ambient-declaration | logical-type-decl | co
                     | "namespace", CORE-NAME, "for", CORE-NAME, NEWLINE
                     | "namespace", "types", IDENT, NEWLINE
                     | fragment-header, NEWLINE,
-                      INDENT, logical-statements, DEDENT
+                      INDENT, ( logical-statements | projected-rows | generated-rows ), DEDENT
                     | family-member
                     | "pub", "signature", place-name, procedure-inputs, NEWLINE
                     | literal-table
@@ -63,7 +63,7 @@ projected-columns = column-line | NEWLINE, INDENT, column-line, { column-line },
 column-line = code-column, { code-column }, NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
 projected-name = ( code-name | family-name ), [ "=", ( INT | code-name | family-name ) ] ;
-projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ code-name, ":" ], ( code-attribute | family-symbol ) }, NEWLINE
+projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ code-name, ":" ], ( code-attribute | family-symbol | projected-bytes ) }, NEWLINE
               | catalog-call
               | "static", "let", family-parameter, "=", logical-value, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, projected-rows, DEDENT,
@@ -107,6 +107,7 @@ code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | ratio-cel
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;
+projected-bytes = "(", ( byte-part | family-parameter ), { byte-part | family-parameter }, ")" ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | "static", "let", family-parameter, "=", logical-value, NEWLINE
