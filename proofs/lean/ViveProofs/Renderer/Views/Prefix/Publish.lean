@@ -39,7 +39,7 @@ private theorem zero (room : Space i hi d.len k) : ((cursor i k) == 0) = (i == 0
 abbrev Circuit (_a : Shape w p) (n : Nat) (s t : Slots) (m out : Heap) :=
     Trace w n ⟨p.fallback,s,m⟩ (.running ⟨p.fallback,t,out⟩)
 
-private theorem visited (room : Space i hi d.len 16) (valid : Covered d q m)
+private theorem visited (allow : p.eligible i z) (room : Space i hi d.len 16) (valid : Covered d q m)
     (h : At a s d hi i z) (fit : k ≤ 16) :
     ∃ t out, publish (p.lanes (sample d m i) i z) d m i k = some out ∧
       Covered d q out ∧ Future d i k m out ∧
@@ -62,7 +62,7 @@ private theorem visited (room : Space i hi d.len 16) (valid : Covered d q m)
       rw [history,val,zero (Lanes.smaller room (Nat.le_of_lt lt))]
     let y := (p.lanes (sample d m i) i z k).toUInt8
     have output : y = (update p (cursor i k == 0) (history p (sample d m i) i z k) x.toUInt64).toUInt8 := by
-      simp only [y,result a.net _ _ _ _ lt,state]
+      simp only [y,result a.net _ _ _ allow _ lt,state]
     let store := back.store inside y
     have replay := now.lap x go small read (show d.store? _ _ _ = some ((q.plus (cursor i k).toNat).put out y) by rw [← output]; exact store)
     refine ⟨advance a t (cursor i k) (history p (sample d m i) i z k) x,_,?_,back.after inside y,?_,?_,(writes ..).trans ed,?_⟩
@@ -77,18 +77,18 @@ private theorem visited (room : Space i hi d.len 16) (valid : Covered d q m)
     · rw [Plan.elapsed_next,Nat.add_comm]
       exact pass.then_ replay
 
-theorem tile (room : Space i hi d.len 16) (valid : Covered d q m) (h : At a s d hi i z) :
+theorem tile (allow : p.eligible i z) (room : Space i hi d.len 16) (valid : Covered d q m) (h : At a s d hi i z) :
     ∃ t out, let xs := p.lanes (sample d m i) i z
       publish xs d m i 16 = some out ∧ Covered d q out ∧
-      At a t d hi (i+16) (p.vector.carry xs 0) ∧
+      (At a t d hi (i+16) (p.vector.carry xs 0) ∧ p.eligible (i+16) (p.vector.carry xs 0)) ∧
       ExceptAt (marks a) t s ∧ Circuit a (p.elapsed w i 16) s t m out := by
-  obtain ⟨t,out,done,mem,_,state,writes_,trace⟩ := visited room valid h (Nat.le_refl 16)
+  obtain ⟨t,out,done,mem,_,state,writes_,trace⟩ := visited allow room valid h (Nat.le_refl 16)
   refine ⟨t,out,done,mem,?_,writes_,trace⟩
   let xs := p.lanes (sample d m i) i z
   have last : p.vector.carry xs 0 = xs 15 := by
     have eq := carried a.net.2.2.1 xs ⟨0,by rw [a.net.2.1]; decide⟩
     simpa only [a.net.2.1] using eq
-  rw [last]; unfold xs; rw [result a.net _ _ _ _ (show 15 < 16 by decide)]
-  exact state
+  rw [last]; unfold xs; rw [result a.net _ _ _ allow _ (show 15 < 16 by decide)]
+  exact ⟨state,continues _ _ _⟩
 
 end ViveProofs.Renderer.Views.Prefix

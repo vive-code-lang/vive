@@ -550,11 +550,16 @@ fn differences edit bytes_:mutbytes first stop seed =>
 
 The reader checks the shuffle and carry indices, the store and
 the scalar continuation. It recognizes addition, subtraction,
-multiplication, OR and XOR followed by a byte mask. It checks
+multiplication, OR and XOR followed by a byte mask. A direct
+comparison such as `word(value != carry)` can replace the masked
+arithmetic. The reader checks both Boolean samples and the guard
+on the initial carry. If ordinal zero copies the raw byte, the next
+lane must compare with that whole byte. The reader checks
 [the dispatch](../../proofs/lean/ViveProofs/Renderer/Views/Group/Prefix.lean)
 with and without the shuffle. The whole-call speed model assumes
 unsigned byte vectors and `__builtin_shufflevector` are enabled.
-The C compiler implements these operations.
+The C compiler implements these operations. A true vector comparison
+sets all bits in its lane, and a false comparison clears them.
 
 Other schedules, including separate offsets, key comparisons and
 wider cells, can report `renderedViews` as unsupported for speed.

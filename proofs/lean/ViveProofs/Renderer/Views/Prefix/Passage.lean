@@ -108,11 +108,15 @@ theorem At.load (lt : i < hi) (b : UInt8) (read : d.load? m i = some b)
   simp [Block.eval,C.Views.access,enabled_,view,idx,integer h.index,sample_,h.input,read,
     put_octet a.pos.2.2.2.1 h.temp b,sampled,slot]
 
-theorem At.store (wrote : d.store? m i z.toUInt8 = some out) :
+theorem At.store (arg : p.start = .carry → value (lookup w.vars s) (p.masked a.tmp) = some z)
+    (wrote : d.store? m i z.toUInt8 = some out) :
     Trace w 3 ⟨a.finish,s,m⟩ (.running ⟨p.fallback,slot s a.fields.cursor (i+1),out⟩) := by
   obtain ⟨⟨view,idx⟩,store⟩ := a.puts
   have put : Trace w 1 ⟨a.finish,s,m⟩ (.running ⟨a.put.success,s,out⟩) :=
-    run a.store rfl (by simp [Block.eval,C.Views.access,enabled,view,idx,integer h.index,store,h.output,integer h.seed,wrote])
+    run a.store rfl (by
+      rcases store with store | ⟨carry,store⟩
+      · simp [Block.eval,C.Views.access,enabled,view,idx,integer h.index,store,h.output,integer h.seed,wrote]
+      · simp [Block.eval,C.Views.access,enabled,view,idx,integer h.index,store,h.output,arg carry,wrote])
   have bump : value (lookup w.vars s) p.inc = some (i+1) := integer (CountedLoop.increased h.index)
   have adv : Trace w 1 ⟨a.put.success,s,out⟩ (.running ⟨a.back,slot s a.fields.cursor (i+1),out⟩) :=
     run a.inc rfl (by simp [Block.eval,bump,Paint.storeSlot a.pos.2.1 (Paint.bound h.cursor)])

@@ -25,12 +25,15 @@ theorem dispatch (h : At a s d hi i z) (back : 0 < d.len.toNat → ∃ q, Covere
   split
   · exact .inl rfl
   rename_i active
+  split
+  · exact .inl rfl
+  rename_i accepts
   have nz : 0 < n := by simp at active; unfold n; omega
   have len : 0 < n*16 := by omega
   have count : n*16 ≤ (p.window.count i hi d.len).toNat := Nat.div_mul_le_self _ _
   have room : Space i hi d.len (n*16) := Lanes.smaller (Lanes.window p.window (by omega)) count
   obtain ⟨q,valid⟩ := back (by have := room.2; omega)
-  obtain ⟨t,out,u,body,live,state,slots,circuit⟩ := runTiles valid room h
+  obtain ⟨t,out,u,body,live,state,slots,circuit⟩ := runTiles (Decidable.of_not_not accepts) valid room h
   let j := cursor i (n*16)
   have pos : j ≠ 0 := by
     intro bad

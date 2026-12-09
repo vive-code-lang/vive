@@ -43,6 +43,15 @@ fn differences edit bytes_:mutbytes first stop seed =>
     if (Native.ViewC.Group.readGroup hot.graph "differences" hot.header.wrapper.target {hot.product.unit with definitions := wrong}).isOk then
       throwError "accepted a changed byte scan at {before}"
 
+  -- A raw initial byte can exceed one. Its successor compares
+  -- against that entire byte before the Boolean carry takes over.
+  let input ← IO.ofExcept (Vive.Compiler.fromSource (scan.replace "(carry -% value) & 255" "word(value != carry)"))
+  let (graph,_) ← IO.ofExcept (input.prepareRoots "differences")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "differences" input (some true))
+  let altered := hot.product.unit.definitions.map (·.replace "p[0] = p[1] = 0" "p[0] = 0")
+  if (Native.ViewC.Group.readGroup hot.graph "differences" hot.header.wrapper.target {hot.product.unit with definitions := altered}).isOk then
+    throwError "accepted a changed predicate scan"
+
 run_cmd
   -- The copied loop captures the XOR once and increments its
   -- private byte address. A short final field still refuses.

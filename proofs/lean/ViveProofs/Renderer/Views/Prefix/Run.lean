@@ -22,7 +22,7 @@ theorem elapsed (p : Plan) (w : Worker) (i : UInt64) (more : 0 < n) : 0 < p.elap
   | zero => omega
   | succ n => rw [Plan.elapsed_next]; unfold Plan.cost; repeat' first | omega | split | dsimp only
 
-theorem runTiles (valid : Covered d q m) (room : Space i hi d.len (n*16)) (h : At a s d hi i z) :
+theorem runTiles (allow : p.eligible i z) (valid : Covered d q m) (room : Space i hi d.len (n*16)) (h : At a s d hi i z) :
     ∃ t out v, p.tiles d m i z n = some (out,cursor i (n*16),v) ∧
       Covered d q out ∧ At a t d hi (cursor i (n*16)) v ∧
       ExceptAt (marks a) t s ∧ Circuit a (p.elapsed w i (n*16)) s t m out := by
@@ -32,12 +32,12 @@ theorem runTiles (valid : Covered d q m) (room : Space i hi d.len (n*16)) (h : A
         ExceptAt (marks a) t s ∧ Circuit a 0 s t m out from ⟨s,m,z,rfl,valid,h,.refl,.done⟩)
   | succ n ih =>
     have le : 16 ≤ (n+1)*16 := by omega
-    obtain ⟨u,data,pass,live,now,changes,trail⟩ := tile (Lanes.smaller room le) valid h
+    obtain ⟨u,data,pass,live,now,changes,trail⟩ := tile allow (Lanes.smaller room le) valid h
     have next : Space (i+16) hi d.len (n*16) := by
       have rem := Lanes.tail room le
       rw [show (n+1)*16-16 = n*16 by omega] at rem
       exact rem
-    obtain ⟨t,out,v,done,alive,final_,ed,trace⟩ := ih live next now
+    obtain ⟨t,out,v,done,alive,final_,ed,trace⟩ := ih now.2 live next now.1
     rw [show (n+1)*16 = 16+n*16 by omega,Lanes.cursor_add,joined]
     exact ⟨t,out,v,by rw [Plan.tiles,pass]; exact done,alive,final_,ed.trans changes,trail.then_ trace⟩
 

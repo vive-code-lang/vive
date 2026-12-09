@@ -38,6 +38,7 @@ def Plan.run (p : Plan) (w : Worker) (f : Frame) (enabled : Bool) : Option (Opti
   let tiles := (p.window.count lo end_ d.len).toNat / 16
   if !enabled || tiles == 0 then return none
   let z ← Views.value get (Lanes.word p.state)
+  if ¬ p.eligible lo z then return none
   let (out,idx,final_) ← p.tiles d f.heap lo z tiles
   let slots ← putWord w.vars f.slots p.window.cursor idx
   let slots ← putWord w.vars slots p.state final_

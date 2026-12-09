@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.Optimize.Loops.Lanes.BitTransfer
 import Vive.Core.Optimize.Loops.Proof
 import Vive.Core.RepeatedStoreBounds
 import Vive.Core.Reference.FrameOccupancy.Projections
@@ -1149,14 +1150,6 @@ end Vive.Core.Loops.Lanes.Prefix
 
 namespace Vive.Core.Loops.Lanes.Prefix.Predicate
 
-/-- One unsigned cell and the bits of its incoming state that it propagates. -/
-structure Transfer where
-  generate : UInt64
-  propagate : UInt64
-
-def Transfer.apply (a : Transfer) (x : UInt64) := a.generate ^^^ (a.propagate &&& x)
-def Transfer.follow (a b : Transfer) : Transfer := ⟨a.apply b.generate, a.propagate &&& b.propagate⟩
-
 theorem follow_apply (a b : Transfer) (x : UInt64) :
     (a.follow b).apply x = a.apply (b.apply x) := by
   apply UInt64.toNat_inj.mp
@@ -1170,10 +1163,6 @@ theorem bit_of_bound (h : x.toNat ≤ 1) : Bit x := by
   omega
 
 private theorem low_bit (layout : ByteLayout) : layout.maxValue &&& 1 = 1 := by cases layout <;> decide
-
-/-- The vector negation and the all-ones padding both use the cell's width. -/
-def sample (layout : ByteLayout) (zero one : UInt64) : Transfer :=
-  ⟨zero, -(one ^^^ zero) &&& layout.maxValue⟩
 
 theorem sample_apply (layout : ByteLayout) (hx : Bit x) (h₀ : Bit zero) (h₁ : Bit one) :
     (sample layout zero one).apply x = if x = 0 then zero else one := by

@@ -24,7 +24,7 @@ theorem At.fork (fork : p.start ≠ .carry) :
 
 private theorem At.compute :
     Trace w 2 ⟨a.branch.regular,sampled a s b,m⟩
-      (.running ⟨a.branch.join_,slot (combined a s z b) a.fields.state (byte (p.update.eval z b.toUInt64)),m⟩) :=
+      (.running ⟨a.branch.join_,slot (combined a s z b) a.fields.state (byte (p.eval z b.toUInt64)),m⟩) :=
   (run a.reduce rfl (h.combine b)).then_ (run a.mask rfl (h.mask b))
 
 theorem At.middle :
@@ -60,7 +60,12 @@ def advance (a : Shape w p) (s : Slots) (i z : UInt64) (x : UInt8) :=
 theorem At.lap (lt : i < hi) (fit : i < d.len) (load : d.load? m i = some b)
     (store : d.store? m i (update p (i==0) z b.toUInt64).toUInt8 = some out) :
     Trace w (p.cost w i) ⟨p.fallback,s,m⟩ (.running ⟨p.fallback,advance a s i z b,out⟩) := by
-  have trace := ((h.load lt b load (.inr fit)).then_ (h.middle b)).then_ ((h.accept b).store store)
+  have arg (plain : p.start = .carry) :
+      value (lookup w.vars (kept a s i z b)) (p.masked a.tmp) = some (update p (i==0) z b.toUInt64) := by
+    have hit : readWord (kept a s i z b) a.fields.work = some (part p z b) := by
+      simp [kept,reset,plain,combined,sampled,slot,readWord,h.work,(distinct a).2.2.2.2.1.symm]
+    simpa [update,plain] using masked b hit
+  have trace := ((h.load lt b load (.inr fit)).then_ (h.middle b)).then_ ((h.accept b).store arg store)
   have n : 3 + (p.cost w i - 6 + 3) = p.cost w i := by unfold Plan.cost; repeat' first | rfl | split | dsimp only
   rw [n] at trace
   exact trace

@@ -30,8 +30,18 @@ abbrev Plan.zero (p : Plan) := Expr.binary .eq (word p.window.cursor) (number 0)
 abbrev Plan.zeroLeft (p : Plan) := Expr.binary .eq (number 0) (word p.window.cursor)
 abbrev Plan.inc (p : Plan) := Expr.binary .add (word p.window.cursor) (number 1)
 abbrev Plan.within (p : Plan) := Expr.binary .lt (word p.window.cursor) (word (.field p.window.source "len"))
-abbrev Plan.value (p : Plan) (x : Place) := wordBinary p.update (small (word p.state)) (small (word x))
-abbrev masked (tmp : Place) := Expr.binary .band (small (word tmp)) (small (number 255))
+def Relation.expr (c : Relation) (z x : Expr) :=
+  Expr.wordSelect (c.test Core.Native.ScalarC.Workers.compare z x) (number c.yes) (number c.no)
+
+def Plan.value (p : Plan) (x : Place) :=
+  match p.relation with
+  | some c => c.expr (word p.state) (.cast .u64 (word x))
+  | none => wordBinary p.update (small (word p.state)) (small (word x))
+
+def Plan.masked (p : Plan) (tmp : Place) :=
+  match p.relation with
+  | some _ => Expr.cast .u64 (word tmp)
+  | none => Expr.binary .band (small (word tmp)) (small (number 255))
 
 abbrev access (p : Plan) (t : Transfer) :=
   t.view = p.window.source ∧ t.index = word p.window.cursor
@@ -80,9 +90,10 @@ structure Seen (w : Worker) (p : Plan) (k : Path) : Prop where
     k.check = some p.within ∧ k.take.failure = some k.fail ∧ w.fetch k.fail = some (.ret false)
   fork : k.branch.fork w p k.src k.take.success k.finish
   reduce : w.fetch k.branch.regular = some (.assign k.tmp (p.value k.src) k.maskAt)
-  mask : w.fetch k.maskAt = some (.assign p.state (masked k.tmp) k.branch.join_)
+  mask : w.fetch k.maskAt = some (.assign p.state (p.masked k.tmp) k.branch.join_)
   store : w.fetch k.finish = some (.byte none k.put)
-  puts : access p k.put ∧ k.put.action = .store (word p.state)
+  puts : access p k.put ∧ (k.put.action = .store (word p.state) ∨
+    p.start = .carry ∧ k.put.action = .store (p.masked k.tmp))
   inc : w.fetch k.put.success = some (.assign p.window.cursor p.inc k.back)
   next : w.fetch k.back = some (.jump p.fallback)
   leave_ : w.fetch k.stop = some (.assign k.result (word p.state) k.done)

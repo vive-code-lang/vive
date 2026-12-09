@@ -33,7 +33,7 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
     (lexical : Option (Correspondence.Lexical.Borrowed.Certificate program graph name name)) (profiles : List Bool := []) (also : List String := []) (copies := false) (lanes := false) : Value :=
   let copies := copies || ViewCopies.used c.image.all
   let vector := if lanes || shuffles c.image.all then
-    ["The speed profile enables unsigned byte vectors and __builtin_shufflevector with VV_LANES_PORTABLE absent"] else []
+    ["The speed profile enables unsigned byte vectors and __builtin_shufflevector with VV_LANES_PORTABLE absent. Vector comparisons yield all ones for true and zero for false"] else []
   let w := c.header.wrapper
   let control := if w.strict then ["ViveProofs.Renderer.Views.ABI.controlled_source_iff"] else []
   let configured := if profiles.isEmpty then [] else
