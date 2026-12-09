@@ -34,7 +34,11 @@ def selected (scope : TemplateScope) (allow : Permit) (ts : Array Token) (i j : 
   if i+1 == j then return false
   if Logical.Calls.adjacent ts (i+1) || Logical.Calls.reservedHead ts i j then return false
   let arg := ts[i+1]!.text
-  unless Logical.Calls.atom ts (i+1) && !["as","in","then","else","either","or","and"].contains arg do return false
+  -- An indented fragment body disambiguates a spaced literal catalog
+  -- from a subscript. A following operand completes the invocation.
+  let catalog := arg == "[" && Template.bracketEnd ts (i+1) 0 < j &&
+    ts[j]?.any (fun next => next.line > head.line && next.column > head.column)
+  unless (catalog || Logical.Calls.atom ts (i+1)) && !["as","in","then","else","either","or","and"].contains arg do return false
   return allow head.text && !(ts.extract (i+1) j).any (fun t => ["=","=>",":=","->",";"].contains t.text)
 
 /-- A static parameter can supply the name or constructor of a

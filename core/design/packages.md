@@ -303,6 +303,10 @@ A nested `expand` also looks up its fragment in the caller’s scope.
 Use `pub imports` to make the helper available to consumers. A local
 fragment with the same name takes precedence.
 
+A direct call with an indented body accepts a leading literal table
+followed by its column binding. For example, `Cases [4 8 16] bits width`
+instantiates the body for each matching width.
+
 On a direct statement row such as `Fill output`, a visible procedure
 or record named `Fill` takes precedence over the fragment. A dependency
 can change that choice by adding or removing a declaration, including

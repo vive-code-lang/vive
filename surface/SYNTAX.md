@@ -1927,10 +1927,10 @@ Import [`std/catalog_rows.vive`](../core/std/catalog_rows.vive) to use
 value to match. With several columns, name the key last.
 
 ```vive
-expand Cases [8 16 32] bits width
+Cases [8 16 32] bits width
   bytes = bits / 8
 
-expand Cases [1 7, 3 7] (weight, tag) code tag
+Cases [1 7, 3 7] (weight, tag) code tag
   total += weight
 ```
 

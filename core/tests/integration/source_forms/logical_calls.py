@@ -935,6 +935,9 @@ fn caller(source:&Box) -> ref:&Box@source
 def check_direct_fragments(work):
     (work / "provider.vive").write_text("""fragment step dst amount
   dst += 2 * amount
+fragment Rows entries columns
+  static for columns in entries
+    ..body
 fragment nested left right amount
   expand step left amount
   step right amount
@@ -978,10 +981,13 @@ fn caller val n -> final used good
                               the earlier fragment. */
     result = result +% a +% b
   Twice left right
+  Rows [3 9, 4 1, 4 2] (key, increment)
+    if key == n
+      result += increment
   return result, left, right
 """
     fn = export(work, source, [WORD])
-    assert observe(fn, 4) == (55, 19, 9)
+    assert observe(fn, 4) == (58, 19, 9)
 
 
 def check_fragment_bodies(work):

@@ -455,8 +455,9 @@ logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
 (* In a logical statement, only a visible literal fragment without an
    ordinary binding can use this form. Its first input is separated from
-   the name. Grouped expressions may follow that first input. *)
-direct-fragment-call = IDENT, fragment-start, { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
+   the name. A bracketed first input requires another input on
+   the same row and an indented body. *)
+direct-fragment-call = IDENT, (fragment-start | "[", [ family-lines ], "]", [ "," ], (fragment-start | frame-value-argument)), { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
 fragment-start = family-constant | "&", family-symbol | argument-range ;
 logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call | logical-place-call ) ;
 logical-using = "using", [ "on", "fail" ], CORE-NAME, [ ( ":=" | ":", frame-word, "=" ), logical-value ]
