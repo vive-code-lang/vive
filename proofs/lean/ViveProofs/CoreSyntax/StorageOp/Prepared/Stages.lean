@@ -26,7 +26,6 @@ structure Stages (p : Program) (s : Admission.CallScope) (methods : MethodTable)
   prepare : Check.Elaboration.prepare p s methods selected results = .ok input
   resolve : (resolution p s (s.apply input)).code = .ok code
   placed : Check.PlaceOperands.lower input.places s (resolution p s (s.apply input)).decl code = (out.decl,out.code)
-  visible : out.scope = (resolution p s (s.apply input)).input
 
 theorem stages (plain : Regular d) (h : resolveBody p s methods d = .ok out) : Nonempty (Stages p s methods d out) := by
   unfold resolveBody at h
@@ -37,7 +36,24 @@ theorem stages (plain : Regular d) (h : resolveBody p s methods d = .ok out) : N
   obtain ⟨input,prep,h⟩ := Result.bind_ok h
   obtain ⟨code,resolve,h⟩ := Result.bind_ok h
   cases h
-  exact ⟨sent,sel,names,input,code,dispatch,calls,prep,resolve,rfl,rfl⟩
+  exact ⟨sent,sel,names,input,code,dispatch,calls,prep,resolve,rfl⟩
+
+/-- Slot placement updates the instructions and their label positions.
+    All other bindings still come from the resolved input. -/
+theorem Stages.visible (z : Stages p s methods d out) :
+    out.input = {(resolution p s (s.apply z.input)).input with body := out.decl.body, labels := out.decl.labels} := by
+  let r := resolution p s (s.apply z.input)
+  have placed : (Check.PlaceOperands.lower z.input.places s r.decl z.code).1 = out.decl :=
+    congrArg Prod.fst z.placed
+  change ValueInputs.bodyScope out.decl =
+    {ValueInputs.bodyScope r.decl with body := out.decl.body, labels := out.decl.labels}
+  have rows (d : Proc) (body : Array Line) (labels : List (String × Nat)) :
+      ValueInputs.bodyScope {d with body, labels} = {ValueInputs.bodyScope d with body, labels} := by
+    simp only [ValueInputs.bodyScope]
+    split <;> rfl
+  rw [←rows,←placed]
+  unfold Check.PlaceOperands.lower
+  split <;> rfl
 
 theorem Stages.context (z : Stages p s methods d out) (env : FieldsNamed p.records) (start : Context d) :
     Context z.input.decl := by

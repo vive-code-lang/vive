@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Visible
 import ViveProofs.Diagnostics.FlowIssues.Walk
 import ViveProofs.Diagnostics.SourceRows.Allocated
 import ViveProofs.Diagnostics.SourceRows.Rejection
@@ -31,7 +32,7 @@ theorem issue_iff (batch : Admission.Bodies) (b : Body)
     · obtain ⟨bad⟩ := entry
       exact .entry bad kept.location
     obtain ⟨f⟩ := visit
-    obtain ⟨row,ins,loc,op,text⟩ := f.row aligned.width.symm
+    obtain ⟨row,ins,loc,op,text⟩ := f.row (by simpa only [Body.input,bodyScope_body] using aligned.width.symm)
     exact .instruction f row ins (kept.rows row (Array.mem_of_getElem? loc)) loc op text
   intro issue
   cases issue with
