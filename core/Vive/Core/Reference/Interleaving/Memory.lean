@@ -62,10 +62,10 @@ private theorem other (data : ByteArray) (n : Nat) (apart : i < start ∨ start+
     have neq : start+k ≠ i := by omega
     simpa [CopyBytes.writeBytes,ByteArray.set!,Array.set!_eq_setIfInBounds,neq] using ih (by omega)
 
-theorem replaceRegion {data : ByteArray} (v : ByteView)
+theorem replaceBytes {writes : Addresses} {data : ByteArray} (v : ByteView)
     (size : data.size = m.regions[v.region]!.size)
-    (kept : ∀ i, ¬covers v v.region i → data.data[i]? = m.regions[v.region]!.data[i]?) :
-    Confined (covers v) m {m with regions := v.region.set m.regions data} := by
+    (kept : ∀ i, ¬writes v.region i → data.data[i]? = m.regions[v.region]!.data[i]?) :
+    Confined writes m {m with regions := v.region.set m.regions data} := by
   by_cases fit : v.region.valid m.regions ∧ v.external
   · have eq := ByteRegion.set_self fit.1 fit.2 data
     refine ⟨rfl,ByteRegion.set_size ..,?_,?_⟩
@@ -86,6 +86,12 @@ theorem replaceRegion {data : ByteArray} (v : ByteView)
         simp [ByteRegion.set,Array.set!_eq_setIfInBounds,Array.setIfInBounds,outside]
     rw [eq]
     exact .refl
+
+theorem replaceRegion {data : ByteArray} (v : ByteView)
+    (size : data.size = m.regions[v.region]!.size)
+    (kept : ∀ i, ¬covers v v.region i → data.data[i]? = m.regions[v.region]!.data[i]?) :
+    Confined (covers v) m {m with regions := v.region.set m.regions data} :=
+  replaceBytes v size kept
 
 private theorem fits {layout : ByteLayout} (v : ByteView) (room : j + layout.bytes ≤ v.length) :
     Confined (covers v) m (RepeatedStores.writeField v m j word layout) := by

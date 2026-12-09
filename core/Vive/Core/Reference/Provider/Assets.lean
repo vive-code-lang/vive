@@ -143,6 +143,24 @@ def objectWrites (records : List Record) (d : Proc) (args : Slots) : Interleavin
     args[j]! = some (.byteView view) ∧ view.external ∧ view.region = region ∧ i < view.length ∧
     Interleaving.Objects.MemberByte pos shape (view.start + i * shape.layout.size)
 
+/-- A checked write of one typed element satisfies the direct provider's
+    footprint, including for a clipped, padded or nested product. -/
+theorem objectWrites.store {records : List Record} {d : Proc} {j i : Nat}
+    (slot : d.args[j]? = some s) (ty : s.ty = .view true elem)
+    (admitted : Foreign.checkedParam d s records = .ok (.objectView elem))
+    (repr : ObjectShape.ofType records elem = .ok shape)
+    (source : (args : Slots)[j]! = some (.byteView v))
+    (external : v.external) (index : i < v.length)
+    (fits : Interleaving.Objects.fits records shape (Composition.layout records elem))
+    (typed : stored records elem value) :
+    let data := writeObject shape m.regions[v.region]! (v.start + i * shape.layout.size) value
+    Interleaving.Confined (objectWrites records d args) m
+      {m with regions := v.region.set m.regions data} := by
+  apply Interleaving.replaceBytes v (Backing.object_extent _ _ _ _)
+  intro pos miss
+  apply Interleaving.Objects.untouched typed fits
+  exact fun hit => miss ⟨j,i,v,s,elem,shape,slot,ty,admitted,repr,source,external,rfl,index,hit⟩
+
 theorem LiveEdits.keeps_view {i : Nat} {entry current : Slots} (h : LiveEdits records d entry current)
     (direct : d.nativeLeaf = some (.external symbol)) (slot : d.args[i]? = some s)
     (typed : s.ty = .view true elem) (admitted : Foreign.checkedParam d s records = .ok (.objectView elem)) :
