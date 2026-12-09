@@ -253,6 +253,8 @@ In the [ambient binary32](../std/ambient_f32.vive) and [binary64](../std/ambient
 
 On little-endian views, `f32_to_f16_words_inplace` narrows each binary32 word, placing the supplied halfword in its upper 16 bits. It checks the destination length and upper halfword before the first write. `f16_pairs_to_canonical_f32_rows` reads pairs of halfwords into two consecutive binary32 rows. The low halves fill the first row and the high halves the second. For n pairs the views have lengths 4n and 8n bytes. [Conversion contracts](../std/primitives.md#convert-numeric-encodings)
 
+`f16_to_signed_nan_bf16_row` converts disjoint little-endian binary16 cells to BF16, rounding to nearest with ties to even. Signed zeros and infinities keep their sign. NaNs keep their sign and receive the canonical quiet payload. `f16_to_finite_bf16_row` writes the same complete row and then refuses if any input was infinite or NaN. Both require equal even byte lengths before writing. Empty rows succeed.
+
 ## Procedures, contexts and control
 
 <a id="vc-002"></a>

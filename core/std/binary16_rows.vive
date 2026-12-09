@@ -197,4 +197,75 @@ private asm fn neon_pairs edit dst, src line
     isb
 end
 
-instantiate Float16Rows [half] [neon_pairs 16] [neon_widen 8]
+# The last group can overlap earlier cells within the two disjoint rows.
+# Doubling the encoding removes its sign. The largest lane detects both
+# infinities and NaNs, so the finite policy needs no second pass.
+private asm fn half_bfloat edit dst, src -> invalid:word
+  # Default NaN mode canonicalizes the payload. Restore the sign from
+  # each input and the caller's original rounding mode and sticky flags.
+  target aarch64 __ARM_FEATURE_BF16_VECTOR_ARITHMETIC.HWCAP2_BF16.bf16 __AARCH64EL__
+  clobber x[9..14] v[0..6]
+  instructions
+    mrs x12, fpcr
+    mrs x13, fpsr
+    mov x11, #0x2000000
+    msr fpcr, x11
+    isb
+    mov x9, #0
+    sub x10, %[src_len], #16
+    movi v4.8h, #0x80, lsl #8
+    movi v5.16b, #0
+    1: ldr q0, [%[src], x9]
+    fcvtl v1.4s, v0.4h
+    fcvtl2 v2.4s, v0.8h
+    shl v3.8h, v0.8h, #1
+    umax v5.8h, v5.8h, v3.8h
+    bfcvtn v1.4h, v1.4s
+    bfcvtn2 v1.8h, v2.4s
+    bit v1.16b, v0.16b, v4.16b
+    str q1, [%[dst], x9]
+    cmp x9, x10
+    b.eq 2f
+    add x9, x9, #16
+    cmp x9, x10
+    csel x9, x9, x10, lo
+    b 1b
+    2: umaxv h0, v5.8h
+    umov w10, v0.h[0]
+    mov w11, #0xf800
+    cmp w10, w11
+    cset %[invalid], hs
+    msr fpsr, x13
+    msr fpcr, x12
+    isb
+  # Suppress exceptions on widening and clear the lower NaN payload.
+  # Every nonzero finite half widens to a normal binary32 value.
+  target x86_64 cpu.avx512f cpu.avx512bf16
+  clobber rax rcx ymm0 k1
+  instructions .. value magnitude largest inf quiet:!%zmm[1..6]
+    mov $0xff000000, %eax
+    vpbroadcastd %eax, inf
+    mov $0xffc00000, %eax
+    vpbroadcastd %eax, quiet
+    vpxord largest, largest, largest
+    lea -32(%[src_len]), %rcx
+    xor %eax, %eax
+    1: vmovdqu (%[src],%rax), %ymm0
+    vcvtph2ps {sae}, %ymm0, value
+    vpaddd value, value, magnitude
+    vpmaxud magnitude, largest, largest
+    vpcmpud $6, inf, magnitude, %k1
+    vpandd quiet, value, value{%k1}
+    vcvtneps2bf16 value, %ymm0
+    vmovdqu %ymm0, (%[dst],%rax)
+    cmp %rcx, %rax
+    je 2f
+    add $32, %rax
+    cmp %rcx, %rax
+    cmova %rcx, %rax
+    jmp 1b
+    2: vpcmpud $5, inf, largest, %k1
+    kmovw %k1, %k[invalid]
+end
+
+instantiate Float16Rows [half] [neon_pairs 16] [neon_widen 8] [half_bfloat 32]

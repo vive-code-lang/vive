@@ -36,7 +36,21 @@ fragment Float16Words input
   available count = input.len, dst.len >> 2
   if !count return
 
-family Float16Rows Providers Splits=[] Wideners=[]
+# Rebase the exponent from bias 15 to 127. For a subnormal input,
+# align the first one at bit 10 and lower the exponent by that shift.
+# Dropping three bits leaves seven fraction bits. Halfway rounds to even.
+fragment EncodeHalfBfloat bits narrow local ..
+  mag := u16(bits & i16.max)
+  shift := u16(clz(min(word(mag), 0x400))) -% 53
+  aligned := mag <<% shift
+  rounded := (aligned +% 3 +% ((aligned >> 3) & 1)) >> 3
+  normal := ((u16(112) -% shift) <<% 7) +% rounded
+  let nonzero:u16 = if mag then normal else 0
+  let special:u16 = if mag == 0x7c00 then 0x7f80 else 0x7fc0
+  let value:u16 = if mag < 0x7c00 then nonzero else special
+  narrow = (bits & 0x8000) | word(value)
+
+family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[]
   static for cast mode in Float16Map
     static let boxed = mode == Float16Map::boxed_f16
     static let read = if mode & 2 then 16 else 32
@@ -93,6 +107,25 @@ family Float16Rows Providers Splits=[] Wideners=[]
       expand Float16Words src
       guard available >= (count - 1) * stride + 2
       expand Float16Line Providers src Float16Map::f16_bits_to_{kind}_bits stride 0 Wideners
+
+  fn f16_bits_to_signed_nan_bf16_bits bits -> narrow
+    expand EncodeHalfBfloat ..
+
+  static for kind finite in [signed_nan 0, finite 1]
+    fn f16_to_{kind}_bf16_row edit dst, src
+      guard dst.len == src.len, !(src.len & 1)
+      static for provider width in Transcoders
+        if src.len >= width
+          if try {provider} dst src invalid
+            guard !finite || !invalid
+            return
+      invalid = 0
+      for i, bits in src.u16le
+        static if finite
+          invalid |= (bits & i16.max) >= 0x7c00
+        expand EncodeHalfBfloat bits result
+        dst.u16le[i << 1] = result
+      guard !invalid
 
   fn f32_to_f16_row edit dst, src
     guard !(src.len & 3), dst.len == src.len >> 1

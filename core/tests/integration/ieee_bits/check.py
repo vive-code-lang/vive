@@ -488,6 +488,13 @@ int retained_flags(void) {
 
 
 def binary16_rows(work, cases):
+    transcoded = []
+    for bits, wide in cases['vive_f16_bits_to_f32_bits']:
+        hi, lo = divmod(wide, 65536)
+        value = hi + (lo > 32768 or lo == 32768 and hi & 1)
+        if (bits & 0x7fff) > 0x7c00:
+            value = 0x7fc0 | (bits & 0x8000)
+        transcoded.append((bits, value))
     for variant in ('native', 'portable', 'checked'):
         module = 'float16_rows' if variant == 'checked' else 'binary16_rows'
         lib = row_library(work, module, variant)
@@ -498,6 +505,28 @@ def binary16_rows(work, cases):
             out = C.create_string_buffer(len(expected))
             assert not fn(out, len(out), src, len(src)-1, *args) and not any(out.raw)
             assert fn(out, len(out), src, len(src), *args) and out.raw == expected, fn.__name__
+
+        cast = lib.vive_f16_bits_to_signed_nan_bf16_bits
+        cast.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
+        cast.restype = C.c_bool
+        val = C.c_uint64()
+        for bits, expected in transcoded:
+            assert cast(bits | 0xabcd0000, val) and val.value == expected
+        finite = lib.vive_f16_to_finite_bf16_row
+        finite.argtypes = [C.c_void_p, C.c_size_t] * 2
+        finite.restype = C.c_bool
+        # Start with a signaling NaN, then isolate an infinity in a short final group.
+        for pairs, ok in [([transcoded[0xfc01]] + transcoded, False),
+                          (transcoded[:16] + [transcoded[0xfc00]], False),
+                          (transcoded[:0x7c00] + transcoded[0x8000:0xfc00], True)]:
+            src = b''.join(x.to_bytes(2, 'little') for x, _ in pairs)
+            expected = b''.join(y.to_bytes(2, 'little') for _, y in pairs)
+            lib.seed_round()
+            row(lib.vive_f16_to_signed_nan_bf16_row, src, expected)
+            out = C.create_string_buffer(len(src))
+            assert not finite(out, len(out)-1, src, len(src)-1) and not any(out.raw)
+            assert finite(out, len(out), src, len(src)) == ok and out.raw == expected
+            assert lib.retained_flags()
 
         for policy in ('', 'quiet_', 'canonical_'):
             pairs = cases[f'vive_f16_bits_to_{policy}f32_bits']
