@@ -280,8 +280,11 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
     "} else " ++ s!"{r run.result} = (value >> shift) & {mask};"]
   Statement.text (String.intercalate "\n" lines ++ "\n") ++ go run.finish ++ " }\n}\n"
 
+@[inline] def Emitter.stored32 (e : Emitter) (pc : Nat) (operand : Arg) : Bool :=
+  (e.storedWords.upper? pc operand).any (· < UInt32.size)
+
 @[inline] def Emitter.fits32 (e : Emitter) (pc : Nat) (operand : Arg) : Bool :=
-  (e.storedWords.upper? pc operand).any (· < UInt32.size) ||
+  e.stored32 pc operand ||
     match operand with | .reg i => e.narrowWords.contains i | _ => false
 
 @[inline] def Emitter.narrowBinary (e : Emitter) (pc dst : Nat) (op : Bin) (x y : Arg) : Bool :=
@@ -551,7 +554,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let writes := [(q, quotient), (rem, remainder)].filterMap fun (dst, expr) =>
       if e.discardedDivResults.contains dst then none else some (r dst ++ " = " ++ expr ++ ";")
     if writes.isEmpty then return proceed (a y ++ " != 0") ""
-    let ty := if e.fits32 pc x && e.fits32 pc y then "uint32_t" else "uint64_t"
+    let ty := if e.stored32 pc x && e.stored32 pc y then "uint32_t" else "uint64_t"
     return "{ const " ++ ty ++ " n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       proceed "d != 0" (decl ++ String.intercalate " " writes) ++ " }"
   | .clear _ | .endLoans _ | .returnOctets .. => return go yes
