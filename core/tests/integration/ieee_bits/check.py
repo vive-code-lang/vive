@@ -307,12 +307,13 @@ def compact_float(lib):
     assert row(dst, len(dst), fallback, len(fallback), 2, 7, 63, 0, 1)
     assert dst.raw[:2] == bytes([63, 254])
 
-    widen = lib.vive_compact_widen
-    widen.argtypes = row.argtypes[:-1]
-    widen.restype = C.c_bool
-    target = C.create_string_buffer(1024)
-    assert not widen(target, len(target), bytes([0x38]), 1, 2, 4, 7, 1)
-    assert target.raw[:8] == struct.pack('<2I', 0x3f800000, 0)
+    pair = lib.vive_compact_pair
+    pair.argtypes = [C.c_void_p, C.c_size_t] * 3 + [C.c_uint64] * 4
+    pair.restype = C.c_bool
+    target = C.create_string_buffer(2048)
+    assert not pair(target, len(target), b'\x38\x38', 2, b'\xb8', 1, 2, 4, 7, 1)
+    assert target.raw[:16] == struct.pack('<4I', 0x3f800000, 0xbf800000, 0, 0)
+    codes = bytes(range(256))
     table = (C.c_uint32 * 256)()
     decode = lib.vive_fp8_decode_table
     decode.argtypes = [C.c_uint64] * 3 + [C.POINTER(C.c_uint32)]
@@ -333,8 +334,8 @@ def compact_float(lib):
 
     for width, bias, extend in [(3, 3, 0), (4, 6, 1), (4, 124, 1), (4, 7, 0), (4, 7, 1), (5, 15, 0), (5, 15, 1)]:
         assert decode(width, bias, extend, table)
-        assert widen(target, len(target), bytes(range(256)), 256, 256, width, bias, extend)
-        assert struct.unpack('<256I', target.raw) == tuple(table)
+        assert pair(target, len(target), codes, 256, codes[::-1], 256, 256, width, bias, extend)
+        assert list(struct.iter_unpack('<II', target.raw)) == list(zip(table, reversed(table)))
         unit = 1 << (7 - width)
         terminal = 127 if extend else 128 - unit
         for code in range(256):
@@ -660,9 +661,10 @@ instantiate FloatNumberKey rank64 u64 f64.inf.bits
 fn compact_row edit output:mutbytes input:bytes n e b ext sat:word
   expand NarrowFP8Row n output input e b ext sat
 
-fn compact_widen edit output:mutbytes input:bytes n e b ext:word
-  expand DecodeFP8Cells n input i bits e b ext
-    output.u32le[4 * i] = bits
+fn compact_pair edit output:mutbytes left right:bytes n e b ext:word
+  expand DecodeFP8Cells n i [left a, right b2] e b ext
+    output.u32le[8 * i] = a
+    output.u32le[8 * i + 4] = b2
 
 fn compact_limited mag -> value
   fraction offset = 2 3

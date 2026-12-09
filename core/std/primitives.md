@@ -619,13 +619,14 @@ and retains the stores through the last complete input and output pair.
 
 Use `fp8_nominal_bits(raw, width, extend)` to decode a single byte
 with width 4 and bias 7 or width 5 and bias 15. `DecodeFP8Cells`
-chooses the decoder once for a row of any supported format. Its body
-receives each index and the corresponding binary32 bits in order.
-A short source stops the loop after the last available byte.
+chooses the decoder once for rows with the same layout. List each input
+with the name for its binary32 bits. At every index, the fragment reads
+all inputs in list order, then runs the body. A short input stops the
+loop after the last complete set of reads.
 
 ```vive
 fn widen_row edit output:mutbytes input:bytes n width bias extend:word
-  expand DecodeFP8Cells n input i bits width bias extend
+  expand DecodeFP8Cells n i [input bits] width bias extend
     output.u32le[4 * i] = bits
 ```
 
