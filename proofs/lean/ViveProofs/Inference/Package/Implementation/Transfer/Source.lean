@@ -44,7 +44,7 @@ theorem delivered (h : Describes b d fn) (cap : Captured o pkg ordinary specs do
     the source's header for archive reload and the visible query row. -/
 theorem input_declarations (read : Manifest.runtime.Returns (inputFiles dir pkg ordinary specs docs options overlay) inputs)
     (ok : prepare inputs provider retain deps = .ok out) :
-    ∃ trace t, Manifest.Opened Manifest.runtime dir pkg specs options overlay trace.access ∧
+    ∃ trace t, Manifest.Opened Manifest.runtime dir pkg specs options overlay trace.access {} trace.deps ∧
       Captured Manifest.runtime pkg ordinary specs docs trace inputs ∧ Preparation.Run inputs provider retain deps t out ∧
       ∀ b ∈ trace.bundles, ∀ d fn, Describes b d fn → Delivered inputs t.checked.env out.logical pkg b d fn := by
   obtain ⟨trace,opened,cap⟩ := Manifest.input_files read

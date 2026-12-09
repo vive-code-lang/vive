@@ -64,9 +64,9 @@ theorem retained_pair (cap : Captured o pkg ordinary specs docs trace i) (run : 
 
 /-- Every matching shared signature and separate implementation in the
     acquired files contributes its checked grant and implementation limit. -/
-theorem input_pairs (read : Manifest.runtime.Returns (inputFiles dir pkg ordinary specs docs choices overlay) inputs)
+theorem input_pairs (read : Manifest.runtime.Returns (inputFiles dir pkg ordinary specs docs choices overlay templates) inputs)
     (run : prepare inputs provider true deps = .ok out) :
-    ∃ trace, Manifest.Opened Manifest.runtime dir pkg specs choices overlay trace.access ∧
+    ∃ trace, Manifest.Opened Manifest.runtime dir pkg specs choices overlay trace.access templates trace.deps ∧
       Captured Manifest.runtime pkg ordinary specs docs trace inputs ∧
       ∀ b ∈ trace.bundles, ∀ hdr f file d lim raw, Shared b hdr f file d lim raw → Supports out hdr f file d lim raw := by
   obtain ⟨trace,begin_,cap⟩ := Manifest.input_files read

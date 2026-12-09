@@ -47,9 +47,9 @@ theorem retained (cap : Captured o pkg ordinary specs docs trace i) (run : prepa
   obtain ⟨idx,keep,_,types,rows⟩ := Inference.Package.Workers.retained made
   exact ⟨owner,dst,base,pub,idx,p.checked,row,route,pass.index.trans keep,rows,types.trans env,call⟩
 
-theorem input_targets (read : Manifest.runtime.Returns (inputFiles dir pkg ordinary specs docs choices overlay) inputs)
+theorem input_targets (read : Manifest.runtime.Returns (inputFiles dir pkg ordinary specs docs choices overlay templates) inputs)
     (run : prepare inputs provider true deps = .ok out) :
-    ∃ trace, Manifest.Opened Manifest.runtime dir pkg specs choices overlay trace.access ∧
+    ∃ trace, Manifest.Opened Manifest.runtime dir pkg specs choices overlay trace.access templates trace.deps ∧
       Captured Manifest.runtime pkg ordinary specs docs trace inputs ∧
       ∀ b ∈ trace.bundles, ∀ file d, Source b file d → Linked trace.scope inputs out b file d := by
   obtain ⟨trace,begin_,cap⟩ := Manifest.input_files read

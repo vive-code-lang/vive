@@ -554,6 +554,8 @@ pub fn lane_shift(x:word) -> n:word { return x; }
 pub struct Parcel { n:word; }
 """, module="tones")
     reader = package(work, "reader", """import tones as tone
+imports arguments
+fn relay ..Relay -> n:word = tone.lane_shift(value)?
 calls tone.lane: *
 types tone.Lane: *
 fn parse(x:Packet) -> n:word = shift(tone.lane_shift(x.value)?)?
@@ -563,6 +565,7 @@ fn project(tone:word) -> n:word
   let p:tone.Parcel = tone.Parcel(tone)
   return p.n
 """, "tones")
+    (reader / "arguments.vive").write_text("pub signature Relay value:word\n")
     manifest = reader / "vive.toml"
     manifest.write_text(manifest.read_text() + '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
     invoke(reader)
