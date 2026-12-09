@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports objects
+places: word
+
+pub extern c noescape py_args_count args -> n = PyTuple_GET_SIZE(PyObject*) value
+extern c noescape tuple_index args index -> raw = PyTuple_GET_ITEM(PyObject*) nonnull
+pub extern c noescape py_keywords_count kw -> n = PyDict_GET_SIZE(PyObject*) value
+extern c noescape copy_keywords kw -> raw = PyDict_Copy(PyObject*) nonnull
+extern c noescape lookup kw key -> raw = PyDict_GetItemWithError(PyObject*, PyObject*) nullable
+extern c noescape remove_key kw key = PyDict_DelItem(PyObject*, PyObject*) zero
+extern c noescape pending() -> error = PyErr_Occurred nullable
+
+fn py_args_item args index =>
+  guard index < py_args_count(args)?
+  tuple_index(args index)?
+
+fn py_positional args kw count
+  guard py_args_count(args)? == count
+  guard !kw || !py_keywords_count(kw)?
+
+# Work on a private copy. Retain a matching value before removing its key.
+# A dictionary comparison may run Python and reenter the caller.
+fn py_args_copy kw -> :PyRef = py_adopt(copy_keywords(kw)?)?
+
+fn py_args_consume kw duplicate, name:bytes -> :PyRef
+  if !py_keywords_count(kw)? return py_adopt()?
+  Hold key py_text(name)?
+  raw = lookup(kw key)?
+  if !raw
+    guard !pending()?
+    return py_adopt()?
+  guard !duplicate
+  using on fail value := py_retain(raw)?
+  remove_key(kw key)?
+  return move value
+
+# Finish matching before the caller converts any of the bound values.
+fragment PyArguments args:expr kw:expr Names required=Names.len positional=Names.len unnamed=0 local n keys {pin}
+  n = py_args_count(args)?
+  guard n <= positional && (kw || n >= required)
+  using keys:PyRef = if kw && py_keywords_count(kw)? then py_args_copy(kw)? else py_adopt()?
+  static expand i, field in Names
+    let {pin}{i}:PyRef = if i >= unnamed && keys.handle then py_args_consume(keys.handle, i < n, nameof(Names Names::field))? else py_adopt()?
+    using {pin}{i}
+    field := if i < n then py_args_item(args i)? else {pin}{i}.handle
+    guard field || i >= required
+  guard !keys.handle || !py_keywords_count(keys.handle)?

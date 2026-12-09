@@ -67,6 +67,17 @@ def exercise_module(product):
     assert box.apply(lambda b: b.apply(lambda q: q()() + 2) + 1) == 10
     assert box() == 10 and ref() is None
 
+    assert box.apply(argument=None, callback=lambda x: x is None)
+    seen = []
+    for args, kw in [((), {}), ((seen.append,), {"callback": seen.append}),
+                     ((seen.append, 9), {}), ((seen.append,), {"extra": 9})]:
+        try:
+            box.apply(*args, **kw)
+        except RuntimeError:
+            assert box() is True and not seen
+        else:
+            raise AssertionError("accepted an invalid call to apply")
+
     class Labeled(Box, module.Label):
         def __init__(self, item, label):
             module.Label.__init__(self, label)

@@ -1,5 +1,5 @@
 [package]
 name = "cpython"
 version = "1"
-sources = ["objects.vive", "threads.vive"]
-templates = ["objects.vive"]
+sources = ["objects.vive", "arguments.vive", "threads.vive"]
+templates = ["objects.vive", "arguments.vive"]

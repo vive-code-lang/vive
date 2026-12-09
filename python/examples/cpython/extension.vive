@@ -5,19 +5,21 @@ columns: label:bytes doc:bytes
 codes PyModule c columns path:bytes doc
   objects "objects" "Keep a Python object across calls."
 codes PyFunctions c columns label doc
-  first first "Return the first positional argument."
+  first first "Return the supplied positional argument."
 codes PyTypes c columns label doc init_doc:bytes
   BOX Box "A retained item." "Keep the first positional argument."
   LABEL Label "A label." "Keep the label."
 codes BoxMethods c columns label doc
   fetch __call__ "Return the item."
-  apply apply "Apply a callback to this box."
+  apply apply "Apply a callback to this box or the supplied argument."
 codes LabelMethods c columns label doc
   label label "Return the label."
 
 fn objects_exec module
   return
-fn first module args kw => py_detach(py_tuple_item(args 0)?)?
+fn first module args kw =>
+  py_positional(args kw 1)?
+  py_detach(py_tuple_item(args 0)?)?
 
 places box:slots<PyRef>
 fn BOX_init edit box, self args kw
@@ -30,9 +32,10 @@ fn BOX_clear edit box
 fn fetch edit box, self args kw =>
   py_detach(py_retain(box[0].handle)?)?
 
+codes ApplyArgs = callback argument
 fn apply edit box, self args kw =>
-  Hold callback py_tuple_item(args 0)?
-  using replacement := py_call(callback self)?
+  PyArguments args kw ApplyArgs 1 1
+  using replacement := py_call(callback, if argument then argument else self)?
   edit box[0] as item?
     swap(edit item replacement)?
   fetch(..)?

@@ -96,6 +96,41 @@ target_include_directories(objects PRIVATE ${VIVE_INCLUDE_DIRS})
 target_compile_features(objects PRIVATE c_std_11)
 ```
 
+## Bind arguments before conversion
+
+Add `cpython@1/arguments.vive` to the host's native trust list and set
+its header to `Python.h`, as in the [example manifest](../../../python/examples/cpython/vive.toml).
+For a fixed positional call use `py_positional(args kw count)?`.
+`py_args_item(args i)?` borrows one tuple item after checking its index.
+
+For named arguments, declare the parameter names in order. This call
+accepts `callback` by position or name and `argument` only by name.
+
+```vive
+codes ApplyArgs = callback argument
+fn apply edit box, self args kw =>
+  PyArguments args kw ApplyArgs 1 1
+  using replacement := py_call(callback, if argument then argument else self)?
+  edit box[0] as item?
+    swap(edit item replacement)?
+  fetch(..)?
+```
+
+`PyArguments args kw Names` requires every parameter and accepts each by
+position or name. Three optional counts give the number of required
+leading names, the number accepting positional arguments, and the number
+of positional-only names. The defaults are `Names.len`, `Names.len` and
+zero. Omitted optional values get handle zero. An explicit `None` has a
+nonzero handle.
+
+Matching finishes before you evaluate defaults or convert values.
+Duplicate, missing and unexpected arguments refuse. An exception from a
+keyword comparison stays pending. Use an `on fail` handler to supply
+your own error when Python has none. The argument tuple and any matched
+keyword values must stay alive through conversion. The fragment retains
+the keyword values until its enclosing scope ends. Call `py_retain` to
+keep a bound handle beyond that scope.
+
 ## Release the GIL around native work
 
 Functions and methods start with the GIL held. Keep it for argument
