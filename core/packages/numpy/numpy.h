@@ -62,6 +62,17 @@ static inline PyObject *vive_numpy_view(int kind, int rank, const npy_intp *shap
     return array;
 }
 
+// Keep the exception from an import hook when publishing a native view.
+static inline PyObject *vive_numpy_external(int kind, uint64_t address, uint64_t count,
+                                             uint64_t base, uint64_t readonly) {
+    if (!PyArray_API && _import_array() < 0) return NULL;
+    npy_intp n = count <= NPY_MAX_INTP ? (npy_intp)count : -1;
+    PyObject *array = vive_numpy_view(kind, 1, &n, NULL, (void *)(uintptr_t)address,
+                                       (PyObject *)(uintptr_t)base);
+    if (array && readonly) PyArray_CLEARFLAGS((PyArrayObject *)array, NPY_ARRAY_WRITEABLE);
+    return array;
+}
+
 static inline PyObject *vive_numpy_new(int kind, uint64_t size) {
     npy_intp count = size <= NPY_MAX_INTP ? (npy_intp)size : -1;
     return vive_numpy_view(kind, 1, &count, NULL, NULL, NULL);

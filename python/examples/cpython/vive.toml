@@ -8,8 +8,12 @@ std = { modules = ["slot_state", "swap"] }
 cpython = { sdk = true }
 
 [native]
-trust = ["cpython@1/arguments.vive", "cpython@1/objects.vive"]
+trust = [
+  "cpython@1/capsule.vive", "region:cpython@1/capsule.vive",
+  "cpython@1/arguments.vive", "cpython@1/objects.vive",
+]
 [native.headers]
+"cpython@1/capsule.vive" = "Python.h"
 "cpython@1/arguments.vive" = "Python.h"
 "cpython@1/objects.vive" = "packages/cpython/objects.h"
 
@@ -17,5 +21,5 @@ trust = ["cpython@1/arguments.vive", "cpython@1/objects.vive"]
 procedures = """
   PyModule::*_exec PyFunctions::* PyTypes::*_init PyTypes::*_clear
   BoxMethods::* LabelMethods::* PyReadOnly::* PyProperties::* PyProperties::*_set
-  PyStatics::* PyInstanceMethods::* PyProjections::* PyFactories::*
+  PyStatics::* PyInstanceMethods::* PyProjections::* PyFactories::* PyCallbacks::*
 """

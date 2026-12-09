@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports numpy
+places: word
+
+# The host grants this module only to providers of stable, owned storage.
+extern c noescape wrap kind address count base readonly -> raw = vive_numpy_external nonnull
+fn numpy_view<T> address count base readonly -> :PyNDArray<T>
+  raw = wrap(numpy_kind<T>()?, address count base readonly)?
+  return .(py_adopt(raw)?)
+
+# The provider retains the ndarray and controls layout changes across the query.
+pub extern c noescape numpy_layout owner -> address count writable = vive_numpy_layout

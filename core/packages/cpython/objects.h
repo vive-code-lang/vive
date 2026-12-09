@@ -22,6 +22,7 @@ VIVE_PY_LOCAL PyObject *vive_cpython_make(PyObject *, uint64_t, uint64_t);
 
 VIVE_PY_LOCAL bool vive_cpython_set_global(PyObject *, uint64_t, PyObject *);
 VIVE_PY_LOCAL PyObject *vive_cpython_global(PyObject *, uint64_t);
+VIVE_PY_LOCAL PyObject *vive_cpython_bind(PyObject *, uint64_t);
 #undef VIVE_PY_LOCAL
 
 static inline void vive_cpython_store(PyObject *row, size_t index, PyObject *item) {

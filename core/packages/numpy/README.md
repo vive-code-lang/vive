@@ -55,6 +55,34 @@ count alone does not describe its physical range.
 
 ## Publish native storage
 
+A trusted Surface provider can return a one-dimensional view. Add
+`"numpy@1/views.vive"` to `native.trust` and map that origin to
+`"packages/numpy/numpy.h"` in `native.headers`.
+
+```vive
+places: word
+fn share source =>
+  using array := numpy_exact<u32>(source)?
+  address count writable = array.layout()?
+  numpy_detach(numpy_view<u32>(address count array.owner.handle 1)?)?
+```
+
+`numpy_view<T>(address count base readonly)?` returns a `PyNDArray<T>`
+over `count` elements. A nonzero `readonly` clears the result’s write
+flag. With zero, an ndarray base supplies the write flag and other
+bases default to writable. The [example](../../../python/numpy_smoke.py)
+assumes the base allocation stays in place. Other aliases can still
+change the data.
+Conversion, publication and disposal run with the GIL held. Grant
+`views.vive` only when the host can vouch for the supplied addresses,
+owners and element counts.
+
+A provider that already holds a live ndarray can call
+`numpy_layout(owner)?` from `views.vive` to read its address, element
+count and write flag. The caller must establish the dtype and strides
+required for its access, retain the array and control layout changes
+until that access ends.
+
 A trusted C host can call `vive_numpy_view(kind, rank, shape, strides,
 data, base)` from `packages/numpy/numpy.h`. For example, an owner can
 keep a block of unsigned bytes alive.

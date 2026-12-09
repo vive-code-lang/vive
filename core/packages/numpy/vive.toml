@@ -1,7 +1,7 @@
 [package]
 name = "numpy"
 version = "1"
-sources = ["numpy.vive"]
+sources = ["numpy.vive", "views.vive"]
 
 [dependencies]
 cpython = { sdk = true }

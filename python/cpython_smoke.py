@@ -34,14 +34,24 @@ def build(work):
     lib = c.PyDLL(str(product))
     for name, inputs, outputs in (
         ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
+        ("stack_site", 2, 1), ("report_stride", 2, 0),
+        ("allocate_ticket", 1, 1), ("ticket_address", 1, 1),
         ("collect", 1, 1), ("replace", 4, 0), ("inspect", 4, 3),
-        ("extend", 2, 1), ("visit_lines", 3, 0),
+        ("extend", 2, 1), ("visit_lines", 3, 0), ("visit_once", 3, 0),
         ("recover", 1, 1), ("names", 1, 1), ("choose", 3, 1),
     ):
         fn = getattr(lib, "vive_" + name)
         fn.restype = c.c_bool
         fn.argtypes = [c.c_uint64] * inputs + [c.POINTER(c.c_uint64)] * outputs
     return lib
+
+
+def exercise_capsules(lib):
+    token, address = c.c_uint64(), c.c_uint64()
+    assert lib.vive_allocate_ticket(17, c.byref(token))
+    assert lib.vive_ticket_address(token, c.byref(address))
+    assert c.string_at(address.value, 17) == bytes(17)
+    c.pythonapi.Py_DecRef(c.c_void_p(token.value))
 
 
 def exercise_module(product):
@@ -72,8 +82,29 @@ def exercise_module(product):
     with check.assertRaises(LookupError):
         module.advance(0, **{Key("count"): 3})
 
+    calls = []
+    def cleanup(key):
+        calls.append(module.first(key))
+        raise ValueError("cleanup failed")
+
+    assert module.lookup({"a": 1}, "a", cleanup) == 1
+    with check.assertRaises(KeyError) as caught:
+        module.lookup({}, "b", cleanup)
+    assert caught.exception.args == ("b",) and calls == ["b"]
+
     class Box(module.Box):
         pass
+
+    wrapped = Box(9)
+    held = weakref.ref(wrapped)
+    previous = Box(7)
+    old = weakref.ref(previous)
+    token = module.capsule(previous, wrapped)
+    del previous, wrapped
+    assert old() is None and held()() == 9
+    assert c.pythonapi.PyCapsule_SetName(c.py_object(token), b"renamed") == 0
+    del token
+    assert held() is None
 
     item = Box(7)
     ref = weakref.ref(item)
@@ -174,6 +205,19 @@ def exercise_module(product):
     assert Alias.copy is vars(module.Label)["as_box"]
     value = Alias(default)
     assert value.copy()() is default
+
+    class Mapping(dict):
+        pass
+
+    box = Box(Mapping(count=7))
+    captured = weakref.ref(box())
+    read = box.reader
+    box.contents = None
+    assert read.__self__ is captured() and read(key="count") == 7
+    with check.assertRaises(KeyError):
+        read("missing")
+    del read
+    assert captured() is None
 
 
 def result(fn, *inputs):
@@ -323,23 +367,61 @@ def exercise_threads(lib):
         assert lines(b"nested\n", seen.append, None)
         error.__traceback__ = None
 
-    try:
-        lines(b"one\n", visit, report)
-    except LookupError as error:
-        assert error is original and seen[-1] == b"nested"
-        assert traceback.extract_tb(error.__traceback__)[-1].name == "visit"
-    else:
-        raise AssertionError("lost callback error")
+    def once(source, visit, report):
+        return lib.vive_visit_once(id(source), id(visit), id(report))
+
+    for run in (lines, once):
+        try:
+            run(b"one\n", visit, report)
+        except LookupError as error:
+            assert error is original and seen[-1] == b"nested"
+            assert traceback.extract_tb(error.__traceback__)[-1].name == "visit"
+        else:
+            raise AssertionError("lost callback error")
+
+        try:
+            run(b"one\n", visit, lambda _: 1 / 0)
+        except ZeroDivisionError:
+            pass
+        else:
+            raise AssertionError("lost reporting error")
+
+
+def exercise_stack(lib):
+    def clear(error):
+        error.__traceback__ = None
+
+    def inner():
+        raise LookupError("inner")
 
     try:
-        lines(b"one\n", visit, lambda _: 1 / 0)
-    except ZeroDivisionError:
-        pass
-    else:
-        raise AssertionError("lost reporting error")
+        inner()
+    except LookupError as error:
+        site = traceback.extract_tb(error.__traceback__)[-1]
+        location = result(lib.vive_stack_site, id(error), id(clear))
+        assert location == ("LookupError", site.filename, site.name, site.lineno, "exercise_stack")
+        assert error.__traceback__ is None
+        assert result(lib.vive_stack_site, id(error), id(clear)) is None
 
 
 def exercise_views(lib):
+    data = bytearray(b"window")
+    seen = []
+
+    def stride(step):
+        seen.append(step)
+        with TestCase().assertRaises(BufferError):
+            data.append(0)
+        if step == 1:
+            raise LookupError("callback")
+
+    with memoryview(data)[::-2] as backward:
+        assert lib.vive_report_stride(id(backward), id(stride))
+    with TestCase().assertRaisesRegex(LookupError, "callback"):
+        lib.vive_report_stride(id(data), id(stride))
+    assert seen == [-2, 1]
+    data.append(0)
+
     released = []
 
     class Text(str):
@@ -414,5 +496,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         library = build(Path(tmp))
         exercise(library)
+        exercise_capsules(library)
+        exercise_stack(library)
         exercise_views(library)
         exercise_threads(library)

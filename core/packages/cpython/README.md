@@ -57,6 +57,7 @@ an export key followed by byte columns in the order below.
 | --- | --- | --- |
 | `PyModule` | Short import name, such as `objects` | Qualified module name, module docstring |
 | `PyFunctions` | Procedure | Python name, docstring |
+| `PyCallbacks` | Procedure | Python name, docstring |
 | `PyTypes` | Uppercase class key, such as `BOX` | Python name, class docstring, initializer docstring |
 | `BoxMethods` | Procedure | Python name, docstring |
 
@@ -202,6 +203,24 @@ for a parent can borrow that store. The catalog may list classes in any
 order. A class with no `KEY_init` export can only be created by a factory.
 Omit `KEY_clear` when disposing the slot store releases all its resources.
 
+### Bind a callable to a Python object
+
+Declare an optional `PyCallbacks` catalog and export `PyCallbacks::*`.
+`py_bind(item PyCallbacks::read_item)?` returns a `PyRef` owning a
+callable. It retains `item` as its Python `__self__`. The worker receives
+`item args kw` and returns a new reference, just like a module function.
+The catalog alone creates no module or class attributes.
+
+The example’s `Box.reader` binds to the current item. The caller can keep
+the reader after replacing the item or discarding the box.
+
+```python
+box = objects.Box({"count": 7})
+read = box.reader
+box.contents = None
+assert read(key="count") == 7
+```
+
 ## Expose a typed function
 
 For a function with one result, list the Python parameter names in the
@@ -330,6 +349,49 @@ invocation that raised it. Disposal releases
 the saved references, so it also requires the GIL. Restoration may
 call Python if a callback changed the exception's class or traceback.
 
+For a saved error that might be dropped while detached, grant both
+`objects.vive` and `threads.vive`. Use `py_share_error(move saved)?`
+to move the same three references into a `PySharedError`. Its disposer
+acquires the GIL. If an error is pending, it saves and restores that
+triple using the same normalization as `PyError`. While attached, borrow
+the handle `held.value`, call `held.raise()?`, or recover the triple with
+`py_recover_error(move held)?`. Neither move copies a reference.
+See [visit_once](../../../python/examples/cpython/lib.vive). Keep the
+error in its invocation. As with `py_ensure_gil()`, the main interpreter
+must still be running when the last owner drops.
+
+### Preserve the error indicator during cleanup
+
+On CPython 3.12+, `using pending := py_preserve_error()?` clears the
+calling thread's error indicator for the scope. Every exit restores
+the same exception instance or the original empty indicator, discarding
+any new exception from cleanup. Changes to the instance, including its
+traceback, remain visible. See [lookup](../../../python/examples/cpython/extension.vive).
+Keep the GIL and the same thread state through restoration.
+
+On CPython 3.12+, if the last owner of a Python reference can be released
+while detached, grant both `objects.vive` and `threads.vive`. The following
+disposer acquires the GIL and drops one reference under this guard.
+A zero handle does nothing.
+
+```vive
+private mobile record Pin dispose via py_release_shared read handle:word derive zero
+```
+
+### Inspect a Python stack
+
+Hold the GIL until the inspection and owner cleanup finish. `py_type_name(object)`
+returns a Python string with its runtime type name. `py_exception_traceback(value)`
+retains the current traceback of an exception. Use `py_traceback_innermost(trace)`
+to retain its innermost recorded frame, then `py_caller_frame(frame)` for each
+caller. An absent traceback or caller has an empty `PyRef` with handle zero.
+
+`py_frame_location(frame)` retains the code object and captures the frame's
+current `line`. Its `filename` and `function` are borrowed Python strings.
+Keep the location alive while reading either handle. In
+[`stack_site`](../../../python/examples/cpython/lib.vive), a callback
+can clear the exception's traceback after the reader has retained it.
+
 ## Keep an object through a callback
 
 ```vive
@@ -430,6 +492,37 @@ conversion errors. To let a subclass finalize at the end of a conversion,
 copy the slice before returning and let the view go out of scope.
 Hold the GIL during acquisition, copying and disposal.
 
+## Visit a buffer while it is exported
+
+The [host example](../../../python/examples/cpython/lib.vive) calls
+`vive_cpython_with_buffer` through a synchronous
+[callback](../../design/packages.md). Its
+[manifest](../../../python/examples/cpython/host.toml) grants the
+declaring source and selects `packages/cpython/buffer.h`.
+
+```vive
+places: word
+private record Visitor callback:word
+private inspect_stride(v:&Visitor, shape strides:i64[], address itemsize length descriptor)
+  guard shape.len == 1, strides.len == 1
+  using step := py_box(strides[0])?
+  using reply := py_call(v.callback step.handle)?
+extern c noescape visit_buffer(v:&Visitor, object format) = vive_cpython_with_buffer via inspect_stride
+```
+
+The provider requests `PyBUF_STRIDES` and, if `format` is nonzero,
+`PyBUF_FORMAT`. Each missing axis array is an empty slice. `length` is
+the logical size in bytes. Negative strides and gaps can change which
+addresses are valid. The visitor may pass `descriptor` to a CPython
+buffer operation. All borrowed addresses expire when the visitor
+returns. Successful acquisition always ends with `PyBuffer_Release`,
+including when the visitor refuses.
+
+Acquisition and release may run Python. Hold the GIL and resolve a
+mutable destination inside the visitor after acquisition. End any
+conflicting loan before release. A buffer export alone supplies
+neither write permission nor evidence that two ranges are disjoint.
+
 ## Publish a complete sequence
 
 ```vive
@@ -505,3 +598,58 @@ binding and pass its handle to `side_name`.
 A missing tag refuses with no Python exception. A failed tuple read preserves
 the Python exception. Keep the tuple alive through the call and release it
 under the GIL in its creating interpreter.
+
+## Own native storage in an anonymous capsule
+
+Add `cpython@1/capsule.vive` to the grant for `objects.vive` and map the
+capsule module to `Python.h` in `native.headers`. Hold the GIL for
+construction, access and final release.
+`py_storage(size)?` returns a `PyRef` to a capsule owning `size` zeroed bytes.
+`py_capsule_address(owner.handle)?` borrows the pointer while the owner lives.
+The getter expects an anonymous capsule. The storage destructor uses the
+current name and releases the current pointer with `PyMem_Free`.
+
+On CPython 3.12+, `py_capsule(pointer, release)?` wraps an allocation
+held by the caller. Supply a non-null data pointer and the address of a
+native `void (*)(void *)` function. Success transfers ownership to the
+capsule. On refusal the caller still owns the allocation.
+
+The destructor uses the current name to look up the pointer. If the
+context is non-null, it calls that function with the pointer. A consumer
+that replaces the pointer or context must account for the displaced
+allocation. Keep the callback code loaded until the last capsule is
+released. A pending exception survives the call.
+
+```vive
+fn allocate_ticket size => py_detach(py_storage(size)?)?
+fn adoption pointer release => py_detach(py_capsule(pointer release)?)?
+```
+
+## Store a mobile Surface value in a capsule
+
+The [extension](../../../python/examples/cpython/extension.vive) keeps
+the last argument in a typed capsule and releases each previous value.
+
+On CPython 3.12+, also grant `region:cpython@1/capsule.vive`.
+`py_move_capsule<T>` transfers its value on success and returns a
+`PyCapsule<T>`. The allocation respects the value’s alignment. The
+finalizer drops the value, then frees its backing storage. On refusal
+the value stays live. Native allocation refusal leaves the current
+error indicator intact. CPython reports errors from capsule creation.
+
+```vive
+fn own(item:word) =>
+  value := py_retain(item)?
+  if try py_move_capsule value capsule
+    return py_detach_capsule(move capsule)?
+  drop value
+  fail
+```
+
+While the capsule still owns its original payload and the caller has
+exclusive access, `capsule.replace(move incoming)?` replaces it with
+another value of the same type without allocating. The replacement
+becomes visible before the old value is dropped. This call consumes
+`incoming` on both exits. For a borrowed Python handle, use
+`capsule.owner.handle`. `py_detach_capsule(move capsule)?` returns a
+new Python reference with the same lifetime as the native allocation.

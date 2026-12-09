@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports threads
 places: word
 
 # Hold the GIL through disposal. A handle is borrowed from its owner.
@@ -10,8 +11,48 @@ fn py_retain raw -> :PyRef = .(retain(raw)?)
 fn py_detach take ref:PyRef -> raw
   unpack ref raw
 
+# Hold the GIL while inspecting a Python stack, including owner disposal.
+extern c noescape trace_type source -> kind = Py_TYPE(PyObject*) nonnull
+extern c noescape trace_type_name kind -> raw = .tp_name(const PyTypeObject*) nonnull
+extern c noescape trace_label raw -> label = PyUnicode_FromString(const char*) nonnull
+extern c noescape exception_trace value -> trace = PyException_GetTraceback(PyObject*) nullable
+extern c noescape traceback_next trace -> next = .tb_next(const PyTracebackObject*) nullable
+extern c noescape traceback_frame trace -> frame = .tb_frame(const PyTracebackObject*) nonnull
+extern c noescape previous_frame frame -> previous = PyFrame_GetBack(PyFrameObject*) nullable
+extern c noescape trace_code frame -> code = PyFrame_GetCode(PyFrameObject*) nonnull
+extern c noescape trace_line frame -> line:i32 = PyFrame_GetLineNumber(PyFrameObject*) value
+extern c noescape trace_file code -> file = .co_filename(const PyCodeObject*) nonnull
+extern c noescape trace_function code -> name = .co_name(const PyCodeObject*) nonnull
+
+fn py_type_name(object): PyRef
+  label := trace_type_name(trace_type(object)?)?
+  py_adopt(trace_label(label)?)?
+fn py_exception_traceback(value): PyRef = py_adopt(exception_trace(value)?)?
+
+# The last traceback entry is the innermost recorded frame.
+fn py_traceback_innermost(val trace): PyRef
+  !trace => py_adopt()?
+  next = traceback_next(trace)?
+  while next
+    trace = next
+    next = traceback_next(trace)?
+  py_retain(traceback_frame(trace)?)?
+
+fn py_caller_frame(frame): PyRef = py_adopt(previous_frame(frame)?)?
+
+# The Unicode filename and function name borrow the retained code object.
+private mobile record PyFrameLocation code:PyRef read filename function:word read line:i32
+fn py_frame_location(frame): PyFrameLocation
+  using on fail code := py_adopt(trace_code(frame)?)?
+  line := trace_line(frame)?
+  filename := trace_file(code.handle)?
+  function := trace_function(code.handle)?
+  return .(move code, filename function line)
+
 # Keep the original exception before calling Python again.
 private mobile record PyError kind:PyRef read value:PyRef trace:PyRef
+# The carrier may outlive the attached scope. Moving it never touches Python.
+private mobile record PySharedError dispose via release_shared_error kind:word read value:word trace:word
 pub extern c noescape py_pending() -> kind = PyErr_Occurred nullable
 extern c noescape fetch_error -> kind value trace = vive_cpython_fetch_error(out:PyObject**, out:PyObject**, out:PyObject**) void
 extern c noescape restore_error kind value trace = PyErr_Restore(PyObject*, PyObject*, PyObject*) void
@@ -24,9 +65,13 @@ fn py_save_error() -> :PyError
 
 # Restoring a changed exception can run Python. Keep the original
 # references until normalization and traceback replacement finish.
-fn PyError_raise error:&PyError
-  restore_error(retain_part(error.kind.handle)?, retain_part(error.value.handle)?, retain_part(error.trace.handle)?)?
-  fail
+static for Type kind value trace in [
+  PyError kind.handle value.handle trace.handle,
+  PySharedError kind value trace
+]
+  fn {Type}_raise error:&Type
+    restore_error(retain_part(error.{kind})?, retain_part(error.{value})?, retain_part(error.{trace})?)?
+    fail
 
 # A new error from the reporting body supersedes the saved exception.
 fragment PyReportError exception local saved
@@ -34,6 +79,39 @@ fragment PyReportError exception local saved
     exception := saved.value.handle
     ..body
     saved.raise()?
+
+# Restore the calling thread's raised instance, including an empty indicator.
+extern c noescape take_raised() -> error = PyErr_GetRaisedException nullable
+extern c noescape restore_raised error = PyErr_SetRaisedException(PyObject*) void
+private record PyException dispose via restore_raised error:word
+
+fn py_preserve_error() -> :PyException = .(take_raised()?)
+
+# A shared pin can lose its last reference during detached native work.
+fn py_release_shared handle
+  if !handle return
+  using gil := py_ensure_gil()?
+  using pending := py_preserve_error()?
+  using owner := py_adopt(handle)
+
+fn py_share_error take saved:PyError -> :PySharedError
+  unpack saved kind value trace
+  return .(py_detach(move kind)?, py_detach(move value)?, py_detach(move trace)?)
+
+fn py_recover_error take saved:PySharedError -> :PyError
+  unpack saved kind value trace
+  return .(py_adopt(kind), py_adopt(value), py_adopt(trace))
+
+private release_shared_error kind value trace
+  using gil := py_ensure_gil()?
+  using on fail saved := PyError(py_adopt(kind), py_adopt(value), py_adopt(trace))
+  if try py_save_error pending
+    using pending
+    drop saved
+    # Raising the preserved error refuses by design. Disposal succeeds.
+    PyError_raise(&pending) either
+    return
+  drop saved
 
 # Keep the owner through the current scope and name its raw handle.
 fragment Hold item owner:expr
@@ -297,3 +375,7 @@ fn py_make context key source -> :PyRef = .(make_instance(context key source)?)
 pub extern c noescape py_set_global context key value = vive_cpython_set_global(PyObject*, _, PyObject*) nonzero
 extern c noescape get_global context key -> value = vive_cpython_global(PyObject*) nonnull
 fn py_global context key -> :PyRef = .(get_global(context key)?)
+
+# A bound callback retains its receiver until the callable is released.
+extern c noescape bind_callback self key -> raw = vive_cpython_bind(PyObject*) nonnull
+fn py_bind self key -> :PyRef = .(bind_callback(self key)?)

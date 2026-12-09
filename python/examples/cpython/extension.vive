@@ -6,6 +6,8 @@ codes PyModule c columns path:bytes doc
   objects "objects" "Keep a Python object across calls."
 codes PyFunctions c columns label doc
   first first "Return the supplied positional argument."
+  capsule capsule "Keep the last supplied object in a typed capsule."
+  lookup lookup "Look up a key and run cleanup if the lookup fails."
   py_advance advance "Advance a signed position by an unsigned count."
 codes PyTypes c columns label doc init_doc:bytes
   BOX Box "A retained item." "Keep the first positional argument."
@@ -19,7 +21,10 @@ codes BoxMethods c columns label doc
 codes LabelMethods c columns label doc
   label label "Return the label."
 
+codes PyCallbacks c columns label doc
+  read_item read_item "Look up a key in the captured object."
 codes PyReadOnly c columns owner:u32<PyTypes> label doc
+  reader BOX reader "Bind a reader to the current item."
   text LABEL text ""
 codes PyProperties c columns owner:u32<PyTypes> label doc
   contents BOX contents "The retained item."
@@ -41,6 +46,29 @@ fn objects_exec module
 fn first module args kw =>
   py_positional(args kw 1)?
   py_detach(py_tuple_item(args 0)?)?
+
+# A successful replacement releases the previous Python reference.
+fn capsule module args kw =>
+  n = py_args_count(args)?
+  guard n
+  py_positional(args kw n)?
+  item := py_tuple_item(args 0)?
+  if try py_move_capsule item owner
+    using on fail owner
+    for i in 1..n
+      owner.replace(py_tuple_item(args i)?)?
+    return py_detach_capsule(move owner)?
+  drop item
+  fail
+
+codes LookupArgs = source key cleanup
+fn lookup module args kw =>
+  PyArguments args kw LookupArgs
+  on fail
+    using pending := py_preserve_error()?
+    using reply := py_call(cleanup key)?
+    fail
+  py_detach(py_item(source key)?)?
 
 fn advance(start:i64, count:u16) -> position:i64 = start + count
 codes AdvanceArgs = start count
@@ -64,6 +92,15 @@ fn apply edit box, self args kw =>
 fn LABEL_init edit box, self args kw
   BOX_init(..)?
 fn label edit box, self args kw => fetch(..)?
+
+fn reader &box, self =>
+  Hold item py_retain(box[0].handle)?
+  py_detach(py_bind(item PyCallbacks::read_item)?)?
+
+codes ReaderArgs = key
+fn read_item item args kw =>
+  PyArguments args kw ReaderArgs
+  py_detach(py_item(item key)?)?
 
 fn text &box, self => py_detach(py_retain(box[0].handle)?)?
 fn contents &box, self => text(box self)?

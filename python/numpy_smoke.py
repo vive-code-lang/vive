@@ -22,10 +22,13 @@ sources = ["arrays.vive"]
 [dependencies]
 numpy = { sdk = true }
 [native]
-trust = ["numpy@1/numpy.vive", "cpython@1/objects.vive"]
-headers = { "numpy@1/numpy.vive" = "packages/numpy/numpy.h", "cpython@1/objects.vive" = "packages/cpython/objects.h" }
+trust = ["numpy@1/numpy.vive", "numpy@1/views.vive", "cpython@1/objects.vive"]
+[native.headers]
+"numpy@1/numpy.vive" = "packages/numpy/numpy.h"
+"numpy@1/views.vive" = "packages/numpy/numpy.h"
+"cpython@1/objects.vive" = "packages/cpython/objects.h"
 [[exports]]
-procedures = "inspect convert empty strided"
+procedures = "inspect convert empty strided share"
 ''')
     (work / "arrays.vive").write_text('''
 places: word
@@ -33,6 +36,11 @@ fn inspect value callback -> address count writable
   using array := numpy_exact<u32>(value)?
   using reply := py_call(callback array.owner.handle)?
   address count writable = array.layout()?
+
+fn share source =>
+  using array := numpy_exact<u32>(source)?
+  address count writable = array.layout()?
+  numpy_detach(numpy_view<u32>(address count array.owner.handle 1)?)?
 
 fn strided value -> rank base address count dense
   using array := numpy_convert<u32>(value 0 0)?
@@ -99,6 +107,21 @@ PyObject *reverse(void *end, PyObject *owner) {
         assert host.vive_strided(id(grid), *map(c.byref, result))
         assert [x.value for x in result] == [grid.ndim, id(original), grid.ctypes.data,
                                              grid.size, grid.flags.f_contiguous]
+
+    host.vive_share.argtypes = [word, c.POINTER(word)]
+    host.vive_share.restype = c.c_bool
+    data = np.arange(3, dtype=np.uint32)
+    ref = weakref.ref(data)
+    raw = word()
+    assert host.vive_share(id(data), c.byref(raw))
+    shared = c.cast(raw.value, c.py_object).value
+    c.pythonapi.Py_DecRef(c.c_void_p(raw.value))
+    assert shared.base is data and not shared.flags.writeable
+    data[1] = 7
+    del data
+    assert shared[1] == 7 and ref() is not None
+    del shared
+    assert ref() is None
 
     host.reverse.argtypes = [c.c_void_p, c.py_object]
     host.reverse.restype = c.py_object

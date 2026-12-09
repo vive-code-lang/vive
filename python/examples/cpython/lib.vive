@@ -35,6 +35,24 @@ fn collect source =>
 fn replace list index callback arg
   py_replace(list index, py_call(callback arg)?)?
 
+# Keep the traceback even if the callback removes it from the exception.
+fn stack_site cause callback =>
+  expand Hold trace py_exception_traceback(cause)?
+  using reply := py_call(callback cause)?
+  expand Hold frame py_traceback_innermost(trace)?
+  guard frame
+  using site := py_frame_location(frame)?
+  expand Hold caller py_caller_frame(frame)?
+  guard caller
+  using previous := py_frame_location(caller)?
+  using row := py_begin(5 1)?
+  row.put(py_type_name(cause)?)?
+  row.retain(site.filename)?
+  row.retain(site.function)?
+  row.put(py_box(site.line)?)?
+  row.retain(previous.function)?
+  return py_detach(row.finish()?)?
+
 private fn acquire kind source -> :PyBytesView
   if kind == 0 return py_view_utf8(source)?
   if kind == 1 return py_view_bytes(source)?
@@ -94,3 +112,32 @@ fn visit_lines source visit report
         using reply := py_call(visit row.owner.handle)?
       first = i + 1
     guard first == data.len
+
+# Pass a callback failure through a detached native scope.
+fn visit_once source visit report
+  using native := py_allow_threads()?
+  let saved:PySharedError
+  using gil := py_ensure_gil()?
+    if try py_call visit source reply
+      drop reply
+      return
+    saved = py_share_error(py_save_error()?)?
+  using saved
+  using gil := py_ensure_gil()?
+  using reply := py_call(report saved.value)?
+  saved.raise()?
+
+# Run the callback while the exporter still pins the buffer.
+private record Visitor callback:word
+private inspect_stride(v:&Visitor, shape strides:i64[], address itemsize length descriptor)
+  guard shape.len == 1, strides.len == 1
+  using step := py_box(strides[0])?
+  using reply := py_call(v.callback step.handle)?
+extern c noescape visit_buffer(v:&Visitor, object format) = vive_cpython_with_buffer via inspect_stride
+
+fn report_stride object callback
+  using visitor := Visitor(callback)
+  visit_buffer(&visitor, object 0)?
+
+fn allocate_ticket size => py_detach(py_storage(size)?)?
+fn ticket_address owner => py_capsule_address(owner)?

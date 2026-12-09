@@ -45,18 +45,38 @@ static int refused(void) {
     return -1;
 }
 
-#define VV_PY_FUNCTION(name, tag, label, doc) \
-    static PyObject *method_##name(PyObject *self, PyObject *args, PyObject *kw) { \
+#define VV_PY_CALL(handler, worker) \
+    static PyObject *handler(PyObject *self, PyObject *args, PyObject *kw) { \
         uint64_t result; \
-        if (vive_##name(handle(self), handle(args), handle(kw), &result)) \
+        if (worker(handle(self), handle(args), handle(kw), &result)) \
             return (PyObject *)(uintptr_t)result; \
         refused(); \
         return NULL; \
     }
-#define VV_PY_DESCRIPTOR(name, tag, label, doc) \
-    {label, (PyCFunction)(void (*)(void))method_##name, METH_VARARGS | METH_KEYWORDS, doc},
+#define VV_PY_METHOD_DEF(handler, label, doc) \
+    {label, (PyCFunction)(void (*)(void))handler, METH_VARARGS | METH_KEYWORDS, doc}
+#define VV_PY_FUNCTION(name, tag, label, doc) VV_PY_CALL(method_##name, vive_##name)
+#define VV_PY_DESCRIPTOR(name, tag, label, doc) VV_PY_METHOD_DEF(method_##name, label, doc),
 
 #define VV_PY_HAS(kind) VV_PY_PRESENT(VV_PY_CATALOG(VIVE_PY_PREFIX, kind)(VV_PY_PROBE))
+#if VV_PY_HAS(CALLBACKS)
+#include "objects.h"
+// CPython keeps self alive and borrows the method definition.
+#define VV_PY_CALLBACK(name, tag, label, doc) \
+    VV_PY_CALL(callback_##name, vive_##name) \
+    static PyMethodDef bound_##name = VV_PY_METHOD_DEF(callback_##name, label, doc);
+VV_PY_MEMBERS(CALLBACKS, VV_PY_CALLBACK)
+
+#define VV_PY_BIND(name, tag, label, doc) case tag: return PyCFunction_NewEx(&bound_##name, self, NULL);
+PyObject *vive_cpython_bind(PyObject *self, uint64_t key) {
+    if (!self) return NULL;
+    switch (key) {
+        VV_PY_MEMBERS(CALLBACKS, VV_PY_BIND)
+        default: return NULL;
+    }
+}
+#endif
+
 #if !defined(VIVE_PY_ATTACH) && (VV_PY_HAS(TYPES) || VV_PY_HAS(GLOBALS))
 #include "objects.h"
 #define VV_PY_INDEX(key, tag, label, doc, init_doc) index_##key,

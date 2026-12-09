@@ -184,6 +184,7 @@ def exercise(work):
     check_replacements(work)
     retype_export(work)
     resize_owner(work)
+    package_cleanup(work)
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
 
 
@@ -351,6 +352,34 @@ fn count(p:&Palette) -> n:word = p.colors.len
             assert api.bind("vive_create")(p)
             assert api.bind("vive_add")(p, 0xabcdef)
             assert api.bind("vive_count", release_gil=False)(p, C.byref(n)) and n.value == 1
+
+
+def package_cleanup(work):
+    # Stage with default visibility. Each library must call its own finish worker.
+    events = []
+    notify = C.CFUNCTYPE(None, Word)(events.append)
+    for tag in (1, 2):
+        src = work / f"ticket{tag}"
+        src.mkdir()
+        (src / "vive.toml").write_text(
+            f'[package]\nname="{src.name}"\nversion="1"\n[exports]\nrun="vive_ticket"\n'
+            f'[native]\ntrust=["{src.name}@1/lib.vive"]\n')
+        (src / "lib.vive").write_text(f"""places: word
+private record Ticket dispose via finish callback:word
+extern c noescape notify callback tag = *callback(_) void
+fn finish callback = notify(callback {tag})?
+fn run callback
+  using ticket := Ticket(callback)
+""")
+        product = src / "ticket.so"
+        out = src / "generated"
+        units = vive.export_package(src, out, cache=work / "cache")["units"]
+        subprocess.run([CC, "-shared", "-fPIC", "-I", vive.runtime,
+                        *(out / unit for unit in units), "-o", product], check=True)
+        lib = C.CDLL(str(product), mode=C.RTLD_GLOBAL)
+        lib.vive_ticket.restype = C.c_bool
+        assert lib.vive_ticket(Word(C.cast(notify, C.c_void_p).value))
+    assert events == [1, 2]
 
 
 def stage_native(work, package, src):
