@@ -9,6 +9,7 @@ import sys
 import sysconfig
 import tempfile
 import traceback
+from unittest import TestCase
 import weakref
 
 import vive
@@ -47,6 +48,20 @@ def exercise_module(product):
     spec = importlib.util.spec_from_file_location("objects", product)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+
+    seen = []
+    class Index:
+        def __index__(self):
+            seen.append(module.advance(-1, 2))
+            return 3
+
+    check = TestCase()
+    with check.assertRaises(TypeError):
+        module.advance(Index(), start=1, count=2)
+    assert not seen
+    assert module.advance(count=Index(), start=-1) == 2 and seen == [1]
+    with check.assertRaises(OverflowError):
+        module.advance(-1, 65536)
 
     class Box(module.Box):
         pass

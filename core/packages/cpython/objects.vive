@@ -12,6 +12,7 @@ fn py_detach take ref:PyRef -> raw
 
 # Keep the original exception before calling Python again.
 private mobile record PyError kind:PyRef read value:PyRef trace:PyRef
+pub extern c noescape py_pending() -> kind = PyErr_Occurred nullable
 extern c noescape fetch_error -> kind value trace = vive_cpython_fetch_error(out:PyObject**, out:PyObject**, out:PyObject**) void
 extern c noescape restore_error kind value trace = PyErr_Restore(PyObject*, PyObject*, PyObject*) void
 extern c noescape retain_part item -> raw = Py_XNewRef(PyObject*) nullable
@@ -151,21 +152,82 @@ fn PyBuilder_repeat edit row, index
   guard index < row.used
   row.retain(prior(row.owner.handle index)?)?
 
-extern c noescape py_items raw start -> items = vive_cpython_items(PyObject*) nonnull
-extern c noescape install items index raw = vive_cpython_install(void*, _, PyObject*) void
+# The scalar reader borrows its argument. Boxing transfers a new reference.
 extern c noescape box_i64 value:i64 -> raw = PyLong_FromLongLong nonnull
 extern c noescape box_word value -> raw = PyLong_FromUnsignedLongLong nonnull
 extern c noescape box_bool flag -> raw = vive_cpython_bool nonnull
+extern c noescape box_float value:f64 -> raw = PyFloat_FromDouble nonnull
 
-# Only built-in scalar conversions run while the private items pointer is live.
-# The first installed reference pins each run. Commit the same prefix on refusal.
+method py_read<T> in raw:word value?:T ok = value err =
+method py_box<T> in value:T owner?:PyRef ok = owner err =
+
+extern c noescape type_error() -> kind = vive_cpython_type_error nonnull
+extern c noescape overflow() -> kind = vive_cpython_overflow nonnull
+extern c noescape set_error kind, text:bytes = PyErr_SetString(PyObject*, data:const char*) void
+
+fn py_signature_error()
+  if !py_pending()? then set_error(type_error()?, "expected one value for each named parameter")?
+  fail
+
+extern c noescape signed_long raw -> value:i64 = PyLong_AsLongLong(PyObject*) value
+extern c noescape unsigned_long raw -> value = PyLong_AsUnsignedLongLong(PyObject*) value
+extern c noescape is_integer raw -> yes = PyLong_Check(PyObject*) value
+extern c noescape as_index raw -> value = PyNumber_Index(PyObject*) nonnull
+
+private fn read_i64 raw -> value:i64
+  x := signed_long(raw)?
+  guard x != -1 || !py_pending()?
+  return x
+
+private fn read_word raw -> value
+  if is_integer(raw)?
+    x = unsigned_long(raw)?
+  else
+    Adopt index as_index(raw)?
+    x = unsigned_long(index)?
+  guard x != word.max || !py_pending()?
+  return x
+
+extern c noescape truth raw -> flag:i64 = PyObject_IsTrue(PyObject*) value
+extern c noescape real raw -> value:f64 = PyFloat_AsDouble(PyObject*) value
+private fn read_bool raw -> value:bool
+  flag := truth(raw)?
+  guard flag >= 0
+  value = flag != 0
+private fn read_float raw -> value:f64
+  x := real(raw)?
+  guard !py_pending()?
+  return x
+private fn make_bool value:bool -> :PyRef = .(box_bool(value)?)
+private fn make_float value:f64 -> :PyRef = .(box_float(value)?)
+bind py_read<bool> read_bool
+bind py_read<f64> read_float
+bind py_box<bool> make_bool
+bind py_box<f64> make_float
+
+extern c noescape py_items raw start -> items = vive_cpython_items(PyObject*) nonnull
+extern c noescape install items index raw = vive_cpython_install(void*, _, PyObject*) void
+
 method PyBuilder_extend<T> in row:PyBuilder values:slice<T> ok = err =
-# Boolean singletons need no run search.
-static for Type Wide make runs in [
+# A byte flag selects a Boolean singleton. An integer selects the same
+# signedness for a single value and a repeated run in a sequence.
+static for Type Wide make integer in [
   u8 word box_bool 0,
   i8 i64 box_i64 1, i16 i64 box_i64 1, i32 i64 box_i64 1, i64 i64 box_i64 1,
   u8 word box_word 1, u16 word box_word 1, u32 word box_word 1, u64 word box_word 1, word word box_word 1
 ]
+  static if integer
+    private fn convert_{Type} raw -> value:Type
+      n := read_{Wide}(raw)?
+      on fail set_error(overflow()?, "integer outside the parameter's range")?
+      value = Type(n)
+    private fn make_{Type} value:Type -> :PyRef = .(make(Wide(value))?)
+    bind py_read<Type> convert_{Type}
+    bind py_box<Type> make_{Type}
+    bind PyBuilder_extend<Type> {make}_{Type}
+
+  # Only built-in scalar conversions run while the private pointer is live.
+  # The first reference pins each run. Commit the same prefix on refusal.
   private fn {make}_{Type} edit row, values:Type[]
     start = row.used
     limit = min(values.len, row.count - start)
@@ -179,7 +241,7 @@ static for Type Wide make runs in [
         raw = make(Wide(value))?
         install(items i, raw)?
         i++
-        static if runs
+        static if integer
           while i < span.len
             if span[i] != value break
             install(items i, retain(raw)?)?
@@ -187,15 +249,10 @@ static for Type Wide make runs in [
       row.used = start + i
     # Like adopt, convert a distinct excess integer before refusing a full row.
     if i < values.len
-      static if runs
+      static if integer
         if !i || values[i - 1] != values[i]
           using excess := py_adopt(make(Wide(values[i]))?)
       fail
-
-static for Type in [i8 i16 i32 i64]
-  bind PyBuilder_extend<Type> box_i64_{Type}
-static for Type in [u8 u16 u32 u64 word]
-  bind PyBuilder_extend<Type> box_word_{Type}
 
 fn PyBuilder_extend_bools edit row, values:u8[] = box_bool_u8(..)?
 

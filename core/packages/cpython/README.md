@@ -35,6 +35,7 @@ headers, run this from the repository root.
 import vive
 vive.build_extension("python/examples/cpython", "objects.so")
 import objects
+assert objects.advance(-1, count=3) == 2
 label = objects.Label(42)
 assert objects.Box.from_label(label)() == 42
 ```
@@ -201,6 +202,37 @@ for a parent can borrow that store. The catalog may list classes in any
 order. A class with no `KEY_init` export can only be created by a factory.
 Omit `KEY_clear` when disposing the slot store releases all its resources.
 
+## Expose a typed function
+
+For a function with one result, list the Python parameter names in the
+worker's argument order. Add the generated entry to `PyFunctions`.
+Here the signature supplies all three conversion types.
+
+```vive
+fn advance(start:i64, count:u16) -> position:i64 = start + count
+codes AdvanceArgs = start count
+instantiate PyFunction py_advance advance AdvanceArgs
+```
+
+The [example](../../../python/examples/cpython/extension.vive) registers
+`py_advance` as `advance`. All names are required and can be passed by
+position or keyword. The adapter checks the argument list before
+running any conversion. Invalid calls raise `TypeError`. Conversions
+run in parameter order and preserve exceptions from Python callbacks.
+
+| Vive type | Python input | Python result |
+| --- | --- | --- |
+| Signed or unsigned 8-, 16-, 32- or 64-bit integer, `word` | Integer or `__index__` value in range. Overflow raises `OverflowError`. | `int` |
+| `bool` | Python truth value | `bool` |
+| `f64` | Python double conversion | `float` |
+
+For a custom value type `T`, bind `py_read<T>` to a procedure that
+accepts a borrowed word handle and returns `T`. Bind `py_box<T>` to a
+procedure that accepts `T` and returns an owned `PyRef`. Only the
+directions used by the signature need bindings. You can also call
+`py_read<u16>(handle)?` or `py_box(value)?` in an ordinary method.
+Worker refusal without a pending Python exception raises `RuntimeError`.
+
 ## Bind arguments before conversion
 
 Add `cpython@1/arguments.vive` to the host's native trust list and set
@@ -227,6 +259,11 @@ leading names, the number accepting positional arguments, and the number
 of positional-only names. The defaults are `Names.len`, `Names.len` and
 zero. Omitted optional values get handle zero. An explicit `None` has a
 nonzero handle.
+
+A fourth optional argument supplies the slot name for each match. For
+example, `PyArguments args kw Names Names.len Names.len 0 value{i}`
+binds `value0`, `value1` and so on. Use this when a Python name would
+shadow a local. `PyFunction` uses this form.
 
 Matching finishes before you evaluate defaults or convert values.
 Duplicate, missing and unexpected arguments refuse. An exception from a

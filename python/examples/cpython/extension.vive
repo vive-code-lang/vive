@@ -6,6 +6,7 @@ codes PyModule c columns path:bytes doc
   objects "objects" "Keep a Python object across calls."
 codes PyFunctions c columns label doc
   first first "Return the supplied positional argument."
+  py_advance advance "Advance a signed position by an unsigned count."
 codes PyTypes c columns label doc init_doc:bytes
   BOX Box "A retained item." "Keep the first positional argument."
   LABEL Label "A label." "Keep the label."
@@ -40,6 +41,10 @@ fn objects_exec module
 fn first module args kw =>
   py_positional(args kw 1)?
   py_detach(py_tuple_item(args 0)?)?
+
+fn advance(start:i64, count:u16) -> position:i64 = start + count
+codes AdvanceArgs = start count
+instantiate PyFunction py_advance advance AdvanceArgs
 
 places box:slots<PyRef>
 fn BOX_init edit box, self args kw

@@ -41,6 +41,9 @@ static inline PyObject *vive_cpython_bool(uint64_t flag) {
   Py_RETURN_FALSE;
 }
 
+#define vive_cpython_overflow() PyExc_OverflowError
+#define vive_cpython_type_error() PyExc_TypeError
+
 static inline void vive_cpython_fetch_error(PyObject **kind, PyObject **value, PyObject **trace) {
   PyErr_Fetch(kind, value, trace);
 #if PY_VERSION_HEX < 0x030C0000
