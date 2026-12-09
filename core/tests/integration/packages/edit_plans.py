@@ -1018,6 +1018,38 @@ fn other x => pick(x 0)?
         assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
 
 
+def guarded_scalar(work):
+    """Fixed and dynamic callers can share a checked word algorithm."""
+    (work / "vive.toml").write_text('[package]\nname="pitch"\nversion="1"\n'
+                                    '[exports]\nspread="vive_spread"\nlookup="vive_lookup"\n'
+                                    '[dependencies]\nstd={modules="bit_unpack"}\n')
+    (work / "lib.vive").write_text("""defaults word wrapping
+fn spread src:bytes, edit dst:mutbytes, count
+  guard count <= src.len / 8 && count <= dst.len / 8
+  for i in ..count
+    x = src.u64le[8 * i]
+    dst.u64le[8 * i] = bits_spread_lanes(x 5)?
+fn lookup x width => bits_spread_lanes(x width)?
+""")
+    info = build(work, "bits")
+    report = json.loads(subprocess.check_output(
+        [driver, "package", "loops", work, "--cache", work / "cache", "--entry", "spread"]))
+    assert any(o["kind"] == "lanes" and o["disposition"] == "selected"
+               for u in report["units"].values() for p in u["profiles"] if p["source"] == "spread"
+               for o in p["plan"]["offers"])
+    lib = ctypes.CDLL(info["output"])
+    word, size, ptr = ctypes.c_uint64, ctypes.c_size_t, ctypes.c_void_p
+    lib.vive_spread.argtypes, lib.vive_spread.restype = (ptr, size, ptr, size, word), ctypes.c_bool
+    lib.vive_lookup.argtypes, lib.vive_lookup.restype = (word, word, ptr), ctypes.c_bool
+    values = [0xFEDCBA9876543210 >> i for i in range(23)]
+    src = b"".join(x.to_bytes(8, "little") for x in values)
+    dst = ctypes.create_string_buffer(len(src))
+    assert lib.vive_spread(src, len(src), dst, len(dst), len(values))
+    assert dst.raw == bytes(x >> (5*i) & 31 for x in values for i in range(8))
+    out = word(99)
+    assert not lib.vive_lookup(17, 9, ctypes.byref(out)) and out.value == 99
+
+
 def literal_division(work):
     (work / "vive.toml").write_text('[package]\nname="masks"\nversion="1"\n[exports]\nboth="vive_both"\n')
     program = """places: word
@@ -1505,6 +1537,8 @@ if __name__ == "__main__":
         literal_family(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-query-") as tmp:
         borrowed_queries(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-scalar-path-") as tmp:
+        guarded_scalar(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-literal-") as tmp:
         literal_division(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-outcomes-") as tmp:

@@ -152,10 +152,21 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
   let ty := fun (i : Nat) => slots[i]!.ty
   let mut pc := start
   let mut state := lap
+  -- One visit pays for an operation and a forward edge. Folded guards
+  -- can leave a chain of jumps. Keep unused edges in this walk so every
+  -- walk visits at most twice its allowance, even on a cycle.
+  let mut edges := 0
   while pc != stop do
+    let ins := p.code[pc]!
+    if let .jump next := ins then
+      if pc < next && edges > 0 then
+        edges := edges - 1
+        pc := next
+        continue
+    edges := edges + 1
     guard (state.mapperSteps != 0)
     state := {state with mapperSteps := state.mapperSteps - 1}
-    match p.code[pc]! with
+    match ins with
     | .ret true => guard (stop == p.code.size); return state
     | .ret false | .fault => return ← none
     | .jump next => pc := next
@@ -299,7 +310,7 @@ def expandEntry? (effects : EffectPlan) (name : String) (caller : Lap) (args : L
 
 /-- Evaluate a demanded ordinary word call with known live inputs. All results
     use the checked success frame, including vacant formals. The fixed budget
-    counts executed instructions across calls and loop iterations. -/
+    covers calls, loop iterations and their forward edges. -/
 def wordOutputs? (effects : EffectPlan) (name : String) :
     Option (Array (Option UInt64) → Option (Array (Option UInt64))) := do
   -- Constant evaluation needs literal results. Expand the definitions even

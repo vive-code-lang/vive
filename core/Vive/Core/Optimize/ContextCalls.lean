@@ -284,8 +284,10 @@ def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List (Ar
 /-- Count word operations that remain on a successful forward path.
     Input copies, literal assignments and constant divisions disappear
     when the caller sees the body. -/
-private def scalarWork? (formals : Array Slot) (code : List (Instr × Nat)) : Option Nat := do
+private def scalarWork? (formals : Array Slot) (worker : CheckedProc) (code : List (Instr × Nat)) : Option Nat := do
   let fresh := fun (d : Nat) => !formals[d]?.any (·.live)
+  let refuses := fun (i : Nat) => worker.code[i]? matches some (.ret false)
+  let mut success := false
   let mut cost := 0
   for (ins,pc) in code do
     match ins with
@@ -295,8 +297,12 @@ private def scalarWork? (formals : Array Slot) (code : List (Instr × Nat)) : Op
       guard (fresh d && pc < yes)
       cost := cost + 1
     | .jump dst => guard (pc < dst)
-    | .ret true => pure ()
+    | .step (.cmp ..) yes no =>
+      guard (pc < yes && pc < no && (refuses yes || refuses no))
+      cost := cost + 1
+    | .ret ok => success := success || ok
     | _ => failure
+  guard success
   return cost
 
 /-- Price the dynamic operations if every supplied context reduces to
@@ -314,10 +320,11 @@ def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budge
   let mut additional := 0
   for (args,callers) in contexts do
     let facts ← propagate q {} args
-    let code ← (facts.materialize {}).reachable.toOption
+    let worker := facts.materialize {}
+    let code ← worker.reachable.toOption
     let size := code.length
     if let some work := scalar then
-      if let some cost := scalarWork? formals code then
+      if let some cost := scalarWork? formals worker code then
         -- Each further caller body may embed its own copy. Bound that
         -- added work by the original body, as for private clones.
         additional := additional + (callers - 1) * cost
