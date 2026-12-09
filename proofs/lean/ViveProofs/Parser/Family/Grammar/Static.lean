@@ -47,8 +47,8 @@ theorem continuation (h : Separator lines scalar s true t) :
       · cases rest.1
       · exact .inl ⟨comma,rest.2⟩
 
-private theorem appendCells (a : RowCells Value false flag s xs u) (b : RowCells Value false false u ys t)
-    (first : flag = false) : RowCells Value false flag s (xs ++ ys) t := by
+private theorem appendCells (a : RowCells RowValue false flag s xs u) (b : RowCells RowValue false false u ys t)
+    (first : flag = false) : RowCells RowValue false flag s (xs ++ ys) t := by
   induction a with
   | nil => cases first; exact b
   | cons mark item _ ih => exact .cons mark item (ih b rfl)

@@ -20,19 +20,23 @@ def transferTokens (ts : Array Token) (i : Nat) :=
   let site := ts[0]!.toSite
   (ts.extract 0 i).toList ++ [site.token "{"] ++ (ts.extract i ts.size).toList ++ [site.token ";",site.token "}"]
 
-def Compound (ts : Array Token) := 3 ≤ ts.size ∧ ts[2]!.text = "=" ∧ ts[1]!.text ∈ updates
+def operatorIndex (ts : Array Token) :=
+  if 4 ≤ ts.size ∧ ts[1]!.text = "," ∧ ts[1]!.line = ts[2]!.line ∧ ts[1]!.column = ts[2]!.column then 2 else 1
 
-instance : Decidable (Compound ts) := by unfold Compound; infer_instance
+def Compound (ts : Array Token) (i := 1) := i+2 ≤ ts.size ∧ ts[i+1]!.text = "=" ∧ ts[i]!.text ∈ updates
+
+instance : Decidable (Compound ts i) := by unfold Compound; infer_instance
 
 def ordinary (ts : Array Token) :=
-  if Compound ts then
-    [ts[0]!,ts[2]!,ts[0]!,ts[1]!,ts[0]!.toSite.token "("] ++ (ts.extract 3 ts.size).toList ++ [ts.back!.toSite.token ")"]
+  let i := operatorIndex ts
+  if Compound ts i then
+    [ts[0]!,ts[i+1]!,ts[0]!,ts[i]!,ts[0]!.toSite.token "("] ++ (ts.extract (i+2) ts.size).toList ++ [ts.back!.toSite.token ")"]
   else ts.toList
 
 theorem updated (ts : Array Token) : (update ts).toList = ordinary ts := by
-  unfold update ordinary Compound
+  unfold update ordinary operatorIndex Compound Frame.Logical.Layout.insertedBefore
   simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,List.contains_iff_mem,and_assoc]
-  split <;> simp
+  split <;> split <;> simp
 
 def Tokens (ts : Array Token) (form : Form) (out : Array Token) :=
   match form with

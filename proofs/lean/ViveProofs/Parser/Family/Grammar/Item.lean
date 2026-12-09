@@ -22,7 +22,7 @@ def multiline := literal "[" ⋅ gap ⋅ optional interior ⋅ literal "]"
 abbrev staticItem := ref "static-family-row"
 
 def staticShapes : Rules := [
-  ("static-family-row",adjacentItems cell), ("static-family-row",paren (sequence cell)),
+  ("static-family-row",adjacentItems rowCell), ("static-family-row",paren (sequence rowCell)),
   ("family-lines",sequence staticItem),
   ("family-rows",counted), ("family-rows",bracket), ("family-rows",multiline), ("static-header",staticHead)]
 
@@ -35,21 +35,21 @@ def staticSchema (g : Rules) : Except String (PLift (StaticSchema g)) := do
   return ⟨forms.down,extra.down⟩
 
 private theorem tailCells (valid : Schema g) (raw : Input s)
-    (h : RowCells Value false flag s xs t) (unmarked : flag = false) : Syntax g (many cell) s t := by
+    (h : RowCells RowValue false flag s xs t) (unmarked : flag = false) : Syntax g (many rowCell) s t := by
   induction h with
   | nil => exact .none
   | cons mark v _ ih =>
     rw [unmarked] at mark
     cases mark
-    exact (value valid raw v).more (ih (raw.span v.span.1) rfl)
+    exact (rowValue valid raw v).more (ih (raw.span v.span.1) rfl)
 
 private theorem bareCells (valid : Schema g) (raw : Input s)
-    (h : RowCells Value false false s xs t) (nonempty : xs ≠ []) : Syntax g (adjacentItems cell) s t := by
+    (h : RowCells RowValue false false s xs t) (nonempty : xs ≠ []) : Syntax g (adjacentItems rowCell) s t := by
   cases h with
   | nil => contradiction
   | cons mark v rest =>
     cases mark
-    exact (value valid raw v).seq (tailCells valid (raw.span v.span.1) rest rfl)
+    exact (rowValue valid raw v).seq (tailCells valid (raw.span v.span.1) rest rfl)
 
 theorem tableRow (valid : StaticSchema g) (raw : Input s) (h : Row tuple n s xs t)
     (nonempty : 0 < n) : Syntax g staticItem s t := by
@@ -66,7 +66,7 @@ theorem tableRow (valid : StaticSchema g) (raw : Input s) (h : Row tuple n s xs 
     have length : 0 < xs.toList.length := by simpa [size]
     have core := filled valid.toSchema raw.advance cells (List.length_pos_iff.mp length)
     exact ((Syntax.literal left).seq (core.seq (Syntax.literal right))).grant
-      (valid.rules _ (paren (sequence cell)) (by simp [staticShapes]))
+      (valid.rules _ (paren (sequence rowCell)) (by simp [staticShapes]))
 
 end Form
 

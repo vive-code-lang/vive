@@ -102,6 +102,18 @@ def value (bare := false) : Parse String := do
     return t.text
   else syntaxError t "expected a symbol, integer, or byte literal"
 
+/-- Static rows also admit single infix tokens. Call payloads keep the value grammar. -/
+def rowValue : Parse String := do
+  let t ← peek
+  if Parser.power t.text == 0 then value else
+    let s ← get
+    let next ← peekAt 1
+    let i := s.pos - 1
+    let left := s.pos == 0 || !Template.adjacent s.tokens i || ["[","(",","].contains s.tokens[i]!.text
+    let right := !Template.adjacent s.tokens s.pos || [",","]",")","<eof>"].contains next.text
+    if left && right then return (← take).text
+    syntaxError t "expected a standalone infix operator"
+
 def series (item : Parse α) (more : Parse Bool) : Parse (Array α) := do
   let mut out := #[]
   repeat
@@ -117,10 +129,10 @@ def moreTableCells : Parse Bool := do
 
 def tableRow : Parse (Array String) := do
   if ← accept "(" then
-    let fields ← series value (accept ",")
+    let fields ← series rowValue (accept ",")
     expect ")"
     return fields
-  series value moreTableCells
+  series rowValue moreTableCells
 
 def moreTableRows : Parse Bool := do
   unless ← accept "," do return false
@@ -208,7 +220,7 @@ def cells (read : Parse α) (arity : Nat) (out : Array α) (comma := true) : Par
 
 def row (tuple : Bool) (arity : Nat) : Parse (Array String) := do
   if tuple then expect "("
-  let out ← cells value arity #[] tuple
+  let out ← cells rowValue arity #[] tuple
   if tuple then expect ")"
   return out
 

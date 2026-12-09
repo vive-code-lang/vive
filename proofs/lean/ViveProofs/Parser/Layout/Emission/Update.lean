@@ -67,13 +67,25 @@ private theorem split (ts : Array Token) (fit : 3 ≤ ts.size) :
     ts.toList = ts[0]! :: ts[1]! :: ts[2]! :: (ts.extract 3 ts.size).toList := by
   rcases ts with ⟨_ | ⟨a, _ | ⟨b, _ | ⟨c, xs⟩⟩⟩⟩ <;> simp_all
 
-/-- For the normalized line, the expression reader supplies the
-    right-hand value and the name lookup supplies the destination.
-    The update recognizer contributes exactly the two operators. -/
+/-- Use the selected operator and the whole right operand after any table substitution. -/
+theorem Declared.normalized (h : Declared g) (raw : Compound ts i) (head : vocabulary.token "CORE-NAME" ts[0]!)
+    (rhs : Derives g vocabulary (ref "logical-value") (ts.extract (i+2) ts.size).toList) :
+    Derives g vocabulary (ref "logical-update") (ts[0]! :: ts[i]! :: ts[i+1]! :: (ts.extract (i+2) ts.size).toList) :=
+  h.syntax_iff.mpr ⟨[ts[0]!],_,_,_,Grammar.grants_sound h.2.2.2 _ (.token head),raw.2.2,raw.2.1,rhs,rfl⟩
+
 theorem Declared.compound (h : Declared g) (raw : Compound ts) (head : vocabulary.token "CORE-NAME" ts[0]!)
     (rhs : Derives g vocabulary (ref "logical-value") (ts.extract 3 ts.size).toList) :
-    Derives g vocabulary (ref "logical-update") ts.toList :=
-  h.syntax_iff.mpr ⟨[ts[0]!],ts[1]!,ts[2]!,_,Grammar.grants_sound h.2.2.2 _ (.token head),raw.2.2,raw.2.1,rhs,split ts raw.1⟩
+    Derives g vocabulary (ref "logical-update") ts.toList := by
+  rw [split ts raw.1]
+  exact h.normalized raw head rhs
+
+/-- A separator at a distinct source position is never removed by an update. -/
+theorem written_comma (mark : ts[1]!.text = ",")
+    (distinct : ts[1]!.line ≠ ts[2]!.line ∨ ts[1]!.column ≠ ts[2]!.column) :
+    Frame.Logical.Layout.Line.update ts = ts := by
+  have eq : operatorIndex ts = 1 := by rcases distinct with d|d <;> simp [operatorIndex,d]
+  apply Array.toList_inj.mp
+  simp [updated,ordinary,eq,Compound,mark,updates]
 
 theorem Declared.prefix_iff (h : Declared g) (dest op eq : Token) (tail : List Token) :
     Compound (dest :: op :: eq :: tail).toArray ↔ Derives g vocabulary (ref "numeric-op") [op] ∧ eq.text = "=" := by

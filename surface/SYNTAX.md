@@ -1824,6 +1824,27 @@ instantiate Steps([(left, 2), (right, 5)])
 
 Pass a visible table name to use the same rows at several instances.
 
+A row can pair a comparison with an arithmetic operation. Write the
+operator on its own in the table. Use its name between operands or
+before `=` in a numeric update. Braces mark the comparison here.
+
+```vive
+static table Rules
+  > +% 1
+  == *% 2
+
+fn score n:word -> points:word
+  points = 5
+  static for {test} update amount in Rules
+    if n {test} 4
+      points update= amount
+  return points
+```
+
+`score(3)` returns 5, `score(4)` returns 10 and `score(5)` returns 6.
+Write `points update= amount` without a comma. A comma starts another
+destination, where an operator cannot serve as a place name.
+
 Give a common choice a trailing default. Here `step_one` adds 1.
 The loop supplies its own amounts and skips the zero row.
 

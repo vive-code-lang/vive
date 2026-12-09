@@ -168,7 +168,8 @@ family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], 
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]"
                  | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
-static-family-row = family-constant, { family-constant } | "(", family-constant, { ",", family-constant }, ")" ;
+static-family-row = static-family-cell, { static-family-cell } | "(", static-family-cell, { ",", static-family-cell }, ")" ;
+static-family-cell = family-constant | infix-op ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
@@ -260,7 +261,8 @@ call-argument = [ IDENT, ":" ], expression | argument-range (* logical calls onl
 atom = INT | FLOAT | "true" | "false" | "spawn", IDENT, block | match-value ;
 primary = atom | STRING | path | "if", expression, "then", expression, "else", expression
         | "(", [ expression-list ], ")" | "[", [ expression-list ], "]" ;
-binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">=" | ".." | numeric-op ;
+binary-op = infix-op | ".." ;
+infix-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">=" | numeric-op ;
 numeric-op = "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<<%" | ">>%" | "&" | "^" | "|" ;
 path = IDENT, { ".", IDENT } ;
 (* IDENT, INT, FLOAT, STRING and BYTE-STRING are lexical classes defined by S-LEX-001. *)

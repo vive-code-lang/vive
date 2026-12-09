@@ -87,19 +87,25 @@ private theorem grouped {P : Reading String}
       exact (left.append ((items data input.advance).join (by decide))).append right
   · exact value h input
 
+private theorem rowValue (h : RowValue s v t) (input : Stream s) : Single v := by
+  unfold RowValue at h
+  split at h
+  · exact value h input
+  · rw [←h.2.1]; exact input.here
+
 private theorem argumentRow (h : ArgumentRow s v t) (input : Stream s) : Single v := by
   unfold ArgumentRow at h
   split at h
-  · exact grouped value Value.span (by decide) (by decide) h input
+  · exact grouped rowValue RowValue.span (by decide) (by decide) h input
   · rename_i plain
     clear plain
     obtain ⟨xs,data,rfl⟩ := h
     have items : Written xs := by
       induction data with
-      | last one _ => simpa [Written] using value one input
+      | last one _ => simpa [Written] using rowValue one input
       | next one more _ ih =>
         obtain ⟨_,rfl⟩ := more
-        exact List.forall_mem_cons.mpr ⟨value one input,ih (input.span one.span.1)⟩
+        exact List.forall_mem_cons.mpr ⟨rowValue one input,ih (input.span one.span.1)⟩
     exact items.join (by decide)
 
 private theorem joinedName (h : Stream s) (part : NamePart s.tokens i j word) : Single word := by
@@ -150,8 +156,8 @@ private theorem entries {P : Reading String}
     have here := h.span req.span
     exact List.forall_mem_cons.mpr ⟨clean v here,ih (here.span (step v).1)⟩
 
-theorem cells (values : RowCells Value comma flag s xs t) (h : Stream s) : Written xs :=
-  entries value Value.span values h
+theorem cells (values : RowCells RowValue comma flag s xs t) (h : Stream s) : Written xs :=
+  entries rowValue RowValue.span values h
 
 private theorem spelling (values : Declared.Chosen p sep fs s xs t) (h : Stream s) : Written (xs.map (·.text)) := by
   induction values with

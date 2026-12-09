@@ -653,12 +653,41 @@ fn caller val n -> forward reverse last
     assert observe(fn, 5) == (19, 21, 5)
     check_framed(work)
 
+    operators = """defaults word wrapping
+static table Steps
+  +% 1, (*%, 2), ^ 3
+fragment Apply table score
+  static for combine factor in table
+    score combine= factor +% 1
+
+fn caller val n -> first second hits
+  first = n
+  expand Apply Steps first
+  expand Apply [(+%,3)] first
+  second hits = 0 0
+  static for op in [+, *]
+    second += 10 op 2 * 3
+  static for test in [< <= ==]
+    hits += n test 4
+  return first second hits
+"""
+    cell_dir = work / "operators"
+    cell_dir.mkdir()
+    fn = export(cell_dir, operators, [WORD])
+    assert observe(fn, 4) == (26, 76, 2)
+    assert observe(fn, 5) == (21, 76, 0)
+    check_framed(cell_dir)
+
     (work / 'other.vive').write_text('static table Measures\n  right right 4\n')
     cases = [
         (source.replace('imports metric', 'imports metric other'), "ambiguous collection 'Measures'"),
         ('codes Measures = a b\n' + source, "ambiguous collection 'Measures'"),
         (source.replace('_ item weight in', 'item weight in'), "has 3 columns, found 2 binders"),
         ('static table Broken\n  left 1, right\n' + source, 'expected 2 columns in static table row, found 1'),
+        (operators.replace('combine factor in', 'combine in'), 'has 2 columns, found 1 binders'),
+        (operators.replace('+% 1,', '+%1,'), 'expected a standalone infix operator'),
+        (operators.replace('+% 1,', '1+%,'), 'expected a standalone infix operator'),
+        (operators.replace('score combine=', 'score, combine='), 'expected a place or label name'),
     ]
     for text, error in cases:
         file = work / 'caller.vive'

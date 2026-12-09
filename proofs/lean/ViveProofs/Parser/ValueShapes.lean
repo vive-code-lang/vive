@@ -33,14 +33,15 @@ def arm := header ⋅ literal "=>" ⋅ ref "expression" ⋅ literal ";"
 def arms (kind : String) := literal "{" ⋅ ref kind ⋅ many (ref kind) ⋅ literal "}"
 def matched := literal "match" ⋅ ref "expression" ⋅ arms "match-value-arm"
 
-def operatorKind (power : Nat) := if 5 ≤ power then "numeric-op" else "binary-op"
-def operators : Rules := precedences.map fun row => (operatorKind row.2, literal row.1)
+def operatorKind (power : Nat) := if 5 ≤ power then "numeric-op" else "infix-op"
+def operators : Rules := ("infix-op",ref "numeric-op") ::
+  precedences.map fun row => (operatorKind row.2, literal row.1)
 
 end ValueShapes
 
 open ValueShapes in
 def expressionShapes : Rules := typeShapes ++ operators ++ [
-  ("binary-op",ref "numeric-op"), ("binary-op",literal ".."), ("prefix-op",literal "!"), ("prefix-op",literal "-"),
+  ("binary-op",ref "infix-op"), ("binary-op",literal ".."), ("prefix-op",literal "!"), ("prefix-op",literal "-"),
   ("prefix-op",literal "~"), ("prefix-op",literal "await"),
   ("expression",expr), ("prefix",pref), ("postfix",post), ("primary",ref "atom"), ("primary",ref "path"),
   ("primary",parens), ("expression-list",ref "expression"), ("atom",Rule.token "INT"), ("atom",Rule.token "FLOAT"), ("atom",literal "true"),
@@ -53,28 +54,33 @@ theorem types (forms : Supplies g expressionShapes) : Supplies g typeShapes := b
   intro n r mem
   exact forms n r (by simp [expressionShapes,mem])
 
-theorem operator_grant (forms : Supplies g expressionShapes) (op : 0 < priority word) :
-    Grammar.Grants g (operatorKind (priority word)) (literal word) := by
-  have mem : (operatorKind (priority word), literal word) ∈ operators :=
-    List.mem_map.mpr ⟨_,priority_mem op,rfl⟩
-  unfold Grammar.Grants
-  intro α v xs d
-  exact forms _ _ (by simp [expressionShapes,mem]) v d
+theorem operatorForms (forms : Supplies g expressionShapes) : Supplies g operators :=
+  fun n r mem => forms n r (by simp [expressionShapes,mem])
+
+theorem operator_grant (forms : Supplies g operators) (op : 0 < priority word) :
+    Grammar.Grants g (operatorKind (priority word)) (literal word) :=
+  forms _ _ (.tail _ (List.mem_map.mpr ⟨_,priority_mem op,rfl⟩))
 
 theorem numeric_grant (forms : Supplies g expressionShapes) (op : 5 ≤ priority word) :
     Grammar.Grants g "numeric-op" (literal word) := by
   unfold Grammar.Grants
   intro α v xs d
-  have h := operator_grant forms (word := word) (by omega) v d
+  have h := operator_grant (operatorForms forms) (word := word) (by omega) v d
   simpa [operatorKind,op] using h
+
+theorem infix_grant (forms : Supplies g operators) (op : 0 < priority word) :
+    Grammar.Grants g "infix-op" (literal word) := by
+  intro α v xs h
+  have item := operator_grant forms op v h
+  by_cases high : 5 ≤ priority word
+  · apply forms "infix-op" (ref "numeric-op") (.head _) v
+    simpa [operatorKind,high] using item
+  · simpa [operatorKind,high] using item
 
 theorem binary_grant (forms : Supplies g expressionShapes) (op : 0 < priority word) :
     Grammar.Grants g "binary-op" (literal word) := by
-  unfold Grammar.Grants
   intro α v xs h
-  by_cases high : 5 ≤ priority word
-  · exact forms "binary-op" (ref "numeric-op") (by simp [expressionShapes]) v (numeric_grant forms high v h)
-  · simpa [operatorKind,high] using operator_grant forms op v h
+  exact forms "binary-op" (ref "infix-op") (by simp [expressionShapes]) v (infix_grant (operatorForms forms) op v h)
 
 theorem binary_op (forms : Supplies g expressionShapes) (op : 0 < Infix.level s) :
     Syntax g (ref "binary-op") s (advance s) :=

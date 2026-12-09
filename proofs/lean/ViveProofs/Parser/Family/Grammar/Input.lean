@@ -3,6 +3,7 @@ import ViveProofs.Parser.Family.Grammar.Private
 import ViveProofs.Parser.Family.Bindings
 import ViveProofs.Parser.Application.Trail
 import ViveProofs.Parser.Syntax
+import ViveProofs.Parser.Priority
 import ViveProofs.Text.Pattern
 
 /-! A prebound code symbol can occur in a substituted token, while
@@ -77,17 +78,18 @@ structure Atom (t : Token) : Prop where
   number : NumericOrBound t.text → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
 
 structure Input (s : Cursor) : Prop where
+  ranked : Ranked s.tokens
   plain : PlainNames s
   at_ : ∀ {t : Cursor}, t.tokens = s.tokens → Atom (token t)
 
 theorem Input.span (h : Input s) (move : Span s t) : Input t :=
-  ⟨h.plain.span move,fun eq => h.at_ (eq.trans move.tokens)⟩
+  ⟨move.tokens.symm ▸ h.ranked,h.plain.span move,fun eq => h.at_ (eq.trans move.tokens)⟩
 
 theorem Input.advance (h : Input s) : Input (advance s) := h.span .advance
 
 theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have got := Grammar.Lexer.lexMixed_located (scanned_iff.mpr h)
-  refine ⟨?_,?_⟩
+  refine ⟨lexMixed_ranked (scanned_iff.mpr h),?_,?_⟩
   · intro n named
     simpa [Named,Cursor.hasPlace] using named
   intro s eq

@@ -2,7 +2,8 @@
 import ViveProofs.Parser.Family.Grammar.Shapes
 import ViveProofs.Parser.TypeSyntax
 
-/-! A cell is a byte, number, or a possibly qualified symbol.
+/-! A constant is a byte, number, or a possibly qualified symbol.
+    Static rows can also contain individual infix operators.
     A dotted segment is a nonreserved identifier. At either end
     of a code reference any valid symbol spelling is allowed. -/
 namespace ViveProofs.Parser.Family
@@ -81,6 +82,18 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t bare) : Synt
     · exact (Syntax.lexical n).grant (valid.cells _ _ (by simp [values]))
     · exact (Syntax.lexical f).grant (valid.cells _ _ (by simp [values]))
 
+theorem rowValue (valid : Schema g) (src : Input s) (h : RowValue s v t) : Syntax g rowCell s t := by
+  unfold RowValue at h
+  split at h
+  · exact (value valid src h).grant (valid.forms _ _ (by simp [named]))
+  · rename_i active
+    rw [src.ranked.at] at active
+    rw [←h.2.2]
+    have ops : Grammar.Supplies g ValueShapes.operators := fun n r mem => valid.forms n r (by simp [named,mem])
+    have op : Syntax g (ref "infix-op") s (advance s) :=
+      (Syntax.literal rfl).grant (ValueShapes.infix_grant ops (Nat.pos_of_ne_zero active))
+    exact op.grant (valid.forms _ _ (by simp [named]))
+
 theorem series {P : Reading String}
     (render : ∀ {s w t}, Input s → P s w t → Syntax g rule s t)
     (step : ∀ {s w t}, P s w t → Span s t ∧ s.pos < t.pos)
@@ -102,16 +115,16 @@ theorem series {P : Reading String}
       exact ⟨_,render input one,((Syntax.literal mark).seq first).more rest⟩
     next => cases more.1
 
-private theorem plainRow (valid : Schema g) (src : Input s) (xs : Series Value MoreCells s words_ t) :
-    ∃ u, Syntax g cell s u ∧ Syntax g (many cell) u t := by
+private theorem plainRow (valid : Schema g) (src : Input s) (xs : Series RowValue MoreCells s words_ t) :
+    ∃ u, Syntax g rowCell s u ∧ Syntax g (many rowCell) u t := by
   induction xs with
   | last one end_ =>
     rw [←end_.2]
-    exact ⟨_,value valid src one,.none⟩
+    exact ⟨_,rowValue valid src one,.none⟩
   | next one more _ ih =>
     obtain ⟨_,rfl⟩ := more
     obtain ⟨_,first,tail⟩ := ih (src.span one.span.1)
-    exact ⟨_,value valid src one,first.more tail⟩
+    exact ⟨_,rowValue valid src one,first.more tail⟩
 
 private theorem argumentRow (valid : Schema g) (src : Input s) (h : ArgumentRow s v t) :
     Syntax g item s t := by
@@ -122,13 +135,13 @@ private theorem argumentRow (valid : Schema g) (src : Input s) (h : ArgumentRow 
     split at h
     next empty => exact False.elim ((by decide : "(" ≠ "[") empty.1)
     · obtain ⟨_,_,xs,close,_,rfl⟩ := h
-      obtain ⟨_,first,tail⟩ := series (value valid) Value.span src.advance xs
+      obtain ⟨_,first,tail⟩ := series (rowValue valid) RowValue.span src.advance xs
       exact ((Syntax.literal op).seq ((first.seq tail).seq (Syntax.literal close))).grant
-        (valid.forms _ (paren (sequence cell)) (by simp [named]))
+        (valid.forms _ (paren (sequence rowCell)) (by simp [named]))
   next =>
     obtain ⟨_,xs,_⟩ := h
     obtain ⟨_,first,tail⟩ := plainRow valid src xs
-    exact (first.seq tail).grant (valid.forms _ (adjacentItems cell) (by simp [named]))
+    exact (first.seq tail).grant (valid.forms _ (adjacentItems rowCell) (by simp [named]))
 
 open Grammar.Lexical
 open Vive.Surface (Cursor Token)
@@ -294,12 +307,12 @@ private theorem later {P : Reading String}
     exact ((Syntax.literal comma).seq (render input.advance x)).more (ih (input.advance.span (step x).1) rfl)
 
 theorem filled (valid : Schema g) (input : Input s) (h : Cells false s xs t) (nonempty : xs ≠ []) :
-    Syntax g (sequence cell) s t := by
+    Syntax g (sequence rowCell) s t := by
   cases h with
   | nil => contradiction
   | cons mark x rest =>
     cases mark
-    exact (value valid input x).seq (later (value valid) Value.span (input.span x.span.1) rest rfl)
+    exact (rowValue valid input x).seq (later (rowValue valid) RowValue.span (input.span x.span.1) rest rfl)
 
 private theorem tokenPart (valid : Schema g) (word_ : Declared.Part (token s).text) : Syntax g inputPart s (advance s) := by
   have h : Syntax g fragmentToken s (advance s) := by

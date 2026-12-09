@@ -114,14 +114,14 @@ theorem moreCells_iff : Reads Frame.DeclarationFamily.moreCells s b t ↔ MoreCe
   simp [Frame.DeclarationFamily.moreCells,MoreCells,and_assoc,exists_and_left,and_comm]
 
 def ArgumentRow (s : Cursor) (v : String) (t : Cursor) :=
-  if (token s).text = "(" then Grouped "(" ")" Value s v t
-  else ∃ cells, Series Value MoreCells s cells t ∧ " ".intercalate cells = v
+  if (token s).text = "(" then Grouped "(" ")" RowValue s v t
+  else ∃ cells, Series RowValue MoreCells s cells t ∧ " ".intercalate cells = v
 
 theorem argumentRow_iff : Reads Frame.DeclarationFamily.argumentRow s v t ↔ ArgumentRow s v t := by
   unfold Frame.DeclarationFamily.argumentRow ArgumentRow
   by_cases group : (token s).text = "("
-  · simp [group,grouped_iff value_iff,and_assoc,exists_and_left]
-  · simp [group,series_as value_iff moreCells_iff,and_assoc,exists_and_left]
+  · simp [group,grouped_iff rowValue_iff,and_assoc,exists_and_left]
+  · simp [group,series_as rowValue_iff moreCells_iff,and_assoc,exists_and_left]
     constructor
     · rintro ⟨xs,h,eq⟩; exact ⟨xs.toList,h,eq⟩
     · rintro ⟨xs,h,eq⟩; exact ⟨xs.toArray,h,eq⟩
@@ -129,9 +129,9 @@ theorem argumentRow_iff : Reads Frame.DeclarationFamily.argumentRow s v t ↔ Ar
 theorem ArgumentRow.span (h : ArgumentRow s v t) : Span s t ∧ s.pos < t.pos := by
   unfold ArgumentRow at h
   split at h
-  · exact h.span Value.span
+  · exact h.span RowValue.span
   · obtain ⟨_,xs,_⟩ := h
-    exact xs.span Value.span fun a => a.2 ▸ Span.refl
+    exact xs.span RowValue.span fun a => a.2 ▸ Span.refl
 
 def Argument (bare : Bool) (s : Cursor) (v : String) (t : Cursor) :=
   match composed? s.tokens s.pos with

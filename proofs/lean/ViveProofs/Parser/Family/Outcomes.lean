@@ -155,20 +155,26 @@ private theorem grouped (left right) (entry : Ends item) (bare := false) :
   unfold Frame.DeclarationFamily.grouped
   resolve seq, scalar, Total.After.expect
 
+private theorem rowValue : Ends Frame.Family.rowValue := by
+  intro base term
+  have scalar := value false term
+  unfold Frame.Family.rowValue
+  resolve scalar
+
 private theorem argumentRow : Ends Frame.DeclarationFamily.argumentRow := by
   intro base term
   have more : Ends Frame.DeclarationFamily.moreCells := by
     intro base _; unfold Frame.DeclarationFamily.moreCells; resolve Total.After.expect
-  have cells := series_progress value more (by
+  have cells := series_progress rowValue more (by
     intro s x u t marker one next
     obtain ⟨live,rfl⟩ := moreCells_iff.mp next
     simp at live
-    obtain ⟨span,lt⟩ := (value_iff.mp one).span
+    obtain ⟨span,lt⟩ := (rowValue_iff.mp one).span
     have upper := (marker.next span).smaller live.2 (Span.refl (s:=advance u))
     unfold remaining at upper ⊢
     rw [span.tokens] at upper ⊢
     omega) term
-  have tuple := grouped "(" ")" value false term
+  have tuple := grouped "(" ")" rowValue false term
   unfold Frame.DeclarationFamily.argumentRow
   resolve cells, tuple
 
@@ -213,7 +219,7 @@ theorem cells_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Arr
 
 private theorem row (tuple) (arity) : Ends (Frame.Family.row tuple arity) := by
   intro base term
-  have items := separated_end value arity #[] tuple term
+  have items := separated_end rowValue arity #[] tuple term
   unfold Frame.Family.row
   resolve Total.After.expect
 

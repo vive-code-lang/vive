@@ -356,6 +356,22 @@ can use the same two loops to build an index or call the generated
 functions. The [package example](../tests/integration/packages/mixed_check.py)
 reorders an imported table and exercises the rebuilt index.
 
+A row can supply a standalone infix operator. After substitution,
+the expression uses the operator's usual precedence. Use a numeric
+operator in a local update by writing its name before `=`. Here
+`mix(4)` returns 22.
+
+```vive
+static table Steps
+  +% 1, *% 2, ^ 3
+
+fn mix val n:word -> result:word
+  result = n
+  static for combine amount in Steps
+    result combine= amount +% 1
+  return result
+```
+
 For a few fixed fields, writing out the operations can be shorter.
 When several procedures need the same calculation for each field,
 derive it once with `static table Name =`. In the

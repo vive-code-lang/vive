@@ -1629,6 +1629,8 @@ fn score base extra:word -> result:word
 
 Here `base` and `extra` name the inputs of `score`. A second procedure can select the same rows with its own `base` and `extra`. An earlier declaration, a direct or transitive import, or an archived package header can supply a table. Its rows live in source metadata. To publish numeric codes or a spelling lookup, project the selected rows into a `static codes` declaration. [Imported example](../../core/tests/integration/packages/mixed_check.py)
 
+In named tables and literal lists, a cell can be a single `infix-op`. Separate it from neighboring cells. For example, `+% 1` supplies two cells and `+%1` is invalid. The substituted operator has its usual expression precedence. A numeric operator also works in a local update. When `combine` is `*%`, `total combine= x + y` means `total *%= x + y`. A written comma after `total` introduces another destination and cannot precede the operator.
+
 Append `=` to a static table header to generate its rows with the
 selectors and fragments available to `static codes`. Each emitted line
 has the ordinary table row syntax. For example, the following table
@@ -2469,7 +2471,8 @@ family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], 
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]"
                  | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
-static-family-row = family-constant, { family-constant } | "(", family-constant, { ",", family-constant }, ")" ;
+static-family-row = static-family-cell, { static-family-cell } | "(", static-family-cell, { ",", static-family-cell }, ")" ;
+static-family-cell = family-constant | infix-op ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
@@ -2561,7 +2564,8 @@ call-argument = [ IDENT, ":" ], expression | argument-range (* logical calls onl
 atom = INT | FLOAT | "true" | "false" | "spawn", IDENT, block | match-value ;
 primary = atom | STRING | path | "if", expression, "then", expression, "else", expression
         | "(", [ expression-list ], ")" | "[", [ expression-list ], "]" ;
-binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">=" | ".." | numeric-op ;
+binary-op = infix-op | ".." ;
+infix-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">=" | numeric-op ;
 numeric-op = "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<<%" | ">>%" | "&" | "^" | "|" ;
 path = IDENT, { ".", IDENT } ;
 (* IDENT, INT, FLOAT, STRING and BYTE-STRING are lexical classes defined by S-LEX-001. *)

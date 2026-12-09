@@ -35,6 +35,9 @@ def invocationOrGuard (line : Array Token) (first other : Nat) :=
       ((Identifier.valid arg && arg != "in") ||
        (key == "guard" && (arg.front.isDigit || arg == "!" || arg == "~")))
 
+/-- The logical reader stamps an inserted delimiter at the next token's position. -/
+def insertedBefore (mark next : Token) := mark.line == next.line && mark.column == next.column
+
 namespace Line
 
 def transfers := ["return","fail","goto","break","continue"]
@@ -140,10 +143,12 @@ def caseBody (path : String) (line : Array Token) (i : Nat) : Except String (Arr
   let acc := if value then acc.push (body[0]!.toSite.token "return") else acc
   return ((acc ++ body).push (last.token ";")).push (last.token "}")
 
+/-- A table binder may look like a second destination until it becomes an operator. -/
 def update (line : Array Token) :=
-  if line.size ≥ 3 && line[2]!.text == "=" && updates.contains line[1]!.text then
+  let op := if line.size ≥ 4 && line[1]!.text == "," && insertedBefore line[1]! line[2]! then 2 else 1
+  if op+2 ≤ line.size && line[op+1]!.text == "=" && updates.contains line[op]!.text then
     let first := line[0]!
-    (#[first,line[2]!,first,line[1]!,first.toSite.token "("] ++ line.extract 3 line.size).push (line.back!.toSite.token ")")
+    (#[first,line[op+1]!,first,line[op]!,first.toSite.token "("] ++ line.extract (op+2) line.size).push (line.back!.toSite.token ")")
   else line
 
 def ending (line : Array Token) (opens : Bool) : Ending :=

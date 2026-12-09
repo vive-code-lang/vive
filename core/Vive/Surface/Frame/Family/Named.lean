@@ -150,8 +150,8 @@ def moreCells : Parse Bool := do
   return next != "," && next != "]" && next != "<eof>"
 
 def argumentRow : Parse String := do
-  if (← peek).text == "(" then return ← grouped "(" ")" Family.value
-  let xs ← Family.series Family.value moreCells
+  if (← peek).text == "(" then return ← grouped "(" ")" Family.rowValue
+  let xs ← Family.series Family.rowValue moreCells
   return " ".intercalate xs.toList
 
 /-- Numbers between holes must be integer tokens, even when a floating

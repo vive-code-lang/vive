@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Keywords
 import ViveProofs.Parser.Family.Grammar.Input
+import ViveProofs.Parser.ValueShapes
 
 /-! EBNF forms needed by the definition and application readers.
     Schema inclusion and the reserved-word table can be established
@@ -15,6 +16,7 @@ namespace Form
 abbrev ident := Rule.token "IDENT"
 abbrev word := ref "code-name"
 abbrev cell := ref "family-constant"
+abbrev rowCell := ref "static-family-cell"
 def symbol := word ⋅ many (literal "." ⋅ ident)
 def qualified (member : Rule) := symbol ⋅ literal ":" ⋅ literal ":" ⋅ member
 def indexKey := Rule.alt word (ref "code-number")
@@ -63,11 +65,12 @@ def values : Rules := [
   ("family-constant", ref "family-symbol"), ("family-constant", Rule.token "INT"),
   ("family-constant", Rule.token "FLOAT"), ("family-constant", Rule.token "BYTE-STRING")]
 
-def named : Rules := [
+def named : Rules := ValueShapes.operators ++ [
   ("fragment-local", parameter), ("fragment-local", literal ".."), ("family-parameter", ident), ("family-parameter", braced),
   ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
   ("family-parameters", indexedParameters),
-  ("static-family-row", adjacentItems cell), ("static-family-row", paren (sequence cell)),
+  ("static-family-cell", cell), ("static-family-cell", ref "infix-op"),
+  ("static-family-row", adjacentItems rowCell), ("static-family-row", paren (sequence rowCell)),
   ("template-argument", cell), ("template-argument", pack),
   ("template-parameter", parameter ⋅ optional annotation), ("template-names", sequence formal),
   ("template-head", head), ("template-head", ident ⋅ many formal),

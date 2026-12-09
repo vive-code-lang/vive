@@ -1284,6 +1284,8 @@ fn rgb(i:word) -> :word
 
 `..Gains:u8` declares fields in row order, fixing C layout. The rows initialize locals. Use `p.{field}` inside `static for field in Color` or `static for (field, index) in Color`.
 
+A static row can also supply an infix operator. For example, `static for op n in [+% 1, *% 2]` with the body `x op= n` adds 1 and then doubles `x`, wrapping both results. Within an expression, `op` has the precedence of the substituted operator.
+
 `tabulate N` precomputes `0..N`. All must succeed. Others run the body. `rgb(15)` gives `0x2dff87`. Input 16 refuses at green. Tabulate integers, Booleans or copyable products. Use `tabulate Op.len` for dense ordinals.
 
 ### Fragments and families

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Header
 import ViveProofs.Parser.Path
+import ViveProofs.Parser.Layout.Template.Parts
 import ViveProofs.Grammar.Integer
 
 /-! A literal family cell retains its spelling. A symbol collects
@@ -144,5 +145,24 @@ theorem Value.span (v : Value s word t bare) : Span s t ∧ s.pos < t.pos := by
     have tail := fields.span.trans label.span
     exact ⟨Span.advance.trans tail,tail.2⟩
   · rw [←v.2.2]; exact ⟨.advance,Nat.lt_succ_self _⟩
+
+def RowValue (s : Cursor) (v : String) (t : Cursor) : Prop :=
+  if Parser.power (token s).text = 0 then Value s v t else
+    let i := s.pos - 1
+    let left := s.pos = 0 ∨ ¬Layout.Template.Touch s.tokens i ∨ s.tokens[i]!.text ∈ ["[","(",","]
+    let right := ¬Layout.Template.Touch s.tokens s.pos ∨ (token s 1).text ∈ [",","]",")","<eof>"]
+    (left ∧ right) ∧
+      (token s).text = v ∧ advance s = t
+
+theorem rowValue_iff : Reads Frame.Family.rowValue s v t ↔ RowValue s v t := by
+  by_cases plain : Parser.power (token s).text = 0 <;>
+    simp [Frame.Family.rowValue,RowValue,plain,value_iff,←Layout.Template.adjacent_iff,reads_ite,
+      and_assoc,exists_and_left,and_comm,or_assoc]
+
+theorem RowValue.span (cell : RowValue s w t) : Span s t ∧ s.pos < t.pos := by
+  unfold RowValue at cell
+  split at cell
+  · exact cell.span
+  · rw [←cell.2.2]; exact ⟨.advance,Nat.lt_succ_self _⟩
 
 end ViveProofs.Parser.Family

@@ -59,18 +59,18 @@ theorem entries_iff (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) :
 
 end
 
-abbrev Cells := Entries Value
+abbrev Cells := Entries RowValue
 
 theorem cells_iff :
-    Reads (Frame.Family.cells Frame.Family.value n #[]) s xs t ↔ Cells false s xs.toList t ∧ xs.size = n :=
-  entries_iff value_iff
+    Reads (Frame.Family.cells Frame.Family.rowValue n #[]) s xs t ↔ Cells false s xs.toList t ∧ xs.size = n :=
+  entries_iff rowValue_iff
 
-theorem RowCells.span (h : RowCells Value comma flag s xs t) : Span s t := by
+theorem RowCells.span (h : RowCells RowValue comma flag s xs t) : Span s t := by
   induction h with
   | nil => exact .refl
   | cons mark v _ ih => exact mark.span.trans (v.span.1.trans ih)
 
-theorem RowCells.moves (h : RowCells Value comma flag s xs t) (nonempty : xs ≠ []) : s.pos < t.pos := by
+theorem RowCells.moves (h : RowCells RowValue comma flag s xs t) (nonempty : xs ≠ []) : s.pos < t.pos := by
   cases h with
   | nil => exact False.elim (nonempty rfl)
   | cons mark cell rest =>
@@ -81,10 +81,10 @@ theorem Cells.span (h : Cells flag s xs t) : Span s t := RowCells.span h
 theorem Cells.moves (h : Cells flag s xs t) (nonempty : xs ≠ []) : s.pos < t.pos := RowCells.moves h nonempty
 
 def Row (tuple : Bool) (arity : Nat) (s : Cursor) (xs : Array String) (t : Cursor) :=
-  xs.size = arity ∧ ∃ u v, Required tuple "(" s u ∧ RowCells Value tuple false u xs.toList v ∧ Required tuple ")" v t
+  xs.size = arity ∧ ∃ u v, Required tuple "(" s u ∧ RowCells RowValue tuple false u xs.toList v ∧ Required tuple ")" v t
 
 theorem row_iff : Reads (Frame.Family.row tuple n) s xs t ↔ Row tuple n s xs t := by
-  simp only [Frame.Family.row,require_then,reads_bind,reads_pure,fields_iff value_iff,Row]
+  simp only [Frame.Family.row,require_then,reads_bind,reads_pure,fields_iff rowValue_iff,Row]
   constructor
   · rintro ⟨u,left,_,v,⟨cells,len⟩,_,right,rfl,rfl⟩
     exact ⟨len,u,v,left,cells,right⟩

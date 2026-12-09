@@ -165,6 +165,19 @@ fn score a b:word -> total:word
   discard <| IO.ofExcept (Vive.Source.parse measures)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "shared literal rows" measures .logical)
 
+  let rules := "static table Rules
+  > +% 1
+  == *% 2
+
+fn score n:word -> points:word
+  points = 5
+  static for {test} update amount in Rules
+    if n {test} 4
+      points update= amount
+  return points"
+  discard <| IO.ofExcept (Vive.Source.parse rules)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "operator rows" rules .logical)
+
   let supplied := "fragment Items
   ..body
 static table Labels =

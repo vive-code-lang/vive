@@ -225,7 +225,7 @@ def Insert.write (ins : Insert) (ts : Array Token) (copied : Nat) (out : Array T
 /-- The delimiter inserted by `write` occupies the site of the first
     operand. Only written parentheses can introduce a receiver call. -/
 def writtenArguments (opening next : Token) :=
-  opening.text == "(" && (opening.line != next.line || opening.column != next.column)
+  opening.text == "(" && !Layout.insertedBefore opening next
 
 /-- Copy unchanged intervals only when an insertion is needed. -/
 def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :=

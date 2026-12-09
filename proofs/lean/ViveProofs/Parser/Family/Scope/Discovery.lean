@@ -19,7 +19,7 @@ namespace Scope
 
 def Candidate (src : String) (row : SourceRow) :=
   let chars := row.slice.toString.toList
-  ∃ rest, Suffix src row.slice.startPos.byteIdx (chars ++ rest) ∧ Directive.Definition chars rest
+  ∃ rest, Text.Suffix src row.slice.startPos.byteIdx (chars ++ rest) ∧ Directive.Definition chars rest
 
 private theorem raw (h : Authored src row) : defines row.slice ↔ Candidate src row := by
   rw [←h.window]
