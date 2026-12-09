@@ -326,6 +326,27 @@ def map_frames():
         yield Frame("normalized_columns", (src,), dst, args, True, nan + bytes(len(seed) - 4))
         yield Frame("normalized_columns", (src[:-1],), dst, args, False, dst)
 
+    for bits, fmt, high in ((32, "f", 2**24), (64, "d", 2**53)):
+        def cells(*xs):
+            return struct.pack("<" + fmt * len(xs), *xs)
+
+        name = f"pairwise_sum{bits}"
+        # Rounding before the second level gives zero. A left fold gives -1.
+        dst = cells(high, 1, -high, -1)
+        yield Frame(name, (), dst, (4,), True, cells(0, -high, -high, -1))
+        yield Frame(name, (), cells(2, 3, 99), (3,), True, cells(104, 99, 99))
+        nan = cells(float("nan"), 1)
+        yield Frame(name, (), nan, (2,), True, nan)
+
+        name = f"pairwise_columns{bits}"
+        dst = cells(1, 2, 99, 3, 4, 99, 5, 6, 99, 0, 0)
+        after = cells(9, 12, 99, 5, 6, 99, 5, 6, 99, 0, 0)
+        yield Frame(name, (), dst, (4, 2, 3), True, after)
+        odd = cells(1, 2, 99, 3, 4, 99, 5, -0.0)
+        yield Frame(name, (), odd, (3, 2, 3), True, cells(9, 6, 99, 5, -0.0, 99, 5, -0.0))
+        short = cells(1, 2, 99, 3)
+        yield Frame(name, (), short, (2, 2, 3), False, cells(4, 2, 99, 3))
+
     # The first subtraction rounds back to -2**24. The negative
     # last input of the second row must stop before the missing third.
     for width in (15, 16, 17):

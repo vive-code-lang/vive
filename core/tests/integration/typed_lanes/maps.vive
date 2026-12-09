@@ -182,6 +182,13 @@ fn ordered_sums [wrapping] (a b c d e:bytes, edit dst:mutbytes, n:word)
 fn seeded_sums [wrapping] (a b c d:bytes, edit dst:mutbytes, n:word)
   expand WriteSums [aa a, bb b, cc c, dd d]
 
+static for bits in [32 64]
+  fn pairwise_sum{bits}(edit dst:mutbytes, leaves:word)
+    expand PairwiseSum bits dst leaves
+
+  fn pairwise_columns{bits}(edit dst:mutbytes, leaves columns pitch:word)
+    expand PairwiseColumnSums bits dst leaves columns pitch
+
 fn normalized_columns(src:bytes, edit dst:mutbytes, start scale rows:word)
   length = dst.len
   let row:bytes

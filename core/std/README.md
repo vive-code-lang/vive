@@ -592,6 +592,39 @@ over unsigned words.
     if value > dst.LE32[i] then dst.LE32[i] = value
 ```
 
+### Sum adjacent pairs
+
+`PairwiseSum bits data leaves` adds adjacent little-endian floating-point
+cells in place. Each level writes its sums to the front of `data`. The
+next level starts with those sums. Pass `32` or `64` for `bits` and read
+the result in the first cell. Each pair evaluates the left value plus
+the right value, including when either operand is NaN.
+
+An unpaired final cell advances to the next level with its original
+bits. Zero or one leaf takes zero levels. To sum a tile padded with
++0, count those cells in `leaves`.
+
+`PairwiseColumnSums` applies the same tree to each column of a tile.
+Pass the number of leaves, the number of columns and the distance
+between row starts in cells. Each row should fit in the view and its
+pitch should cover all the columns. A short view refuses at the first
+missing cell and keeps earlier sums.
+
+```vive
+import std/view_fold.vive
+
+fn sum_tile(edit tile:mutbytes)
+  expand PairwiseColumnSums 32 tile 4 2 3
+```
+
+The row starts are 12 bytes apart. For input rows `(1, 2)`, `(3, 4)`,
+`(5, 6)` and `(0, 0)`, `sum_tile` writes `(9, 12)` in the first row.
+The third cell provides spacing between rows.
+
+Both fragments accept a final optional `padded` flag. Pass `true` when
+the caller supplies a power-of-two leaf count. This specializes the
+pair loop to a complete tree.
+
 ### Find the first index that fails a test
 
 Select `partition_point` when you can test an index without building
