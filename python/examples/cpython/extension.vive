@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Borrow self, the positional tuple and the optional keyword dictionary.
+places: word
+columns: label:bytes doc:bytes
+codes PyModule c columns path:bytes doc
+  objects "objects" "Keep a Python object across calls."
+codes PyFunctions c columns label doc
+  first first "Return the first positional argument."
+codes PyTypes c columns label doc init_doc:bytes
+  BOX Box "A retained item." "Keep the first positional argument."
+codes BoxMethods c columns label doc
+  fetch __call__ "Return the item."
+  apply apply "Apply a callback to this box."
+
+fn objects_exec module
+  return
+fn first module args kw => py_detach(py_tuple_item(args 0)?)?
+
+places box:slots<PyRef>
+fn BOX_init edit box, self args kw
+  box.install(py_tuple_item(args 0)?)?
+
+# The host disposes the slot store after this hook.
+fn BOX_clear edit box
+  return
+
+fn fetch edit box, self args kw =>
+  py_detach(py_retain(box[0].handle)?)?
+
+fn apply edit box, self args kw =>
+  Hold callback py_tuple_item(args 0)?
+  using replacement := py_call(callback self)?
+  edit box[0] as item?
+    swap(edit item replacement)?
+  fetch(..)?

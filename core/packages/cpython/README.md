@@ -22,6 +22,62 @@ when compiling the implementation, for example with the CMake target
 runtime. The ordinary declaration header uses word handles. Inlining a
 procedure with a Python provider brings its include into that caller.
 
+## Define an importable extension
+
+The [extension example](../../../python/examples/cpython/extension.vive)
+defines the module, a callable class and its methods in Surface.
+The [manifest](../../../python/examples/cpython/vive.toml) exports their
+workers with the usual `vive_` symbol prefix. Each `codes … c` row gives
+an export key followed by byte columns in the order below.
+
+| Family | Key | Byte columns |
+| --- | --- | --- |
+| `PyModule` | Short import name, such as `objects` | Qualified module name, module docstring |
+| `PyFunctions` | Procedure | Python name, docstring |
+| `PyTypes` | Uppercase class key, such as `BOX` | Python name, class docstring, initializer docstring |
+| `BoxMethods` | Procedure | Python name, docstring |
+
+Give `PyModule` one row. Omit `PyTypes` or `PyFunctions` if unused.
+Each class has its own method family. For `BOX`, the
+[generated row macro](../../design/packages.md)
+is `VIVE_CODES_BOX_METHODS`. Use `__call__` to make instances callable.
+An empty module or class docstring gives Python `None`.
+
+In this example, `objects_exec(module)` runs once the module has its
+types and functions. A module function receives `module args kw`.
+An instance owns one initially empty `slots<T>` store.
+`BOX_init` and instance methods receive `edit store:slots<T>` followed
+by `self args kw`. The word handles are borrowed through the call.
+`args` is a tuple and `kw` is a dictionary or zero. The Surface procedure
+checks and converts its own arguments. Functions and methods transfer
+one new Python reference on success, for example with `py_detach`.
+Refusal preserves a pending Python exception or raises `RuntimeError`.
+
+`BOX_clear(edit store:slots<T>)` runs on disposal or after an initializer
+refuses. It must accept partial construction. The adapter always
+disposes the remaining residents. A worker fault can invalidate the
+store, in which case disposal skips the hook. Reinitializing a live
+instance leaves its state unchanged. Instances support weak references
+and subclasses. Python's cycle collector cannot see references in
+the store. Avoid ownership cycles. Keep the store stable across
+callbacks and end conflicting loans before allowing reentry.
+
+Stage the example with `python -m vive.stage python/examples/cpython staged`.
+Compile `module.h` once as C alongside the workers. This CMake project
+can build the extension offline from the staged files.
+
+```cmake
+cmake_minimum_required(VERSION 3.20)
+project(objects LANGUAGES C)
+find_package(Python3 REQUIRED COMPONENTS Development.Module)
+include(staged/sources.cmake)
+set(entry "${CMAKE_CURRENT_SOURCE_DIR}/staged/runtime/packages/cpython/module.h")
+set_source_files_properties("${entry}" PROPERTIES LANGUAGE C)
+Python3_add_library(objects MODULE WITH_SOABI "${entry}" ${VIVE_SOURCES} ${VIVE_RUNTIME_SOURCES})
+target_include_directories(objects PRIVATE ${VIVE_INCLUDE_DIRS})
+target_compile_features(objects PRIVATE c_std_11)
+```
+
 ## Keep an object through a callback
 
 ```vive

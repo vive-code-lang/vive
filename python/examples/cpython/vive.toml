@@ -1,22 +1,18 @@
 [package]
 name = "objects"
 version = "1"
+sources = ["lib.vive", "extension.vive"]
 
 [dependencies]
+std = { modules = ["slot_state", "swap"] }
 cpython = { sdk = true }
 
 [native]
 trust = ["cpython@1/objects.vive", "region:cpython@1/objects.vive"]
 headers = { "cpython@1/objects.vive" = "packages/cpython/objects.h" }
 
-[exports]
-lookup = "vive_lookup"
-echo = "vive_echo"
-assemble = "vive_assemble"
-extend = "vive_extend"
-collect = "vive_collect"
-replace = "vive_replace"
-inspect = "vive_inspect"
-recover = "vive_recover"
-names = "vive_names"
-choose = "vive_choose"
+[[exports]]
+procedures = """
+  lookup echo assemble extend collect replace inspect recover names choose
+  objects_exec first BOX_init BOX_clear fetch apply
+"""

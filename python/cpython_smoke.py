@@ -1,12 +1,14 @@
 """Run with an installed SDK and the development headers for its CPython host."""
 import ctypes as c
 import gc
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
 import sys
 import sysconfig
 import tempfile
+import weakref
 
 import vive
 
@@ -21,9 +23,11 @@ def build(work):
                     "-o", work / "consumer.o", "-"], input=b'#include "package.h"\n', check=True)
     flags = ["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else []
     product = work / "objects.so"
-    subprocess.run([cc, "-shared", "-fPIC", "-I", sysconfig.get_path("include"), "-I", out / "runtime",
+    module = out / "runtime/packages/cpython/module.h"
+    subprocess.run([cc, "-x", "c", module, "-I", out, "-shared", "-fPIC", "-I", sysconfig.get_path("include"), "-I", out / "runtime",
                     "-I", vive.runtime, *(out / file for file in report["units"]), *flags, "-o", product],
                    check=True)
+    exercise_module(product)
     lib = c.PyDLL(str(product))
     for name, inputs, outputs in (
         ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
@@ -35,6 +39,30 @@ def build(work):
         fn.restype = c.c_bool
         fn.argtypes = [c.c_uint64] * inputs + [c.POINTER(c.c_uint64)] * outputs
     return lib
+
+
+def exercise_module(product):
+    spec = importlib.util.spec_from_file_location("objects", product)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    class Box(module.Box):
+        pass
+
+    item = Box(7)
+    ref = weakref.ref(item)
+    box = module.Box(module.first(item))
+    del item
+    box.__init__(None)
+    assert box() is ref() and not gc.is_tracked(box)
+    try:
+        box.apply(lambda b: b().apply(lambda _: 1 // 0))
+    except ZeroDivisionError:
+        assert box()() == 7
+    else:
+        raise AssertionError("lost the nested exception")
+    assert box.apply(lambda b: b.apply(lambda q: q()() + 2) + 1) == 10
+    assert box() == 10 and ref() is None
 
 
 def result(fn, *inputs):

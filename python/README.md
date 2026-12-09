@@ -8,6 +8,7 @@ the wheel alone. To compile a native library, install Clang and a linker.
 
 For a host that passes live Python objects to native Vive code, see
 [CPython object ownership](../core/packages/cpython/README.md).
+The same package lets you [define a Python module and classes in Surface](../core/packages/cpython/README.md#define-an-importable-extension).
 
 ## Install the compiler
 
