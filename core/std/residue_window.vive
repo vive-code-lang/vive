@@ -65,7 +65,7 @@ defaults i64 wrapping
 
 # For negative x, -1 - x fits in i64 even when x is the minimum.
 # Its remainder and that of x sum to modulus - 1.
-fn positive_mod value modulus =>
+fn residue_mod value modulus =>
   guard modulus > 0
   if value.bits < modulus.bits return value
   if !(modulus.bits & (modulus.bits - 1)) return i64(value.bits & (modulus.bits - 1))
@@ -84,7 +84,7 @@ fn residue_basis step modulus -> :ResidueBasis
   # remainder keeps plus*backward + minus*forward = modulus.
   # At a zero remainder, the surviving one is the gcd and the
   # coefficient of the zero remainder is the period.
-  plus := positive_mod(step modulus)?
+  plus := residue_mod(step modulus)?
   if !plus return .(modulus 0 1)
   minus := modulus
   forward backward := i64(1), i64(0)
@@ -108,9 +108,9 @@ static for prefix low_word in [residue 0, wrapping_residue 1]
     reduced := offset
     if factor > 1 then reduced /= factor
     static if low_word
-      return positive_mod(reduced * inverse, period)?
+      return residue_mod(reduced * inverse, period)?
     static else
-      normalized = positive_mod(reduced period)?
+      normalized = residue_mod(reduced period)?
       hi lo = product(normalized.bits inverse.bits)
       _ rest = wide_divmod(hi lo period.bits)?
       return i64(rest)
