@@ -239,6 +239,7 @@ def observations(product, lookup, edges, full, tables=frozenset()):
     # obligations and the absence of higher-priority matches.
     probes = {"vocabulary", "overlap"} | {"proc/" + n for n in product["missingCalls"]}
     probes.update("type/" + n for n in product["missingTypes"])
+    probes.update("template/" + n for n in product["missingTemplates"])
     # Adding a bound interface member can outrank a free procedure, or
     # create a conflict with a method supplied by another interface.
     for receiver, name in product["memberLookups"]:

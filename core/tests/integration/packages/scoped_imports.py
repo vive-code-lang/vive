@@ -351,6 +351,22 @@ fn sample() -> value:word
         assert invoke(app, "run", "--entry", "sample", cache=cache)["result"] == 7
 
 
+def first_publication(work):
+    provider = package(work, "catalog", "pub signature Options(n:word=8)\n")
+    api = package(work, "shelf", "", provider.name)
+    app = package(work, "reader_client", """imports helpers
+fn picked ..Options -> result:word = n
+fn read() -> result:word = picked()?
+""", api.name)
+    (app / "helpers.vive").write_text("pub imports fallback\n")
+    (app / "fallback.vive").write_text("pub signature Options(n:word=3)\n")
+    assert invoke(app, "run", "--entry", "read")["result"] == 3
+    manifest = provider / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[dependencies]", 'templates=["lib.vive"]\n[dependencies]'))
+    for cache in ("cache", "cold-publication"):
+        assert invoke(app, "run", "--entry", "read", cache=cache)["result"] == 8
+
+
 def table_dependencies(work):
     color = """private fn bias(i:word) -> n:word
   guard i < {limit}
@@ -985,6 +1001,7 @@ if __name__ == "__main__":
         fragment_lookups(Path(d))
         private_constructor_lookup(Path(d))
         public_signatures(Path(d))
+        first_publication(Path(d))
         table_dependencies(Path(d))
         typed_empty(Path(d))
         child_fields(Path(d))

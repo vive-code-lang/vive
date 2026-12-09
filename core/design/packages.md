@@ -310,6 +310,10 @@ one selected by an open prefix. Write `expand Fill output` to choose the
 fragment explicitly. A private procedure in another file cannot hide a
 visible record constructor.
 
+A package template can take precedence over a definition re-exported
+through another source file. On a rebuild the compiler checks for new
+publications of those names, including public input groups.
+
 The consumer checks the resulting operations and grants. Editing a
 template or changing a public field list makes the compiler check
 consumers again, even if expansion leaves no runtime reference to the
