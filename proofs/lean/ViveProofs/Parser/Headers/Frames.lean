@@ -114,7 +114,7 @@ inductive Individual (file : Option String) (site : Token) (vis : List String) (
 
 theorem individual_iff : Reads (portHeader file site vis name cold defaults) s h t ↔
     Individual file site vis name cold defaults s h t := by
-  simp only [portHeader,reads_bind,declared_iff,validate_iff,reads_pure,lift_iff,portFrame_iff,tail_iff,
+  simp only [portHeader,Schema.header,reads_bind,declared_iff,validate_iff,reads_pure,lift_iff,portFrame_iff,tail_iff,
     and_assoc,exists_and_left,exists_eq_left']
   constructor
   · rintro ⟨_,_,ps,legal,_,_,sig,_,_,expr,rfl,rfl⟩

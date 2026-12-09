@@ -8,9 +8,7 @@ namespace Vive.Surface.Frame
 def anonymousResult := "#`result"
 
 def privateStem := "vvlocal_"
-private def privatePrefix := "#`local_"
-
-def privateName (text : String) := text.startsWith privatePrefix
+abbrev privateName := Identifier.privateName
 
 def placeName (text : String) := Identifier.valid text || privateName text
 
@@ -18,7 +16,7 @@ def placeName (text : String) := Identifier.valid text || privateName text
     backtick cannot occur in a quoted symbol. The letter ends the
     numeric address before any static suffix. Tokens keep their
     original width for adjacency. -/
-def privateSymbol (text : String) := privatePrefix ++ text.drop privateStem.length ++ "i"
+def privateSymbol (text : String) := Identifier.privatePrefix ++ text.drop privateStem.length ++ "i"
 
 /-- The two spellings name the same parameter at declaration. -/
 def Family.unbraced (key : String) :=

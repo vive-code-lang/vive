@@ -80,7 +80,7 @@ def binding : Parse Binding := do
     let failure? ← if ← Surface.accept "else" then pure (some (← parseName).text)
       else Surface.expect "?" *> pure none
     let t := site.toSite.token
-    let params := #[t "(",site] ++ inputs ++ #[t ")"] ++ outputs
+    let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0 #[]
     return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?⟩⟩
   Surface.expect "let"
   let t ← parseName
@@ -101,6 +101,28 @@ private def capturedLoans (groups : Source.InputGroups) (d : Source.Declaration)
   let frame := TypeNames.mapFrame p.frame bind bind
   return {d with header := {d.header with content := .text (d.header.words.map bind)}, procedure := some {p with frame}}
 
+/-- An indexed worker always has one live editable input. Resolve its
+    selection like a parameter opening and attach it like a capture.
+    Authored and fragment-local names share the same exit checks. -/
+private def residentHeader (site : Token) (file : Option String) (defaults : PlaceTypes)
+    (worker : String) : Parse Logical.Header := do
+  let marker ← Surface.peek
+  let all ← Surface.accept ".."
+  let root ← Surface.take
+  unless placeName root.text do Surface.syntaxError root "expected a place name"
+  let opening? ← if all || Logical.startsSelector (← Surface.peek) then
+    some <$> Logical.selection (marker.toSite.token root.text) all none else pure none
+  let p ← Logical.parameter .inputs defaults "edit" (← Logical.annotation [")"]) root.text
+  let p := {p with opening? := opening? <|> p.opening?}
+  unless ← Surface.accept ")" do Surface.syntaxError (← Surface.peek) "expected one resident binding"
+  let schema := (← Logical.readExits defaults [p]).schema defaults
+  let frame := fun _ => do
+    let tail := {schema with declared := []}
+    let sig ← tail.frame tail.words
+    let item := Source.Field.slot {name := p.name, type := some (schema.annotation p), live := true}
+    return {sig with entry := item :: sig.entry}
+  schema.header file site ["private"] worker false frame
+
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result Logical.Header := do
@@ -109,12 +131,12 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     {h with headers := parent.headers, inputGroups, declaration := capturedLoans inputGroups h.declaration}
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
-  let mut headers := parent.headers
-  if let some selection := b.selection? then
-    let some ty := ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
-    headers := {defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}}
-  let h ← Logical.localHeader origin site.file headers b.fn worker b.params
-  if b.selection?.isSome && h.inputs.length != 1 then site.problem "expected one resident binding"
+  let h ← if let some selection := b.selection? then do
+      let some ty := ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
+      let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
+      let parse := residentHeader b.fn site.file defaults worker
+      pure (← Pass.finish parse {path := origin,tokens := b.params}).1
+    else Logical.localHeader origin site.file parent.headers b.fn worker b.params
   return enclose {h with declaration := calls.nominals.declaration h.declaration}
 
 structure Enclosing where

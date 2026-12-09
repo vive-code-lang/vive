@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.Working.Inputs
 import ViveProofs.Execution.Specialization.Scope
+import ViveProofs.Text.Prefix
 
-/-! A private input or staged result retains its public binding. Compiler-private names are outside field-path syntax. -/
+/-! A private input or staged result retains its public binding. The parenthesized physical bindings are outside field-path syntax. -/
 namespace ViveProofs.Execution.Specialization
 open Vive.Core Check Result
 
@@ -38,7 +39,13 @@ theorem private_path {name : String} (h : name.toList.head? = some '(') : FieldP
     have valid := prefix_ h
     rw [eq] at valid
     have bad := invalid (name:=root) valid
-    cases rest <;> simp [bad,guard]
+    have generated : ¬ Vive.Identifier.privateName root := by
+      intro h
+      obtain ⟨_,prefix_⟩ := (Text.startsWith_iff ..).mp h
+      change root.toList.head? = some '(' at valid
+      have first : root.toList.head? = some '#' := by rw [prefix_]; rfl
+      exact absurd (valid.symm.trans first) (by decide)
+    cases rest <;> simp [bad,generated,guard]
 
 def Whole (d : Proc) (name : String) := FieldProjection.path? name = none ∨ d.slots.any (·.name == name)
 

@@ -12,6 +12,11 @@ import Std.Data.HashSet
 
 namespace Vive.Identifier
 
+/-- A fragment's marked local names cannot be written as lexical tokens. -/
+def privatePrefix := "#`local_"
+
+def privateName (text : String) := text.startsWith privatePrefix
+
 /-- ASCII identifier spelling. Vive source also permits hyphens after the first character. -/
 @[inline] def valid (name : String) (allowHyphen : Bool := false) : Bool :=
   let first := name.front

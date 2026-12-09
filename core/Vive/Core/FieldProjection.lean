@@ -25,7 +25,8 @@ def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : 
 def path? (s : String) : Option (String × List String) := do
   guard (candidate s)
   let root :: first :: rest := s.splitOn "." | none
-  guard ((root :: first :: rest).all fun n => Identifier.valid n (allowHyphen := true))
+  guard (Identifier.valid root true || Identifier.privateName root)
+  guard ((first :: rest).all fun n => Identifier.valid n true)
   return (root, first :: rest)
 
 def actual (s callee : String) (pc : Nat) := s!"field '{s}' for '{callee}' (instruction {pc})"

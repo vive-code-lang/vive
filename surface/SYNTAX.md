@@ -855,6 +855,12 @@ can continue below the block. Use `else label` in place of `?` to handle
 a refusal at a local label. Omit the output group for edits that return
 only a status. [Example with a sibling counter](../core/tests/integration/source_forms/logical_calls.py)
 
+Inside a fragment, the resident name can be local to each expansion.
+For example, `fragment Add rows i amount local row` can use
+`edit rows[i] as row?` and update `row.points` in the block. The caller
+keeps its own `row`. For a stored array, open `edit row[..]` inside
+the block to keep the window within the resident edit.
+
 To call a function on fields of one resident, pass the fields directly.
 For example, `insert(edit store[i].values store[i].edits, value)?`
 edits two fields of the same item. As in a signature, a comma ends

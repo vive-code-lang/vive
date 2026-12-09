@@ -41,10 +41,13 @@ def failures : Parse (List FailurePlace) := do
   let rest ← Parser.manyWhile (fun t => !["=","<eof>"].contains t.text) failurePlace
   return first :: rest.toList
 
+def readExits (defaults : PlaceTypes) (declared : List Parameter) : Parse Ports := do
+  let outputs ← results (resultTypes defaults declared)
+  return ⟨declared,outputs,← failures⟩
+
 def readPorts (defaults : PlaceTypes) : Parse Ports := do
   let declared ← parameters [")"] .inputs defaults
   Surface.expect ")"
-  let outputs ← results (resultTypes defaults declared)
-  return ⟨declared,outputs,← failures⟩
+  readExits defaults declared
 
 end Vive.Surface.Frame.Logical

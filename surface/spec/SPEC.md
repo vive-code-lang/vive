@@ -1102,7 +1102,9 @@ whole item with `as item`, its direct fields with `as ..item`, or selected
 fields with `as item(a b)`. Write named outputs after `->` if the call has
 results. Referenced enclosing places are captured as in a local function.
 Direct paths and aliases into the same disjoint sibling of an enclosing
-record share one capture.
+record share one capture. A fragment-local name, including a name with
+a static suffix, can bind the resident. The name stays private to that
+expansion. Field visibility and the ordinary edit permissions still apply.
 
 Evaluate the index once before dispatch. A missing, vacant or out-of-range
 position refuses before the function runs. `return` in the body supplies

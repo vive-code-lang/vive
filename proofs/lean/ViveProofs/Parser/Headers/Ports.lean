@@ -133,7 +133,7 @@ def Declared (defaults : PlaceTypes) (s : Cursor) (p : Ports) (t : Cursor) :=
 
 theorem declared_iff : Reads (readPorts defaults) s ports t ↔ Declared defaults s ports t := by
   cases ports
-  simp [readPorts,Declared,parameters_iff,results_iff,failure_iff,and_assoc,exists_and_left]
+  simp [readPorts,Vive.Surface.Frame.Logical.readExits,Declared,parameters_iff,results_iff,failure_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨_,u,ps,cl,_,v,success,_,failure,rfl,rfl,rfl⟩
     exact ⟨u,ps,cl,v,success,failure⟩
