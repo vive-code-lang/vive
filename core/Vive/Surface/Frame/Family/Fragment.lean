@@ -36,7 +36,9 @@ def startAt (sites : Direct.Sites) (i : Nat) : Active :=
 
 def activeAt (p : FamilyPass.Prepared) (i : Nat) := startAt (entries p) i
 
-def calls (r : ExpandedRow) (active : Active) := invokes r || (active.permit r).isSome
+def candidate (r : ExpandedRow) := (Direct.head? r.text.toSubstring).isSome
+
+def calls (r : ExpandedRow) (active : Active) := invokes r || ((active.permit r).isSome && candidate r)
 
 def interested (p : FamilyPass.Prepared) := !(entries p).isEmpty || p.rows.any invokes
 

@@ -58,7 +58,7 @@ theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pa
   obtain ⟨t,tAt,root⟩ := Parser.Family.Fragment.Series.at_ roots at_
   cases root with
   | leaf => exact tAt
-  | branch _ ready => exact (quiet r (List.mem_of_getElem? hit) ready.1).elim
+  | branch _ ready => exact (quiet r (List.mem_of_getElem? hit) ready.1.requested).elim
 
 theorem Retained.window (r : Retained sg cg trees root name p b rs) :
     slice (leaves trees) (leaves (trees.take root)).length p.source.length = rs := by

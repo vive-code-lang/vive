@@ -16,12 +16,16 @@ def visible (scope : TemplateScope) (name : String) :=
   (scope.lookup? name).any (fun f => f.statements && !f.assembly)
 
 /-- Fast test before retaining the prepared declaration rows. -/
-def possible (scope : TemplateScope) (row : Substring) : Bool :=
-  if !row.front.isWhitespace then false else
+def head? (row : Substring) : Option String := do
+  guard row.front.isWhitespace
   let text := row.trimLeft
   let word := text.takeWhile Source.Bodies.namePart
   let gap := text.dropWhile Source.Bodies.namePart
-  !word.isEmpty && FamilyDirective.gap gap && !gap.trimLeft.isEmpty && visible scope word.toString
+  guard (!word.isEmpty && !word.front.isDigit && FamilyDirective.gap gap && !gap.trimLeft.isEmpty)
+  return word.toString
+
+def possible (scope : TemplateScope) (row : Substring) : Bool :=
+  (head? row).any (visible scope)
 
 def selected (scope : TemplateScope) (allow : Permit) (ts : Array Token) (i j : Nat) : Bool := Id.run do
   let head := ts[i]!

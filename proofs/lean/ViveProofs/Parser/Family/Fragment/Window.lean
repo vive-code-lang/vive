@@ -8,9 +8,9 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow)
 namespace Fragment
 
-def Quiet (rs : List ExpandedRow) := ∀ x ∈ rs, ¬Invokes x
+def Quiet (rs : List ExpandedRow) := ∀ x ∈ rs, ¬Requested x
 
-instance : Decidable (Quiet rs) := by unfold Quiet; simp only [←invokes_iff]; infer_instance
+instance : Decidable (Quiet rs) := by unfold Quiet Requested; simp only [←invokes_iff]; infer_instance
 
 theorem Series.unchanged (h : Series path fs mask k rs ts) (quiet : Quiet rs) : leaves ts = rs := by
   induction h with
@@ -19,7 +19,7 @@ theorem Series.unchanged (h : Series path fs mask k rs ts) (quiet : Quiet rs) : 
     obtain ⟨no,rest⟩ := List.forall_mem_cons.mp quiet
     cases root with
     | leaf => simp [leaves,ih rest]
-    | branch _ ready => exact (no ready.1).elim
+    | branch _ ready => exact (no ready.1.requested).elim
 
 theorem Series.take (h : Series path fs mask k rs ts) (n : Nat) :
     Series path fs mask k (rs.take n) (ts.take n) := by

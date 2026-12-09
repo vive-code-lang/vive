@@ -259,9 +259,7 @@ def public_templates(work):
   fn name() -> value:word
     expand Fill value
 fragment Fill dst
-  supply dst 7
-fragment supply dst n
-  dst = n
+  dst = 7
 """
     # A diamond has one provider. Hiding its last edge invalidates a warm read.
     (pkg / "owner.vive").write_text(source)

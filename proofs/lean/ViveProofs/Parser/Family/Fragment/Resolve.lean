@@ -18,7 +18,11 @@ def Invokes (r : ExpandedRow) := Directive.Invocation r.text.toList
 
 theorem invokes_iff : invokes r ↔ Invokes r := Directive.invokes_row _
 
-def Called (r : ExpandedRow) (a : Active) := Invokes r ∨ (a.permit r).isSome
+def Requested (r : ExpandedRow) := Invokes r ∨ candidate r
+
+def Called (r : ExpandedRow) (a : Active) := Invokes r ∨ ((a.permit r).isSome ∧ candidate r)
+
+theorem Called.requested (h : Called r a) : Requested r := h.imp_right And.right
 
 theorem calls_iff : calls r a ↔ Called r a := by simp [calls,Called,invokes_iff]
 

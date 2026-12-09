@@ -769,7 +769,7 @@ fragment When(dst, value)
   if !dst
     expand Twice ..
 fragment Apply(dst, box, saved:expr)
-  When dst (step(edit box)? + saved)
+  expand When dst (step(edit box)? + saved)
 
 family Program(name, initial)
   fn name start skip -> state result good
@@ -933,11 +933,16 @@ fn caller(source:&Box) -> ref:&Box@source
 
 
 def check_direct_fragments(work):
-    source = """places: word
+    (work / "provider.vive").write_text("""fragment step dst amount
+  dst += 2 * amount
+fragment nested left right amount
+  expand step left amount
+  step right amount
+""")
+    source = """imports provider
+places: word
 fragment plus dst amount
   dst += amount
-fragment step dst amount
-  dst += 2 * amount
 fragment set dst amount
   dst += 3 * amount
 private step dst amount
@@ -954,10 +959,13 @@ fn caller val n -> final used good
     plus step
   ]
     result += 1
-  return result, n, 1
+  left := 1
+  right := 1
+  expand nested left right n
+  return result, left, right
 """
     fn = export(work, source, [WORD])
-    assert observe(fn, 4) == (27, 4, 1)
+    assert observe(fn, 4) == (27, 9, 1)
 
 
 def check_fragment_bodies(work):
@@ -968,7 +976,7 @@ def check_fragment_bodies(work):
   slots.put xs x item ?
 fragment EditPair(xs, low, high) local {key}
   expand Seed [1 {key}]
-  Update xs 0 low
+  expand Update(xs, 0, low)
     expand Update(xs, {key}, high)
       ..body
 fragment CopyRaw(dst) local {held}
