@@ -7,7 +7,7 @@ open Analysis
 
 namespace Context
 
-def slots (g : Env) (i : Nat) := States.domain (g.slot i) g.slots.size
+@[inline] def slots (g : Env) (i : Nat) := States.domain (g.slot i) g.slots.size
 
 def Below (g : Env) (a b : Point) : Prop :=
   (Domain.arrays (slots g)).le a.frame b.frame ∧ (b.vacancy = none ∨ a.vacancy = b.vacancy)

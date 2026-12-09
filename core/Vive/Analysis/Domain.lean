@@ -58,31 +58,6 @@ private theorem grows (h : Cells d i as bs) : as = bs ∨ weight d i bs < weight
     · exact .inl rfl
     all_goals right; simp only [weight]; omega
 
-private def mergeCells (i : Nat) : (as bs : List α) → Merge (Cells d i) as bs
-  | [], [] => .ok [] trivial trivial (fun _ h _ => h)
-  | [], _ :: _ | _ :: _, [] => .conflict (by intro us l r; cases us <;> contradiction)
-  | a :: as, b :: bs =>
-    match (d i).merge a b with
-    | .conflict e => .conflict (by intro us l r; cases us; contradiction; exact e _ l.1 r.1)
-    | .ok c l r best =>
-      match mergeCells (i+1) as bs with
-      | .conflict e => .conflict (by intro us x y; cases us; contradiction; exact e _ x.2 y.2)
-      | .ok cs ls rs all =>
-        .ok (c :: cs) ⟨l,ls⟩ ⟨r,rs⟩ (by
-          intro us x y
-          cases us; contradiction
-          exact ⟨best _ x.1 y.1,all _ x.2 y.2⟩)
-
-def arrays : Domain (Array α) where
-  le a b := Cells d 0 a.toList b.toList
-  refl _ := cells_refl ..
-  trans := cells_trans d
-  rank a := weight d 0 a.toList
-  growth h := (grows d h).imp_left Array.toList_inj.mp
-  merge a b := match mergeCells d 0 a.toList b.toList with
-    | .conflict e => .conflict fun u => e u.toList
-    | .ok c l r best => .ok c.toArray l r fun u => best u.toList
-
 private theorem cells_iff : Cells d i as bs ↔ as.length = bs.length ∧
     ∀ j x y, as[j]? = some x → bs[j]? = some y → (d (i+j)).le x y := by
   induction as generalizing i bs <;> cases bs <;> try simp [Cells]
@@ -98,6 +73,63 @@ private theorem cells_iff : Cells d i as bs ↔ as.length = bs.length ∧
     refine ⟨atIndex 0 a b rfl rfl,len,?_⟩
     intro j x y hx hy
     simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using atIndex (j+1) x y hx hy
+
+private theorem rows_iff {a b : Array α} : Cells d 0 a.toList b.toList ↔ a.size = b.size ∧
+    ∀ i (x : i < a.size) (y : i < b.size), (d i).le a[i] b[i] := by
+  simp only [cells_iff,Array.length_toList,Nat.zero_add,Array.getElem?_toList,
+    Array.getElem?_eq_some_iff]
+  constructor
+  · exact fun ⟨len,all⟩ => ⟨len,fun i x y => all i _ _ ⟨x,rfl⟩ ⟨y,rfl⟩⟩
+  · rintro ⟨len,all⟩
+    exact ⟨len,by rintro i _ _ ⟨x,rfl⟩ ⟨y,rfl⟩; exact all i x y⟩
+
+private def Least (cell : Domain α) (x y z : α) :=
+  cell.le x z ∧ cell.le y z ∧ ∀ u, cell.le x u → cell.le y u → cell.le z u
+
+/-- Accumulate the least upper bounds in slot order. The prefix proof keeps
+    both inputs in bounds and the output array can grow without list copies. -/
+@[specialize] private def mergeCells (a b : Array α) (length : a.size = b.size)
+    (out : Array α) (width : out.size ≤ a.size)
+    (done : ∀ i (h : i < out.size), Least (d i) a[i] b[i] out[i]) :
+    Merge (fun x y : Array α => Cells d 0 x.toList y.toList) a b :=
+  let i := out.size
+  if h : i < a.size then
+    match (d i).merge a[i] b[i] with
+    | .conflict bad => .conflict (by
+        intro u l r
+        obtain ⟨w,left⟩ := (rows_iff d).mp l
+        obtain ⟨_,right⟩ := (rows_iff d).mp r
+        exact bad u[i] (left i h (by omega)) (right i (by omega) (by omega)))
+    | .ok x l r best =>
+      mergeCells a b length (out.push x) (by simp; omega) (by
+        intro j hj
+        by_cases eq : j = i
+        · subst j
+          simp only [i,Array.getElem_push_eq]
+          exact ⟨l,r,best⟩
+        · have pos : j < out.size := by simp at hj; omega
+          rw [Array.getElem_push_lt pos]
+          exact done j pos)
+  else
+    .ok out ((rows_iff d).mpr ⟨by omega,fun j _ hj => (done j hj).1⟩)
+      ((rows_iff d).mpr ⟨by omega,fun j _ hj => (done j hj).2.1⟩) (by
+        intro u l r
+        obtain ⟨w,left⟩ := (rows_iff d).mp l
+        obtain ⟨_,right⟩ := (rows_iff d).mp r
+        exact (rows_iff d).mpr ⟨by omega,fun j hj hu =>
+          (done j hj).2.2 _ (left j (by omega) hu) (right j (by omega) hu)⟩)
+termination_by a.size - out.size
+
+@[inline] def arrays : Domain (Array α) where
+  le a b := Cells d 0 a.toList b.toList
+  refl _ := cells_refl ..
+  trans := cells_trans d
+  rank a := weight d 0 a.toList
+  growth h := (grows d h).imp_left Array.toList_inj.mp
+  merge a b :=
+    if eq : a.size = b.size then
+      mergeCells d a b eq (Array.emptyWithCapacity a.size) (by simp) (by simp)
+    else .conflict fun _ l r => eq (((rows_iff d).mp l).1.trans ((rows_iff d).mp r).1.symm)
 
 theorem arrays_iff : (arrays d).le a b ↔ a.size = b.size ∧
     ∀ i x y, a[i]? = some x → b[i]? = some y → (d i).le x y := by

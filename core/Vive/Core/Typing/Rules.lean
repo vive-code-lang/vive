@@ -11,6 +11,10 @@ import Vive.Core.Typing.Grants
     possible outcome. Cycles use the same rule as any other edge. -/
 namespace Vive.Core.Typing
 
+-- Compare immutable frames directly and use the slot equality for shared loan origins.
+local instance : DecidableEq Frame := fun a b =>
+  withPtrEqDecEq a b fun _ => decidable_of_iff (a == b) beq_iff_eq
+
 structure Point where
   frame : Frame
   vacancy : Option VacantSuffix.Fact := none

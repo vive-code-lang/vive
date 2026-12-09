@@ -252,9 +252,9 @@ theorem collect_least (eq : a ≠ b) (loan : slot.ty.isLoan) (ha : BoundedRead n
     exact (List.mem_append.mp (mem_collect.mp hi).2).elim
       (fun hit => (read_target q l).2 hit) (fun hit => (read_target q r).2 hit)⟩
 
-private def merge (slot : Slot) (n : Nat) (a b : SlotState) : Merge (Below slot n) a b :=
-  if eq : a = b then .ok a (.inl rfl) (.inl eq.symm) (fun _ h _ => h)
-  else if reads : (BoundedRead n a ∧ BoundedRead n b) ∧ slot.ty.isLoan then
+private def mergeDifferent (slot : Slot) (n : Nat) (a b : SlotState) (eq : a ≠ b) :
+    Merge (Below slot n) a b :=
+  if reads : (BoundedRead n a ∧ BoundedRead n b) ∧ slot.ty.isLoan then
     let rule := collect_least eq reads.2 reads.1.1 reads.1.2
     .ok (collect n (a.parents ++ b.parents)) rule.1 rule.2.1 rule.2.2
   else
@@ -269,8 +269,11 @@ private def merge (slot : Slot) (n : Nat) (a b : SlotState) : Merge (Below slot 
         (fun u l r => .inl (onlyForget u l r).1.symm)
     else .conflict fun u l r => f (onlyForget u l r).2
 
-def domain (slot : Slot) (n : Nat) : Domain SlotState :=
-  ⟨Below slot n,fun _ => .inl rfl,trans,rank n,growth,merge slot n⟩
+/-- Look up a declaration only when the arriving states differ. -/
+@[macro_inline] def domain (slot : Slot) (n : Nat) : Domain SlotState :=
+  ⟨Below slot n,fun _ => .inl rfl,trans,rank n,growth,fun a b =>
+    if eq : a == b then .ok a (.inl rfl) (.inl (eq_of_beq eq).symm) (fun _ h _ => h)
+    else mergeDifferent slot n a b (by simpa using eq)⟩
 
 theorem bound (slot : Slot) (n : Nat) (s : SlotState) : (domain slot n).rank s ≤ n + 2 := rank_bound n s
 

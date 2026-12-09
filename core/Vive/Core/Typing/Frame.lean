@@ -14,8 +14,11 @@ namespace Vive.Core.Typing
 abbrev Frame := Array SlotState
 abbrev Roots := LoanOrigin Nat (Option Nat)
 
-def origins (names : List String) (where_ : Nat → Nat) (s : Slot) : Option Roots :=
-  s.origins.map fun o => Id.run (o.mapM (pure ∘ where_ ∘ names.idxOf) (fun _ => none))
+-- Build the name list only for a slot with origins and share it across those roots.
+@[macro_inline] def origins (names : List String) (where_ : Nat → Nat) (s : Slot) : Option Roots :=
+  s.origins.map fun o =>
+    let slots := names
+    Id.run (o.mapM (pure ∘ where_ ∘ slots.idxOf) (fun _ => none))
 
 def Env.windowHomes (g : Env) := WindowHomes.ofSlots g.slot g.records
 
