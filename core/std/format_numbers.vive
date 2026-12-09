@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-imports ascii
+imports ascii_digits
 
 # In the sink's namespace, append each digit sequence in one call.
 family FormatNumbers Sink

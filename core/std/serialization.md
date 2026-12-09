@@ -11,9 +11,10 @@ std = { modules = ["format", "json", "serialization"] }
 
 `format_decimal value → data` formats an unsigned 64-bit word. `format_signed value → data` interprets those bits as a signed 64-bit integer. For example, the all-ones word produces `18446744073709551615` or `-1`, respectively. Both return the shortest decimal representation in an owned `buffer<u8>` without a terminator. Drop the buffer after use, including if a later copy refuses. [Formatting source](format.vive) · [Caller with cleanup on both exits](../tests/integration/packages/codecs/lib.vive)
 
-For existing storage, `ascii_decimal_width value → digits` gives the number of bytes to reserve for an unsigned value, including one byte for zero. `ascii_write_decimal dst at value → end` writes digits from right to left and returns the position after the last digit. For input, `ascii_decimal src limit → value` accepts a complete unsigned decimal field up to and including `limit`. It refuses an empty field, a sign, trailing characters or overflow. [Decimal parser and writer](ascii.vive)
+For existing storage, `ascii_decimal_width value → digits` gives the number of bytes to reserve for an unsigned value, including one byte for zero. `ascii_write_decimal dst at value → end` writes digits from right to left and returns the position after the last digit. For input, `ascii_decimal src limit → value` accepts a complete unsigned decimal field up to and including `limit`. It refuses an empty field, a sign, trailing characters or overflow. [Decimal parser](ascii.vive) · [Digit writers](ascii_digits.vive)
 
-Use `ascii_decimal_suffix` or `ascii_hex_suffix` to fill the end of a byte view in one pass. Each writes the shortest unsigned representation and returns the first occupied position. Hex letters are lowercase. Zero writes one digit. Neither writer adds a sign, prefix or terminator.
+For writing alone, select `ascii_digits`. The `ascii` module also exposes
+these writers. Use `ascii_decimal_suffix` or `ascii_hex_suffix` to fill the end of a byte view in one pass. Each writes the shortest unsigned representation and returns the first occupied position. Hex letters are lowercase. Zero writes one digit. Neither writer adds a sign, prefix or terminator.
 
 ```vive
 fn write_id(dst:mutbytes, value:word) -> start:word

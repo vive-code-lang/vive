@@ -431,8 +431,9 @@ sorting. If a checked read, write or projection refuses,
 earlier edits remain visible. For an owner whose residents cannot be
 copied, use [the stable vector sort](stable_sort.vive).
 
-For a short sequence of copyable rows, `SortBy` sorts the first
-`count` rows in place. To keep them sorted as they arrive, use
+For short sequences, select [`insertion_sort`](insertion_sort.vive).
+The radix modules also export these operations. `SortBy` sorts the
+first `count` copyable rows in place. To keep them sorted as they arrive, use
 `InsertSorted` with a spare cell at `rows[count]`.
 
 ```vive
@@ -479,7 +480,8 @@ separate helper for longer inputs.
 
 ### Reduce a view to one value
 
-Select [`view_fold`](view_fold.vive) in your standard library modules.
+Select [`fold`](fold.vive) to fold one typed view. Select
+[`view_fold`](view_fold.vive) if you also need row or column operations.
 Give `ViewFold` a name, an item type, a state type and an operation.
 For example, the following function finds the highest reading or keeps
 the previous peak if none is higher.

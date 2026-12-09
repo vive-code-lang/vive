@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ascii.vive
-import byte_buffer.vive
-import signed_arithmetic.vive
+imports ascii_digits byte_buffer signed_arithmetic
 
 places: word
 places data:buffer<u8>

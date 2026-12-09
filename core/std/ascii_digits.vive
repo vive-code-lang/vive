@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+defaults word wrapping
+namespace ascii
+
+# Decimal width includes the single digit for zero.
+fn decimal_width value -> digits
+  digits, remaining = 0, value
+  repeat
+    digits += 1
+    remaining /= 10
+  until !remaining
+
+fragment AsciiDigits radix hex
+  repeat
+    divmod remaining digit remaining radix ?
+    pos -= 1
+    static if hex
+      bytes.load byte "0123456789abcdef" digit ?
+      dst[pos] = byte
+    static else
+      dst[pos] = digit + 48
+  until !remaining
+
+# Write digits from right to left. A failed store can leave the suffix
+# already written by earlier iterations in the destination.
+fn write_decimal dst:mutbytes at value -> end
+  stop, remaining = at, value
+  repeat
+    stop += 1
+    remaining /= 10
+  until !remaining
+  pos, remaining = stop, value
+  expand AsciiDigits 10 false
+  return stop
+
+# A short suffix keeps the least significant digits written before refusal.
+arithmetic checked
+static for (name, radix, hex) in [(decimal_suffix,10,false),(hex_suffix,16,true)]
+  fn name dst:mutbytes value -> first
+    pos, remaining = dst.len, value
+    expand AsciiDigits ..
+    return pos

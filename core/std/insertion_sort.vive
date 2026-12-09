@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Open a slot at pos by shifting earlier items to the right. Break
+# in the body when prior belongs before the new item.
+fragment OpenInsertion first pos cell prior
+  while pos > first
+    pos -= 1
+    prior := cell
+    pos += 1
+    ..body
+    cell = prior
+    pos -= 1
+
+fragment InsertionSort first end pos cell item prior local i
+  for i in first..end where i != first
+    pos = i
+    item := cell
+    expand OpenInsertion first pos cell prior
+      ..body
+    if pos != i then cell = item
+
+# Insert into sorted rows[first..end] using a spare cell at end. Capture
+# item before shifting and break on ties to retain input order.
+fragment InsertSorted rows end item:expr prior first=0 local pos
+  pos = end
+  expand OpenInsertion first pos rows[pos] prior
+    ..body
+  rows[pos] = item
+
+# Sort a live prefix with the same insertion rule.
+fragment SortBy rows end item prior first=0 local pos
+  expand InsertionSort first end pos rows[pos] item prior
+    ..body
