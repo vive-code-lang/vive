@@ -1130,6 +1130,14 @@ Editing the worker can change the decision even when its size and signature stay
 the same. Callers with a dynamic selector can still use the
 shared worker.
 
+A worker returning one fresh scalar from borrowed objects and scalar inputs
+can answer several queries with different known inputs. For instance, a unit
+can test separate literal bits of a borrowed mask. If every call supplies
+a known word and the tuples differ, the planner tries to bring the worker
+and its callees into the unit. It charges the ordinary cost of each new body
+against the allowance left after other imports. The native compiler can then
+fold the bit positions into loads and masks.
+
 If a unit has its own copy of a public worker, Vive compares the callers
 one argument at a time. For example, two callers may request the same
 operation on different word widths. The local worker can drop the other

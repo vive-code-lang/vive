@@ -102,6 +102,12 @@ def importPrice (p : CheckedProc) (lookup : Bool) : Option Nat := Id.run do
   if (Optimizer.ImportBody.insertion? p).isSome then return some 0
   return some (residualPrice p)
 
+/-- One fresh scalar computed from scalar inputs and at least one borrowed object. -/
+private def borrowedQuery (p : CheckedProc) : Bool :=
+  let args := p.decl.args
+  args.countP (!·.live) == 1 && args.any (fun a => a.ty matches .ref _) &&
+    args.all (fun a => a.ty.isScalar || (a.live && (a.ty matches .ref _)))
+
 private structure Copies where
   localNames : Std.HashSet String := {}
   budget : Nat := 0
@@ -266,11 +272,13 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
   if state.budget > 0 then
     let localNames := state.localNames
     let uses := ContextCalls.CallIndex.build callers.toList fun n => boundaries.contains n && !localNames.contains n
+    let mut queries := #[]
     for n in uses.order do
       if state.budget == 0 then break
       if state.localNames.contains n then continue
       let q := graph[n]!
       let some inputs := uses.supplied? q | continue
+      if inputs.length > 1 && borrowedQuery q then queries := queries.push n
       modify fun r => {r with bodies := r.bodies.insert n}
       -- A constant can remove a branch from a traversal even if a
       -- primitive remains in its loop. Each call counts as a step in
@@ -320,6 +328,15 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let some cost := extentPrice? q lengths cost | continue
       if cost ≤ state.budget then
         state := ⟨state.localNames.insert n, state.budget - cost⟩
+    -- Native callers can fold fixed keys into loads from a borrowed object.
+    -- Different literal tuples share one implementation in this unit. Charge
+    -- it and its dependencies at their ordinary prices after other imports.
+    let charge := fun t => if boundaries.contains t && !fixed.localBody t then none else price t
+    for n in queries do
+      if state.budget == 0 then break
+      if state.localNames.contains n then continue
+      if let some next ← state.include? graph deps charge boundaries n (some (fun _ => true)) then
+        state := next
   -- Preserve every budgeted choice. These additional leaves have no callees.
   let mut copies := state.localNames
   for caller in state.localNames do

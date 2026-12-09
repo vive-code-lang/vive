@@ -983,6 +983,41 @@ fn other value => {other}
         assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
 
 
+def borrowed_queries(work):
+    """Fixed keys expose a shared nested read. A dynamic key can still refuse."""
+    (work / "vive.toml").write_text('[package]\nname="keys"\nversion="1"\n'
+                                    'sources=["rows.vive","lib.vive"]\n'
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    (work / "rows.vive").write_text("""defaults word wrapping
+struct Row left right
+fn pick bits key =>
+  guard key < 64
+  (bits >> key) & 1
+fn query row:&Row, key other =>
+  other => pick(row.right key)?
+  pick(row.left key)?
+""")
+    template = """imports rows
+defaults word wrapping
+fn first x =>
+  row := Row(x, x + 1)
+  a = query(&row, 0, 0)?
+  b = query(&row, 1, 0)?
+  c = query(&row, {args})?
+  a + b * 2 + c * 4
+fn other x => pick(x 0)?
+"""
+    for i, fixed in enumerate((True, False, True)):
+        source = template.format(args="2, 1" if fixed else "x, x")
+        (work / "lib.vive").write_text(source)
+        plan = build(work, f"keys{i}")
+        lib = ctypes.CDLL(plan["output"])
+        assert value(lib, "first", 3) == (True, 7 if fixed else 3)
+        assert value(lib, "first", 64) == ((True, 0) if fixed else (False, 99))
+        assert len(plan["imported_bodies"]["vive_first"]) == (2 if fixed else 0)
+        assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
+
+
 def literal_division(work):
     (work / "vive.toml").write_text('[package]\nname="masks"\nversion="1"\n[exports]\nboth="vive_both"\n')
     program = """places: word
@@ -1468,6 +1503,8 @@ if __name__ == "__main__":
         traversal_calls(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-family-") as tmp:
         literal_family(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-query-") as tmp:
+        borrowed_queries(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-literal-") as tmp:
         literal_division(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-outcomes-") as tmp:
