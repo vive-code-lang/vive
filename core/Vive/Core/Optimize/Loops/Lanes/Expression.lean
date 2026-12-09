@@ -289,6 +289,10 @@ structure Lap where
       appends terms and forwards this prefix with the body. -/
   limits : StoredWord.Bounds := #[]
 
+/-- Shared work allowance for interpreting helpers or branching on a stable
+    input. A split also accounts for the frame it must keep for each arm. -/
+@[inline] def Lap.allowance (size : Nat) := 64 + 4 * size
+
 def Lap.withLimits (lap : Lap) : Lap :=
   {lap with limits := lap.body.upperWith (fun _ => StoredWord.wordMax) lap.limits}
 

@@ -145,6 +145,14 @@ fn selected_word(x y:bytes, edit dst:mutbytes, mode n:word)
       mode == 5 => a & y.u64le[at]
       _ => a ^ mode
 
+fn selected_default(src:bytes, edit dst:mutbytes, mode:word)
+  for i in ..dst.len
+    a = dst[i]
+    dst[i] =
+      static for key in [3 5 7 11 13 17 19 23]
+        mode == key => a ^ key
+      _ => src[i]
+
 fn selected_square(src:bytes, edit dst:mutbytes, n:word)
   for i in ..n
     pos = 4 *% i

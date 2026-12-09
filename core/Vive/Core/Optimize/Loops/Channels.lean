@@ -137,7 +137,7 @@ private def inputFrame (slots : Array Slot) : Array (Option Value) :=
 private def point (effects : EffectPlan) (p : CheckedProc) (inner : Region) (nest : Nest) : Option Lap := do
   let slots := p.decl.slots.toArray
   let views := slots.mapIdx fun i s => if s.ty.isByteView then some (Lanes.ViewBinding.whole i) else none
-  let mut lap : Lap := {frame := inputFrame slots, views, cursors := #[nest.index], mapperSteps := 64+4*inner.members.size}
+  let mut lap : Lap := {frame := inputFrame slots, views, cursors := #[nest.index], mapperSteps := Lap.allowance inner.members.size}
   let mut pc := inner.header
   for _ in [:inner.members.size] do
     if pc == nest.test then break
@@ -182,7 +182,7 @@ private def project (effects : EffectPlan) (p : CheckedProc) (outer inner : Regi
   let lap ← point effects p inner nest
   let carries ← states p nest lap seeds
   let bits ← width? lap.body carries
-  return ⟨outer,nest.finish,nest.channel,nest.stride,nest.stop,lap.body,carries,bits,64+4*inner.members.size-lap.mapperSteps⟩
+  return ⟨outer,nest.finish,nest.channel,nest.stride,nest.stop,lap.body,carries,bits,Lap.allowance inner.members.size-lap.mapperSteps⟩
 
 def select (effects : EffectPlan) (p : CheckedProc) (info : Info p) : Array Plan := Id.run do
   let mut plans := #[]

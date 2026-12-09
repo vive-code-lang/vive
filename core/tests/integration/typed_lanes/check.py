@@ -76,6 +76,12 @@ def map_frames():
         yield Frame("selected_word", (source, b""), dst, (mode, 20), True, result)
     yield Frame("selected_word", (source, source[:31]), dst, (5, 20), False, source[:24] + dst[24:])
 
+    dst = bytes(range(97))
+    for key in (3, 23):
+        yield Frame("selected_default", (b"",), dst, (key,), True, bytes(v ^ key for v in dst))
+    src = bytes([200]) * 33
+    yield Frame("selected_default", (src,), dst, (2**63 + 3,), False, src + dst[len(src):])
+
     source = struct.pack("<4I", 0x40000000, 0x80000000, 0x7fa05000, 0xffc00001) * 9
     squared = struct.pack("<4I", 0x40800000, 0, 0x7fc00000, 0x7fc00000) * 9
     dst = bytes(len(source))

@@ -132,11 +132,13 @@ one group.
 A loop that dispatches on one stable value can use a fitted map for
 each explicit key and for the default. In `selected_word`, mode 3
 flips low bits, mode 5 reads a second stream, and the default XORs
-the input with the runtime mode. The planner discovers up to four
-distinct equality tests along the default path. It fits one lap per
-key and compares their combined work with the size of the source
-loop, including work repeated across keys. A failing read resumes
-at its original position after all preceding stores.
+the input with the runtime mode. The planner walks the default path
+once. For each distinct equality it saves the state just before the
+test and resumes from there to plan the matching arm. An allowance
+based on loop and frame size covers the saved states, key comparisons
+and work to finish the arms. If these cost too much, the planner keeps
+a common loop. A failing read resumes at its original position after
+all preceding stores.
 
 A loop can select its input from a separate byte view or the destination by
 testing the input length. Inspection reports the stable comparison and the
