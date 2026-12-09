@@ -579,10 +579,15 @@ A single call can supply all the results. Initializers can still use the
 surrounding names. For example, `x := step(x)?` inside a nested block
 passes the outer `x` and binds the result to the inner `x`.
 
+An indented function with several named results can end with a
+comma-separated tuple at the same indentation as its first statement.
+The values fill the declared results in order. In `dimensions`, the
+last line supplies `h` for `rows` and `w` for `pixels`.
+
 ```vive
 private fn dimensions(x y:word) -> rows:u16, pixels:u32
   h w := u16(y), u32(x)
-  return h w
+  h, w
 
 fn area(x y:word) -> size:word
   h w := dimensions(x y)?

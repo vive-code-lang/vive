@@ -41,6 +41,10 @@ run_cmd
     discard <| IO.ofExcept (parse "ready(x)? => x, y")
     for bad in ["ready(x)? =>", "=> x, y"] do
       if (parse bad).isOk then throwError "expected a condition and a result"
+  let tail := "h, w\n"
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "final tuple" tail .logical)
+  let dimensions := "fn dimensions(x y:word) -> rows:u16, pixels:u32\n  h w := u16(y), u32(x)\n  " ++ tail
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "named results" dimensions .logical)
   let suffix ← IO.FS.readFile "../../core/tests/integration/source_forms/declared_results.vive"
   let typed := "kind:word width flags:word=0"
   for fields in [typed, "kind:word, width flags:word=0"] do
