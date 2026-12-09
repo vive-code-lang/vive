@@ -97,6 +97,9 @@ private theorem selector (f : Children child) : Add Term (Selector logical child
     obtain ⟨next,left⟩ := f 1 lo ctx.step
     obtain ⟨end_,right⟩ := f 1 hi next.step
     exact ⟨end_.step,.window base left (.unary right)⟩
+  | address _ _ val _ =>
+    obtain ⟨next,ok⟩ := f 1 val ctx.step.step
+    exact ⟨next.step,.index base (.unary ok)⟩
   | index _ _ val _ =>
     obtain ⟨next,ok⟩ := f 1 val ctx.step
     exact ⟨next.step,.index base ok⟩
