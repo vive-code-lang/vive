@@ -47,7 +47,7 @@ def declared (s : Prepared) (observe : Bool) : Option C.Service.Wrapper := do
   let faulty := s.lowering.faulty.contains "main"
   let dispose := cleanup s observe
   return {
-    environment := s.lowering.fpEnvironment, channel := channel s, arguments := args,
+    environment := s.lowering.entryFP, channel := channel s, arguments := args,
     extent := max 1 n, initial := n, call := invoke s,
     fault := if faulty then some dispose else none, test := if faulty then .positive else .nonzero,
     disclosure := if observe then some (reveal s.root.decl s.grants) else none,
@@ -76,7 +76,7 @@ theorem Image.definition (c : Image unit s observe) : c.text ∈ unit.definition
   (List.mem_filter.mp (show c.text ∈ entries unit by simp [c.unique])).1
 
 theorem Image.target (c : Image unit s observe) :
-    c.body.call = invoke s ∧ c.body.environment = s.lowering.fpEnvironment := by
+    c.body.call = invoke s ∧ c.body.environment = s.lowering.entryFP := by
   have eq := c.shape
   unfold declared at eq
   obtain ⟨_,_,same⟩ := Option.bind_eq_some.mp eq

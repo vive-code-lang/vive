@@ -72,7 +72,14 @@ export Core.CallEnvironment (instructionFlag providerFlags localFlags)
 
 /-- A calling convention includes requirements of all nested calls. -/
 def environment (p : Checked) : Std.HashMap String Nat :=
-  Dependencies.flags.analyze p.procs fun q => ⟨q.decl.name,calls q,localFlags q⟩
+  let flags := Dependencies.flags.analyze p.procs fun q => ⟨q.decl.name,calls q,localFlags q⟩
+  if !p.procs.any (·.decl.foreignMode.establishesDefault) then flags else
+    let strict := Dependencies.flags.analyze p.procs fun q =>
+      ⟨q.decl.name,CallEnvironment.entryCallees q,localFlags q &&& 2⟩
+    p.procs.foldl (fun answer q =>
+      let n := q.decl.name
+      let b := answer.getD n 0
+      if b.testBit 1 && !(strict.getD n 0).testBit 1 then answer.insert n (b ^^^ 2) else answer) flags
 
 abbrev StorageLookup := Option (List Ty → Result (List (Record × StorageProvider)))
 

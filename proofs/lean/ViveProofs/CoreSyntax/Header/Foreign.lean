@@ -16,6 +16,7 @@ def providerMode : ForeignMode → List String
   | .threadSafe => ["threadsafe","nounwind"]
   | .noescape threadSafe ambient =>
     (if threadSafe then ["threadsafe"] else []) ++ ["nounwind","noescape"] ++ (if ambient then ["ambient"] else [])
+  | .defaultFP threadSafe => (if threadSafe then ["threadsafe"] else []) ++ ["nounwind","noescape","default_fp"]
   | .transport => ["transfer","nounwind"]
 
 inductive ForeignHead (mode : ForeignMode) (name : String) (tail : List String) :
@@ -57,7 +58,15 @@ open ForeignBinding (readMode readTarget readCallback readEffect readABI)
 private theorem prefix_mode (h : readMode d = .ok (mode,ws)) :
     d.words = ["foreign","trusted"] ++ providerMode mode ++ ws := by
   unfold readMode at h
-  split at h <;> cases h <;> assumption
+  split at h
+  · rename_i tail hp
+    unfold ForeignBinding.readScope at h
+    split at h <;> cases h <;> simpa [providerMode] using hp
+  · rename_i tail hp
+    unfold ForeignBinding.readScope at h
+    split at h <;> cases h <;> simpa [providerMode] using hp
+  · cases h; assumption
+  · cases h
 
 private theorem ForeignHead.of_parse (h : readMode d = .ok (mode,"proc" :: name :: kind :: sym :: tail))
     (target_ : readTarget d.header kind sym = .ok target) : ForeignHead mode name tail d.words target := by
@@ -79,12 +88,14 @@ private theorem ForeignHead.read (h : ForeignHead mode name tail d.words target)
     unfold readMode
     rw [src]
     cases mode <;> try rfl
+    case defaultFP t => cases t <;> rfl
     case noescape t a => cases t <;> cases a <;> rfl
   | @indirect member =>
     refine ⟨"vtable",member,?_,rfl⟩
     unfold readMode
     rw [src]
     cases mode <;> try rfl
+    case defaultFP t => cases t <;> rfl
     case noescape t a => cases t <;> cases a <;> rfl
 
 private theorem callback_split (ws : List String) :
@@ -192,7 +203,7 @@ theorem foreignBinding_iff (raw : d.procedure = none) : Declaration.foreignBindi
     have cb := callback_read _ none none clean frame
     simp only [annotations,effectWords,abiWords,List.nil_append,List.append_nil] at cb
     have mode : (ForeignMode.noescape == ForeignMode.noescape) = true := rfl
-    simp [Declaration.foreignBinding,readMode,mode,head,raw,List.append_assoc,cb,Declaration.readSignature,frame.read,Except.mapError,
+    simp [Declaration.foreignBinding,readMode,ForeignBinding.readScope,mode,head,raw,List.append_assoc,cb,Declaration.readSignature,frame.read,Except.mapError,
       bind,Except.bind,pure,Except.pure]
 
 end ViveProofs.CoreSyntax.Header

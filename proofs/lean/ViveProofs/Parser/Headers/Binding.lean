@@ -36,7 +36,11 @@ def Input (s : Cursor) (word : String) (t : Cursor) :=
   if (token s).text = "_" ∧ (token (advance s)).text ≠ "*" then "arg" = word ∧ advance s = t
   else if (token (advance s)).text ≠ ":" then CPointer s word t
   else if (token s).text = "out" ∨ (token s).text = "inout" then
-    ∃ cell, Cell (advance (advance s)) cell t ∧ (token s).text ++ "ptr<" ++ cell ++ ">" = word
+    ∃ cell u, Cell (advance (advance s)) cell u ∧
+      ((token u).text ≠ "." ∧ (token s).text ++ "ptr<" ++ cell ++ ">" = word ∧ u = t ∨
+       (token u).text = "." ∧ (token s).text = "out" ∧
+         Vive.Core.Foreign.isCSymbol cell ∧ Vive.Core.Foreign.isCSymbol (token (advance u)).text ∧
+         "outmember<" ++ cell ++ "," ++ (token (advance u)).text ++ ">" = word ∧ advance (advance u) = t)
   else if (token s).text = "fn" then
     let name := advance (advance s)
     Vive.Core.Foreign.isCSymbol (token name).text ∧ "fnptr<" ++ (token name).text ++ ">" = word ∧ advance name = t

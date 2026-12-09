@@ -1,10 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 defaults word wrapping
 
-extern c noescape observe_fp mode = vv_test_fp
+extern c noescape notify_fp mode = vv_test_fp
+fn observe_fp mode
+  notify_fp(mode)?
+
 fn run_fp mode
   expand WithDefaultFP
     observe_fp(mode)?
+    # Half an ulp at one distinguishes nearest from the observer's upward mode.
+    let x:f64 = f64(mode)
+    let sum:f64 = x + 1.1102230246251565e-16
+    guard sum.bits == x.bits
 
 fn check_pages()
   size = system_page_size()?

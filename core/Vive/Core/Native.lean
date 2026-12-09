@@ -20,7 +20,7 @@ def Lowering.owningUnit (l : Lowering) (symbol wrapper : String) : Result String
   unless l.faulty.isEmpty do throw "owning worker rejects reachable Fault"
   if p.procs.any Parallel.hasGate then throw "owning export requires host cancellation custody for parallel workers"
   if !l.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome) then throw "owning worker rejects foreign leaves"
-  if l.fpEnvironment then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
+  if l.entryFP then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
   discard <| checkForeignSymbols l symbol
   let header := (if l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ ["#include \"own_layout.h\""]
   return String.intercalate "\n\n" (header ++ l.wordHelpers ++ (← l.definitions) ++ [wrapper])
@@ -92,7 +92,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers
   return { providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,
            requiresUnsafe := !entry.lowering.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome),
-           providers := entry.providers, runtime := entry.runtime, fpEnvironment := entry.lowering.fpEnvironment,
+           providers := entry.providers, runtime := entry.runtime, fpEnvironment := entry.lowering.entryFP,
            usesIeeeRuntime := entry.lowering.usesIeeeRuntime }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their

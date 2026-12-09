@@ -324,7 +324,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let mut endType := ""
       let mut endPtr := ""
       for parameter in parameters do
-        if let .cell ty seed := parameter then
+        if let .cell ty seed member := parameter then
           let place := stem ++ "ptr" ++ toString pointers.size
           let base := objectType ty (fun _ => unreachable!)
           let ptr := ty matches .pointer ..
@@ -335,7 +335,10 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
             init := " = " ++ (if ptr then "(" ++ base ++ ")(uintptr_t)" else "") ++ expr
           setup := setup.push s!"  {base} {place}{init};"
           operands := operands.push (pointerType base false, "&" ++ place)
-          pointers := pointers.push ((if ptr then "(uintptr_t)" else "") ++ place)
+          let result := match member with
+            | some field => "(uintptr_t)" ++ place ++ "." ++ field
+            | none => (if ptr then "(uintptr_t)" else "") ++ place
+          pointers := pointers.push result
         let .input hint (s,i) := parameter | continue
         if hint matches .address _ then continue
         let view := actual (s,i)

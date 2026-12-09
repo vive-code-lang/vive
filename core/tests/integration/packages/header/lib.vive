@@ -93,3 +93,6 @@ struct Items rows:array<Item,2>
 
 fn refresh_item(edit table:Items, index handler:word) -> stamp:word
   return refresh_row(edit table.rows[index], handler)?
+
+extern c noescape match_key_info(key:word) -> found:word = key_info(const Key*, out:Match*.key) nonzero
+fn selected_key(key:word) -> found:word = match_key_info(key)?

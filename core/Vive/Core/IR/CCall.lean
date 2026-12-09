@@ -33,6 +33,7 @@ inductive CInput where
   | lenptr (base : String)
   | cell (ty : CType) (seeded : Bool)
   | fnptr (name : String)
+  | outMember (base field : String)
   deriving Repr, BEq, Inhabited, DecidableEq
 
 inductive CResult where

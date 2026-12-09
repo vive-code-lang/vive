@@ -114,4 +114,57 @@ theorem propagates (here : Needed p (roots.map concrete) (concrete n)) :
     cases key
     exact inherit keep mono here path (.own ⟨_,(original keep).mpr ⟨member,lookup⟩,rfl,req⟩)
 
+/-- Source flag paths pass through the actual selected declaration, so
+    a driver can discharge default controls only on paths through itself. -/
+def Feature (p : Checked) (n : String) (bit : Nat) :=
+  Inherits (fun a k => Instances.Edge p (concrete a) (concrete k) ∧
+    ∃ q, p.procedure a = .ok q ∧ Environment.Carries q bit)
+    (fun a => ∃ q, p.procedure a = .ok q ∧ Environment.Direct q bit) n
+
+include keep mono unique in
+theorem feature_paths (live : Needed p (roots.map concrete) (concrete n)) :
+    Inherits (Rebase.Via f g bit) (seeds g f (Environment.Direct · bit)) (f n) ↔ Feature p n bit := by
+  constructor
+  · generalize eq : f n = sym
+    intro h
+    induction h generalizing n with
+    | own hit =>
+      obtain ⟨q,m,rfl,req⟩ := hit
+      rw [identity keep unique live q m eq]
+      exact .own ⟨q,((original keep).mp m).2,req⟩
+    | call via _ ih =>
+      obtain ⟨_,dst,rfl,rfl,q,m,rfl,pass,_,_,site⟩ := via
+      cases identity keep unique live q m eq
+      have found := ((original keep).mp m).2
+      have next := (call keep mono live found site).2.2
+      exact .call ⟨next,q,found,pass⟩ (ih (.call live next) rfl)
+  · intro h
+    induction h with
+    | own hit =>
+      obtain ⟨q,found,req⟩ := hit
+      cases Instances.procedure_name found
+      exact .own ⟨q,(original keep).mpr ⟨live,found⟩,rfl,req⟩
+    | call via _ ih =>
+      obtain ⟨next,q,read,pass⟩ := via
+      obtain ⟨v,m,name,site⟩ := ((edge keep mono live).mp next).2
+      have found := ((original keep).mp m).2
+      rw [name] at found
+      cases Except.ok.inj (read.symm.trans found)
+      exact .call ⟨_,_,rfl,rfl,_,m,name,pass,site⟩ (ih (.call live next))
+
+include keep mono unique in
+/-- All other features retain the original characterization in terms of
+    the full source instance closure, as do controls with no driver grant. -/
+theorem feature_unrestricted (live : Needed p (roots.map concrete) (concrete n))
+    (all : ∀ q ∈ g.procs, Environment.Carries q bit) :
+    Feature p n bit ↔ SourceRequires p n (Environment.Direct · bit) := by
+  rw [←feature_paths keep mono unique live,←propagates keep mono unique live]
+  apply Inherits.congr _ (fun _ => Iff.rfl)
+  intro a b
+  constructor
+  · rintro ⟨x,y,rfl,rfl,q,m,rfl,_,hit⟩
+    exact ⟨_,_,rfl,rfl,q,m,rfl,hit⟩
+  · rintro ⟨x,y,rfl,rfl,q,m,rfl,hit⟩
+    exact ⟨_,_,rfl,rfl,q,m,rfl,all q m,hit⟩
+
 end ViveProofs.Packages.Reselection

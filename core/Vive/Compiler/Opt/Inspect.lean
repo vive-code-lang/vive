@@ -148,7 +148,7 @@ private def defaultFPPath (g : Checked) (root : String) : Result (List FPSite) :
     if let some (.linked w) := p.decl.nativeLeaf then
       if w.fp then return (site none "compiled dependency" :: path).reverse
     if let some (callee,_) := p.decl.callback then
-      unless seen.contains callee do
+      unless p.decl.foreignMode.establishesDefault || seen.contains callee do
         seen := seen.insert callee
         queue := queue.push (callee, site none "callback" :: path)
     for (ins,pc) in ← p.reachable do

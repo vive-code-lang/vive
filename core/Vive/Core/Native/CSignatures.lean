@@ -354,7 +354,7 @@ def providerBinder (d : Proc) (symbol : String) : String := Id.run do
     if base.startsWith stem then ((base.toList.drop 1).takeWhile (· == '_')).length.succ else 0
   for hint in abi.inputs do
     match hint with
-    | .ptr base _ | .lenptr base | .data base _ | .fnptr base
+    | .ptr base _ | .lenptr base | .data base _ | .fnptr base | .outMember base _
     | .cell (.pointer base _) _ | .cell (.scalar base) _
     | .address (.pointer base _) | .address (.scalar base) => width := max width (avoid base)
     | .arg | .address .native | .cell .native _ => pure ()

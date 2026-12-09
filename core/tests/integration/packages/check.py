@@ -210,10 +210,16 @@ int main(void) {
     assert loaded.renamed(-9) == -9 and not hasattr(loaded, "relay")
     source.write_text(spec.replace("void*, size_t", "void*, unsigned"))
     assert "vive_checked_advance" in invoke(project, cache, "build", *options, success=False)
+    source.write_text(spec)
+    code = project / "lib.vive"
+    code.write_text(code.read_text().replace("thread_swap next", "thread_swap(edit next:word)"))
+    assert "one word by value" in invoke(project, cache, "interface", success=False)
 
 
 def native_services(work):
     source = HERE / "native_services"
+    assert not invoke(source, work / "cache", "interface")["requires_default_fp"]
+    assert not invoke(source, work / "cache", "inspect", "--entry", "run_fp")["default_fp_path"]
     lib = work / "host.a"
     exe = work / "host"
     invoke(source, work / "cache", "build", "--profile", "release", "--kind", "static",

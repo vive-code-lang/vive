@@ -35,7 +35,7 @@ def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := 
   let dispose := l.frames.dispose "main" "rows" 0 count
   let main := ["int main(int argc, char **argv) {",
     "    if (!vive_config(argc, argv)) return 2;"] ++
-    (if l.fpEnvironment then ["    if (!vv_ieee_admitted()) return 2;"] else []) ++
+    (if l.entryFP then ["    if (!vv_ieee_admitted()) return 2;"] else []) ++
     (libs.init grants).map ("    " ++ ·) ++ args.map (fun (s,i) => s!"    {l.layout.ctype s.ty} slot{i} = " ++ "{0};") ++
     [s!"    struct vive_row rows[{max 1 count}]" ++ " = {0};",s!"    vive_init(rows, {count});",
      s!"    int status = {function}({arguments});"] ++

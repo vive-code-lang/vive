@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.485 / contract 498.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8acf2cc78552c3f2a22375b51028ac8177a18170`.
+> **Paired edition 0.1-draft.486 / contract 499.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8acf2cc78552c3f2a22375b51028ac8177a18170`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1463,7 +1463,7 @@ storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GEN
 foreign-target = "c", [ "." | "const:" | "address:" | "defined:" | "sizeof:" | "alignof:" ], C-SYMBOL | "vtable", NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
-foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape", [ "ambient" ] ] | "transfer", "nounwind" ;
+foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape", [ "ambient" | "default_fp" ] ] | "transfer", "nounwind" ;
 storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", [table-width], NAT, NL
@@ -3012,8 +3012,8 @@ A direct C leaf may append `abi SCHEMA` after its effect clause and before
 `in`. `ABI-SCHEMA` is a result name with an optional angle-bracketed list of
 argument hints. For example, `abi nonnull<cptr<char>>` passes a borrowed byte
 view as a const character pointer and length. Inputs stay in order. Each
-hint except `outptr<T>` consumes one live input. `arg` and omitted trailing
-hints preserve the usual C argument types. `fnptr<T>` casts a word through
+hint except `outptr<T>` and `outmember<T,field>` consumes one live input.
+`arg` and omitted trailing hints preserve the usual C argument types. `fnptr<T>` casts a word through
 `uintptr_t` to the function pointer typedef `T` supplied by the header.
 
 With `noescape`, the combination `c callback via PROC abi void<ptr<T>>`
@@ -3038,7 +3038,7 @@ With `abi thread_local` or `abi global`, the declared C name identifies
 a generated word initialized to zero. The cell belongs to the linked image,
 declaring module, storage mode and name. It is shared among the module’s
 workers, including workers in separate translation units. With no inputs
-the provider reads the cell. With one word it exchanges that word for the
+the provider reads the cell. With one word by value it exchanges that word for the
 current value. Both forms take no hints and publish a fresh word on success.
 A thread-local cell belongs to the calling thread. A global read has acquire
 ordering and a global exchange has acquire-release ordering. These providers
@@ -3069,6 +3069,10 @@ it into the local first. In either case `T` can name a scalar,
 `ptr<Base>` or `cptr<Base>`. The scalar crosses as in `value`
 mode. A pointer crosses as a word, with zero for null.
 A `lenptr<T>` output is also a word.
+
+`outmember<T,field>` passes the address of a fresh local of the complete
+header-defined type `T`. On success, it publishes the pointer in `field`
+as a word, including zero for null.
 
 List these fresh results after any direct result, in hint order.
 The provider must initialize each fresh local on success and may
@@ -3248,6 +3252,13 @@ driver’s permission. C supplies the callback parameters that follow the prefix
 The provider can invoke a callback zero or more times synchronously on the calling thread. It must respect exclusive access and borrowed lifetimes and release the callback and context before returning. A fault prevents further calls on that context and propagates through the driver. The callback edge contributes method selections, provider grants and worker effects. There is no asynchronous lifetime or Reference model of the C provider. [Callback clients](../tests/integration/foreign_callback/README.md)
 
 The callback target follows `c SYMBOL via TARGET` before `in`. `threadsafe nounwind noescape` combines concurrent use with call-scoped borrows. These promises do not extend assembly or host authority.
+
+A driver marked `nounwind noescape default_fp` must bind a scoped
+callback. The trusted driver must install default floating-point controls
+before each invocation and restore the caller’s environment on return.
+A requirement for default controls propagates along paths that do not
+cross such a callback. All other requirements still cross it. The
+trampoline keeps the driver's controls in force during the callback.
 
 A driver marked `nounwind noescape ambient` must bind a callback. Each
 invocation of that callback uses the provider’s current floating-point

@@ -186,8 +186,11 @@ theorem localFlags_eq : localFlags (renameWorker f sigs q) = localFlags q :=
     with their installed identities. -/
 def Uses (p : Checked) (src dst : String) := ∃ a b, f a = src ∧ f b = dst ∧ Environment.Calls p a b
 
+def Via (p : Checked) (bit : Nat) (src dst : String) :=
+  ∃ a b, f a = src ∧ f b = dst ∧ Environment.Via p bit a b
+
 def Flag (p : Checked) (n : String) (bit : Nat) :=
-  Dependencies.Inherits (Uses f p)
+  Dependencies.Inherits (Via f p bit)
     (fun k => ∃ q, p.procs.reverse.find? (fun r => f r.decl.name == k) = some q ∧ Environment.Direct q bit) n
 
 def origins (p : Checked) : Symbols CheckedProc where
@@ -208,19 +211,22 @@ def body : CheckedProc → CheckedProc := renameWorker idx.change (idx.signature
 
 theorem bodies : (idx.rename p).procs = p.procs.map (body idx p) := rfl
 
-theorem uses (src dst) : Environment.Calls (idx.rename p) src dst ↔ Uses idx.change p src dst := by
+theorem via (bit src dst) : Environment.Via (idx.rename p) bit src dst ↔ Via idx.change p bit src dst := by
   constructor
-  · rintro ⟨q,m,name,hit⟩
+  · rintro ⟨q,m,name,pass,hit⟩
     rw [bodies] at m
     obtain ⟨s,hs,rfl⟩ := List.mem_map.mp m
     have picked := (Environment.calls_iff _ _).mpr hit
     rw [body,calls_eq] at picked
     obtain ⟨b,call,eq⟩ := List.mem_map.mp picked
-    exact ⟨s.decl.name,b,name,eq,s,hs,rfl,(Environment.calls_iff _ _).mp call⟩
-  · rintro ⟨_,b,rfl,rfl,q,m,rfl,req⟩
-    refine ⟨body idx p q,List.mem_map.mpr ⟨q,m,rfl⟩,rfl,?_⟩
+    exact ⟨s.decl.name,b,name,eq,s,hs,rfl,pass,(Environment.calls_iff _ _).mp call⟩
+  · rintro ⟨_,b,rfl,rfl,q,m,rfl,pass,req⟩
+    refine ⟨body idx p q,List.mem_map.mpr ⟨q,m,rfl⟩,rfl,pass,?_⟩
     rw [←Environment.calls_iff,body,calls_eq]
     exact List.mem_map.mpr ⟨b,(Environment.calls_iff _ _).mpr req,rfl⟩
+
+theorem uses (src dst) : Environment.Calls (idx.rename p) src dst ↔ Uses idx.change p src dst := by
+  simpa [Via,Uses,Environment.Calls,Environment.Via,Environment.Carries] using via idx p 0 src dst
 
 private theorem localFlag (n : String) (bit : Nat) :
     (∃ q, (idx.rename p).procs.reverse.find? (·.decl.name == n) = some q ∧ Environment.Direct q bit) ↔
@@ -232,7 +238,7 @@ private theorem localFlag (n : String) (bit : Nat) :
 
 theorem flag_iff (n bit) :
     Environment.Requires (idx.rename p) n bit ↔ Flag idx.change p n bit :=
-  Dependencies.Inherits.congr (uses idx p) fun k => localFlag idx p k bit
+  Dependencies.Inherits.congr (via idx p bit) fun k => localFlag idx p k bit
 
 private theorem localGrant (n k : String) :
     (Grants.sources (idx.rename p)).Offers (idx.rename p).procs k n ↔

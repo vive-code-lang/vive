@@ -19,7 +19,7 @@ private theorem find (m : q ∈ (xs : List α)) (yes : pred q = true)
     rw [unique _ (List.mem_reverse.mp (List.mem_of_find?_eq_some value)) (List.find?_some value)]
 
 private theorem flag_iff (only : Exclusive g f) :
-    Rebase.Flag f g n bit ↔ Propagates g f (Environment.Direct · bit) n := by
+    Rebase.Flag f g n bit ↔ Inherits (Rebase.Via f g bit) (seeds g f (Environment.Direct · bit)) n := by
   apply Inherits.congr (fun _ _ => Iff.rfl)
   intro key
   constructor
@@ -73,8 +73,6 @@ private theorem grant_iff (only : Exclusive g f)
     | own h => exact .own ((seed _).mpr h)
     | call edge _ ih => exact .call (.inl edge) ih
 
-def Feature (p : Checked) (name : String) (bit : Nat) := SourceRequires p name (Environment.Direct · bit)
-
 variable (b : Basis p roots trust archive w g prov) (plain : w.named = []) (mono : Resolution.Concrete p)
 
 include b plain in
@@ -88,7 +86,7 @@ include b plain mono in
 theorem feature (m : n ∈ w.reads) : Environment.Requires w.graph (w.root n) bit ↔ Feature p n bit := by
   obtain ⟨_,_,_,eq⟩ := symbol b plain m
   rw [b.renamed,Rebase.flag_iff,flag_iff (exclusive b plain),←eq]
-  exact propagates (selected b plain) mono (exclusive b plain) ((reads_iff b plain).mp m)
+  exact feature_paths (selected b plain) mono (exclusive b plain) ((reads_iff b plain).mp m)
 
 include b plain mono in
 theorem grant (m : n ∈ w.reads) (separate : SeparateCleanup p) : Grants.Requires w.graph (w.root n) k ↔ Requires p [n] k := by

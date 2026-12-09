@@ -31,6 +31,19 @@ def localFlags (q : CheckedProc) : Nat :=
     let flag := instructionFlag arity ins
     if flag == 0 then mask else mask ||| flag) (parallel ||| providerFlags q.decl.nativeLeaf)
 
+/-- Strict FP requirements stop at a driver that supplies the controls.
+    Other requirements, including bank access, still cross the callback. -/
+def entryCallees (q : CheckedProc) : List String :=
+  if q.decl.foreignMode.establishesDefault then [] else (q.callSites.toOption.getD []).map Prod.fst
+
+/-- Direct export needs just the unprotected subgraph of its entry. -/
+def entryRequiresFP (graph : Checked) (root : String) : Result Bool := do
+  unless graph.procs.any (·.decl.foreignMode.establishesDefault) do return true
+  let index := graph.proceduresByName
+  let found ← Analysis.Reachable.foldFromRoots [root] (fun n => index[n]!)
+    (fun q => pure (entryCallees q)) (fun strict q => strict || (localFlags q).testBit 1) false
+  return found.value
+
 /-- Without methods the same callees apply for every choice of arguments.
     Otherwise use the instances reached from the concrete entries. -/
 def lenders (p : Checked) (instances : List ProcInstance) : List ProcInstance :=

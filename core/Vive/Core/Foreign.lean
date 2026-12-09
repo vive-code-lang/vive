@@ -354,7 +354,7 @@ private def CInput.accepts (hint : CInput) (param : Param) : Bool :=
   | .arg => true
   | .address _ => param == .wordIn
   | .fnptr name => isCSymbol name && param == .wordIn
-  | .cell .. => false
+  | .cell .. | .outMember .. => false
   | .lenptr base => isCBase base && (param matches .readBytes | .writeBytes)
   | .ptr base ro | .data base ro =>
     if param matches .readBytes | .writeBytes then
@@ -369,13 +369,14 @@ private def CInput.accepts (hint : CInput) (param : Param) : Bool :=
     occupies a position of its own. Omitted trailing hints pass values. -/
 inductive CArgument (α : Type) where
   | input (hint : CInput) (value : α)
-  | cell (ty : CType) (initial : Option α)
+  | cell (ty : CType) (initial : Option α) (member : Option String := none)
 
 def CCall.arguments? (abi : CCall) (inputs : List α) : Option (Array (CArgument α)) := do
   let mut args := #[]
   let mut remaining := inputs
   for hint in abi.inputs do
     match hint with
+    | .outMember base field => args := args.push (.cell (.scalar base) none (some field))
     | .cell ty false => args := args.push (.cell ty none)
     | _ =>
       let x :: rest := remaining | none
@@ -408,8 +409,8 @@ private def CCall.check (abi : CCall) (d : Proc) (records : List Record) : Resul
     throw "a native return convention requires a direct C provider"
   let (inputs, outputs) := d.args.partition (·.live)
   if abi.result.isCell then
-    unless abi.inputs.isEmpty && inputs.length <= 1 && inputs.all (·.ty == .word) do
-      throw s!"{abi.result.spelling} expects no input or one word to replace the cell"
+    unless abi.inputs.isEmpty && inputs.length <= 1 && inputs.all (fun s => s.ty == .word && !editsInput d s) do
+      throw s!"{abi.result.spelling} expects no input or one word by value to replace the cell"
   for s in inputs do
     unless s.ty.isScalar || s.ty.isByteView || (s.ty matches .ref _) || editsInput d s || product s.ty do
       throw s!"'{s.name}': expected a scalar, a byte view, a C product or a borrowed C object"
@@ -435,11 +436,11 @@ private def CCall.check (abi : CCall) (d : Proc) (records : List Record) : Resul
     | .input hint s =>
       unless hint.accepts (if editsInput d s then methodParam (s.ty, .edit) else param s) do
         throw s!"'{s.name}': incompatible C pointer hint"
-    | .cell ty seed =>
+    | .cell ty seed _ =>
       if let some s := seed then
         if editsInput d s then throw "an inout cell copies a value input"
         ty.checkCell s
-  let pointers := abi.inputs.filter (· matches .lenptr _ | .cell ..)
+  let pointers := abi.inputs.filter (· matches .lenptr _ | .cell .. | .outMember ..)
   unless outputs.length >= pointers.length do throw "missing C pointer result"
   let returns := outputs.length - pointers.length
   let arityOK := match abi.result with
@@ -458,8 +459,12 @@ private def CCall.check (abi : CCall) (d : Proc) (records : List Record) : Resul
       else scalarResult s
     else unless s.ty == .word do throw s!"C {abi.result.spelling} requires a word result"
   for (s,hint) in indirect.zip pointers do
-    if let .cell ty _ := hint then ty.checkCell s
-    else unless s.ty == .word do throw "a C length result requires a word"
+    match hint with
+    | .cell ty _ => ty.checkCell s
+    | .outMember base field =>
+      unless isCSymbol base && isCSymbol field && s.ty == .word do
+        throw "a projected C output requires a named type, a member and a word result"
+    | _ => unless s.ty == .word do throw "a C length result requires a word"
 
 /-- The ordinary ABI check already requires a fresh success-only result.
     Header reads have no implicit arguments, edited operands or output cells. -/

@@ -61,3 +61,11 @@ static inline int key_step(ptrdiff_t *left, Key **cursor, Key **key, const char 
 
 // The handler reaches the same edited item through the host.
 #define REFRESH_ITEM(item, fn) ((void (*)(void))(uintptr_t)(fn))()
+
+typedef struct { unsigned count; const Key *key; } Match;
+static inline int key_info(const Key *key, Match *result) {
+    if (!key) return 0;
+    result->count = 1;
+    result->key = key;
+    return 1;
+}

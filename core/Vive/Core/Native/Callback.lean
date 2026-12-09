@@ -59,7 +59,7 @@ def Emitter.callbackAdapter (e : Emitter) (target stem : String) (context : Nat 
     let rows := bound.toList ++ (List.range n).map fun i => s!"&rows[{i}]"
     setup := setup.push ("  struct vive_row *banks[] = {" ++ String.intercalate ", " rows ++ "};")
     args := #["banks"] ++ args
-  if e.fpEnvironment && !e.proc.decl.foreignMode.lendsControls then
+  if e.fpEnvironment && !e.proc.decl.foreignMode.lendsControls && !e.proc.decl.foreignMode.establishesDefault then
     fields := fields.push "vv_ieee_control env;"
     init := init.push (".env = " ++ stem ++ "env")
     setup := setup ++ #["  vv_ieee_control saved = vv_ieee_save();", "  vv_ieee_restore(ctx->env);"]

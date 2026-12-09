@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Core guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.485 / contract 498<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/8acf2cc78552c3f2a22375b51028ac8177a18170">8acf2cc</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.486 / contract 499<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/8acf2cc78552c3f2a22375b51028ac8177a18170">8acf2cc</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. <a href="../../surface/spec/SPEC.html">Surface</a> lowers its procedures to this same graph.</p>
 <p>Start with the <a href="#a-complete-ordinary-program">split-view example</a> to follow one allocation from acquisition to release. If you already have a program, use the <a href="#typed-cpu-programs">rule map</a> to find its contract or the <a href="#running-the-reference-tools">reference tools</a> to inspect it. The <a href="../README.md">Core guide</a> covers setup.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -1289,7 +1289,7 @@ storage-foreign = [ &quot;private&quot; ], &quot;foreign&quot;, &quot;trusted&qu
 foreign-target = &quot;c&quot;, [ &quot;.&quot; | &quot;const:&quot; | &quot;address:&quot; | &quot;defined:&quot; | &quot;sizeof:&quot; | &quot;alignof:&quot; ], C-SYMBOL | &quot;vtable&quot;, NAME ;
 provider-effect = &quot;effect&quot;, provider-spec | &quot;nowait&quot;, provider-spec ;
 provider-spec = &quot;pure&quot; | NAME, { &quot;.&quot;, NAME }, &quot;@&quot;, NAME, [ &quot;:&quot;, NAME ] ;
-foreign-mode = [ &quot;threadsafe&quot; ], &quot;nounwind&quot;, [ &quot;noescape&quot;, [ &quot;ambient&quot; ] ] | &quot;transfer&quot;, &quot;nounwind&quot; ;
+foreign-mode = [ &quot;threadsafe&quot; ], &quot;nounwind&quot;, [ &quot;noescape&quot;, [ &quot;ambient&quot; | &quot;default_fp&quot; ] ] | &quot;transfer&quot;, &quot;nounwind&quot; ;
 storage-parallel = storage-workers, NL ;
 storage-directive = &quot;locals&quot;, TYPED-SLOTS, NL
                   | &quot;tabulate&quot;, [table-width], NAT, NL
@@ -2704,8 +2704,8 @@ the requested catalog identity and the provider's symlink spelling.</p>
 <code>in</code>. <code>ABI-SCHEMA</code> is a result name with an optional angle-bracketed list of
 argument hints. For example, <code>abi nonnull&lt;cptr&lt;char&gt;&gt;</code> passes a borrowed byte
 view as a const character pointer and length. Inputs stay in order. Each
-hint except <code>outptr&lt;T&gt;</code> consumes one live input. <code>arg</code> and omitted trailing
-hints preserve the usual C argument types. <code>fnptr&lt;T&gt;</code> casts a word through
+hint except <code>outptr&lt;T&gt;</code> and <code>outmember&lt;T,field&gt;</code> consumes one live input.
+<code>arg</code> and omitted trailing hints preserve the usual C argument types. <code>fnptr&lt;T&gt;</code> casts a word through
 <code>uintptr_t</code> to the function pointer typedef <code>T</code> supplied by the header.</p>
 <p>With <code>noescape</code>, the combination <code>c callback via PROC abi void&lt;ptr&lt;T&gt;&gt;</code>
 defines a stateless callback getter. The getter has one fresh word result.
@@ -2727,7 +2727,7 @@ their own ABI.</p>
 a generated word initialized to zero. The cell belongs to the linked image,
 declaring module, storage mode and name. It is shared among the module’s
 workers, including workers in separate translation units. With no inputs
-the provider reads the cell. With one word it exchanges that word for the
+the provider reads the cell. With one word by value it exchanges that word for the
 current value. Both forms take no hints and publish a fresh word on success.
 A thread-local cell belongs to the calling thread. A global read has acquire
 ordering and a global exchange has acquire-release ordering. These providers
@@ -2755,6 +2755,9 @@ it into the local first. In either case <code>T</code> can name a scalar,
 <code>ptr&lt;Base&gt;</code> or <code>cptr&lt;Base&gt;</code>. The scalar crosses as in <code>value</code>
 mode. A pointer crosses as a word, with zero for null.
 A <code>lenptr&lt;T&gt;</code> output is also a word.</p>
+<p><code>outmember&lt;T,field&gt;</code> passes the address of a fresh local of the complete
+header-defined type <code>T</code>. On success, it publishes the pointer in <code>field</code>
+as a word, including zero for null.</p>
 <p>List these fresh results after any direct result, in hint order.
 The provider must initialize each fresh local on success and may
 not retain its address. Refusal publishes none of the results,
@@ -2918,6 +2921,12 @@ The callback retains their descriptors on both ordinary exits. An edit requires 
 driver’s permission. C supplies the callback parameters that follow the prefix.</p>
 <p>The provider can invoke a callback zero or more times synchronously on the calling thread. It must respect exclusive access and borrowed lifetimes and release the callback and context before returning. A fault prevents further calls on that context and propagates through the driver. The callback edge contributes method selections, provider grants and worker effects. There is no asynchronous lifetime or Reference model of the C provider. <a href="../tests/integration/foreign_callback/README.md">Callback clients</a></p>
 <p>The callback target follows <code>c SYMBOL via TARGET</code> before <code>in</code>. <code>threadsafe nounwind noescape</code> combines concurrent use with call-scoped borrows. These promises do not extend assembly or host authority.</p>
+<p>A driver marked <code>nounwind noescape default_fp</code> must bind a scoped
+callback. The trusted driver must install default floating-point controls
+before each invocation and restore the caller’s environment on return.
+A requirement for default controls propagates along paths that do not
+cross such a callback. All other requirements still cross it. The
+trampoline keeps the driver's controls in force during the callback.</p>
 <p>A driver marked <code>nounwind noescape ambient</code> must bind a callback. Each
 invocation of that callback uses the provider’s current floating-point
 controls. A <code>threadsafe</code> driver can also lend those controls. The selected

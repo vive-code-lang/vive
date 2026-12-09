@@ -19,21 +19,14 @@ def mark (ts : Array Token) (m : String) := ts[2]!.text = m ∧ named ts 3
 
 def escapes (ts : Array Token) := ts[3]!.text = "noescape" ∧ named ts 4
 
-def lends (ts : Array Token) (i : Nat) :=
-  ts[i]?.map (·.text) = some "ambient" ∧ named ts (i+1)
-
 def scopedResult (ts : Array Token) (i : Nat) (words : List String) (out : Nat × List String) :=
-  (lends ts i ∧ (i+1,words ++ ["ambient"]) = out) ∨ (¬lends ts i ∧ (i,words) = out)
+  let mode := (ts[i]?.map (·.text)).getD ""
+  let controls := (mode = "ambient" ∨ mode = "default_fp") ∧ named ts (i+1)
+  (controls ∧ (i+1,words ++ [mode]) = out) ∨ (¬controls ∧ (i,words) = out)
 
 theorem scoped_iff : scopedMode ts i words = out ↔ scopedResult ts i words out := by
-  unfold scopedMode scopedResult lends
-  simp only [←named_iff]
-  cases ts[i]? with
-  | none => simp
-  | some tok =>
-    by_cases name : tok.text = "ambient"
-    · by_cases next : ts[i+1]?.any (fun t => Vive.Identifier.valid t.text) <;> simp [name,next]
-    · simp [name]
+  simp only [scopedMode,scopedResult,←named_iff,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq]
+  split <;> simp_all
 
 def Trust (ts : Array Token) (out : Nat × List String) :=
   (mark ts "noescape" ∧ scopedResult ts 3 ["nounwind","noescape"] out) ∨

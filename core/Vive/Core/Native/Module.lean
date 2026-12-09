@@ -4,6 +4,7 @@ import Vive.Core.CLayout.Types
 import Vive.Core.DebugInfo
 import Vive.Core.Native.Frames
 import Vive.Core.Native.SignedLanes
+import Vive.Core.CallEnvironment
 import Vive.Core.CallEffects
 import Vive.Core.Optimize.CallPlacement
 
@@ -47,7 +48,10 @@ structure Module where
   widths : List WordWidth
   lanes : List (IR.LaneOp × IR.LaneWidth)
   fixedReads : Bool
+  /-- The translation unit needs IEEE support, including inside scopes. -/
   fpEnvironment : Bool
+  /-- Some path needs default controls before entering a protected callback. -/
+  entryFP : Bool
   /-- The caller has admitted default controls and every intervening call preserves them. -/
   admittedFP : Bool := false
   admittedByteLoans : Bool
@@ -149,11 +153,13 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let runStores ← intervalStores graph root layout
   -- A host checks reachable arithmetic. A linked worker inherits its ABI
   -- requirement. A Rust projection can change controls inside either body.
-  let admittedFP := fpEnvironment && !(layout.viewABI matches .callbacks) &&
+  let entryFP ← if boundary matches .worker true then pure true
+    else if fpEnvironment then CallEnvironment.entryRequiresFP graph root else pure false
+  let admittedFP := entryFP && !(layout.viewABI matches .callbacks) &&
     (boundary matches .host | .worker true)
   let admittedByteLoans := boundary.admitsByteLoans
   return {
-    effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment,
+    effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment, entryFP,
     admittedFP, admittedByteLoans, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
     zeroInputs := Thunk.mk (fun _ => ContextCalls.zeroInputs graph root),
     frames := {frames with interacting}}

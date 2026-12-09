@@ -18,9 +18,13 @@ private def Recipe.linkBodies (r : Recipe) (bodies : List Body) : List Body := I
 
 def Recipe.summary (r : Recipe) : Json := Id.run do
   let mut calls : Std.HashSet String := {}
+  -- A scope can stop entry preflight while a local worker still calls
+  -- providers that must preserve its default controls.
+  let mut strict := r.flags.testBit 1
   let mut fpCalls : Std.HashSet String := {}
   for bodies in [r.bodies,r.inlineBodies] do
     for body in r.linkBodies bodies do
+      strict := strict || body.decl.foreignMode.establishesDefault
       if let some (.linked w) := body.decl.nativeLeaf then
         calls := calls.insert w.symbol
         if Native.inheritedControls w.toLinkedWorker then fpCalls := fpCalls.insert w.symbol
@@ -35,7 +39,7 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
     ("symbol",toJson r.symbol), ("root",toJson r.root), ("host",toJson (r.host && !r.symbol.startsWith StorageProvider.cleanupPrefix)),
     ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
     ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
-    ("strict",toJson (r.flags.testBit 1)), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),
+    ("strict",toJson strict), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),
     ("fpCalls",toJson fpCalls.toList.mergeSort), ("calls",toJson calls.toList.mergeSort)]
   if r.rowImages.isEmpty then return out
   let candidates := Std.HashSet.ofList <| r.bodies.filterMap fun b =>

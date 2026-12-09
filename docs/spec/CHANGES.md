@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 486 / contract 499 — Scope the host's floating-point requirements
+
+- [WithDefaultFP](../../core/std/native-services.md) supplies default
+  controls to its callback. Strict arithmetic reachable only through
+  that callback no longer requires default controls at host entry.
+  Package interfaces and entry diagnostics use the same boundary.
+  Custom drivers may declare `noescape default_fp` if they establish
+  and restore the environment (VC-013).
+- An [output pointer](../../core/design/packages.md#receive-lengths-and-values-by-address)
+  can select one pointer member of a header-defined C object on
+  success. Use `out:Type*.member`. Shared and per-thread word exchanges
+  take a value. Remove `edit` from these inputs (VC-013).
+
 ## Draft 485 / contract 498 — Store Vive values behind native callbacks
 
 - [Native packages](../../core/design/packages.md#retain-a-host-owner)

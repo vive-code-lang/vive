@@ -14,15 +14,17 @@ structure ForeignBinding where
 
 namespace ForeignBinding
 
+def readScope (threadSafe : Bool) : List String → Core.ForeignMode × List String
+  | "noescape" :: "ambient" :: ws => (.noescape threadSafe true, ws)
+  | "noescape" :: "default_fp" :: ws => (.defaultFP threadSafe, ws)
+  | "noescape" :: ws => (.noescape threadSafe, ws)
+  | ws => (if threadSafe then .threadSafe else .localCall, ws)
+
 def readMode (d : Declaration) : Except String (Core.ForeignMode × List String) :=
   match d.words with
-  | "foreign" :: "trusted" :: "nounwind" :: "noescape" :: "ambient" :: ws => pure (.noescape false true, ws)
-  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: "noescape" :: "ambient" :: ws => pure (.noescape true true, ws)
-  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: "noescape" :: ws => pure (Core.ForeignMode.noescape true, ws)
-  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: ws => pure (.threadSafe, ws)
+  | "foreign" :: "trusted" :: "nounwind" :: ws => pure (readScope false ws)
+  | "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: ws => pure (readScope true ws)
   | "foreign" :: "trusted" :: "transfer" :: "nounwind" :: ws => pure (.transport, ws)
-  | "foreign" :: "trusted" :: "nounwind" :: "noescape" :: ws => pure (.noescape, ws)
-  | "foreign" :: "trusted" :: "nounwind" :: ws => pure (.localCall, ws)
   | _ => d.header.problem "expected a trusted nounwind foreign contract"
 
 def readTarget (site : Line) (abi symbol : String) : Except String Core.NativeLeaf :=

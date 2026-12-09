@@ -362,7 +362,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
       throw "workspace input requires a stable owner header and ordinary exits"
-    return ← copiedBuffer layout entry symbol target protectCancellation mayFault module.fpEnvironment embedded byValue workspace module.frames
+    return ← copiedBuffer layout entry symbol target protectCancellation mayFault module.entryFP embedded byValue workspace module.frames
   if workspace then throw "workspace export requires a copied owner input"
   let outputs ← entry.hostSuccessResults true
   let states := stateSlots entry
@@ -439,7 +439,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     if owned.contains lane.carrier then some s!"  if ({lane.name}->drop) return {failure};" else none
   let refinements := checksBySlot.flatten ++ vacancies
   let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
-    (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
+    (if module.entryFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
   let binding := state.prepare ++ (if banked then bankInit else [])
   let frame := fun (_ : Unit) =>
     let slots := entry.args.toArray

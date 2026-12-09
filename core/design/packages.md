@@ -1092,7 +1092,14 @@ The `default_fp_path` array follows a shortest call chain in the selected
 graph. It gives the source location at each call and ends at the first
 strict operation in that procedure or the compiled dependency that requires
 it. Here the path reaches `fp.add` in `twice`. An empty path means the
-selected graph has no such requirement.
+selected entry needs no default controls from its caller.
+
+[WithDefaultFP](../std/native-services.md) supplies the environment
+inside a scope. A custom driver may declare `noescape default_fp` only
+if it installs default controls before each callback and restores the
+caller's environment on return. The shortest path excludes these
+callback edges. Strict arithmetic elsewhere still requires entry
+preflight. A scope does not waive any other provider or storage grant.
 
 Two entries can share an integer helper that makes several host calls.
 When the entry requires default controls, Vive restores those controls
@@ -1874,6 +1881,21 @@ through `uintptr_t` to that exact type. For
 `typedef void (*Action)(Key *);` the catalog uses
 `key_deliver(Key*, fn:Action) void`. The supplied address must be
 callable with the stated signature and lifetime.
+
+If a C function fills a header-defined object and the caller needs a
+pointer member, use `out:Type*.member`. For example, the
+[catalog fixture](../tests/integration/packages/header/lib.vive) passes a
+local `Match` to `key_info`.
+
+```vive
+extern c noescape match_key_info(key:word) -> found:word = key_info(const Key*, out:Match*.key) nonzero
+```
+
+C determines the size and alignment of `Match`. On a nonzero return, the
+worker publishes its `key` field as an address through `uintptr_t`. On
+refusal the member is never read. The pointer's lifetime is the host's
+responsibility. The projection requires a fresh word output, a typedef
+name and a member name.
 
 ### Call a C function supplied at runtime
 

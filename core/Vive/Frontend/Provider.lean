@@ -32,6 +32,7 @@ def cInput (arg : String) : Result CInput := do
   | ("lenptr",[base]) =>
     unless isCBase base do throw s!"invalid length type '{base}'"
     return .lenptr base
+  | ("outmember",[base,field]) => return .outMember base field
   | ("outptr",[t]) => return .cell (← cObject t) false
   | ("inoutptr",[t]) => return .cell (← cObject t) true
   | _ =>

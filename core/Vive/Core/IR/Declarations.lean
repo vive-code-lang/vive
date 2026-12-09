@@ -266,6 +266,8 @@ def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
     whole descriptors without observing or disposing their elements and may cross threads. -/
 inductive ForeignMode where
   | localCall | threadSafe | transport
+  /-- A noescape driver that establishes default FP controls for each callback. -/
+  | defaultFP (threadSafe : Bool)
   | noescape (threadSafe : Bool := false) (providerControls : Bool := false)
   deriving Repr, Inhabited, DecidableEq
 
@@ -466,14 +468,17 @@ def Proc.callbackWidth (d : Proc) := max 1 d.callbackPrefix
 def Proc.acceptsReceiver (d : Proc) (ty : Ty) :=
   (ty matches .var _ | .named .. | .ref _) || (d.callbackLoans && ty.isLoanDescriptor)
 
-def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .noescape true _ | .transport
+def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .noescape true _ | .defaultFP true | .transport
 
 /-- The scoped callback executes with controls selected by its provider. -/
 def ForeignMode.lendsControls (mode : ForeignMode) : Bool :=
   mode matches .noescape _ true
 
+def ForeignMode.establishesDefault (mode : ForeignMode) : Bool :=
+  mode matches .defaultFP _
+
 def ForeignMode.borrowsBytes : ForeignMode → Bool
-  | .noescape .. => true
+  | .noescape .. | .defaultFP _ => true
   | _ => false
 
 def Proc.slots (p : Proc) := p.args ++ p.locals

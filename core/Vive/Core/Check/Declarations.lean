@@ -118,6 +118,8 @@ def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
     throw "a captured prefix requires a scoped callback"
   else if d.foreignMode.lendsControls then
     throw "an ambient driver must bind a scoped callback"
+  else if d.foreignMode.establishesDefault then
+    throw "a default_fp driver must bind a scoped callback"
 
 def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
   checkParams d.params

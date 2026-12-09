@@ -3,6 +3,7 @@ name = "catalog"
 version = "1"
 
 [exports]
+selected_key = "vive_selected_key"
 on_key = "vive_on_key"
 send_key = "vive_send_key"
 refresh_item = "vive_refresh_item"

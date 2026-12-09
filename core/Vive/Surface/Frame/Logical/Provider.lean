@@ -34,7 +34,13 @@ def cInput : Parse String := do
   if head.text == "_" && (← Surface.peek).text != "*" then return "arg"
   unless ← Surface.accept ":" do return ← cPointer head
   if head.text == "out" || head.text == "inout" then
-    return head.text ++ "ptr<" ++ (← cCell) ++ ">"
+    let ty ← cCell
+    if ← Surface.accept "." then
+      let field ← Surface.take
+      unless head.text == "out" && Core.Foreign.isCSymbol ty && Core.Foreign.isCSymbol field.text do
+        Surface.syntaxError field "expected out:Type*.member"
+      return "outmember<" ++ ty ++ "," ++ field.text ++ ">"
+    return head.text ++ "ptr<" ++ ty ++ ">"
   if head.text == "fn" then
     let name ← Surface.take
     unless Core.Foreign.isCSymbol name.text do Surface.syntaxError name "expected a C function pointer typedef"
@@ -136,9 +142,9 @@ def providerTarget : Parse (List String) := do
   return ["c", target] ++ (← callback) ++ (← effect) ++ abi
 
 def scopedMode (tokens : Array Token) (n : Nat) (words : List String) : Nat × List String :=
-  if tokens[n]?.any (·.text == "ambient") && tokens[n+1]?.any (fun t => Identifier.valid t.text) then
-    (n+1, words ++ ["ambient"])
-  else (n, words)
+  let mark := (tokens[n]?.map (·.text)).getD ""
+  if (mark == "ambient" || mark == "default_fp") && tokens[n+1]?.any (fun t => Identifier.valid t.text) then
+    (n+1, words ++ [mark]) else (n, words)
 
 def providerMode (tokens : Array Token) : Nat × List String :=
   let mode := if tokens[3]?.any (fun t => Identifier.valid t.text) then tokens[2]!.text else ""

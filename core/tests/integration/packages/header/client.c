@@ -88,6 +88,8 @@ int main(void) {
     }
 
     Key entries[] = {{0}, {1}};
+    assert(vive_selected_key((uintptr_t)entries, &out) && out == (uintptr_t)entries);
+    assert(!vive_selected_key(0, &out) && out == (uintptr_t)entries);
     uint64_t cursor = (uintptr_t)entries, label = 1;
     int64_t left = 2;
     assert(vive_step(left, cursor, &left, &cursor, &out, &label));

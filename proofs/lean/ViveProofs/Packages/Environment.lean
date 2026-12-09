@@ -6,7 +6,8 @@ import Vive.Core.Instantiation.ReachProof
 import Vive.Core.Requirements.Closure
 
 /-! A native worker's calling convention includes its local requirements
-    and those of transitive callees, including callbacks of foreign drivers. -/
+    and those inherited along call paths. A driver that supplies default
+    floating-point controls discharges just that entry requirement. -/
 namespace ViveProofs.Packages.Environment
 open Vive.Core Vive.Compiler.Package
 open Dependencies (Row)
@@ -138,30 +139,128 @@ theorem lent_controls (checked : CallEnvironment.checkCallbacks p instances = .o
   rename_i excluded
   simpa only [not_or,and_assoc,local_iff] using excluded
 
+/-- Only a driver with an explicit default-control contract discharges an
+    incoming floating-point requirement. Its other effects still propagate. -/
+def Carries (q : CheckedProc) (i : Nat) := i ≠ 1 ∨ q.decl.foreignMode.establishesDefault = false
+
+def Via (p : Checked) (i : Nat) (src dst : String) :=
+  ∃ q ∈ p.procs, q.decl.name = src ∧ Carries q i ∧ q.callSites.isOk ∧ ∃ types, q.Invokes dst types
+
 /-- Initial flags are read from the last declaration at the symbol. -/
-def Requires (p : Checked) (n : String) (i : Nat) :=
-  Inherits (Calls p) (fun s => ∃ q, p.procs.reverse.find? (·.decl.name == s) = some q ∧ Direct q i) n
+def Origin (p : Checked) (i : Nat) (n : String) :=
+  ∃ q, p.procs.reverse.find? (·.decl.name == n) = some q ∧ Direct q i
 
-private def row (q : CheckedProc) : Row Nat := ⟨q.decl.name,calls q,localFlags q⟩
+def Requires (p : Checked) (n : String) (i : Nat) := Inherits (Via p i) (Origin p i) n
 
-theorem environment_iff (p : Checked) (n : String) (i : Nat) :
-    ((environment p).getD n 0).testBit i ↔ Requires p n i := by
+private def table (p : Checked) (targets : CheckedProc → List String) (flags : CheckedProc → Nat) :=
+  Vive.Compiler.Package.Dependencies.flags.analyze p.procs fun q => ⟨q.decl.name,targets q,flags q⟩
+
+private theorem analyze (ok : ∀ q, (flags q).testBit i ↔ Direct q i)
+    (edge : ∀ src dst, (∃ q ∈ p.procs, q.decl.name = src ∧ dst ∈ targets q) ↔ routes src dst) :
+    ((table p targets flags).getD n 0).testBit i ↔ Inherits routes (Origin p i) n := by
+  let row (q : CheckedProc) : Row Nat := ⟨q.decl.name,targets q,flags q⟩
   have found := bits.analyze p.procs row i n
   simp only [Dependencies.bits_mem] at found
   apply found.trans
   apply Inherits.congr
   · intro src dst
+    rw [←edge]
     constructor
-    · rintro ⟨r,hit,name,via⟩
-      obtain ⟨q,m,rfl⟩ := List.mem_map.mp hit
-      exact ⟨q,m,name,(calls_iff q dst).mp via⟩
-    · rintro ⟨q,hit,name,via⟩
-      exact ⟨row q,List.mem_map.mpr ⟨q,hit,rfl⟩,name,(calls_iff q dst).mpr via⟩
+    · rintro ⟨r,m,eq,via⟩
+      obtain ⟨q,mem,rfl⟩ := List.mem_map.mp m
+      exact ⟨q,mem,eq,via⟩
+    · rintro ⟨q,m,eq,via⟩
+      exact ⟨row q,List.mem_map.mpr ⟨q,m,rfl⟩,eq,via⟩
   · intro s
     rw [bits.owns]
     simp only [Dependencies.stored,←List.map_reverse,List.find?_map,Function.comp_def,Dependencies.flags,
-      Bool.not_false,Bool.or_true,Bool.and_true,row]
-    cases p.procs.reverse.find? (·.decl.name == s) <;> simp [row,local_iff]
+      Bool.not_false,Bool.or_true,Bool.and_true,row,Origin]
+    cases p.procs.reverse.find? (·.decl.name == s) <;> simp [row,ok]
+
+private abbrev full (p : Checked) := table p calls localFlags
+private abbrev strict (p : Checked) := table p CallEnvironment.entryCallees (fun q => localFlags q &&& 2)
+
+private theorem allPaths (p : Checked) (n : String) (i : Nat) :
+    ((full p).getD n 0).testBit i ↔ Inherits (Calls p) (Origin p i) n :=
+  analyze (fun q => local_iff q i) (by simp [Calls,calls_iff])
+
+private theorem strictPaths (p : Checked) (n : String) :
+    ((strict p).getD n 0).testBit 1 ↔ Requires p n 1 := by
+  apply analyze
+  · simp [Nat.testBit_and,local_iff]
+  · have targets (q : CheckedProc) (dst : String) :
+        dst ∈ CallEnvironment.entryCallees q ↔ Carries q 1 ∧ dst ∈ calls q := by
+      unfold CallEnvironment.entryCallees calls Carries
+      cases q.decl.foreignMode.establishesDefault <;> simp
+    simp [targets,Via,calls_iff]
+
+theorem unrestricted (all : ∀ q ∈ p.procs, Carries q i) :
+    Requires p n i ↔ Inherits (Calls p) (Origin p i) n := by
+  apply Inherits.congr _ (fun _ => Iff.rfl)
+  intro src dst
+  constructor
+  · rintro ⟨q,m,rfl,_,call⟩; exact ⟨q,m,rfl,call⟩
+  · rintro ⟨q,m,rfl,call⟩; exact ⟨q,m,rfl,all q m,call⟩
+
+private theorem includes (h : Requires p n i) : Inherits (Calls p) (Origin p i) n := by
+  induction h with
+  | own need => exact .own need
+  | call via _ ih => obtain ⟨q,m,rfl,_,hit⟩ := via; exact .call ⟨q,m,rfl,hit⟩ ih
+
+private abbrev clear (strict answer : Std.HashMap String Nat) (q : CheckedProc) :=
+  let n := q.decl.name
+  let b := answer.getD n 0
+  if b.testBit 1 && !(strict.getD n 0).testBit 1 then answer.insert n (b ^^^ 2) else answer
+
+private theorem cleared (s a : Std.HashMap String Nat) (n : String) (i : Nat) (qs : List CheckedProc) :
+    ((qs.foldl (clear s) a).getD n 0).testBit i ↔
+      (a.getD n 0).testBit i ∧ (i = 1 → n ∈ qs.map (·.decl.name) → (s.getD n 0).testBit 1) := by
+  induction qs generalizing a with
+  | nil => simp
+  | cons q rest ih =>
+    rw [List.foldl_cons,ih]
+    simp only [List.map_cons,List.mem_cons,clear]
+    split
+    · rename_i drop
+      rw [Std.HashMap.getD_insert]
+      by_cases hit : q.decl.name = n
+      · subst n
+        have bit : (2 : Nat).testBit i = decide (i = 1) := by
+          simpa only [Nat.pow_one,eq_comm] using (Nat.testBit_two_pow (n := 1) (m := i))
+        simp only [beq_self_eq_true, ↓reduceIte, Nat.testBit_xor,bit]
+        by_cases fp : i = 1 <;> simp_all
+      · simp [hit,Ne.symm hit]
+    · rename_i same
+      by_cases hit : q.decl.name = n
+      · subst n
+        by_cases fp : i = 1 <;> simp_all
+      · simp [Ne.symm hit]
+
+theorem environment_iff (p : Checked) (n : String) (i : Nat) :
+    ((environment p).getD n 0).testBit i ↔ Requires p n i := by
+  unfold environment
+  dsimp only
+  split
+  · rename_i plain
+    have carried : ∀ q ∈ p.procs, Carries q i := by
+      simp at plain
+      exact fun q m => .inr (plain q m)
+    exact (allPaths p n i).trans (unrestricted carried).symm
+  change ((p.procs.foldl (clear (strict p)) (full p)).getD n 0).testBit i ↔ _
+  rw [cleared,allPaths,strictPaths]
+  by_cases fp : i = 1
+  · subst i
+    constructor
+    · rintro ⟨h,required⟩
+      apply required rfl
+      cases h with
+      | own seed =>
+        obtain ⟨q,hit,_⟩ := seed
+        exact List.mem_map.mpr ⟨q,List.mem_reverse.mp (List.mem_of_find?_eq_some hit),by simpa using List.find?_some hit⟩
+      | call edge _ => obtain ⟨q,m,eq,_⟩ := edge; exact List.mem_map.mpr ⟨q,m,eq⟩
+    · exact fun h => ⟨includes h,fun _ _ => h⟩
+  · simp only [fp,false_implies,and_true]
+    exact (unrestricted fun _ _ => .inl fp).symm
 
 private theorem intersects (v m : Nat) :
     (v &&& m != 0) ↔ ∃ i, v.testBit i ∧ m.testBit i := by

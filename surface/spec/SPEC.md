@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.485 / contract 498.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8acf2cc78552c3f2a22375b51028ac8177a18170`.
+> **Paired edition 0.1-draft.486 / contract 499.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8acf2cc78552c3f2a22375b51028ac8177a18170`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -536,6 +536,12 @@ input. `inout:T*` initializes the scalar with the next value
 input. Both return fresh results. For a pointer-valued result
 use `T**` or `const T**` after the hint. The corresponding
 Vive value is a word, which can be zero.
+
+For an output object with a pointer member, `out:Type*.field` passes
+the address of a fresh `Type` and publishes `field` as a word on success.
+The provider header declares the complete type. For example,
+`key_info(const Key*, out:Match*.key) nonzero` returns the selected key
+when the lookup succeeds.
 
 After any direct C result, list the values from `out:`, `inout:`
 and `len:` in their order in the C call. They are published only on
@@ -3054,7 +3060,7 @@ effect-path = place-path, effect-target ;
 effect-target = "@", ( CORE-NAME | INT ), { ".", CORE-NAME } ;
 call-policy = "invoke" | "isolated" | "permit", "[", [ effect-path, { ",", effect-path } ], "]" ;
 provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", CORE-NAME ] ;
-provider-mode = "noescape", [ "ambient" ] | "threadsafe", [ "noescape", [ "ambient" ] ] | "transfer" ;
+provider-mode = "noescape", [ "ambient" | "default_fp" ] | "threadsafe", [ "noescape", [ "ambient" | "default_fp" ] ] | "transfer" ;
 provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-word, [ "(", code-name, { ",", code-name }, ")" ] ]
                 | "*", CORE-NAME, [ c-arguments ], c-function-result
                 | ".", CORE-NAME, "(", c-pointer, ")", ( "value" | "nonnull" | "nullable" )
@@ -3064,7 +3070,8 @@ provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-
 provider-abi = "thread_local" | "global" | [ c-arguments ], ( "value" | "zero" | "nonzero" | "nonnull" | "nullable" | "nonnegative" | "void" | c-end ) ;
 c-arguments = "(", [ c-input, { ",", c-input } ], ")" ;
 c-input = "_" | "fn", ":", CORE-NAME | [ "data", ":" ], c-pointer | "len", ":", C-BASE, "*"
-        | ( "out" | "inout" ), ":", c-cell ;
+        | ( "out" | "inout" ), ":", c-cell
+        | "out", ":", CORE-NAME, "*", ".", CORE-NAME ;
 c-cell = C-BASE, "*" | c-pointer, "*" ;
 c-end = "end", "(", CORE-NAME, ")" ;
 c-pointer = [ "const" ], C-BASE, "*" ;
@@ -6866,6 +6873,13 @@ typed slice. Each additional capture is a byte view or typed slice retained on b
 ordinary exits. Each invocation sees the same views and any edits to their storage.
 The remaining parameters on the driver and callback use the scoped C ABI.
 [Weighted line scanner](../../core/tests/integration/foreign_callback/loans.vive)
+
+A scoped driver declared `extern c noescape default_fp` supplies
+default floating-point controls for each callback and restores the
+caller’s environment on return. The host must honor this declaration.
+Only arithmetic reachable outside such a scope requires default
+controls from the caller. Use the [standard scope](../../core/std/native-services.md)
+when the worker needs deterministic arithmetic inside an ambient host.
 
 Write `extern c noescape ambient` when the callback must use the rounding
 or subnormal mode selected by the provider. The declared callback and its

@@ -178,10 +178,10 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let borrowedRoots := inputs.filterMap fun (s,i) => (root s).map fun key => s!"    let view{i} = member_{key}(x{i});"
   let joined := String.intercalate ", "
   let resultName := symbol ++ "_result"
-  let fields := (if m.fpEnvironment then ["  bool admitted;"] else []) ++ outputs.map fun (s,i) => s!"  {m.layout.ctype s.ty} f{i};"
+  let fields := (if m.entryFP then ["  bool admitted;"] else []) ++ outputs.map fun (s,i) => s!"  {m.layout.ctype s.ty} f{i};"
   let ret := fun ok =>
     let members := outputs.filterMap fun (s,i) => if decl.liveOnExit ok s then some s!".f{i} = x{i}" else none
-    "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if m.fpEnvironment then [".admitted = true"] else []) ++ members) ++ " }"
+    "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if m.entryFP then [".admitted = true"] else []) ++ members) ++ " }"
   let args := decl.args.zipIdx.map fun (_,i) => (if (m.inputs.getD decl.name []).contains i then "" else "&") ++ s!"x{i}"
   let target := m.symbol decl.name ++ "(" ++ joined args ++ ")"
   let params := (if needsTable then ["const struct vv_host_api *api"] else []) ++ cs.flatMap Prod.fst
@@ -199,7 +199,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let wrapper := fun name useShape =>
     [(if useShape then "__attribute__((visibility(\"hidden\"))) " else "") ++ signature name ++ " {"] ++
     (if shapes.isEmpty then [] else ["  const bool shaped = " ++ toString useShape ++ ";"]) ++
-    (if m.fpEnvironment then ["  if (!vv_ieee_admitted()) return (struct " ++ resultName ++ "){0};"] else []) ++
+    (if m.entryFP then ["  if (!vv_ieee_admitted()) return (struct " ++ resultName ++ "){0};"] else []) ++
     (invalid.map fun test => "  if (" ++ test ++ ") return (struct " ++ resultName ++ "){0};") ++
     context ++ cs.flatMap Prod.snd ++ locals ++
     [end_, "}"]
@@ -233,13 +233,13 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let binding := String.intercalate "\n" (hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
     (if members.isEmpty then [] else ["extern crate alloc;"]) ++ (if projected then [table schema concrete symbol members] else []) ++ mirrors ++
     (if shapes.isEmpty then [] else ["const MATCHES_LAYOUT: bool = " ++ String.intercalate " &&\n    " matchesLayout ++ ";"]) ++ ["#[repr(C)]", "struct Output { ok: bool,"] ++
-    (if m.fpEnvironment then ["admitted: bool,"] else []) ++ outputs.map (fun (s,i) => s!"f{i}: {rustType s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
+    (if m.entryFP then ["admitted: bool,"] else []) ++ outputs.map (fun (s,i) => s!"f{i}: {rustType s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
     "fn entry(" ++ joined raw ++ ") -> Output;"] ++
     (if shapes.isEmpty then [] else [s!"#[link_name = \"{shapedName}\"]", "fn entry_layout(" ++ joined raw ++ ") -> Output;"]) ++
     ["}", "#[inline]",
     "pub fn evaluate<" ++ generics ++ ">(" ++ joined safe ++ ") -> " ++ returnType ++ (if concrete.isSome then "" else Rust.bounds schema) ++ " {"] ++ borrowedRoots ++ [
     "    let out = unsafe { " ++ invoke ++ " };"] ++
-    (if m.fpEnvironment then ["    assert!(out.admitted, \"unsupported native floating-point environment\");"] else []) ++ ["    " ++ convert, "}", "}", "pub use self::binding::evaluate;"])
+    (if m.entryFP then ["    assert!(out.admitted, \"unsupported native floating-point environment\");"] else []) ++ ["    " ++ convert, "}", "}", "pub use self::binding::evaluate;"])
   return {code, signature := signature symbol, typedHeader := some publicHeader, rustBinding := some binding}
 
 end Vive.Core.Native.BorrowedABI
