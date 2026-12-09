@@ -259,13 +259,13 @@ def installed_wheel(store, binary, wheel):
     return wheel
 
 
-def source_request(p, deps, images, indices, *, full, tables=frozenset()):
+def source_request(p, deps, images, indices, *, full):
     modules = {k: v for d in deps for k, v in indices[d.key].items() if k.startswith("module/")}
     return dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates,
                 contract=p.contract, logicalModules=p.modules, providers=sorted(p.providers.items()),
                 dataSymbols=p.data_symbols, logicalImports=list(modules.values()),
                 templateImports=[t for d in deps for t in images.header(d).get("templates", ())],
-                imports=[images.admission_path(d, full, tables) for d in deps])
+                imports=[images.admission_path(d, full) for d in deps])
 
 
 def admit(packages, compiler, compiler_id, store, work, stats, *, located=False, wheel=None):
@@ -366,35 +366,30 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
                 previous = frames.restore(work / f"{idx}.previous")
                 dest = work / f"{idx}.admitted"
 
-                # Table evaluation can cross an otherwise opaque call. Open
-                # the previous roots and their current callees on the first
-                # attempt. New roots still go through dependency discovery.
-                tables = frozenset()
-                if any(k.startswith("full/") for k in uses):
-                    graph = images.call_index([*deps, p])
-                    tables = frozenset(graph.reachable(graph.tables))
-
-                def supply(names):
-                    nonlocal tables
-                    tables |= images.call_index(deps).reachable(names)
-                    return [dict(m, body=store.json("body", key))
-                            for dep in deps for m, key in images.members(dep, names=tables) if key]
-
                 def check(full):
-                    req = source_request(p, deps, images, indices, full=full, tables=tables)
+                    # An imported table can need definitions that no caller
+                    # reads. Ask after expanding the current declarations.
+                    tables = set()
+
+                    def supply(names):
+                        tables.update(images.call_index(deps).reachable(names))
+                        return [dict(m, body=store.json("body", key))
+                                for dep in deps for m, key in images.members(dep, names=tables) if key]
+
+                    req = source_request(p, deps, images, indices, full=full)
                     req.update(previous)
                     path = write(work / f"{idx}.request", req)
-                    if deps and not old and not full:
+                    if deps and not full:
                         compiler("admit", path, dest, supply)
                     else:
                         compiler("admit", path, dest)
-                    return json.loads(dest.read_bytes())
+                    return json.loads(dest.read_bytes()), tables
 
                 full = False
                 while True:
                     start = time.time_ns()
                     try:
-                        result = check(full)
+                        result, tables = check(full)
                     except ValueError:
                         if full or not deps:
                             raise

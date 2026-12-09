@@ -236,6 +236,13 @@ fn trim(i:word) -> n:word = spare(i)?
     with (app / "vive.toml").open("a") as manifest:
         manifest.write('[exports]\npaint="vive_paint"\n')
     emit = ("emit", "-o", str(work / "paint-c"))
+    # Introduce a computed table on an edit. Its helpers must be visible
+    # without making the unrelated spare() body an admission dependency.
+    source = app / "lib.vive"
+    staged = source.read_text()
+    source.write_text(staged.replace("  tabulate 4\n", ""))
+    invoke(app, *emit)
+    source.write_text(staged)
     invoke(app, *emit)
     (provider / "lib.vive").write_text(color.format(limit=8, offset=2))
     assert "paint@1" not in invoke(app, *emit)["admitted_packages"]

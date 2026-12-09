@@ -3595,10 +3595,12 @@ caller. Aliases use the underlying type, including type arguments.
 
 The disk cache stores each procedure's checked frame and inputs together.
 A rebuild reads the frames in declaration order and writes only changed rows.
-If a table initializer needed an imported body, the next edit follows
-the saved table calls through the current dependencies. It opens those
-bodies alongside the usual interfaces and tracks their revisions.
-Adding a new table dependency can still require a second admission.
+On both a first build and an edit, Vive expands the current declarations
+and looks up calls from computed tables. Before checking the package,
+it requests any missing helper bodies, including those of imported
+tables. An unrelated call still depends on its provider’s interface.
+If a callee cannot be resolved from these declarations, the driver
+can retry with more dependencies.
 The [source reader](../../proofs/lean/ViveProofs/Surface/Files.lean)
 can translate groups of files concurrently and collects them in declaration
 order. It reports the same first error as a sequential reader. Large frames

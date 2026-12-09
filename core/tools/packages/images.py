@@ -172,17 +172,16 @@ class Images:
             out.write("]," + encode(header)[1:])
         return True
 
-    def admission_path(self, pkg, full=False, tables=frozenset()):
+    def admission_path(self, pkg, full=False):
         with self.lock:
             paths = self.paths.setdefault(pkg.key, {})
-            extra = None if full else tables
-            if extra not in paths:
+            if full not in paths:
                 path = self.work / f"dependency-{self.sequence}.json"
                 self.sequence += 1
-                required = None if full else extra.union(admission_bodies(self.header(pkg)))
+                required = None if full else set(admission_bodies(self.header(pkg)))
                 self.write_unit(path, pkg, required=required)
-                paths[extra] = str(path)
-            return paths[extra]
+                paths[full] = str(path)
+            return paths[full]
 
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)
