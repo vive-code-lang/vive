@@ -102,12 +102,25 @@ def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
     (mode : Optimizer.Body)
     (redirect : Nat → Statement → Statement)
     (loop : CountedAccess.Loop e.proc e.storedWords) : Result Statement := do
+  let series? := if e.debugInfo.isSome then none else loop.progression?
   let body := fun (adjacent : Bool) => show Result Statement from do
     let fast := countedLabel loop.head adjacent
     let test := "if (" ++ e.place loop.index ++ " < " ++ e.arg loop.limit ++ ") " ++
       Statement.jump (fast loop.first) ++ " " ++ go loop.finish
-    let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect (some loop)
-    return e.atPC loop.head (Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) ++ "\n" ++ steps
+    match series? with
+    | none =>
+      let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect (some loop)
+      return e.atPC loop.head (Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) ++ "\n" ++ steps
+    | some series =>
+      let again := fast loop.head ++ "_repeat"
+      let init := "uint32_t vv_progress = " ++ e.arg series.origin ++ " + " ++
+        e.place loop.index ++ " * " ++ e.arg series.pitch ++ ";"
+      let assign := e.place series.dst ++ " = vv_progress & " ++ e.arg (.lit series.mask) ++ "; " ++ Statement.jump (fast series.next)
+      let route := fun pc stmt => redirect pc (if pc == series.pc then assign else stmt)
+      let tail := "vv_progress += " ++ e.arg series.pitch ++ "; " ++ Statement.jump again
+      let steps ← e.copyLap plans mode loop.toSpine fast tail route (some loop)
+      let head := e.atPC loop.head (Statement.mark again ++ " " ++ redirect loop.head test)
+      return Statement.join "\n" [Statement.mark (fast loop.head) ++ " {",init,head,steps,"}"]
   let normal ← body false
   if loop.adjacent?.isSome then return (← body true) ++ "\n" ++ normal
   return normal

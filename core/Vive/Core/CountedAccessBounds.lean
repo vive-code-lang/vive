@@ -1,3 +1,4 @@
+import Vive.Core.LowWordBounds
 import Vive.Core.Optimize.CountedAccess
 import Vive.Core.Optimize.Loops.LapProof
 import Vive.Core.StoredWordBounds
@@ -97,74 +98,116 @@ private abbrev Inputs := Arg → UInt64 → Prop
 private def Inputs.available (given : Inputs) (s : Slots) :=
   ∀ arg value, given arg value → readArg s arg = .ok value
 
-private def Address.value (addr : Address) (given : Inputs) (i n : UInt64) : Prop :=
+private def Address.value (addr : Address) (narrow : Bool) (given : Inputs) (i n : UInt64) : Prop :=
   match addr with
-  | .product pitch => ∀ step, given pitch step → n = i * step
-  | .shifted origin pitch => ∀ first step, given origin first → given pitch step → n = first + i * step
+  | .counter => LowWord.agrees narrow n i
+  | .source a => ∀ y, given a y → LowWord.agrees narrow n y
+  | .product pitch => ∀ step, given pitch step → LowWord.agrees narrow n (i * step)
+  | .shifted origin pitch => ∀ first step, given origin first → given pitch step →
+    LowWord.agrees narrow n (first + i * step)
 
-private def Products.holds (state : Products) (i : Nat) (x : UInt64) (given : Inputs) (s : Slots) :=
+private def Products.holds (state : Products narrow) (i : Nat) (x : UInt64) (given : Inputs) (s : Slots) :=
   (state.counter → readArg s (.reg i) = .ok x) ∧
-    ∀ d addr n, state.scales[d]? = some addr → readArg s (.reg d) = .ok n → addr.value given x n
+    ∀ d addr n, state.scales[d]? = some addr → readArg s (.reg d) = .ok n → addr.value narrow given x n
 
 private theorem Products.order (hit : factor i a b = some k) :
     (a = .reg i ∧ b = k) ∨ (b = .reg i ∧ a = k) := by
   unfold factor at hit
   split at hit <;> simp_all
 
-private theorem Products.shift_value (state : Products) (given : Inputs)
-    (hit : state.shifted? a b = some addr) (ok : state.holds i x given s)
-    (seen : given.available s) (left : readArg s a = .ok l) (right : readArg s b = .ok r) :
-    addr.value given x (l+r) := by
-  unfold shifted? at hit
-  split at hit <;> try contradiction
-  split at hit <;> try contradiction
-  rename_i pitch found
-  cases hit
-  intro first step start scale
-  have product := (ok.2 _ _ _ found left) step scale
-  have same : r = first := Except.ok.inj (right.symm.trans (seen _ _ start))
-  rw [product,same,UInt64.add_comm]
+private theorem Products.part_value (state : Products narrow) (ok : state.holds index i given s)
+    (live : state.counter) (seen : given.available s) (read : readArg s a = .ok x) :
+    (state.part index a).value narrow given i x := by
+  have src : (Address.source a).value narrow given i x := by
+    intro v hit
+    rw [Except.ok.inj (read.symm.trans (seen _ _ hit))]
+    simp [LowWord.agrees]
+  cases a with
+  | lit => exact src
+  | reg n =>
+    by_cases same : n = index
+    · subst n
+      rw [Except.ok.inj (read.symm.trans (ok.1 live))]
+      simp [part,Address.value,LowWord.agrees]
+    · simp only [part,same,↓reduceIte]
+      split
+      · rename_i term found
+        exact ok.2 _ _ _ found read
+      · exact src
 
-private theorem Products.assigned (state : Products) (given : Inputs)
+private theorem congr_word (f : Bin) (modular : LowWord.modular f) (a : LowWord.agrees narrow x u)
+    (b : LowWord.agrees narrow y v) : LowWord.agrees narrow (f.eval x y) (f.eval u v) := by
+  cases narrow
+  · change x = u at a
+    change y = v at b
+    rw [a,b]
+    rfl
+  · exact LowWord.modular_congr modular a b
+
+private theorem Address.times_value (a b : Address) (hit : a.times b = some term)
+    (left : a.value narrow given i x) (right : b.value narrow given i y) :
+    term.value narrow given i (x*y) := by
+  unfold times at hit
+  split at hit <;> try contradiction
+  all_goals cases Option.some.inj hit
+  · intro step pitch
+    exact congr_word .mul rfl left (right step pitch)
+  · intro step pitch
+    rw [UInt64.mul_comm x y]
+    exact congr_word .mul rfl right (left step pitch)
+
+private theorem Address.plus_value (a b : Address) (hit : a.plus b = some term)
+    (left : a.value narrow given i x) (right : b.value narrow given i y) :
+    term.value narrow given i (x+y) := by
+  unfold plus at hit
+  split at hit <;> try contradiction
+  all_goals cases Option.some.inj hit
+  · intro first step origin pitch
+    rw [UInt64.add_comm x y]
+    exact congr_word .add rfl (right first origin) (left step pitch)
+  · intro first step origin pitch
+    exact congr_word .add rfl (left first origin) (right step pitch)
+
+private theorem Address.low (addr : Address) (h : addr.value true given i x) :
+    addr.value true given i (x &&& 0xffffffff) := by
+  have mask : (x &&& 0xffffffff).toUInt32 = x.toUInt32 := by
+    rw [UInt64.toUInt32_and]
+    change x.toUInt32 &&& (4294967295 : UInt32) = x.toUInt32
+    bv_decide
+  cases addr <;> simpa only [value, LowWord.agrees, ↓reduceIte, mask] using h
+
+private theorem Products.assigned (state : Products narrow) (given : Inputs)
     (hit : state.assignment i op = some addr) (writes : Range.writtenSlots true op = some [d])
     (atPC : p.code[pc]? = some (.step op yes no)) (raw : RawStep p policy pc s target t)
     (ok : state.holds i x given s) (seen : given.available s) (live : state.counter)
-    (read : readArg t (.reg d) = .ok n) : addr.value given x n := by
+    (read : readArg t (.reg d) = .ok n) : addr.value narrow given x n := by
   unfold assignment at hit
-  split at hit
-  · rename_i slot a b
-    simp [Range.writtenSlots] at writes
+  split at hit <;> try contradiction
+  · simp [Range.writtenSlots] at writes
     subst d
-    obtain ⟨k,scale,rfl⟩ := Option.map_eq_some'.mp hit
-    obtain ⟨l,r,left,right,result⟩ := bin_result atPC raw read
-    intro y found
-    have counter := ok.1 live
-    have k' := seen _ _ found
-    rcases order scale with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-    · rw [counter] at left; rw [k'] at right
-      cases left; cases right
-      exact result
-    · rw [counter] at right; rw [k'] at left
-      cases left; cases right
-      exact result.trans (UInt64.mul_comm _ _)
-  · rename_i slot a b
-    simp [Range.writtenSlots] at writes
+    obtain ⟨l,r,left,right,eq⟩ := bin_result atPC raw read
+    change n = l * r at eq
+    rw [eq]
+    exact Address.times_value _ _ hit (state.part_value ok live seen left) (state.part_value ok live seen right)
+  · simp [Range.writtenSlots] at writes
     subst d
-    obtain ⟨l,r,left,right,result⟩ := bin_result atPC raw read
-    rw [result]
-    change addr.value given x (l+r)
-    cases h : state.shifted? a b with
-    | some value =>
-      simp [h] at hit
-      subst addr
-      exact shift_value state given h ok seen left right
-    | none =>
-      simp [h] at hit
-      rw [UInt64.add_comm]
-      exact shift_value state given hit ok seen right left
-  · contradiction
+    obtain ⟨l,r,left,right,eq⟩ := bin_result atPC raw read
+    change n = l + r at eq
+    rw [eq]
+    exact Address.plus_value _ _ hit (state.part_value ok live seen left) (state.part_value ok live seen right)
+  · simp [Range.writtenSlots] at writes
+    subst d
+    split at hit <;> try contradiction
+    rename_i guard
+    obtain ⟨rfl,rfl⟩ := guard
+    cases hit
+    obtain ⟨l,r,left,right,eq⟩ := bin_result atPC raw read
+    cases right
+    change n = l &&& 0xffffffff at eq
+    rw [eq]
+    exact Address.low _ (state.part_value ok live seen left)
 
-private theorem Products.advance {given : Inputs} (raw : RawStep p policy pc s target t)
+private theorem Products.advance {state : Products narrow} {given : Inputs} (raw : RawStep p policy pc s target t)
     (h : Products.holds state i x given s) (seen : given.available s) :
     (state.next i p.code[pc]?).holds i x given t := by
   obtain ⟨ok,_,unchanged,_⟩ := FixedGroups.raw_edge raw
@@ -210,11 +253,11 @@ private theorem Products.advance {given : Inputs} (raw : RawStep p policy pc s t
     · simp [holds]
   · simp [holds]
 
-private theorem Products.prefix {pcs : List Nat} {j : Nat} {given : Inputs} (atPC : pcs[j]? = some pc)
+private theorem Products.prefix {state : Products narrow} {pcs : List Nat} {j : Nat} {given : Inputs} (atPC : pcs[j]? = some pc)
     (ran : Loops.Runs p policy pc (pcs.take j) s t)
     (stable : ∀ a n, given a n → Loops.keepsArg p pc (pcs.take j) a)
     (h : Products.holds state i x given s) (seen : given.available s) :
-    ∃ last : Products, last.holds i x given t ∧
+    ∃ last : Products narrow, last.holds i x given t ∧
       last.observe i p.code[pc]? = ((scan p i state pcs)[j]?).join := by
   induction pcs generalizing j s state with
   | nil => simp at atPC
@@ -245,9 +288,9 @@ private def supplied (loop : Loop p ranges) (entry : Slots) : Inputs :=
 
 private theorem Laps.products {loop : Loop p ranges} (laps : Laps loop policy entry j current) (atPC : loop.body[o]? = some pc)
     (ran : Loops.Runs p policy pc (loop.body.take o) current s)
-    (counter : readArg current (.reg loop.index) = .ok x) :
-    (∃ state : Products, state.holds loop.index x (supplied loop entry) s ∧
-      state.observe loop.index p.code[pc]? = ((CountedAccess.products loop.toSpine)[o]?).join) ∧
+    (counter : readArg current (.reg loop.index) = .ok x) (narrow := false) :
+    (∃ state : Products narrow, state.holds loop.index x (supplied loop entry) s ∧
+      state.observe loop.index p.code[pc]? = ((CountedAccess.products loop.toSpine narrow)[o]?).join) ∧
     (supplied loop entry).available s := by
   have seen : (supplied loop entry).available current := by
     rintro k y ⟨kept,factor⟩
@@ -259,9 +302,56 @@ private theorem Laps.products {loop : Loop p ranges} (laps : Laps loop policy en
     cases k with
     | lit => rfl
     | reg => exact Loops.keeps_take atPC kept
-  have initial : Products.holds {} loop.index x (supplied loop entry) current := by simp [Products.holds,counter]
+  have initial : Products.holds ({} : Products narrow) loop.index x (supplied loop entry) current := by simp [Products.holds,counter]
   exact ⟨by simpa [CountedAccess.products] using Products.prefix atPC ran stable initial seen,
     fun k y h => (ran.keptArg (stable k y h)).trans (seen k y h)⟩
+
+/-- The 32-bit scratch word is initialized from the entry state and
+    advanced by the original pitch after each completed lap. -/
+def Progression.term (origin start pitch : UInt64) : Nat → UInt32
+  | 0 => (origin + start * pitch).toUInt32
+  | j+1 => term origin start pitch j + pitch.toUInt32
+
+private theorem Progression.term_eq (origin start pitch : UInt64) (j : Nat) :
+    term origin start pitch j = (origin + UInt64.ofNat (start.toNat + j) * pitch).toUInt32 := by
+  induction j with
+  | zero => simp [term]
+  | succ j ih =>
+    rw [term,ih,← Nat.add_assoc,UInt64.ofNat_add (start.toNat+j) 1,UInt64.add_mul]
+    simp [UInt64.add_assoc,← UInt64.toUInt32_add]
+
+/-- Replacing the source of the bitwise AND preserves its result, even
+    when the index and coefficients have been narrowed separately. -/
+theorem Progression.on_visit {loop : Loop p ranges} (series : Progression p loop.toSpine)
+    {origin pitch : UInt64} (laps : Laps loop policy entry j current)
+    (before : Loops.Runs p policy series.pc (loop.body.take series.ordinal) current s)
+    (start : readArg entry (.reg loop.index) = .ok i)
+    (initial : readArg entry series.origin = .ok origin)
+    (stride : readArg entry series.pitch = .ok pitch)
+    (raw : RawStep p policy series.pc s target t) (read : readArg t (.reg series.dst) = .ok n) :
+    n = (term origin i pitch j).toUInt64 &&& series.mask := by
+  have progress := laps.word loop.trip.advances start
+  obtain ⟨⟨state,h,found⟩,seen⟩ := laps.products series.atPC before progress true
+  obtain ⟨a,no,edge⟩ := series.observed
+  rw [series.result,edge] at found
+  change (if state.counter then some (state.part loop.index a) else none) =
+    some (Address.shifted series.origin series.pitch) at found
+  split at found <;> try contradiction
+  rename_i live
+  have shape := Option.some.inj found
+  obtain ⟨l,r,left,right,value⟩ := bin_result edge raw read
+  have held := state.part_value h live seen left
+  rw [shape] at held
+  have same : l.toUInt32 = term origin i pitch j := by
+    rw [term_eq]
+    simpa [LowWord.agrees,UInt64.toUInt32_add,UInt64.toUInt32_mul] using
+      held origin pitch ⟨series.stableOrigin,initial⟩ ⟨series.stablePitch,stride⟩
+  cases right
+  change n = l &&& series.mask at value
+  have small := series.small
+  change series.mask.toNat ≤ 4294967295 at small
+  rw [value]
+  exact LowWord.mask_congr (by simp [same]) (by omega)
 
 def Need.Satisfied (entry : Slots) (count : Nat) : Need → Prop
   | .series view start width pitch rows => ∃ parent first bytes stride limit,
@@ -334,7 +424,7 @@ theorem Loop.high_zero (loop : Loop proc ranges) (hit : (loop.fittedProducts[o]?
         | some addr =>
           cases addr with
           | product k => exact ⟨k,rfl,by simpa [h,scales] using hit⟩
-          | shifted => simp [h] at hit
+          | shifted | source | counter => simp [h] at hit
   obtain ⟨k,observed,known⟩ := found
   unfold scales at known
   rw [Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_filterMap] at known

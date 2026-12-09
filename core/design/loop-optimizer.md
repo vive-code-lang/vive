@@ -60,6 +60,16 @@ slice at its existing address. Pure forwarders can do the same when every
 caller supplies an address. Explicitly cold helpers and callers with both
 fields already available can keep passing the value.
 
+### Counted progressions
+
+When an iteration observes `(origin + index * pitch) & mask` and the
+mask fits in 32 bits, the low 32 bits can advance by adding `pitch`.
+The counted loop starts from the actual entry index and requires both
+`origin` and `pitch` to stay fixed. The original arithmetic keeps its
+failure edges. The emitter substitutes the result at the mask.
+[The per-visit proof](../Vive/Core/CountedAccessBounds.lean) covers the
+word value at that step. Debug builds keep the original instructions.
+
 ### Scalar slices in a counted traversal
 
 In `signed_zip`, iteration `i` reads `left[i]` and `right[i]` from two

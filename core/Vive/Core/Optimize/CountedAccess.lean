@@ -16,12 +16,14 @@ inductive Need where
 /-- A byte index can be the bare counter product or that product translated
     by a loop-invariant origin. -/
 inductive Address where
+  | source (arg : Arg)
+  | counter
   | product (pitch : Arg)
   | shifted (origin pitch : Arg)
   deriving Inhabited, BEq
 
 /-- Track products of the original lap counter with an invariant candidate. -/
-structure Products where
+structure Products (narrow : Bool := false) where
   counter : Bool := true
   scales : Std.HashMap Nat Address := {}
   deriving Inhabited
@@ -29,19 +31,31 @@ structure Products where
 def Products.factor (index : Nat) (a b : Arg) : Option Arg :=
   if a = .reg index then some b else if b = .reg index then some a else none
 
-def Products.shifted? (state : Products) (term origin : Arg) : Option Address :=
-  match term with
-  | .reg slot => match state.scales[slot]? with
-    | some (.product pitch) => some (.shifted origin pitch)
-    | _ => none
-  | .lit _ => none
+def Products.part (s : Products narrow) (index : Nat) (a : Arg) : Address :=
+  match a with
+  | .reg slot =>
+    if slot = index then .counter
+    else match s.scales[slot]? with
+      | some term => term
+      | none => .source a
+  | .lit _ => .source a
 
-def Products.assignment (state : Products) (index : Nat) : Op → Option Address
-  | .bin .mul _ a b => (factor index a b).map Address.product
-  | .bin .add _ a b => state.shifted? a b <|> state.shifted? b a
+def Address.times : Address → Address → Option Address
+  | .counter, .source k | .source k, .counter => some (.product k)
+  | _, _ => none
+
+def Address.plus : Address → Address → Option Address
+  | .product k, .source origin | .source origin, .product k => some (.shifted origin k)
+  | _, _ => none
+
+def Products.assignment (s : Products narrow) (index : Nat) : Op → Option Address
+  | .bin .mul _ a b => (s.part index a).times (s.part index b)
+  | .bin .add _ a b => (s.part index a).plus (s.part index b)
+  | .bin .band _ a (.lit mask) =>
+    if narrow = true ∧ mask = 0xffffffff then some (s.part index a) else none
   | _ => none
 
-def Products.next (index : Nat) (state : Products) : Option Instr → Products
+def Products.next (index : Nat) (state : Products narrow) : Option Instr → Products narrow
   | some (.jump _) => state
   | some (.step op ..) =>
     match Range.writtenSlots true op with
@@ -54,20 +68,21 @@ def Products.next (index : Nat) (state : Products) : Option Instr → Products
     | _ => ⟨false,{}⟩
   | _ => ⟨false,{}⟩
 
-def Products.observe (index : Nat) (s : Products) : Option Instr → Option Address
+def Products.observe (index : Nat) (s : Products narrow) : Option Instr → Option Address
   | some (.step (.byteLoad _ _ (.reg i) _) ..) | some (.step (.byteStore _ (.reg i) ..) ..) => s.scales[i]?
   | some (.step (.bin .mulHi _ a b) ..) => if s.counter then (factor index a b).map Address.product else none
+  | some (.step (.bin .band _ a (.lit _)) ..) => if narrow && s.counter then some (s.part index a) else none
   | _ => none
 
-def Products.scan (p : CheckedProc) (index : Nat) (state : Products) : List Nat → List (Option Address)
+def Products.scan (p : CheckedProc) (index : Nat) (state : Products narrow) : List Nat → List (Option Address)
   | [] => []
   | pc::rest =>
     let ins := p.code[pc]?
     let factor := state.observe index ins
     factor :: scan p index (state.next index ins) rest
 
-def products (spine : Loops.Spine p) :=
-  (Products.scan p spine.index {} spine.body).toArray
+def products (spine : Loops.Spine p) (narrow := false) :=
+  (Products.scan p spine.index ({} : Products narrow) spine.body).toArray
 
 /-- The offset at a field and the increment across a full lap are measured on
     original control-flow edges. Both sums use Core's wrapping word arithmetic. -/
@@ -277,6 +292,45 @@ private def stableArgs? (p : CheckedProc) (head : Nat) (body : List Nat) :
         if occupied i then some ⟨writes.property i h⟩ else none
       else none
 
+/-- A word observed through a low mask advances by a loop-invariant
+    step. Every other use of the full word keeps its ordinary result. -/
+structure Progression (p : CheckedProc) (spine : Loops.Spine p) where
+  pc : Nat
+  ordinal : Nat
+  atPC : spine.body[ordinal]? = some pc
+  dst : Nat
+  next : Nat
+  mask : UInt64
+  small : mask ≤ 0xffffffff
+  origin : Arg
+  pitch : Arg
+  observed : ∃ a no, p.code[pc]? = some (.step (.bin .band dst a (.lit mask)) next no)
+  result : ((products spine true)[ordinal]?).join = some (.shifted origin pitch)
+  stableOrigin : Loops.keepsArg p spine.head spine.body origin
+  stablePitch : Loops.keepsArg p spine.head spine.body pitch
+
+def Loop.progression? (loop : Loop p stored) : Option (Progression p loop.toSpine) := do
+  let body := loop.body.toArray
+  guard (loop.rows.isNone && body.any fun pc => p.code[pc]! matches .step (.bin .band ..) ..)
+  let values := products loop.toSpine true
+  guard (values.any fun a => a matches some (.shifted _ (.reg _)))
+  let stable? ← stableArgs? p loop.head loop.body
+  for h : ordinal in [:body.size] do
+    let pc := body[ordinal]
+    have located : loop.body[ordinal]? = some pc := by simp [body,pc]
+    match edge : p.code[pc]? with
+    | some (.step (.bin .band dst a (.lit mask)) yes no) =>
+      match found : (values[ordinal]?).join with
+      | some (.shifted origin pitch) =>
+        if pitch matches .lit _ then continue
+        let some x := stable? origin | continue
+        let some y := stable? pitch | continue
+        if small : mask ≤ 0xffffffff then
+          return ⟨pc,ordinal,located,dst,yes,mask,small,origin,pitch,⟨a,no,edge⟩,found,x.down,y.down⟩
+      | _ => pure ()
+    | _ => pure ()
+  none
+
 private def windows? (p : CheckedProc) (s : Loops.Spine p) : Option (List (Window p s)) := do
   let pcs := s.body.toArray
   guard (pcs.any fun pc => p.code[pc]! matches .step (.openWindow ..) ..)
@@ -331,7 +385,7 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
         let first ← stable? origin
         let step ← stable? pitch
         return .shifted slot rfl origin pitch found first.down step.down
-      | none => none
+      | _ => none
     | .lit _ => none
   let mut cursors : Cursors p head body := {}
   let mut fields := []
