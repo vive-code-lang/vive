@@ -16,9 +16,9 @@ theorem Preserves.built (q : CheckedProc) (code : Array Instr) (inputs : String 
     Preserves q (q.withCode code inputs) := ⟨rfl,.built _ _ _ _⟩
 theorem Preserves.trans (u : Preserves p q) (v : Preserves q w) : Preserves p w := ⟨v.decl.trans u.decl,u.graph.trans v.graph⟩
 
-theorem Preserves.propagated (q : CheckedProc) (inputs : InputPlan) : Preserves q (constants q inputs) := by
+theorem Preserves.propagated (q : CheckedProc) (inputs : InputPlan) : Preserves q (constants q inputs stable) := by
   unfold constants
-  cases WordPropagation.analyze q inputs with
+  cases WordPropagation.analyze q inputs (stable? := stable) with
   | none => exact .self
   | some p => exact ⟨p.materialize_decl inputs,p.materialize_graph inputs⟩
 
@@ -65,9 +65,10 @@ theorem Preserves.predicates (q : CheckedProc) (retained : String → List Nat) 
   repeat' first | exact .self | exact .built _ _ _ | split
 
 theorem Preserves.rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : Preserves q out := by
-  let b := if opts.borrows then Borrows.lower q inputs (fun name => eff.summary name) (eff.stableFields? q.decl.name) else q
+  let stable := eff.stableFields? q.decl.name
+  let b := if opts.borrows then Borrows.lower q inputs (fun name => eff.summary name) stable else q
   have hb : Preserves q b := by unfold b; split <;> first | exact .borrowed _ _ | exact .self
-  let c := if opts.constants then PredicateBranches.lower (constants b inputs) (inputs.getD · []) else b
+  let c := if opts.constants then PredicateBranches.lower (constants b inputs stable) (inputs.getD · []) else b
   have hc : Preserves q c := by
     unfold c
     split
@@ -87,7 +88,7 @@ theorem Preserves.rewrite (ran : rewriteThrough q inputs eff opts stage = .ok ou
   · exact hc.trans (.pruned ran)
 
 theorem propagated (q : CheckedProc) (inputs : InputPlan) :
-    (constants q inputs).decl = q.decl := (Preserves.propagated q inputs).decl
+    (constants q inputs stable).decl = q.decl := (Preserves.propagated q inputs).decl
 
 theorem borrowed (q : CheckedProc) (inputs : InputPlan) :
     (Borrows.lower q inputs reads stable).decl = q.decl := (Preserves.borrowed q inputs).decl

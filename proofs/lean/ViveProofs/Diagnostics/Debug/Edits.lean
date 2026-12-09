@@ -53,9 +53,9 @@ theorem borrowed (q : CheckedProc) (inputs : InputPlan) (summary : String → Ca
   dsimp only
   repeat' first | exact .refl _ | exact .step | exact .jump | split
 
-theorem propagated (q : CheckedProc) (inputs : InputPlan) : SourcePC q.code (constants q inputs).code := by
+theorem propagated (q : CheckedProc) (inputs : InputPlan) : SourcePC q.code (constants q inputs stable).code := by
   unfold constants
-  cases WordPropagation.analyze q inputs with
+  cases WordPropagation.analyze q inputs (stable? := stable) with
   | none => exact .refl _
   | some plan => exact plan.materialize_sites inputs
 
@@ -141,9 +141,10 @@ theorem predicates (q : CheckedProc) inputs : SourcePC q.code (PredicateBranches
   · exact (branchInstall _ _).trans (SourcePC.allocated ..)
 
 theorem rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : SourcePC q.code out.code := by
-  let b := if opts.borrows then Borrows.lower q inputs (fun name => eff.summary name) (eff.stableFields? q.decl.name) else q
+  let stable := eff.stableFields? q.decl.name
+  let b := if opts.borrows then Borrows.lower q inputs (fun name => eff.summary name) stable else q
   have hb : SourcePC q.code b.code := by unfold b; split <;> first | exact borrowed .. | exact .refl _
-  let c := if opts.constants then PredicateBranches.lower (constants b inputs) (inputs.getD · []) else b
+  let c := if opts.constants then PredicateBranches.lower (constants b inputs stable) (inputs.getD · []) else b
   have hc : SourcePC q.code c.code := by
     unfold c
     split

@@ -28,7 +28,8 @@ private theorem lowering_admits (ran : Native.Lowering.prepare p root names obse
     cases raw : Capabilities.checkCallable p with
     | ok u => exact Capabilities.checkCallableRoot_valid raw
     | error why =>
-      have admitted : Capabilities.checkCallableRoot p root = directGate l.graph := callable_admission ran raw
+      have admitted := callable_admission ran raw
+      rw [show Native.CallBoundary.host.admitsByteLoans = true from rfl] at admitted
       rw [admitted]; exact permit
   · rw [public_gate]; exact Capabilities.checkCallableRoot_valid permit
 
@@ -57,7 +58,8 @@ theorem retained_denied (ran : Native.Lowering.prepare p root names observe (bou
     (found : p.findProc? root = some proc) :
     Scheduler.callable p proc args request fuel memory = .error why := by
   apply reject
-  have admitted : Capabilities.checkCallableRoot p root = directGate l.graph := callable_admission ran raw
+  have admitted := callable_admission ran raw
+  rw [show Native.CallBoundary.host.admitsByteLoans = true from rfl] at admitted
   rw [Provider.Calls.name_of found,public_gate,admitted]
   exact needs
 
