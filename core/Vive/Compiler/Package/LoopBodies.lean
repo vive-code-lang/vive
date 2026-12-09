@@ -278,7 +278,10 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       if state.localNames.contains n then continue
       let q := graph[n]!
       let some inputs := uses.supplied? q | continue
-      if inputs.length > 1 && scalarQuery q then queries := queries.push n
+      -- One body per tuple keeps native inlining from duplicating a
+      -- fixed computation across several callers in the same unit.
+      if inputs.length > 1 && scalarQuery q && inputs.all (·.2 == 1) then
+        queries := queries.push n
       modify fun r => {r with bodies := r.bodies.insert n}
       -- A constant can remove a branch from a traversal even if a
       -- primitive remains in its loop. Each call counts as a step in

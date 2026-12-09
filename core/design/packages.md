@@ -1163,8 +1163,9 @@ shared worker.
 A worker returning one fresh scalar from scalar inputs or borrowed objects
 can answer several queries with different known inputs. For instance, a unit
 can test separate literal bits of a borrowed mask. If every call supplies
-a known word and the tuples differ, the planner tries to bring the worker
-and its callees into the unit. It charges the ordinary cost of each new body
+a known word and each distinct tuple belongs to one calling procedure,
+the planner tries to bring the worker and its callees into the unit.
+It charges the ordinary cost of each new body
 against the allowance left after other imports. The native compiler can then
 fold the bit positions into loads and masks.
 
