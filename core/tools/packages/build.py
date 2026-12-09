@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from hashlib import sha256
 from itertools import pairwise
 import json
@@ -57,18 +58,52 @@ def code_attribute(ty, value):
     return code_number(int(value))
 
 
-def code_rows(body):
+def code_rows(body, *, names_only=False):
     head = body[0]["words"]
     if head[0] == "columns" and any(":" in field for field in head[1:]):
         types = [field.split(":")[1] for field in head[1:]]
         for n, row in enumerate(body[1:]):
             name, *values = row["words"]
-            attrs = [code_attribute(ty, v) for ty, v in zip(types, values, strict=True)]
+            attrs = () if names_only else [code_attribute(ty, v) for ty, v in zip(types, values, strict=True)]
             yield name, code_number(n), *attrs
     else:
         for i, member in enumerate(name for row in body for name in row["words"]):
             name, _, ordinal = member.partition("=")
             yield name, code_number(int(ordinal) if ordinal else i)
+
+
+def expand_exports(root, images):
+    """Select procedures from checked root catalogs, before planning any native units."""
+    wanted = {name.partition("::*")[0] for name in root.exports if "::*" in name}
+    if not wanted:
+        return root
+    image = images.header(root)
+    public = {m["signature"]["name"] for m in image["members"] if not m["signature"]["isPrivate"]}
+    catalogs = {}
+    for module in image["headers"]:
+        for decl in module["declarations"]:
+            words = decl["header"]["words"]
+            if words[0] == "codes" and words[1] in wanted:
+                catalogs[words[1]] = [row[0] for row in code_rows(decl["body"], names_only=True)]
+    if missing := wanted - catalogs.keys():
+        raise ValueError(f"{root.path}: unknown export catalog {min(missing)!r}")
+    exports, expanded = {}, {}
+    for name, symbol in root.exports.items():
+        family, select, suffix = name.partition("::*")
+        if select:
+            prefix = symbol.removesuffix(name)
+            names = (key + suffix for key in catalogs[family])
+            batch = [(n, prefix + n) for n in names if not suffix or n in public]
+            expanded[symbol] = [s for _, s in batch]
+        else:
+            batch = [(name, symbol)]
+        for n, s in batch:
+            if n in exports:
+                raise ValueError(f"{root.path}: duplicate exported procedure {n!r}")
+            exports[n] = s
+    placement = {k: [name for s in getattr(root, k) for name in expanded.get(s, (s,))]
+                 for k in ("inline", "local", "call_sites", "bound_calls")}
+    return replace(root, exports=exports, **placement)
 
 
 CODE_PROJECTIONS = b"""\
@@ -625,6 +660,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         dest = work / "observation.json"
         compiler(args.action, write(work / "inspection-request", query), dest)
         return json.loads(dest.read_bytes()), None
+    root = expand_exports(root, images)
     entries = {args.program: "vive_program"} if args.program else root.exports
     workers = {key for key in root.local if "#" in key}
     local = set(root.local) - workers

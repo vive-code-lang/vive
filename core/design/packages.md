@@ -217,6 +217,15 @@ Use an array or a whitespace-separated string for grouped `procedures`.
 Both forms preserve order. A multiline TOML string lets you put related
 names on the same line.
 
+Use `Commands::*` to export the procedures named by the keys of a
+`codes Commands` declaration in this package. Every key must name a
+public procedure. A suffix selects optional workers. For example,
+`Devices::*_open` selects the public `KEY_open` procedures that exist
+for keys of `Devices`. Both forms use the group's prefix and placement.
+They expand from the checked catalog each time you build or stage the
+package, so changing a catalog changes the exports. The
+[extension example](../../python/examples/cpython/vive.toml) uses both forms.
+
 The optional booleans `local`, `inline`, `call_sites` and `bound_calls` apply to every
 symbol in their group, including aliases. The corresponding `[native]`
 symbol lists remain additive. Source placement and authority still come

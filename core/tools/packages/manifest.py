@@ -118,6 +118,8 @@ def export_groups(path, entries, native):
     """Expand named procedures and aliases into the ordinary public symbol plan."""
     placement = {k: list(native.get(k, [])) for k in ("inline", "local", "call_sites", "bound_calls")}
     if isinstance(entries, dict):
+        if any("::*" in n for n in entries):
+            raise ValueError(f"{path}: catalog selectors belong in [[exports]].procedures")
         return entries, placement
     if not isinstance(entries, list):
         raise ValueError(f"{path}: expected [exports] or [[exports]]")
@@ -137,6 +139,8 @@ def export_groups(path, entries, native):
             raise ValueError(f"{where}: procedures must be an array of names or a whitespace-separated string")
         if not isinstance(aliases, dict) or not all(isinstance(s, str) for s in aliases.values()):
             raise ValueError(f"{where}: aliases must map procedures to C symbols")
+        if any("::*" in n for n in aliases):
+            raise ValueError(f"{where}: put catalog selectors in procedures")
         if not names and not aliases:
             raise ValueError(f"{where}: specify procedures or aliases")
         batch = [(name, prefix + name) for name in names] + list(aliases.items())

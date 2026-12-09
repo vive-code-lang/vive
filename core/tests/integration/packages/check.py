@@ -241,11 +241,12 @@ version = "1"
 sources = ["levels.vive", "colors.vive"]
 [[exports]]
 prefix = "vive_"
-procedures = ["shade", "alternate", "tint"]
+procedures = ["Queries::*", "tint"]
 inline = true
 """)
     (project / "colors.vive").write_text("""imports levels
 defaults word wrapping
+codes Queries = shade alternate
 struct Swatch bits:word[2] value:u8
 fn palette_row i -> :Swatch
   tabulate 2
