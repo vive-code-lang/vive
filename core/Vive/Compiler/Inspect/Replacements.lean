@@ -171,6 +171,17 @@ private def sameHeader (authored changed : Header) :=
 private def proposals (plans : Plan) (path : String) (site : Surface.Frame.RowOrigin) :=
   plans[site.file.getD path]?.bind (·[site.number]?)
 
+/-- Project a literal span through earlier substitutions on its row.
+    Edits overlapping generated text need the full expansion instead. -/
+private def Candidate.column? (edit : Candidate) (site : Surface.Frame.RowOrigin) : Option Nat := do
+  let mut col := edit.column
+  for s in site.changes.reverse do
+    if col >= s.start + s.removed then
+      col := col - s.removed + s.inserted
+    else if col + edit.original.length > s.start && s.removed != s.inserted then
+      return none
+  return col
+
 /-- An unchanged fragment can expand between the header and a field read.
     Match each changed line at its unique authored site in the expanded body. -/
 private def Candidate.mapped? (edit : Candidate) (ctx : Source.Bodies.Context) (source : String)
@@ -307,9 +318,12 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
       let verdict := Id.run do
         if i == 0 && !site.changes.isEmpty then
           return reject "mapping" "Expansion changed the header. Check this edit in the full package."
-        let start := doc.starts[i]!+edit.column
-        let stop := start+edit.original.length
-        let src := if stop ≤ doc.characterLength && doc.extractCharacters start stop == edit.original then
+        let some col := edit.column? site |
+          return reject "mapping" "Expansion replaced part of the span. Try editing the literal text around it."
+        let start := doc.starts[i]! + col
+        let stop := start + edit.original.length
+        let endOfRow := doc.starts[i+1]?.getD (doc.characterLength+1)
+        let src := if start < endOfRow && stop ≤ doc.characterLength && doc.extractCharacters start stop == edit.original then
             some (splice source start edit.original.length edit.text)
           else if i == 0 then edit.mapped? ctx source row.number site else none
         let some src := src |
@@ -329,7 +343,12 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
         let first := pos-1
         let removed := (edit.original.splitOn "\n").length
         let added := (edit.text.splitOn "\n").length
-        let sites := if ctx.sites.isEmpty || removed == added then ctx.sites else
+        let sites := if removed == 1 && added == 1 && site.fragment.isSome &&
+            edit.text.length != edit.original.length then
+          -- A private name later on this line still belongs to the original token.
+          let delta : Surface.Frame.Replacement := {start := col, removed := edit.original.length, inserted := edit.text.length}
+          ctx.sites.set! first {site with changes := delta :: site.changes}
+        else if ctx.sites.isEmpty || removed == added then ctx.sites else
           ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size
         let current ← match ({ctx with headers,sites}).logical row' state with
           | .error msg => return refused msg

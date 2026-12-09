@@ -68,8 +68,11 @@ For shared source, `procedure` identifies a failing use when available.
 Successful trials have no entry, even when they overlap. A joint
 failure still has its own `reason`.
 
-- For `unmatched`, `mapping` or `scope`, try a span inside one logical
-  function or check the full edit with the editor.
+- For `mapping` inside a fragment, select the literal part of the row.
+  For example, try removing ` != 0` from `guard flag != 0`. The reader
+  follows its column when a caller substitutes a longer name for `flag`.
+- For `unmatched` or `scope`, try a span inside one logical function.
+  Use the editor to check a change to the expansion itself.
 - For `reader`, fix the reported syntax or binding error. For `header`,
   compare the signature with the original.
 - For `locals`, `instruction`, `labels` or `declaration`, inspect the
