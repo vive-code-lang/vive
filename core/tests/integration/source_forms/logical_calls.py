@@ -945,6 +945,14 @@ fragment plus dst amount
   dst += amount
 fragment set dst amount
   dst += 3 * amount
+fragment Install dst
+  if dst > 0
+    let plus = fn(seed amount:word)
+      dst = dst +% seed +% amount
+    ..body
+fragment Twice dst amount
+  plus dst amount
+  expand plus dst amount
 private step dst amount
   guard amount != 0
 
@@ -962,10 +970,14 @@ fn caller val n -> final used good
   left := 1
   right := 1
   expand nested left right n
+  Install left
+    plus right n
+    Twice right n
+  plus right n
   return result, left, right
 """
     fn = export(work, source, [WORD])
-    assert observe(fn, 4) == (27, 9, 1)
+    assert observe(fn, 4) == (27, 19, 9)
 
 
 def check_fragment_bodies(work):

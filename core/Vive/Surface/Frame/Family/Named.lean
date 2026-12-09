@@ -543,9 +543,12 @@ def invoke (path : String) (r : ExpandedRow) (fs : TemplateScope) (statements :=
 /-- Root positions are physical ordinals after declarations expand.
     Nested positions belong to their provider's ordered body. -/
 structure Active where
+  veto : Std.HashSet (List Nat) := {}
   site? : Option (ExpandedRow → Option (String → Bool)) := none
   root : Nat
   parents : List (String × Nat) := []
+
+def Active.address (a : Active) (line : Nat) := line :: a.root :: a.parents.map Prod.snd
 
 def Use.privateKeys (u : Use) :=
   let locals : Array String := u.family.locals?.getD #[]
@@ -554,7 +557,7 @@ def Use.privateKeys (u : Use) :=
 def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
   let names := u.privateKeys
   if names.isEmpty then u else
-    let address := (first :: active.root :: active.parents.map Prod.snd).map toString
+    let address := (active.address first).map toString
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
     let locals := (u.family.locals?.getD #[]).size
     let (bindings,keys) := names.toList.zipIdx.foldl (fun (bindings,keys) (key,i) =>

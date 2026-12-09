@@ -37,12 +37,54 @@ def selected (scope : TemplateScope) (allow : Permit) (ts : Array Token) (i j : 
   unless Logical.Calls.atom ts (i+1) && !["as","in","then","else","either","or","and"].contains arg do return false
   return allow head.text && !(ts.extract (i+1) j).any (fun t => ["=","=>",":=","->",";"].contains t.text)
 
-/-- Local functions and indexed edits are introduced in a body. -/
-def bound (ts : Array Token) : Std.HashSet String := Id.run do
-  let mut names := {}
-  for i in [:ts.size-1] do
-    if ["let","edit"].contains ts[i]!.text then names := names.insert ts[i+1]!.text
-  return names
+/-- A static parameter can supply the name or constructor of a
+    callable. Reserve its possible names until static substitution. -/
+def binding? (ts : Array Token) (params : List String) : Option Permit := Id.run do
+  let dynamic := fun t : Token => t.text == "{" || params.contains t.text
+  unless ts[0]!.text == "let" || dynamic ts[0]! do return none
+  let target := ts[1]!.text
+  let matchesName : Permit := if dynamic ts[1]! then fun _ => true
+    else if ts[2]?.any (·.text == "{") then fun n => n.startsWith target
+    else (· == target)
+  if ts.any dynamic then return some matchesName
+  for k in [2:ts.size-1] do
+    if Logical.Layout.Line.functionBinding ts k then return some matchesName
+  return none
+
+structure Block where
+  pad : Nat
+  level : Nat
+  params : List String
+
+structure Scope where
+  parents : List Block := []
+  bindings : List (Nat × Permit) := []
+  depth : Nat := 0
+
+def depthAfter (d : Nat) (s : String) :=
+  if ["(","[","{"].contains s then d+1 else if [")","]","}"].contains s then d-1 else d
+
+def Scope.row (s : Scope) (text : String) : Scope := Id.run do
+  let .ok ts := lexFrame "" text 0 | return s
+  if ts.size < 2 then return s
+  let depth := ts.foldl (fun d t => depthAfter d t.text) s.depth
+  if s.depth > 0 then return {s with depth}
+  let pad := FamilyBody.padding text
+  let parents := s.parents.dropWhile (·.pad >= pad)
+  let top := parents.head?.getD ⟨0,0,[]⟩
+  let mut params := top.params
+  if Logical.Calls.loopHead ts[0]! ts[1]? then
+    for t in ts.extract 2 (Logical.Calls.afterBinderAt ts 0) do
+      if Identifier.valid t.text then params := t.text::params
+  -- Of the static directives, only `for` opens a lexical block.
+  let splice := ts[0]!.text == "static" && ts[1]!.text != "for"
+  let child := if splice then top.level else top.level+1
+  let mut bindings := s.bindings.dropWhile (·.1 > top.level)
+  if let some name := binding? ts top.params then bindings := (top.level,name)::bindings
+  return ⟨⟨pad,child,params⟩::parents,bindings,depth⟩
+
+def Scope.shadows (s : Scope) (name : String) :=
+  s.bindings.any (·.2 name) || s.parents.head?.any (·.params.contains name)
 
 def lines (scope : TemplateScope) (allow : Permit) (ts : Array Token)
     (rows : Array String) (offset : Nat) (out : Sites) : Sites := Id.run do
@@ -55,8 +97,7 @@ def lines (scope : TemplateScope) (allow : Permit) (ts : Array Token)
       if first.text == "expand" || (selected scope allow ts i j &&
           possible scope rows[first.line-offset]!.toSubstring) then
         out := out.insert first.line allow
-    if ["(","[","{"].contains first.text then depth := depth+1
-    else if [")","]","}"].contains first.text then depth := depth-1
+    depth := depthAfter depth first.text
   return out
 
 /-- A continuation inside parentheses belongs to its opening row.
@@ -66,18 +107,19 @@ def textSites (scope : TemplateScope) (allow : Permit) (rows : Array String)
   unless rows.any (fun r => FamilyDirective.invokes r.toSubstring || possible scope r.toSubstring) do return out
   let body := String.intercalate "\n" rows.toList
   let .ok ts := lexFrame "" body offset | return out
-  let locals := bound ts
-  return lines scope (fun name => allow name && !locals.contains name) ts rows offset out
+  return lines scope allow ts rows offset out
 
 /-- Only an indented logical function body receives a scope for direct
     fragment calls. Declaration rows and their providers are already bound. -/
-def regions (p : FamilyPass.Prepared) (scope : String → Permit) (mask : Std.HashSet Nat) : Sites := Id.run do
+def regions (p : FamilyPass.Prepared) (scope : String → Permit) (mask : Std.HashSet Nat) (init : α)
+    (accept : Nat → Array ExpandedRow → Sites → α → α) : α := Id.run do
   let mut start : Option Nat := none
   let mut qualifier := ""
-  let mut selected := {}
+  let mut selected := init
   let add := fun qual a b out =>
-    let allow := scope qual
-    textSites p.families allow ((p.rows.extract a b).map (·.text)) (a+1) out
+    let rows := p.rows.extract a b
+    let sites := textSites p.families (scope qual) (rows.map (·.text)) (a+1)
+    if sites.isEmpty then out else accept (a+1) rows sites out
   for h : i in [:p.rows.size] do
     let row := p.rows[i].text.toSubstring
     if mask.contains (i+1) || !Source.Rows.topLevel row then continue
