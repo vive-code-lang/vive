@@ -273,6 +273,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     let localNames := state.localNames
     let uses := ContextCalls.CallIndex.build callers.toList fun n => boundaries.contains n && !localNames.contains n
     let mut queries := #[]
+    let mut singles := #[]
     for n in uses.order do
       if state.budget == 0 then break
       if state.localNames.contains n then continue
@@ -280,8 +281,9 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let some inputs := uses.supplied? q | continue
       -- Related calls can share one fixed input. Each tuple must
       -- belong to just one caller, even when it appears at several sites.
-      if (uses.sites.getD n [] matches _ :: _ :: _) && scalarQuery q && inputs.all (·.2 == 1) then
-        queries := queries.push n
+      if scalarQuery q && inputs.all (·.2 == 1) then
+        if uses.sites.getD n [] matches [_] then singles := singles.push n
+        else queries := queries.push n
       modify fun r => {r with bodies := r.bodies.insert n}
       -- A constant can remove a branch from a traversal even if a
       -- primitive remains in its loop. Each call counts as a step in
@@ -335,10 +337,17 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     -- Different literal tuples share one implementation in this unit. Charge
     -- it and its dependencies at their ordinary prices after other imports.
     let charge := fun t => if boundaries.contains t && !fixed.localBody t then none else price t
-    for n in queries do
+    for n in queries ++ singles do
       if state.budget == 0 then break
       if state.localNames.contains n then continue
       if let some next ← state.include? graph deps charge boundaries n (some (fun _ => true)) then
+        -- A single site can complete a local worker. Across source files,
+        -- keep the unit together so a partial copy does not grow one branch.
+        if let [site] := uses.sites.getD n [] then
+          let localCall := fun t => !boundaries.contains t || next.localNames.contains t || scalar t
+          let closed := if site.caller.decl.origin == graph[n]!.decl.origin
+            then (deps site.caller).all localCall else uses.order.all localCall
+          unless closed do continue
         state := next
   -- Preserve every budgeted choice. These additional leaves have no callees.
   let mut copies := state.localNames
