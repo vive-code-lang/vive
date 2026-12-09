@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.Family.Private
 import Vive.Core.IR.Lanes
+import Vive.Core.Requirements.Structural
 import Vive.Core.Check.CallAccess
 import Vive.Source.Word
 import Vive.Surface.Frame.TypeNames
@@ -336,12 +337,24 @@ def emptyConstructor? (calls : Callables) (ty : String) : Except String (Option 
     throw s!"private procedure '{ctor}' conflicts with the declared empty constructor of '{name}'"
   return some (zeroFactory t.spelling)
 
+/-- Structural uses can inspect a nominal declaration even when this file
+    has no permission to project its fields. -/
+private def canUse (calls : Callables) (shapes : RecordShapes)
+    (permitted : RecordShape → Bool) (ty : Core.Ty) : Bool :=
+  ty.isScalar || (ty.useFields fun name args => do
+    let shape ← shapes.lookup? name <|> (calls.typeOrigins.getD name []).findSome? fun header =>
+      (({} : RecordShapes).add header.words).lookup? name
+    guard (permitted shape)
+    let bindings := shape.parameters.zip args
+    (← shape.payloadTypes.get).mapM fun (field,t) => do
+      return {name := field, ty := ← (calls.typeScope.resolveExpr bindings t).toOption}) == some []
+
 def zeroLayout (calls : Callables) (shapes : RecordShapes) (ty : String) : Except String ZeroShape :=
   shapes.zeroShape ty calls.emptyConstructor? fun element =>
-    (calls.storageType? element).any (shapes.canUse calls.typeScope fun r => r.duplicate && r.forget)
+    (calls.storageType? element).any (calls.canUse shapes fun r => r.duplicate && r.forget)
 
 def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :=
-  (calls.storageType? ty).any (shapes.canUse calls.typeScope RecordShape.forget)
+  (calls.storageType? ty).any (calls.canUse shapes RecordShape.forget)
 
 /-- A backedge can revisit a fresh scalar place or an unbound, forgettable
     value. Core checks that all loans have ended before the clear. -/

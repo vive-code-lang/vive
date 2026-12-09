@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
-import Vive.Core.Requirements.Structural
 import Vive.Core.Syntax.Variants
 import Vive.IEEE
 import Vive.Source.Syntax
@@ -130,9 +129,9 @@ def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : 
   let anchored := members.anchor.isSome
   let readable := if members.fields.contains "read" then
     (fieldList members.productFields true).getD [] else []
+  if !anchored && readable.isEmpty then return shapes
   let forget := !anchored && members.paired.isNone && members.derives.contains "forget"
   let duplicate := !anchored && members.paired.isNone && members.derives.contains "copy"
-  if !anchored && readable.isEmpty && !forget && !duplicate then return shapes
   let (name,parameters) ← Core.typeApplication raw
   let visible := if readable.isEmpty then VisibleFields.hidden else .readable (.ofList readable)
   let types := payloadTypes ((fieldList members.productFields).getD [])
@@ -468,15 +467,6 @@ private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × Li
     the indexed representation of its target. -/
 def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String × String) :=
   (shapes.application ((ty.splitOn "@").head!)).toOption.bind shapes.indexedApp?
-
-def RecordShapes.canUse (shapes : RecordShapes) (resolve : Core.TypeScope)
-    (permitted : RecordShape → Bool) (ty : Core.Ty) : Bool :=
-  ty.isScalar || (ty.useFields fun name args => do
-    let shape ← shapes.lookup? name
-    guard (permitted shape)
-    let bindings := shape.parameters.zip args
-    (← shape.payloadTypes.get).mapM fun (field,t) => do
-      return {name := field, ty := ← (resolve.resolveExpr bindings t).toOption}) == some []
 
 private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int)) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
