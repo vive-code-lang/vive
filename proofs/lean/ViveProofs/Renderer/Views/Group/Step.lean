@@ -48,7 +48,7 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
   | numericMove h =>
     exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=true) typed cur.typed site cur.storage h)
   | numeric h => exact numerical typed cur stack edits site fetch h
-  | @division _ _ _ _ _ _ t spec =>
+  | @division _ _ _ _ _ _ t _ spec =>
     have b : rawBlock = .calculation (.division t) := by cases rawBlock <;> first | contradiction | exact same
     rw [b] at fetch
     obtain ⟨next,go,relation⟩ := division typed cur stack edits site fetch spec
