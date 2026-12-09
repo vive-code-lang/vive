@@ -1049,17 +1049,18 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     let arg := if mode.isEmpty then recv else Expr.unary (t.toSite.token mode) recv
     ⟨token, #[arg] ++ args, c⟩
 
-def resolveCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
+def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) := do
   if t.text == "." then return none
   if t.indexedMethod?.isSome then return ← receiverCall? t args
   let token := {t with text := ← callTarget t.text}
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
     if let some c ← receiverCall? t args then return some c
-  return (← lookupCall token (expression := true)).map fun c => ⟨token, args, c⟩
+  return (← lookupCall token expression).map fun c => ⟨token, args, c⟩
 
-def expressionCall? : Expr → Compile (Option ResolvedCall)
-  | .propagate _ e => expressionCall? e
-  | .call t args => resolveCall? t args
+def expressionCall? (expr : Expr) (scalar := true) : Compile (Option ResolvedCall) :=
+  match expr with
+  | .propagate _ e => expressionCall? e scalar
+  | .call t args => resolveCall? t args scalar
   | _ => pure none
 
 private def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
@@ -2586,7 +2587,7 @@ private def ResolvedCall.bind (call : ResolvedCall) (targets : Array Token) (dec
   discard <| callResults call (some (targets.map (Destination.bind · declaration)))
 
 def bindCall? (targets : Array Token) (expr : Expr) (declaration := false) : Compile Bool := do
-  let some call ← expressionCall? expr | return false
+  let some call ← expressionCall? expr (targets.size == 1) | return false
   call.bind targets declaration
   return true
 
@@ -2604,7 +2605,7 @@ def declareTuple (names : Array Token) (values : Array Expr) : Compile Unit := d
   for (n,slot) in names.zip slots do nameLocal n slot false
 
 def returnCall? (destinations : List String) (expr : Expr) (scalarPrefix := false) : Compile Bool := do
-  let some call ← expressionCall? expr | return false
+  let some call ← expressionCall? expr (scalarPrefix || destinations.length == 1) | return false
   if scalarPrefix && call.callee.successResults.length == 1 then return false
   discard <| callResults call (some (destinations.toArray.map Destination.place))
   return true

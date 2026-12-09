@@ -183,52 +183,6 @@ private def dataReads (image : Unit) : Json :=
     let names := linkedByteNames b.decl
     if names.isEmpty then none else some (m.signature.name,toJson (Std.HashSet.ofList names).toList)
 
-private structure ExpansionQueries where
-  calls : Std.HashSet String := {}
-  types : Std.HashSet String := {}
-  templates : Std.HashSet String := {}
-
-/-- A package template precedes a public file re-export. A visible
-    procedure or constructor precedes an implicit fragment call.
-    Expansion removes those choices from the checked declarations. -/
-private def expansionQueries (r : SourceRequest) (files : Source.Files) : ExpansionQueries := Id.run do
-  if r.imports.isEmpty then return {}
-  let mut scopes : List (String × Source.LocalNames.Scope) := []
-  for (file,f) in files.preparedFrames do
-    if f.expansion.isSome && !f.headers.isEmpty then scopes := (file,f.localNames) :: scopes
-  let some env := files.texts.findSome? (fun (file,_) => files.frameImports[file]?) | return {}
-  let edges := (env.calls.fileScope.map (·.publicImports.get.edges)).getD {}
-  if scopes.isEmpty && edges.isEmpty then return {}
-  let exposed := edges.fold (init := ({} : Std.HashSet String)) fun paths _ deps => paths.insertMany deps
-  let mut templates : Std.HashSet String := {}
-  for file in exposed do
-    templates := templates.insertMany (files.frameImports.getD file {}).ownInputs.keys
-  let mut providers : Std.HashMap String (List String) := {}
-  for (name,group) in env.published.candidates.get do
-    for f in group do
-      if exposed.contains f.file then templates := templates.insert name
-      if !scopes.isEmpty && f.statements && !f.assembly then
-        providers := providers.insert f.file (name :: providers.getD f.file [])
-  let mut imported := []
-  for (name,f) in r.templateImports.getD [] do
-    templates := templates.erase name
-    if f.statements && !f.assembly then imported := name :: imported
-  if scopes.isEmpty || (providers.isEmpty && imported.isEmpty) then return {templates}
-  -- Pool roots by open prefix, traversing each import diamond only once.
-  let select := fun (prefixes : Source.LocalNames.Scope → List String) => Id.run do
-    let mut roots : Std.HashMap String (List String) := {}
-    for (file,s) in scopes do
-      for stem in prefixes s do
-        roots := roots.insert stem (file :: files.dependencies.getD file [] ++ roots.getD stem [])
-    let mut names : Std.HashSet String := {}
-    for (stem,paths) in roots do
-      for name in imported do names := names.insert (stem ++ name)
-      for file in Source.Reachable.visit edges {} paths do
-        for name in providers.getD file [] do names := names.insert (stem ++ name)
-    return names
-  let exact := select fun _ => [""]
-  return {calls := exact.union (select (·.targets.prefixes)), types := exact.union (select (·.types.prefixes)), templates}
-
 /-- Name resolution observes both selected declarations and higher-priority
     spellings whose absence determined the selection. -/
 private structure NameQueries where
@@ -262,9 +216,9 @@ private def Admitted.nameQueries (result : Admitted) (expanded : ExpansionQuerie
         members := members.insert member
   return ⟨moduleNames.toList,calls.toList,types.toList,members.toList⟩
 
-private def Admitted.metadata (result : Admitted) (request : AdmissionRequest) (expanded : ExpansionQueries) : Json :=
-  let queries := result.nameQueries expanded
-  let ⟨result,_,paths,prepared,_,localFiles⟩ := result
+def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
+  let queries := result.nameQueries result.expanded
+  let ⟨result,_,paths,prepared,_,localFiles,expanded⟩ := result
   let clients := clientSignatures result.image
   let ranges := entryRanges clients prepared.rules
   -- A typed implementation can rename its slots. Retain the public
@@ -283,11 +237,9 @@ def admitRequest (input output : String) (openTables? : Option OpenTables := non
   let r := request.toSourceRequest
   let deps ← r.imports.mapM (fun f => read (α := Unit) f)
   let old ← MemoFile.load r.previous
-  let loaded ← loadSources r deps none
-  let expanded := expansionQueries r loaded.files
-  let admitted ← loaded.admit r deps old.previous.toList openTables?
+  let admitted ← admitSources r deps old.previous.toList (openTables? := openTables?)
   let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
-  return data.mergeObj (admitted.metadata request expanded)
+  return data.mergeObj (admitted.metadata request)
 
 private def planRequest (input output : String) : IO SelectedPlan := do
   let r : LinkRequest ← read input

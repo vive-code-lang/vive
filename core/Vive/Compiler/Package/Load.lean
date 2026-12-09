@@ -301,6 +301,52 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
     localAliases, direct := files.direct, lexical := files.lexical, templates := files.templates}
   return ⟨files.files,files.modules,files.paths,files.localFiles,prepared,overlay.isSome⟩
 
+structure ExpansionQueries where
+  calls : Std.HashSet String := {}
+  types : Std.HashSet String := {}
+  templates : Std.HashSet String := {}
+
+/-- A package template precedes a public file re-export. A visible
+    procedure or constructor precedes an implicit fragment call.
+    Expansion removes those choices from the checked declarations. -/
+private def expansionQueries (r : SourceRequest) (files : Source.Files) : ExpansionQueries := Id.run do
+  if r.imports.isEmpty then return {}
+  let mut scopes : List (String × Source.LocalNames.Scope) := []
+  for (file,f) in files.preparedFrames do
+    if f.expansion.isSome && !f.headers.isEmpty then scopes := (file,f.localNames) :: scopes
+  let some env := files.texts.findSome? (fun (file,_) => files.frameImports[file]?) | return {}
+  let edges := (env.calls.fileScope.map (·.publicImports.get.edges)).getD {}
+  if scopes.isEmpty && edges.isEmpty then return {}
+  let exposed := edges.fold (init := ({} : Std.HashSet String)) fun paths _ deps => paths.insertMany deps
+  let mut templates : Std.HashSet String := {}
+  for file in exposed do
+    templates := templates.insertMany (files.frameImports.getD file {}).ownInputs.keys
+  let mut providers : Std.HashMap String (List String) := {}
+  for (name,group) in env.published.candidates.get do
+    for f in group do
+      if exposed.contains f.file then templates := templates.insert name
+      if !scopes.isEmpty && f.statements && !f.assembly then
+        providers := providers.insert f.file (name :: providers.getD f.file [])
+  let mut imported := []
+  for (name,f) in r.templateImports.getD [] do
+    templates := templates.erase name
+    if f.statements && !f.assembly then imported := name :: imported
+  if scopes.isEmpty || (providers.isEmpty && imported.isEmpty) then return {templates}
+  -- Pool roots by open prefix, traversing each import diamond only once.
+  let select := fun (prefixes : Source.LocalNames.Scope → List String) => Id.run do
+    let mut roots : Std.HashMap String (List String) := {}
+    for (file,s) in scopes do
+      for stem in prefixes s do
+        roots := roots.insert stem (file :: files.dependencies.getD file [] ++ roots.getD stem [])
+    let mut names : Std.HashSet String := {}
+    for (stem,paths) in roots do
+      for name in imported do names := names.insert (stem ++ name)
+      for file in Source.Reachable.visit edges {} paths do
+        for name in providers.getD file [] do names := names.insert (stem ++ name)
+    return names
+  let exact := select fun _ => [""]
+  return {calls := exact.union (select (·.targets.prefixes)), types := exact.union (select (·.types.prefixes)), templates}
+
 structure Admitted where
   product : Product
   modules : List Source.Module
@@ -309,6 +355,7 @@ structure Admitted where
   /-- Only a retained source unit needs its exact slice import environment. -/
   sliceImports? : Option (String × List Unit) := none
   localFiles : Bool := false
+  expanded : ExpansionQueries := {}
 
 /-- A Core implementation may rename the slots of a typed interface.
     Resolve edit positions after expanding logical parameters into carriers. -/
@@ -342,7 +389,8 @@ abbrev OpenTables := List String → IO (List Member)
     refinements. Only an editor supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
     (old : List (String × Previous)) (openTables? : Option OpenTables := none) (summaries := true) : IO Admitted := do
-  let ⟨_,modules,paths,localFiles,prepared,editor⟩ := loaded
+  let ⟨files,modules,paths,localFiles,prepared,editor⟩ := loaded
+  let expanded := if editor then {} else expansionQueries r files
   let infos := prepared.infos.toList
   let rules := prepared.rules
   let origins := Std.HashMap.ofList (infos.flatMap fun input =>
@@ -374,7 +422,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
     IO.ofExcept ((Promises.check result.image prepared.logical expected).mapError fun err => s!"{path}: {err}")
   let children := editor && result.image.members.any (fun m => !m.signature.childWindows.isEmpty)
-  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
+  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles,expanded⟩
 
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
     (overlay : Option (Std.HashMap String String) := none) (openTables? : Option OpenTables := none) : IO Admitted := do
