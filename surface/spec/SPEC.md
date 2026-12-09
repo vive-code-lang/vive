@@ -1896,12 +1896,14 @@ are substituted. A bound of zero produces no instances. The same range
 works in declaration loops and in a procedure's `static expand`.
 
 In a logical procedure, `.(static for i in ..4 => base + i)` supplies
-the four operands of a positional constructor. A local byte table can
+the four operands of a positional constructor. A value call can use
+`target(static for field in Names => read(field)?)?` to supply one
+positional argument per row. A local byte table can
 use `let rows:bytes[] = [static for n in ..4 => data[n,1]]`.
 The selection, expression and closing delimiter occupy one physical
 line. Element templates cannot nest. The expression supplies the entire
-list, one operand per row in selection order. The regular constructor
-or table checks its length, types and loans. Each selected expression is evaluated in turn, and
+list, one operand per row in selection order. Calls, constructors and
+tables apply their usual arity, type and loan rules. Each selected expression is evaluated in turn, and
 a refusal prevents later operands from running. An empty selection
 emits no operands. Braced binders in nested procedure selections
 shadow interpolation only through the closing delimiter.
@@ -2809,7 +2811,7 @@ logical-value = frame-prefix, { ( binary-op | "{", CORE-NAME, "}" ), frame-prefi
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" | "?" } ;
-frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
+frame-value-arguments = static-elements | frame-value-argument, { ",", frame-value-argument } ;
 (* In a logical body, gaps delimit simple operands between commas.
    A range keeps its source: ".. value" reads the same way as "..value".
    A bare range may end a group or precede a labelled atom. A mode
@@ -2835,11 +2837,11 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 (* In the single right-hand expression of a multiple assignment or
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
-(* A template supplies all elements of a positional constructor or a typed
-   byte table initializer. Its selection and body occupy one physical line. *)
+(* A template supplies every positional operand of a call or constructor,
+   or every element of a byte table initializer, on one physical line. *)
 static-elements = "static", "for", family-parameters, "in",
                   ( family-rows | code-name | family-name | "..", family-name ), "=>", logical-value ;
-frame-primary = ".", "(", static-elements, ")" | "[", static-elements, "]"
+frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;

@@ -13,13 +13,16 @@ def bindName (bindings : Std.HashMap String String) (name : String) : String :=
     base ++ Substitution.text (name.drop base.length) bindings
   else Substitution.text name bindings
 
-/-- Only a finite initializer or a positional constructor introduces
-    an element template. Ordinary names, subscripts and calls do not. -/
+/-- A finite initializer, positional constructor or call can select
+    its entire operand list. A subscript is still an ordinary expression. -/
 def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   guard (i ≥ 2 && ts[i]!.text == "static" && ts[i+1]?.any (·.text == "for"))
   match ts[i-2]!.text, ts[i-1]!.text with
   | "=", "[" | ":=", "[" => some "]"
   | ".", "(" => some ")"
+  | head, "(" =>
+    guard (Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
+    return ")"
   | _, _ => none
 
 /-- A binder inside a list ends with its delimiter, even in a larger

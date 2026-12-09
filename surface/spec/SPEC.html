@@ -1566,12 +1566,14 @@ bound must be a nonnegative integer literal after enclosing parameters
 are substituted. A bound of zero produces no instances. The same range
 works in declaration loops and in a procedure's <code>static expand</code>.</p>
 <p>In a logical procedure, <code>.(static for i in ..4 =&gt; base + i)</code> supplies
-the four operands of a positional constructor. A local byte table can
+the four operands of a positional constructor. A value call can use
+<code>target(static for field in Names =&gt; read(field)?)?</code> to supply one
+positional argument per row. A local byte table can
 use <code>let rows:bytes[] = [static for n in ..4 =&gt; data[n,1]]</code>.
 The selection, expression and closing delimiter occupy one physical
 line. Element templates cannot nest. The expression supplies the entire
-list, one operand per row in selection order. The regular constructor
-or table checks its length, types and loans. Each selected expression is evaluated in turn, and
+list, one operand per row in selection order. Calls, constructors and
+tables apply their usual arity, type and loan rules. Each selected expression is evaluated in turn, and
 a refusal prevents later operands from running. An empty selection
 emits no operands. Braced binders in nested procedure selections
 shadow interpolation only through the closing delimiter.</p>
@@ -2438,7 +2440,7 @@ logical-value = frame-prefix, { ( binary-op | &quot;{&quot;, CORE-NAME, &quot;}&
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot; | &quot;.&quot;, CORE-NAME | &quot;[&quot;, ( frame-window | frame-index ), &quot;]&quot; | &quot;?&quot; } ;
-frame-value-arguments = frame-value-argument, { &quot;,&quot;, frame-value-argument } ;
+frame-value-arguments = static-elements | frame-value-argument, { &quot;,&quot;, frame-value-argument } ;
 (* In a logical body, gaps delimit simple operands between commas.
    A range keeps its source: &quot;.. value&quot; reads the same way as &quot;..value&quot;.
    A bare range may end a group or precede a labelled atom. A mode
@@ -2464,11 +2466,11 @@ field-literal = [ &quot;-&quot; ], ( INT | FLOAT ) | &quot;true&quot; | &quot;fa
 (* In the single right-hand expression of a multiple assignment or
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = &quot;each&quot;, finite-column ;
-(* A template supplies all elements of a positional constructor or a typed
-   byte table initializer. Its selection and body occupy one physical line. *)
+(* A template supplies every positional operand of a call or constructor,
+   or every element of a byte table initializer, on one physical line. *)
 static-elements = &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;,
                   ( family-rows | code-name | family-name | &quot;..&quot;, family-name ), &quot;=&gt;&quot;, logical-value ;
-frame-primary = &quot;.&quot;, &quot;(&quot;, static-elements, &quot;)&quot; | &quot;[&quot;, static-elements, &quot;]&quot;
+frame-primary = &quot;[&quot;, static-elements, &quot;]&quot;
               | tuple-column | column-test | family-name | [ [ code-name ], &quot;:&quot;, &quot;:&quot; ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
               | &quot;.&quot;, &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot;
               | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, [ logical-values ], &quot;]&quot; ;

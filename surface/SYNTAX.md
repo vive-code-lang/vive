@@ -721,6 +721,11 @@ order shown, stopping on refusal. The second line borrows four bytes
 at offsets 8, 0 and 4. Use one selection for the entire initializer
 and keep it on one line.
 
+You can also supply a call's positional arguments this way.
+`plot(static for name in Axes => read(name)?)?` reads one value for
+each name in `Axes`. Each parameter of `plot` supplies the expected
+type for its own `read`. See the [Python binding](../core/packages/cpython/README.md).
+
 For a live `row:Sample<u16>`, use `set row(low, high)?` to update just
 these two fields. If only `high` is too large, `row.low` already holds
 the new value. When callers need both changes to succeed together,

@@ -420,7 +420,7 @@ logical-value = frame-prefix, { ( binary-op | "{", CORE-NAME, "}" ), frame-prefi
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" | "?" } ;
-frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
+frame-value-arguments = static-elements | frame-value-argument, { ",", frame-value-argument } ;
 (* In a logical body, gaps delimit simple operands between commas.
    A range keeps its source: ".. value" reads the same way as "..value".
    A bare range may end a group or precede a labelled atom. A mode
@@ -446,11 +446,11 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 (* In the single right-hand expression of a multiple assignment or
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
-(* A template supplies all elements of a positional constructor or a typed
-   byte table initializer. Its selection and body occupy one physical line. *)
+(* A template supplies every positional operand of a call or constructor,
+   or every element of a byte table initializer, on one physical line. *)
 static-elements = "static", "for", family-parameters, "in",
                   ( family-rows | code-name | family-name | "..", family-name ), "=>", logical-value ;
-frame-primary = ".", "(", static-elements, ")" | "[", static-elements, "]"
+frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;

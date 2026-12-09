@@ -1788,8 +1788,9 @@ private fn step edit seen, index stop -> x
   seen = seen * 10 + index
   guard index != stop
   return index
+private fn decimal x y z => x*100 + y*10 + z
 private fn digits a:word[3] n -> count order
-  return n, a[0]*100 + a[1]*10 + a[2]
+  return n, decimal(static for i in ..3 => a[i])?
 fn caller stop -> seen count order
   seen = 0
   on fail return seen 88 99
