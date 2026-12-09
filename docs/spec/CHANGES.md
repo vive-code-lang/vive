@@ -10566,3 +10566,5 @@ Interface review at `3e741e1cdcbcc00c91ae84a44d0d105d252f24f4`: Reviewed public 
 Interface review at `b3051ec3725b3442d8b28483523276ba0de77acc`: Reviewed the scratch registers used by the Arm binary32 rounding rows. Both operations preserve their existing API and floating-point contract. Recompile clients of std/native/f32_integral_rows.vive on AArch64.
 
 Interface review at `d5d0af8f416baf8fd529016b87a6fc7fb6cc6441`: Review scoped expansions, grouped columns, empty variants, register roles, floating conversions, package placement and shared library operations
+
+Interface review at `dea71099219d37965e78081b56abc9d91497dc45`: Verify the placement count and selected table headers against the revised source reader

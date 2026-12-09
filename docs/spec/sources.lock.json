@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d5d0af8f416baf8fd529016b87a6fc7fb6cc6441",
+  "reviewed_commit": "dea71099219d37965e78081b56abc9d91497dc45",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19801,5 +19801,5 @@
       "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Tile.lean"
     }
   ],
-  "review_reason": "Review scoped expansions, grouped columns, empty variants, register roles, floating conversions, package placement and shared library operations"
+  "review_reason": "Verify the placement count and selected table headers against the revised source reader"
 }
