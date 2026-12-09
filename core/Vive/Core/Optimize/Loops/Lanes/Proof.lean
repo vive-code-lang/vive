@@ -852,7 +852,6 @@ private theorem splitWindow (a b j : Nat) :
     have sub : j - 1 - b = j - (b + 1) := by omega
     rw [Nat.add_succ, ending, ih, sub, op.assoc, ending]
 
-include h in
 private theorem round_window (r j : Nat) : round op read r j = ending op read (2^r) j := by
   induction r generalizing j with
   | zero =>
@@ -890,40 +889,44 @@ include h in
     word in either execution. -/
 theorem carried (seed : UInt64) (r j : Nat) (fits : j < 2^r) :
     op.eval (round op read r j) seed = ordered op read seed (j+1) := by
-  rw [op.comm, round_window op read h, covers op read h seed _ _ fits]
+  rw [op.comm, round_window op read, covers op read h seed _ _ fits]
+
+/-- Each round composes the contiguous groups ending here and one
+    stride earlier. Out-of-range positions receive the identity. -/
+def network (pad : α) (compose : α → α → α) (read : Nat → α) : Nat → Nat → α
+  | 0, j => read j
+  | r+1, j => compose (network pad compose read r j)
+      (if j < 2^r then pad else network pad compose read r (j-2^r))
+
+/-- An earlier group acts on the incoming state first. The state at every active
+    position is fixed by the source transition, even for noncommuting updates. -/
+theorem network_ordered (act : α → β → β) (state : Nat → β) (read : Nat → α)
+    (ordered : ∀ i, i < n → act (read i) (state i) = state (i+1))
+    (padded : act pad (state 0) = state 0)
+    (comp : ∀ a b x, act (compose a b) x = act a (act b x))
+    (r j : Nat) (live : j < n) :
+    act (network pad compose read r j) (state (j+1-2^r)) = state (j+1) := by
+  induction r generalizing j with
+  | zero => simpa [network] using ordered j live
+  | succ r ih =>
+    rw [network, comp, Nat.pow_succ]
+    split
+    · have h := ih j live
+      rw [show j+1-2^r = 0 by omega] at h
+      rw [show j+1-2^r*2 = 0 by omega, padded, h]
+    · rw [show j+1-2^r*2 = j-2^r+1-2^r by omega, ih _ (Nat.lt_of_le_of_lt (Nat.sub_le ..) live),
+          show j-2^r+1 = j+1-2^r by omega, ih j live]
 
 /-- The byte shuffles fill lanes before the first input with the
     identity. This also works for non-idempotent operators such as XOR. -/
-def paddedRound : Nat → Nat → UInt64
-  | 0, j => read j
-  | r+1, j => op.eval (paddedRound r j)
-      (if j < 2^r then op.identity else paddedRound r (j - 2^r))
-
-private theorem padded_window (r j : Nat) :
-    paddedRound op read r j = ending op read (min (2^r) (j+1)) j := by
-  induction r generalizing j with
-  | zero =>
-    rw [paddedRound, Nat.pow_zero, Nat.min_eq_left (by omega), ending, ending, op.left_identity]
-  | succ r ih =>
-    by_cases h : j < 2^r
-    · rw [paddedRound, if_pos h, neutral, ih, Nat.pow_succ]
-      congr 1
-      omega
-    · rw [paddedRound, if_neg h, ih, ih, Nat.min_eq_left (by omega), op.comm, ← splitWindow, Nat.pow_succ]
-      congr 1
-      omega
-
-private theorem exactWindow (seed : UInt64) (j : Nat) :
-    op.eval seed (ending op read (j+1) j) = ordered op read seed (j+1) := by
-  induction j with
-  | zero => simp only [ending, op.left_identity, ordered]
-  | succ j ih =>
-    rw [ending, Nat.succ_sub_one, ← op.assoc, ih]
-    rfl
+abbrev paddedRound := network op.identity op.eval read
 
 theorem padded_carried (seed : UInt64) (r j : Nat) (fits : j < 2^r) :
     op.eval (paddedRound op read r j) seed = ordered op read seed (j+1) := by
-  rw [op.comm, padded_window, Nat.min_eq_right (by omega), exactWindow]
+  let step := ordered op read seed
+  have result := network_ordered op.eval step read
+    (fun i _ => op.comm _ _) (op.left_identity seed) op.assoc r j fits
+  simpa only [step, show j+1-2^r = 0 by omega, ordered] using result
 
 /-- A zero-filled OR scan on complemented inputs implements AND, with
     a complemented carry and complemented publication mask. -/
@@ -1049,10 +1052,8 @@ theorem firstCell (layout : ByteLayout) (w : widthOK layout)
   rw [← orderedProjects layout w op hop,ordered,ordered,normalized op hop,initialStep op (isSupported op hop)]
 
 /-- The native shuffle and its identity lanes always have the cell's width. -/
-def roundLow (layout : ByteLayout) (c : Combine) (read : Nat → UInt64) : Nat → Nat → UInt64
-  | 0,j => low layout (read j)
-  | r+1,j => low layout (c.eval (roundLow layout c read r j)
-      (if j < 2^r then low layout c.identity else roundLow layout c read r (j-2^r)))
+abbrev roundLow (layout : ByteLayout) (c : Combine) (read : Nat → UInt64) :=
+  network (low layout c.identity) (fun x y => low layout (c.eval x y)) (low layout ∘ read)
 
 private theorem roundProjects (layout : ByteLayout) (w : widthOK layout)
     (op : Bin) (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (r j : Nat) :
@@ -1060,7 +1061,8 @@ private theorem roundProjects (layout : ByteLayout) (w : widthOK layout)
   induction r generalizing j with
   | zero => rfl
   | succ r ih =>
-    rw [paddedRound,roundLow,ih]
+    unfold paddedRound roundLow at ih ⊢
+    rw [network, network, ih]
     by_cases h : j < 2^r
     · rw [if_pos h,if_pos h,lowCombine layout w op hop]
     · rw [if_neg h,if_neg h,ih,lowCombine layout w op hop]
