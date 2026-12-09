@@ -281,15 +281,16 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let some inputs := uses.supplied? q | continue
       -- Related calls can share one fixed input. Each tuple must
       -- belong to just one caller, even when it appears at several sites.
-      if scalarQuery q && inputs.all (·.2 == 1) then
-        if uses.sites.getD n [] matches [_] then singles := singles.push n
-        else queries := queries.push n
       modify fun r => {r with bodies := r.bodies.insert n}
       -- A constant can remove a branch from a traversal even if a
       -- primitive remains in its loop. Each call counts as a step in
       -- the residual, and include? still charges every copied body.
       let targets := deps q
       let loop := !targets.isEmpty && !(loopCalls q).isEmpty
+      if scalarQuery q && inputs.all (·.2 == 1) then
+        if uses.sites.getD n [] matches [_] then
+          if !loop then singles := singles.push n
+        else queries := queries.push n
       if loop then
         for t in targets do modify fun r => {r with prices := r.prices.insert t}
       -- A fixed, single-use worker can carry its owned implementations
@@ -337,18 +338,20 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     -- Different literal tuples share one implementation in this unit. Charge
     -- it and its dependencies at their ordinary prices after other imports.
     let charge := fun t => if boundaries.contains t && !fixed.localBody t then none else price t
-    for n in queries ++ singles do
+    for n in queries do
       if state.budget == 0 then break
       if state.localNames.contains n then continue
       if let some next ← state.include? graph deps charge boundaries n (some (fun _ => true)) then
-        -- A single site can complete a local worker. Across source files,
-        -- keep the unit together so a partial copy does not grow one branch.
-        if let [site] := uses.sites.getD n [] then
-          let localCall := fun t => !boundaries.contains t || next.localNames.contains t || scalar t
-          let closed := if site.caller.decl.origin == graph[n]!.decl.origin
-            then (deps site.caller).all localCall else uses.order.all localCall
-          unless closed do continue
         state := next
+    if state.budget > 0 && !singles.isEmpty then
+      let missing := uses.order.filter (fun n => !state.localNames.contains n && !scalar n)
+      for n in singles do
+        if state.localNames.contains n then continue
+        if let some next ← state.include? graph deps charge boundaries n (some (fun _ => true)) then
+          if (next.localNames.size - state.localNames.size) >= missing.size &&
+              missing.all next.localNames.contains then
+            state := next
+            break
   -- Preserve every budgeted choice. These additional leaves have no callees.
   let mut copies := state.localNames
   for caller in state.localNames do
