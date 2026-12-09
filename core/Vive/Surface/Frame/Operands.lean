@@ -157,6 +157,10 @@ private partial def resolveSymbols (symbols : ValueNames) (e : Expr) (value := t
     if let .name key := base then
       if let some e ← openedColumn? symbols key f then return e
     return selectedField symbols (← resolveSymbols symbols base false) f
+  | .index owner site (.unary marker@{text := "@", ..} pos) =>
+    let owner ← resolveSymbols symbols owner false
+    let some base := symbols.byteAddress? owner | syntaxError marker "expected a scalar packed layout for a byte address"
+    return .index base site (← resolveSymbols symbols pos)
   | .index base at_ i => return .index (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols i)
   | .window base at_ pos n =>
     let parent := selectedParent symbols (← resolveSymbols symbols base false) at_ .window
@@ -287,7 +291,10 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
   return .window root offset count
 
 def compoundOperand (e : Expr) :=
-  !((fieldPath e).1 matches .name .. | .literal .. | .index .. | .window ..)
+  match (fieldPath e).1 with
+  | .index _ _ (.unary {text := "@", ..} _) => true
+  | .name .. | .literal .. | .index .. | .window .. => false
+  | _ => true
 
 /-- Recognize a complete expression between operand separators. Names
     and their existing selectors use the place grammar. -/
@@ -337,8 +344,9 @@ abbrev readCallOperands (operand : List String → Parse String) :=
 def scopedCallOperands (operand : List String → Parse String) : Parse (List FrameActual) := do
   let site := (← Surface.peek).toSite
   let args ← readCallOperands operand
-  let some lookup := (← get).values?.bind (·.selected?) | return args
-  let symbols : ValueNames := {selected? := some lookup}
+  let some names := (← get).values? | return args
+  if names.selected?.isNone then return args
+  let symbols : ValueNames := {selected? := names.selected?, byteAddress? := names.byteAddress?}
   let project := fun e => resolveSymbols symbols e
   let indexed? := fun n => (memberPath? (some symbols) n site).filter (fun p => (fieldPath p).1 matches .index ..)
   args.mapM fun arg => do

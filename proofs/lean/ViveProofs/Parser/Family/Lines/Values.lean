@@ -34,12 +34,19 @@ private theorem dotted (fields : Fields s xs t) (h : Stream s) (base_ : Single f
   | stop => exact base_
   | cons _ _ _ ih => exact ih h.advance.advance ((base_.append (by decide : Single ".")).append h.advance.here)
 
-private theorem key (q : Index s v t) (h : Stream s) : Single v := by
-  simp only [Index] at q
+private theorem key (q : IndexKey s v t) (h : Stream s) : Single v := by
+  simp only [IndexKey] at q
   split at q
   · rw [←q.2.2.2.1]
     exact (h.here.append (by decide : Single "::")).append h.advance.advance.advance.here
   · rw [←q.2.1]; exact h.here
+
+private theorem indexWord (q : Index s v t) (h : Stream s) : Single v := by
+  unfold Index at q
+  split at q
+  · obtain ⟨_,name,rfl⟩ := q
+    exact (show Single "@" by decide).append (key name h.advance)
+  · exact key q h
 
 private theorem selections (q : Indices bare stem s v t) (head : Single stem) (h : Stream s) : Single v := by
   induction q with
@@ -49,7 +56,7 @@ private theorem selections (q : Indices bare stem s v t) (head : Single stem) (h
   | more next _ ih =>
     simp [IndexStep] at next
     obtain ⟨_,_,_,p,_,_,fields,rfl⟩ := next
-    have index := ((head.append (by decide : Single "[")).append (key p h.advance)).append (by decide : Single "]")
+    have index := ((head.append (by decide : Single "[")).append (indexWord p h.advance)).append (by decide : Single "]")
     have start := (h.advance.span p.span).advance
     exact ih (dotted fields start index) (start.span fields.span)
 

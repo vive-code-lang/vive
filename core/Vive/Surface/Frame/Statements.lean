@@ -800,7 +800,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
   let values := members.valueNames? shapes calls logical
-  let values? := if shapes.usesSelectors reserved then shapes.withSelections values types {} else values
+  let values? := if shapes.usesSelectors reserved then shapes.withSelections calls values types {} else values
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {
       path,tokens,placeNames := scope,logicalFrame := logical.isSome

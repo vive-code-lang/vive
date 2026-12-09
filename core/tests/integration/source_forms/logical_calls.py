@@ -2298,6 +2298,28 @@ fn caller offset -> success value visits
     check_framed(work)
 
 
+def check_byte_positions(work):
+    fn = export(work, """places: word
+type Half = bytes<u16be>
+private next edit n =>
+  before = n
+  n += 1
+  return before
+private read row:Half => row[@1] + row[1]
+
+fn caller(edit data:mutbytes, pos) -> ok visits value
+  i := 0
+  on fail return 0, i, 0
+  data.Half[@pos + next(edit i)?] += next(edit i)?
+  return 1, i, read(data.Half)?
+""", [BYTE, c.c_size_t, WORD])
+    data = (c.c_uint8 * 5)(1, 2, 3, 4, 5)
+    assert observe(fn, data, 5, 4) == (0, 1, 0)
+    assert observe(fn, data, 5, 1) == (1, 2, 0x0204 + 0x0404)
+    assert bytes(data) == bytes([1, 2, 4, 4, 5])
+    check_framed(work)
+
+
 def check_slot_header(work):
     fn = export(work, """places: word
 struct Cell value:word
@@ -5006,7 +5028,7 @@ def main():
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
         check_indexed_methods, check_tested_method, check_signed_coordinates,
         check_indexed_places, check_computed_places, check_indexed_header,
-        check_indexed_octets, check_nested_cursor, check_captured_window, check_slot_header,
+        check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
         check_word_conditions, check_type_policy, check_fragment_locals, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,

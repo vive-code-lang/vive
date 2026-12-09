@@ -2358,9 +2358,14 @@ original width, and a value too large for the field still refuses.
 
 If your index counts whole cells, import
 [byte_layouts.vive](../core/std/byte_layouts.vive) and use `data.LE32[i]`.
-Cell 1 starts at byte 4. The access refuses if the complete cell does
-not fit, even inside a wrapping function. You can also name a layout
-for the values your program works with.
+Cell 1 starts at byte 4. If the starting position is measured in bytes,
+use `src.LE32[@pos + stride]`. The entire sum is a byte offset. With a
+parameter `row:LE32`, write `row[pos]` for a cell or `row[@pos]` for a
+byte offset. On `01 02 03 04 05`, `row[@1]` reads `0x05040302`.
+`row[1]` and `row[@2]` both refuse because fewer than four bytes remain.
+The extent check also applies inside a wrapping function.
+
+You can name a layout for the values your program works with.
 
 ```vive
 type Samples = bytes<u24be>

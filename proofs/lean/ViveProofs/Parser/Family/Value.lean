@@ -13,7 +13,7 @@ def Member (word : String) := word = "*" ∨ Vive.Identifier.valid word
 
 open scoped Pass.Recursion
 
-def Index (s : Cursor) (v : String) (t : Cursor) :=
+def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
   let key := (token s).text
   let next := advance s
   if (token next).text = ":" then
@@ -25,8 +25,8 @@ def Index (s : Cursor) (v : String) (t : Cursor) :=
 private theorem reads_number : Reads (number x) s n t ↔ Grammar.Lexical.Integer x.text n ∧ s = t :=
   finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
 
-theorem index_iff : Reads Frame.Family.index s v t ↔ Index s v t := by
-  simp only [Frame.Family.index,Index,reads_bind,reads_take]
+theorem indexKey_iff : Reads Frame.Family.indexKey s v t ↔ IndexKey s v t := by
+  simp only [Frame.Family.indexKey,IndexKey,reads_bind,reads_take]
   by_cases colon : (token (advance s)).text = ":"
   · simp [colon,reads_ite,Parser.fieldLabel,and_assoc,exists_and_left]
     intros; exact and_comm
@@ -34,11 +34,26 @@ theorem index_iff : Reads Frame.Family.index s v t ↔ Index s v t := by
       simp [colon,named,reads_ite,reads_discard,reads_number,Grammar.Lexical.integer_iff,and_assoc,exists_and_left]
     intros; exact and_comm
 
-theorem Index.span (h : Index s v t) : Span s t := by
-  simp only [Index] at h
+theorem IndexKey.span (h : IndexKey s v t) : Span s t := by
+  simp only [IndexKey] at h
   split at h
   · rw [←h.2.2.2.2]; exact ((Span.advance.trans .advance).trans .advance).trans .advance
   · rw [←h.2.2]; exact .advance
+
+def Index (s : Cursor) (v : String) (t : Cursor) :=
+  if (token s).text = "@" then ∃ key, IndexKey (advance s) key t ∧ "@" ++ key = v
+  else IndexKey s v t
+
+theorem index_iff : Reads Frame.Family.index s v t ↔ Index s v t := by
+  by_cases marked : (token s).text = "@" <;>
+    simp [Frame.Family.index,Index,marked,reads_ite,indexKey_iff,and_assoc,exists_and_left]
+
+theorem Index.span (h : Index s v t) : Span s t := by
+  unfold Index at h
+  split at h
+  · obtain ⟨_,key,_⟩ := h
+    exact Span.advance.trans key.span
+  · exact h.span
 
 def OpenIndex (bare : Bool) (s : Cursor) :=
   (!bare || Frame.Template.adjacent s.tokens (s.pos-1)) && (token s).text == "["

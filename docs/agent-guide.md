@@ -494,16 +494,16 @@ Compute scalars first, then `return kind, stop, src[start,size]`, or build the w
 
 | Expression | Meaning |
 | --- | --- |
-| `src[first,count]` | Start and **length**. A zero-length window at the end is valid. |
+| `src[first,count]` | Start and **length**. Empty windows may start at the end. |
 | `src[first..stop]` | Start and **exclusive end**. `[..stop]`, `[first..]`, `[..]` omit endpoints. |
-| `edit dst[offset,size]` | Lend an exclusive window for a call. |
-| `src.u32le[at]` | Read four little-endian bytes starting at **byte offset** at. |
-| `dst.u16be[at] = value` | Store two big-endian bytes. The field and value must fit. |
-| `samples:bytes<u24be>` | `samples[i]` begins at byte `3*i`. `.len` counts complete cells, `.stride` is 3, `.bytes` includes any tail. |
-| `for i, v in src.u32le` | i is a **cell index**. v is the next whole decoded word. |
-| `src[4..].u32le`, `src.u32le[4..]` | The first skips four bytes. The second skips four cells. |
+| `edit dst[offset,size]` | Lend an exclusive window. |
+| `src.u32le[at]` | Read four little-endian bytes at byte `at`. |
+| `dst.u16be[at] = value` | Field and value must fit. |
+| `s:bytes<u24be>` | `s[i]` starts at byte `3*i`, `s[@i]` at byte `i`. `.len` counts whole cells, `.stride` is 3, `.bytes` includes tails. |
+| `for i, v in src.u32le` | Cell index and decoded word. Check tails first. |
+| `src[4..].u32le`, `src.u32le[4..]` | Skip four bytes or four cells, respectively. |
 
-Use `u8` or suffix `u16 u24 u32 u64 f32 f64` with `le` or `be`. Check incomplete tails before traversal. Read signed cells with `i16.from_bits(src.u16le[i])`. Store `dst.u16le[i] = u16.from_bits(i16(x))` to check range and retain 16 bits. `i16(x).bits` sign-extends to word.
+Use `u8`. Suffix `u16 u24 u32 u48 u64 f32 f64` with `le` or `be`. Declare `type LE32 = bytes<u32le>` or import `std/byte_layouts.vive`. `src.LE32[i]` counts cells. `src.LE32[@a + b]` counts bytes. Read `i16.from_bits(src.u16le[i])`. Store `dst.u16le[i] = u16.from_bits(i16(x))` to check range. `i16(x).bits` sign-extends to word.
 
 `layout.vive`
 
@@ -518,9 +518,9 @@ fn lane(src:bytes, i:word): word
   return data.Header.lanes[i]
 ```
 
-Brackets pin one byte offset. Without brackets, cells start at zero. Layouts may overlap. Here the lanes use a different origin. No cast or alignment required.
+Brackets in a declaration fix byte offsets. Lanes begin at the view’s origin. Unaligned and overlapping layouts work.
 
-For fields that cross octet boundaries, use `std/cursor.vive`.
+Read bit fields with a cursor.
 
 `bits.vive`
 
@@ -1824,8 +1824,8 @@ std = { modules = ["slot_state"] }
 `levels/lib.vive`
 
 ```vive
-fn sample(src:bytes, val at:word): word
-  return src.u16le[at]
+fn sample(src:bytes<u16le>, val at:word): word
+  return src[@at]
 
 fn suffix(src:bytes, at:word) -> part:bytes@src
   return src[at..]
@@ -1860,7 +1860,7 @@ cc -std=c11 -Icore/runtime levels/check.c levels/liblevels.a -pthread -lm -o lev
 levels/check
 ```
 
-At offset 2 out stays 513. Flat C exports publish fresh outputs only on **true**, even for slots live on both exits. Return status and error on success. To refuse with data edit a struct. Entry refusal changes nothing. Completed edits survive.
+At byte 2 out stays 513. Flat C exports publish fresh outputs only on **true**, even for slots live on both exits. Return status and error on success. To refuse with data edit a struct. Entry refusal changes nothing. Completed edits survive.
 
 Zero a separate `vv_slot_state` per history. `expand EnsureState s (create()?)` constructs slot zero when empty. Use `update(edit s[0], x)?` once occupied. `s:&slots<T>` takes `const vv_slot_state *`. Faults invalidate edited handles. Disposal releases residents and resets the handle.
 

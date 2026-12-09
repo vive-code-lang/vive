@@ -134,7 +134,7 @@ slots, adapt the caller to each. Keep the submissions unchanged and retain
 the original diagnostic along with the correction.
 
 The [writing probes](../scripts/probe_agent_guide.py) provide
-public development tasks for arithmetic, cursor updates, partial and
+public development tasks for arithmetic, byte offsets, cursor updates, partial and
 all-or-nothing writes, filtering, map updates, generic loans, private fragment
 names and refused owner transfers. The prompt includes only the selected
 guide, task and response instructions. The grader keeps its caller and
@@ -158,6 +158,13 @@ failed answer. For instance, changing `import input.vive` to `imports input`
 cannot make a private input group visible. Adding `pub` to the provider’s
 `signature` can. Keep the original grade and teach the distinction that
 explains the failure.
+
+The `offsets` task exposed a missing declaration. A writer used the
+right index units but invented `layout BE48 = u48be`. Changing only
+that line to `type BE48 = bytes<u48be>` made the program pass. Keep the
+declaration beside both uses in the [index table](agent-guide.md#know-the-unit-of-every-index).
+Test with seven distinct bytes. A six-byte field fits at byte 1.
+Cell 1 starts at byte 6 and refuses.
 
 For example, the `lane` task checks an indexed edit with a name collision.
 A shortened explanation once led a writer to list the same name as both

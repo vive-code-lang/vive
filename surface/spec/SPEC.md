@@ -2158,7 +2158,7 @@ procedure belongs to that procedure.
 
 In `bytes<L>` and `mutbytes<L>`, `L` is a fixed unsigned or floating
 byte layout. For width `w` and byte extent `b`, `src.len` is the integer
-quotient `b / w`. Indexing and windows count complete fields. An indexed
+quotient `b / w`. In `src[i]` the index counts complete fields. The
 access requires `i < src.len`, including in a wrapping context, and
 starts at byte `i * w`. A window must fit in the complete-field count.
 `src.bytes` exposes the full byte extent, including any incomplete tail.
@@ -2179,6 +2179,16 @@ counts only whole cells. Reading `.stride` still evaluates the receiver
 and checks its windows, even when the element width is constant.
 A field declared on a record or packet takes precedence over an alias
 with the same spelling.
+
+For a fixed scalar byte layout, `@` at the start of a single index
+selects a byte offset for the whole expression. With `LE32` visible,
+`src.LE32[@pos + stride]` reads at byte `pos + stride`. With
+`row:LE32`, `row[@pos]` starts at byte `pos` and `row[pos]` at byte
+`4 * pos`. The offset is relative to the selected view and may be
+unaligned. For byte extent `b`, width `w` and offset `p`, the field fits
+when `p <= b` and `w <= b - p`. A short field refuses. Reads and writes
+retain the selected layout, permissions and evaluation order. A bare
+byte view or a whole packet needs a scalar layout before it can use `@`.
 
 The receiver may be a fixed octet array in an indexed row.
 `rows[i].data.Samples[j]` reads the value of the array selected before

@@ -209,23 +209,6 @@ def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet Stri
 def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) : Option String :=
   lexical[key]? <|> if privateName key then procedure[key]? else none
 
-/-- Resolve child selections using the same place and index types as calls.
-    The closure holds the lexical names visible when this statement starts. -/
-def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
-    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {})
-    (procedure : Std.HashMap String String := {}) : Option ValueNames :=
-  let find := fun root =>
-    shapes.placeType? types ((boundPlace? bindings procedure root).getD root) <|>
-      shapes.indexedAliasType? aliases root
-  let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
-    if let .field name := access then guard (shapes.selectedNames.contains name)
-    let ty ← placeEvidence shapes find base
-    if let .field name := access then
-      if let some child := shapes.selected? ty name then return .child child
-    guard (shapes.payload? ty access).isSome
-    return .payload
-  some {(symbols.getD {}) with selected? := some select}
-
 namespace Callables
 
 /-- A client can name an opaque type returned by an imported function even
@@ -1034,6 +1017,29 @@ def permitsFragment (s : Callables) (shapes : RecordShapes) (qualifier name : St
       (scope.packageTypes.getD nominal []).any fun h => h.words.head? != some "private")
 
 end Callables
+
+/-- Resolve child selections using the same place and index types as calls.
+    The closure holds the lexical names visible when this statement starts. -/
+def RecordShapes.withSelections (shapes : RecordShapes) (calls : Callables) (symbols : Option ValueNames)
+    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {})
+    (procedure : Std.HashMap String String := {}) : Option ValueNames :=
+  let find := fun root =>
+    shapes.placeType? types ((boundPlace? bindings procedure root).getD root) <|>
+      shapes.indexedAliasType? aliases root
+  let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
+    if let .field name := access then guard (shapes.selectedNames.contains name)
+    let ty ← placeEvidence shapes find base
+    if let .field name := access then
+      if let some child := shapes.selected? ty name then return .child child
+    guard (shapes.payload? ty access).isSome
+    return .payload
+  let declared := fun e => (placeEvidence shapes find e).bind calls.storageType?
+  let address : Expr → Option Expr := fun e => do
+    let (root,ty) ← calls.byteReceiver? (m := Id) declared e
+    let format ← ty.referent.packedFormat?
+    guard (!format.isPacket)
+    return .field root (e.site.token format.spelling)
+  some {(symbols.getD {}) with selected? := some select, byteAddress? := address}
 
 /-- A resident worker forms the window when it receives the selected
     element. Its bounds were evaluated in the caller's argument order. -/

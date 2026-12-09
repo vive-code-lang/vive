@@ -21,8 +21,8 @@ private theorem name (valid : Schema g) (id : Vive.Identifier.valid (token s).te
   · have form : Syntax g ident s (advance s) := Syntax.ident (by simp [validName,id,kw])
     exact form.grant (valid.cells _ _ (by simp [values]))
 
-private theorem indexSyntax (h : Index s v t) (valid : Schema g) (src : Input s) : Syntax g indexKey s t := by
-  simp only [Index] at h
+private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s) : Syntax g indexKey s t := by
+  simp only [IndexKey] at h
   split at h
   · rename_i colon
     obtain ⟨family,second,member,_,rfl⟩ := h
@@ -35,6 +35,15 @@ private theorem indexSyntax (h : Index s v t) (valid : Schema g) (src : Input s)
     · have int : Syntax g (.token "INT") s (advance s) := Syntax.lexical n
       exact (int.grant (valid.cells "code-number" _ (by simp [values]))).right
 
+private theorem indexSyntax (h : Index s v t) (valid : Schema g) (src : Input s) :
+    ∃ u, Syntax g (optional (literal "@")) s u ∧ Syntax g indexKey u t := by
+  unfold Index at h
+  split at h
+  · rename_i mark
+    obtain ⟨_,k,_⟩ := h
+    exact ⟨_,(Syntax.literal mark).present,keySyntax k valid src.advance⟩
+  · exact ⟨_,.absent,keySyntax h valid src⟩
+
 private theorem selections (h : Indices bare stem s v t) (valid : Schema g) (input : Input s) :
     Syntax g (many selection) s t := by
   induction h with
@@ -45,10 +54,10 @@ private theorem selections (h : Indices bare stem s v t) (valid : Schema g) (inp
   | more next _ ih =>
     simp [IndexStep,OpenIndex] at next
     obtain ⟨⟨_,mark⟩,_,_,index,close,_,fields,_⟩ := next
-    have pos := indexSyntax index valid input.advance
+    obtain ⟨_,address,pos⟩ := indexSyntax index valid input.advance
     have start := (input.advance.span index.span).advance
-    exact ((Syntax.literal mark).seq (pos.seq ((Syntax.literal close).seq
-      (fields.grammar start.plain)))).more (ih (start.span fields.span))
+    exact ((Syntax.literal mark).seq (address.seq (pos.seq ((Syntax.literal close).seq
+      (fields.grammar start.plain))))).more (ih (start.span fields.span))
 
 private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g symbol s u) (q : Qualified bare key u v t) :
     Syntax g (ref "family-symbol") s t := by

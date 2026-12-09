@@ -129,6 +129,7 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
   | .floating p bits => .call (root.toSite.token ("literal " ++ p.spelling)) #[.literalAt root.toSite bits]
 
 structure ValueNames where
+  byteAddress? : Expr → Option Expr := fun _ => none
   find? : String → Except String (Option Nat) := fun _ => pure none
   reflects : String → Bool := fun _ => false
   selected? : Option (Expr → MemberAccess → Option MemberOwner) := none
@@ -733,6 +734,9 @@ mutual
         if let some dots ← Parser.windowPrefix? logical then
           let count ← if (← peek).text == "]" then pure (.name dots) else expression
           lhs := .window lhs next.toSite (.literal dots 0) count
+        else if logical && (← peek).text == "@" then
+          let marker ← take
+          lhs := .index lhs next.toSite (.unary marker (← expression))
         else
           let first ← expression
           if let some dots ← Parser.windowPrefix? logical then

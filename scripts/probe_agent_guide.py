@@ -43,6 +43,20 @@ TASKS = {
   return word.max
 """,
     ),
+    "offsets": Task(
+        "Use an indented public pair with src:bytes and three words base, delta and cell. "
+        "Return two words decoded as 48-bit big-endian unsigned integers. The first "
+        "starts base + delta bytes from the origin. The second is at zero-based cell "
+        "number cell. Declare one local byte layout alias. Index through it for both "
+        "reads, without scaling indices or slicing. Refuse on overflow or a short "
+        "field. Ignore unused trailing bytes.",
+        "pair",
+        [(("hex:000102030405060708090a0b0c", 1, 2, 1), [0x030405060708, 0x060708090a0b]),
+         (("hex:00010203040506", 1, 0, 0), [0x010203040506, 0x000102030405]),
+         (("hex:00010203040506", 2, 0, 0), None),
+         (("hex:00010203040506", 0, 0, 1), None),
+         (("hex:00010203040506", U, 1, 0), None)],
+    ),
     "publish": Task(
         "Use indented procedures. Public put takes an editable mutbytes destination dst, then "
         "x:word. Publish one word written on both success and refusal. Write bytes 0xa5 then "

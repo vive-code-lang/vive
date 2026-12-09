@@ -129,7 +129,7 @@ private theorem formalList_end (kind) (argument : Ends (Frame.DeclarationFamily.
 private theorem qualified (symbol : String) (bare : Bool) : Ends (Frame.Family.qualified symbol bare) := by
   intro base term
   have indexed : Total.After base (Frame.Family.indices symbol bare) := by
-    unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Parser.fieldLabel
+    unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Frame.Family.indexKey Parser.fieldLabel
     have tail (n : String) := Total.After.referenceFields (base := base) term n
     have adv (n : String) : Advances (referenceFields n) := by
       intro s x t h

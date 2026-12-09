@@ -3243,7 +3243,7 @@ def PlaceBinding.element (root : Token) (fields : List String) (item : Token) : 
 
 def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) (cells : Option Core.PackedFormat := none) : Compile Unit := do
   let s ← get
-  let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames
+  let symbols := s.shapes.withSelections s.calls s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames
   let base := s.path (selectedPath symbols b.path)
   let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices cells with
     | .ok names => pure names
@@ -3351,7 +3351,7 @@ private def conditionalBody (site : Site) (block : Compile Unit) : Compile Strin
 
 def refreshSelections : Compile Unit := do
   if (← get).cursor.values?.any (·.selected?.isSome) then
-    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames}}
+    modify fun s => {s with cursor := {s.cursor with values? := s.shapes.withSelections s.calls s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames}}
 
 def filteredBody (body : Compile Unit) : Compile Unit := do
   let key ← peek

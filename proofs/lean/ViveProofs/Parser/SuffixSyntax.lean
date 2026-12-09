@@ -99,6 +99,7 @@ theorem selectors_syntax (read : Children g child) (forms : Supplies g expressio
       obtain ⟨span,ops⟩ := ih plain.advance.advance
       have head : Syntax g suffix _ _ := ((Syntax.literal dot).seq (Syntax.ident (plain.advance _ name))).left.right
       exact ⟨(Span.advance.trans .advance).trans span, (Series.single head).append ops⟩
+    | address _ mark _ _ => simp at mark
     | index start _ value close =>
       obtain ⟨a,first⟩ := read.term forms plain.advance value
       obtain ⟨b,ops⟩ := ih (plain.advance.span a).advance

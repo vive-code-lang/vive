@@ -24,6 +24,9 @@ theorem prefix_bind (next : Option Token → Parse α) :
 def whole (logical : Bool) (s : Cursor) :=
   leadingDots logical s = true ∧ (token (advance s)).text = "]"
 
+def plainIndex (logical : Bool) (s : Cursor) :=
+  leadingDots logical s = false ∧ (logical = true → (token s).text ≠ "@")
+
 /-- The data of a single selector, including the original location of
     its field name or opening bracket. -/
 inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
@@ -42,18 +45,21 @@ inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor
       (written : (token (advance (advance s))).text ≠ "]")
       (count : child 1 (advance (advance s)) n u) (close : (token u).text = "]") :
       Selector logical child base s (.yield (.window base (token s).toSite (.literal (token (advance s)) 0) n)) (advance u)
-  | tail (bracket : (token s).text = "[") (explicit : leadingDots logical (advance s) = false)
+  | tail (bracket : (token s).text = "[") (explicit : plainIndex logical (advance s))
       (first : child 1 (advance s) lo u) (dots : whole logical u) :
       Selector logical child base s (.yield (.window base (token s).toSite lo (.windowEnd (token u) (.name (token u)))))
         (advance (advance u))
-  | interval (bracket : (token s).text = "[") (explicit : leadingDots logical (advance s) = false)
+  | interval (bracket : (token s).text = "[") (explicit : plainIndex logical (advance s))
       (first : child 1 (advance s) lo u) (dots : leadingDots logical u) (written : (token (advance u)).text ≠ "]")
       (last : child 1 (advance u) hi v) (close : (token v).text = "]") :
       Selector logical child base s (.yield (.window base (token s).toSite lo (.windowEnd (token u) hi))) (advance v)
-  | index (bracket : (token s).text = "[") (explicit : leadingDots logical (advance s) = false)
+  | address (bracket : (token s).text = "[") (mark : logical = true ∧ (token (advance s)).text = "@")
+      (value : child 1 (advance (advance s)) ix u) (close : (token u).text = "]") :
+      Selector logical child base s (.yield (.index base (token s).toSite (.unary (token (advance s)) ix))) (advance u)
+  | index (bracket : (token s).text = "[") (explicit : plainIndex logical (advance s))
       (value : child 1 (advance s) ix u) (close : (token u).text = "]") :
       Selector logical child base s (.yield (.index base (token s).toSite ix)) (advance u)
-  | window (bracket : (token s).text = "[") (explicit : leadingDots logical (advance s) = false)
+  | window (bracket : (token s).text = "[") (explicit : plainIndex logical (advance s))
       (first : child 1 (advance s) lo u) (sep : (token u).text = if logical then "," else "..")
       (last : child 1 (advance u) hi v) (close : (token v).text = "]") :
       Selector logical child base s (.yield (.window base (token s).toSite lo hi)) (advance v)
@@ -75,6 +81,8 @@ theorem Lifts.selector {child other : ExprRule} (f : Lifts (child 1) (other 1) (
     exact (((f a).after (Span.advance.trans .advance)).lead).map fun v => .tail bracket form v dots
   | interval bracket form a dots written b close =>
     exact (((f a).after .advance).seq ((f b).after .advance) fun a b => Selector.interval bracket form a dots written b close).lead
+  | address bracket mark value close =>
+    exact (((f value).before .advance).after .advance).lead.map fun v => .address bracket mark v close
   | index bracket form value close =>
     exact (((f value).after .advance).lead).map fun v => .index bracket form v close
   | window bracket form a dots b close =>
@@ -101,11 +109,14 @@ private theorem loopSpec (logical : Bool) :
     constructor
     · rintro (⟨dot, name, _, pick, rfl⟩ | ⟨noDot, rest⟩)
       · exact .field dot name pick
-      rcases rest with ⟨bracket, whole | ⟨form, _, _, first, tail⟩⟩ | ⟨end_, ⟨op,rfl,rfl⟩ | ⟨done_,rfl,rfl⟩⟩
+      rcases rest with ⟨bracket, whole | ⟨dots_, marked | ⟨plain, _, _, first, tail⟩⟩⟩ | ⟨end_, ⟨op,rfl,rfl⟩ | ⟨done_,rfl,rfl⟩⟩
       · rcases whole with ⟨dots,⟨stop,rfl,rfl⟩ | ⟨written,_,_,count,close,rfl,rfl⟩⟩
         · exact .whole bracket ⟨dots,stop⟩
         · exact .counted bracket dots written count close
-      · rcases tail with ⟨dots,⟨stop,rfl,rfl⟩ | ⟨written,_,_,last,close,rfl,rfl⟩⟩ | ⟨_,rest⟩
+      · obtain ⟨frame,mark,_,_,pos,close,rfl,rfl⟩ := marked
+        exact .address bracket ⟨frame,mark⟩ pos close
+      · have form : plainIndex logical (advance s) := ⟨dots_,plain⟩
+        rcases tail with ⟨dots,⟨stop,rfl,rfl⟩ | ⟨written,_,_,last,close,rfl,rfl⟩⟩ | ⟨_,rest⟩
         · exact .tail bracket form first ⟨dots,stop⟩
         · exact .interval bracket form first dots written last close
         · rcases rest with ⟨_,close,rfl,rfl⟩ | ⟨sep,_,_,last,close,rfl,rfl⟩
@@ -122,18 +133,21 @@ private theorem loopSpec (logical : Bool) :
         exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inl ⟨dots.1,.inl ⟨dots.2,rfl,rfl⟩⟩⟩⟩
       | counted bracket dots written count close =>
         exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inl ⟨dots,.inr ⟨written,_,_,count,close,rfl,rfl⟩⟩⟩⟩
+      | address bracket mark value close =>
+        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨by simp [leadingDots,mark.2],
+          .inl ⟨mark.1,mark.2,_,_,value,close,rfl,rfl⟩⟩⟩⟩
       | tail bracket form first dots =>
-        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form, _, _, first,
-          .inl ⟨dots.1,.inl ⟨dots.2,rfl,rfl⟩⟩⟩⟩⟩
+        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form.1, .inr ⟨form.2, _, _, first,
+          .inl ⟨dots.1,.inl ⟨dots.2,rfl,rfl⟩⟩⟩⟩⟩⟩
       | interval bracket form first dots written last close =>
-        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form, _, _, first,
-          .inl ⟨dots,.inr ⟨written,_,_,last,close,rfl,rfl⟩⟩⟩⟩⟩
+        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form.1, .inr ⟨form.2, _, _, first,
+          .inl ⟨dots,.inr ⟨written,_,_,last,close,rfl,rfl⟩⟩⟩⟩⟩⟩
       | index bracket form first close =>
-        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form, _, _, first,
-          .inr ⟨by simp [leadingDots,close],.inl ⟨by cases logical <;> simp [close],close,rfl,rfl⟩⟩⟩⟩⟩
+        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form.1, .inr ⟨form.2, _, _, first,
+          .inr ⟨by simp [leadingDots,close],.inl ⟨by cases logical <;> simp [close],close,rfl,rfl⟩⟩⟩⟩⟩⟩
       | window bracket form first sep last close =>
-        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form, _, _, first,
-          .inr ⟨by cases logical <;> simp [leadingDots,sep],.inr ⟨sep,_,_,last,close,rfl,rfl⟩⟩⟩⟩⟩
+        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form.1, .inr ⟨form.2, _, _, first,
+          .inr ⟨by cases logical <;> simp [leadingDots,sep],.inr ⟨sep,_,_,last,close,rfl,rfl⟩⟩⟩⟩⟩⟩
 
 theorem postfix_iff : Reads (Vive.Surface.Parser.postfix logical base) s x t ↔ Suffix logical ReadExpr base s x t := by
   obtain ⟨pick,eq,hp⟩ := loopSpec logical

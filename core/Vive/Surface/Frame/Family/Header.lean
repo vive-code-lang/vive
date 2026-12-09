@@ -47,7 +47,7 @@ def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
 
 def indexSymbol (word : String) := placeName word || (Codes.qualified? word).isSome
 
-def index : Parse String := do
+def indexKey : Parse String := do
   let i ← take
   if ← accept ":" then
     unless Identifier.valid i.text do syntaxError i "expected a code family"
@@ -56,6 +56,10 @@ def index : Parse String := do
     return i.text ++ "::" ++ member.text
   unless indexSymbol i.text do discard (number i)
   return i.text
+
+def index : Parse String := do
+  if ← accept "@" then return "@" ++ (← indexKey)
+  indexKey
 
 /-- A space before a list starts the next bare template argument. -/
 def nextIndex (bare : Bool) : Parse Bool := do
