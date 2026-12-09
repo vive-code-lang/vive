@@ -53,6 +53,54 @@ private def compare (plan : Plan p) (arg : Arg → String) (test : Test) (r : Wo
   let pred := "(" ++ C.compare test.cmp (inWidth plan arg width test.left) (inWidth plan arg width test.right) ++ ")"
   return convert (if test.takeTrue then pred else "!" ++ pred) (ctype r)
 
+/-- The value contributing one flag may keep selected bits of a cell. -/
+private def flagCell? (body : Body) (v : Value) : Option (Span × Option UInt64) := do
+  let .term i := v | none
+  match ← body.terms[i]? with
+  | .read s => return (s, none)
+  | .binary .band (.term j) (.literal m) | .binary .band (.literal m) (.term j) =>
+    let .read s ← body.terms[j]? | none
+    return (s, some m)
+  | _ => none
+
+/-- A fitted flag fold reads a full row. Compare at its unsigned cell
+    width before narrowing the predicates to bytes for the mask pack.
+    Larger batches keep the host's ordinary lane tiling. -/
+def comparisonFlags? (plan : Plan p) (mask : Option (Nat × FlagFold))
+    (source : Nat → String) (arg : Arg → String) : Option (Array String) := do
+  let (n, .pack (.term i)) ← mask | none
+  guard (n ≤ 32 && !plan.hasFloat)
+  let .select test (.literal yes) (.literal no) ← plan.body.terms[i]? | none
+  guard (yes ≤ 1 && no ≤ 1 && yes != no)
+  let operands (lane other : Value) (reverse : Bool) := do
+    let (span, keep?) ← flagCell? plan.body lane
+    let key ← other.arg?
+    return (span, keep?, key, reverse)
+  let (span, keep?, key, reverse) ← operands test.left test.right false <|> operands test.right test.left true
+  guard (span.contiguous && [ByteLayout.u8, .u16le, .u32le, .u64le].contains span.layout)
+  if let .reg k := key then guard (!plan.cursors.contains k)
+  let cmp (lane key : String) :=
+    let both := if reverse then C.compare test.cmp key lane else C.compare test.cmp lane key
+    if test.takeTrue == (yes == 1) then "(" ++ both ++ ")" else "!(" ++ both ++ ")"
+  let bits := span.layout.bytes * 8
+  let ty := s!"uint{bits}_t"
+  let lane := match keep? with
+    | none => "values"
+    | some m => s!"(values & ({ty}){arg (.lit m)})"
+  let pred := cmp lane s!"({ty})key"
+  let flags := convert s!"-(cells)({pred})" "octets"
+  -- Every cell is less than an oversized key. The same relation on
+  -- 0 and 1 gives the uniform result before narrowing that key.
+  let truth := if bits == 64 then flags else s!"key > UINT{bits}_MAX ? (octets)({cmp "0" "1"}) : {flags}"
+  return #[
+    s!"        typedef {ty} cells __attribute__((ext_vector_type({n})));",
+    s!"        typedef uint8_t octets __attribute__((ext_vector_type({n})));",
+    s!"        const uint64_t key = {arg key};",
+    "        cells values;",
+    s!"        (memcpy)(&values, {source span.view} + {span.indexExpr arg}, sizeof values);",
+    s!"        octets truth = {truth};",
+    "        (memcpy)(flags, &truth, sizeof truth);"]
+
 private def floatType (p : IEEE.Precision) :=
   if p == .binary32 then "vv_ieee_lane_floats" else "vv_ieee_lane_doubles"
 

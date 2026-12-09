@@ -337,6 +337,7 @@ static inline uint64_t vv_pack_flags(const unsigned char *used, uint64_t n) {
 #if defined(__clang__) && __clang_major__ >= 16 && !defined(VV_LANES_PORTABLE) && \
     (!defined(__ARM_ARCH) || defined(__ARM_NEON)) && \
     defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#define VV_FLAG_VECTORS 1
 #define VV_NATIVE_PACK_FLAGS(bits, src, dst) do { \
     typedef uint8_t vv_flags __attribute__((ext_vector_type(bits))); \
     typedef bool vv_mask __attribute__((ext_vector_type(bits))); \

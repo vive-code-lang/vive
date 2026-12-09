@@ -318,9 +318,12 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let (saved,regular) := if stream.isSome then (writes, #[]) else match captureOver? with
     | none => (#[],writes)
     | some fieldMax => writes.partition fun (_,v) => fieldMax < plan.wordCap v
-  unless saved.isEmpty do
-    let some terms := bindings? (plan.body.liveTerms (saved.toList.map Prod.snd)) saved | return none
-    lines := lines ++ #["      {",s!"        const uint64_t lane = {count} - 1;"] ++ terms ++ final saved ++ #["      }"]
+  let lastLane? (slots : Array (Nat × Value)) : Option (Array String) := do
+    if slots.isEmpty then return #[]
+    let terms ← bindings? (plan.body.liveTerms (slots.toList.map Prod.snd)) slots
+    return #["      {",s!"        const uint64_t lane = {count} - 1;"] ++ terms ++ final slots ++ #["      }"]
+  let some tail := lastLane? saved | return none
+  lines := lines ++ tail
   if let some word := stream then
     let span := word.span
     let ptr := s!"{source span.view} + {exprs.index span none}"
@@ -380,7 +383,11 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let mapped := if completeGroups then
       completeIteration count payload (if schedule.tableTail then some plan.groupWidth else none)
     else iteration plan count schedule move wholeRows ++ payload
-  lines := lines ++ mapped
+  if let some direct := PackedLanes.comparisonFlags? plan mask source arg then
+    let some finish := lastLane? regular | return none
+    lines := lines ++ #["#ifdef VV_FLAG_VECTORS", "      {"] ++ direct ++ #["      }"] ++ finish ++
+      #["#else"] ++ mapped ++ #["#endif"]
+  else lines := lines ++ mapped
   unless fitted || effects.observe.isEmpty do
     -- Observe every result without putting a compiler barrier in the lane loop.
     let bits := effects.observe.foldl (fun w i => max w (storageBits (StoredWord.decode bounds[i]!))) minBits

@@ -1,5 +1,13 @@
 places: word
 
+fn threshold_flags src:bytes edit dst:mutbytes key
+  flags last = ..0
+  for i in ..16
+    last = src.u16le[1 +% 2 *% i]
+    flags |= (key <= (last & 32767)) <<% i
+  dst.u16le[0] = flags
+  dst.u16le[2] = last
+
 fn double_row src:bytes edit dst:mutbytes row count
   for i in ..count
     dst[row *% 2 +% i] = src[(row >> 1) *% 4 +% (i >> 1)]

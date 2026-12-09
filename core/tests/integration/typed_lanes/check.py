@@ -826,6 +826,12 @@ def field_frames():
 
 
 def word_frames():
+    cells = [0, 1, 32767, 32768, 32769, 17, 2, 65535] * 2
+    source = b"!" + struct.pack("<16H", *cells)
+    for key in (0, 1, 32767, 65537):
+        bits = sum(1 << i for i, v in enumerate(cells) if key <= (v & 32767))
+        yield Frame("threshold_flags", (source,), bytes(4), (key,), True, struct.pack("<2H", bits, cells[-1]))
+    yield Frame("threshold_flags", (source[:-1],), bytes(4), (1,), False, bytes(4))
     """Compare paired division and wide arithmetic with Python integers."""
     src = struct.pack("<6I", 0xffffffff, 0x80000000, 7, 0, 9, 3)
     before = bytes([0xa7]) * len(src)
