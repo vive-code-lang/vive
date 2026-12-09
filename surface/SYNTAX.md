@@ -1492,6 +1492,8 @@ An interval with reversed bounds is empty.
 For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
 to name the family once for a column of bare member names.
+With `event:u8<Event>=..`, an omitted cell selects the member of `Event`
+that shares its row name. A grouped row resolves each name separately.
 In a match, name the family once for all labels. A bit mask uses
 the assigned codes as bit positions. With `columns flags:u16<Event.mask>=0`,
 a member name selects its bit and `0` supplies the empty mask.

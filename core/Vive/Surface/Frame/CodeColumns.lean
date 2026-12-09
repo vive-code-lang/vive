@@ -91,8 +91,8 @@ def CellInput.read (column : String × Option String) : CellInput :=
 def CellInput.literal (col : CellInput) (raw : String) :=
   if col.bytes && Identifier.valid raw then "\"" ++ raw ++ "\"" else raw
 
-def CellInput.defaultValue (col : CellInput) (member raw : String) :=
-  if col.bytes && raw == ".." then member.takeWhile (· != '=') else raw
+def defaultValue (member raw : String) :=
+  if raw == ".." then member.takeWhile (· != '=') else raw
 
 /-- Consume the positional prefix, then use required cells, labels and defaults. -/
 def interleave (member : String) (width : Nat) : List CellInput → List String → List String
@@ -101,7 +101,7 @@ def interleave (member : String) (width : Nat) : List CellInput → List String 
     let use := fun x tail => col.literal x :: interleave member (width - 1) rest tail
     match if width > 0 then none else col.fallback with
     | some (label, raw) =>
-      let fallback := col.defaultValue member raw
+      let fallback := defaultValue member raw
       match cells with
       | key :: value :: more => if key == label then use value more else use fallback cells
       | _ => use fallback cells

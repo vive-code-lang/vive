@@ -477,6 +477,7 @@ static for key in Operation
     fn end_{key} -> :word = 0
 
 fn last -> :word = end_Scale()? + end_Move()?
+fn route -> :word = Route::Pair.lane + Route::Single.lane
 fn flags -> :word
   static let selected = Operation::Move.bits + Operation::Copy.bits + Operation::Scale.bits
   return selected
@@ -487,11 +488,14 @@ codes Operation columns lane:u8<Lane>={mode} bits:u16<Lane.mask>=0
   Copy Single {mode}
   Move
   Scale Pair Pair
+codes Route columns lane:u8<Lane>=..
+  (Single Pair)
 """)
         command('pack', book, cache, '-o', tmp/'lanes.vpkg')
         for dep in (manifest, manifest.replace('path="../lanes"', 'artifact="../lanes.vpkg"')):
             (app / 'vive.toml').write_text(dep)
             assert command('run', app, cache, '--entry', 'last') == {'status': 'ok', 'result': expected}
+            assert command('run', app, cache, '--entry', 'route') == {'status': 'ok', 'result': 10}
             bits = 513 if mode == "Hidden" else 514
             assert command('run', app, cache, '--entry', 'flags') == {'status': 'ok', 'result': bits}
     source = book / 'lib.vive'

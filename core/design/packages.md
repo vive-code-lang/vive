@@ -790,7 +790,9 @@ have the label `"begin stream"` with distinct row numbers 0 and 1.
 `action("Open")` returns 1 and `event_for("Open")` returns 32.
 
 In a byte column, a bare identifier supplies its ASCII spelling.
-With `label:bytes=..`, each grouped member supplies its own name.
+A default of `..` uses each member’s own name. In `label:bytes=..`
+it supplies the label string. In `kind:u8<Event>=..` it selects the
+corresponding member of `Event`.
 An override such as `label: done` gives the whole row the same label.
 Use quotes for spaces, punctuation and escapes.
 [See a lookup by label](../../surface/SYNTAX.md).

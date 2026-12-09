@@ -68,9 +68,9 @@ private theorem literal (col : CellInput) (h : Single raw) : Single (col.literal
   · exact ((by decide : Single "\"").append h).append (by decide)
   · exact h
 
-private theorem fallback (col : CellInput) (m : Single member) (h : Single raw) :
-    Single (col.defaultValue member raw) := by
-  unfold CellInput.defaultValue
+private theorem fallback (m : Single member) (h : Single raw) :
+    Single (defaultValue member raw) := by
+  unfold defaultValue
   split
   · exact left m _
   · exact h
@@ -99,7 +99,7 @@ private theorem merged {width : Nat} (m : Single member) (h : Fields ps) (valid 
       have plan : (CellInput.read x).fallback = some (x.1.takeWhile (· != ':') ++ ":",v) := by simp [CellInput.read,e]
       rw [plan]
       dsimp only
-      have fill := put (fallback (CellInput.read x) m (head.2 _ e)) valid
+      have fill := put (fallback m (head.2 _ e)) valid
       cases xs with
       | nil => exact fill
       | cons key xs =>
