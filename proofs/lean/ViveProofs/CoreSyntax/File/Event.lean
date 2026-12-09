@@ -34,8 +34,9 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
     match Vive.Source.AssemblyText.prepare r.slice with
     | .error _ => False
     | .ok roles =>
-      let (stop,body) := Vive.Source.AssemblyText.read roles text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after d.body
-      Vive.Source.Bodies.instructionSelector? r = none ∧ body.size ≠ d.body.size ∧
+      let start := roles.start ctx.file r.number d.body
+      let (stop,body) := Vive.Source.AssemblyText.read roles text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after start
+      Vive.Source.Bodies.instructionSelector? r = none ∧ body.size ≠ start.size ∧
         t = {s with blocks.current := some {d with body}} ∧ skip = r.after.extent stop
   | some .logical => LogicalStep text ctx r s t skip
   | some (.interface stop ds) => ds.foldlM (ctx.elaborate r) s = .ok t ∧ skip = r.after.extent stop
@@ -106,7 +107,7 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
         dsimp only
         cases Vive.Source.Bodies.instructionSelector? r <;>
           simp only [reduceCtorEq,Vive.Surface.failAt,bind,Except.bind,true_and,false_and]
-        by_cases eq : body.size = d.body.size <;> simp [eq,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
+        by_cases eq : body.size = (roles.start ctx.file r.number d.body).size <;> simp [eq,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
         exact and_congr eq_comm eq_comm
     | logical => exact logical_eq auth ctx
     | arithmetic =>

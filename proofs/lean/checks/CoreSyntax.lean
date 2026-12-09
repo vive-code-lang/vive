@@ -34,6 +34,12 @@ private def peerAccess (decl client : String) (injectedOwner injectedPeer : Bool
   Vive.Compiler.check [owner,{peer with dependencies := ["row.vive"]}]
 
 private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) : IO Unit := do
+  let arm := "private asm proc clear in n?:word ok n err -\n  target aarch64\n" ++
+    "  instructions value:!v1.4s\n    movi @value, #0\n    umov %[n], v1.d[0]\nend\n"
+  discard <| IO.ofExcept (pair.read "clear" arm)
+  discard <| IO.ofExcept (pair.prepare "clear" arm)
+  let leaf ← IO.ofExcept (Vive.Source.parse arm (some "clear"))
+  unless (body leaf).contains ["clobber","v1"] do throw (IO.userError "missing vector clobber")
   let choose := "family Select enabled\n  static if enabled\n    static for x in [7]\n" ++
     "      private asm fn value -> n:word\n        target x86_64\n        |> movq ${x}, %[n]\n      end\n" ++
     "  static else\n    private asm fn value -> n:word\n      target x86_64\n      | movq $9, %[n]\n    end\n"

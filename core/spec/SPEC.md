@@ -3473,8 +3473,16 @@ In `instructions sum:%xmm0 next:%xmm7`, the row `vaddps @next, @sum, @sum`
 emits `vaddps %xmm7, %xmm0, %xmm0`. A half-open range binds one name
 per register in order, as in `instructions low high:%zmm[2..4]`. The
 literal register spelling may include a percent sign or a dotted suffix
-such as `v0.4s`. The author selects the architecture and declares clobbers
-in the usual target and clobber rows. Role names are distinct within the block.
+such as `v0.4s`. Role names are distinct within the block.
+
+Prefix a register spelling with `!` to declare its clobber in the current
+target at that header. For example, `instructions low high:!%zmm[2..4]`
+also declares `clobber zmm[2..4]`. A single `value:!v1.4s` declares
+`v1`. The reader drops an initial `%` and any dotted operand suffix
+from the clobber spelling. It includes all marked groups in header order,
+even if some roles are unused. An unmarked role only names an operand.
+Use a name the host compiler accepts as a clobber. The author accounts
+for other spellings of the same hardware register and all implicit writes.
 
 After any labels and the mnemonic, the reader splits operands at commas
 outside parentheses, brackets, braces and quoted text. It replaces a whole

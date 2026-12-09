@@ -66,6 +66,11 @@ def read (roles : Roles) (source : String) (indent : Nat) (file : Option String)
     (cursor : Rows.Cursor) (out : Array Line) : Rows.Cursor × Array Line :=
   readRows roles (quoteBraces out) source indent file cursor out
 
+/-- A writable role declares its clobber at the instruction header. -/
+def Roles.start (roles : Roles) (file : Option String) (number : Nat) (out : Array Line) : Array Line :=
+  if roles.clobbers.isEmpty then out
+  else out.push {number, file, content := .text ("clobber" :: roles.clobbers.toList)}
+
 /-- Mark unescaped instruction rows once at template definition time. -/
 def literalRows (rows : Array String) : Std.HashSet Nat := Id.run do
   let mut found := {}

@@ -267,17 +267,25 @@ operand reads the spelling in that block's header. For example, the two
 halves of a row can accumulate into separate registers.
 
 ```text
-  clobber rax k1 k2 zmm[0..2]
-  instructions low high:%zmm[0..2]
+  clobber rax k1 k2
+  instructions low high:!%zmm[0..2]
     vaddps (%rax), @low, @low{%k1}
     vaddps 64(%rax), @high, @high{%k2}
 ```
 
-Here `@low` expands to `%zmm0` and `@high` to `%zmm1`. With
-`instructions .. low high:%zmm[0..2]` you can write the first row as
+Here `@low` expands to `%zmm0` and `@high` to `%zmm1`. The `!`
+also declares both registers as clobbers. A range must match its role
+count exactly. With `instructions .. low high:!%zmm[0..2]` you can write the first row as
 `vaddps (%rax), low, low{%k1}`. Specify a single
 register as `sum:%xmm0` or `sum:v0.4s` for the chosen target. Address
 expressions, named host operands and labels use ordinary assembly syntax.
+
+The host compiler must accept the clobber spelling. For example, on Arm
+`value:!v1.4s` declares `v1`, which also covers a write through `q1`.
+To share the register number across both spellings in an assembly
+fragment, use a parameter such as `reg=1` and write `value:!v{reg}.4s`
+and `q{reg}`. The reader does not look for other register writes.
+Unmarked roles still need the usual clobbers when they are written.
 
 Include implicit register writes in the clobber list. For example,
 on x86-64 `vzeroupper` clears the upper lanes of all 16 legacy

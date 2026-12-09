@@ -142,7 +142,7 @@ theorem step_owner (event : File.Event text ctx r s t skip) (found : t.blocks.cu
     split at event
     · contradiction
     rename_i roles foundRoles
-    have length := instructions_size roles text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after owner.body
+    have length := instructions_size roles text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after (roles.start ctx.file r.number owner.body)
     obtain ⟨_,added,rfl,_⟩ := event
     cases Option.some.inj found
     have := Array.isEmpty_iff_size_eq_zero.mp empty

@@ -118,11 +118,12 @@ def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Decla
   let roles ← match AssemblyText.prepare row.slice with
     | .error e => Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" e
     | .ok roles => pure roles
-  let (stop,body) := AssemblyText.read roles row.slice.str indent ctx.file row.after d.body
+  let start := roles.start ctx.file row.number d.body
+  let (stop,body) := AssemblyText.read roles row.slice.str indent ctx.file row.after start
   if let some r := instructionSelector? row then
     Surface.failAt ctx.path (.atPosition r.number (AssemblyText.width r.slice+1))
       "S_SYNTAX" "put instruction selections in an asm fragment or an assembly declaration"
-  if body.size == d.body.size then
+  if body.size == start.size then
     Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" "expected an indented assembly instruction"
   return ({s with blocks.current := some {d with body}},row.after.extent stop)
 

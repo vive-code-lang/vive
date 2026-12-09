@@ -190,7 +190,11 @@ def check():
         opened = source.replace(roles, ".. " + roles).replace("@width", "width").replace("@spare", "spare")
         variant.write_text(opened)
         assert subprocess.check_output([ISSUER, variant, "--trust-asm-module", variant]) == generated
+        combined = opened.replace("  clobber r[8..10]\n", "").replace("spare:%", "spare:!%")
+        variant.write_text(combined)
+        assert subprocess.check_output([ISSUER, variant, "--trust-asm-module", variant]) == generated
         for binding, message in (
+            ("width spare:!%r[8..9]", b"expected 1 register roles"),
             ("width:%r[8..10]", b"expected 2 register roles"),
             ("width width:%r[8..10]", b"duplicate register role"),
             ("width:%[width]", b"invalid register spelling"),

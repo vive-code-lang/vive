@@ -43,7 +43,7 @@ namespace Staged
     opens the indentation level occupied by those members. The original
     text supplies the spelling of selectors and the depth of each row. -/
 inductive Command
-  | instructions
+  | instructions (clause : String)
   | loop (source : String)
   | predicate (value : String)
   | alternative
@@ -54,7 +54,7 @@ inductive Command
 def command (raw physical : String) : Command :=
   let text := if Vive.Surface.Frame.FamilyDirective.control raw.toSubstring.trimLeft ||
       Vive.Surface.Frame.FamilyDirective.invokes raw.toSubstring then raw.trimLeft else physical.trimLeft
-  if text.isEmpty && Vive.Source.AssemblyText.header raw.toSubstring then .instructions
+  if Vive.Source.AssemblyText.header raw.toSubstring then .instructions text
   else match words true text with
     | "static"::"for"::_ => .loop text
     | "static"::"if"::_ => .predicate (((text.drop "static".length).trimLeft.drop "if".length).trimLeft)
@@ -64,7 +64,8 @@ def command (raw physical : String) : Command :=
     | _ => if bodyMarker text then .local_ text else .member text
 
 def Syntax (sg cg : Rules) (path : String) : Command → Prop
-  | .instructions | .alternative => True
+  | .instructions s => s = "" ∨ ((words true s).head? = some "clobber" ∧ Member cg s)
+  | .alternative => True
   | .loop s => Sentence sg "static-header" path s .mixed
   | .predicate s => Sentence sg "logical-value" path s .mixed
   | .local_ s => Sentence sg (if bodyMarker s then "logical-line" else "family-declaration") path s .logical
@@ -88,7 +89,7 @@ def commands (source normalized : List String) :=
 
 def opens (k : Command) (depth : Nat) (tail : List (Nat × Command)) :=
   match k with
-  | .instructions | .predicate _ | .alternative | .loop _ => true
+  | .instructions _ | .predicate _ | .alternative | .loop _ => true
   | .call _ => tail.head?.any (fun (x : Nat × Command) => decide (x.1 > depth))
   | _ => false
 
@@ -156,7 +157,10 @@ def assemblyRows (rows : List String) (supplied := false) : InstructionRows := I
     let inherited := call head
     if inherited && payload.any layoutRow then continue
     let staged := payload.any (fun s => Vive.Surface.Frame.FamilyDirective.control s.toSubstring.trimLeft)
-    unless inherited do out := out.set! (r.number-1) ""
+    unless inherited do
+      let clause := if roles.clobbers.isEmpty then "" else
+        (head.takeWhile Char.isWhitespace) ++ "clobber " ++ String.intercalate " " roles.clobbers.toList
+      out := out.set! (r.number-1) clause
     for line in body do
       let raw := out[line.number-1]!
       -- An inner selector can bind marked operands. Check their concrete

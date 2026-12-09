@@ -9,25 +9,29 @@ private abbrev Bindings := Std.HashMap String String
 structure Roles where
   bindings : Bindings := {}
   opened : Bool := false
+  clobbers : Array String := #[]
 
-private def group (roles : Bindings) (names : Array String) (physical : String) : Except String Bindings := do
+private def group (roles : Roles) (names : Array String) (spelling : String) : Except String Roles := do
+  let writes := spelling.startsWith "!"
+  let physical := if writes then spelling.drop 1 else spelling
   let mark := if physical.startsWith "%" then "%" else ""
   let reg := physical.drop mark.length
-  let values ← match Core.Assembly.registerRange? reg with
+  let (clobber,values) ← match Core.Assembly.registerRange? reg with
     | some (bank,first,stop) => do
       unless stop - first == names.size do throw s!"expected {stop-first} register roles for '{physical}'"
-      pure ((List.range names.size).map fun i => mark ++ bank ++ toString (first + i))
+      pure (reg,(List.range names.size).map fun i => mark ++ bank ++ toString (first + i))
     | none => do
       let [name] := names.toList | throw s!"expected one register role for '{physical}'"
       let bank :: suffix := reg.splitOn "." | throw s!"expected a register for '{name}'"
       unless Vive.Identifier.valid bank && suffix.all (fun s => !s.isEmpty && s.toSubstring.all Char.isAlphanum) do
         throw s!"invalid register spelling '{physical}'"
-      pure [physical]
-  let mut roles := roles
+      pure (bank,[physical])
+  let mut bindings := roles.bindings
   for (name,value) in names.toList.zip values do
-    if roles.contains name then throw s!"duplicate register role '{name}'"
-    roles := roles.insert name value
-  return roles
+    if bindings.contains name then throw s!"duplicate register role '{name}'"
+    bindings := bindings.insert name value
+  let clobbers := if writes then roles.clobbers.push clobber else roles.clobbers
+  return {roles with bindings,clobbers}
 
 def namedHeader (row : Substring) := (row.trimLeft.dropPrefix? "instructions".toSubstring).any fun rest =>
   rest.front.isWhitespace && (rest.takeWhile (· != '#')).contains ':'
@@ -38,7 +42,7 @@ def prepare (row : Substring) : Except String Roles := do
   let (opened,tokens) := match tail.trimLeft.toString.split Char.isWhitespace with
     | ".." :: rest => (true,rest)
     | rest => (false,rest)
-  let mut bindings : Bindings := {}
+  let mut roles : Roles := {opened}
   let mut names := #[]
   for token in tokens do
     if token.isEmpty then continue
@@ -48,11 +52,11 @@ def prepare (row : Substring) : Except String Roles := do
     match value with
     | [] => pure ()
     | [reg] =>
-      bindings ← group bindings names reg
+      roles ← group roles names reg
       names := #[]
     | _ => throw s!"invalid binding for register role '{name}'"
   unless names.isEmpty do throw s!"expected a register for '{names.back!}'"
-  return { bindings, opened }
+  return roles
 
 /-- Brace suffixes after the register token are copied literally. -/
 private def decorated (tail : String) : Bool :=
