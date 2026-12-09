@@ -50,7 +50,7 @@ fragment EncodeHalfBfloat bits narrow local ..
   let value:u16 = if mag < 0x7c00 then nonzero else special
   narrow = (bits & 0x8000) | word(value)
 
-family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[]
+family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=[]
   static for cast mode in Float16Map
     static let boxed = mode == Float16Map::boxed_f16
     static let read = if mode & 2 then 16 else 32
@@ -75,6 +75,10 @@ family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[]
       expand PackedTraversal ..
       fill = 0
       expand Float16Native Providers src mode advance first ..
+      static if mode == Float16Map::f32_bits_to_signed_nan_bf16_bits
+        static for provider lanes minimum in Narrowers
+          if total >= minimum && columns >= lanes && advance == unit
+            if try {provider}(edit dst, src, first, columns, total, pitch) return
       expand PackedLines float16_cells_{mode}
 
   fn float16_map bfloat widen retain =>

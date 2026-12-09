@@ -498,6 +498,9 @@ def binary16_rows(work, cases):
     for variant in ('native', 'portable', 'checked'):
         module = 'float16_rows' if variant == 'checked' else 'binary16_rows'
         lib = row_library(work, module, variant)
+        if variant == 'native':
+            for unit in (work/variant).glob('vive_*.c'):
+                check_row_registers(unit)
 
         def row(fn, src, expected, *args):
             fn.argtypes = [C.c_void_p, C.c_size_t] * 2 + [C.c_uint64] * len(args)
@@ -527,6 +530,17 @@ def binary16_rows(work, cases):
             assert not finite(out, len(out)-1, src, len(src)-1) and not any(out.raw)
             assert finite(out, len(out), src, len(src)) == ok and out.raw == expected
             assert lib.retained_flags()
+
+        # Signed BF16 narrowing with padded, reversed rows and a one-cell tail.
+        # Include zero, subnormal ties, a signaling NaN and the overflow midpoint.
+        cases_bf = [(0x80000000, 0x8000), (0x00008000, 0), (0x80018000, 0x8002),
+                    (0xff800001, 0xffc0), (0x7f7f8000, 0x7f80)]
+        lines = [(cases_bf * 52)[i:i+257] for i in range(2)]
+        src = b'x'.join(b''.join(x.to_bytes(4, 'little') for x, _ in line) for line in lines)
+        expected = b''.join(y.to_bytes(2, 'little') for line in reversed(lines) for _, y in line)
+        lib.seed_round()
+        row(lib.vive_convert_float16_rows, src, expected, 2, 257, -1029, 4, 5)
+        assert lib.retained_flags()
 
         for policy in ('', 'quiet_', 'canonical_'):
             pairs = cases[f'vive_f16_bits_to_{policy}f32_bits']

@@ -43,6 +43,27 @@ asm fragment HalfConvert mode bf wide retain fix_nan box
       static if box
         vpord bias, x, x
 
+# An incomplete final group overlaps the previous one within the same row.
+# Input and output are disjoint and each row has at least eight cells.
+asm fragment NeonRows8 readShift writeShift
+  3: mov x9, row
+  sub remaining, %[count], #8
+  1:
+  ..body
+  subs remaining, remaining, #8
+  b.hs 1b
+  cmn remaining, #8
+  b.eq 2f
+  add x9, x9, remaining, lsl #{readShift}
+  add x10, x10, remaining, lsl #{writeShift}
+  mov remaining, #0
+  b 1b
+  2: subs cells, cells, %[count]
+  b.eq 4f
+  add row, row, %[pitch]
+  b 3b
+  4:
+
 # Steps of two or four bytes admit contiguous loads. A gather of
 # halfwords stops at the last readable dword and shifts out the leading
 # bytes. Every operand layout has already passed the range check.
@@ -109,7 +130,6 @@ family HalfKernel mode
   # FCVTL widens finite inputs exactly. Clear bit 14 for exponent 31
   # to convert it as exponent 15, then set binary32 bit 30 to restore
   # exponent 255. This keeps signaling NaNs and the caller's FP flags.
-  # An incomplete final group overlaps the previous group within the row.
   static let canon = mode == Float16Map::f16_bits_to_canonical_f32_bits
   static let quiet = mode == Float16Map::f16_bits_to_quiet_f32_bits
   static if wide && !bf && !pair
@@ -126,40 +146,26 @@ family HalfKernel mode
           movi v6.8h, #0x7e, lsl #8
         static if quiet
           movi v6.8h, #2, lsl #8
-        3: mov x9, row
-        sub remaining, %[count], #8
-        1: ldr q0, [x9], #16
-        shl v1.8h, v0.8h, #1
-        static if canon
-          cmhi v2.8h, v1.8h, v5.8h
-          bit v0.16b, v6.16b, v2.16b
-        static if quiet
-          cmhi v2.8h, v1.8h, v5.8h
-          and v2.16b, v2.16b, v6.16b
-          orr v0.16b, v0.16b, v2.16b
-        cmhs v1.8h, v1.8h, v5.8h
-        and v1.16b, v1.16b, v4.16b
-        bic v0.16b, v0.16b, v1.16b
-        fcvtl2 v2.4s, v0.8h
-        fcvtl v0.4s, v0.4h
-        shll v3.4s, v1.4h, #16
-        shll2 v1.4s, v1.8h, #16
-        orr v0.16b, v0.16b, v3.16b
-        orr v2.16b, v2.16b, v1.16b
-        stp q0, q2, [x10], #32
-        subs remaining, remaining, #8
-        b.hs 1b
-        cmn remaining, #8
-        b.eq 2f
-        add x9, x9, remaining, lsl #1
-        add x10, x10, remaining, lsl #2
-        mov remaining, #0
-        b 1b
-        2: subs cells, cells, %[count]
-        b.eq 4f
-        add row, row, %[pitch]
-        b 3b
-        4:
+        expand NeonRows8 1 2
+          ldr q0, [x9], #16
+          shl v1.8h, v0.8h, #1
+          static if canon
+            cmhi v2.8h, v1.8h, v5.8h
+            bit v0.16b, v6.16b, v2.16b
+          static if quiet
+            cmhi v2.8h, v1.8h, v5.8h
+            and v2.16b, v2.16b, v6.16b
+            orr v0.16b, v0.16b, v2.16b
+          cmhs v1.8h, v1.8h, v5.8h
+          and v1.16b, v1.16b, v4.16b
+          bic v0.16b, v0.16b, v1.16b
+          fcvtl2 v2.4s, v0.8h
+          fcvtl v0.4s, v0.4h
+          shll v3.4s, v1.4h, #16
+          shll2 v1.4s, v1.8h, #16
+          orr v0.16b, v0.16b, v3.16b
+          orr v2.16b, v2.16b, v1.16b
+          stp q0, q2, [x10], #32
     end
 
 static for _ mode in Float16Map
@@ -192,6 +198,33 @@ private asm fn neon_pairs edit dst, src line
     add x11, x11, %[line]
     cmp x9, x12
     b.ne 2b
+    msr fpsr, x14
+    msr fpcr, x15
+    isb
+end
+
+# BFCVTN rounds binary32 to BF16 with gradual underflow. Default NaN
+# mode clears payloads. UZP2 gathers the original signs to restore.
+private asm fn neon_bfloat edit dst, src first count total pitch
+  target aarch64 __ARM_FEATURE_BF16_VECTOR_ARITHMETIC.HWCAP2_BF16.bf16 __AARCH64EL__
+  clobber x9 x10 x14 x15 v[0..4]
+  instructions .. remaining row cells:!x[11..14]
+    mrs x15, fpcr
+    mrs x14, fpsr
+    mov x9, #0x2000000
+    msr fpcr, x9
+    isb
+    add row, %[src], %[first]
+    mov cells, %[total]
+    mov x10, %[dst]
+    movi v3.8h, #0x80, lsl #8
+    expand NeonRows8 2 1
+      ldp q0, q1, [x9], #32
+      uzp2 v2.8h, v0.8h, v1.8h
+      bfcvtn v0.4h, v0.4s
+      bfcvtn2 v0.8h, v1.4s
+      bit v0.16b, v2.16b, v3.16b
+      str q0, [x10], #16
     msr fpsr, x14
     msr fpcr, x15
     isb
@@ -268,4 +301,5 @@ private asm fn half_bfloat edit dst, src -> invalid:word
     kmovw %k1, %k[invalid]
 end
 
-instantiate Float16Rows [half] [neon_pairs 16] [neon_widen 8] [half_bfloat 32]
+# Amortize the floating-point state changes over at least a KiB of output.
+instantiate Float16Rows [half] [neon_pairs 16] [neon_widen 8] [half_bfloat 32] [neon_bfloat 8 512]
