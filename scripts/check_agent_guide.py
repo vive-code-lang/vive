@@ -1,6 +1,7 @@
 """Exercise the whole files in docs/agent-guide.md or measure their context cost."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -26,6 +27,8 @@ CASES = [
     ("scale", "scaled", [U, U, 1], None),
     ("float", "from_wire", [0x3f800000], 0x40400000),
     ("float", "from_wire", [2**32], None),
+    ("float", "fixed", [0xffffff, 2**64 - 150], 0x00800000),
+    ("float", "fixed", [U, 2**64 - 127], 0x80000000),
     ("bounds", "endpoints", [U, 1], None),
     ("bounds", "span_length", [U, 1], 0),
     ("bounds", "following", ["hex:1234", 2, 0], 52),
@@ -37,6 +40,9 @@ CASES = [
     ("control", "width", [2**32], 8),
     ("control", "priority", [1, 1], 3),
     ("control", "priority", [0, 0], 1),
+    ("control", "ticks", [0], 1),
+    ("control", "ticks", [1], 0),
+    ("control", "ticks", [2], 9),
     ("control", "gcd", [18, 30], 6),
     ("control", "odds", [1, 5], 2),
     ("region", "measure", [6, 3], 27),
@@ -126,7 +132,7 @@ CASES = [
 
 def extract(text, directory):
     # A filename on its own line names the next complete source block.
-    pattern = r"^`([\w-]+(?:[./][\w-]+)*\.(?:vive|toml|h|c))`\n\n```\w+\n(.*?)^```$"
+    pattern = r"^`([\w-]+(?:[./][\w-]+)*\.(?:vive|toml|h|c|cpp))`\n\n```\w+\n(.*?)^```$"
     for name, body in re.findall(pattern, text, flags=re.M | re.S):
         dest = directory / name
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -214,9 +220,13 @@ fn retained(dx dy:word) -> x y:word
     run("show/.vive-build/show", "missing", status=1)
     run(PACKAGE, "package", "build", "levels", "--kind", "static",
         "-o", "levels/liblevels.a", "--header", "levels/levels.h")
-    run("cc", "-std=c11", "-I", ROOT / "core/runtime", "levels/check.c", "levels/liblevels.a",
-        "-pthread", "-lm", "-o", "levels/check")
-    run("levels/check")
+    callers = [(os.getenv("CC", "cc"), "c11", "check.c")]
+    if native:
+        callers.append((os.getenv("CXX", "c++"), "c++20", "read.cpp"))
+    for compiler, standard, source in callers:
+        run(compiler, "-std=" + standard, "-I", ROOT / "core/runtime", "levels/" + source,
+            "levels/liblevels.a", "-pthread", "-lm", "-o", "levels/check")
+        run("levels/check")
     print("Vive agent guide examples passed.")
 
 
@@ -253,7 +263,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--guide", type=Path, default=GUIDE, help="another revision of the guide")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--native", action="store_true", help="also compare procedure results with native C")
+    mode.add_argument("--native", action="store_true", help="also compare native C results and run the C++20 caller")
     mode.add_argument("--tokens", action="store_true", help="count tokens instead of running examples")
     mode.add_argument("--compare-tokens", type=Path, metavar="BASE", help="show how section sizes changed from BASE")
     mode.add_argument("--extract", type=Path, metavar="DIR", help="write the examples to a new directory")

@@ -116,6 +116,17 @@ fn observe(a b:word) -> :word
   return seen
 """,
     ),
+    "lane": Task(
+        "Write lane(a b index amount:word) -> :word. Initialize a local two-element "
+        "array of records with values a and b. Bind a caller local row_0 to amount. "
+        "In a reusable fragment, use an indexed edit whose private generated name "
+        "would also print as row_0. Add the caller's row_0 to the selected value. "
+        "Return the two resulting values XORed together. Refuse an invalid index or "
+        "overflow. Keep the outer name and avoid copying the array.",
+        "lane",
+        [((3, 5, 0, 1), 1), ((3, 5, 1, 1), 5), ((3, 5, 1, 0), 6),
+         ((0, 0, 2, 0), None), ((U, 0, 0, 1), None), ((U, 0, 1, 1), U - 1)],
+    ),
     "store": Task(
         "Use physical Core. Write proc patch with live inputs dst:mutbytes, at:word, "
         "value:word and no fresh outputs. At byte offset at, store a little-endian "

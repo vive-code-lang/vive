@@ -59,7 +59,8 @@ to resolve discrepancies between the guide, the specification and a real call.
 3. **Reallocate space.** Compare a rule alone, a worked example and a
    counterexample. Merge repetitive examples into one that shows the interaction.
    Preserve whole files, imports, exit policies and the exceptional case.
-   Shorten or replace lower-value material and retest what it used to teach.
+   When several authors are editing, agree on the space needed for pending
+   examples and condense overlapping material first. Retest what it taught.
    Avoid padding to hit a number or copying a growing list of release notes.
 4. **Exercise the text and a new caller.** A working example tests the
    published source. A fresh task tests whether a reader can use the lesson.
@@ -92,8 +93,9 @@ python3 scripts/check_agent_guide.py
 Vive agent guide examples passed.
 ```
 
-To inspect the files, pass `--extract` and a new directory. To compare the
-procedure probes against native C as well as Reference, pass `--native`.
+To inspect the files, pass `--extract` and a new directory. Pass `--native`
+to compare native C with Reference and run the C++20 caller. For changes to
+generated headers, try both `CC=gcc CXX=g++` and `CC=clang CXX=clang++`.
 Install the optional [pinned tokenizer](../surface/authoring/requirements.txt)
 in the documentation environment for guide edits. The first count may download
 encoding data. Ordinary `make docs-check` works without it.
@@ -127,10 +129,10 @@ the original diagnostic along with the correction.
 
 The [writing probes](../scripts/probe_agent_guide.py) provide
 public development tasks for arithmetic, cursor updates, partial and
-all-or-nothing writes, filtering, map updates, generic loans and refused
-owner transfers. The prompt includes only the selected guide, task and
-response instructions. The grader keeps its caller and expected outcomes
-separate. It makes no model requests.
+all-or-nothing writes, filtering, map updates, generic loans, private fragment
+names and refused owner transfers. The prompt includes only the selected
+guide, task and response instructions. The grader keeps its caller and
+expected outcomes separate. It makes no model requests.
 
 ```sh
 python3 scripts/probe_agent_guide.py prompt cursor --guide "$scratch/previous.md" > "$scratch/before.txt"
@@ -144,6 +146,12 @@ scratch directory. Review them before running them. Use a disposable
 environment for untrusted submissions. Check the requested signature,
 algorithm, resource use and absence of hidden dependencies as well as
 the observable results.
+
+For example, the `lane` task checks an indexed edit with a name collision.
+A shortened explanation once led a writer to list the same name as both
+an input and a private local. A complete fragment header resolved the
+ambiguity. Check that the answer actually opens the indexed edit in a
+fragment. Scalar branches could compute the same result.
 
 ```sh
 .venv/bin/python scripts/probe_agent_guide.py compare "$scratch/before" "$scratch/after" --tasks cursor --native
