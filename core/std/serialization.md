@@ -13,8 +13,8 @@ std = { modules = ["format", "json", "serialization"] }
 
 For existing storage, `ascii_decimal_width value → digits` gives the number of bytes to reserve for an unsigned value, including one byte for zero. `ascii_write_decimal dst at value → end` writes digits from right to left and returns the position after the last digit. For input, `ascii_decimal src limit → value` accepts a complete unsigned decimal field up to and including `limit`. It refuses an empty field, a sign, trailing characters or overflow. [Decimal parser](ascii.vive) · [Digit writers](ascii_digits.vive)
 
-For writing alone, select `ascii_digits`. The `ascii` module also exposes
-these writers. Use `ascii_decimal_suffix` or `ascii_hex_suffix` to fill the end of a byte view in one pass. Each writes the shortest unsigned representation and returns the first occupied position. Hex letters are lowercase. Zero writes one digit. Neither writer adds a sign, prefix or terminator.
+For writing alone, select `ascii_digits`. Both `ascii` and `format` expose
+the digit writers and decimal parser. Use `ascii_decimal_suffix` or `ascii_hex_suffix` to fill the end of a byte view in one pass. Each writes the shortest unsigned representation and returns the first occupied position. Hex letters are lowercase. Zero writes one digit. Neither writer adds a sign, prefix or terminator.
 
 ```vive
 fn write_id(dst:mutbytes, value:word) -> start:word
