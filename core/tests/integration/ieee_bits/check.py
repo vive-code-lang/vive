@@ -561,6 +561,28 @@ def binary16_rows(work, cases):
             assert inplace(buf, len(buf), policy) and buf.raw == expected + raw[len(expected):]
 
 
+def f32_integral_rows(work):
+    # Each triple holds the binary32 input, its floor, and its nearest i32.
+    cases = [
+        (0x80000001, 0x80000000, 0), (0x80800000, 0xbf800000, 0),
+        (0x3fc00000, 0x3f800000, 2), (0xc0200000, 0xc0400000, 0xfffffffe),
+        (0x4effffff, 0x4effffff, 0x7fffff80), (0x4f000000, 0x4f000000, 0x7fffffff),
+        (0xff800000, 0xff800000, 0x80000000), (0xff800001, 0x7fc00000, 0),
+    ]
+    for variant in ('native', 'portable'):
+        lib = row_library(work, 'native/f32_integral_rows', variant)
+        for column, fn in enumerate((lib.vive_f32_floor_flush_row, lib.vive_f32_to_i32_nearest_even_row), 1):
+            fn.argtypes = [C.c_void_p, C.c_size_t] * 2
+            fn.restype = C.c_bool
+            for count in (9, 128):
+                inputs = (cases * 16)[:count]
+                values = (C.c_uint32 * count)(*(x[0] for x in inputs))
+                lib.seed_round()
+                ok = fn(values, C.sizeof(values), None, 0)
+                assert lib.retained_flags() and ok
+                assert list(values) == [x[column] for x in inputs]
+
+
 def int32_rows(work):
     word = C.c_uint64
     view = [C.c_void_p, C.c_size_t]
@@ -723,5 +745,6 @@ fn compact_asymmetric bits -> code
         compact_float(lib)
         binary16_rows(out/'rows', binary16(lib))
         int32_rows(out/'integers')
+        f32_integral_rows(out/'integral_rows')
     print('IEEE order matched 144 pairs per precision. Ceiling and truncation matched 16,384 inputs each.')
     print('All binary16 encodings and both signs of each rounding boundary matched.')

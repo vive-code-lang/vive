@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../float_int.vive
+places: word
+places dst:mutbytes src:bytes
+
+# VFIXUPIMM classifies the source. 0x11111100 retains the initial
+# canonical value for both NaN classes and copies every other input.
+# The floor mask includes each nonzero exponent, leaving signed zero
+# in the other lanes. 0x88 replaces either NaN by positive zero.
+asm fragment RoundAvx512 is_floor
+  target x86_64 cpu.avx512f
+  clobber rax rsi rdi rdx zmm[0..7] k1
+  instructions .. raw temp value rule endpoint exponent sign:%zmm[0..7]
+    lea (%[dst],%[dst_len]), %rdi
+    lea (%[src],%[src_len]), %rsi
+    test %[src_len], %[src_len]
+    cmovz %rdi, %rsi
+    static if is_floor
+      mov $0x11111100, %edx
+      vpbroadcastd %edx, rule
+      mov $0x7fc00000, %edx
+      vpbroadcastd %edx, endpoint
+      mov $0x7f800000, %edx
+      vpbroadcastd %edx, exponent
+      mov $0x80000000, %edx
+      vpbroadcastd %edx, sign
+    static if !is_floor
+      mov $0x80000000, %edx
+      vpbroadcastd %edx, sign
+      mov $0x7fffffff, %edx
+      vpbroadcastd %edx, endpoint
+      mov $0x88, %edx
+      vpbroadcastd %edx, rule
+    mov %[dst_len], %rax
+    neg %rax
+    2:
+    static for offset in [0 64]
+      vmovdqu32 {offset}(%rsi,%rax), raw
+      static if is_floor
+        vmovdqa32 endpoint, temp
+        vfixupimmps $0, rule, raw, temp
+        vptestmd exponent, raw, %k1
+        vpandd sign, raw, value
+        vrndscaleps $1, {sae}, temp, value{%k1}
+      static if !is_floor
+        # Unsigned min clips the invalid INT_MIN sentinel on positive
+        # overflow. For negative overflow the sentinel is the endpoint.
+        vptestnmd sign, raw, %k1
+        vcvtps2dq {rn-sae}, raw, value
+        vpminud endpoint, value, value{%k1}
+        vfixupimmps $0, rule, raw, value
+      vmovdqu32 value, {offset}(%rdi,%rax)
+    add $128, %rax
+    jnz 2b
+
+# FZ maps subnormal operands to signed zero and DN supplies a canonical
+# NaN. FCVTNS saturates overflow and maps NaNs to zero. Restore flags
+# after the batch, including any raised before the call.
+asm fragment RoundNeon operation
+  target aarch64 __ARM_NEON __AARCH64EL__
+  clobber x[9..14] v[0..1]
+  instructions
+    cmp %[src_len], #0
+    csel x9, %[src], %[dst], ne
+    mov x10, %[dst]
+    add x11, x10, %[dst_len]
+    mrs x12, fpcr
+    mrs x13, fpsr
+    mov w14, #0x03000000
+    msr fpcr, x14
+    isb
+    1:
+    ldp q0, q1, [x9], #32
+    static for i in ..2
+      {operation} v{i}.4s, v{i}.4s
+    stp q0, q1, [x10], #32
+    cmp x10, x11
+    b.ne 1b
+    msr fpsr, x13
+    msr fpcr, x12
+    isb
+
+# Binary32 words in little-endian order. An empty source edits the destination.
+# Floor flushes subnormals to signed zero and canonicalizes NaNs. Integer
+# conversion rounds ties to even, saturates at signed endpoints and maps NaNs
+# to zero. Both use fixed rounding and preserve the caller's FP environment.
+static for name floor op in [
+  f32_floor_flush_row 1 frintm,
+  f32_to_i32_nearest_even_row 0 fcvtns
+]
+  private asm fn {name}_avx edit dst, src
+    expand RoundAvx512 floor
+  end
+  private asm fn {name}_arm edit dst, src
+    expand RoundNeon op
+  end
+
+  fn name edit dst, src
+    guard !(dst.len & 3), !src.len || src.len == dst.len
+    if dst.len && !(dst.len & 127)
+      if try {name}_avx(..) return
+      if try {name}_arm(..) return
+    static for input in [src dst]
+      if input.len
+        for i in ..(dst.len >> 2)
+          bits = input.u32le[4*i]
+          static if floor
+            expand RoundIntegralBits 32 23 true true bits IntegerRounding::Downward value
+          static if !floor
+            width signed direction := 32, 1, IntegerRounding::NearestEven
+            expand SaturateIntegerBits f32 u32 true false 0
+          dst.u32le[4*i] = value
+        return

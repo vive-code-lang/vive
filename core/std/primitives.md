@@ -711,6 +711,19 @@ The native module needs `asm:std@1/binary16_rows.vive`. This grant trusts the ke
 
 ### Convert integer and binary32 rows
 
+The [native/f32_integral_rows](native/f32_integral_rows.vive) module rounds little-endian binary32 words
+with a fixed direction and preserves the caller’s floating-point controls
+and flags. `f32_floor_flush_row(edit dst, src)?` flushes subnormals to signed zero,
+rounds downward and canonicalizes NaNs. `f32_to_i32_nearest_even_row(edit dst, src)?`
+rounds to the nearest signed integer, saturates at the i32 endpoints and
+maps NaNs to zero. Give the worker two views of the same length or
+an empty source to edit the destination in place. A partial cell or
+mismatched length refuses before writing.
+
+The module needs the grant `asm:std@1/native/f32_integral_rows.vive`.
+It uses the scalar calculation if the row or target does not support
+the batch operation.
+
 In a package, choose [int32_rows](int32_rows.vive) for checked conversions. It uses integer arithmetic and needs no grants. `convert_int32_rows(edit dst, src, rows, count, pitch, step, width, policy, direction)` reads little-endian fields into packed rows. The source starts at its lowest byte. Signed byte strides, broadcast and preflight have the same meaning as in `convert_float16_rows`. Width is 8, 16, 32 or 64 bits on the variable-width integer side. The other side always occupies four bytes.
 
 - `int32_read_map(signed, floating)` reads an integer of the given width. For integer output it sign-extends or zero-extends and keeps the low 32 bits. For floating output it rounds directly to binary32, including for 64-bit inputs.
