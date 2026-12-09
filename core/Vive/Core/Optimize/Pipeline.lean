@@ -157,11 +157,12 @@ def lowerAccesses (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan) 
 def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan)
     (o : Options) (stage := RewriteStage.accesses) : Result CheckedProc := do
   if stage == .input then return q
+  let stable? := effects.stableFields? q.decl.name
   let q := if o.borrows then
-    Borrows.lower q inputs (fun name => effects.summary name) (effects.stableFields? q.decl.name)
+    Borrows.lower q inputs (fun name => effects.summary name) stable?
     else q
   if stage == .borrows then return q
-  let q := if o.constants then PredicateBranches.lower (constants q inputs) (inputs.getD · []) else q
+  let q := if o.constants then PredicateBranches.lower (constants q inputs stable?) (inputs.getD · []) else q
   if stage == .constants then return q
   if o.accesses then
     let q := FixedScalars.lower q (inputs.getD · [])

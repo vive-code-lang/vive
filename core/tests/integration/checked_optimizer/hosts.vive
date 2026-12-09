@@ -127,6 +127,6 @@ end
 struct FieldPair ready observed:word
 
 fn observe_field edit dst:mutbytes ..pair:&FieldPair count:word
-  if !count || !ready || !observed return
+  if !count || !ready || observed != word.max return
   for i in ..count
-    dst[i] = observed +% 1 != 0
+    dst[i] = observed != word.max

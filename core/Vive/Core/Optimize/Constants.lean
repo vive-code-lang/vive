@@ -19,10 +19,11 @@ private instance : BEq Facts where
 private def meet (a b : Facts) : Facts :=
   a.filter fun v n => b[v]? == some n
 
-/-- A word read through an incoming immutable reference has the same value
-    at every use of the path. Track equality facts under the first such read.
+/-- For a stable word field, track equality facts under the first read
+    of its path. Stability accounts for aliases and effects at the boundary.
     A rebinding, loop parameter or fresh loan has a different SSA identity. -/
-private def repeatedFields (q : CheckedProc) : Std.HashMap Nat SSA.Value := Id.run do
+private def repeatedFields (q : CheckedProc) (stable? : Option (Nat → Bool)) : Std.HashMap Nat SSA.Value := Id.run do
+  let some stable := stable? | return {}
   if !q.decl.args.any Slot.sharedReferenceInput then return {}
   let args := q.decl.args.toArray
   let slots := q.decl.slots.toArray
@@ -32,7 +33,7 @@ private def repeatedFields (q : CheckedProc) : Std.HashMap Nat SSA.Value := Id.r
     let .step (.scalar dst (.project source ⟨true,path⟩)) .. := q.graph.sites[pc].instruction | continue
     let some owner := source.input? | continue
     let .input i := owner | continue
-    unless args[i]?.any Slot.sharedReferenceInput && slots[dst.home]!.ty == .word do continue
+    unless stable i && args[i]?.any Slot.sharedReferenceInput && slots[dst.home]!.ty == .word do continue
     let some result := dst.output? true | continue
     let key := (owner,path)
     if let some (origin,value) := first[key]? then
@@ -47,11 +48,11 @@ private structure Context where
   products : Thunk (Std.HashMap Nat UInt64)
   fields : Std.HashMap Nat SSA.Value
 
-private def Context.make (q : CheckedProc) (inputs : InputPlan) : Context := Id.run do
+private def Context.make (q : CheckedProc) (inputs : InputPlan) (stable? : Option (Nat → Bool)) : Context := Id.run do
   let g := q.graph
   let aliases := if inputs.isEmpty then {} else g.retainedValues (inputs.getD · [])
   let products := Thunk.mk fun _ => (SSA.WordFacts.highProducts (SSA.WordFacts.contextOf q #[])).run' {}
-  return ⟨g,aliases,products,repeatedFields q⟩
+  return ⟨g,aliases,products,repeatedFields q stable?⟩
 
 private def Context.valueAt? (c : Context) (pc i : Nat) :=
   let v := c.graph.valueAt? pc i
@@ -167,8 +168,9 @@ structure Plan (q : CheckedProc) where
   private context : Context
   private states : Array (Option Facts)
 
-def analyze (q : CheckedProc) (inputs : InputPlan) (entry : SSA.Environment := {}) : Option (Plan q) :=
-  let c := Context.make q inputs
+def analyze (q : CheckedProc) (inputs : InputPlan) (entry : SSA.Environment := {})
+    (stable? : Option (Nat → Bool) := none) : Option (Plan q) :=
+  let c := Context.make q inputs stable?
   (forward q.code.size (c.enter .entry entry) meet (successors q c)).map (Plan.mk c)
 
 def Plan.valueAt (plan : Plan q) (pc : Nat) (a : Arg) : Arg :=
@@ -275,8 +277,8 @@ end Vive.Core.Optimizer.WordPropagation
 
 namespace Vive.Core.Optimizer
 
-def constants (q : CheckedProc) (inputs : InputPlan) : CheckedProc :=
-  (WordPropagation.analyze q inputs).elim q (·.materialize inputs)
+def constants (q : CheckedProc) (inputs : InputPlan) (stable? : Option (Nat → Bool) := none) : CheckedProc :=
+  (WordPropagation.analyze q inputs (stable? := stable?)).elim q (·.materialize inputs)
 
 def prune (p : CheckedProc) : Result CheckedProc := do
   if p.code.isEmpty then return p
