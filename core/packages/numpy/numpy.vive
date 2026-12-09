@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+
+private mobile record PyNDArray<T> read owner:PyRef
+
+private method numpy_dtype<T> in kind?:word ok kind err -
+static for T in [u8 i8 u16 i16 u32 i32 u64 i64 f32 f64]
+  extern c noescape numpy_dtype_{T}() -> kind = vive_numpy_{T} value
+  private fn dtype_{T}() => numpy_dtype_{T}()?
+  bind numpy_dtype<{T}> dtype_{T}
+
+extern c noescape input value dtype exact force contiguous -> raw = vive_numpy_convert(PyObject*) nonnull
+fn numpy_exact<T> value -> :PyNDArray<T>
+  raw = input(value, numpy_dtype<T>()?, 1 0 1)?
+  return .(py_adopt(raw)?)
+
+fn numpy_convert<T>(value, force=0, contiguous=1) -> :PyNDArray<T>
+  raw = input(value, numpy_dtype<T>()?, 0 force contiguous)?
+  return .(py_adopt(raw)?)
+
+fn numpy_detach<T> take array:PyNDArray<T> -> raw
+  unpack array owner
+  return py_detach(move owner)?
+
+extern c noescape allocate kind count -> raw = vive_numpy_new nonnull
+fn numpy_empty<T> count -> :PyNDArray<T>
+  raw = allocate(numpy_dtype<T>()?, count)?
+  return .(py_adopt(raw)?)
+
+extern c noescape describe owner dtype contiguous -> address count writable = vive_numpy_checked_layout
+fn PyNDArray_layout<T>(array:&PyNDArray<T>) -> address count writable
+  address count writable = describe(array.owner.handle, numpy_dtype<T>()?, 1)?
+
+extern c noescape ndim owner -> rank = PyArray_NDIM(PyArrayObject*) value
+fn PyNDArray_ndim<T>(array:&PyNDArray<T>) => ndim(array.owner.handle)?
+
+extern c noescape underlying owner -> base = PyArray_BASE(PyArrayObject*) nullable
+extern c noescape single_segment owner -> dense = PyArray_ISONESEGMENT(PyArrayObject*) value
+fn PyNDArray_backing<T>(array:&PyNDArray<T>) -> base address count dense
+  owner = array.owner.handle
+  start size writable = describe(owner, numpy_dtype<T>()?, 0)?
+  return underlying(owner)?, start size, single_segment(owner)?

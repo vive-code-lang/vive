@@ -5,6 +5,9 @@ callbacks and build lists or tuples from its own data. Use a 64-bit CPython
 3.10+ host with the GIL and development headers. Keep the GIL for each call and
 disposal of a Python reference, including cleanup after an error.
 
+For typed ndarrays and views over native storage, see the optional
+[NumPy package](../numpy/README.md).
+
 Add the dependency and the native grant to the host's `vive.toml`.
 
 ```toml

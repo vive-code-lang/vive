@@ -1,0 +1,76 @@
+# NumPy arrays
+
+The optional `numpy` package owns references to ndarrays. It uses the
+[CPython package](../cpython/README.md) and requires the NumPy 2.x headers
+when compiling these workers. Include `numpy.get_include()` in the host
+compiler’s search path. On CMake projects, request the `NumPy` component
+of `FindPython3` and link `Python3::NumPy`. An isolated wheel build also
+needs NumPy in its build requirements. Other Vive packages can be used
+without NumPy.
+
+```toml
+[dependencies]
+numpy = { sdk = true }
+
+[native]
+trust = ["numpy@1/numpy.vive", "cpython@1/objects.vive"]
+headers = { "numpy@1/numpy.vive" = "packages/numpy/numpy.h", "cpython@1/objects.vive" = "packages/cpython/objects.h" }
+```
+
+## Keep an array through a callback
+
+```vive
+places: word
+
+fn inspect value callback -> count writable
+  using array := numpy_exact<u32>(value)?
+  using reply := py_call(callback array.owner.handle)?
+  address count writable = array.layout()?
+```
+
+Keep the GIL through conversion, callbacks and disposal. An owner
+`PyNDArray<T>` supports signed and unsigned 8-, 16-, 32- and 64-bit
+integers and `f32` and `f64`. The borrowed Python handle is
+`array.owner.handle`.
+
+| Call | Result |
+| --- | --- |
+| `numpy_exact<T>(value)?` | Requires a C-contiguous ndarray with an equivalent native dtype. It shares the payload and can create a base-class view of a subclass. A mismatch refuses without a Python exception. |
+| `numpy_convert<T>(value)?` | Uses NumPy’s ordinary conversion to the requested dtype and C layout. It may allocate or call Python. |
+| `numpy_convert<T>(value 1 0)?` | Permits unsafe casts and accepts strided arrays. The two options are force-casting and requiring C layout, respectively. |
+| `numpy_empty<T>(count)?` | Allocates an uninitialized one-dimensional array. Fill it before publishing. |
+| `array.ndim()?` | Returns the current number of dimensions. |
+| `array.backing()?` | Rechecks the dtype. Returns the borrowed base (or zero), address, element count and whether the array is contiguous in C or Fortran order. |
+| `array.layout()?` | Rechecks C layout and dtype. Returns the current address, element count and writable flag. |
+| `numpy_detach(move array)?` | Transfers one new Python reference, for example as a module result. |
+
+An array reference keeps the Python object alive. It does not prevent
+changes to the array’s flags, dtype, shape or allocation. Resolve the
+layout after conversions and callbacks. Before granting a
+[native region](../../design/packages.md), the provider must check write
+permission and separation of conflicting ranges, enforce any alignment
+required by the consumer and keep the storage stable throughout use.
+Distinct array handles can share storage. A strided array’s element
+count alone does not describe its physical range.
+
+## Publish native storage
+
+A trusted C host can call `vive_numpy_view(kind, rank, shape, strides,
+data, base)` from `packages/numpy/numpy.h`. For example, an owner can
+keep a block of unsigned bytes alive.
+
+```c
+npy_intp count = size;
+PyObject *array = vive_numpy_view(NPY_UINT8, 1, &count, NULL, data, owner);
+```
+
+Non-null data requires a borrowed Python base, such as a capsule that
+releases the allocation. The provider guarantees the allocation covers
+the whole strided range until its final release. Strides are in bytes.
+A null strides pointer selects C order. The result has a new reference
+and inherits write permission from an array base. Other bases default
+to writable. NumPy can collapse a chain of array bases to the original
+owner. A null data pointer requests new storage without attaching a base.
+
+Run [the optional smoke test](../../../python/numpy_smoke.py) with the
+installed SDK, NumPy and the development headers for that interpreter.
