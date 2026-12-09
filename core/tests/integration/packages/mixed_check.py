@@ -905,7 +905,7 @@ signature: row:&Row
 signature Filter mask:word
 fragment CheckMask(v)
   guard v
-namespace sample
+namespace sample for Window
 fn read row ..Filter -> n:word
   expand CheckMask(mask)
   checked:
