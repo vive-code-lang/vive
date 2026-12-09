@@ -2,6 +2,7 @@
 import ctypes as c
 from itertools import product
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -40,6 +41,7 @@ def residue_windows(root):
     words = [c.c_uint64] * 5
     samples = [(8, 4, 8, 11, 7), (38, 22, 18, 15, 4), (7, 6, 31, 12, 1),
                (13, 0, 17, 11, 3), (1, 2, 0, 9, 11), (5, 3, 10, 6, 0)]
+    samples.extend([(25, 20, 140, 64, 2), (15, 12, 73, 128, 2)])
     cases = []
     for b, d, n, m, w in samples:
         hits = sum((b + i * d) % m < w for i in range(n))
@@ -50,6 +52,33 @@ def residue_windows(root):
     exercise(root, 'residue_count', words, c.c_uint64, cases, source)
     probes = [(*args, None if hits is None else int(hits > 0)) for *args, hits in cases]
     exercise(root, 'residue_any', words, c.c_uint64, probes, source)
+
+
+def residue_solutions(root):
+    source = CORE / 'std' / 'residue_window.vive'
+    high = (1 << 63) - 1
+    cases = [(4, 6, 10), (-14, -21, 35), (7, 6, 30), (0, 0, 9), (-32, 20, 128),
+             (-high - 1, 19, 1 << 60), (high - 1, high - 1, high)]
+    for name in ('residue_solve', 'wrapping_residue_solve'):
+        fn = compile_probe(root, name, source)
+        fn.argtypes = [c.c_int64] * 3 + [c.POINTER(c.c_int64)] * 2
+        fn.restype = c.c_bool
+        for invalid in (0, -5):
+            at, stride = c.c_int64(3), c.c_int64(8)
+            assert not fn(1, 2, invalid, c.byref(at), c.byref(stride))
+            assert (at.value, stride.value) == (3, 8)
+        for delta, step, m in cases:
+            g = math.gcd(step, m)
+            first, period = 0, 0
+            if delta % g == 0:
+                period = m // g
+                value = (delta // g) * pow(step // g, -1, period)
+                if name == 'wrapping_residue_solve':
+                    value = c.c_int64(value).value
+                first = value % period
+            at, stride = c.c_int64(), c.c_int64()
+            assert fn(delta, step, m, c.byref(at), c.byref(stride))
+            assert (at.value, stride.value) == (first, period)
 
 
 def strided_masks(root):
@@ -252,6 +281,7 @@ def main():
         strided_fields(root)
         byte_lanes(root)
         residue_windows(root)
+        residue_solutions(root)
         bitmap_words(root)
         strided_masks(root)
         byte_sets(root)
