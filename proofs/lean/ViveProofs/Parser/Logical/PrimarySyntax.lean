@@ -146,10 +146,17 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
       obtain ⟨before,head⟩ := selection_syntax read forms scope dot name pick
       obtain ⟨span,ops⟩ := ih (scope.next before)
       exact ⟨before.trans span,head.append ops⟩
+    | address start mark val close =>
+      obtain ⟨a,first⟩ := read.full forms scope.advance.advance val
+      have part := ((AngleSyntax.literal mark.2).present.seq first).grant (forms.get "frame-index" position (by simp [shapes]))
+      have span := ((Span.advance.trans .advance).trans a).trans .advance
+      obtain ⟨rest,ops⟩ := ih (scope.next span)
+      exact ⟨span.trans rest,(indexing start part.right close).append ops⟩
     | index start _ val close =>
       obtain ⟨a,first⟩ := read.full forms scope.advance val
+      have part := (AngleSyntax.absent.seq first).grant (forms.get "frame-index" position (by simp [shapes]))
       obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance
-      exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first.right close).append ops⟩
+      exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start part.right close).append ops⟩
 
 theorem atom_syntax (read : Children g body child) (forms : Supplies g shapes) :
     Yields g body (Atom child body) (Prefix g) := by

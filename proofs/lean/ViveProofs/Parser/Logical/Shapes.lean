@@ -34,7 +34,8 @@ def high := pref ⋅ many numeric
 def call := optional spec ⋅ literal "(" ⋅ optional args ⋅ literal ")"
 def field := literal "." ⋅ core
 def window := alt (optional value ⋅ literal ".." ⋅ optional value) (value ⋅ literal "," ⋅ value)
-def selection := alt (ref "frame-window") value
+def position := optional (literal "@") ⋅ value
+def selection := alt (ref "frame-window") (ref "frame-index")
 def index := literal "[" ⋅ selection ⋅ literal "]"
 def suffix := alt call (alt field (alt index (literal "?")))
 def pre := many (ref "prefix-op") ⋅ head ⋅ many suffix
@@ -57,7 +58,8 @@ end Shapes
 open Shapes in
 def shapes : Rules := expressionShapes ++ [
   ("prefix-op",literal "move"), ("prefix-op",literal "edit"), ("prefix-op",literal "&"),
-  ("logical-value",expr), ("logical-bound",high), ("frame-prefix",pre), ("frame-window",window), ("frame-primary",ref "atom"),
+  ("logical-value",expr), ("logical-bound",high), ("frame-prefix",pre), ("frame-window",window), ("frame-index",position),
+  ("frame-primary",ref "atom"),
   ("frame-primary",core), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group), ("frame-primary",zero),
   ("frame-primary",contextual),
   ("logical-values",value), ("code-number",Rule.token "INT"), ("logical-set-member",ref "code-number"),

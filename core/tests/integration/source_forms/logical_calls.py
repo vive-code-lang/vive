@@ -2307,7 +2307,8 @@ private next edit n =>
   before = n
   n += 1
   return before
-private read row:Half => row[@1] + row[1]
+private combine a b => a + b
+private read row:Half => combine(row[@1] row[1])?
 
 fn caller(edit data:mutbytes, pos) -> ok visits value
   i := 0
