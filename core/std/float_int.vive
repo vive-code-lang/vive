@@ -24,6 +24,34 @@ fragment BinaryFloatParts precision fraction carrier raw sign normal inf nan one
 fragment OutwardDirection negative away=away
   away = if negative then IntegerRounding::Downward else IntegerRounding::Upward
 
+# Form a binary32 result from a normalized magnitude. The body sets
+# the exponent field and the rounding carry before adding the leading bit.
+fragment EncodeIntegerF32 value negative shift significand rest midpoint carry exponent local fixed
+  if !value return 0
+  clz shift value
+  fixed = value <<% shift
+  significand = fixed >> 40
+  rest = fixed.bits[..40]
+  midpoint = 1 << 39
+  ..body
+  return (negative <<% 31) | (exponent +% significand +% carry)
+
+# Round a signed integer times 2^scale to nearest even, then flush
+# subnormal results. Both arguments hold two's-complement integers.
+family ScaledIntegerToF32 name
+  fn name raw scale:word -> :word
+    negative = raw.msb
+    value = min(raw, 0 -% raw)
+    expand EncodeIntegerF32 ..
+      base = (189 -% shift) +% scale
+      if base >= 254
+        if !scale.msb return (negative <<% 31) | f32.inf.bits
+        # At the midpoint below the first normal, ties round up to it.
+        normal = base == word.max && significand == 0xffffff
+        return (negative <<% 31) | (normal <<% 23)
+      carry = rest > midpoint -% significand.bits[0]
+      exponent = base <<% 23
+
 # Keep the sign of zero. Flush subnormals and canonicalize NaNs independently.
 # At or above one, each exponent step removes one fraction bit from the
 # rounding mask. Smaller magnitudes use the signed zero or one below.

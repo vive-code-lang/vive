@@ -19,24 +19,17 @@ static codes Int32Map =
 
 codes Int32Rounding = Ambient=4
 
-# Normalize the magnitude to one leading bit and 63 fractional bits,
-# then round its high 24 bits with the selected IntegerRounding mode.
+# Round a signed or unsigned integer with the selected IntegerRounding mode.
 fn integer_to_f32_bits raw signed direction =>
   negative = raw.msb & signed
   value = if negative then 0 -% raw else raw
-  if !value return 0
-  clz shift value
-  fixed = value <<% shift
-  significand = fixed >> 40
-  rest = fixed.bits[..40]
-  midpoint = 1 << 39
-  expand OutwardDirection negative
-  if direction == IntegerRounding::NearestEven
-    carry = rest > midpoint || (rest == midpoint && significand.bits[0])
-  else
-    carry = rest != 0 && direction == away
-  exponent = (189 -% shift) <<% 23
-  return (negative <<% 31) | (exponent +% significand +% carry)
+  expand EncodeIntegerF32 ..
+    expand OutwardDirection negative
+    if direction == IntegerRounding::NearestEven
+      carry = rest > midpoint || (rest == midpoint && significand.bits[0])
+    else
+      carry = rest != 0 && direction == away
+    exponent = (189 -% shift) <<% 23
 
 instantiate SaturatingInteger integer_from_f32_bits f32 word false true
 

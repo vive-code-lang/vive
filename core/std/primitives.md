@@ -823,6 +823,8 @@ uses the caller's three views by name.
 
 Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
 
+Instantiate `ScaledIntegerToF32 encode` from `float_int` to convert a fixed-point value. `encode(raw scale)` reads two signed 64-bit words in two’s complement and returns the binary32 encoding of `raw × 2^scale`. It rounds once to nearest, with ties to even. Overflow yields signed infinity. A subnormal result becomes signed zero after rounding. For example, `0xffffff × 2^-150` rounds up to the smallest normal, while `0xfffffe × 2^-150` becomes zero. A zero coefficient always gives positive zero.
+
 Use `IntegralFloat` from `float_int` to round a raw encoding to an integral value in the same format.
 
 ```vive
