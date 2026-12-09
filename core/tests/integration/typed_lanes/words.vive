@@ -109,6 +109,29 @@ static for op in [and or xor]
         bank.cell[target +% step *% i] = state ^ mask
       return state
 
+static table PrefixCases
+  total +% u8 1 255
+  difference -% u16le 2 65535
+  product *% u32le 4 0xffffffff
+
+static for name join cell size bits in PrefixCases
+  fn prefix_{name} edit bank:mutbytes src dst first limit seed flip =>
+    state = seed
+    for i in first..limit
+      place x = bank.cell[src +% size *% i]
+      state = if !i then x else (state join x) & bits
+      bank.cell[dst +% size *% i] = (state ^ flip) & bits
+    return state
+
+fn prefix_least edit bank:mutbytes src dst first limit seed flip =>
+  state = seed
+  for i in first..limit
+    x = bank.u16le[src +% 2 *% i]
+    if !i then state = x
+    else state = if (x ^ flip) < (state ^ flip) then x else state
+    bank.u16le[dst +% 2 *% i] = (state ^ flip) & 65535
+  return state
+
 static for bits in [32 64]
   fn divide_row_{bits} src:bytes edit dst:mutbytes divisor
     for i in ..(src.len / (bits / 8))

@@ -182,15 +182,21 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         s!"table {slot table} and {slot dst} are disjoint"
     for output in laneOutputs do guards := guards ++ output.guards slot
     if let some scan := v.storedPrefix then
-      if scan.output matches .bitwise _ then
-        let tests := (v.withBatch v.naturalBatch).cSeparationTests "lane_count" slot arg view.admittedByteLoans
+      if !(scan.output matches .extrema ..) then
+        let (n,_) := Native.PrefixLanes.grouping v scan
+        let tests := (v.withBatch n).cSeparationTests "lane_count" slot arg view.admittedByteLoans
         let bits := 8 * scan.src.layout.bytes
         let cell := if bits == 8 then "byte" else scan.src.layout.spelling
-        let extra := if scan.update.op == .band then [] else [s!"the incoming key fits u{bits}"]
         let host := if bits == 8 then "" else " on a little-endian target"
-        return {label := s!"bitwise {cell} prefix", guards := some (guards ++ tests ++ extra ++
-          [s!"the invariant XOR mask fits u{bits}", "native vector shuffles are available" ++ host]), laneOutputs}
-      let label := if scan.update.op == .greatest then "prefix maximum" else "prefix minimum"
+        let (family,inputs) := match scan.output with
+          | .modular (.biased _) .. => ("ordered",[s!"the incoming key and its bias fit u{bits}"])
+          | .modular .. => ("modular",[])
+          | _ =>
+            let seed := if scan.op == Lanes.Combine.band then [] else [s!"the incoming key fits u{bits}"]
+            ("bitwise",seed ++ [s!"the invariant XOR mask fits u{bits}"])
+        return {label := s!"{family} {cell} prefix", guards := some (guards ++ tests ++ inputs ++
+          ["native vector shuffles are available" ++ host]), laneOutputs}
+      let label := if scan.op == .greatest then "prefix maximum" else "prefix minimum"
       guards := guards ++ ["the incoming key and invariant operands fit u32",
         "native vector shuffles are available on a little-endian target"]
       if (v.disjoint? view.admittedByteLoans scan.src.view scan.dst.view).isNone then

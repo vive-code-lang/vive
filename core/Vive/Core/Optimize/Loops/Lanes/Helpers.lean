@@ -142,6 +142,34 @@ private def Context.procedure? (c : Context) (name : String) : Option CheckedPro
 private def resume (outer inner : Lap) : Lap :=
   {inner with frame := outer.frame, views := outer.views, cursors := outer.cursors}
 
+/-- Follow the jumps left by a folded condition, keeping their cost
+    within the lap's existing visit budget. -/
+private def readEntry? (p : CheckedProc) (join : Nat) : Nat → Nat → Option (Instr × Nat)
+  | 0,_ => none
+  | fuel+1,pc =>
+    if pc == join then none else
+    match p.code[pc]? with
+    | some (.jump dest) => readEntry? p join fuel dest
+    | some (.step (.byteLoad ..) ..) => some (p.code[pc]!,fuel)
+    | _ => none
+
+/-- Both arms read the same cell before doing any work. Share its checked
+    access and keep each arm's original destination and successor. -/
+private def commonRead? (state : Lap) (p : CheckedProc) (ty : Nat → Ty)
+    (test : Test) (yes no join : Nat) : Option ((Lap × Nat) × (Lap × Nat)) := do
+  let (.step (.byteLoad left src idx layout) a _,fuel) ← readEntry? p join state.mapperSteps yes | none
+  let (.step op@(.byteLoad right view offset kind) b _,fuel) ← readEntry? p join fuel no | none
+  guard (src == view && layout == kind && ty left == ty right)
+  let i ← state.read idx
+  let j ← state.read offset
+  -- Constant propagation can substitute one operand of an equality
+  -- on the matching edge. Use the other edge's index on both paths.
+  guard (i == j || (test.cmp == .eq &&
+    ((i == test.left && j == test.right) || (i == test.right && j == test.left))))
+  let loaded ← state.primitive ty op
+  let loaded := {loaded with mapperSteps := fuel}
+  return (((resume state loaded).bind left loaded.frame[right]!,a),(loaded,b))
+
 mutual
 
 /-- A branch rejoins the next shared instruction before interpretation
@@ -183,11 +211,13 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
         pc := no
       else
         let join := (← post.get) pc
-        let prior := state.body.tests
+        let common := if active.isNone then commonRead? state p ty test yes no join else none
+        let ((a,yes),(b,no)) := common.getD ((state,yes),(state,no))
+        let prior := a.body.tests
         let outer := if context.allowAmbient then active else none
-        let (first,leftPath) := branch state outer test
+        let (first,leftPath) := branch a outer test
         let left ← walk context stack p slots post (some leftPath) yes join first
-        let fresh := {resume state left with body := {left.body with tests := prior}}
+        let fresh := {resume b left with body := {left.body with tests := prior}}
         let (second,rightPath) := branch fresh outer {test with takeTrue := false}
         let right ← walk context stack p slots post (some rightPath) no join second
         let joined := {right with body := {right.body with tests := prior}}

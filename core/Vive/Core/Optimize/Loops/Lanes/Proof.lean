@@ -576,7 +576,7 @@ theorem Combine.comm (op : Combine) (a b : UInt64) : op.eval a b = op.eval b a :
     apply UInt64.toNat_inj.mp
     simp only [Combine.least_nat,Combine.greatest_nat,Nat.min_comm,Nat.max_comm]
   all_goals
-    simp [Combine.eval,Combine.apply,IR.Bin.eval,UInt64.add_comm,UInt64.xor_comm,UInt64.or_comm,UInt64.and_comm]
+    simp [Combine.eval,Combine.apply,IR.Bin.eval,UInt64.add_comm,UInt64.mul_comm,UInt64.xor_comm,UInt64.or_comm,UInt64.and_comm]
 
 theorem Combine.assoc (op : Combine) (a b c : UInt64) :
     op.eval (op.eval a b) c = op.eval a (op.eval b c) := by
@@ -584,7 +584,7 @@ theorem Combine.assoc (op : Combine) (a b c : UInt64) :
   case least | greatest =>
     apply UInt64.toNat_inj.mp
     simp only [Combine.least_nat,Combine.greatest_nat,Nat.min_assoc,Nat.max_assoc]
-  all_goals simp [Combine.eval,Combine.apply,IR.Bin.eval, UInt64.add_assoc, UInt64.xor_assoc,
+  all_goals simp [Combine.eval,Combine.apply,IR.Bin.eval, UInt64.add_assoc, UInt64.mul_assoc, UInt64.xor_assoc,
     UInt64.or_assoc, UInt64.and_assoc]
 
 /-- Grouped accumulators begin at the identity and join the live word only on commit. -/
@@ -695,7 +695,7 @@ private theorem Combine.disjoint (op : Combine) (packs : op.packsFlags) (a b : U
   cases op with
   | add => exact BitVec.add_eq_or_of_and_eq_zero _ _ h'
   | bor => rfl
-  | band | least | greatest => contradiction
+  | mul | band | least | greatest => contradiction
   | xor =>
     change a.toBitVec ^^^ b.toBitVec = a.toBitVec ||| b.toBitVec
     ext i hi
@@ -947,3 +947,163 @@ theorem unchanged (seed : UInt64) (n : Nat)
     rw [ordered, ih (fun i hi => noImprovement i (by omega)), noImprovement n (by omega)]
 
 end Vive.Core.Loops.Lanes.Prefix
+
+namespace Vive.Core.Loops.Lanes.Prefix.Narrow
+open IR
+private def supported (op : Bin) : Bool :=
+  op matches .add | .sub | .mul | .band | .bor | .xor
+
+private def widthOK (layout : ByteLayout) : Prop :=
+  layout = .u8 ∨ layout = .u16le ∨ layout = .u32le
+
+private def low (layout : ByteLayout) (v : UInt64) := v &&& layout.maxValue
+
+private theorem low8 (x : UInt64) : low .u8 x = x.toUInt8.toUInt64 := by
+  rw [UInt64.toUInt64_toUInt8]
+  change x &&& 255 = x % 256
+  bv_decide
+
+private theorem low16 (x : UInt64) : low .u16le x = x.toUInt16.toUInt64 := by
+  rw [UInt64.toUInt64_toUInt16]
+  change x &&& 65535 = x % 65536
+  bv_decide
+
+private theorem low32 (x : UInt64) : low .u32le x = x.toUInt32.toUInt64 := by
+  rw [UInt64.toUInt64_toUInt32]
+  change x &&& 4294967295 = x % 4294967296
+  bv_decide
+
+theorem lowOp (layout : ByteLayout) (w : widthOK layout)
+    (op : Bin) (valid : supported op) (a b : UInt64) :
+    low layout (op.eval (low layout a) (low layout b)) = low layout (op.eval a b) := by
+  rcases w with rfl | rfl | rfl <;> cases op <;> simp [supported] at valid
+  all_goals simp only [IR.Bin.eval, low8, low16, low32,
+    UInt64.toUInt8_add, UInt64.toUInt8_sub, UInt64.toUInt8_mul, UInt64.toUInt8_and, UInt64.toUInt8_or, UInt64.toUInt8_xor, UInt8.toUInt8_toUInt64,
+    UInt64.toUInt16_add, UInt64.toUInt16_sub, UInt64.toUInt16_mul, UInt64.toUInt16_and, UInt64.toUInt16_or, UInt64.toUInt16_xor, UInt16.toUInt16_toUInt64,
+    UInt64.toUInt32_add, UInt64.toUInt32_sub, UInt64.toUInt32_mul, UInt64.toUInt32_and, UInt64.toUInt32_or, UInt64.toUInt32_xor, UInt32.toUInt32_toUInt64]
+
+private theorem seedSub (first : UInt64) : (first + first) - first = first := by bv_decide
+private def operand (op : Bin) (x : UInt64) :=
+  if op matches .sub then -x else x
+
+private def initial (op : Bin) (first : UInt64) : UInt64 :=
+  match op with
+  | .sub => first + first
+  | .mul => 1
+  | .band => ~~~0
+  | _ => 0
+
+private theorem normalized (op : Bin) (hop : Combine.forScan? op = some c) (a b : UInt64) :
+    c.eval a (operand op b) = op.eval a b := by
+  cases op <;> simp [Combine.forScan?,Combine.ofBin?] at hop <;> subst c <;>
+    simp [operand,Combine.eval,Combine.apply,IR.Bin.eval,UInt64.sub_eq_add_neg]
+
+private theorem isSupported (op : Bin) (hop : Combine.forScan? op = some c) : supported op := by
+  cases op <;> simp [Combine.forScan?,Combine.ofBin?] at hop <;> rfl
+
+theorem initialStep (op : Bin) (valid : supported op) (x : UInt64) :
+    op.eval (initial op x) x = x := by
+  cases op <;> simp [supported] at valid <;>
+    simp [initial,IR.Bin.eval,seedSub]
+
+private theorem lowAgain (layout : ByteLayout) (x : UInt64) :
+    low layout (low layout x) = low layout x := by simp [low,UInt64.and_assoc]
+
+private theorem lowCombine (layout : ByteLayout) (w : widthOK layout)
+    (op : Bin) (hop : Combine.forScan? op = some c) (a b : UInt64) :
+    low layout (c.eval (low layout a) (low layout b)) = low layout (c.eval a b) := by
+  cases op <;> simp [Combine.forScan?,Combine.ofBin?] at hop <;> subst c
+  case add | sub => exact lowOp layout w .add rfl a b
+  case mul => exact lowOp layout w .mul rfl a b
+  case band => exact lowOp layout w .band rfl a b
+  case bor => exact lowOp layout w .bor rfl a b
+  case xor => exact lowOp layout w .xor rfl a b
+
+/-- Narrow the carrier after every source update. -/
+def orderedLow (layout : ByteLayout) (op : Bin) (read : Nat → UInt64) (seed : UInt64) : Nat → UInt64
+  | 0 => low layout seed
+  | n+1 => low layout (op.eval (orderedLow layout op read seed n) (read n))
+
+private theorem orderedProjects (layout : ByteLayout) (w : widthOK layout)
+    (op : Bin) (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (seed : UInt64) (n : Nat) :
+    low layout (ordered c (fun i => operand op (read i)) seed n) = orderedLow layout op read seed n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [ordered,orderedLow,normalized op hop]
+    conv => lhs; rw [← lowOp layout w op (isSupported op hop)]
+    conv => rhs; rw [← lowOp layout w op (isSupported op hop)]
+    rw [← ih,lowAgain]
+
+/-- At ordinal zero, starting with this seed publishes the original
+    first cell. The general carry theorem covers all other starts. -/
+theorem firstCell (layout : ByteLayout) (w : widthOK layout)
+    (op : Bin) (hop : Combine.forScan? op = some c) (read : Nat → UInt64) :
+    orderedLow layout op read (initial op (read 0)) 1 = low layout (read 0) := by
+  rw [← orderedProjects layout w op hop,ordered,ordered,normalized op hop,initialStep op (isSupported op hop)]
+
+/-- The native shuffle and its identity lanes always have the cell's width. -/
+def roundLow (layout : ByteLayout) (c : Combine) (read : Nat → UInt64) : Nat → Nat → UInt64
+  | 0,j => low layout (read j)
+  | r+1,j => low layout (c.eval (roundLow layout c read r j)
+      (if j < 2^r then low layout c.identity else roundLow layout c read r (j-2^r)))
+
+private theorem roundProjects (layout : ByteLayout) (w : widthOK layout)
+    (op : Bin) (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (r j : Nat) :
+    roundLow layout c read r j = low layout (paddedRound c read r j) := by
+  induction r generalizing j with
+  | zero => rfl
+  | succ r ih =>
+    rw [paddedRound,roundLow,ih]
+    by_cases h : j < 2^r
+    · rw [if_pos h,if_pos h,lowCombine layout w op hop]
+    · rw [if_neg h,if_neg h,ih,lowCombine layout w op hop]
+
+/-- The last lane supplies the next tile's incoming state. -/
+theorem modularCarry (layout : ByteLayout) (w : widthOK layout)
+    (op : Bin) (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (seed : UInt64)
+    (r j : Nat) (fits : j < 2^r) :
+    low layout (c.eval (roundLow layout c (fun i => operand op (read i)) r j) (low layout seed)) =
+      orderedLow layout op read seed (j+1) := by
+  rw [roundProjects layout w op hop,lowCombine layout w op hop,padded_carried _ _ _ _ _ fits,
+    orderedProjects layout w op hop]
+
+end Vive.Core.Loops.Lanes.Prefix.Narrow
+
+
+namespace Vive.Core.Loops.Lanes.Prefix
+
+private def extremum (largest : Bool) : Combine := if largest then .greatest else .least
+
+/-- The source compares two biased keys and publishes one original cell. -/
+def selectBy (largest : Bool) (bias a b : UInt64) : UInt64 :=
+  if (a ^^^ bias) < (b ^^^ bias) then (if largest then b else a) else (if largest then a else b)
+
+private theorem encodeChoice (largest : Bool) (bias a b : UInt64) :
+    (selectBy largest bias a b) ^^^ bias = (extremum largest).eval (a ^^^ bias) (b ^^^ bias) := by
+  cases largest <;> by_cases h : (a ^^^ bias) < (b ^^^ bias) <;>
+    simp [selectBy,extremum,h,Combine.eval,Combine.apply]
+
+/-- Fitting the incoming word and bias at entry suffices for all keys. -/
+theorem keyFits (mask a b : UInt64) (ha : a &&& mask = a) (hb : b &&& mask = b) :
+    (a ^^^ b) &&& mask = a ^^^ b := by bv_decide
+
+def orderedBy (largest : Bool) (bias : UInt64) (read : Nat → UInt64) (seed : UInt64) : Nat → UInt64
+  | 0 => seed
+  | n+1 => selectBy largest bias (orderedBy largest bias read seed n) (read n)
+
+private theorem keyOrder (largest : Bool) (bias : UInt64) (read : Nat → UInt64) (seed : UInt64) (n : Nat) :
+    ordered (extremum largest) (fun i => read i ^^^ bias) (seed ^^^ bias) n =
+      orderedBy largest bias read seed n ^^^ bias := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [ordered,orderedBy,encodeChoice,ih]
+
+theorem keyedCarry (largest : Bool) (bias : UInt64) (read : Nat → UInt64) (seed : UInt64)
+    (r j : Nat) (fits : j < 2^r) :
+    (extremum largest).eval (paddedRound (extremum largest) (fun i => read i ^^^ bias) r j)
+        (seed ^^^ bias) ^^^ bias = orderedBy largest bias read seed (j+1) := by
+  rw [padded_carried _ _ _ _ _ fits,keyOrder]
+  simp [UInt64.xor_assoc]
+end Vive.Core.Loops.Lanes.Prefix
+

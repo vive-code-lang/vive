@@ -854,6 +854,34 @@ def word_frames():
                     src += size
                     dst += size
                 yield Frame(f"running_{name}_{cell}", (), bank, args, ok, bytes(out), state if ok else None)
+    # The first ordinal replaces an incoming seed only when it is zero.
+    for name, size, join in (("total", 1, int.__add__), ("difference", 2, int.__sub__),
+                             ("product", 4, int.__mul__), ("least", 2, None)):
+        bank = bytes((i * 74 + 3) % 256 for i in range(67 * size))
+        bits = (1 << (8 * size)) - 1
+        sign = (bits + 1) >> 1
+        for src, dst, first, limit, seed, flip in [
+            (0, 0, 0, 61, 17, sign), (1, 1, 1, 64, full, sign),
+            (0, 1, 2, 65, 3, 0), (0, 16, 3, 70, sign, sign),
+            (16, 0, 0, 70, 0, full), (0, 0, 4, 4, full, 0),
+        ]:
+            args = (src, dst, first, limit, seed, flip)
+            state, ok = seed, True
+            out = bytearray(bank)
+            for i in range(first, limit):
+                r, w = src + size * i, dst + size * i
+                if max(r, w) + size > len(out):
+                    ok = False
+                    break
+                x = int.from_bytes(out[r:r + size], "little")
+                if i == 0:
+                    state = x
+                elif join is None:
+                    state = min((x, state), key=lambda k: k ^ flip)
+                else:
+                    state = join(state, x) & bits
+                out[w:w + size] = ((state ^ flip) & bits).to_bytes(size, "little")
+            yield Frame(f"prefix_{name}", (), bank, args, ok, bytes(out), state if ok else None)
     # A new peak at a group boundary, then a group whose peak never changes.
     raw = [3] * 16 + [91, 4] * 17 + [100]
     flipped = 1 << 31

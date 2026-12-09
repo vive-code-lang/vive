@@ -488,6 +488,31 @@ fit the cell or an oversized OR or XOR seed. Wider cells need a
 little-endian host for the shuffle path. The [Lean proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
 covers the prefix arithmetic. The C compiler implements the shuffles.
 
+### Save a running sum, difference, product or ordered key
+
+A scan can start with an input cell and then combine each subsequent
+cell with the carried value. The planner recognizes the same checked
+read in both arms of the first-iteration test. For sums, differences,
+products and bitwise operations, a mask on the carry lets each shuffle
+run at the width of the cell. A separate store expression can apply
+the same operations before writing the result. Subtraction sums the
+negated inputs. When ordinal zero takes the first input directly, the
+seed for that sum is twice the first input. Other starting ordinals
+retain the incoming carry.
+
+A common XOR bias on the operands of a comparison orders the keys.
+For example, flipping the sign bit puts signed integers in unsigned
+order. The minimum or maximum scan compares these biased keys, then
+decodes the selected key before each store. It checks that the bias
+and the initial key fit the cell.
+
+Both forms use the bitwise scan's grouping, overlap test and checked
+tail. For 32-bit products each group contains sixteen scalar updates
+in source order. The
+[arithmetic proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+relate the low bits of the [source recurrences](../tests/integration/typed_lanes/words.vive)
+to the output of the shuffle network.
+
 ## What a region can change
 
 A complete tabulation counts as a single read when choosing
