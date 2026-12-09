@@ -626,6 +626,7 @@ if __name__ == '__main__':
         for source in sources:
             module = source.stem
             if module == 'ieee_order':
+                (out/'ieee_formats.vive').write_bytes((source.parent/'ieee_formats.vive').read_bytes())
                 custom = out/'order.vive'
                 custom.write_text(source.read_text() + """
 instantiate FloatNumberKey rank32 u32 f32.inf.bits

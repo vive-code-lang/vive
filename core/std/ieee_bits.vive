@@ -25,13 +25,7 @@ static for F I fraction in IEEEFormats
   # or zero winner becomes its sign bit after the comparison.
   fn {F}_bits_extremum(x y minimum, flush=0) -> value
     static let normal = 1 << fraction
-    # Bias both operands by the sign of y. Equal signs use their usual
-    # magnitude order, reversed for negatives. Opposite signs compare
-    # by their biased sign bits.
-    key = if y & I.msb_mask then I.bit_mask else I.msb_mask
-    if !minimum then key ^= I.bit_mask
-    a b = (each [x y] ^ key) & I.bit_mask
-    select.lt value a b x y
+    expand SelectFloatExtremum value x y I.msb_mask I.bit_mask I minimum
     ax ay mag = each [x y value] & I.max
     if flush && mag < normal then value &= I.msb_mask
     select.lt value infinity ax quiet value
