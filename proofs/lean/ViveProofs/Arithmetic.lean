@@ -13,6 +13,7 @@ import ViveProofs.Arithmetic.Conversion.Signed
 import ViveProofs.Arithmetic.Conversion.Unsigned
 import ViveProofs.Arithmetic.Word.Execution
 import ViveProofs.Arithmetic.Word.LimbRemainder
+import ViveProofs.Arithmetic.Word.Reciprocal
 import ViveProofs.Arithmetic.Widening
 
 /-!

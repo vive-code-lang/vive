@@ -405,6 +405,25 @@ For a loop-carried value, the [arithmetic planner](../Vive/Core/Optimize/Loops/A
 
 The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infer a candidate width from narrow writes to full-width fields. It tests invariant inputs once and the actual fields as it reads them. A wider field resumes scalar execution at its read so that earlier writes stay visible. A refusal that rejoins the loop can bypass a test, so only a straight successful path qualifies.
 
+### Divide each element by the same word
+
+In a counted loop, `divmod q r n d ?` can reuse a multiplier across
+iterations when `d` is an invariant register and `n` varies. The test
+for zero still precedes the calculation. A refused iteration leaves
+earlier writes visible. Other paths and literal divisors use ordinary
+division. The C compiler can hoist the multiplier and choose the
+machine instructions.
+
+For a full word, the high half of `n * (word.max / d)` gives a trial
+quotient. If the remainder is at least `d`, increase the quotient by
+one and subtract `d` from the remainder. For a dividend bounded by
+`u32.max`, a scaled reciprocal and a bias give the exact quotient
+with one widening product. The divisor may still be 64 bits.
+[The arithmetic proofs](../../proofs/lean/ViveProofs/Arithmetic/Word/Reciprocal.lean)
+establish both formulas over natural numbers. The [native row
+test](../tests/integration/typed_lanes/words.vive) exercises the C
+implementation, including zero and partial output.
+
 ### Limit a shifted distance
 
 The loop in [`distance_bins`](../tests/integration/typed_lanes/words.vive)

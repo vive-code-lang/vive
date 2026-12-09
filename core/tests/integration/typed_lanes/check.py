@@ -796,7 +796,19 @@ def field_frames():
 
 
 def word_frames():
-    """Independent wide arithmetic, including carries, odd averages and a wrapping dot."""
+    """Compare paired division and wide arithmetic with Python integers."""
+    for k in (4, 8):
+        name, high = f"divide_row_{8*k}", (1 << (8*k)) - 1
+        cells = (0, 1, 6, 7, 8, high//2, high//2+1, high-1, high) * 4
+        pack = lambda xs: b"".join(x.to_bytes(k, "little") for x in xs)
+        src = pack(cells)
+        for d in (1, 2, 3, 7, 0x80000001, 0xffffffff, 2**32+1, 2**64-1):
+            out = pack(v for x in cells for v in divmod(x, d))
+            for end in (len(out), len(out)-k+1):
+                fit = end//k*k
+                before = bytes([0xa7])*end
+                yield Frame(name, (src,), before, (d,), end == len(out), out[:fit] + before[fit:])
+        yield Frame(name, (src,), bytes(k), (0,), False, bytes(k))
     import random
     rng = random.Random(17)
     full = 2**64 - 1

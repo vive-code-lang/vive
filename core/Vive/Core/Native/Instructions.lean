@@ -287,7 +287,7 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
 @[inline] def Emitter.narrowBinary (e : Emitter) (pc dst : Nat) (op : Bin) (x y : Arg) : Bool :=
   (LowWord.modular op && e.lowWords.contains dst) || LowWord.bitwise32 (e.fits32 pc) op x y
 
-private def Emitter.invariantLimit (e : Emitter) (pc : Nat) (arg : Arg) : Bool := Id.run do
+def Emitter.invariantRegister (e : Emitter) (pc : Nat) (arg : Arg) : Bool := Id.run do
   let .reg i := arg | return false
   let info := e.loops.info
   let some loop := info.directOwners[pc]?.bind (info.regions[·]?) | return false
@@ -297,8 +297,8 @@ private def Emitter.invariantLimit (e : Emitter) (pc : Nat) (arg : Arg) : Bool :
     must be strictly below that maximum to keep an unsigned less-than exact. -/
 private def Emitter.clippedTest (e : Emitter) (pc : Nat) (op : Cmp) (x y : Arg) : Bool :=
   let bound := e.storedWords.upper? pc
-  op == .lt && (((bound x).any (· < UInt32.size - 1) && e.invariantLimit pc y) ||
-    ((bound y).any (· < UInt32.size) && e.invariantLimit pc x))
+  op == .lt && (((bound x).any (· < UInt32.size - 1) && e.invariantRegister pc y) ||
+    ((bound y).any (· < UInt32.size) && e.invariantRegister pc x))
 
 private def clippedLimit (raw : String) : String :=
   let word := s!"(uint64_t)({raw})"
@@ -410,13 +410,22 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
   else pure (cond "status" yes no)
   return check ++ "{ " ++ save ++ "int status = " ++ invocation ++ "; " ++ restore ++ reply ++ " }"
 
-/-- A low product can fuse with its successor. Preserve the specialized
-    high word in either instruction order, both on a spine and in a CFG. -/
-@[inline] def Instructions.zeroHigh (op : Op) (here next : Nat) (proved : Nat → Bool) : Bool :=
+/-- Arithmetic choices for one instruction in a scheduled loop. -/
+inductive Instructions.Arithmetic
+  | scalar
+  | zeroHigh
+  | reciprocal
+  deriving BEq
+
+/-- A low product can fuse with the next high product. A quotient can
+    reuse a reciprocal when only the dividend changes across laps. -/
+@[inline] def Instructions.arithmetic (op : Op) (here next : Nat) (zero : Nat → Bool)
+    (invariant : Arg → Bool := fun _ => false) : Instructions.Arithmetic :=
   match op with
-  | .bin .mulHi .. => proved here
-  | .bin .mul .. => proved next
-  | _ => false
+  | .bin .mulHi .. => if zero here then .zeroHigh else .scalar
+  | .bin .mul .. => if zero next then .zeroHigh else .scalar
+  | .divmod _ _ (.reg src) d => if invariant d && !invariant (.reg src) then .reciprocal else .scalar
+  | _ => .scalar
 
 /-- Capacity zero creates only a descriptor. Even with a custom allocator
     the runtime neither visits a resident nor requests storage. -/
@@ -428,7 +437,7 @@ def byteTableName (pc : Nat) : String := "vv_rows" ++ toString pc
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
-    (fitsBinary32 := false) (fittedWindow := false) (highZero := false) : Result Statement := do
+    (fitsBinary32 := false) (fittedWindow := false) (arithmetic : Instructions.Arithmetic := .scalar) : Result Statement := do
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let r := e.place
   let a := e.arg
@@ -498,6 +507,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .reg slot => C.countZeros side (e.narrowCount pc slot side) (a x)
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
+    let highZero := arithmetic == .zeroHigh
     if highZero && f matches .mulHi then return success (r i ++ " = " ++ a (.lit 0) ++ ";")
     let scalar := fun () => success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
     if e.debugInfo.any (·.stepping) then return scalar ()
@@ -529,11 +539,20 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .divmod q rem x y =>
     if y == .lit 0 then return go no
     let proceed := fun test action => if op.canTakeFailure then guarded test action else success action
-    let writes := [(q, "n / d"), (rem, "n % d")].filterMap fun (dst, expr) =>
+    let (decl, quotient, remainder) :=
+      if arithmetic != .reciprocal then ("", "n / d", "n % d")
+      else if e.fits32 pc x then
+        let bits := Loops.Lanes.storageBits ((e.storedWords.upper? pc x).getD 0xffffffff)
+        let ty := s!"uint{bits}_t"
+        (s!"const {ty} k = vv_invariant_quotient32(n, d); ", "k", s!"({ty})(n - k * d)")
+      else
+        ("const uint64_t trial = vv_word_product(n, UINT64_MAX / d).hi, residual = n - trial * d; ",
+          "trial + (residual >= d)", "residual >= d ? residual - d : residual")
+    let writes := [(q, quotient), (rem, remainder)].filterMap fun (dst, expr) =>
       if e.discardedDivResults.contains dst then none else some (r dst ++ " = " ++ expr ++ ";")
     if writes.isEmpty then return proceed (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
-      proceed "d != 0" (String.intercalate " " writes) ++ " }"
+      proceed "d != 0" (decl ++ String.intercalate " " writes) ++ " }"
   | .clear _ | .endLoans _ | .returnOctets .. => return go yes
   | .lendOctets dst src => Object.render e pc (.lend dst src (.buffer (.scalar .octet)) .octet) yes no
   | .bank op =>

@@ -108,3 +108,11 @@ static for op in [and or xor]
         op state state x
         bank.cell[target +% step *% i] = state ^ mask
       return state
+
+static for bits in [32 64]
+  fn divide_row_{bits} src:bytes edit dst:mutbytes divisor
+    for i in ..(src.len / (bits / 8))
+      n = src.u{bits}le[i *% (bits / 8)]
+      divmod q r n divisor ?
+      dst.u{bits}le[i *% (bits / 4)] = q
+      dst.u{bits}le[i *% (bits / 4) +% (bits / 8)] = r

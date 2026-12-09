@@ -430,6 +430,17 @@ static inline uint64_t vv_clz64_from32(uint32_t word) {
 #endif
 }
 
+/* The sentinel gives clz32(d - 1) including the all-zero case.
+   The extra reciprocal bit selects n times the rounded-up factor
+   or (n + 1) times the rounded-down factor. Both fit uint64_t. */
+static inline uint32_t vv_invariant_quotient32(uint32_t n, uint64_t d) {
+    const unsigned zeros = (unsigned)vv_clz64(((d - 1) << 32) | UINT32_C(0x80000000));
+    const uint64_t key = (UINT64_MAX / d) >> zeros;
+    const uint32_t factor = (uint32_t)((key + 1) >> 1);
+    const uint32_t bias = (key & 1) ? 0 : factor;
+    return (uint32_t)(((uint64_t)n * factor + bias) >> (63 - zeros));
+}
+
 static inline uint64_t vv_ctz64(uint64_t word) {
     if (!word) return 64;
 #if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))

@@ -26,8 +26,8 @@ private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : O
       | .step op yes no => do
         if tests.contains pc then pure (Statement.jump (name yes))
         else
-          let high := zeroHigh op ordinal (ordinal+1) fun i => (products.get[i]?).getD false
-          let stmt ← emitOp e cleanups pc op yes no mode reads[pc]? (narrow.contains pc) (windows.contains pc) high
+          let plan := Instructions.arithmetic op ordinal (ordinal+1) fun i => (products.get[i]?).getD false
+          let stmt ← emitOp e cleanups pc op yes no mode reads[pc]? (narrow.contains pc) (windows.contains pc) plan
           pure (stmt.retarget (label yes) (name yes))
       | .jump next => pure (Statement.jump (name next))
       | _ => throw "terminal instruction on a certified loop spine"
