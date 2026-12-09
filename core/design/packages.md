@@ -1811,6 +1811,12 @@ hint the function sees a pointer to its native storage type. The
 provider must respect the object's representation and access rights
 throughout the call.
 
+To lend an exclusive range, declare `edit rows:mutview<T>` without a
+pointer hint. C receives a writable element pointer and a `size_t` count.
+Every field of `T` must admit all bit patterns. Both exits preserve the
+view and any edits. See [typed C providers](../tests/integration/object_providers/README.md)
+for clipping, layout and lifetime requirements.
+
 **The host is responsible for the address.** A word cannot prove that
 it holds executable code of the declared type. Keep the binding private,
 obtain the function and any borrowed objects from a trusted host, and

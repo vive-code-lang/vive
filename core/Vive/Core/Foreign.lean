@@ -37,10 +37,14 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
     unless d.foreignMode.borrowsBytes do throw "foreign edit inputs require noescape"
     unless d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign edit inputs must remain live on both exits"
-    if d.nativeLeaf matches some (.indirect _) then
-      return methodParam (s.ty, .edit)
-    ObjectShape.validate records s.ty
-    return .objectEdit s.ty
+    let edit := methodParam (s.ty, .edit)
+    if d.nativeLeaf matches some (.indirect _) then return edit
+    if let .objectView elem := edit then
+      unless ← ObjectShape.allBitsValid records elem do
+        throw "foreign mutable views require unrestricted elements"
+    else ObjectShape.validate records s.ty
+    return edit
+  if s.ty.byteCarrier matches .view true _ then throw "a foreign mutable view requires a live edit input"
   if let some ty := shape.objectType? then ObjectShape.validate records ty
   return shape
 
@@ -113,7 +117,7 @@ def checkProfile (d : Proc) (records : List Record) : Result Unit := do
   else unless declaration && d.params.isEmpty && d.args.all (fun s =>
       s.ty.isScalar || s.ty == .buf .word || (recordOutput? records d s).isSome ||
       (ObjectShape.validate records s.ty).isOk) do
-    if d.args.any (fun s => s.ty matches .ref _ | .slice _) then throw "foreign object loans require noescape"
+    if d.args.any (fun s => s.ty matches .ref _ | .slice _ | .view true _) then throw "foreign object loans require noescape"
     if d.args.any (fun s => s.ty matches .named ..) then
       throw "foreign record outputs must be fresh, success-only records of words constructible in the declaring module"
     if d.args.any (·.ty.isByteView) then throw "foreign byte views require noescape"
@@ -328,7 +332,7 @@ private def CCall.check (abi : CCall) (d : Proc) (records : List Record) : Resul
   for a in args do
     match a with
     | .input hint s =>
-      unless hint.accepts (if editsInput d s then .objectEdit s.ty else param s) do
+      unless hint.accepts (if editsInput d s then methodParam (s.ty, .edit) else param s) do
         throw s!"'{s.name}': incompatible C pointer hint"
     | .cell ty seed =>
       if let some s := seed then

@@ -2,6 +2,8 @@
 #include "vive_twice.providers.h"
 #include "vive_twice.abi.h"
 #include "vive_advance.abi.h"
+#include "vive_revise.abi.h"
+#include "vive_revise.providers.h"
 #include "vive_observe.abi.h"
 #include "vive_observe.providers.h"
 #include "vive_split.abi.h"
@@ -35,6 +37,15 @@ bool adjust_window(vv_obj_Window *p, uint64_t *tick, uint64_t accept, uint64_t *
     return accept != 0;
 }
 
+static vv_obj_Window windows[3];
+
+bool publish_windows(vv_obj_Window *items, size_t count, uint64_t accept, uint64_t *out) {
+    assert(count ? (count == 2 && items == &windows[1]) : items == NULL);
+    for (size_t i = 0; i < count; ++i) ++items[i].field_bias;
+    *out = count;
+    return accept != 0;
+}
+
 static vv_obj_Row row;
 
 bool inspect_fields(const uint32_t *items, size_t count, const uint8_t *flags, size_t n,
@@ -65,6 +76,13 @@ int main(void) {
     uint64_t out = 42;
     assert(!vive_advance(&window, 0, &out) && window.field_bias == 1 && out == 42);
     assert(vive_advance(&window, 1, &out) && window.field_bias == 2 && out == 11);
+    for (size_t i = 0; i < 3; ++i) windows[i].field_bias = 0;
+    assert(!vive_revise(windows, 3, 1, 2, 0, &out) && out == 11);
+    assert(windows[1].field_bias == 1 && windows[2].field_bias == 1);
+    assert(!vive_revise(windows, 3, 1, UINT64_MAX, 1, &out) && out == 11);
+    assert(vive_revise(windows, 3, 1, 2, 1, &out) && out == 2);
+    assert(windows[0].field_bias == 0 && windows[1].field_bias == 2 && windows[2].field_bias == 2);
+    assert(vive_revise(windows, 3, 3, 0, 1, &out) && out == 0);
     int16_t data[] = {1, -8};
     int32_t sum = 71;
     assert(vive_twice(-3, data, 2, 1, &sum) && sum == 26 && calls == 2);

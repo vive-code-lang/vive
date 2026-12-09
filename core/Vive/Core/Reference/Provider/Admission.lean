@@ -33,6 +33,21 @@ theorem scoped_view (admitted : checkedParam d s records = .ok shape)
           repeat' first | contradiction | split at admitted
       · simp [mode] at admitted
 
+/-- A direct writable view lends live elements. It cannot be a fresh
+    result and neither ordinary exit consumes its descriptor. -/
+theorem direct_view (direct : d.nativeLeaf = some (.external symbol))
+    (typed : s.ty = .view true elem) :
+    checkedParam d s records = .ok (.objectView elem) ↔
+      editsInput d s = true ∧ d.foreignMode.borrowsBytes = true ∧
+      Retained d s ∧ ObjectShape.allBitsValid records elem = .ok true := by
+  have alive : editsInput d s = true → s.live = true := fun h =>
+    (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).1).2
+  cases live : s.live <;>
+    simp [checkedParam,typed,direct,Ty.isByteView,Ty.byteCarrier,param,methodParam,live,Retained,
+      bind,Except.bind,pure,Except.pure,throw,Param.objectType?] at *
+  · simp [alive]
+  · repeat' split <;> simp_all
+
 theorem transfers (checked : checkShape d records = .ok ()) (formal : s ∈ d.args) :
     transfersOnSuccess d s = true := by
   obtain ⟨_,_,transfer⟩ := Result.bind_ok checked

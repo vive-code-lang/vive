@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Provider.Ownership
+import Vive.Core.Reference.Interleaving.Objects
 import Vive.Core.Reference.FrameOccupancy.Execution
 
 namespace Vive.Core.Reference.Provider
@@ -132,8 +133,54 @@ private theorem LiveEdits.equal_assets {entry current : Slots} (h : LiveEdits re
   obtain ⟨_,light⟩ := h.allowed j _ formal same
   rw [empty_input a inputs formal light, empty_input a h.incoming.typed formal light]
 
+/-- A typed loan lends only the member bytes of the selected objects.
+    The view length counts elements. Alignment gaps and padding stay put. -/
+def objectWrites (records : List Record) (d : Proc) (args : Slots) : Interleaving.Addresses :=
+  fun region pos => ∃ (j i : Nat) (view : ByteView) (s : Slot) (elem : Ty) (shape : ObjectShape),
+    d.args[j]? = some s ∧ s.ty = .view true elem ∧
+    Foreign.checkedParam d s records = .ok (.objectView elem) ∧
+    ObjectShape.ofType records elem = .ok shape ∧
+    args[j]! = some (.byteView view) ∧ view.external ∧ view.region = region ∧ i < view.length ∧
+    Interleaving.Objects.MemberByte pos shape (view.start + i * shape.layout.size)
+
+theorem LiveEdits.keeps_view {i : Nat} {entry current : Slots} (h : LiveEdits records d entry current)
+    (direct : d.nativeLeaf = some (.external symbol)) (slot : d.args[i]? = some s)
+    (typed : s.ty = .view true elem) (admitted : Foreign.checkedParam d s records = .ok (.objectView elem)) :
+    (commit d current staged ok)[i]! = entry[i]! := by
+  obtain ⟨_,_,held,_⟩ := (Foreign.direct_view direct typed).mp admitted
+  rw [commit_at slot,if_pos (held.onExit ok),if_pos held.1]
+  apply Classical.byContradiction; intro different
+  have := (h.allowed i s slot (Ne.symm different)).1
+  rw [admitted] at this
+  cases this
+
 /-- Stage fresh outputs against the live frame after provider edits, for
     either status. Byte descriptors retain the original loan. -/
+theorem accountedViews
+    (host : ∀ name callee leaf, Machine.findProc p name = .ok callee → callee.decl.nativeLeaf = some leaf →
+      ∀ args m state out final, oracle leaf args m state out final →
+        Composition.Inputs p.records callee.decl args →
+        selfContained p.records callee.decl = true ∧ ∃ current updated, LiveEdits p.records callee.decl args current ∧
+          Interleaving.Confined (objectWrites p.records callee.decl args) m updated ∧
+          Contract (stored p.records) callee.decl current updated out) :
+    Ownership.Accounted p oracle := by
+  constructor
+  · intro name callee leaf found native args m state out final observed inputs
+    obtain ⟨profile,_,_,edits,writes,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
+    have abi := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp profile).1).1
+    obtain ⟨_,written,frame⟩ := response.frame
+    rw [frame]
+    exact written.ownership abi edits.incoming
+  · intro name callee leaf found native args m state out final observed inputs _
+    obtain ⟨profile,_,_,edits,writes,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
+    apply Balance.trans _ (response.balanced edits.incoming.typed profile)
+    unfold Balance
+    rw [writes.frame]
+    refine ⟨Nat.le_refl _, fun a => ?_⟩
+    dsimp only
+    rw [edits.equal_assets inputs]
+    cases a <;> rfl
+
 theorem accountedEdits
     (host : ∀ name callee leaf, Machine.findProc p name = .ok callee → callee.decl.nativeLeaf = some leaf →
       ∀ args m state out final, oracle leaf args m state out final →
@@ -141,16 +188,10 @@ theorem accountedEdits
         selfContained p.records callee.decl = true ∧ ∃ current, LiveEdits p.records callee.decl args current ∧
           Contract (stored p.records) callee.decl current m out) :
     Ownership.Accounted p oracle := by
-  constructor
-  · intro name callee leaf found native args m state out final observed inputs
-    obtain ⟨profile,_,edits,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
-    have abi := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp profile).1).1
-    obtain ⟨_,written,frame⟩ := response.frame
-    rw [frame]
-    exact written.ownership abi edits.incoming
-  · intro name callee leaf found native args m state out final observed inputs _
-    obtain ⟨profile,_,edits,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
-    exact (Ownership.same (edits.equal_assets inputs)).trans (response.balanced edits.incoming.typed profile)
+  apply accountedViews
+  intro name callee leaf found native args m state out final observed inputs
+  obtain ⟨profile,current,edits,response⟩ := host _ _ _ found native _ _ _ _ _ observed inputs
+  exact ⟨profile,current,m,edits,.refl,response⟩
 
 /-- Direct calls whose changed values carry no assets can use ordinary
     ownership accounting. Unrelated or unsupported leaves need never

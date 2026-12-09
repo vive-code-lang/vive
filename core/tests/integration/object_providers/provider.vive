@@ -35,6 +35,11 @@ fn advance(edit p:Window, accept:word) -> out:word
   invoke adjust p tick accept sample ?
   return tick + sample
 
+extern c noescape publish(edit rows:mutview<Window>, accept:word) -> count:word = publish_windows
+
+fn revise(edit rows:mutview<Window>, first size accept:word) -> count:word
+  return publish(edit rows[first,size], accept)?
+
 type Offsets = array<i64,4>
 record Row repr C items:array<u32,2> flags:array<u8,3> offsets:Offsets derive copy forget
 

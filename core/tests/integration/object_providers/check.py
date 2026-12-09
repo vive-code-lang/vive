@@ -50,7 +50,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         header_examples(root)
-        entries = ('twice', 'advance', 'observe', 'split', 'at_row')
+        entries = ('twice', 'advance', 'revise', 'observe', 'split', 'at_row')
         export = [NATIVE, 'export-many', '--interface', root / 'api.json', SOURCE, root]
         for name in entries:
             export.extend((name, 'vive_' + name))
@@ -67,10 +67,15 @@ def main():
             subprocess.run([*driver, *flags, HERE / 'client.c', '-x', 'none', *workers, '-o', root / 'client'], check=True)
             subprocess.run([root / 'client'], check=True)
         bad = root / 'bad.vive'
-        for formal in ('data:slice<i32>', 'edit value:word'):
+        for formal in ('data:slice<i32>', 'edit value:word', 'edit rows:mutview<i32>'):
             bad.write_text(f'extern c sum({formal}) -> n:i32 = bad\n')
             result = subprocess.run([VIVE, 'check', bad], text=True, capture_output=True)
             assert result.returncode == 1 and 'noescape' in result.stderr, result.stderr
+        for formal, why in [('rows:mutview<i32>', 'live edit input'),
+                            ('edit rows:mutview<bool>', 'unrestricted elements')]:
+            bad.write_text(f'extern c noescape change({formal}) = bad\n')
+            result = subprocess.run([VIVE, 'check', bad], text=True, capture_output=True)
+            assert result.returncode == 1 and why in result.stderr, result.stderr
         # A plain provider receives a copy. A callback can edit the original state.
         source = """record Item repr C x:u32 derive copy forget
 private fn bump(item:Item) -> count:word

@@ -99,7 +99,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let callee := if indirect then receiver ++ "->vtable->call_" ++ symbol else symbol
   let shape := fun (s : Slot) =>
     if indirect then Foreign.tableParam records (s.ty,s.methodMode)
-    else if Foreign.editsInput e.proc.decl s then .objectEdit s.ty
+    else if Foreign.editsInput e.proc.decl s then Foreign.methodParam (s.ty, .edit)
     else Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
   let lends := if indirect then e.proc.decl.args.toArray.map (Foreign.editsOwner records) else #[]
   let stores := if indirect then args.filter (fun (_,i) => lends[i]!) else []
@@ -236,7 +236,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
             "  _Static_assert" ++ check, "#endif", s!"  {base} {count} = {view[1]!};"]
           operands := operands.push (pointerType base false, "&" ++ count)
           pointers := pointers.push count
-        else if s.ty.isByteView && !(hint matches .data ..) then
+        else if s.ty.isWindow && !(hint matches .data ..) then
           operands := operands.push ("size_t",view[1]!)
       let (returns, slots) := outputs.splitAt (outputs.length - pointers.size)
       let dst := returns.head?.map fun (s,i) => (s.ty,out i)

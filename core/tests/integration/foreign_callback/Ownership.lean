@@ -408,7 +408,37 @@ private def liveEdits : IO Unit := do
         (readArg slots (.reg 2)).toOption == (if ok then some 11 else none) do
       throw <| IO.userError "provider lost a live edit or published on refusal"
 
+private def typedEdits : IO Unit := do
+  let prog ← Compiler.load "tests/integration/object_providers/provider.vive"
+  let (p,_) ← IO.ofExcept (prog.prepareRoots "revise")
+  let q ← IO.ofExcept (Machine.findProc p "revise")
+  let driver : Driver Unit := fun d args m _ => do
+    let .view true elem := d.args[0]!.ty | throw "missing mutable view"
+    let shape ← ObjectShape.ofType p.records elem
+    let child ← readByteView args 0
+    let accept := (← readArg args (.reg 1)) != 0
+    let value := Value.record [.word 1, .record [.word 0, .word 0]]
+    let mut after := m
+    for i in [:child.length] do
+      let out ← objectOp (args.push (some value)) after (.write 0 (.lit i.toUInt64) args.size shape)
+      unless out.ok do throw "refused element edit"
+      after := out.mem
+    let staged := args.set! 2 (some (.word child.length.toUInt64))
+    return (⟨accept,commit d args staged accept,after⟩,())
+  for accept in [false,true] do
+    let args : Slots := #[some (.byteView ⟨0,0,3⟩),some (.word 1),some (.word 2),
+      some (.word (if accept then 1 else 0)),none]
+    let bytes := (Array.replicate 96 (0 : UInt8)).set! 34 17
+    let run ← IO.ofExcept (driver.run p {} 50 (Machine.frame q args) [] {regions := #[⟨bytes⟩]} ())
+    let (.returned ok slots,after,_) := run.val | throw <| IO.userError "unexpected provider fault"
+    let view ← IO.ofExcept (readByteView slots 0)
+    unless ok == accept && view.start == 0 && view.length == 3 &&
+        after.regions[0]!.data == (bytes.set! 32 1).set! 64 1 &&
+        (readArg slots (.reg 4)).toOption == (if ok then some 2 else none) do
+      throw <| IO.userError "provider changed the parent view, padding or result on refusal"
+
 def main : IO Unit := do
+  typedEdits
   liveEdits
   windows
   callbacks

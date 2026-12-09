@@ -2,7 +2,11 @@
 
 The [`twice` procedure](provider.vive) asks C to create a `Window`, puts the value in a box and lends C a reference to the resident. It moves the box descriptor, lends the resident again and adds the two scan results. The [C client](client.c) checks that both calls receive the same 32-byte-aligned address.
 
-`advance` lends C a writable `Window` and a word. An `edit` input of a direct `extern c noescape` provider needs a C object representation and must stay live on success and refusal. Both exits preserve the provider’s edits. The provider must leave each value valid and release its pointers before returning. A `mutbytes` input keeps its pointer and byte count.
+`advance` lends C a writable `Window` and a word. A direct `extern c noescape` provider can edit a C object that stays live on success and refusal. Both exits preserve the provider’s edits. The provider must leave each value valid and release its pointers before returning. A `mutbytes` input keeps its pointer and byte count.
+
+`revise` lends a selected range of windows with `publish(edit rows[first,size], accept)?`. C gets a pointer and a count of windows. An empty view gives a null pointer and count zero. An invalid range refuses before C runs. On an ordinary refusal, the caller sees the edited windows and keeps its previous output count.
+
+A mutable view requires a C element type whose scalar fields admit every bit pattern. Lend the storage exclusively for the call. Edit only member bytes, preserving padding. In C or C++, use typed access only to live objects of the corresponding type. For storage backed by raw bytes, use byte offsets and `memcpy` of the fields or forward the view to a checked Vive worker.
 
 If your C provider takes an edited input by value, change it to a writable pointer and rebuild against the generated header. Remove `edit` from the Vive signature if the input should stay by value.
 
@@ -29,6 +33,7 @@ record Window repr C align 32 bias:i16 coefficients:array<i32,2> derive copy for
 extern c make(seed:i16) -> output:Window = make_window
 extern c noescape scan(p:ref<Window>, data:slice<i16>, index:u8) -> sample:i32 = scan_window
 extern c noescape adjust(edit p:Window, edit tick:word, accept:word) -> sample:word = adjust_window
+extern c noescape publish(edit rows:mutview<Window>, accept:word) -> count:word = publish_windows
 ```
 
 | Vive argument | What C receives |
@@ -37,6 +42,7 @@ extern c noescape adjust(edit p:Window, edit tick:word, accept:word) -> sample:w
 | `output:Window`, `sample:i32` | A pointer to temporary output storage. The worker publishes only the values declared live on the selected exit. |
 | `p:ref<Window>` | A `const vv_obj_Window *` pointing at the resident. |
 | `edit p:Window`, `edit tick:word` | A writable `vv_obj_Window *` and a `uint64_t *`. |
+| `edit rows:mutview<Window>` | A `vv_obj_Window *` and a `size_t` element count. |
 | `data:slice<i16>` | A `const int16_t *` and a `size_t` **element count**. |
 
 The `.providers.h` and `.abi.h` headers share the generated C object declarations. Exporting `twice` requires `--trust-foreign-module` for `provider.vive`. The runner checks rejection both for a missing grant at export and for a slice declaration missing `noescape` at admission. Under the [foreign-input contract](../../../spec/SPEC.md#vc-013), C must respect the layout and integer refinements, initialize every promised output, keep borrowed pointers within the call and return without unwinding. Both loans stay live on success and ordinary refusal. See [object layout and stable addresses](../objects/README.md) for how the box retains its resident.
