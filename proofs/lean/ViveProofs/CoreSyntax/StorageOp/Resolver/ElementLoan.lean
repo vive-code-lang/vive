@@ -73,42 +73,56 @@ theorem element_iff : actual.elementLoan? formal records = some (extent,t) ↔ E
     · exact ⟨fun ok => (h (Ty.elementLoan_slice ok)).elim,fun loan => (h loan.1).elim⟩
 
 /-- A shared projection retains the existing octets of the sequence. -/
+def shared (actual formal : Ty) : Bool :=
+  (formal == .bytes || formal == .view false .octet) &&
+    (actual matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet) | .buf .octet | .array _ .octet)
+
+theorem shared_eq : shared actual formal = actual.sharesOctets formal := rfl
+
 def grant (src dst : Nat) (actual formal : Ty) (materialized : Op) : Op :=
-  if (formal = .bytes ∨ formal = .view false .octet) ∧
-      (actual matches .slice .octet | .ref (.buf .octet) | .ref (.array _ .octet) | .buf .octet | .array _ .octet) then
-    .host (.shareBytes dst src)
-  else materialized
+  if shared actual formal then .host (.shareBytes dst src) else materialized
 
 theorem grant_eq : grant src dst actual formal op =
-    if actual.sharesOctets formal then .host (.shareBytes dst src) else op := by
-  simp only [grant,Ty.sharesOctets,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq]
-  rfl
+    if actual.sharesOctets formal then .host (.shareBytes dst src) else op := rfl
 
-def emit (lend : Bool) (root dst : Nat) (n : LoanExtent) (t actual formal : Ty) : Op :=
-  if lend then grant root dst actual formal (.object (.lend dst root n t))
-  else .object (.restore root dst n t formal.isExclusiveView)
+def emit (lend : Bool) (root dst : Nat) (n : LoanExtent) (t formal : Ty) : Op :=
+  .object (if lend then .lend dst root n t else .restore root dst n t formal.isExclusiveView)
+
+def Projection (records : List Record) (lend : Bool) (src dst : Nat) (actual ty : Ty) (op : Op) :=
+  if lend && shared actual ty then .host (.shareBytes dst src) = op
+  else ∃ n t, ElementLoan records actual ty n t ∧ emit lend src dst n t ty = op
 
 def Transfer (records : List Record) (s : OperandScope) (lend : Bool) (view src : String) (op : Op) :=
-  ∃ j i n t, SystemOp.Place s src j ∧ SystemOp.Place s view i ∧
-    ElementLoan records (s.slot j).ty (s.slot i).ty n t ∧ emit lend j i n t (s.slot j).ty (s.slot i).ty = op
+  ∃ j i, SystemOp.Place s src j ∧ SystemOp.Place s view i ∧
+    Projection records lend j i (s.slot j).ty (s.slot i).ty op
+
+private theorem projection_iff (actual ty : Ty) (lend : Bool) :
+    (do
+      if lend && actual.sharesOctets ty then return .host (.shareBytes dst src)
+      let some (count,elem) := actual.elementLoan? ty records | throw "incompatible element loan"
+      return emit lend src dst count elem ty : Result Op) = .ok op ↔ Projection records lend src dst actual ty op := by
+  unfold Projection
+  rw [shared_eq]
+  by_cases share : (lend && actual.sharesOctets ty) = true
+  · simp only [if_pos share,pure,Except.pure,Except.ok.injEq]
+  · simp only [if_neg share]
+    constructor
+    · intro ok
+      split at ok <;> try contradiction
+      rename_i n t loan
+      exact ⟨n,t,element_iff.mp loan,Except.ok.inj ok⟩
+    · rintro ⟨n,t,h,rfl⟩
+      rw [element_iff.mpr h]
+      rfl
 
 theorem transfer_iff (s : OperandScope) (lend : Bool) (view src : String) :
     (do
       let root ← s.index src
       let dst ← s.index view
       let ty := (s.slot dst).ty
+      if lend && (s.slot root).ty.sharesOctets ty then return .host (.shareBytes dst root)
       let some (count,elem) := (s.slot root).ty.elementLoan? ty records | throw "incompatible element loan"
-      return emit lend root dst count elem (s.slot root).ty ty) = .ok op ↔ Transfer records s lend view src op := by
-  constructor
-  · intro ok
-    obtain ⟨j,r,h⟩ := bind_iff.mp ok
-    obtain ⟨i,d,h⟩ := bind_iff.mp h
-    dsimp only at h
-    split at h <;> try contradiction
-    rename_i n t loan
-    exact ⟨j,i,n,t,r,d,element_iff.mp loan,Except.ok.inj h⟩
-  · rintro ⟨j,i,n,t,r,d,loan,rfl⟩
-    refine bind_iff.mpr ⟨j,r,bind_iff.mpr ⟨i,d,?_⟩⟩
-    dsimp only; rw [element_iff.mpr loan]; rfl
+      return emit lend root dst count elem ty : Result Op) = .ok op ↔ Transfer records s lend view src op := by
+  simp only [Transfer,bind_iff,SystemOp.Place,projection_iff,exists_and_left]
 
 end ViveProofs.CoreSyntax.StorageOp.Generated

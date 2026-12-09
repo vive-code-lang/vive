@@ -408,11 +408,10 @@ def byteStorage (ty : Core.Ty) : Bool :=
 def octetSequence (ty : Core.Ty) : Bool :=
   !ty.isByteView && byteStorage ty
 
-/-- A compaction cursor and a borrowed buffer offer slices. Open the
-    byte view through that slice to keep its extent and permissions. -/
+/-- A compaction cursor exposes its live interval through a slice. -/
 def needsSlice (src dst : Option Core.Ty) : Bool :=
   dst.any (fun ty => ty.isByteView && !ty.isExclusiveView) &&
-    src.any fun ty => ty.referent == .compact .octet || ty.referent == .buf .octet
+    src.any (·.referent == .compact .octet)
 
 def projectedWindow (ty : Option Core.Ty) (op := "bytes.window") : String :=
   if op == "bytes.window" && ty.any octetSequence then "view.open" else op
