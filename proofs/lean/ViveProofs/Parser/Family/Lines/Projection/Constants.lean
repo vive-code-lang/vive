@@ -12,7 +12,7 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Source (Line)
 namespace Projection
-open Vive.Surface.Frame.CodeColumns (constants interleave completeCells complete CellInput CellInput.read splitCell)
+open Vive.Surface.Frame.CodeColumns (constants defaultValue interleave completeCells complete CellInput CellInput.read splitCell)
 
 def Raw (rows : Array Line) := ∀ x ∈ rows.toList, Written x.words
 

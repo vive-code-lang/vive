@@ -477,7 +477,9 @@ static for key in Operation
     fn end_{key} -> :word = 0
 
 fn last -> :word = end_Scale()? + end_Move()?
-fn route -> :word = Route::Pair.lane + Route::Single.lane
+fn route -> :word
+  static let selected = Route::Pair.lane + Route::Single.lane
+  return selected
 fn flags -> :word
   static let selected = Operation::Move.bits + Operation::Copy.bits + Operation::Scale.bits
   return selected
