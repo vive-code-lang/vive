@@ -127,6 +127,54 @@ fn PyBuilder_repeat edit row, index
   guard index < row.used
   row.retain(prior(row.owner.handle index)?)?
 
+extern c noescape py_items raw start -> items = vive_cpython_items(PyObject*) nonnull
+extern c noescape install items index raw = vive_cpython_install(void*, _, PyObject*) void
+extern c noescape box_i64 value:i64 -> raw = PyLong_FromLongLong nonnull
+extern c noescape box_word value -> raw = PyLong_FromUnsignedLongLong nonnull
+extern c noescape box_bool flag -> raw = vive_cpython_bool nonnull
+
+# Only built-in scalar conversions run while the private items pointer is live.
+# The first installed reference pins each run. Commit the same prefix on refusal.
+method PyBuilder_extend<T> in row:PyBuilder values:slice<T> ok = err =
+# Boolean singletons need no run search.
+static for Type Wide make runs in [
+  u8 word box_bool 0,
+  i8 i64 box_i64 1, i16 i64 box_i64 1, i32 i64 box_i64 1, i64 i64 box_i64 1,
+  u8 word box_word 1, u16 word box_word 1, u32 word box_word 1, u64 word box_word 1, word word box_word 1
+]
+  private fn {make}_{Type} edit row, values:Type[]
+    start = row.used
+    limit = min(values.len, row.count - start)
+    i = 0
+    if limit
+      items = py_items(row.owner.handle start)?
+      span := values[..limit]
+      on fail row.used = start + i
+      while i < span.len
+        value := span[i]
+        raw = make(Wide(value))?
+        install(items i, raw)?
+        i++
+        static if runs
+          while i < span.len
+            if span[i] != value break
+            install(items i, retain(raw)?)?
+            i++
+      row.used = start + i
+    # Like adopt, convert a distinct excess integer before refusing a full row.
+    if i < values.len
+      static if runs
+        if !i || values[i - 1] != values[i]
+          using excess := py_adopt(make(Wide(values[i]))?)
+      fail
+
+static for Type in [i8 i16 i32 i64]
+  bind PyBuilder_extend<Type> box_i64_{Type}
+static for Type in [u8 u16 u32 u64 word]
+  bind PyBuilder_extend<Type> box_word_{Type}
+
+fn PyBuilder_extend_bools edit row, values:u8[] = box_bool_u8(..)?
+
 fn PyBuilder_finish edit row -> owner:PyRef
   guard row.owner.handle && row.used == row.count
   if row.count then track(row.owner.handle)?

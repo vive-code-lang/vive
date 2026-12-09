@@ -28,6 +28,7 @@ def build(work):
     for name, inputs, outputs in (
         ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
         ("collect", 1, 1), ("replace", 4, 0), ("inspect", 4, 3),
+        ("extend", 2, 1),
         ("recover", 1, 1), ("names", 1, 1), ("choose", 3, 1),
     ):
         fn = getattr(lib, "vive_" + name)
@@ -151,6 +152,14 @@ def exercise(lib):
         assert sorted(released) == list(range(max(1, index)))
 
     for kind in (list, tuple):
+        for count, expected in ((0, []), (2, [-4000, -4000]), (5, [-4000, -4000, 29, False, True])):
+            row = result(lib.vive_extend, int(kind is tuple), count)
+            assert row == kind(expected)
+            if count:
+                assert row[0] is row[1]
+            if count == 5:
+                assert row[-2] is False and row[-1] is True
+
         assemble(kind, 0, 0)
         assemble(kind, 3, 3)
         assemble(kind, 3, 3, 2)

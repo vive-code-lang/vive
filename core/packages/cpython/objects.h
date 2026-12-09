@@ -11,6 +11,19 @@ static inline void vive_cpython_store(PyObject *row, size_t index, PyObject *ite
   PySequence_Fast_ITEMS(row)[index] = item;
 }
 
+static inline PyObject **vive_cpython_items(PyObject *row, size_t start) {
+  return PySequence_Fast_ITEMS(row) + start;
+}
+
+static inline void vive_cpython_install(void *items, size_t index, PyObject *item) {
+  ((PyObject **)items)[index] = item;
+}
+
+static inline PyObject *vive_cpython_bool(uint64_t flag) {
+  if (flag) Py_RETURN_TRUE;
+  Py_RETURN_FALSE;
+}
+
 static inline void vive_cpython_release(uint64_t ptr) {
   Py_XDECREF((PyObject *)(uintptr_t)ptr);
 }

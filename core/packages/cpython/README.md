@@ -140,6 +140,22 @@ or `0` for a list. Each insertion fills the next empty slot.
 - `row.adopt(raw)?` takes an existing new reference on either exit.
 - `row.retain(raw)?` acquires the borrowed item for the sequence.
 - `row.repeat(index)?` shares an earlier item at the current position.
+- `row.extend(values)?` appends a slice of signed or unsigned integers.
+  Within a call, equal adjacent values share one Python integer.
+- `row.extend_bools(flags)?` appends a slice of bytes as Python booleans.
+  Zero is false. Use `row.extend(flags)?` for integer bytes instead.
+
+Both operations keep the populated prefix on refusal. An empty slice
+adds nothing. As with `row.adopt`, integer conversion takes place before
+a full row refuses the next item. A failed conversion retains its Python
+exception. The slice is borrowed only for the call.
+
+```vive
+fn signed_tuple values:i64[] -> :PyRef
+  using row := py_begin(values.len 1)?
+  row.extend(values)?
+  row.finish()?
+```
 
 `row.finish()?` transfers the completed sequence to a `PyRef` and empties
 the builder. An early finish leaves the partial builder in its caller's

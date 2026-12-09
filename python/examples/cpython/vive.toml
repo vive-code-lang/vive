@@ -13,6 +13,7 @@ headers = { "cpython@1/objects.vive" = "packages/cpython/objects.h" }
 lookup = "vive_lookup"
 echo = "vive_echo"
 assemble = "vive_assemble"
+extend = "vive_extend"
 collect = "vive_collect"
 replace = "vive_replace"
 inspect = "vive_inspect"
