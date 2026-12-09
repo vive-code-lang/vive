@@ -165,24 +165,23 @@ private def CallSite.checks (p : CallSite) (checks : List String) : List String 
 
 private def CallSite.name (symbol : String) := "vv_ranges_" ++ symbol
 
-private def CallSite.storage (p : CallSite) (symbol : String) (cpp : Bool) :=
-  "struct " ++ CallSite.name symbol ++ " { " ++ (if cpp then "private: " else "") ++
-    s!"uintptr_t ranges[{p.words}]" ++ (if cpp then "{}" else "") ++ "; };"
+private def CallSite.storage (p : CallSite) (symbol : String) :=
+  frameStorage (CallSite.name symbol) s!"uintptr_t ranges[{p.words}];"
 
 private def CallSite.header (p : CallSite) (symbol signature : String) (protectCancellation : Bool) :=
   String.intercalate "\n" [
-    s!"#if defined(__cplusplus) && !defined(VV_CALL_SITE_{symbol})",
-    s!"#define VV_CALL_SITE_{symbol}",
-    "extern \"C++\" { namespace vive {",
+    s!"#ifndef VV_CALL_SITE_{symbol}",
+    s!"#define VV_CALL_SITE_{symbol}", p.storage symbol, cLinkage (signature ++ ";"),
+    "#ifdef __cplusplus", "extern \"C++\" { namespace vive {",
     "#ifndef VV_CALL_SITE_DECLARED", "#define VV_CALL_SITE_DECLARED",
     "template<auto Entry, class = decltype(Entry)> class call_site;", "#endif",
-    "namespace detail {", p.storage symbol true, "extern \"C\" " ++ signature ++ ";", "}",
+    frameImports [CallSite.name symbol, "vv_site_" ++ symbol],
     "template<class... Args> class call_site<&" ++ symbol ++ ", bool (*)(Args...)> {",
-    "    detail::" ++ CallSite.name symbol ++ " ranges_;",
+    "    detail::" ++ CallSite.name symbol ++ " ranges_{};",
     "public:",
     "    bool operator()(Args... args)" ++ noexceptFor protectCancellation ++ " {",
     s!"        return detail::vv_site_{symbol}(&ranges_, args...);",
-    "    }", "};", "} }", "#endif", ""]
+    "    }", "};", "} }", "#endif", "#endif", ""]
 
 structure Interface where
   signature : String
@@ -474,7 +473,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let admit := fun ranges => values ++ ranges ++ refinements
   let run := fun start ranges =>
     start ++ String.intercalate "\n" (admit ranges ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
-  let data := site.elim "" fun p => p.storage symbol false ++ "\n"
+  let data := site.elim "" fun p => p.storage symbol ++ "\n"
   let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
   let code := if sharedFrame then
       let b := frame ()

@@ -1214,8 +1214,10 @@ def resident_queue(work):
         kind, library = ("shared", "queue.so") if shared else ("static", "queue.a")
         invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", kind, "-o", work/library)
         invoke(src, work/"queue-cache", "emit", "-o", work/"headers")
-        subprocess.run(["c++", "-std=c++20", "-I", work, "-I", work/"headers", "-I", ROOT/"core/runtime",
-                        src/"client.cc", src/"length.cc", work/library, f"-Wl,-rpath,{work}",
+        includes = ["-I", work, "-I", work/"headers", "-I", ROOT/"core/runtime"]
+        subprocess.run(["cc", "-std=c11", *includes, "-c", src/"frames.c", "-o", work/"frames.o"], check=True)
+        subprocess.run(["c++", "-std=c++20", *includes,
+                        src/"client.cc", src/"length.cc", work/"frames.o", work/library, f"-Wl,-rpath,{work}",
                         "-o", work/"queue"], check=True)
         subprocess.run([work/"queue", *(["shared"] if shared else [])], check=True)
 

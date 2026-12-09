@@ -770,7 +770,10 @@ static void check_jobs() {
     assert(!vive_deadline(&invalid, &tick) && tick == 24);
 }
 
+extern "C" void check_c_frames(void);
+
 int main(int argc, char **) {
+    check_c_frames();
     check_jobs();
     check_value_owner();
     check_pinned_image();

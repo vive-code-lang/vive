@@ -3258,6 +3258,23 @@ This option supports flat views, C objects and persistent stores.
 Copied owners, nested host views and arrays of byte descriptors use the
 ordinary API. Measure both forms when addresses change frequently.
 
+### Reuse range checks in C
+
+For each `call_sites` export, the header declares a `struct vv_ranges_<symbol>`
+and `vv_site_<symbol>`. Pass the address of a zero-initialized site followed by
+the ordinary entry's arguments. The site tracks numeric ranges, so the caller
+can end each borrow after the call. Its next call validates a new address or
+a growing range. The site itself participates in the separation checks.
+Use an independent site for each concurrent caller.
+
+```c
+struct vv_ranges_vive_copy_byte site = {0};
+uint8_t dst[2], src[] = {41, 43};
+vv_obj_Key key = {1};
+uint64_t value;
+bool ok = vv_site_vive_copy_byte(&site, dst, 2, src, 2, &key, &value);
+```
+
 ### Bind stable storage once
 
 If you control the storage lifetime and the addresses and lengths stay
@@ -3277,6 +3294,33 @@ vive::bound_call<&vive_append_pair> append;
 if (!append.bind(left.get(), notes.get(), right.get(), &total)) return false;
 bool ok = append(0, 10);
 ```
+
+The C header exposes a corresponding `struct vv_bound_<symbol>`. Initialize
+it to zero, bind the retained addresses and invoke it with the remaining
+arguments. `vv_run_<symbol>` accepts the frame through a `const void *`
+context so it can serve as a callback with the matching signature.
+Keep the frame at its bound address. A failed bind clears the binding.
+Treat all site and frame fields as compiler-managed.
+See the [C queue client](../tests/integration/packages/queue/frames.c).
+
+```c
+struct vv_bound_vive_copy_byte frame = {0};
+if (!vv_bind_vive_copy_byte(&frame, dst, 2, src, 2, &key, &value)) return false;
+bool ok = vv_run_vive_copy_byte(&frame);
+```
+
+The inline `vv_call_bound_<symbol>` takes the frame and the complete ordinary
+argument list. It binds on first use and again after a change to the frame
+address, an input or output address, or a count. The retained addresses
+must stay live until a rebind or reset. Start with a fresh zeroed frame
+when a retained loan ends or a descriptor table changes in place.
+
+For an export with [reborrowed inputs](#pass-a-fresh-loan-to-a-bound-worker),
+`vv_call_retained_<symbol>` takes the same arguments. After binding, it
+compares only the frame and the input identities listed in `native.reborrow`.
+Each call supplies those inputs afresh. **Keep every other pointer and extent
+fixed** through the binding's lifetime. Each call reads the current by-value
+arguments. Use independent frames for concurrent callers.
 
 Read the C signature in two passes. Give `bind` every pointer, including
 output addresses, and each range's element count. Pass the remaining

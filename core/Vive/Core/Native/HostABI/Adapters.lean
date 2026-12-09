@@ -184,6 +184,16 @@ def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : N
     checks := (addresses.filter loaned).flatMap fun p => p.keys.map fun x =>
       s!"  if (frame->{x.name} != {x.value}) return false;" }
 
+def frameImports (names : List String) :=
+  "namespace detail { " ++ String.intercalate " " (names.map fun name => "using ::" ++ name ++ ";") ++ " }"
+
+/-- Generated units can include a package header from a host provider. -/
+def frameStorage (tag fields : String) :=
+  let guardName := "VV_FRAME_" ++ tag
+  String.intercalate "\n" [
+    "#ifndef " ++ guardName, "#define " ++ guardName,
+    "struct " ++ tag ++ " { " ++ fields ++ " };", "#endif"]
+
 namespace BoundFrame
 
 def sameAddresses (b : BoundFrame) : Std.HashMap String String := Id.run do
@@ -204,7 +214,7 @@ def tag (b : BoundFrame) := "vv_bound_" ++ b.symbol
 def storageDecl (tag : String) (fields : List String) :=
   "struct " ++ tag ++ " { " ++ String.intercalate " " fields ++ " };"
 
-def storage (b : BoundFrame) := storageDecl b.tag ("uintptr_t owner;" :: b.fields)
+def storage (b : BoundFrame) := frameStorage b.tag (String.intercalate " " ("uintptr_t owner;" :: b.fields))
 
 def bindSignature (b : BoundFrame) :=
   "bool vv_bind_" ++ b.symbol ++ "(" ++
@@ -284,6 +294,20 @@ private def calls (b : BoundFrame) : List String :=
     "    if (!::vive::borrowed::bind(" ++ String.intercalate ", " bindings ++ ")) return false;",
     "  }", run, "}" ]
 
+private def cCall (b : BoundFrame) (retained : Bool) :=
+  let args := ("struct " ++ b.tag ++ " *frame") :: b.abi.flatMap Parameter.c
+  let same := b.sameAddresses
+  let check := b.addresses.filter fun p => !retained || b.loans.contains p.field
+  let live := ("frame->owner == (uintptr_t)frame") :: check.map fun p => same[p.field]!
+  let name := if retained then "vv_call_retained_" else "vv_call_bound_"
+  let bind := String.intercalate ", " ("frame" :: b.addresses.flatMap Parameter.raw)
+  let run := String.intercalate ", " ("frame" :: b.arguments.flatMap Parameter.raw)
+  String.intercalate "\n" [
+    "static inline bool " ++ name ++ b.symbol ++ "(" ++ cParameters args ++ ") {",
+    "  if (!(" ++ String.intercalate " && " live ++ ")) {",
+    "    if (!vv_bind_" ++ b.symbol ++ "(" ++ bind ++ ")) return false;", "  }",
+    "  return " ++ b.runEntry ++ "(" ++ run ++ ");", "}"]
+
 def header (b : BoundFrame) (protectCancellation : Bool) :=
   let spec := noexceptFor protectCancellation
   let method := fun (name symbol : String) (params : List Parameter) (qualifier : String) =>
@@ -294,12 +318,15 @@ def header (b : BoundFrame) (protectCancellation : Bool) :=
     | .single ty _ | .pointer ty _ | .wrapped ty _ _ _ | .reader ty _ _ => ty.trim
   let ranges := borrowed b.symbol "bool" b.addresses false (.bound .whole) b.calls b.loans
   String.intercalate "\n" [
-    s!"#if defined(__cplusplus) && !defined(VV_BOUND_CALL_{b.symbol})",
+    s!"#ifndef VV_BOUND_CALL_{b.symbol}",
     s!"#define VV_BOUND_CALL_{b.symbol}", "#include \"vive_core.h\"",
-    "extern \"C++\" { namespace vive {",
+    b.storage, cLinkage (b.bindSignature ++ ";"),
+    "#ifdef __cplusplus", "extern \"C\" " ++ b.runSignature ++ spec ++ ";",
+    "#else", b.runSignature ++ ";", "#endif",
+    b.cCall false, if b.loans.isEmpty then "" else b.cCall true,
+    "#ifdef __cplusplus", "extern \"C++\" { namespace vive {",
     "template<auto Entry> class bound_call;",
-    "namespace detail { struct bound_access;", b.storage, "extern \"C\" " ++ b.bindSignature ++ ";",
-    "extern \"C\" " ++ b.runSignature ++ spec ++ ";", "}",
+    "namespace detail { struct bound_access; }", frameImports [b.tag, "vv_bind_" ++ b.symbol, b.runEntry],
     "template<> class bound_call<&" ++ b.symbol ++ "> {",
     "    friend struct detail::bound_access;",
     "    static constexpr auto run = &detail::" ++ b.runEntry ++ ";",
@@ -308,7 +335,7 @@ def header (b : BoundFrame) (protectCancellation : Bool) :=
     "    void reset() noexcept { frame_.owner = 0; }",
     method "bind" ("vv_bind_" ++ b.symbol) b.addresses " noexcept",
     method "operator()" b.runEntry b.arguments (" const" ++ spec),
-    "};", "} }", "#endif", ranges]
+    "};", "} }", "#endif", "#endif", ranges]
 
 end BoundFrame
 end Vive.Core.Native.HostABI
