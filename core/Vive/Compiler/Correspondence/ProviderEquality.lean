@@ -10,4 +10,9 @@ deriving instance DecidableEq for IEEE.InputKind, IEEE.Comparison, IEEE.Logical,
 deriving instance DecidableEq for Field, HostOwnedBinding, StorageAllocator, Record
 deriving instance DecidableEq for AmbientOp, NativeLeaf
 
+deriving instance DecidableEq for Check.Continuation, Source.Call, Source.Invocation,
+  Source.CallMode, Source.SuppliedCall, Source.Instruction, IR.InterfaceMember
+deriving instance DecidableEq for IR.GrantSide, IR.GrantCut, ChildWindow,
+  FormalBinding, Slot, Line, MapCapture, MapSpec, TableSpec, Proc, MethodBinding, Program
+
 end Vive.Core

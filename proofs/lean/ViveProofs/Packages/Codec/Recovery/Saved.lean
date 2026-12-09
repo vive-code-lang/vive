@@ -23,7 +23,7 @@ theorem stored (before : Memo.Frozen c) : Stored (Cost.Cache.savedRows c.previou
 
 private theorem cached_key {c : Admission.Bodies} (hit : selected saved c b) :
     ∃ old, saved.frames[(key c b).decl.name]? = some old ∧
-      saved.matches old.key (key c b).records ∧ old.key.agrees (InputKey.logical (key c b)) := by
+      saved.matches old.key (key c b).records ∧ old.key.agrees (key c b) := by
   obtain ⟨proc,ran⟩ := Option.isSome_iff_exists.mp hit
   unfold restored packageMemo at ran
   obtain ⟨old,lookup,ran⟩ := Option.bind_eq_some.mp ran
@@ -36,12 +36,26 @@ private theorem cached_key {c : Admission.Bodies} (hit : selected saved c b) :
 
 theorem former {c : Admission.Bodies} (got : c.cached (packageMemo label saved f) sig (.ok b) = .ok r) (hit : r.reused) :
     ∃ old, saved.frames[r.inputs.decl.name]? = some old ∧
-      saved.matches old.key r.inputs.records ∧ old.key.agrees (InputKey.logical r.inputs) := by
+      saved.matches old.key r.inputs.records ∧ old.key.agrees r.inputs := by
   rw [Cost.Cache.issued] at got
   cases ok : Cost.Cache.refined c saved f b <;> rw [ok] at got
   · contradiction
   cases got
   exact cached_key hit
+
+/-- A fresh frame compares the actual normalized terms. This also
+    preserves the key sent to a disk reader, including the record names. -/
+theorem fresh_key (before current : Admission.Inputs) (saved : Saved)
+    (records : saved.matches (.fresh before) current.records)
+    (agrees : (InputKey.fresh before).agrees current) :
+    InputKey.logical before = InputKey.logical current := by
+  have same : before.records.map InputKey.record = current.records.map InputKey.record :=
+    of_decide_eq_true records
+  have names : before.records.map Record.name = current.records.map Record.name := by
+    simpa only [List.map_map, Function.comp_def, InputKey.record] using
+      congrArg (List.map Record.name) same
+  have terms : InputKey.normalized before = InputKey.normalized current := of_decide_eq_true agrees
+  simp only [InputKey.logical, terms, names]
 
 /-- Every name admitted through a disk snapshot came from the current
     catalog and its entire normalized declaration appeared in the old one. -/

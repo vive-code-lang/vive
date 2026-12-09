@@ -341,7 +341,7 @@ abbrev OpenTables := List String → IO (List Member)
 /-- The package builder and editor admit the same units and check the same
     refinements. Only an editor supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
-    (old : List (String × Previous)) (openTables? : Option OpenTables := none) : IO Admitted := do
+    (old : List (String × Previous)) (openTables? : Option OpenTables := none) (summaries := true) : IO Admitted := do
   let ⟨_,modules,paths,localFiles,prepared,editor⟩ := loaded
   let infos := prepared.infos.toList
   let rules := prepared.rules
@@ -351,8 +351,8 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
   let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
   let refine := refineMember surface contracts
-  let check := admitDeclared r.identity ⟨old,r.memoRecords⟩ origins hidden refine
-    (editPositions prepared) (r.dataSymbols.getD [])
+  let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩ origins hidden refine
+    (editPositions prepared) (r.dataSymbols.getD []) dep source headers summaries
   let result ← match openTables? with
     | none => IO.ofExcept (withDeclarations modules deps check)
     | some supply => do

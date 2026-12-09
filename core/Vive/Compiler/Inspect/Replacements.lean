@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Compiler.Load
 import Vive.Surface.Document
 import Lean.Data.Json
@@ -9,10 +10,8 @@ namespace Vive.Compiler.Inspect
 
 open Surface.Authoring (Document)
 
-deriving instance DecidableEq for Core.Check.Continuation, Source.Call, Source.Invocation,
-  Source.CallMode, Source.SuppliedCall, Source.Instruction, Source.Line,
-  Core.IR.InterfaceMember, Source.Formal, Source.Field, Source.Exit, Source.LogicalCall,
-  Source.Signature, Source.Procedure, Source.Declaration
+deriving instance DecidableEq for Source.Line, Source.Formal, Source.Field, Source.Exit,
+  Source.LogicalCall, Source.Signature, Source.Procedure, Source.Declaration, Source.Module
 
 /-- Half-open Unicode scalar offsets in the authored file. -/
 structure Replacement where

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
+import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Compiler.Package.Image
 import Vive.Compiler.Package.ABI
 import Vive.Compiler.Load
@@ -138,18 +139,9 @@ structure SavedFrame where
 /-- A fresh snapshot can be reused directly in memory or streamed to disk.
     Disk readers compare the same normalized data without decoding old trees. -/
 inductive InputKey where
-  | fresh (data : Thunk Json) (records : List Record)
+  | fresh (inputs : Admission.Inputs)
   | stored (bytes : String)
   deriving Inhabited
-
-def InputKey.encode : InputKey → String
-  | .fresh data _ => data.get.compress
-  | .stored bytes => bytes
-
-def InputKey.agrees (old : InputKey) (data : Json) : Bool :=
-  match old with
-  | .fresh saved _ => saved.get == data
-  | .stored bytes => bytes == data.compress
 
 structure Previous extends SavedFrame where
   key : InputKey
@@ -182,7 +174,7 @@ def MemoSnapshot.openRows (old : MemoSnapshot) (records : List Record) : Saved :
 def Saved.matches (saved : Saved) (key : InputKey) (records : List Record) : Bool :=
   match key with
   | .stored _ => records.all fun r => saved.terms[r.name]?.any (·.get.2)
-  | .fresh _ before => toJson (before.map InputKey.record) == toJson (records.map InputKey.record)
+  | .fresh before => decide (before.records.map InputKey.record = records.map InputKey.record)
 
 def Saved.catalog (saved : Saved) (rows : List Admission.Row) : RecordTerms := Id.run do
   if saved.terms.isEmpty then return []
@@ -254,6 +246,19 @@ def InputKey.logical (k : Admission.Inputs) : Json :=
     ("code",toJson n.code), ("calls",toJson n.calls),
     ("records",toJson (k.records.map (·.name))), ("preserved",toJson n.preserved)]
 
+deriving instance DecidableEq for Admission.Inputs
+
+def InputKey.encode : InputKey → String
+  | .fresh input => (InputKey.logical input).compress
+  | .stored bytes => bytes
+
+/-- Compare typed inputs in memory. Only a disk snapshot needs the encoding.
+    The record catalog is checked separately by `Saved.matches`. -/
+def InputKey.agrees (old : InputKey) (current : Admission.Inputs) : Bool :=
+  match old with
+  | .fresh before => decide (InputKey.normalized before = InputKey.normalized current)
+  | .stored bytes => bytes == (InputKey.logical current).compress
+
 structure MemberReads where
   calls : List String
   records : List String
@@ -319,7 +324,7 @@ def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result 
 abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → Member
 
 def describeMember (p : Checked) (dependencies : List Unit) (names : List String)
-    (prepared : Option Checked := none) : Result DescribeMember := do
+    (prepared : Option Checked := none) (summaries := true) : Result DescribeMember := do
   let graph ← publicationGraph p prepared
   let byName := graph.proceduresByName
   let ctx := ScalarInputs.Forwarding.indexed graph (Thunk.pure byName)
@@ -342,7 +347,8 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained ctx,faulty.blocked.contains n,
       bits.testBit 0,bankWrites.getD n [],bits.testBit 1,bits.testBit 4,bits.testBit 2,
       !unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,orderedGrants (origins.getD n [])⟩
-    return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.published n abi.symbol),
+    return {signature,withoutRefusal,body := some (Body.pack q),abi,
+            effects := if summaries then some (effects.published n abi.symbol) else none,
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 
 def admissionProgram (program : Program) (origins : Std.HashMap String String)
@@ -361,7 +367,7 @@ def packageMemo (identity : String) (saved : Saved)
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
   {package := identity, refine, restore := fun key calls => do
     let old ← saved.frames[key.decl.name]?
-    guard (saved.matches old.key key.records && old.key.agrees (InputKey.logical key))
+    guard (saved.matches old.key key.records && old.key.agrees key)
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
 
 def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
@@ -390,7 +396,7 @@ def cacheEntry (saved : Saved) (row : Admission.Row) : String × Previous :=
   let q := row.member.checked
   let input := row.inputs
   let key := if row.reused then saved.frames[input.decl.name]!.key else
-    .fresh (Thunk.mk fun _ => InputKey.logical input) input.records
+    .fresh input
   (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
 
 /-- Resolve a static capture before computing the procedure's memo key. Only
@@ -422,7 +428,7 @@ def withDeclarations (modules : List Source.Module) (dependencies : List Unit)
 def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.HashMap String String)
     (hidden : Std.HashSet String) (refine : CheckedProc → Std.HashSet String → Result CheckedProc)
     (edits : Std.HashMap String (List Nat)) (dataSymbols : List (String × Nat))
-    (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) : Result Product := do
+    (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) (summaries := true) : Result Product := do
   let dependencies := [dep]
   let program := admissionProgram (bindData source.program dataSymbols) origins edits
   let deps ← imported dependencies
@@ -431,7 +437,7 @@ def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.H
   let snap ← Core.checkPackage program deps memo
   let p := snap.checked
   let rows := snap.rows
-  let describe ← describeMember p dependencies (rows.map (·.member.signature.name)) snap.selected
+  let describe ← describeMember p dependencies (rows.map (·.member.signature.name)) snap.selected summaries
   let members := rows.map (publishRow describe hidden snap.requirements)
   let own := Std.HashSet.ofList (headers.filterMap (·.file))
   let methods := publishMethods p.methods deps.methods

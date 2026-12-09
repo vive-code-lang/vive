@@ -888,6 +888,10 @@ fn choose(flag:word) -> out:word
   let x:word
   x = flag
   return x
+fn next_amount(x:u8) -> n:word
+  let amount:word = word(x)
+  amount += 1
+  return amount
 fn bounds(base:word) -> width:word
   first = base +% 3
   last = base +% 9
@@ -968,6 +972,12 @@ static for name scalar in [tiny u8, big word]
     assert command(*args)['selected'] == []
     report = command(*args, '--allow-local-renaming')
     assert report['trials'] == [True, False, False] and report['joint'], report
+
+    # Either edit keeps the increment wide. Together they refuse at 255.
+    changes.write_text(json.dumps([span('let amount:word =', 'amount :='), span('word(x)', 'x')]))
+    report = command(*args, '--explain')
+    assert report['trials'] == [True, True] and report['selected'] == [0, 1], report
+    assert not report['joint'] and report['reason'] and not report['reasons'], report
 
 
 def literal_row_templates(tmp):

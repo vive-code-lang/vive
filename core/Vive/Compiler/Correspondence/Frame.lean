@@ -32,8 +32,6 @@ def Source.deadlockFree (s : Source) :=
   (s.slice?.map (·.worker.deadlockFree)).getD <|
     ((s.declaration.words.drop 2).dropWhile (· == "cold")).head? == some "deadlock_free"
 
-deriving instance DecidableEq for ChildWindow
-
 def Source.windows (s : Source) :=
   (s.slice?.map (·.worker.childWindows)).getD []
 
