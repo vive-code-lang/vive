@@ -420,11 +420,11 @@ inductive Instructions.Arithmetic
 /-- A low product can fuse with the next high product. A quotient can
     reuse a reciprocal when only the dividend changes across laps. -/
 @[inline] def Instructions.arithmetic (op : Op) (here next : Nat) (zero : Nat → Bool)
-    (invariant : Arg → Bool := fun _ => false) : Instructions.Arithmetic :=
+    (reuseDivisor : Nat → Arg → Bool := fun _ _ => false) : Instructions.Arithmetic :=
   match op with
   | .bin .mulHi .. => if zero here then .zeroHigh else .scalar
   | .bin .mul .. => if zero next then .zeroHigh else .scalar
-  | .divmod _ _ (.reg src) d => if invariant d && !invariant (.reg src) then .reciprocal else .scalar
+  | .divmod _ _ (.reg src) d => if reuseDivisor src d then .reciprocal else .scalar
   | _ => .scalar
 
 /-- Capacity zero creates only a descriptor. Even with a custom allocator

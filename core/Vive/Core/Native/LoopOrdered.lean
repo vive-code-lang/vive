@@ -308,7 +308,10 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   let block := fun pc : Nat => stem ++ toString pc
   let cached := fun i : Nat => stem ++ "word_" ++ toString i
   let step := fun pc op yes no gate =>
-    let plan := Instructions.arithmetic op pc yes c.arithmetic.highZero (e.invariantRegister pc)
+    let reuseDivisor := fun src d =>
+      e.invariantRegister pc d && !e.invariantRegister pc (.reg src) &&
+        !c.guards.any (fun (slot,_) => d == .reg slot)
+    let plan := Instructions.arithmetic op pc yes c.arithmetic.highZero reuseDivisor
     emitOp e cleanup pc op yes no mode gate (arithmetic := plan)
   if c.motion.items.isEmpty then
     let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>

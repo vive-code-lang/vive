@@ -410,9 +410,10 @@ The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infe
 In a counted loop, `divmod q r n d ?` can reuse a multiplier across
 iterations when `d` is an invariant register and `n` varies. The test
 for zero still precedes the calculation. A refused iteration leaves
-earlier writes visible. Other paths and literal divisors use ordinary
-division. The C compiler can hoist the multiplier and choose the
-machine instructions.
+earlier writes visible. Other paths use ordinary division. So do literal
+divisors and divisors fixed by a loop guard, which the C compiler can
+simplify as constants. It can hoist the multiplier for a runtime divisor
+and choose the machine instructions.
 
 For a full word, the high half of `n * (word.max / d)` gives a trial
 quotient. If the remainder is at least `d`, increase the quotient by
