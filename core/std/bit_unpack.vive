@@ -19,7 +19,7 @@ fragment StrideFields value width:word stride:word packing:word carrier=word kep
     value = (nibbles *% 0x1001001001) >> 48
   else if !packing && width == 1 && stride == 8 && retained == 1
     # Put one nibble in each 32-bit half, then spread its four flags.
-    halves = ((value & 255) *% 0x10000001) & 0xf0000000f
+    halves = if carrier.bit_width <= 32 then value & 15 else ((value & 255) *% 0x10000001) & 0xf0000000f
     value = (halves *% 0x204081) & (carrier.max / 255)
   else
     slots = carrier.bit_width / stride
