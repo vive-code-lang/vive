@@ -27,6 +27,31 @@ low 32 bits and clear its high 32 bits. With the same input and width
 as above, gathering returns `0x3210` and spreading returns
 `0x03020100`. Width one packs four flags into the low four bits.
 
+## Gather strided fields
+
+Import `bit_unpack` to use
+`expand StrideFields value width stride packing carrier kept` on a word. Choose `true` to gather fields or `false` to spread
+them. The carrier defaults to `word` (64 bits), and `kept`
+defaults to one field per group.
+
+```vive
+fields = 0x76543210
+expand StrideFields fields 4 4 true u32 2
+expand StrideFields fields 4 4 false u32 2
+```
+
+Each group contains four nibbles. Gathering its first two nibbles gives
+`0x5410`. Spreading places them back in `0x00540010`.
+
+Let `W` be the carrier width. Bits above it are discarded. A zero
+stride refuses before the edit, and a stride larger than `W` gives zero.
+Otherwise, round `max(width, 1)` up to a power of two and clip it to
+`W / stride` to get the field size `f`. In group `g`, gathering moves
+bit `g * stride * f + i` to `g * kept * f + i` for `0 ≤ i < kept * f`.
+Spreading reverses that move. All other result bits are zero.
+The caller must supply a power-of-two stride and a retained count from
+zero through the stride.
+
 ## Sum the absolute differences between bytes
 
 Save this complete Surface module as `pixels.vive`. Its domain covers the full unsigned word, allowing any packed byte pattern as an argument.

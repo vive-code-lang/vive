@@ -228,11 +228,28 @@ def byte_lanes(root):
             exercise(root, f'bits_{op}_{name}', [word, word], word, cases, CORE / 'std/bit_unpack.vive')
 
 
+def strided_fields(root):
+    word = c.c_uint64
+    value = 0xf731054e19b2cda9
+    shapes = [(1, 1, 1), (1, 4, 1), (0, 4, 1), (3, 2, 1), (4, 4, 2),
+              (2, 8, 6), (2, 8, 0), (65, 2, 1), (1, 128, 7)]
+    for carrier, size in (('word', 64), ('u32', 32)):
+        cases = [(value, 1, 0, 1, 1, None)]
+        for width, stride, kept in shapes:
+            field = min(1 << (max(width, 1) - 1).bit_length(), size // stride)
+            positions = [bit for bit in range(size) if field and bit // field % stride < kept]
+            gather = sum(((value >> bit) & 1) << i for i, bit in enumerate(positions))
+            spread = sum(((value >> i) & 1) << bit for i, bit in enumerate(positions))
+            cases.extend([(value, width, stride, kept, 1, gather), (value, width, stride, kept, 0, spread)])
+        exercise(root, f'strided_{carrier}', [word] * 5, word, cases)
+
+
 def main():
     i8, i16, i32, i64 = c.c_int8, c.c_int16, c.c_int32, c.c_int64
     u8, u16, u32, u64 = c.c_uint8, c.c_uint16, c.c_uint32, c.c_uint64
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        strided_fields(root)
         byte_lanes(root)
         residue_windows(root)
         bitmap_words(root)
