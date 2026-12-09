@@ -2,9 +2,9 @@
 
 Start CPU code with an indented `fn`. Choose storage and permissions for **both** success and refusal. Write a caller that distinguishes the exits.
 
-Match your compiler revision and API’s source form. Named blocks are complete files grouped by directory. Inline spellings are fragments.
+Match the compiler revision and source form. Named blocks are complete files.
 
-**Find a pattern.** Contracts and scalar control flow §§2–4 · records and loans §5 · codecs and traversal §§6–7 · ownership and collections §§8–9 · interfaces and generated code §§10–11 · I/O and workers §12 · braced modules §§13–14 · physical Core §15 · packages and C §16 · diagnostics §17.
+**By task.** Procedures §§2–4 · loans §5 · bytes and sequences §§6–7 · owners and collections §§8–9 · interfaces and templates §§10–11 · I/O and workers §12 · value modules §§13–14 · Core §15 · packages and C/C++ §16 · diagnostics §17.
 
 ## 1. Choose a source form and run it
 
@@ -18,7 +18,7 @@ Match your compiler revision and API’s source form. Named blocks are complete 
 
 **Check the driver.** `./vive check` and `./vive run` take a **directory** for packages. A standalone file selects the numeric research language.
 
-Use Python 3.11+, Clang and elan with `lake` on PATH. `./dev build` uses `core/lean-toolchain`. Set `V=core/.lake/build/bin/vive`. The `vive-compiler` wheel handles Core files and packages without building Lean. Try `python -m vive --version`.
+Build with `./dev build`, Python 3.11+, Clang and elan’s `lake`. Set `V=core/.lake/build/bin/vive`. The `vive-compiler` wheel runs Core and packages without building Lean. Try `python -m vive --version`.
 
 ### Smallest useful project
 
@@ -61,13 +61,13 @@ fn test_score()
 ./vive build demo
 ```
 
-Expect `boundaries: exit 0` and `{"status":"ok","result":16}`. `./vive run demo --bin scores` **exits 16**. Public `[bin]` and `[test]` entries take no inputs. Return nothing for exit 0 or a word in 0..255 for that code. Refusal or larger values exit 1. Tests can call private helpers without exports.
+Expect `boundaries: exit 0` and `{"status":"ok","result":16}`. `./vive run demo --bin scores` **exits 16**. Public `[bin]` and `[test]` entries take no inputs. Return nothing (exit 0) or a word 0..255. Larger values and refusal exit 1. Tests can call private helpers.
 
-`$V run demo/lib.vive score 5` handles one integer result. Shell success can conceal `{"status":"err","result":null}`. For tuples or views use `$V opt inspect FILE NAME --emit reference -- hex:010203 0` or `vive package run DIR --entry NAME --inputs hex:010203 0` with manifest imports (§9). `hex:010203` supplies three bytes, `span:10,20,30` three words. Wrap other shapes in a caller.
+`$V run demo/lib.vive score 5` handles one integer result. Shell success can conceal `{"status":"err","result":null}`. For tuples or views try `$V opt inspect FILE NAME --emit reference -- hex:010203 0` or `vive package run DIR --entry NAME --inputs span:10,20,30`. `hex:` supplies bytes, `span:` words. Wrap other shapes.
 
 ### Keep the grammars separate
 
-Indented files use `#`, `word`, `bytes`, `T[]`, `fn` and `return x`. Omit colons after `if`, braces, semicolons and `end` on `fn`. Braced value modules use `//`, `pub f(x:N) -> N { return x; }`, domains, `Bool`, `Bytes` and `Result[T,E]`. Adding `fn` selects **place** types and exits.
+Indented files use `#`, `word`, `bytes`, `T[]`, `fn` and `return x`. Omit colons after `if`, braces, semicolons and `end`. Braced value modules use `//`, `pub f(x:N) -> N { return x; }`, domains, `Bool`, `Bytes` and `Result[T,E]`. Adding `fn` selects **place** types and exits.
 
 Read imports, `places`, `arithmetic`, `signature`, namespaces and aliases. Type public boundaries explicitly.
 
@@ -113,7 +113,7 @@ fn settle(val balance, amount) -> left short
 - `fn f(a b:word, edit row:Row, val step:u8)` groups adjacent names by type and mode. Header parentheses are optional. Separate expression operands with commas.
 - `fn twice(x:word): word = x * 2` returns one anonymous word. `-> :word` also works, including with bare inputs. With `places: word`, `=>` is anonymous and `-> size` means `-> size:word`. `-> word` **names a place**.
 - `-> hi lo:u8 count:word` gives both hi and lo type u8. `! count reason:u8` types names individually, keeping count’s type. Separate unlike groups with commas.
-- `places row:Row done:bool` gives named defaults to bodies and headers. `signature: row:Row` applies to headers. `signature edit: row:Row` adds a mode. Explicit annotations win. Defaults stay local to the file.
+- `places row:Row done:bool` gives named defaults to bodies and headers. `signature: row:Row` applies to headers. `signature edit: row:Row` adds a mode. Explicit annotations override file defaults.
 - With outputs filled, end the body or `return`. `return a, b + 1` publishes in order. `fail` exits directly, `fail code` supplies its result. A false `guard` or failed bounds check propagates refusal and must satisfy that exit.
 
 ### Bind, assign or alias
@@ -147,7 +147,7 @@ At joins, read only places live on every incoming path. Restore loans and owners
 | A wide intermediate | Convert an operand **before** the operation. `word(x + 1)` still adds at the type of `x`. |
 | Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Word shift counts wrap modulo 64. |
 | A bit pattern | `u8.from_bits(x)` keeps the low byte. `i8.from_bits(255)` is −1. `u8(x)` refuses for 256. |
-| A type limit | `T.min`, `T.max`. Use `word.max` for the largest unsigned word. |
+| Limits | `T.min`, `T.max`, e.g. `word.max`. |
 | Extract bits | `x.bits[start,width]`, e.g. `x.bits[4,3]`. `x.msb`, `x.high`, `x.low` select the top bit or either half as words. |
 | Bit counts | With `let n:word`, `clz n x` / `ctz n x` count leading / trailing zeroes in a word, 64 for zero. `std/bit_count.vive` gives `bits_count_ones(x)?`. |
 
@@ -267,13 +267,13 @@ fn following(src:bytes, n index) =>
 
 `span_length` maps overflow and empty intervals to zero. `endpoints` distinguishes them.
 
-In `following`, overflow of `index + 1` propagates. An invalid window or refused read takes the false branch and returns 256. **Window failure skips the callee**, leaving its error slots vacant. Form the view first when branching on a call whose error payload you need.
+In `following`, `index + 1` overflow propagates. An invalid window or refused read yields 256. **Window failure skips the callee**, leaving its error slots vacant. Form the view first if you need the callee’s error payload.
 
 ### Evaluate once, publish deliberately
 
 Result calls preserve earlier scalar arguments across later edits, evaluating left to right. Frame calls pass live places after computing arguments. Save earlier values explicitly.
 
-Tuple assignment stages all values before writing. Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Separate compound expressions with commas. `set r(...)` writes sequentially. In `x y := f(a)?, g(b)?`, edits by f survive g’s refusal. For atomic updates, validate in locals before committing. For partial progress, publish a counter or cursor on both exits.
+Tuple assignment stages values. Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Separate compound expressions with commas. `set r(...)` writes sequentially. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals before committing or publish progress on both exits.
 
 ### Branches and iteration
 
@@ -374,9 +374,9 @@ fn measure(dx dy:word): word
 | Name fields as places | `place ..p`, `place p(x y)`, `place horizontal = p.x` |
 | Open header fields | `fn distance(..p:&Point) -> :word`, `fn reset(edit p(x):Point)` |
 | Update in order | `set p(x, y: x + 1)` reads local x |
-| Transfer fields | `pack pair left right`, `unpack pair left right` with appropriate live sources and vacant destinations |
+| Transfer fields | `pack pair left right`, `unpack pair left right`. Live sources, vacant destinations. |
 
-In `fn reset(edit ..p:Point, x:word)`, `y = x` assigns the argument to `p.y`. Parameters, results and explicit selections outrank wildcards. Select fields to resolve competing wildcards.
+In `fn reset(edit ..p:Point, x:word)`, `y = x` assigns the parameter to `p.y`. Parameters, results and explicit selections outrank wildcards.
 
 `with edit item as ..` opens disjoint fields. Both exits retain prior edits. `place cell = rows[i]` saves i and follows that position in the **current** collection. Aliases hold no loan, references borrow and copies preserve snapshots.
 
@@ -398,9 +398,9 @@ fn second(x y:word): word
   return value
 ```
 
-`&T` means `ref<T>`. `&B@pair` borrows from the caller’s pair, even for an owning B. A temporary cannot back this result. Given `r:&T`, **`return &r` lends T again**. `return r` would copy the reference. `dup value r` copies T and requires a copyable referent.
+`&T` means `ref<T>`. `&B@pair` borrows from the caller’s pair, even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `return r` would copy the reference. `dup value r` requires copyable T.
 
-Keep parents live through the last use of their loans. Shorten scope or `drop` the reference before moving, dropping, reallocating or editing its backing. Readers may overlap. Give writers disjoint fields or windows. `edit r:&T` edits the descriptor only.
+Keep parents live. End loans by scope or `drop` before moving, dropping, reallocating or editing the backing. Readers may overlap. Write disjoint fields or windows. `edit r:&T` edits the descriptor only.
 
 ### Sum types
 
@@ -420,7 +420,7 @@ fn update(previous factor:word): word
   return apply(move action, previous)?
 ```
 
-Type the destination of a variant constructor, e.g. `let a:Action = Keep()`. Test `a.tag == Action::Set`. An exhaustive match transfers payloads from a value or lends active fields from a reference. `case(item, Some, value)?` refuses a mismatch. Restore consumed owners before joining or exit separately.
+Type the destination `let a:Action = Keep()`. Test `a.tag == Action::Set`. Exhaustive matches take payloads by value or lend active fields by reference. `case(item, Some, value)?` refuses a mismatch. Restore consumed owners before joining or exit separately.
 
 Import `std/option.vive` for `Option<T>`, `Some(...)`, `None()`. `option_ref(&opt)?` lends the payload. `option_take(edit opt)?` extracts it, installing None. `option_put(edit opt, move item)?` accepts into None or returns the item. `with edit opt as Some(value)?` refuses a mismatch and restores the edited arm on either exit. Nest as `with edit row.data as Chunk(buf)?`.
 
@@ -465,7 +465,7 @@ fn example(): word
   return checksum(buf[..used])?
 ```
 
-`field` advances after reading the payload. `checksum` rejects truncation and trailing bytes, returns 0 for `hex:0000` and 154 for encoded “OK”. `encode` checks width and extent before writing. Keep input and output disjoint.
+`field` advances after reading. `checksum` rejects truncation or trailing bytes, yields 0 for `hex:0000` and 154 for encoded “OK”. `encode` checks width and extent before writing. Keep buffers disjoint.
 
 ### Return a window, preserve its origin
 
@@ -484,9 +484,9 @@ fn lengths(src:bytes, cut:word) -> left right:word
 
 `./surface/vive signature halves.vive --entry split` shows two `bytes@src` results. A failed second window releases `front` via `on fail`.
 
-An ordinary `fn` infers the unique lender from its signature. References and slices can borrow fields of different types. Disambiguate with `@src` or allow either with `@left|right`. Name each lender explicitly around unanchored edited records that may own storage. Scoped positions require anchors.
+A logical `fn` infers a unique lender even for fields of different types. Choose `@src` or admit `@left|right`. Name lenders around unanchored edits of potentially owning records. Scoped positions require anchors.
 
-`fn prefix(row:&u8[4], n:word) -> :bytes = row[..n]` lends from shared storage. An eligible input window takes priority over a reference or slice. Choose `@row` or `@row|input` explicitly. Bind computed slice arguments to locals that outlive the loan.
+`fn prefix(row:&u8[4], n:word) -> :bytes = row[..n]` lends shared storage. Inference prefers eligible input windows over references or slices. Specify `@row` or `@row|input` to override. Bind slice arguments to outlive the loan.
 
 Compute scalars first, then `return kind, stop, src[start,size]`, or build the window in its result slot. Returning or moving a descriptor copy loses the loan.
 
@@ -538,7 +538,7 @@ fn fields(data:bytes, width:word) -> prefix value:word
 
 ### Sequential progress
 
-`read src[edit p] u8(tag) u16be(length)` and `write dst[edit p] u8(tag) u16be(length)` advance the cursor as fields complete. A short later field keeps the earlier progress. For a retryable read, stage fields and cursor locally until success. A private cursor alone cannot undo a write.
+`read src[edit p] u8(tag) u16be(length)` and `write dst[edit p] u8(tag) u16be(length)` advance p per complete field. Refusal preserves progress. Stage fields and cursor for retryable reads. A private cursor cannot undo writes.
 
 `text.vive`
 
@@ -618,18 +618,18 @@ fn check_quote(src expected:bytes): word
 | Module | Operations |
 | --- | --- |
 | `leb128_read` | `next value = src.uleb64_prefix(at)?` defaults to canonical. Set `bounded=0` to truncate extra bits in a terminating tenth byte, `minimal=0` for redundant zero groups. `if try uleb64_prefix src at bounded minimal next value issue` gets `UlebFault` on refusal. |
-| `leb128` | `next value := uleb64_read(src, at)?` reads one canonical integer. Require `next == src.len` if trailing input is forbidden. `end := uleb64_write(dst, at, n)?` can write a prefix. To preflight, count one byte plus one for each nonzero successive `n >> 7`. |
+| `leb128` | `next value := uleb64_read(src, at)?` reads a canonical word. Require `next == src.len` to forbid trailing bytes. `end := uleb64_write(dst, at, n)?` can leave a prefix. Reserve one byte plus one per nonzero successive `n >> 7`. |
 | `serialization` | `frame_read` checks a canonical unsigned LEB128 length and payload. `frame_write(src, edit dst, at)?` checks space for both before writing and returns the end. |
 | `json` | `json_quote` checks encoding and space first. `next size := json_unquote(src, at, edit dst)?` decodes one token into the destination prefix. A failed decode can leave partial output. |
 | `byte_scans` | `ascii_prefix_length(data)?` and `byte_common_prefix(a, b)?` count matching bytes. |
-| `crc32` | Start a word at `0xffffffff`, call `crc32_ieee_update(src, edit crc)?` for each piece and XOR the final word with `0xffffffff` for the usual reflected IEEE CRC-32. |
+| `crc32` | For reflected IEEE CRC-32 seed `crc := 0xffffffff`, call `crc32_ieee_update(src, edit crc)?` per piece, return `crc ^ 0xffffffff`. |
 
 ## 7. Work on sequences without copying them
 
 | Type in a logical signature | Storage and operations |
 | --- | --- |
 | `T[N]` = `array<T,N>` | Fixed inline array. Initialize all elements on one line. `let a:u32[3] = .(3 5 8)`. |
-| `T[]` = `slice<T>` | Shared slice of typed values. `&T[]` adds a reference to the slice descriptor. |
+| `T[]` = `slice<T>` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. `&T[]` references the descriptor. |
 | `view<T>`, `mutview<T>` | Shared or exclusive view of contiguous, representable native objects. `.len` is elements, `.stride` bytes per element. |
 | `span` | Borrowed sequence of words. |
 | `owner` | Owned word allocation. `a[i]` reads a word. |
@@ -669,11 +669,11 @@ fn shifted(dx:i16): word
 
 `shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `CloudPoint` (§11).
 
-- Pass arrays or vectors directly to `Row[]` parameters or slice with `items[first,count]`. The loan covers live elements. Vector length is read before evaluating the next argument.
-- To iterate records locally, **name the slice** with `let xs:Row[] = items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, `for x in &xs` borrows. `row(x y)` opens selected fields.
-- On native views use `for i, place row in rows` to access fields without copying. `in &rows` fails for `view<T>` and `mutview<T>`. `for place ..row in rows` opens all direct fields.
+- Pass arrays or vectors to `Row[]` or slice `items[first,count]` over live elements. Vector length is read before the next argument.
+- **Name the slice** `let xs:Row[] = items[..]`. `for x in xs` copies, `for i, x in xs` adds the absolute index, `for x in &xs` borrows. Open `row(x y)` selectively.
+- `for i, place row in rows` accesses native fields without copying. `for place ..row in rows` opens all direct fields. `in &rows` fails for native views.
 - `for set x in xs` updates a local, unchanged on empty input. `over start..stop` sets a half-open range once. Every reached access must fit.
-- `where predicate` filters visits. **The first source sets the default extent.** A shorter later source at the same index can refuse after earlier edits.
+- `where predicate` filters visits. **First source sets the default extent.** Shorter later sources can refuse after earlier edits.
 
 `blend.vive`
 
@@ -693,7 +693,7 @@ fn sample(): word
 
 This yields 319. `for x y place z in a b dst where x` reads y even when x is zero. `for x place y z` defers both y and z. Modes persist until changed.
 
-For ordered f32 [column sums](../core/std/README.md#fold-columns-of-a-byte-matrix) use `std/view_fold.vive` and `expand ColumnSums 32 dst src cols rows first pitch`. Pass signed byte strides as `word`. Handle zero rows first. Precheck both extents. Row zero seeds each sum.
+For ordered f32 column sums import `std/view_fold.vive`. Use `expand ColumnSums 32 dst src cols rows first pitch` with signed byte strides as `word`. Handle zero rows first. Precheck both extents. Row zero seeds each sum.
 
 ### Traverse blocks and sorted data
 
@@ -758,7 +758,7 @@ fn stable(): word
   return 100*r[0].source + 10*r[1].source + r[2].source
 ```
 
-`rank` has signature Batch. The **last** key is primary, so sort by kind then time. Sources 1 and 2 tie and retain their order, giving 120. Carry an original index per row to recover the permutation.
+`rank` sorts by kind then time. The **last** key is primary. Sources 1 and 2 tie and retain order, yielding 120. Carry original indices to recover the permutation.
 
 ## 8. Transfer owners and clean up exactly once
 
@@ -910,7 +910,7 @@ fn probe(cell index:word) -> seen value:word
 
 | Primitive | Effect on success |
 | --- | --- |
-| `buffer.init dst cap ?` | Allocate capacity with empty live prefix. |
+| `buffer.init dst cap ?`, `buffer.reserve dst cap ?` | Create empty, or grow to **total capacity** cap. Compare `vector_reserve` (§9). |
 | `buffer.repeat dst count seed ?` | Initialize count copies of seed. |
 | `buffer.put dst item ?`, `buffer.take dst item ?` | Move item to the end within capacity, or move the last item out. |
 | `slots.init store cap ?` | Create vacant slots. `.len` counts occupied slots. Indices must be below `.capacity`. |
@@ -1029,7 +1029,7 @@ fn best(next:word): word
 
 `map_merge<P,K,V>` inserts on a miss. Bind `map_merge_values<P,V>` for hits. **Omit K** because only values reach the handler. For counters add there with one lookup. Success replaces the resident. Refusal preserves it and returns the key and **current** proposal. `best(80)` gives 80, `best(120)` 100.
 
-`map_edit` returns 0 on miss, 1 on completed hit. Handler edits survive refusal. `map_open` moves the map into a ticket and extracts the value. `map_close` consumes both, restoring the map. Dropping the ticket destroys remaining entries.
+`map_edit` returns 0 on miss, 1 on completed hit. Edits survive refusal. `map_open` yields the extracted value and a ticket owning the map. `map_close` consumes both. Dropping the ticket destroys remaining entries.
 
 ### Bind a policy in the module that owns its type
 
@@ -1083,7 +1083,7 @@ fn find(t:word): word
   return value
 ```
 
-`btree_try_insert` refuses duplicates and returns both offers on refusal. `btree_bound(tree, query, exclusive, reverse)` lends the nearest pair. Nonzero flags exclude equality and search downward respectively. Here 8 selects key 3, 9 selects itself, 2 refuses. To remove an entry, copy `k := pair.key`, end the loan, bind `entry := btree_remove_entry(edit tree, &k)?`, then `unpack entry key value`.
+`btree_try_insert` refuses duplicates and returns both offers on refusal. `btree_bound(tree, query, exclusive, reverse)` lends the nearest pair. Nonzero flags exclude equality and search downward respectively. Here 8 selects 3, 9 itself, 2 refuses. Save `k := pair.key`, end the loan, bind `entry := btree_remove_entry(edit tree, &k)?`, then `unpack entry key value`.
 
 ## 10. Share a contract without hiding effects
 
@@ -1117,7 +1117,7 @@ fn compare(start count stride) -> a b high
 
 Integer field defaults must fit. `Stats()` uses defaults, `Stats(reads: 4)` overrides one. `..` prefers visible names, `..0` zeroes even peak. After a gap name fields in order.
 
-Groups flatten in declaration order. `source.origin` selects one input, `..source` all three. `blocks(..)?` forwards names, defaults width to 8 and binds **both results by name**. `x .= f(y)?` evaluates x once, passes it first and writes on success. Vacancy skips the edit body and refuses. In `edit store[i] as row(field) -> x:word?`, `return` ends that body. Edits survive refusal.
+Groups flatten in declaration order. `source.origin` selects one input, `..source` all three. `blocks(..)?` forwards names, defaults width to 8 and binds **both results by name**. `x .= f(y)?` evaluates x once, passes it first and writes on success. A vacant slot skips the edit. `return` inside `edit store[i] as row(field) -> x:word?` ends that body. Edits survive refusal.
 
 `affine_slot_count(origin,count,stride,width)?` counts distinct aligned width-byte blocks visited. Stride carries signed bits. Empty runs give zero. Otherwise require positive width and representable addresses. `compare(7,9,2)` yields `3,2,3`. `byte_rows_envelope(width,count,stride)?` gives the first row's offset and enclosing size including gaps and final row.
 
@@ -1132,34 +1132,70 @@ Groups flatten in declaration order. `source.origin` selects one input, `..sourc
 | `lo hi := ..r` | Copy by field name. |
 | `a b c := each [x y z] * 2` | Evaluate once per destination in order. |
 
-In parentheses, trailing ordinary or `val` integer groups accept literal defaults. In `fn f(x:word, a b:u8=1)` omit b or both a and b. `f(..)` prefers matching names. In `-> kind:word, width flags:word=0` omit the last result **group** together. Supply every frame slot. `each [x y] + each [p q]` pairs equal-length columns. Earlier effects survive refusal.
+In parentheses, trailing ordinary or `val` integer groups accept literal defaults. In `fn f(x:word, a b:u8=1)` omit b or both. `f(..)` prefers matching names. In `-> kind:word, width flags:word=0` omit the last result **group** together. Supply every frame slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
 Call `fn Run_size(r:Run) -> :word` as `r.size()?`. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
-`derive zero` publishes a private record’s empty value, also through aliases. `using rows:buffer<word>[4] = ..0` constructs four independent empty buffers. A helper taking `edit rows[i]` can grow one. Edits survive refusal.
+### Share a group and an opaque type
 
-`index.vive`
+`pub signature` exports a nonempty input group with the provider’s types, modes and defaults. Publish groups, generics and fragments through a template root.
+
+`data/vive.toml`
+
+```toml
+[package]
+name = "data"
+version = "1"
+templates = ["lib.vive"]
+```
+
+`data/lib.vive`
+
+```vive
+pub imports index
+```
+
+`data/index.vive`
 
 ```vive
 private mobile record Index<T> rows:slots<T> mask:word derive zero(mask: word.max)
+pub signature ReadMask(index:&Index<word>, shift:word=0)
 fn index_mask<T>(index:&Index<T>): word = index.mask
 ```
 
-`cache.vive`
+`cache/vive.toml`
 
-```vive
-imports index
-private mobile record Cache index:Index<word> hits:word
-fn initial_mask(): word
-  using cache:Cache = ..0
-  return index_mask(&cache.index)?
+```toml
+[package]
+name = "cache"
+version = "1"
+
+[dependencies]
+data = { artifact = "../data.vpkg" }
 ```
 
-`initial_mask()` yields `word.max` with empty rows and zero hits. For `derive zero` give integer literals or constants in field order. Other fields use `..0`. Explicit construction keeps ordinary defaults.
+`cache/lib.vive`
+
+```vive
+private mobile record Cache index:Index<word> hits:word
+fn shifted(..ReadMask): word = index_mask(index)? >> shift
+private fn hit(edit row:Cache): word
+  row.hits++
+  return shifted(&row.index)?
+
+fn visit(i:word) -> mask hits:word
+  using rows:Cache[2] = ..0
+  m := hit(edit rows[i])?
+  return m, rows[0].hits
+```
+
+Run `./vive package pack data -o data.vpkg` then `./vive package run cache --entry visit --inputs 1`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Locally, `import index.vive` and `imports index` both require `pub` on the group.
+
+`derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] = ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
 ### Specialize an algorithm by type
 
-Write `fn first<T>(rows:T[]) -> item:&T@rows`. Infer types from inputs and destinations or use `f<T,U>(...)?`. Request key, order or floating operations with `T:key`, `T:ord` or `T:float`. Test each specialization.
+Infer T in `fn first<T>(rows:T[]) -> item:&T@rows` from inputs and destinations or specialize as `first<u8>(rows)?`. Request `T:key`, `T:ord` or `T:float` for key, order or floating operations.
 
 `weight.vive`
 
@@ -1255,7 +1291,7 @@ This **braced logical** closure captures the place n. Inputs 2 and 3 give 5 and 
 
 ## 11. Generate repeated code from one source
 
-`vive signature FILE` lists fragments (statements) and families (declarations). Tabulation precomputes values.
+`vive signature FILE` lists fragments (statements), families (declarations) and public input groups. Tabulation precomputes values.
 
 ### Codes and lookup tables
 
@@ -1334,14 +1370,14 @@ fn both(n:word) -> low high:word
   return cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. Test one instance first. Call a visible fragment with `Name arg ...` in a function. Use `expand` for a shared name, an empty list or a grouped first argument.
+Input 40 yields 15 and 40. In a concrete `fn` write `Clamp result n limit` alone. **Use spaces.** Use `expand` for shared or computed names, no arguments or a grouped first argument. **Keep `expand` in reusable templates.** A client’s procedure can silently shadow a direct call.
 
 - Untyped parameters substitute syntax, repeating effects. `input:expr` or `input:word` captures once. Parenthesize compound arguments. `local ..` hides simple assignment targets, declarations and loop binders. List private destinations written only by calls. Expose outputs as parameters. `width = row.width` keeps the field spelling. In `fragment Add rows i local {row}`, `edit rows[i] as {row}_0?` preserves the caller’s `row_0`.
-- `..body` inserts the block under `expand`. Account for all exits through cleanup. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
+- `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
 - Inline forms `let a:word[4] = .(static for i in ..4 => base + i)` and `let rows:bytes[] = [static for i in ..4 => data[i,1]]` evaluate once per selected row, in order until refusal. `v{i}` names an earlier binding.
-- `static for i in ..4` gives each iteration a scope. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads the low four bits. A symbolic cell can supply a member name. Keep shifts outside braces. Compute a mask with `static let`. `static expand` emits into one scope. Give generated locals distinct names to use afterward.
-- Iterate explicit rows, tables or codes. Use `static if`, `static else`, `static let`. `instantiate Family(word)` generates declarations. `defaults ..Family word checked` imports defaults and sets subsequent arithmetic. Omit `checked` to inherit the family policy.
-- `namespace wire` makes `fn read` public as `wire_read`. Bare `namespace` resets it. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Use `Point` locally. Importers use `CloudPoint` or select `types Cloud: Point`.
+- `static for i in ..4` scopes each iteration. Use `lane{i}`, `{(4 * i)}` or `row.{field}`. A symbolic cell supplies a member name. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Put shifts in `static let`, outside braces. `static expand` keeps distinct generated locals in one scope.
+- Iterate rows, tables or codes. Use `static if`, `static else`, `static let`. `instantiate Family(word)` emits declarations. `defaults ..Family word checked` imports defaults and sets arithmetic. Omit `checked` to inherit the policy.
+- `namespace wire` publishes `fn read` as `wire_read`. Bare `namespace` resets it. Importers select `calls wire: read write`. Independently, `namespace types Cloud` prefixes subsequent types and codes once per file. Local `Point` becomes `CloudPoint`. Shorten with `types Cloud: Point`.
 
 ## 12. Write a native command and join work
 
@@ -1497,11 +1533,11 @@ pub display(a:N, b:N) -> N {
 }
 ```
 
-A `Result[T,E]` is an ordinary value, either `Ok(t)` or `Err(e)`. Its `?` binds T or returns the error. It **does not catch** arithmetic traps. Check the divisor first to return a tagged error on zero. `display(20,0)` handles `Err(0)` and succeeds with 0.
+`Result[T,E]` holds `Ok(t)` or `Err(e)`. Its `?` binds T or returns the error. It **cannot catch** arithmetic traps. Check the divisor first. `display(20,0)` handles `Err(0)` and returns 0.
 
 - `v := get(k)?;` forwards the matching error. Use a match to translate different error types.
 - `Ok(v) := get(k) else { return fallback; }` binds v on success. Its other block must leave that path.
-- `match get(k) { Ok(v) => { return v; } Err(e) => { return map_error(e); } }` is a statement. For a **match expression** use `name := match ... { Tag(v) => expr; ... };` or `return match ... { ... };`. Only the selected arm evaluates. Cover the possible alternatives and keep the result types consistent.
+- `match get(k) { Ok(v) => { return v; } Err(e) => { return map_error(e); } }` is a statement. Use a **match expression** in `x := match ... { Tag(v) => expr; ... };` or after `return`. Only the selected arm evaluates. Cover every alternative with consistent types.
 
 ### Products, choices and helpers
 
@@ -1529,7 +1565,7 @@ pub distance(a:N, b:N) -> N {
 }
 ```
 
-Use field order. Read `pair.low`, assign `pair.low = value;` or unpack `(lo, _) := pair;`. A one-field pattern needs a trailing comma. Disambiguate with `chosen:Choice := Choice.Both(Pair(a,b));`. Scalar generics take square brackets, e.g. `larger[T](a:T,b:T)->T { if a>b { return a; } return b; }`. All its numeric arguments must have the same domain. To specialize a predicate, give at least one operand a concrete type.
+Follow field order. Set `pair.low = value;` or unpack `(lo, _) := pair;`. One-field patterns need a trailing comma. Disambiguate with `chosen:Choice := Choice.Both(Pair(a,b));`. Scalar generics use `larger[T](a:T,b:T)->T { if a>b { return a; } return b; }`. Use one numeric domain. Give predicates a concrete operand type.
 
 ## 14. Borrow data and bind operations in value modules
 
@@ -1648,7 +1684,7 @@ The result is 3. `open` calls `create_permit`. Success obligates the caller to c
 | 2, false | 2, explicit close failed | 2 |
 | 2, true | 3, original error retained | 2, cleanup error replaces it |
 
-In **value functions** bind a Result with `using keep h := acquire(args);` or `using replace h := acquire(args);`. Failure unwinds marked owners newest first. On success consume or transfer each. Pass names directly to `take`. Finalizers consume on both exits with matching errors. Handle returned custody explicitly.
+In **value functions** bind a Result with `using keep h := acquire(args);` or `using replace h := acquire(args);`. Failure unwinds newest first. On success consume or transfer each. Pass names to `take`. Finalizers consume on both exits with matching errors. Handle returned custody.
 
 ### Give validated data a type
 
@@ -1683,7 +1719,7 @@ pub fn length(src:bytes) -> n:word {
 
 `verify` issues a Body for a complete version-1 frame. `pack` and `unpack` transfer descriptors with their origin. End loans before editing or freeing storage. Borrowing a local’s owned field borrows the **local**.
 
-**Primitives take slots or literals.** Write `size = end - start;` then `bytes.window(out, src, start, size)?;` to avoid “unknown slot 'end-start'”. Update braced logical places with `n = n + 1;`. For a bounded value function, guard its entry bounds, then `invoke bounded(x, result)?;`.
+**Primitives take slots or literals.** Stage `size = end - start;` before `bytes.window(out, src, start, size)?;`. Update with `n = n + 1;`. Guard a bounded value function’s inputs before `invoke bounded(x, result)?;`.
 
 `ref<T>@a|b` lists **possible** lenders. Keep both live. For two **required** roots declare `private record Side anchored bytes length:word` and `private record Pair paired left right left right:Side`. Roles precede fields. With `x:Side@a` and `y:Side@b` use `pack pos x y` for `pos:Pair@a&b`. Pass both roots in order as bare slots. `anchored Store via file` identifies storage within a particular store. Validate contents before packing receipts.
 
@@ -1714,27 +1750,29 @@ fn available(units rate credit:word): word
   return budget(units, rate, credit)?
 ```
 
-`budget` returns 7 for `4 3 19`, refuses `4 3 9`. Physical `mul`, `sub`, `add` wrap. To preserve checked semantics here, reject a nonzero high product and insufficient credit.
+Physical `mul`, `sub`, `add` wrap. Reject a nonzero high product and insufficient credit. `budget` returns 7 for `4 3 19`, refuses `4 3 9`.
 
 | Piece | Meaning |
 | --- | --- |
-| `proc f in ... ok ... err ...` | Physical procedure and exact exit states. Finish with `end` on its own line. |
-| `x:word`, `val x:word`, `dst?:word` | Live place, detached value input, vacant slot. Here `?` goes **after** the name. |
-| `ok = dst err =` | Keep all live entry places on both exits. Also publish dst on success. |
-| `ok result err source` | Explicit lists of live boundary places. Omitted places must be vacant. `-` denotes none. |
-| `locals a:word item:owner` | Declare vacant scratch slots. Ordinary disposable scalar locals may remain at return. |
-| `set n 0`, `add n n 1` | Destination first for scalar instructions. Operands are slots or literals. |
-| `lt a b ?`, `eq a b else done` | Continue if true. Otherwise refuse or go to a named label. |
-| `select.lt out a b x y` | Copy x if a < b, otherwise y. Both must be live. Also `select.eq` and `select.le`. |
-| `select.nz step reverse back front` | Set `step` to `back` for a nonzero flag and `front` for zero. Both words must be live. |
-| `jump again`, `again:` | Unconditional jump and label in a physical `proc`. In a logical `fn` use `goto again`. |
-| `call f a b out -> hit miss` | Supply every frame position. Branch with the selected set of live places. |
-| `move source dest` | **Source first**. Transfer into a vacant slot, leaving the source vacant. |
-| `return ok`, `return err` | Publish an exit. A `fault` is abrupt and separate from either ordinary result. |
+| `proc f in ... ok ... err ...` | Finish with `end` on its own line. |
+| `x:word`, `val x:word`, `dst?:word` | Live, detached value, vacant. `?` **follows** the name. |
+| `ok = dst err =` | Retain all live inputs. Publish dst on success. |
+| `ok result err source` | Enumerate live boundary places. Others must be vacant. `-` means none. |
+| `locals a:word item:owner` | Scratch starts vacant. Disposable scalars may remain live at return. |
+| `set n 0`, `add n n 1` | Destination first. Use slots or literals. |
+| `lt a b ?`, `eq a b else done` | Continue if true. Else refuse or branch. |
+| `select.lt out a b x y` | Copy x if a < b, else y. Both live. Also `select.eq`, `select.le`. |
+| `select.nz step reverse back front` | Choose back if reverse is nonzero, else front. Both live. |
+| `jump again`, `again:` | Jump and label. In `fn` use `goto again`. |
+| `call f a b out -> hit miss` | Full frame. Branch with the selected live set. |
+| `move source dest` | **Source first**. Vacate source and fill vacant dest. |
+| `return ok`, `return err` | Publish an exit. `fault` unwinds separately. |
 
-An `=` mask specifies **liveness**. Values can change. Keep success-only slots vacant through the last possible refusal.
+For `type Rows = owner[4]`, `locals p:array<Rows,prefix>` owns a prefix. `array.begin p` starts empty, `array.open p rows` takes a full array. `prefix.put p item` appends, `prefix.take p item` pops, `prefix.exchange p i item` swaps, `array.close rows p` takes a full prefix. Handle refusal with `else label` and operands retained. `drop p` disposes its elements.
 
-- `bytes.len n src` counts octets. `bytes.load x src i ?` and `bytes.store dst i x ?` access one. `bytes.read x src i u32be ?` and `bytes.write dst i u32be x ?` take a byte offset and codec (§6). A field store checks length and value before writing.
+`=` preserves **liveness**. Values can change. Delay success-only writes until refusal is impossible.
+
+- `bytes.len n src` counts octets. `bytes.load x src i ?` and `bytes.store dst i x ?` access one. `bytes.read x src i u32be ?` and `bytes.write dst i u32be x ?` use byte offsets. Stores check extent and value first.
 - `owner.new data n ?` allocates n words. `owner.store data i x ?` writes a word. Read with `owner.load x data i ?` or `ref.load x loan i ?` on a shared reference. `drop data` disposes of a live owner.
 
 `transfer.vive`
@@ -1777,6 +1815,7 @@ version = "1"
 [exports]
 sample = "vive_sample"
 peak = "vive_peak"
+suffix = "vive_suffix"
 
 [dependencies]
 std = { modules = ["slot_state"] }
@@ -1788,8 +1827,11 @@ std = { modules = ["slot_state"] }
 fn sample(src:bytes, val at:word): word
   return src.u16le[at]
 
+fn suffix(src:bytes, at:word) -> part:bytes@src
+  return src[at..]
+
 fn peak(edit history:slots<word>, x:word): word
-  expand EnsureState history 0
+  EnsureState history 0
   history[0] = max(history[0], x)
   return history[0]
 ```
@@ -1818,11 +1860,11 @@ cc -std=c11 -Icore/runtime levels/check.c levels/liblevels.a -pthread -lm -o lev
 levels/check
 ```
 
-At offset 2 out stays 513. A flat C export returns **bool**. Only true publishes fresh results, **even for slots live on both Vive exits**. Expose error data by returning status and payload as success values. To return false with data, edit a struct. Entry refusal changes nothing. Completed edits survive refusal.
+At offset 2 out stays 513. Flat C exports publish fresh outputs only on **true**, even for slots live on both exits. Return status and error on success. To refuse with data edit a struct. Entry refusal changes nothing. Completed edits survive.
 
 Zero a separate `vv_slot_state` per history. `expand EnsureState s (create()?)` constructs slot zero when empty. Use `update(edit s[0], x)?` once occupied. `s:&slots<T>` takes `const vv_slot_state *`. Faults invalidate edited handles. Disposal releases residents and resets the handle.
 
-In `std/slot_state.vive` choose who keeps the item on refusal.
+Choose who keeps a refused item in `std/slot_state.vive`.
 
 | What the caller needs | Operation |
 |---|---|
@@ -1833,14 +1875,14 @@ In `std/slot_state.vive` choose who keeps the item on refusal.
 
 `s.state_store(i, create()?)?` disposes of a rejected temporary. Indent a named transfer under `using on fail item`, ending the handler before a later call can refuse.
 
-Match headers and runtime (`vive/runtime` in a wheel). Keep writes disjoint. **Never copy or guess an owner’s representation.** End loans before editing, moving or releasing owners. Dispose before unloading.
+Match headers to the runtime (`vive/runtime`). Keep writes disjoint. **Never copy or guess an owner’s representation.** End loans before editing, moving or releasing owners. Dispose before unloading.
 
-- `bytes` takes pointer and byte count. `bytes@src` returns via `vv_bytes *` (`data`, `len`). For `struct Row id:word`, `view<Row>` takes `const vv_obj_Row *` and element count. Use `field_id` or `f0`. Typed slices return via `vv_slice`.
+- `bytes` takes pointer and byte count. `bytes@src` returns via `vv_bytes *` (`data`, `len`). For `struct Row id:word`, `view<Row>` takes `const vv_obj_Row *` and element count. Use `field_id` or `f0`. Typed slices return `vv_slice`.
 - Export an owned `record Image` or `private mobile record Image`. Start with `vv_owned_Image x = {0};`. Pass `&x` to create or edit, `vv_borrow_Image(&x)` to read. Release a live value with `x.drop(&x.value); x.drop = NULL;`. A vacant carrier has no drop function.
 - Define `VIVE_CPP_NAMES` before the header in C++17+ for `vive::types::Row` or `vive::codes::Color` from `codes Color c`.
 - C++20 with `VIVE_CPP_SPANS` adds `vive::borrowed::vive_sample(bytes, 1, &out)`. `vive::slot_state` owns a store, `vv_val_Image` an inline record. Both move and reset.
 
-Both defines expose exports by package and procedure name. Avoid dashes, C++ keywords, reserved identifiers and macros. `&f::sample` points to the selected worker. Pass `{bytes}` directly to `f::sample`. **Pass bare `bytes` to `get_if` for template deduction.** It returns an optional scalar or tuple. Put `vive::borrowed::values` first for native floats. Link as above with `c++ -std=c++20` and `levels/read.cpp`.
+With both flags, alias the package **class** with `using`. `&f::sample` names its worker. Avoid dashes, keywords, reserved identifiers and macros. Pass `{bytes}` directly, **bare `bytes` to `get_if`** for deduction. One public reference gives a nullable pointer. Scalars, tuples, private references and ranges give optionals. A present range has `part->data()` and `part->size()`, possibly zero. Supply explicit owner destinations. Put `vive::borrowed::values` first for native floats. Link as above with `c++ -std=c++20` and `levels/read.cpp`.
 
 `levels/read.cpp`
 
@@ -1852,20 +1894,23 @@ Both defines expose exports by package and procedure name. Avoid dashes, C++ key
 using f = vive::functions::levels;
 int main() {
     const uint8_t bytes[] = {17, 1, 2};
+    using vive::borrowed::get_if;
+    auto end = get_if<f::suffix>(bytes, 3);
     uint64_t out;
     return !f::sample({bytes}, 1, &out) || out != 513
-        || vive::borrowed::get_if<f::sample>(bytes, 2).has_value();
+        || get_if<f::sample>(bytes, 2).has_value()
+        || !end || end->size() != 0 || get_if<f::suffix>(bytes, 4);
 }
 ```
 
 ### Package decisions
 
 - In `[package]` use `sources = ["a.vive", "b.vive"]` to replace `lib.vive`. Use relative `import helper.vive`. Mark helpers `private` to avoid public name collisions.
-- Under `[dependencies]` use `codec = { path = "../codec", version = "1" }` or `std = { modules = ["ascii", "owned_vector"] }`. `./vive deps DIR` shows selections, `./vive lock DIR` records them, `./vive check DIR --locked` verifies them. Local source remains editable.
+- `[dependencies]` accepts `codec = { path = "../codec", version = "1" }`. `./vive deps DIR` shows selections, `./vive lock DIR` records them, `./vive check DIR --locked` verifies them. Local source stays editable.
 - Under `[exports]` map entries to distinct ASCII C identifiers starting with `vive_`. For grouped `[[exports]]` set `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
 - `[[module]]` separates interface and implementations. Quote dotted member names in `[exports]` as below.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
-- For **braced values**, `./surface/vive build FILE --entry f --inputs '[7]' --output PROGRAM` fixes inputs. On Linux `./surface/vive build-lib FILE --entry f --export-name vive_f --output NEWDIR` accepts runtime arguments. For one scalar, `struct vive_f_result r = vive_f(7);` gives `r.out_v0` if `r.ok`.
+- For **braced values** `./surface/vive build FILE --entry f --inputs '[7]' --output PROGRAM` fixes inputs. On Linux `./surface/vive build-lib FILE --entry f --export-name vive_f --output NEWDIR` accepts runtime arguments. For a scalar read `r.out_v0` if `r.ok` in `struct vive_f_result r = vive_f(7);`.
 - `./surface/vive emit-core-export FILE --entry f --output lowered.vive` writes `surface_export`. `core/.lake/build/bin/nativeC export lowered.vive surface_export vive_f` prints C.
 - `core/.lake/build/bin/nativeC bind-rust sizes.vive ffi pages vive_pages` emits C and Rust. Link `ffi/vive_pages.c` compiled with `-Icore/runtime`. Use `include!("ffi/vive_pages.rs");`. `evaluate(123,10)` gives `Some(13)`, zero divisor `None`.
 
@@ -1924,7 +1969,7 @@ implements bounded(n, d, cap) {
 }
 ```
 
-`./vive package run ratio --entry rate.bounded --inputs 17 4 9` returns 4. Divisor zero gives 9. The interface maps live exit slots to ordinary alternatives. Implementations inherit types. Mark exported declarations and their types `pub`. Use filename arrays for `core` and `surface`. Narrow after inspection.
+`./vive package run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. The interface maps exits to alternatives. Implementations inherit types. Export declarations and types with `pub`. Use filename arrays for `core` and `surface`. Narrow after inspection.
 
 ### Call existing C code
 
@@ -1984,7 +2029,7 @@ fn test_codes()
 
 Run `./vive test foreign`. Grant the defining package, version and source path. Link external implementations with `--provider-object FILE`. Match the C declaration. `value` accepts zero as data, `zero` requires status zero. `nonnegative` checks signed status, `nonnull` an address. Without a return convention use Vive’s Boolean outcome and staged outputs.
 
-Match one C hint per operand. A view with `_` passes pointer **and** length. `data:const void*` passes just the pointer. The next `_` needs a **separate word input** n. Pass `src.len`. `out:uint64_t*` supplies code. `data:` is literal for each view. For host IDs, `private record Pin dispose c unpin id:word` calls `void unpin(uint64_t)` on disposal. Construct after acquisition. Grant that file.
+Match one C hint per operand. A view with `_` passes pointer **and** length. Literal `data:const void*` passes just the pointer. The next `_` needs a **separate word** n. Pass `src.len`. `out:uint64_t*` supplies code. `private record Pin dispose c unpin id:word` calls `void unpin(uint64_t)` on disposal. Construct after acquisition. Grant that file.
 
 For indirect calls pass a trusted address first. **Parenthesize hints after `*fp`**, starting at input two. Null refuses. Match the exact C pointer type, here `uint64_t (*)(uint64_t)`.
 
@@ -1996,15 +2041,15 @@ Preserve the signature, domain, effects and complexity. Rerun the failing call a
 
 | Symptom | First thing to try |
 | --- | --- |
-| Missing `module`, unexpected `fn`, colon or brace | Check driver and form (§1). Start a value file with `module name;`. Logical results use `-> :word` or `-> answer:word`. |
-| Unknown type or literal | Declare the domain, convert nominal types, annotate the binding. For logical slots try `places: word`. |
-| Unknown operation or arity | Inspect the declaration **from the caller**. Check imports, visibility, namespace, generic arguments and explicit destinations. |
-| `S_CALL`, `S_EFFECT`, read-only input | Match the mode. Use `val` for a copy, `edit` for writes, `move` to consume, `&` to share. |
-| “must be vacant” | Drop an occupied destination (§2). Delay a success-only write or publish on both exits. |
-| “not definitely live” | Trace each edge through argument failures, moves, shadowing `:=`, empty loops and skipped initializers. |
+| Unexpected `fn`, colon or brace | Check the driver and form (§1). Values need `module name;`. For logical results try `): word`. |
+| Unknown type or literal | Declare domains, convert nominal types, annotate bindings. Try `places: word`. |
+| Unknown call or arity | Inspect **from the caller**. Check imports, visibility, namespace, type arguments and destinations. |
+| `S_CALL`, `S_EFFECT` | Use `val` to copy, `edit` to write, `move` to consume, `&` to share. |
+| “must be vacant” | Drop occupied destinations (§2). Delay writes or publish on both exits. |
+| “not definitely live” | Trace argument failures, moves, shadowing `:=`, empty loops and skipped initializers. |
 | Missing origin | Use `@input` and keep it live or return an owned copy. |
-| Outstanding borrow | End references before resizing or disposal. Open disjoint sibling fields or split a view into adjacent windows. |
-| Wrong output | Check exit, tuple order, narrowing, byte order, index units and state after refusal. Distinguish application errors from traps. |
+| Outstanding borrow | End loans before resizing or disposal. Open sibling fields or disjoint windows. |
+| Wrong output | Check exit, tuple order, narrowing, endianness, index units and post-refusal state. Distinguish errors from traps. |
 | Unsupported export | Specialize. Check host types and exit masks. For a changing scalar accept a value and return its update. |
 
 ### Ask the compiler a small question
@@ -2016,30 +2061,31 @@ Extract the examples from the checkout root.
 D=$(mktemp -d)/examples
 python3 scripts/check_agent_guide.py --extract "$D"
 ./surface/vive signature "$D/distinct.vive" --entry 'vector_push<word>'
-core/.lake/build/bin/vive inspect "$D/meter.vive" settle line:10 --shorten
+./surface/vive signature "$D/data/lib.vive" --entry ReadMask
+core/.lake/build/bin/vive inspect "$D/meter.vive" settle line:10 --shorten --try 'if try charge(..)'
 ./vive package calls "$D/demo" --entry test_score
 ./vive package signature "$D/ratio" --entry rate.bounded
 ```
 
-Read `parameters`, `frame` and both exits. The first query accepts unfinished bodies and shows retention on refusal. `inspect` lists live places and equivalent spellings. `core/.lake/build/bin/declarations --within FILE` includes private names and physical `entry`, `ok`, `err` masks.
+Inspect `signatures` for inputs and exits, `templates` for arguments, calls and body requirements. Try `vive signature std/fold.vive --entry ViewFold` with the wheel. Bodies can be unfinished. `inspect` reports live places and checks replacement lines. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) is admitted but changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
 
-In `meter.vive` replace `return old` with `return ??prior`. Run `./dev holes meter.vive --fill prior old`. Fills check together in memory. Look for `admitted:true` and zero holes, then edit. For packages add `--project DIR`.
+In `meter.vive` replace `return old` with `return ??prior`. Try `./dev holes meter.vive --fill prior old` (add `--project DIR` for packages). Fills check together in memory. Edit after admission with zero holes.
 
-`$V opt probe packet.vive checksum -- hex:00024f4b` compares native C to Reference. Check `match: true` **and** the answer 154. Set `CC` to choose a compiler. Wrap unsupported results or test through a host.
+`$V opt probe packet.vive checksum -- hex:00024f4b` compares native C to Reference. Check `match: true` **and** answer 154. Select `CC`. Wrap unsupported results.
 
-`$V run mailbox.vive exchange 2 3 --deny-allocation 1` refuses the second nonempty allocation or growth request. Check cleanup of the first owner. `--max-elements N` sets the Reference allocation budget, `--fuel N` its instruction budget. Fuel exhaustion is an interpreter error.
+`$V run mailbox.vive exchange 2 3 --deny-allocation 1` refuses the second nonempty allocation or growth. Check cleanup. `--max-elements N` budgets Reference allocations, `--fuel N` instructions. Fuel exhaustion is an interpreter error.
 
 ### Verify behavior
 
-1. Call each exported specialization with real imports.
+1. Call every export with real imports.
 2. Test empty, last valid and first invalid inputs. Use nonzero offsets, duplicate keys and unequal bytes.
-3. Force refusal after edits, acquisition and during cleanup. Inspect bytes, handles and vacant outputs before promising safe retry.
+3. Force refusal after edits, acquisition and during cleanup. Inspect state before promising safe retry.
 4. Exercise native headers and providers. Try `./vive test DIR --sanitize address,undefined`.
-5. Count allocations, copies, lookups and passes. Inspect `$V loops FILE ROOT` and measure representative inputs. In `$V coverage FILE NAME` read each `status`, `claims`, `assumptions` and `firstUnsupported`. Trace `workerSafety` failures to faults or foreign calls. Framing proofs do not establish your algorithm.
+5. Count allocations, copies and passes. Inspect `$V loops FILE ROOT` and measure real inputs. In `$V coverage FILE NAME` read `status`, `claims`, `assumptions` and `firstUnsupported`. Trace `workerSafety` failures to faults or foreign calls. Framing proofs do not establish algorithmic correctness.
 
 ### Maintain this file
 
-Distill failures into rules and retest related examples.
+Turn failures into rules and retest related examples.
 
 <!-- vive:run -->
 ```sh

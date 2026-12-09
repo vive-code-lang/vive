@@ -80,7 +80,12 @@ then a blank line and its fenced source. Files in one directory can form a
 package. The [example runner](../scripts/check_agent_guide.py) extracts the
 actual blocks into temporary storage. Add an input and independently derived
 answer for new behavior. Use a small caller when the entry returns a loan or
-an owner. `make docs-examples` runs the [inspection commands](agent-guide.md#ask-the-compiler-a-small-question)
+an owner. For a packaged library, pack the provider and move its source
+out of reach before building the consumer. The [cache example](agent-guide.md#share-a-group-and-an-opaque-type)
+uses an archived group’s default and edits one of two independently owned
+records. Check both indices and the first invalid one.
+
+`make docs-examples` runs the [inspection commands](agent-guide.md#ask-the-compiler-a-small-question)
 and the [programs](agent-guide.md#maintain-this-file). To run both from the
 page, use `python3 scripts/check_doc_examples.py docs/agent-guide.md`. To
 exercise only the programs during an edit, run the following command.
@@ -94,7 +99,8 @@ Vive agent guide examples passed.
 ```
 
 To inspect the files, pass `--extract` and a new directory. Pass `--native`
-to compare native C with Reference and run the C++20 caller. For changes to
+to compare native C with Reference and run the C++20 caller. The latter
+checks a successful empty range and a refused read just beyond the end. For changes to
 generated headers, try both `CC=gcc CXX=g++` and `CC=clang CXX=clang++`.
 Install the optional [pinned tokenizer](../surface/authoring/requirements.txt)
 in the documentation environment for guide edits. The first count may download
@@ -146,6 +152,12 @@ scratch directory. Review them before running them. Use a disposable
 environment for untrusted submissions. Check the requested signature,
 algorithm, resource use and absence of hidden dependencies as well as
 the observable results.
+
+If several details differ, change one at a time in separate copies of a
+failed answer. For instance, changing `import input.vive` to `imports input`
+cannot make a private input group visible. Adding `pub` to the provider’s
+`signature` can. Keep the original grade and teach the distinction that
+explains the failure.
 
 For example, the `lane` task checks an indexed edit with a name collision.
 A shortened explanation once led a writer to list the same name as both

@@ -106,7 +106,6 @@ CASES = [
     ("routes", "compare", [0, 2, U], None),
     ("routes", "compare", [1, 0, U], [0, 0, 2]),
     ("routes", "compare", [0, 11, 0], [1, 2, 2]),
-    ("cache", "initial_mask", [], U),
     ("weight", "total", [1, 4], 10),
     ("weight", "total", [0, 4], 6),
     ("widths", "bytes_between", [0, 255], 255),
@@ -206,6 +205,13 @@ fn retained(dx dy:word) -> x y:word
             value("permit/" + file, "report", [n, abort], result, "--core-library", "permit/provider.vive")
     run(SURFACE, "emit-core-export", "wire.vive", "--entry", "pair", "--output", "pair_core.vive")
     run(CORE, "check", "pair_core.vive")
+
+    run(PACKAGE, "package", "pack", "data", "-o", "data.vpkg")
+    (directory / "data").rename(directory / "unavailable")
+    for index, value in [(0, [U, 1]), (1, [U, 0]), (2, None)]:
+        output = run(PACKAGE, "package", "run", "cache", "--entry", "visit", "--inputs", index)
+        expect(("cache.visit", index), json.loads(output),
+               {"status": "err" if value is None else "ok", "result": value})
 
     run(PACKAGE, "test", "demo")
     run(PACKAGE, "run", "demo", "--bin", "scores", status=16)
