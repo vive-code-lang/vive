@@ -12,7 +12,7 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Source (Line)
 namespace Projection
-open Vive.Surface.Frame.CodeColumns (constants interleave positionalCells completeCells complete CellInput CellInput.read splitCell)
+open Vive.Surface.Frame.CodeColumns (constants interleave completeCells complete CellInput CellInput.read splitCell)
 
 def Raw (rows : Array Line) := ∀ x ∈ rows.toList, Written x.words
 
@@ -75,17 +75,25 @@ private theorem fallback (col : CellInput) (m : Single member) (h : Single raw) 
   · exact left m _
   · exact h
 
-private theorem merged (m : Single member) (h : Fields ps) (valid : Written xs) :
-    Written (interleave member (ps.map CellInput.read) xs) := by
-  induction ps generalizing xs with
+private theorem merged {width : Nat} (m : Single member) (h : Fields ps) (valid : Written xs) :
+    Written (interleave member width (ps.map CellInput.read) xs) := by
+  induction ps generalizing width xs with
   | nil => exact valid
   | cons x ps ih =>
     obtain ⟨head,tail⟩ := List.forall_mem_cons.mp h
     have put {v ys} (word : Single v) (more : Written ys) :
-        Written ((CellInput.read x).literal v :: interleave member (ps.map CellInput.read) ys) :=
+        Written ((CellInput.read x).literal v :: interleave member (width - 1) (ps.map CellInput.read) ys) :=
       List.forall_mem_cons.mpr ⟨literal _ word,ih tail more⟩
     rw [List.map_cons]
     unfold interleave
+    by_cases w : width > 0
+    · rw [if_pos w]
+      cases xs with
+      | nil => simp [Written]
+      | cons y ys =>
+        obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
+        exact put first more
+    rw [if_neg w]
     cases e : x.2 with
     | some v =>
       have plan : (CellInput.read x).fallback = some (x.1.takeWhile (· != ':') ++ ":",v) := by simp [CellInput.read,e]
@@ -112,18 +120,6 @@ private theorem merged (m : Single member) (h : Fields ps) (valid : Written xs) 
       | cons y ys =>
         obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
         exact put first more
-
-private theorem positional (m : Single member) (h : Fields ps) (valid : Written xs) :
-    Written (positionalCells member (ps.map CellInput.read) xs) := by
-  induction ps generalizing xs with
-  | nil => exact valid
-  | cons col ps ih =>
-    cases xs with
-    | nil => exact merged m h valid
-    | cons value xs =>
-      obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
-      exact List.forall_mem_cons.mpr
-        ⟨literal _ first,ih (List.forall_mem_cons.mp h).2 more⟩
 
 open Vive.Surface.Frame.CodeColumns (groupParts groupInput)
 
@@ -196,9 +192,7 @@ private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
         have parts := group_input (((constants fields).map CellInput.read).any (·.bytes)) one more
         dsimp only
         refine List.forall_mem_cons.mpr ⟨one,?_⟩
-        split
-        · exact positional one names (split_cells parts)
-        · exact merged one names (split_cells parts)
+        exact merged one names (split_cells parts)
       next => exact given
     · exact h _ mem
   next => exact h _ mem

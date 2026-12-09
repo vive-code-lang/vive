@@ -777,8 +777,8 @@ An override such as `label: done` gives the whole row the same label.
 Use quotes for spaces, punctuation and escapes.
 [See a lookup by label](../../surface/SYNTAX.md).
 
-A positional row can stop after the last required column and take the
-defaults of all remaining columns. A row can also supply just the
+After the last required column, a positional row can stop or give
+remaining overrides in declaration order as `name: value`. A row can also supply just the
 required cells in order. To override a default in that form, put
 `name: value` in that column’s position. Here `End` overrides `event`
 before supplying `cost` and `label`. Each name in parentheses gets

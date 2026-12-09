@@ -94,11 +94,12 @@ def CellInput.literal (col : CellInput) (raw : String) :=
 def CellInput.defaultValue (col : CellInput) (member raw : String) :=
   if col.bytes && raw == ".." then member.takeWhile (· != '=') else raw
 
-def interleave (member : String) : List CellInput → List String → List String
+/-- Consume the positional prefix, then use required cells, labels and defaults. -/
+def interleave (member : String) (width : Nat) : List CellInput → List String → List String
   | [], cells => cells
   | col :: rest, cells =>
-    let use := fun x tail => col.literal x :: interleave member rest tail
-    match col.fallback with
+    let use := fun x tail => col.literal x :: interleave member (width - 1) rest tail
+    match if width > 0 then none else col.fallback with
     | some (label, raw) =>
       let fallback := col.defaultValue member raw
       match cells with
@@ -107,11 +108,6 @@ def interleave (member : String) : List CellInput → List String → List Strin
     | none => match cells with
       | x :: cells => use x cells
       | [] => []
-
-/-- Consume the supplied positional prefix, then use the declared suffix defaults. -/
-def positionalCells (member : String) : List CellInput → List String → List String
-  | col :: rest, value :: cells => col.literal value :: positionalCells member rest cells
-  | rest, cells => interleave member rest cells
 
 def constants : List String → List (String × Option String)
   | [] => []
@@ -188,9 +184,9 @@ def completeCells (body : Array Line) : Array Line :=
         else match row.words with
           | name :: cells =>
             let cells := (groupInput textual name cells).flatMap splitCell
-            let width := cells.length
-            let positional := throughRequired <= width && width <= count && !cells.any (·.endsWith ":")
-            let values := if positional then positionalCells name inputs cells else interleave name inputs cells
+            let width := cells.findIdx (·.endsWith ":")
+            let positional := if throughRequired <= width then width else 0
+            let values := interleave name positional inputs cells
             {row with content := .text (name :: values)}
           | [] => row
     else body

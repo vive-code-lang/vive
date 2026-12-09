@@ -401,7 +401,7 @@ fn probe() -> out:word
       out = Action::{spelling}
   return out"
   let mixedRows := (filtered.replace "action:u8<Action>=Skip" "action:u8<Action>=Skip cost:u8 scale:u8=1").replace
-    "  A\n  B action: Keep" "  A 4\n  B Keep 7\n  C action: Skip 2"
+    "  A\n  B action: Keep" "  A 4\n  B Keep 7 scale: 2\n  C action: Skip 2"
   if (Source.parse (filtered.replace "nameof(Action, value)" "nameof(Action, 6)")).isOk then
     throw (IO.userError "accepted an unassigned code")
   let named := "fragment\tSet(v)
