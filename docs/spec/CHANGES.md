@@ -21,10 +21,17 @@ the provider to offer a newly derived initializer or fragment.
   stable address and preserves edits on both exits (VC-004, VC-005).
 - In `columns first last:u16`, a name with no lexical default takes
   the next written type. In a repeated statement expansion, a fragment’s
-  private locals belong to that invocation (VC-015).
+  private locals belong to that invocation. A direct fragment such as
+  `Cases [4 8] bits width` accepts a leading literal table when another
+  input and an indented body follow (VC-015).
 - When an [ambient conversion](../../core/design/ieee/README.md) can
   receive a subnormal input, grouped and scalar loops keep the same
   signedness to preserve the caller’s floating-point flags (VC-001).
+
+The optional [CPython package](../../core/packages/cpython/README.md)
+offers typed sequence fills and registration of extension modules
+and heap types. [Half-precision row converters](../../core/std/primitives.md)
+preserve signaling NaNs on eligible Arm rows when requested.
 
 ## Draft 479 / contract 492 — Share inputs and edit owned rows
 
@@ -10568,3 +10575,5 @@ Interface review at `b3051ec3725b3442d8b28483523276ba0de77acc`: Reviewed the scr
 Interface review at `d5d0af8f416baf8fd529016b87a6fc7fb6cc6441`: Review scoped expansions, grouped columns, empty variants, register roles, floating conversions, package placement and shared library operations
 
 Interface review at `dea71099219d37965e78081b56abc9d91497dc45`: Verify the placement count and selected table headers against the revised source reader
+
+Interface review at `f75307c5bfef05d415c5257571f2c4fe6ff14fdb`: Review direct literal tables, guarded integer conversion facts, static row widths and CPython module registration
