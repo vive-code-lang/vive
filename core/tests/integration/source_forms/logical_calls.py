@@ -1300,7 +1300,7 @@ fn caller data:bytes<u16le> pos -> a b c
   if !try lookup data pos value return ..0
   pair := row(pos value)?
   limited := pair_of(pos, last(move pair)?)?
-  return last(move limited)?, pos, 1
+  last(move limited)?, pos, 1
 """
     fn = export(work, source, [BYTE, c.c_size_t, WORD])
     check_framed(work)

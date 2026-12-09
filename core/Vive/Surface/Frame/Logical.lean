@@ -264,7 +264,8 @@ def privateTokens (sites : Array RowOrigin) (ts : Array Token) (defer := false) 
                       else {t with text := key}
 
 def Header.indented (h : Header) (path : String) (ts : Array Token) :=
-  if h.outputs.any (·.name == anonymousResult) then Terminal.mark path ts else .ok ts
+  if h.outputs.any (·.name == anonymousResult) then Terminal.mark path ts
+  else if h.outputs.length > 1 then .ok (Terminal.markTuple ts) else .ok ts
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
     (sites : Array RowOrigin := #[]) : Except String ScopedBody := do

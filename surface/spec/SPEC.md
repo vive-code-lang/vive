@@ -166,6 +166,11 @@ A private logical procedure can start with `private` and its name. For instance,
 
 A logical procedure can publish one value without giving its destination a name. `fn identity n => n` uses the module’s `places:` default as the result type. An indented body can follow `=>` on the next line. A colon after parenthesized inputs specifies the result type, as in `fn identity(n:word): word` or `fn empty(): Row`. The form `-> :Type` also works with bare inputs. Both typed forms accept an indented body or an expression introduced by `=`. An unannotated `-> Row` always names a place, even if `Row` is a visible type. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in `if try identity(.., answer)`. The destination is vacant on entry and becomes live on success.
 
+With several named results, the last outermost line may supply the
+values in order. A comma after the first expression begins a tuple.
+For instance, `fn window pos size -> start stop` can end with
+`pos, pos + size`. Callers can bind the results by their declared names.
+
 For an anonymous result, the last outermost line of an indented body
 may be a value. The line supplies the success role in the same way
 as an inline result. A name, literal, field, index, contextual
@@ -2650,7 +2655,9 @@ braced-assignment = assignment-head, ( assignment-rule, ";"
                   | "{", assignment-rule, ";", { assignment-rule, ";" }, "}" ) ;
 (* Only the last row may supply the unconditional '_' fallback. *)
 conditional-rule = logical-condition, "=>", logical-results ;
-(* The final value belongs to an anonymous single-result declaration,
+(* A final tuple begins with an expression and a comma at the outermost
+   indentation of a declaration with several named results. A final
+   single value belongs to an anonymous single-result declaration,
    at the first statement's indentation. A call resolved to one
    value may supply the result. A complete frame call, explicit
    policy or outcome edge selects a statement. *)

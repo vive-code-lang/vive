@@ -3,8 +3,7 @@ import Vive.Surface.Syntax
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.ColumnTest
 
-/-! The sole anonymous output may be supplied by the last value at
-    the procedure's indentation. Calls are resolved against their signatures. -/
+/-! A final value or tuple appears at the procedure's indentation. Calls are resolved against their signatures. -/
 namespace Vive.Surface.Frame.Logical
 namespace Terminal
 
@@ -22,14 +21,18 @@ def pathEnd (ts : Array Token) (i stop : Nat) : Nat :=
 termination_by stop-i
 decreasing_by all_goals simp_all; omega
 
+private def statementTokens (ts : Array Token) (i stop : Nat) : Bool := Id.run do
+  for j in [i:stop] do
+    if ["=",":=",";","{","}","=>","->"].contains ts[j]!.text then return true
+  return false
+
 def value (ts : Array Token) (i stop : Nat) (clause := false) (call := false) : Bool := Id.run do
   let first := ts[i]!.text
   let j := pathEnd ts (i+1) stop
   let receiver := j > i+1 && Calls.adjacent ts (i+1)
   if !clause && (first == "stop" || Calls.callee ts i stop != i ||
       (Calls.reserved.contains first && !receiver)) then return false
-  for j in [i:stop] do
-    if ["=",":=",";","{","}","=>","->"].contains ts[j]!.text then return false
+  if statementTokens ts i stop then return false
   if clause && first == "try" then return true
   if first == "." then return ts[i+1]!.text == "("
   if ["(","!","~","-","::"].contains first then return true
@@ -89,13 +92,23 @@ def preceding? (ts : Array Token) (stop : Nat) : Option (Arm stop) := do
 def finalValue (ts : Array Token) (start stop : Nat) :=
   value ts start stop (preceding? ts start).isSome
 
+/-- The first result ends with a comma outside its own argument list.
+    A bare operation with type arguments still starts a statement. -/
+private def tupleValue (ts : Array Token) (start stop : Nat) : Bool := Id.run do
+  let some comma := delimiter? ts start stop "," | return false
+  let j := pathEnd ts (start+1) comma
+  if ts[j]!.text == "<" && (Parser.angleEnd ts (j+1) 1).isSome then return false
+  return comma > start && value ts start comma (call := true) && !statementTokens ts comma stop
+
 /-- Exclude nested exits and never move the source end marker. -/
-def start? (ts : Array Token) : Option Nat := do
+private def last? (test : Array Token → Nat → Nat → Bool) (ts : Array Token) : Option Nat := do
   guard (ts.size > 1)
   let stop := ts.size-1
   let i := rowStart ts (stop-1)
-  guard (ts[i]!.column == ts[0]!.column && finalValue ts i stop)
+  guard (ts[i]!.column == ts[0]!.column && test ts i stop)
   return i
+
+def start? := last? finalValue
 
 /-- In an ordered choice, a place named 'fail' may supply the fallback.
     Let the procedure reader resolve an ambiguous exit in its actual scope. -/
@@ -120,6 +133,10 @@ def mark (path : String) (ts : Array Token) : Except String (Array Token) := do
       (arm.missing?.getD "expected a final fallback value after the last rule")
   let some i := start? ts | return ts
   return ts.extract 0 i ++ result (ts.extract i ts.size) (marker ts[i]!)
+
+def markTuple (ts : Array Token) : Array Token :=
+  if let some i := last? tupleValue ts then ts.extract 0 i ++ result (ts.extract i ts.size)
+  else ts
 
 end Terminal
 end Vive.Surface.Frame.Logical
