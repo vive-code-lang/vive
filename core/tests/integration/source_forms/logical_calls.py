@@ -974,10 +974,14 @@ fn caller val n -> final used good
     plus right n
     Twice right n
   plus right n
+  let Twice = fn(a b:word) /* This binding shadows
+                              the earlier fragment. */
+    result = result +% a +% b
+  Twice left right
   return result, left, right
 """
     fn = export(work, source, [WORD])
-    assert observe(fn, 4) == (27, 19, 9)
+    assert observe(fn, 4) == (55, 19, 9)
 
 
 def check_fragment_bodies(work):

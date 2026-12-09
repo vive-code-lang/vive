@@ -249,39 +249,70 @@ partial_fixpoint
 
 end Body
 
+structure Inspection where
+  active : Active
+  tokens : Array Token
+  column : Nat
+  masked : Bool
+
+abbrev Reader := ExpandedRow × Inspection
+
+/-- Preserve tokens across placement, including code before or after a
+    multiline comment. Only the first token's column shifts with its row. -/
+def intervals (rows : Array Pending) (ts : Array Token) (offset := 0)
+    (mask : Std.HashSet Nat := {}) : List Reader := Id.run do
+  let mut stream := #[]
+  let mut cursor := 0
+  for h : i in [:rows.size] do
+    let line := offset+i
+    let (r,a) := rows[i]
+    let stop := Logical.Calls.through (ts.size-1) (fun j => ts[j]!.line == line) cursor
+    let words := ts.extract cursor stop
+    let view : Inspection := ⟨a,words,words[0]?.map (·.column) |>.getD 0,mask.contains line⟩
+    stream := stream.push (r,view)
+    cursor := stop
+  return stream.toList
+
+def providerRows (kids : List Pending) : List Reader :=
+  let source := String.intercalate "\n" (kids.map (·.1.text))
+  intervals kids.toArray ((lexFrame "" source 0).toOption.getD #[])
+
 /-- Select names against the same block placement as the final renderer.
     Only the unexpanded rows attached to a marker need translation. -/
-def placed (site : ExpandedRow) (u : Use) (kids rest : List Pending) : Except String (List Pending) := do
+def placed (site : ExpandedRow) (u : Use) (kids rest : List Reader) : Except String (List Reader) := do
   let some marker := Body.hole u | return kids ++ rest
   let all := (kids ++ rest).toArray
   let rows := all.map Prod.fst
-  let pieces := rows.mapIdx fun i r => Body.line r i false none
+  let pieces := all.mapIdx fun i (r,view) => Body.line r i view.masked none
   let n := kids.length
   let branch := Body.branch site u marker (pieces.extract 0 n)
   let tree := branch :: (pieces.extract n pieces.size).toList
   let order ← Body.arrange "" rows.size (Body.nest tree 0) #[]
-  return order.toList.map fun p => (p.read rows, (all[p.index.val]'(by simpa [rows] using p.index.isLt)).2)
+  return order.toList.map fun p =>
+    let view := (all[p.index.val]'(by simpa [rows] using p.index.isLt)).2
+    (p.read rows,{view with column := (view.column + p.shift).toNat})
 
 abbrev Veto := Std.HashSet (List Nat)
 
 /-- Track only ordinary calls whose active lexical binding overrides a
     tentative fragment selection. The expansion path distinguishes repeated
     uses of a single provider row. -/
-def overrides (fs : FamilyPass.Prepared) (stack : List Pending) (scope : Direct.Scope)
+def overrides (fs : FamilyPass.Prepared) (stack : List Reader) (scope : Direct.Scope)
     (veto : Veto) : Except String Veto := do
   match stack with
   | [] => return veto
-  | (r,active)::rest =>
-    if !FamilyBody.content r.text then overrides fs rest scope veto
+  | (r,view)::rest =>
+    let active := view.active
+    if view.tokens.isEmpty then overrides fs rest scope veto
     else
-      let next := scope.row r.text
-      if calls r active then
+      let next := scope.row view.column view.tokens
+      if !view.masked && calls r active then
         if !invokes r && (scope.depth > 0 || (Direct.head? r.text.toSubstring).any next.shadows) then
           overrides fs rest next (veto.insert (active.address r.origin.number))
         else
           let .ok u := resolve "" fs r active | return veto
           let .ok kids := inserted u r (active.enter r u) [] | return veto
-          let .ok rows := placed r u kids rest | return veto
+          let .ok rows := placed r u (providerRows kids) rest | return veto
           overrides fs rows scope veto
       else overrides fs rest next veto
 partial_fixpoint
@@ -305,13 +336,10 @@ def hidden (p : FamilyPass.Prepared) :=
   comments.insertMany (tableMask p comments)
 
 def entriesIn (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) (offset : Nat)
-    (rows : Array ExpandedRow) (sites : Direct.Sites) (out : Entries) : Entries := Id.run do
+    (rows : Array ExpandedRow) (ts : Array Token) (sites : Direct.Sites) (out : Entries) : Entries := Id.run do
   let start := fun i => ({root := i, site? := sites[i]?.map (fun rule => fun _ => some rule)} : Active)
-  let mut stream := #[]
-  for h : j in [:rows.size] do
-    let i := j+offset
-    if !mask.contains i then stream := stream.push (rows[j],start i)
-  let veto := (overrides p stream.toList {} {}).toOption.getD {}
+  let stream := intervals (rows.mapIdx (fun i r => (r,start (i+offset)))) ts offset mask
+  let veto := (overrides p stream {} {}).toOption.getD {}
   let mut out := out
   for (i,_) in sites do out := out.insert i {start i with veto}
   return out
