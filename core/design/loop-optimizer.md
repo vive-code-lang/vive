@@ -511,7 +511,10 @@ tail. For 32-bit products each group contains sixteen scalar updates
 in source order. The
 [arithmetic proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
 relate the low bits of the [source recurrences](../tests/integration/typed_lanes/words.vive)
-to the output of the shuffle network.
+to the output of the shuffle network. The independent C reader can
+report `renderedViews` as unsupported for a speed build that uses
+a vector scan. Run `vive coverage FILE PROC --without loop-lowering`
+to check the scalar path separately.
 
 ## What a region can change
 

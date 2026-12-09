@@ -958,20 +958,23 @@ private def widthOK (layout : ByteLayout) : Prop :=
 
 private def low (layout : ByteLayout) (v : UInt64) := v &&& layout.maxValue
 
+private theorem truncation (x mask divisor : UInt64) (bits : Nat)
+    (h : mask.toNat = 2^bits - 1) (d : divisor.toNat = 2^bits) :
+    x &&& mask = x % divisor := by
+  apply UInt64.toNat_inj.mp
+  rw [UInt64.toNat_and, UInt64.toNat_mod, h, d, Nat.and_two_pow_sub_one_eq_mod]
+
 private theorem low8 (x : UInt64) : low .u8 x = x.toUInt8.toUInt64 := by
   rw [UInt64.toUInt64_toUInt8]
-  change x &&& 255 = x % 256
-  bv_decide
+  exact truncation x 255 256 8 rfl rfl
 
 private theorem low16 (x : UInt64) : low .u16le x = x.toUInt16.toUInt64 := by
   rw [UInt64.toUInt64_toUInt16]
-  change x &&& 65535 = x % 65536
-  bv_decide
+  exact truncation x 65535 65536 16 rfl rfl
 
 private theorem low32 (x : UInt64) : low .u32le x = x.toUInt32.toUInt64 := by
   rw [UInt64.toUInt64_toUInt32]
-  change x &&& 4294967295 = x % 4294967296
-  bv_decide
+  exact truncation x 4294967295 4294967296 32 rfl rfl
 
 theorem lowOp (layout : ByteLayout) (w : widthOK layout)
     (op : Bin) (valid : supported op) (a b : UInt64) :
@@ -982,7 +985,6 @@ theorem lowOp (layout : ByteLayout) (w : widthOK layout)
     UInt64.toUInt16_add, UInt64.toUInt16_sub, UInt64.toUInt16_mul, UInt64.toUInt16_and, UInt64.toUInt16_or, UInt64.toUInt16_xor, UInt16.toUInt16_toUInt64,
     UInt64.toUInt32_add, UInt64.toUInt32_sub, UInt64.toUInt32_mul, UInt64.toUInt32_and, UInt64.toUInt32_or, UInt64.toUInt32_xor, UInt32.toUInt32_toUInt64]
 
-private theorem seedSub (first : UInt64) : (first + first) - first = first := by bv_decide
 private def operand (op : Bin) (x : UInt64) :=
   if op matches .sub then -x else x
 
@@ -1004,7 +1006,7 @@ private theorem isSupported (op : Bin) (hop : Combine.forScan? op = some c) : su
 theorem initialStep (op : Bin) (valid : supported op) (x : UInt64) :
     op.eval (initial op x) x = x := by
   cases op <;> simp [supported] at valid <;>
-    simp [initial,IR.Bin.eval,seedSub]
+    simp [initial,IR.Bin.eval,UInt64.add_sub_cancel]
 
 private theorem lowAgain (layout : ByteLayout) (x : UInt64) :
     low layout (low layout x) = low layout x := by simp [low,UInt64.and_assoc]
@@ -1086,7 +1088,14 @@ private theorem encodeChoice (largest : Bool) (bias a b : UInt64) :
 
 /-- Fitting the incoming word and bias at entry suffices for all keys. -/
 theorem keyFits (mask a b : UInt64) (ha : a &&& mask = a) (hb : b &&& mask = b) :
-    (a ^^^ b) &&& mask = a ^^^ b := by bv_decide
+    (a ^^^ b) &&& mask = a ^^^ b := by
+  have distrib : (a ^^^ b) &&& mask = (a &&& mask) ^^^ (b &&& mask) := by
+    apply UInt64.toNat_inj.mp
+    apply Nat.eq_of_testBit_eq
+    intro bit
+    simp only [UInt64.toNat_and, UInt64.toNat_xor, Nat.testBit_xor, Nat.testBit_and]
+    cases mask.toNat.testBit bit <;> simp
+  rw [distrib,ha,hb]
 
 def orderedBy (largest : Bool) (bias : UInt64) (read : Nat → UInt64) (seed : UInt64) : Nat → UInt64
   | 0 => seed
