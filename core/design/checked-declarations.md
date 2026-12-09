@@ -139,7 +139,13 @@ state **before** that instruction.
 
 Each `--try` replaces the whole authored line in memory, preserves indentation,
 and checks the captured program independently. `trials` lists admitted calls
-or the first compiler diagnostic for each proposal. A line can also express
+or the first compiler diagnostic for each proposal. For an admitted edit,
+`sameBody` compares the selected procedure’s storage contract, lowered
+instructions and both exits. Changing a call to a return can leave
+`admitted` true and `sameBody` false. Renaming a local can also make
+it false. For edits to shared source, [compare the whole package](../../surface/EDITING.md#try-shorter-spellings-in-a-package).
+
+A line can also express
 a primitive without a call. Trials leave disk unchanged and do not execute
 code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.

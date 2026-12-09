@@ -75,10 +75,12 @@ def forward_inputs():
     edit = call["shorter"]
     assert call["source"][edit["start"]:edit["stop"]] == "src.first, src.second"
     assert edit["text"] == "..src" and edit["trial"]["line"].strip() == "dst.set(..src, 1)?"
+    assert edit["trial"]["sameBody"]
     assert edit["trial"]["calls"] == [s["call"] for s in call["sites"] if s["call"]]
     # Both forms typecheck, but forwarding lends the field instead of a copy.
     loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)?")
-    assert loan["trials"][0]["admitted"] and "shorter" not in loan
+    trial, = loan["trials"]
+    assert trial["admitted"] and not trial["sameBody"] and "shorter" not in loan
     read = query("inspect", path, "length", "line:23", "--shorten")
     assert read["shorter"]["trial"]["line"].strip() == "size = row.count"
     fill = query("inspect", path, "reset", "line:25", "--shorten")
@@ -88,7 +90,8 @@ def forward_inputs():
         assert result["shorter"]["trial"]["line"].strip() == spelling
     # Inferring a byte for n changes the addition at 255.
     first = query("inspect", path, "length", "line:20", "--shorten", "--try", "n = row.count")
-    assert first["trials"][0]["admitted"] and "shorter" not in first
+    trial, = first["trials"]
+    assert trial["admitted"] and not trial["sameBody"] and "shorter" not in first
     inline = query("inspect", path, "pass", "line:31", "--shorten")
     edit = inline["shorter"]
     assert inline["source"][edit["start"]:edit["stop"]] == "first, second"

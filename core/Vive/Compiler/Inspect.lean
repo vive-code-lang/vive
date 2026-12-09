@@ -173,19 +173,26 @@ def replaceLine (sources : Source.Texts) (loc replacement : String) : Result (St
   return (path,changed)
 
 structure Point where
-  procedure : String
+  original : CheckedProc
   location : String
   fields : List (String × Value)
 
+/-- Compare the selected procedure. An edit to a fragment can also
+    affect other procedures, which the package-level query compares. -/
+private def Point.accepted (point : Point) (replacement : String)
+    (graph : Checked) : Result (Bool × Value) := do
+  let before := point.original
+  let q ← graph.procedure before.decl.name
+  let same := Correspondence.Link.sameCode before.decl q.decl before.code q.code
+  let effects ← Effects.ofChecked graph
+  let calls ← q.filterMapReachable fun _ pc =>
+    if q.decl.body[pc]!.location == point.location then callAt graph effects q pc else none
+  return (same,object [("line",encode replacement),("admitted",encode true),
+    ("sameBody",encode same),("calls",encode calls)])
+
 def Point.trial (point : Point) (replacement : String) (admission : Result Checked) : Value :=
-  let result : Result (List Value) := do
-    let graph ← admission
-    let q ← graph.procedure point.procedure
-    let effects ← Effects.ofChecked graph
-    q.filterMapReachable fun _ pc =>
-      if q.decl.body[pc]!.location == point.location then callAt graph effects q pc else none
-  match result with
-  | .ok calls => object [("line",encode replacement),("admitted",encode true),("calls",encode calls)]
+  match admission.bind (point.accepted replacement) with
+  | .ok (_,row) => row
   | .error reason => object [("line",encode replacement),("admitted",encode false),("reason",encode reason)]
 
 def Point.report (point : Point) (trials : List Value) :=
@@ -199,7 +206,7 @@ def point (sources : Source.Texts) (p : Checked) (name selector : String) : Resu
   let loc := q.decl.body[pcs.head!]!.location
   let line := (sourceLine? loc).bind fun (file,n) =>
     (sources.lookup file).bind fun src => (src.splitOn "\n")[n-1]?
-  return ⟨name,loc,[("procedure",encode name),("sourceName",encode q.decl.sourceName),
+  return ⟨q,loc,[("procedure",encode name),("sourceName",encode q.decl.sourceName),
     ("location",encode loc),("source",encode line),("effects",e.report q (q.decl.params.map Ty.var)),
     ("sites",encode sites)]⟩
 
@@ -329,8 +336,9 @@ private def inputLine? (sources : Source.Texts) (header location : String) :
     return (row, tokens.extract (eq+1) tokens.size)
   return (row,tokens)
 
-private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked)
-    (q : CheckedProc) : Option (RangeEdit × String) := do
+private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked) :
+    Option (RangeEdit × String) := do
+  let q := site.original
   let (row,tokens) ← inputLine? sources q.decl.location site.location
   let atLine ← (q.filterMapReachable fun op pc =>
     if q.decl.body[pc]!.location == site.location then some op else none).toOption
@@ -347,13 +355,11 @@ private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked
     argument order, projected loans or exits. Compare the checked bodies. -/
 def Point.shorten [Monad m] (site : Point) (sources : Source.Texts) (p : Checked)
     (admit : String → m (Result Checked)) : m Point := do
-  let some q := p.findProc? site.procedure | return site
-  let some (edit,line) := site.proposal? sources p q | return site
+  let some (edit,line) := site.proposal? sources p | return site
   let .ok next ← admit line | return site
-  let some r := next.findProc? site.procedure | return site
-  unless Correspondence.Link.sameCode q.decl r.decl q.code r.code do return site
+  let .ok (true,row) := site.accepted line next | return site
   let shorter := object [("start",encode edit.start),("stop",encode edit.stop),
-    ("text",encode edit.text),("trial",site.trial line (.ok next))]
+    ("text",encode edit.text),("trial",row)]
   return {site with fields := ("shorter",shorter) :: site.fields}
 
 def atSite (files : Source.Files) (p : Checked) (name selector : String)
