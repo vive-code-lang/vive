@@ -17,20 +17,19 @@ import vive
 def build(work):
     fixture = Path(__file__).resolve().parent / "examples/cpython"
     out = work / "staged"
-    report = vive.export_package(fixture, out, cache=work / "cache")
+    report = vive.export_package(fixture / "host.toml", out, cache=work / "cache")
     # Compile the ABI header as a separate caller with just the Vive headers.
     cc = os.environ.get("CC", "cc")
     subprocess.run([cc, "-x", "c", "-c", "-I", vive.runtime, "-I", out,
                     "-o", work / "consumer.o", "-"], input=b'#include "package.h"\n', check=True)
     flags = ["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else []
-    product = work / "objects.so"
-    module = [out / "runtime/packages/cpython/module.h"] if sys.version_info >= (3, 12) else []
-    subprocess.run([cc, "-x", "c", *module, "-I", out, "-shared", "-fPIC",
+    product = work / "host.so"
+    subprocess.run([cc, "-I", out, "-shared", "-fPIC",
                     "-I", sysconfig.get_path("include"), "-I", out / "runtime",
                     "-I", vive.runtime, *(out / file for file in report["units"]), *flags, "-o", product],
                    check=True)
-    if module:
-        exercise_module(product)
+    if sys.version_info >= (3, 12):
+        exercise_module(vive.build_extension(fixture, work / "objects.so", cache=work / "cache", cc=cc))
     lib = c.PyDLL(str(product))
     for name, inputs, outputs in (
         ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
@@ -107,6 +106,50 @@ def exercise_module(product):
     outer = weakref.ref(box, lambda _: events.append("closed"))
     del box
     assert inner() is None and events == [True, "closed"]
+
+    value = Labeled(1, Box(2))
+    assert module.Label.text.__doc__ == "" and module.Label.text.fset is None
+    value.contents = value.text
+    assert value() is value.label()
+    copy = Box.from_label(value)
+    assert type(copy) is module.Box and copy.contents is value.text
+    value.contents = 3
+    assert copy() is value.label()
+    for peer in (None, Box(0), module.Label.__new__(module.Label)):
+        try:
+            Box.from_label(peer)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("projection needs an initialized label")
+
+    original = module.Box
+    module.Box = module.Label
+    assert type(Box.from_label(value)) is original
+    assert original.default().contents is Box.default().contents
+    other = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(other)
+    assert type(other.Box.default()) is other.DefaultBox
+    assert other.Box.default()() == "default text"
+    assert other.Box.default()() is not original.default()()
+
+    default = original.default()
+    assert type(default) is module.DefaultBox and isinstance(default, original)
+    default.contents = 42
+    assert default() == 42
+    try:
+        module.DefaultBox(1)
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("factory-only class accepted a public constructor")
+
+    class Alias(module.Label):
+        copy = module.Label.as_box
+
+    assert Alias.copy is vars(module.Label)["as_box"]
+    value = Alias(default)
+    assert value.copy()() is default
 
 
 def result(fn, *inputs):

@@ -1,21 +1,21 @@
 [package]
 name = "objects"
 version = "1"
-sources = ["lib.vive", "extension.vive"]
+sources = ["extension.vive"]
 
 [dependencies]
 std = { modules = ["slot_state", "swap"] }
 cpython = { sdk = true }
 
 [native]
-trust = ["cpython@1/arguments.vive", "cpython@1/threads.vive", "cpython@1/objects.vive", "region:cpython@1/objects.vive"]
+trust = ["cpython@1/arguments.vive", "cpython@1/objects.vive"]
 [native.headers]
 "cpython@1/arguments.vive" = "Python.h"
 "cpython@1/objects.vive" = "packages/cpython/objects.h"
-"cpython@1/threads.vive" = "packages/cpython/threads.h"
 
 [[exports]]
 procedures = """
-  lookup echo assemble extend collect replace inspect recover names choose visit_lines
-  objects_exec first BOX_init BOX_clear fetch apply LABEL_init LABEL_clear label
+  PyModule::*_exec PyFunctions::* PyTypes::*_init PyTypes::*_clear
+  BoxMethods::* LabelMethods::* PyReadOnly::* PyProperties::* PyProperties::*_set
+  PyStatics::* PyInstanceMethods::* PyProjections::* PyFactories::*
 """

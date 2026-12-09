@@ -9,14 +9,34 @@ codes PyFunctions c columns label doc
 codes PyTypes c columns label doc init_doc:bytes
   BOX Box "A retained item." "Keep the first positional argument."
   LABEL Label "A label." "Keep the label."
+  DEFAULT DefaultBox "A box made from shared default text." ""
+codes PyBases c columns parent:u32<PyTypes>
+  DEFAULT BOX
 codes BoxMethods c columns label doc
   fetch __call__ "Return the item."
   apply apply "Apply a callback to this box or the supplied argument."
 codes LabelMethods c columns label doc
   label label "Return the label."
 
+codes PyReadOnly c columns owner:u32<PyTypes> label doc
+  text LABEL text ""
+codes PyProperties c columns owner:u32<PyTypes> label doc
+  contents BOX contents "The retained item."
+codes PyStatics c columns owner:u32<PyTypes> label doc
+  from_label BOX from_label "Wrap the label's text."
+  default_box BOX default "Wrap the shared default text."
+codes PyInstanceMethods c columns owner:u32<PyTypes> label doc
+  as_box LABEL as_box "Wrap this label in a box."
+codes PyProjections c columns owner:u32<PyTypes>
+  label_value LABEL
+codes PyFactories c columns owner:u32<PyTypes>
+  make_box BOX
+  make_default DEFAULT
+codes PyGlobals c = DefaultText
+
 fn objects_exec module
-  return
+  Hold text py_text("default text")?
+  py_set_global(module PyGlobals::DefaultText text)?
 fn first module args kw =>
   py_positional(args kw 1)?
   py_detach(py_tuple_item(args 0)?)?
@@ -24,10 +44,6 @@ fn first module args kw =>
 places box:slots<PyRef>
 fn BOX_init edit box, self args kw
   box.install(py_tuple_item(args 0)?)?
-
-# The host disposes the slot store after this hook.
-fn BOX_clear edit box
-  return
 
 fn fetch edit box, self args kw =>
   py_detach(py_retain(box[0].handle)?)?
@@ -42,6 +58,25 @@ fn apply edit box, self args kw =>
 
 fn LABEL_init edit box, self args kw
   BOX_init(..)?
-fn LABEL_clear edit box
-  return
 fn label edit box, self args kw => fetch(..)?
+
+fn text &box, self => py_detach(py_retain(box[0].handle)?)?
+fn contents &box, self => text(box self)?
+fn contents_set edit box, self raw
+  using replacement := py_retain(raw)?
+  edit box[0] as item?
+    swap(edit item replacement)?
+
+# The projected handle is borrowed while the label's store retains it.
+fn label_value &box => box[0].handle
+static for worker in PyFactories
+  fn {worker} edit box, source
+    box.install(py_retain(source)?)?
+fn from_label cls args kw =>
+  Hold peer py_tuple_item(args 0)?
+  raw := py_project(peer PyProjections::label_value)?
+  py_detach(py_make(cls PyFactories::make_box raw)?)?
+fn as_box cls args kw => from_label(..)?
+fn default_box cls args kw =>
+  Hold raw py_global(cls PyGlobals::DefaultText)?
+  py_detach(py_make(cls PyFactories::make_default raw)?)?

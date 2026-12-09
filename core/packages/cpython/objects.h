@@ -2,10 +2,27 @@
 #pragma once
 #include <Python.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+// Link each generated extension to its own classes, even when another
+// extension was loaded with global symbol visibility.
+#if defined(__GNUC__)
+#define VIVE_PY_LOCAL __attribute__((visibility("hidden")))
+#else
+#define VIVE_PY_LOCAL
+#endif
+struct vv_slot_state;
+VIVE_PY_LOCAL const struct vv_slot_state *vive_cpython_borrow(PyObject *, uint64_t);
+VIVE_PY_LOCAL bool vive_cpython_project(PyObject *, uint64_t, uint64_t *);
+VIVE_PY_LOCAL PyObject *vive_cpython_make(PyObject *, uint64_t, uint64_t);
+
+VIVE_PY_LOCAL bool vive_cpython_set_global(PyObject *, uint64_t, PyObject *);
+VIVE_PY_LOCAL PyObject *vive_cpython_global(PyObject *, uint64_t);
+#undef VIVE_PY_LOCAL
 
 static inline void vive_cpython_store(PyObject *row, size_t index, PyObject *item) {
   PySequence_Fast_ITEMS(row)[index] = item;

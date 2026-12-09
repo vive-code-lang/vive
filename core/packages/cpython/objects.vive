@@ -224,3 +224,13 @@ family PyFieldNames Fields create lookup
 
 extern c noescape column keys index -> raw = PyTuple_GetItem(PyObject*) nonnull
 fn py_tuple_item keys index -> :PyRef = py_retain(column(keys index)?)?
+
+# A declared projection returns the peer's value while the caller holds it.
+pub extern c noescape py_project object key -> value = vive_cpython_project(PyObject*, _, out:uint64_t*) nonzero
+extern c noescape make_instance context key source -> raw = vive_cpython_make(PyObject*) nonnull
+fn py_make context key source -> :PyRef = .(make_instance(context key source)?)
+
+# A global belongs to the extension instance and participates in Python GC.
+pub extern c noescape py_set_global context key value = vive_cpython_set_global(PyObject*, _, PyObject*) nonzero
+extern c noescape get_global context key -> value = vive_cpython_global(PyObject*) nonnull
+fn py_global context key -> :PyRef = .(get_global(context key)?)

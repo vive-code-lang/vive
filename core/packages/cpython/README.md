@@ -1,4 +1,4 @@
-# CPython object ownership
+# Python extensions in Surface
 
 A native extension can use the `cpython` package to hold Python objects across
 callbacks and build lists or tuples from its own data. Use a 64-bit CPython
@@ -27,7 +27,25 @@ procedure with a Python provider brings its include into that caller.
 
 ## Define an importable extension
 
-Class registration requires CPython 3.12 or later.
+Class registration requires CPython 3.12 or later. With an installed
+[Vive wheel](../../../python/README.md), a C compiler and matching Python
+headers, run this from the repository root.
+
+```python
+import vive
+vive.build_extension("python/examples/cpython", "objects.so")
+import objects
+label = objects.Label(42)
+assert objects.Box.from_label(label)() == 42
+```
+
+The import name must match the module key. `build_extension` builds a
+native archive and links the selected module against it. It reuses the
+package build cache. Use `cache=` to choose its location and `cc=`,
+`cflags=` or `ldflags=` for the host toolchain. Build for the interpreter
+that imports the result. The result needs neither a C++ compiler nor Vive
+at import time.
+
 The [extension example](../../../python/examples/cpython/extension.vive)
 defines the module, a callable box and a label in Surface.
 The [manifest](../../../python/examples/cpython/vive.toml) exports their
@@ -42,14 +60,14 @@ an export key followed by byte columns in the order below.
 | `BoxMethods` | Procedure | Python name, docstring |
 
 Give `PyModule` one row. Omit `PyTypes` or `PyFunctions` if unused.
-Each class has its own method family. For `BOX`, the
+Instance methods can use a class-specific method catalog. For `BOX`, the
 [generated row macro](../../design/packages.md)
 is `VIVE_CODES_BOX_METHODS`. Use `__call__` to make instances callable.
 An empty module or class docstring gives Python `None`.
 
 In this example, `objects_exec(module)` runs once the module has its
 types and functions. A module function receives `module args kw`.
-Each registered class contributes an initially empty `slots<T>` store.
+Each independent native base contributes an initially empty `slots<T>` store.
 `BOX_init` and instance methods receive `edit store:slots<T>` followed
 by `self args kw`. The word handles are borrowed through the call.
 `args` is a tuple and `kw` is a dictionary or zero. The Surface procedure
@@ -57,7 +75,7 @@ checks and converts its own arguments. Functions and methods transfer
 one new Python reference on success, for example with `py_detach`.
 Refusal preserves a pending Python exception or raises `RuntimeError`.
 
-`BOX_clear(edit store:slots<T>)` runs on disposal or after an initializer
+`BOX_clear(edit store:slots<T>)` is optional. It runs on disposal or after an initializer
 refuses. It must accept partial construction. The adapter always
 disposes the remaining residents. A worker fault can invalidate the
 store, in which case disposal skips the hook. Reinitializing a live
@@ -80,6 +98,8 @@ before weak reference callbacks run. Python's cycle collector cannot see referen
 the store. Avoid ownership cycles. Keep the store stable across
 callbacks and end conflicting loans before allowing reentry.
 
+### Build with CMake
+
 Stage the example with `python -m vive.stage python/examples/cpython staged`.
 Compile `module.h` once as C alongside the workers. This CMake project
 can build the extension offline from the staged files.
@@ -93,8 +113,93 @@ set(entry "${CMAKE_CURRENT_SOURCE_DIR}/staged/runtime/packages/cpython/module.h"
 set_source_files_properties("${entry}" PROPERTIES LANGUAGE C)
 Python3_add_library(objects MODULE WITH_SOABI "${entry}" ${VIVE_SOURCES} ${VIVE_RUNTIME_SOURCES})
 target_include_directories(objects PRIVATE ${VIVE_INCLUDE_DIRS})
+set_target_properties(objects PROPERTIES C_VISIBILITY_PRESET hidden)
 target_compile_features(objects PRIVATE c_std_11)
 ```
+
+### Migrate an existing module
+
+To move functions first, compile `module.h` with `-DVIVE_PY_ATTACH`.
+Call `int vive_cpython_register_objects(PyObject *module)` in the existing
+initializer. Use C linkage in C++. A negative return propagates a Python
+exception. This mode installs just `PyFunctions` using
+[`PyModule_AddFunctions`](https://docs.python.org/3/c-api/module.html#c.PyModule_AddFunctions).
+The host still owns initialization and type registration.
+
+When Surface owns classes or globals, let it initialize the module. The
+`objects_exec` worker can call a native provider to register the remaining
+functions and types on that same module. Keep one registered type for
+each public class, including when native and Surface functions use it.
+Translate C++ exceptions before returning through the C calling convention.
+
+A single package can define several extensions. For tables named
+`ImageModule`, `ImageFunctions` and `ImageTypes`, pass `prefix="IMAGE"`
+to `build_extension`, or compile the entry with `-DVIVE_PY_PREFIX=IMAGE`.
+Each module selects its own tables and links only its reachable workers.
+The C worker symbols still use the `vive_` prefix.
+
+### Properties, peer arguments and factories
+
+The optional catalogs in the [example](../../../python/examples/cpython/extension.vive)
+use an `owner:u32<PyTypes>` column to select a class by its key.
+Keep these keys unique in the package and export the named workers.
+`PyGlobals` declares keys for Python objects shared by a module's workers.
+
+| Catalog | Columns after the worker key | Worker |
+| --- | --- | --- |
+| `PyReadOnly` | owner, Python name, docstring | `fn text &box, self => …` |
+| `PyProperties` | owner, Python name, docstring | Getter and `fn contents_set edit box, self raw` |
+| `PyStatics` | owner, Python name, docstring | `fn from_label cls args kw => …` |
+| `PyInstanceMethods` | owner, Python name, docstring | `fn as_box cls args kw => …` |
+| `PyProjections` | owner | `fn label_value &box => box[0].handle` |
+| `PyFactories` | owner | `fn make_box edit box, source` |
+
+Getters and static methods return a new Python reference. A setter borrows
+its input. A static method receives its declaring class as `cls`, including
+when called through a subclass. An empty property docstring remains `""`.
+
+`py_project(peer PyProjections::label_value)?` checks the registered class
+and lends its initialized store to the projection. The worker returns a word.
+Keep the peer alive while using a borrowed value and retain the value before
+a callback can replace it. Initializing a family already under construction
+refuses. A failed initializer leaves that family available for a retry.
+
+`py_make(cls PyFactories::make_box raw)?` returns a `PyRef` owning a fresh
+instance of the registered class. The builder borrows `raw` and fills its
+own slot store. Failure during construction or wrapper allocation disposes
+the partial store. The static method in the example can return the original
+`Box` even after a caller reassigns the module's `Box` attribute.
+
+Declare `codes PyGlobals c = DefaultText` and initialize the slot in
+`objects_exec` with `py_set_global(module PyGlobals::DefaultText text)?`.
+The module retains the object. `py_global(cls PyGlobals::DefaultText)?`
+returns a new `PyRef`. These calls and `py_make` accept the module, one of
+its registered classes or an instance. Every import instance owns its
+[registry](https://docs.python.org/3/howto/isolating-extensions.html), which
+participates in Python's cycle collector. A module can use globals without
+defining classes.
+
+Use `PyInstanceMethods` to bind the receiver as a Python argument.
+The worker receives `cls args kw`, like a static method. A call through an
+instance supplies it at the front of `args`. A call through the class supplies
+the arguments as written. Include `self` in a `PyArguments` family to
+support a keyword receiver, and project the bound peer to read its store.
+A subclass can save `Label.as_box` under a new name and call the alias
+as a bound method.
+
+A native subclass has one row in the optional `PyBases` catalog.
+
+```vive
+codes PyBases c columns parent:u32<PyTypes>
+  DEFAULT BOX
+```
+
+Here `DEFAULT` names the child key in `PyTypes`. The resulting `DefaultBox`
+inherits `Box` methods and properties. Use the same slot type throughout a
+native chain. The most derived class owns its store, and projections declared
+for a parent can borrow that store. The catalog may list classes in any
+order. A class with no `KEY_init` export can only be created by a factory.
+Omit `KEY_clear` when disposing the slot store releases all its resources.
 
 ## Bind arguments before conversion
 

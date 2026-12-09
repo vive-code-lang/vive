@@ -8,7 +8,19 @@ the wheel alone. To compile a native library, install Clang and a linker.
 
 For a host that passes live Python objects to native Vive code, see
 [CPython object ownership](../core/packages/cpython/README.md).
-The same package lets you [define a Python module and classes in Surface](../core/packages/cpython/README.md#define-an-importable-extension).
+To build and import a module written in Surface, run this from the repository
+root with the wheel and CPython 3.12+ development headers installed.
+
+```python
+import vive
+vive.build_extension("python/examples/cpython", "objects.so")
+import objects
+assert objects.Box(21).apply(lambda box: box() * 2) == 42
+```
+
+The [extension guide](../core/packages/cpython/README.md#define-an-importable-extension)
+also covers incremental migration of an existing native module and
+[optional NumPy support](../core/packages/numpy/README.md).
 
 ## Install the compiler
 

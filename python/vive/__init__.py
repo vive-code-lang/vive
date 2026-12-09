@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import sysconfig
 import tempfile
 
 _ROOT = Path(__file__).resolve().parent
@@ -58,6 +59,29 @@ def export_package(project: str | Path, directory: str | Path, *,
     """Emit package.h and C units for manifest exports. Return units, runtime and inputs."""
     options = _cache_options(cache, cache_key, reuse_from, seed_from)
     return json.loads(_run(*_package("emit", project, "-o", directory, *options)))
+
+
+def build_extension(project: str | Path, output: str | Path, *, prefix: str = "PY",
+                    cache: str | Path | None = None, cc: str | None = None,
+                    cflags: Sequence[str] = (), ldflags: Sequence[str] = ()) -> Path:
+    """Link a Surface module for the current CPython. Give output its importable filename."""
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    cc = cc or os.environ.get("CC", "clang")
+    flags = ["-fvisibility=hidden", "-I" + sysconfig.get_path("include"), *cflags]
+    darwin = ["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else []
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        work = Path(tmp)
+        library = work / "workers.a"
+        build(project, library, kind="static", header=work / "package.h",
+              cc=cc, cflags=flags, cache=cache)
+        module = work / "extension.so"
+        _run([cc, "-std=c11", "-O3", "-shared", "-fPIC", *flags, *darwin,
+              "-I", work, "-I", runtime, "-I", _ROOT, "-DVIVE_PY_PREFIX=" + prefix,
+              "-x", "c", _ROOT / "packages/cpython/module.h", "-x", "none", library,
+              *ldflags, "-pthread", "-lm", "-o", module])
+        module.replace(output)
+    return output
 
 
 def export(source: str | Path, symbols: Mapping[str, str], directory: str | Path) -> dict:
