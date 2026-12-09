@@ -884,14 +884,20 @@ def word_frames():
                 yield Frame(f"running_{name}_{cell}", (), bank, args, ok, bytes(out), state if ok else None)
     # The first ordinal replaces an incoming seed only when it is zero.
     for name, size, join in (("total", 1, int.__add__), ("difference", 2, int.__sub__),
-                             ("product", 4, int.__mul__), ("least", 2, None)):
+                             ("product", 4, int.__mul__), ("least", 2, None),
+                             ("product64", 8, int.__mul__), ("total64", 8, int.__add__),
+                             ("compare", 1, None), ("toggle", 8, None)):
         bank = bytes((i * 74 + 3) % 256 for i in range(67 * size))
         bits = (1 << (8 * size)) - 1
         sign = (bits + 1) >> 1
+        if name in ("compare", "toggle"):
+            values = [sign] + [1] * 17 + [0, sign, 0, 1, 1, 1, bits] * 7
+            bank = b"".join(v.to_bytes(size, "little") for v in values)
         for src, dst, first, limit, seed, flip in [
             (0, 0, 0, 61, 17, sign), (1, 1, 1, 64, full, sign),
             (0, 1, 2, 65, 3, 0), (0, 16, 3, 70, sign, sign),
-            (16, 0, 0, 70, 0, full), (0, 0, 4, 4, full, 0),
+            (0, 0, 3, 61, 1, sign), (0, 0, 0, 64, full, 0), (0, 0, 0, 64, 17, 1),
+            (0, 0, 0, 61, 0, sign), (16, 0, 0, 70, 0, full), (0, 0, 4, 4, full, 0),
         ]:
             args = (src, dst, first, limit, seed, flip)
             state, ok = seed, True
@@ -904,11 +910,23 @@ def word_frames():
                 x = int.from_bytes(out[r:r + size], "little")
                 if i == 0:
                     state = x
+                elif name == "compare":
+                    if flip == 0:
+                        state = int(state == x)
+                    elif flip == 1:
+                        state = ~state & 255
+                    elif flip == 128:
+                        state = int((state ^ flip) < (x ^ flip))
+                    else:
+                        state = ((state >> 1) + x) & 255
+                elif name == "toggle":
+                    state = int(bool(state) != bool(x))
                 elif join is None:
                     state = min((x, state), key=lambda k: k ^ flip)
                 else:
                     state = join(state, x) & bits
-                out[w:w + size] = ((state ^ flip) & bits).to_bytes(size, "little")
+                change = 0 if name == "compare" and not seed else flip
+                out[w:w + size] = ((state ^ change) & bits).to_bytes(size, "little")
             yield Frame(f"prefix_{name}", (), bank, args, ok, bytes(out), state if ok else None)
     # A new peak at a group boundary, then a group whose peak never changes.
     raw = [3] * 16 + [91, 4] * 17 + [100]

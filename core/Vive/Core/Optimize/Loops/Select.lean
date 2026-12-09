@@ -63,9 +63,11 @@ def Selection.implementationAt? (s : Selection p stored) (pc : Nat) := (s.offerA
 
 /-- Zero means there is no additional trip guard (including when the
     original trip was known during selection). -/
+def Offer.minimumTrips (offer : Offer p stored) (prices : Prices) : Nat :=
+  if offer.cost.trips.isSome then 0 else (offer.cost.quote prices).breakEven.getD 0
+
 def Selection.minimumTrips (s : Selection p stored) (entry : Nat) : Nat :=
-  ((s.offerAt? entry).bind fun offer =>
-    if offer.cost.trips.isSome then none else (offer.cost.quote s.prices).breakEven).getD 0
+  ((s.offerAt? entry).map (·.minimumTrips s.prices)).getD 0
 
 def Selection.kindAt? (s : Selection p stored) (pc : Nat) := (s.offerAt? pc).map (·.kind)
 def Selection.covered (s : Selection p stored) (pc : Nat) := s.coverage.contains pc

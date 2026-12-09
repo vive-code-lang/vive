@@ -671,4 +671,16 @@ def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) : 
   if let some split := plan.resultSplit? then renderArms e split minimum share
   else renderPlan e plan minimum share
 
+def renderChoices (e : Emitter) (choices : Loops.Lanes.CallChoices e.proc) (minimum : Nat) : String :=
+  let field := e.arg (.reg choices.selector)
+  let first := choices.arms.head?
+  let ready := first.map (fun v => enough e v (max minimum v.naturalBatch))
+  let tests := choices.variants.toList.map (fun v => s!"{field} == {e.arg (.lit v.1)}")
+  let guard_ := "(" ++ String.intercalate " || " tests ++ ") & (" ++ ready.getD "0" ++ ")"
+  let options := choices.variants.toList.map fun (key,variant) =>
+    let body := variant.elim (fun v => render e v) (fun x => renderArms e x 0 false)
+    s!"case {e.arg (.lit key)}:" ++ " {\n" ++ body ++ "\nbreak; }"
+  s!"if ({guard_}) " ++ "{\n" ++ s!"switch ({field}) " ++ "{\n" ++
+    String.intercalate "\n" options ++ "\n}\n}"
+
 end Vive.Core.Native.LoopLanes

@@ -76,6 +76,8 @@ inductive PrefixInput where
   | direct
   | negated
   | biased (bias : Value)
+  | predicate (rule : Value)
+  | constant (value : UInt64)
 
 inductive PrefixOutput where
   | extrema (key result : Value)
@@ -223,13 +225,41 @@ private def Body.stableBias (body : Body) (bias : Value) (cursors : Array Nat) (
     if !prefixBinary op 0 0 || !stable x || !stable y then return false
   return true
 
+/-- A two-state update may inspect the current cell and its incoming
+    state. Its comparison operands fit the source width, and the
+    recurrence produces a canonical boolean. -/
+private def Body.isPredicate (body : Body) (rule : Value) (slot : Nat)
+    (layout : ByteLayout) (cursors : Array Nat) : Bool := Id.run do
+  let bits := layout.bytes * 8
+  let top := layout.maxValue.toNat
+  let limit := fun i => if i == slot then top else UInt64.size - 1
+  let bounds := body.upperWith limit
+  let upper := fun (v : Value) => v.boundWith bounds limit
+  if upper rule > 1 then return false
+  let used := body.liveTerms [rule] false
+  for i in [:used.size] do
+    unless used[i]! do continue
+    let t := body.terms[i]!
+    let ok := match t with
+      | .read _ => true
+      | .binary .shl _ b => decide (upper b < bits)
+      | .binary .shr a b => decide (upper a ≤ top ∧ upper b < bits)
+      | .binary op _ _ => (Combine.forScan? op).isSome
+      | .select test .. => decide (upper test.left ≤ top ∧ upper test.right ≤ top)
+      | _ => false
+    if !ok then return false
+    for v in t.operands do
+      if let .input k := v then
+        if cursors.contains k then return false
+  return true
+
 private def Body.modularPrefix? (body : Body) (cursors : Array Nat)
     (slot site ordinal : Nat) : Option StoredPrefix := do
   let [src] := body.reads.toList | none
   let [(dst,stored)] := body.fields.toList | none
   guard (!body.readsAfterStore && body.windows.isEmpty && !body.ambient && !body.terms.any Term.changesFPStatus)
   guard (dst.contiguous && src.contiguous && src.layout == dst.layout &&
-    (src.layout matches .u8 | .u16le | .u32le))
+    (src.layout matches .u8 | .u16le | .u32le | .u64le))
   -- A source that starts at ordinal zero can use the first input as
   -- its initial key. Later laps use the ordinary recurrence.
   let (carry,initial) := match body.terms[site]! with
@@ -243,28 +273,37 @@ private def Body.modularPrefix? (body : Body) (cursors : Array Nat)
     | some (.binary .band l r) => if l == mask then r else if r == mask then l else v
     | _ => v
   guard (initial.all fun v => body.node? (strip v) matches some (.read _))
-  let (op,input) ← if let some (join,bias) := body.orderedCarry? carry slot strip then do
-    guard (body.stableBias bias cursors slot)
-    pure (join,PrefixInput.biased bias)
-  else do
+  let narrow : Option (Combine × PrefixInput) := do
+    if let some (join,bias) := body.orderedCarry? carry slot strip then
+      guard (body.stableBias bias cursors slot)
+      return (join,.biased bias)
     -- The carry itself must narrow, including its final writeback.
-    let .binary .band a b ← body.node? carry | none
-    let merged ← if a == mask then some b else if b == mask then some a else none
+    let merged := strip carry
+    guard (merged != carry || src.layout == .u64le)
     let .binary op x y ← body.node? merged | none
     let join ← Combine.forScan? op
     let x := strip x
     let y := strip y
     let arg ← if x == .input slot then some y else if y == .input slot && !(op matches .sub) then some x else none
+    if let .literal v := arg then return (join,.constant (if op matches .sub then -v else v))
     guard (body.node? arg matches some (.read _))
     pure (join,if op matches .sub then .negated else .direct)
+  let (op,input) ← narrow <|> (do
+    guard (body.isPredicate carry slot src.layout cursors)
+    return (.xor,.predicate carry))
   guard (body.fittedMap (Thunk.mk fun _ => body.upperBounds))
   let used := body.liveTerms [stored] false (some site)
   guard used[site]!
   for i in [:used.size] do
     if i == site || !used[i]! then continue
-    let .binary code a b := body.terms[i]! | none
-    guard (Combine.forScan? code).isSome
-    for value in [a,b] do
+    let t := body.terms[i]!
+    match t with
+    | .binary code .. => guard (Combine.forScan? code).isSome
+    | .select cond .. =>
+      guard (cond.left matches .input _ | .literal _)
+      guard (cond.right matches .input _ | .literal _)
+    | _ => return ← none
+    for value in t.operands do
       if let .input j := value then guard (j != slot && !cursors.contains j)
   return ⟨site,slot,op,src,dst,.modular input stored initial.isSome⟩
 
@@ -641,7 +680,8 @@ private def Lap.cellImage? (lap : Lap) (p : CheckedProc) (slots : Array Slot) (i
 def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     (slots : Array Slot) (inside : Nat → Bool) (count head first : Nat)
     (arm : Option Arm) (onCell : Option (Lap → Op → Option Lap) := none)
-    (ordinal : Option Nat := none) (post : Helpers.Joins := Thunk.mk fun _ => Helpers.lapJoins? p inside head first) :
+    (ordinal : Option Nat := none) (post : Helpers.Joins := Thunk.mk fun _ => Helpers.lapJoins? p inside head first)
+    (joinStore := false) :
     Option (Lap × SplitTrace × StreamReads) := do
   let ty := fun (i : Nat) => slots[i]!.ty
   let budget := Lap.allowance (count + slots.size)
@@ -694,11 +734,16 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
             ⟨lap,next,visited,present,endpoint,branched⟩ budget
           decision := tests
           pc := if take then next else other
-        else
-          let (result,choice,join) ← lap.chooseRead? p ty test next other
+        else if let some (result,choice,join) := lap.chooseRead? p ty test next other then
           lap := result
           choices := choices.push choice
           pc := join
+        else
+          guard joinStore
+          let (result,finish) ← Helpers.branchAt? effects p slots post pc lap true
+          guard (inside finish)
+          lap := result
+          pc := finish
       else if let some (result,finish) := Helpers.branchAt? effects p slots post pc lap then
         guard (inside finish)
         lap := result
@@ -837,7 +882,7 @@ private def Plan.validChoices (plan : Plan p) : Bool :=
     plan.body.windows.isEmpty && plan.tables.isEmpty && plan.reductions.isEmpty &&
     !plan.body.terms.any (fun t => t matches .extent _) && (!plan.hasFloat || plan.normalizesPayloads))
 
-private abbrev ArmPlanner (p : CheckedProc) := Option Arm → Option (Plan p × SplitTrace)
+private abbrev ArmPlanner (p : CheckedProc) := Option Arm → Bool → Option (Plan p × SplitTrace)
 
 /-- Interpret original checked operations along a complete backedge, preserving
 slot identity through copies. The lap's final transfer must make every read
@@ -858,8 +903,8 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let start := Lap.enter p head slots unitCursors known members.size
   let initial := start.frame
   let post := Thunk.mk fun _ => Helpers.lapJoins? p inside head first
-  return fun arm => do
-    let (lap,decision,streams) ← start.run? effects p slots inside members.size head first arm (ordinal := some counter) (post := post)
+  return fun arm joinStore => do
+    let (lap,decision,streams) ← start.run? effects p slots inside members.size head first arm (ordinal := some counter) (post := post) (joinStore := joinStore)
     for t in (decision.cases.map Prod.fst).toList ++ (streams.choices.map ReadChoice.test).toList do
       let stable : ConditionInput → Bool
         | .word (.lit _) => true
@@ -919,7 +964,7 @@ private def prepareArms? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) := do
   let plan ← prepareArms? effects p head members unitCursors known
-  ((plan none).map Prod.fst).filter Plan.validChoices
+  ((plan none false).map Prod.fst).filter Plan.validChoices
 
 structure Split (p : CheckedProc) where
   private mk ::
@@ -1114,18 +1159,34 @@ private def Plan.acceptPair (a b : Plan p) (uniform : Option (Plan p)) : Option 
     guard (!same || a.body.tests.size != b.body.tests.size ||
       (different && fitted) || (a.storedPrefix.isSome && b.storedPrefix.isSome))
 
+/-- Try joining a publication when the two source stores use the same
+    view, index and layout. The interpreted spans must still agree. -/
+private def pairedStores (p : CheckedProc) (members : Array Nat) : Bool := Id.run do
+  let mut prior := none
+  for pc in members do
+    if let .step (.byteStore view index _ layout) .. := p.code[pc]! then
+      let key := (view,index,layout)
+      if let some saved := prior then return saved == key
+      prior := some key
+  return false
+
 /-- Fit each arm with the entry bounds before testing whether its stores
     and floating-point effects can commit as a group. -/
 def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
     (retained : HeaderBounds) (admit : RowAdmission) : Option (Plan p ⊕ Split p) := do
   let prepare ← prepareArms? effects p head members unitCursors known
-  let arm := fun selected => do
-    let (plan,condition) ← prepare selected
+  let make := fun selected joinStore => do
+    let (plan,condition) ← prepare selected joinStore
     let plan := plan.fitInputs stored retained
     guard plan.validChoices
     plan.accept
     return ({plan with mapExtent := plan.chooseExtent stored admit},condition)
+  let arm := fun selected => make selected false
+  if pairedStores p members then
+    if let some (plan,_) := make none true then
+      if plan.storedPrefix.any (fun scan => scan.output matches .modular (.predicate _) .. | .modular (.constant _) ..) then
+        return .inl plan
   let uniform : Option (Plan p) := do
     guard (members.any (fun pc => selectsLoad p pc || p.code[pc]! matches .step (.len ..) ..))
     return (← arm none).1

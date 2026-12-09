@@ -130,6 +130,7 @@ private structure Context where
   accepts : Ty → Bool := fun ty => ty.isScalar || ty.isByteView
   imageCount? : String → Option Nat := effects.imageCount?
   allowAmbient : Bool := false
+  joinStore : Bool := false
 
 private def Context.procedure? (c : Context) (name : String) : Option CheckedProc := do
   let p ← c.effects.procedure? name
@@ -142,14 +143,18 @@ private def Context.procedure? (c : Context) (name : String) : Option CheckedPro
 private def resume (outer inner : Lap) : Lap :=
   {inner with frame := outer.frame, views := outer.views, cursors := outer.cursors}
 
-/-- Follow the jumps left by a folded condition, keeping their cost
+/-- Follow jumps and comparisons decided by the captured inputs, keeping their cost
     within the lap's existing visit budget. -/
-private def readEntry? (p : CheckedProc) (join : Nat) : Nat → Nat → Option (Instr × Nat)
+private def readEntry? (p : CheckedProc) (join : Nat) (state : Lap) : Nat → Nat → Option (Instr × Nat)
   | 0,_ => none
   | fuel+1,pc =>
     if pc == join then none else
     match p.code[pc]? with
-    | some (.jump dest) => readEntry? p join fuel dest
+    | some (.jump dest) => readEntry? p join state fuel dest
+    | some (.step (.cmp cmp a b) yes no) => do
+      let test : Test := ⟨cmp, ← state.read a, ← state.read b, true⟩
+      let next := if (← test.constant?) then yes else no
+      readEntry? p join state fuel next
     | some (.step (.byteLoad ..) ..) => some (p.code[pc]!,fuel)
     | _ => none
 
@@ -157,8 +162,8 @@ private def readEntry? (p : CheckedProc) (join : Nat) : Nat → Nat → Option (
     access and keep each arm's original destination and successor. -/
 private def commonRead? (state : Lap) (p : CheckedProc) (ty : Nat → Ty)
     (test : Test) (yes no join : Nat) : Option ((Lap × Nat) × (Lap × Nat)) := do
-  let (.step (.byteLoad left src idx layout) a _,fuel) ← readEntry? p join state.mapperSteps yes | none
-  let (.step op@(.byteLoad right view offset kind) b _,fuel) ← readEntry? p join fuel no | none
+  let (.step (.byteLoad left src idx layout) a _,fuel) ← readEntry? p join state state.mapperSteps yes | none
+  let (.step op@(.byteLoad right view offset kind) b _,fuel) ← readEntry? p join state fuel no | none
   guard (src == view && layout == kind && ty left == ty right)
   let i ← state.read idx
   let j ← state.read offset
@@ -169,6 +174,16 @@ private def commonRead? (state : Lap) (p : CheckedProc) (ty : Nat → Ty)
   let loaded ← state.primitive ty op
   let loaded := {loaded with mapperSteps := fuel}
   return (((resume state loaded).bind left loaded.frame[right]!,a),(loaded,b))
+
+/-- A store on both branches can publish one selected value when both
+    name the same single cell. Their tests retain the source predicate. -/
+private def mergedStore? (test : Test) (left right : Lap) : Option Lap := do
+  if left.body.stores.isEmpty && right.body.stores.isEmpty then return right
+  let (dst,a) ← left.body.singleStore?
+  let (target,b) ← right.body.singleStore?
+  guard (target == dst)
+  let (lap,v) := right.value (.select test a b)
+  return {lap with body := {lap.body with stores := Stores.add #[] dst v}}
 
 mutual
 
@@ -217,9 +232,10 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
         let outer := if context.allowAmbient then active else none
         let (first,leftPath) := branch a outer test
         let left ← walk context stack p slots post (some leftPath) yes join first
-        let fresh := {resume b left with body := {left.body with tests := prior}}
+        let fresh := {resume b left with body := {left.body with tests := prior, stores := b.body.stores}}
         let (second,rightPath) := branch fresh outer {test with takeTrue := false}
         let right ← walk context stack p slots post (some rightPath) no join second
+        let right ← if context.joinStore && b.body.stores.isEmpty then mergedStore? test left right else pure right
         let joined := {right with body := {right.body with tests := prior}}
         let joined := conditionalTests joined test (left.body.tests.extract prior.size left.body.tests.size)
         let joined := conditionalTests joined {test with takeTrue := false}
@@ -234,7 +250,8 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
       state ← enter context (name :: stack) active callee state args windows
       pc := yes
     | .step op yes _ =>
-      guard (active.isNone || speculatable op)
+      guard (active.isNone || speculatable op ||
+        (context.joinStore && state.body.stores.isEmpty && (op matches .byteStore ..)))
       state ← state.primitive ty op
       pc := yes
   return state
@@ -310,10 +327,10 @@ end
 /-- Resume the original lap at the join. The helper evaluator admits
     only pure operations in the arms and predicates their checked guards. -/
 def branchAt? (effects : EffectPlan) (p : CheckedProc) (slots : Array Slot)
-    (post : Joins) (pc : Nat) (lap : Lap) : Option (Lap × Nat) := do
+    (post : Joins) (pc : Nat) (lap : Lap) (joinStore := false) : Option (Lap × Nat) := do
   let join := (← post.get) pc
   guard (join < p.code.size)
-  let context : Context := {effects}
+  let context : Context := {effects,joinStore}
   let state ← walk context [p.decl.name] p slots post none pc join lap
   return (state, join)
 

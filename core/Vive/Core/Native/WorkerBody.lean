@@ -312,6 +312,10 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
         pure (gate ++ rowGates.getD i (.text "") ++ repeated ++ worker ++ "\n" ++ original)
       | some (.exchange loop) =>
         pure (gate ++ e.exchangeRun loop ++ "\n" ++ original)
+      | some (.callLanes cases) => do
+        let selected := LoopLanes.renderChoices e cases (choice.minimumTrips i)
+        let fallback ← LoopOrdered.displaced e plans mode choice alternatives i
+        pure (gate ++ Statement.text selected ++ fallback ++ "\n" ++ original)
       | some (.splitLanes split) =>
         pure (gate ++ Statement.text (LoopLanes.renderSplit e split (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.channels plan) => do

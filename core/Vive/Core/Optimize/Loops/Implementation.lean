@@ -33,6 +33,7 @@ inductive LapSchedule (p : CheckedProc) (stored : StoredWord.Plan p) where
 inductive Implementation (p : CheckedProc) (stored : StoredWord.Plan p) where
   | ordered (plan : Ordered.Plan p)
   | lanes (plan : Lanes.Plan p)
+  | callLanes (choices : Lanes.CallChoices p)
   | splitLanes (split : Lanes.Split p)
   | channels (plan : Channels.Plan)
   | affine (plan : Affine.Approved p)
@@ -54,7 +55,7 @@ inductive Implementation (p : CheckedProc) (stored : StoredWord.Plan p) where
 def Implementation.kind : Implementation p stored → Kind
   | .ordered (.shared ..) => .span
   | .ordered _ => .ordered
-  | .lanes _ | .splitLanes _ => .lanes
+  | .lanes _ | .splitLanes _ | .callLanes .. => .lanes
   | .channels _ => .channels
   | .affine _ => .affine
   | .lap (.structured _) => .structured

@@ -954,7 +954,7 @@ private def supported (op : Bin) : Bool :=
   op matches .add | .sub | .mul | .band | .bor | .xor
 
 private def widthOK (layout : ByteLayout) : Prop :=
-  layout = .u8 ∨ layout = .u16le ∨ layout = .u32le
+  layout = .u8 ∨ layout = .u16le ∨ layout = .u32le ∨ layout = .u64le
 
 private def low (layout : ByteLayout) (v : UInt64) := v &&& layout.maxValue
 
@@ -976,11 +976,15 @@ private theorem low32 (x : UInt64) : low .u32le x = x.toUInt32.toUInt64 := by
   rw [UInt64.toUInt64_toUInt32]
   exact truncation x 4294967295 4294967296 32 rfl rfl
 
+private theorem low64 (x : UInt64) : low .u64le x = x := by
+  change x &&& (~~~0) = x
+  simp
+
 theorem lowOp (layout : ByteLayout) (w : widthOK layout)
     (op : Bin) (valid : supported op) (a b : UInt64) :
     low layout (op.eval (low layout a) (low layout b)) = low layout (op.eval a b) := by
-  rcases w with rfl | rfl | rfl <;> cases op <;> simp [supported] at valid
-  all_goals simp only [IR.Bin.eval, low8, low16, low32,
+  rcases w with rfl | rfl | rfl | rfl <;> cases op <;> simp [supported] at valid
+  all_goals simp only [IR.Bin.eval, low8, low16, low32, low64,
     UInt64.toUInt8_add, UInt64.toUInt8_sub, UInt64.toUInt8_mul, UInt64.toUInt8_and, UInt64.toUInt8_or, UInt64.toUInt8_xor, UInt8.toUInt8_toUInt64,
     UInt64.toUInt16_add, UInt64.toUInt16_sub, UInt64.toUInt16_mul, UInt64.toUInt16_and, UInt64.toUInt16_or, UInt64.toUInt16_xor, UInt16.toUInt16_toUInt64,
     UInt64.toUInt32_add, UInt64.toUInt32_sub, UInt64.toUInt32_mul, UInt64.toUInt32_and, UInt64.toUInt32_or, UInt64.toUInt32_xor, UInt32.toUInt32_toUInt64]
@@ -1070,6 +1074,31 @@ theorem modularCarry (layout : ByteLayout) (w : widthOK layout)
   rw [roundProjects layout w op hop,lowCombine layout w op hop,padded_carried _ _ _ _ _ fits,
     orderedProjects layout w op hop]
 
+/-- A fixed operand can replace the stream after the first input cell. -/
+def fixedInput (op : Bin) (first cell : UInt64) : Nat → UInt64
+  | 0 => first
+  | _+1 => operand op cell
+
+private theorem fixedProjects (layout : ByteLayout) (w : widthOK layout)
+    (op : Bin) (hop : Combine.forScan? op = some c) (first cell : UInt64) (n : Nat) :
+    low layout (ordered c (fixedInput op first cell) c.identity (n+1)) =
+      orderedLow layout op (fun _ => cell) first n := by
+  induction n with
+  | zero => simp [ordered,orderedLow,fixedInput,c.left_identity]
+  | succ n ih =>
+    rw [ordered,orderedLow,fixedInput,normalized op hop]
+    conv => lhs; rw [← lowOp layout w op (isSupported op hop)]
+    conv => rhs; rw [← lowOp layout w op (isSupported op hop)]
+    rw [← ih,lowAgain]
+
+theorem fixedCarry (layout : ByteLayout) (w : widthOK layout)
+    (op : Bin) (hop : Combine.forScan? op = some c) (first cell : UInt64)
+    (r j : Nat) (fits : j < 2^r) :
+    low layout (c.eval (roundLow layout c (fixedInput op first cell) r j) (low layout c.identity)) =
+      orderedLow layout op (fun _ => cell) first j := by
+  rw [roundProjects layout w op hop,lowCombine layout w op hop,padded_carried _ _ _ _ _ fits,
+    fixedProjects layout w op hop]
+
 end Vive.Core.Loops.Lanes.Prefix.Narrow
 
 
@@ -1115,4 +1144,128 @@ theorem keyedCarry (largest : Bool) (bias : UInt64) (read : Nat → UInt64) (see
   rw [padded_carried _ _ _ _ _ fits,keyOrder]
   simp [UInt64.xor_assoc]
 end Vive.Core.Loops.Lanes.Prefix
+
+
+namespace Vive.Core.Loops.Lanes.Prefix.Predicate
+
+abbrev Word := UInt64
+
+/-- A predicate's dependence on its previous bit is itself a bit. -/
+structure Transfer where
+  value : Word
+  keep : Bool
+
+def Transfer.apply (t : Transfer) (s : Word) :=
+  t.value ^^^ (if t.keep then s else 0)
+
+def Transfer.follow (t before : Transfer) : Transfer :=
+  ⟨t.apply before.value,t.keep && before.keep⟩
+
+def Transfer.identity : Transfer := ⟨0,true⟩
+
+theorem follow_apply (t u : Transfer) (s : Word) :
+    (t.follow u).apply s = t.apply (u.apply s) := by
+  rcases t with ⟨a,k⟩
+  rcases u with ⟨b,j⟩
+  cases k <;> cases j <;> simp [Transfer.apply,Transfer.follow,UInt64.xor_assoc]
+
+def bit (x : Word) : Prop := x = 0 ∨ x = 1
+
+theorem bit_of_bound (s : Word) (bound : s ≤ 1) : bit s := by
+  unfold bit
+  bv_decide
+
+def transfer (f : Word → Word) : Transfer := ⟨f 0,f 0 != f 1⟩
+
+theorem transfer_apply (f : Word → Word) (s : Word) (hb : bit s) (hf : ∀ x, bit (f x)) :
+    (transfer f).apply s = f s := by
+  rcases hf 0 with a | a <;> rcases hf 1 with b | b <;> rcases hb with rfl | rfl <;>
+    simp [transfer,Transfer.apply,a,b]
+
+/-- The C comparison supplies the identity or zero mask in each lane. -/
+theorem masked (a b s : Word) (ha : bit a) (hb : bit b) :
+    -(a ^^^ b) &&& s = if a != b then s else 0 := by
+  rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> simp <;> bv_decide
+
+def input (first : Option Word) (f : Nat → Word → Word) (i : Nat) : Transfer :=
+  match first,i with
+  | some x,0 => ⟨x,false⟩
+  | some x,1 => ⟨f 1 x,false⟩
+  | _,_ => transfer (f i)
+
+def point (first : Option Word) (f : Nat → Word → Word) (i : Nat) (s : Word) : Word :=
+  if i = 0 then first.getD (f i s) else f i s
+
+def applySteps (f : Nat → Word → Word) (s : Word) : Nat → Word
+  | 0 => s
+  | n+1 => f n (applySteps f s n)
+
+/-- First publish the original cell and its successor when ordinal
+    zero initializes the state. The following inputs only see a bit. -/
+theorem matchesInput (first : Option Word) (f : Nat → Word → Word) (s : Word)
+    (seed : first.isSome ∨ bit s) (ok : ∀ i x, bit (f i x)) (n : Nat) :
+    applySteps (fun i => (input first f i).apply) s n = applySteps (point first f) s n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [applySteps,applySteps,ih]
+    rcases n with _|_|n
+    · cases first with
+      | none =>
+        have h : bit s := by simpa using seed
+        exact transfer_apply (f 0) s h (ok 0)
+      | some x => simp [input,point,Transfer.apply]
+    · cases first with
+      | none =>
+        exact transfer_apply (f 1) (f 0 s) (ok 0 s) (ok 1)
+      | some x => simp [input,point,Transfer.apply,applySteps]
+    · have h : bit (applySteps (point first f) s (n+2)) := ok (n+1) _
+      simpa [input,point] using transfer_apply (f (n+2)) _ h (ok (n+2))
+
+/-- Each shuffle composes the later function after the earlier one. -/
+def round (read : Nat → Transfer) : Nat → Nat → Transfer
+  | 0,j => read j
+  | r+1,j => (round read r j).follow (if j < 2^r then Transfer.identity else round read r (j-2^r))
+
+def window (read : Nat → Transfer) : Nat → Nat → Word → Word
+  | 0,_,s => s
+  | k+1,j,s => (read j).apply (window read k (j-1) s)
+
+private theorem split (read : Nat → Transfer) (a b j : Nat) (s : Word) :
+    window read (a+b) j s = window read b j (window read a (j-b) s) := by
+  induction b generalizing j with
+  | zero => rfl
+  | succ b ih =>
+    rw [Nat.add_succ,window,window,ih]
+    have h : j-1-b = j-(b+1) := by omega
+    rw [h]
+
+private theorem interval (read : Nat → Transfer) (r j : Nat) (s : Word) :
+    (round read r j).apply s = window read (min (2^r) (j+1)) j s := by
+  induction r generalizing j s with
+  | zero =>
+    rw [Nat.pow_zero,Nat.min_eq_left (by omega),window,window,round]
+  | succ r ih =>
+    rw [round,follow_apply,ih]
+    by_cases early : j < 2^r
+    · rw [if_pos early]
+      simp only [Transfer.apply,Transfer.identity,↓reduceIte,UInt64.zero_xor]
+      rw [Nat.pow_succ,Nat.min_eq_right (by omega),Nat.min_eq_right (by omega)]
+    · rw [if_neg early,ih,Nat.min_eq_left (by omega),← split]
+      congr 1
+      rw [Nat.pow_succ]
+      omega
+
+private theorem allInputs (read : Nat → Transfer) (j : Nat) (s : Word) :
+    window read (j+1) j s = applySteps (fun i => (read i).apply) s (j+1) := by
+  induction j with
+  | zero => rfl
+  | succ j ih => rw [window,applySteps,Nat.add_sub_cancel,ih]
+
+theorem prefixResult (first : Option Word) (f : Nat → Word → Word) (seed : Word)
+    (entry : first.isSome ∨ bit seed) (ok : ∀ i x, bit (f i x)) (r j : Nat) (fits : j < 2^r) :
+    (round (input first f) r j).apply seed = applySteps (point first f) seed (j+1) := by
+  rw [interval,Nat.min_eq_right (by omega),allInputs,matchesInput first f seed entry ok]
+
+end Vive.Core.Loops.Lanes.Prefix.Predicate
 

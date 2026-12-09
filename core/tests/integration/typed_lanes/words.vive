@@ -113,6 +113,8 @@ static table PrefixCases
   total +% u8 1 255
   difference -% u16le 2 65535
   product *% u32le 4 0xffffffff
+  product64 *% u64le 8 0xffffffffffffffff
+  total64 +% u64le 8 0xffffffffffffffff
 
 static for name join cell size bits in PrefixCases
   fn prefix_{name} edit bank:mutbytes src dst first limit seed flip =>
@@ -140,6 +142,29 @@ fn divide_pairs src:bytes edit dst:mutbytes
     divmod q r n d ?
     dst.u32le[at] = q
     dst.u32le[at +% 4] = r
+
+private compare_cell how prev x =>
+  how == 0 => prev == x
+  how == 1 => ~prev & 255
+  how == 128 => (prev ^ 128) < (x ^ 128)
+  ((prev >> 1) +% x) & 255
+
+fn prefix_compare edit bank:mutbytes src dst first limit seed how =>
+  state = seed
+  for i in first..limit
+    x = bank[src +% i]
+    state = if !i then x else compare_cell(how state x)?
+    place out = bank[dst +% i]
+    out = if seed then (state ^ how) & 255 else state
+  state
+
+fn prefix_toggle edit bank:mutbytes src dst first limit seed flip =>
+  state = seed
+  for i in first..limit
+    x = bank.u64le[src +% 8 *% i]
+    state = if !i then x else (state != 0) ^ (x != 0)
+    bank.u64le[dst +% 8 *% i] = state ^ flip
+  state
 
 static for bits in [32 64]
   fn divide_row_{bits} src:bytes edit dst:mutbytes divisor

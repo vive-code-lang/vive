@@ -145,6 +145,11 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
           | none => "element-counted scalar loop"
         | _ => "element-counted scalar loop"
       return recipe label (some guards)
+  | .callLanes choices =>
+    let tags := choices.variants.toList.map (fun row => toString row.1)
+    return recipe "stored prefix selected by a helper input" (some [
+      s!"{slot choices.selector} is one of {String.intercalate ", " tags}",
+      "other inputs use their ordinary schedule"])
   | .splitLanes s =>
     let spans := fun (arm : Lanes.Plan view.worker.proc) => (arm.physicalSpans view.admittedByteLoans).map fun s =>
       s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {s.layout.bytes} byte(s)]"
@@ -190,6 +195,8 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         let host := if bits == 8 then "" else " on a little-endian target"
         let (family,inputs) := match scan.output with
           | .modular (.biased _) .. => ("ordered",[s!"the incoming key and its bias fit u{bits}"])
+          | .modular (.predicate _) .. => ("predicate",["the incoming state is boolean or the ordinal initializes it"])
+          | .modular (.constant _) .. => ("constant operand",[])
           | .modular .. => ("modular",[])
           | _ =>
             let seed := if scan.op == Lanes.Combine.band then [] else [s!"the incoming key fits u{bits}"]

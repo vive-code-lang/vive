@@ -7,15 +7,17 @@ namespace Vive.Core.Native.PrefixLanes
 
 open Loops.Lanes
 
-private def singleProduct (scan : StoredPrefix) := scan.src.layout == .u32le && scan.op == .mul
+private def singleCell (scan : StoredPrefix) : Bool :=
+  (scan.src.layout.bytes >= 4 && scan.op == .mul) ||
+  (scan.src.layout == .u64le && (scan.op matches .least | .greatest))
 
 /-- Return the lanes per vector and the vectors per backedge. Grouping
-    32-bit cells shares the loop test while each vector commits
+    larger cells shares the loop test while each vector commits
     its carry and stores before the next load. -/
 def grouping (plan : Plan p) (scan : StoredPrefix) : Nat × Nat :=
   let n := if scan.output matches .extrema .. then plan.groupWidth else plan.naturalBatch
-  if singleProduct scan then (1,n*4)
-  else (n, if scan.src.layout == .u32le then 4 else 1)
+  if singleCell scan then (1,n*4)
+  else (n, if scan.src.layout.bytes >= 4 then 4 else 1)
 
 private def scanWord (arg : Arg → String) (v : Value) : Option String := do
   let x ← match v with
@@ -33,8 +35,7 @@ private def complement (cmp : Cmp) (a b : String) :=
   | .lt => C.compare .le b a
   | .le => C.compare .lt b a
 
-private def scanExpr? (arg : Arg → String) (t : Term) : Option String := do
-  let use := scanWord arg
+private def scanExpr? (use : Value → Option String) (t : Term) (ones : UInt64 := 0xffffffff) : Option String := do
   match t with
   | .binary .shl l r => return s!"({← use l} << {← use r})"
   | .binary .shr l r => return s!"({← use l} >> {← use r})"
@@ -52,8 +53,8 @@ private def scanExpr? (arg : Arg → String) (t : Term) : Option String := do
     -- The vector comparison already supplies all the bits on that arm.
     if take == .literal 0 then return s!"((V)({other}) & {y})"
     if skip == .literal 0 then return s!"((V)({c}) & {x})"
-    if take == .literal 0xffffffff then return s!"((V)({c}) | {y})"
-    if skip == .literal 0xffffffff then return s!"((V)({other}) | {x})"
+    if take == .literal ones then return s!"((V)({c}) | {y})"
+    if skip == .literal ones then return s!"((V)({other}) | {x})"
     return s!"({y} ^ ((V)({c}) & ({x} ^ {y})))"
   | _ => none
 
@@ -92,7 +93,7 @@ private def vector? (plan : Plan p) (arg : Arg → String) (place : Nat → Stri
     else if i == scan.site then
       suffix := suffix.push s!"        const V lv{i} = x;"
     else
-      let rhs ← scanExpr? arg node
+      let rhs ← scanExpr? (scanWord arg) node
       let line := s!"        const V lv{i} = {rhs};"
       if i < scan.site then load := load.push line else suffix := suffix.push line
   -- Mapping the carry once makes a run of unchanged keys just a broadcast.
@@ -127,8 +128,18 @@ private def lowResult? (body : Body) (site : Nat) (stored : Value) (cell key : S
   let mut lines := #[]
   for i in [:used.size] do
     if i == site || !used[i]! then continue
-    let .binary op a b := body.terms[i]! | none
-    let rhs := C.binary op (value a) (value b)
+    let rhs ← match body.terms[i]! with
+      | .binary op a b => some (C.binary op (value a) (value b))
+      | .select t a b => do
+        let word : Value → Option String
+          | .literal n => some (arg (.lit n))
+          | .input i => some (arg (.reg i))
+          | _ => none
+        let test := C.compare t.cmp (← word t.left) (← word t.right)
+        let yes := value (if t.takeTrue then a else b)
+        let no := value (if t.takeTrue then b else a)
+        pure s!"({test}) ? {yes} : {no}"
+      | _ => none
     lines := lines.push s!"      const V lv{i} = {rhs};"
   return (lines,value stored)
 
@@ -146,6 +157,35 @@ private def coefficient? (plan : Plan p) (mask : Value) (arg : Arg → String) :
   return (lines,value mask)
 
 private def cellType (scan : StoredPrefix) := s!"uint{scan.src.layout.bytes * 8}_t"
+
+/-- Each cell's bit for incoming zero and its sensitivity to the previous
+    bit are enough to compose two adjacent intervals. When ordinal zero
+    initializes a full cell, also evaluate its successor from that cell. -/
+private def predicate? (plan : Plan p) (scan : StoredPrefix) (rule : Value) (first : Bool)
+    (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
+  let cell := cellType scan
+  let used := plan.body.liveTerms [rule] false
+  let step := fun (seed name indent : String) => do
+    let value : Value → Option String
+      | .term i => some s!"lv{i}"
+      | .literal n => some s!"(zero + ({cell}){arg (.lit n)})"
+      | .input i => some (if i == scan.slot then seed else s!"(zero + ({cell})({arg (.reg i)}))")
+    let mut lines := #[indent ++ "{"]
+    for i in [:used.size] do
+      unless used[i]! do continue
+      let t := plan.body.terms[i]!
+      let x ← match t with
+        | .read _ => some "x"
+        | _ => scanExpr? value t scan.src.layout.maxValue
+      lines := lines.push s!"{indent}  const V lv{i} = {x};"
+    return lines ++ #[s!"{indent}  {name} = {← value rule};", indent ++ "}"]
+  let mut lines := #["      V g, p;"] ++ (← step "zero" "g" "      ") ++
+    (← step "(zero + 1)" "p" "      ") ++ #["      p = -(p ^ g);"]
+  if first then
+    lines := lines ++ #[s!"      if (!{place plan.counter}) " ++ "{","        V second;"] ++
+      (← step "(zero + x[0])" "second" "        ") ++
+      #["        g[0] = x[0];","        g[1] = second[1];","        p[0] = p[1] = 0;","      }"]
+  return lines.push "      x = g;"
 
 private structure Publication where
   prelude : Array String := #[]
@@ -171,8 +211,10 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
   let fits := fun (x : String) => s!"{x} <= UINT{scan.src.layout.bytes * 8}_MAX"
   let state := place scan.slot
   let complement := fun (x : String) => if invert then s!"({cell})~({x})" else s!"({cell})({x})"
+  let scalar := singleCell scan
+  let carry := fun (v : String) => if scalar then v else v ++ "[0]"
   let seed := s!"    V prev = zero + {complement state};"
-  let mut pub : Publication := {setup := #[seed], output := "x", carry := complement "prev[0]"}
+  let mut pub : Publication := {setup := #[seed], output := "x", carry := complement (carry "prev")}
   if invert then pub := {pub with input := #["      x = ~x;"]}
   match scan.output with
   | .extrema .. => none
@@ -187,6 +229,18 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
     let mut key := if invert then "(~x)" else "x"
     match input with
     | .direct => pure ()
+    | .constant v =>
+      let val := arg (.lit (if invert then ~~~v else v))
+      let assign := s!"      x = zero + ({cell}){val};"
+      let head := carry "x"
+      let lines := if first then
+        #[s!"      {cell} start = {head};", assign, s!"      if (!{place plan.counter}) {head} = start;"]
+        else #[assign]
+      pub := {pub with input := pub.input ++ lines}
+    | .predicate rule =>
+      let valid := if first then s!"(!{place plan.counter} || {state} <= 1)" else s!"{state} <= 1"
+      let input ← predicate? plan scan rule first arg place
+      pub := {pub with input,guards := [valid]}
     | .negated => pub := {pub with input := #["      x = -x;"]}
     | .biased bias =>
       let (prelude,bias) ← coefficient? plan bias arg
@@ -195,9 +249,9 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
         guards := [fits state,fits bias]
         input := #["      x ^= bias;"]
         setup := pub.setup ++ #[s!"    const V bias = zero + ({cell}){bias};","    prev ^= bias;"],
-        carry := "prev[0] ^ bias[0]"}
+        carry := carry "prev" ++ " ^ " ++ carry "bias"}
       key := "(x ^ bias)"
-    if first then
+    if first && !(input matches .predicate _) then
       let atZero := s!"    if (!{place plan.counter}) "
       -- Every identity except subtraction already yields the first input.
       -- The additive scan of -x needs 2*first - first = first.
@@ -219,7 +273,7 @@ private def merge (op : Combine) (y : String) : String :=
 private def packed? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
     (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
   let (n,tiles) := grouping plan scan
-  let single := singleProduct scan
+  let single := singleCell scan
   let count := n * tiles
   let invert := scan.op == .band && scan.src.layout.bytes < 4
   let combine := if invert then Combine.bor else scan.op
@@ -229,16 +283,24 @@ private def packed? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
   let test := String.intercalate " && " ([s!"lane_count >= {count}"] ++ pub.guards ++ apart)
   let attr := if single then "" else s!" __attribute__((vector_size({n * scan.src.layout.bytes})))"
   let last := if single then "x" else shuffle n "x" (fun _ => n-1)
-  let carry := if single then "prev" else pub.carry
+  let carry := pub.carry
   let mut lines := pub.prelude ++ #[s!"  if ({test}) " ++ "{",
     s!"    typedef {cellType scan} V{attr};",
     "    const V zero = {0};"] ++ pub.setup ++ #["    do {"]
   let mut tile := #["      V x;",s!"      (memcpy)(&x, {address scan.src}, sizeof(V));"] ++ pub.input
+  let truth := scan.output matches .modular (.predicate _) ..
+  let join := fun x =>
+    if truth then s!"      x ^= p & {x};"
+    else if single && (combine matches .least) then s!"      x = x < {x} ? x : {x};"
+    else if single && (combine matches .greatest) then s!"      x = x > {x} ? x : {x};"
+    else merge combine x
   for j in [:Nat.log2 n] do
     let stride := 2^j
-    let shifted := shuffle n "x" (fun k => if k < stride then n else k - stride) (unit combine)
-    tile := tile.push (merge combine shifted)
-  tile := tile ++ #[merge combine "prev"] ++ pub.suffix ++ #[s!"      const V out = {pub.output};",
+    let index := fun k => if k < stride then n else k - stride
+    let shifted := shuffle n "x" index (unit combine)
+    tile := tile.push (join shifted)
+    if truth then tile := tile.push s!"      p &= {shuffle n "p" index "~zero"};"
+  tile := tile ++ #[join "prev"] ++ pub.suffix ++ #[s!"      const V out = {pub.output};",
     s!"      (memcpy)({address scan.dst}, &out, sizeof(V));",s!"      prev = {last};"]
   for i in plan.cursors do tile := tile.push s!"      {place i} += {n};"
   if tiles == 1 then lines := lines ++ tile

@@ -539,6 +539,48 @@ report `renderedViews` as unsupported for a speed build that uses
 a vector scan. Run `vive coverage FILE PROC --without loop-lowering`
 to check the scalar path separately.
 
+The same operations work for 64-bit cells. The native schedule
+groups scalar updates for the full-width product and extrema.
+For a fixed operand such as a bit mask, the group broadcasts that
+operand after publishing the optional first cell. For example,
+`state = if !i then x else (state ^ 255) & 255` alternates the
+initial byte and its complement. `Prefix.Narrow.fixedCarry` applies
+the same modular carry proof to this stream.
+
+### Store a running predicate
+
+When each update returns zero or one, two values describe a cell's
+effect on the state. Call its output for incoming zero `g`. If its
+output for incoming one differs, the cell propagates the previous bit
+by XORing it with `g`. Otherwise the output is always `g`.
+The compiler combines these two facts for successively longer
+intervals, using the same shuffles as a running sum. It evaluates the
+first cell and its successor directly when the source initializes
+the state from that cell. Other starts need a boolean seed for the parallel prefix.
+
+The planner checks the result bound and the widths of all comparison
+operands and shifts. All of the scan's loads, overlap conditions,
+stores and tail use the input cell width. The
+[examples](../tests/integration/typed_lanes/words.vive) cover signed
+ordering and toggling. The [proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+relates each composed interval to the sequential updates.
+
+A helper can choose the update from an input that stays fixed across
+the loop. When ordinary planning fails, the planner tries literal
+values from the helper's comparisons. Each known value gets the
+same analysis as a source-level specialization. At entry, the worker
+selects a packed prefix when its value matches and the group is long
+enough. It uses the displaced scalar schedule for the other inputs
+when that schedule is available. The report lists the selected
+values, and the cost includes the specialized and scalar bodies.
+
+A predicate or fixed-operand scan can also choose how to publish
+each prefix using an invariant word. If both paths store one value
+to the same span, the planner can combine their pure expressions
+before the store. Each test remains conditional on its original
+path. The fitted schedule selects the payload from the completed
+prefix, sharing one shuffle network across the two paths.
+
 ## What a region can change
 
 A complete tabulation counts as a single read when choosing

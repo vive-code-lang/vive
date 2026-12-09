@@ -445,6 +445,18 @@ def alternatives (choice : Selection p stored) : Std.HashMap Nat Nat := Id.run d
       best := best.insert o.entry i
   return best
 
+/-- Use the selected scalar alternative on inputs outside a specialized
+    set of lane plans, with its original break-even count. -/
+def displaced (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
+    (choice : Selection e.proc e.storedWords) (alternatives : Thunk (Std.HashMap Nat Nat))
+    (entry : Nat) : Result Statement := do
+  let some i := alternatives.get[entry]? | return .text ""
+  let offer := choice.offers[i]!
+  let .ordered plan := offer.implementation | return .text ""
+  unless offer.kind == .ordered do return .text ""
+  let body ← render e cleanup mode plan (offer.minimumTrips choice.prices)
+  return Statement.text " else {\n" ++ body ++ "\n}"
+
 /-- Share one counted loop for the full range and a shortened prefix.
     The original header handles the first incomplete row. -/
 def planes? (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)

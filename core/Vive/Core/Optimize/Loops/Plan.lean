@@ -254,24 +254,39 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
                       addedInstructions := copies * group.units + spanCount + selections}
   return ⟨plan.header,.lanes plan,members,cost,index⟩
 
+private def joinedPrice (a b : Cost) : Cost :=
+  let base := if a.grouped.units ≥ b.grouped.units then a else b
+  {base with
+    entry := if a.entry.units ≥ b.entry.units then a.entry else b.entry
+    expandedInstructions := a.expandedInstructions + b.expandedInstructions
+    addedInstructions := a.addedInstructions + b.addedInstructions + 1}
+
 private def splitOffer {stored : StoredWord.Plan p} (split : Lanes.Split p) (members : Array Nat)
     (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Option (Offer p stored) := do
   let price := fun plan => (lanesOffer (stored := stored) plan members index trips regionWork).cost
-  let combine := fun (a b : Cost) =>
-    let base := if a.grouped.units ≥ b.grouped.units then a else b
-    {base with
-      entry := if a.entry.units ≥ b.entry.units then a.entry else b.entry
-      expandedInstructions := a.expandedInstructions + b.expandedInstructions
-      addedInstructions := a.addedInstructions + b.addedInstructions + 1}
   let keys := split.branches.map (fun (_,p) => price p)
   let fallback := price split.fallback
   -- Compare all residual bodies, including any duplicated common tail,
   -- with this loop before pricing setup under the worker's growth budget.
   if keys.length > 1 then
     guard (keys.foldl (fun n a => n + a.grouped.units) fallback.grouped.units ≤ members.size)
-  let c := keys.foldr combine fallback
+  let c := keys.foldr joinedPrice fallback
   let cost := {c with entry := c.entry + {branches := split.branches.length}}
   return ⟨split.fallback.header,.splitLanes split,members,cost,index⟩
+
+/-- An alternative can run the displaced ordered schedule. Its body
+    still counts against the worker's instruction budget. -/
+private def callOffer {stored : StoredWord.Plan p} (choices : Lanes.CallChoices p) (fallback : Option (Ordered.Plan p))
+    (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Option (Offer p stored) := do
+  let first :: rest := choices.arms | none
+  guard (rest.all (fun arm => arm.naturalBatch == first.naturalBatch))
+  let price := fun plan => (lanesOffer (stored := stored) plan members index trips regionWork).cost
+  let c := (rest.map price).foldl joinedPrice (price first)
+  let other := fallback.map fun plan => (orderedOffer (stored := stored) plan index trips regionWork).cost
+  let cost := {c with
+    entry := c.entry + {branches := 2}
+    addedInstructions := c.addedInstructions + (other.map (·.addedInstructions)).getD 0}
+  return ⟨first.header,.callLanes choices,members,cost,index⟩
 
 private def affineOffer {stored : StoredWord.Plan p} (plan : Affine.Approved p) (index : Nat) : Offer p stored :=
   let traffic := plan.stages.foldl (fun w s => s.accesses.foldl (fun w a =>
@@ -373,6 +388,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let mut orderedCount := 0
   let mut spanCount := 0
   let retained := Thunk.mk fun _ => StoredWord.retainedBounds effects.writtenActuals p
+  let selectors := Thunk.mk fun _ => Lanes.selectorIndex effects p
   let mut laneCount := 0
   let mut views := #[]
   let mut offers := recipes.offers
@@ -395,12 +411,19 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       -- A caller can supply different literal selectors at different calls.
       -- When no common input enabled a map, try the local words for this lap.
       let choose := fun constants => Lanes.choice? effects p r f admitRows constants stored retained
-      let candidate := choose (inputWords r) <|> (do
-        let constants := localWords r
-        guard (!constants.isEmpty)
-        choose constants)
+      let common := inputWords r
+      let (values,candidate) :=
+        if let some found := choose common then (common,some found)
+        else
+          let literals := localWords r
+          if literals.isEmpty then (common,none) else (literals,choose literals)
       match candidate with
-      | none => pure ()
+      | none =>
+        let some variants := Lanes.callChoices? selectors p r values choose | continue
+        let some offer := callOffer variants schedule r.members laneCount known (regionWork r) | continue
+        offers := offers.push offer
+        laneCount := laneCount + 1
+        views := variants.arms.foldr (fun plan v => plan.backingViews v) views
       | some (.inl candidate) =>
         if keepOrdered effects candidate stored r schedule proved then continue
         if known.any (· < candidate.compactionWidth?.getD 0) then continue
@@ -417,6 +440,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     offers := offers.map fun o => match o.implementation with
       | .ordered plan => {o with implementation := .ordered (plan.withBacking backing)}
       | .lanes plan => {o with implementation := .lanes (plan.withBacking backing)}
+      | .callLanes cases => {o with implementation := .callLanes (cases.withBacking backing)}
       | .splitLanes split => {o with implementation := .splitLanes (split.withBacking backing)}
       | _ => o
   let affine := if info.regions.isEmpty then #[] else Affine.select graph p info facts effects inputWords
