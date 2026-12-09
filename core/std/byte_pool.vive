@@ -11,7 +11,7 @@ fn byte_key_digest src:bytes =>
   n = src.len
   if !n return 0
   if n < 8
-    expand ByteSuffix src n key
+    ByteSuffix src n key
     return key | n
   key = src.u64le[n - 8] ^ n
   count = (n - 1) >> 3

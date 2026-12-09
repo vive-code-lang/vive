@@ -42,7 +42,7 @@ fragment GrowState entries index cap local size capacity
 fn reserve_index<T>(entries, index:word)
   cap := entries.capacity
   if index >= cap
-    expand GrowState ..
+    GrowState ..
 
 # A vacant index needs no read. Grow geometrically for adjacent keys; a
 # distant key sets the required capacity. Refusal returns the incoming item.
@@ -50,7 +50,7 @@ fn store<T>(entries, index:word, take item:T) ! item
   if try slots.put(entries, index, item) return
   cap := entries.capacity
   if index >= cap
-    expand GrowState ..
+    GrowState ..
   else
     slots.take entries index previous ?
     drop previous

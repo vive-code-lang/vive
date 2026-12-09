@@ -27,7 +27,7 @@ fn byte_move(edit data, val src dst count)
   static for field in [src, dst]
     guard field <= n, count <= (n - field)
   if src == dst || !count return
-  expand CopyScalarWindow data data src dst count
+  CopyScalarWindow data data src dst count
     return
   if src < dst
     src += count

@@ -9,7 +9,7 @@ fragment WordSplat name T value
 # Each low seven-bit sum stays within its own byte. The remaining high bits
 # mark exactly the matching lanes in either scan direction.
 fn word_byte_equal_lanes val value repeated -> mask
-  expand WordSplat low u8 i8.max
+  WordSplat low u8 i8.max
   bits = value ^ repeated
   mask = ~((bits & low) +% low | bits | low)
 

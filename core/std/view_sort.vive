@@ -73,20 +73,20 @@ private fn insertion<T:ord> edit child, base end probing:word -> complete
 
 # Select the middle of three keys. Ties follow the given position order.
 fn median_index<T:ord>(child:view<T>, val first mid last) -> pivot
-  expand IndexedPivot view_compare_at
+  IndexedPivot view_compare_at
 
 private fn partition<T:ord> edit child val base end -> low high
   let pivot
   last = end - 1
   mid = base + ((end - base) >> 1)
   median_index child base .. ?
-  expand Partition child view_compare_at view_swap_at
+  Partition child view_compare_at view_swap_at
 
 private fn quick<T:ord> edit child val base end limit
-  expand IndexedQuick heap
+  IndexedQuick heap
 
 private fn direction<T:ord> edit child val n -> direction
-  expand IndexedDirection view_compare_at
+  IndexedDirection view_compare_at
 
 fn sort_unstable<T:ord> edit child
   n = child.len
@@ -102,5 +102,5 @@ fn sort_unstable<T:ord> edit child
       j = last - i
       swap_at child i j ?
     return
-  expand IndexedFinish view_insertion view_quick
+  IndexedFinish view_insertion view_quick
   done:

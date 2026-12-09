@@ -29,7 +29,7 @@ fn uleb64_prefix(src:bytes, offset:word, bounded:word=1, minimal:word=1) -> next
   at acc = offset 0
   for i in ..10
     shift = 7 *% i
-    expand UlebGroup src at acc shift 1
+    UlebGroup src at acc shift 1
       drop issue
       return at acc
   issue = UlebFault::Invalid

@@ -30,7 +30,7 @@ fn write_decimal dst:mutbytes at value -> end
     remaining /= 10
   until !remaining
   pos, remaining = stop, value
-  expand AsciiDigits 10 false
+  AsciiDigits 10 false
   return stop
 
 # A short suffix keeps the least significant digits written before refusal.

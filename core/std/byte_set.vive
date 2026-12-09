@@ -32,7 +32,7 @@ fn translate &mask amount -> :ByteSet
 # Union of the translations by k*step for 0 <= k < count.
 fn cover mask count step
   if !count then mask = ..0
-  expand CoverShifts count step amount
+  CoverShifts count step amount
     amount &= 255
     if !amount return
     more = translate(mask, amount)?

@@ -20,7 +20,7 @@ namespace
 
 fn map_init<K,V> ?map:HashMap<K,V> reserve -> map
   let cells:slots<Bucket<K,V>>
-  expand AllocateBuckets hm_buckets
+  AllocateBuckets hm_buckets
   pack map ..
 
 places map:HashMap<K,V>

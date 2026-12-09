@@ -13,7 +13,7 @@ fragment CopyScalarWindow source target read write size
 # Copy into the destination prefix. A short destination keeps every byte.
 fn byte_copy src:bytes dst -> count:word
   size = src.len
-  expand CopyScalarWindow src dst 0 0 size
+  CopyScalarWindow src dst 0 0 size
     return size
   invoke byte_copy_bulk src dst count ?
 
@@ -23,6 +23,6 @@ fn byte_copy_into src:bytes dst
 
 # Copy equal-size windows. Check both ranges before changing the destination.
 fn byte_copy_range src:bytes dst, read write count:word
-  expand CopyScalarWindow src dst read write count
+  CopyScalarWindow src dst read write count
     return
   copied = byte_copy_bulk(src[read,count], edit dst[write,count])?

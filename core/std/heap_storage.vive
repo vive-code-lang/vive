@@ -93,7 +93,7 @@ fn pop<T> edit heap -> item
     buffer.swap cells 0 n else empty
     buffer.take cells item else restore
     order = pos = 0
-    expand HeapPath pos child (pos < n / 2) (2 * pos + 1)
+    HeapPath pos child (pos < n / 2) (2 * pos + 1)
       right = child + 1
       guard right < n else sink
       both:

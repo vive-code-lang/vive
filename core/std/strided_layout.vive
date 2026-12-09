@@ -30,9 +30,9 @@ fragment OrderLayoutAxes table n unordered
   if unordered then view_sort_unstable(edit table[..n])?
 
 fn byte_layout_axes(table width, shape strides:i64[]) -> size first span
-  expand OrderLayoutAxes ..
-    expand MeasureLayout ..
-      expand AppendLayoutAxis ..
+  OrderLayoutAxes ..
+    MeasureLayout ..
+      AppendLayoutAxis ..
   return n origin extent
 
 arithmetic wrapping
@@ -79,7 +79,7 @@ fn layout_relation(sorted, width:word=1) =>
   !width => disjoint
   status = disjoint
   n = sorted.len
-  expand LayoutDifferences .. true
+  LayoutDifferences .. true
     if residue_any(start advance terms period window)
       if i == 1 return overlap
       status = undecided

@@ -23,8 +23,8 @@ codes Int32Rounding = Ambient=4
 fn integer_to_f32_bits raw signed direction =>
   negative = raw.msb & signed
   value = if negative then 0 -% raw else raw
-  expand EncodeIntegerF32 ..
-    expand OutwardDirection negative
+  EncodeIntegerF32 ..
+    OutwardDirection negative
     if direction == IntegerRounding::NearestEven
       carry = rest > midpoint || (rest == midpoint && significand.bits[0])
     else
