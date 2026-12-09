@@ -38,10 +38,14 @@ theorem owned_family (owner : Vive.Source.LocalNames.OwnedTypes) (active : owner
 theorem selected_rows (types : ColumnTypes) (body : Array Line) :
     (types.annotate body).size = body.size ∧
     ∀ i, (types.annotate body)[i]? =
-      if i = 0 ∧ ¬types.isEmpty then body[i]?.map (fun r => {r with content := .text (types.words r.words)})
+      if i = 0 ∧ (¬types.isEmpty ∨ body[0]?.any fun row =>
+          row.words.head? == some "columns" && (constants row.words.tail).any (!·.1.contains ':')) then
+        body[i]?.map (fun r => {r with content := .text (types.words r.words)})
       else body[i]? := by
   unfold ColumnTypes.annotate
-  by_cases empty : types.isEmpty <;> simp [empty,Array.getElem?_modify,eq_comm]
+  generalize (body[0]?.any fun row =>
+    row.words.head? == some "columns" && (constants row.words.tail).any (!·.1.contains ':')) = grouped
+  cases grouped <;> cases types.isEmpty <;> simp [Array.getElem?_modify,eq_comm]
 
 /-- Successful header collection retains exactly the qualified declaration
     at a column family. Its dense row numbering was checked there. -/
