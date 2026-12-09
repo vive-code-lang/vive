@@ -68,6 +68,9 @@ using Plane = vive::codes::Plane;
 static_assert(std::is_same_v<std::underlying_type_t<Plane>, int> && int(Plane::Wide) == 14);
 static_assert(uint64_t(vive::codes::Width::Largest) == UINT64_MAX);
 static_assert(std::is_same_v<vive::types::Plane, vv_obj_Plane>);
+#if __cplusplus >= 202002L
+static_assert(&vive::functions::shelf::shelf == &vive::borrowed::vive_shelf);
+#endif
 namespace vive::codes { enum class Axis {}; enum class Access {}; }
 #endif
 int main(void) {
@@ -1980,7 +1983,7 @@ sums = "../sums"
 [[exports]]
 procedures = '''
   ratio typed mix lookup
-  segment first_byte advance
+  segment first_byte advance virtual
 '''
 inline = true
 [exports.aliases]
@@ -1993,6 +1996,7 @@ prefix = "vive_math_"
 procedures = ["scale"]
 local = true
 [native]
+split_headers = true
 inline = ["vive_math_scale"]
 bound_calls = ["vive_segment"]
 """
@@ -2005,6 +2009,7 @@ fn segment(parts:slice<bytes>, index) -> value
   slice.get row parts index ?
   value = row.u32le[0]
 fn advance(x) -> y = increment(x)?
+fn virtual(x) -> y = x
 fn first_byte(edit dst:mutbytes, parts:slice<bytes>)
   let row:bytes
   slice.get row parts 0 ?
@@ -2054,10 +2059,26 @@ fn ambient_bits a b -> bits
         error = invoke(app, work/"cache", "build", success=False)
         assert f"requires --trust-{missing}-module" in error, error
     (app/"vive.toml").write_text(manifest + '[native.trust]\n"ratios@1" = ["lib.vive"]\n"asm:ratios@1" = "lanes"\n')
+    consumers = []
+    for name, header in (("linked", "package-decls.h"), ("origin", "inline/lib.h"), ("umbrella", "package.h")):
+        cc = app / f"{name}.cc"
+        target = "vive_math_scale" if name == "linked" else "VIVE_INLINE_FN(vive_math_scale)"
+        cc.write_text(f"""#define VIVE_CPP_NAMES
+#define VIVE_CPP_SPANS
+#define accumulate_at 1
+#include "headers/package-decls.h"
+#include "headers/{header}"
+using calls = vive::functions::ratios;
+static_assert(&calls::scale == &{target});
+static_assert(&calls::accumulate == vive::entry<&vive::borrowed::vive_add>);
+uint64_t {name}(uint64_t x) {{ return *vive::borrowed::get_if<calls::scale>(x); }}
+""")
+        consumers.append(cc)
     client = app / "client.c"
     client.write_text("""#include "api.h"
 #include <fenv.h>
 #ifdef __cplusplus
+uint64_t linked(uint64_t), origin(uint64_t), umbrella(uint64_t);
 template<auto f> uint64_t scaled(uint64_t x) {
     uint64_t y;
     return f(x, &y) ? y : 0;
@@ -2120,6 +2141,7 @@ int main(void) {
     next = 9;
     if ((&vive_advance)(UINT64_MAX, &next) != WRAP || next != (WRAP ? 0 : 9)) return 27;
     if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
+    if (linked(5) != 2 * EXPECT + 1 || origin(5) != linked(5) || umbrella(5) != linked(5)) return 30;
     if (scaled<VIVE_INLINE_FN(vive_math_scale)>(5) != 2 * EXPECT + 1) return 11;
 #endif
     volatile uint32_t one = 0x3f800000, half_ulp = 0x33800000;
@@ -2137,8 +2159,9 @@ int main(void) {
             src.write_text(src.read_text().replace("*% 3", "*% 5"))
             inc.write_text(inc.read_text().replace("+%", "+"))
         archive = invoke(app, work/"cache", "build", "--header", app/"api.h", "--kind", "static")
+        invoke(app, work/"cache", "emit", "-o", app/"headers")
         # Rebuild both entry points when increment starts refusing on overflow.
-        for cc, options in (("cc", ["-DVIVE_DISABLE_ASM"]), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
+        for cc, options in (("cc", ["-DVIVE_DISABLE_ASM"]), ("c++", ["-std=c++20", "-DEXTERNAL", *consumers, archive["output"]])):
             subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}", f"-DWRAP={int(factor == 3)}",
                             client, *options, "-lm", "-o", app/"client"], check=True)
             subprocess.run([app/"client"], check=True)

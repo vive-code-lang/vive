@@ -97,7 +97,8 @@ try typedef typeid typeof typeof_unqual typename union unsigned using virtual vo
 
 
 def cpp_name(name):
-    return name[0].isalpha() and "__" not in name and name not in CPP_KEYWORDS
+    return (name.isascii() and name.isidentifier() and name[0].isalpha()
+            and "__" not in name and name not in CPP_KEYWORDS)
 
 
 def cpp_types(types):
@@ -118,6 +119,37 @@ def cpp_types(types):
         return b""
     return ("\n#if defined(VIVE_CPP_NAMES) && defined(__cplusplus) && __cplusplus >= 201703L\n"
             "namespace vive::types {\n" + "\n".join(aliases) + "\n}\n#endif\n").encode()
+
+
+def cpp_functions(package, exports):
+    if not cpp_name(package):
+        return b""
+    members = [f"#ifndef {name}\nVV_CPP_FUNCTION({name}, {symbol})\n#endif"
+               for name, symbol in sorted(exports.items()) if cpp_name(name)]
+    if not members:
+        return b""
+    # Look up the selected entry at the first use in each translation unit.
+    # A deduced member type would instantiate unused workers in debug builds.
+    return (f"""
+#if defined(VIVE_CPP_NAMES) && defined(VIVE_CPP_SPANS) && __cplusplus >= 202002L && !defined({package})
+#if !defined(VV_HEADER_ENTRY)
+extern "C++" {{ namespace vive {{ namespace {{ template<auto F> constexpr auto entry_address(); }} }} }}
+#endif
+extern "C++" {{ namespace vive::functions {{ namespace {{
+#define VV_CPP_FUNCTION(name, symbol) static constexpr decltype(::vive::borrowed::symbol)& name = *_select<&::vive::borrowed::symbol>();
+template<class = void> class _functions_{package} {{
+  template<auto F> static constexpr auto _select() {{
+    if constexpr (requires {{ ::vive::entry_address<F>(); }}) return ::vive::entry_address<F>();
+    else return F;
+  }}
+public:
+""" + "\n".join(members) + f"""
+}};
+#undef VV_CPP_FUNCTION
+using {package} = _functions_{package}<>;
+}} }} }}
+#endif
+""").encode()
 
 
 def code_enum(header, rows):
@@ -224,7 +256,7 @@ def share_types(first, fragment, extents, begin=0, end=None, shared=None):
     return b"".join(pieces)
 
 
-def split_headers(entries, codes, store, origin_of, root, data):
+def split_headers(entries, codes, store, origin_of, root, data, functions):
     declarations, bodies, first = [], {}, {}
     for _, key, extents in sorted(entries):
         fragment = store.get("entry-header", key)
@@ -242,7 +274,7 @@ def split_headers(entries, codes, store, origin_of, root, data):
             else:
                 path = inline_path(origin_of(name), root)
                 bodies.setdefault(path, []).append(part)
-    headers = {"package-decls.h": SPLIT_HEADER + data + b"\n".join([*declarations, *codes]) + cpp_types(first)}
+    headers = {"package-decls.h": SPLIT_HEADER + data + b"\n".join([*declarations, *codes]) + cpp_types(first) + functions}
     umbrella = ['#pragma once', '#include "package-decls.h"']
     for path, fragments in sorted(bodies.items()):
         # Load declarations before any function-like macros, in any include order.
@@ -909,6 +941,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         member.write_bytes(payload)
         objects.append(member)
         object_keys.append([name, file_stamps([installed[name][0]])])
+    functions = cpp_functions(root.name, entries)
     entries = [(r["symbol"], key, type_extents.get(key, ()))
                for r, (key, _) in zip(plan, object_keys) if r["host"]]
     if table:
@@ -918,7 +951,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     def public_header():
         first = {}
         fragments = (share_types(first, store.get("entry-header", key), extents) for _, key, extents in entries)
-        return b"#pragma once\n" + data.header() + b"\n".join([*fragments, *codes]) + cpp_types(first)
+        header = b"#pragma once\n" + data.header() + b"\n".join([*fragments, *codes]) + cpp_types(first)
+        return header + functions
 
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):
         sources["runtime"] = []
@@ -966,7 +1000,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         for path in sdk_headers:
             units["runtime/" + path.relative_to(CORE).as_posix()] = GENERATED_HEADER + path.read_bytes()
         if root.split_headers:
-            return stats, {**units, **split_headers(entries, codes, store, origin_of, root.identity, data.header())}
+            return stats, {**units, **split_headers(entries, codes, store, origin_of, root.identity, data.header(), functions)}
         return stats, {**units, "package.h": public_header()}
 
     header = public_header()

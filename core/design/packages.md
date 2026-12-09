@@ -692,6 +692,29 @@ record or interface. In C++20 with `VIVE_CPP_SPANS` it can also name
 a `vv_val_Row` owner or snapshot. The alias keeps the original type,
 layout and lifetime rules. It is independent of the member spelling.
 
+With both flags in C++20, `vive::functions` has a class for each
+package. Its members use the procedure names in the export table.
+For example, if package `math` exports `scale = "vive_math_scale"`,
+the host can use its procedure name in calls and template arguments.
+
+```cpp
+#define VIVE_CPP_NAMES
+#define VIVE_CPP_SPANS
+#include "package.h"
+
+using math = vive::functions::math;
+auto result = vive::borrowed::get_if<math::scale>(5);
+```
+
+`math::scale` refers to the typed worker selected in this translation
+unit, including any inline entry. Taking its address gives the same
+worker. Both the package and the procedure need a portable C++
+identifier. A dash in the package name excludes the whole class.
+With split headers, include the chosen inline origin or the umbrella
+before using a member. When passing a C array to a span parameter
+through a function reference on GCC, use braces, e.g.
+`calls::sample({bytes}, 1, &out)`.
+
 For a family such as `codes Color c = Red Green Blue`, the same
 header declares a scoped enum.
 
