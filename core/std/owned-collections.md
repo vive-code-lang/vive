@@ -73,6 +73,11 @@ includes these operations and adds lookups and removals by packed byte string.
 To keep the payload in your own rows, use a
 [byte index](map.md#assign-ordinals-to-borrowed-byte-strings).
 
+An iterator helper with type parameters `K,V` can use `..ReadMap`
+for `edit map:&HashMap<K,V>`. See [`map_iter`](owned_map_core.vive).
+This passes the reference through the call and keeps `map` available
+as a lender for the result.
+
 A typed `..0` starts an empty map. Use `map_init` to reserve space for
 a number of live bindings. On a `HashMap<K,V>` called `ids`, read the
 count with `ids.len()`. With a key in a local variable, `ids.get(edit key)?`

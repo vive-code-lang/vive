@@ -11,8 +11,8 @@ private mobile record HashMap<K,V> open in owned_map_core.vive cells:slots<Bucke
 private record MapEntry<K,V> open in owned_map_core.vive map:HashMap<K,V> pos hash:word key:K
 
 places: word
-signature ReadMap edit map:&HashMap<K,V>
-signature KeyQuery edit map:&HashMap<K,V> edit query:&K
+pub signature ReadMap edit map:&HashMap<K,V>
+signature KeyQuery ..ReadMap edit query:&K
 
 instantiate HashBuckets hm Bucket
 

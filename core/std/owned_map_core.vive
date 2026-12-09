@@ -4,7 +4,6 @@ imports map_projections
 types HashMap: *
 types Hm: *
 places: word
-signature ReadMap edit map:&HashMap<K,V>
 places map:HashMap<K,V>
 places drain:HashMapDrain<K,V>
 places scan:HashMapFilter<K,V>

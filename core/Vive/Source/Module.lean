@@ -1015,13 +1015,16 @@ def Files.modules (files : Files) : Except String (List Module) :=
 
 /-- Inspect the caller's lexical interface before lowering its implementation.
     Keep the defining scope even when a declaration originates in a template. -/
-def Files.callScope (files : Files) (path : String) : Except String Surface.Frame.Callables := do
+def Files.authoringScope (files : Files) (path : String) : Except String FrameInterface := do
   let files ← if files.frameImports.contains path then pure files
     else files.bindFrameImports (some path)
   let imports := files.frameImports.getD path {}
   let declared ← match files.declaredModule? path with
     | some m => FrameInterface.ofModule m
     | none => pure files.preparedFrames[path]!.scope
-  return imports.calls.withLocals declared.calls
+  return {imports with calls := imports.calls.withLocals declared.calls}
+
+def Files.callScope (files : Files) (path : String) : Except String Surface.Frame.Callables :=
+  FrameInterface.calls <$> files.authoringScope path
 
 end Vive.Source

@@ -7141,7 +7141,9 @@ logical results and the physical frame. If the file can name ordinary
 families or fragments, `templates` lists them in name order. Each row
 reports the declaration site, ordered parameters, text defaults, capture
 types, whether an indented body is required, and an `instantiate` or
-`expand` call. Actual arguments are checked at expansion. Local names
+`expand` call. A published input group has kind `signature`, a
+header splice and the parameter types, loan paths, modes, literal
+defaults and field openings from its declaration. Actual arguments are checked at expansion. Local names
 shadow imports. Ambiguous re-exports have no template row. A visible
 procedure and template of the same name can both appear under `--entry`,
 in `signatures` and `templates` respectively. For a private imported name,

@@ -33,9 +33,11 @@ private def spelling (paths : Paths) (name : String) : String :=
   | some path => ".".intercalate path
   | none => displayPlace name
 
+private def display (paths : Paths) (name ty : String) :=
+  (spelling paths name, if paths.isEmpty then ty else mapAnchors ty (spelling paths))
+
 private def slot (paths : Paths) (f : Source.Formal) :=
-  let ty := f.type.getD "?"
-  (spelling paths f.name, if paths.isEmpty then ty else mapAnchors ty (spelling paths))
+  display paths f.name (f.type.getD "?")
 
 private def entryText : Source.Field → String
   | .slot f =>
@@ -106,34 +108,50 @@ private def templateParameter (f : TemplateFormal) : Json :=
     | .capture ty => [("type",toJson (ty.elim "expr" Subtype.val))]
     | .fallback value => [("default",toJson value)]
 
+private def groupParameters (inputs : PublishedInputs) : Array Json :=
+  let schema := (⟨inputs.val, [], []⟩ : Logical.Ports).schema {}
+  let paths : Paths := .ofList ((Logical.Schema.inputPaths? inputs.val).getD [])
+  inputs.val.toArray.map fun p =>
+    let (name,ty) := display paths p.name (schema.annotation p)
+    let opened := match p.opening?.map (·.names) with
+      | some (.fields xs) => [("opens",toJson xs)]
+      | _ => []
+    Json.mkObj <| [("name",toJson name), ("type",toJson ty), ("mode",toJson (if p.mode == "" then "read" else p.mode))] ++
+      opened ++ p.defaultValue?.toList.map (fun d => ("default",toJson (toString d)))
+
 private def templateReport (path name : String) (f : DeclarationFamily) : Json :=
-  let (kind, form) := if f.statements then ("fragment", "expand") else ("family", "instantiate")
-  let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map fun p => Family.unbraced p.key
-  let call := String.intercalate " " (form :: name :: args)
+  let (kind,form,call,line,params) := match f.inputs? with
+    | some inputs => ("signature","splice",Logical.publicKey name,f.firstLine,groupParameters inputs)
+    | none =>
+      let (kind, form) := if f.statements then ("fragment", "expand") else ("family", "instantiate")
+      let args : List String := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map fun (p : TemplateFormal) => Family.unbraced p.key
+      (kind,form," ".intercalate (form :: name :: args),f.firstLine - 1,f.parameters.map templateParameter)
   Json.mkObj [
     ("name",name), ("kind",kind), ("scope",if f.file == path then "local" else "imported"),
-    ("declaration",Json.mkObj [("file",f.file),("line",toJson (f.firstLine - 1)),("column",1)]),
-    ("parameters",.arr (f.parameters.map templateParameter)),
+    ("declaration",Json.mkObj [("file",f.file),("line",toJson line),("column",1)]),
+    ("parameters",.arr params),
     ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker)),
     ("calls",.arr #[Json.mkObj [("form",form),("text",call)]])]
 
 /-- The shared index includes the file's own definitions. They shadow imports
     during expansion. Let the usual lexical lookup choose among the rest. -/
-private def templateReports (scope : TemplateScope) (path : String) (only : Option String) : Array Json := Id.run do
+private def visibleTemplates (scope : TemplateScope) (path : String) (only : Option String) :
+    List (String × DeclarationFamily) :=
   let candidates := scope.published.candidates.get
-  let names := if let some name := only then [name] else candidates.keys.mergeSort (· ≤ ·)
-  let mut reports := #[]
-  for name in names do
+  let names := if let some name := only then [name] else candidates.keys
+  names.filterMap fun name => do
     let local? := (candidates.getD name []).find? (·.file == path)
-    if let some f := local? <|> scope.lookup? name then
-      if !f.assembly then reports := reports.push (templateReport path name f)
-  return reports
+    let f ← local? <|> scope.lookup? name
+    guard (!f.assembly)
+    return (if f.inputs?.isSome then name.drop 2 else name,f)
 
 def frameSignatures (files : Source.Files) (only : Option String) : Except String Json := do
   let (path,_) :: _ := files.texts | throw "missing entry module"
-  let scope ← files.callScope path
-  let imports := (files.frameImports.getD path {}).templates
-  let forms := templateReports imports path only
+  let env ← files.authoringScope path
+  let scope := env.calls
+  let imports := env.templates
+  let groups := env.inputTemplates
+  let forms := visibleTemplates imports path only ++ visibleTemplates groups path (only.map Logical.publicKey)
   let infos ← match only with
     | none => pure <| scope.toList.toArray.map fun (name,c) => frameSignatureInfo scope name c
     | some target => do
@@ -144,8 +162,12 @@ def frameSignatures (files : Source.Files) (only : Option String) : Except Strin
         failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
       else if (imports.published.providers target).length > 1 then
         failAt path (Site.atPosition 1 1) "S_SIGNATURE" (imports.unknown target)
+      else if let some (.error issue) := env.inputs?.bind (·.lookup target) then
+        failAt path (Site.atPosition 1 1) "S_SIGNATURE" issue
       else pure #[]
   if forms.isEmpty then return ← signatureReport path only infos
-  return (← signatureReport path none infos).setObjVal! "templates" (.arr forms)
+  let ordered := forms.mergeSort (·.1 ≤ ·.1)
+  let reports := ordered.toArray.map fun (name,f) => templateReport path name f
+  return (← signatureReport path none infos).setObjVal! "templates" (.arr reports)
 
 end Vive.Surface.Driver
