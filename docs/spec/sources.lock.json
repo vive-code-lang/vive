@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b3051ec3725b3442d8b28483523276ba0de77acc",
+  "reviewed_commit": "d5d0af8f416baf8fd529016b87a6fc7fb6cc6441",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19801,5 +19801,5 @@
       "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Tile.lean"
     }
   ],
-  "review_reason": "Reviewed the scratch registers used by the Arm binary32 rounding rows. Both operations preserve their existing API and floating-point contract. Recompile clients of std/native/f32_integral_rows.vive on AArch64."
+  "review_reason": "Review scoped expansions, grouped columns, empty variants, register roles, floating conversions, package placement and shared library operations"
 }

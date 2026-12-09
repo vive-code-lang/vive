@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.479 / contract 492.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b3051ec3725b3442d8b28483523276ba0de77acc`.
+> **Paired edition 0.1-draft.480 / contract 493.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `d5d0af8f416baf8fd529016b87a6fc7fb6cc6441`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -4515,10 +4515,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b3051ec3725b3442d8b28483523276ba0de77acc/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/d5d0af8f416baf8fd529016b87a6fc7fb6cc6441/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show b3051ec3725b3442d8b28483523276ba0de77acc:core/Vive/Core/Check.lean
+git show d5d0af8f416baf8fd529016b87a6fc7fb6cc6441:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

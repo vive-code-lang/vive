@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Core guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.479 / contract 492<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b3051ec3725b3442d8b28483523276ba0de77acc">b3051ec</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.480 / contract 493<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/d5d0af8f416baf8fd529016b87a6fc7fb6cc6441">d5d0af8</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. <a href="../../surface/spec/SPEC.html">Surface</a> lowers its procedures to this same graph.</p>
 <p>Start with the <a href="#a-complete-ordinary-program">split-view example</a> to follow one allocation from acquisition to release. If you already have a program, use the <a href="#typed-cpu-programs">rule map</a> to find its contract or the <a href="#running-the-reference-tools">reference tools</a> to inspect it. The <a href="../README.md">Core guide</a> covers setup.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -1010,7 +1010,8 @@ publish a complete array and an editor restore the modified element
 on either return edge.</p>
 <p>An empty buffer or slot store uses its checked <code>init</code>
 operation with zero capacity. A private Surface product can grant an
-empty value through <code>derive zero</code>. Where its representation is hidden
+empty value through <code>derive zero</code>. A variant with this permission
+injects its first case, which must have no fields. Where a representation is hidden
 or requires special initializers, the fill calls a checked procedure
 from its declaring module. A constructor stages unnamed owned
 fields and drops them in reverse order on a later propagated refusal.
@@ -2909,7 +2910,7 @@ admission succeeded. <a href="../bench/ieee/sqrt.vive">Borrowed root32</a>;
 <h5 id="declaring-ambient-operations">Declaring ambient operations</h5>
 <p>A private ambient instruction observes the native calling thread’s floating-point environment. Declare it with <code>private ambient NAME OP</code>, using an <code>f32.</code> or <code>f64.</code> prefix for the precision. The operations <code>add</code>, <code>sub</code>, <code>mul</code>, <code>div</code>, <code>sqrt</code> and <code>rint</code> produce results in the active rounding mode. <code>fma</code> rounds the exact product and sum once. The comparisons <code>eq</code>, <code>ne</code>, <code>lt</code>, <code>le</code>, <code>gt</code> and <code>ge</code> apply the corresponding native comparison and return a word, zero or one. Successful arithmetic may set sticky flags. Enabled native exceptions may trap.</p>
 <p>A logical <code>with ambient</code> block selects a private leaf for each concrete floating binary arithmetic operator and comparison. The containing file supplies the ambient grant. Nested control flow uses the selected mode, and a callee uses its own declaration’s mode. <a href="../../surface/spec/SPEC.html#select-word-arithmetic-and-floating-precision">Surface operator scope</a></p>
-<p>A packed ambient loop converts unsigned words to binary64 under the active rounding mode. Zero stays positive and integers through 2⁵³ are exact. When truncating back to an unsigned word, a nonnegative value below 2⁶³ can use a signed cast. If a lane needs the full unsigned range or could refuse, the group restores floating status and resumes the original loop before publishing writes. Only iterations through the first refusal contribute observable writes and flags. <a href="../Vive/Core/Optimize/Loops/Lanes/Proof.lean">Conversion ranges</a> · <a href="../tests/integration/ambient_f32/wide.c">Host cases</a></p>
+<p>A packed ambient loop converts unsigned words to binary64 under the active rounding mode. Zero stays positive and integers through 2⁵³ are exact. When truncating back to an unsigned word, a nonnegative value below 2⁶³ can use a signed cast if its origin rules out subnormal inputs. Otherwise the grouped conversion keeps the unsigned destination to preserve the scalar operation’s floating-point flags. If a lane needs the full unsigned range or could refuse, the group restores floating status and resumes the original loop before publishing writes. Only iterations through the first refusal contribute observable writes and flags. <a href="../Vive/Core/Optimize/Loops/Lanes/Proof.lean">Conversion ranges</a> · <a href="../tests/integration/ambient_f32/wide.c">Host cases</a></p>
 <p>Signed and unsigned 32-bit conversions are available for both floating precisions. A masked lane that skips an operation uses neutral inputs before arithmetic, such as <code>0 / 1</code> for division and zero for a conversion, so the skipped input contributes no floating exception. Enabled lanes use their original operands. A signed 32-bit truncation includes −2³¹ in its fast range. A value outside the fast range resumes scalar evaluation with the original floating status. <a href="../Vive/IEEE/TruncationBounds.lean">Truncation bounds</a> · <a href="../design/ieee/README.md">Loop contract</a></p>
 <p>Core raw declarations and logical-frame headers share the checked
 <code>Vive.Source.Ambient</code> operation parser and typed signature. After
@@ -3106,13 +3107,24 @@ In <code>instructions sum:%xmm0 next:%xmm7</code>, the row <code>vaddps @next, @
 emits <code>vaddps %xmm7, %xmm0, %xmm0</code>. A half-open range binds one name
 per register in order, as in <code>instructions low high:%zmm[2..4]</code>. The
 literal register spelling may include a percent sign or a dotted suffix
-such as <code>v0.4s</code>. The author selects the architecture and declares clobbers
-in the usual target and clobber rows. Role names are distinct within the block.</p>
+such as <code>v0.4s</code>. Role names are distinct within the block.</p>
+<p>Prefix a register spelling with <code>!</code> to declare its clobber in the current
+target at that header. For example, <code>instructions low high:!%zmm[2..4]</code>
+also declares <code>clobber zmm[2..4]</code>. A single <code>value:!v1.4s</code> declares
+<code>v1</code>. The reader drops an initial <code>%</code> and any dotted operand suffix
+from the clobber spelling. It includes all marked groups in header order,
+even if some roles are unused. An unmarked role only names an operand.
+Use a name the host compiler accepts as a clobber. The author accounts
+for other spellings of the same hardware register and all implicit writes.</p>
 <p>After any labels and the mnemonic, the reader splits operands at commas
 outside parentheses, brackets, braces and quoted text. It replaces a whole
 <code>@role</code> token with its physical spelling, carrying along any attached brace
 suffixes and the original whitespace. For example, <code>@sum{%k1}{z}</code> gives
-<code>%xmm0{%k1}{z}</code> when <code>sum:%xmm0</code>. An address like <code>(%rax,%rsi,4)</code>, a named
+<code>%xmm0{%k1}{z}</code> when <code>sum:%xmm0</code>. In an address or brace suffix, a marked name can occupy a
+complete component delimited by parentheses, brackets, braces or commas.
+With <code>index:%rsi mask:%k1</code>, <code>(%rax,@index,4)</code> gives <code>(%rax,%rsi,4)</code> and
+<code>@sum{@mask}</code> gives <code>%xmm0{%k1}</code>. This spelling works in both kinds of
+header and preserves surrounding whitespace. A physical register, a named
 parameter like <code>%[sum]</code> and directive arguments keep their literal spellings.
 An <code>instructions .. low high:%zmm[2..4]</code> header opens its roles. The
 whole operands <code>low</code> and <code>@low</code> both denote <code>%zmm2</code>, and <code>low{%k1}</code>
@@ -4304,8 +4316,8 @@ covers the paired editions and conformance fixtures.</p>
 </section><section class="chapter"><h2 id="interface-source-appendix">Interface source appendix</h2>
 <p>Standalone Lean clients import <code>Vive.Compiler.Load</code> to load and check a Core program, <code>Vive.Source.Module</code> to read its source files, or <code>Vive.Core.SourceScope</code> for procedure lookup and diagnostics. <code>Vive.Core.ByteRanges.Guards</code> contains the host overlap rows and their coverage theorem. The full byte-range model is available from <code>Vive.Core.ByteRanges</code>.</p>
 <!-- sources:start -->
-<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/b3051ec3725b3442d8b28483523276ba0de77acc/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
-<pre><code class="language-sh">git show b3051ec3725b3442d8b28483523276ba0de77acc:core/Vive/Core/Check.lean
+<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/d5d0af8f416baf8fd529016b87a6fc7fb6cc6441/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
+<pre><code class="language-sh">git show d5d0af8f416baf8fd529016b87a6fc7fb6cc6441:core/Vive/Core/Check.lean
 </code></pre>
 <!-- sources:end -->
 
@@ -4354,5 +4366,5 @@ covers the paired editions and conformance fixtures.</p>
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/spec/SPEC.md#qualification-notes">full qualification notes at <code>6110b259</code></a> retain the original descriptions, counts, pins, failure cases and references for these studies, including package reports, call planning and declaration catalogs. The <a href="../../docs/spec/CHANGES.md">edition history</a> records changes to shared contracts.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: b3051ec3725b3442d8b28483523276ba0de77acc -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: d5d0af8f416baf8fd529016b87a6fc7fb6cc6441 -->
 </body></html>

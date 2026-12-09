@@ -4,6 +4,28 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 480 / contract 493 — Declare register writes and empty variants
+
+Host interfaces and existing package archives keep their layouts. Rebuild
+the provider to offer a newly derived initializer or fragment.
+
+- A [register role](../../core/tools/native.md) such as `mask:!%k1`
+  also declares the physical register as overwritten. Use `@mask` in
+  a decorator such as `value{@mask}`. Inside an address or brace, a
+  marked component now expands if its name matches a role. Use a literal
+  `|` row if the assembler needs the original text. Declare any other
+  implicit register writes as clobbers (VC-013, VC-015).
+- A variant can [derive zero](../../surface/SYNTAX.md#construct-records-from-named-inputs)
+  if its first case has no fields. A typed `..0` constructs that case.
+  [Resident](../../core/std/resident.vive) holds an optional item at a
+  stable address and preserves edits on both exits (VC-004, VC-005).
+- In `columns first last:u16`, a name with no lexical default takes
+  the next written type. In a repeated statement expansion, a fragment’s
+  private locals belong to that invocation (VC-015).
+- When an [ambient conversion](../../core/design/ieee/README.md) can
+  receive a subnormal input, grouped and scalar loops keep the same
+  signedness to preserve the caller’s floating-point flags (VC-001).
+
 ## Draft 479 / contract 492 — Share inputs and edit owned rows
 
 Existing procedure and host interfaces stay valid. Rebuild a provider
@@ -10542,3 +10564,5 @@ Interface review at `1cccff78b3848abf3ccaf17d1cd4c5f4c654786b`: Preserved the ce
 Interface review at `3e741e1cdcbcc00c91ae84a44d0d105d252f24f4`: Reviewed public input groups, fragment scope, tuple results, column defaults, owner edits, packed byte offsets and native loop refinements against the paired rules for custody, evaluation order and both call outcomes.
 
 Interface review at `b3051ec3725b3442d8b28483523276ba0de77acc`: Reviewed the scratch registers used by the Arm binary32 rounding rows. Both operations preserve their existing API and floating-point contract. Recompile clients of std/native/f32_integral_rows.vive on AArch64.
+
+Interface review at `d5d0af8f416baf8fd529016b87a6fc7fb6cc6441`: Review scoped expansions, grouped columns, empty variants, register roles, floating conversions, package placement and shared library operations
