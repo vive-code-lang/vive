@@ -22,7 +22,7 @@ structure Provider where
 
 def publicHead (s : Substring) := RowHead.begins s ["pub","signature"]
 
-def provider? (file source : String) (types : Frame.TypeNames) (locate : String → String) :
+def provider? (file source : String) (types : Frame.TypeNames) (expansion : Option Frame.Expansion) :
     Except String (Option Provider) := do
   let hidden := Comments.hidden source
   let localNames ← LocalNames.read (some file) source hidden types
@@ -36,9 +36,14 @@ def provider? (file source : String) (types : Frame.TypeNames) (locate : String 
   let mut names : Frame.DeclarationFamilies := {}
   for (_,ts) in directives do
     unless ts[0]!.text == "pub" do continue
-    let n := ts[2]!
-    names := names.insert (publicKey n.text)
-      {file,firstLine := n.line,parameters := #[],body := #[],indent := 0,statements := false,arithmetic := .checked}
+    let decl := ts[0]!
+    let site := (expansion.bind (·.site? decl.line)).getD {number := decl.line}
+    let path := site.file.getD file
+    let column := site.column decl.column
+    let sourceSite? := if path == file && column == 1 then none else some (path,column)
+    names := names.insert (publicKey ts[2]!.text)
+      {file,sourceSite?,firstLine := site.number+1,parameters := #[],body := #[],indent := 0,statements := false,arithmetic := .checked}
+  let locate := fun issue => expansion.elim issue fun e => e.locateError (some file) issue
   return if names.isEmpty then none else some ⟨file,types,directives,names,locate⟩
 
 structure Plan where

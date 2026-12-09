@@ -120,15 +120,16 @@ private def groupParameters (inputs : PublishedInputs) : Array Json :=
       opened ++ p.defaultValue?.toList.map (fun d => ("default",toJson (toString d)))
 
 private def templateReport (path name : String) (f : DeclarationFamily) : Json :=
-  let (kind,form,call,line,params) := match f.inputs? with
-    | some inputs => ("signature","splice",Logical.publicKey name,f.firstLine,groupParameters inputs)
+  let (file,line,column) := f.declarationSite
+  let (kind,form,call,params) := match f.inputs? with
+    | some inputs => ("signature","splice",Logical.publicKey name,groupParameters inputs)
     | none =>
       let (kind, form) := if f.statements then ("fragment", "expand") else ("family", "instantiate")
       let args : List String := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map fun (p : TemplateFormal) => Family.unbraced p.key
-      (kind,form," ".intercalate (form :: name :: args),f.firstLine - 1,f.parameters.map templateParameter)
+      (kind,form," ".intercalate (form :: name :: args),f.parameters.map templateParameter)
   Json.mkObj [
     ("name",name), ("kind",kind), ("scope",if f.file == path then "local" else "imported"),
-    ("declaration",Json.mkObj [("file",f.file),("line",toJson line),("column",1)]),
+    ("declaration",Json.mkObj [("file",file),("line",toJson line),("column",toJson column)]),
     ("parameters",.arr params),
     ("requires_body",toJson (f.statements && f.body.any Collection.bodyMarker)),
     ("calls",.arr #[Json.mkObj [("form",form),("text",call)]])]

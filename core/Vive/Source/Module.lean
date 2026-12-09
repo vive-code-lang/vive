@@ -707,7 +707,7 @@ def Files.headerScopes (files : Files) (sources : ExpandedTexts) (types : String
     let text := (e.map (·.source)).getD src
     unless Rows.any text InputGroups.publicHead do continue
     let locate := fun issue => e.elim issue fun v => v.locateError (some file) issue
-    let some p ← (InputGroups.provider? file text (types file) locate).mapError locate | continue
+    let some p ← (InputGroups.provider? file text (types file) e).mapError locate | continue
     providers := providers.push p
     available := available.insert file p.names
   if providers.isEmpty && templates.isEmpty then return fun file => {types := types file}

@@ -115,21 +115,24 @@ fn sorted(): word
     def test_header_splice_keeps_the_declaring_scope_and_loan(self):
         files = {
             'entry.vive': 'imports facade\n',
-            'facade.vive': 'pub imports source\n',
+            'facade.vive': 'pub imports source\ninstantiate Both\n',
             'source.vive': """places: u32
 pub signature Row data:bytes edit part:bytes@data
-pub signature Pair(..left:Row, ..right:Row, count=2)
+family Both
+  pub signature Pair(..left:Row, ..right:Row, count:u32=2)
 """,
         }
         with tempfile.TemporaryDirectory() as folder:
             user = dict(path=str(Path(folder) / 'entry.vive'), files=files)
             pair, = request('signature', **user, entry='Pair')['templates']
+            site = pair['declaration']
+            self.assertEqual((Path(site['file']).name, site['line'], site['column']), ('source.vive', 4, 3))
             self.assertEqual(pair['parameters'][3], {'name': 'right.part', 'mode': 'edit', 'type': 'bytes@right.data'})
             self.assertEqual(pair['parameters'][-1]['default'], '2')
             files['entry.vive'] += f"fn count_rows {pair['calls'][0]['text']} -> n:u32 = count\n"
             fn, = request('signature', **user, entry='count_rows')['signatures']
-            self.assertEqual(fn['parameters'], [dict((k, v) for k, v in p.items() if k != 'default')
-                                                 for p in pair['parameters']])
+            self.assertEqual(fn['parameters'], [{k: p[k] for k in ('name', 'type', 'mode')}
+                                                for p in pair['parameters']])
 
     def test_check_and_signature_share_logical_imports(self):
         with tempfile.TemporaryDirectory() as directory:

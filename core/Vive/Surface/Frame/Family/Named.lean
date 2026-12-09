@@ -51,6 +51,12 @@ structure DeclarationFamily where
   modeUse? : Option (Nat × String) := none
   /-- A public signature carries the inputs resolved in its declaring scope. -/
   inputs? : Option PublishedInputs := none
+  /-- An expansion can publish a declaration authored in a separate file. -/
+  sourceSite? : Option (String × Nat) := none
+
+def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat × Nat :=
+  let (path,column) := d.sourceSite?.getD (d.file,1)
+  (path,d.firstLine-1,column)
 
 def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 

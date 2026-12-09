@@ -62,7 +62,7 @@ structure Entry where
   modeUse? : Option (Nat × String)
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,resolve e.params e.body.rows e.locals?,e.assembly,e.modeUse?,none⟩
+  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,resolve e.params e.body.rows e.locals?,e.assembly,e.modeUse?,none,none⟩
 
 def Forbidden (raw : List Char) :=
   Directive.Starts raw "import" ∨ Directive.Definition raw [] ∨ Directive.Applies raw []
