@@ -73,17 +73,29 @@ theorem PrefixChoice.span (h : PrefixChoice s names t) : Span s t := by
     exact target.span
   · rw [h.2]; exact .refl
 
-/-- A visible selector inserts the physical child ahead of the authored
-    field token. An ordinary read keeps its original expression. -/
+private theorem selectedMember (symbols : Vive.Surface.ValueNames) (base : Vive.Surface.Expr) (key : Token) :
+    selectedField symbols base key =
+      .field (match symbols.selected?.bind (· base (.field key.text)) with
+        | some (.child child) => .field base (key.toSite.token child)
+        | some .payload => .index base key.toSite (.literalAt key.toSite 0)
+        | none => base) key := rfl
+
+/-- A visible selector inserts its physical child before the authored field. -/
 theorem childPath (symbols : Vive.Surface.ValueNames) (base : Vive.Surface.Expr) (key : Token)
-    (hit : symbols.selected?.bind (· base key.text) = some child) :
+    (hit : symbols.selected?.bind (· base (.field key.text)) = some (.child child)) :
     selectedField symbols base key = .field (.field base (key.toSite.token child)) key := by
-  simp [selectedField,hit]
+  rw [selectedMember,hit]
+
+/-- A cell member selects the resident at zero before its visible field. -/
+theorem payloadPath (symbols : Vive.Surface.ValueNames) (base : Vive.Surface.Expr) (key : Token)
+    (hit : symbols.selected?.bind (· base (.field key.text)) = some .payload) :
+    selectedField symbols base key = .field (.index base key.toSite (.literalAt key.toSite 0)) key := by
+  rw [selectedMember,hit]
 
 theorem directPath (symbols : Vive.Surface.ValueNames) (base : Vive.Surface.Expr) (key : Token)
-    (absent : symbols.selected?.bind (· base key.text) = none) :
+    (absent : symbols.selected?.bind (· base (.field key.text)) = none) :
     selectedField symbols base key = .field base key := by
-  simp [selectedField,absent]
+  rw [selectedMember,absent]
 
 
 def Member (s : Cursor) (words : List String) (t : Cursor) :=
