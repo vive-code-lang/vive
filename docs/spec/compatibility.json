@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 499,
-  "core_reviewed_commit": "8acf2cc78552c3f2a22375b51028ac8177a18170",
+  "core_reviewed_commit": "35f98ac4bc5125ef2d93a3f3f0836393b74a1d4d",
   "surface_implementation": "value-and-typed-procedures",
   "automatic_surface_lowering": "checked-core-profiles",
   "contracts": [

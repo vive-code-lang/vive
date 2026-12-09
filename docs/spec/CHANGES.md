@@ -10686,3 +10686,5 @@ Interface review at `f5e91636fcbdcda0e574d59289a09fd601a5d128`: Select positiona
 Interface review at `bfde831635c00372a035f7fe7cfa2da14c5ae852`: Keep matched keyword owners live and admit signed BF16 narrowing on supported Arm hosts.
 
 Interface review at `8acf2cc78552c3f2a22375b51028ac8177a18170`: Bind private native disposers and callback addresses, preserve both exits and terminal cleanup of scoped edits, and transfer typed values to Python owners.
+
+Interface review at `35f98ac4bc5125ef2d93a3f3f0836393b74a1d4d`: Review scoped callback control inheritance, protected worker linkage and native output member selection.
