@@ -3395,10 +3395,10 @@ fragment Add dst term copy=term
   dst += copy
 fragment Relay dst term
   expand Add dst term
-fragment Visit input:word dst=sum local .. {width}
+fragment Visit input:word count dst=sum local .. {width}
   static for size axis in [2 width]
     static let limit = size
-    row := Edge(input, Offset::delta)
+    row := Edge(input.bits[..count], Offset::delta)
     {width} = row.axis
     if {width} then delta = row.delta
     else delta = 0
@@ -3409,12 +3409,14 @@ fragment Visit input:word dst=sum local .. {width}
 fn caller start -> total last kept
   i limit delta term = start 10 20 30
   sum = 0
-  expand Visit i
-    i += limit
+  static for bits in [8]
+    expand Visit i bits
+      i += limit
   return sum, i, delta + term
 """, [WORD])
     assert observe(fn, 0) == (1, 20, 50)
     assert observe(fn, 3) == (11, 23, 50)
+    assert observe(fn, 259) == (11, 279, 50)
     check_framed(work)
 
 

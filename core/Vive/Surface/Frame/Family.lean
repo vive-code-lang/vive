@@ -94,6 +94,22 @@ def rowEnvironments (ts : Array Token) (outer : Substitution.Bindings) : Array S
     binder. Its inaccessible identity alone may bind the member. -/
 def privateMember (t : Token) := t.role matches .member _
 
+/-- A logical code qualifier can be two colon tokens or one deferred
+    relative selector. A range delimiter is a single `..` token. -/
+def memberSite (ts : Array Token) (i : Nat) :=
+  i > 0 && match ts[i-1]!.text with
+    | "." | "::" => true
+    | ":" => i > 1 && ts[i-2]!.text == ":"
+    | _ => false
+
+/-- A symbolic row cell may supply a bare member. Forwarded places
+    start with their root, which can be a private fragment name. -/
+def memberSpelling (value : String) :=
+  Lexer.letter (Lexer.byteAt value 0) || privateName value || value == "*"
+
+def memberBinding? (env : Substitution.Bindings) (key : String) :=
+  env[key]?.filter memberSpelling
+
 /-- Instantiate one row while translating columns into the containing
     scope. A binder consumes its matching private member tag. -/
 def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
@@ -104,10 +120,14 @@ def bindRow (names values : Array String) (removed : Nat) (template : Array Toke
     let column := t.column-removed
     match t.role with
     | .member key =>
-      match env[key]? with
+      match memberBinding? env key with
       | none => {t with column}
       | some text => {t with column,text,role := .ordinary}
-    | _ => {t with column,text := bindName env t.text}
+    | _ =>
+      let text := if memberSite template i && !t.text.contains '{' then
+          (memberBinding? env t.text).getD t.text
+        else bindName env t.text
+      {t with column,text}
 
 /-- A selected place is still one cell during nested row binding. Once
     expansion finishes, restore its selector delimiters for expression

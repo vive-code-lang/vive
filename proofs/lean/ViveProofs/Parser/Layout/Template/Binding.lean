@@ -37,10 +37,28 @@ def copy (env : Std.HashMap String String) (ts : Array Token) (removed i : Nat) 
   let column := t.column-removed
   match t.role with
   | .member key =>
-    match bound[key]? with
+    match Frame.memberBinding? bound key with
     | none => {t with column}
     | some text => {t with column,text,role := .ordinary}
-  | _ => {t with column,text := substitution bound t.text}
+  | _ =>
+    let text := if Frame.memberSite ts i && !t.text.contains '{' then
+        (Frame.memberBinding? bound t.text).getD t.text
+      else substitution bound t.text
+    {t with column,text}
+
+/-- In a bare member position, a row supplies an alias exactly when
+    the selected cell can spell a member. Other cells keep the name. -/
+theorem member_bound (ts : Array Token) (i : Nat) (role : t.role = .ordinary)
+    (site : Frame.memberSite ts i) (bare : t.text.contains '{' = false)
+    (bound : (envAt env ts i)[t.text]? = some value) :
+    (copy env ts removed i t).text = if Frame.memberSpelling value then value else t.text := by
+  cases h : Frame.memberSpelling value <;>
+    simp [copy,role,site,bare,Frame.memberBinding?,bound,Option.filter,h]
+
+/-- An interpolation asks for the cell explicitly in every position. -/
+theorem explicit_name (role : t.role = .ordinary) (hole : t.text.contains '{') :
+    (copy env ts removed i t).text = substitution (envAt env ts i) t.text := by
+  simp [copy,role,hole]
 
 def Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token) :=
   ∃ template, Rejoin ts 0 template ∧

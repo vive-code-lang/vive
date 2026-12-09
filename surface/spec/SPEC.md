@@ -1919,7 +1919,7 @@ separated by spaces or commas. Each expansion gets fresh names. A
 own lines. When `key` names a private place, the bare member in
 `row.key` or `Code::key` keeps its literal spelling. This rule
 excludes parameters and explicitly composed names. An enclosing
-static binder of that same private name takes precedence in its
+static binder of that same private name can supply a member name in its
 scope. The `..` in a range or forwarded input does not
 introduce a member. With `local {key}`, bare `key` retains its
 ordinary meaning.
@@ -2015,6 +2015,13 @@ installs a cleanup after each successful acquisition. If the second
 acquisition fails, the first pin is released.
 
 A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. [Family reader](../../core/Vive/Surface/Frame/Family.lean)
+
+In a procedure, static substitution accepts a symbolic cell or wildcard
+for a bare member in `row.field` or `Code::field`. Other cells leave
+that selector as written. In `static for bits in [4]`, `value.bits[..bits]`
+reads the low four bits. This also holds inside an expanded fragment.
+`row.{field}` explicitly substitutes the cell.
+[Member substitution](../../proofs/lean/ViveProofs/Parser/Layout/Template/Binding.lean)
 
 Inside a literal family table, the brackets delimit the rows across physical lines. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline header ends the first line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
 
