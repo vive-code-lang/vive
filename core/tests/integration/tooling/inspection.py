@@ -77,6 +77,13 @@ def forward_inputs():
     assert edit["text"] == "..src" and edit["trial"]["line"].strip() == "dst.set(..src, 1)?"
     assert edit["trial"]["sameBody"]
     assert edit["trial"]["calls"] == [s["call"] for s in call["sites"] if s["call"]]
+    # The same call can continue or leave the match early. A policy can
+    # also change while the two executable instructions remain identical.
+    match = "tests/integration/source_forms/match_calls.vive"
+    early, = inspect(match, "visit", "1 => invoke tick(edit count)?", "1 => tick(edit count)?")["trials"]
+    assert early["admitted"] and not early["sameBody"] and "return" in early["difference"]
+    policy, = inspect(match, "caller", "visit(edit early, 0)?", "isolated visit(edit early, 0)?")["trials"]
+    assert policy["admitted"] and not policy["sameBody"] and policy["calls"][0]["requiresIsolation"]
     # Both forms typecheck, but forwarding lends the field instead of a copy.
     loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)?")
     trial, = loan["trials"]

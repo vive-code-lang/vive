@@ -141,9 +141,13 @@ Each `--try` replaces the whole authored line in memory, preserves indentation,
 and checks the captured program independently. `trials` lists admitted calls
 or the first compiler diagnostic for each proposal. For an admitted edit,
 `sameBody` compares the selected procedure’s storage contract, lowered
-instructions and both exits. Changing a call to a return can leave
-`admitted` true and `sameBody` false. Renaming a local can also make
-it false. For edits to shared source, [compare the whole package](../../surface/EDITING.md#try-shorter-spellings-in-a-package).
+instructions, call and task requirements and both exits. If the
+comparison fails, `difference` explains what changed. For example,
+in [an arm of a match](../tests/integration/source_forms/match_calls.vive),
+changing `1 => invoke tick(edit count)?` to `1 => tick(edit count)?`
+replaces a jump with a return. Both calls typecheck. Removing an
+isolation requirement changes the contract even if the executable
+instructions stay the same. A local rename can also change the comparison. For edits to shared source, [compare the whole package](../../surface/EDITING.md#try-shorter-spellings-in-a-package).
 
 A line can also express
 a primitive without a call. Trials leave disk unchanged and do not execute

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Std.GrantSyntax
-import Vive.Compiler.Load
+import Vive.Compiler.Inspect.Replacements
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.DebugInfo
 import Vive.Core.Declarations.Projection
@@ -183,12 +183,13 @@ private def Point.accepted (point : Point) (replacement : String)
     (graph : Checked) : Result (Bool × Value) := do
   let before := point.original
   let q ← graph.procedure before.decl.name
-  let same := Correspondence.Link.sameCode before.decl q.decl before.code q.code
+  let diff := codeDifference? before.decl q.decl before.code q.code
+  let same := diff.isNone
   let effects ← Effects.ofChecked graph
   let calls ← q.filterMapReachable fun _ pc =>
     if q.decl.body[pc]!.location == point.location then callAt graph effects q pc else none
-  return (same,object [("line",encode replacement),("admitted",encode true),
-    ("sameBody",encode same),("calls",encode calls)])
+  return (same,object <| [("line",encode replacement),("admitted",encode true),
+    ("sameBody",encode same),("calls",encode calls)] ++ diff.toList.map fun d => ("difference",encode d))
 
 def Point.trial (point : Point) (replacement : String) (admission : Result Checked) : Value :=
   match admission.bind (point.accepted replacement) with

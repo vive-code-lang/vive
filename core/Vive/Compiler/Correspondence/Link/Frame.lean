@@ -31,10 +31,4 @@ abbrev SameFrame (a b : Proc) : Prop :=
   a.requiredReadOnly = b.requiredReadOnly ∧ a.capabilities = b.capabilities ∧
   a.locals.toArray.map Slot.byteSource = b.locals.toArray.map Slot.byteSource
 
-/-- An edit may move source positions while preserving the ordered
-    instructions and the storage contract at each call and return. -/
-def sameCode (a b : Proc) (x y : Array Instr) : Bool :=
-  a.body.map Line.words == b.body.map Line.words &&
-    decide (SameFrame a b ∧ x = y)
-
 end Vive.Compiler.Correspondence.Link

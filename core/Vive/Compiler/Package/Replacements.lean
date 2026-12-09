@@ -73,8 +73,7 @@ private def compareFrames (before after : Admitted) (allowLocalRenaming : Bool) 
     let bodies := match x.body, y.body with
       | none, none => true
       | some a, some b => a.decl.name == b.decl.name &&
-          if allowLocalRenaming then decide (Correspondence.Link.SameFrame a.decl b.decl ∧ a.code = b.code)
-          else Correspondence.Link.sameCode a.decl b.decl a.code b.code
+          (Inspect.codeDifference? a.decl b.decl a.code b.code allowLocalRenaming).isNone
       | _, _ => false
     unless bodies && x.signature.name == y.signature.name &&
         decide (Correspondence.Link.SameFrame x.signature y.signature) do
