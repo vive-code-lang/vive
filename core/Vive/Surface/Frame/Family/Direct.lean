@@ -40,15 +40,18 @@ def selected (scope : TemplateScope) (allow : Permit) (ts : Array Token) (i j : 
 /-- A static parameter can supply the name or constructor of a
     callable. Reserve its possible names until static substitution. -/
 def binding? (ts : Array Token) (params : List String) : Option Permit := Id.run do
-  let dynamic := fun t : Token => t.text == "{" || params.contains t.text
-  unless ts[0]!.text == "let" || dynamic ts[0]! do return none
-  let target := ts[1]!.text
-  let matchesName : Permit := if dynamic ts[1]! then fun _ => true
-    else if ts[2]?.any (·.text == "{") then fun n => n.startsWith target
-    else (· == target)
-  if ts.any dynamic then return some matchesName
-  for k in [2:ts.size-1] do
-    if Logical.Layout.Line.functionBinding ts k then return some matchesName
+  let word := fun (i : Nat) (name : String) =>
+    let head := ts[i]!.text
+    head == name || head == "{" || params.contains head ||
+      (ts[i+1]?.any (·.text == "{") && name.startsWith head)
+  unless word 0 "let" do return none
+  let next := fun i => Logical.Calls.through (ts.size-1) (Logical.Calls.adjacent ts) (i+1)
+  let target := next 0
+  unless ts[target]!.text == "{" || Identifier.valid ts[target]!.text do return none
+  for k in [target+1:ts.size-1] do
+    unless ts[k]!.text == "=" do continue
+    if Logical.Layout.Line.functionBinding ts k || word (k+1) "fn" ||
+        (word (k+1) "move" && word (next (k+1)) "fn") then return some (word target)
   return none
 
 structure Block where

@@ -108,90 +108,6 @@ def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pendi
     else prepend u (indentation site) active u.family.body.size tail
   return (initializers u site).map (·,active) ++ rows
 
-def Body.align (r : ExpandedRow) (width : Nat) : ExpandedRow :=
-  let old := FamilyBody.padding r.text
-  if width == old then r else
-    let edit : Replacement := ⟨0,old,width⟩
-    ⟨String.mk (List.replicate width ' ') ++ r.text.trimLeft,
-     {r.origin with changes := edit :: r.origin.changes}⟩
-
-/-- Selection observes the same substituted row stream as the renderer.
-    Place each caller-owned block before inspecting the following statement. -/
-def splice (site : ExpandedRow) (kids rest : List Pending) : List Pending := Id.run do
-  let (pre,marker) := kids.span (fun p => !Collection.bodyMarker p.1.text)
-  let slot::post := marker | return kids ++ rest
-  let level := FamilyBody.padding site.text
-  let (body,tail) := rest.span (fun p => !FamilyBody.content p.1.text || FamilyBody.padding p.1.text > level)
-  let some first := body.find? (fun p => FamilyBody.content p.1.text) | return kids ++ rest
-  let shift := (FamilyBody.padding slot.1.text : Int) - FamilyBody.padding first.1.text
-  let actual := body.map fun (r,a) => (Body.align r (FamilyBody.padding r.text + shift).toNat,a)
-  return pre ++ actual ++ post ++ tail
-
-abbrev Veto := Std.HashSet (List Nat)
-
-/-- Track only ordinary calls whose active lexical binding overrides a
-    tentative fragment selection. The expansion path distinguishes repeated
-    uses of a single provider row. -/
-def overrides (fs : FamilyPass.Prepared) (stack : List Pending) (scope : Direct.Scope)
-    (veto : Veto) : Except String Veto := do
-  match stack with
-  | [] => return veto
-  | (r,active)::rest =>
-    if !FamilyBody.content r.text then overrides fs rest scope veto
-    else
-      let next := scope.row r.text
-      if calls r active then
-        if !invokes r && (Direct.head? r.text.toSubstring).any (next.shadows) then
-          overrides fs rest next (veto.insert (active.address r.origin.number))
-        else
-          let .ok u := resolve "" fs r active | return veto
-          let .ok kids := inserted u r (active.enter r u) [] | return veto
-          let rows := if u.family.body.any Collection.bodyMarker then splice r kids rest else kids ++ rest
-          overrides fs rows scope veto
-      else overrides fs rest next veto
-partial_fixpoint
-
-abbrev Entries := Std.HashMap Nat Active
-
-/-- Symbols inside a literal table can spell fragment keywords. -/
-def tableMask (p : FamilyPass.Prepared) (comments : Std.HashSet Nat) : List Nat := Id.run do
-  let mut inside := false
-  let mut rows := []
-  for h : i in [:p.rows.size] do
-    if comments.contains (i+1) then continue
-    let r := p.rows[i]
-    if Source.staticTable r.text.toSubstring then inside := true
-    else if inside && Source.Rows.topLevel r.text.toSubstring then inside := false
-    else if inside && invokes r then rows := (i+1)::rows
-  return rows
-
-def hidden (p : FamilyPass.Prepared) :=
-  let comments := commentMask p
-  comments.insertMany (tableMask p comments)
-
-def entriesIn (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) (offset : Nat)
-    (rows : Array ExpandedRow) (sites : Direct.Sites) (out : Entries) : Entries := Id.run do
-  let start := fun i => ({root := i, site? := sites[i]?.map (fun rule => fun _ => some rule)} : Active)
-  let mut stream := #[]
-  for h : j in [:rows.size] do
-    let i := j+offset
-    if !mask.contains i then stream := stream.push (rows[j],start i)
-  let veto := (overrides p stream.toList {} {}).toOption.getD {}
-  let mut out := out
-  for (i,_) in sites do out := out.insert i {start i with veto}
-  return out
-
-def entries (p : FamilyPass.Prepared) : Entries :=
-  p.families.published.rule?.elim {} fun rule =>
-    let mask := hidden p
-    Direct.regions p rule mask {} (entriesIn p mask)
-
-def startAt (sites : Entries) (i : Nat) : Active := sites[i]?.getD {root := i}
-
-def activeAt (p : FamilyPass.Prepared) (i : Nat) := startAt (entries p) i
-
-def interested (p : FamilyPass.Prepared) := !(entries p).isEmpty || p.rows.any invokes
-
 def drain (path : String) (fs : FamilyPass.Prepared) (stack : List Pending) (rows : Array ExpandedRow) :
     Except String (Array ExpandedRow) := do
   match stack with
@@ -208,23 +124,6 @@ structure Batch where
   expanded : Bool
   rows : Array ExpandedRow
 
-def visit (path : String) (fs : FamilyPass.Prepared) (i : Nat) (masked : Bool) (row : ExpandedRow) (out : Batch) :
-    Except String Batch := do
-  if !masked && calls row (activeAt fs i) then return ⟨true,← drain path fs [(row,activeAt fs i)] out.rows⟩
-  else return {out with rows:=out.rows.push row}
-
-def walk (path : String) (fs : FamilyPass.Prepared) (src : Array ExpandedRow) (mask : Std.HashSet Nat)
-    (pos : Nat) (out : Batch) : Except String Batch := do
-  if live : pos < src.size then
-    let next ← visit path fs (pos+1) (mask.contains (pos+1)) src[pos] out
-    walk path fs src mask (pos+1) next
-  else return out
-termination_by src.size-pos
-
-def execute (path : String) (p : FamilyPass.Prepared) : Except String Batch :=
-  if interested p then walk path p p.rows (hidden p) 0 ⟨p.expanded,#[]⟩
-  else pure ⟨p.expanded,p.rows⟩
-
 namespace Body
 
 /-- A position in the ordinary expansion. No substitution touches a
@@ -232,6 +131,13 @@ namespace Body
 structure Placement (n : Nat) where
   index : Fin n
   shift : Int
+
+def align (r : ExpandedRow) (width : Nat) : ExpandedRow :=
+  let old := FamilyBody.padding r.text
+  if width == old then r else
+    let edit : Replacement := ⟨0,old,width⟩
+    ⟨String.mk (List.replicate width ' ') ++ r.text.trimLeft,
+     {r.origin with changes := edit :: r.origin.changes}⟩
 
 def Placement.read (rs : Array ExpandedRow) (p : Placement rs.size) :=
   let r := rs[p.index]
@@ -340,6 +246,105 @@ def arrange (path : String) (n : Nat) (stack : List Item)
     let middle := body.map fun (piece,k) => (piece,k+shift)
     arrange path n (nest pre d ++ middle ++ nest post d ++ rest) out
 partial_fixpoint
+
+end Body
+
+/-- Select names against the same block placement as the final renderer.
+    Only the unexpanded rows attached to a marker need translation. -/
+def placed (site : ExpandedRow) (u : Use) (kids rest : List Pending) : Except String (List Pending) := do
+  let some marker := Body.hole u | return kids ++ rest
+  let all := (kids ++ rest).toArray
+  let rows := all.map Prod.fst
+  let pieces := rows.mapIdx fun i r => Body.line r i false none
+  let n := kids.length
+  let branch := Body.branch site u marker (pieces.extract 0 n)
+  let tree := branch :: (pieces.extract n pieces.size).toList
+  let order ← Body.arrange "" rows.size (Body.nest tree 0) #[]
+  return order.toList.map fun p => (p.read rows, (all[p.index.val]'(by simpa [rows] using p.index.isLt)).2)
+
+abbrev Veto := Std.HashSet (List Nat)
+
+/-- Track only ordinary calls whose active lexical binding overrides a
+    tentative fragment selection. The expansion path distinguishes repeated
+    uses of a single provider row. -/
+def overrides (fs : FamilyPass.Prepared) (stack : List Pending) (scope : Direct.Scope)
+    (veto : Veto) : Except String Veto := do
+  match stack with
+  | [] => return veto
+  | (r,active)::rest =>
+    if !FamilyBody.content r.text then overrides fs rest scope veto
+    else
+      let next := scope.row r.text
+      if calls r active then
+        if !invokes r && (scope.depth > 0 || (Direct.head? r.text.toSubstring).any next.shadows) then
+          overrides fs rest next (veto.insert (active.address r.origin.number))
+        else
+          let .ok u := resolve "" fs r active | return veto
+          let .ok kids := inserted u r (active.enter r u) [] | return veto
+          let .ok rows := placed r u kids rest | return veto
+          overrides fs rows scope veto
+      else overrides fs rest next veto
+partial_fixpoint
+
+abbrev Entries := Std.HashMap Nat Active
+
+/-- Symbols inside a literal table can spell fragment keywords. -/
+def tableMask (p : FamilyPass.Prepared) (comments : Std.HashSet Nat) : List Nat := Id.run do
+  let mut inside := false
+  let mut rows := []
+  for h : i in [:p.rows.size] do
+    if comments.contains (i+1) then continue
+    let r := p.rows[i]
+    if Source.staticTable r.text.toSubstring then inside := true
+    else if inside && Source.Rows.topLevel r.text.toSubstring then inside := false
+    else if inside && invokes r then rows := (i+1)::rows
+  return rows
+
+def hidden (p : FamilyPass.Prepared) :=
+  let comments := commentMask p
+  comments.insertMany (tableMask p comments)
+
+def entriesIn (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) (offset : Nat)
+    (rows : Array ExpandedRow) (sites : Direct.Sites) (out : Entries) : Entries := Id.run do
+  let start := fun i => ({root := i, site? := sites[i]?.map (fun rule => fun _ => some rule)} : Active)
+  let mut stream := #[]
+  for h : j in [:rows.size] do
+    let i := j+offset
+    if !mask.contains i then stream := stream.push (rows[j],start i)
+  let veto := (overrides p stream.toList {} {}).toOption.getD {}
+  let mut out := out
+  for (i,_) in sites do out := out.insert i {start i with veto}
+  return out
+
+def entries (p : FamilyPass.Prepared) : Entries :=
+  p.families.published.rule?.elim {} fun rule =>
+    let mask := hidden p
+    Direct.regions p rule mask {} (entriesIn p mask)
+
+def startAt (sites : Entries) (i : Nat) : Active := sites[i]?.getD {root := i}
+
+def activeAt (p : FamilyPass.Prepared) (i : Nat) := startAt (entries p) i
+
+def interested (p : FamilyPass.Prepared) := !(entries p).isEmpty || p.rows.any invokes
+
+def visit (path : String) (fs : FamilyPass.Prepared) (i : Nat) (masked : Bool) (row : ExpandedRow) (out : Batch) :
+    Except String Batch := do
+  if !masked && calls row (activeAt fs i) then return ⟨true,← drain path fs [(row,activeAt fs i)] out.rows⟩
+  else return {out with rows:=out.rows.push row}
+
+def walk (path : String) (fs : FamilyPass.Prepared) (src : Array ExpandedRow) (mask : Std.HashSet Nat)
+    (pos : Nat) (out : Batch) : Except String Batch := do
+  if live : pos < src.size then
+    let next ← visit path fs (pos+1) (mask.contains (pos+1)) src[pos] out
+    walk path fs src mask (pos+1) next
+  else return out
+termination_by src.size-pos
+
+def execute (path : String) (p : FamilyPass.Prepared) : Except String Batch :=
+  if interested p then walk path p p.rows (hidden p) 0 ⟨p.expanded,#[]⟩
+  else pure ⟨p.expanded,p.rows⟩
+
+namespace Body
 
 def notes (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) :=
   if mask.isEmpty then #[] else Source.Rows.all (Expansion.pack p.rows).source
