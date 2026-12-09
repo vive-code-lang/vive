@@ -914,7 +914,7 @@ private type Row = Window
 signature: row:&Row
 signature Filter mask:word
 fragment CheckMask(v)
-  guard (v != 0)
+  guard v != (0)
 namespace sample for Window
 fn read row ..Filter -> n:word
   expand CheckMask(mask)
@@ -980,7 +980,7 @@ static for name scalar in [tiny u8, big word]
     assert report['trials'] == [True, False, False] and report['joint'], report
 
     # Expanding v to mask shifts both proposed spans by three characters.
-    changes.write_text(json.dumps([span(' != 0)', ')'), span(' != 0)', ' == 0)')]))
+    changes.write_text(json.dumps([span(' != (0)', ' != 0'), span(' != (0)', ' == 0')]))
     report = command(*args, '--explain')
     assert report['trials'] == [True, False] and report['joint'], report
 

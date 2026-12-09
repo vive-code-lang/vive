@@ -69,7 +69,7 @@ Successful trials have no entry, even when they overlap. A joint
 failure still has its own `reason`.
 
 - For `mapping` inside a fragment, select the literal part of the row.
-  For example, try removing ` != 0` from `guard flag != 0`. The reader
+  For example, try replacing `(0)` with `0` in `guard flag != (0)`. The reader
   follows its column when a caller substitutes a longer name for `flag`.
 - For `unmatched` or `scope`, try a span inside one logical function.
   Use the editor to check a change to the expansion itself.
