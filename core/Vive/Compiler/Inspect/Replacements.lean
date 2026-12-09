@@ -178,8 +178,7 @@ private def Candidate.column? (edit : Candidate) (site : Surface.Frame.RowOrigin
   for s in site.changes.reverse do
     if col >= s.start + s.removed then
       col := col - s.removed + s.inserted
-    else if col + edit.original.length > s.start && s.removed != s.inserted then
-      return none
+    else guard (col + edit.original.length ≤ s.start || s.removed == s.inserted)
   return col
 
 /-- An unchanged fragment can expand between the header and a field read.
