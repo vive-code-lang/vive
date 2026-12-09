@@ -294,6 +294,19 @@ def saturating_integer(lib):
 
 
 def compact_float(lib):
+    row = lib.vive_compact_row
+    row.argtypes = [C.c_void_p, C.c_size_t] * 2 + [C.c_uint64] * 5
+    row.restype = C.c_bool
+    src = struct.pack('<5I', 0x3a800000, 0x3a800001, 0x3f880001, 0xff800000, 0xff800001)
+    dst = C.create_string_buffer(5)
+    assert not row(dst, len(dst), src, 12, 5, 4, 7, 1, 1)
+    assert dst.raw == bytes([0, 1, 0x39, 0, 0])
+    assert row(dst, len(dst), src, len(src), 5, 4, 7, 1, 1)
+    assert dst.raw == bytes([0, 1, 0x39, 0xfe, 0xff])
+    fallback = struct.pack('<2I', 0x3f800000, 0xff800000)
+    assert row(dst, len(dst), fallback, len(fallback), 2, 7, 63, 0, 1)
+    assert dst.raw[:2] == bytes([63, 254])
+
     table = (C.c_uint32 * 256)()
     decode = lib.vive_fp8_decode_table
     decode.argtypes = [C.c_uint64] * 3 + [C.POINTER(C.c_uint32)]
@@ -636,6 +649,9 @@ instantiate FloatNumberKey rank64 u64 f64.inf.bits
             if module == 'compact_float_bits':
                 custom = out/'compact.vive'
                 custom.write_text(source.read_text() + """
+fn compact_row edit output:mutbytes input:bytes n e b ext sat:word
+  expand NarrowFP8Row n output input e b ext sat
+
 fn compact_limited mag -> value
   fraction offset = 2 3
   shift need = 6 1

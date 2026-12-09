@@ -605,6 +605,18 @@ largest finite magnitude. Both directions preserve the sign of zero and quiet
 NaNs with the source sign. `instantiate FP8Conversions(read, write)` declares
 the same operations under local names.
 
+Use `NarrowFP8Row` for packed binary32 inputs. The count is in cells.
+Each cell reads four little-endian bytes and writes one byte using the
+same format parameters and rounding as `f32_bits_to_fp8_bits`.
+
+```vive
+fn narrow_row edit output:mutbytes input:bytes n width bias extend saturate:word
+  expand NarrowFP8Row n output input width bias extend saturate
+```
+
+A zero count succeeds. If either view ends early, the operation refuses
+and retains the stores through the last complete input and output pair.
+
 For many codes in one format, build the table once outside the loop.
 
 ```vive

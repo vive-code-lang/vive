@@ -109,6 +109,34 @@ fn fp8_decode_table exponent_bits bias extend:word -> :u32[256]
     return cells
   return fp8_decode_build(..)?
 
+# Convert count little-endian binary32 cells to bytes. Stores before
+# a short source or destination are retained.
+fragment NarrowFP8Row count dst src exponent bias extend saturate local ..
+  fraction = 7 -% exponent
+  if count > 1 && exponent in 2..=6 && bias <= 126 - fraction && saturate <= 1
+    # Each subnormal exponent step halves the significand. With a
+    # denominator of 2^25, a zero shift puts all 24 input bits below
+    # the midpoint. Clip first so the rounding increment fits in u32.
+    first = (128 - bias).low
+    edge = (first - fraction - 2).low
+    special = if extend then 127 else 128 - (1 << fraction)
+    limit = special - saturate
+    unordered = special | (1 << (fraction - 1))
+    ceiling = (limit << (23 - fraction)).low
+    for i in ..count
+      raw = src.u32le[4 * i]
+      mag = raw.bits[..31]
+      sign = (raw >> 24) & 128
+      top = min(mag >> 23, first)
+      left = (max(top edge) - edge).bits[..5]
+      amount = (mag + 0x800000 - (top << 23)).low
+      fixed = (min(amount ceiling) << left).low
+      rounded = (fixed + 0xffffff + fixed.bits[25]).low >> 25
+      dst[i] = (sign | (if mag > f32.inf.bits then unordered else rounded)).bits[..8]
+  else
+    for i in ..count
+      dst[i] = f32_bits_to_fp8_bits(src.u32le[4 * i], exponent bias extend saturate)?
+
 fragment DecodeCompactMagnitude drop sign_bit limit unordered local ..
   raw = code & mask
   if raw & negative then raw = top + 2 * negative - raw
