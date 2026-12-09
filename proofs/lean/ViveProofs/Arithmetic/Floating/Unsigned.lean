@@ -203,6 +203,30 @@ theorem fraction_bound (valid : Valid .binary64 v) (normal : v.exponent ≠ 0) :
   unfold fraction
   omega
 
+private theorem quotient_scale (up : Bool) (n d c : Nat) (hd : 0 < d) (hc : 0 < c) :
+    quotient up (n * c) (d * c) = quotient up n d := by
+  cases up
+  · exact Nat.mul_div_mul_right n d hc
+  · have eq (k : Nat) : quotient true (n * c) (d * c) ≤ k ↔ quotient true n d ≤ k := by
+      rw [ceil_le (Nat.mul_pos hd hc), ceil_le hd, ←Nat.mul_assoc, Nat.mul_le_mul_right_iff hc]
+    exact Nat.le_antisymm ((eq _).2 (Nat.le_refl _)) ((eq _).1 (Nat.le_refl _))
+
+/-- Aligning the significand to bit 63 scales the numerator and denominator
+    by the same factor, preserving both roundings across the integral binades. -/
+theorem aligned_quotient (up : Bool) (lo : 1023 ≤ v.exponent) (hi : v.exponent < 1087) :
+    (mag v * 2^11 - offset up) / 2^(1086-v.exponent) + offset up =
+      (if 1075 ≤ v.exponent then whole v else fraction up v) := by
+  have pos : 0 < mag v := Nat.lt_of_lt_of_le (Nat.two_pow_pos _) (mag_low (by omega))
+  rw [←quotient_formula (Nat.mul_pos pos (Nat.two_pow_pos 11))]
+  by_cases high : 1075 ≤ v.exponent
+  · rw [if_pos high, show 11 = v.exponent - 1075 + (1086 - v.exponent) by omega,
+      Nat.pow_add, ←Nat.mul_assoc]
+    simpa [whole, quotient_integral] using
+      quotient_scale up (whole v) 1 (2^(1086-v.exponent)) (by decide) (Nat.two_pow_pos _)
+  · rw [if_neg high, show 1086 - v.exponent = 1075 - v.exponent + 11 by omega,
+      Nat.pow_add, quotient_scale up _ _ _ (Nat.two_pow_pos _) (Nat.two_pow_pos _)]
+    exact quotient_formula pos
+
 private theorem fields_bound (valid : Valid .binary64 v) (out : byExponent up v = some n) : n < 2^64 := by
   have one := offset_le up
   unfold byExponent at out
