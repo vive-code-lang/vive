@@ -175,7 +175,10 @@ theorem local_roots_match (ready : checkPositions p d xs = .ok ()) (member : s �
     intro _
     have allowed := shared
     simp only [Slot.localWindow, Bool.and_eq_true] at allowed
-    exact ⟨by rw [eq_of_beq allowed.1.1.1]; rfl, allowed.1.1.2, by simp [pos], .inr shared⟩
+    have loan : s.ty.isLoan := by
+      have kind := allowed.1.1.1
+      cases h : s.ty <;> first | rfl | simp [h] at kind
+    exact ⟨loan,allowed.1.1.2,by simp [pos],.inr shared⟩
   · exact pos.2.1
 
 theorem roots_match (ran : checkSlotDeclarations p d = .ok ()) (member : s ∈ d.slots) :

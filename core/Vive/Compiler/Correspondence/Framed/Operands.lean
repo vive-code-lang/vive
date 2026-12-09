@@ -62,8 +62,13 @@ def byteAccess (e : Expr) : Read (Expr × Nat) := do
     return (.field e (e.site.token (if fmt.isPacket then "u8" else fmt.spelling)), fmt.layout.bytes)
   return (e, 1)
 
-def heldByteValue? (e : Expr) : Read (Option Core.Ty) :=
-  return ← (← read).calls.heldByteValue? declaredType? e
+def initialType (ty : String) (e : Expr) : Read String := do
+  let ctx ← read
+  let s ← get
+  return ctx.calls.initialType ctx.source.signature s.scope.names.place (s.types[·]?) ty e
+
+def heldDescriptor? (e : Expr) : Read (Option Core.Ty) :=
+  return ← (← read).calls.heldDescriptor? declaredType? e
 
 def borrowType (e : Expr) : Read String := do
   if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"
@@ -181,7 +186,7 @@ def typeFor : Expr → Read String
     return ((Surface.Frame.PackedLayout.access? (← byteAccess base).1).map (·.valueType)).getD "word"
   | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
   | e@(.call t ⟨args⟩) => do
-    if let some ty ← heldByteValue? e then return ty.spelling
+    if let some ty ← heldDescriptor? e then return ty.spelling
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"

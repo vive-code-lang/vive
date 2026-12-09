@@ -59,18 +59,6 @@ def Ty.acceptsByteOrigin (target parent : Ty) : Bool :=
   (parent.isWindow && (!target.isExclusiveView || parent.isExclusiveView)) ||
     (target == .bytes && parent.storedByteRoot)
 
-/-- A local may carry a shared byte window through a join if all named
-    roots are read-only inputs or local references. Actual parents are checked on issuance. -/
-abbrev Slot.sharedWindow (s : Slot) (args : List Slot) (localRef : String → Bool) : Bool :=
-  s.ty == .bytes && !s.live && !args.any (·.name == s.name) &&
-    s.roots.all fun n =>
-      (args.find? (·.name == n)).any (fun a =>
-        a.live && !a.ty.isExclusiveView && s.ty.acceptsByteOrigin a.ty) ||
-      localRef n
-
-def Slot.localWindow (s : Slot) (args locals : List Slot) : Bool :=
-  s.sharedWindow args fun n => locals.any fun a => a.name == n && (a.ty matches .ref _)
-
 def Ty.isLoanResult (ty : Ty) : Bool := (ty matches .ref _ | .slice _) || ty.isWindow
 
 /-- Which borrowed inputs can back this result. The projecting operation
@@ -79,6 +67,18 @@ def Ty.acceptsLoanOrigin (target parent : Ty) : Bool :=
   if target.isTypedView then
     parent == target || (if target.isExclusiveView then parent.byteCarrier == .mutbytes else parent.isByteView)
   else if target.isByteView then target.acceptsByteOrigin parent else parent matches .ref _ | .slice _
+
+/-- A named slice reborrows the original shared inputs. A byte window
+    keeps its immediate parents and can also name a local reference. -/
+abbrev Slot.sharedWindow (s : Slot) (args : List Slot) (localRef : String → Bool) : Bool :=
+  (s.ty matches .bytes | .slice _) && !s.live && !args.any (·.name == s.name) &&
+    s.roots.all fun n =>
+      (args.find? (·.name == n)).any (fun a =>
+        a.live && !a.ty.isExclusiveView && s.ty.acceptsLoanOrigin a.ty) ||
+      (s.ty == .bytes && localRef n)
+
+def Slot.localWindow (s : Slot) (args locals : List Slot) : Bool :=
+  s.sharedWindow args fun n => locals.any fun a => a.name == n && (a.ty matches .ref _)
 
 theorem Ty.acceptsCallArg_iff (formal actual : Ty) :
     formal.acceptsCallArg actual = true ↔ actual = formal ∨ actual.sharedView? = some formal := by

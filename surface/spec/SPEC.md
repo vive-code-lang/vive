@@ -4339,6 +4339,13 @@ For a plain read-only `bytes` result, a shared reference or `slice<u8>` may also
 
 A local `bytes` place can name several shared lenders, for example `let part:bytes@src|rows`. Each lender MUST be a retained read-only input or a shared local reference initialized before it lends. Each assignment MUST project a window from one of them. A conditional initializer can infer these names when at least one branch selects stored octets. Intermediate field and slot borrows can end after the projection. Every named lender MUST stay live until the last use of `part`. Naming a local reference in this way does not allow returning a loan into local storage.
 
+A local `T[]` may name incoming shared references or slices. Every
+assignment MUST borrow from a declared lender. A fresh conditional can infer
+the lenders if both are inputs and one arm projects a field or indexed
+element. Two slice expressions with the same element type also infer
+`T[]` in a fresh binding or a call argument. Only the selected arm
+evaluates its bounds and produces its slice.
+
 A window MUST name its origin when a retained `edit` input has an unanchored nominal type, because that input may own the allocation. Multiple compatible inputs require an explicit origin or set of alternatives. For example, `fn part(data:bytes, n:word) -> out:bytes` declares `out:bytes@data`. The checked frame and signature query show the resolved origin. The rule applies independently to fresh results on either exit. Physical procedures, foreign providers and method declarations have separate contracts.
 
 All possible origins must stay live until the result's last use. An anchored position names the exact view it depends on. Even two empty descriptors with identical extents and contents have distinct identities if they come from different views.

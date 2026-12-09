@@ -107,7 +107,7 @@ def Check.checkInitialLocals (p : Program) (d : Proc) (slots : List Slot) : Resu
   for s in slots do
     if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone &&
         !s.sharedWindow d.args (fun n => names.get.contains n) then
-      throw "a local borrow source requires a scoped record or bytes with shared lenders"
+      throw "a local borrow source requires a scoped record, bytes with shared lenders, or a slice with shared input lenders"
     if s.byteSource.isSome then
       unless s.ty == .bytes && s.live do throw "a byte initializer requires a live immutable view"
       unless s.byteSource.all (·.admitted d.args) do
@@ -124,7 +124,7 @@ def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
   checkInitialLocals p d d.locals
 
 /-- A local with storage at entry is initialized from an immutable
-    byte source. A scoped record or a shared byte window can declare an anchor. -/
+    byte source. Scoped records, shared byte windows and slices can declare lenders. -/
 structure Check.InitialLocal (rs : List Record) (d : Proc) (s : Slot) : Prop where
   origin : s.ty.scopedRoots? rs = none → s.origins = none ∨ s.localWindow d.args d.locals
   live : s.live = s.byteSource.isSome

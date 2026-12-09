@@ -296,7 +296,7 @@ where
 private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     (first count : Input) : Term :=
   let parent : Read SequencePlace := do
-    if (← heldByteValue? base).isSome then return ⟨← root.eval none,[]⟩
+    if (← heldDescriptor? base).isSome then return ⟨← root.eval none,[]⟩
     if let some src ← sequencePlace base root.coordinates then return src
     let (place,keys) ← address base
     return ⟨".".intercalate (place::keys),[]⟩
@@ -404,13 +404,16 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
   if let some (subject, members) := members? t.text inputs then
     decision e (members.decision e t.toSite subject)
   else if t.text == "if word" then
+    let descriptor := do
+      let some ty ← heldDescriptor? e | return none
+      return some (← temporary (← initialType ty.spelling e))
     let receive := fun (checked : Bool) (dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
-      let dst ← if dst.isSome then pure dst else (← heldByteValue? e).mapM (temporary ·.spelling)
+      let dst ← if dst.isSome then pure dst else descriptor
       conditional t.toSite test yes.toInput no.toInput dst checked
     let acquire := do
-      let some ty ← heldByteValue? e | return none
-      return some (← receive false (some (← temporary ty.spelling)))
+      let some dst ← descriptor | return none
+      return some (← receive false (some dst))
     let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) (typeFor e)
     {scalar e (receive false) with checked? := some (fun dst => receive true (some dst)), path? := some path}
   else

@@ -736,6 +736,12 @@ as a full `slice.open`. An octet array can supply `bytes` or
 For other layouts, [`view.project`](../tests/integration/object_views/README.md)
 checks whether the selected object can be exposed as bytes.
 
+A vacant local `slice<T>` may name one or more incoming references or slices
+as lenders. Each assignment must trace its source to those inputs. The slice
+then retains its declared lenders, so references to intermediate fields and
+elements can expire. A local reference or an edited owner cannot serve as a
+named lender of a slice.
+
 A whole `slice<T>` can supply a live `view<T>` input for the same
 unrestricted scalar `T`. The view begins at the slice's first element
 and keeps its element count. It cannot confer write access or anchor

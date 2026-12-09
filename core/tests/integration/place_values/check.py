@@ -61,6 +61,14 @@ def main():
         assembled = native(root, 'assembled', *view, *view, U)
         prefixes = native(root, 'prefixes', U, U)
         grid = native(root, 'read_grid', U, U, U)
+        pick = native(root, 'read_row', U)
+        report = json.loads(run(TOOLS / 'vive', 'coverage', SOURCE, 'read_row'))
+        assert report['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
+        for n, expected in ((1, 7), (2, 2)):
+            assert pick(n, c.byref(result)) and result.value == expected
+            assert json.loads(run(TOOLS / 'vive', 'run', SOURCE, 'read_row', str(n)))['result'] == expected
+        for n in (0, 3, 2**64 - 1):
+            assert not pick(n, c.byref(result)) and result.value == 2
         for name in ('assembled', 'prefixes', 'read_grid'):
             report = json.loads(run(TOOLS / 'vive', 'coverage', SOURCE, name))
             for claim in ('sourceFramed', 'octetLoans', 'byteOrigins', 'byteAuthority', 'nativeBounds'):
@@ -157,6 +165,8 @@ fn invalid(edit table:Table) -> :bytes@table
   drop(held)
   return view[..]
 ''', 'cannot end a named lender')
+        rejected(root, 'wrong_slice', base.replace('part := if n > 1', 'let part:u16[]@bank = if n > 1'),
+                 "must derive from 'bank'")
         rejected(root, 'wrong_local', base.replace('first:bytes = if', 'first:bytes@fallback = if'),
                  "must derive from 'fallback'")
         rejected(root, 'wrong_lender', base.replace('@src|other', '@src'), "must derive from 'src'")

@@ -50,9 +50,9 @@ private theorem local_window (xs ys : List Slot) (s : Slot) :
     (descriptor s).localWindow (xs.map descriptor) (ys.map descriptor) = s.localWindow xs ys := by
   unfold Slot.localWindow Slot.sharedWindow
   have same (n : String) : ((xs.map descriptor).find? (·.name == n)).any
-        (fun a => a.live && !a.ty.isExclusiveView && (descriptor s).ty.acceptsByteOrigin a.ty) =
+        (fun a => a.live && !a.ty.isExclusiveView && (descriptor s).ty.acceptsLoanOrigin a.ty) =
       (xs.find? (·.name == n)).any
-        (fun a => a.live && !a.ty.isExclusiveView && s.ty.acceptsByteOrigin a.ty) := by
+        (fun a => a.live && !a.ty.isExclusiveView && s.ty.acceptsLoanOrigin a.ty) := by
     rw [named]
     cases xs.find? (·.name == n) <;> rfl
   simp only [same,List.any_map]

@@ -26,22 +26,39 @@ theorem Lender.kind (h : Lender d dst i) : readType ((g.withProc d).ty i) := by
 theorem lender_type {dst src : Ty} (read : readType dst) (match_ : lends dst src) : readType src := by
   cases dst <;> first | contradiction | exact match_
 
-theorem read_output (sig : Signature (g.withProc d)) (kind : readType s.ty) (named : s.origins.isSome)
-    (hit : s ∈ d.slots) : s ∈ d.args := by
+/-- A declared reference or slice either returns to the caller or
+    borrows directly from its incoming read-only descriptors. -/
+theorem read_sources (sig : Signature (g.withProc d)) (kind : readType s.ty) (named : s.origins.isSome)
+    (hit : s ∈ d.slots) : s ∈ d.args ∨ ∃ elem, s.ty = .slice elem ∧
+      ∀ n ∈ s.roots, ∃ src ∈ d.args, src.name = n ∧ src.live ∧ readType src.ty := by
   obtain arg | local_ := List.mem_append.mp hit
-  · exact arg
+  · exact .inl arg
   obtain ⟨i,inside,slot⟩ := List.mem_iff_getElem.mp hit
   have found : (g.withProc d).slots[i]? = some s := by simp [Env.withProc,inside,slot]
   have roots := (sig.declared (Array.getElem?_eq_some_iff.mp found).1).2
   simp only [Env.slot,found,Option.getD_some,RootsMatch,read_scope kind] at roots
-  obtain ⟨output,_⟩ := (roots named).2.2.2.resolve_right (by
-    intro shared
-    simp only [Slot.localWindow,Bool.and_eq_true,beq_iff_eq] at shared
-    rw [shared.1.1.1] at kind
-    contradiction)
-  have name := sig.2.2.2.2.2.2.1 _ (List.mem_append.mpr output)
-  have unique : ((d.args.map (·.name)) ++ (d.locals.map (·.name))).Nodup := by simpa [Env.withProc,Proc.slots] using sig.2.1
-  exact ((List.pairwise_append.mp unique).2.2 _ name _ (List.mem_map_of_mem local_) rfl).elim
+  rcases (roots named).2.2.2 with ⟨output,_⟩ | shared
+  · have name := sig.2.2.2.2.2.2.1 _ (List.mem_append.mpr output)
+    have unique : ((d.args.map (·.name)) ++ (d.locals.map (·.name))).Nodup := by simpa [Env.withProc,Proc.slots] using sig.2.1
+    exact ((List.pairwise_append.mp unique).2.2 _ name _ (List.mem_map_of_mem local_) rfl).elim
+  right
+  change s.localWindow d.args d.locals at shared
+  simp only [Slot.localWindow, Bool.and_eq_true] at shared
+  obtain ⟨⟨⟨permitted,_⟩,_⟩,inputs⟩ := shared
+  obtain ⟨t,ty⟩ : ∃ elem, s.ty = .slice elem := by
+    cases t : s.ty <;> first | exact ⟨_,rfl⟩ | simp [t,readType] at kind permitted
+  refine ⟨t,ty,fun n member => ?_⟩
+  have input := List.all_eq_true.mp inputs n member
+  rcases Bool.or_eq_true_iff.mp input with input | localRef
+  · cases h : d.args.find? (·.name == n) with
+    | none => simp [h] at input
+    | some src =>
+      simp only [h,Option.any_some,Bool.and_eq_true] at input
+      have key := List.find?_some h
+      refine ⟨src,List.mem_of_find?_eq_some h,eq_of_beq key,input.1.1,?_⟩
+      rw [ty] at input
+      exact input.2
+  · simp [ty] at localRef
 
 theorem named_lender (sig : Signature (g.withProc d)) (kind : readType s.ty) (named : s.origins.isSome)
     (member : s ∈ d.args) (root : n ∈ s.roots) : Lender d s (index d n) := by
@@ -76,12 +93,16 @@ theorem lender (sig : Signature (g.withProc d)) (read : readType ((g.withProc d)
   have slot : s ∈ d.slots := by
     have hit : (g.withProc d).slots[i]? = some s := by simp [s,Env.slot,inside]
     exact List.mem_of_getElem? (by simpa [Env.withProc] using hit)
-  have formal := read_output sig read named slot
   rw [roots_indices declared] at parent
   obtain ⟨n,mem,rfl⟩ := List.mem_map.mp parent
-  obtain ⟨root,member,eq,_⟩ := (sig.formal formal).2.2.2 n mem
-  have name : n ∈ d.args.map (·.name) := List.mem_map.mpr ⟨root,member,eq⟩
-  have res := named_lender sig read named formal mem
+  have evidence : n ∈ d.args.map (·.name) ∧ Lender d s (index d n) := by
+    rcases read_sources sig read named slot with formal | ⟨_,_,inputs⟩
+    · obtain ⟨root,member,eq,_⟩ := (sig.formal formal).2.2.2 n mem
+      exact ⟨List.mem_map.mpr ⟨root,member,eq⟩,named_lender sig read named formal mem⟩
+    obtain ⟨root,member,rfl,active,shared⟩ := inputs n mem
+    have names : ((d.args.map (·.name)) ++ (d.locals.map (·.name))).Nodup := by simpa [Env.withProc,Proc.slots] using sig.2.1
+    exact ⟨List.mem_map_of_mem member,root,named_index (List.pairwise_append.mp names).1 member,active,shared,mem,rfl⟩
+  obtain ⟨name,res⟩ := evidence
   change Lender d s ((d.slots.map (·.name)).idxOf n)
   simpa [Proc.slots,List.idxOf_append,name,index] using res
 

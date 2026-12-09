@@ -2849,6 +2849,12 @@ before the branches. A typed projection that materializes a temporary view
 cannot lend bytes beyond the temporary’s lifetime. See the
 [executable example](../core/tests/integration/place_values/values.vive).
 
+For a read-only slice, write `part := if n > 1 then bank[..n] else src.row.items[..n]`
+or pass the same expression to a function taking `T[]`. Here `bank` is a
+slice input and `src` is a shared reference input. To use separate
+assignments with `=`, first declare `let part:T[]@bank|src`. For an
+edited or local owner, borrow its array field before the conditional.
+
 For adjacent loans, use `row[..cut]` or `row[0..cut]` with `edit row[cut..]`.
 For a split inside a larger interval, first bind that interval as an
 editable window and then split it at a relative index.

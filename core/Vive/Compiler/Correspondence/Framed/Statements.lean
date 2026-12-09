@@ -61,11 +61,6 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
   publish site saved
   finish site ok
 
-private def initialType (ty : String) (e : Expr) : Read String := do
-  let ctx ← read
-  let s ← get
-  return ctx.calls.initialType ctx.source.signature s.scope.names.place (s.types[·]?) ty e
-
 private def initialValue (key ty : String) (e : Expr) : Read Unit := do
   let dst ← localStorage key (← initialType ty e)
   discard <| valueInto e dst

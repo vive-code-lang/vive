@@ -453,12 +453,16 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
     return ((← declared e).filter byteStorage).map (e,·)
   | e => do return ((← declared e).filter byteStorage).map (e,·)
 
-/-- An indexed or selected byte descriptor needs a slot of its own.
-    Only the selected arm will be evaluated into that shared slot. -/
-def heldByteValue? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+/-- The selected arm produces one descriptor. Check only the place types
+    here, leaving both sets of bounds in their respective branches. -/
+def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
     (e : Expr) : m (Option Core.Ty) := do
   unless e matches .index .. | .call {text := "if word", ..} _ do return none
-  return ((← s.byteReceiver? declared e).map Prod.snd).filter fun ty => ty.byteCarrier == .bytes
+  if let some (_,ty) ← s.byteReceiver? declared e then
+    if ty.byteCarrier == .bytes then return some ty
+  let .call _ #[_,.window a ..,.window b ..] := e | return none
+  let some elem := (← declared a).bind Core.Ty.sliceElement? | return none
+  return if (← declared b).bind Core.Ty.sliceElement? == some elem then some (.slice elem) else none
 
 /-- Resolve a packed traversal to the underlying byte storage and its
     selected cell type. This only describes a place, without reading it. -/

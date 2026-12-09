@@ -686,8 +686,45 @@ private def declaredByteType? (e : Expr) : Compile (Option Core.Ty) := do
   let some path ← indexedPath? e | return none
   return calls.storageType? path.ty
 
-private def heldByteValue? (e : Expr) : Compile (Option Core.Ty) :=
-  return ← (← get).calls.heldByteValue? declaredByteType? e
+private def windowSourceName? (place : String → String) : Expr → Option (String × Bool)
+  | .window e .. => windowSourceName? place e
+  | .index e .. | .field e _ => (windowSourceName? place e).map fun (name,_) => (name,true)
+  | .name n =>
+    let path := place n.text
+    let name := path.takeWhile fun c => c != '.' && c != '['
+    some (name,name != path)
+  | _ => none
+
+/-- Name the lenders of a fresh conditional over shared storage.
+    Issuance checks the actual projection without executing the other arm. -/
+def Callables.initialType (calls : Callables) (sig : Source.Signature) (place : String → String)
+    (lookup : String → Option String) (ty : String) (e : Expr) : String := Id.run do
+  let .call t #[_,yes,no] := e | return ty
+  unless t.text == "if word" && !ty.contains '@' do return ty
+  let some target := calls.storageType? ty | return ty
+  unless target matches .bytes | .slice _ do return ty
+  let origin := fun arm => do
+    let (name,projected) ← windowSourceName? place arm
+    if target == .bytes && ((lookup name).bind calls.storageType? matches some (.ref _)) then
+      return (name,true)
+    let input ← sig.entry.findSome? fun
+      | .slot f => if f.live && f.name == name then f.type else none
+      | _ => none
+    let src ← calls.storageType? input
+    if target matches .slice _ then
+      guard (target.acceptsLoanOrigin src)
+      return (name,projected)
+    guard (src == .bytes || src.storedByteRoot)
+    return (name,src.storedByteRoot)
+  let some (a,p) := origin yes | return ty
+  let some (b,q) := origin no | return ty
+  unless p || q do return ty
+  return ty ++ "@" ++ (if a == b then a else a ++ "|" ++ b)
+
+def State.initialType (st : State) := st.calls.initialType st.signature st.path (st.types[·]?)
+
+private def heldDescriptor? (e : Expr) : Compile (Option Core.Ty) :=
+  return ← (← get).calls.heldDescriptor? declaredByteType? e
 
 private def packedMember? (base : Expr) (tag : Token) (source : Option String := none) :
     Compile (Option (Expr × Core.PackedField)) := do
@@ -1141,7 +1178,7 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
       let operand := bindingHint (projecting || commonArithmetic op.text)
       return (← get).shapes.operandType x y (← operand x) (← operand y) (commonArithmetic op.text)
   | .call t args =>
-    if let some ty ← heldByteValue? e then return ty.spelling
+    if let some ty ← heldDescriptor? e then return ty.spelling
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
@@ -1778,7 +1815,7 @@ mutual
     (producer? e).elim (pure e) (selectProducer e)
 
   private partial def cutSource (parent : Expr) (edit : Bool) (target : Option String := none) : Compile Expr := do
-    if (← heldByteValue? parent).isSome then return .name (parent.site.token (← value parent))
+    if (← heldDescriptor? parent).isSome then return .name (parent.site.token (← value parent))
     unless clipped parent do return parent
     let edit := edit || (target.bind (← get).calls.storageType?).any Core.Ty.isExclusiveView
     let bind_ := fun (p : Expr) => do
@@ -2058,7 +2095,8 @@ mutual
       if t.text == "if word" then
         let #[test,yes,no] := args | problem t "expected two conditional values"
         let result ← if let some slot := dest then pure slot
-          else freshSlot ((← heldByteValue? e).elim "word" (·.spelling))
+          else if let some ty ← heldDescriptor? e then freshSlot ((← get).initialType ty.spelling e)
+          else freshWord
         if let (.literal _ first, .literal _ second) := (yes, no) then
           if (← placeType result).any (← get).shapes.isWord then
             let truth := fun _ => do
@@ -2309,7 +2347,7 @@ mutual
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
-          let projected := (root matches .window ..) || (← heldByteValue? root).isSome || (← byteProjection? root).isSome
+          let projected := (root matches .window ..) || (← heldDescriptor? root).isSome || (← byteProjection? root).isSome
           let name ← if projected then
             value (if mode == "edit" then .unary (a.site.token "edit") root else root)
           else if let some path ← sharedSequence? root (f.type.getD "") coordinateInput then pure path else do
@@ -2604,7 +2642,7 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
     edits := edits - arg.edits
     let mut arg := arg
     if let .resident (.window root _ first count) := arg then
-      if (← heldByteValue? root).isSome then
+      if (← heldDescriptor? root).isSome then
         arg := .window (← value root) first count
         if mayEdit root then saved := {}
     let actual ← match arg with
@@ -2678,34 +2716,6 @@ def operand : Compile String := do word (← syntaxP valueExpression)
 
 /-- A named descriptor is already in place. Capture a computed element
     directly into its declared carrier. -/
-private def windowSourceName? (place : String → String) : Expr → Option String
-  | .window e .. | .index e .. | .field e _ => windowSourceName? place e
-  | .name n => some ((place n.text).takeWhile fun c => c != '.' && c != '[')
-  | _ => none
-
-/-- Name the lenders of a fresh conditional over shared storage.
-    Issuance checks the actual projection without executing the other arm. -/
-def Callables.initialType (calls : Callables) (sig : Source.Signature) (place : String → String)
-    (lookup : String → Option String) (ty : String) (e : Expr) : String := Id.run do
-  let .call t #[_,yes,no] := e | return ty
-  unless t.text == "if word" && !ty.contains '@' && calls.storageType? ty == some .bytes do return ty
-  let origin := fun arm => do
-    let name ← windowSourceName? place arm
-    if (lookup name).bind calls.storageType? matches some (.ref _) then
-      return (name,true)
-    let input ← sig.entry.findSome? fun
-      | .slot f => if f.live && f.name == name then f.type else none
-      | _ => none
-    let src ← calls.storageType? input
-    guard (src == .bytes || src.storedByteRoot)
-    return (name,src.storedByteRoot)
-  let some (a,p) := origin yes | return ty
-  let some (b,q) := origin no | return ty
-  unless p || q do return ty
-  return ty ++ "@" ++ (if a == b then a else a ++ "|" ++ b)
-
-def State.initialType (st : State) := st.calls.initialType st.signature st.path (st.types[·]?)
-
 def listElement (ty : String) (e : Expr) : Compile String := do
   let dst ← if e matches .name .. then pure none else some <$> freshSlot ((← get).initialType ty e)
   word e dst (some ty)

@@ -267,6 +267,18 @@ fn read_grid(at row n:word) -> :word
   using codes:array<u8[2],2> = .(.(2,3), .(5,7))
   return overlay(edit codes, "X", at, row, n)?
 
+struct LocalRow items:u16[1]
+struct Sample row:LocalRow
+
+private fn pick_row(src:&Sample, bank:u16[], n:word) -> :word
+  part := if n > 1 then bank[..n] else src.row.items[..n]
+  part[n - 1]
+
+fn read_row(n:word) -> :word
+  src := Sample(LocalRow(.(7)))
+  using bank:u16[2] = .(1,2)
+  return pick_row(&src, bank[..], n)?
+
 mobile record Bin entries:slots<word>
 
 private fn read_bin(b:&Bin, i:word) -> :word
