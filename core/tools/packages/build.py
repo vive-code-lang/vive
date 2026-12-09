@@ -410,7 +410,7 @@ def unit_filename(symbol):
     return "unit_" + sha256(symbol.encode()).hexdigest() + ".c"
 
 
-def loop_report(link, plan, plan_key, entry, packages, images, linked, store, work, compiler, identity, separate):
+def loop_report(link, plan, recipes, entry, packages, images, linked, store, work, compiler, identity, separate):
     # Follow the selected export only after planning the whole library.
     # Removing other roots before planning could change worker placement.
     files = {name: unit_filename(obj["symbol"]) for obj in plan
@@ -426,7 +426,7 @@ def loop_report(link, plan, plan_key, entry, packages, images, linked, store, wo
             units[name] = {key: unit[key] for key in ("root", "host", "imports", "calls")}
             units[name]["file"] = files[name]
             path = work / f"loops-{len(paths)}.input"
-            path.write_text(store.get("plan-unit", planning.unit_key(plan_key, name)))
+            path.write_text(recipes.get(name).text())
             paths.append(str(path))
             relevant.add(unit["root"])
             relevant.update(unit["uses"]["bodies"])
@@ -662,7 +662,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     output_key = encode([root.key, native_config, args.kind, args.program, args.ldflag, [str(p) for p in args.provider_object]])
     provider_stamps = file_stamps(args.provider_object)
     # Persist the exact reachable definitions from the preceding successful link.
-    plan_key = encode([root.key, args.action == "pack", args.program, args.profile, args.debug_info])
+    plan_key = encode([root.key, planning.Recipes.kind, args.action == "pack",
+                       args.program, args.profile, args.debug_info])
     prior = store.json("plan-reads", plan_key, {})
     # Breakpoints, loop profiles and bounds remarks use physical sites.
     # Keep a separate receipt for reports that share the ordinary native plan.
@@ -703,6 +704,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         if not root.headers or not headers_changed(store.json("header-inputs", output_key, {})):
             stats["cache_hit"] = True
             return stats, output_key
+    recipes = planning.Recipes(store, plan_key)
     recent = {}
     if valid_plan:
         link = store.json("link-plan", plan_key)
@@ -737,7 +739,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             names = {n for n, v in observed.items() if v != current[n]}
             if names <= body_versions.keys():
                 changed = names
-        link = planning.update(store, plan_key, compile_plan, changed, stats, inline, located=located)
+        link = planning.update(recipes, compile_plan, changed, stats, inline, located=located)
         versions = reads(link["reads"])
         selection[1] = versions
         receipt = dict(base=plan_base, versions=versions)
@@ -750,7 +752,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if args.action == "loops":
         if args.entry and args.entry not in entries:
             raise ValueError(f"{root.path}: unknown export {args.entry!r}")
-        return loop_report(link, plan, plan_key, entries.get(args.entry), packages, images, linked, store, work, compiler,
+        return loop_report(link, plan, recipes, entries.get(args.entry), packages, images, linked, store, work, compiler,
                            root.identity, separate), None
     if together:
         plan = planning.worker_groups(plan, together)
@@ -797,7 +799,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         generation = previous.get("generation", 0)
         object_keys.append([key, generation])
         same_compiler = previous.get("compiler") == compiler_id
-        if i not in dirty and same_compiler and planning.rendered(store, plan_key, unit, previous["input"]):
+        if i not in dirty and same_compiler and recipes.rendered(unit, previous["input"]):
             if "type_extents" in previous:
                 type_extents[key] = previous["type_extents"]
             if not (table and unit["host"]):
@@ -806,10 +808,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
                 signatures[key] = previous["signatures"]
                 continue
         if "members" in unit:
-            recipe = "[" + ",".join(store.get("plan-unit", planning.unit_key(plan_key, n))
-                                    for n in unit["members"]) + "]"
+            recipe = "[" + ",".join(recipes.get(n).text() for n in unit["members"]) + "]"
         else:
-            recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
+            recipe = recipes.get(name).text()
         # The link supplies the same policy for an in-memory or saved recipe.
         path = obj.with_suffix(".input")
         path.write_text(recipe)
@@ -822,6 +823,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         if "members" not in unit and name in recent:
             job["position"] = recent[name]
         tasks[i] = job
+    del recipes
 
     def compile_unit(i):
         key, _ = object_keys[i]

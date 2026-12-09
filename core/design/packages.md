@@ -3657,8 +3657,11 @@ and a shared table of record and worker definitions. Two workers with the
 same symbol can have different bodies. They share a table entry only if
 their encodings agree. The [index proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Intern.lean)
 covers lookup and order. The [publication proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Plan.lean)
-covers both output files. The driver expands the indices and stores each
-complete recipe once per plan.
+covers both output files. The driver saves each recipe with indices into
+the link target’s shared table. A saved index keeps its definition until
+the last recipe using it is replaced or removed. Replanning compares the
+complete encodings before reusing a live slot. The driver expands only recipes
+requested for rendering or inspection.
 
 The compiler keeps the recipes from a full or incremental plan until
 the next operation. If that operation renders the same plan, it can use

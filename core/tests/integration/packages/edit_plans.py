@@ -857,8 +857,11 @@ fn first n -> word = process(n)?
 fn other n -> word = process(n)?
 """
     modified = program.replace("return total *% 3", "twice := total *% 2\n  return twice +% 1")
-    for idx, (text, answer) in enumerate([(program, 9), (modified, 7),
-                                           (program, 9), (program.replace("shift(n)", "scale(n)"), 12)]):
+    # Reintroduce a previously unreachable helper with a different body.
+    cases = [(program, 9), (modified, 7), (program, 9),
+             (program.replace("shift(n)", "scale(n)"), 12),
+             (program.replace("n +% 1", "n +% 4"), 18)]
+    for idx, (text, answer) in enumerate(cases):
         (work / "lib.vive").write_text(text)
         result = build(work, f"copy{idx}")
         if idx == 0:
@@ -1389,14 +1392,21 @@ def shared_targets(work):
     source, binary = work / "lib.vive", work / "answer"
     args = [work, "--cache", work / "cache"]
     program = [driver, "build", *args, "--bin", "answer", "-o", binary]
+    library = [driver, "build", *args, "--kind", "static", "-o", work / "lib.a"]
     source.write_text("fn answer() -> status:word = 27\n")
-    subprocess.check_output([driver, "build", *args, "--kind", "static", "-o", work / "lib.a"])
+    subprocess.check_output(library)
     assert not json.loads(subprocess.check_output(program))["optimized"]
     # Inspecting loops updates the library plan without rendering its new body.
     source.write_text("fn answer() -> status:word = 37\n")
     subprocess.check_output([driver, "package", "loops", *args])
     subprocess.check_output(program)
     assert subprocess.run([binary]).returncode == 37
+    # Two link targets can use the same local indices for different definitions.
+    source.write_text("fn answer() -> status:word = 43\n")
+    subprocess.check_output(library)
+    source.write_text("fn answer() -> status:word = 51\n")
+    subprocess.check_output(program)
+    assert subprocess.run([binary]).returncode == 51
 
 
 if __name__ == "__main__":
