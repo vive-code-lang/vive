@@ -24,7 +24,7 @@ private def capture (project : Nat → Nat → Bool) (size : Nat) (before : Fact
   match op with
   | .borrow d i path => record size d (resolve before i path) true
   | .scalar d (.project i path) =>
-    if path.indirect && project i d then record size d (resolve before i path) false else none
+    if project i d then record size d (resolve before i path) false else none
   | .set d (.reg i) =>
     match get before i false with
     | some loc => record size d loc false
@@ -77,7 +77,10 @@ private def track (q : CheckedProc) : Flow.Tracker Fact :=
   let args := q.decl.args.toArray
   let homes := borrowed q
   let slots := q.decl.slots.toArray
-  tracker fun i d => args[i]?.any Slot.sharedReferenceInput && (slots[d]?.any (·.ty == .word) || homes.get.contains d)
+  tracker fun i d =>
+    let shared := args[i]?.any Slot.sharedReferenceInput
+    if slots[d]?.any (·.ty == .word) then shared || q.graph.fixedInputs[i]?.getD false
+    else shared && homes.get.contains d
 
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) := (track q).infer plan q
 
@@ -87,24 +90,41 @@ def table (plan : Thunk CallFrame.Plan) (q : CheckedProc) : Table := Thunk.mk fu
 
 def atPC (t : Table) (pc : Nat) := Thunk.mk fun _ => Flow.row t.get pc
 
-/-- Projecting an entire borrowed slot reads its base directly. The
-result may then participate in any of the subsequent copy equations. -/
+private def sourceHome? (fs : Facts) (loc : Location) : Option Nat :=
+  if loc.path = {} then some loc.base else
+    (fs.find? fun f => decide (f.indirect = false ∧ f.loc = loc)).map Fact.slot
+
+private theorem sourceHome_read (known : Holds fs s) (hit : sourceHome? fs loc = some i) :
+    liveAt s i = value s loc := by
+  unfold sourceHome? at hit
+  split at hit
+  · rename_i path
+    cases hit
+    rw [value,path,direct]
+  · obtain ⟨f,found,rfl⟩ := Option.map_eq_some.mp hit
+    have member := List.find?_some found
+    have same : f.indirect = false ∧ f.loc = loc := of_decide_eq_true member
+    obtain ⟨v,slot,read⟩ := known f (List.mem_of_find?_eq_some found)
+    simp only [same.1,Bool.false_eq_true,↓reduceIte] at slot
+    rw [same.2] at read
+    exact slot.trans read.symm
+
+/-- A field held in another slot participates in the word copy facts. -/
 def toCopy (fs : Thunk Facts) (op : Op) : Op :=
   match op with
   | .scalar d (.project i path) =>
-    let loc := resolve fs.get i path
-    if loc.path = {} then .scalar d (.copy loc.base) else op
+    match sourceHome? fs.get (resolve fs.get i path) with
+    | some slot => .scalar d (.copy slot)
+    | none => op
   | _ => op
 
 theorem toCopy_eq (known : Holds fs.get s) : runOp policy s mem (toCopy fs op) = runOp policy s mem op := by
   unfold toCopy
   split <;> try rfl
   rename_i d i path
-  dsimp only
   split <;> try rfl
-  rename_i here
-  have base := resolved (i := i) (path := path) known
-  simp only [value,here,direct] at base
+  rename_i slot hit
+  have base := (sourceHome_read known hit).trans (resolved known)
   simp only [runOp,scalarResult,base]
 
 def aliases (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) := Flow.row (infer plan q) pc

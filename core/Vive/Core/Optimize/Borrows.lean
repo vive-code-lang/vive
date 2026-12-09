@@ -2,6 +2,7 @@
 import Vive.Core.SSA.Build
 import Vive.Analysis.Flow
 import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Core.Borrows
 
@@ -243,12 +244,56 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
       found := found.insert src origin
   return found
 
-def lower (p : CheckedProc) (kept : InputPlan) (summary : String → CallSummary) : CheckedProc := Id.run do
-  let some states := origins p kept | return p
+/-- A single producer of a vacant local supplies its value wherever the
+    checker finds the slot occupied. Find loads of the same field inside a
+    loop that has already observed it before entry. -/
+private def capturedFields (p : CheckedProc) (kept : InputPlan) (stable : Nat → Bool) :
+    Array (Nat × Nat) := Id.run do
+  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  let args := p.decl.args.length
+  let info := Thunk.mk fun _ => Loops.discover p
+  -- Charge the added scalar live ranges to the original instruction and slot counts.
+  let mut budget := p.code.size + p.graph.fixedInputs.size
+  let mut seen : Std.HashMap (Nat × Bool × List Nat) (Nat × Nat) := {}
+  let mut copies := #[]
+  for h : pc in [:p.code.size] do
+    let .step (.scalar dst (.project root path)) .. := p.code[pc] | continue
+    unless root < args && stable root do continue
+    let input := if path.indirect then slots.get[root]!.sharedReferenceInput else p.graph.fixedInputs[root]!
+    unless input && slots.get[dst]!.ty == .word do continue
+    let key := (root,path.indirect,path.fieldsRev)
+    if let some (start,home) := seen[key]? then
+      if p.occupiedAt pc home then
+        if pc - start > budget then continue
+        let loops := info.get
+        let some region := loops.directOwners[pc]?.bind (loops.regions[·]?) | continue
+        if region.contains start then continue
+        copies := copies.push (pc,home)
+        budget := budget - (pc-start)
+        continue
+    if args ≤ dst && slots.get[dst]!.placeHome.isNone && !p.occupiedAt 0 dst then
+      seen := seen.insert key (pc,dst)
+  if copies.isEmpty then return #[]
+  let mut writes := Array.replicate slots.get.size 0
+  for ins in p.code do
+    let .step op .. := ins | continue
+    let t := transfer kept op
+    if t.clearAll then return #[]
+    for i in t.writes do writes := writes.modify i (· + 1)
+  return copies.filter fun (_,i) => writes[i]! == 1
+
+def lower (p : CheckedProc) (kept : InputPlan) (summary : String → CallSummary)
+    (stable? : Option (Nat → Bool) := none) : CheckedProc := Id.run do
+  let fields := stable?.elim #[] (capturedFields p kept)
+  let mut code := p.code
+  for (pc,home) in fields do
+    let .step (.scalar dst _) yes no := code[pc]! | continue
+    code := code.set! pc (.step (.set dst (.reg home)) yes no)
+  let mut changed := !fields.isEmpty
+  let some states := origins p kept
+    | return if changed then p.withCode code (kept.getD · []) else p
   let slots := p.decl.slots.toArray
   let snapshots := borrowedSnapshots p slots summary
-  let mut code := p.code
-  let mut changed := false
   for h : pc in [:p.code.size] do
     let .step op yes no := p.code[pc] | continue
     -- Retain the checked read at its original site. Once no address

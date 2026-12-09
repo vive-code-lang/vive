@@ -100,6 +100,7 @@ def Op.writesPayloadOnly (op : Op) (i : Nat) : Bool := match op with
     projections. A representation-independent summary assumes a projection
     can run provider code. Native compilation supplies its actual accessor ABI. -/
 structure EffectContext where
+  admittedFields : Bool := false
   lookup : String → Nat → CallSummary := fun _ => CallSummary.unknown
   isCallback : Array Slot → HostView.Op → Bool → Bool := fun _ _ _ => true
   /-- Extent of a provider's precomputed rows in this compilation unit. -/
@@ -525,6 +526,15 @@ def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List N
 
 def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
   (plan.summaries.get[name]?).elim (plan.ctx.lookup name arity) (·.get)
+
+/-- A checked boundary separates input storage. Forward fields only
+    while their root, descriptor and backing allocation remain stable. -/
+def EffectPlan.stableFields? (plan : EffectPlan) (name : String) : Option (Nat → Bool) := do
+  guard plan.ctx.admittedFields
+  let effects := (plan.summary name).during
+  guard (!(effects.external || effects.allocation || effects.release))
+  let changes := effects.writes ||| effects.descriptors
+  return fun i => !changes.testBit i
 
 def EffectPlan.returned (plan : EffectPlan) (name : String) (ok : Bool) : ReturnBounds.Row :=
   plan.indices.get.lookup name ok

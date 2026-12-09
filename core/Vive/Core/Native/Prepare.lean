@@ -7,14 +7,18 @@ import Vive.HostView.Invalidation
 
 namespace Vive.Core.Native
 
+def CallBoundary.context (boundary : CallBoundary)
+    (imported : String → Nat → CallSummary) (abi : HostView.ABI) : EffectContext :=
+  { lookup := imported, isCallback := abi.isCallback,
+    admittedFields := if abi matches .callbacks then false else boundary.admitsByteLoans }
+
 def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Bool)
     (freshBanks := true) (boundary : CallBoundary := .bare) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none)
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (separate := false)
     (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) (viewABI : HostView.ABI := .direct none)
     (reportBanks := false) (rowImage? : String → Option RowImage := fun _ => none) : Result Lowering := do
   if let some binding := viewABI.cBinding? then HostView.checkInvalidation graph root binding.preserves
-  let ctx : EffectContext := {
-    lookup := imported, isCallback := viewABI.isCallback
+  let ctx := { boundary.context imported viewABI with
     imageCount? := fun name => (rowImage? name).map (·.count) }
   let optimized ← Optimizer.run graph root freshBanks policy options ctx
   let graph := optimized.graph

@@ -10,15 +10,15 @@ when the original closure mentions a protocol, and executes the
 original workers. -/
 namespace Vive.Core.Capabilities
 
-def callableGraph (graph : Checked) (name : String) : Result Checked := do
-  let calls ← Optimizer.throughCalls graph name true {} {isCallback := (HostView.ABI.direct none).isCallback}
+def callableGraph (graph : Checked) (name : String) (admittedFields := false) : Result Checked := do
+  let calls ← Optimizer.throughCalls graph name true {} {admittedFields, isCallback := (HostView.ABI.direct none).isCallback}
   return calls.called.graph
 
-def checkCallableRoot (graph : Checked) (name : String) : Result Unit :=
+def checkCallableRoot (graph : Checked) (name : String) (admittedFields := false) : Result Unit :=
   match checkCallable graph with
   | .ok () => .ok ()
   | .error reason =>
-    match callableGraph graph name with
+    match callableGraph graph name admittedFields with
     | .ok retained => checkCallable retained
     | .error _ => .error reason
 
@@ -26,7 +26,7 @@ def checkCallableRoot (graph : Checked) (name : String) : Result Unit :=
     checkCallableRoot graph name = .ok () := by simp [checkCallableRoot,valid]
 
 theorem checkCallableRoot_fallback (raw : checkCallable graph = .error why)
-    (actual : callableGraph graph name = .ok selected) : checkCallableRoot graph name = checkCallable selected := by
+    (actual : callableGraph graph name admittedFields = .ok selected) : checkCallableRoot graph name admittedFields = checkCallable selected := by
   simp [checkCallableRoot,raw,actual]
 
 end Vive.Core.Capabilities

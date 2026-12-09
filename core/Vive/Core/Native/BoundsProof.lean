@@ -27,8 +27,8 @@ structure Provenance (l : Lowering) (root : String) (ctx : EffectContext) : Prop
 
 /-- The bounds evidence is indexed by the output of the actual optimizer run. -/
 theorem prepared_inventory (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
-    ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
-      l.graph = pr.graph ∧ Provenance l entry {lookup := imports, isCallback := abi.isCallback} ∧
+    ∃ pr, Optimizer.run graph entry fresh policy opts (boundary.context imports abi) = .ok pr ∧
+      l.graph = pr.graph ∧ Provenance l entry (boundary.context imports abi) ∧
       l.workerFrames.map (·.toProcedure) = pr.procedures := by
   unfold Lowering.prepare at ran
   cases hit : abi.cBinding? <;> rw [hit] at ran <;> obtain ⟨_,_,h⟩ := Result.bind_ok ran
@@ -57,8 +57,8 @@ theorem prepared_inventory (ran : Lowering.prepare graph entry names observe fre
         simpa only [same] using here
 
 theorem prepared_workers (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
-    ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
-      l.graph = pr.graph ∧ Provenance l entry {lookup := imports, isCallback := abi.isCallback} ∧
+    ∃ pr, Optimizer.run graph entry fresh policy opts (boundary.context imports abi) = .ok pr ∧
+      l.graph = pr.graph ∧ Provenance l entry (boundary.context imports abi) ∧
       ∀ f ∈ l.workerFrames, f.toProcedure ∈ pr.procedures := by
   obtain ⟨pr,opt,same,proof,inventory⟩ := prepared_inventory ran
   refine ⟨pr,opt,same,proof,?_⟩
@@ -67,13 +67,13 @@ theorem prepared_workers (ran : Lowering.prepare graph entry names observe fresh
   exact List.mem_map.mpr ⟨f,h,rfl⟩
 
 theorem prepared_program (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
-    ∃ pr, Optimizer.run graph entry fresh policy opts {lookup := imports, isCallback := abi.isCallback} = .ok pr ∧
-      l.graph = pr.graph ∧ Provenance l entry {lookup := imports, isCallback := abi.isCallback} := by
+    ∃ pr, Optimizer.run graph entry fresh policy opts (boundary.context imports abi) = .ok pr ∧
+      l.graph = pr.graph ∧ Provenance l entry (boundary.context imports abi) := by
   obtain ⟨pr,optimized,same,origin,_⟩ := prepared_workers ran
   exact ⟨pr,optimized,same,origin⟩
 
 theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
-    Provenance l entry {lookup := imports, isCallback := abi.isCallback} := by
+    Provenance l entry (boundary.context imports abi) := by
   obtain ⟨_, _, _, proof⟩ := prepared_program ran
   exact proof
 
@@ -223,7 +223,7 @@ theorem inspected_bound
     (hot : body ≠ .ordinary → ∃ start, History l.graph exec w.proc start pc s ∧ Elision.dispatched w.toWorker start body)
     (index : readArg s a.index = .ok v) (storage : Elision.Storage s a.owner a.kind n) :
     v.toNat + a.width ≤ n := by
-  obtain ⟨returned,kept⟩ := inspected_facts passed {lookup := imports, isCallback := abi.isCallback}
+  obtain ⟨returned,kept⟩ := inspected_facts passed (boundary.context imports abi)
   obtain ⟨init,_,saved,trace⟩ := reach.calls
   have rootHere := List.mem_of_find?_eq_some rootLookup
   have shape := reach.frame_size rootHere arity

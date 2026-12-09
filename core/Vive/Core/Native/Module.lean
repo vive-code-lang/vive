@@ -15,6 +15,8 @@ inductive CallBoundary where
   | host
   | worker (strict : Bool)
 
+def CallBoundary.admitsByteLoans (boundary : CallBoundary) := !(boundary matches .bare)
+
 /-- The provider owns the prefix of computed results. When complete,
     every remaining ordinal produces ordinary refusal. -/
 structure RowImage where
@@ -148,7 +150,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   -- requirement. A Rust projection can change controls inside either body.
   let admittedFP := fpEnvironment && !(layout.viewABI matches .callbacks) &&
     (boundary matches .host | .worker true)
-  let admittedByteLoans := !(boundary matches .bare)
+  let admittedByteLoans := boundary.admitsByteLoans
   return {
     effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment,
     admittedFP, admittedByteLoans, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
