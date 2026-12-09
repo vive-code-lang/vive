@@ -24,6 +24,7 @@ procedure with a Python provider brings its include into that caller.
 
 ## Define an importable extension
 
+Class registration requires CPython 3.12 or later.
 The [extension example](../../../python/examples/cpython/extension.vive)
 defines the module, a callable class and its methods in Surface.
 The [manifest](../../../python/examples/cpython/vive.toml) exports their
@@ -58,7 +59,9 @@ refuses. It must accept partial construction. The adapter always
 disposes the remaining residents. A worker fault can invalidate the
 store, in which case disposal skips the hook. Reinitializing a live
 instance leaves its state unchanged. Instances support weak references
-and subclasses. Python's cycle collector cannot see references in
+and subclasses. An overriding `__init__` must call the parent initializer.
+At final release, the store is disposed before weak reference callbacks
+run. Python's cycle collector cannot see references in
 the store. Avoid ownership cycles. Keep the store stable across
 callbacks and end conflicting loans before allowing reentry.
 
@@ -69,7 +72,7 @@ can build the extension offline from the staged files.
 ```cmake
 cmake_minimum_required(VERSION 3.20)
 project(objects LANGUAGES C)
-find_package(Python3 REQUIRED COMPONENTS Development.Module)
+find_package(Python3 3.12 REQUIRED COMPONENTS Development.Module)
 include(staged/sources.cmake)
 set(entry "${CMAKE_CURRENT_SOURCE_DIR}/staged/runtime/packages/cpython/module.h")
 set_source_files_properties("${entry}" PROPERTIES LANGUAGE C)

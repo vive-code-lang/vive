@@ -23,11 +23,13 @@ def build(work):
                     "-o", work / "consumer.o", "-"], input=b'#include "package.h"\n', check=True)
     flags = ["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else []
     product = work / "objects.so"
-    module = out / "runtime/packages/cpython/module.h"
-    subprocess.run([cc, "-x", "c", module, "-I", out, "-shared", "-fPIC", "-I", sysconfig.get_path("include"), "-I", out / "runtime",
+    module = [out / "runtime/packages/cpython/module.h"] if sys.version_info >= (3, 12) else []
+    subprocess.run([cc, "-x", "c", *module, "-I", out, "-shared", "-fPIC",
+                    "-I", sysconfig.get_path("include"), "-I", out / "runtime",
                     "-I", vive.runtime, *(out / file for file in report["units"]), *flags, "-o", product],
                    check=True)
-    exercise_module(product)
+    if module:
+        exercise_module(product)
     lib = c.PyDLL(str(product))
     for name, inputs, outputs in (
         ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
@@ -63,6 +65,24 @@ def exercise_module(product):
         raise AssertionError("lost the nested exception")
     assert box.apply(lambda b: b.apply(lambda q: q()() + 2) + 1) == 10
     assert box() == 10 and ref() is None
+
+    class Incomplete(Box):
+        def __init__(self):
+            pass
+
+    try:
+        Incomplete()
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("subclass skipped the native initializer")
+
+    events = []
+    box = Box(Box(0))
+    inner = weakref.ref(box(), lambda _: events.append(outer() is None))
+    outer = weakref.ref(box, lambda _: events.append("closed"))
+    del box
+    assert inner() is None and events == [True, "closed"]
 
 
 def result(fn, *inputs):

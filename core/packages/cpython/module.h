@@ -70,8 +70,9 @@ static int construct(PyObject *self, PyObject *args, PyObject *kw,
 static void destroy(PyObject *self, cleanup close) {
     instance *object = (instance *)self;
     PyTypeObject *type = Py_TYPE(self);
-    if (object->weakrefs) PyObject_ClearWeakRefs(self);
+    // CPython weak references cannot revive an instance with zero references.
     if (object->phase == ready) clear(object, close);
+    if (object->weakrefs) PyObject_ClearWeakRefs(self);
     type->tp_free(self);
     Py_DECREF(type);
 }
@@ -90,8 +91,9 @@ static PyMemberDef offsets[] = {
     {"__weaklistoffset__", T_PYSSIZET, offsetof(instance, weakrefs), READONLY, NULL}, {0}
 };
 
-static int publish_type(PyObject *module, const char *label, PyType_Spec *spec, PyMethodDef *methods) {
-    PyObject *type = PyType_FromModuleAndSpec(module, spec, NULL);
+static int publish_type(PyObject *meta, PyObject *module, const char *label,
+                        PyType_Spec *spec, PyMethodDef *methods) {
+    PyObject *type = PyType_FromMetaclass((PyTypeObject *)meta, module, spec, NULL);
     if (!type) return -1;
     // Installing the descriptor through the type populates its special method slot.
     for (PyMethodDef *m = methods; m->ml_name; ++m) {
@@ -126,22 +128,60 @@ static int publish_type(PyObject *module, const char *label, PyType_Spec *spec, 
     static PyType_Spec spec_##key = {VIVE_CODES_PY_MODULE(VV_PY_PATH) "." label, \
         sizeof(instance), 0, Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE, slots_##key};
 
-#define VV_PY_ADD_TYPE(key, tag, label, doc, init_doc) \
-    if (publish_type(module, label, &spec_##key, methods_##key) < 0) return -1;
+VIVE_CODES_PY_TYPES(VV_PY_TYPE)
 
+#define VV_PY_OWNER(key, tag, label, doc, init_doc) \
+    if (base->tp_dealloc == drop_##key) return base;
+
+// An unrelated class can also use this metaclass. Check the instance layout
+// by finding one of our native bases before reading its construction state.
+static PyTypeObject *owner_type(PyTypeObject *type) {
+    for (PyTypeObject *base = type; base; base = base->tp_base) {
+        VIVE_CODES_PY_TYPES(VV_PY_OWNER)
+    }
+    return NULL;
+}
+
+static PyObject *call_type(PyObject *cls, PyObject *args, PyObject *kw) {
+    PyObject *object = PyType_Type.tp_call(cls, args, kw);
+    if (!object || !PyObject_TypeCheck(object, (PyTypeObject *)cls)) return object;
+    PyTypeObject *owner = owner_type(Py_TYPE(object));
+    if (owner && ((instance *)object)->phase != ready) {
+        PyErr_Format(PyExc_TypeError, "%s.__init__() must be called when overriding __init__", owner->tp_name);
+        Py_DECREF(object);
+        return NULL;
+    }
+    return object;
+}
+
+#define VV_PY_ADD_TYPE(key, tag, label, doc, init_doc) \
+    if (publish_type(meta, module, label, &spec_##key, methods_##key) < 0) { \
+        Py_DECREF(meta); \
+        return -1; \
+    }
+
+static int publish_types(PyObject *module) {
+    PyType_Slot slots[] = {{Py_tp_call, call_type}, {0, NULL}};
+    PyType_Spec spec = {VIVE_CODES_PY_MODULE(VV_PY_PATH) ".Type", 0, 0,
+                        Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE, slots};
+    PyObject *meta = PyType_FromSpecWithBases(&spec, (PyObject *)&PyType_Type);
+    if (!meta) return -1;
+    VIVE_CODES_PY_TYPES(VV_PY_ADD_TYPE)
+    Py_DECREF(meta);
+    return 0;
+}
 #else
-#define VIVE_CODES_PY_TYPES(ROW)
+static int publish_types(PyObject *module) { (void)module; return 0; }
 #endif
+
 #ifndef VIVE_CODES_PY_FUNCTIONS
 #define VIVE_CODES_PY_FUNCTIONS(ROW)
 #endif
-
-VIVE_CODES_PY_TYPES(VV_PY_TYPE)
 VIVE_CODES_PY_FUNCTIONS(VV_PY_FUNCTION)
 static PyMethodDef functions[] = {VIVE_CODES_PY_FUNCTIONS(VV_PY_DESCRIPTOR) {0}};
 #define VV_PY_MODULE(name, tag, path, doc) \
     static int run(PyObject *module) { \
-        VIVE_CODES_PY_TYPES(VV_PY_ADD_TYPE) \
+        if (publish_types(module) < 0) return -1; \
         return vive_##name##_exec(handle(module)) ? 0 : refused(); \
     } \
     static PyModuleDef_Slot slots[] = {{Py_mod_exec, run}, {0, NULL}}; \
