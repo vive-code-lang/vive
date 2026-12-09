@@ -12,7 +12,7 @@ codes Float16Map =
   f16_bits_to_f32_bits bf16_bits_to_f32_bits
   boxed_f16 f16_bits_to_quiet_f32_bits=10
 
-fragment Float16Native Providers input value advance start columns total pitch fill
+fragment Float16Native Providers input value advance start columns total pitch fill Wideners=[]
   if !count return
   static for provider in Providers
     # A gather needs a readable dword. A broadcast reads one cell and
@@ -21,9 +21,14 @@ fragment Float16Native Providers input value advance start columns total pitch f
       delta = advance <<% 4
       if try {provider}_{value}_native(edit dst, input, delta, start, columns, total, pitch, fill) return
 
-fragment Float16Line Providers input mode step fill
+  static if (value & 3) == 2
+    static for provider lanes in Wideners
+      if columns >= lanes && advance == 2
+        if try {provider}_{value}(edit dst, input, start, columns, total, pitch) return
+
+fragment Float16Line Providers input mode step fill Wideners=[]
   static let id = mode
-  expand Float16Native Providers input {id} step 0 count count 0 fill
+  expand Float16Native Providers input {id} step 0 count count 0 fill Wideners
   float16_cells_{id}(edit dst, input, count, 0, step, fill)?
 
 fragment Float16Words input
@@ -31,7 +36,7 @@ fragment Float16Words input
   available count = input.len, dst.len >> 2
   if !count return
 
-family Float16Rows Providers Splits=[]
+family Float16Rows Providers Splits=[] Wideners=[]
   static for cast mode in Float16Map
     static let boxed = mode == Float16Map::boxed_f16
     static let read = if mode & 2 then 16 else 32
@@ -87,7 +92,7 @@ family Float16Rows Providers Splits=[]
     fn f16_to_{kind}_row edit dst, src stride
       expand Float16Words src
       guard available >= (count - 1) * stride + 2
-      expand Float16Line Providers src Float16Map::f16_bits_to_{kind}_bits stride 0
+      expand Float16Line Providers src Float16Map::f16_bits_to_{kind}_bits stride 0 Wideners
 
   fn f32_to_f16_row edit dst, src
     guard !(src.len & 3), dst.len == src.len >> 1

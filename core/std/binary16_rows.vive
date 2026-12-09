@@ -106,6 +106,62 @@ family HalfKernel mode
     expand Avx512Done
   end
 
+  # FCVTL widens finite inputs exactly. Clear bit 14 for exponent 31
+  # to convert it as exponent 15, then set binary32 bit 30 to restore
+  # exponent 255. This keeps signaling NaNs and the caller's FP flags.
+  # An incomplete final group overlaps the previous group within the row.
+  static let canon = mode == Float16Map::f16_bits_to_canonical_f32_bits
+  static let quiet = mode == Float16Map::f16_bits_to_quiet_f32_bits
+  static if wide && !bf && !pair
+    private asm fn neon_widen_{mode} edit dst, src first count total pitch
+      target aarch64 __ARM_NEON __AARCH64EL__
+      clobber x9 x10 v[0..7]
+      instructions .. remaining row cells:!x[11..14]
+        add row, %[src], %[first]
+        mov cells, %[total]
+        mov x10, %[dst]
+        movi v4.8h, #0x40, lsl #8
+        movi v5.8h, #0xf8, lsl #8
+        static if canon
+          movi v6.8h, #0x7e, lsl #8
+        static if quiet
+          movi v6.8h, #2, lsl #8
+        3: mov x9, row
+        sub remaining, %[count], #8
+        1: ldr q0, [x9], #16
+        shl v1.8h, v0.8h, #1
+        static if canon
+          cmhi v2.8h, v1.8h, v5.8h
+          bit v0.16b, v6.16b, v2.16b
+        static if quiet
+          cmhi v2.8h, v1.8h, v5.8h
+          and v2.16b, v2.16b, v6.16b
+          orr v0.16b, v0.16b, v2.16b
+        cmhs v1.8h, v1.8h, v5.8h
+        and v1.16b, v1.16b, v4.16b
+        bic v0.16b, v0.16b, v1.16b
+        fcvtl2 v2.4s, v0.8h
+        fcvtl v0.4s, v0.4h
+        shll v3.4s, v1.4h, #16
+        shll2 v1.4s, v1.8h, #16
+        orr v0.16b, v0.16b, v3.16b
+        orr v2.16b, v2.16b, v1.16b
+        stp q0, q2, [x10], #32
+        subs remaining, remaining, #8
+        b.hs 1b
+        cmn remaining, #8
+        b.eq 2f
+        add x9, x9, remaining, lsl #1
+        add x10, x10, remaining, lsl #2
+        mov remaining, #0
+        b 1b
+        2: subs cells, cells, %[count]
+        b.eq 4f
+        add row, row, %[pitch]
+        b 3b
+        4:
+    end
+
 static for _ mode in Float16Map
   instantiate HalfKernel mode
 instantiate HalfKernel 14
@@ -141,4 +197,4 @@ private asm fn neon_pairs edit dst, src line
     isb
 end
 
-instantiate Float16Rows [half] [neon_pairs 16]
+instantiate Float16Rows [half] [neon_pairs 16] [neon_widen 8]

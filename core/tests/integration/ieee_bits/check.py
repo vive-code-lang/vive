@@ -505,7 +505,9 @@ def binary16_rows(work, cases):
             expected = b''.join(y.to_bytes(4, 'little') for _, y in pairs)
             for stride in (2, 4, 7):
                 src = (b'\xa5'*(stride-2)).join((x & 65535).to_bytes(2, 'little') for x, _ in pairs)
+                lib.seed_round()
                 row(getattr(lib, f'vive_f16_to_{policy}f32_row'), src, expected, stride)
+                assert lib.retained_flags()
                 if not policy and stride == 4:
                     buf = C.create_string_buffer(src + b'\xa5\xa5', len(expected))
                     lib.vive_f16_to_f32_words.restype = C.c_bool
