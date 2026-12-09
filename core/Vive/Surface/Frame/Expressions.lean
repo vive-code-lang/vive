@@ -1041,11 +1041,11 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
       let mode := calls.receiverMode c path.ty
       let arg := if mode.isEmpty then place else Expr.unary (place.site.token mode) place
       ⟨token,args.set! 0 arg,c⟩
-  let some (receiver,target) ← calls.receiverTarget? t.text (selectedPath (← get).cursor.values?) nameType findCall observe | return none
+  let indexedType := fun place => do return (← indexedPath? place).map (·.ty)
+  let some (receiver,target) ← calls.receiverTarget? t (← get).cursor nameType indexedType findCall observe | return none
   let token := {t with text := target}
-  let cursor := (← get).cursor
   return (← lookupCall token).map fun c =>
-    let (recv,mode) := calls.receiverInput c cursor t receiver
+    let (recv,mode) := calls.receiverInput c receiver
     let arg := if mode.isEmpty then recv else Expr.unary (t.toSite.token mode) recv
     ⟨token, #[arg] ++ args, c⟩
 

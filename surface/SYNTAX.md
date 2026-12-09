@@ -1070,7 +1070,8 @@ The [nested sheet](../core/tests/integration/objects/storage.vive)
 uses two slot stores and a buffer.
 
 For `box:cell<Row>`, use `box.count` to read or edit the visible field
-`box[0].count`. A parameter `box.count:&cell<Row>` binds that field as
+`box[0].count`. If the field has an `increment` method, call
+`box.count.increment()?`. A parameter `box.count:&cell<Row>` binds that field as
 `count`. Open all the fields with `..box:cell<Row>`. In
 `fn reset(edit ..box:cell<Row>, count:word)`, the assignment
 `box.count = count` writes the argument into the resident. Use

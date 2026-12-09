@@ -2264,9 +2264,11 @@ struct Row data:u8[6] calls:word
 type Holder = cell<Row>
 signature edit: ..box:Holder
 
+private increment(value:word) => value + 1
+
 private next box =>
   before = calls
-  box.calls += 1
+  box.calls = box.calls.increment()?
   data[0] = 7
   return before
 

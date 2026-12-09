@@ -37,10 +37,9 @@ def sourceFields (ctx : Context) (s : Environment) :=
 private def resolved (ctx : Context) (s : Environment) (t : Token) (target : String)
     (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
   let fields := s.scope.fieldNames
-  let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := fields}
   let names := s.scope.names
   let types := s.types
-  ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c cursor t),
+  ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c),
     fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?), "",inputGroups ctx,visibleInput s⟩
 
 private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Option Callee) := do
@@ -55,7 +54,10 @@ private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Op
     let some c ← liftM (ctx.calls.lookup target) | return none
     let choice := resolved ctx (← get) t target c
     return some {choice with indexedMode := ctx.calls.receiverMode c path.ty}
-  let some (receiver,target) ← ctx.calls.receiverTarget? t.text (Surface.Frame.selectedPath (← syntaxContext).values?) nameType findCall | return none
+  let indexedType := fun place => do return (← selected? place).map (·.ty)
+  let symbols := (← syntaxContext).values?
+  let cursor : Surface.Cursor := {path := "",tokens := #[],fieldNames := (← get).scope.fieldNames,values? := symbols}
+  let some (receiver,target) ← ctx.calls.receiverTarget? t cursor nameType indexedType findCall | return none
   let s ← get
   let signature ← liftM (ctx.calls.lookup target)
   return signature.map fun c => resolved ctx s t target c (some receiver)

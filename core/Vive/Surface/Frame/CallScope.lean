@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Callable
+import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.Family.Private
 import Vive.Core.IR.Lanes
 import Vive.Core.Requirements.Structural
@@ -801,8 +802,7 @@ def forwardedMode (s : Callables) (c : Callable) (lookup : String → Option Str
   | mode => mode.argument
 
 structure Receiver where
-  root : String
-  fields : List String
+  place : Expr
   ty : String
 
 /-- Use the selected procedure's first live input to edit or borrow a
@@ -814,10 +814,8 @@ def receiverMode (s : Callables) (c : Callable) (ty : String) : String := Id.run
   | .read => return s.referenceMode f (some ty)
   | _ => return ""
 
-def receiverInput (s : Callables) (c : Callable) (cursor : Cursor) (t : Token) (r : Receiver) : Expr × String :=
-  let root := cursor.placeExpr {t with text := r.root}
-  let place := r.fields.foldl (fun x n => Expr.field x (t.toSite.token n)) root
-  (place,s.receiverMode c r.ty)
+def receiverInput (s : Callables) (c : Callable) (r : Receiver) : Expr × String :=
+  (r.place,s.receiverMode c r.ty)
 
 def receiverHeads (ty : String) : Except String (List String) := do
   let (name,args) ← Core.typeApplication ty
@@ -908,20 +906,29 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   liftM (s.providerTarget? receiver.referent method)
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
-    (call : String) (expand : String → String) (typeOf findCall : String → m (Option String))
+    (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
+    (indexedType : Expr → m (Option String)) (findCall : String → m (Option String))
     (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option (Receiver × String)) := do
-  let stem := Source.Targets.name call
+  let stem := Source.Targets.name t.text
   let root :: rest := stem.splitOn "." | return none
   if rest.isEmpty then return none
   let fields := rest.dropLast
   let key := ".".intercalate (root :: fields)
-  let method := call.drop (key.length + 1)
-  let path := expand key
-  let fields := if path == key then fields else (path.splitOn ".").tail!
-  let some ty ← typeOf path | return none
+  let method := t.text.drop (key.length + 1)
+  let start := cursor.placeExpr {t with text := root}
+  let select := fun (owner : Expr) (name : String) =>
+    let field := t.toSite.token name
+    match cursor.values? with
+    | some symbols => selectedField symbols owner field
+    | none => Expr.field owner field
+  let place := fields.foldl select start
+  let named ← typeOf (selectedPath cursor.values? key)
+  let some ty ←
+    if named.isNone && ((fieldPath place).1 matches .index ..) then indexedType place else pure named
+    | return none
   let allowFree := !s.package.any (·.qualifier root) && !physicalName root stem
   let some target ← s.methodTarget? ty method allowFree findCall observe | return none
-  return some (⟨root,fields,ty⟩,target)
+  return some (⟨place,ty⟩,target)
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target
