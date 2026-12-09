@@ -65,10 +65,9 @@ private def flagCell? (body : Body) (v : Value) : Option (Span × Option UInt64)
 
 /-- A fitted flag fold reads a full row. Compare at its unsigned cell
     width before narrowing the predicates to bytes for the mask pack.
-    The first result identifies a 16-byte predicate row of comparisons
-    up to 32 bits. Larger batches keep the host's ordinary lane tiling. -/
+    Larger batches keep the host's ordinary lane tiling. -/
 def comparisonFlags? (plan : Plan p) (mask : Option (Nat × FlagFold))
-    (source : Nat → String) (arg : Arg → String) : Option (Bool × Array String) := do
+    (source : Nat → String) (arg : Arg → String) : Option (Array String) := do
   let (n, .pack (.term i)) ← mask | none
   guard (n ≤ 32 && !plan.hasFloat)
   let .select test (.literal yes) (.literal no) ← plan.body.terms[i]? | none
@@ -82,7 +81,7 @@ def comparisonFlags? (plan : Plan p) (mask : Option (Nat × FlagFold))
   if let .reg k := key then guard (!plan.cursors.contains k)
   let cmp (lane key : String) :=
     let both := if reverse then C.compare test.cmp key lane else C.compare test.cmp lane key
-    if test.takeTrue == (yes == 1) then "(" ++ both ++ ")" else "((" ++ both ++ ") == 0)"
+    if test.takeTrue == (yes == 1) then "(" ++ both ++ ")" else "!(" ++ both ++ ")"
   let bits := span.layout.bytes * 8
   let ty := s!"uint{bits}_t"
   let lane := match keep? with
@@ -92,16 +91,15 @@ def comparisonFlags? (plan : Plan p) (mask : Option (Nat × FlagFold))
   let flags := convert s!"-(cells)({pred})" "octets"
   -- Every cell is less than an oversized key. The same relation on
   -- 0 and 1 gives the uniform result before narrowing that key.
-  let uniform := "VV_LITERAL(octets){0} + (uint8_t)" ++ cmp "0" "1"
-  let truth := if bits == 64 then flags else s!"key > UINT{bits}_MAX ? {uniform} : {flags}"
-  return (n == 16 && bits ≤ 32, #[
-    s!"        typedef {ty} cells __attribute__((vector_size({n * span.layout.bytes})));",
-    s!"        typedef uint8_t octets __attribute__((vector_size({n})));",
+  let truth := if bits == 64 then flags else s!"key > UINT{bits}_MAX ? (octets)(uint8_t)({cmp "0" "1"}) : {flags}"
+  return #[
+    s!"        typedef {ty} cells __attribute__((ext_vector_type({n})));",
+    s!"        typedef uint8_t octets __attribute__((ext_vector_type({n})));",
     s!"        const uint64_t key = {arg key};",
     "        cells values;",
     s!"        (memcpy)(&values, {source span.view} + {span.indexExpr arg}, sizeof values);",
     s!"        octets truth = {truth};",
-    "        (memcpy)(flags, &truth, sizeof truth);"])
+    "        (memcpy)(flags, &truth, sizeof truth);"]
 
 private def floatType (p : IEEE.Precision) :=
   if p == .binary32 then "vv_ieee_lane_floats" else "vv_ieee_lane_doubles"
