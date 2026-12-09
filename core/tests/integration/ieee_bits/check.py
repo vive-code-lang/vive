@@ -153,6 +153,31 @@ def rounding(lib):
                 assert out.value == (n if fits else 71), hex(bits)
 
 
+def extrema(lib):
+    out = C.c_uint64()
+    for fmt, width, fraction in [('f16', 16, 10), ('bf16', 16, 7), ('f32', 32, 23), ('f64', 64, 52)]:
+        sign, normal = 1 << (width - 1), 1 << fraction
+        infinity = sign - normal
+        quiet = infinity + normal // 2
+        mask = 2 * sign - 1
+        tag = 0xdeadbeef00000000 & ~mask
+        values = [s | bits for s in (0, sign) for bits in (0, 1, normal-1, normal, infinity, infinity+1, quiet+7)]
+        def rank(raw):
+            bits = raw & mask
+            return -bits if bits & sign else bits
+        for op, select in [('minimum', min), ('maximum', max)]:
+            fn = getattr(lib, f'vive_{fmt}_bits_{op}')
+            fn.argtypes = [C.c_uint64] * 3 + [C.POINTER(C.c_uint64)]
+            fn.restype = C.c_bool
+            for x, y, flush in product(values, values, (0, 1)):
+                value = select((y | tag, x), key=rank)
+                if max(x & (sign-1), y & (sign-1)) > infinity:
+                    value = quiet
+                elif flush and (value & (sign-1)) < normal:
+                    value &= sign
+                assert fn(x, y | tag, flush, out) and out.value == value, (fmt, op, x, y, flush)
+
+
 def integral_bits(lib):
     word = C.c_uint64
     out = word()
@@ -645,6 +670,7 @@ fn compact_asymmetric bits -> code
         order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
         rounding(lib)
         saturating_integer(lib)
+        extrema(lib)
         integral_bits(lib)
         compact_float(lib)
         binary16_rows(out/'rows', binary16(lib))

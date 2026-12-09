@@ -19,6 +19,27 @@ static for F I fraction in IEEEFormats
     magnitude = bits & I.max
     select.lt value infinity magnitude quiet bits
 
+  # Minimum and maximum order -0 below +0. Either NaN, including a
+  # signaling NaN, produces the canonical quiet NaN without FP effects.
+  # Ordinary ties keep the entire right word. With flush, a subnormal
+  # or zero winner becomes its sign bit after the comparison.
+  fn {F}_bits_extremum(x y minimum, flush=0) -> value
+    static let normal = 1 << fraction
+    # Bias both operands by the sign of y. Equal signs use their usual
+    # magnitude order, reversed for negatives. Opposite signs compare
+    # by their biased sign bits.
+    key = if y & I.msb_mask then I.bit_mask else I.msb_mask
+    if !minimum then key ^= I.bit_mask
+    a b = (each [x y] ^ key) & I.bit_mask
+    select.lt value a b x y
+    ax ay mag = each [x y value] & I.max
+    if flush && mag < normal then value &= I.msb_mask
+    select.lt value infinity ax quiet value
+    select.lt value infinity ay quiet value
+
+  static for op minimum in [minimum 1, maximum 0]
+    fn {F}_bits_{op}(x y, flush=0) -> value = {F}_bits_extremum(x y minimum flush)
+
 # Replace a subnormal with the zero of the same sign.
 fn f32_bits_flush bits -> value
   magnitude = bits & i32.max

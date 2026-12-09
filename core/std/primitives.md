@@ -493,6 +493,17 @@ Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_e
 
 The `f32_bits_` functions read only the low 32 bits of each floating encoding. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
 
+If either NaN should propagate, use `f32_bits_minimum(x y)?` or
+`f32_bits_maximum(x y)?` from [`ieee_bits`](ieee_bits.vive). Either NaN
+produces the canonical quiet NaN without raising floating-point exceptions.
+For a runtime choice use `f32_bits_extremum(x y minimum)?`. A nonzero
+`minimum` selects the smaller value. All three forms order negative
+zero below positive zero. An ordinary tie keeps the entire right word.
+
+Pass a final `1` to replace a selected subnormal or zero with just its
+sign bit. The comparison still uses the original operands. These
+operations work with the `f16`, `bf16`, `f32` and `f64` prefixes.
+
 For one key per number, use `f32_bits_compare_key(raw, 0xffffffff)?`.
 It places all NaNs last and ties the two zeros. A third argument of
 `1` orders `-0` just before `+0`. Use the same zero policy for all
