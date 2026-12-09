@@ -344,6 +344,7 @@ version = "1"
 sources = ["geometry.vive", "regions.vive"]
 [exports]
 region = "vive_region"
+edge_pair = "vive_edge_pair"
 [native]
 separate = ["geometry.vive#origin"]
 """)
@@ -351,13 +352,24 @@ separate = ["geometry.vive#origin"]
 defaults word wrapping
 struct Region point:Point edges:u8[2] first:i64
 
-fn region index:i32 -> :Region
-  tabulate Tile.len
-  if index == 5 fail
+private fn edge_row(index:word): u8[2]
+  tabulate 8
+  guard index < 8
   let edges:u8[2] = ..0
   edges[0] = u8(index & 7)
   edges[1] = u8(index & 3)
-  return Region(origin(index)?, edges, i64.min)
+  return edges
+
+fn region index:i32 -> :Region
+  tabulate Tile.len
+  if index == 5 fail
+  return Region(origin(index)?, edge_row(index.bits & 7)?, i64.min)
+
+fn edge_pair left right column:word -> :u8
+  a := edge_row(left)?
+  b := edge_row(right)?
+  b[column] += 8
+  return a[column] + b[column]
 """)
     class Point(ctypes.Structure):
         _fields_ = [("x", ctypes.c_int16), ("y", ctypes.c_int16)]
@@ -385,6 +397,16 @@ fn origin index:i32 -> :Point
             if i != 5:
                 assert (row.point.x,row.point.y) == (i-shift,i+2)
                 assert list(row.edges) == [i & 7,i & 3] and row.first == -(1 << 63)
+    # One consumer reads the selected row while the other edits its own copy.
+    pair = ctypes.CDLL(str(lib)).vive_edge_pair
+    pair.argtypes = [ctypes.c_uint64] * 3 + [ctypes.POINTER(ctypes.c_uint8)]
+    pair.restype = ctypes.c_bool
+    for key in range(9):
+        for column in range(3):
+            value = ctypes.c_uint8(255)
+            ok = pair(key, key, column, ctypes.byref(value))
+            assert ok == (key < 8 and column < 2)
+            assert value.value == (8 + 2 * (key & (7 >> column)) if ok else 255)
     # Evaluate through the archive even though the helper has its own native object.
     invoke(project, work/"cache", "pack", "-o", work/"tiles.vpkg")
     client = work / "tile_client"

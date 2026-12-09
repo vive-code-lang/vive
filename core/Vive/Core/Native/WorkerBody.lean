@@ -429,6 +429,8 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
     let i := e.argumentCount + j
     if let some (.literal b) := s.byteSource then some (e.byteLiteralDecl i b)
     else if s.byteSource.isSome then none
+    else if e.borrowedRows.get.contains i then
+      some ("  const " ++ e.layout.ctype s.ty ++ " *" ++ e.rowName i ++ ";")
     else if e.fieldHomes.contains i || e.discardedDivResults.contains i then none else
       let table := if s.ty == .slice .bytes then e.tableSize? i else none
       let ty := if let some size := table then ByteTable.localType size

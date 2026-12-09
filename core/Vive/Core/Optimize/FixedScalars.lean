@@ -27,7 +27,7 @@ private def Usage.visit (u : Usage) (pc : Nat) (role : IR.Role) (cell : Bool) : 
 
 /-- Index accesses to eligible roots once. Every subsequent candidate sees
     only its own operations, even with many arrays in the same procedure. -/
-private def inventory? (p : CheckedProc) : Option Uses := do
+private def inventory? (p : CheckedProc) (lookup? : Op → Option Nat := fun _ => none) : Option Uses := do
   let n := p.decl.args.length
   let slots := p.decl.slots.toArray
   let mut usage : Array Usage := slots.mapIdx fun i s =>
@@ -41,7 +41,10 @@ private def inventory? (p : CheckedProc) : Option Uses := do
     for dst in Instr.successors ins do edges := edges.modify dst (· + 1)
     let .step op .. := ins | continue
     guard (!(op matches .bank .. | .protocol .. | .choice | .joinStart))
-    let visit := fun (xs : Array Usage) role i => xs.modify i (·.visit pc role (op matches .borrowCell ..))
+    let result := lookup? op
+    let visit := fun (xs : Array Usage) role i =>
+      let role := if result == some i then .write else role
+      xs.modify i (·.visit pc role (op matches .borrowCell ..))
     usage := op.foldOperands usage visit (fun xs arg => match arg with
       | .reg i => visit xs .read i
       | .lit _ => xs)
@@ -54,6 +57,29 @@ private def scalarRead? (p : CheckedProc) (uses : Uses) (ptr pc : Nat) : Option 
   let .step (.drop r) _ _ ← p.code[close]? | none
   guard (r == ptr)
   return (dst,close)
+
+/-- Private scalar arrays that can be represented by a pointer to a selected
+    constant row. Each initialization selects a complete table entry. Every
+    reference reads its cell and closes before reaching another operation. -/
+def borrowedRows (p : CheckedProc) (complete : String → Bool) : Std.HashSet Nat := Id.run do
+  unless p.decl.locals.any (fun s => scalarArray s.ty) do return {}
+  let lookup? : Op → Option Nat
+    | .call name _ [_,dst] [] => if complete name then some dst else none
+    | _ => none
+  unless p.code.any (fun ins => match ins with
+    | .step op .. => (lookup? op).isSome
+    | _ => false) do return {}
+  let some uses := inventory? p lookup? | return {}
+  let mut rows := {}
+  for h : i in [:uses.slots.size] do
+    let slot := uses.slots[i]
+    let some refs := slot.accesses | continue
+    if slot.writes == 0 then continue
+    if refs.all (fun pc => match p.code[pc]! with
+      | .step (.borrowCell ref src _) yes _ => src == i && (scalarRead? p uses ref yes).isSome
+      | .step op .. => lookup? op == some i
+      | _ => false) then rows := rows.insert i
+  return rows
 
 private def discarded (p : CheckedProc) (pc item : Nat) : Bool :=
   match p.code[pc]? with

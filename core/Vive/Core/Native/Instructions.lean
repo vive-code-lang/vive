@@ -382,6 +382,14 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
     (name : String) (args : List Nat) (windows : List CallWindow) (operands : Array String × Array String) : Result Statement := do
   let (actuals,guards) := operands
   let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
+  if let some row := e.rowImage? name then
+    if let [key,dst] := args then
+      if e.borrowedRows.get.contains dst then
+        let index := e.place key
+        let miss := refusalTarget callee.decl yes no
+        let test := s!"if ((uint64_t){index} >= UINT64_C({row.count})) "
+        let select := s!" {e.rowName dst} = &{row.symbol name}[{index}]; "
+        return check ++ test ++ go miss ++ select ++ go yes
   let direct := e.toFrame.usesDirect pc name args windows
   let prepared := (e.bound.atCall[pc]?).filter fun _ => match e.proc.code[pc]? with
     | some (.step (.call callee _ values original) ..) => callee == name && args == values &&

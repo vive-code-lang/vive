@@ -469,6 +469,12 @@ entire remaining range. If the guard allows `i == 256`, the worker
 keeps the ordinary body. The [range proof](../Vive/Core/Reference/TableDomain.lean)
 also covers a guard on a copy of the index.
 
+When such a table returns a fixed array of scalars, a native caller can
+read its elements directly from the selected row. The compiler checks
+that the result stays local and each element loan ends immediately after
+the read. For example, a byte can select a single entry in a table of
+256 decoded values. The row and element indices each keep their bounds check.
+
 The same rule applies to a word updated in place. For example,
 `tabulate u8 128` stores each successful result in one byte. A
 `guard i < 128` before the first write proves that a miss leaves

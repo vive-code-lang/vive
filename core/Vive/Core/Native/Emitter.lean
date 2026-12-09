@@ -40,6 +40,10 @@ abbrev SlotIndex (ids : List Nat) := { s : Std.HashSet Nat // s = Std.HashSet.of
 
 structure Emitter extends Optimizer.Workers.Frame, Module where
   literalBytes : String → Option (String × Nat) := fun _ => none
+  borrowedRows : Thunk (Std.HashSet Nat) := Thunk.mk fun _ =>
+    if debugInfo.isSome then {} else
+      FixedScalars.borrowedRows proc fun name =>
+        (rowImage? name).any (fun image => image.complete && image.width?.isNone)
   resultTables : Thunk (ResultTables.Index proc) := Thunk.mk fun _ => ResultTables.plan proc
   bound : BoundCalls := {}
   supplied : SlotIndex valueInputs := ⟨_,rfl⟩

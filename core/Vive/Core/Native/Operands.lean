@@ -32,11 +32,15 @@ def Emitter.formal (e : Emitter) (i : Nat) :=
 
 def Emitter.labels (e : Emitter) (i : Nat) := e.layout.labels e.slots[i]!.ty
 
+def Emitter.rowName (e : Emitter) (slot : Nat) := e.slotName "row" slot
+
 def Emitter.place (e : Emitter) (i : Nat) : String :=
   let i := (e.sharedInput? i).getD i
   let physical := fun j => if e.staged.val.contains j then e.slotName "place" j
     else if e.supplied.val.contains j then e.slotName "a" j
-    else if j < e.argumentCount then "(*" ++ e.formal j ++ ")" else e.slotName "s" j
+    else if j < e.argumentCount then "(*" ++ e.formal j ++ ")"
+    else if e.borrowedRows.get.contains j then "(*" ++ e.rowName j ++ ")"
+    else e.slotName "s" j
   if let some (root,fields) := e.fieldHomes[i]? then
     (e.labels root).descend (physical root) fields
   else physical i
