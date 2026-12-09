@@ -60,5 +60,11 @@ static for suffix carrier lift scale shift in [
         pair = (input & 15) | (input.bits[4,4] << 32)
         return (pair *% 0x204081) & (carrier.max / 255)
       value = input & carrier.max
+      # For power-of-two fields smaller than a byte the one-field
+      # merge advances by 8 / bits fields between byte lanes.
+      static for bits in [2 4]
+        if width == bits
+          expand StrideFields value bits (8 / bits) packing carrier
+          return value
       expand StrideFields value 1 8 packing word width
       return value & carrier.max
