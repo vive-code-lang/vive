@@ -55,8 +55,8 @@ family Float16Rows Providers Splits=[] Wideners=[]
               bits = cast(raw)?
 
     private float16_rows_{mode} edit dst, src rows count pitch step
-      unit = read / 8
-      size = write / 8
+      static let unit = read / 8
+      static let size = write / 8
       available = src.len
       expand PackedTraversal ..
       fill = 0
