@@ -34,10 +34,25 @@ private def transfer (kept : InputPlan) (op : Op) : Transfer := match op with
   | .bank .cleanup => {clearAll := true}
   | _ => {writes := written op}
 
+private def retained (writes : List Nat) (facts : Facts) :=
+  facts.filter fun (i,loc) => !writes.contains i && !writes.contains loc.base
+
+/-- Wide releases and calls can invalidate many outstanding places. -/
+private def indexed (writes : List Nat) (facts : Facts) :=
+  if (writes.drop 3).isEmpty || (facts.drop 3).isEmpty then retained writes facts else
+    let slots := Std.HashSet.ofList writes
+    facts.filter fun (i,loc) => !slots.contains i && !slots.contains loc.base
+
+@[csimp] private theorem retained_eq : retained = indexed := by
+  funext writes facts
+  unfold indexed
+  split
+  · rfl
+  · simp only [retained, Std.HashSet.contains_ofList]
+
 private def Transfer.apply (t : Transfer) (facts : Facts) : Facts := Id.run do
   if t.clearAll then return []
-  let out := if t.writes.isEmpty then facts else
-    facts.filter fun (i,loc) => !t.writes.contains i && !t.writes.contains loc.base
+  let out := if t.writes.isEmpty then facts else retained t.writes facts
   let some (dst,loc) := t.borrow | return out
   if loc.path.indirect then
     if let some parent := facts.lookup loc.base then
