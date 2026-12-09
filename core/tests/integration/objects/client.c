@@ -12,6 +12,7 @@
 extern bool vive_narrow_cell(uint64_t, uint64_t, uint64_t *);
 extern bool vive_edit_child(uint64_t, uint64_t, uint64_t *);
 extern bool vive_chain(uint64_t, uint64_t *);
+extern bool vive_resident_slot(uint64_t, uint64_t *);
 extern bool vive_detached(uint64_t, uint64_t *);
 extern bool vive_loan_items(uint64_t, uint64_t, uint64_t, uint64_t *);
 extern bool vive_blank_samples(uint64_t, uint64_t *);
@@ -101,6 +102,7 @@ int main(void) {
     assert(vive_detached(0, &value) && value == 33);
     assert(vive_detached(1, &value) && value == 17);
     assert(vive_detached(2, &value) && value == 17);
+    assert(vive_resident_slot(7, &value) && value == 7);
     assert(vive_chain(0, &value) && value == 42);
     assert(vive_chain(200000, &value) && value == 199999);
     assert(vive_loan_items(1, 1, 1, &value) && value == 110);

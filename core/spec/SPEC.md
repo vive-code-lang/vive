@@ -1110,7 +1110,8 @@ on either return edge.
 
 An empty buffer or slot store uses its checked `init`
 operation with zero capacity. A private Surface product can grant an
-empty value through `derive zero`. Where its representation is hidden
+empty value through `derive zero`. A variant with this permission
+injects its first case, which must have no fields. Where a representation is hidden
 or requires special initializers, the fill calls a checked procedure
 from its declaring module. A constructor stages unnamed owned
 fields and drops them in reverse order on a later propagated refusal.

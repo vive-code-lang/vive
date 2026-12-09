@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../../std/box.vive
 import ../../../std/option.vive
+import ../../../std/resident.vive
 import ../../../std/slot_state.vive
 import ../../../std/owned_hash_map.vive
 import name_index.vive
@@ -529,3 +530,25 @@ fn mixed_samples(input) -> value
   if try revise_sample(edit row.cells[4], input) fail
   save_samples(edit dst, move row)?
   return dst[0].cells[4] + dst[1].cells[4]
+
+# A derived initializer selects a case even when a callable has its name.
+private variant Reading = Idle | Busy n:word derive zero
+private fn Idle() -> result:Reading = Busy(7)
+
+private fn revise(edit slot:Resident<Reading>, n)
+  EditResident slot row
+    drop row
+    row = Busy(n)
+    guard n != 7
+
+fn resident_slot(n) -> out
+  using slot:Resident<Reading> = ..0
+  let first:Reading = ..0
+  initial = first.tag
+  slot.install(move first)?
+  guard !initial
+  if try revise slot n
+    guard n != 7
+  item := slot.remove()?
+  on fail drop item
+  case(item, Busy, out)?

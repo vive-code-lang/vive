@@ -337,8 +337,36 @@ without changing the borrowed views. See [assembly operands](../tools/native.md)
 | Take, edit and put back an owned item | [WithSlot](slot_state.vive), [UpdateSlot](acquire.vive), [success and refusal](../design/packages.md#keep-private-state-between-c-or-c-calls) |
 | Insert into a vacant slot or replace a move-only item | [Insertion and refusal](../design/packages.md#keep-private-state-between-c-or-c-calls), [slot_state](slot_state.vive) |
 | Borrow or temporarily take one field while its row stays in the table | [Option](option.vive), [example with refusal and restoration](../tests/integration/objects/storage.vive) |
+| Move a holder without relocating its item | [Resident](#keep-an-optional-item-at-a-stable-address) |
 | Join tasks or share data across threads | [Tasks, cancellation, shared owners, and atomics](sync.md) |
 | Exchange messages, publish a value, or settle a transaction | [Resource protocols](resource.md), [runnable clients](../examples/README.md#resource-libraries) |
+
+### Keep an optional item at a stable address
+
+Choose [Option](option.vive) when the optional payload can move with
+its container. Use [Resident](resident.vive) for an optional heap cell.
+Both start empty with `..0`. Moving a populated resident keeps the
+item at the same address. A live loan still restricts moves and edits.
+
+```vive
+import std/resident.vive
+struct Counter value:word
+
+fn increment(x:word) -> out:word
+  using slot:Resident<Counter> = ..0
+  slot.install(Counter(x))?
+  EditResident slot row
+    row.value += 1
+  item := slot.remove()?
+  return item.value
+```
+
+`install` needs an empty slot. It consumes the new item on either
+exit and keeps any existing item if it refuses. `get` borrows the
+item. `EditResident` keeps the item installed even if the body refuses
+after changing it. `remove` returns the owned item and empties the
+slot. `clear` drops any item. Use `occupied` to test for one.
+[Edit and refusal example](../tests/integration/objects/storage.vive)
 
 ## Collection algorithms
 

@@ -7,21 +7,30 @@ namespace Vive.Surface.Frame
 def Declaration.lower (d : Declaration) (path : String) (file : Option String) : Except String Source.Declaration := do
   return (← Frame.lower path file {header := d.header, procedure := some d.procedure} d.body)[0]!
 
-/-- The declaring module builds an empty private product with its usual
-    checked constructor. Clients only need the resulting procedure. -/
+/-- The declaring module supplies the empty value through an ordinary checked constructor. -/
 def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source.Declaration) :
     Except String (Array Source.Declaration) := do
   let some (_,fields) := d.emptyValue? | Interface.elaborate calls d
-  let (_,_, "record" :: ty :: _) := Source.recordModifiers d.words | d.header.problem "expected a private product"
+  let (_,_, kind :: ty :: tail) := Source.recordModifiers d.words | d.header.problem "expected a nominal declaration"
   let file := d.header.file
   let path := file.getD "<source>"
-  let defaults := String.join (fields.map fun (k,n) => ", " ++ k ++ ": " ++ toString n)
+  let (initializer,body) ← match kind with
+    | "record" =>
+      let defaults := String.join (fields.map fun (k,n) => ", " ++ k ++ ": " ++ toString n)
+      pure (" = .(..0" ++ defaults ++ ")","")
+    | "variant" =>
+      let arms := (Source.recordMembers tail).fields
+      let arms := if arms.head? == some "=" then arms.drop 1 else arms
+      let some [tag] := (Core.Syntax.Variants.alternatives arms).head?
+        | d.header.problem "derive zero needs a variant whose first case has no fields"
+      pure ("","  inject result " ++ tag)
+    | _ => d.header.problem "expected a private product or variant"
   let name := Callables.zeroFactory ty
-  let text := "fn " ++ name ++ "() -> result:" ++ ty ++ " = .(..0" ++ defaults ++ ")"
+  let text := "fn " ++ name ++ "() -> result:" ++ ty ++ initializer
   let tokens ← lexFrame path text d.header.number
   let h ← Logical.parseTokens path file tokens {} {} ""
   let h := {h with declaration := {h.declaration with emptyValue? := some (ty,fields)}}
-  let helper ← Logical.lower path file h "" (d.header.number + 1) shapes calls
+  let helper ← Logical.lower path file h body (d.header.number + 1) shapes calls
   return #[{d with emptyValue? := none}] ++ helper
 
 def headPosition (ts : Array Token) (start : Nat) :=

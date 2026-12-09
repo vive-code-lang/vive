@@ -767,6 +767,12 @@ values suffice. In the declaring module, `Index<word>(..0)` would
 initialize each field separately, including a zero mask. Use the typed
 fill for the declared empty value.
 
+A variant can also supply a typed fill. For example,
+`variant Cursor = Closed | Open key:word derive zero` initializes
+`let cursor:Cursor = ..0` to `Closed`. Put the empty case first.
+A [resident](../core/std/README.md#keep-an-optional-item-at-a-stable-address)
+uses this rule to start without an allocation.
+
 For a private product containing a fixed array, the native backend
 can fold a run of zero constructors into a typed initializer. This
 works for both `..0` and explicit zeros. A nonzero field stays

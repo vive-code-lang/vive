@@ -181,6 +181,12 @@ private def readEmpty (header : Source.Line) (derives : List String) :
 def declaration (header : Source.Line) (words : List String) : Except String Source.Declaration := do
   let build := fun fields => {header with content := .text (TypeNames.dataNotation fields)}
   let (opaque_,_,kind :: raw :: tail) := Source.recordModifiers words | return {header := build words}
+  if kind == "variant" then
+    let flags := (Source.recordMembers tail).derives
+    if flags.contains "zero" then
+      let rest := flags.erase "zero"
+      let tokens := words.take (words.length - flags.length) ++ if rest == ["derive"] then [] else rest
+      return {header := build tokens, emptyValue? := some (raw,[])}
   if kind != "record" || !tail.any (fun w => emptyMarker w || w.contains '=') then return {header := build words}
   let members := Source.recordMembers tail
   let (empty, derives) ← readEmpty header members.derives

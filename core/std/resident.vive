@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# A vacant resident owns no allocation. Moving a held resident keeps
+# its payload at the same address.
+variant Resident<T> = Vacant | Held item:cell<T> derive zero
+
+namespace resident for Resident
+
+fn occupied<T>(slot:&Resident<T>) -> present:word = slot.tag
+
+fn get<T>(slot:&Resident<T>) -> value:&T
+  case(slot, Held, item)?
+  cell.borrow value item ?
+
+# Publishing requires a vacant slot. Failure consumes the new value.
+fn install<T>(edit slot:Resident<T>, take value:T)
+  using on fail value
+  case(slot, Vacant)?
+  on fail slot = Vacant()
+  let item:cell<T>
+  cell.new item value ?
+  slot = Held(move item)
+
+fn clear<T>(edit slot:Resident<T>)
+  drop slot
+  slot = Vacant()
+
+fn remove<T>(edit slot:Resident<T>) -> value:T
+  case(slot, Held, item)?
+  slot = Vacant()
+  cell.take item value
+
+# Restore ownership even if the body raises a refusal after editing the item.
+fragment EditResident slot row local held index
+  index = 0
+  using index
+    case(slot, Held, held)?
+    on fail slot = Held(move held)
+    edit held[index] as row?
+      ..body
+    slot = Held(move held)

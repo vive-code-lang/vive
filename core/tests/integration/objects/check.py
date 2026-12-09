@@ -38,6 +38,7 @@ def main():
                  ('replace_twice', [7], 21787), ('assign_ids', [1], 1), ('assign_ids', [32], 3),
                  ('name_index', [], 1),
                  ('ordered_fields', [], 1),
+                 ('resident_slot', [6], 6), ('resident_slot', [7], 7),
                  ('detached', [0], 33), ('detached', [1], 17), ('detached', [2], 17),
                  ('mark_sheet', [1], 10), ('mark_sheet', [2], None),
                  ('resident_fields', [0, 9], 3), ('resident_fields', [0, 0], 2), ('resident_fields', [1, 7], 0),
@@ -81,6 +82,7 @@ bool through_owners(uint64_t x, uint64_t *out) {
         for declaration in ['record R repr C item:owner', 'record R align 3 item:u16',
                             'record R bins:array<range<1,99>,2>\nfn init() -> row:R\n  return R(..0)',
                             'record R item:box<word>\nfn init() -> row:R\n  return ..0',
+                            'variant R = Full x:word | Empty derive zero',
                             'fn bad() -> n:word = sizeof<view<bytes>>()',
                             'record R children:array<R,2>', 'type Bad = array<i16,0>',
                             'record Cell<T> repr C x:T\nrecord R members:slots<Cell<owner>>']:

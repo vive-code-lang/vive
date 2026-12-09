@@ -126,8 +126,10 @@ def productHead (row : Substring) : Bool := Id.run do
   let r := (RowHead.after? row "private").getD row
   let r := (RowHead.after? r "mobile").getD r
   if RowHead.begins r ["struct"] || RowHead.begins r ["packed"] then return true
-  if RowHead.begins r ["type"] || RowHead.begins r ["variant"] || RowHead.begins r ["sealed","variant"] then
-    return (lineTokens r).any Frame.TypeNames.hasNotation
+  if RowHead.begins r ["type"] then return (lineTokens r).any Frame.TypeNames.hasNotation
+  if RowHead.begins r ["variant"] || RowHead.begins r ["sealed","variant"] then
+    let words := lineTokens r
+    return words.any Frame.TypeNames.hasNotation || (words.dropWhile (· != "derive")).contains "zero"
   unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
   let _ :: _ :: tail := lineTokens r | return false
   if tail.any (fun w => w.contains '=' || Frame.TypeNames.hasNotation w) then return true
@@ -215,10 +217,10 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
   let (declaration,inlineTraits) := header.words.span (· != "derive")
   Frame.Nominal.declaration header ((← complete header declaration) ++ fields.toList ++ inlineTraits ++ traits)
 
-def Context.variant (ctx : Context) (s : Scope) (row : Line) : Scope := Id.run do
-  let d := ctx.types.declaration {header := row}
+def Context.variant (ctx : Context) (s : Scope) (decl : Declaration) : Scope := Id.run do
+  let d := ctx.types.declaration decl
   let s := {s with calls := s.calls.withType d}
-  if row.words.head? == some "private" then
+  if decl.words.head? == some "private" then
     if ctx.exportedOnly then return s
     return {s with privateCases := s.privateCases.includeVariant d.header}
   return {s with codes := s.codes.includeVariant d.header, shapes := s.shapes.add d.words}
@@ -239,7 +241,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
         inheritedRows? := ctx.imported.namedRows?
         indirect := some fun n => s.privateCases.group? n <|> ctx.imported.group? n}
       pure #[← indentedProduct ctx.file text first s.defaults.defaultType (Frame.Logical.CodeScope.withTypes codes ctx.types)]
-  if Frame.variantHead row then return (ctx.variant s ds[0]!.header, ds.map ctx.types.declaration)
+  if Frame.variantHead row then return (ctx.variant s ds[0]!, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls
   let mut shapes := s.shapes
@@ -424,7 +426,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let (qualifier,receiver?) ← Bodies.namespaceHeader ctx.path r.number slice
     return {s with qualifier, receiver? := receiver?.map ctx.types.resolve}
   if LocalNames.starts slice then return s
-  if Frame.variantHead slice then return ctx.variant s (ctx.line r)
+  if Frame.variantHead slice then return ctx.variant s {header := ctx.line r}
   let product := (RowHead.after? slice "private").getD slice
   let product := (RowHead.after? product "mobile").getD product
   if ["record","type","resource","host"].any (fun k => RowHead.begins product [k]) then

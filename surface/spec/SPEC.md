@@ -1359,6 +1359,11 @@ helper made. For a `buffer<T>` or `slots<T>`, the
 initializer creates a fresh empty store with the ordinary checked
 zero-capacity operation. It needs no value of `T`.
 
+On a variant, `derive zero` makes a typed `..0` initialize the first
+case. This case must have no fields. The initializer selects the case
+directly, even when a callable has the same name. Importing the
+initializer does not grant access to a private representation.
+
 A private product can declare `derive zero` for a fresh empty value,
 including when it has a disposer. In `derive zero(mask: word.max)` the
 mask starts at the largest word. Overrides use integer literals or
