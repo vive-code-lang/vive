@@ -19,6 +19,7 @@ structure SignatureRequest where
 structure EditRequest extends SourceRequest where
   edits : String
   allowLocalRenaming : Bool := false
+  explain : Bool := false
   deriving FromJson
 
 structure RunRequest where
@@ -237,7 +238,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let request : EditRequest ← read input
       let edits ← read (α := Array Inspect.Replacement) request.edits
       let deps ← request.imports.mapM (fun f => read (α := Unit) f)
-      inspectReplacements request.toSourceRequest deps edits request.allowLocalRenaming
+      inspectReplacements request.toSourceRequest deps edits request.allowLocalRenaming request.explain
     | "contract" => do
       let j ← JsonInput.readFile input
       let image ← IO.ofExcept (j.getObjValAs? Unit "image")

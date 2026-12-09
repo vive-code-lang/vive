@@ -45,7 +45,7 @@ private def compareSources (before after : Admitted) (allowLocalRenaming : Bool)
     dependencies. Each trial uses the initial reader. The second admission
     checks disjoint successes together in the ordinary package overlay. -/
 def inspectReplacements (request : SourceRequest) (deps : List Unit)
-    (edits : Array Inspect.Replacement) (allowLocalRenaming := false) : IO Json := do
+    (edits : Array Inspect.Replacement) (allowLocalRenaming explain := false) : IO Json := do
   let root ← IO.FS.realPath request.directory
   let input ← loadSources request deps (some {}) (retainReaderTypes := true)
   let texts ← input.authored root
@@ -55,13 +55,17 @@ def inspectReplacements (request : SourceRequest) (deps : List Unit)
     let disk := root / e.file
     let path ← if texts.contains disk.toString then pure disk else Surface.ModuleGraph.overlayPath disk
     paths := paths.insert e.file path.toString
+  let proposed := if explain then edits else #[]
   let edits := edits.map fun e => {e with file := paths[e.file]!}
   let aliases := texts.toList.map fun (path,_) =>
     (request.identity ++ "/" ++ path.drop (root.toString.length+1), path)
-  let reads ← IO.ofExcept (Inspect.readReplacements input.files texts edits aliases allowLocalRenaming)
+  let (reads,issues) ← IO.ofExcept (Inspect.readReplacements input.files texts edits aliases allowLocalRenaming explain)
   let (selected,overlay) := Inspect.selectReplacements texts edits reads
-  let before ← input.admit request deps []
   let result := [("trials",toJson reads),("selected",toJson selected)]
+  let result := if !explain then result else
+    let reasons := issues.map fun (i,issue) => (toString i,toJson {issue with file := proposed[i]!.file})
+    ("reasons",Json.mkObj reasons) :: result
+  let before ← input.admit request deps []
   try
     if !selected.isEmpty then
       let after ← admitSources request deps before.product.cache (some overlay)

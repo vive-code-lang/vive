@@ -57,7 +57,35 @@ private def prepare (texts : Std.HashMap String String) (edits : Array Replaceme
     plan := plan.insert edit.file (file.insert line ((file.getD line #[]).push row))
   return plan
 
-private abbrev Reads := Std.HashMap Nat Bool
+private inductive Verdict where
+  | same | changed
+  | diagnosed (kind reason : String) (procedure : Option String)
+
+private def Verdict.accepted : Verdict → Bool
+  | .same => true
+  | _ => false
+
+private abbrev Reads := Std.HashMap Nat Verdict
+
+structure EditIssue where
+  file : String
+  line : Nat
+  column : Nat
+  procedure : Option String
+  kind : String
+  reason : String
+  deriving Lean.ToJson
+
+/-- Use the authored line index even when several procedures expand the same source. -/
+private def issues (plans : Plan) (reads : Reads) : List (Nat × EditIssue) := Id.run do
+  let mut result := []
+  for (file,rows) in plans do
+    for (line,edits) in rows do
+      for edit in edits do
+        let miss := Verdict.diagnosed "unmatched" "No logical function was read at this span." none
+        if let .diagnosed kind reason proc := reads.getD edit.id miss then
+          result := (edit.id,⟨file,line,edit.column+1,proc,kind,reason⟩) :: result
+  return result
 
 private def splice (text : String) (pos width : Nat) (value : String) :=
   text.take pos ++ value ++ text.drop (pos+width)
@@ -169,7 +197,7 @@ private def Candidate.mapped? (edit : Candidate) (ctx : Source.Bodies.Context) (
   guard (found.size == changed.size)
   return "\n".intercalate rows.toList
 
-private abbrev HeaderReader := Source.Rows.Row → Option Header
+private abbrev HeaderReader := Source.Rows.Row → Except String Header
 
 /-- Capture just the lexical choices used to interpret this header. Keeping
     earlier procedure maps in the closure would copy them on each insertion. -/
@@ -177,7 +205,7 @@ private def reader (ctx : Source.Headers.Context) (s : Source.Headers.Scope) : H
   let names : Source.Headers.Scope := {defaults := s.defaults, signatures := s.signatures, qualifier := s.qualifier,
                                         privateTypes := s.privateTypes, codeNames := s.codeNames}
   fun row => do
-    let (_, .logical h) ← (ctx.logical names row).toOption | none
+    let (_, .logical h) ← ctx.logical names row | throw "Expected a logical function header."
     return h
 
 private def readers (ctx : Source.Bodies.Context) (inputs : Option Source.ReaderInputs)
@@ -199,9 +227,42 @@ private def readers (ctx : Source.Bodies.Context) (inputs : Option Source.Reader
     return ((state,parsers),skip)) {} (headers.initial,({} : Std.HashMap Nat HeaderReader))
   return parsers
 
+private def changedWord : List String → List String → String
+  | [], [] => "different bindings"
+  | x :: xs, y :: ys =>
+    if x == y then changedWord xs ys else s!"'{x}' became '{y}'"
+  | x :: _, [] => s!"removed '{x}'"
+  | [], y :: _ => s!"added '{y}'"
+
+private def headerDifference (a b : Header) : String :=
+  let slots := fun (ps : List Parameter) => ps.map fun p => s!"{p.mode} {p.name}:{p.ty}".trim
+  if a.inputs.map frame != b.inputs.map frame then
+    s!"Inputs differ ({changedWord (slots a.inputs) (slots b.inputs)})."
+  else if a.outputs.map frame != b.outputs.map frame then
+    s!"Results differ ({changedWord (slots a.outputs) (slots b.outputs)})."
+  else if a.failure != b.failure then
+    s!"Refusal places differ ({changedWord a.failure b.failure})."
+  else s!"Headers differ ({changedWord a.declaration.header.words b.declaration.header.words})."
+
+/-- Compare the normalized rows only after a trial has failed. -/
+private def difference (before after : Array Source.Declaration) : String × String := Id.run do
+  if before.size != after.size then
+    return ("declaration", "The number of lowered declarations changed.")
+  for (x,y) in before.zip after do
+    for i in [:max x.body.size y.body.size] do
+      let a := x.body[i]?
+      let b := y.body[i]?
+      if decide (a = b) then continue
+      let old := (a.map (·.words)).getD []
+      let new := (b.map (·.words)).getD []
+      if old.head? == some "locals" || new.head? == some "locals" then
+        return ("locals", s!"Local slots differ ({changedWord old new}). Check their names, types and order.")
+      return ("instruction", s!"Lowered body row {i+1} differs ({changedWord old new}).")
+  return ("declaration", "The lowered declaration or its bindings changed.")
+
 private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : Source.Bodies.State)
     (row : Source.Rows.Row) (original : Array Source.Declaration) (plans : Plan) (parser : Option HeaderReader)
-    (allowLocalRenaming : Bool) : Reads := Id.run do
+    (allowLocalRenaming explain : Bool) : Reads := Id.run do
   if original.isEmpty then return reads
   let (body,_) := Source.Rows.indented row
   let source := row.slice.toString ++ "\n" ++ body
@@ -210,46 +271,64 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
   let before := original.map shape
   let mut reads := reads
   let authored := ctx.headers[row.number]!
+  let reject := fun kind reason =>
+    if explain then Verdict.diagnosed kind reason (authored.declaration.procedure.map (·.name)) else .changed
+  -- A parser position here indexes the expanded text. Report the proposal's authored site.
+  let refused := fun msg =>
+    if explain then
+      let reason := (Surface.Frame.LocatedMessage.read ctx.file msg).map (·.2.2)
+      reject "reader" (reason.getD msg)
+    else Verdict.changed
   for i in [:doc.starts.size] do
     if doc.starts[i]! == doc.characterLength then break
     let pos := row.number + i
     let site := ctx.sites[pos-1]?.getD {number := pos}
     let some candidates := proposals plans ctx.path site | continue
     for edit in candidates do
-      if !reads.getD edit.id true then continue
-      let start := doc.starts[i]!+edit.column
-      let stop := start+edit.original.length
-      let src := if stop ≤ doc.characterLength && doc.extractCharacters start stop == edit.original then
-          some (splice source start edit.original.length edit.text)
-        else if i == 0 then edit.mapped? ctx source row.number site else none
-      let some src := src |
-        reads := reads.insert edit.id false
-        continue
-      let row' := ({number := row.number-1} : Source.Rows.Cursor).row src
-      let mut headers := ctx.headers
-      if i == 0 then
-        let some changed := parser.bind (· row') | reads := reads.insert edit.id false; continue
-        if !site.changes.isEmpty || !sameHeader authored changed then
-          reads := reads.insert edit.id false
-          continue
-        headers := Std.HashMap.ofList [(row.number,changed)]
-      if (Source.Rows.endIndented src row'.after).byte < src.utf8ByteSize then
-        reads := reads.insert edit.id false
-        continue
-      let first := pos-1
-      let removed := (edit.original.splitOn "\n").length
-      let added := (edit.text.splitOn "\n").length
-      let sites := if ctx.sites.isEmpty || removed == added then ctx.sites else
-        ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size
-      let found := ({ctx with headers,sites}).logical row' state
-      let same := found.toOption.any fun (s,_) =>
-        let current := emitted s state.blocks.result.declarations.size
-        decide (current.map shape = before) && (original.zip current).all fun (x,y) => labelsPreserved x y
-      reads := reads.insert edit.id same
+      if !(reads.getD edit.id .same).accepted then continue
+      let verdict := Id.run do
+        if i == 0 && !site.changes.isEmpty then
+          return reject "mapping" "Expansion changed the header. Check this edit in the full package."
+        let start := doc.starts[i]!+edit.column
+        let stop := start+edit.original.length
+        let src := if stop ≤ doc.characterLength && doc.extractCharacters start stop == edit.original then
+            some (splice source start edit.original.length edit.text)
+          else if i == 0 then edit.mapped? ctx source row.number site else none
+        let some src := src |
+          return reject "mapping" "Cannot locate the original span in this expansion. Try smaller spans."
+        let row' := ({number := row.number-1} : Source.Rows.Cursor).row src
+        let mut headers := ctx.headers
+        if i == 0 then
+          let some parse := parser | return reject "header" "No reader for this header."
+          let changed ← match parse row' with
+            | .ok h => pure h
+            | .error msg => return refused msg
+          if !sameHeader authored changed then
+            return if explain then reject "header" (headerDifference authored changed) else .changed
+          headers := Std.HashMap.ofList [(row.number,changed)]
+        if (Source.Rows.endIndented src row'.after).byte < src.utf8ByteSize then
+          return reject "scope" "Keep the replacement inside one logical function."
+        let first := pos-1
+        let removed := (edit.original.splitOn "\n").length
+        let added := (edit.text.splitOn "\n").length
+        let sites := if ctx.sites.isEmpty || removed == added then ctx.sites else
+          ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size
+        let current ← match ({ctx with headers,sites}).logical row' state with
+          | .error msg => return refused msg
+          | .ok (s,_) => pure (emitted s state.blocks.result.declarations.size)
+        let after := current.map shape
+        unless decide (after = before) do
+          unless explain do return Verdict.changed
+          let (kind,reason) := difference before after
+          return reject kind reason
+        unless (original.zip current).all (fun (x,y) => labelsPreserved x y) do
+          return reject "labels" "Preserve the visible names and their places at authored labels."
+        return Verdict.same
+      reads := reads.insert edit.id verdict
   return reads
 
 private def readFile (path source : String) (imports : Source.FrameInterface) (prepared : Source.FrameSource)
-    (plans : Plan) (inputs : Option Source.ReaderInputs) (allowLocalRenaming : Bool) : Except String Reads := do
+    (plans : Plan) (inputs : Option Source.ReaderInputs) (allowLocalRenaming explain : Bool) : Except String Reads := do
   if !plans.contains path && !prepared.expansion.any (fun e => e.sites.any (fun s => s.file.any plans.contains)) then return {}
   let inputText := prepared.expansion.map (·.source) |>.getD source
   let ctx := Source.bodyContext (some path) imports prepared false
@@ -258,26 +337,30 @@ private def readFile (path source : String) (imports : Source.FrameInterface) (p
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
     let (after,skip) ← ctx.step row state
     let reads := if prepared.headers.contains row.number then
-      reads.trial ctx state row (emitted after state.blocks.result.declarations.size) plans parsers[row.number]? allowLocalRenaming else reads
+      reads.trial ctx state row (emitted after state.blocks.result.declarations.size) plans parsers[row.number]? allowLocalRenaming explain else reads
     return ((after,reads),skip)) {} (initial,({} : Reads))
   return reads
 
 /-- Return one verdict per proposal, merging all uses of an authored span.
     File aliases connect exported template locations to captured disk paths. -/
 def readReplacements (files : Source.Files) (texts : Std.HashMap String String) (edits : Array Replacement)
-    (aliases : List (String × String) := []) (allowLocalRenaming := false) : Except String (Array (Option Bool)) := do
+    (aliases : List (String × String) := []) (allowLocalRenaming explain := false) :
+    Except String (Array (Option Bool) × List (Nat × EditIssue)) := do
   let mut plans ← prepare texts edits
+  let sources := if explain then plans else {}
   for (label,path) in aliases do
     if let some candidates := plans[path]? then plans := plans.insert label candidates
   let mut tasks := #[]
   for (path,src) in files.texts do
     let some prepared := files.preparedFrames[path]? | continue
     let imports := files.frameImports.getD path {}
-    tasks := tasks.push (Task.spawn fun _ => readFile path src imports prepared plans files.readerInputs? allowLocalRenaming)
+    tasks := tasks.push (Task.spawn fun _ => readFile path src imports prepared plans files.readerInputs? allowLocalRenaming explain)
   let mut reads : Reads := {}
   for t in tasks do
-    for (id,same) in ← t.get do reads := reads.insert id (same && reads.getD id true)
-  return edits.mapIdx fun i _ => reads[i]?
+    for (id,verdict) in ← t.get do
+      if (reads.getD id .same).accepted then reads := reads.insert id verdict
+  let trials := edits.mapIdx fun i _ => reads[i]?.map (·.accepted)
+  return (trials, if explain then issues sources reads else [])
 
 /-- Select the leftmost matching spans. Proposal order breaks ties at the same
     start offset. Build each resulting file in one sweep of its captured text. -/

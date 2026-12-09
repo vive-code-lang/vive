@@ -875,7 +875,7 @@ def replacements(directory):
     root = directory / 'proposals'
     root.mkdir()
     first = root / 'first.vive'
-    source = '''# α
+    source = '''# αβ
 places item:u8
 fragment Reply()
   let item:u8
@@ -934,12 +934,28 @@ static for name scalar in [tiny u8, big word]
     slot = 'fn slot<T>(row:&Slot<T>) -> n:T = row.first'
     bound = slot.replace('row:', 'row(first):').replace('row.first', 'first')
     proposed.extend([span(slot, bound), span('fn name', 'fn tiny')])
+    proposed.extend([span('β', 'γ'), span('flag != 0', '('), span('fn narrow()', 'fn narrow(')])
     changes = directory / 'changes.json'
     changes.write_text(json.dumps(proposed))
     report = command('inspect', root, directory / 'cache', '--edits', changes)
     # The second expansion binds an unannotated item as word, changing its frame.
-    assert report['trials'] == [False, True, False, True, True, True, False, False, False, True, False], report
+    assert report['trials'] == [False, True, False, True, True, True, False, False, False, True, False,
+                                None, False, False], report
     assert report['selected'] == [1, 4, 5, 9] and report['joint'], report
+
+    explained = command('inspect', root, directory / 'cache', '--edits', changes, '--explain')
+    reasons = explained.pop('reasons')
+    assert explained == report
+    assert set(reasons) == {str(i) for i, same in enumerate(report['trials']) if not same}
+    slot = reasons['0']
+    assert (slot['procedure'], slot['file'], slot['line'], slot['column']) == ('wide', 'first.vive', 4, 3)
+    assert slot['kind'] == 'locals' and 'item:word' in slot['reason']
+    assert reasons['2']['kind'] == 'instruction'
+    assert reasons['8']['kind'] == 'header' and 'edit mask:word' in reasons['8']['reason']
+    assert reasons['10']['kind'] == 'mapping'
+    assert reasons['11']['kind'] == 'unmatched' and reasons['11']['column'] == 4
+    for i in ('12', '13'):
+        assert reasons[i]['kind'] == 'reader' and 'S_SYNTAX' in reasons[i]['reason']
 
     bounds = '  first = base +% 3\n  last = base +% 9'
     visible = '  saved = flag +% 1\n  ready:\n  return saved'

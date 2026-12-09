@@ -51,6 +51,31 @@ On the same source revision, apply only the selected spans, from
 last to first in each file. For an edit that intentionally changes
 the checked program, use the [editor](#edit-several-definitions-together).
 
+Add `--explain` to see why individual proposals failed or couldn’t
+be tried. For the `price` example, add a second proposal at the same
+offsets with `"text":"0"`. Run
+`vive package inspect ROOT --edits changes.json --explain`.
+The `reasons` object contains one entry.
+
+```json
+{"1":{"file":"lib.vive","line":2,"column":9,"procedure":"price",
+      "kind":"instruction","reason":"Lowered body row 1 differs ('int.bits' became 'set')."}}
+```
+
+Keys are zero-based proposal indices. The line and column locate the
+start of the original span, counting from one in Unicode characters.
+For shared source, `procedure` identifies a failing use when available.
+Successful trials have no entry, even when they overlap. A joint
+failure still has its own `reason`.
+
+- For `unmatched`, `mapping` or `scope`, try a span inside one logical
+  function or check the full edit with the editor.
+- For `reader`, fix the reported syntax or binding error. For `header`,
+  compare the signature with the original.
+- For `locals`, `instruction`, `labels` or `declaration`, inspect the
+  reported difference. A different lowering alone doesn’t establish
+  that the program behaves differently.
+
 With `--allow-local-renaming`, private locals in a logical body without
 authored labels may differ in spelling. For example, two assignments
 to `first` and `last` can become `first last := base, base + count`
