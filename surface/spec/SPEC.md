@@ -4470,8 +4470,10 @@ each element is evaluated once in source order as `bytes`. A failing
 window acquisition takes its refusal edge before later elements run.
 Empty lists and repeated sources are valid. The table has a private
 frame home and retains all its lenders through the last derived read.
-A call can borrow the table during that invocation. Returning a slice
-of the local table fails the declared-origin check.
+A call can borrow the table during that invocation. The row data may
+come from an input, but the list of descriptors is local. Naming an
+input as the list's lender or returning a slice of this table fails
+the declared-origin check.
 
 For `rows:bytes[]`, `rows[i][..n]` selects the byte descriptor at `i`
 before evaluating `n`. The selection uses the same parent loan and

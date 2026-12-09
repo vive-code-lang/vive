@@ -72,12 +72,13 @@ private def localPlace (x : Local) : Read Unit := do
   match x.initial with
   | none => discard <| introduce x.token.text (ty.getD "word")
   | some (.list items) =>
-    unless ty.bind ctx.calls.storageType? == some (.slice .bytes) do throw "expected a local byte descriptor table"
+    let some ty := ty.filter (ctx.calls.storageType? · == some (.slice .bytes))
+      | throw "expected a local byte descriptor table"
     let rows ← items.mapM fun e => do
       if e matches .name .. then word e else valueInto e (← temporary (← initialType "bytes" e))
     let home ← temporary
     effect x.token.toSite "set" [home,toString rows.length]
-    let dst ← localStorage x.token.text "slice<bytes>"
+    let dst ← localStorage x.token.text ty
     effect x.token.toSite "slice.table" ([dst,home] ++ rows)
     nameLocal x.token.text dst false
   | some (.value input) =>

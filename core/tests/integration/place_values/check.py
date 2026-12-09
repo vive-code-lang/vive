@@ -228,6 +228,11 @@ proc invalid in base:ref<word> result?:ref<owner>@base ok = result err =
   return ok
 end
 ''', 'must derive from')
+        rejected(root, 'tableorigin', '''
+fn invalid(src:bytes[], one:bytes) -> :word
+  let table:bytes[]@src = [one]
+  table.len
+''', "must derive from 'src'")
         rejected(root,'origin',base + '''
 proc invalid in one:ref<Point> two:ref<Point> choice?:Found@one ok = choice err =
   locals other:ref<word>
