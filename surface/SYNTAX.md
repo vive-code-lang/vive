@@ -2872,7 +2872,8 @@ cannot lend bytes beyond the temporary’s lifetime. See the
 
 For a read-only slice, write `part := if n > 1 then bank[..n] else src.row.items[..n]`
 or pass the same expression to a function taking `T[]`. Here `bank` is a
-slice input and `src` is a shared reference input. To use separate
+slice input and `src` is a shared reference input. For both `T[]` and
+`bytes`, an arm can name the whole input or nest another `if`. To use separate
 assignments with `=`, first declare `let part:T[]@bank|src`. For an
 edited or local owner, borrow its array field before the conditional.
 

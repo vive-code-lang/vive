@@ -453,6 +453,17 @@ def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option C
     return ((← declared e).filter byteStorage).map (e,·)
   | e => do return ((← declared e).filter byteStorage).map (e,·)
 
+private def sliceChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty)) :
+    Expr → m (Option Core.Ty)
+  | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
+    let some elem ← sliceChoice? declared yes | return none
+    return if (← sliceChoice? declared no) == some elem then some elem else none
+  | .window place .. => do return (← declared place).bind Core.Ty.sliceElement?
+  | e@(.name _) => do
+    let some (.slice elem) ← declared e | return none
+    return some elem
+  | _ => pure none
+
 /-- The selected arm produces one descriptor. Check only the place types
     here, leaving both sets of bounds in their respective branches. -/
 def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
@@ -460,9 +471,7 @@ def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option
   unless e matches .index .. | .call {text := "if word", ..} _ do return none
   if let some (_,ty) ← s.byteReceiver? declared e then
     if ty.byteCarrier == .bytes then return some ty
-  let .call _ #[_,.window a ..,.window b ..] := e | return none
-  let some elem := (← declared a).bind Core.Ty.sliceElement? | return none
-  return if (← declared b).bind Core.Ty.sliceElement? == some elem then some (.slice elem) else none
+  return (← sliceChoice? declared e).map Core.Ty.slice
 
 /-- Resolve a packed traversal to the underlying byte storage and its
     selected cell type. This only describes a place, without reading it. -/
@@ -578,6 +587,14 @@ structure BufferWindows where
 def bufferWindows (s : Callables) (shapes : RecordShapes) (lookup : String → Option String) : BufferWindows :=
   ⟨s.sliceInput, fun e =>
     ((placeEvidence shapes lookup e).bind s.storageType?).any fun ty => ty.referent matches .buf _⟩
+
+/-- Assigning a shared descriptor borrows its full range. -/
+def wholeRead? (s : Callables) (ty : String) : Option (String × String) :=
+  if ty == "word" then none else
+    match s.storageType? ty with
+    | some .bytes => some ("bytes.len","bytes.window")
+    | some (.slice _) => some ("slice.len","slice.open")
+    | _ => none
 
 /-- A bare or explicitly shared buffer place supplies its initialized
     elements. Work through the ordinary window so its length is read here. -/

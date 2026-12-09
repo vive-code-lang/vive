@@ -256,8 +256,8 @@ fn prefixes(n:word, i:word) -> result:word
 
 private fn overlay(edit src:array<u8[2],2>, fallback:bytes, at row n:word) -> :word
   grid := &src
-  let first:bytes = if at == 0 then fallback[..n] else grid[0][..n]
-  let rows:bytes[] = [first, if at == 1 then fallback[..n] else grid[1][..n]]
+  let first:bytes = if at == 0 then fallback else grid[0][..]
+  let rows:bytes[] = [first[..n], if at == 1 then fallback[..n] else grid[1][..n]]
   selected := rows[row]
   value := selected[n - 1]
   src[0][0] = 9
@@ -271,7 +271,7 @@ struct LocalRow items:u16[1]
 struct Sample row:LocalRow
 
 private fn pick_row(src:&Sample, bank:u16[], n:word) -> :word
-  part := if n > 1 then bank[..n] else src.row.items[..n]
+  part := if n > 1 then bank else if n == 1 then src.row.items[..] else bank[..0]
   part[n - 1]
 
 fn read_row(n:word) -> :word

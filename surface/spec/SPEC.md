@@ -4346,9 +4346,11 @@ A local `bytes` place can name several shared lenders, for example `let part:byt
 
 A local `T[]` may name incoming shared references or slices. Every
 assignment MUST borrow from a declared lender. A fresh conditional can infer
-the lenders if both are inputs and one arm projects a field or indexed
-element. Two slice expressions with the same element type also infer
-`T[]` in a fresh binding or a call argument. Only the selected arm
+the distinct lenders in source order if all are inputs and an arm
+projects a field or indexed element. Assigning a bare `T[]` or `bytes` descriptor
+borrows its full range.
+Arms with the same element type can infer `T[]` in a fresh binding or
+call argument, including nested conditionals. Only the selected arm
 evaluates its bounds and produces its slice.
 
 A window MUST name its origin when a retained `edit` input has an unanchored nominal type, because that input may own the allocation. Multiple compatible inputs require an explicit origin or set of alternatives. For example, `fn part(data:bytes, n:word) -> out:bytes` declares `out:bytes@data`. The checked frame and signature query show the resolved origin. The rule applies independently to fresh results on either exit. Physical procedures, foreign providers and method declarations have separate contracts.

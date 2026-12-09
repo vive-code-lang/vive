@@ -216,8 +216,15 @@ def put (site : Site) (target : Option String) (value : String) : Read String :=
   let ty := (← typeOf dst).getD "word"
   let from_ := (← typeOf value).getD "word"
   let shapes := (← read).source.environment.shapes
-  let op := if ← fixed ty then "int.set"
-    else if shapes.boolean from_ && !shapes.boolean ty then "bool-word"
+  if ← fixed ty then
+    effect site "int.set" [dst,value]
+    return dst
+  if let some (length,op) := (← read).calls.wholeRead? from_ then
+    let len ← temporary
+    effect site length [len,value]
+    effect site op [dst,value,"0",len] .propagate
+    return dst
+  let op := if shapes.boolean from_ && !shapes.boolean ty then "bool-word"
     else if from_ != "word" then "dup" else "set"
   effect site op [dst, value]
   return dst
