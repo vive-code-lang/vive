@@ -650,15 +650,19 @@ private def placeLayout? (calls : Callables) (ty key : String) : Option String :
   let role ← calls.byteSelection? source key
   return (← role.view? false).spelling
 
-private def fieldsAt (calls : Callables) (shapes : RecordShapes) (ty : String) (written : List String) :
-    Except String (String × List String) := do
-  let mut ty := ty
-  let mut fields := #[]
+private def cellPayload (p : NamedPlace) (ty : String) : NamedPlace :=
+  {p with ty, items := p.items ++ [(.literal 0,[])]}
+
+private def selectFields (calls : Callables) (shapes : RecordShapes) (start : NamedPlace)
+    (written : List String) : Except String NamedPlace := do
+  let mut path := start
   for name in written do
-    let step := (shapes.selected? ty name).toList ++ [name]
-    ty ← shapes.projectWith (placeLayout? calls) ty step
-    fields := fields ++ step.toArray
-  return (ty,fields.toList)
+    if let some elem := shapes.payload? path.ty (.field name) then
+      path := cellPayload path elem
+    let step := (shapes.selected? path.ty name).toList ++ [name]
+    let ty ← shapes.projectWith (placeLayout? calls) path.ty step
+    path := path.append step ty
+  return path
 
 private def PlaceBinding.spelling (b : PlaceBinding) : String :=
   b.items.foldl (fun path (i,fields) =>
@@ -674,13 +678,15 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     (types : Std.HashMap String String) (aliases : NamedPlaces) (base : String)
     (indices : List PlaceIndex) (cells : Option Core.PackedFormat := none) : Except String (List (Token × NamedPlace)) := do
   let mut path ← if let some prior := aliases[b.target.text]?.filter (!·.items.isEmpty) then do
-      let (ty,fs) ← fieldsAt calls shapes prior.ty (b.path.splitOn ".").tail!
-      pure (prior.append fs ty)
+      selectFields calls shapes prior (b.path.splitOn ".").tail!
     else do
       let root :: fields := base.splitOn "." | throw "expected a typed place"
       let some ty := types[root]? | throw s!"unknown place '{b.target.text}'"
-      let .ok ty := shapes.projectWith (placeLayout? calls) ty fields | throw s!"unknown field '{b.path}'"
-      pure (⟨ty,root,fields,[]⟩ : NamedPlace)
+      match shapes.projectWith (placeLayout? calls) ty fields with
+      | .ok ty => pure (⟨ty,root,fields,[]⟩ : NamedPlace)
+      | .error _ =>
+        let .ok path := selectFields calls shapes ⟨ty,root,[],[]⟩ fields | throw s!"unknown field '{b.path}'"
+        pure path
   if let some fmt := cells then
     let ty := (Core.Ty.packedBytes false fmt).spelling
     path := path.append [ty] ty
@@ -691,19 +697,20 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
         let some ty := (calls.storageType? path.ty).filter Core.Ty.isByteView
           | throw s!"expected indexed storage, found '{path.ty}'"
         pure (ty.packedFormat?.elim "word" fun fmt => (PackedLayout.ofFormat fmt).valueType)
-    let (ty,fs) ← fieldsAt calls shapes elem fields
-    path := {path with ty,items := path.items ++ [(idx,fs)]}
+    path ← selectFields calls shapes {path with ty := elem,items := path.items ++ [(idx,[])]} fields
   match b.names with
   | .alias name => return [(name,path)]
   | .fields [] | .remaining _ =>
+    if let some ("cell",elem) := shapes.indexed? path.ty then
+      if (shapes.fields elem).isOk then path := cellPayload path elem
     let record := ((calls.storageType? path.ty).map (·.referent.spelling)).getD path.ty
     let bound := if let .remaining names := b.names then names else {}
     return (← shapes.fields record).filterMap fun (field,ty) =>
       if bound.contains field then none else some (b.target.toSite.token field,path.append [field] ty)
   | .fields fields =>
     fields.mapM fun field => do
-      let .ok (ty,fs) := fieldsAt calls shapes path.ty [field] | throw s!"unknown field '{b.spelling}.{field}'"
-      return (b.target.toSite.token field,path.append fs ty)
+      let .ok selected := selectFields calls shapes path [field] | throw s!"unknown field '{b.spelling}.{field}'"
+      return (b.target.toSite.token field,selected)
 
 /-- The resident has no named actual. Use the store's element type to
     infer a generic output just as a regular input type would. -/

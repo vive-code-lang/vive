@@ -2743,7 +2743,9 @@ def operand : Compile String := do word (← syntaxP valueExpression)
 
 /-- A named descriptor is already in place. Capture a computed element
     directly into its declared carrier. -/
-def listElement (ty : String) (e : Expr) : Compile String := do
+def byteTableRow (e : Expr) : Compile String := do
+  let ty := "bytes"
+  let e := Callables.byteRow e (← declaredByteType? e)
   let dst ← if e matches .name .. then pure none else some <$> freshSlot ((← get).initialType ty e)
   word e dst (some ty)
 
@@ -3005,15 +3007,20 @@ def store (field : Bool) : Compile Unit := do
   let selected? := cursor.fieldNames[t.text]?.filter (!·.items.isEmpty)
   let mut base := cursor.placeExpr t
   while (← peek).text == "." do
-    let target := selectedPath cursor.values? (t.text ++ "." ++ (← peekAt 1).text)
-    if !field && (← nameType target).isNone then break
+    let part ← peekAt 1
+    let target := selectedPath cursor.values? (t.text ++ "." ++ part.text)
+    let projected := selectedField (cursor.values?.getD {}) base part
+    if !field && (← nameType target).isNone then
+      unless (fieldPath projected).1 matches .index .. do break
+      if (PackedLayout.parse? part.text true).isSome then break
     discard take
-    let part ← name
-    base := selectedField (cursor.values?.getD {}) base part
-    t := {t with text := target}
+    discard name
+    base := projected
+    unless (fieldPath base).1 matches .index .. do
+      t := {t with text := target}
   if let some path := selected? then
     t := {t with text := ".".intercalate (("#" ++ path.root) :: path.fields)}
-  else if field && (← fixedPacket? base).isNone then
+  else if field && !((fieldPath base).1 matches .index ..) && (← fixedPacket? base).isNone then
     let (op,rhs) ← assignment
     let dst ← if op.isSome then writablePlace t else resolve t.text
     unless (← get).outer.isEmpty do captureUse ((dst.splitOn ".").head!) .edit

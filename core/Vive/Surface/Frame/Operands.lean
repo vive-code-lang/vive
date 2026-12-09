@@ -117,21 +117,27 @@ def editsWindow (arg : Expr) : Expr → Bool
   | .unary op e => op.text == "edit" && siblingWindows arg e
   | _ => false
 
-/-- Insert the declaring child only at explicit field reads. Constructor
-    slots, ranges, reflection lists and whole record openings stay physical. -/
-def selectedField (symbols : ValueNames) (base : Expr) (field : Token) : Expr :=
-  match symbols.selected?.bind (· base field.text) with
-  | some child => .field (.field base (field.toSite.token child)) field
-  | none => .field base field
+private def selectedParent (symbols : ValueNames) (base : Expr) (site : Site) (access : MemberAccess) : Expr :=
+  match symbols.selected?.bind (· base access) with
+  | some (.child child) => .field base (site.token child)
+  | some .payload => .index base site (.literalAt site 0)
+  | none => base
 
-/-- The operand grammar also names a place as a single dotted word. -/
-def selectedPath (symbols : Option ValueNames) (path : String) : String := Id.run do
-  let some symbols := symbols | return path
-  if symbols.selected?.isNone || !path.contains '.' then return path
-  let root :: keys := path.splitOn "." | return path
-  let token := fun text => (default : Token).toSite.token text
-  let value := keys.foldl (fun base key => selectedField symbols base (token key)) (.name (token root))
-  return ".".intercalate (root :: (fieldPath value).2)
+def selectedField (symbols : ValueNames) (base : Expr) (field : Token) : Expr :=
+  .field (selectedParent symbols base field.toSite (.field field.text)) field
+
+def memberPath? (symbols : Option ValueNames) (path : String) (site : Site := default) : Option Expr := do
+  let symbols ← symbols
+  guard (symbols.selected?.isSome && path.contains '.')
+  let root :: keys := path.splitOn "." | none
+  return keys.foldl (fun base key => selectedField symbols base (site.token key)) (.name (site.token root))
+
+/-- Keep ordinary named child paths as places. When a member requires a
+    checked index, its operand reader stages the complete expression. -/
+def selectedPath (symbols : Option ValueNames) (path : String) : String :=
+  match (memberPath? symbols path).map fieldPath with
+  | some (.name root,fields) => ".".intercalate (root.text :: fields)
+  | _ => path
 
 /-- Look up an opened member in value positions after parsing at the
     current lexical scope. A selector, argument label or reflection
@@ -153,7 +159,8 @@ private partial def resolveSymbols (symbols : ValueNames) (e : Expr) (value := t
     return selectedField symbols (← resolveSymbols symbols base false) f
   | .index base at_ i => return .index (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols i)
   | .window base at_ pos n =>
-    return .window (← resolveSymbols symbols base false) at_ (← resolveSymbols symbols pos) (← resolveSymbols symbols n)
+    let parent := selectedParent symbols (← resolveSymbols symbols base false) at_ .window
+    return .window parent at_ (← resolveSymbols symbols pos) (← resolveSymbols symbols n)
   | .propagate t a => return .propagate t (← resolveSymbols symbols a)
   | _ => return e
 
@@ -328,13 +335,25 @@ abbrev readCallOperands (operand : List String → Parse String) :=
 /-- Resolve member paths in the explicit index and window suffixes.
     Their initial place has already passed through the operand reader. -/
 def scopedCallOperands (operand : List String → Parse String) : Parse (List FrameActual) := do
+  let site := (← Surface.peek).toSite
   let args ← readCallOperands operand
   let some lookup := (← get).values?.bind (·.selected?) | return args
-  let project := fun e => resolveSymbols {selected? := some lookup} e
+  let symbols : ValueNames := {selected? := some lookup}
+  let project := fun e => resolveSymbols symbols e
+  let indexed? := fun n => (memberPath? (some symbols) n site).filter (fun p => (fieldPath p).1 matches .index ..)
   args.mapM fun arg => do
     match arg.value with
-    | .place .. => return arg
-    | .window n i len => return {arg with value := .window n (← project i) (← project len)}
+    | .place n =>
+      if let some owner := indexed? n then return {arg with value := .resident owner}
+      return arg
+    | .window n i len =>
+      let offset ← project i
+      let count ← project len
+      let initial := (indexed? n).getD (.name (site.token n))
+      let parent := selectedParent symbols initial site .window
+      if (fieldPath parent).1 matches .index .. then
+        return {arg with value := .resident (.window parent site offset count)}
+      return {arg with value := .window n offset count}
     | .resident e => return {arg with value := .resident (← project e)}
 
 def parseCallOperands := readCallOperands parseWord

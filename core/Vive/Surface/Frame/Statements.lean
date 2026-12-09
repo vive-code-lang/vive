@@ -90,7 +90,7 @@ private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := 
     let s ← get
     let some ty := (ty <|> s.placeTypes.lookup n.text).filter (s.calls.storageType? · == some (.slice .bytes))
       | problem n "a byte descriptor table needs a bytes[] declaration"
-    let rows ← (← syntaxP listLiteral).mapM (listElement "bytes")
+    let rows ← (← syntaxP listLiteral).mapM byteTableRow
     let home ← freshWord
     emit n.toSite ["set",home,toString rows.length]
     let dst ← localStorage n ty

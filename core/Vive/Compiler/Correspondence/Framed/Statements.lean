@@ -75,6 +75,7 @@ private def localPlace (x : Local) : Read Unit := do
     let some ty := ty.filter (ctx.calls.storageType? · == some (.slice .bytes))
       | throw "expected a local byte descriptor table"
     let rows ← items.mapM fun e => do
+      let e := Surface.Frame.Callables.byteRow e (← declaredType? e)
       if e matches .name .. then word e else valueInto e (← temporary (← initialType "bytes" e))
     let home ← temporary
     effect x.token.toSite "set" [home,toString rows.length]

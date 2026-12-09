@@ -200,7 +200,8 @@ def RecordShapes.shapeOf? (shapes : RecordShapes) (lookup : String → Option St
     selected spellings before installing a typed resolver. -/
 def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet String) : Bool :=
   let keys := shapes.selectedNames
-  if keys.isEmpty then false
+  if names.contains "[" then true
+  else if keys.isEmpty then false
   else if keys.size ≤ names.size then keys.any names.contains else names.any keys.contains
 
 /-- Lexical bindings shadow procedure-wide slots. Ordinary implicit places
@@ -213,14 +214,17 @@ def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) :
 def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueNames)
     (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {})
     (procedure : Std.HashMap String String := {}) : Option ValueNames :=
-  if shapes.selectedNames.isEmpty then symbols else
-    let find := fun root =>
-      shapes.placeType? types ((boundPlace? bindings procedure root).getD root) <|>
-        shapes.indexedAliasType? aliases root
-    let select := fun base name => do
-      guard (shapes.selectedNames.contains name)
-      (placeEvidence shapes find base).bind (shapes.selected? · name)
-    some {(symbols.getD {}) with selected? := some select}
+  let find := fun root =>
+    shapes.placeType? types ((boundPlace? bindings procedure root).getD root) <|>
+      shapes.indexedAliasType? aliases root
+  let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
+    if let .field name := access then guard (shapes.selectedNames.contains name)
+    let ty ← placeEvidence shapes find base
+    if let .field name := access then
+      if let some child := shapes.selected? ty name then return .child child
+    guard (shapes.payload? ty access).isSome
+    return .payload
+  some {(symbols.getD {}) with selected? := some select}
 
 namespace Callables
 
@@ -583,6 +587,13 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
 
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
+
+/-- A complete stored row in a byte table is a shared window. -/
+def byteRow (e : Expr) (ty : Option Core.Ty) : Expr :=
+  match ty.map Core.Ty.referent with
+  | some (.cell item) => if octetSequence item then fullWindow (.index e e.site (.literalAt e.site 0)) else e
+  | some item => if octetSequence item then fullWindow e else e
+  | none => e
 
 /-- The selected descriptor has one common opening after either arm.
     An argument keeps this loan while later operands run. -/

@@ -111,6 +111,15 @@ inductive ScalarEndpoint where
   | integer (value : Int)
   | floating (precision : IEEE.Precision) (bits : Nat)
 
+inductive MemberAccess where
+  | field (name : String)
+  | window
+
+/-- The receiver selected before a visible member access. -/
+inductive MemberOwner where
+  | child (name : String)
+  | payload
+
 /-- The floating form is a resolved bit constructor. Its internal call spelling
     keeps subsequent lookup independent of local methods and type aliases. -/
 def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
@@ -122,7 +131,7 @@ def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
 structure ValueNames where
   find? : String → Except String (Option Nat) := fun _ => pure none
   reflects : String → Bool := fun _ => false
-  selected? : Option (Expr → String → Option String) := none
+  selected? : Option (Expr → MemberAccess → Option MemberOwner) := none
   column? : String → String → Except String (Option (String × Nat)) := fun _ _ => pure none
 
 /-- The base and saved offsets name physical places. Rebuilding the

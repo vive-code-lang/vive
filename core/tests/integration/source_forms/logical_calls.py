@@ -1753,15 +1753,24 @@ fn caller(high low:word) -> a b c:word
 
 def check_static_table(work):
     fn = export(work, """places: word
+private replace edit data:mutbytes
+  data[0] = 23
 fn caller start index -> first last size
   on fail return ..0
-  let data:u8[6] = .(2 3 5 7 11 13)
+  let initial:u8[6] = .(2 3 5 7 11 13)
+  let box:cell<u8[6]>
+  cell.new box initial ?
+  using box
+  replace(edit box[start..])?
+  let sources:bytes[] = [box]
+  data := sources[0]
   let rows:bytes[] = [static for i in [1 3 0] => data[start + i,2]]
   row := rows[index]
   return row[0], row[1], row.len
 """, [WORD, WORD])
     assert observe(fn, 0, 0) == (3, 5, 2)
     assert observe(fn, 1, 1) == (11, 13, 2)
+    assert observe(fn, 0, 2) == (23, 3, 2)
     assert observe(fn, 0, 3) == (0, 0, 0)
     # Row zero fits, but constructing the next window refuses.
     assert observe(fn, 2, 0) == (0, 0, 0)
@@ -2253,11 +2262,11 @@ type LE16 = bytes<u16le>
 struct Initial LE16:u32[1]
 struct Row data:u8[6] calls:word
 type Holder = cell<Row>
-signature edit: ..box[0]:Holder
+signature edit: ..box:Holder
 
 private next box =>
   before = calls
-  calls += 1
+  box.calls += 1
   data[0] = 7
   return before
 
@@ -2280,8 +2289,8 @@ fn caller offset -> success value visits
   using box
   ok = 0
   if try apply(edit box, offset) then ok = 1
-  snapshot = box[0].data.u32le[0]
-  packed = (box[0].calls << 16) | box[0].data.u16be[4]
+  snapshot = box.data.u32le[0]
+  packed = (box.calls << 16) | box[0].data.u16be[4]
   return ok snapshot packed
 """, [WORD])
     assert observe(fn, 4) == (1, 0x06040207, 0x20604)

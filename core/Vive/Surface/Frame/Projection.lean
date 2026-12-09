@@ -54,7 +54,11 @@ def RecordShape.product (shape : RecordShape) : Option ProductFields :=
   match shape.visible with | .product fs => some fs | _ => none
 
 def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String) :=
-  shape.selectors.ordered.foldl (fun acc field => acc.insert field.1) names
+  let add := fun (acc : Std.HashSet String) (field : String × String) => acc.insert field.1
+  let names := shape.selectors.ordered.foldl add names
+  match shape.visible with
+  | .hidden => names
+  | .readable fs | .product fs => fs.ordered.foldl add names
 
 /-- A header inventory supplies the declaration spellings even if the
     caller can only borrow the child opaquely. Access still follows its path. -/
@@ -635,6 +639,18 @@ def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List Stri
 
 def descriptorField (name : String) : Bool :=
   name == "len" || name == "capacity" || name == "tag"
+
+/-- Check the payload declaration before inserting its checked element projection. -/
+def RecordShapes.payload? (shapes : RecordShapes) (ty : String) (access : MemberAccess) : Option String := do
+  let ("cell",elem) ← shapes.indexed? ty | none
+  match access with
+  | .field field =>
+    guard (!descriptorField field)
+    guard ((← shapes.referent? elem).visible.lookup? field).isSome
+  | .window =>
+    let (kind,_) ← shapes.indexed? elem
+    guard (kind == "array" || kind == "buffer")
+  return elem
 
 /-- A descriptor property reads the enclosing place. A product field
     with the same spelling is an ordinary projection. -/
