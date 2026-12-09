@@ -251,6 +251,9 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       hot := hot ++ loopCalls p
       callers := callers.push p
       if let [target] := callees then sole := sole.insert target
+  -- Count the original loop sites before the traversal adds indirect callees.
+  let direct := hot.foldl (init := ({} : Std.HashMap String Nat)) fun counts name =>
+    counts.insert name (counts.getD name 0 + 1)
   let original := state.localNames
   -- Breadth first gives direct loop calls priority over deeper wrappers.
   let mut seen : Std.HashSet String := {}
@@ -359,9 +362,20 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
   for caller in state.localNames do
     let p := graph[caller]!
     if p.decl.cold then continue
-    for n in deps p do
+    let callees := deps p
+    for n in callees do
       if boundaries.contains n && !copies.contains n && scalar n then
         copies := copies.insert n
+    -- Give a scalar body the cost of the extra call frames it replaces.
+    -- A loop can use this same helper through each call to its wrapper.
+    if let n :: t :: rest := callees then
+      if n == t && rest.all (· == n) && boundaries.contains n && !copies.contains n &&
+          p.decl.slots.all (·.ty == .word) then
+        let sites := direct.getD caller 0 * (rest.length + 2)
+        if sites > 1 then
+          modify fun r => {r with bodies := r.bodies.insert n}
+          if Optimizer.ImportBody.sharedExpression graph[n]! (sites - 1) then
+            copies := copies.insert n
   return copies
 
 /-- The loop import heuristic observes boundaries through membership. -/

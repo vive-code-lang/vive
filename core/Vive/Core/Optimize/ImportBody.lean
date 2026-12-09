@@ -66,7 +66,7 @@ private def scalarCost? (args : Array Slot) (op : Op) (allowRefusal : Bool) : Op
     scalar path with this cost. Including the callee's input loads and
     first result store gives a budget for all copied work across arms.
     Forward edges let us count each reachable step once at a join. -/
-private def scalarBody (p : CheckedProc) (allowRefusal : Bool) : Bool := Id.run do
+private def scalarBody (p : CheckedProc) (allowRefusal : Bool) (sites : Nat := 1) : Bool := Id.run do
   if p.decl.cold || p.decl.nativeLeaf.isSome || p.code.isEmpty then return false
   let args := p.decl.args.toArray
   let count := args.countP (!·.live)
@@ -74,7 +74,7 @@ private def scalarBody (p : CheckedProc) (allowRefusal : Bool) : Bool := Id.run 
   let extra := count - 1
   let recordInput := fun (s : Slot) => s.live && (s.ty.referent matches .named ..)
   let inputs := args.countP (fun s => (s.live && s.ty == .word) || recordInput s)
-  let budget := Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra + inputs}
+  let budget := sites * Loops.Work.units {calls := 1, arithmetic := extra, loads := extra, stores := extra + inputs}
   -- A native caller receives the first result through a slot. Only a
   -- successful path can eliminate that store. Keep the total budget.
   let firstStore := Loops.Work.units {stores := if allowRefusal then min 1 count else 0}
@@ -133,6 +133,12 @@ private def scalarExpression (p : CheckedProc) : Bool := scalarBody p false
     of a small calculation. Its inputs survive both outcomes and its fresh
     results are available on success. No operand or call edge is rewritten. -/
 def scalarWorker (p : CheckedProc) : Bool := scalarBody p true
+
+/-- A caller can share one pure word expression across its references.
+    Compare the body size with the total cost of passing the call frames. -/
+def sharedExpression (p : CheckedProc) (sites : Nat) : Bool :=
+  p.decl.args.countP (!·.live) == 1 && p.decl.slots.all (·.ty == .word) &&
+    scalarBody p false sites
 
 /-- Follow the inputs of narrow stores and collect words tested directly.
     The usual analyses must still prove any check on the composed graph. -/

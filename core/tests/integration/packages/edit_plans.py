@@ -973,6 +973,32 @@ fn total n -> result
         assert not imported["vive_other"]
 
 
+def loop_keys(work):
+    """Two comparisons per lap can share the same key calculation."""
+    (work / "vive.toml").write_text('[package]\nname="ordering"\nversion="1"\n'
+                                    '[exports]\ncount="vive_count"\n[native]\nmembers="source"\n')
+    program = """defaults word wrapping
+fn key x shift mask keep =>
+  rank = {prefix}
+  static for bit in ..4
+    rank = (rank << shift) | ((x >> bit) & 1)
+  return (rank ^ mask) & keep
+fn less(a b, shift=1, mask=3, keep=255) => key(a ..)? < key(b ..)?
+fn count n -> total
+  total = 0
+  for i in ..n
+    if less(0 i)? && less(i n)? then total += 1
+"""
+    # A literal prefix fits the shared expression budget. Both keys have the same ordinary price.
+    for i, (prefix, expected) in enumerate([("x", 8), ("0", 3), ("x", 8)]):
+        (work / "lib.vive").write_text(program.format(prefix=prefix))
+        plan = build(work, f"order{i}")
+        shared = any(n.endswith("_key") for n in plan["imported_bodies"]["vive_count"])
+        assert shared == (prefix == "0")
+        assert value(ctypes.CDLL(plan["output"]), "count", 9) == (True, expected)
+        assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
+
+
 def traversal_calls(work):
     (work / "vive.toml").write_text('[package]\nname="rows"\nversion="1"\nsources="lib op"\n'
                                    '[exports]\nscan="vive_scan"\nwalk="vive_walk"\n[native]\nmembers="source"\n')
@@ -1591,6 +1617,8 @@ if __name__ == "__main__":
         copied_definition(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-branch-") as tmp:
         supplied_branch(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-loop-keys-") as tmp:
+        loop_keys(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-traversal-") as tmp:
         traversal_calls(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-family-") as tmp:

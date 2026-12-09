@@ -3807,6 +3807,13 @@ A scalar wrapper that forwards one input to a primitive ambient operation
 can also share its caller's unit. An explicit `native.separate` boundary
 still applies to the wrapper and to its callee.
 
+Sometimes a wrapper repeatedly calls one helper, such as the key
+calculation in a comparison. If the wrapper takes and returns words
+and the helper always returns one word without side effects, the planner
+can share one definition across those uses. The extra call frames in
+the original loop must pay for the helper. Editing the helper can
+change this decision even when the signature stays the same.
+
 A wrapper imported into the loop can pass a constant to a larger worker.
 The planner groups call sites that supply the same constants. Each
 smaller specialized body counts once against the remaining budget.
