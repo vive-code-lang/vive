@@ -4,6 +4,42 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 479 / contract 492 — Share inputs and edit owned rows
+
+Existing procedure and host interfaces stay valid. Rebuild a provider
+archive to publish new [input groups](../../surface/SYNTAX.md#share-a-signature-across-procedures).
+Use `..Bounds` to include `pub signature Bounds first count:word`
+with the provider’s types, modes and defaults. Inspect groups and
+fragments with [`vive signature FILE`](../../surface/BUILDING.md#inspect-a-call)
+(VC-012, VC-015).
+
+- Write `Name arg ...` for a statement fragment. An ordinary callable
+  takes precedence. Use `expand Name arg ...` to select the fragment
+  explicitly. A final tuple can supply several named results in order
+  (VC-002, VC-003, VC-015).
+- [Build independent owners](../../surface/spec/SPEC.md#inline-arrays-stable-cells-and-indexed-storage)
+  with `using bins:buffer<word>[4] = ..0`. A failed fill drops completed
+  elements. An edit of `bins[i]` keeps changes on either exit. A cell
+  lends its resident’s fields and windows directly (VC-004, VC-005, VC-007).
+- In [`row:bytes<u32le>`](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place),
+  `row[@i]` starts at byte `i`. `row[i]` still starts at byte `4*i`.
+  Both require four bytes (VC-001, VC-014).
+- [`event:u8<Event> = ..`](../../surface/SYNTAX.md#select-and-combine-integer-codes)
+  defaults each row to its namesake in `Event`. Numeric loop bindings
+  leave literal members such as `.bits` intact. Write `row.{field}`
+  for explicit substitution (VC-015).
+
+Use [`Zero` and `EnsureLength`](../../core/std/owned-vector.md#start-with-a-repeated-value)
+for fresh locals and missing vector cells. The library also supplies
+[fixed word bitmaps](../../core/std/bitmap.vive),
+[pairwise sums](../../core/std/pairwise_sum.vive) and
+[checked rounding operations](../../core/std/primitives.md#convert-between-integers-and-floats).
+
+[Try package edits](../../surface/EDITING.md#try-shorter-spellings-in-a-package)
+with `--explain`. Check `joint` for agreement of the whole batch’s
+checked declarations and instructions. Measure native speed separately
+(VC-016, VC-018).
+
 ## Draft 478 / contract 491 — Borrow indexed fields and share row algorithms
 
 Existing callers and host layouts stay valid.
@@ -10502,3 +10538,5 @@ Interface review at `34a2506c73b4e925ef86d2defebfe9f1ee52e988`: Reviewed typed r
 Interface review at `fe3d6d00590d7669e54fd3fc739b923b6825308f`: Reviewed the arithmetic proofs and the generated C coverage boundary for narrow and biased prefix scans.
 
 Interface review at `1cccff78b3848abf3ccaf17d1cd4c5f4c654786b`: Preserved the certified IEEE number extrema and the comparison keys used by public C exports.
+
+Interface review at `3e741e1cdcbcc00c91ae84a44d0d105d252f24f4`: Reviewed public input groups, fragment scope, tuple results, column defaults, owner edits, packed byte offsets and native loop refinements against the paired rules for custody, evaluation order and both call outcomes.

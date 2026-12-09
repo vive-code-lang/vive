@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.478 / contract 491.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1cccff78b3848abf3ccaf17d1cd4c5f4c654786b`.
+> **Paired edition 0.1-draft.479 / contract 492.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3e741e1cdcbcc00c91ae84a44d0d105d252f24f4`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2546,7 +2546,7 @@ static-family-cell = family-constant | infix-op ;
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
 family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) },
                 ( ":", ":", ( code-name | family-name | "*" )
-                | { "[", ( code-name | code-number ), "]", { ".", ( IDENT | family-name ) } } ) ;
+                | { "[", [ "@" ], ( code-name | code-number ), "]", { ".", ( IDENT | family-name ) } } ) ;
 family-constant = family-symbol | relative-code | INT | FLOAT | BYTE-STRING ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
@@ -2741,7 +2741,7 @@ logical-statements = { logical-line | logical-control } ;
 (* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
    family substitution. The order, index and value are expressions. *)
 frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name ), [ "(", logical-value, ")" ],
-                    "[", logical-value, "]", [ "?" ], "=", logical-value ;
+                    "[", frame-index, "]", [ "?" ], "=", logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
 frame-assignment = frame-index-store | frame-place, "=", logical-values
@@ -2760,10 +2760,12 @@ logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ]
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-window = [ logical-value ], "..", [ logical-value ] | logical-value, ",", logical-value ;
+(* A leading "@" requires a scalar byte layout. The expression counts bytes. *)
+frame-index = [ "@" ], logical-value ;
 (* In logical bodies, the braces start with an adjacent opening parenthesis.
    Use integer arithmetic and the lengths of selected code families. *)
 computed-word = [ IDENT ], "{", "(", logical-value, ")", { binary-op, frame-prefix }, "}" ;
-frame-place = ( CORE-NAME | family-name | computed-word ), { ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" } ;
+frame-place = ( CORE-NAME | family-name | computed-word ), { ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 (* An indented assignment, binding, return or fail can also supply
    one positional group between commas or up to the end of the statement. *)
@@ -2781,7 +2783,7 @@ logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set
 logical-value = frame-prefix, { ( binary-op | "{", CORE-NAME, "}" ), frame-prefix | "in", ( logical-membership-set | logical-bound, ( ".." | "..=" ), logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
-               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" | "?" } ;
+               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 (* In a logical body, gaps delimit simple operands between commas.
    A range keeps its source: ".. value" reads the same way as "..value".

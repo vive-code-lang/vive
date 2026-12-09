@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1cccff78b3848abf3ccaf17d1cd4c5f4c654786b",
+  "reviewed_commit": "3e741e1cdcbcc00c91ae84a44d0d105d252f24f4",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19709,7 +19709,97 @@
     },
     {
       "path": "proofs/lean/checks/SharedResult.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Divmod.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Prefix/Network.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Prefix/Read.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Prefix/Run.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Prefix/Shape.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Prefix/Syntax.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Prefix/Tile.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/ResidentEdit/Fixed.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/Transfers/Prefix.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ViewC/Prefix/Inputs.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Lanes/BitTransfer.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/FrameOccupancy/ArrayPrefix.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/ArrayLength.lean"
+    },
+    {
+      "path": "core/Vive/Source/InputGroups.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Family/Direct.lean"
+    },
+    {
+      "path": "core/std/native/f32_integral_rows.vive"
+    },
+    {
+      "path": "core/std/pairwise_sum.vive"
+    },
+    {
+      "path": "core/std/tests/collections/buckets.vive"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Group/Prefix.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Cells.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Dispatch.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Lap.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Network.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Passage.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Publish.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Residual.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Run.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Scratch.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/State.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Tile.lean"
     }
   ],
-  "review_reason": "Preserved the certified IEEE number extrema and the comparison keys used by public C exports."
+  "review_reason": "Reviewed public input groups, fragment scope, tuple results, column defaults, owner edits, packed byte offsets and native loop refinements against the paired rules for custody, evaluation order and both call outcomes."
 }
