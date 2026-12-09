@@ -132,6 +132,15 @@ fn prefix_least edit bank:mutbytes src dst first limit seed flip =>
     bank.u16le[dst +% 2 *% i] = (state ^ flip) & 65535
   return state
 
+fn divide_pairs src:bytes edit dst:mutbytes
+  for i in ..(src.len / 8)
+    at = i *% 8
+    n = src.u32le[at]
+    d = src.u32le[at +% 4]
+    divmod q r n d ?
+    dst.u32le[at] = q
+    dst.u32le[at +% 4] = r
+
 static for bits in [32 64]
   fn divide_row_{bits} src:bytes edit dst:mutbytes divisor
     for i in ..(src.len / (bits / 8))

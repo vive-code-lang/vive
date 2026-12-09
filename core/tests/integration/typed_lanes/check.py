@@ -824,6 +824,10 @@ def field_frames():
 
 def word_frames():
     """Compare paired division and wide arithmetic with Python integers."""
+    src = struct.pack("<6I", 0xffffffff, 0x80000000, 7, 0, 9, 3)
+    before = bytes([0xa7]) * len(src)
+    first = struct.pack("<2I", 1, 0x7fffffff)
+    yield Frame("divide_pairs", (src,), before, (), False, first + before[8:])
     for k in (4, 8):
         name, high = f"divide_row_{8*k}", (1 << (8*k)) - 1
         cells = (0, 1, 6, 7, 8, high//2, high//2+1, high-1, high) * 4

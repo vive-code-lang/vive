@@ -551,7 +551,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let writes := [(q, quotient), (rem, remainder)].filterMap fun (dst, expr) =>
       if e.discardedDivResults.contains dst then none else some (r dst ++ " = " ++ expr ++ ";")
     if writes.isEmpty then return proceed (a y ++ " != 0") ""
-    return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
+    let ty := if e.fits32 pc x && e.fits32 pc y then "uint32_t" else "uint64_t"
+    return "{ const " ++ ty ++ " n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       proceed "d != 0" (decl ++ String.intercalate " " writes) ++ " }"
   | .clear _ | .endLoans _ | .returnOctets .. => return go yes
   | .lendOctets dst src => Object.render e pc (.lend dst src (.buffer (.scalar .octet)) .octet) yes no

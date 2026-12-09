@@ -407,6 +407,11 @@ The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infe
 
 ### Divide each element by the same word
 
+When both operands of `divmod` fit in 32 bits at the instruction, native
+emission uses 32-bit unsigned division and remainder. The bounds can
+come from loads, literals or earlier operations. A zero divisor takes
+the failure edge before either result is written.
+
 In a counted loop, `divmod q r n d ?` can reuse a multiplier across
 iterations when `d` is an invariant register and `n` varies. The test
 for zero still precedes the calculation. A refused iteration leaves
