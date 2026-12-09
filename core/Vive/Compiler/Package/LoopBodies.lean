@@ -278,9 +278,9 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       if state.localNames.contains n then continue
       let q := graph[n]!
       let some inputs := uses.supplied? q | continue
-      -- One body per tuple keeps native inlining from duplicating a
-      -- fixed computation across several callers in the same unit.
-      if inputs.length > 1 && scalarQuery q && inputs.all (·.2 == 1) then
+      -- Related calls can share one fixed input. Each tuple must
+      -- belong to just one caller, even when it appears at several sites.
+      if (uses.sites.getD n [] matches _ :: _ :: _) && scalarQuery q && inputs.all (·.2 == 1) then
         queries := queries.push n
       modify fun r => {r with bodies := r.bodies.insert n}
       -- A constant can remove a branch from a traversal even if a
@@ -331,7 +331,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let some cost := extentPrice? q lengths cost | continue
       if cost ≤ state.budget then
         state := ⟨state.localNames.insert n, state.budget - cost⟩
-    -- Native callers can fold different fixed keys into masks or field reads.
+    -- Native callers can fold fixed keys into masks or field reads.
     -- Different literal tuples share one implementation in this unit. Charge
     -- it and its dependencies at their ordinary prices after other imports.
     let charge := fun t => if boundaries.contains t && !fixed.localBody t then none else price t

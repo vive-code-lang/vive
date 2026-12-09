@@ -3782,6 +3782,12 @@ tracks those costs so editing a helper can change the import decision.
 The helpers also count against the budget and keep their explicit
 separation boundaries. A varying selector can prevent specialization.
 
+Two calls with the same fixed argument can share one scalar helper.
+For example, a caller can sign-extend two coordinates at the same
+width. The planner can import the helper when each fixed argument
+tuple belongs to one caller and the ordinary helper cost fits the
+remaining budget. The C compiler can then fold the width in both calls.
+
 A call can also supply a constant length. For example, two
 wrappers might pass different fixed slices to one public reduction.
 If that reduction has no callees and uses the input length as the
