@@ -172,8 +172,7 @@ private theorem Address.low (addr : Address) (h : addr.value true given i x) :
     addr.value true given i (x &&& 0xffffffff) := by
   have mask : (x &&& 0xffffffff).toUInt32 = x.toUInt32 := by
     rw [UInt64.toUInt32_and]
-    change x.toUInt32 &&& (4294967295 : UInt32) = x.toUInt32
-    bv_decide
+    exact UInt32.and_neg_one
   cases addr <;> simpa only [value, LowWord.agrees, ↓reduceIte, mask] using h
 
 private theorem Products.assigned (state : Products narrow) (given : Inputs)
