@@ -363,7 +363,7 @@ typedef signed char vv_signed_bytes __attribute__((vector_size(16)));
 #endif
 
 #ifdef VV_ADD_PAIRS
-/* For masks of 32 or 64 bits, weight each flag within its octet and sum
+/* For masks of 16, 32 or 64 bits, weight each flag within its octet and sum
    adjacent pairs three times. Only the first bits/8 bytes are live. */
 typedef uint8_t vv_mask_bytes __attribute__((vector_size(16)));
 static inline uint64_t vv_pack_blocks(const uint8_t *src, unsigned bits) {
@@ -374,7 +374,7 @@ static inline uint64_t vv_pack_blocks(const uint8_t *src, unsigned bits) {
         (memcpy)(&x, src + 16 * i, sizeof(x));
         v[i] = -x & weights;
     }
-    vv_mask_bytes lo = VV_ADD_PAIRS(v[0], v[1]);
+    vv_mask_bytes lo = VV_ADD_PAIRS(v[0], bits == 16 ? v[0] : v[1]);
     vv_mask_bytes hi = bits == 64 ? VV_ADD_PAIRS(v[2], v[3]) : lo;
     lo = VV_ADD_PAIRS(lo, hi);
     lo = VV_ADD_PAIRS(lo, lo);
@@ -382,6 +382,12 @@ static inline uint64_t vv_pack_blocks(const uint8_t *src, unsigned bits) {
     (memcpy)(&low, &lo, sizeof(low));
     return low & (UINT64_MAX >> (64 - bits));
 }
+/* A full vector of byte predicates can use the same pairwise sums.
+   Keep the lane loop available to the GNU vectorizer. */
+#if defined(__GNUC__) && !defined(__clang__)
+#define VV_PACK_COMPARISONS16(src, dst) ((dst) = (uint16_t)vv_pack_blocks(src, 16))
+#define VV_COMPARISON_LOOP16 _Pragma("GCC unroll 1")
+#endif
 #undef VV_ADD_PAIRS
 #define VV_PACK_FLAGS(bits, src, dst) do { \
     if ((bits) <= 16) VV_NATIVE_PACK_FLAGS(bits, src, dst); \
@@ -389,6 +395,23 @@ static inline uint64_t vv_pack_blocks(const uint8_t *src, unsigned bits) {
 } while (0)
 #else
 #define VV_PACK_FLAGS VV_NATIVE_PACK_FLAGS
+#endif
+
+#if !defined(__clang__) && !defined(VV_LANES_PORTABLE) && defined(__SSE2__) && \
+    VV_HAS_BUILTIN(__builtin_convertvector) && VV_HAS_BUILTIN(__builtin_ia32_pmovmskb128)
+#define VV_FLAG_VECTORS16 1
+#define VV_PACK_COMPARISONS16(src, dst) do { \
+    typedef char vv_flags __attribute__((vector_size(16))); \
+    vv_flags lanes; \
+    (memcpy)(&lanes, src, sizeof(lanes)); \
+    (dst) = (uint16_t)__builtin_ia32_pmovmskb128(-lanes); \
+} while (0)
+#endif
+#ifndef VV_PACK_COMPARISONS16
+#define VV_PACK_COMPARISONS16(src, dst) VV_PACK_FLAGS(16, src, dst)
+#endif
+#ifndef VV_COMPARISON_LOOP16
+#define VV_COMPARISON_LOOP16
 #endif
 
 typedef struct { uint64_t hi, lo; } vv_product_words;

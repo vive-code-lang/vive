@@ -132,7 +132,7 @@ def independence (gnu : Bool) : Array String :=
     stores to pack and no sample to reuse inside a group. Expose one
     lane at a time to the vectorizer while retaining the same prefix. -/
 private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
-    (move : Option FieldMove) (wholeRows : Bool) : Array String := Id.run do
+    (move : Option FieldMove) (wholeRows : Bool) (row16 := false) : Array String := Id.run do
   let independent := schedule.direct && (plan.stridedMapCandidate || wholeRows) && !(move matches some (.descending _))
   let mut lines := if independent && !plan.hasGather then
     independence (wholeRows || (move matches some .paired)) else #[]
@@ -141,6 +141,7 @@ private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
   if plan.mapExtent matches .rows _ none then
     if let .fixed lanes := schedule.batch then
       lines := lines ++ #["#if defined(__GNUC__)", s!"#pragma GCC unroll {lanes}", "#endif"]
+  if row16 && lines.isEmpty && schedule.period.isNone then lines := lines.push "      VV_COMPARISON_LOOP16"
   let some period := schedule.period |
     return lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
   let mut step := toString period
@@ -304,6 +305,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     return some terms
   let final (ws : Array (Nat × Value)) := ws.map fun (i,v) =>
     s!"        last{i} = {exprs.value plan v};"
+  let comparison := PackedLanes.comparisonFlags? plan mask source arg
+  let row16 := comparison.any Prod.fst
   let mut publish := #[]
   for (i,_) in writes do publish := publish ++ #[s!"      {place i} = last{i};"]
   for r in plan.reductions do
@@ -312,7 +315,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       continue
     if let some (bits,_) := mask then
       publish := publish ++ #[s!"      uint{bits}_t part{r.slot};",
-        s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
+        if row16 then s!"      VV_PACK_COMPARISONS16(flags, part{r.slot});"
+        else s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
     publish := publish ++ #[s!"      {place r.slot} = {combine r.op (arg (.reg r.slot)) (s!"part{r.slot}")};"]
   let stream := if fitted && mask.isNone then plan.packedWord? else none
   let (saved,regular) := if stream.isSome then (writes, #[]) else match captureOver? with
@@ -382,10 +386,11 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     (schedule.tableTail || castGroups plan e.admittedByteLoans)
   let mapped := if completeGroups then
       completeIteration count payload (if schedule.tableTail then some plan.groupWidth else none)
-    else iteration plan count schedule move wholeRows ++ payload
-  if let some direct := PackedLanes.comparisonFlags? plan mask source arg then
+    else iteration plan count schedule move wholeRows row16 ++ payload
+  if let some (_,direct) := comparison then
     let some finish := lastLane? regular | return none
-    lines := lines ++ #["#ifdef VV_FLAG_VECTORS", "      {"] ++ direct ++ #["      }"] ++ finish ++
+    let vectors := if row16 then "#if defined(VV_FLAG_VECTORS) || defined(VV_FLAG_VECTORS16)" else "#ifdef VV_FLAG_VECTORS"
+    lines := lines ++ #[vectors, "      {"] ++ direct ++ #["      }"] ++ finish ++
       #["#else"] ++ mapped ++ #["#endif"]
   else lines := lines ++ mapped
   unless fitted || effects.observe.isEmpty do
