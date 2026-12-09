@@ -66,9 +66,21 @@ def exercise_module(product):
     assert box.apply(lambda b: b.apply(lambda q: q()() + 2) + 1) == 10
     assert box() == 10 and ref() is None
 
-    class Incomplete(Box):
+    class Labeled(Box, module.Label):
+        def __init__(self, item, label):
+            module.Label.__init__(self, label)
+            Box.__init__(self, item)
+
+    value = Labeled(Box(1), Box(2))
+    item, label = weakref.ref(value()), weakref.ref(value.label())
+    assert value.apply(lambda b: b()() + b.label()()) == 3
+    assert item() is None and label()() == 2
+    del value
+    assert label() is None
+
+    class Incomplete(Labeled):
         def __init__(self):
-            pass
+            Box.__init__(self, 1)
 
     try:
         Incomplete()

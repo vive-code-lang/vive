@@ -8,9 +8,12 @@ codes PyFunctions c columns label doc
   first first "Return the first positional argument."
 codes PyTypes c columns label doc init_doc:bytes
   BOX Box "A retained item." "Keep the first positional argument."
+  LABEL Label "A label." "Keep the label."
 codes BoxMethods c columns label doc
   fetch __call__ "Return the item."
   apply apply "Apply a callback to this box."
+codes LabelMethods c columns label doc
+  label label "Return the label."
 
 fn objects_exec module
   return
@@ -33,3 +36,9 @@ fn apply edit box, self args kw =>
   edit box[0] as item?
     swap(edit item replacement)?
   fetch(..)?
+
+fn LABEL_init edit box, self args kw
+  BOX_init(..)?
+fn LABEL_clear edit box
+  return
+fn label edit box, self args kw => fetch(..)?

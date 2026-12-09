@@ -14,5 +14,5 @@ headers = { "cpython@1/objects.vive" = "packages/cpython/objects.h" }
 [[exports]]
 procedures = """
   lookup echo assemble extend collect replace inspect recover names choose
-  objects_exec first BOX_init BOX_clear fetch apply
+  objects_exec first BOX_init BOX_clear fetch apply LABEL_init LABEL_clear label
 """

@@ -26,7 +26,7 @@ procedure with a Python provider brings its include into that caller.
 
 Class registration requires CPython 3.12 or later.
 The [extension example](../../../python/examples/cpython/extension.vive)
-defines the module, a callable class and its methods in Surface.
+defines the module, a callable box and a label in Surface.
 The [manifest](../../../python/examples/cpython/vive.toml) exports their
 workers with the usual `vive_` symbol prefix. Each `codes … c` row gives
 an export key followed by byte columns in the order below.
@@ -46,7 +46,7 @@ An empty module or class docstring gives Python `None`.
 
 In this example, `objects_exec(module)` runs once the module has its
 types and functions. A module function receives `module args kw`.
-An instance owns one initially empty `slots<T>` store.
+Each registered class contributes an initially empty `slots<T>` store.
 `BOX_init` and instance methods receive `edit store:slots<T>` followed
 by `self args kw`. The word handles are borrowed through the call.
 `args` is a tuple and `kw` is a dictionary or zero. The Surface procedure
@@ -59,9 +59,21 @@ refuses. It must accept partial construction. The adapter always
 disposes the remaining residents. A worker fault can invalidate the
 store, in which case disposal skips the hook. Reinitializing a live
 instance leaves its state unchanged. Instances support weak references
-and subclasses. An overriding `__init__` must call the parent initializer.
-At final release, the store is disposed before weak reference callbacks
-run. Python's cycle collector cannot see references in
+and subclasses. When a Python subclass combines several native classes
+from the same extension, call each native initializer. Their methods
+see independent stores even if the initializers run in a different order.
+
+```python
+class LabeledBox(objects.Box, objects.Label):
+    def __init__(self, item, label):
+        objects.Label.__init__(self, label)
+        objects.Box.__init__(self, item)
+```
+
+The instance stores the first base inline. Only combined classes need
+additional storage. Class layouts are cached. Keep the native bases
+fixed after first use. At final release, all live stores are disposed
+before weak reference callbacks run. Python's cycle collector cannot see references in
 the store. Avoid ownership cycles. Keep the store stable across
 callbacks and end conflicting loans before allowing reentry.
 
