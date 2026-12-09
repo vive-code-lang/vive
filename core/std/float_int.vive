@@ -83,6 +83,31 @@ family IntegralFloat name format flush=false canonical=false
     static for I fraction in IEEE_{format}
       expand RoundIntegralBits I.bit_width fraction ..
 
+# In a halfway case, advance only if the retained digit is odd.
+fragment RoundSignificand raw:word drop:word result local half odd
+  half odd = 1 << (drop -% 1), (raw >> drop) & 1
+  result = (raw +% half -% 1 +% odd) >> drop
+
+# Finite integral encodings round to a normal number, signed zero or infinity.
+fragment NarrowIntegral source target raw:word result local ..
+  static for I fraction in IEEE_{target}
+    static let tbias = (1 << (I.bit_width - fraction - 2)) - 1
+    static let shift = source.fraction_bits - fraction
+    static if shift == 0
+      result = raw
+    static if shift && source.exponent_bias == tbias
+      expand RoundSignificand raw shift result
+    static if source.exponent_bias > tbias
+      static let base = (source.exponent_bias - tbias) << source.fraction_bits
+      static let limit = (source.exponent_bias + tbias + 1) << source.fraction_bits
+      static let top = source.bit_width - 1
+      static let mask = (1 << top) - 1
+      static let sign = I.bit_width - 1
+      magnitude = min(max(raw & mask, base), limit) -% base
+      high = raw.bits[top] << sign
+      expand RoundSignificand magnitude shift rounded
+      result = high | rounded
+
 # Align the hidden one with bit 63. A normal magnitude then needs
 # a single right shift to extract its whole part.
 fragment AlignSignificand format bits aligned local padding

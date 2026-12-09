@@ -3,6 +3,12 @@ import ../../../std/float_int.vive
 
 instantiate ScaledIntegerToF32 scaled
 
+fn narrow_half bits:word -> result:word
+  NarrowIntegral f32 f16 bits result
+
+fn narrow_bfloat bits:word -> result:word
+  NarrowIntegral f64 bf16 bits result
+
 fn truncated(bits width:word) -> value:word
   expand TruncateFloatWord f32 bits negative exp nan value
     guard !nan && exp < width

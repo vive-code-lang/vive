@@ -903,6 +903,19 @@ Choose `f16`, `bf16`, `f32` or `f64`. The worker accepts word operands, ignores 
 
 Use any of the four `IntegerRounding` directions or `IntegralRounding::NearestAway` to round ties away from zero. The worker refuses any other direction. It uses only integer operations. When the direction is already checked, `expand RoundIntegralBits precision fraction flush canonical bits direction value` lets a loop use that calculation directly. Set `precision fraction` to `16 10` for `f16`, `16 7` for `bf16`, `32 23` for `f32` or `64 52` for `f64`. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
 
+When `bits` already encodes a finite whole number, write
+`NarrowIntegral f64 bf16 bits result` to round it directly to bfloat16.
+The source can be `f32` or `f64`. Use `f16`, `bf16`, `f32` or the
+source format as the target. The result is a raw encoding. Rounding
+uses nearest with ties to even, preserves signed zero and yields
+signed infinity on overflow. Choose the [general half conversion](binary16.vive)
+for values that may be fractional or nonfinite.
+
+`RoundSignificand raw drop result` rounds a word to the nearest
+multiple of `2^drop` and returns the high bits. Supply `drop` in
+1 through 63. Ties go to the even integer. A carry past bit 63 wraps
+to zero.
+
 To round and clamp a floating-point value to a full integer type, name the two types. The library takes the width and signedness from the destination.
 
 ```vive

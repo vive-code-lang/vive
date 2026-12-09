@@ -217,6 +217,13 @@ def integral_bits(lib):
         for mode in (4, 6, 2**64 - 1):
             assert not round_bits(one, mode, C.byref(out))
 
+    half = entry('narrow_half', 1)
+    for bits, expected in [(0x45001000, 0x6800), (0x45003000, 0x6802), (0x477ff000, 0x7c00)]:
+        assert half(bits, C.byref(out)) and out.value == expected, hex(bits)
+    # 2^24 + 2^16 + 1 is past the BF16 midpoint, before any FP32 rounding.
+    bfloat = entry('narrow_bfloat', 1)
+    assert bfloat(0x4170100010000000, C.byref(out)) and out.value == 0x4b81
+
     truncated = entry('truncated')
     check(truncated, 0xbf400000, 8, 0)
     check(truncated, 0xc0300000, 8, (1 << 64) - 2)
