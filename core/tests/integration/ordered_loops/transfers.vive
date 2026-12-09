@@ -1,3 +1,5 @@
+import ../../../std/strided_range.vive
+
 # A shifted copy deliberately uses one backing view for both ranges.
 proc copy_forward in data:mutbytes src:word dst:word count:word last?:word ok = last err =
   locals i:word byte:word copied:word
@@ -306,3 +308,7 @@ fn record_low(edit dst:mutbytes, src:bytes, write first stop:word)
 fn signed_zip(edit dst:mutbytes, left right:i64[], count:word)
   for i in ..count
     dst.u64le[8 *% i] = left[i].bits -% right[i].bits
+
+fn sample_runs(edit dst:mutbytes, offsets:i64[], indexed:word)
+  expand IndexedRowRuns offsets 12 2 24 5 2 row col at indexed 3
+    dst[3*row + col/2] = at.bits[..8]

@@ -17,7 +17,7 @@ MASK = (1 << 64) - 1
 def load(work, bin_dir):
     products = []
     for name in ("copy_forward", "copy_backward", "copy_words", "copy_range", "fill", "mark_records", "pretested", "posttested", "strided_xor",
-                 "record_low", "strided_f32", "observe_spans", "append_window", "append_runs", "append_slice", "decimal_window", "scatter", "signed_zip"):
+                 "record_low", "strided_f32", "observe_spans", "append_window", "append_runs", "append_slice", "decimal_window", "scatter", "signed_zip", "sample_runs"):
         c = work / (name + ".c")
         with c.open("w") as stream:
             subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
@@ -345,6 +345,25 @@ def check_shared_spans(image):
     return len(cases)
 
 
+def check_sample_runs(image):
+    fn = image.vive_test_sample_runs
+    fn.argtypes = [ct.c_void_p, ct.c_size_t] * 2 + [U64]
+    fn.restype = ct.c_bool
+    cases = [
+        ([5, 33, 2, 41, -1], 1, True, [17, 14, 11, 41, 38, 35]),
+        ([3, 99, 1, 17, -7], 1, True, [15, 13, 5, 39, 37, 29]),
+        ([3, 99, 1], 1, False, [15, 13, 0, 0, 0, 0]),
+        ([], 1, False, [0] * 6),
+        ([], 0, True, [12, 18, 24, 36, 42, 48]),
+    ]
+    for values, indexed, status, expected in cases:
+        offsets = (ct.c_int64 * len(values))(*values)
+        dst = (ct.c_uint8 * 6)()
+        ok = fn(dst, len(dst), offsets, len(offsets), indexed)
+        assert (ok, list(dst)) == (status, expected)
+    return len(cases)
+
+
 def check_signed_zip(image):
     fn = image.vive_test_signed_zip
     pair = [ct.c_void_p, ct.c_size_t]
@@ -375,7 +394,7 @@ if __name__ == "__main__":
         cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
         cases += check_copy(image, "copy_words", 4, width=4)
         cases += check_copy(image, "copy_range", 1, domain=range(1, 41))
-        cases += check_decimal(image) + check_scatter(image) + check_signed_zip(image)
+        cases += check_decimal(image) + check_scatter(image) + check_signed_zip(image) + check_sample_runs(image)
         cases += check_marks(image) + check_strided_xor(image) + check_record_low(image)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)

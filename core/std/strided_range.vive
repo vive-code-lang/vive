@@ -121,6 +121,40 @@ fn byte_rows_within offset capacity width count stride -> valid
 
 arithmetic wrapping
 
+# Sample displacements at 0, run, ... below width. An affine sequence
+# is described by its first displacement and the modular step per run.
+fn offset_progression(offsets:i64[], width run indexed stride:word) -> regular initial advance:word
+  !width => 1 0 0
+  guard run
+  !indexed => 1 0, run *% stride
+  groups = (width - 1) / run + 1
+  (groups - 1) * run >= offsets.len => 0 0 0
+  start = offsets[0].bits
+  groups == 1 => 1 start 0
+  step = offsets[run].bits -% start
+  for i in 2..groups
+    offsets[i * run].bits != start +% i *% step => 0 0 0
+  return 1 start step
+
+# Visit each row's run starts. A verified progression serves all rows.
+# A missing offset fails at its turn in the ordered traversal.
+fragment IndexedRowRuns offsets origin rows pitch width run row column position indexed=true stride=0 local ..
+  if rows && width
+    groups = (width - 1) / run + 1
+    regular initial advance = ..0
+    if rows > 1 || !indexed
+      regular initial advance = offset_progression(offsets width run indexed stride)?
+    static for affine in [1 0]
+      if regular == affine
+        for row in ..rows
+          base = origin +% row *% pitch
+          cursor = base +% initial
+          for ordinal in ..groups
+            column = ordinal * run
+            position = if affine then cursor else base +% offsets[column].bits
+            cursor +%= advance
+            ..body
+
 # Locate a single active row window. Stride and y are signed words.
 # A zero-width window can designate the one-past position.
 fn byte_row_offset origin capacity stride y x width -> offset

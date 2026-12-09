@@ -188,6 +188,32 @@ Empty borrows and other targets complete without issuing a hint.
 Keep the ordinary load when the batch consumes the lookup.
 [Provider](native/prefetch.vive)
 
+### Visit indexed runs across rows
+
+`IndexedRowRuns` in `strided_range.vive` visits columns `0, run, ...`
+below `width` in each row. The body receives the row, column and
+`origin + row * pitch + offsets[column]` modulo 2^64. This gathers the
+first byte of each run into the corresponding output column.
+
+```vive
+import strided_range.vive
+
+fn gather_starts(edit dst:mutbytes, src:bytes, offsets:i64[], origin rows pitch width run:word)
+  expand IndexedRowRuns offsets origin rows pitch width run row col at
+    dst[row * width + col] = src[at]
+```
+
+Keep the signed offset table read-only throughout the walk. On multiple
+rows, `offset_progression` checks the sampled entries once. A complete
+arithmetic progression gives the starting displacement and step to reuse
+across rows. Irregular and short tables take checked reads in order, so
+a missing entry stops after the preceding visits. A nonempty walk
+requires a positive run length.
+
+Trailing `indexed` and `stride` arguments select the displacement. Pass
+`0 stride` to use `column * stride` as the displacement without reading
+the table.
+
 ### Transpose strided matrices and packed panels
 
 Select `transpose` for checked cell copies or `native/transpose` for an
