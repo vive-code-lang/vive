@@ -66,6 +66,10 @@ and binds `name` to its handle. Use `expand Adopt` when the expression
 itself supplies a new raw reference. For a borrowed pointer, use
 `expand Hold name py_retain(pointer)?`.
 
+`expand HoldField name object key` looks up the attribute with UTF-8 name
+`key` on `object`. It binds `name` to the handle and keeps the result
+alive through the current block.
+
 In this example the host transfers one reference to `raw`. The
 callback must return the same object. Both references are released
 whether the identity check succeeds or refuses. If the callback
@@ -122,8 +126,9 @@ Hold the GIL during acquisition, copying and disposal.
 
 ```vive
 fn duplicates source =>
+  expand HoldField entry source "entry"
   using row := py_begin(2 1)?
-  row.put(py_field(source "entry")?)?
+  row.retain(entry)?
   row.repeat(0)?
   return py_detach(row.finish()?)?
 ```

@@ -17,8 +17,9 @@ fn assemble tuple count attempts callback arg =>
   return py_detach(row.finish()?)?
 
 fn collect source =>
+  expand HoldField entry source "entry"
   using row := py_begin(3 1)?
-  row.put(py_field(source "entry")?)?
+  row.retain(entry)?
   row.repeat(0)?
   row.repeat(0)?
   return py_detach(row.finish()?)?

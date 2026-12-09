@@ -76,6 +76,10 @@ def exercise(lib):
         def __del__(self):
             released.append(self.index)
 
+        @property
+        def entry(self):
+            return Item(2)
+
     source = [Item(1)]
 
     def remove(item):
@@ -84,9 +88,9 @@ def exercise(lib):
 
     kept = result(lib.vive_lookup, id(source), id(0), id(remove))
     assert kept.index == 1 and not released
-    kept.entry = Item(2)
     copies = result(lib.vive_collect, id(kept))
-    assert all(obj is kept.entry for obj in copies) and len(copies) == 3
+    assert len(copies) == 3 and copies[0].index == 2
+    assert all(obj is copies[0] for obj in copies)
     del kept
     assert released == [1]
     del copies
