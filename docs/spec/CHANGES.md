@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 481 / contract 494 — Preserve owners across field edits
+
+Fault cleanup releases a [host token](../../core/design/packages.md#retain-a-host-owner)
+even while its fields are open for editing. The disposer receives the
+current field values. Keep the token valid for release throughout an
+edit. Explicit unpack still transfers that obligation to the declaring
+module (VC-001, VC-004). Rebuild native callers to get the fix.
+
+Python subclasses can combine [native classes](../../core/packages/cpython/README.md#define-an-importable-extension)
+from the same extension. Initialize each base. Existing single-base
+callers can keep their code. The Surface grammar now describes catalog
+rows and byte groups in declaration fragments (VC-015).
+
 ## Draft 480 / contract 493 — Declare register writes and empty variants
 
 Host interfaces and existing package archives keep their layouts. Rebuild
@@ -10579,3 +10592,5 @@ Interface review at `dea71099219d37965e78081b56abc9d91497dc45`: Verify the place
 Interface review at `f75307c5bfef05d415c5257571f2c4fe6ff14fdb`: Review direct literal tables, guarded integer conversion facts, static row widths and CPython module registration
 
 Interface review at `8cf4b16b1752a40753a4089bfab32fe2473e85bb`: Include optional resident storage and CPython registration, subclass initialization and callback ordering in the reviewed interfaces
+
+Interface review at `bec660dd63eab73241ca52dc2caed2e715b832d4`: Retain nominal disposers through field edits, preserve each native class initializer and cover catalog row fragments in the grammar.

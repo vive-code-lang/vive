@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8cf4b16b1752a40753a4089bfab32fe2473e85bb",
+  "reviewed_commit": "bec660dd63eab73241ca52dc2caed2e715b832d4",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19807,5 +19807,5 @@
       "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Tile.lean"
     }
   ],
-  "review_reason": "Include optional resident storage and CPython registration, subclass initialization and callback ordering in the reviewed interfaces"
+  "review_reason": "Retain nominal disposers through field edits, preserve each native class initializer and cover catalog row fragments in the grammar."
 }
