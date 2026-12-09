@@ -1,6 +1,7 @@
 """Transitive package lookups and policy selections agree on cold and warm builds."""
 from pathlib import Path
 import json
+import shutil
 import subprocess
 import tempfile
 
@@ -177,6 +178,71 @@ fn lane_next() -> n:word = 2
         assert invoke(pkg, "run", "--entry", "lane_run")["result"] == total
     (pkg / "lib.vive").write_text("imports facade\nnamespace lane\nfn run() -> out:word = make(9)?.value\n")
     invoke(pkg, error="private to its module")
+
+
+def public_signatures(work):
+    source = """struct StoreCell total:u32
+types Store: Cell
+places: u32
+signature edit: ..state:Cell
+signature Delta(amount=8)
+pub signature Update state ..Delta
+pub signature Read data:bytes
+pub signature Pair ..left:Read ..right:Read
+"""
+    client = """struct LocalCell time:word
+types Local: Cell
+places: word
+signature: state:Cell
+fn update ..Update -> result:u32
+  total += amount
+  return total
+fn select ..Pair -> data:bytes@right.data
+  return right.data[..]
+fn run() -> result:word
+  state := StoreCell(7)
+  return word(update(edit state)?)
+"""
+    lib = package(work, "groups", "imports left right\n" + client)
+    owner = lib / "owner.vive"
+    owner.write_text(source)
+    for side in ("left", "right"):
+        (lib / f"{side}.vive").write_text("pub imports owner\n")
+    assert invoke(lib, "run", "--entry", "run")["result"] == 15
+    owner.write_text(source.replace("amount=8", "amount=5"))
+    assert invoke(lib, "run", "--entry", "run")["result"] == 12
+
+    main = lib / "lib.vive"
+    (lib / "other.vive").write_text("pub signature Update value:word\n")
+    (lib / "right.vive").write_text("pub imports other\n")
+    invoke(lib, error="ambiguous signature 'Update'")
+    main.write_text("imports left right owner\n" + client)
+    assert invoke(lib, "run", "--entry", "run")["result"] == 12
+    main.write_text("pub imports left\n")
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[dependencies]", 'templates=["lib.vive"]\n[dependencies]'))
+    invoke(lib, "pack", "-o", work / "groups.vpkg")
+    shutil.rmtree(lib)
+    app = package(work, "use_groups", client)
+    with (app / "vive.toml").open("a") as f:
+        f.write('groups={artifact="../groups.vpkg"}\n')
+    assert invoke(app, "run", "--entry", "run")["result"] == 12
+    main = app / "lib.vive"
+    main.write_text(client.replace("return right.data[..]", "return left.data[..]"))
+    invoke(app, error="must derive from")
+    main.write_text("fn use ..Delta -> result:word = amount\n")
+    invoke(app, error="unknown signature 'Delta'")
+    main.write_text("fn use ..Pair left:word -> result:word = left\n")
+    invoke(app, error="duplicate input name 'left'")
+
+    # Both files import each other. The groups first form an acyclic chain.
+    files = package(work, "mutual_groups", "imports a\nfn read ..First -> result:word = value\n")
+    (files / "a.vive").write_text("imports b\npub signature First ..Second\npub signature Base value:word\n")
+    b = files / "b.vive"
+    b.write_text("imports a\npub signature Second ..Base\n")
+    invoke(files)
+    b.write_text("imports a\npub signature Second ..First\n")
+    invoke(files, error="cyclic signature")
 
 
 def public_templates(work):
@@ -846,6 +912,7 @@ if __name__ == "__main__":
         layout_origins(Path(d))
         public_imports(Path(d))
         public_templates(Path(d))
+        public_signatures(Path(d))
         table_dependencies(Path(d))
         typed_empty(Path(d))
         child_fields(Path(d))

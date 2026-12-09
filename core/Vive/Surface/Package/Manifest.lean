@@ -28,7 +28,7 @@ structure PhysicalFiles where
   headers : Std.HashMap String Frame.Callables
 
 def physicalFiles (read : String → IO (String × String)) (specs : List ModuleSpec)
-    (choices : Source.Implementations) : IO PhysicalFiles := do
+    (choices : Source.Implementations) (templates : Frame.DeclarationFamilies := {}) (deps : Scope := {}) : IO PhysicalFiles := do
   let mut text := {}
   let mut sources := []
   for spec in specs do
@@ -36,7 +36,8 @@ def physicalFiles (read : String → IO (String × String)) (specs : List Module
       let src ← read disk
       text := text.insert disk src
       sources := src :: sources
-  return ⟨text,← Source.declarationHeaders sources choices⟩
+  let modules := deps.names.fold (fun seen n _ => seen.insert n) (Std.HashSet.ofList (specs.map (·.name)))
+  return ⟨text,← Source.declarationHeaders sources choices templates modules⟩
 
 structure Files where
   disks : Std.HashSet String
@@ -115,11 +116,11 @@ end Manifest
     the lexical and canonical file names enter the incremental cache's input set. -/
 def inputFiles (root : System.FilePath) (identity : String) (ordinary : List String)
     (specs : List ModuleSpec) (external : List Json) (choices : Source.Implementations := {})
-    (overlay : Std.HashMap String String := {}) : IO Inputs := do
+    (overlay : Std.HashMap String String := {}) (templates : Frame.DeclarationFamilies := {}) : IO Inputs := do
   let root ← IO.FS.realPath root
   let dep ← Manifest.checked (Manifest.dependencies external)
   let read := Manifest.readFile overlay root identity
-  let physical ← Manifest.physicalFiles read specs choices
+  let physical ← Manifest.physicalFiles read specs choices templates dep
   Manifest.load ⟨root,identity,read,physical⟩ ordinary specs dep
 
 end Vive.Surface.Package

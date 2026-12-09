@@ -33,7 +33,7 @@ theorem Admitted.read (h : Admitted o r b) (src : From b body u) :
     · cases got.symm.trans input_.2
     · exact ⟨name,e.path,e.file.contents,input_.1,input_.2.read got⟩
 
-theorem located (begin_ : Opened runtime dir pkg specs choices overlay r) (h : Admitted runtime r b) (src : From b body u) :
+theorem located (begin_ : Opened runtime dir pkg specs choices overlay r templates dep) (h : Admitted runtime r b) (src : From b body u) :
     ∃ file path text, Located runtime overlay r.root file path text ∧ Read body file path text u := by
   obtain ⟨file,path,text,fetch,parse_⟩ := h.read src
   exact ⟨file,path,text,begin_.located fetch,parse_⟩

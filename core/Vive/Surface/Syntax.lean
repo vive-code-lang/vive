@@ -185,7 +185,39 @@ structure PlaceBinding where
   names : PlaceNames
   items : List (Expr × List String) := []
 
+structure Logical.Parameter where
+  inputPath : List String := []
+  name : String
+  ty : String
+  mode : String := ""
+  opening? : Option PlaceBinding := none
+  defaultValue? : Option Int := none
+  captured : Bool := false
+  deriving Inhabited
+
+-- The header reader admits these names and modes for an input. A packed
+-- group carries the same invariant when inserted without reading it again.
+def Logical.Parameter.validInput (p : Logical.Parameter) :=
+  (Identifier.valid p.name true && ["","out","edit","take","val"].contains p.mode) &&
+    p.inputPath.all (Identifier.valid · true)
+
+abbrev PublishedInputs := {ps : List Logical.Parameter // ps.all Logical.Parameter.validInput}
+
+def PublishedInputs.check (ps : List Logical.Parameter) : Except String PublishedInputs :=
+  if h : ps.all Logical.Parameter.validInput then .ok ⟨ps,h⟩ else .error "invalid published signature"
+
+abbrev InputLookup := String → Option (Except String PublishedInputs)
+
+structure InputScope where
+  own : Std.TreeMap String PublishedInputs := {}
+  inherited? : Option InputLookup := none
+  deriving Inhabited
+
+def InputScope.find? (s : InputScope) (name : String) :=
+  (s.own[name]?).map Except.ok <|> s.inherited?.bind (· name)
+
 structure PlaceTypes where
+  groups : InputScope := {}
   inputOpenings : Std.HashMap String PlaceBinding := {}
   named : Std.HashMap String String := {}
   defaultType : Option String := none
@@ -193,7 +225,8 @@ structure PlaceTypes where
   inlineOpen : Bool := false
   deriving Inhabited
 
-abbrev Logical.Signatures := Std.HashMap String (Array Token)
+/-- Every parsed header retains its lexical signatures for local procedures. -/
+abbrev Logical.Signatures := Std.TreeMap String (Array Token)
 
 structure HeaderScope where
   signatures : Logical.Signatures := {}

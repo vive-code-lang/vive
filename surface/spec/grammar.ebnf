@@ -30,6 +30,7 @@ logical-declaration = local-names | ambient-declaration | logical-type-decl | co
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
                     | family-member
+                    | "pub", "signature", place-name, procedure-inputs, NEWLINE
                     | literal-table
                     | family-header, NEWLINE,
                       INDENT, family-declaration, { family-declaration }, DEDENT

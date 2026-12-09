@@ -137,7 +137,7 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
       let parse := residentHeader b.fn site.file defaults worker
       pure (← Pass.finish parse {path := origin,tokens := b.params}).1
     else Logical.localHeader origin site.file parent.headers b.fn worker b.params
-  return enclose {h with declaration := calls.nominals.declaration h.declaration}
+  return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}
 
 structure Enclosing where
   visible : List String

@@ -8,6 +8,36 @@ import Vive.Surface.Frame.VariantCodes
 /-! Bind a module's declarations in source order before elaborating
     bodies. The lexical scope changes at each header. The body pass
     uses two caches keyed by the original header line number. -/
+namespace Vive.Source
+
+/-- Public declarations in this file and the scope for names imported here.
+    Keep them separate so local declarations take effect in source order. -/
+structure InputTemplates where
+  own : Surface.Frame.DeclarationFamilies := {}
+  imports : Surface.Frame.TemplateScope := {}
+
+def InputTemplates.lookup (s : InputTemplates) : Surface.Frame.InputLookup := fun name =>
+  if name.startsWith ".." then ((s.own[name]?).bind (·.inputs?)).map Except.ok else
+  let key := Surface.Frame.Logical.publicKey name
+  match s.imports.lookup? key with
+  | some row => some <| row.inputs?.elim (.error s!"unresolved signature '{name}' from '{row.file}'") .ok
+  | none =>
+    match s.imports.published.providers key with
+    | a :: b :: _ => some (.error s!"ambiguous signature '{name}' from '{a.file}' and '{b.file}'")
+    | _ => none
+
+def InputTemplates.reader (s : InputTemplates) : Surface.Frame.InputScope := {inherited? := some s.lookup}
+
+/-- Lexical names available before a file's first header. -/
+structure HeaderBindings where
+  types : Surface.Frame.TypeNames := {}
+  inputs? : Option InputTemplates := none
+  deriving Inhabited
+
+instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
+
+end Vive.Source
+
 namespace Vive.Source.Headers
 open Bodies (logicalHead isPlaceDeclaration isNamespace namespacePrefix)
 open Surface hiding Cursor
@@ -20,10 +50,9 @@ def privateDefaults (defaults : Frame.PlaceTypes) (overlays : Overlays) (line : 
   | none => defaults
   | some inferred => {defaults with named := inferred.named.fold (fun m n ty => m.insert n ty) defaults.named}
 
-structure Context where
+structure Context extends HeaderBindings where
   file : Option String
   exportedOnly : Bool
-  types : Frame.TypeNames
   owned : LocalNames.OwnedTypes := {}
   locate : Line → Line
   hidden : Std.HashSet Nat
@@ -58,6 +87,8 @@ structure State where
   scope : Scope := {}
   headers : Bodies.Headers := {}
   interfaces : Bodies.Interfaces := {}
+
+def Context.initial (ctx : Context) : State := {scope := {defaults := {groups := (ctx.inputs?.map (·.reader)).getD {}}}}
 
 def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
   | .skip => (s,{})
@@ -347,7 +378,7 @@ def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overl
   | .error e =>
     unless s.privateTypes.isEmpty && Bodies.privateHead r.slice do throw e
     -- The first incomplete private header requests evidence from typed callers.
-    let privateTypes ← PrivateTypes.infer ctx.path r.slice.str
+    let privateTypes ← PrivateTypes.infer ctx.path r.slice.str s.defaults.groups
     return (privateTypes,← ctx.header s r privateTypes)
 
 def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option String) := do
@@ -372,7 +403,7 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
   if let some name ← ctx.hiddenName? r then
     return ({s with calls := s.calls.hide (s.qualifier ++ name) (ctx.line r)},.skip)
   let (privateTypes,h) ← ctx.resolve s r
-  let h := {h with declaration := s.bindProvider (ctx.types.declaration h.declaration), codeNames := s.codeNames}
+  let h := {h with declaration := s.bindProvider (ctx.types.declaration h.declaration h.resolved), codeNames := s.codeNames}
   let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
   let calls := s.calls.declare name callable ctx.exportedOnly h.declaration.peer?
   let calls := if RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
@@ -412,7 +443,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let names ← Frame.Logical.CodeScope.fileNames ctx.path (← ctx.tokens r)
     return {s with codeNames := names}
   if Bodies.isSignatureDeclaration slice then
-    let headers ← Frame.Logical.signatureScope ⟨s.signatures,s.defaults⟩ ctx.path (← ctx.tokens r)
+    let headers ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path (← ctx.tokens r) ctx.types.resolve
     return {s with signatures := headers.signatures, defaults := headers.defaults}
   if starts Bodies.ambientWords then
     let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | return s

@@ -1,0 +1,107 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Headers
+import Vive.Surface.Frame.Family.Named
+import Vive.ControlFlow.Forest
+
+/-! Public input groups use declaration family visibility and archive slots.
+    The plan for each group contains its lexical defaults and references to
+    specific declarations. Only these references impose a dependency order. -/
+namespace Vive.Source.InputGroups
+open Surface
+open Frame.Logical (publicKey)
+
+abbrev Key := String × String
+abbrev Captures := Std.HashMap Key Frame.PublishedInputs
+
+structure Provider where
+  path : String
+  types : Frame.TypeNames
+  directives : Array (Bool × Array Token)
+  names : Frame.DeclarationFamilies
+  locate : String → String
+
+def publicHead (s : Substring) := RowHead.begins s ["pub","signature"]
+
+def provider? (file source : String) (types : Frame.TypeNames) (locate : String → String) :
+    Except String (Option Provider) := do
+  let hidden := Comments.hidden source
+  let localNames ← LocalNames.read (some file) source hidden types
+  let types := types.insertMany localNames.types
+  let ctx : Headers.Context := {file := some file,types,hidden,locate := id,exportedOnly := true}
+  let pull := fun (r : Rows.Row) (directives : List (Bool × Array Token)) => do
+    let places := Bodies.isPlaceDeclaration r.slice
+    unless !hidden.contains r.number && (places || Bodies.isSignatureDeclaration r.slice) do return (directives,{})
+    return ((places,← ctx.tokens r)::directives,{})
+  let directives := (← Rows.foldM source pull {} []).reverse.toArray
+  let mut names : Frame.DeclarationFamilies := {}
+  for (_,ts) in directives do
+    unless ts[0]!.text == "pub" do continue
+    let n := ts[2]!
+    names := names.insert (publicKey n.text)
+      {file,firstLine := n.line,parameters := #[],body := #[],indent := 0,statements := false,arithmetic := .checked}
+  return if names.isEmpty then none else some ⟨file,types,directives,names,locate⟩
+
+structure Plan where
+  key : Key
+  types : Frame.TypeNames
+  defaults : Frame.PlaceTypes
+  tokens : Array Token
+  dependencies : List (String × Key)
+  locate : String → String
+  deriving Inhabited
+
+private def dependencies (file : String) (imports : Frame.TemplateScope) (ts : Array Token) : List (String × Key) :=
+  Id.run do
+    let mut refs := []
+    for i in [:ts.size] do
+      if ts[i]!.text != "<captured>" then continue
+      let n := ts[i+1]!.text
+      if n.startsWith ".." then refs := (n,(file,n)) :: refs
+      else if let some d := imports.lookup? (publicKey n) then
+        if d.inputs?.isNone then refs := (n,(d.file,publicKey n)) :: refs
+    return refs
+
+/-- Private groups expand to tokens in order, as in the ordinary reader.
+    A public group keeps a reference to each typed group it includes. -/
+def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array Plan) : Except String (Array Plan) := do
+  let mut plans := plans
+  let mut defaults : Frame.PlaceTypes := {groups := InputTemplates.reader {imports}}
+  let mut signatures : Frame.Logical.Signatures := {}
+  for (places,ts) in p.directives do
+    if places then
+      defaults := (← Pass.finish (Frame.Logical.placeSettings defaults) {path := p.path,tokens := ts}).1.1
+    else if Frame.Logical.isDefaults ts then
+      defaults := (← Pass.finish (Frame.Logical.signatureDefaults defaults) {path := p.path,tokens := ts}).1
+    else
+      let public_ := ts[0]!.text == "pub"
+      let raw := if public_ then ts.eraseIdx! 0 else ts
+      let written ← Frame.Logical.InputGroup.expand p.path signatures defaults raw
+      let tokens ← Frame.Logical.signatureHeader p.path written
+      let n := raw[1]!
+      if signatures.contains n.text then failAt p.path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
+      if public_ then
+        plans := plans.push ⟨(p.path,publicKey n.text),p.types,defaults,tokens,dependencies p.path imports tokens,p.locate⟩
+        signatures := signatures.insert n.text (Frame.Logical.publicGroup n)
+      else signatures := signatures.insert n.text (tokens.extract 2 (tokens.size-1))
+  return plans
+
+def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.PublishedInputs := do
+  let mut groups := p.defaults.groups
+  for (name,key) in p.dependencies do
+    let some inputs := earlier[key]? |
+      failAt p.key.1 p.tokens[1]!.toSite "S_SIGNATURE" s!"cyclic signature '{key.2.drop 2}' from '{key.1}'"
+    groups := {groups with own := groups.own.insert name inputs}
+  Frame.Logical.publishInputs p.key.1 p.tokens {p.defaults with groups} p.types.resolve
+
+def resolve (plans : Array Plan) : Except String Captures := do
+  let ids := Std.HashMap.ofList (plans.toList.map (·.key)).zipIdx
+  let edges := plans.map fun p => p.dependencies.map fun (_,key) => ids[key]!
+  let mut results := {}
+  for component in (ControlFlow.components? edges).get! do
+    for i in component do
+      let p := plans[i]!
+      let inputs ← (p.capture results).mapError p.locate
+      results := results.insert p.key inputs
+  return results
+
+end Vive.Source.InputGroups

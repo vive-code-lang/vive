@@ -275,9 +275,9 @@ An immediate Surface `match` follows the two Core successors. Storing the result
 ### Publish source templates
 
 List files under `templates` in the package manifest to make their named
-families and fragments available in dependent packages. This also adds
+families, fragments and public input groups available in dependent packages. This also adds
 the files to the source roots. A root can use `pub imports fields` to
-publish the families and fragments it re-exports from `fields.vive`.
+publish the definitions it re-exports from `fields.vive`.
 Source and archive consumers see the same definitions. Reaching one
 file through several roots publishes it once. Two different definitions
 of one name conflict. Use a private import for implementation details.

@@ -43,11 +43,12 @@ theorem capture (pass : dependencies docs = .ok dep) (result : o.Returns (load r
   cases finish
   exact ⟨⟨r,dep,bs,reg⟩,rfl,rfl,pass,entries,fw,rfl,rfl,rfl⟩
 
-theorem input_files (ok : runtime.Returns (inputFiles dir pkg ordinary specs docs choices overlay) out) :
-    ∃ t, Opened runtime dir pkg specs choices overlay t.access ∧ Captured runtime pkg ordinary specs docs t out := by
-  obtain ⟨r,reader,_,dep,run⟩ := opened runtime ok
+theorem input_files (ok : runtime.Returns (inputFiles dir pkg ordinary specs docs choices overlay templates) out) :
+    ∃ t, Opened runtime dir pkg specs choices overlay t.access templates t.deps ∧ Captured runtime pkg ordinary specs docs t out := by
+  obtain ⟨r,chosen,reader,dep,run⟩ := opened runtime ok
   obtain ⟨t,eq,trace⟩ := capture dep run
-  exact ⟨t,eq.symm ▸ reader,reader.identity ▸ trace⟩
+  have aligned : t.deps = chosen := Except.ok.inj (trace.deps.symm.trans dep)
+  exact ⟨t,by rw [aligned,eq]; exact reader,reader.identity ▸ trace⟩
 
 namespace Captured
 

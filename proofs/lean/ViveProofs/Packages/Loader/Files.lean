@@ -13,7 +13,7 @@ open _root_.System (FilePath)
 open ViveProofs.Effects.Package.Manifest (runtime input_files Captured Opened Located Parsed)
 
 theorem Input.capture (h : Input r deps files u idx) : ∃ t,
-    Opened runtime h.root r.identity (r.logicalModules.getD []) h.choices (files.getD {}) t.access ∧
+    Opened runtime h.root r.identity (r.logicalModules.getD []) h.choices (files.getD {}) t.access h.templates t.deps ∧
     Captured runtime r.identity r.sources (r.logicalModules.getD []) (r.logicalImports.getD []) t h.inputs :=
   input_files ⟨_,_,h.read⟩
 

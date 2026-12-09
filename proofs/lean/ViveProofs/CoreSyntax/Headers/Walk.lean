@@ -29,10 +29,10 @@ theorem agreement (text : String) (ctx : Context) : Agreement text ctx.step (Eve
       exact at_.advance_to (plan.resume at_)
 
 def Collection (text : String) (ctx : Context) (out : State) :=
-  ∃ rows stop, Document text rows stop ∧ Walk rows (Event text ctx) 0 {} out
+  ∃ rows stop, Document text rows stop ∧ Walk rows (Event text ctx) 0 ctx.initial out
 
 theorem collect_iff (text : String) (ctx : Context) :
-    foldM text ctx.step {} {} = .ok out ↔ Collection text ctx out := by
+    foldM text ctx.step {} ctx.initial = .ok out ↔ Collection text ctx out := by
   constructor
   · intro run
     obtain ⟨rows,stop,doc⟩ := Document.exists text

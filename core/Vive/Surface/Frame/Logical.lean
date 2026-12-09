@@ -225,7 +225,7 @@ decreasing_by all_goals omega
 
 def bind (path : String) (h : Header) (ts : Array Token) (braced := false) :=
   if ts.isEmpty then .ok ts
-  else if !h.headers.signatures.isEmpty && ts.any (·.text == "fn") then
+  else if (!h.headers.signatures.isEmpty || h.headers.defaults.groups.inherited?.isSome) && ts.any (·.text == "fn") then
     let scopes := nestedScopes path h braced ts
     write path (fun i => scopes[i]!) ts 0 (Array.mkEmpty ts.size)
   else if h.inputGroups.widths.isEmpty then .ok ts

@@ -225,6 +225,17 @@ A `?place:Type` parameter reserves a vacant position anywhere in the caller’s 
 
 A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
 
+At the top level of a logical file, `pub signature Name` publishes a
+nonempty input group. It resolves earlier splices, nominal names,
+field selections, modes and argument defaults in the declaring scope.
+A consumer can splice the group by name or under a qualifier.
+Lenders refer to the resulting input paths. A local signature takes
+precedence over an imported group. Direct and public imports follow
+declaration family visibility, including diamond imports and ambiguity
+between distinct inherited providers. Input group dependencies must
+be acyclic. A package template root exports the resolved parameters
+to source and archive consumers. [Input group examples](../SYNTAX.md#share-a-signature-across-procedures)
+
 In a braced module, end each named signature or `signature:` declaration
 with `;`. The declaration applies to later headers in the same file.
 Importers see each public procedure's expanded contract.
@@ -2335,6 +2346,7 @@ logical-declaration = local-names | ambient-declaration | logical-type-decl | co
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
                     | family-member
+                    | "pub", "signature", place-name, procedure-inputs, NEWLINE
                     | literal-table
                     | family-header, NEWLINE,
                       INDENT, family-declaration, { family-declaration }, DEDENT

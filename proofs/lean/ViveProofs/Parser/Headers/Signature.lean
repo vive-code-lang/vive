@@ -40,7 +40,7 @@ private theorem checked (m : Except String α) (answer : β) :
 
 private theorem template_iff :
     checkSignature path ts defaults = .ok out ↔ Template path defaults ts out := by
-  unfold checkSignature Template
+  unfold checkSignature Vive.Surface.Frame.Logical.signatureHeader Template
   simp only [←Direct.normalize_iff,exists_eq_left']
   unfold containsBody template label parametersOf Vive.Surface.Frame.Logical.hasBodyMarker
   by_cases valid : validName (ts[1]?.getD ts.back!).text
@@ -74,7 +74,7 @@ def ScopeUpdate (s : Vive.Surface.Frame.HeaderScope) (path : String) (ts : Array
       ¬s.signatures.contains name ∧ {s with signatures := s.signatures.insert name sig} = out
 
 theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts = .ok out ↔ ScopeUpdate s path ts out := by
-  unfold Vive.Surface.Frame.Logical.signatureScope ScopeUpdate
+  unfold Vive.Surface.Frame.Logical.signatureScope Vive.Surface.Frame.Logical.isDefaults ScopeUpdate
   simp only [Bool.or_eq_true,Bool.and_eq_true,Direct.word_test]
   split
   · simp [except_bind_ok,Prod.exists,finish_iff,signature_defaults_iff,pure,Except.pure,Except.ok.injEq]
@@ -82,5 +82,29 @@ theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts = .ok ou
     refine exists_congr fun expanded => and_congr_right fun _ => exists_congr fun name =>
       exists_congr fun sig => and_congr_right fun _ => ?_
     cases eq : s.signatures.contains name <;> simp [Vive.Surface.failAt,pure,Except.pure,Functor.map,Except.map]
+
+open Vive.Surface.Frame (PublishedInputs)
+open Vive.Surface.Frame.Logical (publishInputs)
+open Vive.Surface.Frame.Logical.InputGroup (eligible)
+
+private theorem checkedInputs_iff : PublishedInputs.check ps = .ok inputs ↔ ps = inputs.val := by
+  unfold PublishedInputs.check
+  constructor
+  · split
+    · intro eq; exact congrArg Subtype.val (Except.ok.inj eq)
+    · intro eq; cases eq
+  · rintro rfl
+    simp [inputs.property]
+
+/-- The declaring scope resolves new inputs and preserves each input
+    already bound by an earlier public declaration. -/
+def Published (path : String) (ts : Array Token) (defaults : PlaceTypes) (resolve : String → String) (out : PublishedInputs) :=
+  eligible (parametersOf ts) ∧ ∃ h t, Procedure none defaults {path,tokens := ts} h t ∧
+    (h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}) = out.val
+
+theorem publishInputs_iff : publishInputs path ts defaults resolve = .ok out ↔ Published path ts defaults resolve out := by
+  unfold publishInputs Published parametersOf
+  cases eligible (ts.extract 2 (ts.size - 1)) <;>
+    simp [except_bind_ok,Prod.exists,finish_iff,parseHeader_iff,checkedInputs_iff,Vive.Surface.failAt]
 
 end ViveProofs.Parser.Headers

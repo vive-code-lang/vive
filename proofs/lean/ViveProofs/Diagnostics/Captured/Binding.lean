@@ -116,6 +116,7 @@ theorem binding_preserves {start : Files} {key : String} (direct : native start.
     exact ⟨found,fmt,.inr (by rw [r.2.1];exact cache)⟩
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
+  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨state,headers,ok⟩ := Result.bind_ok ok
   simp only [Files.expansions,List.forIn_map] at headers
   have stored := SourceRows.loop (fun s => Clean key s.2.2.1) headers Clean.empty (by

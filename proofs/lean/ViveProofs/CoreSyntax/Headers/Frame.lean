@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.File.Mixed
     indexed lexical header walk. Optional family expansion sets
     the source used for cache keys and remaps callable origins. -/
 namespace ViveProofs.CoreSyntax.Headers
-open Vive.Source (Line FrameSource FrameInterface frameHeaders prepareFrame expandFrame)
+open Vive.Source (HeaderBindings Line FrameSource FrameInterface frameHeaders prepareFrame expandFrame)
 open Vive.Source.Headers (State Context)
 open Vive.Surface.Frame (TypeNames Expansion TemplateScope Codes)
 open Header (bind_iff)
@@ -52,9 +52,10 @@ theorem competingTypes (s : TypeNames) (opened : s.prefixes = [a,b]) (unbound : 
     (different : x ≠ y) : s.lookup? name = none := by
   simp [Id.run, TypeNames.lookup?, opened, unbound, first, second, different]
 
-def start (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line)
+def start (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (localNames : Scope) (codes : Codes) : Context :=
-  ⟨file,exports,types.insertMany localNames.types,localNames.owned,locate,Vive.Source.Comments.hidden text,codes⟩
+  {types with file,exportedOnly := exports,types := types.types.insertMany localNames.types,
+              owned := localNames.owned,locate,hidden := Vive.Source.Comments.hidden text,imported := codes}
 
 def frame (out : State) (localNames : Scope) : FrameSource :=
   let s := out.scope
@@ -63,9 +64,9 @@ def frame (out : State) (localNames : Scope) : FrameSource :=
    privateCases := s.privateCases,
    scope := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}
 
-def Bound (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line)
+def Bound (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (p : FrameSource) (codes : Codes) :=
-  ∃ localNames, Vive.Source.LocalNames.read file text (Vive.Source.Comments.hidden text) types = .ok localNames ∧
+  ∃ localNames, Vive.Source.LocalNames.read file text (Vive.Source.Comments.hidden text) types.types = .ok localNames ∧
     ∃ out, Collection text (start text file exports types locate localNames codes) out ∧ frame out localNames = p
 
 theorem frameHeaders_iff :
@@ -105,7 +106,7 @@ def mapped (e : Expansion) (p : FrameSource) : FrameSource :=
     codes := p.scope.codes.mapOrigins (Vive.Source.locateDeclaration e)}}
 
 def Prepared (text : String) (file : Option String) (families : TemplateScope) (exports : Bool)
-    (types : TypeNames) (p : FrameSource) (codes : Vive.Surface.Frame.Codes := {}) :=
+    (types : HeaderBindings) (p : FrameSource) (codes : Vive.Surface.Frame.Codes := {}) :=
   (expandFrame file text families codes = .ok none ∧ Bound text file exports types id p codes) ∨
     ∃ e raw, expandFrame file text families codes = .ok (some e) ∧ Bound e.source file exports types id raw codes ∧ mapped e raw = p
 

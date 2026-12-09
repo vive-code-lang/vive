@@ -29,7 +29,7 @@ def Authored (ctx : Context) (s : Scope) (r : Row) (overlay : Overlays) (h : Log
 def Read (ctx : Context) (s : Scope) (r : Row) (overlay : Overlays) (h : LogicalHeader) :=
   Authored ctx s r overlay h ∧ (s.privateTypes = overlay ∨
     (∃ e, ctx.header s r s.privateTypes = .error e) ∧ s.privateTypes.isEmpty ∧ isPrivate r ∧
-    Vive.Source.PrivateTypes.infer ctx.path r.slice.str = .ok overlay)
+    Vive.Source.PrivateTypes.infer ctx.path r.slice.str s.defaults.groups = .ok overlay)
 
 theorem resolve_iff (ctx : Context) (s : Scope) (r : Row) : ctx.resolve s r = .ok (ov,h) ↔ Read ctx s r ov h := by
   unfold Context.resolve Read
@@ -49,7 +49,7 @@ theorem resolve_iff (ctx : Context) (s : Scope) (r : Row) : ctx.resolve s r = .o
     exact ⟨fun ⟨i,a⟩ => ⟨a,.inr i⟩,fun ⟨a,i⟩ => ⟨i.resolve_left (other a),a⟩⟩
 
 def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
-  {h with declaration := s.bindProvider (ctx.types.declaration h.declaration), codeNames := s.codeNames}
+  {h with declaration := s.bindProvider (ctx.types.declaration h.declaration h.resolved), codeNames := s.codeNames}
 
 def declare (ctx : Context) (r : Row) (scope : Scope) (name : String) (c : Callable) (peer : Option String) : Callables :=
   let calls := scope.calls.declare name c ctx.exportedOnly peer

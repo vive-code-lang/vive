@@ -22,18 +22,24 @@ def callers (f : Files) (focus : Option String) (seed : Callables) :=
   f.texts.filterMap fun (file,src) =>
     if values || focus == some file || f.frames.contains file || Vive.Source.needsFrameImports src values then some file else none
 
-def bindings (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) : Types :=
+def plans (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) : Except String Vive.Source.HeaderScopes :=
   let sources := f.expansions env
   let scopes := (callers f focus seed).map fun path => (path,Thunk.mk fun _ => Vive.Source.reachableFiles f.dependencies path)
-  f.headerTypes (f.nominalScope sources scopes) seed base (f.dimensions sources {})
+  let types := f.headerTypes (f.nominalScope sources scopes) seed base (f.dimensions sources {})
+  f.headerScopes sources types {} (Thunk.mk fun _ => f.publicImports)
 
-def Candidate (f : Files) (env : FamilyMap) (types : Types) (key : String) (item : String × String) (p : FrameSource) :=
+abbrev HeaderBindings := String → Vive.Source.HeaderBindings
+
+def bindings (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) : HeaderBindings :=
+  (plans f env focus seed base).toOption.getD (fun _ => {})
+
+def Candidate (f : Files) (env : FamilyMap) (types : HeaderBindings) (key : String) (item : String × String) (p : FrameSource) :=
   item.1 = key ∧ f.declaredModule? key = none ∧ Ready item.2 (some key) (f.importedFamilies env key) false (types key) p (f.declarationCodes {} key)
 
-def Prepared (f : Files) (env : FamilyMap) (types : Types) (key : String) (p : FrameSource) :=
+def Prepared (f : Files) (env : FamilyMap) (types : HeaderBindings) (key : String) (p : FrameSource) :=
   Last (Candidate f env types key) f.texts p
 
-def Cached (files : Files) (env : FamilyMap) (types : Types) (cache : Frames) :=
+def Cached (files : Files) (env : FamilyMap) (types : HeaderBindings) (cache : Frames) :=
   ∀ k v, cache[k]? = some v ↔ Prepared files env types k v
 
 private theorem insert {f : Files} (notDeclared : f.declaredModule? file = none)
@@ -67,11 +73,15 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
     refine .inr ⟨mt List.isEmpty_iff.mpr any_,?_⟩
     obtain ⟨_,_,h⟩ := bind_ok h
     obtain ⟨env,loaded,h⟩ := bind_ok h
+    obtain ⟨scopes,plan,h⟩ := bind_ok h
+    change plans linked env focus seed types = .ok scopes at plan
+    have eq : bindings linked env focus seed types = scopes := by unfold bindings; rw [plan]; rfl
     obtain ⟨state,read,h⟩ := bind_ok h
     simp only [Files.expansions,List.forIn_map] at read
     have made : Cached linked env (bindings linked env focus seed types) state.2.2.1 := by
+      rw [eq]
       intro key val
-      have run := Scope.iterate read (pick:=Candidate linked env (bindings linked env focus seed types) key)
+      have run := Scope.iterate read (pick:=Candidate linked env scopes key)
         (lookup:=fun s (v : FrameSource) => s.2.2.1[key]? = some v) (v:=val) (by
           rintro ⟨file,src⟩ ⟨codes,views,frames,calls,shapes⟩ after_ step
           dsimp only at step

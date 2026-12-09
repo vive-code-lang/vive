@@ -16,7 +16,7 @@ open Fragment (packed joined)
 def Original (file : Option String) (text : String) (deps : TemplateScope) (codes : Vive.Surface.Frame.Codes := {}) :=
   ¬Directive.Requested text ∨ Expansion.Plain (file.getD "<source>") text deps codes
 
-inductive Ready (text : String) (file : Option String) (deps : TemplateScope) (exports : Bool) (types : TypeNames) :
+inductive Ready (text : String) (file : Option String) (deps : TemplateScope) (exports : Bool) (types : Vive.Source.HeaderBindings) :
     FrameSource → optParam Vive.Surface.Frame.Codes {} → Prop
   | authored (original : Original file text deps codes) (headers : Bound text file exports types id p codes) :
       Ready text file deps exports types p codes

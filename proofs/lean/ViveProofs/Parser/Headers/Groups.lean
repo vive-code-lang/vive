@@ -172,6 +172,10 @@ private theorem Typed.unqualified (h : Typed part defaults m ann ns ps) :
 
 private theorem Group.fields (h : Group stop part defaults s ps t) :
     ∀ x ∈ ps, Valid part x := by
+  rcases h with ⟨⟨rfl,_⟩,fields,_,rfl,_⟩ | ⟨_,h⟩
+  · intro x mem
+    have valid := List.all_eq_true.mp fields.property x mem
+    simpa [Parameter.validInput,Valid,permitted,Grammar.Lexical.name_iff] using valid
   rcases h with ⟨⟨rfl,_⟩,_,⟨_,_,name,_,_,rfl⟩,rfl⟩ | ⟨_,h⟩
   · exact List.forall_mem_singleton.mpr ⟨⟨name.2.1,by simp [permitted]⟩,by simp⟩
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h

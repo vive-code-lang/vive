@@ -6,22 +6,22 @@ import ViveProofs.Parser.Headers.Normalize
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Signatures argumentStart)
+open Vive.Surface.Frame.Logical (Signatures argumentStart groupTokens?)
 open Vive.Surface.Frame.Logical.InputGroup
 open Vive.Surface.Frame.Logical.Direct (nesting)
 open Declarations (except_bind_ok)
 
 /-- A signature after a colon takes precedence over opening a record.
     Its presence decides the form even when its contents are ineligible. -/
-def QualifiedInput (table : Signatures) (ts : List Token) : Prop :=
-  ∃ root colon name rest, ts = root :: colon :: name :: rest ∧ colon.text = ":" ∧ table.contains name.text
+def QualifiedInput (table : Signatures) (defaults : PlaceTypes) (ts : List Token) : Prop :=
+  ∃ root colon name rest, ts = root :: colon :: name :: rest ∧ colon.text = ":" ∧ (groupTokens? table defaults name).isSome
 
-structure InputItem (table : Signatures) (name : Token) (rest : List Token) (sig : Array Token) : Prop where
+structure InputItem (table : Signatures) (defaults : PlaceTypes) (name : Token) (rest : List Token) (sig : Array Token) : Prop where
   delimiter : rest.head?.any (fun n => n.text == "," || n.text == ")")
-  lookup : table[name.text]? = some sig
+  lookup : groupTokens? table defaults name = some sig
   inputs : eligible sig
 
-private theorem item_iff : item path table name rest = .ok sig ↔ InputItem table name rest sig := by
+private theorem item_iff : item path table defaults name rest = .ok sig ↔ InputItem table defaults name rest sig := by
   constructor
   · intro run
     unfold item at run
@@ -39,14 +39,14 @@ inductive InputRows (table : Signatures) (defaults : PlaceTypes) : Nat → Bool 
   | empty : InputRows table defaults d b [] []
   | tail (end_ : d == 0 && t.text == ")") : InputRows table defaults d b (t::ts) (t::ts)
   | literal (more : (d == 0 && t.text == ")") = false)
-      (plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table ts)
+      (plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table defaults ts)
       (rest : InputRows table defaults (nesting d t.text) (d == 0 && t.text == ",") ts xs) :
       InputRows table defaults d b (t::ts) (t::xs)
   | named (site : b && t.text == "..") (plain : opening table defaults (name::ts) = false)
-      (reads : InputItem table name ts sig) (rest : InputRows table defaults 0 false ts xs) :
+      (reads : InputItem table defaults name ts sig) (rest : InputRows table defaults 0 false ts xs) :
       InputRows table defaults d b (t::name::ts) (contents sig ++ xs)
   | qualified (site : b && t.text == "..") (sep : colon.text = ":")
-      (reads : InputItem table name ts sig) (rest : InputRows table defaults 0 false ts xs) :
+      (reads : InputItem table defaults name ts sig) (rest : InputRows table defaults 0 false ts xs) :
       InputRows table defaults d b (t::root::colon::name::ts) (t.toSite.token "<inputs>" :: root :: sig.toList ++ xs)
 
 private theorem more_of_site {t : Token} (site : b && t.text == "..") : (d == 0 && t.text == ")") = false := by
@@ -54,7 +54,7 @@ private theorem more_of_site {t : Token} (site : b && t.text == "..") : (d == 0 
   exact Bool.and_false _
 
 private theorem literal_scan {t : Token} (more : (d == 0 && t.text == ")") = false)
-    (plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table ts) :
+    (plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table defaults ts) :
     scan path table defaults d b (t::ts) = do
       return t :: (← scan path table defaults (nesting d t.text) (d == 0 && t.text == ",") ts) := by
   rw [scan]
@@ -70,7 +70,7 @@ private theorem literal_scan {t : Token} (more : (d == 0 && t.text == ")") = fal
 
 private theorem named_scan {t : Token} (site : b && t.text == "..") (h : opening table defaults (name::ts) = false) :
     scan path table defaults d b (t::name::ts) = do
-      let sig ← item path table name ts
+      let sig ← item path table defaults name ts
       return contents sig ++ (← scan path table defaults 0 false ts) := by
   rw [scan]
   simp only [more_of_site site,site,h,Bool.false_eq_true,↓reduceIte,pure_bind]
@@ -85,9 +85,9 @@ private theorem named_scan {t : Token} (site : b && t.text == "..") (h : opening
       simp only [no,Bool.false_and,Bool.false_eq_true,↓reduceIte,pure_bind]
 
 private theorem qualified_scan {t colon name : Token} (site : b && t.text == "..") (sep : colon.text = ":")
-    (known : table.contains name.text) :
+    (known : (groupTokens? table defaults name).isSome) :
     scan path table defaults d b (t::root::colon::name::ts) = do
-      let sig ← item path table name ts
+      let sig ← item path table defaults name ts
       return t.toSite.token "<inputs>" :: root :: sig.toList ++ (← scan path table defaults 0 false ts) := by
   rw [scan]
   simp only [more_of_site site,site,sep,known,beq_self_eq_true,Bool.and_self,Bool.false_eq_true,↓reduceIte,pure_bind]
@@ -99,7 +99,7 @@ theorem InputRows.run (h : InputRows table defaults d b ts out) : scan path tabl
   | literal more plain _ ih => rw [literal_scan more plain,ih]; rfl
   | named site plain reads _ ih => rw [named_scan site plain,item_iff.mpr reads,ih]; rfl
   | qualified site sep reads _ ih =>
-    rw [qualified_scan site sep (by simp [Std.HashMap.contains_eq_isSome_getElem?,reads.lookup]),item_iff.mpr reads,ih]
+    rw [qualified_scan site sep (by simp [reads.lookup]),item_iff.mpr reads,ih]
     rfl
 
 theorem inputRows_of_scan (run : scan path table defaults d b ts = .ok out) : InputRows table defaults d b ts out := by
@@ -109,13 +109,13 @@ theorem inputRows_of_scan (run : scan path table defaults d b ts = .ok out) : In
     by_cases stop : d == 0 && t.text == ")"
     · rw [scan,if_pos stop] at run; cases run; exact .tail stop
     have more := Bool.eq_false_iff.mpr stop
-    by_cases plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table ts
+    by_cases plain : (b && t.text == "..") → opening table defaults ts ∧ ¬QualifiedInput table defaults ts
     · rw [literal_scan more plain] at run
       simp only [except_bind_ok,pure,Except.pure,Except.ok.injEq] at run
       obtain ⟨_,tail,rfl⟩ := run
       exact .literal more plain (inputRows_of_scan tail)
     have site : b && t.text == ".." := Classical.byContradiction fun no => plain fun h => (no h).elim
-    by_cases group : QualifiedInput table ts
+    by_cases group : QualifiedInput table defaults ts
     · obtain ⟨root,colon,name,rest,rfl,sep,known⟩ := group
       rw [qualified_scan site sep known] at run
       simp only [except_bind_ok,pure,Except.pure,Except.ok.injEq,item_iff] at run

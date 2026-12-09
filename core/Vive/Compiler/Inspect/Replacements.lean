@@ -185,16 +185,18 @@ private def readers (ctx : Source.Bodies.Context) (inputs : Option Source.Reader
   let some inputs := inputs | return {}
   let requested := fun n => (proposals plans ctx.path (ctx.sites[n-1]?.getD {number := n})).isSome
   unless ctx.headers.toList.any (fun (n,_) => requested n) do return {}
-  let types := (inputs.types ctx.path).insertMany prepared.localNames.types
+  let bindings := inputs.bindings ctx.path
+  let types := bindings.types.insertMany prepared.localNames.types
   let imported := inputs.imports.getD ctx.path {}
-  let headers : Source.Headers.Context := {file := ctx.file, exportedOnly := false, types, locate := id,
-                                            hidden := Source.Comments.hidden source, imported}
+  let headers : Source.Headers.Context := {
+    bindings with file := ctx.file, exportedOnly := false, types, locate := id,
+                  hidden := Source.Comments.hidden source, imported }
   let (_,parsers) ← Source.Rows.foldM source (fun row (state,parsers) => do
     let (state,skip) ← headers.step row state
     let parsers := if ctx.headers.contains row.number && requested row.number then
         parsers.insert row.number (reader headers state.scope)
       else parsers
-    return ((state,parsers),skip)) {} ({},({} : Std.HashMap Nat HeaderReader))
+    return ((state,parsers),skip)) {} (headers.initial,({} : Std.HashMap Nat HeaderReader))
   return parsers
 
 private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : Source.Bodies.State)

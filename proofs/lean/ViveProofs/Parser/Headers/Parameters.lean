@@ -5,7 +5,7 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (PlaceTypes PlaceBinding)
 open Vive.Surface.Frame.Logical (Parameter HeaderPart inputMode openingTarget openingBefore? openedParameter
-  borrowedParameter parameterGroup receiverTypes namesGroup opensInput startsSelector readDefault resultInitializer)
+  borrowedParameter parameterGroup ordinaryGroup capturedGroup receiverTypes namesGroup opensInput startsSelector readDefault resultInitializer)
 open Grammar.Lexical (Name)
 
 def Target (s : Cursor) (target : String × List String) (t : Cursor) :=
@@ -83,7 +83,7 @@ theorem Opening.valid (g : Opening s n binding t) : Name n true :=
 def Opened (stop : List String) (part : HeaderPart) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   m ≠ "out" ∧ ∃ n binding v, Opening s n binding v ∧ ∃ ann, Annotation stop v ann t ∧
     ∃ ty, lookup {defaults with defaultType := none} ann n = some ty ∧
-      ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some binding,none⟩ = p
+      ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some binding,none,false⟩ = p
 
 theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Opened stop part m defaults s p t := by
   by_cases all : (token s).text = ".." <;>
@@ -160,18 +160,46 @@ theorem Borrowed.role (h : Borrowed d s p t) :
   obtain ⟨_,_,_,ty,known,rfl⟩ := h
   exact ⟨ty,known,rfl,rfl,rfl⟩
 
-def Group (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+def OrdinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   let loan := part = .inputs ∧ (token s).text = "&"
   (loan ∧ ∃ p, Borrowed defaults s p t ∧ [p] = ps) ∨ (¬loan ∧ ∃ m u, mode part s m u ∧
     let marked := (part = .inputs ∨ part = .roles) ∧ ((token u).text = ".." ∨ (token u 1).text ∈ ["(", "[", "."])
     (marked ∧ ∃ p, Opened stop part m defaults u p t ∧ [p] = ps) ∨
     (¬marked ∧ NamedGroup stop part defaults m u ps t))
 
+theorem ordinaryGroup_iff : Reads (ordinaryGroup stop part defaults) s ps t ↔ OrdinaryGroup stop part defaults s ps t := by
+  unfold ordinaryGroup
+  cases part <;> simp [OrdinaryGroup,borrowed_iff,opensInput,startsSelector,mode_iff,opened_iff,namedGroup_iff,reads_ite,and_assoc,exists_and_left]
+
+def Captured (scope : Vive.Surface.Frame.InputScope) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+  ∃ inputs, scope.find? (token (advance s)).text = some (.ok inputs) ∧ inputs.val = ps ∧ advance (advance s) = t
+
+theorem captured_iff : Reads (capturedGroup scope) s ps t ↔ Captured scope s ps t := by
+  unfold capturedGroup Captured
+  simp [and_assoc,exists_and_left]
+  cases eq : scope.find? (token (advance s)).text with
+  | none => simp [eq]
+  | some r =>
+    cases r with
+    | error why => simp [eq]
+    | ok inputs =>
+      obtain ⟨xs,h⟩ := inputs
+      simp [eq]
+      constructor
+      · intro yes; exact ⟨xs,⟨List.all_eq_true.mp h,rfl⟩,yes⟩
+      · rintro ⟨_,⟨_,rfl⟩,yes⟩; exact yes
+
+def Group (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+  let captured := part = .inputs ∧ (token s).text = "<captured>"
+  (captured ∧ Captured defaults.groups s ps t) ∨ (¬captured ∧ OrdinaryGroup stop part defaults s ps t)
+
 theorem group_iff : Reads (parameterGroup stop part defaults) s ps t ↔ Group stop part defaults s ps t := by
   unfold parameterGroup
-  cases part <;> simp [Group,borrowed_iff,opensInput,startsSelector,mode_iff,opened_iff,namedGroup_iff,reads_ite,and_assoc,exists_and_left]
+  cases part <;> simp [Group,captured_iff,ordinaryGroup_iff,reads_ite,and_assoc,exists_and_left]
 
 theorem Group.span (h : Group stop part defaults s ps t) : Span s t := by
+  rcases h with ⟨_,_,_,_,rfl⟩ | ⟨_,h⟩
+  · exact Span.advance.trans Span.advance
   rcases h with ⟨_,_,⟨_,_,name,_⟩,_⟩ | ⟨_,h⟩
   · exact Span.advance.trans name.span
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h

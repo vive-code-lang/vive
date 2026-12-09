@@ -114,12 +114,12 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
-private def headers (path : String) (spans : Comments.Spans) (collectTyped := false) :
+private def headers (path : String) (spans : Comments.Spans) (groups : Frame.InputScope) (collectTyped := false) :
     Except String (Array Header × Std.HashSet String × Std.HashSet String) := do
   let mut out := #[]
   let mut names := {}
   let mut ambiguous := {}
-  let mut scope : Frame.HeaderScope := {}
+  let mut scope : Frame.HeaderScope := {defaults := {groups}}
   for (text,line) in spans do
     unless top text do continue
     let words := Source.tokens text
@@ -136,7 +136,7 @@ private def headers (path : String) (spans : Comments.Spans) (collectTyped := fa
       let defaults ← Frame.Logical.placeTypes path line text scope.defaults
       scope := {scope with defaults}
     else if Bodies.isSignatureDeclaration text.toSubstring then
-      scope ← Frame.Logical.signatureScope scope path (← lexFrame path text line)
+      scope ← Frame.Logical.scopedSignature scope path (← lexFrame path text line)
     else if Bodies.privateHead text.toSubstring then
       if let some h ← selected path text line scope.signatures scope.defaults collectTyped then out := out.push h
   return (out,names,ambiguous)
@@ -341,13 +341,13 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
     headers and physical callers supply grounds. Bodies never choose defaults.
     Imports/foreign declarations, inline bodies, nested/compound operations and
     parenthesized control heads require explicit private types in this profile. -/
-def infer (path source : String) : Except String (Std.HashMap Nat Frame.PlaceTypes) := do
+def infer (path source : String) (groups : Frame.InputScope := {}) : Except String (Std.HashMap Nat Frame.PlaceTypes) := do
   -- Preserve the original typed/default fast path. Only a file with actual
   -- holes needs the second collection of possible typed component anchors.
   let spans := Comments.spans source
-  let (holes,_,_) ← headers path spans
+  let (holes,_,_) ← headers path spans groups
   if holes.isEmpty then return {}
-  let (hs,names,ambiguous) ← headers path spans true
+  let (hs,names,ambiguous) ← headers path spans groups true
   let mut byName : Std.HashMap String Nat := {}
   let mut byLine : Std.HashMap Nat Nat := {}
   for i in [:hs.size] do

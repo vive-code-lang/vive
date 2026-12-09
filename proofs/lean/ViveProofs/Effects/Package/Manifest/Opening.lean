@@ -12,20 +12,21 @@ open System (FilePath)
 abbrev Overlay := Std.HashMap String String
 
 structure Opened (o : Observation IO) (dir : FilePath) (pkg : String) (specs : List ModuleSpec)
-    (choices : Vive.Source.Implementations) (overlay : Overlay) (r : Access IO) : Prop where
+    (choices : Vive.Source.Implementations) (overlay : Overlay) (r : Access IO)
+    (templates : Vive.Surface.Frame.DeclarationFamilies := {}) (dep : Scope := {}) : Prop where
   identity : r.identity = pkg
   root : o.Returns (IO.FS.realPath dir) r.root
   file : r.read = readFile overlay r.root pkg
-  physical : o.Returns (physicalFiles r.read specs choices) r.physical
+  physical : o.Returns (physicalFiles r.read specs choices templates dep) r.physical
 
-theorem opened (run : Observation IO) (done_ : run.Returns (inputFiles dir pkg ordinary specs external choices overlay) out) :
-    ∃ r, Opened run dir pkg specs choices overlay r ∧ ∃ dep, dependencies external = .ok dep ∧
+theorem opened (run : Observation IO) (done_ : run.Returns (inputFiles dir pkg ordinary specs external choices overlay templates) out) :
+    ∃ r dep, Opened run dir pkg specs choices overlay r templates dep ∧ dependencies external = .ok dep ∧
       run.Returns (load r ordinary specs dep) out := by
   unfold inputFiles at done_
   obtain ⟨root,found,done_⟩ := run.then_ done_
   obtain ⟨dep,read,done_⟩ := run.then_ done_
   obtain ⟨core,base,done_⟩ := run.then_ done_
-  exact ⟨⟨root,pkg,readFile overlay root pkg,core⟩,⟨rfl,found,rfl,base⟩,dep,run.check read,done_⟩
+  exact ⟨⟨root,pkg,readFile overlay root pkg,core⟩,dep,⟨rfl,found,rfl,base⟩,run.check read,done_⟩
 
 def Contents (o : Observation IO) (overlay : Overlay) (p : FilePath) (text : String) :=
   overlay[p.toString]? = some text ∨ (overlay[p.toString]? = none ∧ o.Returns (IO.FS.readFile p) text)
@@ -50,7 +51,7 @@ theorem file_read {o : Observation IO} (ok : o.Returns (readFile overlay root pk
   · obtain ⟨_,fail,_⟩ := o.then_ ok
     exact (o.failed fail).elim
 
-theorem Opened.located {file : String} (begin_ : Opened o dir pkg specs choices overlay r) (ok : o.Returns (r.read file) (path,text)) :
+theorem Opened.located {file : String} (begin_ : Opened o dir pkg specs choices overlay r templates dep) (ok : o.Returns (r.read file) (path,text)) :
     Located o overlay r.root file path text := by
   rw [begin_.file] at ok
   exact file_read ok

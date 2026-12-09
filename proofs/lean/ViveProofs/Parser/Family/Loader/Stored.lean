@@ -36,7 +36,7 @@ theorem text_books {f : Files} (frames : f.frames.isEmpty) (modules : f.surfaceM
   simp [Files.declaredModule?,Std.HashMap.getElem?_of_isEmpty frames,
     Std.HashMap.getElem?_of_isEmpty modules] at h
 
-structure Stored (files : Files) (table : FamilyMap) (path src : String) (ty : TypeNames) (p : FrameSource) : Prop where
+structure Stored (files : Files) (table : FamilyMap) (path src : String) (ty : Vive.Source.HeaderBindings) (p : FrameSource) : Prop where
   inventory : files.availableFamilies = .ok table
   present : (path,src) ∈ files.texts
   ready : Ready src (some path) (files.importedFamilies table path) false ty p (fileCodes files path)

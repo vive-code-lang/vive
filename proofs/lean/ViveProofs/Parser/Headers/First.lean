@@ -56,7 +56,7 @@ theorem Direct.Arithmetic.first (h : Direct.Arithmetic ts out) (orig : ts[0]? = 
     exact remove_first clean at_.pos
   · rw [mode]; exact clean
 
-theorem Replaced.first (h : Replaced table ts i out) (orig : ts[0]? = some x) (pos : 0 < i) : out[0]? = some x := by
+theorem Replaced.first (h : Replaced table defaults ts i out) (orig : ts[0]? = some x) (pos : 0 < i) : out[0]? = some x := by
   unfold Replaced at h
   split at h
   · obtain ⟨sig,_,rfl⟩ := h

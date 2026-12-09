@@ -7,15 +7,6 @@ import Vive.Surface.Declarations.Headers
 namespace Vive.Surface.Frame.Logical
 open Parser (manyWhile commaList)
 
-structure Parameter where
-  inputPath : List String := []
-  name : String
-  ty : String
-  mode : String := ""
-  opening? : Option PlaceBinding := none
-  defaultValue? : Option Int := none
-  deriving Inhabited
-
 def symbol : Parse String := do
   let t ← Surface.take
   unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
@@ -173,12 +164,24 @@ def borrowedParameter (defaults : PlaceTypes) : Parse Parameter := do
   let some ty := defaults.named[n]? | Surface.syntaxError atName s!"missing named type for borrowed input '{n}'"
   return {name := n, ty := "ref<" ++ ty ++ ">", opening? := defaults.inputOpenings[n]?}
 
-def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
+def ordinaryGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   if (part matches .inputs) && (← Surface.peek).text == "&" then return [← borrowedParameter defaults]
   let mode ← parameterMode part
   if (part matches .inputs | .roles) && opensInput (← Surface.peek) (← Surface.peekAt 1) then
     return [← openedParameter stop part mode defaults]
   namesGroup stop part defaults mode
+
+def capturedGroup (scope : InputScope) : Parse (List Parameter) := do
+  discard Surface.take
+  let name ← Surface.take
+  let some result := scope.find? name.text | Surface.syntaxError name s!"unknown signature '{name.text}'"
+  match result with
+  | .error why => Surface.syntaxError name why
+  | .ok ps => pure ps.val
+
+def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
+  if (part matches .inputs) && (← Surface.peek).text == "<captured>" then capturedGroup defaults.groups
+  else ordinaryGroup stop part defaults
 
 def Parameter.slotName (path : List String) : String :=
   let part := fun (s : String) => "_" ++ toString s.length ++ "_" ++ s
@@ -188,17 +191,24 @@ def Parameter.qualified (group : String) (p : Parameter) : Parameter :=
   let path := group :: (if p.inputPath.isEmpty then [p.name] else p.inputPath)
   {p with name := slotName path, inputPath := path, opening? := none}
 
+/-- The fields of each qualified root are contiguous in a published group. -/
+def inputRoots (ps : List Parameter) : List String :=
+  ps.foldr (fun p ns =>
+    match p.inputPath.head? with
+    | none => p.name :: ns
+    | some root => if ns.head? == some root then ns else root :: ns) []
+
 /-- Only a qualified input introduces a root distinct from its field names.
     Start the root index at the first such input. -/
 def inputNames (fields : Array Parameter) (occupied : Option (Std.HashSet String))
     (group? : Option String) (next : List Parameter) : Except String (Option (Std.HashSet String)) := do
-  if group?.isNone && occupied.isNone then return none
+  if group?.isNone && occupied.isNone && !next.any (fun p => !p.inputPath.isEmpty) then return none
   let mut roots := match occupied with
     | some names => names
     | none => Std.HashSet.ofList (fields.toList.map Parameter.name)
   let added := match group? with
     | some root => [root]
-    | none => next.map Parameter.name
+    | none => inputRoots next
   for n in added do
     if roots.contains n then throw s!"duplicate input name '{n}'"
     roots := roots.insert n

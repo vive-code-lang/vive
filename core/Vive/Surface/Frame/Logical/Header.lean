@@ -15,20 +15,35 @@ def bodyMarker? (ts : Array Token) (results := false) : Option Nat := Id.run do
 
 def hasBodyMarker (ts : Array Token) := (bodyMarker? ts).isSome
 
-def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
+def signatureHeader (path : String) (ts : Array Token) : Except String (Array Token) := do
   let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   let signature := ts.extract 2 (ts.size-1)
   if hasBodyMarker signature then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
-  let tokens := signaturePlaces (#[name.toSite.token "fn",name] ++ signature ++ #[ts.back!])
-  discard <| Pass.finish (parseHeader none defaults) {path,tokens}
-  return (name.text,tokens.extract 2 (tokens.size-1))
+  return signaturePlaces (#[name.toSite.token "fn",name] ++ signature ++ #[ts.back!])
 
-def expandNamed (path : String) (table : Signatures) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
+def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
+  let tokens ← signatureHeader path ts
+  discard <| Pass.finish (parseHeader none defaults) {path,tokens}
+  return ((ts[1]?.getD ts.back!).text,tokens.extract 2 (tokens.size-1))
+
+/-- Separate the group's namespace from callable declaration families. -/
+def publicKey (name : String) := ".." ++ name
+
+private def captured (name : Token) : Array Token :=
+  let t := name.toSite.token
+  #[t "(",t "<captured>",name,t ")"]
+
+def groupTokens? (table : Signatures) (defaults : PlaceTypes) (name : Token) :=
+  table[name.text]? <|> (defaults.groups.find? name.text).map fun _ => captured name
+
+def publicGroup (name : Token) := captured (name.toSite.token (publicKey name.text))
+
+def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
   unless tokens[i]?.any (·.text == ":") do return tokens
   let site := tokens[i+1]!
-  let some sig := table[site.text]? | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
+  let some sig := groupTokens? table defaults site | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
   if tokens[i+2]?.any (·.text == "=>") then
     failAt path tokens[i+2]!.toSite "S_SIGNATURE" "use '=' for the body of a named signature"
   return tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
@@ -45,12 +60,12 @@ def contents (sig : Array Token) : List Token :=
 
 def opening (table : Signatures) (defaults : PlaceTypes) (ts : List Token) :=
   ts[1]?.any (·.text == ":") ||
-    ts.head?.any fun name => defaults.named.contains name.text && !table.contains name.text
+    ts.head?.any fun name => defaults.named.contains name.text && !(groupTokens? table defaults name).isSome
 
-def item (path : String) (table : Signatures) (name : Token) (rest : List Token) : Except String (Array Token) := do
+def item (path : String) (table : Signatures) (defaults : PlaceTypes) (name : Token) (rest : List Token) : Except String (Array Token) := do
   unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
     failAt path name.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
-  let some sig := table[name.text]? | failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
+  let some sig := groupTokens? table defaults name | failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
   unless eligible sig do
     failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
   return sig
@@ -64,12 +79,12 @@ def scan (path : String) (table : Signatures) (defaults : PlaceTypes) (depth : N
     if depth == 0 && t.text == ")" then return t :: ts
     if start && t.text == ".." then
       if let root :: sep :: name :: rest := ts then
-        if sep.text == ":" && table.contains name.text then
-          let sig ← item path table name rest
+        if sep.text == ":" && (groupTokens? table defaults name).isSome then
+          let sig ← item path table defaults name rest
           return t.toSite.token "<inputs>" :: root :: sig.toList ++ (← scan path table defaults 0 false rest)
       unless opening table defaults ts do
         let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
-        let sig ← item path table name rest
+        let sig ← item path table defaults name rest
         return contents sig ++ (← scan path table defaults 0 false rest)
     return t :: (← scan path table defaults (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts)
 termination_by xs => xs.length
@@ -102,15 +117,38 @@ def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (
     Except String (String × Array Token) := do
   checkSignature path (← InputGroup.expand path table defaults ts) defaults
 
+def isDefaults (ts : Array Token) :=
+  ts[1]?.any (·.text == ":") || ts[1]?.any (·.text == "edit") && ts[2]?.any (·.text == ":")
+
 def signatureScope (s : HeaderScope) (path : String) (ts : Array Token) :
     Except String HeaderScope := do
-  if ts[1]?.any (·.text == ":") || ts[1]?.any (·.text == "edit") && ts[2]?.any (·.text == ":") then
+  if isDefaults ts then
     let (defaults,_) ← Pass.finish (signatureDefaults s.defaults) {path,tokens := ts}
     return {s with defaults}
   let (n,sig) ← signatureTokens path ts s.defaults s.signatures
   if s.signatures.contains n then
     failAt path ts[0]!.toSite "S_SIGNATURE" s!"duplicate signature '{n}'"
   return {s with signatures := s.signatures.insert n sig}
+
+def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes) (resolve : String → String) :
+    Except String PublishedInputs := do
+  unless InputGroup.eligible (tokens.extract 2 (tokens.size-1)) do
+    failAt path tokens[1]!.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
+  let (h,_) ← Pass.finish (parseHeader none defaults) {path,tokens}
+  PublishedInputs.check <| h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}
+
+def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token) (resolve : String → String := id) :
+    Except String HeaderScope := do
+  unless ts[0]?.any (·.text == "pub") do return ← signatureScope s path ts
+  let n := ts[2]!
+  if s.signatures.contains n.text then failAt path n.toSite "S_SIGNATURE" s!"duplicate signature '{n.text}'"
+  let signatures := s.signatures.insert n.text (publicGroup n)
+  let key := publicKey n.text
+  let groups := s.defaults.groups
+  if (groups.find? key).isSome then return {s with signatures}
+  let written ← InputGroup.expand path s.signatures s.defaults (ts.eraseIdx! 0)
+  let inputs ← publishInputs path (← signatureHeader path written) s.defaults resolve
+  return ⟨signatures, {s.defaults with groups := {groups with own := groups.own.insert key inputs}}⟩
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures) :
     Except String (String × Array Token) := do
@@ -124,7 +162,7 @@ def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array To
 def substitute (path : String) (tokens : Array Token) (signatures : Signatures) (defaults : PlaceTypes) (qualifier : String) :
     Except String (Array Token) := do
   let index := nameIndex tokens
-  let named ← expandNamed path signatures tokens (index+1)
+  let named ← expandNamed path signatures defaults tokens (index+1)
   return qualify (← InputGroup.expand path signatures defaults named) index qualifier
 
 def decorate (prepared : Prepared) (h : Header) : Header :=
@@ -154,6 +192,12 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
   let tokens := InputGroup.prepend shared (← substitute path prepared.tokens signatures defaults qualifier)
   let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
   completeHeader path tokens prepared {h with headers := ⟨signatures,defaults⟩}
+
+/-- The lexical type pass has already run for published inputs. -/
+def Header.resolved (h : Header) : Option (Std.HashSet String) :=
+  let groups := h.headers.defaults.groups
+  if groups.own.isEmpty && groups.inherited?.isNone then none else
+    h.inputs.foldl (fun seen p => if p.captured then some ((seen.getD {}).insert p.name) else seen) none
 
 /-- Exclude roots shadowed by a local formal or another group. -/
 def Header.visibleInputs (h : Header) (outer : Source.InputGroups) : Source.InputGroups := Id.run do

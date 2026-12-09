@@ -10,7 +10,7 @@ open Vive.Source (Declaration embeddedBodies bodyContext)
 open Vive.Source.Rows (Row all)
 
 theorem origin (read : embeddedBodies text file env = .ok (module,saved)) (hit : saved.frames[k]? = some item) :
-    ∃ p, Headers.Bound text (some file) false env.calls.nominals id p env.codes ∧
+    ∃ p, Headers.Bound text (some file) false ⟨env.calls.nominals,env.inputs?⟩ id p env.codes ∧
       Pair text (bodyContext (some file) env p true) k item := by
   obtain ⟨p,initial,walk⟩ := (File.embeddedBodies_iff ..).mp read
   exact ⟨p,initial,pair walk.2 rfl hit⟩

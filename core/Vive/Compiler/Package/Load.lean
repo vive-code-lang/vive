@@ -40,6 +40,21 @@ private instance : FromJson Surface.Frame.FragmentLocal where
     | .str key => .ok ("{" ++ key ++ "}")
     | j => j.getObjValAs? String "bare"
 
+private instance : ToJson (Std.HashSet String) where
+  toJson s := toJson s.toList
+private instance : FromJson (Std.HashSet String) where
+  fromJson? j := Std.HashSet.ofList <$> fromJson? j
+deriving instance ToJson, FromJson for Surface.Site, Surface.TokenRole, Surface.Token
+deriving instance ToJson, FromJson for Surface.Expr, Surface.Stmt
+deriving instance ToJson, FromJson for Surface.Frame.PlaceNames, Surface.Frame.PlaceBinding
+deriving instance ToJson, FromJson for Surface.Frame.Logical.Parameter
+
+private instance : ToJson Surface.Frame.PublishedInputs where
+  toJson ps := toJson ps.val
+
+private instance : FromJson Surface.Frame.PublishedInputs where
+  fromJson? j := do Surface.Frame.PublishedInputs.check (← fromJson? j)
+
 deriving instance ToJson, FromJson for Surface.Frame.DeclarationFamily
 
 structure SourceRequest where
@@ -101,7 +116,7 @@ private structure PhysicalSources where
 
 private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String))
     (root : System.FilePath) (choices : Source.Implementations) (dependencies : Surface.Frame.Callables)
-    (prepared : Surface.Package.Prepared) (retainReaderTypes : Bool) : IO PhysicalSources := do
+    (prepared : Surface.Package.Prepared) (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) : IO PhysicalSources := do
   let dir := root.toString ++ "/"
   let mut modules := #[]
   let mut paths := prepared.paths ++ (r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
@@ -135,7 +150,6 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
           tables := tables.insert column kind
   let imported := shapes
   let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
-  let templates := Std.HashMap.ofList (← IO.ofExcept (unionBy (r.templateImports.getD []) Prod.fst))
   let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
     (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes templates retainReaderTypes)
   for (_,p) in prepared.frames do
@@ -178,6 +192,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
     if !wanted.isEmpty && wanted.contains path then
       let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies path src)
+      let definitions := definitions.union (files.frameImports.getD path {}).ownInputs
       let definitions := Surface.Frame.Collection.captureModes (origin path) definitions (files.frameImports.getD path {}).templates
       published := definitions.toList ++ published
       wanted := wanted.erase path
@@ -249,6 +264,9 @@ structure LoadedSources where
   prepared : Surface.Package.Prepared
   editor : Bool
 
+def SourceRequest.families (r : SourceRequest) : Result Surface.Frame.DeclarationFamilies := do
+  return Std.HashMap.ofList (← unionBy (r.templateImports.getD []) Prod.fst)
+
 def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) (retainReaderTypes := false) :
     IO LoadedSources := do
   let root ← IO.FS.realPath r.directory
@@ -256,16 +274,17 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
   let mut choices := {}
   for (a,b) in r.providers do
     choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
+  let templates ← IO.ofExcept r.families
   let specs := r.logicalModules.getD []
   let dependencies ← IO.ofExcept (dependencyCalls deps)
   let prepared ← if specs.isEmpty then pure {} else
     EStateM.adaptExcept (r.logicalIssue root overlay.isSome) do
-      let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {})
+      let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {}) templates
       let provider ← if inputs.usesProvider then
         pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
       else pure none
       IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
-  let files ← loadPhysical r deps overlay root choices dependencies prepared retainReaderTypes
+  let files ← loadPhysical r deps overlay root choices dependencies prepared templates retainReaderTypes
   let localAliases := files.files.preparedFrames.fold (init := #[]) fun out _ f =>
     out ++ f.localNames.aliases
   let prepared := {prepared with

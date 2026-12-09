@@ -197,8 +197,14 @@ def mapField (ty : String → String) : Source.Field → Source.Field
   | other => other
 
 /-- Entry slots have parsed types. Exit fields still contain the place names. -/
-@[inline] def mapFrame (frame : Source.Signature) (ty slot : String → String) :=
-  let entry := frame.entry.map (mapField ty)
+@[inline] def mapFrame (frame : Source.Signature) (ty slot : String → String)
+    (resolved : Option (Std.HashSet String) := none) :=
+  let field := match resolved with
+    | none => mapField ty
+    | some names => fun f => match f with
+      | .slot x => if names.contains x.name then f else mapField ty f
+      | _ => f
+  let entry := frame.entry.map field
   let exit := fun (edge : Source.Exit) => {edge with fields := edge.fields.map slot}
   {frame with entry, ok := exit frame.ok, err := exit frame.err}
 
@@ -223,14 +229,19 @@ def dataNotation (words : List String) : List String := Id.run do
 
 /-- Resolve types before publishing a frame. Imported callers and the
     implementation then specialize exactly the same nominal constructors. -/
-def declaration (env : TypeNames) (d : Source.Declaration) : Source.Declaration := Id.run do
+def declaration (env : TypeNames) (d : Source.Declaration)
+    (resolved : Option (Std.HashSet String) := none) : Source.Declaration := Id.run do
   if env.isEmpty then return d
   let words := d.header.words
   if let some p := d.procedure then
     let types := env.shadow p.name
     let (before,after) := words.span (· != "in")
-    let header := {d.header with content := .text (before ++ after.map types.procedureSlot)}
-    return types.tracked d {d with header,procedure := some {p with frame := types.signature p.frame}}
+    let slot := match resolved with
+      | none => types.procedureSlot
+      | some names => fun w => if names.contains (w.takeWhile (· != ':')) then w else types.procedureSlot w
+    let header := {d.header with content := .text (before ++ after.map slot)}
+    let frame := mapFrame p.frame types.resolve types.procedureSlot resolved
+    return types.tracked d {d with header,procedure := some {p with frame}}
   if let some name := declared? d then
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
     let types := env.shadow raw

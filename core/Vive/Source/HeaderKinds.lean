@@ -22,7 +22,7 @@ def Bodies.isPlaceDeclaration (s : Substring) :=
   RowHead.begins s ["defaults"] || RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
 
 def Bodies.isSignatureDeclaration (s : Substring) :=
-  RowHead.begins s ["signature"] || (s.dropPrefix? "signature:".toSubstring).isSome
+  RowHead.begins s ["pub","signature"] || RowHead.begins s ["signature"] || (s.dropPrefix? "signature:".toSubstring).isSome
 
 def Bodies.assemblyWords := ["private","asm","fn"]
 

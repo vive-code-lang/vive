@@ -10,7 +10,7 @@ open Headers (Bound Prepared frameHeaders_iff prepareFrame_iff)
 open Header (bind_iff)
 
 def Seed (text : String) (file : Option String) (imports : FrameInterface) (p : FrameSource) :=
-  if needsFrameImports text then Prepared text file imports.templates false {} p imports.codes else p = {}
+  if needsFrameImports text then Prepared text file imports.templates false {inputs? := imports.inputs?} p imports.codes else p = {}
 
 theorem Seed.ready (h : Seed text file imports p) : Ready text p := by
   unfold Seed at h
@@ -23,13 +23,13 @@ def Complete (text : String) (file : Option String) (imports : FrameInterface) (
 
 private theorem dispatch (text : String) (file : Option String) (imports : FrameInterface) :
     parseCore text file imports =
-      ((if needsFrameImports text then prepareFrame text file imports.templates (codes := imports.codes) else pure {}) >>= fun p =>
+      ((if needsFrameImports text then prepareFrame text file imports.templates (bindings := {inputs? := imports.inputs?}) (codes := imports.codes) else pure {}) >>= fun p =>
         parseCore text file imports (some p)) := by
   simp only [parseCore,pure_bind]
   split <;> rfl
 
 private theorem seeded (text : String) (file : Option String) (imports : FrameInterface) :
-    (if needsFrameImports text then prepareFrame text file imports.templates (codes := imports.codes) else pure {}) = .ok p ↔
+    (if needsFrameImports text then prepareFrame text file imports.templates (bindings := {inputs? := imports.inputs?}) (codes := imports.codes) else pure {}) = .ok p ↔
       Seed text file imports p := by
   unfold Seed
   split
@@ -58,7 +58,7 @@ theorem parse_complete (physical : Vive.Surface.Frame.isModule text = false) (ra
     tokens alongside their original positions. -/
 theorem embeddedBodies_iff (text file : String) (scope : FrameInterface) :
     embeddedBodies text file scope = .ok (m,saved) ↔
-      ∃ p, Bound text (some file) false scope.calls.nominals id p scope.codes ∧ Mixed text (some file) scope p true m saved := by
+      ∃ p, Bound text (some file) false ⟨scope.calls.nominals,scope.inputs?⟩ id p scope.codes ∧ Mixed text (some file) scope p true m saved := by
   simp only [embeddedBodies,bind_iff,frameHeaders_iff]
   constructor
   · rintro ⟨p,h,body⟩

@@ -49,6 +49,8 @@ structure DeclarationFamily where
   locals? : Option (Array FragmentLocal) := none
   assembly : Bool := false
   modeUse? : Option (Nat × String) := none
+  /-- A public signature carries the inputs resolved in its declaring scope. -/
+  inputs? : Option PublishedInputs := none
 
 def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 

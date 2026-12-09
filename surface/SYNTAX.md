@@ -1155,6 +1155,14 @@ the two edited queues come first. The ordinary input `limit` follows
 them. Parentheses and commas also work, as in
 `fn visit(..Queues, limit:word)`.
 
+To share the queues across files, put
+`pub signature Queues edit left right:slots<Job>` in `queues.vive`.
+After `imports queues`, a worker can take `..Queues` directly.
+The declaring file supplies the types, modes, field selections and
+argument defaults. Use `pub imports queues` to re-export the group.
+For a [packed library](../core/design/packages.md#publish-source-templates),
+list the exporting file under `templates`.
+
 Give each splice a qualifier when a procedure needs two sets of the same inputs.
 
 ```vive
