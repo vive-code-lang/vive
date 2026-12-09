@@ -70,6 +70,18 @@ A shorter request preserves the current length.
 the prefix, discarding any excess, and filling new elements with `seed`.
 For incremental growth, `vector_push` reserves geometrically.
 
+Use `EnsureLength rows stop seed` before an indexed write. When the
+vector is shorter than `stop`, it reserves once and fills the new cells
+with the seed. It preserves the live prefix and can leave spare capacity,
+including on the first allocation. The seed defaults to `0`. For records,
+supply a copyable seed such as `(Entry(..0))`.
+
+```vive
+fn increment edit counts:Vector<word> index:word
+  EnsureLength counts (index + 1)
+  counts[index]++
+```
+
 The [resize protocols](sequence_resize.vive) also use geometric growth.
 `vector_resize_words` reserves first, then fills with `vector_extend_to`.
 Use `vector_resize` when each new element needs an independent clone

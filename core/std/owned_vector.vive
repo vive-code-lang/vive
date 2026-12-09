@@ -86,6 +86,13 @@ fn extend_to<T>(vec, stop, value:T)
     item := value
     buffer.put vec item ?
 
+# Reserve once and fill the missing suffix with copies of the seed.
+fragment EnsureLength dst stop:word seed=0 local vec
+  place vec = dst
+  if vec.len < stop
+    vec.reserve(stop - vec.len)?
+    vec.extend_to(stop, seed)?
+
 # Reserve the exact total when needed, then initialize the suffix.
 fn grow_to<T>(vec, stop, value:T)
   buffer.reserve vec stop ?

@@ -17,3 +17,9 @@ fn main()
   guard values.len == 2, values[0] == 3
   values.vector_clear()?
   guard !values.len
+
+  EnsureLength values 2
+  values[0] = 7
+  EnsureLength values 5 9
+  EnsureLength values 1
+  guard values.len == 5, values[0] == 7, !values[1], values[4] == 9
