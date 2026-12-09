@@ -405,6 +405,14 @@ For a loop-carried value, the [arithmetic planner](../Vive/Core/Optimize/Loops/A
 
 The [field range planner](../Vive/Core/Optimize/Loops/FieldRanges.lean) can infer a candidate width from narrow writes to full-width fields. It tests invariant inputs once and the actual fields as it reads them. A wider field resumes scalar execution at its read so that earlier writes stay visible. A refusal that rejoins the loop can bypass a test, so only a straight successful path qualifies.
 
+### Choose the last stored result
+
+An initialized, loop-invariant comparison can select which value the
+last stream stores. Native emission chooses the arm before the loop.
+Each arm keeps the original reads, floating-point operations and checks
+and writes its chosen value into the output and any register that
+carries the selection out of the loop.
+
 ### Divide each element by the same word
 
 When both operands of `divmod` fit in 32 bits at the instruction, native

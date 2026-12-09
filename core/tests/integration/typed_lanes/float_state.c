@@ -13,7 +13,7 @@ extern bool vive_test_converted_rows(const uint8_t *, size_t, uint8_t *, size_t,
 
 extern bool vive_test_finite_words(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
-extern bool vive_test_lookup_pair(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t);
+extern bool vive_test_lookup_pair(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
 bool lookup_pair_flags(void) {
     /* Zero divided by itself is invalid. The square of 2^64 overflows. */
@@ -22,10 +22,16 @@ bool lookup_pair_flags(void) {
     uint8_t dst[sizeof(codes) * 4];
     fenv_t saved;
     feholdexcept(&saved);
-    bool ok = vive_test_lookup_pair(codes, sizeof(codes), table, sizeof(table), dst, sizeof(dst));
-    int flags = fetestexcept(FE_ALL_EXCEPT);
+    bool kept = true;
+    for (uint64_t square_only = 0; square_only <= 1; ++square_only) {
+        feclearexcept(FE_ALL_EXCEPT);
+        bool ok = vive_test_lookup_pair(codes, sizeof(codes), table, sizeof(table),
+                                        dst, sizeof(dst), square_only);
+        int flags = fetestexcept(FE_ALL_EXCEPT);
+        kept = kept && ok && flags == (FE_INVALID | FE_OVERFLOW | FE_INEXACT);
+    }
     fesetenv(&saved);
-    return ok && flags == (FE_INVALID | FE_OVERFLOW | FE_INEXACT);
+    return kept;
 }
 
 bool converted_row_flags(void) {

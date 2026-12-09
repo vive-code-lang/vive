@@ -641,7 +641,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
 
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
-def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) (branch := false) : String := Id.run do
+private def renderPlan (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) (branch := false) : String := Id.run do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let groups := Thunk.mk fun _ => grouping plan e.slots
   let orderedBody := ordered e plan writes groups share branch
@@ -655,12 +655,20 @@ def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) (b
     "if (" ++ String.intercalate " && " tests ++ ") " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength orderedBody
 
-def renderSplit (e : Emitter) (split : Loops.Lanes.Split e.proc) (minimum : Nat) : String :=
-  let guard_ := enough e split.fallback (max minimum split.fallback.naturalBatch)
-  let arm := fun p => "{\n" ++ render e p (branch := split.branches.length > 1) ++ "\n}"
+private def renderArms (e : Emitter) (split : Loops.Lanes.Split e.proc)
+    (minimum : Nat) (share : Bool) : String :=
+  let arm := fun p => "{\n" ++ renderPlan e p minimum share (split.branches.length > 1) ++ "\n}"
   let branches := split.branches.map fun (key,p) =>
     let test := condition e.arg key
     s!"if ({test}) " ++ arm p
-  s!"if ({guard_})" ++ " {\n" ++ String.intercalate " else " (branches ++ [arm split.fallback]) ++ "\n}"
+  String.intercalate " else " (branches ++ [arm split.fallback])
+
+def renderSplit (e : Emitter) (split : Loops.Lanes.Split e.proc) (minimum : Nat) : String :=
+  let guard_ := enough e split.fallback (max minimum split.fallback.naturalBatch)
+  s!"if ({guard_})" ++ " {\n" ++ renderArms e split 0 false ++ "\n}"
+
+def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) : String :=
+  if let some split := plan.resultSplit? then renderArms e split minimum share
+  else renderPlan e plan minimum share
 
 end Vive.Core.Native.LoopLanes

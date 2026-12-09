@@ -250,7 +250,10 @@ def map_frames():
     yield Frame("lookup_scale", (codes, table[:-1]), initial, (), False, expected[:-4] + b"!!!!")
     pair = struct.pack("<ff", 0, 2**64)
     bits = b"".join(struct.pack("<f", code & 1) for code in codes)
-    yield Frame("lookup_pair", (codes, pair), initial, (), True, bits)
+    yield Frame("lookup_pair", (codes, pair), initial, (0,), True, bits)
+    squares = b"".join(struct.pack("<f", float("inf") if code & 1 else 0) for code in codes)
+    yield Frame("lookup_pair", (codes, pair), initial, (1,), True, squares)
+    yield Frame("lookup_pair", (codes, pair), initial[:-1], (1,), False, squares[:-4] + initial[-4:-1])
 
     # The last sum needs 33 or 65 bits. Only the wider inputs can overflow.
     for size in (4, 8):

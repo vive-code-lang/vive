@@ -105,7 +105,7 @@ structure Stores where
   independent : 1 < fields.size → window.independentWrites
   deriving Repr
 
-private def Stores.single (s : Span) (v : Value) : Stores :=
+def Stores.single (s : Span) (v : Value) : Stores :=
   ⟨⟨s,s,rfl⟩, #[(s,v)], by simp [RecordWindow.contains], by simp⟩
 
 /-- Extend the last record or start a new stream, retaining publication order. -/

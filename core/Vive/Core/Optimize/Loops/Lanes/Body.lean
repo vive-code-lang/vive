@@ -359,6 +359,18 @@ def Plan.headerBounds (plan : Plan p) (stored : StoredWord.Plan p) (retained : H
 def Plan.lapUpper (plan : Plan p) (slots : Array Slot) (facts : StoredWord.Frame) (i : Nat) :=
   if i == plan.counter then facts.upper plan.limit - 1 else plan.inputUpper slots facts i
 
+private def Plan.withCommits (plan : Plan p) (tests := plan.body.tests)
+    (stores := plan.body.stores) (writes := plan.writebacks) : Plan p :=
+  let body := { plan.body with tests, stores }
+  { plan with
+    fullWords := Thunk.mk fun _ => body.fullWords plan.ranges.get plan.reductions writes
+    full_eq := rfl
+    body, writebacks := writes
+    transfer := body.transfer? plan.counter plan.reductions plan.wordBounds
+    transfer_eq := rfl
+    fittedMap := body.fittedMap plan.wordBounds
+    fitted_eq := rfl }
+
 /-- Try header bounds only when a constant upper limit could discharge every
     remaining test. Keep the existing widths and original plan on failure. -/
 def Plan.fitInputs (plan : Plan p) (stored : StoredWord.Plan p) (retained : HeaderBounds) : Plan p := Id.run do
@@ -369,15 +381,7 @@ def Plan.fitInputs (plan : Plan p) (stored : StoredWord.Plan p) (retained : Head
   let upper := plan.lapUpper p.decl.slots.toArray cap
   let bounds := plan.body.upperWith upper
   if !pending.all (fun t => t.acceptsUpper (t.left.boundWith bounds upper)) then return plan
-  let body := { plan.body with tests := #[] }
-  return { plan with
-    fullWords := Thunk.mk fun _ => body.fullWords plan.ranges.get plan.reductions plan.writebacks
-    full_eq := rfl
-    body
-    transfer := body.transfer? plan.counter plan.reductions plan.wordBounds
-    transfer_eq := rfl
-    fittedMap := body.fittedMap plan.wordBounds
-    fitted_eq := rfl }
+  return plan.withCommits (tests := #[])
 
 /-- A transaction covers at most sixteen source bytes per stream by default.
     A profile can vary the commit boundary to trade guard work against replay. -/
@@ -924,6 +928,27 @@ structure Split (p : CheckedProc) where
 
 def Split.arms (s : Split p) : List (Plan p) :=
   s.branches.map Prod.snd ++ [s.fallback]
+
+/-- Both choices keep the original effects. Change the selected value in
+    the final store and in any register that carries it out of the loop. -/
+def Plan.resultSplit? (plan : Plan p) : Option (Split p) := do
+  guard (plan.reductions.isEmpty && plan.storedPrefix.isNone)
+  let store ← plan.body.stores.back?
+  let #[(span,.term id)] := store.fields | none
+  let .select test a b ← plan.body.terms[id]? | none
+  let stable := fun
+    | Value.input i => p.occupiedAt plan.header i && plan.stableInput i
+    | .literal _ => true
+    | _ => false
+  guard (stable test.left && stable test.right && a != b)
+  let key ← Condition.ofTest? plan.body test
+  let arm := fun value =>
+    let stores := plan.body.stores.pop.push (Stores.single span value)
+    let writes := plan.writebacks.map fun (slot,v) => (slot, if v == .term id then value else v)
+    plan.withCommits (stores := stores) (writes := writes)
+  let (yes,no) := if test.takeTrue then (a,b) else (b,a)
+  return ⟨[(key,arm yes)],arm no⟩
+
 
 def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
   (value.range plan.ranges.get.facts).upper
