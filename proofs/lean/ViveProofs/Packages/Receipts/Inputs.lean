@@ -138,7 +138,9 @@ def supplied (o : RecipeOptions) (body : Body) (count : Nat) :=
   | _ => none
 
 def watch (l : Placement) (o : RecipeOptions) (root n : String) :=
-  (o.inlineCalls && byteInput l n) || (o.optimize && l.localImports root && (source l n).decl.cold)
+  (o.inlineCalls && byteInput l n &&
+    ((source l n).decl.linkageOrigin.isSome || !o.external (source l root).decl.origin (source l n))) ||
+  (o.optimize && l.localImports root && (source l n).decl.cold)
 
 def hidden (l : Placement) (o : RecipeOptions) (root n : String) : Part :=
   ⟨n,(l.facts.read n).body,[],some (l.facts.read n).effects,.signature (watch l o root n)⟩
@@ -179,9 +181,12 @@ theorem inspected (cert : WorkerRecipe.Certificate l o root v u order) (site : W
   · rw [←inputs.shared n (.inr mem)]
     simp only [cut_iff,cut,↓reduceIte]
     have ⟨body,effects⟩ := Prod.mk.inj (inputs.contacts n mem)
-    have cold : (source l n).decl.cold = (source r n).decl.cold := (Prod.mk.inj (inputs.types context read)).2
-    unfold hidden watch
-    rw [body,effects,(inputs.arguments context read).1,cold]
+    have atRoot := present (l:=l) (o:=o) (root:=root) (n:=root) (fun c => c.1 rfl)
+    have origin := declaration (inputs.bodies root ((cert.reads _).mpr (.inr ⟨root,.root,atRoot⟩)))
+    have types := inputs.types context read
+    have cold := (Prod.mk.inj (Prod.mk.inj types).2).1
+    unfold hidden watch RecipeOptions.external
+    rw [body,effects,(inputs.arguments context read).1,cold,sameImport types,origin]
     cases opt : o.optimize
     · rfl
     · rw [op.localMode opt]

@@ -2,22 +2,25 @@
 import ViveProofs.Packages.Placement
 
 /-! An opaque signature retains the declared argument types and cold
-    flag even when the compiler renames formal slots. -/
+    flag even when the compiler renames formal slots. A worker without
+    public linkage also retains the name and origin used for placement. -/
 namespace ViveProofs.Packages.Receipts
 open Vive.Core Vive.Compiler.Package
 
 def source (l : Placement) (n : String) := l.workers.byName[n]!
 
-def formals (q : Proc) := (q.args.map (·.ty),q.cold)
+def localName (q : Proc) := if q.linkageOrigin.isSome then none else some (q.name,q.origin)
+
+def formals (q : Proc) := (q.args.map (·.ty),q.cold,localName q)
 
 theorem publicTypes (q : Proc) : formals (clientSignature q) = formals q := by
   unfold clientSignature
   dsimp only
   repeat' first | rfl | split
-  all_goals simp [formals,List.map_map,Function.comp_def,Id.run]
+  all_goals simp [formals,List.map_map,Function.comp_def,Id.run,localName, *]
 
 theorem headerTypes (q : Proc) : formals (Admission.header q) = formals q := by
-  simp [formals,Admission.header,List.map_map,Function.comp_def]
+  simp [formals,localName,Admission.header,List.map_map,Function.comp_def]
 
 theorem opaqueTypes (q : CheckedProc) (w : LinkedWorker) : formals (opaqueBody q w).decl = formals q.decl := by
   change formals (clientSignature (Admission.header q.decl)) = _
@@ -41,9 +44,18 @@ def owner (l : Placement) (n : String) := (source l n).decl.args.head?.any (·.t
 theorem formals_eq {a b : Proc} (same : formals a = formals b) :
     a.args.any (·.ty.isByteView) = b.args.any (·.ty.isByteView) ∧
       a.args.head?.any (·.ty == .owner) = b.args.head?.any (·.ty == .owner) := by
-  have has := congrArg (fun row : List Ty × Bool => row.1.any Ty.isByteView) same
+  have has := congrArg (fun row => row.1.any Ty.isByteView) same
   have head (q : Proc) : (formals q).1.head?.any (· == .owner) = q.args.head?.any (·.ty == .owner) := by
     unfold formals; cases q.args <;> rfl
   exact ⟨by simpa [formals,Function.comp_def] using has,by rw [←head,←head,same]⟩
+
+theorem sameImport {a b : CheckedProc} (same : formals a.decl = formals b.decl) :
+    (a.decl.linkageOrigin.isSome || !externalWorker separate origin a) =
+    (b.decl.linkageOrigin.isSome || !externalWorker separate origin b) := by
+  have eq := (Prod.mk.inj (Prod.mk.inj same).2).2
+  unfold localName at eq
+  cases ha : a.decl.linkageOrigin.isSome <;> cases hb : b.decl.linkageOrigin.isSome <;>
+    simp [ha,hb] at eq ⊢
+  simp only [externalWorker,eq.1,eq.2]
 
 end ViveProofs.Packages.Receipts

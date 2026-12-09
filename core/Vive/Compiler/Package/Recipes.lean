@@ -139,7 +139,9 @@ def Placement.partFrom (layout : Placement) (options : RecipeOptions)
   if shared && (!copies.contains n || options.external origin q) then
     let fact := layout.facts.read n
     -- A byte-view leaf can become profitable to inline without changing its ABI.
-    let watch := (options.inlineCalls && q.decl.args.any (·.ty.isByteView)) ||
+    -- A separate definition cannot. Public linkage can hide the source origin.
+    let watch := (options.inlineCalls && q.decl.args.any (·.ty.isByteView) &&
+        (q.decl.linkageOrigin.isSome || !options.external origin q)) ||
       (options.optimize && layout.localImports member && q.decl.cold)
     ⟨n,fact.body,[],some fact.effects,.signature watch⟩
   else

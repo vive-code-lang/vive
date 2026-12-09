@@ -382,6 +382,30 @@ fn first n =>
         assert bool(plan["imported_bodies"]["vive_first"]) == length
 
 
+def separate_view(work):
+    """An opaque byte reader's body can change without changing its callers."""
+    (work / "vive.toml").write_text('[package]\nname="views"\nversion="1"\n'
+                                    '[exports]\na="vive_a"\nb="vive_b"\n'
+                                    '[native]\nseparate=["read.vive"]\n')
+    (work / "lib.vive").write_text("""imports read
+defaults word checked
+fn a n => first(n)?
+fn b n => first(n)?
+fn first n =>
+  let row:u8[2] = ..0
+  byte_test(row[..n])?
+""")
+    for i, expr in enumerate(("row[0] +% 1", "row[0] +% 2", "row.len")):
+        (work / "read.vive").write_text(f"defaults word checked\nfn byte_test row:bytes => {expr}\n")
+        planned, files = emit(work, "cache")
+        if i == 1:
+            assert len(planned) == 1
+        if i == 2:
+            # The reader can no longer refuse. Its callers need the new boundary.
+            assert len(planned) > 1
+        assert files == emit(work, f"fresh{i}")[1]
+
+
 def fixed_windows(work):
     (work / "vive.toml").write_text('[package]\nname="windows"\nversion="1"\n'
                                     '[exports]\nfirst="vive_first"\ntotal="vive_total"\n')
@@ -1537,6 +1561,8 @@ if __name__ == "__main__":
         refusal_results(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-lengths-") as tmp:
         length_expressions(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-separate-view-") as tmp:
+        separate_view(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-windows-") as tmp:
         fixed_windows(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-tuples-") as tmp:

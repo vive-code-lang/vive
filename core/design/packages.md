@@ -1135,6 +1135,10 @@ no vector form for it. In this [example](../tests/integration/packages/ambient/c
 A direct C call also counts as one expression. If the provider supplies a
 header, the C compiler can inline its definition in the worker.
 Use `separate` to keep other workers from importing the body.
+For a byte-view reader, callers outside that boundary can reuse their
+plans after a body edit. A change to its signature or refusal behavior
+still reaches those callers. File-level separation allows imports within
+the file.
 
 Two procedures in one source module can share a checked helper for
 the same floating-point operation or indexed edit. For example,
