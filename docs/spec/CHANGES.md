@@ -10671,3 +10671,5 @@ Interface review at `4462bceddba0325cdfaf432e9e4bccda046c5c2d`: Lend writable ty
 Interface review at `f5e91636fcbdcda0e574d59289a09fd601a5d128`: Select positional call operands and projected byte cells from visible rows, and bind CPython arguments and results by type.
 
 Interface review at `bfde831635c00372a035f7fe7cfa2da14c5ae852`: Keep matched keyword owners live and admit signed BF16 narrowing on supported Arm hosts.
+
+Interface review at `8acf2cc78552c3f2a22375b51028ac8177a18170`: Bind private native disposers and callback addresses, preserve both exits and terminal cleanup of scoped edits, and transfer typed values to Python owners.

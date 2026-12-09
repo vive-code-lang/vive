@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "bfde831635c00372a035f7fe7cfa2da14c5ae852",
+  "reviewed_commit": "8acf2cc78552c3f2a22375b51028ac8177a18170",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19862,7 +19862,28 @@
     },
     {
       "path": "core/tests/integration/packages/queue/frames.c"
+    },
+    {
+      "path": "core/Vive/Core/Foreign/Recovery.lean"
+    },
+    {
+      "path": "core/packages/cpython/buffer.h"
+    },
+    {
+      "path": "core/packages/cpython/capsule.vive"
+    },
+    {
+      "path": "core/packages/numpy/views.vive"
+    },
+    {
+      "path": "core/std/native/mutex.vive"
+    },
+    {
+      "path": "core/std/native/shared_pin.vive"
+    },
+    {
+      "path": "core/tools/packages/c_abi.py"
     }
   ],
-  "review_reason": "Keep matched keyword owners live and admit signed BF16 narrowing on supported Arm hosts."
+  "review_reason": "Bind private native disposers and callback addresses, preserve both exits and terminal cleanup of scoped edits, and transfer typed values to Python owners."
 }
