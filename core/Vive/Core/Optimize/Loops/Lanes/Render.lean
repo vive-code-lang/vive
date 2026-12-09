@@ -15,7 +15,7 @@ structure Syntax where
   magnitude? : Nat → String → Option String := fun _ _ => none
   read : ByteLayout → Nat → String → String
   fromInt32 : IEEE.Precision → Bool → String → String
-  truncWord : IEEE.Precision → IEEE.Ambient.IntKind → String → String
+  truncWord : IEEE.Precision → IEEE.Ambient.IntKind → Value → String → String
   scalar : ScalarOp String String → String
   extent : Nat → String
   /-- A full Core word reconstructed from the storage chosen for a DAG node. -/
@@ -68,7 +68,7 @@ def Syntax.expression? (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds)
   -- Auto-vectorization can move the cast before a select that
   -- discards signaling NaNs. Only the explicit lane form is safe.
   | .trunc _ .i32 _ | .trunc _ .u32 _ => none
-  | .trunc p k x => some (s.truncWord p k (s.value plan x))
+  | .trunc p k x => some (s.truncWord p k x (s.value plan x))
   | .scalar op => some (s.scalar (Id.run (op.traverse (pure ∘ s.value plan) (pure ∘ s.value plan))))
   | .extent v => some (s.extent v)
   | .imageRead .. => none

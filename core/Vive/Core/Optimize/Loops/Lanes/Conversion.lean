@@ -53,6 +53,19 @@ private def Body.unsignedRatio? (body : Body) (op : IEEE.Binary) (a b : Value) :
   | .mul => product a b <|> product b a
   | _ => none
 
+/-- Below 2^63, a signed cast can still differ from an unsigned cast
+    on a subnormal input. A converted integer or ratio of words has
+    nonzero magnitude at least 2^-64. Both group schedules check the
+    upper bound and exclude invalid conversions before publication. -/
+def Body.castKind (body : Body) (p : IEEE.Precision) (kind : IEEE.Ambient.IntKind)
+    (arg : Value) : IEEE.Ambient.IntKind :=
+  if kind != .u64 then kind else
+  match body.node? arg with
+  | some (.scalar (.ofWord q _)) | some (.fromInt32 q ..) => if p == q then .i64 else kind
+  | some (.scalar (.binary .binary64 op a b)) =>
+    if p == .binary64 && (body.unsignedRatio? op a b).isSome then .i64 else kind
+  | _ => kind
+
 private def available (first : Nat) : Value → Bool
   | .term j => j < first
   | _ => true

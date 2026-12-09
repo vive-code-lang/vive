@@ -368,8 +368,8 @@ private def maySetErrno : ScalarOp Value Value → Bool
   | .ofWord .. | .neg .. | .convert .. | .binary .. => false
   | _ => true
 
-/-- Test the raw encoding before casting. Both word destinations use
-    a signed native conversion. Values above its range and negative
+/-- Test the raw encoding before casting. Values above the common
+    signed word range and negative
     fractions outside an unsigned guard replay in the checked leaf. -/
 def validTrunc (p : IEEE.Precision) (kind : IEEE.Ambient.IntKind) (x : String) : String :=
   let literal := fun (v : Nat) => s!"UINT{p.width}_C({v})"
@@ -446,10 +446,11 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       continue
     if let .trunc p kind a := node then
       let x := floatingWord plan arg (bitWidth p) a
-      let ty := match kind with
+      let ty := match plan.body.castKind p kind a with
         | .i32 => "vv_ieee_lane_i32"
         | .u32 => "vv_ieee_lane_u32"
-        | .i64 | .u64 => "vv_ieee_lane_i64"
+        | .i64 => "vv_ieee_lane_i64"
+        | .u64 => "vv_ieee_lane_words"
       let cast := fun raw : String =>
         let val := s!"(({floatType p})({raw}))"
         s!"      const {ctype width} {n} = ({ctype width}){convert val ty};"

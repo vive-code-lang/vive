@@ -337,6 +337,10 @@ void check_cost(void) {
 
     /* A second conversion refuses. Only earlier conversions may set inexact. */
     for (unsigned i=0; i<LANES; ++i) encode(a[i], raw64(1.0));
+    /* Unsigned conversion can observe the smallest subnormal in FP status. */
+    encode(a[0], 1);
+    compare_row(vive_row_mixed_cast,a,b,LANES,LANES,LANES);
+    encode(a[0], raw64(1.0));
     encode(a[17], raw64(-2.0));
     encode(a[18], raw64(0.25));
     compare_row(vive_row_mixed_cast,a,b,LANES,LANES,17);
