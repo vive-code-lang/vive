@@ -1179,8 +1179,11 @@ source file. A separate implementation with a single use can move with
 that group. Shared workers in the file cost their ordinary import price.
 The planner pays for those copies from the original unit's budget,
 including its private helpers. Cold workers and explicitly separated
-definitions keep their boundaries. An incremental build reuses the
-complete link's counts until the call graph changes.
+definitions keep their boundaries. For placement, the link records
+the first two calls to each worker in a body. They distinguish an
+absent, unique or repeated use. Adding a third call to the same
+worker can reuse placement for unrelated units. The planner still
+rechecks the edited body and propagates changes in its cost and effects.
 
 Editing the worker can change the decision even when its size and signature stay
 the same. Callers with a dynamic selector can still use the

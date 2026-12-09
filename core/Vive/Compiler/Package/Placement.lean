@@ -239,6 +239,19 @@ def Body.linksStore (b : Body) (selected : Bool) (editors : Std.HashMap String R
       | .step (.call n ..) .. => editors.contains n
       | _ => false))
 
+/-- Placement needs reachability and single use. Keep the first two sites
+    in order so further repetitions in a template do not invalidate the
+    entire link. The checked body retains every call. -/
+private def placementCalls (calls : List String) : List String := Id.run do
+  let mut counts : Std.HashMap String Nat := {}
+  let mut edges := []
+  for name in calls do
+    let count := counts.getD name 0
+    if count < 2 then
+      counts := counts.insert name (count + 1)
+      edges := name :: edges
+  return edges.reverse
+
 def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (flags : Std.HashMap String Nat)
     (closed hostOnly : Bool) (q : CheckedProc) (entries : HeaderEntries) (lookup : Bool := false) : Node :=
   let n := q.decl.name
@@ -252,7 +265,8 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
     stateTypes := storeTypes q.decl ++ handles
     changesStore := (Body.pack q).linksStore false editors
     directEntry := entries.direct[n]?.getD (directEntry workers.graph deps q), price := importPrice q lookup
-    carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
+    carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q,
+    calls := placementCalls (deps q) }
 
 /-- Local workers introduce no external callers. Archive entries can receive
     saved words from their callers. -/

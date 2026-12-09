@@ -32,6 +32,24 @@ def emit(work, cache, *flags):
     return info["planned"], {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
 
 
+def repeated_calls(work):
+    """Repeated template sites can share placement while the body changes."""
+    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
+                                    '[exports]\napply="vive_apply"\nother="vive_other"\n')
+    for count in (2, 4, 1):
+        (work / "lib.vive").write_text(f"""private bump(n:word) -> x:word = n +% 1
+fn apply(n:word) -> x:word
+  x = n
+  static for i in ..{count}
+    x = bump(x)?
+fn other(n:word) -> x:word = n +% 7
+""")
+        planned, units = emit(work, "warm")
+        assert units == emit(work, f"cold-{count}")[1]
+        if count == 4:
+            assert "vive_apply" in planned and "vive_other" not in planned, planned
+
+
 def service_edits(work):
     """Render a shared table under one policy from a recent plan and from disk."""
     import sys
@@ -1491,6 +1509,8 @@ def shared_targets(work):
 
 
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vive-repeated-") as tmp:
+        repeated_calls(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-grouped-") as tmp:
         grouped_workers(Path(tmp))
         prepared_group(Path(tmp))
