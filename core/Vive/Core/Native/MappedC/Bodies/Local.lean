@@ -18,7 +18,7 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
   | project (live : (i,.product name) ∈ r) (inside : (s.arity name).any (j < ·))
       (room : w.valid dst .word) (next : w.next y (emit r dst .word)) :
       Local s w pc r (.step (.scalar dst (.project i ⟨false,[j]⟩)) y n) (.product ⟨false,i,[dst],j⟩ (C.label y))
-  | divide (checked : Divides w r q m x y ok no f) :
+  | divide (checked : Divides w pc r q m x y ok no f) :
       Local s w pc r (.step (.divmod q m x y) ok no) (.fragment f)
   | assign (a : Assignment w pc s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
       Local s w pc r (.step op y n) (.assign a.dst a.rhs (C.label y))
@@ -54,7 +54,7 @@ private def product (s : Schema) (w : Context) (pc : Nat) (r : Row) (m : Vive.C.
 
 private def divide (w : Context) (q m : Nat) (x y : Arg) (ok no : Nat) :
     (b : Block) → Option (PLift (Local s w pc r (.step (.divmod q m x y) ok no) b))
-  | .fragment f => if h : Divides w r q m x y ok no f then some ⟨.divide h⟩ else none
+  | .fragment f => if h : Divides w pc r q m x y ok no f then some ⟨.divide h⟩ else none
   | _ => none
 
 private def folded (w : Context) (y n : Nat) (b : Block) :

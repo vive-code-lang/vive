@@ -27,7 +27,7 @@ inductive Copy : Op → Nat → Nat → Bool → Prop where
 
 inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
   | boolean (h : Boolean.Rule w pcs i b) : Rule proc site w pcs i b
-  | division (h : Division.Certifies w pcs q r x y yes no b) : Rule proc site w pcs (.step (.divmod q r x y) yes no) b
+  | division {plan : Bounds proc} (h : Division.Certifies plan site w pcs q r x y yes no b) : Rule proc site w pcs (.step (.divmod q r x y) yes no) b
   | word (h : WordRule proc site w pcs i b) : Rule proc site w pcs i b
   | ret : Rule proc site w pcs (.ret ok) (.ret ok)
   | jump (next : pc ∈ pcs) : Rule proc site w pcs (.jump pc) (jump pc)
@@ -57,7 +57,7 @@ private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (
 def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (Rule proc site w pcs i b)) :=
   match i,b with
   | .step (.divmod q r x y) yes no,b =>
-    if h : Division.Certifies w pcs q r x y yes no b then some ⟨.division h⟩ else none
+    if h : Division.Certifies plan site w pcs q r x y yes no b then some ⟨.division h⟩ else none
   | .ret value,b =>
     if same : Block.ret value = b then some ⟨same ▸ Rule.ret⟩ else none
   | .jump j,b =>

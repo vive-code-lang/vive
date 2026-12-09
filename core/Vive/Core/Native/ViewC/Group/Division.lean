@@ -23,8 +23,9 @@ def placed (projected : Bool) (w : Worker) (i : Nat) : Option C.Scalar.Place →
 
 instance : Decidable (placed projected w i p) := by cases p <;> unfold placed <;> infer_instance
 
-abbrev Divides (projected : Bool) (w : Worker) (q r : Nat) (x y : Arg) (yes no : Nat) (t : Division) :=
-  ViewC.reads w.vars x t.left ∧ ViewC.reads w.vars y t.right ∧
+abbrev Divides (plan : ScalarC.Workers.Bounds proc) (pc : Nat) (projected : Bool) (w : Worker) (q r : Nat) (x y : Arg) (yes no : Nat) (t : Division) :=
+  ScalarC.Workers.Division.Precision (plan.get.upper? pc) t.narrow x y ∧
+    ViewC.reads w.vars x t.left ∧ ViewC.reads w.vars y t.right ∧
     placed projected w q t.quotient ∧ placed projected w r t.remainder ∧
     Attached w t.finish yes ∧ zeroEdge w y no t.zero
 

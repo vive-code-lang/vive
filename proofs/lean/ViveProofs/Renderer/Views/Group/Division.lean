@@ -97,19 +97,20 @@ private theorem retained {vars : C.Views.Vars} (m : Memory) (c : C.Views.Slots) 
   · exact fun _ _ h => h
   · exact (Effects.assign (m:=m) i v).permits
 
-theorem division (typed : Core.Typing.WellTyped p root notes)
+theorem division {words : ScalarC.Workers.Bounds f.proc} (typed : Core.Typing.WellTyped p root notes)
     (cur : Current im notes policy scope m f start pc s c loc mode) (stack : Stack im notes policy scope m f start ks ls)
     (edits : Confined scope initial m) (site : f.proc.code[pc]? = some (.step (.divmod q r x y) yes no))
-    (fetch : f.worker.fetch loc = some (.calculation (.division t))) (spec : Divides mode.isSome f.worker q r x y yes no t) :
+    (fetch : f.worker.fetch loc = some (.calculation (.division t))) (spec : Divides words pc mode.isSome f.worker q r x y yes no t) :
     ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧
       Related im notes policy scope initial next (calculate (.division t) f.worker ⟨loc,c,m.regions⟩ ls) := by
   obtain ⟨_,raw,act⟩ := activeStep (m:=m) (op := .divmod _ _ _ _) rfl typed (dispatch im) cur.typed site
   obtain ⟨a,left,tail⟩ := Result.bind_ok raw
   obtain ⟨b,right,_⟩ := Result.bind_ok tail
-  obtain ⟨l,v,quot,rem,then_,else_⟩ := spec
+  obtain ⟨width,l,v,quot,rem,then_,else_⟩ := spec
   obtain ⟨a_,b_⟩ := snapshots cur site left right
   have first := cur.storage.arg a_ l
   have second := cur.storage.arg b_ v
+  obtain ⟨al,bl⟩ := Words.Division.limits (words.get.upper_on_visit cur.history.toRaw) width left right
   by_cases zero : b = 0
   · have ran : runOp policy s m (.divmod q r x y) = .ok ⟨false,s,m⟩ := by
       simp [runOp,left,right,zero,bind,Except.bind,pure,Except.pure]
@@ -120,7 +121,7 @@ theorem division (typed : Core.Typing.WellTyped p root notes)
       ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,live,act,.op cur.history site ran,
         Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.advanceOrdinal fetch edge rfl (.op site ran),cur.retain fetch edge rfl⟩
     refine ⟨_,Library.advance_step site ran,?_⟩
-    rw [calculate,C.Views.Calculation.step,Division.refuses first second zero guard_]
+    rw [calculate,C.Views.Calculation.step,Division.refuses first second al bl zero guard_]
     exact .next next stack edits
   let after := Words.Division.values s q r a b
   have ran : runOp policy s m (.divmod q r x y) = .ok ⟨true,after,m⟩ := by
@@ -143,7 +144,7 @@ theorem division (typed : Core.Typing.WellTyped p root notes)
       normal,finished,
       ((retained m mid r t.remainder (value mode r (a%b))).trans (retained m c q t.quotient (value mode q (a/b)))).trans cur.permits,cur.advanceOrdinal fetch (.head _) rfl (.op site ran),cur.keep fetch (.head _) rfl stable⟩
   refine ⟨_,Library.advance_step site ran,?_⟩
-  rw [calculate,C.Views.Calculation.step,Division.writes first second zero step₁ step₂]
+  rw [calculate,C.Views.Calculation.step,Division.writes first second al bl zero step₁ step₂]
   exact .next done stack edits
 
 end ViveProofs.Renderer.Views.Group

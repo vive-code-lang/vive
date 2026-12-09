@@ -45,7 +45,7 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
     exact ⟨_,_,_,ordinary site ran,by simp [Block.execute,read],next.1,by simpa using sized,
       Holds.restrict (current.overwrite (sized ▸ room.1) (.word (n := v))) next.2⟩
   | divide checked =>
-    obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := divide_step sized current checked
+    obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := divide_step path sized current checked
     exact ⟨_,slots,cells,ordinary site ran,jump,active,sz,paired⟩
   | assign a valid at_ =>
     obtain ⟨x,y,ev,run_,paired⟩ := computes path current a.computes

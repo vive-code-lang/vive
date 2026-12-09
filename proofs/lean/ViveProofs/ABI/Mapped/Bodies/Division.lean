@@ -42,22 +42,24 @@ private theorem written (current : Holds schema space mem r c s) (room : dst < s
   · exact current.overwrite room .word
   · exact current.lost _
 
-theorem divide_step {w : Context} (size : s.size = w.proc.decl.slots.length)
-    (current : Holds schema space mem r c s) (rule : Divides w r q rem x y ok fail f) :
+theorem divide_step {w : Context} (path : Path w policy pc s) (size : s.size = w.proc.decl.slots.length)
+    (current : Holds schema space mem r c s) (rule : Divides w pc r q rem x y ok fail f) :
     ∃ flag next cells,
       runOp policy s mem (.divmod q rem x y) = .ok ⟨flag,next,mem⟩ ∧
       (Body.Block.fragment f).execute space c w.worker.vars = some ⟨Vive.C.label (if flag then ok else fail),cells⟩ ∧
       w.active (if flag then ok else fail) ∧ next.size = w.proc.decl.slots.length ∧
       Holds schema space mem (w.row (if flag then ok else fail)) cells next := by
   let vs := w.worker.vars
-  obtain ⟨hx,hy,dq,dr,yes,no,syntax_⟩ := rule
+  obtain ⟨width,hx,hy,dq,dr,yes,no,syntax_⟩ := rule
+  generalize Vive.C.Scalar.Divmod.small f = narrow at width syntax_
   obtain ⟨l,left,more⟩ := Option.bind_eq_some.mp syntax_
   obtain ⟨t,right,eq⟩ := Option.bind_eq_some.mp more
   cases Option.some.inj eq
   obtain ⟨a,_,rx⟩ := current.word hx
   obtain ⟨b,_,ry⟩ := current.word hy
+  obtain ⟨_,visit⟩ := path.visit
   have ev := worker_eval_of (ok := Vive.C.label ok) (fail := Vive.C.label fail)
-    (writable vs q c) (writable vs rem c) (compatible ry)
+    (limits (w.words.get.upper_on_visit visit) width rx ry) (writable vs q c) (writable vs rem c) (compatible ry)
     (fun _ => operand current hx left rx) (fun _ => operand current hy right ry)
   dsimp only [vs] at ev
   by_cases zero : b = 0

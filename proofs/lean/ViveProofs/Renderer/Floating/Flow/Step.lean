@@ -186,10 +186,11 @@ private theorem ordinary (regular : ¬FloatingC.Flow.Projection.Plan c.proc c.wo
     obtain ⟨final, run, obj⟩ := assign (host := platform) cells (apart _) place type_ here.narrow expr got target
     rw [run]
     exact proceed regular here.narrow fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes, after, obj⟩
-  | @div x lhs_ y rhs_ q r yes no lx ry first second =>
+  | @div x lhs_ y rhs_ q r small yes no lx ry first second bounds width =>
     obtain ⟨a,b,left,right,after⟩ := division c.typed here.physical fetch
     have ran := Words.Division.advance_div (graph := p) (policy := policy) (m := m) fetch left right
     have done := Words.Division.worker_eval_of (ok := Vive.C.label yes) (fail := Vive.C.label no)
+      (Words.Division.limits (fun hit got => here.narrow.read bounds hit got) width left right)
       (room cells first) (room cells second)
       (Words.Division.compatible right) (outer cells lx left) (outer cells ry right)
     simp only [Worker.step,target,done,Words.Division.effect]

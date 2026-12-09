@@ -21,14 +21,14 @@ variable {p : Checked} {texts : List String} {f : Member p texts} {root : String
 
 inductive Step (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) : Instr → Block → Prop where
   | primitive (h : Group.Primitive true f plan pc loc ins b) : Step f plan pc loc ins b
-  | division (spec : Group.Divides true f.worker q r x y yes no t) :
+  | division (spec : Group.Divides plan.stored pc true f.worker q r x y yes no t) :
       Step f plan pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
 
 private def step? (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (ins : Instr) (b : Block) :
     Option (PLift (Step f plan pc loc ins b)) :=
   match ins,b with
   | .step (.divmod q r x y) a n,.calculation (.division t) =>
-    if ok : Group.Divides true f.worker q r x y a n t then some ⟨.division ok⟩ else none
+    if ok : Group.Divides plan.stored pc true f.worker q r x y a n t then some ⟨.division ok⟩ else none
   | i,b => do return ⟨.primitive (← Group.checkPrimitive true f plan pc loc i b).down⟩
 
 def At (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) :=

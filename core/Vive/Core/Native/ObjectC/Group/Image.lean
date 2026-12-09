@@ -26,7 +26,7 @@ abbrev sibling (f : Member p u) (pc : Nat) (op : Core.Op) := freeAt f pc (Arrays
 inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
   | simple (form : extra (f.scope (alignments all)) y n t op) (next : retains all f pc (.step op y n)) :
       Rule root all f pc (.step op y n) (.atom t)
-  | divides (form : Divides (f.scope (alignments all)) q r a b y n frag)
+  | divides {words : ScalarC.Workers.Bounds f.proc} (form : Divides words pc (f.scope (alignments all)) q r a b y n frag)
       (next : retains all f pc (.step (.divmod q r a b) y n)) (quot : freeAt f pc (some q)) (rem : freeAt f pc (some r)) :
       Rule root all f pc (.step (.divmod q r a b) y n) (.atom (.fragment frag))
   | field (part : Partition.Rule (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) op y stmt)
@@ -49,7 +49,7 @@ private def ordinary (all : List (Member p u)) (f : Member p u) (analysis : Mach
   match body,ins with
   | .atom (.fragment frag),.step (.divmod q r a b) y n =>
     if h : retains all f pc (.step (.divmod q r a b) y n) ∧ freeAt f pc (some q) ∧ freeAt f pc (some r) then
-      match division (f.scope (alignments all)) q r a b y n frag with
+      match division plan.stored pc (f.scope (alignments all)) q r a b y n frag with
       | some valid => .ok ⟨.divides valid.down h.1 h.2.1 h.2.2⟩
       | none => .error "different division outputs or operands"
     else .error "division could overwrite a borrowed home"

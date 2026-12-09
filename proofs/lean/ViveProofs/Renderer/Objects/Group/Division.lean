@@ -52,15 +52,19 @@ private theorem restorePair (u : Assignable ctx q d) (v : Assignable ctx r j) :
   simp only [Words.Division.dest,Words.Division.save,Workers.writeVar,position (Scope.access u.1).1,
     position (Scope.access v.1).1,C.Objects.Machine.inserted,C.Objects.Machine.restored,ObjectC.Machine.word_cast]
 
-theorem division (st : Match ctx base m s c) (form : Divides ctx q r a b yes no code)
+theorem division {words : ScalarC.Workers.Bounds proc} (bound : Words.Narrow.Bounded words.get pc s)
+    (st : Match ctx base m s c) (form : Divides words pc ctx q r a b yes no code)
     (ran : runOp policy s m (.divmod q r a b) = .ok out) :
     ∃ vals, out.mem = m ∧
       fragment ctx.vars c m.regions code = some (.running ⟨C.label (if out.ok then yes else no),vals,m.regions⟩) ∧
       Match ctx base m out.slots vals ∧ ∃ mid,Change c (some q) none mid ∧ Change mid (some r) none vals := by
-  obtain ⟨l,h,d,j,left,right,quot,rem,rfl⟩ := form
+  obtain ⟨l,h,d,j,left,right,quot,rem,width,eq⟩ := form
+  generalize ScalarC.Workers.Division.small code = narrow at width eq
+  cases eq
   obtain ⟨x,rx,remaining⟩ := Result.bind_ok ran
   obtain ⟨y,ry,_⟩ := Result.bind_ok remaining
-  have did := Words.Division.worker_eval_of (ok:=C.label yes) (fail:=C.label no) (room _ quot) (room _ rem)
+  have did := Words.Division.worker_eval_of (ok:=C.label yes) (fail:=C.label no)
+    (Words.Division.limits bound width rx ry) (room _ quot) (room _ rem)
     (Words.Division.compatible ry) (operand st left rx) (operand st right ry)
   by_cases zero : y = 0
   · simp [runOp,rx,ry,zero,bind,Except.bind,pure,Except.pure] at ran

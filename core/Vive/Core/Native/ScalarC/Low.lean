@@ -31,10 +31,10 @@ inductive Expression (q : CheckedProc) (pc : Nat) (mask : Mask) (w : Worker) (ds
 
 abbrev Output (mask : Mask) (w : Worker) (i : Nat) := (binding w i).all (·.ty == ty mask i) = true
 
-abbrev Division (mask : Mask) (w : Worker) (pcs : List Nat) (q r : Nat) (x y : Arg) (yes no : Nat) (b : Block) :=
+abbrev Division (plan : StoredWord.Plan proc) (pc : Nat) (mask : Mask) (w : Worker) (pcs : List Nat) (q r : Nat) (x y : Arg) (yes no : Nat) (b : Block) :=
   Word mask w x ∧ Word mask w y ∧ Output mask w q ∧ Output mask w r ∧
     (Workers.Division.check y ≠ .alwaysRefuse → yes ∈ pcs) ∧ (Workers.Division.check y ≠ .known → no ∈ pcs) ∧
-    Workers.Division.expectedWith (homes mask w) w q r x y yes no = some b
+    Workers.Division.Matches (Thunk.pure plan) pc (homes mask w) w q r x y yes no b
 
 inductive Rule (q : CheckedProc) (pc : Nat) (mask : Mask) (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
   | ret : Rule q pc mask w pcs (.ret ok) (.ret ok)
@@ -42,7 +42,7 @@ inductive Rule (q : CheckedProc) (pc : Nat) (mask : Mask) (w : Worker) (pcs : Li
   | write {f : Formula} (uses : Inputs mask w f) (rhs : Expression q pc mask w dst f e)
       (out : binding w dst = some v) (kind : v.ty = ty mask dst) (next : yes ∈ pcs) :
       Rule q pc mask w pcs (.step (f.source dst) yes no) (Workers.assignment v e yes)
-  | division (h : Division mask w pcs i j x y yes no b) :
+  | division {plan : StoredWord.Plan q} (h : Division plan pc mask w pcs i j x y yes no b) :
       Rule q pc mask w pcs (.step (.divmod i j x y) yes no) b
   | compare (left : Word mask w x) (right : Word mask w y)
       (target : Workers.Branch q pc (homes mask w) pcs op x y yes no b) :
@@ -62,7 +62,7 @@ private def check (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : Worke
   | .ret ok => if same : Block.ret ok = b then some ⟨same ▸ Rule.ret⟩ else none
   | .jump j => if h : j ∈ pcs ∧ Workers.jump j = b then some ⟨h.2 ▸ Rule.jump h.1⟩ else none
   | .step (.divmod i j x y) yes no =>
-    if h : Division mask w pcs i j x y yes no b then some ⟨.division h⟩ else none
+    if h : Division plan pc mask w pcs i j x y yes no b then some ⟨.division h⟩ else none
   | .step (.cmp cmp x y) yes no => do
     if h : Word mask w x ∧ Word mask w y then
       let edge ← Workers.checkBranch (Thunk.pure plan) pc (homes mask w) pcs cmp x y yes no b

@@ -72,7 +72,7 @@ theorem matched_point (typed : Typing.WellTyped graph root notes) (ready : Ready
   simp only [Worker.step,fetch]
   cases rule with
   | boolean h => simpa only [Worker.step,fetch] using Boolean.matched typed ready h hit fetch sep live ran
-  | division h => simpa only [Worker.step,fetch] using Words.Division.matched h hit fetch sep live ran
+  | division h => simpa only [Worker.step,fetch] using Words.Division.matched visit h hit fetch sep live ran
   | word h => simpa only [Worker.step,fetch] using Words.matched typed ready visit h hit fetch sep live ran
   | ret =>
     simp [advance,hit,pure,Except.pure] at ran

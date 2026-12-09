@@ -2,7 +2,7 @@
 import ViveProofs.Renderer.Low.Expression
 import ViveProofs.Renderer.Words.DivisionProgress
 
-/-! Divmod computes both results from full-width snapshots. Each assignment
+/-! Operand snapshots preserve the reached input values. Each assignment
     converts to the corresponding local's width after the division. -/
 namespace ViveProofs.Renderer.Low.Division
 open Vive.Core Reference Native Reference.Machine
@@ -32,15 +32,16 @@ private theorem saved (live : Aligned w addr store (project mask slots)) (sep : 
     have kind : v.ty = ScalarC.Low.ty mask i := by simpa [Output,hit] using out
     exact live.put sep hit (kind.symm ▸ fits mask i n) (payload ..)
 
-theorem step (cert : WordDemand.Certificate q plan)
+theorem step {words : StoredWord.Plan q} (cert : WordDemand.Certificate q plan)
     (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
     (site : q.code[pc]? = some (.step (.divmod i j x y) yes no))
     (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
-    (rule : ScalarC.Low.Division cert.mask w pcs i j x y yes no block)
+    (rule : ScalarC.Low.Division words pc cert.mask w pcs i j x y yes no block)
     (fetch : w.fetch (Vive.C.label pc) = some block) (sep : Distinct w addr) (live : Aligned w addr store (project cert.mask slots)) :
     ∃ out, advance graph policy ⟨q,pc,slots⟩ [] m = .ok out ∧ Prepared graph root notes out ∧
       RelatedBy (project cert.mask) q w pcs addr m out (w.step addr ⟨Vive.C.label pc,store⟩) := by
-  obtain ⟨lx,ry,qout,rout,okPC,failPC,spec⟩ := rule
+  obtain ⟨lx,ry,qout,rout,okPC,failPC,width,spec⟩ := rule
+  generalize ScalarC.Workers.Division.snapshot32 block = small at width spec
   obtain ⟨l,lhs,spec⟩ := Option.bind_eq_some.mp spec
   obtain ⟨r,rhs,eq⟩ := Option.bind_eq_some.mp spec
   cases Option.some.inj eq
@@ -50,7 +51,8 @@ theorem step (cert : WordDemand.Certificate q plan)
   obtain ⟨b,yb⟩ := readable live ry (fun i eq => ready.supplied i (both i (by simp [Words.ids,eq])))
   obtain ⟨x',y'⟩ := pair_inputs cert visit site rfl xa yb
   have h := compatible yb
-  have ran := worker_store (ok:=Vive.C.label yes) (fail:=Vive.C.label no) (stores live qout (a/b)) (stores live rout (a%b))
+  have ran := worker_store (ok:=Vive.C.label yes) (fail:=Vive.C.label no)
+    (limits (words.upper_on_visit visit) width xa yb) (stores live qout (a/b)) (stores live rout (a%b))
     h (fun _ => wide live lx lhs x') (fun _ => wide live ry rhs y')
   refine ⟨_,advance_div site xa yb,?_⟩
   simp only [Worker.step,fetch,ran,storedEffect]

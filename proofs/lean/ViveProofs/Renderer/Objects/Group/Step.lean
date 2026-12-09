@@ -37,13 +37,13 @@ private theorem primitive (cur : Current im notes policy base m f init pc s c ls
 
 include typed in
 private theorem divided (cur : Current im notes policy base m f init pc s c ls) (st : Stack im notes policy base m f init ks ls)
-    (form : Divides (im.context f) q r a b y n frag) (pos : f.proc.code[pc]? = some (.step (.divmod q r a b) y n))
+    {words : ScalarC.Workers.Bounds f.proc} (form : Divides words pc (im.context f) q r a b y n frag) (pos : f.proc.code[pc]? = some (.step (.divmod q r a b) y n))
     (keep : retains im.all f pc (.step (.divmod q r a b) y n)) (left : freeAt f pc (some q)) (right : freeAt f pc (some r)) :
     ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧ Together im notes policy base next
       (C.Objects.Group.update f.worker ls ((C.Objects.Machine.fragment f.worker.worker.vars c m.regions frag).getD .undefined)) := by
   have allowed : Locals.Ordinary (.divmod q r a b) := ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
   obtain ⟨out,ran,next⟩ := Locals.active (m:=m) allowed typed cur.typed pos im
-  obtain ⟨vs,mem,run,held,mid,first,second⟩ := division cur.store form ran
+  obtain ⟨vs,mem,run,held,mid,first,second⟩ := division (words.get.upper_on_visit cur.history.toRaw) cur.store form ran
   have pins := (cur.frozen.update first left.1 (fun _ h => h) (ObjectC.Locals.silent rfl)).update second right.1
     (fun _ h => keep.1.2 out.ok (ObjectC.Locals.retained _ h)) (ObjectC.Locals.silent rfl)
   have ready := ObjectC.Partition.carryWith (t:=vs) cur.fields keep.2 ran (by
