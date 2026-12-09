@@ -4,6 +4,63 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 478 / contract 491 — Borrow indexed fields and share row algorithms
+
+Existing callers and host layouts stay valid.
+
+### Write a caller
+
+- [Return one value](../../surface/SYNTAX.md#return-one-value) with
+  `fn make(x:word): Row`. In `-> Row`, `Row` still names a place.
+  A single call after `=>` also returns when it has no value. Use
+  [`invoke` to continue](../../surface/SYNTAX.md#continue-after-a-call-in-a-match)
+  after a match arm (VC-004, VC-014).
+- [Choose a view](../../surface/SYNTAX.md#parameter-access-and-writeback)
+  with `part := if flag then input[..n] else pool.rows[id][..n]`.
+  Only the selected branch checks its bounds. Bind `pool := &owner`
+  to read a local or editable owner. Keep its storage live through the
+  last read. A result can borrow from a shared input. Local storage
+  cannot escape (VC-004, VC-005, VC-006).
+- [Use operators in a static table](../../surface/SYNTAX.md#share-rows-in-static-loops)
+  to generate related comparisons and updates. In C++20, enable
+  [procedure names](../../core/design/packages.md#use-source-names-in-c)
+  to call a typed export or pass it as a template argument (VC-013, VC-014).
+
+### Reuse a library algorithm
+
+- [Insert or sort rows](../../core/std/README.md#sort-rows-or-indices-by-one-or-more-keys)
+  with `InsertSorted` or `SortBy`. [Fold a view](../../core/std/README.md#reduce-a-view-to-one-value)
+  with an optional group width. Each item sees the preceding result.
+  [Reuse a byte key’s digest](../../core/std/map.md#keep-keys-and-typed-payloads-in-encounter-order)
+  across reads and edits. Collisions still compare the keys (VC-002, VC-007, VC-014).
+- [Append integers](../../core/std/serialization.md#append-numbers-to-a-message)
+  with `FormatNumbers` and the destination’s writer. Refusal can leave a
+  minus sign or partial digits there (VC-003, VC-007).
+- [Pack strided fields](../../core/std/packed-words.md#gather-strided-fields),
+  [choose how extrema handle NaNs](../../core/std/primitives.md#compare-floating-point-encodings)
+  or [convert numeric encodings](../../core/std/primitives.md#convert-numeric-encodings).
+  `fp8_decode_table` and `NarrowFP8Row` agree with the scalar
+  conversions. Short rows keep their completed stores.
+  `ScaledIntegerToF32` rounds a signed fixed-point number once.
+  The optional [BF16 provider](../../core/std/primitives.md#pack-two-planes-of-bf16-values)
+  interleaves rows with integer lanes under the existing native grant
+  (VC-001, VC-013).
+
+### Inspect compilation and proofs
+
+- [Package edits](../../core/design/packages.md#what-the-compiler-reuses)
+  reuse unchanged plans and definitions. A fixed input can expose a
+  guarded scalar operation inside the caller’s loop. [Inspect the
+  plan](../../core/tools/optimizer.md#select-a-stage-or-worker) for
+  group widths, division, table bounds and stride tests. A discarded
+  lookup still checks its index. [Integer scans](../../core/design/loop-optimizer.md#save-a-running-sum-difference-product-or-ordered-key)
+  can seed a group from the first input and publish every prefix
+  (VC-001, VC-005, VC-012, VC-016).
+- The [shared result proof](../../proofs/lean/checks/SharedResult.lean)
+  identifies the input and field that supplied the returned bytes, even
+  when several inputs have identical contents. It covers one worker and
+  may decline calls or joins of several loan chains (VC-005, VC-016).
+
 ## Draft 477 / contract 490 — Construct rows on demand and borrow them by index
 
 Existing calls and host layouts stay valid. Rebuild a provider archive
@@ -10439,3 +10496,5 @@ Interface review at `3f8ae8726766a8c49c324d2faa4f9be366079510`: Reviewed draft 4
 Interface review at `1766e25cacafa07d78caa461439536ad5bcf1fb8`: Reviewed draft 477 indexed places, fixed constructors, byte tables and loan endings, generic exits, native result placement, direct successors, checked loop arithmetic and retained library proofs.
 
 Interface review at `1c889e765c3937ca84d92685775873051a474f23`: Reviewed the interval proof for deciding a branch from both operand bounds.
+
+Interface review at `34a2506c73b4e925ef86d2defebfe9f1ee52e988`: Reviewed typed results, shared projections and lender rules, native entry names, fixed queries, strided maps and prefix scans, numerical and collection workers, and source and execution proofs.

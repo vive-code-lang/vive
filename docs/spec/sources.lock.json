@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1c889e765c3937ca84d92685775873051a474f23",
+  "reviewed_commit": "34a2506c73b4e925ef86d2defebfe9f1ee52e988",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19685,7 +19685,31 @@
     },
     {
       "path": "proofs/lean/ViveProofs/Renderer/Objects/Bulk/Fixed.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteRegion.lean"
+    },
+    {
+      "path": "core/std/ascii_digits.vive"
+    },
+    {
+      "path": "core/std/fold.vive"
+    },
+    {
+      "path": "core/std/format_numbers.vive"
+    },
+    {
+      "path": "core/std/insertion_sort.vive"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Arithmetic/Word/Reciprocal.lean"
+    },
+    {
+      "path": "proofs/lean/ViveProofs/Surface/SharedResult.lean"
+    },
+    {
+      "path": "proofs/lean/checks/SharedResult.lean"
     }
   ],
-  "review_reason": "Reviewed draft 477 indexed places, fixed constructors, byte tables and loan endings, generic exits, native result placement, direct successors, checked loop arithmetic and retained library proofs."
+  "review_reason": "Reviewed typed results, shared projections and lender rules, native entry names, fixed queries, strided maps and prefix scans, numerical and collection workers, and source and execution proofs."
 }
