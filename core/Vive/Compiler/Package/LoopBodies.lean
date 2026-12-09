@@ -102,10 +102,10 @@ def importPrice (p : CheckedProc) (lookup : Bool) : Option Nat := Id.run do
   if (Optimizer.ImportBody.insertion? p).isSome then return some 0
   return some (residualPrice p)
 
-/-- One fresh scalar computed from scalar inputs and at least one borrowed object. -/
-private def borrowedQuery (p : CheckedProc) : Bool :=
+/-- One fresh scalar computed from scalar or shared inputs. -/
+private def scalarQuery (p : CheckedProc) : Bool :=
   let args := p.decl.args
-  args.countP (!·.live) == 1 && args.any (fun a => a.ty matches .ref _) &&
+  args.countP (!·.live) == 1 &&
     args.all (fun a => a.ty.isScalar || (a.live && (a.ty matches .ref _)))
 
 private structure Copies where
@@ -278,7 +278,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       if state.localNames.contains n then continue
       let q := graph[n]!
       let some inputs := uses.supplied? q | continue
-      if inputs.length > 1 && borrowedQuery q then queries := queries.push n
+      if inputs.length > 1 && scalarQuery q then queries := queries.push n
       modify fun r => {r with bodies := r.bodies.insert n}
       -- A constant can remove a branch from a traversal even if a
       -- primitive remains in its loop. Each call counts as a step in
@@ -328,7 +328,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let some cost := extentPrice? q lengths cost | continue
       if cost ≤ state.budget then
         state := ⟨state.localNames.insert n, state.budget - cost⟩
-    -- Native callers can fold fixed keys into loads from a borrowed object.
+    -- Native callers can fold different fixed keys into masks or field reads.
     -- Different literal tuples share one implementation in this unit. Charge
     -- it and its dependencies at their ordinary prices after other imports.
     let charge := fun t => if boundaries.contains t && !fixed.localBody t then none else price t

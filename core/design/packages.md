@@ -1130,7 +1130,7 @@ Editing the worker can change the decision even when its size and signature stay
 the same. Callers with a dynamic selector can still use the
 shared worker.
 
-A worker returning one fresh scalar from borrowed objects and scalar inputs
+A worker returning one fresh scalar from scalar inputs or borrowed objects
 can answer several queries with different known inputs. For instance, a unit
 can test separate literal bits of a borrowed mask. If every call supplies
 a known word and the tuples differ, the planner tries to bring the worker
