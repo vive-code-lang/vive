@@ -63,6 +63,15 @@ def exercise_module(product):
     with check.assertRaises(OverflowError):
         module.advance(-1, 65536)
 
+    class Key(str):
+        __hash__ = str.__hash__
+
+        def __eq__(self, other):
+            raise LookupError(other)
+
+    with check.assertRaises(LookupError):
+        module.advance(0, **{Key("count"): 3})
+
     class Box(module.Box):
         pass
 

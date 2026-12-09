@@ -70,9 +70,9 @@ extern c noescape mutable_data source -> address = PyByteArray_AsString(PyObject
 extern c noescape mutable_size source -> size = PyByteArray_GET_SIZE(PyObject*) value
 
 # CPython stores compact ASCII in place, followed by its terminator.
-extern c noescape exact_text source -> yes = PyUnicode_CheckExact(PyObject*) value
+pub extern c noescape py_exact_text source -> yes = PyUnicode_CheckExact(PyObject*) value
 extern c noescape compact_ascii source -> yes = PyUnicode_IS_COMPACT_ASCII(PyObject*) value
-private fn inline_text source => exact_text(source)? && compact_ascii(source)?
+private fn inline_text source => py_exact_text(source)? && compact_ascii(source)?
 extern c noescape inline_binary source -> yes = PyBytes_CheckExact(PyObject*) value
 
 static for read valid data length in [
@@ -84,6 +84,12 @@ static for read valid data length in [
   private fn read source -> address size
     if valid(source)? return {read}_data(source)?, {read}_size(source)?
     return acquired_{read}(source)?
+
+# Compare an identifier without constructing a Python string. The length
+# check also excludes a longer key with an embedded zero.
+extern c noescape compare_bytes address, text:bytes -> order = memcmp(const void*, const void*) value
+fn py_same_ascii source, name:bytes =>
+  inline_text(source)? && utf8_size(source)? == name.len && !compare_bytes(utf8_data(source)?, name)?
 
 fn py_view_utf8 source -> :PyBytesView
   using on fail owner := py_retain(source)?

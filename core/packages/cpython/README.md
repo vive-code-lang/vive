@@ -267,7 +267,9 @@ shadow a local. `PyFunction` uses this form.
 
 Matching finishes before you evaluate defaults or convert values.
 Duplicate, missing and unexpected arguments refuse. An exception from a
-keyword comparison stays pending. Use an `on fail` handler to supply
+keyword comparison stays pending. Ordinary string keys can be matched
+in place. If a key can run Python during comparison, matching uses
+a private dictionary. Use an `on fail` handler to supply
 your own error when Python has none. The argument tuple and any matched
 keyword values must stay alive through conversion. The fragment retains
 the keyword values until its enclosing scope ends. Call `py_retain` to

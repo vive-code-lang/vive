@@ -21,8 +21,9 @@ fn py_positional args kw count
 # A dictionary comparison may run Python and reenter the caller.
 fn py_args_copy kw -> :PyRef = py_adopt(copy_keywords(kw)?)?
 
-fn py_args_consume kw duplicate, name:bytes -> :PyRef
-  if !py_keywords_count(kw)? return py_adopt()?
+extern c noescape next_keyword dict cursor -> next key value = PyDict_Next(PyObject*, inout:Py_ssize_t*, out:PyObject**, out:PyObject**) nonzero
+
+private fn match_name kw duplicate remove, name:bytes -> :PyRef
   Hold key py_text(name)?
   raw = lookup(kw key)?
   if !raw
@@ -30,20 +31,56 @@ fn py_args_consume kw duplicate, name:bytes -> :PyRef
     return py_adopt()?
   guard !duplicate
   using on fail value := py_retain(raw)?
-  remove_key(kw key)?
+  if remove then remove_key(kw key)?
   return move value
+
+fn py_args_consume kw duplicate, name:bytes -> :PyRef
+  if !py_keywords_count(kw)? return py_adopt()?
+  return match_name(kw duplicate 1 name)?
+
+# String subclasses can run Python on comparison. Match those on a
+# private copy, with each lookup and removal in declaration order.
+private mobile record PyKeywords copy:PyRef cursor skips:word read remaining:word
+fn py_keywords kw -> :PyKeywords
+  count = if kw then py_keywords_count(kw)? else 0
+  cursor = 0
+  for i in ..count
+    cursor key value = next_keyword(kw cursor)?
+    if !py_exact_text(key)? return .(py_args_copy(kw)?, 0 0 count)
+  return .(py_adopt(), 0 count count)
+
+# Each parameter name is unique. With exact strings, advance to the
+# match without making a Python key. Allow one traversal's worth of
+# misses across the entire call, then switch to dictionary lookup.
+fn PyKeywords_bind edit keys:PyKeywords, kw duplicate, name:bytes -> :PyRef
+  if keys.copy.handle
+    using on fail matched := py_args_consume(keys.copy.handle duplicate name)?
+    keys.remaining = py_keywords_count(keys.copy.handle)?
+    return move matched
+  if duplicate return py_adopt()?
+  while keys.skips
+    if !try next_keyword(kw keys.cursor, next key raw)
+      next key raw = next_keyword(kw 0)?
+    keys.cursor = next
+    if py_same_ascii(key name)?
+      keys.remaining -= 1
+      return py_retain(raw)?
+    keys.skips -= 1
+  using on fail matched := match_name(kw 0 0 name)?
+  if matched.handle then keys.remaining -= 1
+  return move matched
 
 # Finish matching before the caller converts any of the bound values.
 fragment PyArguments args:expr kw:expr Names required=Names.len positional=Names.len unnamed=0 slot=field local n keys {pin}
   n = py_args_count(args)?
   guard n <= positional && (kw || n >= required)
-  using keys:PyRef = if kw && py_keywords_count(kw)? then py_args_copy(kw)? else py_adopt()?
+  using keys := py_keywords(kw)?
   static expand i, field in Names
-    let {pin}{i}:PyRef = if i >= unnamed && keys.handle then py_args_consume(keys.handle, i < n, nameof(Names Names::field))? else py_adopt()?
+    let {pin}{i}:PyRef = if i >= unnamed && keys.remaining then keys.bind(kw, i < n, nameof(Names Names::field))? else py_adopt()?
     using {pin}{i}
     slot := if i < n then py_args_item(args i)? else {pin}{i}.handle
     guard slot || i >= required
-  guard !keys.handle || !py_keywords_count(keys.handle)?
+  guard !keys.remaining
 
 # The target signature selects each conversion independently.
 family PyFunction entry target Names
