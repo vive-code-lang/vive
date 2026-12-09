@@ -298,3 +298,56 @@ fn inspect_table(index:word) -> value:word
   if index == rows.len return rows.len
   row = rows[index]
   return row[0]
+
+private note_page(edit item:Window<word>, take pin:PagePin, accept:word)
+  using pin
+  item.rows = 100 + pin.page
+  guard accept
+
+fn note_pin(edit windows:slots<Window<word>>, i accept:word)
+  place item = windows[i]
+  note_page(edit item, claim(1)?, accept)?
+
+variant WindowState = Closed remaining:buffer<word> | Open row:Window<word> derive zero
+private record Location<T> address:word
+extern region resident_at<T>(owner:&Location<T>) -> value:&T@owner = address
+extern region publish_at<T>(address:word, take value:T) -> dispose:word ! value = initialize
+extern region at_word<T>(anchor:&word, address:word) -> item:&T@anchor = location
+extern region address_of<T>(value:&T) -> address:word = location
+extern region first_byte(bytes:bytes) -> address:word = location
+
+extern region native_layout<T>(witness:&buffer<T>) -> size alignment:word = layout
+
+fn window_layout() -> size alignment:word
+  using empty:WindowState = ..0
+  state := &empty
+  case(state, Closed, remaining)?
+  guard !remaining.len
+  using witness:buffer<WindowState> = ..0
+  size alignment = native_layout(&witness)?
+
+fn publish_window(address:word) -> dispose:word
+  using on fail value:WindowState = Open(Window<word>(claim(1)?, 27))
+  dispose = publish_at(address, move value)?
+
+fn read_window(address:word) -> rows field:word
+  using owner := Location<WindowState>(address)
+  value := resident_at(&owner)?
+  case(value, Open, row)?
+  at := address_of(&row.rows)?
+  count := at_word<word>(&owner.address, at)?
+  return count, at
+
+private replace_window(edit window:WindowState, take pin:PagePin, mode:word)
+  drop window
+  window = Open(Window<word>(move pin, mode))
+  if mode == 2
+    fault()
+  guard mode
+
+extern region replace_at(address:word, take pin:PagePin, mode:word) = edit via replace_window
+
+fn note_window(address mode:word)
+  replace_at(address, claim(0)?, mode)?
+
+fn byte_location(data:bytes) -> raw:word = first_byte(data)?

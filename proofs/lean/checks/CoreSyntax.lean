@@ -53,6 +53,17 @@ private def checkAssemblyChoice (pair : CoreSyntax.Composition.Reference sg cg) 
   if (pair.read "select" (choose.replace "| movq $9" "|> movq ${x}")).isOk then
     throw <| IO.userError "assembly loop binding escaped into the other declaration"
 
+private def checkMethod (reference : CoreSyntax.Ebnf.Reference md) : IO Unit := do
+  let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
+  let text ← IO.FS.readFile pair
+  discard <| IO.ofExcept (reference.readOriginal text)
+  let m ← IO.ofExcept (CoreSyntax.File.certify text (some pair))
+  let heads := m.val.declarations
+  let some method := heads.find? (CoreSyntax.Ebnf.methodStart ·.header.words) | throw <| IO.userError "missing method"
+  let some binding := heads.find? (·.header.words.head? == some "bind") | throw <| IO.userError "missing binding"
+  discard <| IO.ofExcept (reference.readMethod method)
+  discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
+
 run_cmd
   for (decl,client) in [
     ("private record Row open in edit-row.vive value:word", "fn read(row:&Row) -> value:word = row.value"),
@@ -243,6 +254,11 @@ static for bank isa in Banks
     discard <| IO.ofExcept (reference.readSlot {} [] path word)
   let point := "../../core/spec/examples/host.vive"
   let nominal ← IO.ofExcept (reference.readOriginal (← IO.FS.readFile point))
+  let held := "private record Held dispose via release id:word\n" ++
+    "private proc release in id:word ok = err =\n  return ok\nend\n"
+  discard <| IO.ofExcept (reference.readOriginal held)
+  if (Vive.Compiler.fromSource (held.replace "via release" "c via:release")).isOk then
+    throwError "a C disposer cannot name an encoded worker"
   let fieldPath := "../../core/spec/examples/named-byte-fields.vive"
   let some first := (← IO.FS.lines fieldPath)[0]? | throwError "missing bytefields declaration"
   let layout ← IO.ofExcept (reference.readByteFields first)
@@ -267,7 +283,8 @@ static for bank isa in Banks
     throwError "inferred an edit for a logical declaration"
   let mut providers := 0
   for path in ["../../core/std/sync.vive","../../core/tests/integration/open_interface/decoder.vive",
-               "../../core/tests/integration/foreign_callback/loans.vive"] do
+               "../../core/tests/integration/foreign_callback/loans.vive",
+               "../../core/tests/integration/packages/header/lib.vive"] do
     let snapshot ← Vive.Source.load path
     for unit in ← IO.ofExcept snapshot.modules do
       for d in unit.declarations do
@@ -277,13 +294,5 @@ static for bank isa in Banks
   if providers == 0 then throwError "missing provider headers"
   for path in ["../../core/tests/integration/place_values/policy.vive", "../../core/spec/examples/structural-frame-cleanup.vive"] do
     discard <| IO.ofExcept (reference.readSnapshot (← Vive.Source.load path))
-  let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
-  let text ← IO.FS.readFile pair
-  discard <| IO.ofExcept (reference.readOriginal text)
-  let m ← IO.ofExcept (CoreSyntax.File.certify text (some pair))
-  let heads := m.val.declarations
-  let some method := heads.find? (CoreSyntax.Ebnf.methodStart ·.header.words) | throwError "missing method"
-  let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
-  discard <| IO.ofExcept (reference.readMethod method)
-  discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
+  checkMethod reference
   IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, the destination effect policy, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {examples.length + 3} complete ordinary documents, {procedures} complete workers, {system} typed System operations, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

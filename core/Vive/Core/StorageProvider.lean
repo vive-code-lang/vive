@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.StoredTypes
+import Vive.Identifier
 
 namespace Vive.Core
 
@@ -8,6 +9,25 @@ inductive StorageProvider where
   | dispose (symbol : String)
 
 namespace StorageProvider
+
+/-- C identifiers cannot contain the separator in a checked disposal binding. -/
+def worker? (disposer : String) : Option String :=
+  if disposer.startsWith "via:" then some (disposer.drop 4) else none
+
+def cleanupPrefix := "vive__cleanup_"
+
+def cleanupSymbol (worker : String) := cleanupPrefix ++ Identifier.component worker
+
+def symbol (disposer : String) := (worker? disposer).elim disposer cleanupSymbol
+
+def callee? : StorageProvider → Option String
+  | .dispose s => worker? s
+  | .pool _ => none
+
+def host (r : Record) := r.allocator.isSome || r.disposer.any (fun d => (worker? d).isNone)
+
+def hostOrigins (providers : List (Record × StorageProvider)) :=
+  providers.filterMap fun (r,a) => if a.callee?.isNone then some r.origin else none
 
 def description : StorageProvider → String
   | .pool a => s!"allocator '{a.allocate}'"

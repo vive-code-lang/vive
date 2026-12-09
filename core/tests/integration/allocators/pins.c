@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "pins.h"
 #include <assert.h>
+#include <stdlib.h>
 
 static size_t refs[2];
 static unsigned last;
@@ -38,6 +39,28 @@ static bool paint(uint64_t address, uint64_t extent, bool write) {
 }
 
 int main(void) {
+    uint64_t dispose = 0, row_count = 0, field = 0;
+    uint64_t size, alignment;
+    assert(vive_window_layout(&size, &alignment) && size && alignment);
+    void *window = malloc(size);
+    assert(window && !((uintptr_t)window % alignment));
+    assert(!vive_publish_window(0, &dispose) && !refs[1] && !dispose);
+    assert(!vive_publish_window((uintptr_t)window + 1, &dispose) && !refs[1] && !dispose);
+    assert(vive_publish_window((uintptr_t)window, &dispose) && refs[1] == 1);
+    assert(vive_read_window((uintptr_t)window, &row_count, &field) && row_count == 27);
+    assert(field > (uintptr_t)window && field <= (uintptr_t)window + size - sizeof(uint64_t));
+    assert(!vive_read_window(0, &row_count, &field) && row_count == 27);
+    assert(vive_note_window((uintptr_t)window, 1) && refs[0] == 1 && !refs[1]);
+    assert(!vive_note_window((uintptr_t)window, 0) && refs[0] == 1);
+    assert(vive_read_window((uintptr_t)window, &row_count, &field) && row_count == 0);
+    assert(!vive_note_window((uintptr_t)window, 2) && !refs[0]);
+    assert(!vive_read_window((uintptr_t)window, &row_count, &field));
+    ((void (*)(void *))(uintptr_t)dispose)(window);
+    assert(!refs[0] && !refs[1]);
+    free(window);
+    uint8_t input[] = {19};
+    assert(vive_byte_location(input, 0, &field) && field == (uintptr_t)input);
+
     uint32_t cells[3] = {0, 0, 42};
     uintptr_t base_addr = (uintptr_t)cells;
     assert(paint(0, 0, false));
@@ -136,6 +159,10 @@ int main(void) {
     assert(!vive_measured(numbers, 2, 1, 2, &count) && count == 38);
     assert(vive_positioned(1, &count) && count == 3);
     assert(!vive_positioned(0, &count) && count == 3);
+    assert(!vive_note_pin(&jobs, 0, 1) && !refs[1]);
+    assert(vive_remember(&jobs, 0, 0, 7));
+    assert(!vive_note_pin(&jobs, 0, 0) && !refs[1]);
+    assert(vive_finish(&jobs, 0, 0, &count) && count == 101 && !refs[0]);
     assert(!vive_amend(&jobs, 0, 0) && !refs[1]);
     assert(vive_remember(&jobs, 0, 0, 13) && vive_amend(&jobs, 0, 9));
     assert(!vive_amend(&jobs, 0, 0) && !refs[0] && refs[1] == 1);

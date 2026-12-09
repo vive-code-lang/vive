@@ -27,6 +27,7 @@ from cache import CacheRace, Store, file_stamps, publish, stamp
 from native_build_inputs import publish_if_changed, read_dependencies
 from compiler import execute, package_compiler, write
 from manifest import SDK_ROOT, STDLIB, encode, exported_member, lock, manifest_path, resolve
+import c_abi
 from regions import Regions
 
 CORE = SDK_ROOT
@@ -704,6 +705,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     table = root.signatures if not args.program and args.action in ("build", "emit") else None
     if table and (table in data.versions or table in root.exports.values()):
         raise ValueError(f"native.signatures needs a distinct symbol, got {table!r}")
+    raw = root.c_abi if not args.program and args.action in ("build", "emit") else {}
+    adapters = c_abi.entries(raw, entries.values(), {*data.versions, table})
+    raw_declarations = c_abi.declarations(adapters)
     sources = {Path(name).name: [] for name in ("os", "sync", "owned_channel", "native/host_storage")
                if f"std@1/{name}.vive" in root.trusted}
     if args.program:
@@ -759,6 +763,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         selection.append(data.versions.copy())
     if table:
         selection.append({"signatures": table})
+    if raw:
+        selection.append({"c_abi": raw})
     source_members = sorted({owner for pkg in packages for owner in pkg.source_members})
     if source_members:
         selection.append({"sourceMembers": source_members})
@@ -833,6 +839,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     dependencies = {}
     dirty = set()
     signatures = {}
+    unit_adapters = {}
+    declares_raw = set()
     type_extents = {}
     owners = set(source_members)
     for i, unit in enumerate(plan):
@@ -846,6 +854,13 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         # consumers need a new rendering, even in a multi-entry object.
         requested = local_definitions(members, link, inline_workers, inline_in)
         inputs = [name, native_config, GENERATED_INPUT, bindings, *protect]
+        if bindings and raw_declarations:
+            inputs.append(raw_declarations)
+            declares_raw.add(i)
+        wrappers = [a for n in members for a in adapters.get(n, ())]
+        if wrappers:
+            inputs.append({"c_abi": wrappers})
+            unit_adapters[name] = wrappers
         named = named_products(owners, members, link["units"])
         if unit.get("together"):
             inputs.append({"together": members})
@@ -896,6 +911,13 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         obj = objects[i]
         c = obj.with_suffix(".c")
         code = c.read_text()
+        wrappers = unit_adapters.get(plan[i]["symbol"], ())
+        if i in declares_raw or wrappers:
+            if i in declares_raw:
+                code = raw_declarations + code
+            if wrappers:
+                code = c_abi.wrap(code, wrappers, dict(emitted[i]["signatures"]))
+            c.write_text(code)
         changed = i in dirty or code != store.get("c", key)
         if changed and not emit_only:
             # The same worker can occur at different positions in two archives.
@@ -914,7 +936,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if tasks:
         metadata = work / "emitted"
         started = time.perf_counter()
-        request = dict(jobs=list(tasks.values()), headers=list(root.headers.items()), signatures=bool(table))
+        request = dict(jobs=list(tasks.values()), headers=list(root.headers.items()), signatures=bool(table or adapters))
         if recent:
             request["previous"] = str(work / f"link-request-{requests}")
         compiler("emit-many", write(work / "emit-request", request), metadata)
@@ -989,7 +1011,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     def public_header():
         first = {}
         fragments = (share_types(first, store.get("entry-header", key), extents) for _, key, extents in entries)
-        header = b"#pragma once\n" + data.header() + b"\n".join([*fragments, *codes]) + cpp_types(first)
+        header = b"#pragma once\n" + data.header() + raw_declarations.encode() + b"\n".join([*fragments, *codes]) + cpp_types(first)
         return header + functions
 
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):
@@ -1031,6 +1053,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             if r["host"]:
                 unit_exports[filename] = [name for name in r.get("members", [r["symbol"]])
                                           if link["units"][name]["host"]]
+                unit_exports[filename].extend(w.name for w in unit_adapters.get(r["symbol"], ()))
             if source is not None and (not r["host"] or r["uses"]["bodies"]):
                 origins[filename] = origin_of(r["symbol"])
         stats.update(sources=sorted(inputs), units=sorted(units, key=order.__getitem__), origins=origins,
@@ -1038,7 +1061,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         for path in sdk_headers:
             units["runtime/" + path.relative_to(CORE).as_posix()] = GENERATED_HEADER + path.read_bytes()
         if root.split_headers:
-            return stats, {**units, **split_headers(entries, codes, store, origin_of, root.identity, data.header(), functions)}
+            return stats, {**units, **split_headers(entries, codes, store, origin_of, root.identity, data.header() + raw_declarations.encode(), functions)}
         return stats, {**units, "package.h": public_header()}
 
     header = public_header()
@@ -1079,7 +1102,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
                 linker_flags.append("-fuse-ld=lld")
             if args.kind == "shared" and (not args.target or linux or apple_target(args.target)):
-                public = [*data.versions, *data.owner_tables, *(e["symbol"] for e in exports)]
+                public = [*raw, *data.versions, *data.owner_tables, *(e["symbol"] for e in exports)]
                 public.extend("vv_link_" + e["symbol"] for e in exports
                               if e["headerInline"] and link["units"][e["symbol"]]["states"])
                 public.extend(public_rows)

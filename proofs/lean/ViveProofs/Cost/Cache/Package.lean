@@ -7,7 +7,7 @@ import ViveProofs.Cost.Cache.Check
 namespace ViveProofs.Cost.Cache
 
 open Vive.Core Admission
-open Vive.Compiler.Package (Product MemberReads AdmissionReport DescribeMember packageMemo admissionProgram bindData publishRow admit)
+open Vive.Compiler.Package (Product MemberReads AdmissionReport DescribeMember packageMemo preparedSource publishRow admit)
 
 def result (p : Product) : AdmissionReport := {p.toAdmissionReport with checked := [],reused := []}
 
@@ -41,16 +41,14 @@ theorem replay (h : Eligible r prev) (f : Refine) :
   rintro ⟨source_,headers⟩ decls
   apply common
   intro env dep
-  let c : SourceContext := ⟨r.identity,admissionProgram (bindData source_.program r.dataSymbols) r.origins r.edits,env,r.memoRecords⟩
+  let c : SourceContext := ⟨r.identity,preparedSource source_.program combined r.dataSymbols r.origins r.edits,env,r.memoRecords⟩
   have context_ : r.context = .ok c := by
     unfold Request.context
     rw [input]; simp only [bind,Except.bind]
     rw [decls,dep]
     rfl
   dsimp only
-  have recs : c.program.records = source_.program.records :=
-    (Packages.Publication.declarations source_.program r.dataSymbols r.origins r.edits).1
-  rw [map_bind,map_bind,←recs]
+  rw [map_bind,map_bind]
   apply follow (snapshot (h.valid context_) f)
   rintro ⟨checked_,selected,req,rs,slices⟩ ⟨_,_,_,ts,_⟩ eq
   simp only [unmarked,Snapshot.mk.injEq] at eq

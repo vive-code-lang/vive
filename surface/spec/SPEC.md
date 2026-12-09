@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.484 / contract 497.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `bfde831635c00372a035f7fe7cfa2da14c5ae852`.
+> **Paired edition 0.1-draft.485 / contract 498.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `bfde831635c00372a035f7fe7cfa2da14c5ae852`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -511,6 +511,26 @@ to pass the corresponding inputs unchanged. A byte view with
 `len:T*` passes its address and a pointer to a count initialized
 to its length. Writing that count does not resize the view.
 
+After a single C name, `thread_local` or `global` selects a generated
+word initialized to zero. With no inputs, read it. With one word input,
+replace it and return its previous value. These declarations take no hints
+and require the same native grant as a call. See the
+[cell scope and ordering](../../core/design/packages.md#share-a-word-between-native-workers).
+
+Use `.member(const Type*)` or `.member(Type*)` to read one field of a
+header-defined record. The sole input must be a word retained on both exits
+under `noescape`. A null receiver refuses, even for a `nullable` result.
+For a scalar member use `value`. For a pointer use `nonnull` or `nullable`.
+
+With no inputs, `const NAME` reads a scalar or pointer by name and
+`address NAME` takes its address. `defined NAME value` reports macro presence
+as a boolean or word. `sizeof(Type) value` and `alignof(Type) value` return
+the size and alignment in bytes as words. Each form accepts a single C
+identifier and publishes one fresh result
+on success. Native emission requires a grant for the declaring module.
+The host must supply the matching C declarations and keep referenced objects
+live. [Header reads](../../core/design/packages.md#read-a-member-or-constant-from-a-c-header)
+
 `out:T*` passes a pointer to a fresh native scalar. It takes no
 input. `inout:T*` initializes the scalar with the next value
 input. Both return fresh results. For a pointer-valued result
@@ -528,6 +548,14 @@ uses its generated C type in parameters and results. A native
 `float` or `double` uses `f32` or `f64`. A returned address is a word
 whose lifetime the host must honor. See the [Core rules](../../core/spec/SPEC.md#native-return-conventions)
 for the allowed input, result and refusal shapes.
+
+A stateless callback getter has one fresh word result and the form
+`extern c noescape action() -> ptr:word = callback(Key*) void via advance`.
+It returns the address of a private `void (*)(Key *)` entry. Each invocation
+passes the pointer as a word to `advance` and discards its checked status.
+For a C call taking a callback address, `fn:Action` casts the word
+argument to the header's `Action` function pointer typedef.
+[Callback lifetime and grants](../../core/design/packages.md#give-c-a-stateless-callback)
 
 To call a C function supplied by the host, write `*fp` in place of
 the symbol and name `fp:word` as the first input. A zero address
@@ -1110,6 +1138,28 @@ The result has the same native behavior as a literal. It raises no
 host floating-point exceptions and adds no rounding-mode requirement.
 Ordinary and ambient operations around it retain their own policies.
 
+### Edit a native object at its address
+
+`edit region<T>[address] as item -> result?` evaluates the address once.
+The caller grants exclusive access to an initialized, aligned `T` for the
+duration of the block. The declaring module must have a native region grant.
+The compiler lifts the body to a worker taking `edit item:T` and the
+enclosing places it uses. A private `extern region … = edit via` adapter
+passes the original storage pointer to that worker. Named outputs, captures
+and refusals follow the indexed edit rules. The original owner retains
+its payload across both ordinary exits. A terminal fault destroys
+the live payload and installs an empty value at the same address
+before the fault propagates. A worker that can fault requires a
+[structural empty value](../../core/design/packages.md#edit-a-live-resident).
+
+Write `-> ..?` to send an explicit success return through the enclosing
+procedure's return slots and run its normal exit cleanup. Falling through
+the body continues after the block. A refusal follows `?` or the named
+`else` label. A nested `-> ..?` forwards into the immediately enclosing
+worker, whose own result form determines whether the next caller returns.
+An enclosing place passed as a capture must be initialized before the call.
+Use a named result for a fresh value. [Live pin example](../../core/tests/integration/packages/native_services/client.vive)
+
 ### Edit one indexed resident
 
 The head `edit rows[i] as item -> score?` applies a lexical function
@@ -1216,6 +1266,12 @@ the view itself unchanged. When a later operand could change the
 selected value, a snapshot requires copy permission.
 
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
+
+A `place` can select a resident from an exclusive child. In
+`place row = right[0]` with `right:mutslice<Row>`, the index is relative
+to the child. A call such as `append(edit row.values, &row.count)?`
+selects the row once and lends its disjoint mutable and shared fields.
+[Child-place example](../../core/tests/integration/source_forms/logical_calls.py)
 
 Selected operands can include windows of the same element. In
 `mark(rows[i][..cut], edit rows[i][cut..], step(edit i)?)?`
@@ -1360,7 +1416,8 @@ initializer creates a fresh empty store with the ordinary checked
 zero-capacity operation. It needs no value of `T`.
 
 On a variant, `derive zero` makes a typed `..0` initialize the first
-case. This case must have no fields. The initializer selects the case
+case. Each field of that case must admit its own typed empty value.
+The initializer selects the case
 directly, even when a callable has the same name. Importing the
 initializer does not grant access to a private representation.
 
@@ -2732,7 +2789,7 @@ assembly-header = "private", "asm", "fn", ( CORE-NAME | family-name ),
                   ( logical-signature | grouped-signature | ":", CORE-NAME ) ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
-                 "=", CORE-NAME, CORE-NAME ;
+                 "=", ( CORE-NAME, [ CORE-NAME ] | "edit", "via", frame-word ) ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
 logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
@@ -2884,7 +2941,7 @@ logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { 
                  | "static", "let", family-parameter, "=", logical-value
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | indexed-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),
@@ -2908,6 +2965,8 @@ alias-path = alias-part, { ".", alias-part | "[", logical-value, "]" } ;
 alias-part = CORE-NAME | family-name ;
 indexed-edit = "edit", place-path, "[", logical-value, "]", "as", ( CORE-NAME | opened-place ),
                [ "->", named-outputs ], ( "?" | "else", CORE-NAME ) ;
+region-edit = "edit", "region", "<", plain-frame-word, ">", "[", logical-value, "]", "as",
+              ( CORE-NAME | opened-place ), [ "->", ( ".." | named-outputs ) ], ( "?" | "else", CORE-NAME ) ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
@@ -2941,7 +3000,7 @@ place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
 place-name = ( CORE-NAME | family-name ), [ place-parameters ] ;
 record-layout = [ "open", "in", frame-word ], [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
-                [ "dispose", "c", CORE-NAME ] ;
+                [ "dispose", ( "c" | "via" ), CORE-NAME ] ;
 anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
 permissions = "derive", permission, { permission } ;
 permission = CORE-NAME | "zero", "(", empty-field, { ",", empty-field }, ")" ;
@@ -2997,10 +3056,14 @@ call-policy = "invoke" | "isolated" | "permit", "[", [ effect-path, { ",", effec
 provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", CORE-NAME ] ;
 provider-mode = "noescape", [ "ambient" ] | "threadsafe", [ "noescape", [ "ambient" ] ] | "transfer" ;
 provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-word, [ "(", code-name, { ",", code-name }, ")" ] ]
-                | "*", CORE-NAME, [ c-arguments ], c-function-result ;
-provider-abi = [ c-arguments ], ( "value" | "zero" | "nonzero" | "nonnull" | "nullable" | "nonnegative" | "void" | c-end ) ;
+                | "*", CORE-NAME, [ c-arguments ], c-function-result
+                | ".", CORE-NAME, "(", c-pointer, ")", ( "value" | "nonnull" | "nullable" )
+                | "const", CORE-NAME, ( "value" | "nonnull" | "nullable" )
+                | "address", CORE-NAME, ( "nonnull" | "nullable" )
+                | "defined", CORE-NAME, "value" | ( "sizeof" | "alignof" ), "(", CORE-NAME, ")", "value" ;
+provider-abi = "thread_local" | "global" | [ c-arguments ], ( "value" | "zero" | "nonzero" | "nonnull" | "nullable" | "nonnegative" | "void" | c-end ) ;
 c-arguments = "(", [ c-input, { ",", c-input } ], ")" ;
-c-input = "_" | [ "data", ":" ], c-pointer | "len", ":", C-BASE, "*"
+c-input = "_" | "fn", ":", CORE-NAME | [ "data", ":" ], c-pointer | "len", ":", C-BASE, "*"
         | ( "out" | "inout" ), ":", c-cell ;
 c-cell = C-BASE, "*" | c-pointer, "*" ;
 c-end = "end", "(", CORE-NAME, ")" ;
@@ -4699,7 +4762,7 @@ The following contracts apply when a frontend or provider uses the named Core op
 | `buffer.shrink_to` | The caller must own the initialized buffer exclusively and end resident loans because the backing can move. | Every initialized element on either ordinary exit, with the old backing on refusal. Surface's private forwarding of an entire operation checks the supplied provider's roles and exits. [Buffer contraction](../../core/spec/SPEC.md#buffer-contraction) |
 | `split.call` | Supply the root, cut and ordinary operands in one call. The cut must fit the initialized extent. | The same owner on either ordinary exit. An invalid cut refuses before callback entry. Forwarding must preserve the two disjoint child roles. [Core spelling and exit rules](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Forwarded client](../../core/bench/typed-slice-loans/lexical/forward_pair.vive) |
 | `ranges.call` | Supply four endpoints relative to one parent. The callee receives two checked, disjoint half-open ranges in request order. | The original parent on either ordinary exit. This instruction belongs to the Core storage interface. [Admission and examples](../../core/spec/SPEC.md#validity-and-references) |
-| `edit.call` | The index is relative to a mutable child or typed `mutview<T>`, or absolute in `slots<T>` or a fixed array. A vacancy, malformed view element or out-of-range index refuses before the handler runs. | The owner regains the element left by the handler on either ordinary exit, and the caller recovers its state. [Resident edits](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Child bounds and refusal](../../core/spec/examples/storage-resident-edit.vive) |
+| `edit.call` | The index is relative to a mutable child or typed `mutview<T>`, or absolute in `slots<T>` or a fixed array. A vacancy, malformed view element or out-of-range index refuses before the handler runs. | The owner regains the element left by the handler on either ordinary exit. A failed selection drops the inputs consumed on refusal in reverse parameter order. The handler cannot publish fresh values on refusal. [Resident edits](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Child bounds and refusal](../../core/spec/examples/storage-resident-edit.vive) |
 
 In [owned_hash_map](../../core/std/owned_hash_map.vive), `invoke map_edit table key state args found ?` succeeds with `found = 0` on a miss without calling the handler. On a hit, the `map_edit_value<A,S,V>` binding receives the value, state and arguments in that order. Bind the policy in the module that defines the argument type `A`. Success returns `found = 1`. Refusal propagates without a result. On either handler exit, edits to the stored value, state and arguments remain visible. [Map example](../../core/tests/integration/objects/storage.vive)
 
@@ -4856,7 +4919,11 @@ that record as bytes is rejected.
 #### Keeping a host allocation alive
 
 A private declaration such as `private record Pin dispose c unpin key:word`
-gives the native disposer one C function. A pin can be a field of an
+calls a C function on disposal. Write `dispose via unpin` to call a
+Vive procedure in a native package. It takes the current field values
+as input words, returns no values and must complete cleanup even if
+it refuses. Only reached native dependencies need grants.
+A pin can be a field of an
 ordinary record or a resident of an owning collection. Moving it
 transfers the release obligation. Dropping the containing value, including
 during fault cleanup, releases the live pin. Only the declaring module
@@ -6765,6 +6832,18 @@ For shared reads, use `owner:ref<PageOwner>` and return
 `rows:slice<E>@owner`. The count is in elements. Choose `u8`
 for bytes, `bytes` for a table of byte descriptors, or a plain
 C element type. This form allows overlapping reads.
+
+A single address field lends one initialized object as `&T@owner`
+from a shared owner. The special targets `layout`, `initialize` and `location`
+support [stationary storage](../../core/design/packages.md#keep-one-value-at-a-stable-address).
+`layout` takes a shared `&buffer<T>` and returns the native size and
+alignment of `T` even for an empty buffer.
+`initialize` moves a mobile, disposable value into vacant storage
+on success and keeps it live on refusal. `location` returns the
+address of a referenced object or the data pointer of a byte view.
+With a shared anchor and an explicit address, it lends the object as
+`&T@anchor`. The provider guarantees that the anchor covers the
+lifetime of the object at that address.
 
 The [native region contract](../../core/spec/SPEC.md#borrowing-a-native-allocation)
 requires a separate grant from the host. The owning module guarantees

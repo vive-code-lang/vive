@@ -56,7 +56,7 @@ def layouts (r : Reference md) (ws) : Decidable (Layouts r.rules ws) :=
 
 def Immediate (cg : Grammar.Rules) (scope : TypeScope) (path : String) (ws : List String) :=
   Provider cg ws ∨ Method cg ws ∨ Fields cg ws ∨ Layouts cg ws ∨ Ebnf.Maps.Request cg ws ∨
-  Binding cg scope path (locate path ws) ∨ Nominal cg scope path (locate path ws)
+  Binding cg scope path (locate path ws) ∨ Nominal cg scope path {toLine := locate path ws}
 
 def immediate (r : Reference md) (scope : TypeScope) (path : String) (ws) :
     Decidable (Immediate r.rules scope path ws) :=
@@ -66,7 +66,7 @@ def immediate (r : Reference md) (scope : TypeScope) (path : String) (ws) :
   letI := layouts r ws
   letI := Ebnf.Maps.requestDecision r.mapRules ws
   letI := binding r scope path (locate path ws)
-  letI := nominalHeader r scope path (locate path ws)
+  letI := nominalHeader r scope path {toLine := locate path ws}
   inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _))
 
 def OneLine (g : Grammar.Rules) (scope : TypeScope) (path line : String) :=

@@ -11,7 +11,7 @@ abbrev Sources := List (List Vive.Source.Module)
 
 inductive Trace (inputs : Sources) : Vive.Compiler.Package.Unit → String → Binding → Prop where
   | here (c : Contribution modules deps img) (own : modules ∈ inputs)
-      (declared : Derived c.source.program c.bodies.sourceScope c.source.program.bindings n i)
+      (declared : Derived c.resolved c.bodies.sourceScope c.source.program.bindings n i)
       (fresh : ¬Claimed (c.lib.methods.lookup (relocate c.bodies n)) (i.rename (relocate c.bodies))) :
       Trace inputs img (relocate c.bodies n) (i.rename (relocate c.bodies))
   | via (c : Contribution modules deps img) (own : modules ∈ inputs)
@@ -33,7 +33,7 @@ private theorem rename_twice (b : Binding) (f g : String → String) : (b.rename
     names transported from this binding to the requested image. -/
 def Origin (inputs : Sources) (name : String) (item : Binding) :=
   ∃ modules ∈ inputs, ∃ deps img, ∃ c : Contribution modules deps img, ∃ b ∈ c.source.program.bindings,
-    ∃ key before m dest f, Authorizes c.source.program.records c.bodies.sourceScope b key before m dest ∧
+    ∃ key before m dest f, Authorizes c.resolved.records c.bodies.sourceScope b key before m dest ∧
       name = f key ∧ item = before.rename f
 
 theorem Trace.origin (h : Trace inputs img n i) : Origin inputs n i := by
@@ -98,7 +98,7 @@ theorem Local.hasTypes (h : Local p scope b n i) : i.HasTypes := by
 theorem Origin.hasTypes (h : Origin inputs n item) : item.HasTypes := by
   obtain ⟨_,_,_,_,c,b,_,name,i,_,_,_,auth,_,rfl⟩ := h
   rw [Binding.renamed_types]
-  exact Local.hasTypes (p := c.source.program) ⟨_,_,auth⟩
+  exact Local.hasTypes (p := c.resolved) ⟨_,_,auth⟩
 
 theorem Trace.widen (h : Trace inputs img n i) (sub : inputs ⊆ more) : Trace more img n i := by
   induction h with

@@ -14,8 +14,12 @@ theorem Binding.first (h : Binding path ts exported_ (raw,p)) (start : ts[0]? = 
   have form : ∃ i j, raw = externalTokens ts i j := by
     unfold Binding at h
     split at h
-    · obtain ⟨_,_,_,_,_,_,_,eq⟩ := h
-      exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
+    · obtain ⟨_,_,_,route⟩ := h
+      split at route
+      · obtain ⟨_,_,_,eq⟩ := route
+        exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
+      · obtain ⟨_,_,eq⟩ := route
+        exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
     · obtain ⟨_,i,_,target,_,_,cfg,_,eq⟩ := h
       exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
   obtain ⟨_,_,rfl⟩ := form

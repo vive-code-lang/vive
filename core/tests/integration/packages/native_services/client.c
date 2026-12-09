@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "native_services.h"
 #include <assert.h>
+#include <errno.h>
 #include <fenv.h>
 #include <pthread.h>
 #include <stdlib.h>
@@ -27,11 +28,20 @@ bool vv_test_read(void) {
     return true;
 }
 
+static vv_owned_Mutex lock;
+static uint64_t counter;
+bool vv_test_increment(void) {
+    ++counter;
+    return true;
+}
+
 static vv_owned_OnceBytes table;
 static void *read_slot(void *path) {
     uint64_t state;
     assert(vive_read_slot(vv_borrow_OnceBytes(&table), 1, (const uint8_t *)path, strlen((const char *)path) + 1, 3, &state));
     assert(state == 3);
+    for (int i = 0; i < 300; ++i)
+        assert(vive_locked_increment(vv_borrow_Mutex(&lock), i % 3) == (i % 3 != 0));
     return NULL;
 }
 
@@ -44,6 +54,7 @@ int main(void) {
     fesetenv(FE_DFL_ENV);
 
     assert(vive_check_pages());
+    assert(vive_check_pins());
     char path[] = "host-data-XXXXXX";
     int fd = mkstemp(path);
     assert(fd >= 0 && write(fd, "payload", 7) == 7);
@@ -60,6 +71,18 @@ int main(void) {
     assert(vive_read_slot(borrow, 0, name, sizeof(path), 2, &state) && state == 2);
     assert(vive_read_slot(borrow, 0, name, sizeof(path), 3, &state) && state == 2);
 
+    vv_owned_Mutex heap = {0};
+    assert(vive_new_mutex(&heap));
+    assert(vive_locked_increment(vv_borrow_Mutex(&heap), 1));
+    heap.drop(&heap.value);
+
+    uint64_t size, alignment;
+    pthread_mutex_t storage;
+    assert(vive_mutex_layout(&size, &alignment));
+    assert(size == sizeof(storage) && alignment == _Alignof(pthread_mutex_t));
+    assert(vive_new_mutex_at((uintptr_t)&storage, &lock));
+    const char *reason = strerror(EDEADLK);
+    assert(vive_check_reason(EDEADLK, (const uint8_t *)reason, strlen(reason)));
     pthread_t threads[6];
     for (int i = 0; i < 6; ++i) assert(!pthread_create(&threads[i], NULL, read_slot, path));
     for (int i = 0; i < 6; ++i) assert(!pthread_join(threads[i], NULL));
@@ -68,6 +91,8 @@ int main(void) {
     assert(vive_read_path(vv_borrow_FileMapping(&mapped)));
     read_slot(path);
 
+    assert(counter == 2101);
+    lock.drop(&lock.value);
     mapped.drop(&mapped.value);
     table.drop(&table.value);
 }

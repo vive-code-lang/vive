@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# One implicit weak reference protects the allocation until the last
+# strong release has finished disposing its value.
+defaults word wrapping
+
+codes PinOrder = Relaxed=0 Acquire=2 AcqRel=4
+codes PinField = Strong Weak Address Owner Dispose
+codes: PinOrder PinField
+
+extern c threadsafe noescape allocate bytes -> address = malloc nonnull
+extern c threadsafe noescape release address = free(void*) void
+extern c threadsafe noescape initialize ptr value order = __atomic_store_n(uint64_t*) void
+extern c threadsafe noescape load_count ptr order -> n = __atomic_load_n(const uint64_t*) value
+extern c threadsafe noescape fetch_add ptr n order -> previous = __atomic_fetch_add(uint64_t*) value
+extern c threadsafe noescape fetch_sub ptr n order -> previous = __atomic_fetch_sub(uint64_t*) value
+extern c threadsafe noescape compare_exchange ptr old next weak success failure -> ok seen = __atomic_compare_exchange_n(uint64_t*, inout:uint64_t*) value
+extern c threadsafe noescape invoke_disposer action address = *action(void*) void
+
+private pin_field pin index => pin + index * sizeof<word>()
+
+private pin_layout [checked] size tail alignment prefix -> stride:word bytes:word
+  mask = alignment - 1
+  guard !(alignment & mask)
+  # malloc already aligns the header and its successor for a word.
+  padding = if alignment > sizeof<word>() then mask else 0
+  space = if tail then (size + mask) & ~mask else size
+  return space, prefix + padding + space + tail
+
+# The owner immediately follows its header, padded for the requested alignment.
+# A separately owned value can expose a stable address through its lifetime token.
+private mobile record PendingBody<T> dispose via pin_drop read handle:word
+
+extern region measure_pin<T>(shape:&buffer<T>) -> size alignment:word = layout
+
+fn reserve_body_with_tail<T>(size alignment:word) -> pending:PendingBody<T>, tail:word
+  using shape:buffer<T> = ..0
+  payload natural = measure_pin<T>(&shape)?
+  width = max(alignment natural)
+  prefix = PinField.len * sizeof<word>()
+  stride bytes = pin_layout(payload size width prefix)?
+  id = allocate(bytes)?
+  first = id + prefix
+  body = first + (-first & (width - 1))
+  static for name init in [Strong 1, Weak 1, Address body, Owner body, Dispose 0]
+    initialize(pin_field(id ::name)?, init ::Relaxed)?
+  return PendingBody<T>(id), if size then body + stride else 0
+
+fn reserve_body<T>(alignment:word=0) -> pending:PendingBody<T>
+  pending tail = reserve_body_with_tail<T>(0 alignment)?
+
+private publish_pin(pin dispose alias=0)
+  if alias then initialize(pin_field(pin ::Address)?, alias ::Relaxed)?
+  initialize(pin_field(pin ::Dispose)?, dispose ::Relaxed)?
+
+fn body_address pin =>
+  !pin => 0
+  load_count(pin_field(pin ::Address)?, ::Relaxed)?
+
+fn pin_readers pin =>
+  !pin => 0
+  load_count(pin_field(pin ::Strong)?, ::Acquire)?
+
+private bump_pin pin index =>
+  if pin then previous = fetch_add(pin_field(pin index)?, 1 ::Relaxed)?
+  pin
+
+fn pin_retain pin => bump_pin(pin ::Strong)?
+fn pin_weaken pin => bump_pin(pin ::Weak)?
+
+# Only a live strong count can be promoted, even during deferred cleanup.
+fn pin_promote pin =>
+  !pin => 0
+  ptr = pin_field(pin ::Strong)?
+  old = load_count(ptr ::Relaxed)?
+  while old
+    ok seen = compare_exchange(ptr old, old + 1, 1 ::Acquire ::Relaxed)?
+    ok => pin
+    old = seen
+  0
+
+private last_pin pin index =>
+  !pin => 0
+  fetch_sub(pin_field(pin index)?, 1 ::AcqRel)? == 1
+
+fn pin_release_weak pin
+  if last_pin(pin ::Weak)? then release(pin)?
+
+# The caller owns finalization if this was the last strong reference.
+fn pin_retire pin => last_pin(pin ::Strong)?
+
+fn pin_dispose pin
+  action = load_count(pin_field(pin ::Dispose)?, ::Relaxed)?
+  if action
+    owner = load_count(pin_field(pin ::Owner)?, ::Relaxed)?
+    invoke_disposer(action owner)?
+  # The final strong release synchronizes with every earlier strong
+  # release. If only its implicit weak remains, nobody else can create
+  # a reference, and we can free the header without a second RMW.
+  if load_count(pin_field(pin ::Weak)?, ::Acquire)? == 1
+    release(pin)?
+  else pin_release_weak(pin)?
+
+fn pin_drop pin
+  if pin_retire(pin)? then pin_dispose(pin)?
+
+extern region store_body<T>(address:word, take value:T) -> dispose:word ! value = initialize
+
+# A pending token owns the aligned, uninitialized location. Publication
+# moves the value without allocating, then transfers its strong identity.
+fn publish_body<T>(take pending:PendingBody<T>, take value:T, alias:word=0) -> pin:word
+  if try body_address pending.handle location
+    if try store_body location value disposer
+      publish_pin(pending.handle disposer alias) either
+      unpack pending pin
+      return
+  drop value
+  drop pending
+  fail
+
+fn new_body<T>(take value:T, alignment:word=0) -> pin:word
+  if try reserve_body<T> alignment pending
+    return publish_body(move pending, move value)?
+  drop value
+  fail
+
+# The held origin keeps the identified resident alive for this borrow.
+extern region read_pin_address<T>(anchor:&word, address:word) -> value:&T@anchor = location
+
+fn read_body<T>(anchor:&word, pin:word) -> value:&T@anchor
+  return read_pin_address<T>(anchor, body_address(pin)?)?
+
+fn shared_body<T>(pin:&word) -> value:&T@pin
+  let id:word
+  ref.word id pin
+  return read_body<T>(pin id)?

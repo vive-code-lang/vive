@@ -106,8 +106,10 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
     | .named n args => do
       let some r := record? | throw s!"unknown type '{n}'"
       if let some symbol := r.disposer then
+        if !l.separate && (StorageProvider.worker? symbol).isSome then
+          throw s!"'{r.name}': dispose via requires a native package"
         let args := (List.range r.fields.length).map fun i => param ++ "->" ++ l.field t i
-        pure [symbol ++ "(" ++ String.intercalate ", " args ++ ");"]
+        pure [StorageProvider.symbol symbol ++ "(" ++ String.intercalate ", " args ++ ");"]
       else if !r.cases.isEmpty then
         let arms := r.cases.zipIdx.filterMap fun (_,tag) =>
           let ds := (r.caseFields args tag).reverse.map fun (f,i) => l.drop f.ty ("p->" ++ l.field t i)

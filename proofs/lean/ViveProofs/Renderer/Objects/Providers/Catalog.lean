@@ -35,7 +35,7 @@ private instance : LawfulBEq Provider where
 
 abbrev Row := String × Provider
 def Coherent (rows : List Row) := ∀ x ∈ rows, ∀ y ∈ rows, x.1 = y.1 → x = y
-def Allowed (rule : String → Result Unit) (rows : List Row) := ∀ x ∈ rows, rule x.1 = .ok ()
+def Allowed (rule : String → Provider → Result Unit) (rows : List Row) := ∀ x ∈ rows, rule x.1 x.2 = .ok ()
 
 private theorem live {xs : List Row} (hit : xs.lookup n = some ty) : (n,ty) ∈ xs := by
   obtain ⟨l,r,rfl,_⟩ := List.lookup_eq_some_iff.mp hit
@@ -48,7 +48,7 @@ private theorem fresh {xs : List Row} (hit : xs.lookup n = none) (ok : (xs.map P
   obtain ⟨x,h,e⟩ := List.mem_map.mp m
   exact (bne_iff_ne.mp (List.lookup_eq_none_iff.mp hit x h)) e.symm
 
-structure Catalog (rule : String → Result Unit) (items actual : List Row) : Prop where
+structure Catalog (rule : String → Provider → Result Unit) (items actual : List Row) : Prop where
   members : ∀ x, x ∈ actual ↔ x ∈ items
   distinct : (actual.map Prod.fst).Nodup
   allowed : Allowed rule actual
@@ -119,7 +119,7 @@ private theorem complete {rows seen : List Row} (fits : Allowed rule all) (same 
   | cons item rows ih =>
     obtain ⟨n,p⟩ := item
     have hit := inrows (List.mem_cons_self ..)
-    have pass : rule n = .ok () := fits _ hit
+    have pass : rule n p = .ok () := fits _ hit
     have tail : rows ⊆ all := fun _ h => inrows (List.mem_cons_of_mem _ h)
     simp only [Provider.collect,pass]
     cases found : seen.lookup n with
@@ -143,7 +143,7 @@ theorem checked (h : checkForeignSymbols l sym = .ok ps) :
   obtain ⟨cs,listed,ok⟩ := Result.bind_ok h
   exact ⟨cs,listed,issued ok⟩
 
-theorem available {l : Lowering} (h : l.providerRule sym name = .ok ()) :
+theorem available {l : Lowering} (h : l.providerRule sym name shape = .ok ()) :
     name ≠ sym ∧ name ∉ l.layout.typeNames := by
   unfold Lowering.providerRule at h
   dsimp only at h

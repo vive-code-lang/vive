@@ -27,8 +27,8 @@ theorem reports
     (merged : coalesce deps = .ok combined)
     (parsed : Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,hs))
     (imports : imported [combined] = .ok lib)
-    (checked : checkPackage (admissionProgram (bindData source.program symbols) origins edits) lib
-      (packageMemo identity (previous.openRows source.program.records) refine_) = .ok snap)
+    (checked : let program := preparedSource source.program combined symbols origins edits
+      checkPackage program lib (packageMemo identity (previous.openRows program.records) refine_) = .ok snap)
     (ordered : Ordered rs lib snap.rows snap.checked) : Report snap.rows product := by
   obtain ⟨_,m,more⟩ := Result.bind_ok run
   cases Except.ok.inj (m.symm.trans merged)

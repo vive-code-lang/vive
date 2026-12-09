@@ -22,7 +22,7 @@ theorem lexical_of_typed (typed : Typed v f d b p) (shape : Header.Foreign words
       rw [names,List.map_take,typed.parameters] at member
       obtain ⟨f,mem,rfl⟩ := List.mem_map.mp (List.mem_of_mem_take member)
       cases shape with
-      | provider _ _ frame | region _ frame => exact frame.names mem
+      | provider _ _ frame | region _ _ frame => exact frame.names mem
   · rintro ⟨instant,spec⟩ source
     obtain ⟨_,_,_,ok⟩ := typed.effectSyntax shape source
     exact ok

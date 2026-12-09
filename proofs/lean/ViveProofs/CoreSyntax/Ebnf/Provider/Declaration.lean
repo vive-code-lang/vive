@@ -18,7 +18,7 @@ def before (hidden : Bool) (b : ForeignBinding) :=
 theorem source (parse : Header.Foreign ws b) (hidden : Bool) :
     ∃ args, visibility hidden ++ ws = before hidden b ++ args ∧ Header.Frame args b.procedure.frame := by
   cases parse with
-  | region eq sig => exact ⟨_,by simp [eq,before,targetWords,providerMode,annotations,Header.callbackWords,
+  | region eq _ sig => exact ⟨_,by simp [eq,before,targetWords,providerMode,annotations,Header.callbackWords,
       Header.effectWords,Header.abiWords,List.append_assoc],sig⟩
   | provider kind _ sig =>
     refine ⟨_,?_,sig⟩
@@ -36,6 +36,12 @@ theorem Rules.introduction (r : Rules g) (l : Lexical b) (symbol : Header.Foreig
   have mode : Accepts g (ref "foreign-mode") (providerMode b.mode) := (provider_mode_iff r.modes).mpr ⟨_,rfl⟩
   exact (visible hidden).seq ((Written.lit "foreign").seq ((Written.lit "trusted").seq ((Written.ofWords mode).seq proc)))
 
+private theorem writtenExtent (h : Header.Name b ∨ b = "1" ∨ b = "-") : Written g extent [b] := by
+  rcases h with named | rfl | rfl
+  · exact (Written.name named).left
+  · exact (Written.lit "1").left.right
+  · exact (Written.lit "-").right.right
+
 theorem Rules.provider (r : Rules g) (shape : Header.Foreign ws b) (l : Lexical b) :
     Framed g (ref "storage-foreign") (visibility hidden ++ ws) b.procedure.frame := by
   obtain ⟨_,eq,frame⟩ := source shape hidden
@@ -43,12 +49,13 @@ theorem Rules.provider (r : Rules g) (shape : Header.Foreign ws b) (l : Lexical 
   cases shape with
   | provider symbol _ =>
     exact framed (r.introduction l symbol) frame r.methods (r.forms _ foreign (by simp [shapes]))
-  | region _ _ =>
-    have fields : Written g _ _ := (Written.lit "region").seq ((Written.name l.target.1).seq (Written.name l.target.2))
+  | region _ _ _ =>
+    have fields : Written g _ _ := (Written.lit "region").seq ((Written.name l.target.1).seq ((writtenExtent l.target.2).seq (via l.callback)))
     have proc := (Written.lit "proc").seq ((Written.generic (.inr l.declaration)).seq fields)
     have mode := (Written.lit "nounwind").seq ((Written.lit "noescape").seq proc)
     have intro_ := (visible hidden).seq ((Written.lit "foreign").seq ((Written.lit "trusted").seq mode))
-    exact framed intro_ frame r.methods (r.forms _ region (by simp [shapes]))
+    apply framed _ frame r.methods (r.forms _ region (by simp [shapes]))
+    simpa [before,targetWords,providerMode,annotations,Header.effectWords,Header.abiWords,List.append_assoc] using intro_
 
 def Declaration (g : Grammar.Rules) (words : List String) (b : ForeignBinding) :=
   ∃ hidden ws, words = visibility hidden ++ ws ∧ Header.Foreign ws b ∧ Lexical b ∧

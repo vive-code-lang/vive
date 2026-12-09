@@ -20,6 +20,20 @@ fn open_data(path:bytes) -> region:FileMapping
 
 For buffered files, `open_binary_z(path)?` owns a `FILE*`. `seek_end`, `stream_position` and `read_from_start` use the host's seek, tell and single-item read operations. A failed tell reports the unsigned representation of `-1L`. Read `last_errno()?` immediately after a failed open or seek to obtain its error number. [Buffered streams](native/host_files.vive)
 
+## Protect shared host state
+
+```vive
+fn increment(lock:&Mutex)
+  using held := hold_mutex(lock)?
+  increment_shared_counter()?
+```
+
+`new_mutex()?` owns a default POSIX mutex. The initialized mutex stays at the same address when its owner moves. `hold_mutex(lock)?` borrows that owner through the returned guard. Dropping the guard unlocks the mutex, including when the protected operation refuses. Drop the owner after the last user has finished. [Mutex module](native/mutex.vive)
+
+To place the mutex in an existing allocation, call `size alignment = mutex_layout()?` and reserve that many bytes at the reported alignment. `new_mutex_at(address)?` initializes those bytes and returns the same `Mutex` owner. Keep the backing at this address until that owner is dropped. Its drop destroys the mutex and leaves the bytes available for reuse. If initialization refuses, the caller retains the storage.
+
+When you need the native error number, use `token code = lock_mutex(lock)?`. If `code` is nonzero, `system_message(code)?` copies its diagnostic into an owned byte buffer. On success, keep the mutex owner alive until the same thread calls `unlock_mutex(token)?`. To put that responsibility in a scope, use `using hold := adopt_mutex(token)?`. `end_mutex(edit hold)?` releases it early and leaves the hold empty.
+
 ## Publish immutable bytes on demand
 
 `make_once_bytes(count)?` creates independent slots. `peek_once(&table, i)?` loads the current publication with acquire ordering. `load_once(&table, i, &source, &request)?` calls the source when a slot is empty. The loader rechecks the slot under its lock before starting work. The source receives a reference to the writer that holds this lock. Different slots can load concurrently. A loader may reenter a published slot. A recursive load of the same empty slot would wait for its own lock. [Publication module](native/once_bytes.vive)
@@ -61,3 +75,15 @@ fn run_fp mode:word
 The [scope](native/default_fp.vive) saves a native `fenv_t` on the current thread's stack, enters `FE_DFL_ENV`, calls the worker once and restores the saved state before propagating the worker's outcome. Nested calls restore the enclosing worker's state. Place this scope inside a detached interpreter scope to restore rounding, subnormal handling and exception flags before reattachment.
 
 The fragment captures ordinary values. For a worker borrowing explicit views, bind them in `extern c noescape scoped_run(edit dst:mutbytes, src:bytes) = vv_with_default_fp via run_one(dst, src)` and select `default_fp.h` for the declaring module. Native C++ callers can place `vive::default_fp_scope` in the scope that may unwind. [Native driver](../runtime/default_fp.h)
+
+## Reference-counted native storage
+
+[Shared pins](native/shared_pin.vive) keep a mobile value at a stable address across native calls. Clients grant `native/shared_pin` for both foreign calls and regions. `new_body(move value)?` consumes the value on both exits and returns one strong handle on success. For an identity needed before construction, `reserve_body<T>()?` creates a move-only pending token. Its `.handle` is the future identity and `body_address(pending.handle)?` is the aligned storage address. An optional power-of-two alignment increases the natural alignment. `reserve_body_with_tail<T>(size alignment)?` returns the pending token and the raw address of an aligned region after the value. The region has the requested byte size and lives through disposal of the value. Size zero returns a zero tail address. `publish_body(move pending, move value)?` initializes the reserved location without an allocation. Dropping an unpublished token releases its allocation.
+
+`shared_body<T>(&handle)?` borrows the published value, with its reference rooted at the held pin. When the owner holds an independently selected address, use `read_body<T>(&anchor, handle)?` with an anchor that retains the selected pin for the duration of the read.
+
+A raw `word` handle carries no lifetime or type evidence. Hold a strong reference from before the first projection through the last use, and supply the exact stored type. The caller provides synchronization and keeps all relevant storage live during a callback. Retaining a handle protects lifetime. Use `pin_retain(handle)?` to make another strong reference and `pin_drop(handle)?` to release it. A private, one-word record with `dispose via pin_drop` makes this release automatic. `pin_readers(handle)?` observes the strong count at the instant of the read.
+
+`pin_weaken(handle)?` obtains an independently owned weak reference to the control block. `pin_promote(weak)?` returns a new strong reference or zero if the value has expired. `pin_release_weak(weak)?` releases the weak reference. The last strong release disposes the value, then releases the implicit weak reference. Where finalization must wait until a borrowed call has unwound, use `pin_retire(handle)?` to release the strong reference immediately. A true result transfers the sole duty to call `pin_dispose(handle)?`. During this interval the body is accessible to the retiring caller and weak promotion returns zero.
+
+For separately allocated payloads, pass their address as the final argument to `publish_body` and a lifetime token as the stored value. Projections resolve the supplied address. Final disposal drops the token in its original storage. The token must keep the identified payload live until finalization and settle its ownership then. This lets weak references outlive a large payload while keeping only the small control block.

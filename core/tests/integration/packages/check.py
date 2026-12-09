@@ -148,6 +148,70 @@ def invoke(manifest, cache, action="build", *options, success=True):
     return proc.stderr
 
 
+def c_entries(work):
+    from concurrent.futures import ThreadPoolExecutor
+
+    project = work / "entries"
+    project.mkdir()
+    (project / "lib.vive").write_text("""places: word
+fn advance pc base step -> :word
+  if !pc || !step then fail
+  base + step
+fn echo(x:i32) -> :i32 = x
+pub extern c threadsafe noescape thread_swap next -> previous = cursor thread_local
+pub extern c threadsafe noescape global_swap next -> previous = cursor global
+""")
+    source = project / "vive.toml"
+    spec = """[package]
+name="entries"
+version="1"
+[exports]
+advance="vive_checked_advance"
+echo="vive_checked_echo"
+thread_swap="vive_thread_swap"
+global_swap="vive_global_swap"
+[native]
+trust=["entries@1/lib.vive"]
+[native.c_abi]
+swap_here="vive_thread_swap(uint64_t) -> uint64_t"
+swap_image="vive_global_swap(uint64_t) -> uint64_t"
+offset="vive_checked_advance(caller, void*, size_t) -> void*"
+relay="vive_checked_echo(int) -> int"
+"""
+    source.write_text(spec)
+    client = project / "main.c"
+    client.write_text("""#include "client.h"
+int main(void) {
+  char data[4];
+  return offset(data, 2) != data + 2 || offset(data, 0) || relay(-8) != -8;
+}
+""")
+    cache = project / "cache"
+    lib, exe = project / "client.a", project / "client"
+    options = ("--kind", "static", "--header", project / "client.h", "-o", lib)
+    invoke(project, cache, "build", *options)
+    subprocess.run(["cc", client, lib, "-o", exe], check=True)
+    subprocess.run([exe], check=True)
+    source.write_text(spec.replace("relay=", "renamed="))
+    lib = project / "client.so"
+    invoke(project, cache, "build", "--kind", "shared", "-o", lib)
+    # Two global libraries must still dispatch to their own checked workers.
+    other = shutil.copyfile(lib, project / "other.so")
+    loaded, twin = [ctypes.CDLL(str(f), mode=ctypes.RTLD_GLOBAL) for f in (lib, other)]
+    for image in (loaded, twin):
+        for fn in (image.swap_here, image.swap_image):
+            fn.argtypes, fn.restype = [ctypes.c_uint64], ctypes.c_uint64
+    assert loaded.swap_image(47) == twin.swap_image(81) == 0
+    assert loaded.swap_here(6) == 0
+    with ThreadPoolExecutor() as threads:
+        assert threads.submit(loaded.swap_image, 19).result() == 47
+        assert threads.submit(loaded.swap_here, 8).result() == 0
+    assert loaded.swap_here(0) == 6 and twin.swap_image(0) == 81
+    assert loaded.renamed(-9) == -9 and not hasattr(loaded, "relay")
+    source.write_text(spec.replace("void*, size_t", "void*, unsigned"))
+    assert "vive_checked_advance" in invoke(project, cache, "build", *options, success=False)
+
+
 def native_services(work):
     source = HERE / "native_services"
     lib = work / "host.a"
@@ -2238,6 +2302,7 @@ if __name__ == "__main__":
         platform_programs(Path(directory))
         codecs(Path(directory))
         named_products(Path(directory))
+        c_entries(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
         static_bytes(Path(directory))

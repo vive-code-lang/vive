@@ -90,7 +90,7 @@ def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List 
     empty constructor adds a procedure to the provider, whose checked
     definition is compared with other copies during member merging. -/
 def headerContract (h : Source.Module) : Source.Module :=
-  {h with declarations := (h.declarations.filter (·.emptyValue?.isNone)).map fun d =>
+  {h with declarations := (h.declarations.filter fun d => d.emptyValue?.isNone || d.procedure.isNone).map fun d =>
     {d with procedure := d.procedure.map fun p => {p with frame.providerMethod? := none}}}
 
 def unionHeaders (headers : List Source.Module) : Result (List Source.Module) :=
@@ -323,6 +323,16 @@ def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result 
 
 abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → Member
 
+/-- Workers that dispose of stored resources must remain reachable when an
+    imported caller's body is omitted. -/
+def cleanupCalls (p : Checked) : Result (Std.HashMap String (List String)) := do
+  unless p.records.any (fun r => (r.disposer.bind StorageProvider.worker?).isSome) do return {}
+  let some select := StorageProvider.required? p.records | throw "missing storage policies"
+  let deps ← p.procs.mapM fun q => do
+    let storage ← select (q.decl.slots.map (·.ty))
+    pure (q.decl.name,(storage.filterMap (·.2.callee?)).eraseDups)
+  return Std.HashMap.ofList deps
+
 def describeMember (p : Checked) (dependencies : List Unit) (names : List String)
     (prepared : Option Checked := none) (summaries := true) : Result DescribeMember := do
   let graph ← publicationGraph p prepared
@@ -334,6 +344,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
   let env := environment graph
   let bankWrites ← BankEffects.byteBankWrites graph byName (fun n => (env.getD n 0).testBit 0)
   let origins ← originGrants graph
+  let cleanup ← cleanupCalls p
   let faulty ← graph.callRestrictions [] .noFault
   let unsafeWorkers := (← graph.callRestrictions [] .concurrent).blocked
   let isolation ← graph.callRestrictions [] .isolated
@@ -349,7 +360,7 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
       !unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,orderedGrants (origins.getD n [])⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,
             effects := if summaries then some (effects.published n abi.symbol) else none,
-            retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
+            retained,requirements,calls := calls q ++ cleanup.getD n [],mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 
 def admissionProgram (program : Program) (origins : Std.HashMap String String)
     (edits : Std.HashMap String (List Nat)) :=
@@ -425,14 +436,34 @@ def withDeclarations (modules : List Source.Module) (dependencies : List Unit)
   let (source,headers) ← Frontend.packageDeclarations modules ([dep].flatMap (·.headers))
   next dep source headers
 
+/-- Retain the identity of the private worker in the declaring module.
+    Imports already carry the binding checked by their provider. -/
+def bindDisposers (p : Program) (imports : List Record) : Program := Id.run do
+  unless p.records.any (fun r => (r.disposer.bind StorageProvider.worker?).isSome) do return p
+  let imported := Std.HashMap.ofList (imports.map fun r => ((r.origin,r.name),r.disposer))
+  let locals := Std.HashMap.ofList (p.procs.map fun d =>
+    ((d.origin,d.name), (ProcedureScope.assignName {} true d 0).name))
+  let records := p.records.map fun r =>
+    match r.disposer.bind StorageProvider.worker? with
+    | none => r
+    | some name =>
+      let target := locals.getD (r.origin,name) name
+      {r with disposer := imported.getD (r.origin,r.name) (some ("via:" ++ target))}
+  return {p with records}
+
+/-- The checker and saved rows must see the same resolved storage policies. -/
+def preparedSource (p : Program) (dep : Unit) (symbols : List (String × Nat))
+    (origins : Std.HashMap String String) (edits : Std.HashMap String (List Nat)) :=
+  admissionProgram (bindData (bindDisposers p dep.records) symbols) origins edits
+
 def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.HashMap String String)
     (hidden : Std.HashSet String) (refine : CheckedProc → Std.HashSet String → Result CheckedProc)
     (edits : Std.HashMap String (List Nat)) (dataSymbols : List (String × Nat))
     (dep : Unit) (source : Frontend.SourceDeclarations) (headers : List Source.Module) (summaries := true) : Result Product := do
   let dependencies := [dep]
-  let program := admissionProgram (bindData source.program dataSymbols) origins edits
+  let program := preparedSource source.program dep dataSymbols origins edits
   let deps ← imported dependencies
-  let saved := previous.openRows source.program.records
+  let saved := previous.openRows program.records
   let memo := packageMemo identity saved refine
   let snap ← Core.checkPackage program deps memo
   let p := snap.checked
@@ -466,7 +497,7 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     any workers. Older editions may have used different declarations. -/
 def linkedImports (units : List Unit) : Result Admission.Imports := do
   let records := units.flatMap (·.records)
-  let _ ← Check.checkDeclarations {records,procs := []}
+  let _ ← Check.checkDeclarations {records,procs := []} (concreteImage := true)
   imported units
 
 theorem linkedImports_ok (ok : linkedImports units = .ok env) : imported units = .ok env := by

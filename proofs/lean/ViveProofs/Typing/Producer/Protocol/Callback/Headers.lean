@@ -39,9 +39,9 @@ private def chooseClaim (claim : Claim) (cb frame : Prop) :=
   | .callback | .foreign => cb
   | .authored => frame
 
-/-- For lexical providers the callback is part of the external C or vtable contract. -/
+/-- For lexical providers the callback is part of a foreign or region contract. -/
 def Claim.absent (claim : Claim) (d : Proc) :=
-  match claim with | .foreign => d.foreignSymbol = none | _ => d.nativeLeaf = none
+  match claim with | .foreign => d.foreignSymbol = none ∧ d.isRegion = false | _ => d.nativeLeaf = none
 
 def Claim.closed (claim : Claim) (d : Proc) := claim.absent d → d.callback = none
 
@@ -54,13 +54,13 @@ namespace Claim
 variable {claim : Claim}
 
 theorem local_ (leaf : d.nativeLeaf = none) : claim.absent d := by
-  cases claim <;> simp [absent,Proc.foreignSymbol,leaf]
+  cases claim <;> simp [absent,Proc.isRegion,Proc.foreignSymbol,leaf]
 
 theorem same (eq : d.nativeLeaf = q.nativeLeaf) (h : claim.absent q) : claim.absent d := by
-  cases claim <;> simpa [absent,Proc.foreignSymbol,eq] using h
+  cases claim <;> simpa [absent,Proc.isRegion,Proc.foreignSymbol,eq] using h
 
 theorem required (m : ProviderTarget d.nativeLeaf) : ¬claim.absent d := by
-  obtain ⟨n,h|h⟩ := m <;> cases claim <;> simp [absent,Proc.foreignSymbol,h]
+  rcases m with ⟨n,h|h⟩ | ⟨a,b,h⟩ <;> cases claim <;> simp [absent,Proc.isRegion,Proc.foreignSymbol,h]
 
 theorem known (cb : claim.closed d) (meta : Authored d) : claim.Holds d := by cases claim <;> assumption
 

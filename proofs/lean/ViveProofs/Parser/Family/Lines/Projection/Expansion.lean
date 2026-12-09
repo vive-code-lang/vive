@@ -70,16 +70,68 @@ private theorem schema {row : ExpandedRow} (input : Written lines.toList)
   · rwa [fields.1]
 
 private theorem leaf {r : ExpandedRow} (raw : Single text) (valid : Environment env)
-    (entry : r ∈ (Vive.Surface.Frame.CodeProjection.members grouped
-      (Vive.Surface.Frame.Substitution.instantiate {number:=i} text k env "  ")).toList) : Single r.text := by
+    (entry : r ∈ (Parser.Family.Projection.emittedRows grouped {text,origin:={number:=i}} k env).toList) : Single r.text := by
   have one : Single (Vive.Surface.Frame.Substitution.instantiate {number:=i} text k env "  ").text := by
     unfold Single
     simp only [String.toList,output]
     exact ordinary raw (by decide : Single "  ") valid
+  unfold Parser.Family.Projection.emittedRows Parser.Family.Projection.boundRow at entry
   rcases Parser.Family.Projection.spelling entry with rfl | ⟨cells,sub,rfl⟩
   · exact one
   · have kept : Written cells := fun _ m => words one _ (sub m)
     exact Single.append (by decide) (kept.join (by decide))
+
+private theorem concat (h : Written xs) (init : Single s) : Single (xs.foldl (· ++ ·) s) := by
+  induction xs generalizing s with
+  | nil => exact init
+  | cons x xs ih =>
+    obtain ⟨head,rest⟩ := List.forall_mem_cons.mp h
+    exact ih rest (init.append head)
+
+/-- Source attributes are decoded bytes. Every byte of a spliced column
+    is encoded before it is inserted into another physical row. -/
+private theorem rendered {token : String} (book : Book group) (attrs : group.attributes = some a)
+    (h : Parser.Family.Projection.Rendered a d key token) : Single token := by
+  obtain ⟨_,_,rfl,_⟩ := book.cells _ attrs
+  obtain ⟨_,_,parts,_,_,_,values,rfl⟩ := h
+  have valid : Written parts := by
+    intro hex hit
+    obtain ⟨_,_,_,_,data,_,rfl⟩ := values.member hit
+    exact encoded data
+  exact token_line (concat valid (by decide : Single ""))
+
+private theorem part (known : Books codes) (raw : Single x)
+    (h : Parser.Family.Projection.Part codes x y) : Single y := by
+  unfold Parser.Family.Projection.Part at h
+  split at h
+  · obtain ⟨_,_,_,_,_,_,ref,attrs,_,body⟩ := h
+    exact rendered (known _ _ ref) attrs body
+  · split at h
+    · exact h ▸ raw
+    · split at h
+      · exact h ▸ raw
+      · split at h
+        · obtain ⟨_,_,_,_,ref,_,attrs,_,body⟩ := h
+          exact rendered (known _ _ ref) attrs body
+        · exact h ▸ raw
+
+private theorem pieces (known : Books codes) (src : Written xs)
+    (h : Parser.Family.Projection.Pieces codes inside xs ys) : Written ys := by
+  induction xs generalizing inside ys with
+  | nil => cases h; simp [Written]
+  | cons x xs ih =>
+    obtain ⟨_,_,rfl,one,rest⟩ := h
+    obtain ⟨here,tail⟩ := List.forall_mem_cons.mp src
+    refine List.forall_mem_cons.mpr ⟨?_,ih tail rest⟩
+    split at one
+    · exact part known here one
+    · exact one ▸ here
+
+private theorem rewritten (known : Books codes) (h : Parser.Family.Projection.Rewritten codes a b)
+    (src : Single a.text) : Single b.text := by
+  rcases h with rfl | ⟨_,joined,rfl⟩
+  · exact src
+  · exact Single.append (by decide) ((pieces known (words src) joined).join (by decide))
 
 theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs books index stop ys)
     (rows : Written lines.toList) (input : OutputRows previous.toList) (known : Books books.codes) :
@@ -93,7 +145,9 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous fs 
   · exact title rows hd
   · exact (by decide : Single "end")
   · exact schema rows s
-  · rcases piece with rfl | ⟨src,ys,plan,y,hit,rfl⟩
+  · obtain ⟨_,frag,projected⟩ := piece
+    apply rewritten scope projected
+    rcases frag with rfl | ⟨src,ys,plan,y,hit,rfl⟩
     · exact leaf (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) valid entry
     · obtain ⟨r,mem,env,_,env_,_,entry⟩ := Parser.Family.Projection.origin plan (binds scope) (by intro k v eq; simp at eq) hit
       obtain ⟨i,live,rfl⟩ := Parser.Family.Projection.physical_member mem

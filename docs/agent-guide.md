@@ -906,7 +906,7 @@ fn probe(cell index:word) -> seen value:word
   return table[0].hits, 0
 ```
 
-`probe(0,1)` gives `1,65`. `probe(0,3)` gives `1,0` because hits changed before refusal. A vacant slot gives `0,0`. `edit.call` handles selection and handler failures, restoring the resident. `visit(edit table[cell], index)?` propagates refusal.
+`probe(0,1)` gives `1,65`. `probe(0,3)` gives `1,0` because hits changed before refusal. A vacant slot gives `0,0`. `visit(edit table[cell], index)?` propagates refusal. Failed selection drops any inputs the handler consumes on refusal.
 
 | Primitive | Effect on success |
 | --- | --- |

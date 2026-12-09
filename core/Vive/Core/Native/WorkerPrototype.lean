@@ -59,6 +59,7 @@ def directWorker (w : LinkedWorker) (l : Layout) (slots : List Slot)
 
 def Emitter.parameters (e : Emitter) : List String :=
   let binder := e.proc.decl.foreignSymbol.elim "a" (providerBinder e.proc.decl)
+  let host := (e.effects.summary e.proc.decl.name).during.external
   e.proc.decl.args.zipIdx.map fun (s,i) =>
     let ty := e.layout.ctype s.ty
     let value := e.supplied.val.contains i
@@ -67,7 +68,9 @@ def Emitter.parameters (e : Emitter) : List String :=
     let name := e.slotName binder i
     -- A prepared adapter receives a second route to the same storage
     -- through the frame, including slots the adapter itself may update.
-    let pointer := if e.bound.forwarding?.isSome then " *"
+    -- An external call can re-enter through the host's resident owner.
+    -- The effect follows ordinary and separately linked callees.
+    let pointer := if e.bound.forwarding?.isSome || (host && s.live) then " *"
       else if e.layout.separate then " *VV_RESTRICT " else " *restrict "
     qualified ++ (if value then " " else if s.ty.isByteView then " *" else pointer) ++ name
 

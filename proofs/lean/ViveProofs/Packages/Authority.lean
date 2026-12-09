@@ -56,9 +56,9 @@ theorem grants_iff {k g : Checked} (allow : Exports.Authorized g trusted)
     exact List.mem_flatMap.mpr ⟨q,sub hq,hx⟩
   obtain ⟨ys,hit,_⟩ := Storage.subset slots known
   refine ⟨ys,by unfold Storage.required at hit; rw [pick] at hit; exact hit,?_⟩
-  rintro ⟨r,a⟩ hy
+  rintro ⟨r,a⟩ hy external
   obtain ⟨q,m,src⟩ := stored ((Storage.required_iff hit).mp hy)
-  exact ok q m _ (.inr ⟨r,a,src,rfl⟩)
+  exact ok q m _ (.inr ⟨r,a,src,external,rfl⟩)
 
 theorem authorized_iff {g : Checked} (allow : Exports.Authorized g trusted) :
     Exports.Authorized g trust ↔ ∀ n, Necessary g n → n ∈ trust := by

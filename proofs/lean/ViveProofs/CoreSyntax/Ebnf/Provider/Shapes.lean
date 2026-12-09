@@ -13,6 +13,7 @@ local infixr:60 " ⋅ " => Rule.seq
 abbrev generic := token "GENERIC-NAME"
 abbrev name := token "NAME"
 abbrev direct := literal "c" ⋅ token "C-SYMBOL"
+abbrev read (op : Vive.Core.Foreign.HeaderRead) := literal "c" ⋅ literal op.mark ⋅ token "C-SYMBOL"
 abbrev indirect := literal "vtable" ⋅ name
 abbrev captures := Rule.optional (literal "bind" ⋅ name ⋅ many (literal "," ⋅ name))
 abbrev callback := Rule.optional (literal "via" ⋅ generic ⋅ captures)
@@ -26,11 +27,14 @@ abbrev options := ref "foreign-target" ⋅ callback ⋅ Rule.optional (ref "prov
 abbrev head := Rule.optional (literal "private") ⋅ literal "foreign" ⋅ literal "trusted" ⋅
   ref "foreign-mode" ⋅ literal "proc" ⋅ generic ⋅ options
 abbrev foreign := head ⋅ ref "storage-signature"
+abbrev extent := Rule.alt name (Rule.alt (literal "1") (literal "-"))
 abbrev regionHead := Rule.optional (literal "private") ⋅ literal "foreign" ⋅ literal "trusted" ⋅
-  literal "nounwind" ⋅ literal "noescape" ⋅ literal "proc" ⋅ generic ⋅ literal "region" ⋅ name ⋅ name
+  literal "nounwind" ⋅ literal "noescape" ⋅ literal "proc" ⋅ generic ⋅ literal "region" ⋅ name ⋅ extent ⋅ callback
 abbrev region := regionHead ⋅ ref "storage-signature"
 
 def shapes : Grammar.Rules := [
+  ("foreign-target",read .member), ("foreign-target",read .constant), ("foreign-target",read .address),
+  ("foreign-target",read .defined), ("foreign-target",read .size), ("foreign-target",read .alignment),
   ("foreign-target",direct), ("foreign-target",indirect), ("provider-spec",literal "pure"), ("provider-spec",operands),
   ("provider-effect",withEffect "effect"), ("provider-effect",withEffect "nowait"), ("storage-foreign",foreign),
   ("storage-foreign",region)]

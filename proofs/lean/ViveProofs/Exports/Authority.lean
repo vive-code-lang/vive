@@ -41,9 +41,9 @@ private theorem storage_iff (p : Checked) : StorageGrants trusted p ↔
       simp [pure,Except.pure,bind,Except.bind]
       constructor
       · intro h s mem
-        obtain ⟨⟨r,a⟩,got,rfl⟩ := List.mem_map.mp mem
-        exact h r a got
-      · exact fun h r a got => h (List.mem_map.mpr ⟨(r,a),got,rfl⟩)
+        obtain ⟨r,a,got,host,rfl⟩ := hostOrigins_iff.mp mem
+        exact h r a got host
+      · exact fun h r a got host => h (hostOrigins_iff.mpr ⟨r,a,got,host,rfl⟩)
 
 private theorem collected (procs : List CheckedProc) (names : List String) :
     (procs.flatMap origins ++ names).eraseDups ⊆ trusted ↔ (∀ q ∈ procs, origins q ⊆ trusted) ∧ names ⊆ trusted := by

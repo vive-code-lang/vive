@@ -39,6 +39,7 @@ theorem plan_selected (full : plan p es trusted summaries optimize objects archi
 theorem compile (initial : r.compile units = .ok out) (full : r.selection = none) (names : List String) :
     (request r out names).compile units = .ok (select names out) := by
   obtain ⟨p,linked,ok⟩ := Result.bind_ok initial
+  unfold LinkRequest.planLinked at ok
   rw [full] at ok
   unfold LinkRequest.compile
   rw [linked]
@@ -123,6 +124,7 @@ theorem compile_restored (initial : r.compile units = .ok out) (full : r.selecti
     (same : Equivalent order (objectNames out)) (names : List String) :
     ∃ used, (resume r out names order).compile units = .ok used ∧ Agreement (select names out) used := by
   obtain ⟨p,linked,ok⟩ := Result.bind_ok initial
+  unfold LinkRequest.planLinked at ok
   rw [full] at ok
   obtain ⟨next,run,id⟩ := plan_restored ok same names
   refine ⟨next,?_,id⟩

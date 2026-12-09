@@ -37,6 +37,9 @@ def Input (s : Cursor) (word : String) (t : Cursor) :=
   else if (token (advance s)).text ≠ ":" then CPointer s word t
   else if (token s).text = "out" ∨ (token s).text = "inout" then
     ∃ cell, Cell (advance (advance s)) cell t ∧ (token s).text ++ "ptr<" ++ cell ++ ">" = word
+  else if (token s).text = "fn" then
+    let name := advance (advance s)
+    Vive.Core.Foreign.isCSymbol (token name).text ∧ "fnptr<" ++ (token name).text ++ ">" = word ∧ advance name = t
   else if (token s).text = "len" then Pointer (advance (advance s)) "lenptr<" word t
   else (token s).text = "data" ∧ ∃ ptr, CPointer (advance (advance s)) ptr t ∧ "data<" ++ ptr ++ ">" = word
 
@@ -79,13 +82,13 @@ def ResultHint (mode : String) (inputs : List String) (s : Cursor) (words : List
 def ABI (address : Bool) (s : Cursor) (words : List String) (t : Cursor) :=
   if !address ∧ (token s).text ∈ ["via","effect","nowait","<eof>"] then [] = words ∧ s = t
   else ∃ args u, Hints s args u ∧
-    (token u).text ∈ ["end","value","zero","nonzero","nonnull","nullable","nonnegative","void"] ∧
+    (token u).text ∈ ["end","value","zero","nonzero","nonnull","nullable","nonnegative","void","thread_local","global"] ∧
     if address then ∃ ptr v, FunctionHint (token u).text (advance u) ptr v ∧
       ResultHint (token u).text (ptr :: args.toList) v words t
     else ResultHint (token u).text args.toList (advance u) words t
 
 private theorem result_iff :
-    s ∈ ["end","value","zero","nonzero","nonnull","nullable","nonnegative","void"] ↔
+    s ∈ ["end","value","zero","nonzero","nonnull","nullable","nonnegative","void","thread_local","global"] ↔
       s = "end" ∨ (Vive.Core.Foreign.CResult.ofName? s).isSome := by
   simp [Vive.Core.Foreign.CResult.ofName?,List.find?_isSome,Vive.Core.Foreign.CResult.spelling]
   simp only [eq_comm (b := s)]
@@ -153,17 +156,36 @@ theorem effect_iff : Reads effect s words t ↔ Effect s words t := by
     | absent end_ => exact .inr ⟨by simp [end_],by simp [end_],end_,rfl,rfl⟩
     | given kind area => exact .inl ⟨kind,_,area,rfl⟩
 
+open Vive.Core.Foreign (HeaderRead)
+open Vive.Surface.Frame.Logical (readKind? headerRead)
+
+def ReadName (kind : HeaderRead) (s : Cursor) (n : String) (t : Cursor) :=
+  let ptr := if (kind = .size ∨ kind = .alignment) then advance s else s
+  ((kind = .size ∨ kind = .alignment) → (token s).text = "(" ∧ (token (advance ptr)).text = ")") ∧
+    Name (token ptr).text false ∧ kind.mark ++ (token ptr).text = n ∧
+      (if (kind = .size ∨ kind = .alignment) then advance (advance ptr) else advance ptr) = t
+
+theorem readName_iff : Reads (headerRead kind) s name t ↔ ReadName kind s name t := by
+  by_cases sz : (kind = .size ∨ kind = .alignment) <;>
+    simp [ReadName,headerRead,reads_ite,←Grammar.Lexical.name_iff,sz,and_assoc,exists_and_left]
+  simp only [and_comm,and_left_comm,and_assoc,implies_true]
+
 def Target (s : Cursor) (words : List String) (t : Cursor) :=
   let address := decide ((token s).text = "*")
-  let name := if address then advance s else s
-  Name (token name).text false ∧ ∃ abi v, ABI address (advance name) abi v ∧
+  let head := if address then advance s else s
+  let arg := advance head
+  let kind := if address then none else readKind? (token head).text (token arg).text (token arg 1).text
+  ∃ name next, (match kind with
+    | none => Name (token head).text false ∧ (token head).text = name ∧ arg = next
+    | some op => ReadName op arg name next) ∧ ∃ abi v, ABI address next abi v ∧
     ∃ cb u, Callback v cb u ∧ ∃ mark, Effect u mark t ∧
-      ["c", (token name).text] ++ cb ++ mark ++ abi = words
+      ["c", name] ++ cb ++ mark ++ abi = words
 
 theorem target_iff : Reads providerTarget s words t ↔ Target s words t := by
   by_cases addr : (token s).text = "*" <;>
     simp [providerTarget,Target,addr,accept_bind,reads_ite,←Grammar.Lexical.name_iff,
       abi_iff,callback_iff,effect_iff,and_assoc,exists_and_left]
+  split <;> simp_all [readName_iff,abi_iff,callback_iff,effect_iff,reads_ite,and_assoc,exists_and_left]
 
 def Assignment (ts : Array Token) (i : Nat) :=
   ∃ here : i < ts.size, ts[i].text = "=" ∧ ∀ j (prior : j < i), (ts[j]'(Nat.lt_trans prior here)).text ≠ "="

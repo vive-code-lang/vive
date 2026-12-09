@@ -9,6 +9,9 @@ namespace Vive.Frontend
 open Vive.Core
 open Vive.Core.Syntax (RawProc)
 
+structure RecordHeader extends Line where
+  emptyValue? : Option (List (String × Int)) := none
+
 structure Inputs where
   path : String
   dependencies : List String := []
@@ -17,7 +20,7 @@ structure Inputs where
   aliases : Array Line := #[]
   layouts : Array Line := #[]
   byteFields : Array Line := #[]
-  records : Array Line := #[]
+  records : Array RecordHeader := #[]
   procs : Array RawProc := #[]
   bindings : Array Line := #[]
   deriving Inhabited
@@ -30,6 +33,9 @@ def locatedLine (path : String) (ln : Vive.Source.Line) : Line :=
 def locatedHeader (path : String) (d : Vive.Source.Declaration) : Line :=
   {locatedLine path d.header with issuedIn := d.issuedIn path}
 
+def locatedRecord (path : String) (d : Vive.Source.Declaration) : RecordHeader :=
+  {toLine := locatedHeader path d, emptyValue? := d.emptyValue?.map Prod.snd}
+
 namespace Inputs
 
 inductive Item where
@@ -38,7 +44,7 @@ inductive Item where
   | alias (line : Line)
   | layout (line : Line)
   | byteFields (line : Line)
-  | record (line : Line)
+  | record (line : RecordHeader)
   | proc (raw : RawProc)
   | binding (line : Line)
 
@@ -92,7 +98,7 @@ def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
     let some p := d.procedure | throw s!"{loc}: expected a procedure signature"
     if d.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
     return .proc (ordinary path d p)
-  if nominalHead ln.words then return .record (locatedHeader path d)
+  if nominalHead ln.words then return .record (locatedRecord path d)
   match ln.words with
   | "frame" :: _ | "codes" :: _ :: _ | ["static","table",_] => return .skip
   | ["import", dep] => importItem loc dep

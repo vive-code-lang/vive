@@ -32,6 +32,7 @@ def declaration (param : Bool) (ts : Tokens) (types : Products := {}) : Option (
     | _,_ => typeName types ts
   let (ptr,rest) := match rest with
     | .symbol "*" :: .name "restrict" :: tail | .symbol "*" :: .name "VV_RESTRICT" :: tail => (true,tail)
+    | .symbol "*" :: tail => (true,tail)
     | tail => (false,tail)
   let .name id :: rest := rest | none
   guard ((param || !ptr) && Scalar.Lexer.identifier id)

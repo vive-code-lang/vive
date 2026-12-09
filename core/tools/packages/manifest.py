@@ -204,6 +204,7 @@ class Package:
     templates: list = field(default_factory=list)
     data: dict = field(default_factory=dict)
     signatures: str | None = None
+    c_abi: dict = field(default_factory=dict)
 
     @property
     def sdk(self):
@@ -278,6 +279,7 @@ def resolve(root, requested):
                       headers=provider_headers(native),
                       split_headers=native.get("split_headers", False),
                       source_members=info.get("sourceMembers", []) if binary else [],
+                      c_abi=native.get("c_abi", {}),
                       signatures=data_symbol(native["signatures"]) if "signatures" in native else None,
                       templates=templates, data=data_exports((info if binary else data).get("data", {})))
         if members == "source":

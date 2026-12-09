@@ -19,7 +19,7 @@ private theorem okAt {r : Vive.Core.Result α} (done : problemAt loc r = .ok out
   · cases done
   · exact done
 
-private theorem recordHeaders {lines : List Line}
+private theorem recordHeaders {lines : List RecordHeader}
     (run : lines.mapM (fun ln => problemAt ln.location (RecordSource.header path ln)) = .ok rs) :
     ∀ r ∈ rs, Parsed r := by
   induction lines generalizing rs with

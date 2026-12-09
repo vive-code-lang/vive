@@ -41,7 +41,7 @@ theorem Authored.map (ok : Authored d) (args locals : Slot → Slot)
 open Vive.Frontend Syntax
 
 def ProviderTarget (leaf : Option NativeLeaf) :=
-  ∃ n, leaf = some (.external n) ∨ leaf = some (.indirect n)
+  (∃ n, leaf = some (.external n) ∨ leaf = some (.indirect n)) ∨ ∃ a b, leaf = some (.region a b)
 
 def RawHeader (raw : RawProc) := Unlinked raw.nativeLeaf ∧ (raw.callback ≠ none → ProviderTarget raw.nativeLeaf)
 
@@ -52,7 +52,7 @@ private theorem foreign (read : Vive.Source.Declaration.foreignBinding d = .ok o
   split at read <;> try cases read
   split at read
   · repeat' first | split at read | contradiction | obtain ⟨_,_,read⟩ := bind_ok read
-    all_goals cases read; simp [Unlinked]
+    all_goals cases read; simp [Unlinked,ProviderTarget]
   simp only [pure_bind] at read
   obtain ⟨target,decode,read⟩ := bind_ok read
   have allowed : Unlinked (some target) ∧ ProviderTarget (some target) := by

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Acceptance
 import ViveProofs.Packages.Codec.Text.Plan
 import ViveProofs.Packages.Codec.Text.Emit
 import ViveProofs.Packages.Codec.Issued.Loader
@@ -15,11 +16,11 @@ namespace Files
     recipe documents against the output of the public planner. -/
 structure Planned (r : LinkRequest) (inputs outputs : List String) where
   plan : LinkPlan
-  compiled : applyTo LinkRequest.compile r inputs = .ok plan
+  compiled : applyTo LinkRequest.compileSources r inputs = .ok plan
   recipes : Batch native plan.units outputs
 
 def inspectPlan (r : LinkRequest) (inputs outputs : List String) : Result (Planned r inputs outputs) :=
-  match ran : applyTo LinkRequest.compile r inputs with
+  match ran : applyTo LinkRequest.compileSources r inputs with
   | .error e => .error e
   | .ok plan => do
     let rows ← certifyAll native plan.units outputs
@@ -27,7 +28,7 @@ def inspectPlan (r : LinkRequest) (inputs outputs : List String) : Result (Plann
 
 theorem inspectPlan_iff (r : LinkRequest) (inputs outputs : List String) :
     (inspectPlan r inputs outputs).isOk ↔
-      ∃ p, applyTo LinkRequest.compile r inputs = .ok p ∧ Batch native p.units outputs := by
+      ∃ p, applyTo LinkRequest.compileSources r inputs = .ok p ∧ Batch native p.units outputs := by
   unfold inspectPlan
   split
   · rename_i e ran
@@ -74,12 +75,25 @@ theorem Planned.emission {i : Nat} (p : Planned r inputs outputs) (found : p.pla
   exact ⟨d,hit,fun _ _ _ _ _ read => emit_issued read ok⟩
 
 theorem Planned.archives (p : Planned r inputs outputs) (files : (certifyAll archive us inputs).isOk) :
-    LinkRequest.compile r (us.map image) = .ok p.plan := by
+    LinkRequest.compileSources r (us.map image) = .ok p.plan := by
   have batch : inputs.mapM read = .ok (us.map image) := (certifyAll_iff ..).mp files
   have ok := p.compiled
   unfold applyTo at ok
   rw [batch] at ok
   exact ok
+
+/-- Resolving implicit cleanup calls adds no permissions. The same
+    recipe stream is produced by the accepted explicit request. -/
+theorem Planned.authority (p : Planned r inputs outputs) (files : (certifyAll archive us inputs).isOk)
+    (law : Acceptance.Law) :
+    let units := us.map image
+    ∃ program expanded, Vive.Compiler.Package.link units = .ok program ∧
+      r.explicitRoots program = .ok expanded ∧ expanded.trusted = r.trusted ∧
+      Acceptance.Accepted expanded units ∧ expanded.compile units = .ok p.plan := by
+  have built := p.archives files
+  obtain ⟨_,_,linked,roots,trusted,accepted⟩ := Acceptance.checked_source law built
+  rw [Acceptance.resolved_source linked roots] at built
+  exact ⟨_,_,linked,roots,trusted,accepted,built⟩
 
 open Vive.Compiler.Package (RunRequest invokeReference readByteFiles admitSources)
 

@@ -508,7 +508,7 @@ private def checkResultDefaults (s : State) (l : LogicalExits) : Compile Unit :=
       let site := Site.atPosition l.declaration.number l.declaration.column
       problem (site.token name) s!"default {n} for '{name}' requires an integer result in range"
 
-private def compileBody (contents : Compile Unit) : Compile Unit := do
+private def compileBody (contents : Compile Unit) (resume? : Option String := none) : Compile Closure.Forward := do
   let s ← get
   let logical := s.logical.map (scalarModes s)
   modify fun st => {st with logical}
@@ -520,11 +520,16 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
     checkResultDefaults s l
     l.openings.forM namePlace
   contents; expect "<eof>"
+  let returned := resume?.isSome && (← get).lines.any (fun line => line.words == ["return","ok"] || line.words.head? == some "tail")
+  let continues ← fallsThrough
   if let some l := logical then
-    if ← fallsThrough then
+    if continues then
       closeTo 0
       for n in l.clearSuccess do emit start ["clear",n]
-      emit start ["return","ok"]
+      if returned then
+        emit start ["set",resume?.get!,"1"]
+        emit start ["return","err"]
+      else emit start ["return","ok"]
     for (chain,target) in (← get).cleanupBodies do
       for (label,step) in chain do
         emit step.site [label ++ ":"]
@@ -535,6 +540,8 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
       emit start [st.failureLabel ++ ":"]
       for n in l.clearFailure do emit start ["clear",n]
       emit start ["return","err"]
+  return ⟨returned,returned && continues⟩
+
 /-- Each arm binds fresh lexical names. One exhaustive Core match checks
     the case set and transfers or lends the selected payload. -/
 private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
@@ -647,9 +654,9 @@ mutual
       expect ";"
       discard <| declare binding "bytes" (some symbol.text)
     else if logical.isSome && t.text == "edit" && placeName next then
-      Closure.read (compileBody contents)
+      Closure.read (fun slot => compileBody contents slot)
     else if t.text == "let" && next != "(" then
-      if logical.isSome && (← Closure.starts) then Closure.read (compileBody contents)
+      if logical.isSome && (← Closure.starts) then Closure.read (fun slot => compileBody contents slot)
       else localPlaces
     else if logical.isSome && t.text == "using" && next != "(" then
       discard take

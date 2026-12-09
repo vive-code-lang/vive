@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.484 / contract 497.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `bfde831635c00372a035f7fe7cfa2da14c5ae852`.
+> **Paired edition 0.1-draft.485 / contract 498.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `bfde831635c00372a035f7fe7cfa2da14c5ae852`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1002,9 +1002,9 @@ A callback may pass one child or two distinct children to a statically bound met
 
 The callback can read a child's length with `slice.len` and exchange a live replacement for one initialized element with `slice.exchange`. Success transfers the displaced value back to the replacement slot. An out-of-range exchange refuses and retains the incoming replacement. Prior exchanges, including exchanges in the other child, stay committed. The caller regains its single root on either ordinary exit. Ordinary slots follow their declared exit dispositions and carry their resulting values. A `val name:word` formal uses a private word copy, so mutating that copy leaves the caller's word intact on either exit. [Element exchange](../bench/typed-slice-loans/lexical/replace_child.vive) · [Copied word](../bench/typed-slice-loans/exclusive/value-input.vive) · [Partial refusal](examples/storage-lexical-split.vive)
 
-A checked callback can edit an initialized resident through `edit.call handler child index state ...`. The index counts from the child's start. An index outside the child takes the refusal edge before calling the handler. The handler is an ordinary checked procedure. Its first parameter is the resident and MUST remain live on both ordinary exits. Refusal MUST preserve the entry occupancy of every argument. Success follows the handler's declared exit, so it can consume another input or publish a fresh result.
+A checked callback can edit an initialized resident through `edit.call handler child index state ...`. The index counts from the child's start. An index outside the child takes the refusal edge before calling the handler. The handler is an ordinary checked procedure. Its first parameter is the resident and MUST remain live on both ordinary exits. A vacant argument MUST remain vacant on refusal. If selection fails, the editor drops live inputs absent from the refusal exit in reverse parameter order without calling the handler. After dispatch the handler is responsible for those inputs. Success follows the handler's declared exit, so it can consume another input or publish a fresh result.
 
-With a `buffer<T>` root, `edit.call handler root index ...` uses an absolute index into the live prefix. Failed preflight preserves the inputs and leaves the results vacant. The selected item returns to the buffer on either ordinary exit. An enclosing record can supply the buffer through a field. [Indexed fields and callback results](../tests/integration/objects/storage.vive)
+With a `buffer<T>` root, `edit.call handler root index ...` uses an absolute index into the live prefix. The selected item returns to the buffer on either ordinary exit. An enclosing record can supply the buffer through a field. [Indexed fields and callback results](../tests/integration/objects/storage.vive)
 
 On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. [Both exits and a child-relative bound](examples/storage-resident-edit.vive) · [Scoped slice operations](../std/slice_edit.vive) · [Resident restoration proof](../Vive/Core/ExclusiveSliceBounds.lean)
 
@@ -1113,7 +1113,7 @@ on either return edge.
 An empty buffer or slot store uses its checked `init`
 operation with zero capacity. A private Surface product can grant an
 empty value through `derive zero`. A variant with this permission
-injects its first case, which must have no fields. Where a representation is hidden
+constructs the empty value of each payload field and injects its first case. Where a representation is hidden
 or requires special initializers, the fill calls a checked procedure
 from its declaring module. A constructor stages unnamed owned
 fields and drops them in reverse order on a later propagated refusal.
@@ -1198,8 +1198,16 @@ in the declaring module takes custody of the fields and
 suppresses the call for that token. An explicit `resource` still
 needs its own terminal operation.
 
-The host grants the defining module for each reachable instance, even
-inside another product. A phantom type argument by itself needs no
+In a native package, `dispose via worker` names a concrete procedure
+visible in the declaring module. It takes one unbranded input word per
+field in declaration order, has no protocol capabilities and returns no
+values. The package links a private entry for every reachable worker,
+including workers selected by nested records. Cleanup discards its status.
+The worker must settle the obligation on either exit. The host grants
+any native providers reached by the worker.
+
+For `dispose c`, the host grants the defining module for each reachable
+instance, even inside another product. A phantom type argument by itself needs no
 disposer. The trusted module and provider must maintain the ownership
 represented by the words. The provider must preserve the floating-point
 environment and complete without refusal, reentry into the same storage
@@ -1393,7 +1401,7 @@ These operations run in the ordinary typed procedure graph with the existing cus
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
 signed-bound = [ "-" ], NAT ;
 record-layout = [ "open", "in", PATH ], [ "repr", "C" ], [ "align", NAT ], [ "allocator", "c", C-SYMBOL, C-SYMBOL ],
-                [ "dispose", "c", C-SYMBOL ] ;
+                [ "dispose", ( "c", C-SYMBOL | "via", NAME ) ] ;
 storage-type = integer-type | "bool" | "f32" | "f64"
              | "range<", signed-bound, ",", signed-bound, [ ",", integer-type ], ">"
              | "array<", storage-type, ",", NAT, ">"
@@ -1451,8 +1459,8 @@ assembly-member = "clobber", { ASM-CLOBBER } | "operand", ("rm" | "scratch"), AS
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
                   foreign-target, [ "via", GENERIC-NAME, [ "bind", NAME, { ",", NAME } ] ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature
                 | [ "private" ], "foreign", "trusted", "nounwind", "noescape", "proc", GENERIC-NAME,
-                  "region", NAME, NAME, storage-signature ;
-foreign-target = "c", C-SYMBOL | "vtable", NAME ;
+                  "region", NAME, ( NAME | "1" | "-" ), [ "via", GENERIC-NAME, [ "bind", NAME, { ",", NAME } ] ], storage-signature ;
+foreign-target = "c", [ "." | "const:" | "address:" | "defined:" | "sizeof:" | "alignof:" ], C-SYMBOL | "vtable", NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
 foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape", [ "ambient" ] ] | "transfer", "nounwind" ;
@@ -3005,7 +3013,17 @@ A direct C leaf may append `abi SCHEMA` after its effect clause and before
 argument hints. For example, `abi nonnull<cptr<char>>` passes a borrowed byte
 view as a const character pointer and length. Inputs stay in order. Each
 hint except `outptr<T>` consumes one live input. `arg` and omitted trailing
-hints preserve the usual C argument types.
+hints preserve the usual C argument types. `fnptr<T>` casts a word through
+`uintptr_t` to the function pointer typedef `T` supplied by the header.
+
+With `noescape`, the combination `c callback via PROC abi void<ptr<T>>`
+defines a stateless callback getter. The getter has one fresh word result.
+`PROC` is concrete, receives one retained word and has no outputs or
+protocol grants. The native worker returns the address of a private
+`void (T *)` entry. When invoked, that entry calls `PROC` with the pointer
+as a word and discards the status. The declaring host supplies the `T`
+definition, keeps the code loaded and meets the worker’s requirements
+each time C calls the returned pointer. [Example](../design/packages.md#give-c-a-stateless-callback)
 
 Live inputs are scalars, public C products, call-scoped byte views or object loans. `ptr<T>` and
 `cptr<T>` cast a word through `uintptr_t` to a mutable or const pointer.
@@ -3015,6 +3033,30 @@ requires `cptr`. Under `noescape`, a shared reference or an edited
 C object passes its original address. A cast of a shared reference
 requires `cptr`. Callbacks, descriptor transfers and vtable calls use
 their own ABI.
+
+With `abi thread_local` or `abi global`, the declared C name identifies
+a generated word initialized to zero. The cell belongs to the linked image,
+declaring module, storage mode and name. It is shared among the module’s
+workers, including workers in separate translation units. With no inputs
+the provider reads the cell. With one word it exchanges that word for the
+current value. Both forms take no hints and publish a fresh word on success.
+A thread-local cell belongs to the calling thread. A global read has acquire
+ordering and a global exchange has acquire-release ordering. These providers
+require the ordinary grant for their declaring module.
+
+A [header read](../design/packages.md#read-a-member-or-constant-from-a-c-header)
+joins an operation prefix and a single C identifier in one physical target.
+`c .member` requires `noescape`, one retained word input and a single
+`ptr<T>` or `cptr<T>` hint naming the C record type. A null receiver
+refuses. The host must supply a valid object at every other address.
+`c const:NAME` reads the named value. Both forms use `value` for a scalar
+or `nullable` or `nonnull` for a pointer. `c address:NAME` takes the address
+and requires a pointer result. `c defined:NAME` tests macro presence.
+`c sizeof:Type` and `c alignof:Type` obtain the size and alignment in bytes.
+All three use `value` with a word, or a boolean for macro presence. Only the member form takes an input.
+These operations require the same declaring-module grant as a call and
+publish one fresh result on success. The native compiler resolves the name
+in the included header. The prefixed target is never a linker symbol.
 
 For either byte view, `lenptr<T>` passes a pointer to a separate
 native count initialized to the view's length. The C compiler checks
@@ -3093,6 +3135,36 @@ each foreign call. [Provider and batch examples](../bench/foreign)
 The checker and native wrapper share the declared-exit occupancy predicate. `Foreign.mem_exitWrites` proves that each selected write names an originally vacant formal made live on that exit; `writeIndices_sublist` and `writeIndices_nodup` establish declaration order and at most one occurrence per formal index. The emitter uses that selected list. These facts do not prove provider initialization, foreign behavior or the absence of physical pointer aliasing. The [mixed-output fixture](../bench/foreign/writebacks.vive) exercises both provider outcomes while retaining their different outputs.
 
 ##### Borrowing a native allocation
+
+The target `region layout -` retains a `ref<buffer<E>>` on both
+exits and publishes the size and alignment of the emitted native
+element type as two fresh words on success.
+
+A `region ADDRESS 1` target lends a single initialized object as
+`ref<E>` from a retained shared owner. `ADDRESS` names a word field
+under the same ownership rules as a range. `region location -`
+either returns the object address of a shared reference or the data
+pointer of a shared byte view, or accepts a retained shared anchor
+and an address word to lend a fresh reference rooted at the anchor.
+
+`region initialize -` takes an address word and a mobile value with
+an implicit disposer. Success moves the value into vacant native
+storage and returns a `void (*)(void *)` disposer address. Refusal
+preserves the value. An object read or initialization refuses a null,
+misaligned or wrapping address. The [region grant](../design/packages.md#keep-one-value-at-a-stable-address)
+covers the allocation, type, access and lifetime. The provider must
+call the disposer once before releasing the storage. Raw addresses
+have no lifetime tracking.
+
+`region edit - via WORKER` invokes the selected checked worker synchronously.
+Only this region form takes a worker and it cannot bind a capture prefix.
+One or more live address words supply mobile, nonscalar edits at the same
+positions. Those edits remain live on both ordinary exits. All other
+positions retain their types, permissions, loan origins and exit masks.
+The [grant](../design/packages.md#edit-a-live-resident) supplies aligned,
+initialized and mutually exclusive addresses. A negative worker reply
+means the worker has unwound. Before propagating it, the adapter restores
+a structural empty value at each addressed position.
 
 A `region ADDRESS EXTENT` target names two distinct `word` fields of
 a private noncopyable record defined in the same module. It cannot

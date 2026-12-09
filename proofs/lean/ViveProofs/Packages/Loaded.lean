@@ -106,7 +106,7 @@ def image (img : Vive.Compiler.Package.Unit) (methods : MethodTable) : Checked :
 
 def literalPool (img : Vive.Compiler.Package.Unit) := finalPool (image img [])
 
-def validate (rs : List Record) := Check.checkDeclarations {records := rs,procs := []}
+def validate (rs : List Record) := Check.checkDeclarations {records := rs,procs := []} (concreteImage := true)
 
 /-- Pure linker projection over a successfully coalesced unit. -/
 theorem project (merged : coalesce units = .ok img) :
@@ -114,7 +114,7 @@ theorem project (merged : coalesce units = .ok img) :
       (mergeMethods [img]).map (fun methods => ByteLiterals.intern (image img methods))) := by
   unfold link
   simp only [merged,bind,Except.bind,linkedImports,imported,validate,List.flatMap_cons,List.flatMap_nil,List.append_nil]
-  cases Check.checkDeclarations {records := img.records,procs := []} <;> try rfl
+  cases Check.checkDeclarations {records := img.records,procs := []} (concreteImage := true) <;> try rfl
   cases mergeMethods [img] <;> simp only [pure,Except.pure,Except.map,List.map_map]
   rfl
 

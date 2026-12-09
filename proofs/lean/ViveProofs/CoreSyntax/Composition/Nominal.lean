@@ -8,9 +8,9 @@ namespace ViveProofs.CoreSyntax.Composition
 open Ebnf (Reference Written)
 open Ebnf.Nominal (Approved Allocator nominal)
 open Physical.Nominal (Source)
-open Vive.Core (TypeScope Line Record)
+open Vive.Core (TypeScope Record)
 open Vive.Core.Foreign (isCSymbol)
-open Vive.Frontend (RecordSource)
+open Vive.Frontend (RecordHeader RecordSource)
 open Vive.Frontend.Inputs (nominalHead)
 
 instance : Decidable (Allocator a) :=
@@ -19,13 +19,15 @@ instance : Decidable (Allocator a) :=
   | some x => decidable_of_iff (isCSymbol x.allocate ∧ isCSymbol x.release ∧ x.allocate ≠ x.release)
       ⟨fun h _ e => (Option.some.inj e) ▸ h,fun h => h x rfl⟩
 
-instance : Decidable (Approved r) := decidable_of_iff ((r.isHostView → r.params = []) ∧ Allocator r.allocator ∧ r.disposer.all isCSymbol = true)
+instance : Decidable (Ebnf.Nominal.Disposer s) := by unfold Ebnf.Nominal.Disposer; infer_instance
+
+instance : Decidable (Approved r) := decidable_of_iff ((r.isHostView → r.params = []) ∧ Allocator r.allocator ∧ Ebnf.Nominal.Disposer r.disposer)
   ⟨fun ⟨a,b,c⟩ => ⟨a,b,c⟩,fun h => ⟨h.concrete,h.symbols,h.dispose⟩⟩
 
-def Nominal (g : Grammar.Rules) (scope : TypeScope) (path : String) (ln : Line) :=
+def Nominal (g : Grammar.Rules) (scope : TypeScope) (path : String) (ln : RecordHeader) :=
   ∃ raw out, Source path ln raw ∧ Physical.Nominal.Read scope raw out ∧ Approved out ∧ Written g nominal (ln.words ++ ["\n"])
 
-def nominalHeader (r : Reference md) (scope : TypeScope) (path : String) (ln : Line) :
+def nominalHeader (r : Reference md) (scope : TypeScope) (path : String) (ln : RecordHeader) :
     Decidable (Nominal r.rules scope path ln) := by
   let next (raw : RecordSource) := ∃ out, RecordSource.declaration scope.resolve raw = .ok out ∧ Approved out
   letI := found (RecordSource.header path ln) next (fun raw => found _ _ (fun _ => inferInstance))

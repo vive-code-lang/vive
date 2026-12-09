@@ -64,7 +64,8 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
   if kind == "region" then
     unless mode == .noescape do d.header.problem "region requires nounwind noescape"
     let extent :: body := sig | d.header.problem "expected region ADDRESS EXTENT"
-    return ⟨← read body,.region first extent,mode,none,none,none⟩
+    let (callback,frame) := ForeignBinding.readCallback body
+    return ⟨← read frame,.region first extent,mode,callback,none,none⟩
   let target ← ForeignBinding.readTarget d.header kind first
   let (callback,sig) := ForeignBinding.readCallback sig
   let (effect,sig) := ForeignBinding.readEffect sig
@@ -73,10 +74,16 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
 
 /-- A provider's callback target belongs to its defining lexical scope. -/
 def Declaration.mapCallback (d : Declaration) (resolve : String → Except String String) : Except String Declaration := do
-  if d.words.head? != some "foreign" then return d
   let words := d.header.words
+  if d.words.head? != some "foreign" then
+    let pos := words.idxOf "dispose" + 1
+    if words[pos]? == some "via" && pos + 1 < words.length then
+      let target ← resolve words[pos+1]!
+      return {d with header := {d.header with content := .text (words.set (pos+1) target)}}
+    return d
   let i := words.idxOf "proc" + 4
-  unless words[i]? == some "via" && words[i-2]? != some "region" do return d
+  let i := if words[i-2]? == some "region" then i+1 else i
+  unless words[i]? == some "via" do return d
   let target ← resolve words[i+1]!
   return {d with header := {d.header with content := .text (words.set (i+1) target)}}
 
@@ -111,7 +118,7 @@ def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration 
 
 def Declaration.frameWords (d : Declaration) : List String :=
   match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
-  | "region" :: _ :: _ :: frame => frame
+  | "region" :: _ :: _ :: frame => (ForeignBinding.readCallback frame).2
   | "c" :: _ :: frame | "vtable" :: _ :: frame =>
     let (_,frame) := ForeignBinding.readCallback frame
     let (_,frame) := ForeignBinding.readEffect frame

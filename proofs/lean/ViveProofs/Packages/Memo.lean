@@ -69,16 +69,15 @@ theorem admitted (ok : Refines refine_) (ran : admit identity modules deps previ
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
-      checkPackage (admissionProgram (bindData source.program symbols) origins edits) imported_
-        (packageMemo identity (previous.openRows source.program.records) refine_) = .ok s ∧
-      Ordered source.program.records imported_ s.rows s.checked ∧ Report s.rows product ∧
+      let program := preparedSource source.program combined symbols origins edits
+      checkPackage program imported_ (packageMemo identity (previous.openRows program.records) refine_) = .ok s ∧
+      Ordered program.records imported_ s.rows s.checked ∧ Report s.rows product ∧
       Inputs.Distinct s.checked ∧ Inputs.Distinct graph ∧
       Publication.Published s graph [combined] hidden product.image.members ∧
       ∀ m ∈ product.image.members, ∃ row ∈ s.rows,
-        Publication.FromRow s graph [combined] hidden row m ∧ Corresponds s graph source.program.records m row := by
+        Publication.FromRow s graph [combined] hidden row m ∧ Corresponds s graph program.records m row := by
   obtain ⟨u,src,hs,lib,s,g,merged,read,stored,imports,checked,published⟩ := Publication.admitted ran
   have ordered := (issued ok _ _).checked checked
-  rw [(Publication.declarations src.program symbols origins edits).1] at ordered
   have aligned := inbound merged imports
   have unique := ordered.distinct aligned
   refine ⟨u,src,hs,lib,s,g,merged,read,stored,imports,checked,ordered,

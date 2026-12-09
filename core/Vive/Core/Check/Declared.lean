@@ -55,7 +55,7 @@ theorem local_decl (hit : checkLocal p concrete d = .ok ()) :
     have slot := forM_ok work h
     exact atSource_ok slot
 
-private theorem checked_callback (done : checkDecl p d mode = .ok ()) : checkCallbackHeader p d = .ok () := by
+theorem checked_callback (done : checkDecl p d mode = .ok ()) : checkCallbackHeader p d = .ok () := by
   unfold checkDecl at done
   repeat' first | exact done | obtain ⟨_,_,done⟩ := bind_ok done | split at done | contradiction
 
@@ -78,10 +78,10 @@ theorem declaration_callback (ok : checkDeclarations p locals mode = .ok rs)
   exact callback_arity checked
 
 theorem declaration_callback_types (ok : checkDeclarations p locals mode = .ok rs)
-    (mem : d ∈ locals.getD p.procs) (callback : d.callback = some (name,ts)) (symbol : d.foreignSymbol.isSome) :
+    (mem : d ∈ locals.getD p.procs) (callback : d.callback = some (name,ts)) (provider : (d.foreignSymbol.isSome || d.isRegion) = true) :
     ∀ t ∈ ts, Typing.Formed (findDecl? p.records Record.name) d.params false t := by
   have checked := checked_callback (local_decl (declaration_local ok mem)).1
-  simp only [checkCallbackHeader,callback,symbol,if_true] at checked
+  simp only [checkCallbackHeader,callback,provider,if_true] at checked
   obtain ⟨_,_,checked⟩ := bind_ok checked
   obtain ⟨_,checked,_⟩ := bind_ok checked
   exact fun _ h => (validTy_iff p).mp (forM_ok checked h)

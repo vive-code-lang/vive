@@ -44,7 +44,7 @@ structure Contribution (modules : List Vive.Source.Module) (deps : Images) (img 
   merged : coalesce deps = .ok combined
   loaded : imported [combined] = .ok lib
   parsed : Vive.Frontend.packageDeclarations modules combined.headers = .ok (source,img.headers)
-  checked : Provenance source.program lib.methods bodies
+  checked : Provenance (bindDisposers source.program combined.records) lib.methods bodies
   emitted : img.methods = publishMethods bodies.methods lib.methods
 
 theorem admitted (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
@@ -59,12 +59,17 @@ theorem admitted (ran : admit identity modules deps previous origins hidden refi
   obtain ⟨unit,_,_,ok,end_⟩ := Admission.prepared_output snapshot
   obtain ⟨b,_,facts,_,_,same⟩ := prepared ok
   have m : s.checked.methods = b.methods := by rw [←end_]; exact same
-  have bs := Publication.declarations source.program symbols origins edits
+  have bs := Publication.declarations (bindDisposers source.program combined.records) symbols origins edits
   exact ⟨⟨combined,source,lib,b,merged_,loaded,by simpa using parsed,
     ⟨facts.records.trans bs.1,facts.bindings.trans bs.2,facts.scope,facts.authored,facts.rebased⟩,
     congrArg (publishMethods · lib.methods) m⟩⟩
 
 namespace Contribution
+
+/-- Worker names are resolved before checking the original method bindings. -/
+def resolved (c : Contribution modules deps img) :=
+  bindDisposers c.source.program c.combined.records
+
 variable (c : Contribution modules deps img)
 include c
 
@@ -79,11 +84,12 @@ theorem received : Published c.lib.methods n i ↔ ∃ dep ∈ deps, Published d
   exact from_image
 
 theorem issued : Published img.methods n item ↔
-    (∃ key i, (Derived c.source.program c.bodies.sourceScope c.source.program.bindings key i ∨
+    (∃ key i, (Derived c.resolved c.bodies.sourceScope c.source.program.bindings key i ∨
       ∃ dep ∈ deps, Published dep.methods key i) ∧
       relocate c.bodies key = n ∧ i.rename (relocate c.bodies) = item) ∧ ¬Claimed (c.lib.methods.lookup n) item := by
   rw [c.emitted,publish_iff,c.checked.choices c.imported_unique]
-  simp only [c.received]
+  obtain ⟨_,eq,_⟩ := Publication.bound_disposers c.source.program c.combined.records
+  simp only [c.received,resolved,eq]
 
 end Contribution
 end ViveProofs.Packages.Resolution

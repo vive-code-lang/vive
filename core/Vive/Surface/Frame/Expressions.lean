@@ -896,7 +896,11 @@ private def elementRead? (kind elem : String) : Option String :=
 private def borrowIndexed (site : Site) (kind elem root idx : String)
     (dest : Option String := none) : Compile String := do
   let cell ← match dest with | some dst => pure dst | none => freshSlot ("ref<" ++ elem ++ ">")
-  emit site [residentBorrow kind,cell,root,idx,"?"]
+  if kind == "mutslice" then
+    let view ← freshSlot ("slice<" ++ elem ++ ">")
+    emit site ["slice.view",view,root,"?"]
+    emit site ["slice.get",cell,view,idx,"?"]
+  else emit site [residentBorrow kind,cell,root,idx,"?"]
   return cell
 
 /-- Follow addressed elements once. A snapshot releases the loans in reverse
@@ -1324,8 +1328,8 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
     (actuals : List String) : Compile (List String) := do
   let ⟨rs,cuts⟩ := inputs
   let formals := callee.frame.formals
-  if !callee.retainsOnRefusal || (← get).localCalls.contains t.text then
-    problem t "indexed edits require a logical procedure that retains all inputs and adds no outputs on refusal"
+  if !callee.preflightRefusal || (← get).localCalls.contains t.text then
+    problem t "indexed edits require a logical procedure with no fresh outputs on refusal"
   let mut rows := []
   let mut row := "resident"
   let mut children := Array.replicate rs.size ([] : List (String × String))
@@ -1356,7 +1360,7 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
         | some path => cuts.address name (n ++ "." ++ path)
     let slots := live n r.elem :: rest.map Prod.fst
     let sig : Source.Signature :=
-      {entry := slots.map Source.Field.slot, ok := callee.editorExit slots, err := ⟨true,[]⟩}
+      {entry := slots.map Source.Field.slot, ok := callee.editorExit slots, err := callee.editorExit slots false}
     let action := match inner? with
       | none => Source.Instruction.invoke ⟨t.text,Source.Call.parse args,.propagate⟩
       | some target => .text (["edit.call",target] ++ args ++ ["?"])
@@ -2357,7 +2361,9 @@ mutual
         let bits := (← bitField? bindingType a).isSome
         let range := if bits then none else some arg
         let indexed := (fieldPath (residentRoot arg)).1 matches .index ..
-        let sibling := indexed && mode.isEmpty && (range matches some (.window ..)) && args.any (editsWindow arg)
+        let shared := mode == "&" && f.type.any (·.startsWith "ref<")
+        let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
+          args.any (editsResident arg shared)
         if let some view ← windowOperand? t callee f mode arg coordinateInput then
           names := names.insert f.name view
           if mayEdit arg then saved := {}
@@ -2692,24 +2698,28 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
       let f := formals[actuals.size]!
       let mode := c.mode f
       let (operand,mark) := inputOperand e
-      if mark == "&" || ((mode == .read || mode == .value) && (← get).isScalar (f.type.getD "word")) then
+      let shared := mark == "&" && f.type.any (·.startsWith "ref<")
+      let marker := if shared then "&" else mode.argument
+      let selected := if shared then operand else e
+      let sibling := (shared || ((e matches .window ..) && marker.isEmpty)) &&
+        (formals.toList.zip args).any fun (other,input) => c.mode other == .edit && match input.value with
+          | .resident row =>
+            let (place,mode) := inputOperand row
+            (!shared || mode != "&") && sharesResident selected place shared
+          | _ => false
+      if (mark == "&" && !sibling) || ((mode == .read || mode == .value) && (← get).isScalar (f.type.getD "word")) then
         let v ← callInput target c f e operand mark (c.inputHint f)
         let v ← if mark.isEmpty then hold e v (edits > 0) else pure v
         actuals := actuals.push v
         if mayEdit e then saved := {}
         continue
-      let marker := mode.argument
-      if let some view ← windowOperand? target c f marker e coordinateInput then
+      if let some view ← windowOperand? target c f marker selected coordinateInput then
         actuals := actuals.push view
         if mayEdit e then saved := {}
         continue
-      let sibling := (e matches .window ..) && marker.isEmpty &&
-        (formals.toList.zip args).any fun (other,input) => c.mode other == .edit && match input.value with
-          | .resident row => siblingWindows e row
-          | _ => false
       unless marker == "edit" || sibling do
         problem target s!"{f.name} must be an edit input to select a resident"
-      let (next,bounds) ← residents.add coordinateInput target c f e marker (edits > 0) saved
+      let (next,bounds) ← residents.add coordinateInput target c f selected marker (edits > 0) saved
       residents := next
       saved := bounds
       actuals := actuals.push f.name

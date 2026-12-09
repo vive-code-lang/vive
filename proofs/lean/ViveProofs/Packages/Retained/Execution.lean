@@ -24,8 +24,8 @@ theorem admitted (refines : Memo.Refines refine_)
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       imported [combined] = .ok imported_ ∧
-      checkPackage (admissionProgram (bindData source.program symbols) origins edits) imported_
-        (packageMemo identity (previous.openRows source.program.records) refine_) = .ok s ∧
+      let program := preparedSource source.program combined symbols origins edits
+      checkPackage program imported_ (packageMemo identity (previous.openRows program.records) refine_) = .ok s ∧
       Publication.Published s graph [combined] hidden product.image.members ∧
       Distinct graph ∧ Published graph product.image.members := by
   obtain ⟨u,s,h,lib,snap,g,a,b,_,c,d,_,_,_,names,pub,_⟩ := Memo.admitted refines ran

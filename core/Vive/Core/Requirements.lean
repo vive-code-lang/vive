@@ -3,6 +3,7 @@ import Vive.Core.Requirements.Graph
 import Vive.Core.Requirements.Sites
 import Vive.Core.Parallel
 import Vive.Core.Foreign.Parameters
+import Vive.Core.Foreign.Recovery
 import Vive.Source.LayoutQuery
 
 /-! Collect constraints from checked uses. Occupancy, borrow origins and call effects
@@ -31,22 +32,34 @@ def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
     else uses
   | none => uses
 
-/-- Only the first slot of each callback frame is an opaque context.
-    Shared interfaces retain their scoped table ABI. Other object arguments
-    cross the C boundary after substitution. -/
-private def callbackObjects (ctx : Context) (d : Proc) : List Ty := Id.run do
+/-- Ordinary callbacks cross a C boundary. A scoped edit instead invokes
+    the selected worker on an initialized, mobile value that must survive. -/
+private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
   let some (name,types) := d.callback | return []
   let target := ctx.procs[name]!.decl
   let subst := target.params.zip types
+  if d.isRegion then
+    let unwind := ctx.isConcrete d.name && ctx.faults.callEffect name types != .safe
+    let mut edits := #[]
+    for (src,dst) in d.args.zip target.args do
+      let ty := dst.ty.subst subst
+      if src.ty != ty then
+        if unwind then
+          discard <| (Foreign.emptyWrites ctx.program.records ty).mapError fun why => s!"{d.location}: {why}"
+        edits := edits.push (Use.mk (.property .mobile ty) d.location (.direct "region edit") none)
+    return edits.toList
   let formal := (target.args.drop 1).map fun s => {s with ty := s.ty.subst subst}
-  return (d.args.drop 1 ++ formal).filterMap fun s =>
-    if Foreign.sharedInterface ctx.program.records s.ty then none
-    else (Foreign.methodParam (s.ty,s.methodMode)).objectType?
+  return (d.args.drop 1 ++ formal).filterMap fun s => do
+    guard (!Foreign.sharedInterface ctx.program.records s.ty)
+    let ty ← (Foreign.methodParam (s.ty,s.methodMode)).objectType?
+    return ⟨.property .cObject ty,d.location,.direct "C callback",none⟩
 
 /-- A generic layout constant has already become a word in the graph.
     Its lexical type still determines which parameters must admit C objects. -/
 private def objectQueries (d : Proc) : List Use :=
-  if d.params.isEmpty then [] else Array.toList <| d.body.filterMap fun row => do
+  if let some (.region "initialize" "-") := d.nativeLeaf then
+    [.mobile,.dispose].map fun k => ⟨.property k d.args[1]!.ty, d.location, .direct "initialize", none⟩
+  else if d.params.isEmpty then [] else Array.toList <| d.body.filterMap fun row => do
     let some [t] := row.resolvedCall | none
     let op := Source.LayoutQuery.plain.op
     guard (row.words.head? == some op)
@@ -60,7 +73,8 @@ def objectUses (ctx : Context) (q : CheckedProc) (sites : List Site) : Result (L
     | .view _ elem => some (Use.mk (.property .cObject elem) (s.location.getD q.decl.location) (.direct "typed view") none)
     | _ => none
   let use := fun why t => Use.mk (.property .cObject t) q.decl.location (.direct why) none
-  let needs := views ++ ((callbackObjects ctx q.decl).map (use "C callback") ++ objectQueries q.decl)
+  let callbacks ← callbackUses ctx q.decl
+  let needs := views ++ (callbacks ++ objectQueries q.decl)
   let some instances := ctx.objects? | return needs
   let slots := q.decl.slots.map (·.ty)
   let actuals := sites.flatMap fun s => (s.bindings.getD []).map Prod.snd

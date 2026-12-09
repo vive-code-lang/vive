@@ -43,7 +43,7 @@ def typeName : Read FormalType := do
 def formal (restricted : Bool) : Read Formal := do
   let ty ← typeName
   if restricted && ty.pointer then
-    unless ← accept "VV_RESTRICT" do expect "restrict"
+    unless ← accept "VV_RESTRICT" do discard <| accept "restrict"
   return ⟨ty,← name⟩
 
 def ends (xs : List α) : Option (α × List α × α) := do

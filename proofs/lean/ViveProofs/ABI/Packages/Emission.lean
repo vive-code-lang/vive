@@ -8,6 +8,15 @@ namespace ViveProofs.ABI.Packages
 open Vive.Core
 open Vive.Compiler.Package (Recipe NativeProduct WordContract ProviderHeaders RenderPolicy)
 
+/-- An internal cleanup emits the same worker with private-entry admission
+    lifted. Its entry is omitted from the public header. -/
+def hostWorker (r : Recipe) (q : CheckedProc) : CheckedProc :=
+  if r.symbol.startsWith StorageProvider.cleanupPrefix then
+    {q with decl := {q.decl with isPrivate := false}} else q
+
+theorem hostWorker_name : (hostWorker r q).decl.name = q.decl.name := by
+  unfold hostWorker; split <;> rfl
+
 /-- The optional C++ companion changes the public header. The external
     definition still comes from the selected worker and its cancellation policy. -/
 structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : NativeProduct)
@@ -15,16 +24,23 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
     (policy : RenderPolicy) : Prop where
   prepared : r.prepareUnit policy = .ok (g,l)
   selected : g.procedure r.root = .ok q
-  wrapper : Native.HostABI.exportWrapper l.toModule q r.symbol (Native.Mask.required g)
+  wrapper : Native.HostABI.exportWrapper l.toModule (hostWorker r q) r.symbol (Native.Mask.required g)
     false false (invalidInputs := r.entryRanges.map WordContract.invalidInput)
     (reborrow := r.reborrow) (sharedFrame := r.sharedFrame) = .ok w
-  code : product.host?.map (·.code) = some w.code
+  code : product.host?.map (·.code) =
+    if r.symbol.startsWith StorageProvider.cleanupPrefix then none else some w.code
   included : w.code ∈ product.unit.definitions
   embedded : r.inlineHost? headers policy = .ok product.inline?
   companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
-    Native.HostABI.companion form l.toModule q r.symbol (Native.Mask.required g)
+    Native.HostABI.companion form l.toModule (hostWorker r q) r.symbol (Native.Mask.required g)
         (r.entryRanges.map WordContract.invalidInput) reborrow r.sharedFrame = .ok (code,header) ∧
       code ∈ product.unit.definitions
+
+private theorem branch {p : Prop} [Decidable p] {x y z : α}
+    (h : (if p then x else y) = z) : x = z ∨ y = z := by
+  split at h
+  · exact .inl h
+  · exact .inr h
 
 theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
     ∃ g l q w, HostEmission r headers product g l q w policy := by
@@ -32,25 +48,29 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
   obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   unfold Vive.Compiler.Package.renderUnit at emitted
-  cases hp : policy.protect.contains r.symbol <;>
-    simp only [host,hp,Std.HashSet.contains_empty,Bool.false_eq_true,↓reduceIte,pure_bind] at emitted <;>
-    split at emitted <;> split at emitted
+  rw [host] at emitted
+  obtain emitted|emitted := branch emitted <;>
+    obtain emitted|emitted := branch emitted <;>
+    obtain emitted|emitted := branch emitted
   all_goals
+    rw [pure_bind] at emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨q,selected,emitted⟩ := Result.bind_ok emitted
     obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
     obtain ⟨extra,made,emitted⟩ := Result.bind_ok emitted
+    simp only [Std.HashSet.contains_empty] at built made
     obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
+    rw [pure_bind] at emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    split at emitted
-    rotate_left
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    obtain emitted|emitted := branch emitted <;> obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   all_goals
     obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
     have present := Exports.wrapper_included _ rendered _ (List.mem_cons_self ..)
-    refine ⟨g,l,q,w,prepared,selected,built,rfl,List.mem_append_right _ present,embedded,?_⟩
+    refine ⟨g,l,q,w,prepared,selected,built,?_,List.mem_append_right _ present,embedded,?_⟩
+    · cases r.symbol.startsWith StorageProvider.cleanupPrefix <;> rfl
     intro form reborrow requested
     obtain ⟨⟨code,header⟩,member,companion⟩ := Requirements.mapM_member made requested
     have included : code ∈ w.code :: extra.map Prod.fst :=
@@ -113,7 +133,10 @@ definition of the exact unit used to render the returned text. -/
 theorem wrapper_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r headers policy = .ok product)
     (adapter : product.host? = some w) : w.code ∈ product.unit.definitions := by
   obtain ⟨_,_,_,entry,h⟩ := assembled r host emitted
-  have same : w.code = entry.code := by simpa [adapter] using h.code
+  have code := h.code
+  split at code
+  · simp [adapter] at code
+  have same : w.code = entry.code := by simpa [adapter] using code
   exact same ▸ h.included
 
 /-- When the public header contains an inline unit, that unit includes

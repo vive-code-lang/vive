@@ -48,6 +48,13 @@ structure Selection where
   store : String
   index : Expr
   failure? : Option String
+  forwards : Bool := false
+
+/-- A region selection names the type at the address instead of a collection. -/
+def Selection.regionType? (sel : Selection) : Option String :=
+  if sel.store.startsWith "region<" && sel.store.endsWith ">" then
+    some ((sel.store.drop 7).dropRight 1)
+  else none
 
 structure Binding where
   key : Token
@@ -77,11 +84,13 @@ def binding : Parse Binding := do
       | [first] => pure first
       | [] => Surface.syntaxError site "expected the name of the selected resident"
     let outputs ← parameters ["?","else"]
+    let forwards := store.startsWith "region<" && outputs.toList.map (·.text) == ["->",".."]
+    let outputs := if forwards then #[] else outputs
     let failure? ← if ← Surface.accept "else" then pure (some (← parseName).text)
       else Surface.expect "?" *> pure none
     let t := site.toSite.token
     let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0 #[]
-    return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?⟩⟩
+    return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?,forwards⟩⟩
   Surface.expect "let"
   let t ← parseName
   let spec ← if ← Surface.accept ":" then some <$> parseWord ["="] else pure none
@@ -132,7 +141,7 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
   let h ← if let some selection := b.selection? then do
-      let some ty := ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
+      let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
       let parse := residentHeader b.fn site.file defaults worker
       pure (← Pass.finish parse {path := origin,tokens := b.params}).1
@@ -197,8 +206,19 @@ def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
     projections := projections.insert (".".intercalate (parent::fields)) (names.get! actual)
   return ⟨visible,captures,outer,calls,fields,projections⟩
 
-private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token) (storage : List String) :
-    Compile (State × List Capture) := do
+/-- The explicit result of a lexical block may belong to its caller.
+    Only a mixed returning/fallthrough block needs a continuation bit. -/
+structure Forward where
+  exits : Bool := false
+  continues : Bool := false
+
+def forwardedResults (stem : String) (frame : Source.Signature) (l : LogicalExits) : List Source.Formal :=
+  l.success.zipIdx.map fun (n,i) =>
+    {name := stem ++ "_result_" ++ toString i,
+     type := some (((frame.formals.find? (·.name == n)).bind (·.type)).getD "word"), live := false}
+
+private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array Token) (storage : List String) :
+    Compile (State × List Capture × Forward) := do
   let s ← get
   let sig := h.declaration.procedure.get!.frame
   let scope := Std.HashSet.ofList (sig.formals.map (·.name))
@@ -221,10 +241,10 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
                values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
-  let (_,compiled) ← liftM <| Pass.finish run child
+  let (forward,compiled) ← liftM <| Pass.finish run child
   liftM compiled.checkMembers
   let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
-  return (compiled,used)
+  return (compiled,used,forward)
 
 def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
   let fields := captures.map fun x => Source.Field.slot {name := x.name,type := some x.ty,live := true}
@@ -267,7 +287,48 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
     cursor := localName s.cursor t.text
     localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩}
 
-def read (run : Compile Unit) : Compile Unit := do
+/-- Convert the inferred enclosing operands into a region driver with the
+    worker's original exits. The resident itself remains live on both. -/
+def atAddress (site : Source.Line) (driver target : String) (f : Source.Signature) : Source.Declaration := Id.run do
+  let .slot item :: rest := f.entry | panic! "missing resident parameter"
+  let logical := f.logical.map fun c => {c with edits := c.edits.erase item.name}
+  let entry := .slot {item with type := some "word"} :: rest
+  let rename := fun (part : String) => if part.startsWith (item.name ++ ":") then item.name else part
+  let fixExit := fun (e : Source.Exit) => {e with fields := e.fields.map rename}
+  let frame := {f with
+    entry, logical, requiredReadOnly := 0 :: f.requiredReadOnly,
+    ok := fixExit f.ok, err := fixExit f.err}
+  let d := Source.Declaration.worker site driver frame #[]
+  let words := ["private","foreign","trusted","nounwind","noescape","proc",driver,
+                "region","edit","-","via",target] ++ d.header.words.drop 3
+  return {d with header := {d.header with content := .text words}}
+
+/-- Forwarding a caller exit uses its success result types in order. -/
+def returning (h : Logical.Header) (results : List Source.Formal) (defaults : List Int) : Logical.Header := Id.run do
+  let d := h.declaration
+  let p := d.procedure.get!
+  let f := p.frame
+  let names := results.map (·.name)
+  let frame := {f with
+    entry := f.entry ++ results.map .slot, ok := {f.ok with fields := f.ok.fields ++ names},
+    logical := f.logical.map fun l => {l with success := names}}
+  let first := results.length - defaults.length
+  let value? := fun i => if i < first then none else defaults[i-first]?
+  let outputs := results.zipIdx.map fun (r,i) =>
+    {name := r.name, ty := r.type.getD "word", mode := "out", defaultValue? := value? i}
+  return {h with declaration := Source.Declaration.worker d.header p.name frame #[], outputs}
+
+def emitCallerReturn (t : Site) (results : List Source.Formal) : Compile Unit := do
+  let exits := (← get).logical.get!
+  for (r,dst) in results.zip exits.success do
+    let src ← resolveArgument r.name
+    if r.type == some "word" then emit t ["set",dst,src]
+    else emit t ["move",src,dst]
+  closeTo 0
+  for n in exits.clearSuccess do emit t ["clear",n]
+  emit t ["return","ok"]
+
+def read (run : Option String → Compile Forward) : Compile Unit := do
   let b ← syntaxP binding
   let t := b.key
   let parent ← get
@@ -281,7 +342,18 @@ def read (run : Compile Unit) : Compile Unit := do
     else pure (← liftM <| h.expressionBody parent.cursor.path).tokens
   discard <| accept ";"
   let storage := b.selection?.elim [] (fun sel => (parent.path sel.store).splitOn ".")
-  let (compiled,captures) ← body run h tokens storage
+  let outer := b.selection?.any (·.forwards)
+  let results := if outer then forwardedResults stem parent.signature parent.logical.get! else []
+  let declared := if outer then returning h results parent.logical.get!.resultDefaults else h
+  let resume := stem ++ "_resume"
+  let (compiled,used,forward) ← body (run (if outer then some resume else none)) declared tokens storage
+  let h := if forward.exits then declared else h
+  let flag? ← if forward.continues then do
+      let flag ← freshWord
+      emit t.toSite ["set",flag,"0"]
+      pure (some flag)
+    else pure none
+  let captures := used ++ (flag?.map fun flag => (⟨resume,flag,"word",.edit⟩ : Capture)).toList
   let decl := h.declaration
   let (_,c) ← liftM <| Callable.ofProcedure decl.header decl.procedure.get!
   let lifted := Source.Declaration.worker decl.header worker (signature c.frame captures env) #[]
@@ -297,16 +369,35 @@ def read (run : Compile Unit) : Compile Unit := do
     let fs := c.frame.formals.drop 1
     let names := fs.map (·.name)
     let mut index ← expressionIndex sel.index
-    if captures.any (fun cap => cap.actual == index && cap.mode != .read) then
+    if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) then
       let saved ← freshWord
       emit sel.index.site ["set",saved,index]
       index := saved
     declareCallOutputs t c fs names
-    let words ← resolveOperands ("edit.call" :: target :: sel.store :: index :: names)
-    captureUse (← resolveArgument sel.store) .edit
+    let args ← if sel.regionType?.isSome then do
+        let ⟨_,driver,call⟩ := parent.workerName .closure (toString parent.helpers.size ++ "_at")
+        let adapter := atAddress decl.header driver target lifted.procedure.get!.frame
+        modify fun s => {s with helpers := s.helpers.push adapter}
+        pure ("call" :: call :: index :: names)
+      else do
+        captureUse (← resolveArgument sel.store) .edit
+        pure ("edit.call" :: target :: sel.store :: index :: names)
+    let words ← resolveOperands args
     for cap in captures do captureUse cap.actual cap.mode
     let exit := sel.failure?.elim ["?"] (fun name => ["else",name])
-    return ← emit t.toSite (words ++ captures.map (·.actual) ++ exit)
+    let words := words ++ captures.map (·.actual)
+    if let some flag := flag? then
+      let yes ← freshLabel
+      let no ← freshLabel
+      emitBranch t.toSite words yes no
+      emit t.toSite [yes ++ ":"]
+      emitCallerReturn t.toSite results
+      emit t.toSite [no ++ ":"]
+      emit t.toSite (["eq",flag,"1"] ++ exit)
+    else
+      emit t.toSite (words ++ exit)
+      if forward.exits then emitCallerReturn t.toSite results
+    return
   match env with
   | some e => e.construct t site target captures b.moveAll
   | none => lexical t target {c with typeParams := []} captures b.moveAll

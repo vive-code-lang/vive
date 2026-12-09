@@ -58,3 +58,60 @@ fn read_slot(table:&OnceBytes, i, path:bytes, mode) -> state
   if !data.len return 2
   guard data[..] == "payload"
   return 3
+
+extern c noescape increment() = vv_test_increment
+fn locked_increment(mutex:&Mutex, mode)
+  if !mode
+    using held := hold_mutex(mutex)?
+    increment()?
+    fail
+  token code = lock_mutex(mutex)?
+  guard !code
+  using hold := adopt_mutex(token)?
+  increment()?
+  if mode == 2 then end_mutex(edit hold)?
+
+fn check_reason(code, expected:bytes)
+  using reason := system_message(code)?
+  guard reason[..] == expected
+
+private mobile record PinHold dispose via pin_drop handle:word
+private mobile record PinWatch dispose via pin_release_weak handle:word
+mobile record ResidentRow serial:word data:buffer<word>
+
+private bump_serial(address finish:word) =>
+  delta = 4
+  if address
+    edit region<ResidentRow>[address] as row -> ..?
+      row.serial += delta
+      if finish then return row.serial
+      delta = row.serial
+  delta + 1
+
+fn check_pins()
+  pending tail := reserve_body_with_tail<ResidentRow>(19 64)?
+  using on fail pending
+  address = body_address(pending.handle)?
+  guard !(address % 64), !(tail % 64), tail >= address + sizeof<ResidentRow>()
+  row := ResidentRow(5 ..0)
+  on fail fail
+  id := publish_body(move pending, move row)?
+  using initial := PinHold(id)
+  guard body_address(id)? == address
+  guard bump_serial(address 1)? == 9, bump_serial(address 0)? == 14
+
+  # The second pin lends the same value and owns one reference to the first.
+  # Retiring it expires promotion before its lease is finally released.
+  using on fail wrapper := reserve_body<PinHold>()?
+  lease := PinHold(pin_retain(id)?)
+  on fail fail
+  alias = publish_body(move wrapper, move lease, address)?
+  using observer := PinWatch(pin_weaken(alias)?)
+  guard pin_promote(observer.handle)? == alias
+  pin_drop(alias)?
+  borrowed := shared_body<ResidentRow>(&alias)?
+  guard borrowed.serial == 13, body_address(alias)? == address
+  guard pin_retire(alias)?
+  guard !pin_promote(observer.handle)?, pin_readers(id)? == 2
+  pin_dispose(alias)?
+  guard pin_readers(id)? == 1

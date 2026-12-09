@@ -30,11 +30,13 @@ theorem callback_types (ok : o.Produces input mode excluded p) (raw : Claim.fore
   obtain ⟨n,ts⟩ := cb
   have got : b.decl.callback = some (n,ts) := by simpa [init.trans (Admission.callback_eq b.elaborate_frame)] using lookup
   rcases Admission.resolveBody_callback resolve with src|⟨_,_,_,_,_,empty⟩
-  · have sym : d.foreignSymbol.isSome := by
+  · have sym : (d.foreignSymbol.isSome || d.isRegion) = true := by
       cases h : d.foreignSymbol
-      · have no := known d inside h
-        rw [src,no] at got
-        cases got
+      · cases reg : d.isRegion
+        · have no := known d inside ⟨h,reg⟩
+          rw [src,no] at got
+          cases got
+        rfl
       rfl
     have checked := Check.declaration_callback_types ok.declarations inside (src.symm.trans got) sym
     have before := congrArg Proc.params (Admission.resolveBody_contract resolve)

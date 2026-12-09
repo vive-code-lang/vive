@@ -244,7 +244,7 @@ def admitRequest (input output : String) (openTables? : Option OpenTables := non
 private def planRequest (input output : String) : IO SelectedPlan := do
   let r : LinkRequest ← read input
   let units ← r.packages.mapM (fun f => read (α := Unit) f)
-  let result ← IO.ofExcept (r.compile units)
+  let result ← IO.ofExcept (r.compileSources units)
   let selected := (input, result.units.toArray)
   let data ← publishPlan output result
   IO.FS.writeFile output data.compress

@@ -32,13 +32,15 @@ theorem signature_iff : providerParams g d = .ok ps ↔ Signature g d ps := by
     | binding refers found tail => simp only [providerParams,Proc.callbackWidth,refers,found,tail]; rfl
 
 def Direct (g : Checked) (d : Proc) (r : Row) :=
-  d.cCall?.any (·.function?.isSome) = false ∧ d.nativeLeaf = some (.external r.1) ∧
+  d.cCall?.any (·.function?.isSome) = false ∧ (Foreign.callbackBase? d).isSome = false ∧
+  usesHeaderRead d = false ∧ d.nativeLeaf = some (.external r.1) ∧
   ∃ ps, Signature g d ps ∧ r.2 = Provider.ofCall d ps
 
 theorem direct_iff : providerOf g q = .ok (some row) ↔ Direct g q.decl row := by
   obtain ⟨n,k⟩ := row
   simp only [providerOf,Direct,←signature_iff]
-  cases q.decl.cCall?.any (·.function?.isSome) <;> simp only [Bool.false_eq_true, Bool.true_eq_false,
+  cases q.decl.cCall?.any (·.function?.isSome) <;> cases (Foreign.callbackBase? q.decl).isSome <;>
+    cases usesHeaderRead q.decl <;> simp only [Bool.or_true,Bool.or_false,Bool.false_eq_true, Bool.true_eq_false,
     ↓reduceIte, true_and, false_and, Except.ok.injEq, reduceCtorEq]
   cases q.decl.nativeLeaf with
   | none => simp
@@ -62,11 +64,15 @@ def Origin (g : Checked) (l : Layout) (r : Row) :=
   (∃ q ∈ g.procs, Direct g q.decl r) ∨
   (∃ name allocator, (name,allocator) ∈ l.allocators ∧
     (r = (allocator.allocate,.allocate) ∨ r = (allocator.release,.release))) ∨
-  ∃ symbol arity, (symbol,arity) ∈ l.disposers ∧ (symbol,Provider.dispose arity) = r
+  ∃ symbol arity, (symbol,arity) ∈ l.disposers ∧
+    (match StorageProvider.worker? symbol with
+    | some worker => (StorageProvider.cleanupSymbol worker, Provider.call (List.replicate arity .wordIn))
+    | none => (symbol, Provider.dispose arity)) = r
 
 theorem origins (ok : checkForeignSymbols l sym = .ok ps) : row ∈ ps ↔ Origin l.graph l.layout row := by
   obtain ⟨calls,read,c⟩ := checked ok
   rw [c.members,List.mem_append,filtered read,Layout.storageProviders,Packages.mem_eraseDups,List.mem_append,List.mem_flatMap,List.mem_map]
   simp only [Origin,direct_iff,Prod.exists,List.mem_cons,List.not_mem_nil,or_false]
+  rfl
 
 end ViveProofs.Renderer.Objects.Providers

@@ -44,8 +44,8 @@ inductive Signature : Proc → String → Prop where
       (invalid : ¬(d.nativeLeaf = none ∧ d.isMethod = false ∧ children d = [])) :
       Signature d "edit.call requires an ordinary checked resident procedure"
   | exits (args : d.args = a :: rest) (valid : d.nativeLeaf = none ∧ d.isMethod = false ∧ children d = [])
-      (mask : ¬((a.live ∧ a.name ∈ d.yes) ∧ ∀ s ∈ d.args, d.no.contains s.name = s.live)) :
-      Signature d "edit.call must retain the resident on both exits and preserve the input mask on refusal"
+      (mask : ¬(a.live ∧ a.name ∈ d.yes ∧ a.name ∈ d.no ∧ ∀ s ∈ rest, s.live ∨ s.name ∉ d.no)) :
+      Signature d "edit.call must retain the resident on both exits and add no outputs on refusal"
 
 theorem worker_cause (h : editWorker n name symbol d kind = .error msg) : Signature d msg := by
   simp only [editWorker,pure_bind] at h
@@ -57,7 +57,7 @@ theorem worker_cause (h : editWorker n name symbol d kind = .error msg) : Signat
       · cases kind <;> contradiction
       · rename_i mask
         cases h
-        exact .exits args (by simpa [and_assoc] using valid) (by simpa using mask)
+        exact .exits args (by simpa [and_assoc] using valid) (by simpa [Std.HashSet.contains_ofList, and_assoc] using mask)
     · rename_i bad
       cases h
       exact .notResident args (by simpa [and_assoc] using bad)

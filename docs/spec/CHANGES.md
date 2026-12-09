@@ -4,6 +4,31 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 485 / contract 498 — Store Vive values behind native callbacks
+
+- [Native packages](../../core/design/packages.md#retain-a-host-owner)
+  can use a private Vive worker to dispose of a record. A region grant
+  can lend an object at its native address, initialize it, or lend it
+  for an edit. A worker that can fault needs a valid empty replacement.
+  A variant can derive that value from the fields of its first case
+  (VC-001, VC-004, VC-013).
+- A failed indexed selection settles the same taken inputs as refusal
+  by the selected worker. A reentrant host call can observe updated
+  live inputs through generated forwarding workers (VC-004, VC-012).
+- Native callers can use header members, constants, stateless callbacks,
+  per-thread and shared words, and explicit C entry signatures. New
+  [mutex and pin operations](../../core/std/native-services.md) support
+  stable storage. The host supplies valid addresses, exclusive access
+  and provider lifetimes (VC-013, VC-017).
+- The [Python SDK](../../core/packages/cpython/README.md) supports
+  callbacks bound to a Python object, exception preservation and
+  capsules with typed payloads. [NumPy views](../../core/packages/numpy/README.md)
+  retain their backing owner without copying elements.
+
+Existing callers need no changes. Use the matching grants when adopting
+new native providers. Keep the interpreter and the compiled library
+alive until Python releases the last object.
+
 ## Draft 484 / contract 497 — Match Python keywords in place and narrow BF16 rows on Arm
 
 - The [Python adapter](../../core/packages/cpython/README.md#bind-arguments-before-conversion)

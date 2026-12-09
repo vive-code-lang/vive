@@ -117,6 +117,23 @@ def editsWindow (arg : Expr) : Expr → Bool
   | .unary op e => op.text == "edit" && siblingWindows arg e
   | _ => false
 
+private def firstResident : Expr → Option Expr
+  | e@(.index base ..) => (firstResident base).orElse fun _ => some e
+  | .field base .. | .window base .. => firstResident base
+  | _ => none
+
+/-- Select a shared field through the same editor that lends a sibling field.
+    Lowering the shared argument first would borrow the whole parent store. -/
+def sharesResident (arg other : Expr) (byRef : Bool) : Bool :=
+  if !byRef then siblingWindows arg other else
+    match firstResident arg, firstResident other with
+    | some a, some b => sameSelector a b
+    | _, _ => false
+
+def editsResident (arg : Expr) (byRef : Bool) : Expr → Bool
+  | .unary op e => op.text == "edit" && sharesResident arg e byRef
+  | _ => false
+
 private def selectedParent (symbols : ValueNames) (base : Expr) (site : Site) (access : MemberAccess) : Expr :=
   match symbols.selected?.bind (· base access) with
   | some (.child child) => .field base (site.token child)

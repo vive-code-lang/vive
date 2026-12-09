@@ -5,9 +5,8 @@ import ViveProofs.CoreSyntax.Physical.Nominal.Start
 /-! Each recognized nominal header is collected once, with its
     original location, in module and declaration order. -/
 namespace ViveProofs.CoreSyntax.Physical.Nominal
-open Vive.Core (Line)
 open Vive.Source (Module Declaration)
-open Vive.Frontend (Inputs parseModule locatedLine locatedHeader)
+open Vive.Frontend (RecordHeader Inputs parseModule locatedLine locatedRecord)
 open Vive.Frontend.Inputs (classify importItem nominalHead)
 open Linked (Projection)
 open Header (bind_iff)
@@ -18,7 +17,7 @@ private theorem other (h : importItem loc dep = .ok (.record ln)) : False := by
   · split at h <;> cases h
   · cases h
 
-theorem classify_iff : classify path d = .ok (.record ln) ↔ Start d.header.words ∧ locatedHeader path d = ln := by
+theorem classify_iff : classify path d = .ok (.record ln) ↔ Start d.header.words ∧ locatedRecord path d = ln := by
   have words : (locatedLine path d.header).words = d.header.words := rfl
   constructor
   · intro h
@@ -43,14 +42,14 @@ theorem classify_iff : classify path d = .ok (.record ln) ↔ Start d.header.wor
 
 def get (f : Inputs) := f.records.toList
 
-private def collect : Projection Line where
+private def collect : Projection RecordHeader where
   view := get
   item := fun i => if let .record l := i then some l else none
   empty_ _ _ := rfl
   append_ _ _ i := by cases i <;> simp [Inputs.append,get]
 
 def pick (path : String) (d : Declaration) :=
-  if nominalHead d.header.words then some (locatedHeader path d) else none
+  if nominalHead d.header.words then some (locatedRecord path d) else none
 
 def lines (m : Module) := m.declarations.toList.filterMap (pick (m.file.getD ""))
 
@@ -71,7 +70,7 @@ theorem inventory (h : parseModule m = .ok f) : get f = lines m := by
   exact rows
 
 theorem member : line ∈ lines m ↔ ∃ d ∈ m.declarations.toList,
-    Start d.header.words ∧ locatedHeader (m.file.getD "") d = line := by
+    Start d.header.words ∧ locatedRecord (m.file.getD "") d = line := by
   simp [lines,List.mem_filterMap,pick,start_iff]
 
 private theorem preserved (h : Layouts.Matches Layouts.SameDecl ds es) :

@@ -11,13 +11,24 @@ open Vive.Source (RecordMembers)
 
 def Symbols (s : Option (String × String)) := ∀ a b, s = some (a,b) → isCSymbol a ∧ isCSymbol b
 
-def Disposer (s : Option String) := s.all isCSymbol = true
+open Vive.Core.StorageProvider (worker?)
 
-private theorem dispose (ok : Disposer s) :
+/-- Core distinguishes a worker reference from a C symbol. The physical
+    member reader checked the worker name before it was encoded. -/
+def Disposer (s : Option String) := s.all (fun n => (worker? n).isSome || isCSymbol n) = true
+
+private theorem dispose (shape : Physical.Nominal.Disposal input s rest) (ok : Disposer s) :
     Written g (.optional disposal) (writeMark Physical.Nominal.disposal s) := by
-  cases s with
-  | none => exact Written.absent
-  | some fn => exact ((Written.lit "dispose").seq ((Written.lit "c").seq (Written.symbol ok))).present
+  cases shape with
+  | absent => exact Written.absent
+  | external valid =>
+    simp [Disposer,worker?,valid] at ok
+    simp only [writeMark,Physical.Nominal.disposal,worker?,if_neg valid]
+    exact ((Written.lit "dispose").seq ((Written.lit "c").seq (Written.symbol ok)).left).present
+  | via valid =>
+    simp only [writeMark,Physical.Nominal.disposal,Physical.Nominal.worker_via]
+    have name := (Grammar.Lexical.name_iff _ _).mp valid
+    exact ((Written.lit "dispose").seq ((Written.lit "via").seq (Written.name name)).right).present
 
 private theorem peerName {words rest : List String} (h : Physical.Nominal.Peer words peer rest) :
     Written g (.optional extensionFile) (writeMark Physical.Nominal.peerWords peer) := by
@@ -59,8 +70,8 @@ private theorem alloc (ok : Symbols s) :
 
 theorem Rules.attributes (r : Rules g) (member : Physical.Nominal.Members words m) (a : Attributes scope raw m attr) (ok : Symbols m.allocator) (drop : Disposer m.disposer) :
     Written g (ref "record-layout") (layout m) := by
-  obtain ⟨_,_,_,_,_,_,peer,_⟩ := member
-  exact ((peerName peer).seq ((represent _).seq ((align a.aligned).seq ((alloc ok).seq (dispose drop))))).grant (r.forms _ attrs (by simp [shapes]))
+  obtain ⟨_,_,_,_,_,_,peer,_,_,_,target,_⟩ := member
+  exact ((peerName peer).seq ((represent _).seq ((align a.aligned).seq ((alloc ok).seq (dispose target drop))))).grant (r.forms _ attrs (by simp [shapes]))
 
 theorem noLayout (a : Attributes scope raw m attr) (flag : raw.isHostView ∨ raw.isHostOwned ∨ raw.isVariant) :
     layout m = [] := by

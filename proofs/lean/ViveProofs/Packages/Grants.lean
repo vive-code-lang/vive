@@ -19,11 +19,14 @@ def Provider (q : CheckedProc) (name : String) :=
   | none => False
 
 def Direct (p : Checked) (q : CheckedProc) (name : String) :=
-  Provider q name ∨ ∃ r a, Storage.Owns p.records (Storage.slots q) r a ∧ r.origin = name
+  Provider q name ∨ ∃ r a, Storage.Owns p.records (Storage.slots q) r a ∧ a.callee? = none ∧ r.origin = name
+
+def Cleanup (p : Checked) (q : CheckedProc) (n : String) :=
+  ∃ r a, Storage.Owns p.records (Storage.slots q) r a ∧ a.callee? = some n
 
 def sources (p : Checked) : Symbols CheckedProc where
   name q := q.decl.name
-  calls q n := q.callSites.isOk ∧ ∃ types, q.Invokes n types
+  calls q n := (q.callSites.isOk ∧ ∃ types, q.Invokes n types) ∨ Cleanup p q n
   offers := Direct p
 
 def Requires (p : Checked) (worker grant : String) := (sources p).Requires p.procs worker grant
@@ -32,7 +35,10 @@ theorem describes (h : grantSite (StorageProvider.required? p.records) q = .ok r
   obtain ⟨used,hit,done⟩ := Result.bind_ok h
   change Storage.required p.records (Storage.slots q) = .ok used at hit
   cases done
-  refine ⟨rfl,Environment.calls_iff q,?_⟩
+  refine ⟨rfl,?_,?_⟩
+  · intro n
+    simp only [sources,List.mem_append,Environment.calls_iff,List.mem_filterMap,Prod.exists,Cleanup,
+      Storage.required_iff hit]
   intro n
   unfold sources Direct
   dsimp only
@@ -42,12 +48,7 @@ theorem describes (h : grantSite (StorageProvider.required? p.records) q = .ok r
     cases q.decl.nativeLeaf with
     | none => simp
     | some w => cases w <;> simp
-  · rw [List.mem_map]
-    constructor
-    · rintro ⟨⟨r,a⟩,found,eq⟩
-      exact ⟨r,a,(Storage.required_iff hit).mp found,eq⟩
-    · rintro ⟨r,a,own,eq⟩
-      exact ⟨(r,a),(Storage.required_iff hit).mpr own,eq⟩
+  · simp only [Exports.hostOrigins_iff,Storage.required_iff hit]
 
 /-- Exact host grant inventory, accounting for actual call sites and
     storage providers of the instantiated nominal types. -/
@@ -57,7 +58,7 @@ theorem originGrants_iff (h : originGrants p = .ok table) :
 
 theorem Direct.trusted {p : Checked} (allow : Exports.Authorized p grants) (hq : q ∈ p.procs)
     (origin : Direct p q label) : label ∈ grants := by
-  rcases origin with leaf | ⟨r,a,owns,rfl⟩
+  rcases origin with leaf | ⟨r,a,owns,host,rfl⟩
   · have picked := allow.leaves q hq
     cases e : q.decl.nativeLeaf with
     | none => simp [Provider,e] at leaf
@@ -67,7 +68,7 @@ theorem Direct.trusted {p : Checked} (allow : Exports.Authorized p grants) (hq :
         | exact picked label leaf
         | subst label; exact picked
         | subst label; exact allow.foreign q hq _ (by rw [Proc.foreignSymbol,e])
-  · exact Storage.trusted allow.storage hq owns
+  · exact Storage.trusted allow.storage hq owns host
 
 theorem Requires.trusted (allow : Exports.Authorized p grants) (need : Requires p worker grant) : grant ∈ grants := by
   obtain ⟨q,m,own⟩ := Symbols.Requires.origin need

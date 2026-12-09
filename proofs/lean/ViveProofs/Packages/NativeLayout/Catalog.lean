@@ -12,7 +12,7 @@ open Vive.Core
 open Cost.NativeLayout (Profile Separate)
 open Cost.Cache (Request)
 open Cost.Inline (SameSchema Includes)
-open Vive.Compiler.Package (admissionProgram bindData admit)
+open Vive.Compiler.Package (preparedSource bindDisposers admit)
 
 def Declared (rs : List Record) :=
   ∃ p locals mode, Check.checkDeclarations p locals mode = .ok rs ∧ Separate p.records
@@ -57,9 +57,16 @@ theorem Covered.profile (sources : Covered rs) (unique : (rs.map Record.name).No
   exact ok.profile.products d hit
 
 private theorem lexical (src : Vive.Frontend.packageDeclarations modules hs = .ok (d,headers)) :
-    Separate (admissionProgram (bindData d.program symbols) origins edits).records := by
-  rw [(Publication.declarations d.program symbols origins edits).1]
-  exact Separate.package src
+    Separate (preparedSource d.program dep symbols origins edits).records := by
+  unfold preparedSource
+  rw [(Publication.declarations (bindDisposers d.program dep.records) symbols origins edits).1]
+  obtain ⟨rebind,eq,same⟩ := Publication.bound_disposers d.program dep.records
+  rw [eq]
+  intro x hit flag
+  obtain ⟨y,mem,rfl⟩ := List.mem_map.mp hit
+  have repr_ := congrArg Record.reprC (same y).1
+  have table := congrArg Record.vtable (same y).1
+  exact table.trans (Separate.package src y mem (repr_ ▸ flag))
 
 theorem prepared (done : Request.prepare input = .ok job) : Declared job.bound.records := by
   obtain ⟨_,_,done⟩ := Result.bind_ok done

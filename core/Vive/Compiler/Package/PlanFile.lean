@@ -25,11 +25,14 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
         calls := calls.insert w.symbol
         if Native.inheritedControls w.toLinkedWorker then fpCalls := fpCalls.insert w.symbol
   -- Both the compiled and inline layouts can select providers from this inventory.
-  let storage := (r.records.filter StorageProvider.has).map Record.origin
+  for record in r.records do
+    if let some name := record.disposer.bind StorageProvider.worker? then
+      calls := calls.insert (StorageProvider.cleanupSymbol name)
+  let storage := (r.records.filter StorageProvider.host).map Record.origin
   let products := Std.HashSet.ofList ((r.records.filter Record.reprC).map Record.origin)
   let out := Json.mkObj [
     ("productSources",toJson products.toList),
-    ("symbol",toJson r.symbol), ("root",toJson r.root), ("host",toJson r.host),
+    ("symbol",toJson r.symbol), ("root",toJson r.root), ("host",toJson (r.host && !r.symbol.startsWith StorageProvider.cleanupPrefix)),
     ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
     ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
     ("strict",toJson (r.flags.testBit 1)), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),

@@ -50,6 +50,15 @@ private theorem inspect {step : Record → α → Result (ForInStep α)}
     obtain ⟨valid,_,rfl⟩ := next _ _ _ first
     exact List.forall_mem_cons.mpr ⟨valid,ih rest⟩
 
+private theorem disposer_ok (ok : Vive.Core.Check.checkDisposer r = .ok ()) : Disposer r.disposer := by
+  unfold Vive.Core.Check.checkDisposer at ok
+  cases d : r.disposer
+  · rfl
+  · simp only [d] at ok
+    split at ok
+    · rename_i valid; exact valid
+    · contradiction
+
 theorem providers (ok : checkDeclarations p locals mode = .ok rs) (member : r ∈ p.records) :
     Allocator r.allocator ∧ Disposer r.disposer := by
   unfold checkDeclarations at ok
@@ -60,18 +69,14 @@ theorem providers (ok : checkDeclarations p locals mode = .ok rs) (member : r �
   dsimp only at h
   constructor
   · obtain ⟨_,checkedDrop,rest⟩ := bind_ok h
+    obtain ⟨_,_,rest⟩ := bind_ok rest
     constructor
     · intro a e
       simp only [e] at rest
       split at rest <;> try contradiction
       rename_i valid
       simpa [and_assoc] using valid
-    · unfold Vive.Core.Check.checkDisposer at checkedDrop
-      cases d : s.disposer
-      · rfl
-      · simp only [d] at checkedDrop
-        split at checkedDrop <;> try contradiction
-        assumption
+    · exact disposer_ok checkedDrop
   · repeat' first
       | solve | cases h; exact ⟨_,rfl⟩
       | obtain ⟨_,_,h⟩ := bind_ok h

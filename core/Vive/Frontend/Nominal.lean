@@ -2,6 +2,7 @@
 import Vive.Source.RecordSyntax
 import Vive.Core.Syntax.Variants
 import Vive.Frontend.Header
+import Vive.Frontend.Inputs
 
 /-! Resolve one nominal declaration under its module’s type scope. -/
 namespace Vive.Frontend
@@ -28,8 +29,9 @@ structure RecordSource where
   openCases : Bool
   mobile : Bool
   issuedIn : Option String
+  emptyValue? : Option (List (String × Int)) := none
 
-def RecordSource.header (origin : String) (ln : Line) : Result RecordSource := do
+def RecordSource.header (origin : String) (ln : RecordHeader) : Result RecordSource := do
   let (isPrivate,mobile,words) := Vive.Source.recordModifiers ln.words
   let kind :: raw :: fields := words | throw "expected a record or resource declaration"
   let isResource := kind == "resource"
@@ -38,7 +40,7 @@ def RecordSource.header (origin : String) (ln : Line) : Result RecordSource := d
   let _ ← typeName name
   if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
     throw "an opaque host type is concrete and has no source fields"
-  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile, ln.issuedIn⟩
+  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile, ln.issuedIn, ln.emptyValue?⟩
 
 namespace RecordSource
 
@@ -102,7 +104,8 @@ def attributes (resolve : Resolve) (r : RecordSource) (members : Vive.Source.Rec
 
 def common (r : RecordSource) (a : Attributes) (fields : List Field) : Record :=
   {name := r.name,params := r.params,fields,origin := r.origin,isPrivate := r.isPrivate,
-   anchor := a.anchor,anchorField := a.anchorField,pairedFields := a.pairedFields,derives := a.derives}
+   anchor := a.anchor,anchorField := a.anchorField,pairedFields := a.pairedFields,derives := a.derives,
+   emptyValue? := r.emptyValue?}
 
 def readField (resolve : Resolve) (r : RecordSource) (token : String) : Result Slot := do
   let s ← slot resolve r.params r.location token

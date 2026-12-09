@@ -16,7 +16,13 @@ vv_obj_Item revise(vv_obj_Item item, uint64_t *extra) {
     return item;
 }
 
+static vv_obj_Items table;
+static void mark(void) { table.field_rows.data[1].field_stamp = 42; }
+
 int main(void) {
+    uint64_t stamp;
+    assert(vive_refresh_item(&table, 1, (uintptr_t)mark, &stamp));
+    assert(stamp == 42 && table.field_rows.data[1].field_stamp == stamp);
     vv_obj_Item original = {3, UINT64_C(1) << 48}, revised = {8, 19};
     uint64_t extra = 41;
     assert(!vive_visit_item(0, original, &revised, &extra));
@@ -24,6 +30,23 @@ int main(void) {
     assert(vive_visit_item((uintptr_t)revise, original, &revised, &extra));
     assert(revised.field_tag == 9 && revised.field_stamp == original.field_stamp + 3);
     assert(extra == original.field_stamp);
+    Key observed = {40};
+    uint64_t action;
+    assert(vive_on_key(&action));
+    ((Action)(uintptr_t)action)(&observed);
+    assert(vive_send_key((uintptr_t)&observed, action));
+    assert(observed.code == 42);
+
+    Key entry = {9};
+    Cursor selected = {&entry};
+    uint64_t code = 23, version = 19, stride = 41, alignment = 0;
+    assert(!vive_current(0, &code, &version, &stride, &alignment));
+    assert(code == 23 && version == 19 && stride == 41 && !alignment);
+    assert(vive_current((uintptr_t)&selected, &code, &version, &stride, &alignment));
+    assert(code == 9 && version == 0 && stride == sizeof(Key) && alignment == alignof(Key));
+    selected.key = NULL;
+    assert((vive_current)((uintptr_t)&selected, &code, &version, &stride, &alignment) && code == 2);
+
     uint8_t key = 1;
     uint64_t out = 91;
     assert(!vive_lookup(NULL, 0, 0, &out) && out == 91);

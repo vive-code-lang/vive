@@ -170,12 +170,20 @@ def retainsOnRefusal (c : Callable) : Bool :=
       let restored := Std.HashSet.ofList m.failure
       m.consumed.length == restored.size && m.consumed.all restored.contains
 
-def editorExit (c : Callable) (inputs : List Source.Formal) : Source.Exit :=
+/-- An invalid selection cannot supply a fresh value. It can dispose
+    taken inputs or return them at the same positions. -/
+def preflightRefusal (c : Callable) : Bool :=
+  c.frame.logical.any fun m =>
+    m.failure.isEmpty || m.failure.all (Std.HashSet.ofList m.consumed).contains
+
+def editorExit (c : Callable) (inputs : List Source.Formal) (ok := true) : Source.Exit :=
   let logical := c.frame.logical.get!
-  if logical.consumed.isEmpty then ⟨true,logical.success⟩ else
+  let results := if ok then logical.success else logical.failure
+  if !ok && c.retainsOnRefusal then ⟨true,[]⟩
+  else if logical.consumed.isEmpty then ⟨true,results⟩ else
     let moved := Std.HashSet.ofList logical.consumed
     let kept := inputs.filterMap fun f => if f.live && !moved.contains f.name then some f.name else none
-    ⟨false,kept ++ logical.success⟩
+    ⟨false,kept ++ results⟩
 
 def specialize (c : Callable) (args : List String) : Except String Callable := do
   unless args.length == c.typeParams.length do throw "wrong number of call type arguments"

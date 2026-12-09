@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../owned_vector.vive
+places: word
+defaults word wrapping
+
+# A POSIX mutex stays at the address where it was initialized.
+private mobile record Mutex dispose via destroy_mutex handle allocation:word derive zero
+
+extern c noescape mutex_width() -> size:word = sizeof(pthread_mutex_t) value
+extern c noescape mutex_alignment() -> width:word = alignof(pthread_mutex_t) value
+extern c noescape mutex_allocate count size -> address = calloc nonnull
+extern c noescape mutex_free address = free(void*) void
+extern c noescape initialize_mutex address attributes = pthread_mutex_init(pthread_mutex_t*,const pthread_mutexattr_t*) zero
+extern c noescape pthread_lock address -> status = pthread_mutex_lock(pthread_mutex_t*) value
+extern c noescape pthread_unlock address = pthread_mutex_unlock(pthread_mutex_t*) void
+extern c noescape pthread_destroy address = pthread_mutex_destroy(pthread_mutex_t*) void
+
+fn mutex_layout() -> size alignment
+  width = mutex_width()?
+  boundary = mutex_alignment()?
+  return width boundary
+
+private make_mutex(handle allocation): Mutex
+  initialize_mutex(handle 0)?
+  return Mutex(handle allocation)
+
+# The caller holds the storage through the initialized mutex's disposal.
+fn new_mutex_at(address): Mutex
+  guard address
+  make_mutex(address 0)?
+
+fn new_mutex(): Mutex
+  handle = mutex_allocate(1, mutex_width()?)?
+  on fail mutex_free(handle)?
+  make_mutex(handle handle)?
+
+private destroy_mutex handle allocation
+  if handle then pthread_destroy(handle)?
+  if allocation then mutex_free(allocation)?
+
+# A successful token is lent until its matching unlock.
+fn lock_mutex(mutex:&Mutex) -> token code
+  handle = mutex.handle
+  guard handle
+  status = pthread_lock(handle)?
+  return handle status
+
+fn unlock_mutex token
+  if token then pthread_unlock(token)?
+
+private mobile record MutexHold dispose via unlock_mutex handle:word
+fn adopt_mutex(token): MutexHold = MutexHold(token)
+
+fn end_mutex(edit hold:MutexHold)
+  drop hold
+  hold = .(0)
+
+private record MutexGuard anchored Mutex lock:MutexHold
+fn hold_mutex(mutex:&Mutex) -> held:MutexGuard@mutex
+  token code = lock_mutex(mutex)?
+  guard !code
+  return MutexGuard(adopt_mutex(token)?)
+
+# Copy the system text before another libc operation can replace it.
+private record SystemMessage read address size:word
+extern region system_bytes(view:&SystemMessage) -> text:u8[]@view = address size
+extern c noescape message_address code -> address = strerror nonnull
+extern c noescape message_length address -> size = strlen(const char*) value
+
+fn system_message(code) -> result:buffer<u8>
+  address = message_address(code)?
+  using text := SystemMessage(address, message_length(address)?)
+  using on fail copy:buffer<u8> = ..0
+  copy.extend_bytes(system_bytes(&text)?)?
+  return move copy

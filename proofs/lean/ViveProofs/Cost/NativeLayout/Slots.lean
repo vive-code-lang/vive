@@ -243,6 +243,7 @@ theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Inter
   have present : (!r.vtable.isEmpty) = true := by simpa using no
   simp only [present,if_true] at step
   obtain ⟨_,_,step⟩ := bind_ok step
+  obtain ⟨_,_,step⟩ := bind_ok step
   cases e : r.allocator <;> simp only [e] at step
   all_goals first
     | obtain ⟨_,_,step⟩ := bind_ok step

@@ -7,8 +7,8 @@ import ViveProofs.CoreSyntax.Types.Declaration
 /-! Reading a classified nominal header determines the visibility
     and kind, generic name and untouched member words. -/
 namespace ViveProofs.CoreSyntax.Physical.Nominal
-open Vive.Frontend (RecordSource)
-open Vive.Core (Line TypeExpr reservedTypeName)
+open Vive.Frontend (RecordHeader RecordSource)
+open Vive.Core (TypeExpr reservedTypeName)
 open Header (bind_iff)
 
 def TypeName (s : String) :=
@@ -28,26 +28,27 @@ theorem name_iff : RecordSource.typeName input = .ok name ↔ TypeName input ∧
     have no : reservedTypeName input = false := by simp [reservedTypeName,atom,compound]
     exact ⟨_,⟨valid,rfl⟩,by simp [no]; rfl⟩
 
-def build (path : String) (ln : Line) (mods : Modifiers) (k : Kind) (n : String) (ps fs : List String) : RecordSource :=
+def build (path : String) (ln : RecordHeader) (mods : Modifiers) (k : Kind) (n : String) (ps fs : List String) : RecordSource :=
   {location := ln.location, origin := path, name := n, params := ps, fields := fs,
    isPrivate := mods.isPrivate, isResource := k.word == "resource", isHostOwned := k.word == "opaque",
-   isHostView := k.word == "host", isVariant := k.word == "variant", openCases := mods.expose, mobile := mods.movable, issuedIn := ln.issuedIn}
+   isHostView := k.word == "host", isVariant := k.word == "variant", openCases := mods.expose, mobile := mods.movable,
+   issuedIn := ln.issuedIn, emptyValue? := ln.emptyValue?}
 
 def NameForm (raw n : String) (ps : List String) :=
   Types.Declaration raw ⟨n,ps,[],[],false⟩ ∧ TypeName n
 
-def Shape (path : String) (ln : Line) (mods : Modifiers) (k : Kind) (tail : List String) (out : RecordSource) :=
+def Shape (path : String) (ln : RecordHeader) (mods : Modifiers) (k : Kind) (tail : List String) (out : RecordSource) :=
   ∃ raw fs n ps, tail = raw :: fs ∧ NameForm raw n ps ∧ (k = .owned → ps = [] ∧ fs = []) ∧
     out = build path ln mods k n ps fs
 
-def Source (path : String) (ln : Line) (out : RecordSource) :=
+def Source (path : String) (ln : RecordHeader) (out : RecordSource) :=
   ∃ m k rest, m.allowed k ∧ ln.words = m.text k rest ∧ Shape path ln m k rest out
 
 private theorem owned (k : Kind) (ps fs : List String) :
     ¬ ((k.word == "opaque") && (!ps.isEmpty || !fs.isEmpty)) ↔ (k = .owned → ps = [] ∧ fs = []) := by
   cases k <;> simp [Kind.word]
 
-theorem shape_iff {ln : Line} {m : Modifiers} (valid : m.allowed k) (text : ln.words = m.text k tail) :
+theorem shape_iff {ln : RecordHeader} {m : Modifiers} (valid : m.allowed k) (text : ln.words = m.text k tail) :
     RecordSource.header path ln = .ok out ↔ Shape path ln m k tail out := by
   simp only [RecordSource.header,text,Modifiers.read valid,Modifiers.exposed]
   cases tail with

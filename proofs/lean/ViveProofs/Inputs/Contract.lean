@@ -21,7 +21,7 @@ theorem Kind.supplied (k : Kind) (eligible : k.initial q i) (linked : q.decl.nat
     i ∈ w.retained := by
   obtain ⟨s,_,accept⟩ := eligible
   cases k
-  · exact accept.2.2.2 w linked
+  · exact accept.2.2.2.2 w linked
   · have h := accept.2
     simp [ScalarInputs.eligible,Foreign.retainedInput,linked] at h
     exact h.1

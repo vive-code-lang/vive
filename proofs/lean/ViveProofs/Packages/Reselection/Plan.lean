@@ -3,7 +3,8 @@ import ViveProofs.Packages.Reselection.Installed
 
 /-! VC-012/017. When the linker reuses source bodies, each issued
     object describes the features and grants reachable in its original
-    source. Its grant list is minimal for individual preparation. -/
+    source. Under separate cleanup names, its grant list is minimal for
+    individual preparation. -/
 namespace ViveProofs.Packages.Reselection
 open Vive.Core Vive.Compiler.Package
 open Instances (concrete)
@@ -24,8 +25,8 @@ structure Import (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name
   workers : abi.parallel ↔ Feature p name 2
   banked : abi.banks ↔ Banked p out standalone name symbol
   ordered : Grants.Ordered abi.grants
-  grants : ∀ grant, grant ∈ abi.grants ↔ Requires p [name] grant
-  minimum : ∀ trust saved, (∃ w, Workers.prepare p [name] trust saved = .ok w) ↔ abi.grants ⊆ trust
+  grants : SeparateCleanup p → ∀ grant, grant ∈ abi.grants ↔ Requires p [name] grant
+  minimum : SeparateCleanup p → ∀ trust saved, (∃ w, Workers.prepare p [name] trust saved = .ok w) ↔ abi.grants ⊆ trust
 
 structure Facts (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name : String) (src : CheckedProc) (b : Boundary) : Prop where
   source : Binding p out symbol name src
@@ -69,12 +70,12 @@ theorem fact (m : (sym,v) ∈ out.facts) :
     exact raw
   intro unit
   obtain ⟨abi,body,key,required,_,fp,clobbersFP,par,banks⟩ := h.grants m (leaf.trans unit)
-  have all k : k ∈ abi.grants ↔ Requires p [n] k := by
-    rw [required,←eq,grant b empty mono live]
-  have min trust saved : (∃ w, Workers.prepare p [n] trust saved = .ok w) ↔ abi.grants ⊆ trust := by
+  have all (sep : SeparateCleanup p) k : k ∈ abi.grants ↔ Requires p [n] k := by
+    rw [required,←eq,grant b empty mono live sep]
+  have min (sep : SeparateCleanup p) trust saved : (∃ w, Workers.prepare p [n] trust saved = .ok w) ↔ abi.grants ⊆ trust := by
     have subset : [n] ⊆ l.workers.reads := by simpa using live
     rw [prepare_iff h.layout.prepared empty subset]
-    simp only [←all]; rfl
+    simp only [←all sep]; rfl
   have banked : abi.banks ↔ Banked p out (hostOnly closed es archive) n sym := by
     rw [banks,h.layout.banked,←h.units.banks,flag]
     rfl
@@ -100,8 +101,8 @@ theorem internal {r : Recipe} (mem : r ∈ out.units) (worker : r.host = false) 
   simp only [Plans.Runtime,Runtime,Banked,feature_]
 
 omit h plain in
-/-- Native requirements are determined by single-root source searches
-    for every unnumbered link of a source-built package library. -/
+/-- For unnumbered links, source searches recover the individual imports and
+    feature masks. The grant equivalence uses separate cleanup names. -/
 theorem delivered {req : LinkRequest} (base : Resolution.Grounded inputs units)
     (ran : req.compile units = .ok out) (plain : out.specialized = false) :
     let standalone := hostOnly req.closed req.exports (.ofList req.archiveWorkers)

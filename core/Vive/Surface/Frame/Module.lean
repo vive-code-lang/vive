@@ -21,9 +21,13 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
     | "variant" =>
       let arms := (Source.recordMembers tail).fields
       let arms := if arms.head? == some "=" then arms.drop 1 else arms
-      let some [tag] := (Core.Syntax.Variants.alternatives arms).head?
-        | d.header.problem "derive zero needs a variant whose first case has no fields"
-      pure ("","  inject result " ++ tag)
+      let some (tag :: payload) := (Core.Syntax.Variants.alternatives arms).head?
+        | d.header.problem "derive zero needs a variant case"
+      let params ← if payload.isEmpty then pure [] else shapes.fields ty (some tag)
+      let args := params.zipIdx.map fun ((_,t),i) => (s!"item{i}",t)
+      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} = ..0"
+      let inject := String.intercalate " " (["  inject result",tag] ++ args.map Prod.fst)
+      pure ("",String.intercalate "\n" (values ++ [inject]))
     | _ => d.header.problem "expected a private product or variant"
   let name := Callables.zeroFactory ty
   let text := "fn " ++ name ++ "() -> result:" ++ ty ++ initializer
@@ -31,7 +35,7 @@ def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source
   let h ← Logical.parseTokens path file tokens {} {} ""
   let h := {h with declaration := {h.declaration with emptyValue? := some (ty,fields)}}
   let helper ← Logical.lower path file h body (d.header.number + 1) shapes calls
-  return #[{d with emptyValue? := none}] ++ helper
+  return #[d] ++ helper
 
 def headPosition (ts : Array Token) (start : Nat) :=
   if ts[start]!.text == "pub" then start+1 else start

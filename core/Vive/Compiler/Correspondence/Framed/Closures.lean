@@ -7,7 +7,8 @@ import Vive.Compiler.Correspondence.Framed.Primitives
     Store the body with the signature induced by those uses. The
     remaining statements see a direct callable or a nominal receiver. -/
 namespace Vive.Compiler.Correspondence.Framed
-open Surface (Parse Token)
+open Core.Check (Continuation)
+open Surface (Parse Token Site)
 open Surface.Frame.Logical (Header)
 
 private def lookupReceiver (ctx : Context) (site : Source.Line) (spec stem : String)
@@ -27,6 +28,25 @@ private def child (ctx : Context) (h : Header) (r : Inherited) : Core.Result (Co
   let (ctx_, state) := initial source ctx.origin
   return ({ctx_ with calls := ctx.calls, localCalls := r.calls}, r.enter state)
 
+private def endLocal (site : Site) (resume? : Option String) : Read Surface.Frame.Closure.Forward := do
+  let returned := resume?.isSome && (← get).program.commands.any fun (_,c) =>
+    c matches .finish true | .effect "tail" ..
+  let continues ← if returned then fallsThrough else pure false
+  if continues then
+    closeTo 0
+    effect site "set" [resume?.get!,"1"]
+    append site (.finish false)
+  endBody site
+  return ⟨returned,continues⟩
+
+private def callerReturn (site : Site) (results : List Source.Formal) : Read Unit := do
+  let owner := (← read).source.body.logical.get!
+  for (r,dst) in results.zip owner.success do
+    let src ← Framed.name r.name
+    if r.type == some "word" then effect site "set" [dst,src]
+    else effect site "move" [src,dst]
+  finish site true
+
 def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let ctx ← read
   let b ← liftM (header.read (← syntaxContext) Surface.Frame.Closure.binding)
@@ -39,13 +59,26 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let h ← liftM (b.header ctx.origin site ctx.calls ctx.source.defaults ctx.source.body.logical.get! ty? recv worker)
   let scope := (← get).scope
   let storage := b.selection?.elim [] (fun sel => (scope.names.place sel.store).splitOn ".")
-  let r := inherited (← get) ctx h storage
-  let (inner, start) ← liftM (child ctx h r)
+  let outer := b.selection?.any (·.forwards)
+  let results := if outer then Surface.Frame.Closure.forwardedResults stem ctx.source.signature ctx.source.body.logical.get! else []
+  let declared := if outer then Surface.Frame.Closure.returning h results ctx.source.body.logical.get!.resultDefaults else h
+  let resume := stem ++ "_resume"
+  let r := inherited (← get) ctx declared storage
+  let (inner, start) ← liftM (child ctx declared r)
   let parent ← get
   let path := parent.program.scopePath ++ [parent.nextChild]
   let start := {start with program := {scopePath := path}}
-  let (_, done_) ← liftM (((body *> endBody b.key.toSite).run inner).run start)
-  let capture := r.plan done_.uses
+  let final := endLocal b.key.toSite (if outer then some resume else none)
+  let (forward,done_) ← liftM (((body *> final).run inner).run start)
+  let h := if forward.exits then declared else h
+  let mut capture := r.plan done_.uses
+  let mut flag? := none
+  if forward.continues then
+    let flag ← temporary "word"
+    effect b.key.toSite "set" [flag,"0"]
+    let use := {capture.uses with modes := capture.uses.modes.insert resume .edit}
+    capture := {available := capture.available ++ [⟨resume,flag,"word",.edit⟩],uses := use}
+    flag? := some flag
   let captures := capture.selected
   let (_, sig) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!)
   let plan := {done_.program with origin := .lifted sig.frame capture recv}
@@ -55,15 +88,36 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   if let some sel := b.selection? then
     let names := (sig.frame.formals.drop 1).map (·.name)
     let mut index ← coordinateInput sel.index
-    if captures.any (fun cap => cap.actual == index && cap.mode != .read) then
+    if sel.regionType?.isSome || captures.any (fun cap => cap.actual == index && cap.mode != .read) then
       let saved ← temporary "word"
       effect sel.index.site "set" [saved,index]
       index := saved
     freshResults b.key.toSite sig names (some sel.store)
-    request (← Framed.name sel.store) .edit
+    let (op,args) ← if sel.regionType?.isSome then do
+        let ⟨_,driver,call⟩ := ctx.workerName .closure (toString parent.helperCount ++ "_at")
+        let lifted := Surface.Frame.Closure.signature sig.frame captures recv
+        let declaration := Surface.Frame.Closure.atAddress site driver target lifted
+        let written := declaration.procedure.get!.frame
+        let adapter : Program := {origin := .lifted written ⟨[],capture.uses⟩ none}
+        modify fun s => {s with workers := s.workers.push (driver,adapter), helperCount := s.helperCount + 1}
+        pure ("call",call :: index :: names)
+      else do
+        request (← Framed.name sel.store) .edit
+        pure ("edit.call",target :: sel.store :: index :: names)
     for cap in captures do request cap.actual cap.mode
-    let args := target :: sel.store :: index :: names ++ captures.map (·.actual)
-    perform b.key.toSite ⟨.infer,"edit.call",args,none⟩ (sel.failure?.elim .propagate .otherwise)
+    let args := args ++ captures.map (·.actual)
+    let edge := sel.failure?.elim Continuation.propagate .otherwise
+    if let some flag := flag? then
+      let yes ← label
+      let no ← label
+      perform b.key.toSite ⟨.infer,op,args,none⟩ (.branch yes no)
+      mark b.key.toSite yes
+      callerReturn b.key.toSite results
+      mark b.key.toSite no
+      effect b.key.toSite "eq" [flag,"1"] edge
+    else
+      perform b.key.toSite ⟨.infer,op,args,none⟩ edge
+      if forward.exits then callerReturn b.key.toSite results
     return ctx
   match recv with
   | none => registerLocal b.key target sig captures b.moveAll

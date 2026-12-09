@@ -76,8 +76,8 @@ def Lead (ws : List String) (p : Vive.Source.Procedure) :=
   (∃ free, Header.Head ws p.name (Header.modifiers p.cold free)) ∨
   (∃ mode callback effect abi target, p.cold = false ∧
     Header.ForeignHead mode p.name (Header.annotations callback effect abi) ws target) ∨
-  (∃ address extent, p.cold = false ∧
-    ws = ["foreign","trusted","nounwind","noescape","proc",p.name,"region",address,extent])
+  (∃ address extent callback, p.cold = false ∧
+    ws = ["foreign","trusted","nounwind","noescape","proc",p.name,"region",address,extent] ++ Header.callbackWords callback)
 
 def Preamble (ws : List String) (p : Vive.Source.Procedure) :=
   ∃ bare, Header.Visible ws bare ∧ Lead bare p
@@ -91,8 +91,8 @@ private theorem heading (h : Header.ProcedureGrammar ws p) :
     · exact ⟨["method",p.name] ++ ms,body,rfl,.inl ⟨flag,.inr (.inl rfl)⟩,frame⟩
     · exact ⟨["asm","proc",p.name] ++ ms,body,rfl,.inl ⟨flag,.inr (.inr rfl)⟩,frame⟩
   · cases orig with
-    | @region name address extent body sig head frame =>
-      exact ⟨_,body,head,.inr (.inr ⟨address,extent,rfl,rfl⟩),frame⟩
+    | @region name address extent callback body sig head _ frame =>
+      exact ⟨_,body,head,.inr (.inr ⟨address,extent,callback,rfl,rfl⟩),frame⟩
     | @provider mode name callback effect abi body target sig head _ frame =>
       let extra := Header.annotations callback effect abi
       cases head with

@@ -273,6 +273,8 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
+    let cleanup := symbol.startsWith StorageProvider.cleanupPrefix
+    let q := if cleanup then {q with decl := {q.decl with isPrivate := false}} else q
     let invalid := recipe.entryRanges.map WordContract.invalidInput
     let declared := seen.frames.contains symbol
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
@@ -282,7 +284,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
     let embedded ← recipe.inlineHost? headers options
-    pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
+    pure (wrapper.code :: extra.map Prod.fst, if cleanup then none else some {wrapper with typedHeader}, embedded)
   else do
     let output ← (recipe :: others).mapM fun recipe => do
       let root := recipe.root

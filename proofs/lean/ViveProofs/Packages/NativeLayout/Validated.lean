@@ -13,7 +13,7 @@ open Vive.Compiler.Package (LinkRequest link admit admitSources)
 open Diagnostics.Editor (Returned)
 
 theorem declaration_pass (ran : link units = .ok g) :
-    ∃ sorted, Check.checkDeclarations {records := g.records,procs := []} = .ok sorted := by
+    ∃ sorted, Check.checkDeclarations {records := g.records,procs := []} (concreteImage := true) = .ok sorted := by
   obtain ⟨_,merged,_⟩ := Result.bind_ok ran
   rw [(Loaded.supplied ran merged).records]
   exact Loaded.validated ran merged

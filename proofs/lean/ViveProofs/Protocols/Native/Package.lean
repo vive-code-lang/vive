@@ -37,6 +37,7 @@ theorem packaged {r : Recipe} (host : r.host)
   rw [needs] at built
   have present := definition_in_unit _ h.included
   refine ⟨q,h.selected,?_⟩
+  rw [← ABI.Packages.hostWorker_name (r := r) (q := q)]
   rcases host_route built with enclosed|⟨split,b,target,forwarded⟩
   · exact .inl (enclosed.context present)
   · exact .inr ⟨split,b,target,forwarded.trans present⟩
@@ -55,10 +56,11 @@ theorem packaged_companion {r : Recipe} (host : r.host) (requested : (form,rebor
   rw [needs] at built
   unfold HostABI.companion at built
   split at built
-  · contradiction
+  · cases built
   · simp only [pure_bind] at built
     obtain ⟨_,issued,last⟩ := Result.bind_ok built
     cases last
+    rw [← ABI.Packages.hostWorker_name (r := r) (q := q)]
     exact host_route issued
 
 /-- Each executor assigned to a separate worker protects its invocation and publication. -/

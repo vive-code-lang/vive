@@ -66,7 +66,7 @@ def variable? (form : PointerForm) : Tokens → Option (Variable × Tokens)
     let (pointer, tail) := match form, rest with
       | .restricted, .symbol "*" :: .name "restrict" :: tail
       | .restricted, .symbol "*" :: .name "VV_RESTRICT" :: tail => (true, tail)
-      | .ordinary, .symbol "*" :: tail => (true, tail)
+      | .restricted, .symbol "*" :: tail | .ordinary, .symbol "*" :: tail => (true, tail)
       | _, _ => (false, rest)
     let .name id :: tail := tail | none
     guard (Lexer.identifier id)

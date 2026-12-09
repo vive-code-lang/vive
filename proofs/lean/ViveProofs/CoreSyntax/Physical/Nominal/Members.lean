@@ -10,7 +10,7 @@ open Vive.Source (RecordMembers recordMembers)
 
 def Members (source : List String) (m : RecordMembers) :=
   ∃ fields a b c d body, Peer source m.peer fields ∧ Representation fields m.reprC a ∧ Mark alignment a m.alignment b ∧
-    Mark allocation b m.allocator c ∧ Mark disposal c m.disposer d ∧ Origin d m.anchor m.viaField m.paired body ∧
+    Mark allocation b m.allocator c ∧ Disposal c m.disposer d ∧ Origin d m.anchor m.viaField m.paired body ∧
     Cut (· != "derive") body m.fields m.derives
 
 theorem members (source : List String) : Members source (recordMembers source) := by

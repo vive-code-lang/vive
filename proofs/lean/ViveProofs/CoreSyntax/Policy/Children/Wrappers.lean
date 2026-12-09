@@ -90,6 +90,11 @@ def editPC : EditOwner → Nat
   | .view | .slots => 1
   | .array _ | .cell => 3
 
+private theorem beforeTail {xs ys : Array Line} {i : Nat} (h : xs[i]? = some call) :
+    (xs ++ ys)[i]? = some call := by
+  rw [Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp h).choose]
+  exact h
+
 theorem editor (ok : editWorker n spelling sym d kind = .ok (out,r)) :
     out.body[editPC kind]? = some (wrapperCall d spelling (d.args.map (·.name)) (.branch "keep_yes" "keep_no")) := by
   simp only [editWorker,pure_bind] at ok
@@ -98,7 +103,11 @@ theorem editor (ok : editWorker n spelling sym d kind = .ok (out,r)) :
   rw [eq]
   rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> try contradiction
   rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> try contradiction
-  cases kind <;> cases Except.ok.inj ok <;> rfl
+  cases kind <;> cases Except.ok.inj ok
+  all_goals
+    change ((_ ++ _) : Array Line)[_]? = _
+    apply beforeTail
+    first | rfl | apply beforeTail; rfl
 
 theorem read (d target names edge) :
     (wrapperCall d target names edge).content.call? = .ok (some ⟨target,⟨some names,[]⟩,edge⟩) := rfl

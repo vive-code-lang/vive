@@ -42,6 +42,7 @@ theorem Inference.view (r : Inference p instances seeds table) (proc : q ∈ p.p
   let u : Use := ⟨.property .cObject elem,s.location.getD q.decl.location,.direct "typed view",none⟩
   have mem : u ∈ needs := by
     unfold objectUses at types
+    obtain ⟨_,_,types⟩ := Result.bind_ok types
     split at types
     · obtain ⟨_,_,e⟩ := Result.bind_ok types
       cases Except.ok.inj e

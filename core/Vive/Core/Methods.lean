@@ -13,7 +13,7 @@ structure Formal where
   value : Bool
   origins : Option (LoanOrigin Nat)
   brand : Option Vive.Core.IR.FieldIdentity
-  deriving BEq
+  deriving BEq, DecidableEq
 
 /-- Names belong to each declaration. Returned loans and both exit masks are
     compared in terms of the original formal positions. -/

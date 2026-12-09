@@ -50,7 +50,7 @@ def before (request : LinkRequest) (units : List Vive.Compiler.Package.Unit) : R
 
 theorem run (req : LinkRequest) (units : List Vive.Compiler.Package.Unit) :
     req.compile units = (before req units >>= fun l => l.link req.exports (req.options units)) := by
-  unfold LinkRequest.compile plan before
+  unfold LinkRequest.compile LinkRequest.planLinked plan before
   rw [bind_assoc]
 
 def pick (request : LinkRequest) (s : Selection) := {request with selection := some s}

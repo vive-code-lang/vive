@@ -68,6 +68,7 @@ private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
   let fixed := owner ++ [slot n.cut .word]
   let args := fixed ++ extra
   let success := Std.HashSet.ofList d.yes
+  let refused := Std.HashSet.ofList d.no
   let cur := n.root ++ "_cursor"
   let pos := n.root ++ "_position"
   let invoke := wrapperCall d sourceName (item.name :: extra.map (·.name)) (.branch "keep_yes" "keep_no")
@@ -79,11 +80,23 @@ private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
   let worker : Proc := {d with
     name, args, requiredReadOnly, locals := [{item with live := false}],
     yes := fixed.map (·.name) ++ (extra.filter fun s => success.contains s.name).map (·.name),
-    no := (args.filter (·.live)).map (·.name), isPrivate := true,
+    no := fixed.map (·.name) ++ (extra.filter fun s => refused.contains s.name).map (·.name), isPrivate := true,
     tabulate := none, byteMap := none, valueInputs := [], stagedResults := []}
   let resident : ResidentCall := {
     target := sourceName, root := 0, window := if kind == .child then some (1,2) else none, index := owner.length
     stateArgs := List.range' (owner.length+1) extra.length }
+  -- Before dispatch, the editor owns every supplied input. Match the
+  -- handler's refusal mask by disposing the same missing inputs once.
+  let settle := (extra.reverse.filterMap fun s =>
+    if s.live && !refused.contains s.name then some (loc d ["drop",s.name]) else none).toArray
+  let fail := loc d ["return","err"]
+  let early := settle.push fail
+  let failed := if settle.isEmpty then #[] else #[fail]
+  -- Before dispatch, a parked owner must be restored before disposing inputs.
+  -- Share the handler's close exactly when both exits have the same custody.
+  let restore (pc : Nat) (label : String) (close : String → Line) :=
+    if settle.isEmpty then (label, [(n.refusal,pc)], early)
+    else ("restore", [("restore",pc+1),(n.refusal,pc+2)], #[fail,close "restore"] ++ early)
   if let .ownedArray count := kind then
     -- Park the prefix and keep the final resident outside it. For an
     -- interior edit exchange that item with the selected one, returning
@@ -91,14 +104,15 @@ private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
     let select := fun label => loc d ["prefix.exchange",cur,n.cut,item.name,"else",label]
     let put := fun label => loc d ["prefix.put",cur,item.name,"else",label]
     let close := fun label => loc d ["array.close",n.root,cur,"else",label]
+    let (preflight,labels,tail) := restore 12 "close_no" close
     return ({worker with
       locals := {name := cur, ty := .arrayPrefix count item.ty} :: worker.locals,
       labels := [("invoke",4),("keep_yes",5),("put_yes",6),("close_yes",7),
-                 ("keep_no",9),("put_no",10),("close_no",11),(n.refusal,12)],
+                 ("keep_no",9),("put_no",10),("close_no",11)] ++ labels,
       body := #[loc d ["lt",n.cut,toString count,"else",n.refusal], loc d ["array.open",cur,n.root],
-        loc d ["prefix.take",cur,item.name,"else","close_no"], select "invoke", invoke,
+        loc d ["prefix.take",cur,item.name,"else",preflight], select "invoke", invoke,
         select "put_yes", put "put_yes", close "close_yes", loc d ["return","ok"],
-        select "put_no", put "put_no", close "close_no", loc d ["return","err"]]}, some resident)
+        select "put_no", put "put_no", close "close_no"] ++ tail}, some resident)
   if kind == .view || (kind matches .array _) then
     -- The root and index stay parked while the callback edits the element.
     -- Byte-backed views validate the snapshot and preserve padding on write.
@@ -113,30 +127,31 @@ private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
     let discard := loc d [if view then "drop" else "clear",item.name]
     return ({worker with
       locals := if view then worker.locals else {name := loan, ty := .ref item.ty} :: worker.locals,
-      labels := [("keep_yes",get.size+1),("keep_no",get.size+4),(n.refusal,get.size+6)],
+      labels := [("keep_yes",get.size+1),("keep_no",get.size+4),(n.refusal,get.size+6+failed.size)],
       body := get ++ #[invoke,
-        put "keep_yes", discard, loc d ["return","ok"], put "keep_no", discard, loc d ["return","err"]]},
+        put "keep_yes", discard, loc d ["return","ok"], put "keep_no", discard] ++ failed ++ early},
       if view then none else some resident)
   if kind == .cell then
     -- The singleton's allocation stays owned even while the handler owns its
     -- item. Putting the item back restores length one on either ordinary exit.
     let put := fun label => loc d ["buffer.put",cur,item.name,"else",label]
     let finish := fun label => loc d ["cell.from_buffer",n.root,cur,"else",label]
+    let (preflight,labels,tail) := restore 9 "finish_no" finish
     return ({worker with
       locals := {name := cur, ty := .buf item.ty} :: worker.locals,
-      labels := [("keep_yes",4),("finish_yes",5),("keep_no",7),("finish_no",8),(n.refusal,9)],
+      labels := [("keep_yes",4),("finish_yes",5),("keep_no",7),("finish_no",8)] ++ labels,
       body := #[loc d ["lt",n.cut,"1","else",n.refusal], loc d ["buffer.from_cell",cur,n.root],
-        loc d ["buffer.take",cur,item.name,"else","finish_no"], invoke,
+        loc d ["buffer.take",cur,item.name,"else",preflight], invoke,
         put "keep_yes", finish "finish_yes", loc d ["return","ok"],
-        put "keep_no", finish "finish_no", loc d ["return","err"]]},some resident)
+        put "keep_no", finish "finish_no"] ++ tail},some resident)
   if kind == .slots then
     -- The callback cannot access the owner or index. After a successful
     -- take the same position is vacant, so both restoring puts succeed.
     let put := fun dest => loc d ["slots.put",n.root,n.cut,item.name,"else",dest]
     return ({worker with
-      labels := [("keep_yes",2),("keep_no",4),(n.refusal,5)],
+      labels := [("keep_yes",2),("keep_no",4),(n.refusal,5+failed.size)],
       body := #[loc d ["slots.take",n.root,n.cut,item.name,"else",n.refusal], invoke,
-        put "keep_yes", loc d ["return","ok"], put "keep_no", loc d ["return","err"]]},some resident)
+        put "keep_yes", loc d ["return","ok"], put "keep_no"] ++ failed ++ early},some resident)
   -- A cursor parks a dense buffer while the handler owns its selected item.
   let (bounds,address) := if kind == .buffer then
     (#[loc d ["buffer.len",pos,n.root], loc d ["lt",n.cut,pos,"else",n.refusal]],n.cut)
@@ -151,16 +166,16 @@ private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
       loc d ["compact.close",n.root,cur,"else","close_yes"], loc d ["return","ok"],
       loc d ["compact.keep",cur,item.name,"else","keep_no"],
       loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
-      loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, some resident)
+      loc d ["compact.close",n.root,cur,"else","restore"]] ++ early}, some resident)
 
 def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwner) : Result (Proc × Option ResidentCall) := do
   let item :: extra := d.args | throw "edit.call requires a resident parameter"
   unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
     throw "edit.call requires an ordinary checked resident procedure"
-  -- Preflight can refuse without running the callback. Its error mask must
-  -- therefore preserve exactly the inputs, leaving the outputs vacant.
-  unless item.live && d.yes.contains item.name && d.args.all (fun a => d.no.contains a.name == a.live) do
-    throw "edit.call must retain the resident on both exits and preserve the input mask on refusal"
+  let refusal := Std.HashSet.ofList d.no
+  unless item.live && d.yes.contains item.name && refusal.contains item.name &&
+      extra.all (fun a => a.live || !refusal.contains a.name) do
+    throw "edit.call must retain the resident on both exits and add no outputs on refusal"
   return residentWorker n sourceName name d kind item extra
 
 /-- Adapter discovery checks instructions in declaration order. All failures

@@ -162,6 +162,7 @@ sources = ["pins.vive"]
 std = { modules = ["slot_state", "acquire", "byte_views", "owned_vector"] }
 [exports]
 amend = "vive_amend"
+note_pin = "vive_note_pin"
 extend_window = "vive_extend_window"
 revise = "vive_revise"
 reread = "vive_reread"
@@ -186,6 +187,11 @@ mark_book = "vive_mark_book"
 key_views = "vive_key_views"
 increment_page = "vive_increment_page"
 inspect_table = "vive_inspect_table"
+window_layout = "vive_window_layout"
+publish_window = "vive_publish_window"
+read_window = "vive_read_window"
+note_window = "vive_note_window"
+byte_location = "vive_byte_location"
 """
     manifest.write_text(spec)
     build = [sys.executable, '-S', CORE.parent / 'vive', 'package', 'build', library,

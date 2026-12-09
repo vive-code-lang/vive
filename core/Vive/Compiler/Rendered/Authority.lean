@@ -26,7 +26,7 @@ def origins (p : CheckedProc) :=
 def storage (p : Checked) : Result (List String) := do
   let some select := StorageProvider.required? p.records | return []
   let used ← select (p.procs.flatMap fun q => q.decl.slots.map (·.ty))
-  return used.map (·.1.origin)
+  return StorageProvider.hostOrigins used
 
 /-- A symbolic obligation is attached only to reachable concrete
     procedures and their selected storage providers. -/

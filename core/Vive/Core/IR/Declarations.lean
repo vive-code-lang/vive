@@ -80,6 +80,8 @@ structure Record where
   alignment : Option Nat := none
   allocator : Option StorageAllocator := none
   disposer : Option String := none
+  /-- The declaring module's empty constructor and its scalar overrides. -/
+  emptyValue? : Option (List (String × Int)) := none
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=

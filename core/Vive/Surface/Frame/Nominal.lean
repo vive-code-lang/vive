@@ -22,6 +22,8 @@ def allocator : Parse (List String) := do
 
 def disposer : Parse (List String) := do
   unless ← Surface.accept "dispose" do return []
+  if ← Surface.accept "via" then
+    return ["dispose","via",(← Surface.identifier).text]
   Surface.expect "c"
   return ["dispose", "c", (← Surface.identifier).text]
 

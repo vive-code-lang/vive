@@ -30,14 +30,48 @@ private theorem flag_iff (only : Exclusive g f) :
     refine ⟨q,find m (by simp [eq]) ?_,need⟩
     exact fun _ h r => only _ h _ m ((eq_of_beq r).trans eq.symm)
 
-private theorem grant_iff (only : Exclusive g f) :
+/-- Authored record hooks and installed body symbols occupy separate namespaces.
+    Cleanup entries are planned as additional roots. -/
+def SeparateCleanup (p : Checked) :=
+  ∀ r ∈ p.records, ∀ a ∈ StorageProvider.ofRecord r, ∀ n q,
+    p.procedure n = .ok q → a.callee? ≠ some (workerSymbol p.records q (concrete n))
+
+theorem separateCleanup (h : ∀ r ∈ p.records, r.disposer.bind StorageProvider.worker? = none) :
+    SeparateCleanup p := by
+  intro r m a picked n q _
+  have hook := h r m
+  cases pool : r.allocator <;> cases drop : r.disposer <;>
+    simp [StorageProvider.ofRecord,pool,drop] at picked hook
+  all_goals simp_all [StorageProvider.callee?]
+  rcases picked with rfl | rfl <;> simp [hook]
+
+private theorem grant_iff (only : Exclusive g f)
+    (separate : ∀ q ∈ g.procs, ∀ v ∈ g.procs, ¬Grants.Cleanup g q (f v.decl.name)) :
     Rebase.Grant f g n k ↔ Propagates g f (Grants.Direct g · k) n := by
-  apply Inherits.congr (fun _ _ => Iff.rfl)
-  intro key
-  apply Symbols.offers_iff
-  intro x m y n eq h
-  cases only _ m _ n eq
-  exact h
+  have seed (key) : (Rebase.origins f g).Offers g.procs k key ↔
+      seeds g f (Grants.Direct g · k) key := by
+    apply Symbols.offers_iff
+    intro x m y t eq h
+    cases only _ m _ t eq
+    exact h
+  constructor
+  · intro req
+    induction req with
+    | own h => exact .own ((seed _).mp h)
+    | call edge _ ih =>
+      rcases edge with via | ⟨q,m,_,hook⟩
+      · exact .call via ih
+      · cases ih with
+        | own origin =>
+          obtain ⟨v,mem,rfl,_⟩ := origin
+          exact (separate q m v mem hook).elim
+        | call path _ =>
+          obtain ⟨_,_,rfl,_,v,mem,rfl,_⟩ := path
+          exact (separate q m v mem hook).elim
+  · intro req
+    induction req with
+    | own h => exact .own ((seed _).mpr h)
+    | call edge _ ih => exact .call (.inl edge) ih
 
 def Feature (p : Checked) (name : String) (bit : Nat) := SourceRequires p name (Environment.Direct · bit)
 
@@ -57,29 +91,35 @@ theorem feature (m : n ∈ w.reads) : Environment.Requires w.graph (w.root n) bi
   exact propagates (selected b plain) mono (exclusive b plain) ((reads_iff b plain).mp m)
 
 include b plain mono in
-theorem grant (m : n ∈ w.reads) : Grants.Requires w.graph (w.root n) k ↔ Requires p [n] k := by
+theorem grant (m : n ∈ w.reads) (separate : SeparateCleanup p) : Grants.Requires w.graph (w.root n) k ↔ Requires p [n] k := by
   obtain ⟨_,_,_,eq⟩ := symbol b plain m
   have keep := selected b plain
   have records := (KeyLower.sourceGraph_workers (search keep)).1
-  rw [b.renamed,Rebase.grant_iff,grant_iff (exclusive b plain),←eq,propagates keep mono (exclusive b plain) ((reads_iff b plain).mp m)]
+  have disjoint q (_ : q ∈ g.procs) v (mem : v ∈ g.procs) : ¬Grants.Cleanup g q (w.index.change v.decl.name) := by
+    rintro ⟨r,a,⟨record,hook,_⟩,target⟩
+    rw [records] at record
+    rw [(assignment b plain mem).2,(assignment b plain mem).1] at target
+    exact separate r record a hook _ _ ((original keep).mp mem).2 target
+  rw [b.renamed,Rebase.grant_iff,grant_iff (exclusive b plain) disjoint,←eq,propagates keep mono (exclusive b plain) ((reads_iff b plain).mp m)]
   unfold SourceRequires Requires Grants.Direct
   rw [records]
   rfl
 
 /-- Changing or promoting other roots preserves this worker's installed
-    symbol, exact feature mask and set of required host grants. -/
+    symbol and exact feature mask. With separate cleanup names, the host
+    grants on the selected body are also independent of other roots. -/
 theorem preserved (left : Workers.prepare p roots trust archive = .ok w) (lp : w.named = [])
     (right : Workers.prepare p other allowed saved = .ok v) (rp : v.named = [])
     (mono : Resolution.Concrete p) (m : n ∈ w.reads) (k : n ∈ v.reads) :
     w.root n = v.root n ∧
       (environment w.graph).getD (w.root n) 0 = (environment v.graph).getD (v.root n) 0 ∧
-      (∀ g, Grants.Requires w.graph (w.root n) g ↔ Grants.Requires v.graph (v.root n) g) := by
+      (SeparateCleanup p → ∀ g, Grants.Requires w.graph (w.root n) g ↔ Grants.Requires v.graph (v.root n) g) := by
   obtain ⟨_,_,a⟩ := NativeWorkers.basis left
   obtain ⟨_,_,c⟩ := NativeWorkers.basis right
   obtain ⟨q,r,l,_⟩ := symbol a lp m
   obtain ⟨t,s,h,_⟩ := symbol c rp k
   cases Except.ok.inj (r.symm.trans s)
-  refine ⟨l.trans h.symm,?_,fun _ => (grant a lp mono m).trans (grant c rp mono k).symm⟩
+  refine ⟨l.trans h.symm,?_,fun sep _ => (grant a lp mono m sep).trans (grant c rp mono k sep).symm⟩
   apply Nat.eq_of_testBit_eq
   intro bit
   apply Bool.eq_iff_iff.mpr

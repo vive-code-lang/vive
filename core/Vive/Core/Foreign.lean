@@ -4,6 +4,8 @@ import Vive.Core.Foreign.SlotEffects
 import Vive.Core.IR.ObjectQueries
 import Vive.Core.IR.Program
 import Vive.Core.StorageProvider
+import Vive.Core.Requirements.Structural
+import Vive.Core.Methods
 
 namespace Vive.Core
 
@@ -160,17 +162,65 @@ def regionLoan (records : List Record) (owner view : Slot) : Bool :=
   match owner.ty, owner.methodMode, view.ty with
   | .named .., .edit, .mutbytes => true
   | .named .., .edit, .view true elem => ObjectShape.plainElement records elem
+  | .ref _, .input, .ref _ => true
   | .ref _, .input, .slice elem => nativeSliceElement records elem
   | _, _, _ => false
+
+def oneObject (ty : Ty) := ty matches .ref _
 
 /-- The caller retains the owner. Only the successful exit lends its storage. -/
 def checkRegion (d : Proc) (records : List Record) (address extent : String) : Result Unit := do
   let [owner,view] := d.args | throw "a region takes one owner and lends one range"
+  unless oneObject view.ty == (extent == "1") do
+    throw "a single object needs just its address field, a range needs an extent field"
   unless d.callback.isNone && d.cCall?.isNone && d.foreignMode == .noescape &&
       regionLoan records owner view && d.liveOnExit true owner && d.liveOnExit false owner &&
       d.isFreshSuccessResult view && view.exactRoot? == some owner.name do
-    throw "a region must lend mutbytes or a mutable view of plain C objects from its edited owner, or a slice of bytes or plain C objects from its shared owner on success only"
+    throw "a region must lend mutbytes or a mutable view of plain C objects from its edited owner, or a reference or a slice of bytes or plain C objects from its shared owner on success only"
   discard <| regionFields d records address extent
+
+/-- The grant supplies vacant storage. Only success transfers the value and publishes its disposer. -/
+def checkInitialize (d : Proc) (records : List Record) : Result Unit := do
+  let [addr,item,dispose] := d.args | throw "initialize expects an address, a value and its disposer"
+  unless d.callback.isNone && d.cCall?.isNone && d.foreignMode == .noescape &&
+      addr.ty == .word && decide (addr.methodMode = .input) && d.liveOnExit true addr && d.liveOnExit false addr &&
+      item.live && !d.liveOnExit true item && d.liveOnExit false item &&
+      dispose.ty == .word && d.isFreshSuccessResult dispose do
+    throw "initialize must retain the address and transfer the value for a disposer on success only"
+  unless (item.ty.collectParams (ThreadAccess.transfer.step records)).isSome && (item.ty.dropParams records).isSome do
+    throw "initialize requires a mobile value with a disposer"
+
+/-- Both location forms preserve each input on both exits. -/
+def locationInput (d : Proc) (s : Slot) :=
+  decide (s.methodMode = .input) && d.liveOnExit true s && d.liveOnExit false s
+
+def checkLocation (d : Proc) : Result Unit := do
+  unless d.callback.isNone && d.cCall?.isNone && d.foreignMode == .noescape do
+    throw "location requires a direct region declaration"
+  match d.args with
+  | [item,addr] =>
+    unless (oneObject item.ty || item.ty.byteCarrier == .bytes) && locationInput d item &&
+        addr.ty == .word && d.isFreshSuccessResult addr do
+      throw "location must retain a shared reference or byte view and publish a word on success only"
+  | [owner,addr,item] =>
+    unless oneObject owner.ty && locationInput d owner && addr.ty == .word && locationInput d addr &&
+        oneObject item.ty && d.isFreshSuccessResult item && item.exactRoot? == some owner.name do
+      throw "a location loan needs a shared anchor, an address and a fresh reference rooted at the anchor"
+  | _ => throw "expected a shared operand and an address, or an anchor, address and reference"
+
+/-- The buffer may be empty. Its element fixes the native layout after specialization. -/
+def checkLayout (d : Proc) : Result Unit := do
+  let [witness,size,alignment] := d.args | throw "layout expects a buffer, size and alignment"
+  let .ref (.buf _) := witness.ty | throw "layout needs a shared buffer of the measured type"
+  unless d.callback.isNone && d.cCall?.isNone && d.foreignMode == .noescape && locationInput d witness &&
+      size.ty == .word && d.isFreshSuccessResult size &&
+      alignment.ty == .word && d.isFreshSuccessResult alignment do
+    throw "layout needs fresh size and alignment words"
+
+/-- A direct region adapter calls exactly one checked worker. -/
+def checkEdit (d : Proc) : Result Unit := do
+  unless d.callback.isSome && !d.callbackLoans && d.cCall?.isNone && d.foreignMode == .noescape do
+    throw "region edit requires a direct scoped worker"
 
 def checkReadOnly (arg : Option Slot) : Result Unit := do
   if let some s := arg then
@@ -200,12 +250,38 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
     unless slots == ((← op.inputs).map fun t => (t,true,true,true)) ++ outputs do
       throw "invalid ambient floating instruction signature"
   else if let some (.region address extent) := d.nativeLeaf then
-    checkRegion d records address extent
+    if address == "initialize" && extent == "-" then checkInitialize d records
+    else if address == "location" && extent == "-" then checkLocation d
+    else if address == "layout" && extent == "-" then checkLayout d
+    else if address == "edit" && extent == "-" then checkEdit d
+    else checkRegion d records address extent
   else throw "expected a native instruction"
 
 def checkCallbackArity (target : Proc) (types : List Ty) : Result Unit := do
   unless target.params.length == types.length do
     throw s!"callback '{target.name}' expects {target.params.length} type arguments"
+
+/-- Compare names through their formal positions, including both exit masks,
+    brands and normalized loan origins. Only an address may change type. -/
+def editPair (source target : Methods.Formal) (readOnly workerReadOnly : Bool) : Bool :=
+  if source.ty == target.ty then
+    decide (source = target) && (!readOnly || workerReadOnly)
+  else
+    source.ty == .word && !target.ty.isScalar && !workerReadOnly &&
+      source.entry && source.yes && source.no && decide (source = {target with ty := .word})
+
+def checkEditWorker (d target : Proc) (types : List Ty) : Result Unit := do
+  let left := Methods.formals d []
+  let right := Methods.formals target (target.params.zip types)
+  let pairs := left.zip right
+  unless !d.capabilities.used && !target.capabilities.used && left.length == right.length &&
+      pairs.any (fun (a,b) => a.ty != b.ty) do
+    throw "region edit must replace at least one address in a matching worker frame"
+  let inputs := Std.HashSet.ofList d.requiredReadOnly
+  let kept := Std.HashSet.ofList target.requiredReadOnly
+  pairs.zipIdx.forM fun ((a,b),i) => do
+    unless editPair a b (inputs.contains i) (kept.contains i) do
+      throw s!"region edit argument {i+1} must match the worker or address an edit retained on both exits"
 
 private def retainedLoans (p : Proc) : Slot → Bool :=
   let yes := Std.HashSet.ofList p.yes
@@ -252,10 +328,32 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
     else
       discard <| checkedParam receiverFrame s records
 
+/-- The existing native signature describes the stateless callback rather
+    than the provider. Ordinary C calls named callback keep their meaning. -/
+def callbackBase? (d : Proc) : Option String := do
+  guard (d.foreignSymbol == some "callback" && d.callback.isSome)
+  let abi ← d.cCall?
+  guard (abi.result == .void)
+  let [.ptr base false] := abi.inputs | none
+  return base
+
+/-- A static entry has no driver frame. Its caller supplies the sole word
+    argument when the pointer is invoked, possibly after the getter returns. -/
+def checkDriverCallback (d target : Proc) (types : List Ty) (records : List Record) : Result Unit := do
+  checkCallbackArity target types
+  if d.isRegion then return ← checkEditWorker d target types
+  if (callbackBase? d).isNone then
+    return ← checkCallback d target types records
+  let [ptr] := target.args | throw "a C callback pointer worker takes one word"
+  unless ptr.ty == .word && ptr.live && target.liveOnExit true ptr && target.liveOnExit false ptr &&
+      !editsInput target ptr && !target.capabilities.used && types.isEmpty do
+    throw "a C callback pointer worker needs a retained word and no captures or outputs"
+
 private def CInput.accepts (hint : CInput) (param : Param) : Bool :=
   match hint with
   | .arg => true
   | .address _ => param == .wordIn
+  | .fnptr name => isCSymbol name && param == .wordIn
   | .cell .. => false
   | .lenptr base => isCBase base && (param matches .readBytes | .writeBytes)
   | .ptr base ro | .data base ro =>
@@ -309,6 +407,9 @@ private def CCall.check (abi : CCall) (d : Proc) (records : List Record) : Resul
   unless (d.nativeLeaf matches some (.external _)) && d.callback.isNone && d.foreignMode != .transport do
     throw "a native return convention requires a direct C provider"
   let (inputs, outputs) := d.args.partition (·.live)
+  if abi.result.isCell then
+    unless abi.inputs.isEmpty && inputs.length <= 1 && inputs.all (·.ty == .word) do
+      throw s!"{abi.result.spelling} expects no input or one word to replace the cell"
   for s in inputs do
     unless s.ty.isScalar || s.ty.isByteView || (s.ty matches .ref _) || editsInput d s || product s.ty do
       throw s!"'{s.name}': expected a scalar, a byte view, a C product or a borrowed C object"
@@ -344,7 +445,7 @@ private def CCall.check (abi : CCall) (d : Proc) (records : List Record) : Resul
   let arityOK := match abi.result with
     | .void | .zero | .nonzero | .endAt _ => returns == 0
     | .nonnegative => returns <= 1
-    | .value | .nonnull | .nullable => returns == 1
+    | .value | .nonnull | .nullable | .threadLocal | .globalCell => returns == 1
   unless arityOK do throw s!"wrong number of outputs for C {abi.result.spelling}"
   for s in outputs do
     unless d.isFreshSuccessResult s do throw "a native C return requires a fresh success-only result"
@@ -360,8 +461,43 @@ private def CCall.check (abi : CCall) (d : Proc) (records : List Record) : Resul
     if let .cell ty _ := hint then ty.checkCell s
     else unless s.ty == .word do throw "a C length result requires a word"
 
+/-- The ordinary ABI check already requires a fresh success-only result.
+    Header reads have no implicit arguments, edited operands or output cells. -/
+private def HeaderRead.check (kind : HeaderRead) (name : String) (d : Proc) : Result Unit := do
+  unless isCSymbol name do throw "expected a single C identifier in a header read"
+  let some abi := d.cCall? | throw "a C header read requires a return convention"
+  let (inputs, outputs) := d.args.partition (·.live)
+  let [result] := outputs | throw "a C header read requires one fresh result"
+  if kind = .member then
+    let [s] := inputs | throw "a C member read requires one word address"
+    unless d.foreignMode.borrowsBytes && s.ty == .word && !editsInput d s &&
+        d.liveOnExit true s && d.liveOnExit false s do
+      throw "a C member read requires a retained noescape word input"
+    let [.ptr base _] := abi.inputs | throw "a C member read requires one typed pointer"
+    unless isCSymbol base do throw "a C member read needs the name of a record type"
+  else unless inputs.isEmpty && abi.inputs.isEmpty do
+    throw "a C header query takes no inputs"
+  match kind, abi.result with
+  | .member, .value | .constant, .value => scalarResult result
+  | .defined, .value =>
+    unless result.ty == .word || result.ty == .boolean do throw "defined requires a word or bool result"
+  | .size, .value =>
+    unless result.ty == .word do throw "sizeof requires a word result"
+  | .alignment, .value =>
+    unless result.ty == .word do throw "alignof requires a word result"
+  | .member, .nullable | .member, .nonnull | .constant, .nullable | .constant, .nonnull
+  | .address, .nullable | .address, .nonnull => pure ()
+  | _, _ => throw "incompatible C header read and return convention"
+
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   checkProfile d records
+  if let some base := callbackBase? d then
+    let [slot] := d.args | throw "a C callback pointer requires one fresh word result"
+    unless isCBase base && d.isFreshSuccessResult slot && slot.ty == .word &&
+        d.foreignMode == .noescape false false && d.callback.isSome &&
+        !d.callbackLoans && d.params.isEmpty do
+      throw "a C callback pointer requires a typed argument, a worker and one fresh word result"
+    return
   if let some abi := d.cCall? then abi.check d records
   if !d.foreignMode.borrowsBytes && d.args.any (editsInput d) then
     throw "foreign edit inputs require noescape"
@@ -379,6 +515,7 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
       throw "a method returning a handle must be able to refuse without publishing results"
     return
   checkTransfers d
+  if let some (kind, name) := HeaderRead.parse? symbol then return ← kind.check name d
   unless d.cCall?.any (·.function?.isSome) || isCSymbol symbol do
     throw "foreign symbol must be an ASCII C identifier, not a C keyword"
 
@@ -440,7 +577,7 @@ def checkNativeOrigins (p : Checked) (trusted : List String) : Result Unit := do
   if let some selected := StorageProvider.required? p.records then
     let roots := p.procs.flatMap fun q => q.decl.slots.map (·.ty)
     for (r, a) in ← selected roots do
-      unless trusted.contains r.origin do
+      unless a.callee?.isSome || trusted.contains r.origin do
         throw s!"{a.description} for '{r.name}' requires --trust-foreign-module for '{r.origin}'"
   for leaf in p.procs do
     if let some (.linked w) := leaf.decl.nativeLeaf then

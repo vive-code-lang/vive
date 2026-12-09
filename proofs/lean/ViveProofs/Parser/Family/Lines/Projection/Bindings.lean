@@ -42,7 +42,7 @@ private theorem operand (ok : Single v) (c : Column)
       obtain ⟨_,rfl⟩ := (CodeColumns.cell_iff codes ⟨n,.floating p⟩).mp hit
       exact number _
 
-private theorem encoded (bytes : List UInt8) : Single (Text.Hex.encode bytes) := by
+theorem encoded (bytes : List UInt8) : Single (Text.Hex.encode bytes) := by
   intro hit
   obtain ⟨n,ok⟩ := Text.Hex.encoded_digit hit
   have bad : Vive.Core.ByteLiterals.hex '\n' = none := by decide
@@ -68,7 +68,7 @@ private theorem escaped_line (src : '\n' ∉ xs) (init : Single x.1) :
     · exact init.append (by decide)
     · exact init
 
-private theorem token_line (h : Single hex) : Single (Vive.Surface.Frame.CodeColumns.byteToken hex) := by
+theorem token_line (h : Single hex) : Single (Vive.Surface.Frame.CodeColumns.byteToken hex) := by
   have same : String.foldl escaped ("\"",true) hex = hex.toList.foldl escaped ("\"",true) :=
     Text.Suffix.foldl (i := 0) (Text.Suffix.start hex) _ _
   change Single ((hex.foldl escaped ("\"",true)).1.push '"')

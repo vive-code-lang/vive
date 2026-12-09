@@ -232,6 +232,38 @@ symbol lists remain additive. Source placement and authority still come
 from `[native].separate` and `[native].trust`. Group order has no effect
 on the generated units.
 
+### Publish a standard C entry
+
+For a host that expects its result in the C return value, select the checked
+worker in `exports` and give the host symbol its C types. The following
+declaration calls `vive_checked_advance` with three words and a word output slot.
+It exports `void *offset(void *base, size_t step)` alongside the checked symbol.
+
+```toml
+[exports]
+advance = "vive_checked_advance"
+
+[native.c_abi]
+offset = "vive_checked_advance(caller, void*, size_t) -> void*"
+```
+
+`caller` supplies an extra word from the physical caller's return address,
+using the GCC/Clang builtins at the non-inlined entry. Omit it for ordinary
+callbacks. The generator matches the C types to the checked worker's C
+prototype before compiling a library or emitting its sources. `size_t`,
+`uintptr_t`, `void*`, `const void*` and a `void(*)(void)` argument pass
+through words. `int` and `unsigned` use 32-bit values. Fixed-width integers
+keep their width and sign. The last pointer parameter of a value-returning
+worker receives the result, initially zero. Refusal returns zero or null.
+A `void` entry takes no result slot and discards the success bit.
+
+The declarations appear in the generated header and are available to
+granted C header bindings in the same package. Pointer validity and the
+lifetime of a callback remain the host's responsibility. The root package
+selects these entries for library builds and emission. See the
+[round-trip client](../tests/integration/packages/check.py).
+
+
 ### Mix Surface and Core procedures
 
 In the [packet module](../tests/integration/packages/mixed/vive.toml), the Core caller `accept` invokes the Surface policy `valid`, which calls the Core reader `read`. The [interface](../tests/integration/packages/mixed/interface.vive) declares the types shared by the implementations. `[exports]` selects the entry for C callers.
@@ -1683,7 +1715,7 @@ uses an existing [header](../tests/integration/packages/header/catalog.h).
 
 ```vive
 extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull
-extern c read_key(key:word) -> code:word = KEY_CODE(const Key*) value
+extern c noescape read_key(key:word) -> code:word = .code(const Key*) value
 extern c match_key(code key:word) = key_match(_, const Key*) zero
 ```
 
@@ -1707,6 +1739,50 @@ Use the same [trust and header settings](../tests/integration/packages/header/vi
 for inline and linked entries. With a return convention, the native compiler
 sees the header's declaration and an ordinary call, even for a function-like
 macro. Without one, the provider uses Vive’s boolean return and staged outputs.
+
+#### Share a word between native workers
+
+```vive
+extern c noescape read_cursor() -> value:word = cursor thread_local
+extern c noescape replace_cursor(next:word) -> previous:word = cursor thread_local
+```
+
+Each thread starts with its own zero. The first call reads the word and the
+second exchanges it, returning the old value. Use `global` on both bindings
+for a shared word with acquire reads and acquire-release exchanges. The
+linked image, declaring module, storage mode and name identify the cell,
+even across separate translation units. Grant the declaring module as usual.
+Neither mode needs a C header. Storing a handle does not retain its owner.
+Restore scoped state on both exits.
+
+#### Read a member or constant from a C header
+
+Here `read_key` reads the `code` member through the header’s own `Key` type.
+The [same catalog](../tests/integration/packages/header/lib.vive) uses a
+default key when a valid cursor has no selection.
+
+```vive
+extern c noescape selected(cursor:word) -> key:word = .key(const Cursor*) nullable
+extern c fallback() -> find:word = address default_key nonnull
+extern c defaulted(find:word) -> key:word = *find nonnull(const Key*)
+extern c versioned() -> present:bool = defined CATALOG_VERSION value
+extern c version() -> n:word = const CATALOG_VERSION value
+extern c key_bytes() -> size:word = sizeof(Key) value
+extern c key_alignment() -> width:word = alignof(Key) value
+```
+
+A null cursor refuses before any member access. For a null `key` member,
+`nullable` succeeds with zero and `nonnull` refuses. `defined` returns one
+even if the macro’s value is zero. `const` reads a named scalar or pointer.
+`address` takes the address of an object or function. Here
+`defaulted(fallback()?)?` calls the default provider through that address.
+`sizeof` and `alignof` return the named type’s size and alignment in bytes.
+
+Each form takes a single C identifier. The declaring module needs a native
+grant. The host is responsible for the actual types and pointer lifetimes.
+Reading a pointer neither transfers ownership nor extends its lifetime.
+
+#### Receive lengths and values by address
 
 When a C function takes the length of a byte view by address, use
 `len:T*`. Here both counts change. The signed status and the two
@@ -1774,6 +1850,31 @@ private, check any conversion to a narrower C parameter and wrap owned handles
 in a resource with the correct disposer. Use `noescape` for byte views. The
 provider may not retain their storage after the call or unwind through Vive.
 
+### Give C a stateless callback
+
+A package can supply a finalizer or a deferred action to C. The
+[catalog example](../tests/integration/packages/header/lib.vive)
+returns a function pointer that accepts one `Key *`.
+
+```vive
+extern c noescape key_callback() -> fn:word = callback(Key*) void via advance_key
+```
+
+Vive emits a private `void (Key *)` entry in the declaring unit.
+Each call passes the supplied pointer as a word to `advance_key` and
+discards the checked status. The worker takes one word by value, has
+no captures or outputs and can be private. The getter needs the
+declaring module’s native grant and the header defining `Key`. C can
+retain the pointer while the module stays loaded. The caller must
+meet the worker’s memory and threading requirements at every call.
+
+When a C parameter takes a callback pointer, use `fn:Action` for its
+function pointer typedef. The emitter casts the corresponding word
+through `uintptr_t` to that exact type. For
+`typedef void (*Action)(Key *);` the catalog uses
+`key_deliver(Key*, fn:Action) void`. The supplied address must be
+callable with the stated signature and lifetime.
+
 ### Call a C function supplied at runtime
 
 Use this form when the host already has a function pointer with a known
@@ -1825,6 +1926,14 @@ pointer hint. C receives a writable element pointer and a `size_t` count.
 Every field of `T` must admit all bit patterns. Both exits preserve the
 view and any edits. See [typed C providers](../tests/integration/object_providers/README.md)
 for clipping, layout and lifetime requirements.
+
+If a callback can change a resident field through a host handle, pass
+the field or its containing object as an `edit` input through every
+intervening call. For example, [`refresh_item`](../tests/integration/packages/header/lib.vive)
+lends `item.stamp` to a provider that invokes a handler on the same
+object. After the handler returns, the caller reads the updated stamp.
+A handle alone does not declare a write. The compiler can reuse the
+previous value, length or membership of a place omitted from the call.
 
 **The host is responsible for the address.** A word cannot prove that
 it holds executable code of the declared type. Keep the binding private,
@@ -1985,6 +2094,98 @@ alignment and extent in constant time. The grant covers each
 descriptor and its bytes. Keep them valid and immutable through
 the last read, even during a callback. Owners may also lend
 plain C elements that accept every bit pattern.
+
+### Keep one value at a stable address
+
+A trusted storage provider can move a value into vacant storage and
+lend it back without copying it. These declarations require a
+`region:` grant for their defining module.
+
+```vive
+private record Location<T> address:word
+extern region publish_at<T>(address:word, take value:T) -> dispose:word ! value = initialize
+extern region resident_at<T>(pin:&Location<T>) -> item:&T@pin = address
+```
+
+Supply vacant, exclusively owned storage with the native size and alignment
+of `T`. The type must be mobile and have an implicit
+disposer. A null, misaligned or wrapping address refuses and leaves
+`value` with the caller. Success transfers it and returns a function
+address. Call that function as `void (*)(void *)` exactly once with the
+original address, after the last loan ends and before releasing the
+allocation or unloading the library. It drops the value's contents.
+The provider owns the storage and must keep it initialized, in place
+and immutable through every read.
+
+To measure the emitted type, including a variant, use an empty buffer
+to select its element type. The query reads no elements and needs no
+allocation.
+
+```vive
+extern region native_layout<T>(witness:&buffer<T>) -> size alignment:word = layout
+
+fn storage_size<T>() -> size alignment:word
+  using witness:buffer<T> = ..0
+  size alignment = native_layout<T>(&witness)?
+```
+
+`Location<T>` illustrates the layout of the lending record. A record
+holding only an address does nothing to keep the allocation alive.
+Arrange for the pin or an enclosing owner to retain it.
+
+```vive
+extern region address_of<T>(value:&T) -> address:word = location
+extern region first_byte(data:bytes) -> address:word = location
+extern region at_word<T>(anchor:&word, address:word) -> item:&T@anchor = location
+```
+
+`address_of(&row.field)?` gives the address of that field, including
+the descriptor itself for a collection. `first_byte(data)?` gives the
+view's data pointer even when its length is zero. An address word
+carries no reference. A callback that replaces the owner or grows a
+collection can invalidate it. `at_word` checks the address as for
+`resident_at` and ties the returned reference to a shared anchor.
+The provider must know that the address holds a live `T` throughout
+that loan. Prefer keeping these declarations private and exposing
+operations on the actual owner. The [pinned window example](../tests/integration/allocators/pins.vive)
+pairs initialization with its [C disposer call](../tests/integration/allocators/pins.c).
+
+### Edit a live resident
+
+Use an [edit block](../../surface/spec/SPEC.md#edit-a-native-object-at-its-address)
+for a local operation. To reuse an existing worker, declare an adapter
+that substitutes an address word for each mobile object it edits.
+
+```vive
+record Log entries:buffer<word>
+private append(edit log:Log, value:word)
+  entry := value
+  buffer.reserve log.entries 1 ?
+  buffer.put log.entries entry ?
+extern region append_at(address value:word) = edit via append
+```
+
+**The region grant makes the caller responsible for each address.**
+It must point to an initialized, aligned object of the worker's exact
+type. Keep the storage fixed and exclusively accessible until the
+synchronous call finishes. This includes callbacks and finalizers.
+Exclude overlaps with the other edited objects, arguments and live loans.
+The adapter passes the address directly and does not validate it.
+
+Both ordinary exits retain the object, including edits made before a
+refusal. Other arguments and results follow the worker's frame in order.
+Only a terminal fault unwinds the worker's live owners. The adapter
+then puts an empty value in each addressed object and propagates the
+fault. The enclosing owner can still run its normal disposer.
+
+If the worker can fault, the compiler checks that it can construct
+this empty value without allocation. Buffers and sparse tables are
+empty. Arrays and public products initialize their elements and fields
+recursively. A public variant uses its first case. A private nominal
+needs `derive zero`. Declared integer overrides apply and every integer
+must fit its range. A nonempty cell has no such replacement.
+The [window example](../tests/integration/allocators/pins.vive) retains
+an open window on refusal and restores the closed case on fault.
 
 ### Borrow several byte regions
 
@@ -2199,6 +2400,16 @@ through its own export.
 
 ### Retain a host owner
 
+Use `dispose via` when a Vive procedure should own cleanup.
+For example, the [mutex](../std/native/mutex.vive) destroys its lock and
+frees its allocation in one private procedure. The compiler checks the
+procedure's word inputs, links it into the package and keeps it private
+to the library. It follows the procedure's native dependencies for
+grants and rebuilds. Disposal has no return channel. Settle the
+obligation on every exit. If the caller needs an error result,
+offer an explicit close operation that unpacks the token.
+
+Use `dispose c` when the host already supplies the release function.
 A queued item can outlive the host call that created it. Keep the
 host object at a stable address and represent one retained reference
 with a private token. Only the token moves when the queue grows.

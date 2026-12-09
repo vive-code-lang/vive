@@ -38,7 +38,7 @@ private theorem compileHeaders {step : RecordSource → State → Result (ForInS
     refine ⟨r::rs,.cons read tail,.cons (fun x m => (separate x m).1) distinct_,?_,by simpa using eq⟩
     exact List.forall_mem_cons.mpr ⟨fresh,fun x m => (separate x m).2⟩
 
-def readHeader (path : String) (ln : Vive.Core.Line) := Vive.Core.problemAt ln.location (RecordSource.header path ln)
+def readHeader (path : String) (ln : Vive.Frontend.RecordHeader) := Vive.Core.problemAt ln.location (RecordSource.header path ln)
 
 theorem vocabulary (run : Vive.Frontend.vocabulary files = .ok scope) :
     ∃ hs, (files.flatMapM fun f => f.records.toList.mapM (readHeader f.path)) = .ok hs ∧

@@ -109,10 +109,10 @@ private theorem checkRecords_perm (checked : checkRecords p = .ok sorted) : sort
 def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
   if let some (name,types) := d.callback then
     let target ← findProc p name
-    if d.foreignSymbol.isSome then
+    if d.foreignSymbol.isSome || d.isRegion then
       types.forM (validTy p d.params false)
       Requirements.checkArguments p.records target (target.params.zip types)
-      Foreign.checkCallback d target types p.records
+      Foreign.checkDriverCallback d target types p.records
     else Foreign.checkCallbackArity target types
   else if d.callbackLoans then
     throw "a captured prefix requires a scoped callback"
@@ -231,16 +231,31 @@ def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty
 
 def Check.checkDisposer (r : Record) : Result Unit := do
   if let some symbol := r.disposer then
-    unless Foreign.isCSymbol symbol do throw s!"'{r.name}': dispose requires a C function name"
+    unless (StorageProvider.worker? symbol).isSome || Foreign.isCSymbol symbol do
+      throw s!"'{r.name}': dispose requires a C function name"
     unless r.isPrivate && !r.isScoped && !r.isResource && r.derives.isEmpty &&
         !r.fields.isEmpty && r.fields.all (·.ty == .word) do
       throw s!"'{r.name}': dispose requires a private record of words without derive"
+
+def Check.disposalWorker (r : Record) (d : Proc) : Result Unit := do
+  unless d.params.isEmpty && !d.isMethod && !d.capabilities.used &&
+      d.args.length == r.fields.length &&
+      d.args.all (fun s => s.live && s.ty == .word && s.brand.isNone && s.methodMode == .input) do
+    throw s!"'{r.name}': disposer '{d.sourceName}' must accept one word per field and return no values"
+  if d.isPrivate && d.origin != r.origin then
+    throw s!"'{r.name}': private disposer '{d.sourceName}' belongs to another module"
+
+def Check.checkDisposalWorker (p : Program) (r : Record) (concreteImage : Bool) : Result Unit := do
+  if !concreteImage then
+    if let some target := r.disposer.bind StorageProvider.worker? then
+      disposalWorker r (← findProc p target)
 
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
   let mut objects := ObjectShape.Admissions.start records
   for r in records do
     checkDisposer r
+    checkDisposalWorker p r concreteImage
     if let some a := r.allocator then
       unless Foreign.isCSymbol a.allocate && Foreign.isCSymbol a.release && a.allocate != a.release do
         throw s!"'{r.name}': allocator needs distinct allocation and release symbols valid in C"

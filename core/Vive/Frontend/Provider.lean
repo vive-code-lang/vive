@@ -23,6 +23,9 @@ def cInput (arg : String) : Result CInput := do
   | ("arg",[]) => return .arg
   | ("fn",[]) => return .address .native
   | ("fn",[ret]) => return .address (← cObject ret)
+  | ("fnptr",[name]) =>
+    unless Vive.Core.Foreign.isCSymbol name do throw s!"invalid C function pointer type '{name}'"
+    return .fnptr name
   | ("data",[ptr]) =>
     let (base,ro) ← cPointer ptr
     return .data base ro

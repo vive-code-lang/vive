@@ -22,7 +22,10 @@ def editsInput (d : Proc) (s : Slot) : Bool :=
 /-- Ordinary scalar inputs cross by value. Occupancy on both exits determines
     whether the caller can rely on retaining an argument. -/
 def retainedInput (d : Proc) (i : Nat) : Bool :=
-  (d.nativeLeaf.isSome && (match d.nativeLeaf with | some (.linked w) => w.retained.contains i | _ => true)) &&
+  (d.nativeLeaf.isSome && (match d.nativeLeaf with
+    | some (.linked w) => w.retained.contains i
+    | some (.region "edit" "-") => d.requiredReadOnly.contains i
+    | _ => true)) &&
     (d.args[i]?).any fun s => !editsInput d s && s.live && s.ty.isScalar && d.liveOnExit true s && d.liveOnExit false s
 
 end Vive.Core.Foreign

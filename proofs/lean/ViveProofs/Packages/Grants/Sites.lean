@@ -84,9 +84,16 @@ private theorem edge (h : Equivalent p q) (use_ : (sources p).From p.procs n k) 
     (sources q).From q.procs n k := by
   obtain ⟨x,m,rfl,call⟩ := use_
   obtain ⟨y,mem,same⟩ := lookup h m
-  refine ⟨y,mem,(Site.mk.inj same).1,(Environment.calls_iff _ _).mp ?_⟩
-  rw [(Site.mk.inj same).2.1]
-  exact (Environment.calls_iff _ _).mpr call
+  obtain ⟨name,ordinary,_,_,slots⟩ := Site.mk.inj same
+  refine ⟨y,mem,name,?_⟩
+  rcases call with explicit | ⟨r,a,owned,target⟩
+  · left
+    apply (Environment.calls_iff y k).mp
+    rw [ordinary]
+    exact (Environment.calls_iff x k).mpr explicit
+  · right
+    rw [Cleanup,slots]
+    exact ⟨r,a,h.layouts.owns.mp owned,target⟩
 
 theorem Equivalent.requires (h : Equivalent p q) : Requires p n k ↔ Requires q n k :=
   Dependencies.Inherits.congr (fun _ _ => ⟨edge h,edge h.symm⟩) (fun _ => ⟨seeds h,seeds h.symm⟩)

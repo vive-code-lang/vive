@@ -2,7 +2,7 @@
 
 Use the Core libraries to store values, borrow parts of a collection, process bytes, or call the host. The compiler checks a library call in the same procedure graph as its caller. Start with an example that moves a record through two containers. For value functions on built-in `Bytes` and `Words`, see the [Surface standard modules](../../surface/std/README.md).
 
-Use [native storage and floating-point scopes](native-services.md) for mapped files, private pages, lazy shared bytes and calls that restore the thread’s floating-point environment.
+Use [native storage and floating-point scopes](native-services.md) for mapped files, private pages, POSIX mutexes, lazy shared bytes and calls that restore the thread’s floating-point environment.
 
 Run `vive signature std/fold.vive` with an installed wheel or
 `./surface/vive signature core/std/fold.vive` in the checkout

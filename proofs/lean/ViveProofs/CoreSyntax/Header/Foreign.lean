@@ -49,8 +49,8 @@ def annotations (cb : Option (String × List String)) (eff : Option (Bool × Str
 inductive Foreign (words : List String) : ForeignBinding → Prop where
   | provider (head : ForeignHead mode name (annotations callback effect abi ++ body) words target)
       (split : Separated callback) (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩, target, mode, callback, effect, abi⟩
-  | region (head : words = ["foreign","trusted","nounwind","noescape","proc",name,"region",address,extent] ++ body)
-      (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩,.region address extent,.noescape,none,none,none⟩
+  | region (head : words = ["foreign","trusted","nounwind","noescape","proc",name,"region",address,extent] ++ callbackWords cb ++ body)
+      (clean : Separated cb) (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩,.region address extent,.noescape,cb,none,none⟩
 
 open ForeignBinding (readMode readTarget readCallback readEffect readABI)
 
@@ -132,9 +132,10 @@ private theorem from_binding (raw : d.procedure = none) (read : Declaration.fore
       subst kind
       simp only [raw,Declaration.readSignature,bind_iff,pure,Except.pure,Except.ok.injEq] at rest
       obtain ⟨_,⟨frame,parsed,rfl⟩,rfl⟩ := rest
-      apply Foreign.region (prefix_mode mode_)
+      refine Foreign.region ?_ (callback_split body).2 (body := (readCallback body).2) ?_
+      · simpa [providerMode,List.append_assoc,(callback_split body).1] using prefix_mode mode_
       apply signature_iff.mp
-      cases h : Signature.parse body <;> simp_all [Except.mapError]
+      cases h : Signature.parse (readCallback body).2 <;> simp_all [Except.mapError]
     simp only [pure_bind] at rest
     rw [bind_iff] at rest
     obtain ⟨target,decoded,parsed⟩ := rest
@@ -187,9 +188,11 @@ theorem foreignBinding_iff (raw : d.procedure = none) : Declaration.foreignBindi
     have ordinary : kind ≠ "region" := by intro e; subst kind; contradiction
     simp only [Declaration.foreignBinding,mode,beq_iff_eq,ordinary,↓reduceIte,bind,Except.bind,target,raw,
       Declaration.readSignature,callback_read _ _ _ clean frame,effect_read _ _ frame,abi_read _ frame,frame.read,Except.mapError,pure,Except.pure]
-  | region head frame =>
+  | region head clean frame =>
+    have cb := callback_read _ none none clean frame
+    simp only [annotations,effectWords,abiWords,List.nil_append,List.append_nil] at cb
     have mode : (ForeignMode.noescape == ForeignMode.noescape) = true := rfl
-    simp [Declaration.foreignBinding,readMode,mode,head,raw,Declaration.readSignature,frame.read,Except.mapError,
+    simp [Declaration.foreignBinding,readMode,mode,head,raw,List.append_assoc,cb,Declaration.readSignature,frame.read,Except.mapError,
       bind,Except.bind,pure,Except.pure]
 
 end ViveProofs.CoreSyntax.Header

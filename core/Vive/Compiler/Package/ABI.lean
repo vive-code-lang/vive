@@ -84,7 +84,8 @@ def grantSite (policies : StorageLookup) (q : CheckedProc) : Result (Dependencie
     | some (.linked w) => w.grants
     | none => []
   let storage ← policies.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
-  return ⟨q.decl.name,calls q,(grants ++ storage.map (·.1.origin)).eraseDups⟩
+  let targets := storage.filterMap (·.2.callee?)
+  return ⟨q.decl.name,calls q ++ targets,(grants ++ StorageProvider.hostOrigins storage).eraseDups⟩
 
 /-- An ABI exposes a set of provider grants. Its serialized order
     is independent of root traversal and dependency order. -/

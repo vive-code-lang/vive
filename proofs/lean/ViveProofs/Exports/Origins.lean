@@ -15,12 +15,16 @@ def LeafGrants (trusted : List String) (q : CheckedProc) : Prop :=
   | some (.ambient _) => q.decl.origin ∈ trusted
   | _ => True
 
-/-- A storage provider is authorized by its record's defining module, including
+theorem hostOrigins_iff : name ∈ StorageProvider.hostOrigins storage ↔
+    ∃ r a, (r,a) ∈ storage ∧ a.callee? = none ∧ r.origin = name := by
+  simp [StorageProvider.hostOrigins,List.mem_filterMap,Prod.exists]
+
+/-- External storage providers require the record's defining module, including
     pool and disposal hooks on nested field types. -/
 def StorageGrants (trusted : List String) (p : Checked) : Prop :=
   ∀ select, StorageProvider.required? p.records = some select →
     ∃ storage, select (p.procs.flatMap fun q => q.decl.slots.map (·.ty)) = .ok storage ∧
-      ∀ pair ∈ storage, pair.1.origin ∈ trusted
+      ∀ pair ∈ storage, pair.2.callee? = none → pair.1.origin ∈ trusted
 
 structure Authorized (p : Checked) (trusted : List String) : Prop where
   foreign : ∀ q ∈ p.procs, ∀ symbol, q.decl.foreignSymbol = some symbol → q.decl.origin ∈ trusted
@@ -68,7 +72,8 @@ theorem nativeOrigins_iff (trusted : List String) (p : Checked) :
     refine and_congr Iff.rfl (and_congr ?_ ?_)
     · apply each
       intro pair z
-      by_cases h : pair.1.origin ∈ trusted <;> simp [h, pure, Except.pure, bind, Except.bind, eq_comm]
+      cases worker : pair.2.callee? <;> by_cases h : pair.1.origin ∈ trusted <;>
+        simp [worker,h,pure,Except.pure,bind,Except.bind,eq_comm]
   all_goals
     rw [andThen]
     simp only [pure, Except.pure, and_true]

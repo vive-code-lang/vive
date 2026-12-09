@@ -1,6 +1,6 @@
 extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull
 extern c noescape probe(data:bytes) -> key:word = key_at(const char*) nullable
-extern c read_key(key:word) -> code:word = KEY_CODE(const Key*) value
+extern c noescape read_key(key:word) -> code:word = .code(const Key*) value
 extern c match_key(code key:word) = key_match(_, const Key*) zero
 extern c offset(code:word) -> index:word = key_offset nonnegative
 extern c noescape clear(edit dst:mutbytes) = KEY_CLEAR(char*) void
@@ -19,6 +19,29 @@ fn copy_key(find emit:word, src:bytes, edit dst:mutbytes) -> code:word
   key := read_key(locate_by(find, src)?)?
   serialize(emit, &key, edit dst)?
   return key
+
+extern c noescape update_code(item code:word) = KEY_SET(Key*, _) void
+private advance_key(item:word)
+  update_code(item, read_key(item)? + 1)?
+
+extern c noescape key_callback() -> fn:word = callback(Key*) void via advance_key
+fn on_key() -> action:word = key_callback()?
+pub extern c noescape send_key(item action:word) = key_deliver(Key*, fn:Action) void
+
+extern c noescape selected(cursor:word) -> key:word = .key(const Cursor*) nullable
+extern c fallback() -> find:word = address default_key nonnull
+extern c defaulted(find:word) -> key:word = *find nonnull(const Key*)
+extern c versioned() -> present:bool = defined CATALOG_VERSION value
+extern c version() -> n:word = const CATALOG_VERSION value
+extern c key_bytes() -> size:word = sizeof(Key) value
+extern c key_alignment() -> width:word = alignof(Key) value
+
+fn current(cursor:word) -> code revision stride alignment:word
+  guard versioned()?
+  key := selected(cursor)?
+  if key == 0
+    key = defaulted(fallback()?)?
+  return read_key(key)?, version()?, key_bytes()?, key_alignment()?
 
 fn missing(data:bytes) -> absent:word
   key := probe(data)?
@@ -55,3 +78,18 @@ extern c noescape apply_item(fp:word, item:Item) -> copy:Item extra:word = *fp(_
 fn visit_item(fp:word, item:Item) -> copy:Item extra:word
   held := echo_item(item)?
   invoke apply_item fp held copy extra ?
+
+extern c noescape refresh(edit value:word, handler:word) = REFRESH_ITEM void
+
+private refresh_stamp(edit value:word, handler:word) -> stamp:word
+  value = 1
+  refresh(edit value, handler)?
+  return value
+
+private refresh_row(edit item:Item, handler:word) -> stamp:word
+  return refresh_stamp(edit item.stamp, handler)?
+
+struct Items rows:array<Item,2>
+
+fn refresh_item(edit table:Items, index handler:word) -> stamp:word
+  return refresh_row(edit table.rows[index], handler)?

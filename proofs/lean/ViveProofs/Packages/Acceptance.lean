@@ -32,6 +32,27 @@ theorem criterion (preflight : Preparation.Law) : Law := by
     obtain ⟨l,ok⟩ := (preflight request images).mpr yes
     exact (planned ok).mpr (after l ok)
 
+/-- The driver resolves the implicit cleanup roots before ordinary placement.
+    Every product has the same grant and plan checks as an explicit request. -/
+theorem resolved_source {p : Checked} {expanded : LinkRequest}
+    (linked : link units = .ok p) (names : req.explicitRoots p = .ok expanded) :
+    req.compileSources units = expanded.compile units := by
+  simp only [LinkRequest.compileSources,LinkRequest.compile,linked,bind,Except.bind,names]
+
+theorem checked_source (accepted : Law) (built : req.compileSources units = .ok out) :
+    ∃ p expanded, link units = .ok p ∧ req.explicitRoots p = .ok expanded ∧
+      expanded.trusted = req.trusted ∧ Accepted expanded units := by
+  obtain ⟨p,linked,rest⟩ := Result.bind_ok built
+  obtain ⟨expanded,names,_⟩ := Result.bind_ok rest
+  refine ⟨p,expanded,linked,names,?_,(accepted expanded units).mp ⟨out,?_⟩⟩
+  · unfold LinkRequest.explicitRoots at names
+    split at names
+    · contradiction
+    obtain ⟨_,_,done⟩ := Result.bind_ok names
+    obtain ⟨_,_,done⟩ := Result.bind_ok done
+    split at done <;> cases done <;> rfl
+  · rwa [resolved_source linked names] at built
+
 def certify : Result (PLift Law) := Preparation.certify.map fun h => ⟨criterion h.down⟩
 
 end ViveProofs.Packages.Acceptance

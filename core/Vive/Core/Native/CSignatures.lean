@@ -252,7 +252,10 @@ def Provider.params : Provider → List Foreign.Param
 
 def Layout.storageProviders (l : Layout) : List (String × Provider) :=
   let pools := l.allocators.flatMap fun (_, a) => [(a.allocate, Provider.allocate), (a.release, Provider.release)]
-  let drops := l.disposers.map fun (name, n) => (name, Provider.dispose n)
+  let drops := l.disposers.map fun (name, n) =>
+    match StorageProvider.worker? name with
+    | some worker => (StorageProvider.cleanupSymbol worker, Provider.call (List.replicate n .wordIn))
+    | none => (name, Provider.dispose n)
   (pools ++ drops).eraseDups
 
 private def Provider.signature (symbol : String) : Provider → Option (String × String)
@@ -264,7 +267,9 @@ private def Provider.signature (symbol : String) : Provider → Option (String �
 
 private def prototype (symbol : String) (provider : Provider) :=
   match provider.signature symbol with
-  | some (result,args) => s!"extern {result} {symbol}({args});"
+  | some (result,args) =>
+    let decl := s!"extern {result} {symbol}({args});"
+    if symbol.startsWith StorageProvider.cleanupPrefix then HostABI.hidden decl else decl
   | none => s!"/* {symbol} is supplied by the native header. */"
 
 def foreignDeclaration (symbol : String) (provider : Provider) : String :=
@@ -342,14 +347,14 @@ def foreignLocalPrefix (symbol : String) : String :=
 
 /-- A function parameter must also leave every typedef used by a cast visible. -/
 def providerBinder (d : Proc) (symbol : String) : String := Id.run do
-  let stem := foreignLocalPrefix symbol
+  let stem := foreignLocalPrefix ((Foreign.HeaderRead.parse? symbol).map Prod.snd |>.getD symbol)
   let some abi := d.cCall? | return stem
   let mut width := 0
   let avoid := fun (base : String) =>
     if base.startsWith stem then ((base.toList.drop 1).takeWhile (· == '_')).length.succ else 0
   for hint in abi.inputs do
     match hint with
-    | .ptr base _ | .lenptr base | .data base _
+    | .ptr base _ | .lenptr base | .data base _ | .fnptr base
     | .cell (.pointer base _) _ | .cell (.scalar base) _
     | .address (.pointer base _) | .address (.scalar base) => width := max width (avoid base)
     | .arg | .address .native | .cell .native _ => pure ()

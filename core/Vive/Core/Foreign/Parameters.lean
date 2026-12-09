@@ -137,10 +137,10 @@ def tableParam (records : List Record) (slot : Ty × MethodMode) : Param :=
   else if givesOwner records slot then .ownerOut slot.1
   else methodParam slot
 
-/-- Name the two fields of a sealed native allocation in its owning module.
+/-- Name the fields of a sealed native allocation in its owning module.
     A wrapper may own the storage through a nested resource. -/
 def regionFields (d : Proc) (records : List Record) (address extent : String) : Result (Nat × Nat) := do
-  let .named name [] := d.args.head!.ty.referent | throw "a native region needs a concrete allocation owner"
+  let .named name _ := d.args.head!.ty.referent | throw "a native region needs a named allocation owner"
   let some r := records.find? (·.name == name) | throw s!"unknown allocation owner '{name}'"
   unless r.isPrivate && r.origin == d.origin && r.peer.isNone && !r.derives.contains .duplicate &&
       r.anchor.isNone && r.pairedFields.isNone && r.cases.isEmpty do
@@ -150,7 +150,9 @@ def regionFields (d : Proc) (records : List Record) (address extent : String) : 
     let some i := r.fields.findIdx? (fun f => f.name == field && f.ty == .word)
       | throw s!"region field '{name}.{field}' must be a word"
     pure i
-  return (← wordField address, ← wordField extent)
+  let base ← wordField address
+  if extent == "1" then return (base,base)
+  return (base, ← wordField extent)
 
 def Param.objectTypes : Param → List Ty
   | .callback slots => slots.filterMap (fun s => (methodParam s).objectType?)

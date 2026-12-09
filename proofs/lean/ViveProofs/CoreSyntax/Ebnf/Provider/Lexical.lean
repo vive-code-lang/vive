@@ -1,18 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Provider.Effects
+import ViveProofs.Text.Prefix
 
 /-! Name roles in a physical provider distinguish the declaration,
     its native target and an optional callback application. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Provider
 open Vive.Source (ForeignBinding)
 open Vive.Core (NativeLeaf nameArg declaredProc typeApplication)
-open Vive.Core.Foreign (isCSymbol)
+open Vive.Core.Foreign (isCSymbol HeaderRead)
 open Grammar.Rule (ref)
 
 def Target : NativeLeaf → Prop
-  | .external s => isCSymbol s
+  | .external s => isCSymbol s ∨ ∃ op name, HeaderRead.parse? s = some (op,name) ∧ isCSymbol name
   | .indirect member => Header.Name member
-  | .region a b => Header.Name a ∧ Header.Name b
+  | .region a b => Header.Name a ∧ (Header.Name b ∨ b = "1" ∨ b = "-")
   | _ => False
 
 def Applies (s : String) := ∃ n args, Types.NameArgs s n args
@@ -35,13 +36,14 @@ structure Lexical (b : ForeignBinding) : Prop where
   abi : ValidABI b.abi
 
 def targetValid : NativeLeaf → Bool
-  | .external s => isCSymbol s
+  | .external s => isCSymbol s || (HeaderRead.parse? s).any (fun pair => isCSymbol pair.2)
   | .indirect member => Vive.Identifier.valid member true
-  | .region a b => Vive.Identifier.valid a true && Vive.Identifier.valid b true
+  | .region a b => Vive.Identifier.valid a true && (Vive.Identifier.valid b true || b == "1" || b == "-")
   | _ => false
 
 theorem targetValid_iff : targetValid leaf ↔ Target leaf := by
-  cases leaf <;> simp [targetValid,Target,Grammar.Lexical.name_iff]
+  cases leaf <;> simp [targetValid,Target,Grammar.Lexical.name_iff,or_assoc]
+  case external s => cases HeaderRead.parse? s <;> simp [Option.any,Prod.ext_iff,and_assoc]
 
 def valid (b : ForeignBinding) :=
   (declaredProc b.procedure.name).isOk && targetValid b.target && b.callback.all validCallback &&
@@ -69,10 +71,28 @@ def targetWords : NativeLeaf → List String
   | .region a b => ["region",a,b]
   | _ => []
 
+private theorem read_spelling {op : HeaderRead} {text name : String} (parsed : HeaderRead.parse? text = some (op,name)) :
+    text = op.mark ++ name := by
+  obtain ⟨k,found,pair⟩ := Option.bind_eq_some.mp parsed
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj pair)
+  have pre := List.find?_some found
+  obtain ⟨rest,eq⟩ := (Text.startsWith_iff ..).mp pre
+  apply String.ext
+  rw [String.data_append, Text.drop_eq]
+  change text.data = k.mark.data ++ rest at eq
+  change text.data = k.mark.data ++ text.data.drop k.mark.data.length
+  rw [eq, List.drop_left]
+
 theorem Rules.target (r : Rules g) (symbol : Header.ForeignHead mode proc tail ws leaf) (h : Target leaf) :
     Written g (ref "foreign-target") (targetWords leaf) := by
   cases symbol with
-  | external => exact ((Written.lit "c").seq (Written.symbol h)).grant (r.forms _ direct (by simp [shapes]))
+  | external =>
+    rcases h with h | ⟨op,n,parsed,valid⟩
+    · exact ((Written.lit "c").seq (Written.symbol h)).grant (r.forms _ direct (by simp [shapes]))
+    · rw [read_spelling parsed]
+      have member : Packed g (.token "C-SYMBOL") n := ⟨[n],.token valid,(pack_one _).symm⟩
+      exact ((Written.lit "c").seq (Written.whole ((Packed.lit op.mark).seq member))).grant
+        (r.forms _ (read op) (by cases op <;> simp [shapes]))
   | indirect => exact ((Written.lit "vtable").seq (Written.name h)).grant (r.forms _ indirect (by simp [shapes]))
 
 theorem via (h : ValidCallback cb) : Written g callback (Header.callbackWords cb) := by

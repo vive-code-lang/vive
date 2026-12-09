@@ -7,7 +7,7 @@ import ViveProofs.Cost.Cache.Archive
 namespace ViveProofs.Cost.Cache
 
 open Vive.Core Admission
-open Vive.Compiler.Package (packageMemo coalesce admissionProgram bindData imported)
+open Vive.Compiler.Package (packageMemo coalesce preparedSource imported)
 
 structure Interface where
   signatures : List (Proc × Bool)
@@ -70,7 +70,7 @@ def Request.context (r : Request) : Result SourceContext := do
   let combined ← coalesce r.dependencies
   let (source,_) ← Vive.Frontend.packageDeclarations r.modules ([combined].flatMap (·.headers))
   let env ← imported [combined]
-  return ⟨r.identity,admissionProgram (bindData source.program r.dataSymbols) r.origins r.edits,env,r.memoRecords⟩
+  return ⟨r.identity,preparedSource source.program combined r.dataSymbols r.origins r.edits,env,r.memoRecords⟩
 
 def SourceContext.descriptor (s : SourceContext) := (s.identity,s.program,visible s.env)
 

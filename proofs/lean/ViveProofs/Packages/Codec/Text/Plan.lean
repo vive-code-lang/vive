@@ -86,7 +86,7 @@ theorem publish_plan (output : String) (plan : LinkPlan) :
     exact Returned.then_.mpr ⟨_,v,Returned.then_.mpr ⟨h,a,openH,Returned.then_.mpr ⟨p,b,openP,rows⟩⟩,rfl⟩
 
 private def plan (input output : String) : IO PUnit := do
-  let result ← process LinkRequest.packages LinkRequest.compile input
+  let result ← process LinkRequest.packages LinkRequest.compileSources input
   let data ← publishPlan output result
   IO.FS.writeFile output data.compress
   return
@@ -97,7 +97,7 @@ private theorem plan_eq (input output : String) : command ["plan",input,output] 
   change (((do
       let r : LinkRequest ← fetch input
       let units ← r.packages.mapM (fetch (α := Image))
-      let result ← IO.ofExcept (r.compile units)
+      let result ← IO.ofExcept (r.compileSources units)
       let data ← publishPlan output result
       IO.FS.writeFile output data.compress
       return (input, result.units.toArray)) >>= fun _ => pure ()) >>= pure) = _
@@ -107,7 +107,7 @@ private theorem plan_eq (input output : String) : command ["plan",input,output] 
 theorem plan_iff (input output : String) :
     Returned (command ["plan",input,output]) u 0 v ↔
     ∃ req docs result s t, Captured LinkRequest.packages input u req docs s ∧
-      applyTo LinkRequest.compile req docs = .ok result ∧ Written output result.units s t ∧
+      applyTo LinkRequest.compileSources req docs = .ok result ∧ Written output result.units s t ∧
       Returned (IO.FS.writeFile output (reported result).compress) t () v := by
   rw [plan_eq,attempted]
   unfold plan

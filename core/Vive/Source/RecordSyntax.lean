@@ -60,9 +60,15 @@ def allocate : List String → Option (String × String) × List String
   | "allocator" :: "c" :: create :: release :: rest => (some (create, release), rest)
   | rest => (none, rest)
 
-def dispose : List String → Option String × List String
-  | "dispose" :: "c" :: symbol :: rest => (some symbol,rest)
-  | rest => (none,rest)
+/-- Keep C names distinct from encoded worker references. An invalid
+    clause remains in the field list and cannot start a grouped field. -/
+def dispose (words : List String) : Option String × List String :=
+  match words with
+  | "dispose" :: "c" :: symbol :: rest =>
+    if symbol.startsWith "via:" then (none,words) else (some symbol,rest)
+  | "dispose" :: "via" :: worker :: rest =>
+    if Identifier.valid worker true then (some ("via:" ++ worker),rest) else (none,words)
+  | _ => (none,words)
 
 def origins : List String → Option String × Option String × Option (String × String) × List String
   | "anchored" :: root :: "via" :: field :: rest => (some root, some field, none, rest)
@@ -124,7 +130,9 @@ def selectors (m : RecordMembers) := (selections m.fields).2
 
 def productFields (m : RecordMembers) : List String :=
   let fields := (selections m.fields).1
-  if fields.any (bare · true) then (expand [] [] fields).getD fields else fields
+  -- Do not reinterpret a malformed disposer clause as a group of fields.
+  let clause := fields.head? == some "dispose" && (fields[1]? == some "c" || fields[1]? == some "via")
+  if !clause && fields.any (bare · true) then (expand [] [] fields).getD fields else fields
 
 end RecordMembers
 

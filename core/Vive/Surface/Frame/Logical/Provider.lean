@@ -35,13 +35,17 @@ def cInput : Parse String := do
   unless ← Surface.accept ":" do return ← cPointer head
   if head.text == "out" || head.text == "inout" then
     return head.text ++ "ptr<" ++ (← cCell) ++ ">"
+  if head.text == "fn" then
+    let name ← Surface.take
+    unless Core.Foreign.isCSymbol name.text do Surface.syntaxError name "expected a C function pointer typedef"
+    return "fnptr<" ++ name.text ++ ">"
   if head.text == "len" then
     let base ← Surface.take
     unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C scalar type"
     Surface.expect "*"
     return "lenptr<" ++ base.text ++ ">"
   if head.text == "data" then return "data<" ++ (← cPointer (← Surface.take)) ++ ">"
-  Surface.syntaxError head "expected data:, len:, out: or inout: in a C argument hint"
+  Surface.syntaxError head "expected fn:, data:, len:, out: or inout: in a C argument hint"
 
 /-- The first input of an addressed call specifies the native return type. -/
 def functionHint (mode : String) : Parse String := do
@@ -96,12 +100,40 @@ def effect : Parse (List String) := do
   Surface.expect "<eof>"
   return []
 
+/-- An existing call named address or defined can still use any normal return
+    convention, hints or callback. A header query has a name and a result. -/
+def readKind? (head arg result : String) : Option Core.Foreign.HeaderRead :=
+  match head with
+  | "." => some .member
+  | "const" => some .constant
+  | "sizeof" => some .size
+  | "alignof" => some .alignment
+  | "address" | "defined" =>
+    if arg != "via" && Identifier.valid arg && (Core.Foreign.CResult.ofName? result).isSome then
+      some (if head == "address" then .address else .defined)
+    else none
+  | _ => none
+
+def headerRead (kind : Core.Foreign.HeaderRead) : Parse String := do
+  if kind = .size ∨ kind = .alignment then Surface.expect "("
+  let name ← Surface.take
+  unless Identifier.valid name.text do Surface.syntaxError name "expected a single C name"
+  if kind = .size ∨ kind = .alignment then Surface.expect ")"
+  return kind.mark ++ name.text
+
 def providerTarget : Parse (List String) := do
   let address ← Surface.accept "*"
-  let name ← Surface.take
-  unless Identifier.valid name.text do Surface.syntaxError name "expected a C symbol or function address"
+  let head ← Surface.take
+  let arg ← Surface.peek
+  let result ← Surface.peekAt 1
+  let kind := if address then none else readKind? head.text arg.text result.text
+  let target ← match kind with
+    | some op => headerRead op
+    | none => do
+      unless Identifier.valid head.text do Surface.syntaxError head "expected a C symbol or function address"
+      pure head.text
   let abi ← cABI address
-  return ["c", name.text] ++ (← callback) ++ (← effect) ++ abi
+  return ["c", target] ++ (← callback) ++ (← effect) ++ abi
 
 def scopedMode (tokens : Array Token) (n : Nat) (words : List String) : Nat × List String :=
   if tokens[n]?.any (·.text == "ambient") && tokens[n+1]?.any (fun t => Identifier.valid t.text) then
@@ -135,16 +167,26 @@ def readProvider (path : String) (tokens : Array Token) (exported : Bool) : Exce
   return (#[site.toSite.token "fn"] ++ tokens.extract start binding ++ #[tokens.back!],
           {exported,contract,target})
 
-/-- The two field names stay in the physical header when it is printed. -/
+/-- Singletons have a fixed extent. Initialization has no owner fields. -/
+def singleExtent (address : String) : String :=
+  if address == "initialize" || address == "location" || address == "layout" then "-" else "1"
+
 def readRegion (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
   let site := tokens[0]!
-  let expected := "expected = followed by the address and extent field names"
+  let expected := "expected = followed by an address field, address and extent fields, initialize, location, layout, or edit via a worker"
   let some (binding,address) := cBinding? tokens | failAt path site.toSite "S_SIGNATURE" expected
-  let some extent := tokens[binding+2]? | failAt path site.toSite "S_SIGNATURE" expected
-  unless Identifier.valid extent.text && binding+4 == tokens.size do
-    failAt path extent.toSite "S_SIGNATURE" expected
+  if address.text == "edit" && binding+4 < tokens.size then
+    let (route,_) ← Pass.finish callback {path,tokens,pos := binding+2}
+    let ["via",worker] := route | failAt path site.toSite "S_SIGNATURE" expected
+    return (#[site.toSite.token "fn"] ++ tokens.extract 2 binding ++ #[tokens.back!],
+            {exported, contract := ["nounwind","noescape"], target := ["region","edit","-","via",worker]})
+  let extent ← if binding+3 == tokens.size then pure (singleExtent address.text) else do
+    let some field := tokens[binding+2]? | failAt path site.toSite "S_SIGNATURE" expected
+    unless Identifier.valid field.text && binding+4 == tokens.size do
+      failAt path field.toSite "S_SIGNATURE" expected
+    pure field.text
   return (#[site.toSite.token "fn"] ++ tokens.extract 2 binding ++ #[tokens.back!],
-          {exported, contract := ["nounwind","noescape"], target := ["region",address.text,extent.text]})
+          {exported, contract := ["nounwind","noescape"], target := ["region",address.text,extent]})
 
 structure Prepared where
   peer? : Option String := none

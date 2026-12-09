@@ -112,6 +112,6 @@ def Relay.signature (r : Relay) : Source.Signature :=
   let keep := r.kept.map fun f => {f with type := f.type <|> r.callee.frame.resultType f.name}
   let inputs := EditorSource.formal (r.row,r.element) :: keep ++
     ((r.cuts.operands.map Prod.fst) ++ r.indices).map fun n => EditorSource.formal (n,"word")
-  {entry := inputs.map Source.Field.slot, ok := r.callee.editorExit inputs, err := ⟨true,[]⟩}
+  {entry := inputs.map Source.Field.slot, ok := r.callee.editorExit inputs, err := r.callee.editorExit inputs false}
 
 end Vive.Compiler.Correspondence.Framed.EditCall

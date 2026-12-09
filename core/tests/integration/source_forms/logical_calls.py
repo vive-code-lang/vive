@@ -5030,6 +5030,52 @@ fn caller(x) -> value a b
         assert bad.returncode and diagnostic in bad.stderr, bad.stderr
 
 
+def check_mutable_child_place(work):
+    fn = export(work, """places: word
+mobile record Row count:word values:buffer<word>
+type Window = mutslice<Row>
+
+private append(edit values:buffer<word>, prior:&word) =>
+  let n:word
+  ref.word n prior
+  buffer.reserve values 1 ?
+  buffer.put values n ?
+  values[0]
+
+private observe(edit count:word, edit row:&Row)
+  count += row.count
+
+private visit(edit left right:Window, n:word) =>
+  place row = right[0]
+  row.count += n
+  let shared:slice<Row>
+  slice.view shared right ?
+  let read:word = 0
+  if try observe read &shared[0]
+    drop shared
+  else
+    drop shared
+    fail
+  guard read == row.count
+  if n & 1 then return append(edit row.values, &row.count)?
+  if try append row.values &row.count result then return result
+  fail
+
+fn caller(n:word) -> first last appended:word
+  using rows:buffer<Row> = ..0
+  buffer.reserve rows 2 ?
+  for i in ..2
+    using on fail row := Row(i ..0)
+    buffer.put rows row ?
+  let count:word
+  if try split.call(visit, rows, 1, n, count)
+    return rows[0].count, rows[1].count, count
+  fail
+""", [WORD])
+    for n in (11, 22):
+        assert observe(fn, n) == (0, n + 1, n + 1)
+
+
 def check_layout_queries(work):
     fn = export(work, """struct Cell key:word mark:u8
 
@@ -5059,7 +5105,7 @@ def main():
         check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_static_elements, check_static_table, check_array_constructor, check_owned_array, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
         check_indexed_methods, check_tested_method, check_signed_coordinates,
-        check_indexed_places, check_computed_places, check_indexed_header,
+        check_indexed_places, check_mutable_child_place, check_computed_places, check_indexed_header,
         check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,

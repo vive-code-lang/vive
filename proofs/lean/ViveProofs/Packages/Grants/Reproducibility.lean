@@ -42,9 +42,10 @@ theorem Publication.ABI.equal_grants (left : Publication.ABI p g n q a) (right :
 
 namespace Reselection
 
-theorem Import.grants_eq (left : Import p x a sym name abi) (right : Import p y b key name other) :
+theorem Import.grants_eq (left : Import p x a sym name abi) (right : Import p y b key name other)
+    (sep : SeparateCleanup p) :
     abi.grants = other.grants :=
-  left.ordered.equal right.ordered (fun k => (left.grants k).trans (right.grants k).symm)
+  left.ordered.equal right.ordered (fun k => (left.grants sep k).trans (right.grants sep k).symm)
 
 private theorem identity (left : Binding p x key n q) (right : Binding p y key m r) : n = m ∧ q = r := by
   have eq := (Symbol.exact_iff.mp (left.2.2.symm.trans right.2.2)).2.1
@@ -53,7 +54,7 @@ private theorem identity (left : Binding p x key n q) (right : Binding p y key m
   exact ⟨rfl,Except.ok.inj (left.2.1.symm.trans right.2.1)⟩
 
 theorem Facts.equal_grants (left : Facts p x c key n q old) (right : Facts p y d key m r new)
-    (read : old.body.decl.nativeLeaf = some (.linked a)) (got : new.body.decl.nativeLeaf = some (.linked b)) :
+    (sep : SeparateCleanup p) (read : old.body.decl.nativeLeaf = some (.linked a)) (got : new.body.decl.nativeLeaf = some (.linked b)) :
     a.grants = b.grants := by
   obtain ⟨rfl,rfl⟩ := identity left.source right.source
   cases value : suppliedLeaf p.records q.decl with
@@ -62,7 +63,7 @@ theorem Facts.equal_grants (left : Facts p x c key n q old) (right : Facts p y d
     obtain ⟨_,new,second⟩ := right.imported value
     cases NativeLeaf.linked.inj (Option.some.inj (old.symm.trans read))
     cases NativeLeaf.linked.inj (Option.some.inj (new.symm.trans got))
-    exact first.grants_eq second
+    exact first.grants_eq second sep
   | some leaf =>
     have old := left.provided (by rw [value]; rfl)
     have new := right.provided (by rw [value]; rfl)
@@ -72,21 +73,21 @@ theorem Facts.equal_grants (left : Facts p x c key n q old) (right : Facts p y d
     rfl
 
 /-- In any two plans reusing the same source-built library, the
-    required feature mask and exact serialized host authority of a
-    shared boundary agree, regardless of the requested roots. -/
+    required feature mask of a shared boundary agrees. Host authority
+    agrees when authored cleanup names are separate from worker symbols. -/
 theorem stable_boundary {left right : LinkRequest} (history : Resolution.Grounded inputs units)
     (first : left.compile units = .ok x) (lp : x.specialized = false)
     (next : right.compile units = .ok y) (rp : y.specialized = false)
     (mx : (n,a) ∈ x.facts) (my : (n,b) ∈ y.facts) :
-    a.flags = b.flags ∧ ∀ u v, a.body.decl.nativeLeaf = some (.linked u) →
-      b.body.decl.nativeLeaf = some (.linked v) → u.grants = v.grants := by
+    a.flags = b.flags ∧ ((∀ p, link units = .ok p → SeparateCleanup p) → ∀ u v, a.body.decl.nativeLeaf = some (.linked u) →
+      b.body.decl.nativeLeaf = some (.linked v) → u.grants = v.grants) := by
   obtain ⟨p,found,h,_⟩ := delivered history first lp
   obtain ⟨q,other,g,_⟩ := delivered history next rp
   cases Except.ok.inj (other.symm.trans found)
   obtain ⟨_,_,v⟩ := h n a mx
   obtain ⟨_,_,w⟩ := g n b my
   obtain ⟨rfl,_⟩ := identity v.source w.source
-  refine ⟨?_,fun _ _ => v.equal_grants w⟩
+  refine ⟨?_,fun sep _ _ => v.equal_grants w (sep _ found)⟩
   exact Nat.eq_of_testBit_eq (fun i => Bool.eq_iff_iff.mpr ((v.flags i).trans (w.flags i).symm))
 
 end Reselection

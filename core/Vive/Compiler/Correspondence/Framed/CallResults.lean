@@ -337,7 +337,7 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     else pure dest
     let frame ← prepare callee.target.toSite callee.signature args.row dest expected declared hints edge.isSome
     let c := frame.signature
-    unless c.retainsOnRefusal &&
+    unless c.preflightRefusal &&
         c.inputs.all (fun f => (paths.lookup f.name).isNone || c.mode f == .edit) &&
         !ctx.localCalls.contains callee.target.text do throw "unsupported resident call frame"
     let r : EditCall.Relay := ⟨callee.written,callee.target.text,c,args,root,element,children.toList⟩

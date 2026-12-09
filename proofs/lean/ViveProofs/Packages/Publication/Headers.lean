@@ -13,7 +13,7 @@ open Vive.Core
 open Result
 open CoreSyntax.Header (Name)
 open Vive.Frontend (packageDeclarations)
-open Vive.Compiler.Package (coalesce admit admissionProgram bindData)
+open Vive.Compiler.Package (coalesce admit admissionProgram bindData bindDisposers preparedSource)
 open Admission (bindBodies)
 
 def Exposed (src : List Proc) (hidden : Std.HashSet String) (d : Proc) :=
@@ -44,15 +44,16 @@ private theorem spelled (spell : ∀ d ∈ xs, Name d.name) (own : Public xs d) 
   exact spell src mem
 
 theorem prepared (source : packageDeclarations modules hs = .ok (src,headers))
-    (bound_ : bindBodies (admissionProgram (bindData src.program symbols) origins edits) false env (some memo) = .ok b)
+    (bound_ : bindBodies (preparedSource src.program dep symbols origins edits) false env (some memo) = .ok b)
     (hit : d ∈ b.locals) :
     Assigned src.program.procs d ∧ Valid d := by
   have checked := (Admission.bound_records bound_).2.2
   have form := Check.decl_header (Check.local_decl (Check.declaration_local checked hit)).1
   rcases local_names bound_ hit with private_ | ⟨public_,named⟩
   · exact ⟨.inl private_,.inl private_,form⟩
-  obtain ⟨_,mem,priv,pos⟩ := before origins edits (bindData src.program symbols) named
+  obtain ⟨_,mem,priv,pos⟩ := before origins edits (bindData (bindDisposers src.program dep.records) symbols) named
   obtain ⟨decl,here,_,rfl⟩ := Publication.data_source mem
+  rw [Publication.bound_procs] at here
   have own : Public src.program.procs d := ⟨decl,here,priv,pos⟩
   exact ⟨.inr ⟨public_,own⟩,.inr (spelled (fun _ m => parsed source m) own),form⟩
 

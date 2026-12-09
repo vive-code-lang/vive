@@ -3,13 +3,22 @@
 #include <stdint.h>
 
 typedef struct { int code; } Key;
+typedef void (*Action)(Key *);
+static inline void key_deliver(Key *item, Action handler) { handler(item); }
+#define KEY_SET(k, n) ((k)->code = (int)(n))
 
 static inline const Key *key_at(const char *data, size_t n) {
     static const Key keys[] = {{0}, {1}, {2}};
     return n == 1 && (unsigned char)*data < 3 ? &keys[(unsigned char)*data] : NULL;
 }
 
-#define KEY_CODE(k) ((k)->code)
+typedef struct { const Key *key; } Cursor;
+#define CATALOG_VERSION 0
+static inline const Key *default_key(void) {
+    static const Key key = {2};
+    return &key;
+}
+
 #define KEY_CLEAR(dst, n) do { if (n) (dst)[0] = 0; } while (0)
 static inline int key_match(uint64_t n, const Key *k) { return n == (unsigned)k->code ? 0 : -1; }
 static inline long key_offset(int code) { return code == 2 ? -1 : code; }
@@ -49,3 +58,6 @@ static inline int key_step(ptrdiff_t *left, Key **cursor, Key **key, const char 
 }
 
 #define COPY_ITEM(item) (item)
+
+// The handler reaches the same edited item through the host.
+#define REFRESH_ITEM(item, fn) ((void (*)(void))(uintptr_t)(fn))()

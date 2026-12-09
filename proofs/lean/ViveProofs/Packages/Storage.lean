@@ -138,8 +138,8 @@ theorem subset (sub : small ⊆ large) (h : required rs large = .ok xs) :
   exact (required_iff h).mpr (((required_iff hit).mp m).mono sub)
 
 theorem authorized (h : Exports.StorageGrants grants p) (m : q ∈ p.procs) :
-    ∃ xs, required p.records (slots q) = .ok xs ∧ ∀ v ∈ xs, v.1.origin ∈ grants := by
-  have all : ∃ xs, required p.records (p.procs.flatMap slots) = .ok xs ∧ ∀ v ∈ xs, v.1.origin ∈ grants := by
+    ∃ xs, required p.records (slots q) = .ok xs ∧ ∀ v ∈ xs, v.2.callee? = none → v.1.origin ∈ grants := by
+  have all : ∃ xs, required p.records (p.procs.flatMap slots) = .ok xs ∧ ∀ v ∈ xs, v.2.callee? = none → v.1.origin ∈ grants := by
     unfold required
     cases sel : StorageProvider.required? p.records with
     | none => exact ⟨[],rfl,by simp⟩
@@ -149,10 +149,10 @@ theorem authorized (h : Exports.StorageGrants grants p) (m : q ∈ p.procs) :
   obtain ⟨ys,hit,used⟩ := subset sub got
   exact ⟨ys,hit,fun v mem => trust v (used mem)⟩
 
-/-- The host grants covering a program authorize every resident needed
+/-- The host grants covering a program authorize every external provider needed
     through the slot types of any of its workers. -/
 theorem trusted (allowed : Exports.StorageGrants grants p) (m : q ∈ p.procs)
-    (needed : Owns p.records (slots q) r a) : r.origin ∈ grants := by
+    (needed : Owns p.records (slots q) r a) : a.callee? = none → r.origin ∈ grants := by
   obtain ⟨_,required,trust⟩ := authorized allowed m
   exact trust (r,a) ((required_iff required).mpr needed)
 

@@ -440,7 +440,7 @@ def RecordShapes.extremumFits (shapes : RecordShapes) (target value : String) (s
   else !(source.any shapes.canBeNegative || shapes.integerFit source (some target) matches .checked)
 
 def residentStore (kind : String) : Bool :=
-  kind == "buffer" || kind == "slots" || kind == "cell"
+  kind == "buffer" || kind == "slots" || kind == "cell" || kind == "mutslice"
 
 def residentBorrow (kind : String) : String :=
   if residentStore kind then kind ++ ".borrow" else kind ++ ".get"
@@ -461,7 +461,7 @@ private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × Li
   | "array",[elem,_] => some ("array",elem)
   | "view",[elem] | "mutview",[elem] => some ("view",elem)
   | "slice",[elem] => some ("slice",elem)
-  | "buffer",[elem] | "slots",[elem] | "cell",[elem] => some (carrier,elem)
+  | "buffer",[elem] | "slots",[elem] | "cell",[elem] | "mutslice",[elem] => some (carrier,elem)
   | _,_ =>
     let shape ← shapes.lookup? carrier
     let (kind,elem) ← shape.indexed

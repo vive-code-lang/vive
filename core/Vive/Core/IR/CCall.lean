@@ -32,20 +32,25 @@ inductive CInput where
   | ptr (base : String) (isConst : Bool)
   | lenptr (base : String)
   | cell (ty : CType) (seeded : Bool)
+  | fnptr (name : String)
   deriving Repr, BEq, Inhabited, DecidableEq
 
 inductive CResult where
-  | value | zero | nonzero | nonnull | nullable | nonnegative | void | endAt (view : String)
+  | value | zero | nonzero | nonnull | nullable | nonnegative | void | endAt (view : String) | threadLocal | globalCell
   deriving Repr, BEq, Inhabited, DecidableEq
 
 def CResult.spelling : CResult → String
   | .endAt _ => "end"
+  | .threadLocal => "thread_local"
+  | .globalCell => "global"
   | .value => "value" | .zero => "zero" | .nonzero => "nonzero"
   | .nonnull => "nonnull" | .nullable => "nullable"
   | .nonnegative => "nonnegative" | .void => "void"
 
+def CResult.isCell (mode : CResult) := mode == .threadLocal || mode == .globalCell
+
 def CResult.ofName? (name : String) : Option CResult :=
-  ([.value, .zero, .nonzero, .nonnull, .nullable, .nonnegative, .void] : List CResult).find? (·.spelling == name)
+  ([.value, .zero, .nonzero, .nonnull, .nullable, .nonnegative, .void, .threadLocal, .globalCell] : List CResult).find? (·.spelling == name)
 
 /-- With a function address, the first live input designates the callee.
     Argument hints start at the first input passed to C. -/
@@ -58,5 +63,20 @@ def CCall.function? (abi : CCall) : Option CType :=
   match abi.inputs with
   | .address ret :: _ => some ret
   | _ => none
+
+/-- A header read denotes a single C name. It never introduces a linker symbol.
+    The physical provider spelling keeps the operation and name together. -/
+inductive HeaderRead where
+  | member | constant | address | defined | size | alignment
+  deriving DecidableEq
+
+def HeaderRead.mark : HeaderRead → String
+  | .member => "." | .constant => "const:" | .address => "address:"
+  | .defined => "defined:" | .size => "sizeof:" | .alignment => "alignof:"
+
+def HeaderRead.parse? (symbol : String) : Option (HeaderRead × String) := do
+  let kind ← ([.member, .constant, .address, .defined, .size, .alignment] : List HeaderRead).find?
+    (fun k => symbol.startsWith k.mark)
+  return (kind, symbol.drop kind.mark.length)
 
 end Vive.Core.Foreign

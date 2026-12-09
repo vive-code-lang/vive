@@ -1,4 +1,6 @@
 import Vive.Core.Native.Operands
+import Vive.Core.Foreign.Recovery
+import Vive.Core.Native.Integer
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Callback
@@ -18,6 +20,7 @@ private def nativeValueType : Ty → String
     use the same conversions. A byte count, if needed, follows the data. -/
 private def inputValue (param : Foreign.Param) (hint : Foreign.CInput) (value : String) : String × String :=
   match hint with
+  | .fnptr name => (name, "((" ++ name ++ ")(uintptr_t)" ++ value ++ ")")
   | .ptr base ro | .data base ro =>
     let ptr := pointerType base ro
     let address := if param == .wordIn then "(uintptr_t)" ++ value else value
@@ -50,7 +53,8 @@ private def storeValue (ty : Ty) (dst temp expr : String) : List String :=
   | _ => [s!"  {dst} = {expr};"]
 
 /-- Evaluate the provider once and normalize its result before ordinary exit publication. -/
-private def nativeReturn (mode : Foreign.CResult) (call status endPtr : String) (out : Option (Ty × String)) : List String :=
+private def nativeReturn (mode : Foreign.CResult) (call status endPtr : String)
+    (out : Option (Ty × String)) (header := false) : List String :=
   let verdict := fun expr => s!"  bool {status} = {expr};"
   let assign := fun expr => out.toList.map fun (_,dst) => s!"  {dst} = {expr};"
   let result := status ++ "_result"
@@ -59,21 +63,107 @@ private def nativeReturn (mode : Foreign.CResult) (call status endPtr : String) 
   | .zero => [verdict s!"({call}) == 0"]
   | .nonzero => [verdict s!"({call}) != 0"]
   | .endAt _ => [verdict s!"({call}) == (const void *){endPtr}"]
-  | .value =>
+  | .value | .threadLocal | .globalCell =>
     let data := out.toList.flatMap fun (ty,dst) => storeValue ty dst result call
     data ++ [verdict "true"]
-  | .nullable => assign s!"(uintptr_t)({call})" ++ [verdict "true"]
-  | .nonnull =>
-    [s!"  const void *{result} = {call};"] ++ assign ("(uintptr_t)" ++ result) ++ [verdict (result ++ " != NULL")]
+  | .nonnull | .nullable =>
+    if mode == .nonnull && !header then
+      [s!"  const void *{result} = {call};"] ++ assign ("(uintptr_t)" ++ result) ++ [verdict (result ++ " != NULL")]
+    else
+      -- A member or address may name a function pointer, which cannot implicitly convert to void* in C++.
+      assign s!"(uintptr_t)({call})" ++ [verdict (if mode == .nonnull then out.get!.2 ++ " != 0" else "true")]
   | .nonnegative =>
     [s!"  int64_t {result} = {call};"] ++ assign result ++ [verdict (result ++ " >= 0")]
 
 /-- No provider call or new allocation. A grant supplies the backing and
     lifetime, and the same range rule as at host entry checks the descriptor. -/
+private def checkAddress (ty source : String) : String :=
+  s!"  if (!vv_element_range_valid((const void *)(uintptr_t){source}, 1, sizeof({ty}), alignof({ty}))) return false;"
+
+private def Emitter.initializeBody (e : Emitter) (prototype : String) : Result String := do
+  let t ← e.typeAt 1
+  let ty := e.layout.ctype t
+  let drop := e.toModule.symbol e.proc.decl.name ++ "_dispose"
+  let fn := C.function s!"static void {drop}(void *p)" [
+    .text "  (void)p;", .text ("  " ++ e.layout.drop t s!"(*({ty} *)p)")]
+  return fn ++ C.function prototype [
+    .text (checkAddress ty (e.place 0)),
+    .text s!"  {ty} *base = ({ty} *)(uintptr_t){e.place 0};",
+    .text ("  " ++ e.layout.transfer t "(*base)" (e.place 1)),
+    .text s!"  {e.place 2} = (uintptr_t)&{drop}; return true;"]
+
+private def Emitter.lendObject (e : Emitter) (prototype src : String) (result : Nat) (t : Ty) : String :=
+  C.function prototype [
+    .text (checkAddress (e.layout.ctype t) src),
+    .text s!"  {e.place result} = ({e.layout.ctype (.ref t)})(uintptr_t){src}; return true;"]
+
+private def resetField (l : Layout) (place : String) (n : Int) : List Foreign.PlaceStep → String
+  | [] => place ++ " = " ++ Integer.constant n ++ ";"
+  | .field t i :: path => resetField l (place ++ "." ++ l.field t i) n path
+  | .each count :: path =>
+    let i := "j" ++ toString path.length
+    s!"for (size_t {i}=0; {i} < {count}; ++{i}) " ++ resetField l (place ++ ".data[" ++ i ++ "]") n path
+
+/-- Forward an ordinary frame, lending the actual stationary storage at
+    each changed position. The region grant supplies valid exclusive addresses. -/
+private def Emitter.editBody (e : Emitter) (prototype : String) : Result String := do
+  let some (target,[]) := e.proc.decl.callback | throw "expected a concrete region edit worker"
+  let unwind := e.faulty.contains target
+  let d := e.graph.proceduresByName[target]!.decl
+  Foreign.checkEditWorker e.proc.decl d []
+  let inputs := Std.HashSet.ofList (e.inputs.getD target [])
+  let banked := e.frames.banked target
+  let mut args := #[]
+  let mut banks := #[]
+  let mut fresh := 0
+  let mut reset := #[]
+  for (s,i) in d.args.zipIdx do
+    if e.slots[i]!.ty != s.ty then
+      let ptr := s!"({e.layout.ctype s.ty} *)(uintptr_t){e.place i}"
+      args := args.push (if inputs.contains i then "*" ++ ptr else ptr)
+      if unwind then
+        let writes ← Foreign.emptyWrites e.graph.records s.ty
+        reset := reset.push s!"memset({ptr}, 0, sizeof({e.layout.ctype s.ty}));"
+        for (path,n) in writes do reset := reset.push (resetField e.layout ("(*" ++ ptr ++ ")") n path)
+      if banked then
+        banks := banks.push s!"&rows[{fresh}]"
+        fresh := fresh + 1
+    else
+      let v := e.formal i
+      let arg := if inputs.contains i == e.supplied.val.contains i then v
+        else if inputs.contains i then "*" ++ v else "&" ++ v
+      args := args.push arg
+      if banked then banks := banks.push (e.bank i)
+  if banked then args := #["frame"] ++ args
+  let call := e.toModule.symbol target ++ "(" ++ String.intercalate ", " args.toList ++ ")"
+  if !banked && !unwind then return C.function prototype [.text s!"  return {call};"]
+  let setup := if banked then [
+    s!"  struct vive_row rows[{fresh}] = " ++ "{0};",
+    s!"  vive_init_private(rows, {fresh});",
+    "  struct vive_row *frame[] = {" ++ String.intercalate ", " banks.toList ++ "};"] else []
+  let dispose := if banked then [s!"  vive_dispose(rows, {fresh});"] else []
+  let recover := if unwind then ["  if (status < 0) { " ++ String.intercalate " " reset.toList ++ " }"] else []
+  let body := setup ++ [s!"  int status = {call};"] ++ recover ++ dispose ++ ["  return status;"]
+  return C.function prototype (body.map (.text ·))
+
 def Emitter.regionBody (e : Emitter) (prototype address extent : String) : Result String := do
+  if address == "edit" && extent == "-" then return ← e.editBody prototype
+  if address == "initialize" && extent == "-" then return ← e.initializeBody prototype
+  if address == "location" && extent == "-" then
+    if e.proc.decl.args.length == 3 then
+      return e.lendObject prototype (e.place 1) 2 (← e.typeAt 2).referent
+    let src := e.place 0 ++ if (← e.typeAt 0).isByteView then ".data" else ""
+    return C.function prototype [.text s!"  {e.place 1} = (uintptr_t){src}; return true;"]
+  if address == "layout" && extent == "-" then
+    let .ref (.buf t) ← e.typeAt 0 | throw "missing buffer in layout declaration"
+    let ty := e.layout.ctype t
+    return C.function prototype [
+      .text s!"  {e.place 1} = sizeof({ty}); {e.place 2} = alignof({ty}); return true;"]
   let (base,size) ← Foreign.regionFields e.proc.decl e.graph.records address extent
   let owner := e.place 0 ++ if (← e.typeAt 0) matches .ref _ then "->" else "."
   let view ← e.typeAt 1
+  if let .ref t := view then
+    return e.lendObject prototype (owner ++ (e.labels 0).field base) 1 t
   let (pointer, invalid) := match view with
     | .slice elem | .view true elem =>
       (pointerType (e.layout.ctype elem) (!view.isExclusiveView), HostABI.invalidElements e.layout elem "base" "size")
@@ -85,11 +175,40 @@ def Emitter.regionBody (e : Emitter) (prototype address extent : String) : Resul
     .text s!"  if ({invalid}) return false;",
     .text s!"  {e.place 1}.data = {data}; {e.place 1}.len = size; return true;"]
 
+/-- Split workers share a single cell in their linked image. Its name
+    belongs to the granting source module, even when the worker is inlined. -/
+private def cellName (mode : Foreign.CResult) (origin name : String) :=
+  "vv_" ++ mode.spelling ++ "_" ++ Identifier.sequence [origin,name]
+
+private def cellDeclaration (mode : Foreign.CResult) (cell : String) :=
+  let storage := if mode == .threadLocal then
+    ["#ifdef __cplusplus", "thread_local", "#else", "_Thread_local", "#endif"] else []
+  String.intercalate "\n" ([s!"#ifndef VV_DEFINED_{cell}", s!"#define VV_DEFINED_{cell}"] ++ storage ++
+    [s!"__attribute__((weak,visibility(\"hidden\"))) uint64_t {cell} = 0;", "#endif", ""])
+
+private def Emitter.callbackPointer (e : Emitter) (prototype base out : String) : String := Id.run do
+  let target := e.proc.decl.callback.get!.1
+  let name := e.toModule.symbol e.proc.decl.name ++ "_callback"
+  let arg := if (e.inputs.getD target []).contains 0 then "value" else "&value"
+  let banks := e.frames.banked target
+  let setup := if banks then ["  struct vive_row rows[1] = {0};",
+                              "  vive_init_private(rows, 1);",
+                              "  struct vive_row *banks[] = {&rows[0]};"] else []
+  let finish := if banks then e.frames.dispose target "rows" 0 1 else []
+  let args := if banks then "banks, " ++ arg else arg
+  return String.intercalate "\n" <| [
+    "static void " ++ name ++ "(" ++ base ++ " *ptr) {",
+    "  uint64_t value = (uintptr_t)ptr;"] ++ setup ++ [
+    "  (void)" ++ e.toModule.symbol target ++ "(" ++ args ++ ");"] ++ finish ++ [
+    "}", prototype ++ " {", "  *" ++ out ++ " = (uintptr_t)&" ++ name ++ ";", "  return true;", "}"]
+
 def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : List Record) : String := Id.run do
   let args := e.proc.decl.args.zipIdx
   let outputs := vacantParams args
   let stem := providerBinder e.proc.decl symbol
   let arg := fun (i : Nat) => stem ++ toString i
+  if let some base := Foreign.callbackBase? e.proc.decl then
+    return e.callbackPointer prototype base (arg 0)
   let out := fun (i : Nat) => stem ++ "out" ++ toString i
   let status := stem ++ "status"
   let cb := (e.proc.decl.callback.map fun (name,_) =>
@@ -248,8 +367,33 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
         let signature := functionType fn abi.result (dst.map Prod.fst) endType (operands.map Prod.fst)
         setup := setup.push ("  if (!" ++ receiver ++ ") return false;")
         target := "((" ++ signature ++ ")(uintptr_t)" ++ receiver ++ ")"
-      let expr := invoke target (operands.toList.map Prod.snd)
-      return (setup.toList ++ nativeReturn abi.result expr status endPtr dst, writes)
+      if abi.result.isCell then
+        let cell := cellName abi.result e.proc.decl.origin symbol
+        if abi.result == .globalCell then
+          let expr := match operands[0]? with
+            | none => s!"__atomic_load_n(&{cell}, __ATOMIC_ACQUIRE)"
+            | some (_,v) => s!"__atomic_exchange_n(&{cell}, {v}, __ATOMIC_ACQ_REL)"
+          return (nativeReturn abi.result expr status endPtr dst, [])
+        let exchange := operands.toList.map fun (_,v) => s!"  {cell} = {v};"
+        return (nativeReturn abi.result cell status endPtr dst ++ exchange, [])
+      let read := Foreign.HeaderRead.parse? symbol
+      let expr ← match read with
+        | some (.member, name) => do
+          let (ty, ptr) := operands[0]!
+          let base := status ++ "_base"
+          setup := setup ++ #["  " ++ ty ++ base ++ " = " ++ ptr ++ ";", "  if (!" ++ base ++ ") return false;"]
+          pure (base ++ "->" ++ name)
+        | some (.constant, name) => pure name
+        | some (.address, name) => pure ("&(" ++ name ++ ")")
+        | some (.size, name) => pure ("sizeof(" ++ name ++ ")")
+        | some (.alignment, name) => pure ("alignof(" ++ name ++ ")")
+        | some (.defined, name) => do
+          let flag := status ++ "_defined"
+          setup := setup ++ #["#ifdef " ++ name, "  const int " ++ flag ++ " = 1;",
+            "#else", "  const int " ++ flag ++ " = 0;", "#endif"]
+          pure flag
+        | none => pure (invoke target (operands.toList.map Prod.snd))
+      return (setup.toList ++ nativeReturn abi.result expr status endPtr dst read.isSome, writes)
   -- Admit every handle before publishing any result. Its resident layout
   -- belongs to the package, and nested edits may have disabled it.
   let handles := outputs.filterMap fun (s,i) =>
@@ -288,7 +432,11 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     let guard_ := if refusal.isEmpty then [s!"  if (!{status}) return false;"] else
       ["  if (!" ++ status ++ ") {"] ++ refusal ++ ["    return false;", "  }"]
     guard_ ++ success ++ ["  return true;"]
-  return declarations ++ cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
+  let cell := match e.proc.decl.cCall? with
+    | some abi => if abi.result.isCell then
+        cellDeclaration abi.result (cellName abi.result e.proc.decl.origin symbol) else ""
+    | none => ""
+  return cell ++ declarations ++ cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
      cb.setup ++ loans ++ borrows ++ transfers ++ call ++

@@ -48,7 +48,7 @@ structure Describes (p g : Checked) (deps : Units) (hidden : Bool) (source : Pro
   refusal : m.withoutRefusal = without
   requirements : m.requirements = needs
   effect : m.effects = some ((effects g deps).published source.name m.abi.symbol)
-  calls : m.calls = calls q
+  calls : ∃ cleanup, cleanupCalls p = .ok cleanup ∧ m.calls = calls q ++ cleanup.getD source.name []
   retained : m.retained = m.abi.retained
   fault : m.mayFault = m.abi.mayFault
   safe : m.workerSafe = m.abi.workerSafe
@@ -59,11 +59,12 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
   obtain ⟨g,selected,more⟩ := Result.bind_ok ran
   obtain ⟨_,writes,more⟩ := Result.bind_ok more
   obtain ⟨_,computed,more⟩ := Result.bind_ok more
+  obtain ⟨_,cleanup,more⟩ := Result.bind_ok more
   obtain ⟨faulty,faults,more⟩ := Result.bind_ok more
   obtain ⟨unsafe_,safety,more⟩ := Result.bind_ok more
   obtain ⟨isolated,isolation,done⟩ := Result.bind_ok more
   cases done
-  refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩⟩
+  refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,⟨_,cleanup,rfl⟩,rfl,rfl,rfl⟩⟩
   exact ⟨rfl,Grants.ordered _,fun k => (Grants.ordered_mem _).trans (Grants.originGrants_iff computed),Environment.environment_iff _ _ _,
     fun _ => BankWrites.required_iff writes,Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,
     Environment.environment_iff _ _ _,rfl,rfl,⟨faulty,faults,rfl⟩,
@@ -121,6 +122,25 @@ theorem declarations (p : Program) (symbols origins edits) :
   unfold admissionProgram
   split <;> cases symbols <;> exact ⟨rfl,rfl⟩
 
+/-- Disposer resolution can change only a cleanup target. The ordered
+    declarations, including the bytes of every empty value, stay intact. -/
+theorem bound_disposers (p : Program) (imports : List Record) :
+    ∃ rebind : Record → Record, bindDisposers p imports = {p with records := p.records.map rebind} ∧
+      ∀ r, {rebind r with disposer := r.disposer} = r ∧
+        (r.disposer.bind StorageProvider.worker? = none → rebind r = r) := by
+  unfold bindDisposers
+  simp only [Id.run]
+  split
+  · refine ⟨_,rfl,?_⟩
+    intro r
+    cases r.disposer.bind StorageProvider.worker? <;> simp
+  · exact ⟨id,by simp,fun _ => ⟨rfl,fun _ => rfl⟩⟩
+
+theorem bound_procs (p : Program) (imports : List Record) :
+    (bindDisposers p imports).procs = p.procs := by
+  obtain ⟨_,eq,_⟩ := bound_disposers p imports
+  rw [eq]
+
 theorem data_source {p : Program} (mem : d ∈ (bindData p symbols).procs) :
     ∃ src ∈ p.procs, ∃ locals, d = {src with locals} := by
   cases symbols
@@ -143,8 +163,8 @@ theorem admitted_image (ran : admit identity modules deps previous origins hidde
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
-      checkPackage (admissionProgram (bindData source.program symbols) origins edits) imported_
-        (packageMemo identity (previous.openRows source.program.records) refine_) = .ok s ∧
+      let program := preparedSource source.program combined symbols origins edits
+      checkPackage program imported_ (packageMemo identity (previous.openRows program.records) refine_) = .ok s ∧
       Published s graph [combined] hidden product.image.members ∧ ImageRows s imported_ product.image := by
   obtain ⟨combined,merged,more⟩ := Result.bind_ok ran
   obtain ⟨⟨source,headers⟩,parsed,more⟩ := Result.bind_ok more
@@ -161,8 +181,8 @@ theorem admitted (ran : admit identity modules deps previous origins hidden refi
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
-      checkPackage (admissionProgram (bindData source.program symbols) origins edits) imported_
-        (packageMemo identity (previous.openRows source.program.records) refine_) = .ok s ∧
+      let program := preparedSource source.program combined symbols origins edits
+      checkPackage program imported_ (packageMemo identity (previous.openRows program.records) refine_) = .ok s ∧
       Published s graph [combined] hidden product.image.members := by
   obtain ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows,_⟩ := admitted_image ran
   exact ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows⟩

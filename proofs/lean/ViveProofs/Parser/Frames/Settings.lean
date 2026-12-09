@@ -54,23 +54,28 @@ inductive Disposer (s : Cursor) : List String → Cursor → Prop
   | omitted (no : (token s).text ≠ "dispose") : Disposer s [] s
   | supplied (kw : (token s).text = "dispose") (abi : (token (advance s)).text = "c")
       (id : Name (advance (advance s)) symbol t) : Disposer s ["dispose","c",symbol.text] t
+  | worker (kw : (token s).text = "dispose") (via : (token (advance s)).text = "via")
+      (id : Name (advance (advance s)) symbol t) : Disposer s ["dispose","via",symbol.text] t
 
 theorem disposer_iff : Reads Nominal.disposer s words t ↔ Disposer s words t := by
-  rw [Nominal.disposer,accept_bind]
-  simp only [Bool.false_eq_true,↓reduceIte,pure_bind,true_and,reads_bind,reads_expect,name_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left']
+  simp only [Nominal.disposer,accept_bind,Bool.false_eq_true,↓reduceIte,pure_bind,true_and,
+    reads_expect,name_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left']
+  simp only [reads_bind,reads_expect,name_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left']
   constructor
-  · rintro (⟨a,b,_,_,_,x,rfl,rfl⟩ | ⟨no,rfl,rfl⟩)
+  · rintro (⟨a,(⟨b,_,_,x,rfl,rfl⟩ | ⟨_,b,_,_,_,x,rfl,rfl⟩)⟩ | ⟨no,rfl,rfl⟩)
+    · exact .worker a b x
     · exact .supplied a b x
     · exact .omitted no
   · intro h
     cases h with
-    | supplied a b x => exact .inl ⟨a,b,(),_,_,x,rfl,rfl⟩
+    | worker a b x => exact .inl ⟨a,.inl ⟨b,_,_,x,rfl,rfl⟩⟩
+    | supplied a b x => exact .inl ⟨a,.inr ⟨by simp [b],b,(),_,_,x,rfl,rfl⟩⟩
     | omitted no => exact .inr ⟨no,rfl,rfl⟩
 
 theorem Disposer.span (h : Disposer s words t) : Span s t := by
   cases h with
   | omitted => exact .refl
-  | supplied _ _ id => exact (Span.advance.trans .advance).trans id.span
+  | supplied _ _ id | worker _ _ id => exact (Span.advance.trans .advance).trans id.span
 
 def marked (kind : String) (unmarked : Bool) (words : List String) :=
   if unmarked then (if kind == "variant" then "sealed" else "private") :: words else words

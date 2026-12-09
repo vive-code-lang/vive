@@ -144,7 +144,7 @@ def Layout.fromTypes (p : Checked) (types : List Ty) (cyclic : Bool) : Layout :=
     | (r, .dispose symbol) => some (symbol, r.fields.length)
     | _ => none
   { types, hosts, hostViews, products, aligned, allocators, disposers,
-    storageOrigins := providers.map (·.1.origin), recursiveDrops := cyclic, nullable := niches p.records types }
+    storageOrigins := StorageProvider.hostOrigins providers, recursiveDrops := cyclic, nullable := niches p.records types }
 
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
   let (types,cyclic) ← Analysis.Postorder.ofRoots roots (typeDependencies p)

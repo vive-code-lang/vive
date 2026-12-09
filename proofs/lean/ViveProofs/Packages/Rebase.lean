@@ -195,8 +195,12 @@ def origins (p : Checked) : Symbols CheckedProc where
   calls q c := ∃ b, f b = c ∧ q.callSites.isOk ∧ ∃ ts, q.Invokes b ts
   offers q k := Grants.Direct p q k
 
+/-- Call targets are renamed. Record hooks retain their bound worker names. -/
+def GrantEdge (p : Checked) (src dst : String) :=
+  Uses f p src dst ∨ ∃ q ∈ p.procs, f q.decl.name = src ∧ Grants.Cleanup p q dst
+
 def Grant (p : Checked) (n k : String) :=
-  Dependencies.Inherits (Uses f p) ((origins f p).Offers p.procs k) n
+  Dependencies.Inherits (GrantEdge f p) ((origins f p).Offers p.procs k) n
 
 variable (idx : WorkerIndex) (p : Checked)
 
@@ -243,8 +247,21 @@ private theorem localGrant (n k : String) :
   cases (origins idx.change p).pick p.procs n <;> simp
   rfl
 
+theorem grantEdge (src dst) : (Grants.sources (idx.rename p)).From (idx.rename p).procs src dst ↔
+    GrantEdge idx.change p src dst := by
+  rw [GrantEdge,←uses]
+  simp only [Symbols.From,Grants.sources,Environment.Calls,and_or_left,exists_or]
+  apply or_congr Iff.rfl
+  rw [bodies]
+  constructor
+  · rintro ⟨_,m,eq,hit⟩
+    obtain ⟨q,member,rfl⟩ := List.mem_map.mp m
+    exact ⟨q,member,eq,hit⟩
+  · rintro ⟨q,m,eq,hit⟩
+    exact ⟨_,List.mem_map.mpr ⟨q,m,rfl⟩,eq,hit⟩
+
 theorem grant_iff (n k) :
     Grants.Requires (idx.rename p) n k ↔ Grant idx.change p n k :=
-  Dependencies.Inherits.congr (uses idx p) fun l => localGrant idx p l k
+  Dependencies.Inherits.congr (grantEdge idx p) fun l => localGrant idx p l k
 
 end ViveProofs.Packages.Rebase
