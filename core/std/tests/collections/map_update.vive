@@ -31,6 +31,11 @@ fn main()
   row := map_get(&table, &key)?
   guard row.len == 3, row[2] == 9
 
+  Zero initial Count
+  marker = initial.value
+  drop initial
+  guard marker == 7
+
   using ids := map_init<word,word>(0)?
   using rows := vector_init<Count>(1)?
   rows.push_reserved(Count(42, vector_filled(1, 11)?))?

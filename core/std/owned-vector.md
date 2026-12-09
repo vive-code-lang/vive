@@ -57,6 +57,11 @@ from the seed. [vector_filled.vive](vector_filled.vive) supplies just this
 constructor. [owned_vector.vive](owned_vector.vive) also supplies the
 `Vector<T>` alias and growth operations.
 
+Import [empty_value](empty_value.vive) and write `Zero row Entry` for
+`let row:Entry = ..0`. It uses the type’s initializer, including any
+field defaults in `derive zero`. Use `Zero lanes u32[16]` to create
+sixteen zeroes. The new local follows the usual move and drop rules.
+
 When the final size is known, `rows.vector_grow_to(stop, seed)?`
 preserves the live prefix and fills any new cells with `seed`. If
 `stop` exceeds capacity, the call reserves exactly `stop` cells.

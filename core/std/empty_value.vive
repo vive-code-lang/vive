@@ -5,3 +5,7 @@ method EmptyValue<T> in value?:T ok value err -
 family EmptyValue Item
   private fn EmptyValue_{Item}() -> value:Item = ..0
   bind EmptyValue<Item> EmptyValue_{Item}
+
+# Declare a fresh local with the type’s checked zero initializer.
+fragment Zero value Type
+  let value:Type = ..0
