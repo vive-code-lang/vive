@@ -109,6 +109,24 @@ fn fp8_decode_table exponent_bits bias extend:word -> :u32[256]
     return cells
   return fp8_decode_build(..)?
 
+# Decode one E4M3 or E5M2 byte at its nominal exponent bias.
+fn fp8_nominal_bits raw exponent_bits extend =>
+  guard exponent_bits in 4..6
+  index = 2 * (exponent_bits - 4) + (extend != 0)
+  codes := fp8_decode_canonical(index)?
+  word(codes[raw & 255])
+
+# Capture one layout for the row. Pass the ordinal and decoded binary32
+# bits to the body after each successful byte read.
+fragment DecodeFP8Cells count src i bits exponent bias extend local ..
+  width source_bias extended = exponent bias extend
+  nominal = (width == 4 && source_bias == 7) || (width == 5 && source_bias == 15)
+  static for cached in [1 0]
+    if cached == nominal
+      for i in ..count
+        bits = if cached then fp8_nominal_bits(src[i] width extended)? else fp8_bits_to_f32_bits(src[i] width source_bias extended)
+        ..body
+
 # Convert count little-endian binary32 cells to bytes. Stores before
 # a short source or destination are retained.
 fragment NarrowFP8Row count dst src exponent bias extend saturate local ..

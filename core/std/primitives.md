@@ -617,7 +617,19 @@ fn narrow_row edit output:mutbytes input:bytes n width bias extend saturate:word
 A zero count succeeds. If either view ends early, the operation refuses
 and retains the stores through the last complete input and output pair.
 
-For many codes in one format, build the table once outside the loop.
+Use `fp8_nominal_bits(raw, width, extend)` to decode a single byte
+with width 4 and bias 7 or width 5 and bias 15. `DecodeFP8Cells`
+chooses the decoder once for a row of any supported format. Its body
+receives each index and the corresponding binary32 bits in order.
+A short source stops the loop after the last available byte.
+
+```vive
+fn widen_row edit output:mutbytes input:bytes n width bias extend:word
+  expand DecodeFP8Cells n input i bits width bias extend
+    output.u32le[4 * i] = bits
+```
+
+Use `fp8_decode_table` to obtain the entire alphabet for one format.
 
 ```vive
 table := fp8_decode_table(4, 7, 1)?
