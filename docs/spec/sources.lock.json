@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fe3d6d00590d7669e54fd3fc739b923b6825308f",
+  "reviewed_commit": "1cccff78b3848abf3ccaf17d1cd4c5f4c654786b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19711,5 +19711,5 @@
       "path": "proofs/lean/checks/SharedResult.lean"
     }
   ],
-  "review_reason": "Reviewed the arithmetic proofs and the generated C coverage boundary for narrow and biased prefix scans."
+  "review_reason": "Preserved the certified IEEE number extrema and the comparison keys used by public C exports."
 }
