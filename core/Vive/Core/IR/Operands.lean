@@ -48,8 +48,8 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
     in their own namespaces and are never renamed as values. A loan
     takes the address of its backing slot, even when an equal value
     is available in another slot. -/
-@[specialize inst] private abbrev traverseUsing [inst : Monad m] (s : IR.Role → S → m T) (w : A → m B)
-    (many : IR.Role → List S → m (List T)) : Operation S A → m (Operation T B)
+@[specialize inst] def Operation.traverse [inst : Monad m] (s : IR.Role → S → m T) (w : A → m B) :
+    Operation S A → m (Operation T B)
   | .destination (.prepare d n) => return .destination (.prepare (← s .write d) (← w n))
   | .destination (.claim d a i) => return .destination (.claim (← s .write d) (← s .address a) (← w i))
   -- The ticket identifies the receiver by its declared slot name.
@@ -76,7 +76,7 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
   | .host (.field d a rec field i) => return .host (.field (← s .write d) (← s .read a) rec field i)
   | .host (.get d a i) => return .host (.get (← s .write d) (← s .address a) (← w i))
   | .host (.shareBytes d s0) => return .host (.shareBytes (← s .write d) (← s .address s0))
-  | .host (.table d h rows) => return .host (.table (← s .write d) (← s .address h) (← many .address rows))
+  | .host (.table d h rows) => return .host (.table (← s .write d) (← s .address h) (← rows.mapM (s .address)))
   | .host (.textEq a b) => return .host (.textEq (← s .read a) (← s .read b))
   | .protocol (.channel op) => pure (.protocol (.channel op))
   | .protocol (.publication op) => pure (.protocol (.publication op))
@@ -90,7 +90,7 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
   | .bank .cleanup => pure (.bank .cleanup)
   | .lendOctets v a => return .lendOctets (← s .write v) (← s .address a)
   | .returnOctets v a edit => return .returnOctets (← s .read v) (← s (if edit then .write else .read) a) edit
-  | .endLoans loans => return .endLoans (← many .clear loans)
+  | .endLoans loans => return .endLoans (← loans.mapM (s .clear))
   | .clear d => return .clear (← s .clear d)
   | .scalar d expr => return .scalar (← s .write d) (← expr.traverse (s .read) w)
   | .set d a => return .set (← s .write d) (← w a)
@@ -102,8 +102,8 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
   | .lookup i table => return .lookup (← s .update i) table
   | .move a d => return .move (← s .take a) (← s .write d)
   | .drop a => return .drop (← s .take a)
-  | .inject d tag fields => return .inject (← s .write d) tag (← many .take fields)
-  | .caseOf a tag fields borrowed => return .caseOf (← s (if borrowed then .address else .take) a) tag (← many .write fields) borrowed
+  | .inject d tag fields => return .inject (← s .write d) tag (← fields.mapM (s .take))
+  | .caseOf a tag fields borrowed => return .caseOf (← s (if borrowed then .address else .take) a) tag (← fields.mapM (s .write)) borrowed
   | .openWindow ⟨dst,src,start,count,series⟩ => do
     let dst ← s .write dst
     let src ← s .address src
@@ -111,8 +111,8 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
     let count ← w count
     let series ← series.mapM fun v => do return ⟨← w v.pitch, ← w v.rows, ← w v.index⟩
     return .openWindow ⟨dst,src,start,count,series⟩
-  | .pack d fields => return .pack (← s .write d) (← many .take fields)
-  | .unpack a fields => return .unpack (← s .take a) (← many .write fields)
+  | .pack d fields => return .pack (← s .write d) (← fields.mapM (s .take))
+  | .unpack a fields => return .unpack (← s .take a) (← fields.mapM (s .write))
   | .alloc d n => return .alloc (← s .write d) (← w n)
   | .fromWords d xs => return .fromWords (← s .write d) (← xs.mapM w)
   | .store a i v => return .store (← s .update a) (← w i) (← w v)
@@ -170,13 +170,9 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
   | .equal a b => return .equal (← s .address a) (← s .address b)
   | .compareKeys d a b => return .compareKeys (← s .write d) (← s .address a) (← s .address b)
   | .call name types args windows => do
-    let actuals ← many .actual args
+    let actuals ← args.mapM (s .actual)
     let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩
     return .call name types actuals ranges
-
-@[specialize inst] def Operation.traverse [inst : Monad m] (s : IR.Role → S → m T) (w : A → m B) :
-    Operation S A → m (Operation T B) :=
-  traverseUsing s w (fun role ids => ids.mapM (s role))
 
 @[inline] def Operation.mapOperands (s : IR.Role → S → T) (w : A → B) (op : Operation S A) :
     Operation T B := Id.run (op.traverse (m := Id) s w)
@@ -185,23 +181,6 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
 abbrev Operation.implicitFrame (op : Operation S A) : Bool :=
   op matches .bank _ | .protocol _ | .choice | .joinStart
 
-private abbrev visitMany (f : σ → IR.Role → α → σ) (role : IR.Role) (xs : List α) : StateM σ (List α) :=
-  xs.mapM fun x state => (x, f state role x)
-
-/-- State-only traversal keeps its input operands without rebuilding their list. -/
-private def foldMany (f : σ → IR.Role → α → σ) (role : IR.Role) (xs : List α) : StateM σ (List α) :=
-  fun init => (xs, xs.foldl (fun state x => f state role x) init)
-
-@[csimp] private theorem visitMany_eq : @visitMany = @foldMany := by
-  funext σ α f role xs init
-  induction xs generalizing init with
-  | nil => rfl
-  | cons x xs ih =>
-    simp only [visitMany, List.mapM_cons]
-    change (x :: (visitMany f role xs (f init role x)).1, (visitMany f role xs (f init role x)).2) = _
-    rw [ih]
-    rfl
-
 /-- Fold over exactly the same operand roles without retaining a rebuilt
     operation. Keeping the fold separate avoids specializing the instruction
     dispatch for each data-flow domain. -/
@@ -209,6 +188,35 @@ private def foldMany (f : σ → IR.Role → α → σ) (role : IR.Role) (xs : L
     (slot : σ → IR.Role → S → σ) (word : σ → A → σ) : σ :=
   let visitSlot := fun role i => show StateM σ S from do modify (slot · role i); return i
   let visitWord := fun a => show StateM σ A from do modify (word · a); return a
-  ((traverseUsing visitSlot visitWord (visitMany slot) op).run init).2
+  ((op.traverse visitSlot visitWord).run init).2
+
+private theorem map_state (xs : List α) (visit : α → StateM σ β) (init : σ) :
+    ((xs.mapM visit).run init).2 = xs.foldl (fun state x => (visit x state).2) init := by
+  induction xs generalizing init with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.mapM_cons]
+    exact ih _
+
+@[noinline] private def foldBulk (op : Operation S A) (init : σ)
+    (slot : σ → IR.Role → S → σ) (word : σ → A → σ) : σ :=
+  match op with
+  | .endLoans ids => ids.foldl (fun s i => slot s .clear i) init
+  | .call _ _ args windows =>
+    let state := args.foldl (fun s i => slot s .actual i) init
+    windows.foldl (fun s w => word (word s w.start) w.count) state
+  | _ => op.foldOperands init slot word
+
+@[csimp] private theorem foldBulk_eq : @Operation.foldOperands = @foldBulk := by
+  funext S A σ op init slot word
+  cases op <;> try rfl
+  case endLoans ids =>
+    exact map_state ids (fun i state => (i,slot state .clear i)) init
+  case call name types args windows =>
+    let actual := fun (i : S) state => (i,slot state .actual i)
+    let window := fun (w : CallRange A) state => (w,word (word state w.start) w.count)
+    change ((windows.mapM (m := StateM σ) window).run ((args.mapM (m := StateM σ) actual).run init).2).2 = _
+    rw [map_state,map_state]
+    rfl
 
 end Vive.Core
