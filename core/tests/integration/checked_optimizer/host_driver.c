@@ -14,6 +14,7 @@
 #include "vive_after_edit.h"
 #include "vive_cached.h"
 #include <assert.h>
+#include <string.h>
 
 static bool inspect(const struct batch *root, const struct batch *alternate, size_t row, uint64_t *out) {
     const uint8_t needle[] = {'a', 0, 'c'};
@@ -95,8 +96,29 @@ static void check_field_reuse(void) {
     munmap(p, 2 * page);
 }
 
+static void check_cell_stores(void) {
+    uint8_t bytes[16];
+    vv_mutbytes dst = {bytes, sizeof bytes};
+    vv_bytes pattern = {(const uint8_t *)"abcdefgh", 8};
+    assert(bare_fill_cells(&dst, pattern, 2));
+    assert(memcmp(bytes, "abcdefghabcdefgh", 16) == 0);
+
+    vv_mutbytes partial = {bytes, 15};
+    pattern.data = (const uint8_t *)"12345678";
+    assert(!bare_fill_cells(&partial, pattern, 2));
+    assert(memcmp(bytes, "12345678abcdefgh", 16) == 0);
+
+    // The first cell replaces the descriptor's pointer. The second lands in bytes.
+    union { vv_mutbytes view; uint8_t room[16]; } self;
+    self.view = (vv_mutbytes){self.room, sizeof self.room};
+    pattern.data = (const uint8_t *)&dst;
+    assert(bare_fill_cells(&self.view, pattern, 2));
+    assert(self.view.data == bytes && memcmp(bytes + 8, &dst, 8) == 0);
+}
+
 int main(void) {
     check_field_reuse();
+    check_cell_stores();
     inspect_callbacks();
     inspect_batch();
     struct vv_host_Point rows[] = {{.field_value = 9}, {.field_value = 41}};

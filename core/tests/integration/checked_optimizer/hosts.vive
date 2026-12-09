@@ -130,3 +130,10 @@ fn observe_field edit dst:mutbytes ..pair:&FieldPair count:word
   if !count || !ready || observed != word.max return
   for i in ..count
     dst[i] = observed != word.max
+
+type LE64 = bytes<u64le>
+
+fn fill_cells edit dst:mutbytes source:bytes count:word
+  bits = source.LE64[0]
+  for i in ..count
+    dst.LE64[i] = bits

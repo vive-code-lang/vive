@@ -11,13 +11,19 @@ private def run (graph : Checked) (name : String) (inputs : List HostInput) (exp
   unless report.fault.isNone && report.ok == expected.isSome && report.word == expected do
     throw (IO.userError s!"{name}: {repr report}, expected {expected}")
 
+private def bareWorker (graph : Checked) (name : String) (inputs : Option InputPlan := none) : IO String := do
+  let bare ← IO.ofExcept (Native.Lowering.prepare graph name (name ++ "_") false (boundary := .bare) (inputs := inputs))
+  let unit ← IO.ofExcept bare.render
+  let symbol := bare.toModule.symbol name
+  return unit.render ++ s!"#define bare_{name} {symbol}\n"
+
 def main (args : List String) : IO Unit := do
   let [path,output] := args | throw (IO.userError "expected fixture and bare worker path")
   let graph ← Vive.Compiler.load path
-  let bare ← IO.ofExcept (Native.Lowering.prepare graph "observe_field" "bare_" false (boundary := .bare))
-  let unit ← IO.ofExcept bare.render
-  let symbol := bare.toModule.symbol "observe_field"
-  IO.FS.writeFile output (unit.render ++ s!"#define bare_observe_field {symbol}\n")
+  let field ← bareWorker graph "observe_field"
+  -- Pass the destination descriptor by address and the other two inputs by value.
+  let cells ← bareWorker graph "fill_cells" (some (({} : InputPlan).insert "fill_cells" [1, 2]))
+  IO.FS.writeFile output (field ++ cells)
   for (name,guarded) in [("guarded",true),("dynamic",false)] do
     let plan ← IO.ofExcept (Optimizer.run (← IO.ofExcept (graph.reachable name)) name)
     let some worker := plan.procedures.find? (·.proc.decl.name == name) | throw (IO.userError name)

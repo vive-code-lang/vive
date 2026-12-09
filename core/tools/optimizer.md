@@ -138,6 +138,14 @@ prefix in groups of the selected width. The final partial group
 reads and writes in order, even when the entire row is shorter than
 one group.
 
+A counted loop that fills consecutive cells through a byte view passed
+by address can load the destination pointer once when all other writes
+update private scalars. The fitted path checks that the stores fit and
+that the writable bytes lie outside the descriptor holding the pointer
+and length. If a store can overwrite the descriptor, the original loop
+rereads the pointer on each iteration. A short view keeps the complete
+cells written before refusal. [Cell store example and overlap test](../tests/integration/checked_optimizer/host_driver.c)
+
 A loop that dispatches on one stable value can use a fitted map for
 each explicit key and for the default. In `selected_word`, mode 3
 flips low bits, mode 5 reads a second stream, and the default XORs

@@ -46,9 +46,11 @@ def main():
             obj = out / (src.stem + ".o")
             run([*compile_c, "-c", src, "-o", obj], check=True)
             objects.append(obj)
-        run([*compile_c, "-I", out, FIXTURES / "host_driver.c",
-             *objects, "-o", out / "c-driver"], check=True)
-        run([out / "c-driver"], check=True)
+        # The bare workers in this translation unit select fitted loops at -O2.
+        for opt in ("-O0", "-O2"):
+            run([*compile_c, opt, "-I", out, FIXTURES / "host_driver.c",
+                 *objects, "-o", out / "c-driver"], check=True)
+            run([out / "c-driver"], check=True)
         run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", FIXTURES / "host_driver.rs",
              "-C", f"link-arg={out / 'vive_value.o'}", "-C", f"link-arg={out / 'runtime.o'}",
              "-C", "link-arg=-pthread", "-o", out / "rust-driver"],
