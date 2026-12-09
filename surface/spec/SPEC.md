@@ -1282,6 +1282,24 @@ as an edit and open the variant there. A chain such as
 `edit box[0][i]` can select an occupied slot in a
 `cell<slots<T>>`. [Example](../../core/tests/integration/objects/storage.vive)
 
+For a receiver of type `cell<T>` or a shared reference to it, including
+through a type alias, `box.field` selects `box[0].field` when `T`
+exposes that field. A declared child selection on the receiver takes
+precedence. The names `len`, `capacity` and `tag` retain their
+descriptor meaning. Select `box[0].len` to name a resident field
+`len`. A parameter selecting `box.field` binds the corresponding
+resident field. Opening `..box` binds the visible fields of the
+resident with the usual wildcard rules. Named parameters, results and
+explicit selections take priority in either declaration order.
+
+For an array or buffer payload, a range on the cell selects the same
+range on `box[0]` with the caller's shared or edit permission. Both
+forms check the range at the same point in evaluation. A single
+subscript `box[i]` addresses the cell. A row initializer in a local
+`bytes[]` table lends the full shared window of a stored octet
+sequence. For a cell containing such a sequence, the row opens
+`box[0][..]`. [Checked fields and windows](../../core/tests/integration/source_forms/logical_calls.py)
+
 A subscript on `slots<T>` selects an occupied index. Borrow its item
 or a field with `&jobs[i].body`, or update a field with
 `jobs[i].count += 1`. An inner subscript can select a fixed array,

@@ -1069,6 +1069,20 @@ move-only resources. A missing inner item refuses the assignment.
 The [nested sheet](../core/tests/integration/objects/storage.vive)
 uses two slot stores and a buffer.
 
+For `box:cell<Row>`, use `box.count` to read or edit the visible field
+`box[0].count`. A parameter `box.count:&cell<Row>` binds that field as
+`count`. Open all the fields with `..box:cell<Row>`. In
+`fn reset(edit ..box:cell<Row>, count:word)`, the assignment
+`box.count = count` writes the argument into the resident. Use
+`box[0].len`, `box[0].capacity` or `box[0].tag` for resident fields
+with those descriptor names.
+
+When the cell holds an array or buffer, `box[start..]` lends
+`box[0][start..]`. Pass `edit box[start..]` to write through that window.
+A single index `box[i]` selects the cell's resident and requires `i == 0`.
+For `box:cell<u8[6]>`, `let rows:bytes[] = [box]` lends all six bytes
+as the first row. [Cell and byte table examples](../core/tests/integration/source_forms/logical_calls.py)
+
 For `rows[i].values[j] = item` with `rows:slots<Row>` and an inline
 array `values`, `sourceFramed` checks that the editor returns the
 removed row to slot `i` on both exits. Success preserves the other
