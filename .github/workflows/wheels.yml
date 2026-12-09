@@ -45,6 +45,8 @@ jobs:
           consumer/bin/vive --version
           consumer/bin/python -I "$GITHUB_WORKSPACE/python/smoke.py"
           consumer/bin/python -I "$GITHUB_WORKSPACE/python/cpython_smoke.py"
+          consumer/bin/pip install "numpy>=2,<3"
+          consumer/bin/python -I "$GITHUB_WORKSPACE/python/numpy_smoke.py"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.platform }}
