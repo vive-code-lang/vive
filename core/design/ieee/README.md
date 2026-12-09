@@ -147,8 +147,9 @@ produces 2⁶⁴, which a checked conversion back to a word refuses.
 A grouped conversion back to an unsigned word also preserves the scalar
 flags on subnormal inputs. After checking the range, both conversion
 plans can use a signed cast for values made from integers or a ratio
-of unsigned integers. An arbitrary floating input keeps its unsigned
-cast. See the [rounding and refusal cases](../../tests/integration/ambient_f32/wide.c).
+of unsigned integers. Selections between these values and masks that
+either keep every bit or give zero preserve this fact. An arbitrary
+floating input keeps its unsigned cast. See the [rounding and refusal cases](../../tests/integration/ambient_f32/wide.c).
 
 An inlined helper can branch on a different condition in each lane. For eligible ambient arithmetic, the compiler selects the inputs **before** it performs the operation. In a lane that skips a division, for example, the packed operation computes `0 / 1`. It cannot raise an exception from the unused divisor. An inactive conversion receives zero. The original inputs stay live, and nested conditions must all hold for a lane to use its real operands. Without explicit vector support the original branches run.
 

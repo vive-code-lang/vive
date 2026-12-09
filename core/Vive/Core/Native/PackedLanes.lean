@@ -407,6 +407,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     let first := fields[0]!.1
     guard (plan.spans.all (first.sameStride ·))
   -- Keep scalar NaN payload selection when folding admits a new packed group.
+  let facts := plan.castFacts
   let early? := plan.conversionPreflight? used writes
   let checks := if early?.isSome || direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
@@ -446,7 +447,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       continue
     if let .trunc p kind a := node then
       let x := floatingWord plan arg (bitWidth p) a
-      let ty := match plan.body.castKind p kind a with
+      let ty := match facts.kind p kind a with
         | .i32 => "vv_ieee_lane_i32"
         | .u32 => "vv_ieee_lane_u32"
         | .i64 => "vv_ieee_lane_i64"

@@ -53,18 +53,50 @@ private def Body.unsignedRatio? (body : Body) (op : IEEE.Binary) (a b : Value) :
   | .mul => product a b <|> product b a
   | _ => none
 
-/-- Below 2^63, a signed cast can still differ from an unsigned cast
-    on a subnormal input. A converted integer or ratio of words has
-    nonzero magnitude at least 2^-64. Both group schedules check the
-    upper bound and exclude invalid conversions before publication. -/
-def Body.castKind (body : Body) (p : IEEE.Precision) (kind : IEEE.Ambient.IntKind)
-    (arg : Value) : IEEE.Ambient.IntKind :=
-  if kind != .u64 then kind else
-  match body.node? arg with
-  | some (.scalar (.ofWord q _)) | some (.fromInt32 q ..) => if p == q then .i64 else kind
-  | some (.scalar (.binary .binary64 op a b)) =>
-    if p == .binary64 && (body.unsignedRatio? op a b).isSome then .i64 else kind
-  | _ => kind
+/-- An all-or-none word mask either clears or preserves an FP encoding. -/
+private def Plan.wholeMask (plan : Plan p) (v : Value) : Bool :=
+  match plan.body.node? v with
+  | some (.binary .sub x (.literal 1)) | some (.binary .sub (.literal 0) x) =>
+    plan.wordCap x ≤ 1
+  | _ => (v.range plan.ranges.get.facts).diameter ≤ 1
+
+private def known (prec : IEEE.Precision) (facts : Array Bool) : Value → Bool
+  | .input _ => false
+  | .term i => facts[i]!
+  | .literal raw =>
+    let magnitude := raw.toNat % 2^(prec.width-1)
+    magnitude == 0 || magnitude ≥ 2^prec.fractionBits
+
+/-- Converted integers and ratios of words have nonzero magnitude at
+    least 2^-64. A choice between two such encodings or a whole-word
+    mask cannot introduce a subnormal. Share the forward pass across
+    conversions in the same group. -/
+private def Plan.nonSubnormal (plan : Plan p) (prec : IEEE.Precision) : Array Bool := Id.run do
+  let mut facts := #[]
+  for term in plan.body.terms do
+    let proved := match term with
+      | .scalar (.ofWord q _) | .fromInt32 q .. => prec == q
+      | .scalar (.binary .binary64 op a b) =>
+        prec == .binary64 && (plan.body.unsignedRatio? op a b).isSome
+      | .select _ a b => known prec facts a && known prec facts b
+      | .binary .band a b =>
+        (known prec facts a && plan.wholeMask b) || (known prec facts b && plan.wholeMask a)
+      | _ => false
+    facts := facts.push proved
+  return facts
+
+structure CastFacts where
+  wide : Thunk (Array Bool)
+  narrow : Thunk (Array Bool)
+
+def Plan.castFacts (plan : Plan p) : CastFacts :=
+  ⟨Thunk.mk fun _ => plan.nonSubnormal .binary64, Thunk.mk fun _ => plan.nonSubnormal .binary32⟩
+
+/-- Both group schedules limit unsigned lanes to [0,2^63). The casts
+    agree there on integer results, but can differ on subnormal flags. -/
+def CastFacts.kind (facts : CastFacts) (prec : IEEE.Precision) (k : IEEE.Ambient.IntKind) (arg : Value) :=
+  if k == .u64 && known prec (if prec == .binary64 then facts.wide else facts.narrow).get arg
+  then IEEE.Ambient.IntKind.i64 else k
 
 private def available (first : Nat) : Value → Bool
   | .term j => j < first

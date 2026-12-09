@@ -205,6 +205,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     PackedLanes.inputs plan place arg "lane_env" (share && !casts) (fitted && tables != .indirect)
   lines := lines ++ initial
   let mix := fun (x : String) => s!"VV_IEEE_MIX(lane_env, {x})"
+  let facts := plan.castFacts
   let exprs : Syntax := {
     zeros := C.countZeros,
     word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") e.layout.namePrefix, compare := C.compare,
@@ -220,7 +221,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
     truncWord := fun p k value x =>
       let arg := if casts then s!"{PackedLanes.validTrunc p k x} ? {x} : 0" else x
-      let signed := if plan.body.castKind p k value == .u64 then "" else "(int64_t)"
+      let signed := if facts.kind p k value == .u64 then "" else "(int64_t)"
       s!"(uint64_t){signed}vv_ieee_{p.spelling}({arg})",
     scalar := fun op => scalarExpression id id op,
     extent, term := SignedLanes.word narrow }
