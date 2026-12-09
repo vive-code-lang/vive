@@ -1720,6 +1720,22 @@ To give each name the same prefix, write the first row as
 `"task-Scan"` and `"task-Poll"`. Vive decodes each quoted piece
 before joining the pieces at compile time.
 
+In a `static codes` cell, `..Part.text` inserts the bytes from every
+row of `Part.text` in declaration order.
+
+```vive
+codes Part columns text:bytes
+  stem summary
+  extension ".csv"
+
+static codes Output columns path:bytes
+  report ("results/" ..Part.text)
+```
+
+`Output::report.path` is `"results/summary.csv"`. Include any separators
+in the pieces you collect. You can read the column from a visible catalog
+in an imported file or compiled package.
+
 Use a plain list of codes if you only need the member spellings.
 `nameof(Task i)` reads the name at index `i`.
 

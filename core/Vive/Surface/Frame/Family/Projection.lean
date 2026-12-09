@@ -150,10 +150,35 @@ def contribute (grouped : Bool) (path : String) (families : TemplateScope) (code
   else contribute grouped path families codes rest (out.push row)
 partial_fixpoint
 
-def materialize (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
+def fragments (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
     (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
   unless rows.any FamilyFragment.invokes do return rows
   contribute grouped path families codes rows.toList #[]
+
+/-- Substitute a visible column after loop and fragment expansion. The
+    published rows use only ordinary byte literals, including in lookup keys. -/
+def splicePieces (codes : Codes) (inside : Bool) : List String → Except String (List String)
+  | [] => return []
+  | token :: rest => do
+    let piece ← if inside && token.startsWith ".." && token != ".." then
+      CodeColumns.joinedColumn codes (token.drop 2)
+    else pure token
+    let active := token == "(" || (inside && token != ")")
+    return piece :: (← splicePieces codes active rest)
+
+def spliceRow (codes : Codes) (path : String) (row : ExpandedRow) : Except String ExpandedRow := do
+  unless row.text.contains '.' do return row
+  let words := Source.tokens row.text
+  match splicePieces codes false words with
+  | .ok pieces =>
+    if pieces == words then return row
+    return ⟨"  " ++ String.intercalate " " pieces,{number:=row.origin.number}⟩
+  | .error msg => failAt path (Site.atPosition row.origin.number (indent row+1)) "S_SYNTAX" msg
+
+def materialize (grouped : Bool) (path : String) (families : TemplateScope) (codes : Codes)
+    (rows : Array ExpandedRow) : Except String (Array ExpandedRow) := do
+  let rows ← fragments grouped path families codes rows
+  if grouped then rows.mapM (spliceRow codes path) else return rows
 
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')
 

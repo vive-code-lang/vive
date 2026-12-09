@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Projection.Rows
+import ViveProofs.Parser.Family.Projection.Splice
 
 /-! Each contribution stays at its original position until lexical sorting.
     An invocation contributes the projection of its expanded physical lines. -/
@@ -24,7 +24,7 @@ theorem physical_member (h : row ∈ bodyRows lines 1) :
   cases eq
   simp [Nat.add_comm]
 
-def Piece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
+def FragmentPiece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
   r = parent ∨ ∃ src : String, ∃ ys : List ExpandedRow,
     Rows grouped codes path (physical src) {} none 2 (bodyRows (physical src) 1) ys ∧
     ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
@@ -34,7 +34,7 @@ private theorem mapped {e : Except String α} (h : e.mapError f = .ok x) : e = .
   exact h
 
 theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem : r ∈ rs.toList) :
-    Piece grouped path codes parent r := by
+    FragmentPiece grouped path codes parent r := by
   unfold contribution at h
   obtain ⟨read,_,h⟩ := bind_ok h
   cases read with
@@ -52,7 +52,7 @@ theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem
     exact .inr ⟨src.source,ys,rows,y,hit,rfl⟩
 
 private theorem places {rs : List ExpandedRow} (h : contribute grouped path fs codes rs acc = .ok out)
-    (mem : r ∈ out.toList) : r ∈ acc.toList ∨ ∃ item ∈ rs, Piece grouped path codes item r := by
+    (mem : r ∈ out.toList) : r ∈ acc.toList ∨ ∃ item ∈ rs, FragmentPiece grouped path codes item r := by
   cases rs with
   | nil =>
     rw [contribute] at h
@@ -84,13 +84,35 @@ decreasing_by
   · simp
   · rw [cut.source,List.length_cons,List.length_append]; omega
 
-theorem materialized (h : materialize grouped path fs codes rs = .ok out) (mem : r ∈ out.toList) :
-    ∃ item ∈ rs.toList, Piece grouped path codes item r := by
-  unfold materialize at h
+theorem fragmentSource (h : fragments grouped path fs codes rs = .ok out) (mem : r ∈ out.toList) :
+    ∃ item ∈ rs.toList, FragmentPiece grouped path codes item r := by
+  unfold fragments at h
   split at h
   · simp only [pure_bind] at h
     exact (places h mem).resolve_left (by simp)
   · cases h
     exact ⟨r,mem,Or.inl rfl⟩
+
+def Piece (grouped : Bool) (path : String) (codes : Codes) (parent r : ExpandedRow) :=
+  ∃ before, FragmentPiece grouped path codes parent before ∧ Rewritten codes before r
+
+theorem materialized (h : materialize grouped path fs codes rs = .ok out) (mem : r ∈ out.toList) :
+    ∃ item ∈ rs.toList, Piece grouped path codes item r := by
+  unfold materialize at h
+  obtain ⟨expanded,frags,h⟩ := bind_ok h
+  have order : CoreSyntax.Layouts.Matches (Rewritten codes) expanded.toList out.toList := by
+    split at h
+    · exact CoreSyntax.Layouts.Matches.array (fun _ _ => rewritten) h
+    · cases h; exact CoreSyntax.Layouts.Matches.refl (fun _ => .inl rfl) _
+  obtain ⟨before,here,joined⟩ := order.member mem
+  obtain ⟨item,source,frag⟩ := fragmentSource frags here
+  exact ⟨item,source,before,frag,joined⟩
+
+theorem Piece.site (h : Piece grouped path codes parent r) :
+    r = parent ∨ r.origin = {number:=parent.origin.number} := by
+  obtain ⟨before,frag,join⟩ := h
+  rcases frag with rfl | ⟨_,_,_,_,_,rfl⟩ <;>
+    rcases join with rfl | ⟨_,_,rfl⟩ <;>
+    first | exact Or.inl rfl | exact Or.inr rfl
 
 end ViveProofs.Parser.Family.Projection

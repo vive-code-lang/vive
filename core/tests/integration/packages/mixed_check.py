@@ -613,6 +613,11 @@ family Select operation
     return Word(Kind.Large)
 """)
     (tags/'labels.vive').write_text('''frame module labels;
+codes(Pieces) {
+  columns(value:bytes);
+  Initial("\\xffA");
+  Ending("\\x007");
+}
 codes(Labels) {
   columns(label:bytes,ordinal:u16<Labels> = First);
   First("one", ordinal: First);
@@ -624,6 +629,9 @@ codes(Variant) {
 ''')
     # Both declaration syntaxes must also work from an archived header.
     reporting = """codes: Groups, Limit
+static codes ReportedKey lookup key_reported by text columns text:bytes
+  static for part in [Pieces]
+    (first second) (.. "/" ..Labels.label ..{part}.value)
 static for (member,wire,_,_) in Channel
   private fn reported_{member}() -> n:word = wire
 private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
@@ -656,6 +664,7 @@ fn reported() -> value:word
   guard Index_group[0] == 3 && Index_id[0] == 1
   guard index_key(Index_label[2])? == 2
   guard io_key("io/input\\0")? == 0, io_key("io/output\\0")? == 1
+  guard key_reported("second/one\\xffA\\x007")? == 1
   guard Index_group[2] == 17 && Tokens_row[2] == 2
   static for (_,left) in Groups
     static for (_,right) in Groups
@@ -734,7 +743,7 @@ fn sample(id:word) -> gain:word, delay:word
   x = Sample_gain[id]
   y = Sample_delay[id]
   return x.bits, y.bits
-""" + reporting.replace('reported', 'replay'))
+""" + reporting.replace('reported', 'replay').replace('ReportedKey','ReplayKey'))
     (tmp/'use.c').write_text("""#define SPELL(name, ...) #name,
 #define TABLE(name, macro, rows, columns) \\
     static const char *const names_##name[rows] = { macro(SPELL) }; \\
@@ -822,6 +831,10 @@ int main(int argc, char **argv) {
 
     source = app/'lib.vive'
     valid = source.read_text()
+    source.write_text(valid.replace('..Labels.label', '..Labels.ordinal'))
+    command('check', app, cache, error="expected a bytes column 'Labels.ordinal'")
+    source.write_text(valid.replace('..Labels.label', '..ReplayKey.text'))
+    command('check', app, cache, error="unknown code family 'ReplayKey'")
     source.write_text(valid + 'codes: Channel, Labels\nfn ambiguous() -> tag:word\n  static for member in [First]\n    tag = ::member\n')
     command('check', app, cache, error="ambiguous code '::First'")
     for invalid, error in (('::[Missing]', "unknown code 'Kind::Missing'"),

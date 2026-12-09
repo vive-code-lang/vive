@@ -84,11 +84,7 @@ private def bytePool (rows : Array Source.Line) (cell : Source.Line → Except S
     bytes for a literal read and for the shared runtime pool. -/
 private def byteColumn (attrs : CodeGroup.Attributes) (col : CodeColumns.Column) (j : Nat) : ByteColumn :=
   let rows := attrs.declaration.body
-  let cell (row : Source.Line) : Except String String := do
-    let some raw := row.words[j+1]? | row.problem s!"missing column '{col.name}'"
-    match attrs with
-    | .compiled _ => pure raw
-    | .source .. => CodeColumns.cell {} row col raw
+  let cell := CodeColumns.byteValue attrs col j
   let literal? (index : String) := do
     let i ← index.toNat?
     let row ← rows[i+1]?

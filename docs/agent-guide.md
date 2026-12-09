@@ -1291,7 +1291,7 @@ This **braced logical** closure captures the place n. Inputs 2 and 3 give 5 and 
 
 ## 11. Generate repeated code from one source
 
-`vive signature FILE` lists fragments (statements), families (declarations) and public input groups. Tabulation precomputes values.
+`vive signature FILE` lists statement fragments, declaration families and public input groups. Tabulation precomputes values.
 
 ### Codes and lookup tables
 
@@ -1316,7 +1316,7 @@ fn allowed(state:word): word
     _ => fail
 ```
 
-Status uses 0, 3, 4. Op starts at zero. Integer columns take `u8 u16 u32 u64`. **Use `u64` for word.** `Op::Flush.weight` is 8. `Op_weight[i]` checks bounds. Bind `n := Op.len` before `if try`. Use `tag in Status::*` or `tag in Status::[New Done]`. `codes: Status` enables `::Done`, `codes: Status::*` bare names. Below 64 the mask is `1 << code`. `maskof(Op, Read, Write: writable)` adds Write conditionally. `nameof(Status, tag)` returns bytes or refuses gaps. Group rows with `(Scan Poll) ("task-" ..) 4`.
+Codes increment from zero or an assigned value. Integer columns take `u8 u16 u32 u64` (`u64` for word). `Op::Flush.weight` is 8. `Op_weight[i]` checks bounds. Bind `n := Op.len` before `if try`. Use `tag in Status::*` or `tag in Status::[New Done]`. `codes: Status` enables `::Done`, `codes: Status::*` bare names. Below 64 the mask is `1 << code`. `maskof(Op, Read, Write: writable)` adds Write conditionally. `nameof(Status, tag)` returns bytes or refuses gaps. Group rows with `(Scan Poll) ("task-" ..) 4`. In `static codes`, `(..Op.text)` joins all rows.
 
 `palette.vive`
 

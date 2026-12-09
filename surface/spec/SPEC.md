@@ -1785,6 +1785,15 @@ supply a quoted piece such as `reason` in `("transfer " reason " failed")`.
 Each piece has the ordinary byte-literal escaping rules, so a `\x` escape
 takes both digits from its own quoted literal.
 
+In a `static codes` row, write `..Family.field` inside the parentheses
+to insert all the byte values in that column. The source family must
+be visible to a static loop at this declaration, and `field` must have
+type `bytes`. The compiler joins the decoded cells in their final row
+order, including any `order by name` applied in the source family.
+Include separators in the contributing cells. The selector can use loop bindings, as in
+`("[" ..Arg{kind}.label "]")`. The resulting cell is a literal for
+indexing, lookup and export. [Example](../SYNTAX.md#share-column-types-across-tables) · [Splice order](../../proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean)
+
 Indexed columns follow their family through direct and transitive imports. Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. A logical procedure can index the column as `Family_column[row]` to borrow the selected literal as immutable `bytes`. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
@@ -2485,7 +2494,8 @@ code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | ratio-cel
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;
-projected-bytes = "(", ( byte-part | family-parameter ), { byte-part | family-parameter }, ")" ;
+projected-piece = byte-part | family-parameter | "..", ( code-name | family-name ), ".", ( code-name | family-name ) ;
+projected-bytes = "(", projected-piece, { projected-piece }, ")" ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | "static", "let", family-parameter, "=", logical-value, NEWLINE

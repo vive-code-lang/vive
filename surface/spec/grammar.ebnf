@@ -107,7 +107,8 @@ code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | ratio-cel
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;
-projected-bytes = "(", ( byte-part | family-parameter ), { byte-part | family-parameter }, ")" ;
+projected-piece = byte-part | family-parameter | "..", ( code-name | family-name ), ".", ( code-name | family-name ) ;
+projected-bytes = "(", projected-piece, { projected-piece }, ")" ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | "static", "let", family-parameter, "=", logical-value, NEWLINE

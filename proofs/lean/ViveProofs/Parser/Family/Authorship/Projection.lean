@@ -25,8 +25,9 @@ theorem projected (plan : Projection.Expansion path lines pos prev fs books inde
   · exact synthetic hi (by rw [eq]; rfl)
   · obtain ⟨i,hi,eq⟩ := schema.site
     exact synthetic hi eq
-  · rcases derived.symm with ⟨_,_,_,_,_,rfl⟩ | rfl
+  · rcases derived.site.symm with loc | rfl
     · apply synthetic hi
+      rw [loc]
       rcases Projection.spelling entry with rfl | ⟨_,_,rfl⟩ <;>
         simp only [Projection.boundRow,(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]
     rcases (Projection.spelling entry).symm with ⟨cells,_,row⟩ | rfl

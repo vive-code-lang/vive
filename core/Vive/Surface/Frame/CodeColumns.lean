@@ -231,6 +231,10 @@ def columns (d : Declaration) (locate : Line → Line) : Except String (Array Co
   let some fields := schema? d | return #[]
   readColumns d.header.words[1]! (locate d.body[0]!) fields
 
+def byteIndex? (fields : Array Column) (family field : String) :=
+  let name := family ++ "_" ++ field
+  fields.findIdx? fun col => col.name == name && (col.encoding matches .bytes)
+
 def Column.numericTable? (c : Column) : Option (String × TableKind) :=
   c.width.map fun _ =>
     (c.name, match c.encoding with | .floating p => .floating p | _ => .word)
@@ -315,6 +319,27 @@ private def arityError (name : String) (count : Nat) (cells : List String) : Str
 def readAttributes : CodeGroup.Attributes → Except String Declaration
   | .source raw _ => qualify raw.get id
   | .compiled ready => pure ready
+
+/-- Read the same hex bytes from the checked source cell and the archived header. -/
+def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Line) :
+    Except String String := do
+  let some raw := row.words[j+1]? | row.problem s!"missing column '{col.name}'"
+  match attrs with
+  | .compiled _ => pure raw
+  | .source .. => cell {} row col raw
+
+/-- Join the selected column in final member order. Each cell is decoded before
+    joining, so escapes and embedded zeroes retain their own boundaries. -/
+def joinedColumn (codes : Codes) (label : String) : Except String String := do
+  let [family,field] := label.splitOn "." | throw "expected ..Family.column in a byte cell"
+  let some group := codes.group? family | throw s!"unknown code family '{family}'"
+  let error := s!"expected a bytes column '{label}'"
+  let some attrs := group.attributes | throw error
+  let d ← readAttributes attrs
+  let fields ← columns d id
+  let some j := byteIndex? fields d.header.words[1]! field | throw error
+  let parts ← (d.body.extract 1 d.body.size).mapM (byteValue attrs fields[j]! j)
+  return byteToken (String.join parts.toList)
 
 def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
   let some attrs := group.attributes | do

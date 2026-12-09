@@ -1475,6 +1475,14 @@ piece supplies its literal bytes, and <code>..</code> supplies the exact member 
 supply a quoted piece such as <code>reason</code> in <code>("transfer " reason " failed")</code>.
 Each piece has the ordinary byte-literal escaping rules, so a <code>\x</code> escape
 takes both digits from its own quoted literal.</p>
+<p>In a <code>static codes</code> row, write <code>..Family.field</code> inside the parentheses
+to insert all the byte values in that column. The source family must
+be visible to a static loop at this declaration, and <code>field</code> must have
+type <code>bytes</code>. The compiler joins the decoded cells in their final row
+order, including any <code>order by name</code> applied in the source family.
+Include separators in the contributing cells. The selector can use loop bindings, as in
+<code>("[" ..Arg{kind}.label "]")</code>. The resulting cell is a literal for
+indexing, lookup and export. <a href="../SYNTAX.md#share-column-types-across-tables">Example</a> · <a href="../../proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean">Splice order</a></p>
 <p>Indexed columns follow their family through direct and transitive imports. Each unsigned column generates a <code>Family_column</code> table in source row order. The procedure <code>event_for</code> returns 255 on <code>"End"</code> and refuses on an unknown name. A <code>bytes</code> column takes a <a href="#s-lex-001">physical byte literal</a>, including embedded zero and hexadecimal escapes. A logical procedure can index the column as <code>Family_column[row]</code> to borrow the selected literal as immutable <code>bytes</code>. The index is evaluated once. An out-of-range index refuses. An existing place or numeric table with the same spelling takes precedence. If two visible byte columns share that spelling, the reference is ambiguous. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. <a href="../../core/design/packages.md#attach-attributes-to-named-codes">C++ example</a></p>
 <p>Write <code>codes Action c VIVE_CODES_ACTION lookup action by label</code> to select the <code>label:bytes</code> column as the lookup key. With this header, <code>event_for</code> returns 255 on <code>"end stream"</code>. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. <a href="../../proofs/lean/ViveProofs/Codes/Lookup.lean">All-input lookup theorem</a> · <a href="../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean">Column keys</a></p>
 <p>A left-margin <code>columns: mode:u8&lt;Mode&gt; count:u16</code> supplies types for
@@ -2115,7 +2123,8 @@ code-attribute = code-number | code-name | &quot;-&quot;, INT | [ &quot;-&quot; 
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = &quot;(&quot;, byte-part, { byte-part }, &quot;)&quot; ;
 byte-part = BYTE-STRING | &quot;..&quot; ;
-projected-bytes = &quot;(&quot;, ( byte-part | family-parameter ), { byte-part | family-parameter }, &quot;)&quot; ;
+projected-piece = byte-part | family-parameter | &quot;..&quot;, ( code-name | family-name ), &quot;.&quot;, ( code-name | family-name ) ;
+projected-bytes = &quot;(&quot;, projected-piece, { projected-piece }, &quot;)&quot; ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
                    | &quot;static&quot;, &quot;let&quot;, family-parameter, &quot;=&quot;, logical-value, NEWLINE
