@@ -242,15 +242,14 @@ def Body.linksStore (b : Body) (selected : Bool) (editors : Std.HashMap String R
 /-- Placement needs reachability and single use. Keep the first two sites
     in order so further repetitions in a template do not invalidate the
     entire link. The checked body retains every call. -/
-private def placementCalls (calls : List String) : List String := Id.run do
-  let mut counts : Std.HashMap String Nat := {}
-  let mut edges := []
-  for name in calls do
-    let count := counts.getD name 0
-    if count < 2 then
-      counts := counts.insert name (count + 1)
-      edges := name :: edges
-  return edges.reverse
+def placementCalls (calls : List String) : List String := collect calls {} []
+where
+  collect : List String → Std.HashMap String Nat → List String → List String
+    | [], _, edges => edges.reverse
+    | name :: rest, counts, edges =>
+      let count := counts.getD name 0
+      if count < 2 then collect rest (counts.insert name (count+1)) (name :: edges)
+      else collect rest counts edges
 
 def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (flags : Std.HashMap String Nat)
     (closed hostOnly : Bool) (q : CheckedProc) (entries : HeaderEntries) (lookup : Bool := false) : Node :=

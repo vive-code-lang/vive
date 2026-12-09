@@ -94,14 +94,43 @@ theorem saves_iff : BankRoots.Saves (Layout.describeNodes w closed true headers 
   · rintro ⟨q,hit,rfl,save⟩
     exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(supplies _ _).mpr save⟩
 
+/-- Saturating the placement graph preserves absent, unique and shared callees. -/
+theorem placement_count (calls : List String) (key : String) :
+    (placementCalls calls).count key = min 2 (calls.count key) := by
+  have aux (xs : List String) (counts : Std.HashMap String Nat) (edges : List String)
+      (same : counts.getD key 0 = edges.count key) (bound : edges.count key ≤ 2) :
+      (placementCalls.collect xs counts edges).count key = min 2 (edges.count key + xs.count key) := by
+    induction xs generalizing counts edges with
+    | nil => simp [placementCalls.collect,Nat.min_eq_right bound]
+    | cons x xs ih =>
+      by_cases hit : x = key
+      · subst x
+        simp only [placementCalls.collect,same,List.count_cons_self]
+        split
+        · rw [ih _ _ (by simp) (by simp; omega),List.count_cons_self]
+          omega
+        · rw [ih _ _ same bound]
+          omega
+      · simp only [placementCalls.collect,List.count_cons_of_ne hit]
+        split
+        · rw [ih _ _ (by simpa [Std.HashMap.getD_insert,hit] using same) (by simpa [hit] using bound),
+            List.count_cons_of_ne hit]
+        · exact ih counts edges same bound
+  simpa [placementCalls] using aux calls {} [] (by simp) (by simp)
+
+theorem placement_calls (calls : List String) (key : String) :
+    key ∈ placementCalls calls ↔ key ∈ calls := by
+  simp [← List.count_pos_iff,placement_count]
+  omega
+
 theorem calls_iff : BankRoots.Calls (Layout.describeNodes w closed only headers images) n k ↔ Calls w.graph n k := by
   constructor
   · rintro ⟨node,m,site⟩
     obtain ⟨q,hit,eq⟩ := List.mem_map.mp m
     cases eq
-    exact ⟨q,hit,rfl,(dependency _ _ _).mp site⟩
+    exact ⟨q,hit,rfl,(dependency _ _ _).mp ((placement_calls _ _).mp site)⟩
   · rintro ⟨q,hit,rfl,site⟩
-    exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(dependency _ _ _).mpr site⟩
+    exact ⟨_,List.mem_map.mpr ⟨q,hit,rfl⟩,(placement_calls _ _).mpr ((dependency _ _ _).mpr site)⟩
 
 theorem carries_iff : BankRoots.Carries (Layout.describeNodes w closed only headers images) n ↔ Environment.Requires w.graph n 0 := by
   constructor
