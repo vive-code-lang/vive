@@ -288,6 +288,10 @@ def saturating_integer(lib):
 
 
 def compact_float(lib):
+    table = (C.c_uint32 * 256)()
+    decode = lib.vive_fp8_decode_table
+    decode.argtypes = [C.c_uint64] * 3 + [C.POINTER(C.c_uint32)]
+    decode.restype = C.c_bool
     read = lib.vive_fp8_bits_to_f32_bits
     write = lib.vive_f32_bits_to_fp8_bits
     signed = lib.vive_compact_signed_byte
@@ -302,7 +306,8 @@ def compact_float(lib):
         *args, expected = case
         assert fn(*args, out) and out.value == expected, (fn.__name__, args, hex(out.value), hex(expected))
 
-    for width, bias, extend in [(3, 3, 0), (4, 7, 0), (4, 7, 1), (5, 15, 0)]:
+    for width, bias, extend in [(3, 3, 0), (4, 6, 1), (4, 7, 0), (4, 7, 1), (5, 15, 0), (5, 15, 1)]:
+        assert decode(width, bias, extend, table)
         unit = 1 << (7 - width)
         terminal = 127 if extend else 128 - unit
         for code in range(256):
@@ -318,6 +323,7 @@ def compact_float(lib):
                 bits = 0x7fc00000
                 output = (code & 128) | terminal | (unit >> 1)
             bits |= (code & 128) << 24
+            assert table[code] == bits, (width, bias, extend, code)
             check(read, code, width, bias, extend, bits)
             check(write, bits, width, bias, extend, 0, output)
 
