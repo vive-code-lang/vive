@@ -3810,10 +3810,11 @@ width. The planner can import the helper when each fixed argument
 tuple belongs to one caller and the ordinary helper cost fits the
 remaining budget. The C compiler can then fold the width in both calls.
 
-A fixed scalar query with one call site can use the remaining budget
-when its body and dependencies complete the ordinary callees in the
-unit. If the query calls a helper inside a loop, the traversal planner
-prices that loop instead.
+A fixed scalar query with one call site may be the only dependency of
+an original worker. The planner considers this query after the repeated
+calls, using the ordinary cost of the helper and its dependencies. One
+final group may complete the unit’s remaining callees. If a query calls
+a helper inside a loop, the traversal planner prices the loop.
 
 A call can also supply a constant length. For example, two
 wrappers might pass different fixed slices to one public reduction.

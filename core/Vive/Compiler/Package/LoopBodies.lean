@@ -232,6 +232,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
   let mut state : Copies := {}
   let mut pending := [member]
   let mut callers := #[]
+  let mut sole : Std.HashSet String := {}
   let mut hot := #[]
   while !pending.isEmpty do
     let name := pending.head!
@@ -249,6 +250,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     if !callees.isEmpty then
       hot := hot ++ loopCalls p
       callers := callers.push p
+      if let [target] := callees then sole := sole.insert target
   let original := state.localNames
   -- Breadth first gives direct loop calls priority over deeper wrappers.
   let mut seen : Std.HashSet String := {}
@@ -279,14 +281,13 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       if state.localNames.contains n then continue
       let q := graph[n]!
       let some inputs := uses.supplied? q | continue
-      -- Related calls can share one fixed input. Each tuple must
-      -- belong to just one caller, even when it appears at several sites.
       modify fun r => {r with bodies := r.bodies.insert n}
       -- A constant can remove a branch from a traversal even if a
       -- primitive remains in its loop. Each call counts as a step in
       -- the residual, and include? still charges every copied body.
       let targets := deps q
       let loop := !targets.isEmpty && !(loopCalls q).isEmpty
+      -- A traversal with calls needs the residual price computed below.
       if scalarQuery q && inputs.all (·.2 == 1) then
         if uses.sites.getD n [] matches [_] then
           if !loop then singles := singles.push n
@@ -338,18 +339,19 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     -- Different literal tuples share one implementation in this unit. Charge
     -- it and its dependencies at their ordinary prices after other imports.
     let charge := fun t => if boundaries.contains t && !fixed.localBody t then none else price t
-    for n in queries do
+    for n in queries ++ (singles.filter sole.contains) do
       if state.budget == 0 then break
       if state.localNames.contains n then continue
       if let some next ← state.include? graph deps charge boundaries n (some (fun _ => true)) then
         state := next
+    -- One final group may cover all remaining targets of the unit.
     if state.budget > 0 && !singles.isEmpty then
       let missing := uses.order.filter (fun n => !state.localNames.contains n && !scalar n)
       for n in singles do
         if state.localNames.contains n then continue
         if let some next ← state.include? graph deps charge boundaries n (some (fun _ => true)) then
-          if (next.localNames.size - state.localNames.size) >= missing.size &&
-              missing.all next.localNames.contains then
+          let added := next.localNames.size - state.localNames.size
+          if added >= missing.size && missing.all next.localNames.contains then
             state := next
             break
   -- Preserve every budgeted choice. These additional leaves have no callees.
