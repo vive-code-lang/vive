@@ -19,6 +19,7 @@ structure Scope where
   codes : Codes := {}
   fields? : String → Option (List (String × String)) := fun _ => none
   collection : String → String := id
+  privateRoots : Nat → PrivateRoots := fun _ => .pure {}
 
 def fieldRows (fields : List (String × String)) (indexed : Bool) : Array (Array String) :=
   fields.toArray.mapIdx fun i (field, _) => if indexed then #[field, toString i] else #[field]

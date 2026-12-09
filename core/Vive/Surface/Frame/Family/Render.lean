@@ -98,8 +98,8 @@ private def DeclarationFamily.origin (family : DeclarationFamily) (j : Nat) (key
    fragment := if keys.isEmpty then none else some ⟨family.body[j]!,keys⟩}
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
-    (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) :=
-  expandLine family.file {family.origin j keys with caller := bindings} family.body[j]! family.indent
+    (bindings : Bindings) (indentation := "") (keys : LocalKeys := {}) (privateRoots : PrivateRoots := .pure {}) :=
+  expandLine family.file {family.origin j keys with caller := bindings,privateRoots} family.body[j]! family.indent
     (Assembly.bindings family.literal family.indent j bindings) indentation
 
 def DeclarationFamily.expandLiteral (family : DeclarationFamily) (j : Nat)

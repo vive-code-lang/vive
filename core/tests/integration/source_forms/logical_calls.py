@@ -3508,6 +3508,26 @@ fn caller start -> total last kept
     check_framed(work)
 
 
+def check_repeated_fragments(work):
+    fn = export(work, """defaults word wrapping
+fragment Sum dst item:expr local {tmp}
+  {tmp} := item + 1
+  dst += {tmp}
+fragment Pair dst seed local count
+  count := seed
+  static expand i in [1 1]
+    expand Sum count i
+  dst += count
+fn caller start -> total left right
+  total count tmp = start 8 9
+  static expand n in [1 1 2]
+    Pair total n
+  return total, count, tmp
+""", [WORD])
+    assert observe(fn, 7) == (23, 8, 9)
+    check_framed(work)
+
+
 def check_fragment_defaults(work):
     (work / "catalog_rows.vive").write_bytes((CORE / "std/catalog_rows.vive").read_bytes())
     fn = export(work, """import catalog_rows.vive
@@ -5036,7 +5056,7 @@ def main():
         check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
-        check_word_conditions, check_type_policy, check_fragment_locals, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,
+        check_word_conditions, check_type_policy, check_fragment_locals, check_repeated_fragments, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_partial_window, check_window_expressions,
         check_buffer_inputs, check_whole_windows, check_projected_ranges, check_named_range_inputs,

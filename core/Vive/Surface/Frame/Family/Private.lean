@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
+import Std.Data.TreeSet
 
 namespace Vive.Surface.Frame
 
@@ -17,6 +18,10 @@ def placeName (text : String) := Identifier.valid text || privateName text
     numeric address before any static suffix. Tokens keep their
     original width for adjacency. -/
 def privateSymbol (text : String) := Identifier.privatePrefix ++ text.drop privateStem.length ++ "i"
+
+/-- The enclosing private symbols, indexed only for a repeated body. -/
+abbrev PrivateRoots := Thunk (Std.TreeSet String)
+instance : Inhabited PrivateRoots := ⟨.pure {}⟩
 
 /-- The two spellings name the same parameter at declaration. -/
 def Family.unbraced (key : String) :=

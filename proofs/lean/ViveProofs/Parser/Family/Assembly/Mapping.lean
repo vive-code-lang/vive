@@ -35,7 +35,7 @@ structure Mapping (row : String) (o : RowOrigin) (out : ExpandedRow) (segs : Lis
   column : ∀ i, out.origin.column (i+1) = o.column (sourceOffset segs i + 1)
 
 /-- The saved argument scope does not modify any authored column. -/
-theorem Mapping.authored (h : Mapping row o out ps) : Mapping row {o with caller := {}} out ps :=
+theorem Mapping.authored (h : Mapping row o out ps) : Mapping row {o with caller := {}, privateRoots := .pure {}} out ps :=
   ⟨h.fragment,h.source,h.output,h.column⟩
 
 theorem Rendered.mapping (h : Rendered file o row indent env pad out) :

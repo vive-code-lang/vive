@@ -16,20 +16,20 @@ theorem start (codes path ts) :
   rw [Vive.Surface.Frame.Logical.Static.expandWithQueries.eq_1]
   split <;> rfl
 
-private def record (codes : Frame.Family.Scope) (path : String) (p : Pattern) (acc : Expanded) (row : Array String) :
+private def record (codes : Frame.Family.Scope) (path : String) (p : Pattern) (acc : Expanded) (row : Array String × Nat) :
     Except String Expanded := do
-  let bound := bindRow p.names row p.shift (rowTemplate p.source)
+  let bound := bindRow p.names row.1 p.shift (rowTemplate p.source)
   let nested ← expandWithQueries codes path (bound.push p.marker)
-  let tokens := enclose acc.tokens p.anchor p.splice nested.tokens
+  let tokens := enclose acc.tokens p.anchor p.splice nested.tokens (p.outer codes) row.2
   return ({acc with tokens} : Expanded).merge nested.queries
 
 private theorem record_tokens (codes path p acc row) :
     Expanded.tokens <$> record codes path p acc row = copy codes path p acc.tokens row := by
   unfold copy expand record
   dsimp only
-  cases expandWithQueries codes path ((bindRow p.names row p.shift (rowTemplate p.source)).push p.marker) <;> rfl
+  cases expandWithQueries codes path ((bindRow p.names row.1 p.shift (rowTemplate p.source)).push p.marker) <;> rfl
 
-private theorem many (codes path p) (rows : List (Array String)) (acc : Expanded) :
+private theorem many (codes path p) (rows : List (Array String × Nat)) (acc : Expanded) :
     Expanded.tokens <$> rows.foldlM (record codes path p) acc = rows.foldlM (copy codes path p) acc.tokens := by
   induction rows generalizing acc with
   | nil => rfl
@@ -39,7 +39,7 @@ private theorem many (codes path p) (rows : List (Array String)) (acc : Expanded
     | ok w => exact ih w
     | error _ => rfl
 
-private theorem rows (codes path p) (xs : Array (Array String)) (acc : Expanded) :
+private theorem rows (codes path p) (xs : Array (Array String × Nat)) (acc : Expanded) :
     Expanded.tokens <$> xs.foldlM (record codes path p) acc = xs.foldlM (copy codes path p) acc.tokens := by
   simpa only [←Array.foldlM_toList] using many codes path p xs.toList acc
 
@@ -69,7 +69,7 @@ def resume (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
     let enabled ← choose path ts[i]! i levels test
     walk codes path ts (if enabled then first else body.stop) (child ts i levels body test) acc
   | .family f => do
-    let next ← f.rows.foldlM (copy codes path (pattern ts i levels f first body)) acc
+    let next ← f.rows.zipIdx.foldlM (copy codes path (pattern ts i levels f first body)) acc
     walk codes path ts body.stop (scope i levels) next
 
 private def ordinary (ts : Array Token) (i : Nat) :=
@@ -111,10 +111,10 @@ private theorem unpack (codes path ts i levels acc) :
     let init : Expanded := ⟨acc,Frame.Logical.Static.observations codes.codes ts i first⟩
     let k := walkWithQueries codes path ts body.stop (scope i levels)
     change Expanded.tokens <$> (do
-      let w ← f.rows.foldlM (record codes path p) init
+      let w ← f.rows.zipIdx.foldlM (record codes path p) init
       if w.queries.isEmpty then k w.tokens else do
         let result ← k w.tokens
-        return result.merge w.queries) = (f.rows.foldlM (copy codes path p) acc >>= fun a => Expanded.tokens <$> k a)
+        return result.merge w.queries) = (f.rows.zipIdx.foldlM (copy codes path p) acc >>= fun a => Expanded.tokens <$> k a)
     rw [follow,rows]
 
 theorem finish (stop : ts.size ≤ i+1) :

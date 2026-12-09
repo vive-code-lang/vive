@@ -19,12 +19,12 @@ def SelectedRow (path : String) (b : StaticBlock) (vs : Array String) (i : Nat) 
 
 def NamedRow (use : Use) (pad : String) (i : Nat) (row : ExpandedRow) :=
   let d := use.family
-  Assembly.Outcome d.file (Collection.callSite d i use.keys use.bindings) d.body[i]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent i use.bindings) pad (.ok row)
+  Assembly.Outcome d.file (Collection.callSite d i use.keys use.bindings use.privateRoots) d.body[i]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent i use.bindings) pad (.ok row)
 
 theorem selected_row : Reader (fun i => b.body.expandRow path i (environment b.family.names vs)) (SelectedRow path b vs) :=
   fun _ _ => Assembly.expandLine_iff
 
-theorem named_row : Reader (fun i => use.family.expandRow i use.bindings pad use.keys) (NamedRow use pad) :=
+theorem named_row : Reader (fun i => use.family.expandRow i use.bindings pad use.keys use.privateRoots) (NamedRow use pad) :=
   fun _ _ => Assembly.expandLine_iff
 
 theorem SelectedRow.origin (h : SelectedRow path b vs i out) :
@@ -43,7 +43,7 @@ theorem SelectedRow.plan (h : SelectedRow path b vs i out) (body : Block path li
   exact (Assembly.template part live).mp (Assembly.expandLine_iff.mpr h)
 
 theorem NamedRow.plan (h : NamedRow use pad i out) (source : Origin path file key use.family) (live : i < use.family.body.size) :
-    Assembly.Rendered path (Collection.callSite use.family i use.keys use.bindings) use.family.body[i] use.family.indent (Vive.Surface.Frame.Assembly.bindings use.family.literal use.family.indent i use.bindings) pad out :=
+    Assembly.Rendered path (Collection.callSite use.family i use.keys use.bindings use.privateRoots) use.family.body[i] use.family.indent (Vive.Surface.Frame.Assembly.bindings use.family.literal use.family.indent i use.bindings) pad out :=
   (source.render_iff live).mp ((named_row ..).mpr h)
 
 def Instance (use : Use) (pad : String) := Each (NamedRow use pad) 0 use.family.body.size

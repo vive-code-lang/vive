@@ -3162,6 +3162,9 @@ a parameter such as `out=out`. A place only written by a call needs an
 explicit name, as in `local .. high` for `mulhi high a b`.
 
 You can also list every private name, as in `local hi mid`.
+Each call inside `static expand` gets its own locals and typed inputs,
+even when two rows have the same value. Pass an enclosing accumulator
+by name to update the same place on every row.
 Inside the fragment, `saved = row.saved` reads the field into a
 private place. `Code::saved` also keeps its member name. A template
 parameter or an enclosing static binding still supplies its value

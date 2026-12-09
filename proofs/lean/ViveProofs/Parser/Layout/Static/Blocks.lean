@@ -41,9 +41,9 @@ theorem Expansion.terminal (h : Expansion codes path ts out) : out.back? = ts.ba
 def Instance (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String) (body : Array Token) :=
   ∃ bound, p.Binds row bound ∧ Expansion codes path (bound.push p.marker) body
 
-def Ordered (codes : Frame.Family.Scope) (path : String) (p : Pattern) (rows : List (Array String)) (xs : List Token) :=
-  ∃ blocks : List (Array String × Array Token), blocks.map Prod.fst = rows ∧
-    xs = blocks.flatMap (fun b => p.block b.2) ∧ ∀ b ∈ blocks, Instance codes path p b.1 b.2
+def Ordered (codes : Frame.Family.Scope) (path : String) (p : Pattern) (rows : List (Array String × Nat)) (xs : List Token) :=
+  ∃ blocks : List ((Array String × Nat) × Array Token), blocks.map Prod.fst = rows ∧
+    xs = blocks.flatMap (fun b => p.block codes b.1.2 b.2) ∧ ∀ b ∈ blocks, Instance codes path p b.1.1 b.2
 
 theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p rows xs := by
   induction rows generalizing xs with

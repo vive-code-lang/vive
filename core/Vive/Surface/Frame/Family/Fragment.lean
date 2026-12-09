@@ -18,7 +18,7 @@ def Active.permit (active : Active) (r : ExpandedRow) :=
 
 def Active.enter (active : Active) (r : ExpandedRow) (u : Use) : Active :=
   let site? := (active.permit r).bind (Direct.nested u)
-  {active with parents := (u.name,r.origin.number)::active.parents, site?}
+  {active with parents := (u.name,r.origin.number)::active.parents, site?,privateRoots := u.privateRoots}
 
 abbrev Pending := ExpandedRow × Active
 
@@ -56,7 +56,7 @@ def resolve (path : String) (fs : FamilyPass.Prepared) (row : ExpandedRow) (acti
 def prepend (use : Use) (pad : String) (active : Active) : Nat → List Pending → Except String (List Pending)
   | 0, stack => .ok stack
   | k+1, stack => do
-    let row ← use.family.expandRow k use.bindings pad use.keys
+    let row ← use.family.expandRow k use.bindings pad use.keys use.privateRoots
     prepend use pad active k ((row,active)::stack)
 
 /-- A type parameter is textual. Captures and private places may shadow

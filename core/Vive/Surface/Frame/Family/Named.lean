@@ -144,6 +144,7 @@ structure Use where
   after? : Option Source.ArithmeticMode := none
   omitted : List (String × String) := []
   scope : TemplateScope := {}
+  privateRoots : PrivateRoots := .pure {}
 
 /-- Read a literal table as one template argument. The static loop
     consuming it checks the shape of the rows against its binders. -/
@@ -485,7 +486,7 @@ def bound (name : String) (family : DeclarationFamily) (args : List Operand) (or
       if x.begin_.pos == x.last.pos then some (x.key,src) else none
     else none
   ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
-    keys, values, Thunk.pure (.ok {}),after?,omitted,scope⟩
+    keys, values, Thunk.pure (.ok {}),after?,omitted,scope,.pure {}⟩
 
 def callHead (statements : Bool) : Parse Bool := do
   if !statements && (← peek).text == "defaults" then
@@ -547,6 +548,7 @@ structure Active where
   site? : Option (ExpandedRow → Option (String → Bool)) := none
   root : Nat
   parents : List (String × Nat) := []
+  privateRoots : PrivateRoots := .pure {}
 
 def Active.address (a : Active) (line : Nat) := line :: a.root :: a.parents.map Prod.snd
 
@@ -556,7 +558,7 @@ def Use.privateKeys (u : Use) :=
 
 def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
   let names := u.privateKeys
-  if names.isEmpty then u else
+  if names.isEmpty then {u with privateRoots := active.privateRoots} else
     let address := (active.address first).map toString
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
     let locals := (u.family.locals?.getD #[]).size
@@ -564,7 +566,10 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
       let value := stem ++ toString i
       let entry := { marks := [(0,{width:=value.length})], declared := i < locals : LocalKey }
       (bindings.insert key value, keys.insert key entry)) (u.bindings,u.keys)
-    {u with bindings,keys}
+    let parent := active.privateRoots
+    let privateRoots := Thunk.mk fun _ =>
+      names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get
+    {u with bindings,keys,privateRoots}
 
 /-- Expand a default under the preceding parameters' final bindings, retaining
     the same private-name marks as an explicitly forwarded operand. -/

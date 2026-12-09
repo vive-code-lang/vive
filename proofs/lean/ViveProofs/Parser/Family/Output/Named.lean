@@ -34,7 +34,7 @@ def Named (u : Use) (line : Nat) (prior : ArithmeticMode) (rows : List ExpandedR
     rows = enclosed line prior u.initialMode final (u.after?.getD prior) body
 
 private theorem instance_iff {u : Use} :
-    copy (fun i => u.family.expandRow i u.bindings "" u.keys) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" body ∧ Flow s body t :=
+    copy (fun i => u.family.expandRow i u.bindings "" u.keys u.privateRoots) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" body ∧ Flow s body t :=
   copy_iff named_row
 
 /-- Both flat copies and loop expansion run in the definition's mode,

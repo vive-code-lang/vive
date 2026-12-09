@@ -64,9 +64,32 @@ def choose (path : String) (head : Token) (i : Nat) (levels : List Level) : Opti
 
 def scope (i : Nat) (active : List Level) := active.dropWhile (·.stop <= i)
 
+/-- A copy needs new identities only if it contains private bindings.
+    Names in scope at the selector still belong to their enclosing invocation. -/
+def copyScope (tables : Family.Scope) (line : Nat) (ts : Array Token) : Option PrivateRoots :=
+  if ts.any (fun t => privateName t.text || privateMember t) then some (tables.privateRoots line)
+  else none
+
+/-- Registered symbols are prefix-free (see `privateIndexed_address`).
+    A symbol may have an interpolated suffix, so check its predecessor. -/
+def copyName (outer : PrivateRoots) (stamp key : String) : String :=
+  if !privateName key || (outer.get.getLE? key).any (fun root => key.startsWith root) then key
+  else Identifier.privatePrefix ++ stamp ++ key.drop Identifier.privatePrefix.length
+
+def copyToken (outer : PrivateRoots) (stamp : String) (t : Token) : Token :=
+  match t.role with
+  | .member key => {t with role := .member (copyName outer stamp key)}
+  | _ => {t with text := copyName outer stamp t.text}
+
+def copiedBody (outer : Option PrivateRoots) (line n : Nat) (body : Array Token) :=
+  if n == 0 || outer.isNone then body
+  else body.map (copyToken (outer.getD (.pure {})) s!"s{line}_{n}_")
+
 /-- A splice ends a logical line, even when the next copy of a single
     statement has the same source line number. Only `for` opens a scope. -/
-def enclose (out : Array Token) (anchor : Token) (splice : Bool) (body : Array Token) :=
+def enclose (out : Array Token) (anchor : Token) (splice : Bool) (body : Array Token)
+    (outer : Option PrivateRoots) (n : Nat) :=
+  let body := copiedBody outer anchor.line n body
   if splice then (out ++ body.pop).push (anchor.toSite.token "\n")
   else ((out.push (anchor.toSite.token "{")) ++ body.pop).push (anchor.toSite.token "}")
 
@@ -124,11 +147,13 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
         let result ← walkWithQueries tables path tokens pos (level :: active) out
         return result.merge queries
     | .family selection =>
-      let template := rowTemplate (tokens.extract first body.stop)
-      let rows ← selection.rows.foldlM (fun (acc : Expanded) row => do
+      let source := tokens.extract first body.stop
+      let outer := copyScope tables anchor.line source
+      let template := rowTemplate source
+      let rows ← selection.rows.zipIdx.foldlM (fun (acc : Expanded) (row,n) => do
         let bound := bindRow selection.names row (body.shift+removed) template
         let nested ← expandWithQueries tables path (bound.push tokens.back!)
-        let tokens := enclose acc.tokens anchor (tokens[i+1]!.text != "for") nested.tokens
+        let tokens := enclose acc.tokens anchor (tokens[i+1]!.text != "for") nested.tokens outer n
         return ({acc with tokens} : Expanded).merge nested.queries) {tokens := out,queries}
       if rows.queries.isEmpty then walkWithQueries tables path tokens body.stop active rows.tokens
       else

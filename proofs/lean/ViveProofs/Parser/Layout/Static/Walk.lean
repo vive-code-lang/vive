@@ -28,7 +28,7 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
             exact ⟨xs,.enabled s (choose_iff.mp pick) tail,eq⟩
         | family f =>
           obtain ⟨mid,copies,after⟩ := (bind_result _ _).mp rest
-          obtain ⟨chunks,items,emitted⟩ := (copies_iff (s.ready prior) f.rows).mp copies
+          obtain ⟨chunks,items,emitted⟩ := (copies_iff (s.ready prior) f.rows.zipIdx).mp copies
           obtain ⟨ys,tail,eq⟩ := (follow live skip _ _).mp after
           exact ⟨_,.family s items tail,by simpa [emitted] using eq⟩
       · rw [plain live at_] at ok
@@ -55,7 +55,7 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
       apply s.resume
       have skip := Nat.lt_of_lt_of_le s.bounds.1 s.bounds.2.1
       let mid := (acc.toList ++ chunks).toArray
-      exact (bind_result _ _).mpr ⟨mid,(copies_iff (s.ready prior) f.rows).mpr ⟨chunks,copies,rfl⟩,
+      exact (bind_result _ _).mpr ⟨mid,(copies_iff (s.ready prior) f.rows.zipIdx).mpr ⟨chunks,copies,rfl⟩,
         (follow s.live skip _ _).mpr ⟨_,tail,by simpa [mid] using eq⟩⟩
 termination_by ts.size-i
 decreasing_by omega

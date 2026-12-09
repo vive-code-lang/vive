@@ -68,7 +68,11 @@ def pattern (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family
 def Pattern.Binds (p : Pattern) (values : Array String) (out : Array Token) :=
   Template.Instantiated p.names values p.shift p.source out
 
-def Pattern.block (p : Pattern) (ts : Array Token) :=
+def Pattern.outer (p : Pattern) (codes : Frame.Family.Scope) :=
+  Frame.Logical.Static.copyScope codes p.anchor.line p.source
+
+def Pattern.block (p : Pattern) (codes : Frame.Family.Scope) (n : Nat) (ts : Array Token) :=
+  let ts := Frame.Logical.Static.copiedBody (p.outer codes) p.anchor.line n ts
   if p.splice then ts.toList.dropLast ++ [p.anchor.toSite.token "\n"]
   else p.anchor.toSite.token "{" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "}"])
 
@@ -103,15 +107,15 @@ inductive Walk (codes : Frame.Family.Scope) (path : String) : Array Token → Na
       (tail : Walk codes path ts body.stop (child ts i levels body test) xs) :
       Walk codes path ts i levels xs
   | family (apply_ : Selected codes path ts i (.family f) first body)
-      (copies : Copies codes path (pattern ts i levels f first body) f.rows.toList chunks)
+      (copies : Copies codes path (pattern ts i levels f first body) f.rows.zipIdx.toList chunks)
       (tail : Walk codes path ts body.stop (scope i levels) xs) :
       Walk codes path ts i levels (chunks ++ xs)
 
-inductive Copies (codes : Frame.Family.Scope) (path : String) : Pattern → List (Array String) → List Token → Prop
+inductive Copies (codes : Frame.Family.Scope) (path : String) : Pattern → List (Array String × Nat) → List Token → Prop
   | nil : Copies codes path p [] []
-  | cons (bind : p.Binds row bound) (nested : Expansion codes path (bound.push p.marker) body)
+  | cons (bind : p.Binds row.1 bound) (nested : Expansion codes path (bound.push p.marker) body)
       (more : Copies codes path p rest tail) :
-      Copies codes path p (row :: rest) (p.block body ++ tail)
+      Copies codes path p (row :: rest) (p.block codes row.2 body ++ tail)
 end
 
 end ViveProofs.Parser.Layout.Static
