@@ -145,6 +145,9 @@ def bitmap_words(root):
     assert list(tags) == [128, 0, 1, 0, 0, 1, 17]
     assert not once(tags, 7, 23)
 
+    exercise(root, 'shared_seat', [word, word], word, [
+        (65, 3, 1), (127, 127, 1), (63, 127, None), (128, 3, None)])
+
     exchange = compile_probe(root, 'bitmap_exchange', CORE / 'std' / 'bitmap.vive')
     exchange.argtypes, exchange.restype = [*span, word, word, word, c.POINTER(word)], c.c_bool
     words, prior = (word * 2)(31, 0), word()

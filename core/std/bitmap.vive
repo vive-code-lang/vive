@@ -94,6 +94,21 @@ fragment BitmapMark cells bit:word present local width slot mask
   ..body
   cells[slot] |= mask
 
+# Set the indexed bit, discarding its previous value.
+fragment BitmapSet cells index
+  _ = cells.bitmap_exchange(index, 1)?
+
+# A fixed set shares its word representation with the bitmap operations.
+family WordBitmap Shape count test intersect
+  type Shape = word[count]
+
+  fn test bits:&Shape index:word -> value:word = bitmap_contains(bits, index)?
+
+  fn intersect left:&Shape right:Shape
+    for a b in left right
+      if a & b return
+    fail
+
 namespace bitmap
 fn contains(words:view<word>, bit:word, base:word=0) =>
   words[base + bit / 64].bits[bit & 63]

@@ -418,6 +418,13 @@ overflows or that word is absent. An exchange publishes its write after
 this check. The [job scan](../examples/collect_once.vive) uses the old
 bit to charge each match once.
 
+`BitmapSet cells index` sets one bit in a word view. Instantiate
+`WordBitmap Seats 2 occupied share_a_seat` to name a two-word array
+and two operations. `row.occupied(index)?` reads a bit, returning 0 or
+1. `share_a_seat(&row, wanted)?` succeeds when at least one position
+is set in both arrays. `BitmapSet` and `occupied` refuse if the index
+exceeds the array's last bit. [Integer example](../tests/integration/integers/kernels.vive)
+
 Use `BitmapMark` when you need to decide what to do *before* setting a
 bit. It infers the cell width from the view. For example, count new
 positions in a byte bitmap with a checked addition.

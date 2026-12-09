@@ -4,6 +4,17 @@ import ../../../std/signed_divmod.vive
 import ../../../std/word_product.vive
 import ../../../std/philox.vive
 
+instantiate WordBitmap Seats 2 occupied share_a_seat
+
+fn shared_seat a b:word -> value:word
+  let row:Seats = ..0
+  let wanted:Seats = ..0
+  BitmapSet row 3
+  BitmapSet row a
+  BitmapSet wanted b
+  share_a_seat(&row, wanted)?
+  value = row.occupied(b)?
+
 type Score = range<-40,100>
 type WideScore = range<-40,100,i32>
 type ResultScore = Score
