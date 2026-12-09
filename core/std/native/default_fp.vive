@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+interface DefaultFPWorker
+  fn apply(edit worker:Self)
+
+# Replay the worker's outcome only after restoring the caller's FP state.
+pub extern c noescape with_default_fp<W>(edit worker:W) = vv_with_default_fp via DefaultFPWorker.apply<W>
+
+fn run_in_default_fp<W>(take worker:W)
+  on fail drop(worker)
+  with_default_fp(edit worker)?
+  drop worker
+
+fragment WithDefaultFP local worker
+  let worker:DefaultFPWorker = fn
+    ..body
+  run_in_default_fp(move worker)?

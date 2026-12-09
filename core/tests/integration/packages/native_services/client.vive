@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+defaults word wrapping
+
+extern c noescape observe_fp mode = vv_test_fp
+fn run_fp mode
+  expand WithDefaultFP
+    observe_fp(mode)?
+
+fn check_pages()
+  size = system_page_size()?
+  using pages := map_anonymous(2 * size)?
+  trim_pages(edit pages, size)?
+  data := mapped_bytes_mut(edit pages)?
+  guard data.len == size
+  data[0] = 1
+  if host_linux()?
+    discard_pages(edit data, 0)?
+    guard !data[0]
+
+fn map_path(path:bytes) -> result:FileMapping
+  using file := open_descriptor_z(path)?
+  size regular := regular_size(&file)?
+  guard regular
+  return map_descriptor(&file, size)?
+
+fn read_path(file:&FileMapping)
+  data := file_bytes(file)?
+  guard data[..] == "payload"
+
+struct Source mode
+extern c noescape note_read() = vv_test_read
+private read_payload(source:&Source, path:&buffer<u8>, writer:&OnceWriter)
+  note_read()?
+  if source.mode == 0 return
+  using stream := open_binary_z(path[..])?
+  seek_end(&stream)?
+  size = stream_position(&stream)?
+  using bytes := allocate_bytes(size)?
+  output := edit_bytes(edit bytes)?
+  read_from_start(&stream, edit output)?
+  guard source.mode != 1
+  if source.mode == 2 then shrink_bytes(edit bytes, 0)?
+  publish_bytes(writer, edit bytes)?
+
+impl ByteSource for Source
+  type Request = buffer<u8>
+  load = read_payload
+
+fn new_table() -> table:OnceBytes = make_once_bytes(2)?
+
+fn read_slot(table:&OnceBytes, i, path:bytes, mode) -> state
+  source := Source(mode)
+  using name := vector_filled(path.len, u8(0))?
+  byte_copy_into(path, edit name[..])?
+  using publication := load_once(table, i, &source, &name)?
+  if !publication.region.address return 0
+  data := published_bytes(&publication.region)?
+  if !data.len return 2
+  guard data[..] == "payload"
+  return 3

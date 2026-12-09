@@ -668,7 +668,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     table = root.signatures if not args.program and args.action in ("build", "emit") else None
     if table and (table in data.versions or table in root.exports.values()):
         raise ValueError(f"native.signatures needs a distinct symbol, got {table!r}")
-    sources = {name: [] for name in ("os", "sync", "owned_channel")
+    sources = {Path(name).name: [] for name in ("os", "sync", "owned_channel", "native/host_storage")
                if f"std@1/{name}.vive" in root.trusted}
     if args.program:
         name = exports[0]["name"]

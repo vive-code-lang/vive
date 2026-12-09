@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+defaults word wrapping
+
+# Heap and VM handles release their own allocation. A file mapping lends
+# a read-only span, including after its original descriptor is closed.
+private mobile record HeapOwner dispose c vv_heap_drop read address:word derive zero
+private mobile record PageMapping dispose c vv_mapping_drop read address size:word
+private mobile record FileMapping dispose c vv_mapping_drop read address size:word
+
+extern c heap_calloc count stride -> address = calloc nonnull
+extern c heap_realloc address size -> result = realloc(void*) nonnull
+
+fn empty_heap -> owner:HeapOwner = HeapOwner(0)
+fn zero_heap count stride -> owner:HeapOwner
+  address = heap_calloc(..)?
+  return HeapOwner(..)
+fn new_heap size -> owner:HeapOwner
+  address = heap_realloc(0, max(size 1))?
+  return HeapOwner(..)
+fn resize_heap edit owner:HeapOwner, size
+  owner.address = heap_realloc(owner.address, max(size 1))?
+
+pub extern c noescape host_linux -> supported = vv_host_linux
+pub extern c noescape system_page_size -> size = vv_page_size
+extern c vm_map size descriptor anonymous -> address = vv_vm_map
+extern c trim_mapping address size = vv_vm_trim
+pub extern c noescape discard_pages(edit data:mutbytes, lazy) = vv_vm_discard
+
+fn map_anonymous size -> region:PageMapping
+  address = vm_map(size, 0, 1)?
+  return PageMapping(address size)
+
+fn trim_pages edit region:PageMapping, end
+  if end >= region.size return
+  trim_mapping(region.address + end, region.size - end)?
+  region.size = end
+  if !end then region.address = 0
+
+pub extern region file_bytes(file:&FileMapping) -> bytes:u8[]@file = address size
+pub extern region mapped_bytes(region:&PageMapping) -> bytes:u8[]@region = address size
+pub extern region mapped_bytes_mut(edit region:PageMapping) -> bytes:mutbytes@region = address size
+
+private mobile record ReadDescriptor dispose c vv_descriptor_drop handle:word
+extern c noescape descriptor_open(path:bytes) -> handle = vv_file_open
+extern c noescape descriptor_size handle -> size regular = vv_fd_size
+extern c noescape pread_all handle offset, edit values:mutbytes = vv_pread_all
+extern c noescape pagemap_open -> handle = vv_pagemap_open
+
+# Keep the open descriptor while inspecting the file. A successful mapping
+# lends its read-only contents independently of the original descriptor.
+fn open_descriptor_z(path:bytes) -> file:ReadDescriptor
+  guard !path[path.len - 1]
+  handle = descriptor_open(..)?
+  return ReadDescriptor(..)
+
+fn regular_size(file:&ReadDescriptor) -> size regular
+  return descriptor_size(file.handle)?
+
+fn map_descriptor(file:&ReadDescriptor, size) -> mapped:FileMapping
+  address = vm_map(size, file.handle, 0)?
+  return FileMapping(address size)
+
+fn read_pagemap(region:&PageMapping, page, edit values:mutbytes)
+  guard host_linux()?
+  using file := ReadDescriptor(pagemap_open()?)
+  offset = region.address / page * sizeof<word>()
+  pread_all(file.handle, offset, edit values)?

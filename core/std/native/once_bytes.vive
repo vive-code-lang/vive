@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../owned_vector.vive
+defaults word wrapping
+
+private mobile record OnceSlot dispose c vv_once_drop handle:word
+private mobile record OnceWriter dispose c vv_once_unlock handle:word
+private mobile record HeapBytes dispose c vv_bytes_drop read address size:word derive zero
+private mobile record OnceBytes storage:HeapBytes slots:buffer<OnceSlot> derive zero
+private record OnceRegion read address size:word
+private record Publication anchored OnceBytes read region:OnceRegion
+pub extern region published_bytes(region:&OnceRegion) -> data:u8[]@region = address size
+extern c once_alloc count stride -> address = calloc nonnull
+extern c noescape once_width -> size = vv_once_width value
+extern c noescape once_init handle = vv_once_init(vv_byte_once*) zero
+extern c noescape once_lock handle = vv_once_lock(vv_byte_once*) zero
+extern c noescape once_address handle -> address = vv_once_address(const vv_byte_once*) value
+extern c noescape once_size handle -> size = vv_once_size(const vv_byte_once*) value
+extern c noescape once_store handle address size = vv_once_publish(vv_byte_once*) void
+
+# A slab gives every mutex its final address before initialization. The
+# slot owners destroy only the initialized prefix before freeing the slab.
+fn make_once_bytes count -> table:OnceBytes
+  using on fail result:OnceBytes = ..0
+  if count
+    stride = once_width()?
+    result.slots.reserve(count)?
+    base = once_alloc(..)?
+    result.storage.address = base
+    result.storage.size = count * stride
+    for i in ..count
+      handle = base + i * stride
+      once_init(..)?
+      result.slots.push_reserved(OnceSlot(handle))?
+  return move result
+
+fn once_len(table:&OnceBytes) => table.slots.len
+
+# A publication keeps its table live. A zero address is an unfilled slot.
+fn peek_once(table:&OnceBytes, i) -> view:Publication@table
+  handle = table.slots[i].handle
+  address = once_address(..)?
+  size = if address then once_size(handle)? else 0
+  region := OnceRegion(address size)
+  return Publication(move region)
+
+pub extern region edit_bytes(edit data:HeapBytes) -> dst:mutbytes@data = address size
+extern c resize_payload address size -> result = realloc(void*) nonnull
+fn allocate_bytes size -> owner:HeapBytes
+  address = resize_payload(0, max(size 1))?
+  return HeapBytes(..)
+fn shrink_bytes edit owner:HeapBytes, size
+  if size < owner.size
+    owner.address = try resize_payload(owner.address, max(size 1), smaller) => smaller
+    owner.size = size
+
+# Publish before releasing the loader’s stream or other temporary owners.
+# The writer is a scoped reference to the only holder of the slot mutex.
+fn publish_bytes(writer:&OnceWriter, edit payload:HeapBytes)
+  guard payload.address
+  guard !once_address(writer.handle)?
+  once_store(writer.handle, payload.address, payload.size)?
+  payload.address = 0
+  payload.size = 0
+
+interface ByteSource
+  type Request
+  fn load(source:&Self, request:&Request, writer:&OnceWriter)
+
+# A read that exits before publication leaves the slot eligible for retry.
+fn load_once<S,R>(table:&OnceBytes, i, source:&S, request:&R) -> view:Publication@table
+  current := peek_once(table, i)?
+  if current.region.address return move current
+  drop current
+  handle = table.slots[i].handle
+  once_lock(..)?
+  using writer := OnceWriter(handle)
+  if !once_address(handle)?
+    ByteSource.load(source, request, &writer)?
+  return peek_once(table, i)?

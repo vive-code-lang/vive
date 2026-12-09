@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+defaults word wrapping
+
+private mobile record ReadStream dispose c vv_stream_drop handle:word
+extern c noescape stream_open(path:bytes) -> handle = vv_open_binary(data:const char*) nonnull
+extern c noescape stream_last handle = vv_file_end(FILE*) zero
+extern c noescape stream_first handle = vv_file_start(FILE*) zero
+extern c noescape stream_tell handle -> size = ftell(FILE*) value
+extern c noescape stream_load edit dst:mutbytes, count handle -> n = fread(void*, _, FILE*) value
+pub extern c noescape last_errno -> code = vv_last_errno value
+pub extern c noescape errno_absent code -> missing:u8 = vv_absent value
+
+# The caller lends a NUL-terminated path for the duration of fopen.
+fn open_binary_z(path:bytes) -> file:ReadStream
+  guard !path[path.len - 1]
+  handle = stream_open(..)?
+  return ReadStream(..)
+fn seek_end(file:&ReadStream)
+  stream_last(file.handle)?
+fn seek_start(file:&ReadStream)
+  stream_first(file.handle)?
+fn stream_position(file:&ReadStream) -> size
+  return stream_tell(file.handle)?
+fn read_item(file:&ReadStream, edit dst:mutbytes)
+  if dst.len
+    guard stream_load(edit dst, 1 file.handle)?
+
+fn read_from_start(file:&ReadStream, edit dst:mutbytes)
+  seek_start(file)?
+  read_item(file, edit dst)?

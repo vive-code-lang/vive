@@ -148,6 +148,17 @@ def invoke(manifest, cache, action="build", *options, success=True):
     return proc.stderr
 
 
+def native_services(work):
+    source = HERE / "native_services"
+    lib = work / "host.a"
+    exe = work / "host"
+    invoke(source, work / "cache", "build", "--profile", "release", "--kind", "static",
+           "--header", work / "native_services.h", "-o", lib)
+    subprocess.run(["cc", "-std=c11", "-I", work, "-I", ROOT / "runtime",
+                    source / "client.c", lib, "-lm", "-pthread", "-o", exe], check=True)
+    subprocess.run([exe], cwd=work, check=True)
+
+
 def ambient_calls(work):
     project = work / "rounding-project"
     shutil.copytree(HERE / "ambient", project)
@@ -2231,6 +2242,7 @@ if __name__ == "__main__":
         inline_exports(Path(directory))
         masked_calls(Path(directory))
         ambient_calls(Path(directory))
+        native_services(Path(directory))
         linked_fp_controls(Path(directory))
         prepared_worker_calls(Path(directory))
         typed_tables(Path(directory))

@@ -1,0 +1,20 @@
+[package]
+name = "host"
+version = "1"
+sources = "client"
+
+[dependencies]
+std = { modules = "owned_vector byte_copy native/host_storage native/host_files native/once_bytes native/default_fp" }
+
+[native.headers]
+"std@1/native/host_files.vive" = "host_files.h"
+"std@1/native/once_bytes.vive" = "once_bytes.h"
+"std@1/native/default_fp.vive" = "default_fp.h"
+
+[native.trust]
+"std@1" = "native/host_storage native/host_files native/once_bytes native/default_fp"
+"region:std@1" = "native/host_storage native/once_bytes"
+"host@1" = "client"
+
+[[exports]]
+procedures = "run_fp check_pages map_path read_path new_table read_slot"
