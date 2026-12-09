@@ -21,17 +21,17 @@ private def successors (p : CheckedProc) : Instr → List Nat
 
 abbrev Joins := Thunk (Option (Nat → Nat))
 
-/-- Number just the reachable sites of one lap, starting at its first
-    instruction. Backedges to the header and exits end the traversal. -/
-def lapJoins? (p : CheckedProc) (inside : Nat → Bool) (head first : Nat) :
+/-- Project the part of the graph needed by the first unresolved branch. -/
+private def joinsFrom? (p : CheckedProc) (first budget : Nat) (continues : Nat → Bool) :
     Option (Nat → Nat) := do
   let mut pcs := #[first]
   let mut ids := ({} : Std.HashMap Nat Nat).insert first 0
   let mut edges := #[]
   while edges.size < pcs.size do
+    guard (pcs.size ≤ budget)
     let pc := pcs[edges.size]!
     let mut next := []
-    if pc != head && inside pc then
+    if continues pc then
       for dst in successors p p.code[pc]! do
         let i := ids.getD dst pcs.size
         if i == pcs.size then
@@ -42,6 +42,11 @@ def lapJoins? (p : CheckedProc) (inside : Nat → Bool) (head first : Nat) :
   let post ← ControlFlow.acyclicJoins? edges
   let stop := p.code.size
   return fun pc => pcs[post[ids[pc]!]!]?.getD stop
+
+/-- A lap stops at its header and exits. -/
+def lapJoins? (p : CheckedProc) (inside : Nat → Bool) (head first : Nat) :
+    Option (Nat → Nat) :=
+  joinsFrom? p first p.code.size (fun pc => pc != head && inside pc)
 
 /-- Both arms of a dynamic branch may be evaluated before selecting a
     result. Arithmetic that touches the FP environment and payload accesses
@@ -190,11 +195,12 @@ mutual
 /-- A branch rejoins the next shared instruction before interpretation
     continues. The visit budget includes both arms and every nested call. -/
 private partial def walk (context : Context) (stack : List String) (p : CheckedProc)
-    (slots : Array Slot) (post : Joins) (active : Option Test)
+    (slots : Array Slot) (joins : Option (Nat → Nat)) (active : Option Test)
     (start stop : Nat) (lap : Lap) : Option Lap := do
   let ty := fun (i : Nat) => slots[i]!.ty
   let mut pc := start
   let mut state := lap
+  let mut post := joins
   -- One visit pays for an operation and a forward edge. Folded guards
   -- can leave a chain of jumps. Keep unused edges in this walk so every
   -- walk visits at most twice its allowance, even on a cycle.
@@ -225,7 +231,9 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
         state ← state.test cmp a b false
         pc := no
       else
-        let join := (← post.get) pc
+        if post.isNone then
+          post := joinsFrom? p pc lap.mapperSteps (fun _ => true)
+        let join := (← post) pc
         let common := if active.isNone then commonRead? state p ty test yes no join else none
         let ((a,yes),(b,no)) := common.getD ((state,yes),(state,no))
         let prior := a.body.tests
@@ -280,10 +288,6 @@ private partial def enter (context : Context) (stack : List String) (active : Op
       state := {state with views := state.views.set! w.position (some (.slice start.val count.toNat start.property)),
                            body := {state.body with windows := state.body.windows.push last}}
     else return ← none
-  let post : Joins := Thunk.mk fun _ => do
-    guard (p.code.size ≤ caller.mapperSteps)
-    let parents ← ControlFlow.acyclicJoins? (p.code.map (successors p))
-    return fun pc => parents[pc]!
   let count? := p.decl.tabulate.bind fun _ => context.imageCount? p.decl.name
   if count?.isSome then
     state := state.withLimits
@@ -315,7 +319,7 @@ private partial def enter (context : Context) (stack : List String) (active : Op
   else
     let context := if context.allowAmbient && !(context.effects.summary p.decl.name).during.fpEnvironment
       then {context with allowAmbient := false} else context
-    state ← walk context stack p slots post active first p.code.size state
+    state ← walk context stack p slots none active first p.code.size state
   let mut result := resume caller state
   for (actual,formal) in args.zipIdx do
     if slots[formal]!.ty.isScalar then
@@ -328,10 +332,11 @@ end
     only pure operations in the arms and predicates their checked guards. -/
 def branchAt? (effects : EffectPlan) (p : CheckedProc) (slots : Array Slot)
     (post : Joins) (pc : Nat) (lap : Lap) (joinStore := false) : Option (Lap × Nat) := do
-  let join := (← post.get) pc
+  let joins ← post.get
+  let join := joins pc
   guard (join < p.code.size)
   let context : Context := {effects,joinStore}
-  let state ← walk context [p.decl.name] p slots post none pc join lap
+  let state ← walk context [p.decl.name] p slots (some joins) none pc join lap
   return (state, join)
 
 /-- Expand a demanded checked call into the enclosing lap's expression DAG.

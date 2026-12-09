@@ -82,6 +82,27 @@ fn permute src:bytes edit dst:mutbytes
       dst.u32le[64*x + 4*y] = src.u32le[28*y + 4*x]
 """)
         assert any(o["kind"] == "affine" for o in selected(binary, rows, "permute"))
+        # An unselected helper arm can loop. The comparison still has
+        # a forward join when the caller selects minimum.
+        rows.write_text("""places: word
+private combine which a b =>
+  if which == 0
+    i = a
+    while i > b
+      i >>= 1
+    return i
+  if which == 1 return if b < a then b else a
+  fail
+fn minimum edit bank:mutbytes src dst limit how =>
+  state = 65535
+  for i in ..limit
+    x = bank.u16le[src +% 2 *% i]
+    if !i then state = x
+    else state = combine(how state x)?
+    bank.u16le[dst +% 2 *% i] = state & 65535
+  return state
+""")
+        assert any(o["kind"] == "lanes" for o in selected(binary, rows, "minimum"))
         # A separate indirect lookup does not invalidate the row bounds.
         for guard in ("", "  guard src.len == 288, dst.len == 144, lut.len == 256"):
             rows.write_text(f"""defaults word wrapping

@@ -389,7 +389,13 @@ status needs its own schedule or the original branch. If a checked
 guard fails, the scalar loop resumes at the start of the group and
 publishes just the prefix before the failure. The first dynamic
 branch builds a graph of the reachable instructions of that
-iteration. Later branches reuse its joins.
+iteration. In a helper, the graph starts at the first comparison
+that the caller's arguments leave undecided. A loop in an arm already
+ruled out stays outside this graph. Later branches reuse its joins.
+A reachable cycle or a graph larger than the planning allowance
+prevents grouping. As with other grouped loops, the C reader can
+cover the scalar schedule without covering the faster one. To check
+the scalar worker, use `vive coverage FILE ENTRY --without loop-lowering`.
 
 In [`payload_width`](../tests/integration/typed_lanes/maps.vive),
 each call to `payload_word` starts by choosing a two- or four-byte
