@@ -3285,7 +3285,9 @@ private def elements? (ordinal : Option Token) (binding : Logical.ItemBinder)
       (ty.bind (← get).shapes.indexed?).isNone then return none
   let cells ← if mode == .place && packed.isSome then
     (← get).calls.cellPlace? declaredByteType? source else pure none
-  let some (root,path) := placePath (cells.elim source Prod.fst) | problem item "expected a named collection"
+  let collection := cells.elim source Prod.fst
+  let some (root,path) := (placePath collection).orElse (fun _ => collection.namedSelector?)
+    | problem item "expected a named collection"
   if item.text == root.text || ordinal.any (fun n => n.text == root.text || n.text == item.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site

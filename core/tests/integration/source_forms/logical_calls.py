@@ -3728,7 +3728,34 @@ fn caller i j -> calls same changed
     check_framed(work)
 
 
+def check_selected_place_traversal(work):
+    fn = export(work, """defaults word wrapping
+struct Entry values:word[2]
+fn caller edit rows:mutview<Entry> first limit -> index count sum
+  i = first
+  place row = rows[i]
+  place values = row.values
+  i = 0
+  visits total = ..0
+  for place v in values over ..limit
+    v += 1
+    visits++
+  for x in row.values over ..limit
+    total += x
+  return i visits total
+""", [OUT, WORD, WORD, WORD])
+    check_framed(work)
+    rows = (WORD * 4)(2, 3, 5, 7)
+    assert observe(fn, rows, 2, 1, 2) == (0, 2, 14)
+    assert tuple(rows) == (2, 3, 6, 8)
+    assert observe(fn, rows, 2, 9, 0) == (0, 0, 0)
+
+
 def check_place_traversal(work):
+    selected = work / "selected"
+    selected.mkdir()
+    check_selected_place_traversal(selected)
+
     source = """places: word
 arithmetic wrapping
 struct Entry values:word[2]

@@ -83,7 +83,10 @@ private def items (ordinal : Option Token) (item : Surface.Frame.Logical.ItemBin
     if item.mode == .place then
       if loan.isSome then throw "expected an indexed place for a place binder"
       let cells ← if packed.isSome then (← read).calls.cellPlace? declaredType? src else pure none
-      let some (root :: fields) := components (cells.elim src Prod.fst) | throw "expected a named collection"
+      let collection := cells.elim src Prod.fst
+      let some (root :: fields) := (components collection).orElse (fun _ =>
+          collection.namedSelector?.map fun (root,fields) => root.text :: fields)
+        | throw "expected a named collection"
       let b := Surface.Frame.PlaceBinding.element (s.token root) fields item.item
       return ← bindPlaceNames b [.saved counter] (cells.map Prod.snd)
     let i := Expr.name (ordinal.getD {item.item with text := visible})

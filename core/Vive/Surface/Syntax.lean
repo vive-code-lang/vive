@@ -261,6 +261,16 @@ def Expr.bareName? : Expr → Option Token
     if idx.line == site.line && idx.column == site.column then idx.constructorName.map site.token else none
   | _ => none
 
+/-- Recover a named place after expansion of its saved indices. A
+    written member after the alias remains a separate field selector. -/
+def Expr.namedSelector? (src : Expr) : Option (Token × List String) :=
+  if let some spelling := src.bareName? then some (spelling,[]) else
+    match src with
+    | .field base member => do
+      let (root,path) ← base.namedSelector?
+      return (root,path ++ [member.text])
+    | _ => none
+
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
   match c.fieldNames[t.text]? with
   | none => .name t
