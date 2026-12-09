@@ -100,6 +100,7 @@ CASES = [
     ("routes", "compare", [0, 2, U], None),
     ("routes", "compare", [1, 0, U], [0, 0, 2]),
     ("routes", "compare", [0, 11, 0], [1, 2, 2]),
+    ("cache", "initial_mask", [], U),
     ("weight", "total", [1, 4], 10),
     ("weight", "total", [0, 4], 6),
     ("widths", "bytes_between", [0, 255], 255),

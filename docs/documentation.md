@@ -94,9 +94,9 @@ Vive agent guide examples passed.
 
 To inspect the files, pass `--extract` and a new directory. To compare the
 procedure probes against native C as well as Reference, pass `--native`.
-To compare the space used by each section, install the
-[pinned tokenizer](../surface/authoring/requirements.txt) into the documentation
-environment. The first count may download encoding data.
+Install the optional [pinned tokenizer](../surface/authoring/requirements.txt)
+in the documentation environment for guide edits. The first count may download
+encoding data. Ordinary `make docs-check` works without it.
 
 ```sh
 .venv/bin/python -m pip install -r surface/authoring/requirements.txt
@@ -105,10 +105,17 @@ git show HEAD:docs/agent-guide.md > "$scratch/previous.md"
 .venv/bin/python scripts/check_agent_guide.py --compare-tokens "$scratch/previous.md"
 ```
 
-Use the last published revision instead of `HEAD` after committing. The
-comparison pairs identical headings. A renamed section appears once under
-each name. Use `--tokens` for one revision. The whole-file row counts the
-exact Markdown, excluding the task prompt. Other tokenizers can differ.
+After committing, compare with the last published revision. The table pairs
+identical headings and lists both names for a renamed section. The whole-file
+row counts the exact Markdown without the task prompt. Other tokenizers can
+differ.
+
+**Before publishing guide changes, run `make docs-check docs-budget` on
+the integrated revision.** Several individually small additions can overflow
+the shared budget. `make docs-budget` reports section sizes and exits
+unsuccessfully above 25,000 tokens. If the combined text is too long, use
+the comparison to choose what to condense, then rerun the affected examples
+and report the final token count.
 
 ### Test transfer to new code
 

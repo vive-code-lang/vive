@@ -14,11 +14,14 @@ setup:
 docs:
 	./vive docs
 
-.PHONY: docs-check docs-examples
+.PHONY: docs-check docs-examples docs-budget
 
 docs-check:
 	$(PYTHON) scripts/check_docs.py
 	$(PYTHON) scripts/specs.py --readers
+
+docs-budget:
+	$(PYTHON) scripts/check_agent_guide.py --tokens
 
 docs-examples:
 	./dev build
