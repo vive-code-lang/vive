@@ -28,11 +28,9 @@ fragment InsertSorted rows end item:expr prior first=0 local pos
   rows[pos] = item
 
 # Sort a live prefix with the same insertion rule.
-fragment SortBy rows end item prior first=0 local i
-  for i in first..end where i != first
-    item := rows[i]
-    expand InsertSorted rows i item prior first
-      ..body
+fragment SortBy rows end item prior first=0 local pos
+  expand InsertionSort first end pos rows[pos] item prior
+    ..body
 
 fragment RadixProbe length index left columns change local .. item prior
   # A single key needs at most 496 shifts for 32 items. Two passes
