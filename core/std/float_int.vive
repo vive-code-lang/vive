@@ -83,17 +83,37 @@ family IntegralFloat name format flush=false canonical=false
     static for I fraction in IEEE_{format}
       expand RoundIntegralBits I.bit_width fraction ..
 
+# Align the hidden one with bit 63. A normal magnitude then needs
+# a single right shift to extract its whole part.
+fragment AlignSignificand format bits aligned local padding
+  static let padding = 63 - format.fraction_bits
+  aligned = (bits <<% padding) | u64.msb_mask
+
+# Truncate a binary float to a two's-complement word. For a magnitude
+# of at least one, the body sees the sign, unbiased exponent and NaN
+# flag. It supplies the range policy and resolves out-of-range values.
+fragment TruncateFloatWord format bits negative exp nan value local sign fraction bias mag aligned integer
+  sign bias fraction = format.bit_width - 1, format.exponent_bias format.fraction_bits
+  mag = bits & ((1 << sign) - 1)
+  if mag < (bias << fraction) then value = 0
+  else
+    negative = bits >> sign
+    exp = (mag >> fraction) -% bias
+    nan = mag > format.inf.bits
+    ..body
+    expand AlignSignificand format mag aligned
+    integer = aligned >> (63 -% exp)
+    value = if negative then 0 -% integer else integer
+
 # Both roundings accept negative inputs only in (-1, 0].
 static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
   fn convert x:f64 -> result:word
     static let one = 0x3ff0000000000000
     bits = x.bits
     bits < one => up && bits
-    # Align the hidden one with bit 63. For 1 <= x < 2^64 the
-    # exponent then gives a single right shift for either rounding.
     shift = (f64.exponent_bias + 63) -% (bits >> 52)
     if shift < 64
-      aligned = (bits <<% 11) | f64.msb_mask
+      expand AlignSignificand f64 bits aligned
       return ((aligned - up) >> shift) + up
     guard (bits ^ f64.msb_mask) < one
     return 0

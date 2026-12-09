@@ -3,6 +3,10 @@ import ../../../std/float_int.vive
 
 instantiate ScaledIntegerToF32 scaled
 
+fn truncated(bits width:word) -> value:word
+  expand TruncateFloatWord f32 bits negative exp nan value
+    guard !nan && exp < width
+
 static for F in [f16 bf16 f32 f64]
   instantiate IntegralFloat {F}_integral F
   instantiate IntegralFloat {F}_flush F true

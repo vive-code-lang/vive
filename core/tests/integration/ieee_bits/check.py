@@ -217,6 +217,11 @@ def integral_bits(lib):
         for mode in (4, 6, 2**64 - 1):
             assert not round_bits(one, mode, C.byref(out))
 
+    truncated = entry('truncated')
+    check(truncated, 0xbf400000, 8, 0)
+    check(truncated, 0xc0300000, 8, (1 << 64) - 2)
+    assert not truncated(0x43800000, 8, C.byref(out))
+
     scaled = entry('scaled')
     check(scaled, -0xfffffe, -150, 0x80000000)
     check(scaled, -0xffffff, -150, 0x80800000)

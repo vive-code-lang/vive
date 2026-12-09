@@ -848,6 +848,24 @@ uses the caller's three views by name.
 
 Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
 
+To choose a different range policy, use `TruncateFloatWord`. Supply the
+raw bits in the format's width. Magnitudes below one give zero without
+running the block. For larger magnitudes, the block sees the sign, the
+unbiased exponent and the NaN flag. Reject or return another result for
+nonfinite values and exponents above 63. The remaining values truncate
+toward zero, with negative numbers encoded in two's complement.
+
+```vive
+import std/float_int.vive
+
+fn truncated(bits:word) -> value:word
+  expand TruncateFloatWord f32 bits negative exp nan value
+    guard !nan && exp < 8
+```
+
+This example accepts magnitudes below 256 and returns negative integers
+in a full word. It does not require the result to fit a signed byte.
+
 Instantiate `ScaledIntegerToF32 encode` from `float_int` to convert a fixed-point value. `encode(raw scale)` reads two signed 64-bit words in two’s complement and returns the binary32 encoding of `raw × 2^scale`. It rounds once to nearest, with ties to even. Overflow yields signed infinity. A subnormal result becomes signed zero after rounding. For example, `0xffffff × 2^-150` rounds up to the smallest normal, while `0xfffffe × 2^-150` becomes zero. A zero coefficient always gives positive zero.
 
 Use `IntegralFloat` from `float_int` to round a raw encoding to an integral value in the same format.
