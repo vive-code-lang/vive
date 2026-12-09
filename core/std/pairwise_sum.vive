@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports byte_layouts
+
+# A complete pair of rows contributes one row to the next level.
+# A packed binary32 pair fits in a single 64-bit load.
+fragment PairwiseRows bits data leaves columns pitch_cells packed padded local size active tail i j pair out left right x y
+  static let size = bits / 8
+  active = leaves
+  while active > 1
+    static if !padded
+      tail = active & 1
+    active >>= 1
+    static if packed && bits == 32
+      for i, pair in data.LE64 over ..active
+        x y := f32.from_bits(each [pair.low pair.high])?
+        x += y
+        data.LEF32[i] = x
+    static else
+      for i in ..active
+        out = i * pitch_cells * size
+        left = out * 2
+        right = left + pitch_cells * size
+        for j in ..columns
+          x y := data.f{bits}le[each [left right] + j * size]
+          x += y
+          data.f{bits}le[out + j * size] = x
+    static if !padded
+      if tail
+        out = active * pitch_cells
+        for j in ..columns
+          data.LE{bits}[out + j] = data.LE{bits}[2 * out + j]
+        active += 1
+
+# Sum little-endian binary32 or binary64 cells in place. At each level
+# an unpaired cell advances intact. Set padded for power-of-two
+# leaves to specialize the loop. Cell zero receives the sum.
+fragment PairwiseSum bits data leaves padded=false
+  expand PairwiseRows bits data leaves 1 1 1 padded
+
+# Apply the same tree to each column. pitch_cells is the number of
+# cells between row starts. Row zero receives the sums.
+fragment PairwiseColumnSums bits data leaves columns pitch_cells padded=false
+  expand PairwiseRows bits data leaves columns pitch_cells 0 padded

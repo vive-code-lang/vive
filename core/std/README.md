@@ -620,6 +620,9 @@ over unsigned words.
 
 ### Sum adjacent pairs
 
+Import [`pairwise_sum`](pairwise_sum.vive) for these two reductions.
+Use [`view_fold`](view_fold.vive) if you also need ordered folds.
+
 `PairwiseSum bits data leaves` adds adjacent little-endian floating-point
 cells in place. Each level writes its sums to the front of `data`. The
 next level starts with those sums. Pass `32` or `64` for `bits` and read
@@ -637,10 +640,10 @@ pitch should cover all the columns. A short view refuses at the first
 missing cell and keeps earlier sums.
 
 ```vive
-import std/view_fold.vive
+import std/pairwise_sum.vive
 
 fn sum_tile(edit tile:mutbytes)
-  expand PairwiseColumnSums 32 tile 4 2 3
+  PairwiseColumnSums 32 tile 4 2 3
 ```
 
 The row starts are 12 bytes apart. For input rows `(1, 2)`, `(3, 4)`,
