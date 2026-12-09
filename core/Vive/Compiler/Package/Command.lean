@@ -15,13 +15,13 @@ structure SignatureRequest where
   identity : String
   logical : Json
   entry : Option String := none
-  templates : Surface.Package.Templates := []
+  templates : Option Surface.Package.Templates := none
   deriving FromJson
 
 /-- An archive includes its dependencies. Report only this package's
     published templates, using the same spelling as a source query. -/
 def SignatureRequest.report (r : SignatureRequest) : Result Json := do
-  let published ← readTemplates r.templates
+  let published ← readTemplates (r.templates.getD [])
   let rows : Surface.Package.Templates := published.filterMap fun (key,f) => do
     guard (!f.assembly && f.file.startsWith (r.identity ++ "/"))
     let name ← Source.templateName? key f
