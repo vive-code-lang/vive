@@ -302,6 +302,14 @@ A statement fragment uses the caller’s names, arithmetic and refusal path.
 A nested `expand` also looks up its fragment in the caller’s scope.
 Use `pub imports` to make the helper available to consumers. A local
 fragment with the same name takes precedence.
+
+On a direct statement row such as `Fill output`, a visible procedure
+or record named `Fill` takes precedence over the fragment. A dependency
+can change that choice by adding or removing a declaration, including
+one selected by an open prefix. Write `expand Fill output` to choose the
+fragment explicitly. A private procedure in another file cannot hide a
+visible record constructor.
+
 The consumer checks the resulting operations and grants. Editing a
 template or changing a public field list makes the compiler check
 consumers again, even if expansion leaves no runtime reference to the

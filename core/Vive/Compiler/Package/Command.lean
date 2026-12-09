@@ -183,6 +183,41 @@ private def dataReads (image : Unit) : Json :=
     let names := linkedByteNames b.decl
     if names.isEmpty then none else some (m.signature.name,toJson (Std.HashSet.ofList names).toList)
 
+/-- Fragment expansion removes the call row before ordinary name tracking.
+    Observe the spellings that could take precedence in each expanded file,
+    including those used by nested fragments. Pool roots by open prefix so
+    a public import diamond visits each provider once per selection. -/
+private def fragmentQueries (r : SourceRequest) (files : Source.Files) :
+    Std.HashSet String × Std.HashSet String := Id.run do
+  if r.imports.isEmpty then return ({},{})
+  let mut scopes : List (String × Source.LocalNames.Scope) := []
+  for (file,f) in files.preparedFrames do
+    if f.expansion.isSome && !f.headers.isEmpty then scopes := (file,f.localNames) :: scopes
+  let (first,_) :: _ := scopes | return ({},{})
+  let env := files.frameImports.getD first {}
+  let mut providers : Std.HashMap String (List String) := {}
+  for (name,group) in env.published.candidates.get do
+    for f in group do
+      if f.statements && !f.assembly then
+        providers := providers.insert f.file (name :: providers.getD f.file [])
+  let imported := (r.templateImports.getD []).filterMap fun (name,f) =>
+    if f.statements && !f.assembly then some name else none
+  if providers.isEmpty && imported.isEmpty then return ({},{})
+  let edges := (env.calls.fileScope.map (·.publicImports.get.edges)).getD {}
+  let select := fun (prefixes : Source.LocalNames.Scope → List String) => Id.run do
+    let mut roots : Std.HashMap String (List String) := {}
+    for (file,s) in scopes do
+      for stem in prefixes s do
+        roots := roots.insert stem (file :: files.dependencies.getD file [] ++ roots.getD stem [])
+    let mut names : Std.HashSet String := {}
+    for (stem,paths) in roots do
+      for name in imported do names := names.insert (stem ++ name)
+      for file in Source.Reachable.visit edges {} paths do
+        for name in providers.getD file [] do names := names.insert (stem ++ name)
+    return names
+  let exact := select fun _ => [""]
+  return (exact.union (select (·.targets.prefixes)), exact.union (select (·.types.prefixes)))
+
 /-- Name resolution observes both selected declarations and higher-priority
     spellings whose absence determined the selection. -/
 private structure NameQueries where
@@ -191,10 +226,10 @@ private structure NameQueries where
   types : List String
   members : List (Ty × String)
 
-private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
+private def Admitted.nameQueries (result : Admitted) (fragments : Std.HashSet String × Std.HashSet String) : NameQueries := Id.run do
   let prepared := result.sources
-  let mut calls : Std.HashSet String := {}
-  let mut types : Std.HashSet String := {}
+  let mut calls := fragments.1
+  let mut types := fragments.2
   let mut members : Std.HashSet (Ty × String) := {}
   -- An explicit selection must resolve without a collision, even when unused.
   for a in prepared.localAliases do
@@ -216,8 +251,8 @@ private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
         members := members.insert member
   return ⟨moduleNames.toList,calls.toList,types.toList,members.toList⟩
 
-def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
-  let queries := result.nameQueries
+def Admitted.metadata (result : Admitted) (request : AdmissionRequest) (fragments : Std.HashSet String × Std.HashSet String) : Json :=
+  let queries := result.nameQueries fragments
   let ⟨result,_,paths,prepared,_,localFiles⟩ := result
   let clients := clientSignatures result.image
   let ranges := entryRanges clients prepared.rules
@@ -236,9 +271,11 @@ def admitRequest (input output : String) (openTables? : Option OpenTables := non
   let r := request.toSourceRequest
   let deps ← r.imports.mapM (fun f => read (α := Unit) f)
   let old ← MemoFile.load r.previous
-  let admitted ← admitSources r deps old.previous.toList (openTables? := openTables?)
+  let loaded ← loadSources r deps none
+  let fragments := fragmentQueries r loaded.files
+  let admitted ← loaded.admit r deps old.previous.toList openTables?
   let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
-  return data.mergeObj (admitted.metadata request)
+  return data.mergeObj (admitted.metadata request fragments)
 
 private def planRequest (input output : String) : IO SelectedPlan := do
   let r : LinkRequest ← read input

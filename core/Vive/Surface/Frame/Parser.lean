@@ -531,16 +531,20 @@ def callTarget (name : String) : Compile String := do
     modify fun s => {s with missingTypes := s.missingTypes.insert (Source.Targets.name name)}
   return target
 
-/-- The target token carries the canonical name selected by callTarget. -/
-def lookupCall (t : Token) : Compile (Option Callable) := do
+/-- Diagnose an inaccessible procedure when the caller actually needs one. -/
+def requireVisibleCall (t : Token) : Compile Unit := do
+  if let some reason := (← get).calls.privateReason? t.text then
+    syntaxP <| Surface.parseError t "S_VISIBILITY" reason
+
+/-- A missing procedure in an expression may still name a constructor. -/
+def lookupCall (t : Token) (expression := false) : Compile (Option Callable) := do
   let st ← get
   let target := t.text
   match st.calls.lookup target with
   | .ok (some c) => return some c
   | .error reason => problem t reason
   | .ok none =>
-    if let some reason := st.calls.privateReason? target then
-      syntaxP <| Surface.parseError t "S_VISIBILITY" reason
+    unless expression do requireVisibleCall t
     rememberMiss ((target.splitOn "<").head!)
     return none
 

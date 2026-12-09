@@ -1055,7 +1055,7 @@ def resolveCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall)
   let token := {t with text := ← callTarget t.text}
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
     if let some c ← receiverCall? t args then return some c
-  return (← lookupCall token).map fun c => ⟨token, args, c⟩
+  return (← lookupCall token (expression := true)).map fun c => ⟨token, args, c⟩
 
 def expressionCall? : Expr → Compile (Option ResolvedCall)
   | .propagate _ e => expressionCall? e
@@ -2244,6 +2244,7 @@ mutual
           return dst
         return ← assignSlot t.toSite target x
       if let some result ← application? e expected dest checked then return result
+      requireVisibleCall {t with text := ← callTarget t.text}
       let call := {target := t, args, callee := Callable.valueFrame args.size}
       let results ← callResults call (dest.map fun n => #[Destination.place n])
       return results[0]!

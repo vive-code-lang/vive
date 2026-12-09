@@ -305,6 +305,52 @@ fragment Fill dst
     invoke(pkg, *args)
 
 
+def fragment_lookups(work):
+    provider = package(work, "behavior", "")
+    source = provider / "lib.vive"
+    api = package(work, "bridge", "", provider.name)
+    app = package(work, "choice", """imports rules
+calls ext: *
+types Ready: *
+fn choose() -> value:word
+  value = 1
+  expand Assign value
+""", api.name)
+    (app / "rules.vive").write_text("pub imports nested\nfragment Assign x\n  touch x\n")
+    (app / "nested.vive").write_text("fragment touch x\n  x = 3\n")
+
+    def read(cache="cache"):
+        return invoke(app, "run", "--entry", "choose", cache=cache)["result"]
+
+    assert read() == 3
+    source.write_text("private fn touch x:word\n  return\nfn extra() -> x:word = 0\n")
+    assert invoke(app)["admitted_packages"] == ["behavior@1"]
+    for name in ("touch", "ext_touch"):
+        source.write_text(f"fn {name} x:word\n  return\n")
+        assert read() == read("cold-" + name) == 1
+        source.write_text("")
+        assert read() == 3
+    source.write_text("struct Readytouch item:word\n")
+    for cache in ("cache", "cold-type"):
+        invoke(app, cache=cache, error="unknown or malformed instruction 'touch value'")
+
+
+def private_constructor_lookup(work):
+    provider = package(work, "hidden", "")
+    app = package(work, "visible", """struct Item cell:word
+variant Kind = Present cell:word | Missing derive copy forget
+fn sample() -> value:word
+  row := Item(7)
+  let kind:Kind = Present(row.cell)
+  return row.cell +% kind.tag
+""", provider.name)
+    invoke(app)
+    (provider / "lib.vive").write_text("private fn Item(input:word) -> result:word = input +% 42\n"
+                                        "private fn Present(input:word) -> result:word = input\n")
+    for cache in ("cache", "cold-constructor"):
+        assert invoke(app, "run", "--entry", "sample", cache=cache)["result"] == 7
+
+
 def table_dependencies(work):
     color = """private fn bias(i:word) -> n:word
   guard i < {limit}
@@ -936,6 +982,8 @@ if __name__ == "__main__":
         layout_origins(Path(d))
         public_imports(Path(d))
         public_templates(Path(d))
+        fragment_lookups(Path(d))
+        private_constructor_lookup(Path(d))
         public_signatures(Path(d))
         table_dependencies(Path(d))
         typed_empty(Path(d))

@@ -1017,7 +1017,11 @@ def permitsFragment (s : Callables) (shapes : RecordShapes) (qualifier name : St
     !s.contains name && (s.localTarget? name).isNone && (s.memberTarget? name).isNone &&
     (qualifier.isEmpty || !s.lexical (qualifier ++ name)) &&
     !s.localTargets.prefixes.any (fun p => s.contains (p ++ name)) &&
-    !s.parameters.contains name && (shapes.lookup? (s.nominals.resolve name)).isNone
+    !s.parameters.contains name &&
+    let nominal := s.nominals.resolve name
+    -- Package records can shadow a fragment before their fields are imported.
+    (shapes.lookup? nominal).isNone && !s.fileScope.any (fun scope =>
+      (scope.packageTypes.getD nominal []).any fun h => h.words.head? != some "private")
 
 end Callables
 
