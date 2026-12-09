@@ -27,25 +27,27 @@ private mobile record BytePool<P> derive zero
   data:buffer<u8>
   rows:buffer<ByteEntry<P>>
 
-fn byte_pool_new<P>() -> result:BytePool<P> = ..0
-
+namespace byte_pool for BytePool
 type BytePoolIndex<P> = ByteIndex<BytePool<P>>
 
-fn byte_pool_index<P> reserve -> index:BytePoolIndex<P>
+fn index<P> reserve -> index:BytePoolIndex<P>
   byte_index_init<BytePool<P>> .. ?
 
-fn byte_pool_len<P> pool => rows.len
+fn value<P> pool id -> value:&P = &rows[id].value
 
-fn byte_pool_value<P> pool id -> value:&P = &rows[id].value
-
-fn byte_pool_replace<P> edit pool:BytePool<P> id take value:P ! value
+fn replace<P> edit pool:BytePool<P> id take value:P ! value
   swap(edit pool.rows[id].value value)?
   drop value
 
-fn byte_pool_key<P> pool id -> key:u8[]
+fn key<P> pool id -> key:u8[]
   ..row := &rows[id]
   return data[start,size]
 
+fn reserve<P> edit ..pool:BytePool<P> count size
+  rows.vector_reserve(count)?
+  data.vector_reserve(size)?
+
+namespace
 private digest_key<P> policy edit query -> hash
   return byte_key_digest(query)?
 
@@ -57,10 +59,6 @@ impl ByteQuery for BytePool<P>
   type Key = word
   digest = digest_key<P>
   matches = same_key<P>
-
-fn byte_pool_reserve<P> edit ..pool:BytePool<P> count size
-  rows.vector_reserve(count)?
-  data.vector_reserve(size)?
 
 # Reserve both buffers before publishing either length.
 private append_key<P> edit policy:BytePool<P> edit query val hash take initial:P ! initial
@@ -83,18 +81,17 @@ private mobile record ByteTable<P> derive zero
   index:BytePoolIndex<P>
   pool:BytePool<P>
 
-fn byte_table_new<P>() -> result:ByteTable<P>
-  using on fail index := byte_pool_index<P>(0)?
-  return .(move index, ..0)
+static for root Type in [table ByteTable, pool BytePool]
+  namespace byte_{root} for Type
+  fn new<P>() -> result:Type<P> = ..0
+  fn len<P> root => pool.rows.len
 
-fn byte_table_len<P> table => pool.rows.len
-
-static for root in [table pool]
-  fn byte_{root}_at<P> root id -> key:u8[], value:&P
+  fn at<P> root id -> key:u8[], value:&P
     row(start size) := &pool.rows[id]
     return pool.data[start,size], &row.value
 
-fn byte_table_finish<P> take table:ByteTable<P> -> pool:BytePool<P>
+namespace byte_table for ByteTable
+fn finish<P> take table:ByteTable<P> -> pool:BytePool<P>
   unpack table index pool
   drop index
 
@@ -103,7 +100,7 @@ method byte_table_edit_value<P,A> in value:P args:A ok = err =
 private edit_payload<P,A> edit value:P, edit args:A
   invoke byte_table_edit_value value args ?
 
-fn byte_table_edit<P,A> edit table:ByteTable<P> id, edit args:A
+fn edit<P,A> edit table:ByteTable<P> id, edit args:A
   invoke edit_payload table.pool.rows[id].value args ?
 
 # Each hashed operation takes byte_key_digest of the exact query.
@@ -111,18 +108,20 @@ fn byte_table_edit<P,A> edit table:ByteTable<P> id, edit args:A
 signature PoolInput query:bytes
 signature HashedInput ..PoolInput val hash:word
 static for read write intern Input in [get put intern PoolInput, get_hashed put_hashed intern_hashed HashedInput]
-  fn byte_pool_{intern}<P> edit index:BytePoolIndex<P> edit policy:BytePool<P> ..Input take initial:P -> selected:word ! initial
+  namespace byte_pool for BytePoolIndex
+  fn {intern}<P> edit index:BytePoolIndex<P> edit policy:BytePool<P> ..Input take initial:P -> selected:word ! initial
     invoke byte_index_{intern} .. unused ?
     drop unused
 
-  fn byte_table_{intern}<P> edit ..table:ByteTable<P> ..Input take initial:P -> selected:word ! initial
+  namespace byte_table for ByteTable
+  fn {intern}<P> edit ..table:ByteTable<P> ..Input take initial:P -> selected:word ! initial
     invoke byte_pool_{intern} index pool .. ?
 
-  fn byte_table_{read}<P> table ..Input -> value:&P
+  fn {read}<P> table ..Input -> value:&P
     invoke byte_index_{read} index pool .. id ?
     value = &pool.rows[id].value
 
-  fn byte_table_{write}<P> edit ..table:ByteTable<P> ..Input take initial:P ! initial
+  fn {write}<P> edit ..table:ByteTable<P> ..Input take initial:P ! initial
     invoke byte_index_{intern} index pool .. id unused ?
     match unused
       Published => return

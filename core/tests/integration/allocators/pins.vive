@@ -70,7 +70,7 @@ fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?
   let item:Window<word> = Window(PagePin(page), count)
   on fail drop(item)
-  state_store(edit windows, i, move item)?
+  windows.store(i, move item)?
 
 fn amend(edit windows:slots<Window<word>>, i count:word)
   at := i

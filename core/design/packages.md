@@ -2116,7 +2116,7 @@ fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?
   let item:Window<word> = Window(PagePin(page), count)
   on fail drop(item)
-  state_store(edit windows, i, move item)?
+  windows.store(i, move item)?
 ```
 
 Select `std = { modules = ["slot_state"] }` and grant this module
@@ -2125,7 +2125,8 @@ implements `bool retain_page(uint64_t page)` and
 `void release_page(uint64_t page)`. A successful retain owns one
 reference. An invalid page refuses before the token is constructed.
 
-`state_store` moves the item to index `i`, growing the store if needed.
+`windows.store(i, move item)?` calls `state_store`. It moves the item to
+index `i`, growing the store if needed.
 It drops any displaced item. On refusal the previous residents stay in
 place and the caller gets the incoming item back. Here the failure
 handler releases it. Resetting the store releases its remaining pins.

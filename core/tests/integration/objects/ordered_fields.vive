@@ -6,7 +6,7 @@ places: word
 type Fields = ByteTable<buffer<u8>>
 
 private read_first fields:&Fields digest
-  value := byte_table_get_hashed(fields, "tag" digest)?
+  value := fields.get_hashed("tag" digest)?
   guard value[..] == "blue"
 
 private collect() -> fields:Fields
@@ -19,12 +19,12 @@ private collect() -> fields:Fields
   id = byte_table_intern_hashed(edit fields, "tag" digest, byte_buffer_copy("red")?)?
   guard id == 0
   read_first(&fields, digest)?
-  byte_table_put_hashed(edit fields, "tag" digest, byte_buffer_copy("green")?)?
+  fields.put_hashed("tag" digest, byte_buffer_copy("green")?)?
 
 fn ordered_fields =>
   using rows := byte_table_finish(collect()?)?
   guard byte_pool_len(&rows)? == 2
-  name value := byte_pool_at(&rows, 0)?
+  name value := rows.at(0)?
   guard name == "tag", value[..] == "green"
   second := byte_pool_key(&rows, 1)?
   guard second == "size"

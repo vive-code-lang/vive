@@ -191,6 +191,12 @@ ordinal. On a hit it keeps the resident payload and disposes of the incoming
 one. `byte_table_put` replaces and disposes of the old payload on a hit. Both
 return the incoming payload on refusal.
 
+You can call these operations on the table. For example,
+`value := fields.get_hashed("tag" digest)?` borrows the value and
+`fields.put_hashed("tag" digest, move next)?` replaces it.
+The full names below also work, including when a local function uses
+the same short name.
+
 If you read or replace a key repeatedly, compute `digest = byte_key_digest(key)?`
 once. Pass `key digest` together to `byte_table_intern_hashed`, `byte_table_get_hashed`
 or `byte_table_put_hashed`. The table can grow between calls. If the bytes of
@@ -204,7 +210,7 @@ of type `A`. `byte_table_edit` lends that payload to the procedure. Both exits
 preserve its edits. The table owns its index and keys privately.
 
 `byte_table_finish` consumes the table, releases its index and returns the
-ordered `BytePool<P>`. Use `key value := byte_pool_at(&rows, id)?` to
+ordered `BytePool<P>`. Use `key value := rows.at(id)?` to
 borrow both from one row. An index at or beyond `byte_pool_len(&rows)`
 refuses. Use `byte_pool_key` or `byte_pool_value` for one field at a time.
 `byte_pool_replace` updates the value in place and disposes of the old one.

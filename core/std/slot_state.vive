@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+namespace state for slots
 signature edit: entries:slots<T>
 
 # Transfer a resident into a vacant slot, returning the item on refusal.
-fn state_put<T>(entries, index:word, take item:T) ! item
+fn put<T>(entries, index:word, take item:T) ! item
   slots.put entries index item ?
 
 # Keep a new item in an already reserved, vacant slot. Refusal drops
 # the incoming item and leaves the store unchanged.
-fn state_insert<T>(entries, index:word, take item:T)
+fn insert<T>(entries, index:word, take item:T)
   using on fail item
   slots.put entries index item ?
 
@@ -21,7 +22,7 @@ fragment WithSlot table index:word item
     slots.put table index item ?
 
 # Install once at slot zero. Refusal consumes the new item and keeps any resident.
-fn state_install<T>(edit handle:slots<T>, take item:T)
+fn install<T>(edit handle:slots<T>, take item:T)
   if try slots.reserve(handle, 1)
     if try slots.put(handle, 0, item) return
   drop(item)
@@ -38,14 +39,14 @@ fragment GrowState entries index cap local size capacity
 
 # Make an index addressable without changing any resident. Reserve before
 # acquiring a resource when allocation must succeed first.
-fn state_reserve_index<T>(entries, index:word)
+fn reserve_index<T>(entries, index:word)
   cap := entries.capacity
   if index >= cap
     expand GrowState ..
 
 # A vacant index needs no read. Grow geometrically for adjacent keys; a
 # distant key sets the required capacity. Refusal returns the incoming item.
-fn state_store<T>(entries, index:word, take item:T) ! item
+fn store<T>(entries, index:word, take item:T) ! item
   if try slots.put(entries, index, item) return
   cap := entries.capacity
   if index >= cap
