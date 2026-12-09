@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f75307c5bfef05d415c5257571f2c4fe6ff14fdb",
+  "reviewed_commit": "8cf4b16b1752a40753a4089bfab32fe2473e85bb",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18721,6 +18721,9 @@
       "path": "core/std/option.vive"
     },
     {
+      "path": "core/std/resident.vive"
+    },
+    {
       "path": "core/Vive/Core/Optimize/Loops/Bulk.lean"
     },
     {
@@ -18998,6 +19001,9 @@
     },
     {
       "path": "core/packages/cpython/objects.h"
+    },
+    {
+      "path": "core/packages/cpython/module.h"
     },
     {
       "path": "core/packages/cpython/vive.toml"
@@ -19801,5 +19807,5 @@
       "path": "proofs/lean/ViveProofs/Renderer/Views/Prefix/Tile.lean"
     }
   ],
-  "review_reason": "Review direct literal tables, guarded integer conversion facts, static row widths and CPython module registration"
+  "review_reason": "Include optional resident storage and CPython registration, subclass initialization and callback ordering in the reviewed interfaces"
 }

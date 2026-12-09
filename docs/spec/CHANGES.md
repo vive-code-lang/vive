@@ -10577,3 +10577,5 @@ Interface review at `d5d0af8f416baf8fd529016b87a6fc7fb6cc6441`: Review scoped ex
 Interface review at `dea71099219d37965e78081b56abc9d91497dc45`: Verify the placement count and selected table headers against the revised source reader
 
 Interface review at `f75307c5bfef05d415c5257571f2c4fe6ff14fdb`: Review direct literal tables, guarded integer conversion facts, static row widths and CPython module registration
+
+Interface review at `8cf4b16b1752a40753a4089bfab32fe2473e85bb`: Include optional resident storage and CPython registration, subclass initialization and callback ordering in the reviewed interfaces
