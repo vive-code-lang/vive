@@ -35,9 +35,9 @@ abbrev comparison := Vive.Compiler.Correspondence.Conversion.Order.schema
 theorem comparison_law (p : Precision) (op : Operation) : PairLaw (comparison p op) (output p op) := by
   refine ⟨rfl, rfl, ?_⟩
   rintro ⟨x,y⟩
-  refine ⟨_, rfl, ?_⟩
-  apply formula_eval op (Floating.unpack_valid ..) (Floating.unpack_valid ..)
-    (source_eval p (.input 0)) (source_eval p (.input 1))
+  cases op <;> refine ⟨_, rfl, ?_⟩ <;>
+    exact formula_eval _ (Floating.unpack_valid ..) (Floating.unpack_valid ..)
+      (source_eval p (.input 0)) (source_eval p (.input 1))
 
 theorem comparison_result (cert : File files name (comparison p op)) (x y : UInt64) :
     Delivered cert.translation.selected.graph cert.proc policy mem (extra+cert.spec.program.fuel)

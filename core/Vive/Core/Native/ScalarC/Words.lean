@@ -103,7 +103,8 @@ def choice32 (extreme bounded : Bool) (op : Cmp) (x y yes no : Expr) : Expr :=
     if extreme then .cond test (small yes) (small no) else small k
   else k
 
-def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes) : Option Expr := do
+def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes)
+    (wideChoice := false) : Option Expr := do
   let fits := fun a => (upper a).any (· < 2^32)
   let read := homes.arg
   match f with
@@ -127,7 +128,7 @@ def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes
     let rhs ← read y
     let a ← read yes
     let b ← read no
-    let bounded := fits yes && fits no
+    let bounded := !wideChoice && (fits yes && fits no)
     if fits x && fits y then return choice32 extreme bounded cmp lhs rhs a b
     if cmp == .lt && fits y then return choice32 false bounded cmp (clippedLimit lhs) rhs a b
     if cmp == .lt && (upper x).any (· < 2^32 - 1) then
@@ -135,7 +136,8 @@ def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes
     none
   | _ => none
 
-abbrev Formula.narrowAt (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) := f.narrowWith (plan.upper? pc)
+abbrev Formula.narrowAt (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (homes : Homes)
+    (wideChoice := false) := f.narrowWith (plan.upper? pc) homes wideChoice
 
 abbrev Formula.narrow (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (w : Worker) :=
   f.narrowAt plan pc (layout w)
@@ -154,7 +156,7 @@ inductive Rendered (q : CheckedProc) (pc : Nat) (wide raw : Homes) (form : Formu
   | ordinary (eq : form.targetAt wide = some e)
   | blended (eq : form.blendAt wide = some e)
   | masked (eq : form.mask32At raw = some e)
-  | narrow (plan : StoredWord.Plan q) (eq : form.narrowAt plan pc raw = some e)
+  | narrow (plan : StoredWord.Plan q) (eq : form.narrowAt plan pc raw wideChoice = some e)
 
 abbrev Target (q : CheckedProc) (pc : Nat) (w : Worker) := Rendered q pc (layout w) (layout w)
 
@@ -194,7 +196,9 @@ def checkTarget (plan : Bounds q) (pc : Nat) (wide raw : Homes) (form : Formula)
   if same : form.targetAt wide = some expr then some ⟨.ordinary same⟩
   else if blend : form.blendAt wide = some expr then some ⟨.blended blend⟩
   else if mask : form.mask32At raw = some expr then some ⟨.masked mask⟩
-  else if narrowed : form.narrowAt plan.get pc raw = some expr then some ⟨.narrow plan.get narrowed⟩
+  -- A narrow test can keep both choices wide even when this reader has tighter bounds.
+  else if narrowed : form.narrowAt plan.get pc raw (expr matches .wordSelect ..) = some expr then
+    some ⟨.narrow plan.get narrowed⟩
   else none
 
 private def checkAssign (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) (dst : Nat) (form : Formula)

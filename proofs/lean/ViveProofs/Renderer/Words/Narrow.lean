@@ -199,7 +199,7 @@ private theorem allowed {b : Bool} {res : Option α} (done : (do guard b; res) =
 variable {result : UInt64} {f : Formula} {w : Worker} {addr : Address} {store : Store}
 
 theorem narrow_eval_with (upper : BoundedBy cap slots) (args : Operands homes get slots f)
-    (checked : f.narrowWith cap homes = some e) (found : value slots f = .ok result) :
+    (checked : f.narrowWith cap homes wideChoice = some e) (found : value slots f = .ok result) :
     ∃ t, Eval get e t result.toNat := by
   cases f with
   | word x => contradiction
@@ -256,8 +256,9 @@ theorem narrow_eval_with (upper : BoundedBy cap slots) (args : Operands homes ge
     have rhs := args _ (by simp [Formula.args]) hy b
     have first := args _ (by simp [Formula.args]) ht u
     have last := args _ (by simp [Formula.args]) hn v
-    have arms : ((cap t).any (· < 2^32) && (cap n).any (· < 2^32)) → Fits uv ∧ Fits vv := by
-      intro h
+    have arms : (!wideChoice && ((cap t).any (· < 2^32) && (cap n).any (· < 2^32))) → Fits uv ∧ Fits vv := by
+      intro wide
+      have h := (Bool.and_eq_true_iff.mp wide).2
       obtain ⟨hp,hq⟩ := Bool.and_eq_true_iff.mp h
       exact ⟨below upper hp u, below upper hq v⟩
     split at eq
@@ -287,7 +288,7 @@ theorem narrow_eval_with (upper : BoundedBy cap slots) (args : Operands homes ge
     contradiction
 
 theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes get slots f)
-    (checked : f.narrowAt plan pc homes = some e) (found : value slots f = .ok result) :
+    (checked : f.narrowAt plan pc homes wideChoice = some e) (found : value slots f = .ok result) :
     ∃ t, Eval get e t result.toNat :=
   narrow_eval_with upper args checked found
 

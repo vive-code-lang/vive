@@ -8,8 +8,8 @@ import ViveProofs.Arithmetic.Order.Select
 The equality term tests the raw bits and the two zero magnitudes.
 Its same-pattern test excludes NaNs. Less-than and less-or-equal
 use opposite unordered sentinels. Minimum and maximum use a
-shared unordered sentinel in both operands and a canonical result
-when both are unordered. `formula_eval` covers every choice at
+common mask for the order test and a canonical result when
+both operands are unordered. `formula_eval` covers every choice at
 both widths, including mixed signs of zero and signaling NaNs.
 -/
 
@@ -42,20 +42,25 @@ theorem equal_eval (h : Valid p v) (t : Valid p w) (a : natural env x = encoding
 
 theorem before_eval (h : Valid p v) (t : Valid p w) (a : natural env x = encoding p v) (b : natural env y = encoding p w) :
     natural env (Terms.before p false x y) = value p v w .lt := by
-  simp only [Terms.before, Bool.false_eq_true, ↓reduceIte, lt_term, ordered_key h a, ordered_key t b,
+  change natural env (Terms.lt _ _ (.lit 1) (.lit 0)) = _
+  simp only [lt_term, ordered_key h a, ordered_key t b,
     mask_eval, zero_term, one_term, key_lt h t, value]
 
 theorem atMost_eval (h : Valid p v) (t : Valid p w) (a : natural env x = encoding p v) (b : natural env y = encoding p w) :
     natural env (Terms.before p true x y) = value p v w .le := by
-  simp only [Terms.before, ↓reduceIte, lt_term, ordered_key h a, ordered_key t b, mask_eval,
-    zero_term, one_term, value, ← key_le h t]
-  split <;> split <;> omega
+  simp only [Terms.before, ↓reduceIte, reverse_lt, lt_term, ordered_key h a, ordered_key t b,
+    mask_eval, zero_term, one_term, value, ← key_le h t, ← Nat.not_lt, ite_not]
 
 theorem extremum_eval (h : Valid p v) (t : Valid p w) (a : natural env x = encoding p v) (b : natural env y = encoding p w)
     (upper : Bool) : natural env (Terms.extremum p upper x y) = pick p upper v w := by
-  rw [← pick_keys h t]
-  cases upper <;> simp only [Terms.extremum, fromKeys, sentinel, Bool.false_eq_true, ↓reduceIte, lt_term, eq_term,
-    number_key h a, number_key t b, mask_eval, nan_eval, zero_term, a, b]
+  simp only [Terms.extremum, lt_term, inf_eval, mag_source h a, mag_source t b,
+    nan_test h, nan_test t, nan_eval, pick, unordered h, unordered t, a, b]
+  by_cases left : nan p v
+  · simp [left]
+  by_cases right : nan p w
+  · simp [left, right]
+  simp only [left, right, ↓reduceIte, flipped_lt h t a b, extrema_lt h t left right,
+    extrema_lt t h right left]
 
 theorem formula_eval (op : Operation) (h : Valid p v) (t : Valid p w)
     (a : natural env x = encoding p v) (b : natural env y = encoding p w) :

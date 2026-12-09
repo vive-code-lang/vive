@@ -6,9 +6,8 @@ import Vive.Compiler.Correspondence.Conversion.Schema
 
 These terms capture the selections in the ordinary workers and
 their shared key helper. The comparison keys reflect negative
-magnitudes about zero. Extrema use a key that places negative zero
-one step below positive zero. Sentinels for unordered inputs vary
-with their operand positions and the requested operation.
+magnitudes about zero. Extrema use one flip mask for both operands,
+then resolve the two unordered cases.
 -/
 
 namespace Vive.Compiler.Correspondence.Conversion
@@ -62,14 +61,20 @@ def equal (p : Precision) (x y : Term) :=
 def before (p : Precision) (ties : Bool) (x y : Term) :=
   let a := orderedKey p x (mask p)
   let b := orderedKey p y (.lit 0)
-  if ties then lt b a (.lit 0) (.lit 1) else lt a b (.lit 1) (.lit 0)
+  Term.choose (Test.ofCmp (if ties then .le else .lt) a b) (.lit 1) (.lit 0)
+
+def flip (p : Precision) (y : Term) :=
+  let high := Term.bin .shr (.bin .band y (sign p)) (.lit (p.width - 1).toUInt64)
+  Term.bin .bor (sign p) (.bin .sub (.lit 0) high)
+
+def flipped (p : Precision) (upper : Bool) (k x : Term) :=
+  bits p (.bin .xor x (if upper then .bin .xor k (mask p) else k))
 
 def extremum (p : Precision) (upper : Bool) (x y : Term) :=
-  let sentinel := if upper then Term.lit 0 else mask p
-  let a := numberKey p x sentinel
-  let b := numberKey p y sentinel
-  let other := eq b sentinel (nan p) y
-  if upper then lt b a x other else lt a b x other
+  let order := flipped p upper (flip p y)
+  let choose := lt (order x) (order y) x y
+  let unordered := fun v => lt (infinity p) (magnitude p v)
+  unordered y (unordered x (nan p) x) (unordered x y choose)
 
 def formula (p : Precision) (x y : Term) : Operation → Term
   | .eq => equal p x y
@@ -90,7 +95,13 @@ def fromSortKey (p : Precision) : Schema :=
   ⟨.word, .word, .accept (.word (Terms.unrank p (Terms.bits p (.input 0))))⟩
 
 def schema (p : Precision) (op : Operation) : Schema 2 :=
-  ⟨.word, .word, .accept (.word (Terms.formula p (Terms.bits p (.input 0)) (Terms.bits p (.input 1)) op))⟩
+  let result := fun k => Tree.accept (.word (Terms.formula p (Terms.bits p (.input 0)) (Terms.bits p (.input 1)) k))
+  let tree := match op with
+    | .min | .max =>
+      let minimum := if op = .min then 1 else 0
+      .branch (Test.ofCmp .eq (.lit minimum) (.lit 0)) (result .max) (result .min)
+    | _ => result op
+  ⟨.word, .word, tree⟩
 
 end Order
 
