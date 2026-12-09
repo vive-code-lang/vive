@@ -426,7 +426,7 @@ def loop_report(link, plan, recipes, entry, packages, images, linked, store, wor
             units[name] = {key: unit[key] for key in ("root", "host", "imports", "calls")}
             units[name]["file"] = files[name]
             path = work / f"loops-{len(paths)}.input"
-            path.write_text(recipes.get(name).text())
+            recipes.write(path, [name])
             paths.append(str(path))
             relevant.add(unit["root"])
             relevant.update(unit["uses"]["bodies"])
@@ -807,13 +807,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             if "signatures" in previous:
                 signatures[key] = previous["signatures"]
                 continue
-        if "members" in unit:
-            recipe = "[" + ",".join(recipes.get(n).text() for n in unit["members"]) + "]"
-        else:
-            recipe = recipes.get(name).text()
         # The link supplies the same policy for an in-memory or saved recipe.
         path = obj.with_suffix(".input")
-        path.write_text(recipe)
+        recipes.write(path, members, grouped="members" in unit)
         job = dict(input=str(path), output=str(obj.with_suffix(".c")))
         if protect or requested or frames or rows or named:
             job["policy"] = dict(protect=protect, inlineWorkers=requested, frames=frames, rows=rows,

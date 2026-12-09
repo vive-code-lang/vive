@@ -28,11 +28,6 @@ class Recipe:
         header, records, bodies = row
         return Recipe(header, list(map(term, records)), list(map(term, bodies)))
 
-    def text(self):
-        types = ",".join(t.text for t in self.records)
-        definitions = ",\n".join(t.text for t in self.bodies)
-        return f'{self.header[:-1]},"records":[{types}],"bodies":[\n{definitions}\n]}}\n'
-
 
 class Recipes:
     """Keep the plan's shared terms, with private slots for each link target."""
@@ -56,6 +51,27 @@ class Recipes:
                 terms[i] = Term(self.store.get("plan-term", unit_key(project, i)), i)
             return terms[i]
         return Recipe.load(row, term)
+
+    def write(self, path, names, grouped=False):
+        """Stream the ordered definitions into a single or shared native input."""
+        with path.open("w", encoding="utf-8") as file:
+            if grouped:
+                file.write("[")
+            for i, name in enumerate(names):
+                if i:
+                    file.write(",")
+                recipe = self.get(name)
+                file.write(recipe.header[:-1])
+                for opening, terms, sep in [(',"records":[', recipe.records, ","),
+                                            ('],"bodies":[\n', recipe.bodies, ",\n")]:
+                    file.write(opening)
+                    for j, term in enumerate(terms):
+                        if j:
+                            file.write(sep)
+                        file.write(term.text)
+                file.write("\n]}\n")
+            if grouped:
+                file.write("]")
 
     def save(self, results, counts, retired):
         # Only recycle slots already vacant in the previous snapshot.
@@ -99,6 +115,7 @@ class Recipes:
                         for t, p in zip(current, prior):
                             if t.slot is None and t == p:
                                 t.slot = p.slot
+                                terms[p.slot] = t
                     if recipe == old:
                         continue
                     for t in old.records + old.bodies:
