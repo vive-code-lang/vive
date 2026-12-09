@@ -644,6 +644,11 @@ answer is true, the result is `ends.len`. The body can borrow a row,
 call another procedure or return early. A refusal inside the body
 follows the caller's ordinary failure path.
 
+For sorted records, `expand LowerBoundBy pos rows field key` finds the first
+row whose field is at least `key`. `UpperBoundBy` finds the first greater
+field. Both accept a final count for an active prefix and return its length
+when every row precedes the bound.
+
 Use `expand PartitionRange i first limit before` for a half-open interval.
 The [implementation](partition_point.vive) reads the bounds once.
 An empty or reversed interval returns `first` without testing any index.

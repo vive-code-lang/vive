@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import std/radix_rows.vive
+import std/partition_point.vive
 places: word
 
 # Sort the IDs without moving their keys. Each key occurs six times.
@@ -25,6 +26,9 @@ fn verify_sort(denied:word)
     rows[i].id = u32(i)
   if try by_station(edit rows[..])
     guard !denied
+    expand LowerBoundBy lower rows station 2
+    expand UpperBoundBy upper rows station 2 15
+    guard lower == 12, upper == 15
     for i in ..36
       guard rows[i].id == i / 6 + 6 * (i % 6), rows[i].station == i / 6
   else

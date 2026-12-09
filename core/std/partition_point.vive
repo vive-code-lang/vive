@@ -21,3 +21,12 @@ fragment PartitionRange pos first limit before local hi mid
 
 fragment PartitionPoint pos count before
   expand PartitionRange pos 0 count before
+
+# Search a sorted prefix by a record field. The default range is the whole sequence.
+fragment LowerBoundBy pos rows field key count=rows.len local before
+  expand PartitionPoint pos count before
+    before = rows[pos].field < key
+
+fragment UpperBoundBy pos rows field key count=rows.len local before
+  expand PartitionPoint pos count before
+    before = rows[pos].field <= key
