@@ -93,9 +93,9 @@ def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.stored
     let conditions := active :: (matchStride ++ checks adjacent ++ rows)
     "if (" ++ String.intercalate " && " conditions ++ ") " ++
       Statement.jump (countedLabel loop.head adjacent loop.head) ++ "\n"
-  let adjacent := match loop.reductionStride? with
+  let adjacent := match loop.adjacent? with
     | none => ""
-    | some (stride,width) => gate true [s!"{e.arg stride} == UINT64_C({width})"]
+    | some pitches => gate true (pitches.map fun (stride,width) => s!"{e.arg stride} == UINT64_C({width})")
   return adjacent ++ gate false [] ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
 
 def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
@@ -109,7 +109,7 @@ def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
     let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect (some loop)
     return e.atPC loop.head (Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) ++ "\n" ++ steps
   let normal ← body false
-  if loop.reductionStride?.isSome then return (← body true) ++ "\n" ++ normal
+  if loop.adjacent?.isSome then return (← body true) ++ "\n" ++ normal
   return normal
 
 end Vive.Core.Native

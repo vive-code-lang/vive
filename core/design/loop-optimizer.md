@@ -1019,6 +1019,13 @@ writes two bytes at `i * pitch`. For a nonempty loop ending just before
 arithmetic. If it passes, each write fits and the high word of each
 multiplication is zero. The source reads have their own guard.
 
+For a field at `origin + i * pitch`, the guard includes the origin.
+With several streams, each pitch can have its own value. If each
+equals the width of its field, the compiler exposes adjacent accesses
+to the native compiler. Even overlapping rows keep their original
+order. A descending read that feeds an independent forward write can
+instead run in groups over the prefix where every access fits.
+
 For [`copy_cells`](../tests/integration/typed_lanes/maps.vive), the source
 starts at a byte offset and the destination starts at a cell index.
 Run `vive loops core/tests/integration/typed_lanes/maps.vive copy_cells`

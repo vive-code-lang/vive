@@ -91,6 +91,25 @@ done:
   return ok
 end
 
+# Read and write overlapping streams of fields in their original lap order.
+proc copy_pitched in data:mutbytes pitch:word count:word result?:word ok = result err =
+  locals i:word distance:word source:word target:word last:word
+  set i 0
+  set last 999
+loop:
+  lt i count else done
+  mul distance pitch i
+  add source 8 distance
+  add target distance 10
+  bytes.read last data source u16be ?
+  bytes.write data target u16be last ?
+  add i i 1
+  jump loop
+done:
+  set result last
+  return ok
+end
+
 # Each lap copies a two-byte field and leaves a two-byte gap.
 proc copy_strided in data:mutbytes displacement:word count:word result?:word ok = result err =
   locals i:word at:word target:word last:word

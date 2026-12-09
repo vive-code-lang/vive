@@ -35,6 +35,20 @@ def cases():
 
 def copy_cases():
     before = bytes((i * 19 + 7) % 251 for i in range(77))
+    for pitch in (0, 1, 2, 5, -2, 2**63 + 1):
+        for count in (0, 1, 4, 16, 33, 34):
+            after = bytearray(before)
+            result = 999
+            for i in range(count):
+                source = (8 + i * pitch) % 2**64
+                target = (10 + i * pitch) % 2**64
+                if max(source, target) + 2 > len(after):
+                    result = None
+                    break
+                field = after[source:source + 2]
+                result = int.from_bytes(field, "big")
+                after[target:target + 2] = field
+            yield "copy_pitched", before, pitch % 2**64, count, result, bytes(after)
     for name, stride, width in (("copy_fields", 2, 2), ("copy_strided", 4, 2),
                                 ("copy_until", 1, 1), ("copy_before_wrap", 1, 1)):
         if name == "copy_before_wrap":

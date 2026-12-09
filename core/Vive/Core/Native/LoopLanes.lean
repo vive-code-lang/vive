@@ -455,6 +455,17 @@ private def wholeRow? (e : Emitter) (plan : Plan e.proc) (schedule : Grouping)
     s!"  if (!{cursor} && {len} >= {bytes} && last <= {len} - {bytes}) " ++ "{",
     s!"    if (gap - UINT64_C(1) >= {bytes-1}) " ++ "{"] ++ lines ++ #["    }", "  } else", clipped.get]
 
+/-- Each backward field is independent of the forward output. The ordinary
+    lane expression can use the same wrapped prefix as a descending copy.
+    Its fitted tests already exclude descending fields from arithmetic bounds. -/
+private def descendingInput (plan : Plan p) (admitted : Bool) : Bool := Id.run do
+  let #[src] := plan.body.reads | return false
+  unless src.descending do return false
+  let some (dst,_) := plan.body.singleStore? | return false
+  return dst.contiguous && src.cursor == plan.counter && dst.cursor == plan.counter &&
+    plan.body.windows.isEmpty && !plan.hasGather &&
+    plan.stridedMapCandidate && (plan.disjoint? admitted src.view dst.view).isSome
+
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
 private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
@@ -500,8 +511,9 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     if let some m := paired then lines := lines ++ m.cPrefix place arg
     else
       let spans := if packed then plan.spans.map Span.paired else plan.spans
+      let backward := reversed || descendingInput plan e.admittedByteLoans
       for s in Span.endpoints spans do
-        lines := lines.push (s.cClipPrefix arg (extent s.view) (reverse := reversed))
+        lines := lines.push (s.cClipPrefix arg (extent s.view) (reverse := backward))
   if let some scan := plan.storedPrefix then
     let some body := PrefixLanes.render? e plan scan arg place | return "{}"
     return block (lines ++ body)

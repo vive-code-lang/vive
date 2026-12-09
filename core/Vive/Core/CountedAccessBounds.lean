@@ -70,18 +70,20 @@ private theorem Laps.count {start stop : UInt64} (laps : Laps loop policy entry 
   | start => exact Nat.zero_le _
   | next prev active _ ih => exact prev.active_count active control limit begins ih
 
-private theorem product_step (atPC : p.code[pc]? = some (.step (.bin .mul dst a b) yes no))
-    (raw : RawStep p policy pc s next t) (left : readArg s a = .ok x)
-    (right : readArg s b = .ok y) (read : readArg t (.reg dst) = .ok n) : n = x*y := by
+private theorem bin_result (atPC : p.code[pc]? = some (.step (.bin fn dst a b) yes no))
+    (raw : RawStep p policy pc s next t)
+    (read : readArg t (.reg dst) = .ok n) : ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ n = fn.eval x y := by
   cases raw with
   | op hit executed =>
     rw [atPC] at hit
     cases hit
-    simp [runOp,left,right,IR.Bin.eval,bind,Except.bind,pure,Except.pure] at executed
-    cases executed
+    obtain ⟨x,left,more⟩ := Result.bind_ok executed
+    obtain ⟨y,right,done⟩ := Result.bind_ok more
+    cases done
+    refine ⟨x,y,left,right,?_⟩
     by_cases bound : dst < s.size
     · simpa [readArg,liveAt,Array.getElem?_setIfInBounds_self_of_lt bound,bind,Except.bind,pure,Except.pure] using read.symm
-    · have absent : (s.setIfInBounds dst (some (.word (x*y))))[dst]? = none :=
+    · have absent : (s.setIfInBounds dst (some (.word (fn.eval x y))))[dst]? = none :=
         by simp [getElem?_eq_none_iff, Nat.le_of_not_gt bound]
       simp [readArg,liveAt,absent,bind,Except.bind] at read
   | scheduled hit observed => rw [atPC] at hit; cases hit; cases observed
@@ -91,35 +93,87 @@ private theorem product_step (atPC : p.code[pc]? = some (.step (.bin .mul dst a 
 private theorem singleton (raw : RawStep p policy pc s next t) : Loops.Runs p policy next [pc] s t :=
   .step raw .done
 
-private def Products.holds (state : Products) (i : Nat) (x : UInt64) (scale : Arg) (y : UInt64) (s : Slots) :=
+private abbrev Inputs := Arg → UInt64 → Prop
+private def Inputs.available (given : Inputs) (s : Slots) :=
+  ∀ arg value, given arg value → readArg s arg = .ok value
+
+private def Address.value (addr : Address) (given : Inputs) (i n : UInt64) : Prop :=
+  match addr with
+  | .product pitch => ∀ step, given pitch step → n = i * step
+  | .shifted origin pitch => ∀ first step, given origin first → given pitch step → n = first + i * step
+
+private def Products.holds (state : Products) (i : Nat) (x : UInt64) (given : Inputs) (s : Slots) :=
   (state.counter → readArg s (.reg i) = .ok x) ∧
-    ∀ d n, state.scales[d]? = some scale → readArg s (.reg d) = .ok n → n = x*y
+    ∀ d addr n, state.scales[d]? = some addr → readArg s (.reg d) = .ok n → addr.value given x n
 
 private theorem Products.order (hit : factor i a b = some k) :
     (a = .reg i ∧ b = k) ∨ (b = .reg i ∧ a = k) := by
   unfold factor at hit
   split at hit <;> simp_all
 
-private theorem Products.assigned (hit : assignment i op = some k)
-    (writes : Range.writtenSlots true op = some [d]) :
-    ∃ a b, op = .bin .mul d a b ∧ factor i a b = some k := by
+private theorem Products.shift_value (state : Products) (given : Inputs)
+    (hit : state.shifted? a b = some addr) (ok : state.holds i x given s)
+    (seen : given.available s) (left : readArg s a = .ok l) (right : readArg s b = .ok r) :
+    addr.value given x (l+r) := by
+  unfold shifted? at hit
+  split at hit <;> try contradiction
+  split at hit <;> try contradiction
+  rename_i pitch found
+  cases hit
+  intro first step start scale
+  have product := (ok.2 _ _ _ found left) step scale
+  have same : r = first := Except.ok.inj (right.symm.trans (seen _ _ start))
+  rw [product,same,UInt64.add_comm]
+
+private theorem Products.assigned (state : Products) (given : Inputs)
+    (hit : state.assignment i op = some addr) (writes : Range.writtenSlots true op = some [d])
+    (atPC : p.code[pc]? = some (.step op yes no)) (raw : RawStep p policy pc s target t)
+    (ok : state.holds i x given s) (seen : given.available s) (live : state.counter)
+    (read : readArg t (.reg d) = .ok n) : addr.value given x n := by
   unfold assignment at hit
   split at hit
-  · simp [Range.writtenSlots] at writes
+  · rename_i slot a b
+    simp [Range.writtenSlots] at writes
     subst d
-    exact ⟨_,_,rfl,hit⟩
+    obtain ⟨k,scale,rfl⟩ := Option.map_eq_some'.mp hit
+    obtain ⟨l,r,left,right,result⟩ := bin_result atPC raw read
+    intro y found
+    have counter := ok.1 live
+    have k' := seen _ _ found
+    rcases order scale with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
+    · rw [counter] at left; rw [k'] at right
+      cases left; cases right
+      exact result
+    · rw [counter] at right; rw [k'] at left
+      cases left; cases right
+      exact result.trans (UInt64.mul_comm _ _)
+  · rename_i slot a b
+    simp [Range.writtenSlots] at writes
+    subst d
+    obtain ⟨l,r,left,right,result⟩ := bin_result atPC raw read
+    rw [result]
+    change addr.value given x (l+r)
+    cases h : state.shifted? a b with
+    | some value =>
+      simp [h] at hit
+      subst addr
+      exact shift_value state given h ok seen left right
+    | none =>
+      simp [h] at hit
+      rw [UInt64.add_comm]
+      exact shift_value state given hit ok seen right left
   · contradiction
 
-private theorem Products.advance (raw : RawStep p policy pc s target t)
-    (h : Products.holds state i x k y s) (stride : readArg s k = .ok y) :
-    (state.next i p.code[pc]?).holds i x k y t := by
+private theorem Products.advance {given : Inputs} (raw : RawStep p policy pc s target t)
+    (h : Products.holds state i x given s) (seen : given.available s) :
+    (state.next i p.code[pc]?).holds i x given t := by
   obtain ⟨ok,_,unchanged,_⟩ := FixedGroups.raw_edge raw
   unfold next
   split
   · rename_i _ jump
     have kept : ∀ j, t[j]? = s[j]? := fun j => unchanged j (by simp [FixedGroups.untouched,jump])
     exact ⟨fun live => (readArg_reg_congr (kept i)).trans (h.1 live),
-      fun j n found read => h.2 j n found ((readArg_reg_congr (kept j)).symm.trans read)⟩
+      fun j addr n found read => h.2 j addr n found ((readArg_reg_congr (kept j)).symm.trans read)⟩
   · rename_i op yes no atPC
     have kept : ∀ j, Range.preservesSlot j op → t[j]? = s[j]? := by
       intro j keep
@@ -129,7 +183,7 @@ private theorem Products.advance (raw : RawStep p policy pc s target t)
     · rename_i writes
       have all : ∀ j, t[j]? = s[j]? := fun j => kept j (by simp [Range.preservesSlot,writes])
       exact ⟨fun live => (readArg_reg_congr (all i)).trans (h.1 live),
-        fun j n found read => h.2 j n found ((readArg_reg_congr (all j)).symm.trans read)⟩
+        fun j addr n found read => h.2 j addr n found ((readArg_reg_congr (all j)).symm.trans read)⟩
     · rename_i d writes
       have away : ∀ j, j ≠ d → t[j]? = s[j]? := fun j different =>
         kept j (by simp [Range.preservesSlot,writes,different])
@@ -137,7 +191,7 @@ private theorem Products.advance (raw : RawStep p policy pc s target t)
       · intro live
         simp only [Bool.and_eq_true,bne_iff_ne] at live
         exact (readArg_reg_congr (away i live.2)).trans (h.1 live.1)
-      · intro j n found read
+      · intro j addr n found read
         dsimp only at found
         by_cases same : d = j
         · subst j
@@ -147,23 +201,20 @@ private theorem Products.advance (raw : RawStep p policy pc s target t)
             · rename_i live
               simp at found
               subst f
-              obtain ⟨a,b,rfl,hit⟩ := assigned equation writes
-              rcases order hit with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-              · exact product_step atPC raw (h.1 live) stride read
-              · exact (product_step atPC raw stride (h.1 live) read).trans (UInt64.mul_comm _ _)
+              exact assigned state given equation writes atPC raw h seen live read
             · simp at found
           · simp at found
-        · apply h.2 j n _ ((readArg_reg_congr (away j (Ne.symm same))).symm.trans read)
+        · apply h.2 j addr n _ ((readArg_reg_congr (away j (Ne.symm same))).symm.trans read)
           split at found <;> (try split at found) <;>
             simpa [Std.HashMap.getElem?_insert,Std.HashMap.getElem?_erase,same] using found
     · simp [holds]
   · simp [holds]
 
-private theorem Products.prefix {pcs : List Nat} {j : Nat} (atPC : pcs[j]? = some pc)
+private theorem Products.prefix {pcs : List Nat} {j : Nat} {given : Inputs} (atPC : pcs[j]? = some pc)
     (ran : Loops.Runs p policy pc (pcs.take j) s t)
-    (stable : Loops.keepsArg p pc (pcs.take j) k)
-    (h : Products.holds state i x k y s) (stride : readArg s k = .ok y) :
-    ∃ last : Products, last.holds i x k y t ∧
+    (stable : ∀ a n, given a n → Loops.keepsArg p pc (pcs.take j) a)
+    (h : Products.holds state i x given s) (seen : given.available s) :
+    ∃ last : Products, last.holds i x given t ∧
       last.observe i p.code[pc]? = ((scan p i state pcs)[j]?).join := by
   induction pcs generalizing j s state with
   | nil => simp at atPC
@@ -174,32 +225,43 @@ private theorem Products.prefix {pcs : List Nat} {j : Nat} (atPC : pcs[j]? = som
       simp only [scan,List.getElem?_cons_succ]
       cases ran with
       | step raw tail =>
-        have one := singleton raw
-        have next := advance raw h stride
-        cases k with
-        | lit => exact ih atPC tail rfl next stride
-        | reg slot =>
-          obtain ⟨first,kept⟩ := Bool.and_eq_true_iff.mp stable
-          exact ih atPC tail kept next ((readArg_reg_congr (one.kept (by simpa [Loops.keeps] using first))).trans stride)
+        refine ih atPC tail ?_ (advance raw h seen) ?_
+        · intro a n input
+          have whole := stable a n input
+          cases a with
+          | lit => rfl
+          | reg slot => exact (Bool.and_eq_true_iff.mp whole).2
+        · intro a n input
+          have value := seen a n input
+          have whole := stable a n input
+          cases a with
+          | lit => exact value
+          | reg slot =>
+            obtain ⟨first,_⟩ := Bool.and_eq_true_iff.mp whole
+            exact (readArg_reg_congr ((singleton raw).kept (by simpa [Loops.keeps] using first))).trans value
+
+private def supplied (loop : Loop p ranges) (entry : Slots) : Inputs :=
+  fun a n => Loops.keepsArg p loop.head loop.body a ∧ readArg entry a = .ok n
 
 private theorem Laps.products {loop : Loop p ranges} (laps : Laps loop policy entry j current) (atPC : loop.body[o]? = some pc)
     (ran : Loops.Runs p policy pc (loop.body.take o) current s)
-    (counter : readArg current (.reg loop.index) = .ok x) (factor : readArg entry k = .ok y)
-    (kept : Loops.keepsArg p loop.head loop.body k) :
-    (∃ state : Products, state.holds loop.index x k y s ∧
+    (counter : readArg current (.reg loop.index) = .ok x) :
+    (∃ state : Products, state.holds loop.index x (supplied loop entry) s ∧
       state.observe loop.index p.code[pc]? = ((CountedAccess.products loop.toSpine)[o]?).join) ∧
-    readArg s k = .ok y := by
-  have stride : readArg current k = .ok y := by
+    (supplied loop entry).available s := by
+  have seen : (supplied loop entry).available current := by
+    rintro k y ⟨kept,factor⟩
     cases k with
     | lit => exact factor
     | reg => exact (readArg_reg_congr (laps.kept kept)).trans factor
-  have stable : Loops.keepsArg p pc (loop.body.take o) k := by
+  have stable : ∀ a n, supplied loop entry a n → Loops.keepsArg p pc (loop.body.take o) a := by
+    rintro k y ⟨kept,_⟩
     cases k with
     | lit => rfl
     | reg => exact Loops.keeps_take atPC kept
-  have initial : Products.holds {} loop.index x k y current := by simp [Products.holds,counter]
-  exact ⟨by simpa [CountedAccess.products] using Products.prefix atPC ran stable initial stride,
-    (ran.keptArg stable).trans stride⟩
+  have initial : Products.holds {} loop.index x (supplied loop entry) current := by simp [Products.holds,counter]
+  exact ⟨by simpa [CountedAccess.products] using Products.prefix atPC ran stable initial seen,
+    fun k y h => (ran.keptArg (stable k y h)).trans (seen k y h)⟩
 
 def Need.Satisfied (entry : Slots) (count : Nat) : Need → Prop
   | .series view start width pitch rows => ∃ parent first bytes stride limit,
@@ -258,7 +320,7 @@ theorem Loop.high_zero (loop : Loop proc ranges) (hit : (loop.fittedProducts[o]?
     (fits : ∀ f ∈ loop.fields, f.need.Satisfied entry count)
     (left : readArg s a = .ok x) (right : readArg s b = .ok y) : IR.Bin.mulHi.eval x y = 0 := by
   let scales := Std.HashSet.ofList (loop.fields.filterMap Field.scale?)
-  have found : ∃ k, ((products loop.toSpine)[o]?).join = some k ∧ scales.contains k := by
+  have found : ∃ k, ((products loop.toSpine)[o]?).join = some (.product k) ∧ scales.contains k := by
     unfold fittedProducts at hit
     dsimp only at hit
     split at hit
@@ -269,14 +331,17 @@ theorem Loop.high_zero (loop : Loop proc ranges) (hit : (loop.fittedProducts[o]?
       | some k =>
         cases k with
         | none => simp [h] at hit
-        | some k => exact ⟨k,rfl,by simpa [h,scales] using hit⟩
+        | some addr =>
+          cases addr with
+          | product k => exact ⟨k,rfl,by simpa [h,scales] using hit⟩
+          | shifted => simp [h] at hit
   obtain ⟨k,observed,known⟩ := found
   unfold scales at known
   rw [Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_filterMap] at known
   obtain ⟨field,member,scale⟩ := known
   have fitted := fits field member
   cases cover : field.coverage with
-  | fixed | strided => simp [Field.scale?,cover] at scale
+  | fixed | strided | shifted => simp [Field.scale?,cover] at scale
   | scaled slot atSlot stride product kept =>
     simp only [Field.scale?,cover,Option.some.injEq] at scale
     subst k
@@ -288,12 +353,15 @@ theorem Loop.high_zero (loop : Loop proc ranges) (hit : (loop.fittedProducts[o]?
     rw [UInt64.lt_iff_toNat_lt] at lt
     have upper := Nat.mul_le_mul_right step.toNat (show i.toNat ≤ last.toNat-1 by omega)
     have high := Nat.div_eq_of_lt (Nat.lt_of_le_of_lt upper bound)
-    obtain ⟨⟨state,facts,seen⟩,value⟩ := laps.products atPC ran counter factor kept
+    obtain ⟨⟨state,facts,seen⟩,available⟩ := laps.products atPC ran counter
+    have value := available _ _ ⟨kept,factor⟩
     rw [code,observed] at seen
     simp only [Products.observe] at seen
     split at seen <;> try contradiction
     rename_i unchanged
     have current := facts.1 unchanged
+    obtain ⟨v,seen,eq⟩ := Option.map_eq_some'.mp seen
+    cases eq
     rcases Products.order seen with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
     · rw [current] at left
       rw [value] at right
@@ -329,16 +397,44 @@ theorem Field.on_visit (loop : Loop proc ranges) (field : Field proc ranges loop
     obtain ⟨i,n,counter,last,lt⟩ := test
     rw [laps.limit,limit] at last
     cases last
-    obtain ⟨state,facts,seen⟩ := (laps.products field.atPC before counter atEntry kept).1
-    have read : state.scales[slot]? = some scale := by
+    obtain ⟨state,facts,seen⟩ := (laps.products field.atPC before counter).1
+    have read : state.scales[slot]? = some (.product scale) := by
       rw [product] at seen
       cases field.source with
       | load hit | store hit => simpa [hit,atSlot,Products.observe,product] using seen
     rw [atSlot] at address
-    rw [facts.2 slot offset read address,UInt64.toNat_mul]
+    rw [facts.2 _ _ _ read address _ ⟨kept, atEntry⟩,UInt64.toNat_mul]
     rw [UInt64.lt_iff_toNat_lt] at lt
     have upper := Nat.mul_le_mul_right step.toNat (show i.toNat ≤ stop.toNat-1 by omega)
     have low := Nat.mod_le (i.toNat * step.toNat) (2^64)
+    omega
+  | shifted slot atSlot origin pitch product base kept =>
+    simp only [Field.need,cover,Need.Satisfied] at guard
+    obtain ⟨parent,first,width,step,last,owner,initial,bytes,stride,readLimit,nonempty,fits⟩ := guard
+    rw [limit] at readLimit
+    cases readLimit
+    cases bytes
+    obtain ⟨i,n,counter,target,member⟩ := test
+    rw [laps.limit,limit] at target
+    cases target
+    obtain ⟨state,facts,seen⟩ := (laps.products field.atPC before counter).1
+    have read : state.scales[slot]? = some (.shifted origin pitch) := by
+      rw [product] at seen
+      cases field.source with
+      | load hit | store hit => simpa [hit,atSlot,Products.observe,product] using seen
+    rw [atSlot] at address
+    rw [facts.2 _ _ _ read address first step ⟨base,initial⟩ ⟨kept,stride⟩]
+    have within := (ByteRanges.RowWindows.member_exact nonempty fits member).1
+    have broad : parent.length.toUInt64.toNat ≤ parent.length := by
+      exact Nat.mod_le _ _
+    have size : field.layout.bytes.toUInt64.toNat = field.layout.bytes := by
+      cases field.layout <;> rfl
+    have actual : Range.extent entry field.view = parent.length := by
+      obtain ⟨v,atView,rest⟩ := Result.bind_ok owner
+      cases v <;> cases rest
+      unfold Range.extent OwnerHeaders.header
+      rw [atView]
+      rfl
     omega
   | strided slot atSlot stride phase lap prefixChange fits =>
     simp [Field.need,cover,Need.Satisfied] at guard

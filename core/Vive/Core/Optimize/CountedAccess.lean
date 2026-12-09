@@ -13,17 +13,32 @@ inductive Need where
   | series (view : Nat) (start width pitch rows : Arg)
   deriving BEq, Hashable
 
+/-- A byte index can be the bare counter product or that product translated
+    by a loop-invariant origin. -/
+inductive Address where
+  | product (pitch : Arg)
+  | shifted (origin pitch : Arg)
+  deriving Inhabited, BEq
+
 /-- Track products of the original lap counter with an invariant candidate. -/
 structure Products where
   counter : Bool := true
-  scales : Std.HashMap Nat Arg := {}
+  scales : Std.HashMap Nat Address := {}
   deriving Inhabited
 
 def Products.factor (index : Nat) (a b : Arg) : Option Arg :=
   if a = .reg index then some b else if b = .reg index then some a else none
 
-def Products.assignment (index : Nat) : Op → Option Arg
-  | .bin .mul _ a b => factor index a b
+def Products.shifted? (state : Products) (term origin : Arg) : Option Address :=
+  match term with
+  | .reg slot => match state.scales[slot]? with
+    | some (.product pitch) => some (.shifted origin pitch)
+    | _ => none
+  | .lit _ => none
+
+def Products.assignment (state : Products) (index : Nat) : Op → Option Address
+  | .bin .mul _ a b => (factor index a b).map Address.product
+  | .bin .add _ a b => state.shifted? a b <|> state.shifted? b a
   | _ => none
 
 def Products.next (index : Nat) (state : Products) : Option Instr → Products
@@ -32,19 +47,19 @@ def Products.next (index : Nat) (state : Products) : Option Instr → Products
     match Range.writtenSlots true op with
     | some [] => state
     | some [d] =>
-      let scales := match assignment index op with
+      let scales := match state.assignment index op with
         | some k => if state.counter then state.scales.insert d k else state.scales.erase d
         | none => state.scales.erase d
       ⟨state.counter && index != d,scales⟩
     | _ => ⟨false,{}⟩
   | _ => ⟨false,{}⟩
 
-def Products.observe (index : Nat) (s : Products) : Option Instr → Option Arg
+def Products.observe (index : Nat) (s : Products) : Option Instr → Option Address
   | some (.step (.byteLoad _ _ (.reg i) _) ..) | some (.step (.byteStore _ (.reg i) ..) ..) => s.scales[i]?
-  | some (.step (.bin .mulHi _ a b) ..) => if s.counter then factor index a b else none
+  | some (.step (.bin .mulHi _ a b) ..) => if s.counter then (factor index a b).map Address.product else none
   | _ => none
 
-def Products.scan (p : CheckedProc) (index : Nat) (state : Products) : List Nat → List (Option Arg)
+def Products.scan (p : CheckedProc) (index : Nat) (state : Products) : List Nat → List (Option Address)
   | [] => []
   | pc::rest =>
     let ins := p.code[pc]?
@@ -63,8 +78,12 @@ inductive Coverage (p : CheckedProc) (ranges : StoredWord.Plan p) (spine : Loops
       (lap : Loops.Advances p slot spine.head spine.body stride) (before : Loops.Advances p slot pc (spine.body.take ordinal) phase)
       (fits : phase.toNat + layout.bytes ≤ stride.toNat)
   | scaled (slot : Nat) (atSlot : index = .reg slot) (scale : Arg)
-      (product : ((products spine)[ordinal]?).join = some scale)
+      (product : ((products spine)[ordinal]?).join = some (.product scale))
       (stable : Loops.keepsArg p spine.head spine.body scale)
+  | shifted (slot : Nat) (atSlot : index = .reg slot) (origin pitch : Arg)
+      (located : ((products spine)[ordinal]?).join = some (.shifted origin pitch))
+      (first : Loops.keepsArg p spine.head spine.body origin)
+      (stable : Loops.keepsArg p spine.head spine.body pitch)
 
 inductive Source (p : CheckedProc) (pc view : Nat) (index : Arg) (layout : ByteLayout) : Prop where
   | load : p.code[pc]? = some (.step (.byteLoad dst view index layout) yes no) → Source p pc view index layout
@@ -88,6 +107,7 @@ def Field.need (f : Field p ranges spine) : Need :=
   match f.coverage with
   | .fixed cap _ => .extent f.view (cap+f.layout.bytes)
   | .scaled _ _ scale .. => .product f.view f.layout.bytes spine.limit scale
+  | .shifted _ _ origin pitch .. => .series f.view origin (.lit f.layout.bytes.toUInt64) pitch spine.limit
   | .strided slot _ stride .. => .cursor f.view slot stride.toNat
 
 /-- The member index still equals the tested counter when this window
@@ -144,11 +164,40 @@ def Loop.reductionStride? (loop : Loop p stored) : Option (Arg × Nat) := do
   guard ((left == dst && right == item) || (right == dst && left == item))
   return (.reg stride,width)
 
+/-- A lap using shifted fields may also touch adjacent cells. When every
+    field pitch equals its own width, native compilers can coalesce the stores. -/
+def Loop.fieldPitches? (loop : Loop p stored) : Option (List (Arg × Nat)) := do
+  guard (loop.fields.any fun f => f.coverage matches .shifted ..)
+  guard (loop.fields.any fun f => p.code[f.pc]! matches .step (.byteStore ..) ..)
+  let mut widths : Std.HashMap Nat Nat := {}
+  let mut pitches := []
+  for field in loop.fields do
+    let width := field.layout.bytes
+    let pitch ← match field.coverage with
+      | .scaled _ _ k .. | .shifted _ _ _ k .. => some k
+      | .strided _ _ k .. => some (.lit k)
+      | _ => none
+    match pitch with
+    | .lit n => guard (n.toNat == width)
+    | .reg i =>
+      match widths[i]? with
+      | some w => guard (w == width)
+      | none =>
+        widths := widths.insert i width
+        pitches := (pitch,width) :: pitches
+  guard (!pitches.isEmpty)
+  return pitches
+
+def Loop.adjacent? (loop : Loop p stored) : Option (List (Arg × Nat)) :=
+  (loop.reductionStride?.map fun x => [x]) <|> loop.fieldPitches?
+
 /-- One flag per instruction in the successful spine. Consulted only on
     high-word multiplications when rendering a guarded copy. -/
 def Loop.fittedProducts (l : Loop p ranges) : Array Bool :=
   let scales := Std.HashSet.ofList (l.fields.filterMap Field.scale?)
-  if scales.isEmpty then #[] else (products l.toSpine).map fun k => k.any scales.contains
+  if scales.isEmpty then #[] else (products l.toSpine).map fun k => match k with
+    | some (.product q) => scales.contains q
+    | _ => false
 
 private abbrev Cursors (p : CheckedProc) (head : Nat) (body : List Nat) :=
   Std.DHashMap Nat (fun slot => Option (Loops.Cursor p slot head body))
@@ -171,7 +220,7 @@ private def worthwhile (fields : List (Field p ranges spine)) : Bool :=
   match fields with
   | [] => false
   | [field] => match field.index,field.coverage with
-    | .reg _,.fixed .. | _,.scaled .. => true
+    | .reg _,.fixed .. | _,.scaled .. | _,.shifted .. => true
     | _,_ => false
   | _ => true
 
@@ -187,7 +236,7 @@ private def sites? (p : CheckedProc) (body : List Nat) : Option (Array (Site p b
       sites := sites.push ⟨pc,ordinal,atPC,view,index,layout,.load edge⟩
     | some (.step (.byteStore view index _ layout) _ _) =>
       sites := sites.push ⟨pc,ordinal,atPC,view,index,layout,.store edge⟩
-    | some (.step op ..) => guard (op matches .set .. | .bin .. | .cmp .. | .select .. | .call ..)
+    | some (.step op ..) => guard (op matches .set .. | .clear .. | .bin .. | .cmp .. | .select .. | .call ..)
     | _ => return ← none
   return sites
 
@@ -266,16 +315,22 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
   let stable? ← stableArgs? p head body
   let scaled := dynamic && sites.any fun site =>
     match (states.get[site.ordinal]?).join with
-    | some (.reg i) => (stable? (.reg i)).isSome
+    | some (.product (.reg i)) => (stable? (.reg i)).isSome
+    | some (.shifted first (.reg i)) => (stable? first).isSome && (stable? (.reg i)).isSome
     | _ => false
   unless scaled do
-    guard (!(body.any fun pc => p.code[pc]! matches .step (.cmp ..) ..))
+    guard (!(body.any fun pc => p.code[pc]! matches .step (.cmp ..) .. | .step (.clear ..) ..))
   let product? := fun (site : Site p body) => show
       Option (Coverage p ranges spine site.pc site.ordinal site.index site.layout) from
     match site.index with
     | .reg slot =>
       match found : (states.get[site.ordinal]?).join with
-      | some k => (stable? k).map fun held => .scaled slot rfl k found held.down
+      | some (.product k) => (stable? k).map fun held => .scaled slot rfl k found held.down
+      | some (.shifted origin pitch) => do
+        guard scaled
+        let first ← stable? origin
+        let step ← stable? pitch
+        return .shifted slot rfl origin pitch found first.down step.down
       | none => none
     | .lit _ => none
   let mut cursors : Cursors p head body := {}
