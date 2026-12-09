@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f5e91636fcbdcda0e574d59289a09fd601a5d128",
+  "reviewed_commit": "bfde831635c00372a035f7fe7cfa2da14c5ae852",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19864,5 +19864,5 @@
       "path": "core/tests/integration/packages/queue/frames.c"
     }
   ],
-  "review_reason": "Select positional call operands and projected byte cells from visible rows, and bind CPython arguments and results by type."
+  "review_reason": "Keep matched keyword owners live and admit signed BF16 narrowing on supported Arm hosts."
 }

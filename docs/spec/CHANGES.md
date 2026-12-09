@@ -4,6 +4,17 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 484 / contract 497 — Match Python keywords in place and narrow BF16 rows on Arm
+
+- The [Python adapter](../../core/packages/cpython/README.md#bind-arguments-before-conversion)
+  can match exact strings without copying the keyword dictionary. It
+  retains each matched value through conversion. A key with custom
+  comparison still gets a private dictionary (VC-004, VC-013).
+- With the existing [native row grant](../../core/std/primitives.md),
+  Arm BF16 instructions can narrow binary32 columns with signed canonical
+  NaNs. The provider preserves rounding, subnormals and the caller's
+  floating-point state (VC-001, VC-016). No caller changes are needed.
+
 ## Draft 483 / contract 496 — Derive arguments and metadata from declarations
 
 - An [inline selection](../../surface/SYNTAX.md) can supply every positional
@@ -10633,3 +10644,5 @@ Interface review at `bec660dd63eab73241ca52dc2caed2e715b832d4`: Retain nominal d
 Interface review at `4462bceddba0325cdfaf432e9e4bccda046c5c2d`: Lend writable typed views to direct providers, expose cached C entries, and build Python extensions from checked catalog rows.
 
 Interface review at `f5e91636fcbdcda0e574d59289a09fd601a5d128`: Select positional call operands and projected byte cells from visible rows, and bind CPython arguments and results by type.
+
+Interface review at `bfde831635c00372a035f7fe7cfa2da14c5ae852`: Keep matched keyword owners live and admit signed BF16 narrowing on supported Arm hosts.
