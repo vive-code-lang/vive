@@ -48,7 +48,7 @@ theorem plain (f : Member p u) : Typing.body f.proc := by
 abbrev Index := C.Scalar.DefinitionIndex C.Floating.Parser.parseWorker
 
 def read (p : Checked) (u : C.TranslationUnit) (index : Index u.definitions) (key : Key)
-    (types : Flow.Typed p := Flow.types p) : Result (Member p u) := do
+    (types : Typing.Entries p := Typing.typedEntry p) : Result (Member p u) := do
   let some ⟨d, hit⟩ := C.Scalar.Worker.locateIndexedWith index key.2 | throw s!"missing mixed C definition '{key.2}'"
   match h : Flow.inspectImage p key.1 key.2 u rfl d true types with
   | .ok v => return ⟨key, v, by rw [Flow.worker_at h]; exact hit⟩
@@ -56,8 +56,8 @@ def read (p : Checked) (u : C.TranslationUnit) (index : Index u.definitions) (ke
 
 def gather (p : Checked) (u : C.TranslationUnit) (key : Key) (ordinary : Key → Bool := fun _ => true)
     (index : Index u.definitions := .prepare _ u.definitions) : Result (List (Member p u)) := do
-  let types := Flow.family p key.1
-  let found ← Analysis.Reachable.foldFromRoots [key] (fun k => read p u index k types)
+  let types := Typing.Family.prepare p key.1
+  let found ← Analysis.Reachable.foldFromRoots [key] (fun k => read p u index k types.select)
     (fun m => m.map (fun f => (children f).filter ordinary)) (fun ms m => m :: ms) []
   found.value.reverse.mapM id
 

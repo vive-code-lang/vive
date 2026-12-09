@@ -56,11 +56,12 @@ structure Verified (p : Checked) (l : Lowering) (name : String) extends Issued p
   notes : Typing.Notes
   typed : Typing.WellTyped p name notes
 
-def Issued.verify (checked : Issued p l name) : Result (Verified p l name) := do
-  let typed ← (Typing.certify p name).mapError (·.reason)
+def Issued.verify (checked : Issued p l name) (types : Typing.Entries p := Typing.typedEntry p) : Result (Verified p l name) := do
+  let typed ← types name
   return ⟨checked,typed.val,typed.property⟩
 
-def verify (p : Checked) (l : Lowering) (name : String) : Result (Verified p l name) := do
-  (← inspect p l name).verify
+def verify (p : Checked) (l : Lowering) (name : String) (types : Typing.Entries p := Typing.typedEntry p) :
+    Result (Verified p l name) := do
+  (← inspect p l name).verify types
 
 end Vive.Core.Native.ScalarC

@@ -411,15 +411,17 @@ def main : IO Unit := do
   tableCase
   widthCase
   let graph ← Vive.Compiler.load "tests/integration/integers/kernels.vive"
+  let types := Typing.Family.prepare graph "update"
   let mut sites := 0
   let mut workers := 0
   for q in graph.procs do
     -- A method gets its body when a concrete caller selects an implementation.
     if q.decl.isMethod || !q.decl.params.isEmpty then continue
-    let l ← IO.ofExcept (Lowering.prepare graph q.decl.name "" false)
+    let reachable ← IO.ofExcept (Optimizer.Calls.reachable graph q.decl.name)
+    let l ← IO.ofExcept (Lowering.prepare reachable q.decl.name "" false)
     if ["update","wrapping","signed_less","flags_differ","unsigned","quotient","remainder","shift","magnitude",
       "negative","same_on_overflow"].contains q.decl.name then
-      let v ← IO.ofExcept (ScalarC.verify graph l q.decl.name)
+      let v ← IO.ofExcept (ScalarC.verify graph l q.decl.name types.select)
       workers := workers + 1
       if q.decl.name == "update" then
         worker v.image 34 (-40) (some (-6))

@@ -68,6 +68,28 @@ instance : Decidable (∃ n, Implicit p root plan n) := decidable_of_iff _ certi
 def certify (p : Checked) (root : String) : Except Failure { notes // WellTyped p root notes } :=
   certifyWith p root (CallFrame.infer p)
 
+abbrev TypedEntry (p : Checked) (name : String) := Result { notes // WellTyped p name notes }
+
+abbrev Entries (p : Checked) := (name : String) → TypedEntry p name
+
+def typedEntry (p : Checked) (name : String) : TypedEntry p name :=
+  (certify p name).mapError (·.reason)
+
+/-- One lazy check of all procedures. Only the entry proof changes per name. -/
+structure Family (p : Checked) where
+  root : String
+  evidence : Thunk (TypedEntry p root)
+
+def Family.prepare (p : Checked) (root : String) : Family p :=
+  ⟨root, Thunk.mk fun _ => typedEntry p root⟩
+
+def Family.select (initial : Family p) (name : String) : TypedEntry p name := do
+  let evidence ← initial.evidence.get
+  let some ⟨q,hit⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
+  if h : body q then
+    return ⟨evidence.val,{ evidence.property with entry := ⟨q,hit,h⟩ }⟩
+  else throw s!"'{name}' has no ordinary worker"
+
 theorem certify_iff : (certify p root).isOk ↔ ∃ n, Implicit p root (CallFrame.infer p) n :=
   certifyWith_iff
 
