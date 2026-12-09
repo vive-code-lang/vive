@@ -659,6 +659,37 @@ Starting at zero, the first advanced state produces `0xe220a8397b1dcdaf`.
 Structural keys and the word hash map share the permutation and supply their
 own input words. [Vive implementation](splitmix64.vive), [reference stream](https://prng.di.unimi.it/splitmix.c).
 
+### Find a key or vacancy with Fibonacci hashing
+
+Select the `splitmix64` module. `FindBucket` multiplies the key by
+`Golden::Step` modulo 2⁶⁴ and uses the top `b` bits to index a
+table of `2^b` slots. It visits consecutive slots, wrapping through
+zero, until it finds this key or a slot whose occupancy is zero.
+
+```vive
+defaults word wrapping
+
+fn insert edit keys:mutview<word> key
+  expand FindBucket slot key keys.len keys[slot]
+  keys[slot] = key
+```
+
+Here zero marks a vacancy, so callers supply nonzero keys. A separate
+stored key supports the entire key space. For example,
+`expand FindBucket i key rows.len row.live row.key [row] rows[i]`
+binds `row` from `rows[i]` once per visited slot. Occupancy and key
+expressions can be evaluated again at each slot. The stored key defaults
+to the occupancy expression and is tested only for an occupied slot.
+
+The capacity must be a positive power of two. A full table can return
+a matching key. An absent key refuses before revisiting the first slot.
+A short view refuses when the search reaches a missing element.
+
+When the caller guarantees a vacancy in a table of at least two slots,
+`expand FindBucketWithRoom slot key shift mask keys[slot]` can use
+precomputed `shift = 64 - b` and `mask = capacity - 1`. It uses the
+same occupancy, key and binding arguments and omits the full-cycle test.
+
 ### Generate a Philox4x32-10 block
 
 Select `philox_block` for a stateless permutation. Call

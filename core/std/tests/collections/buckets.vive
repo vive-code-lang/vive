@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std/splitmix64.vive
+defaults word wrapping
+
+private fetch table:word[] slot edit reads:word =>
+  reads++
+  table[slot]
+
+private lookup table:word[] key capacity edit reads:word edit slot:word
+  expand FindBucket slot key capacity row row [row] (fetch(table slot, edit reads)?)
+
+struct Entry live key:word
+
+fn main()
+  # Key 3 hashes to slot 3 and wraps through slot 0 to its vacancy.
+  let table:word[4] = .(7 0 5 2)
+  reads = 0
+  slot = 0
+  lookup(table[..], 3 4, edit reads, edit slot)?
+  guard slot == 1, reads == 3
+  table[slot] = 3
+  expand FindBucket found 3 4 table[found]
+  guard found == slot
+  if try lookup(table[..], 8 4, edit reads, edit slot) fail
+  guard reads == 7
+  if try lookup(table[..2], 3 4, edit reads, edit slot) fail
+  lookup(table[..1], 7 1, edit reads, edit slot)?
+  guard slot == 0
+  if try lookup(table[..1], 6 1, edit reads, edit slot) fail
+  if try lookup(table[..], 2 0, edit reads, edit slot) fail
+  if try lookup(table[..], 2 3, edit reads, edit slot) fail
+
+  # A separate occupancy flag supports zero keys.
+  let entries:Entry[4] = .(Entry(1 2), Entry(1 0), Entry(..0), Entry(..0))
+  expand FindBucketWithRoom index 0 62 3 row.live row.key [row] entries[index]
+  guard index == 1

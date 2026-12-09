@@ -4,6 +4,31 @@
 # Its value is floor(2^64 / φ), where φ is the golden ratio.
 codes Golden = Step=0x9e3779b97f4a7c15
 
+fragment ProbeFrom slot key mask occupied stored destination candidate check local home
+  static if check
+    home = slot
+  static for {row} in destination
+    {row} = candidate
+  while occupied && stored != key
+    slot = (slot + 1) & mask
+    static if check
+      guard slot != home
+    static for {row} in destination
+      {row} = candidate
+
+# Find a key or vacancy in a power-of-two table.
+fragment FindBucket slot key:word capacity:word occupied stored=occupied destination=[] candidate=0 local mask hash
+  mask = capacity -% 1
+  guard capacity, !(capacity & mask)
+  hash = key *% Golden::Step
+  mulhi slot hash capacity
+  expand ProbeFrom .. 1
+
+# The caller guarantees a vacancy and keeps shift and mask ready.
+fragment FindBucketWithRoom slot key shift mask occupied stored=occupied destination=[] candidate=0
+  slot = (key *% Golden::Step) >> shift
+  expand ProbeFrom .. 0
+
 # Share the permutation with the two hash procedures. The final shift
 # is observable through the hash map's scratch argument.
 fragment SplitMix64 input mixed shifted
