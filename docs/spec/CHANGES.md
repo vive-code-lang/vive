@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 483 / contract 496 — Derive arguments and metadata from declarations
+
+- An [inline selection](../../surface/SYNTAX.md) can supply every positional
+  argument of a call. Each operand is checked at its own parameter type.
+  Evaluation follows selection order and stops on refusal (VC-002, VC-015).
+- A [projected byte cell](../../surface/SYNTAX.md#share-column-types-across-tables)
+  can include one named cell or a whole byte column. The column follows
+  its declared row order. Export and lookup see the joined bytes (VC-015).
+- A [Python function binding](../../core/packages/cpython/README.md#expose-a-typed-function)
+  can select its readers and result conversion from the worker's signature.
+  Python exceptions survive conversion. Existing callers can keep their
+  explicit adapters (VC-003, VC-013).
+
 ## Draft 482 / contract 495 — Lend native windows and build Python extensions
 
 - A granted [direct provider](../../core/tests/integration/object_providers/README.md)
@@ -10618,3 +10631,5 @@ Interface review at `8cf4b16b1752a40753a4089bfab32fe2473e85bb`: Include optional
 Interface review at `bec660dd63eab73241ca52dc2caed2e715b832d4`: Retain nominal disposers through field edits, preserve each native class initializer and cover catalog row fragments in the grammar.
 
 Interface review at `4462bceddba0325cdfaf432e9e4bccda046c5c2d`: Lend writable typed views to direct providers, expose cached C entries, and build Python extensions from checked catalog rows.
+
+Interface review at `f5e91636fcbdcda0e574d59289a09fd601a5d128`: Select positional call operands and projected byte cells from visible rows, and bind CPython arguments and results by type.

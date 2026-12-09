@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4462bceddba0325cdfaf432e9e4bccda046c5c2d",
+  "reviewed_commit": "f5e91636fcbdcda0e574d59289a09fd601a5d128",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19135,6 +19135,9 @@
       "path": "proofs/lean/ViveProofs/Parser/Family/Projection/Contribution.lean"
     },
     {
+      "path": "proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean"
+    },
+    {
       "path": "core/Vive/Surface/Column.lean"
     },
     {
@@ -19861,5 +19864,5 @@
       "path": "core/tests/integration/packages/queue/frames.c"
     }
   ],
-  "review_reason": "Lend writable typed views to direct providers, expose cached C entries, and build Python extensions from checked catalog rows."
+  "review_reason": "Select positional call operands and projected byte cells from visible rows, and bind CPython arguments and results by type."
 }
