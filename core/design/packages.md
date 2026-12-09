@@ -3798,6 +3798,9 @@ still applies to the wrapper and to its callee.
 A wrapper imported into the loop can pass a constant to a larger worker.
 The planner groups call sites that supply the same constants. Each
 smaller specialized body counts once against the remaining budget.
+For a forward scalar body, the planner counts the integer operations
+and tests that survive specialization, including both reachable arms
+of a branch. It also charges for repeated copies across callers.
 If the worker calls helpers in a loop, calls may survive specialization
 when each remaining helper costs at most one instruction. The plan
 tracks those costs so editing a helper can change the import decision.

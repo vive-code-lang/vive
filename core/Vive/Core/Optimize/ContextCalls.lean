@@ -281,24 +281,27 @@ def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List (Ar
   | [] => none
   | contexts => some (contexts.map fun g => (g.arguments,g.callers))
 
-/-- Count word operations that remain on a successful forward path.
-    Input copies, literal assignments and constant divisions disappear
-    when the caller sees the body. -/
-private def scalarWork? (formals : Array Slot) (worker : CheckedProc) (code : List (Instr × Nat)) : Option Nat := do
-  let fresh := fun (d : Nat) => !formals[d]?.any (·.live)
+/-- Charge for the dynamic integer operations on all reachable forward
+    paths. A conditional charges for its test and both arms. -/
+private def scalarWork? (formals : Array Slot) (worker : CheckedProc) (reduced : Bool) (code : List (Instr × Nat)) : Option Nat := do
   let refuses := fun (i : Nat) => worker.code[i]? matches some (.ret false)
+  let fresh := fun (d : Nat) => !formals[d]?.any (·.live)
   let mut success := false
   let mut cost := 0
   for (ins,pc) in code do
     match ins with
     | .step (.set d _) yes _ => guard (fresh d && pc < yes)
     | .step (.divmod x y (.lit _) (.lit b)) yes _ => guard (b != 0 && fresh x && fresh y && pc < yes)
+    | .step (.scalar d (.integer ..)) yes no =>
+      guard (fresh d && pc < yes && pc < no)
+      cost := cost + 1
+    | .step (.scalar d (.wordOfBool ..)) yes _ | .step (.select _ d ..) yes _
     | .step (.bin _ d _ _) yes _ | .step (.countZeros _ d _) yes _ =>
       guard (fresh d && pc < yes)
       cost := cost + 1
     | .jump dst => guard (pc < dst)
     | .step (.cmp ..) yes no =>
-      guard (pc < yes && pc < no && (refuses yes || refuses no))
+      guard (pc < yes && pc < no && (reduced || refuses yes || refuses no))
       cost := cost + 1
     | .ret ok => success := success || ok
     | _ => failure
@@ -306,7 +309,7 @@ private def scalarWork? (formals : Array Slot) (worker : CheckedProc) (code : Li
   return cost
 
 /-- Price the dynamic operations if every supplied context reduces to
-    straight-line scalar work. Otherwise charge the smaller reachable
+    forward scalar work. Otherwise charge the smaller reachable
     bodies whose remaining calls fit the supplied predicate. -/
 def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : Nat)
     (cheap : String → Bool) : Option Nat := do
@@ -324,7 +327,7 @@ def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budge
     let code ← worker.reachable.toOption
     let size := code.length
     if let some work := scalar then
-      if let some cost := scalarWork? formals worker code then
+      if let some cost := scalarWork? formals worker (size < original) code then
         -- Each further caller body may embed its own copy. Bound that
         -- added work by the original body, as for private clones.
         additional := additional + (callers - 1) * cost
