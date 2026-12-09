@@ -89,9 +89,6 @@ def preceding? (ts : Array Token) (stop : Nat) : Option (Arm stop) := do
   guard (ts[start]!.column == ts[0]!.column)
   selection? ts start stop
 
-def finalValue (ts : Array Token) (start stop : Nat) :=
-  value ts start stop (preceding? ts start).isSome
-
 /-- The first result ends with a comma outside its own argument list.
     A bare operation with type arguments still starts a statement. -/
 private def tupleValue (ts : Array Token) (start stop : Nat) : Bool := Id.run do
@@ -100,15 +97,19 @@ private def tupleValue (ts : Array Token) (start stop : Nat) : Bool := Id.run do
   if ts[j]!.text == "<" && (Parser.angleEnd ts (j+1) 1).isSome then return false
   return comma > start && value ts start comma (call := true) && !statementTokens ts comma stop
 
+def finalValue (ts : Array Token) (start stop : Nat) (tuple := false) :=
+  if tuple then tupleValue ts start stop else value ts start stop (preceding? ts start).isSome
+
+def finalRule? (ts : Array Token) (tuple : Bool) :=
+  if tuple then none else preceding? ts (ts.size-1)
+
 /-- Exclude nested exits and never move the source end marker. -/
-private def last? (test : Array Token → Nat → Nat → Bool) (ts : Array Token) : Option Nat := do
+def start? (ts : Array Token) (tuple := false) : Option Nat := do
   guard (ts.size > 1)
   let stop := ts.size-1
   let i := rowStart ts (stop-1)
-  guard (ts[i]!.column == ts[0]!.column && test ts i stop)
+  guard (ts[i]!.column == ts[0]!.column && finalValue ts i stop tuple)
   return i
-
-def start? := last? finalValue
 
 /-- In an ordered choice, a place named 'fail' may supply the fallback.
     Let the procedure reader resolve an ambiguous exit in its actual scope. -/
@@ -127,16 +128,12 @@ def readExit (callable : Bool) : Parse Token := do
 
 def result (ts : Array Token) (head := "return") := #[ts[0]!.toSite.token head] ++ ts
 
-def mark (path : String) (ts : Array Token) : Except String (Array Token) := do
-  if let some arm := preceding? ts (ts.size-1) then
+def mark (path : String) (ts : Array Token) (tuple := false) : Except String (Array Token) := do
+  if let some arm := finalRule? ts tuple then
     return ← failAt path ts[arm.arrow]!.toSite "S_SYNTAX"
       (arm.missing?.getD "expected a final fallback value after the last rule")
-  let some i := start? ts | return ts
+  let some i := start? ts tuple | return ts
   return ts.extract 0 i ++ result (ts.extract i ts.size) (marker ts[i]!)
-
-def markTuple (ts : Array Token) : Array Token :=
-  if let some i := last? tupleValue ts then ts.extract 0 i ++ result (ts.extract i ts.size)
-  else ts
 
 end Terminal
 end Vive.Surface.Frame.Logical

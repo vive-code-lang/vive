@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.Logical
 import ViveProofs.Parser.Layout.Static.Sites
 
-/-! The final anonymous result is marked before ordinary statement expansion.
+/-! A terminal expression or tuple is marked before ordinary statement expansion.
     Earlier rows and all expression operands retain their source sites. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
@@ -11,11 +11,11 @@ namespace Terminal
 open Frame.Logical.Terminal
 
 def Selected (h : Header) (ts : Array Token) (i : Nat) :=
-  h.outputs.any (·.name == Frame.anonymousResult) = true ∧ 1 < ts.size ∧
-    rowStart ts (ts.size-1-1) = i ∧ ts[i]!.column = ts[0]!.column ∧ finalValue ts i (ts.size-1) = true
+  h.hasFinalValue = true ∧ 1 < ts.size ∧
+    rowStart ts (ts.size-1-1) = i ∧ ts[i]!.column = ts[0]!.column ∧ finalValue ts i (ts.size-1) (!h.anonymousOutput) = true
 
-theorem start_iff : start? ts = some i ↔ 1 < ts.size ∧
-    rowStart ts (ts.size-1-1) = i ∧ ts[i]!.column = ts[0]!.column ∧ finalValue ts i (ts.size-1) = true := by
+theorem start_iff : start? ts tuple = some i ↔ 1 < ts.size ∧
+    rowStart ts (ts.size-1-1) = i ∧ ts[i]!.column = ts[0]!.column ∧ finalValue ts i (ts.size-1) tuple = true := by
   unfold start?
   by_cases live : 1 < ts.size
   · simp [guard,live,Alternative.failure]
@@ -72,12 +72,12 @@ theorem inserted (live : i < ts.size) : (result (ts.extract i ts.size) (Frame.Lo
   apply List.take_of_length_le
   simp
 
-abbrev applicable (h : Header) := h.outputs.any (·.name == Frame.anonymousResult)
+abbrev applicable (h : Header) := h.hasFinalValue
 
 inductive Indented (h : Header) (ts : Array Token) : Array Token → Prop
   | skipped (no : applicable h ≠ true) : Indented h ts ts
-  | plain (no : preceding? ts (ts.size-1) = none) (absent : ∀ i, ¬Selected h ts i) : Indented h ts ts
-  | result (no : preceding? ts (ts.size-1) = none) (at_ : Selected h ts i)
+  | plain (no : finalRule? ts (!h.anonymousOutput) = none) (absent : ∀ i, ¬Selected h ts i) : Indented h ts ts
+  | result (no : finalRule? ts (!h.anonymousOutput) = none) (at_ : Selected h ts i)
       (placed : written.toList = (ts.extract 0 i).toList ++ spelling ts i) : Indented h ts written
 
 theorem indent_iff (h : Header) (ts : Array Token) : h.indented path ts = .ok written ↔ Indented h ts written := by
@@ -86,8 +86,8 @@ theorem indent_iff (h : Header) (ts : Array Token) : h.indented path ts = .ok wr
     split
     · rename_i yes
       unfold mark
-      cases no : preceding? ts (ts.size-1) <;> simp only [failAt,bind,Except.bind,pure,Except.pure]
-      · cases hit : start? ts
+      cases no : finalRule? ts (!h.anonymousOutput) <;> simp only [failAt,bind,Except.bind,pure,Except.pure]
+      · cases hit : start? ts (!h.anonymousOutput)
         · intro eq; cases eq
           apply Indented.plain no
           intro i ⟨_,cond⟩
@@ -103,12 +103,12 @@ theorem indent_iff (h : Header) (ts : Array Token) : h.indented path ts = .ok wr
       exact .skipped (by assumption)
   · intro r
     cases r with
-    | skipped no => simp [Header.indented,show h.outputs.any _ ≠ true from no]
+    | skipped no => simp [Header.indented,show h.hasFinalValue ≠ true from no]
     | plain no absent =>
       unfold Header.indented
       split
       · rename_i yes
-        cases e : start? written with
+        cases e : start? written (!h.anonymousOutput) with
         | none => simp [mark,no,e,pure,Except.pure,bind,Except.bind]
         | some i => exact (absent i ⟨yes,start_iff.mp e⟩).elim
       · rfl
