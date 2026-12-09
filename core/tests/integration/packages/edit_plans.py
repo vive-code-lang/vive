@@ -874,6 +874,20 @@ fn other n -> word = process(n)?
             assert value(lib, name, 0) == (False, 99)
         assert emit(work, "cache")[1] == emit(work, f"fresh{idx}")[1]
 
+    # Two checked imports of the same size trade places in just one reader.
+    source = work / "lib.vive"
+    helpers = "fn north n -> word = n + 7\nfn south n -> word = n + 5\n"
+    for idx, call in enumerate(("north(south(n)?)?", "south(north(n)?)?")):
+        source.write_text("places: word\n" + helpers + "fn first n -> word = north(south(n)?)?\n" +
+                          f"fn other n -> word = {call}\n")
+        assert emit(work, "moved")[1] == emit(work, f"plain{idx}")[1]
+        with closing(sqlite3.connect(next((work / "moved").rglob("*.sqlite")))) as db:
+            terms, = db.execute("SELECT count(value) FROM artifacts WHERE kind='plan-term'").fetchone()
+        if idx == 0:
+            before = terms
+        else:
+            assert terms == before
+
 
 def supplied_branch(work):
     (work / "vive.toml").write_text('[package]\nname="branch"\nversion="1"\n'

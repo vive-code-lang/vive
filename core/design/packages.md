@@ -3706,9 +3706,10 @@ their encodings agree. The [index proof](../../proofs/lean/ViveProofs/Packages/C
 covers lookup and order. The [publication proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Plan.lean)
 covers both output files. The driver saves each recipe with indices into
 the link target’s shared table. A saved index keeps its definition until
-the last recipe using it is replaced or removed. Replanning compares the
-complete encodings before reusing a live slot. The driver expands only recipes
-requested for rendering or inspection.
+the last recipe using it is replaced or removed. When an edit moves a
+definition within a recipe, its name identifies a candidate in the previous
+recipe. The driver compares the complete encodings before reusing a live
+slot. It expands only recipes requested for rendering or inspection.
 
 The compiler keeps the recipes from a full or incremental plan until
 the next operation. If that operation renders the same plan, it can use

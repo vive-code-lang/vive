@@ -15,6 +15,7 @@ def unit_key(project, symbol):
 class Term:
     text: str
     slot: int | None = field(default=None, compare=False)
+    name: str | None = field(default=None, compare=False)
 
 
 @dataclass
@@ -73,7 +74,7 @@ class Recipes:
             if grouped:
                 file.write("]")
 
-    def save(self, results, counts, retired):
+    def save(self, results, counts, names, retired):
         # Only recycle slots already vacant in the previous snapshot.
         store, project = self.store, self.project
         free = [i for i, count in enumerate(counts) if not count]
@@ -90,7 +91,9 @@ class Recipes:
                 if not free:
                     free.append(len(counts))
                     counts.append(0)
+                    names.append(None)
                 term.slot = free.pop()
+                names[term.slot] = term.name
                 terms[term.slot] = term
                 store.save("plan-term", unit_key(project, term.slot), term.text)
             counts[term.slot] += 1
@@ -109,12 +112,21 @@ class Recipes:
                 name = unit["symbol"]
                 old = self.get(name)
                 if old is not None:
-                    # An unchanged term can share its existing slot in every
-                    # new recipe, even if a different part of this one changed.
+                    # Try the same position first. If imports moved, a name
+                    # selects one candidate. Only equal terms can share a slot.
                     for current, prior in ((recipe.records, old.records), (recipe.bodies, old.bodies)):
-                        for t, p in zip(current, prior):
-                            if t.slot is None and t == p:
+                        by_name = None
+                        for i, t in enumerate(current):
+                            if t.slot is not None:
+                                continue
+                            p = prior[i] if i < len(prior) else None
+                            if p is None or (names[p.slot] is not None and names[p.slot] != t.name):
+                                if by_name is None:
+                                    by_name = {names[x.slot]: x for x in prior}
+                                p = by_name.get(t.name)
+                            if p is not None and t == p:
                                 t.slot = p.slot
+                                names[p.slot] = t.name
                                 terms[p.slot] = t
                     if recipe == old:
                         continue
@@ -124,6 +136,7 @@ class Recipes:
                 store.save(self.kind, unit_key(project, name), encode(row))
         for i in released:
             if not counts[i]:
+                names[i] = None
                 store.save("plan-term", unit_key(project, i), None)
 
     def rendered(self, unit, previous):
@@ -146,7 +159,8 @@ def read(path):
     """Preserve the compiler's sharing across all recipes of one plan."""
     result = json.loads(path.read_bytes())
     with path.with_name(path.name + ".parts").open(encoding="utf-8") as rows:
-        terms = [Term(row.removesuffix("\n")) for row in rows]
+        terms = [Term(row.removesuffix("\n"), name=name)
+                 for row, name in zip(rows, result.pop("termNames"), strict=True)]
     with path.with_name(path.name + ".recipes").open(encoding="utf-8") as rows:
         result["recipes"] = (Recipe.load(json.loads(row), terms.__getitem__) for row in list(rows))
     return result
@@ -467,6 +481,7 @@ def update(recipes, compile_plan, changed, stats, inline, *, located=False):
 
     plan = store.json("link-plan", project, {})
     counts = plan.get("termUses", [])
+    names = plan.get("termNames") or [None] * len(counts)
     results, retired = None, set()
     if changed is not None:
         results = refresh(plan, changed, compile_plan, fact, inline, None if located else recipes.get)
@@ -479,7 +494,8 @@ def update(recipes, compile_plan, changed, stats, inline, *, located=False):
                     order=[r["symbol"] for r in result["units"]], termUses=counts)
         retired.difference_update(plan["order"])
         results = [result]
-    recipes.save(results, counts, retired)
+    plan["termNames"] = names
+    recipes.save(results, counts, names, retired)
     for result in results:
         for name, boundary in result["facts"]:
             key = unit_key(project, name)
