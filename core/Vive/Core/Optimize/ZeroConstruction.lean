@@ -22,16 +22,18 @@ private def formed (known : Std.HashMap Nat Zero) : Op → Option (Nat × Zero)
     return (dst,shape)
   | _ => none
 
-/-- Instructions that construct an all-zero aggregate containing a fill.
+/-- Instructions that construct or allocate an all-zero aggregate containing a fill.
     Terms in an uninterrupted constructor sequence have no unknown writes.
     A new basic block, call or other operation ends the sequence. -/
 def sites (p : CheckedProc) : Std.HashSet Nat := Id.run do
   unless p.code.any (· matches .step (.object (.fill ..)) ..) do return {}
-  let mut known := {}
+  let mut known : Std.HashMap Nat Zero := {}
   let mut result := {}
   for pc in [:p.code.size] do
     if p.graph.heads[pc]! == pc then known := {}
     let .step op .. := p.code[pc]! | continue
+    if let .cellNew _ item := op then
+      if known[item]? == some Zero.repeated then result := result.insert pc
     match formed known op with
     | none => known := {}
     | some (dst,shape) =>

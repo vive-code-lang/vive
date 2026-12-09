@@ -775,7 +775,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .cellNew i item =>
     let elem ← e.typeAt item
     let alloc := e.layout.storeFunction elem "buffer_init" ++ "(&storage, 1" ++ e.layout.storeArgs elem ++ ")"
-    let put := e.layout.transfer elem (e.layout.typedCell elem "storage" "0") (r item)
+    let value := if e.zeroConstructions.get.contains pc && (e.layout.hostBinding elem).isNone then
+      "VV_ZERO(" ++ e.layout.ctype elem ++ ")"
+    else r item
+    let put := e.layout.transfer elem (e.layout.typedCell elem "storage" "0") value
     return "{ vv_buffer storage; " ++ guarded alloc (put ++ " " ++ r i ++ ".data = storage.data;") ++ " }"
   | .cellTake i item =>
     let elem ← e.typeAt item
