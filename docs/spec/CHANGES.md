@@ -10540,3 +10540,5 @@ Interface review at `fe3d6d00590d7669e54fd3fc739b923b6825308f`: Reviewed the ari
 Interface review at `1cccff78b3848abf3ccaf17d1cd4c5f4c654786b`: Preserved the certified IEEE number extrema and the comparison keys used by public C exports.
 
 Interface review at `3e741e1cdcbcc00c91ae84a44d0d105d252f24f4`: Reviewed public input groups, fragment scope, tuple results, column defaults, owner edits, packed byte offsets and native loop refinements against the paired rules for custody, evaluation order and both call outcomes.
+
+Interface review at `b3051ec3725b3442d8b28483523276ba0de77acc`: Reviewed the scratch registers used by the Arm binary32 rounding rows. Both operations preserve their existing API and floating-point contract. Recompile clients of std/native/f32_integral_rows.vive on AArch64.
