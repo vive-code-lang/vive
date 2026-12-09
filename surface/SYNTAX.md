@@ -1653,8 +1653,11 @@ Both forms end at dedent or at the end of the file. They work with
 ordinary indented row. The block form with a separate `columns`
 line uses a closing `end`.
 
-Put shared types on a `columns:` line. Each table lists the columns
-it needs, in order, and can set a default for any of them.
+Put shared types on a `columns:` line. You can write
+`columns: start stop:u16` to give both names the same type.
+Each table lists its own columns, in order, and can set a default
+for any of them. In `columns start low high:u32`, `start` keeps
+its declared type. The new names `low` and `high` share `u32`.
 
 ```vive
 codes Mode =

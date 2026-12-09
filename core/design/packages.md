@@ -762,6 +762,11 @@ available.
 
 ### Attach attributes to named codes
 
+Adjacent columns can share a storage type in code families and numeric tables.
+For example, `columns start finish:f64` declares two binary64 fields. A
+module's `columns:` declaration supplies the type of a bare name first. Each
+default value belongs to the column that names it.
+
 Use `columns` to attach typed values to each member. This table uses
 the `Event` family above.
 

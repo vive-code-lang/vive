@@ -85,7 +85,7 @@ code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
 column-width = "u8" | "u16" | "u32" | "u64" ;
 column-family = column-width, "<", code-name, [ ".", "mask" ] ;
 column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" ;
-column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
+column-default = "columns", ":", { code-name, { code-name }, ":", column-type }, NEWLINE ;
 (* A byte column accepts a quoted byte string or a name as literal bytes.
    Its ".." default supplies the current member name. *)
 (* A type close immediately followed by a default lexes as one token. *)

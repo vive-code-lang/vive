@@ -1788,7 +1788,12 @@ A left-margin `columns: mode:u8<Mode> count:u16` supplies types for
 subsequent code tables in this file. For example, `columns count mode=Slow`
 keeps that order, takes `count` from the row and uses `Mode::Slow`
 for every member. A type written on a table column overrides its
-default. Each missing type must have a matching name. A new
+default. Adjacent names can share the next written type in a code or
+numeric table and in the module declaration itself. A bare name in a
+table uses its lexical type first. For example, if `count` has type
+`u16` above, `columns count low high:u32` keeps `count` at `u16`
+and gives `low` and `high` type `u32`. An unresolved name still
+requires a type. A new
 `columns:` replaces the selection, and an empty one clears it.
 Imports and archives expose the resolved schema.
 
@@ -2453,7 +2458,7 @@ code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
 column-width = "u8" | "u16" | "u32" | "u64" ;
 column-family = column-width, "<", code-name, [ ".", "mask" ] ;
 column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" ;
-column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
+column-default = "columns", ":", { code-name, { code-name }, ":", column-type }, NEWLINE ;
 (* A byte column accepts a quoted byte string or a name as literal bytes.
    Its ".." default supplies the current member name. *)
 (* A type close immediately followed by a default lexes as one token. *)

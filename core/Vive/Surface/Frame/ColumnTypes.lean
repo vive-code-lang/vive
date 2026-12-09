@@ -12,9 +12,25 @@ namespace ColumnTypes
 
 def starts (s : Substring) := (s.dropPrefix? "columns:".toSubstring).isSome
 
+/-- Selection supplies only missing types. Each table chooses its own
+    column order and constants. -/
+def field (types : ColumnTypes) (entry : String × Option String) (suffix := ":") : String :=
+  let (name,value) := entry
+  let typed := if name.contains ':' then name else
+    (types[name]?.map Subtype.val).getD (name ++ suffix)
+  value.elim typed (fun v => typed ++ "=" ++ v)
+
+/-- The next written type fills names without a lexical binding.
+    Defaults stay with their own names and never supply a type. -/
+def group (types : ColumnTypes) (fields : List (String × Option String)) : List String :=
+  (fields.foldr (fun entry (suffix,rest) =>
+    let next := if entry.1.contains ':' then entry.1.dropWhile (· != ':') else suffix
+    (next,types.field entry suffix :: rest)) (":",[])).2
+
 def read (site : Line) : Except String ColumnTypes := do
   let "columns:" :: fields := site.words | site.problem "expected columns: NAME:TYPE ..."
   let mut types : ColumnTypes := {}
+  let fields := if fields.all (·.contains ':') then fields else group {} (fields.map (·,none))
   for field in fields do
     match h : CodeColumns.Column.read "" site field with
     | .error msg => throw msg
@@ -24,22 +40,16 @@ def read (site : Line) : Except String ColumnTypes := do
       types := types.insert name ⟨field,site,col,h⟩
   return types
 
-/-- Selection supplies only missing types. Each table chooses its own
-    column order and constants. -/
-def field (types : ColumnTypes) (entry : String × Option String) : String :=
-  let (name,value) := entry
-  let typed := if name.contains ':' then name else
-    (types[name]?.map Subtype.val).getD (name ++ ":")
-  value.elim typed (fun v => typed ++ "=" ++ v)
-
 def words (types : ColumnTypes) (xs : List String) : List String :=
   match xs with
   | "columns" :: fields =>
-    if types.isEmpty then xs else "columns" :: (CodeColumns.constants fields).map types.field
+    if types.isEmpty && !fields.any (·.contains ':') then xs
+    else "columns" :: types.group (CodeColumns.constants fields)
   | _ => xs
 
 def annotate (types : ColumnTypes) (body : Array Line) : Array Line :=
-  if types.isEmpty then body else
+  if types.isEmpty && !(body[0]?.any fun row =>
+      row.words.head? == some "columns" && (CodeColumns.constants row.words.tail).any (!·.1.contains ':')) then body else
   body.modify 0 fun row => {row with content := .text (types.words row.words)}
 
 /-- Physical lookups precede header collection. Build their lexical scope

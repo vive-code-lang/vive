@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
+import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Lists
@@ -66,7 +67,8 @@ def dataDeclaration (file : Option String) (modifier : List String) : Parse Sour
   let op ← parseWord ["("]
   let args ← operands head op
   let header := declarationLine file head (TypeNames.dataNotation (modifier ++ op :: args))
-  return {header, body := ← body file op}
+  let rows ← body file op
+  return {header, body := if op == "codes" || op == "table" then ColumnTypes.annotate {} rows else rows}
 
 end Vive.Surface.Frame.Data
 

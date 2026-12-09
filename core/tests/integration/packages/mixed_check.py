@@ -530,7 +530,7 @@ end
                                   'Other ITEM Small=0x21 Large Sqall '
                                   'FirstTag MultiwordTestCase=65535 MultiwordTestCode\n')
     (tags/'getter.vive').write_text("""import codes.vive
-columns: kind:u8<Kind> fallback:u8<Kind> label:bytes
+columns: kind fallback:u8<Kind> label:bytes
 private proc advance in n:word ok = err =
 columns:
   add n n 1
@@ -544,9 +544,9 @@ codes ChannelKey lookup io_key by spelling
   (input output) ("io/" .. "\\0")
 end
 table Calibration
-  columns value:f32 group:u16
-  -0.0 33
-  1.000000059604644775390625000000000001 65535
+  columns value:f32 offset group:u16
+  -0.0 22 33
+  1.000000059604644775390625000000000001 32000 65535
 end
 table adjustment f64
   -0.0 1/4
@@ -618,7 +618,7 @@ codes(Labels) {
   First("one", ordinal: First);
 }
 codes(Variant) {
-  columns(kind:u8<Labels> = First);
+  columns(current = First,kind:u8<Labels> = First);
   (Start Resume)(kind: First);
 }
 ''')
@@ -639,12 +639,13 @@ fn reported() -> value:word
   gain := Calibration_value[1]
   loss := adjustment[0]
   guard gain.bits == 0x3f800001 && loss.bits == 0x8000000000000000
-  guard Calibration_group[1] == 65535
+  guard Calibration_group[1] == 65535 && Calibration_offset[1] == 32000
   sizes = Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
   low = Limit_a[::Low]
   high = Limit_b[::Floor]
   guard read_limit("Floor")? == 1 && Limit_id[1] == 7
+  guard Variant_current[0] == Labels::First
   guard Variant::Resume == 1 && Variant_kind[1] == Labels::First
   guard Limit_id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind.len == 8 && Index.len == 3

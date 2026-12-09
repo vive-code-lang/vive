@@ -247,21 +247,16 @@ private theorem type_spelling (h : (Vive.Surface.Frame.CodeColumns.storage ty).1
     · dsimp only at h; exact h.symm ▸ encoding e
   · dsimp only at h; exact h.symm ▸ encoding e
 
-private theorem selected_words (types : ColumnTypes) (src : Written xs) : Written (types.words xs) := by
-  unfold ColumnTypes.words
-  split <;> try exact src
-  split <;> try exact src
-  refine List.forall_mem_cons.mpr ⟨by decide,?_⟩
-  intro x mem
-  obtain ⟨⟨k,v⟩,at_,rfl⟩ := List.mem_map.mp mem
-  obtain ⟨key,value⟩ := cols (List.forall_mem_cons.mp src).2 _ at_
-  let typed := if k.contains ':' then k else (types[k]?.map Subtype.val).getD (k ++ ":")
+private theorem selected_field (types : ColumnTypes) (key : Single k)
+    (value : ∀ x, v = some x → Single x) (next : Single suffix) :
+    Single (types.field (k,v) suffix) := by
+  let typed := if k.contains ':' then k else (types[k]?.map Subtype.val).getD (k ++ suffix)
   have field : Single typed := by
     unfold typed
     split
     · exact key
     cases types[k]? with
-    | none => exact key.append (by decide : Single ":")
+    | none => exact key.append next
     | some t =>
       obtain ⟨site,col,read⟩ := t.property
       obtain ⟨key,ty,split_,enc,label,_⟩ := (CodeColumns.field_iff ..).mp read
@@ -271,6 +266,40 @@ private theorem selected_words (types : ColumnTypes) (src : Written xs) : Writte
   cases v with
   | none => exact field
   | some v => exact (field.append (by decide : Single "=")).append (value v rfl)
+
+private theorem selected_group (types : ColumnTypes) (src : Fields fields) :
+    Written (types.group fields) := by
+  unfold ColumnTypes.group
+  generalize hstep : (fun (entry : String × Option String) (suffix,rest) =>
+    let next := if entry.1.contains ':' then entry.1.dropWhile (· != ':') else suffix
+    (next,types.field entry suffix :: rest)) = step
+  suffices h : Single (fields.foldr step (":",[])).1 ∧ Written (fields.foldr step (":",[])).2 from h.2
+  induction fields with
+  | nil => exact ⟨(by decide : Single ":"),by simp [Written]⟩
+  | cons field fields ih =>
+    obtain ⟨k,v⟩ := field
+    obtain ⟨⟨key,value⟩,more⟩ := List.forall_mem_cons.mp src
+    obtain ⟨next,tail⟩ := ih more
+    rw [List.foldr_cons]
+    generalize fields.foldr step (":",[]) = rest at next tail ⊢
+    cases rest with
+    | mk suffix xs =>
+      rw [←hstep]
+      refine ⟨?_,List.forall_mem_cons.mpr ⟨selected_field types key value next,tail⟩⟩
+      dsimp only
+      split
+      · rw [Text.dropWhile]
+        intro mem
+        apply key
+        rw [←List.takeWhile_append_dropWhile (l:=k.toList) (p:=(· != ':'))]
+        exact List.mem_append_right _ mem
+      · exact next
+
+private theorem selected_words (types : ColumnTypes) (src : Written xs) : Written (types.words xs) := by
+  unfold ColumnTypes.words
+  split <;> try exact src
+  split <;> try exact src
+  exact List.forall_mem_cons.mpr ⟨by decide,selected_group types (cols (List.forall_mem_cons.mp src).2)⟩
 
 theorem annotated (src : Raw rows) : Raw (ColumnTypes.annotate types rows) := by
   unfold ColumnTypes.annotate
