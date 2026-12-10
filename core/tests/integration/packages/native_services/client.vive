@@ -13,6 +13,51 @@ fn run_fp mode
     let sum:f64 = x + 1.1102230246251565e-16
     guard sum.bits == x.bits
 
+extern c noescape raise_mode() = vv_raise_mode
+extern c noescape check_mode expected = vv_check_mode
+
+private change_and_check(expected:word)
+  raise_mode()?
+  check_mode(expected)?
+
+struct Mode value:word
+
+private sum_nearest(edit mode:Mode)
+  # This inner scope has no arithmetic. Its host calls share one environment.
+  expand WithDefaultFP
+    change_and_check(1)?
+  check_mode(0)?
+  change_and_check(0)?
+  let x:f64 = f64(mode.value)
+  let sum:f64 = x + 1.1102230246251565e-16
+  guard x.bits == sum.bits
+
+impl DefaultFPWorker for Mode
+  apply = sum_nearest
+
+fn check_scope mode
+  current := Mode(mode)
+  with_default_fp(edit current)?
+  change_and_check(1)?
+
+# Both disposers decline after settling the obligation.
+extern c noescape settle value = vv_settle
+private mobile record Ambient dispose via release_ambient value:word
+private mobile record Strict dispose via release_strict value:word
+
+private release_ambient value
+  raise_mode()?
+  settle(value)?
+
+private release_strict value
+  mode := Mode(value)
+  sum_nearest(edit mode)?
+  settle(mode.value)?
+
+fn check_cleanup mode
+  using first := Ambient(mode)
+  using second := Strict(mode)
+
 fn check_pages()
   size = system_page_size()?
   using pages := map_anonymous(2 * size)?

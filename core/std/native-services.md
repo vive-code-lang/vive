@@ -74,6 +74,13 @@ fn run_fp mode:word
 
 The [scope](native/default_fp.vive) saves a native `fenv_t` on the current thread's stack, enters `FE_DFL_ENV`, calls the worker once and restores the saved state before propagating the worker's outcome. Nested calls restore the enclosing worker's state. Place this scope inside a detached interpreter scope to restore rounding, subnormal handling and exception flags before reattachment.
 
+Each scope determines whether it needs deterministic arithmetic. In a
+scope that needs it, Vive restores the controls after each host call.
+In an integer-only scope, one host call can change the controls for
+the next. Wrap a sequence of such calls in its own scope to let them
+share those changes while keeping the enclosing arithmetic deterministic.
+See the [nested scope example](../tests/integration/packages/native_services/client.vive).
+
 The fragment captures ordinary values. For a worker borrowing explicit views, bind them in `extern c noescape default_fp scoped_run(edit dst:mutbytes, src:bytes) = vv_with_default_fp via run_one(dst, src)` and select `default_fp.h` for the declaring module. Native C++ callers can place `vive::default_fp_scope` in the scope that may unwind. [Native driver](../runtime/default_fp.h)
 
 ## Reference-counted native storage

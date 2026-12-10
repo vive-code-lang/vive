@@ -34,7 +34,7 @@ theorem exported (cert : Artifact req graph root action) (mem : f ∈ cert.calla
     (flow : f.proc.reachable = .ok rows) (site : (.step (.object op) y n,pc) ∈ rows)
     (ok : Operands (Native.ScalarC.homes (cert.callable.lowering.emitter f)) env slots m op) :
     let l := cert.callable.lowering
-    let sym := l.toModule.symbol f.proc.decl.name
+    let sym := (l.emitter f).toModule.symbol f.proc.decl.name
     let defs := cert.product.unit.definitions
     ∃ (c : Captured (l.emitter f) defs sym pc op y n), ∃ text w,
       action = .ok cert.product ∧ Includes text cert.product.code ∧
@@ -64,7 +64,7 @@ theorem source (cert : Artifact req graph root action) (mem : f ∈ cert.callabl
     (flow : f.proc.reachable = .ok rows) (site : (.step (.object op) y n,pc) ∈ rows)
     (ok : Operands (Native.ScalarC.homes (cert.callable.lowering.emitter f)) env slots m op) :
     let l := cert.callable.lowering
-    let sym := l.toModule.symbol f.proc.decl.name
+    let sym := (l.emitter f).toModule.symbol f.proc.decl.name
     ∃ (c : Linked (l.emitter f) cert.product.unit sym pc op y n), ∃ text w,
       action = .ok cert.product ∧ Includes text cert.product.code ∧
       Vive.C.Objects.Parser.worker text = some w ∧ w.name = sym ∧ w.fetch (Vive.C.label pc) = some c.tokens ∧

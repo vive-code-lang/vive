@@ -137,8 +137,20 @@ def Emitter.sharedInput? (e : Emitter) (i : Nat) :=
     | some (.input src) => some src
     | _ => none
 
+def Module.protectsWorker (m : Module) (name : String) : Bool :=
+  m.controls.elim m.fpEnvironment (·.protectedOnly.contains name)
+
+def Module.controlSymbols (m : Module) : Array String :=
+  match m.controls with
+  | none => m.localSymbols
+  | some c => if c.shared.isEmpty then m.localSymbols else
+      m.graph.procs.toArray.map fun q =>
+        let name := m.symbol q.decl.name
+        if c.shared.contains q.decl.name then protectedSymbol name else name
+
 /-- Each worker is rendered with the module that selected its ABI. -/
 structure Lowering extends Module where
+  protectedNames : Array String := toModule.controlSymbols
   workerFrames : List Optimizer.Workers.Frame
   copySymbol : String := toModule.helperSymbols "copy_bounded"
   libraryScans : Bool := true
@@ -255,7 +267,10 @@ def plan (e : Emitter) (homes : Homes) : Homes :=
 end PrefixHome
 
 def Lowering.emitter (l : Lowering) (frame : Optimizer.Workers.Frame) : Emitter :=
-  let e : Emitter := {toModule := l.toModule, toFrame := frame, libraryScans := l.libraryScans, copySymbol := l.copySymbol}
+  let strict := l.protectsWorker frame.proc.decl.name
+  let symbols := if strict then l.protectedNames else l.localSymbols
+  let m := {l.toModule with fpEnvironment := strict, admittedFP := strict && l.admittedFP, localSymbols := symbols}
+  let e : Emitter := {toModule := m, toFrame := frame, libraryScans := l.libraryScans, copySymbol := l.copySymbol}
   {e with fieldHomes := PrefixHome.plan e e.constructorHomes}
 
 end Vive.Core.Native

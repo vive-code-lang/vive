@@ -27,7 +27,7 @@ theorem worker_child {w : WorkerPlan} {plan : SelectedWorkers} (member : w ∈ p
   cases Except.ok.inj made
   have selected : ∃ sig, (w,sig) ∈ workerPrototypes workers root := ⟨_,List.mem_map.mpr ⟨w,member,rfl⟩⟩
   obtain ⟨_,used⟩ := selected
-  obtain ⟨text,part,run⟩ := Requirements.mapM_member emitted (List.mem_append_left [] used)
+  obtain ⟨text,part,run⟩ := Requirements.mapM_member emitted (List.mem_append_left _ used)
   obtain ⟨sites,placed,run⟩ := Result.bind_ok run
   obtain ⟨site,here,found⟩ := Requirements.mapM_member placed gate
   obtain ⟨body,_,run⟩ := Result.bind_ok run

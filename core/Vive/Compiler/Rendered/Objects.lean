@@ -49,7 +49,7 @@ theorem Issued.exec (c : Issued r input name) (frame : f ∈ c.artifact.callable
     (inputs : Operands (Native.ScalarC.homes (c.artifact.callable.lowering.emitter f)) env slots m op) :
     let l := c.artifact.callable.lowering
     let defs := c.artifact.product.unit.definitions
-    let sym := l.toModule.symbol f.proc.decl.name
+    let sym := (l.emitter f).toModule.symbol f.proc.decl.name
     ∃ s : Captured (l.emitter f) defs sym pc op y n,
       Paired policy (Native.ScalarC.homes (l.emitter f)) (C.label y) (C.label n) slots m op
         (Vive.C.Objects.execAt defs sym (C.label pc) s.emitted.certificate.ctx env m.regions) := by
@@ -60,7 +60,7 @@ theorem Artifact.step (c : Artifact req graph root action) (frame : f ∈ c.call
     (code : f.proc.reachable = .ok rows) (site : (.step (.object op) y n,pc) ∈ rows)
     (inputs : Operands (Native.ScalarC.homes (c.callable.lowering.emitter f)) env slots m op) :
     Paired policy (Native.ScalarC.homes (c.callable.lowering.emitter f)) (C.label y) (C.label n) slots m op
-      (Vive.C.Objects.step c.product.unit (c.callable.lowering.toModule.symbol f.proc.decl.name) (C.label pc) env m.regions) :=
+      (Vive.C.Objects.step c.product.unit ((c.callable.lowering.emitter f).toModule.symbol f.proc.decl.name) (C.label pc) env m.regions) :=
   c.captures.step frame code site inputs
 
 /-- Every active optimization profile contains the same certified object
@@ -87,7 +87,7 @@ theorem Configured.step (c : Configured l raw) (frame : f ∈ l.workerFrames)
     (inputs : Operands (Native.ScalarC.homes (l.emitter f)) env slots m op) :
     Paired policy (Native.ScalarC.homes (l.emitter f)) (C.label y) (C.label n) slots m op
       ((C.Preprocessor.Projection.source cfg defs raw).bind fun u =>
-        Vive.C.Objects.step u (l.toModule.symbol f.proc.decl.name) (C.label pc) env m.regions) := by
+        Vive.C.Objects.step u ((l.emitter f).toModule.symbol f.proc.decl.name) (C.label pc) env m.regions) := by
   obtain ⟨_,selected,covered⟩ := c cfg defs
   rw [selected]
   exact covered.step frame code site inputs

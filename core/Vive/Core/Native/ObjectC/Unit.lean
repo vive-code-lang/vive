@@ -73,7 +73,7 @@ variable {l : Lowering} {u : C.TranslationUnit} {f : Optimizer.Workers.Frame}
 
 theorem Covers.linked (all : Covers l u) (frame : f ∈ l.workerFrames) (chosen : f.proc.reachable = .ok rows)
     (lookup : (.step (.object op) y n,pc) ∈ rows) :
-    Nonempty (Linked (l.emitter f) u (l.toModule.symbol f.proc.decl.name) pc op y n) := by
+    Nonempty (Linked (l.emitter f) u ((l.emitter f).toModule.symbol f.proc.decl.name) pc op y n) := by
   obtain ⟨xs,eq,cert⟩ := all _ frame
   change sites f.proc = .ok xs at eq
   rw [sites,chosen] at eq
@@ -82,7 +82,7 @@ theorem Covers.linked (all : Covers l u) (frame : f ∈ l.workerFrames) (chosen 
 
 theorem Covers.site (all : Covers l u) (frame : f ∈ l.workerFrames) (chosen : f.proc.reachable = .ok rows)
     (lookup : (.step (.object op) y n,pc) ∈ rows) :
-    Nonempty (Captured (l.emitter f) u.definitions (l.toModule.symbol f.proc.decl.name) pc op y n) := by
+    Nonempty (Captured (l.emitter f) u.definitions ((l.emitter f).toModule.symbol f.proc.decl.name) pc op y n) := by
   obtain ⟨s⟩ := all.linked frame chosen lookup
   exact ⟨s.toCaptured⟩
 
@@ -90,16 +90,16 @@ theorem Covers.site (all : Covers l u) (frame : f ∈ l.workerFrames) (chosen : 
     emitted translation unit executes with the reference outcome. -/
 theorem Issued.exec (u : Issued l) (frame : f ∈ l.workerFrames) (code : f.proc.reachable = .ok rows)
     (selected : (.step (.object op) y n,pc) ∈ rows) (args : Operands (ScalarC.homes (l.emitter f)) env slots m op) :
-    ∃ s : Captured (l.emitter f) u.unit.definitions (l.toModule.symbol f.proc.decl.name) pc op y n,
+    ∃ s : Captured (l.emitter f) u.unit.definitions ((l.emitter f).toModule.symbol f.proc.decl.name) pc op y n,
       Paired policy (ScalarC.homes (l.emitter f)) (C.label y) (C.label n) slots m op
-        (C.Objects.execAt u.unit.definitions (l.toModule.symbol f.proc.decl.name) (C.label pc) s.emitted.certificate.ctx env m.regions) := by
+        (C.Objects.execAt u.unit.definitions ((l.emitter f).toModule.symbol f.proc.decl.name) (C.label pc) s.emitted.certificate.ctx env m.regions) := by
   obtain ⟨s⟩ := u.workers.site frame code selected
   exact ⟨s,s.exec args⟩
 
 theorem Covers.step (h : Covers l u) (frame : f ∈ l.workerFrames) (code : f.proc.reachable = .ok rows)
     (selected : (.step (.object op) y n,pc) ∈ rows) (args : Operands (ScalarC.homes (l.emitter f)) env slots m op) :
     Paired policy (ScalarC.homes (l.emitter f)) (C.label y) (C.label n) slots m op
-      (C.Objects.step u (l.toModule.symbol f.proc.decl.name) (C.label pc) env m.regions) := by
+      (C.Objects.step u ((l.emitter f).toModule.symbol f.proc.decl.name) (C.label pc) env m.regions) := by
   obtain ⟨b⟩ := h.linked frame code selected
   exact b.exec args
 

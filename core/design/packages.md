@@ -1101,6 +1101,14 @@ caller's environment on return. The shortest path excludes these
 callback edges. Strict arithmetic elsewhere still requires entry
 preflight. A scope does not waive any other provider or storage grant.
 
+An entry can use the same helper inside and after a scope. While a
+strict callback is active, the helper restores the controls after its
+host calls. When the driver returns, an ordinary caller resumes in its
+own mode. If a later host call changes that mode, the following call
+sees the change. Inside a nested scope with no deterministic arithmetic,
+successive host calls can likewise observe each other’s changes until the
+nested driver restores its caller’s environment. See the [scoped example](../tests/integration/packages/native_services/client.vive).
+
 Two entries can share an integer helper that makes several host calls.
 When the entry requires default controls, Vive restores those controls
 after each synchronous host call, including one that refuses. This applies
@@ -2446,6 +2454,13 @@ to the library. It follows the procedure's native dependencies for
 grants and rebuilds. Disposal has no return channel. Settle the
 obligation on every exit. If the caller needs an error result,
 offer an explicit close operation that unpacks the token.
+
+Implicit cleanup restores the caller’s floating-point controls on
+both exits. A release worker that needs deterministic arithmetic gets
+default controls even when the caller runs with a different rounding
+mode. Other releases start with the caller’s controls. Accrued
+exception flags survive cleanup. An explicit call to the same worker
+keeps the usual entry requirements.
 
 Use `dispose c` when the host already supplies the release function.
 A queued item can outlive the host call that created it. Keep the

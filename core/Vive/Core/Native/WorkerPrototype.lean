@@ -25,8 +25,6 @@ def rawValue (retained : Bool) (s : Slot) :=
 
 def inheritedControls (w : LinkedWorker) := w.clobbersFP && !w.fp
 
-def protectedSymbol (name : String) := "vv_protected_" ++ name
-
 /-- The caller selects a worker statically. Its frame is identical in either context. -/
 def workerLink (w : LinkedWorker) (strict : Bool) : LinkedWorker :=
   if strict && inheritedControls w then {w with symbol := protectedSymbol w.symbol} else w

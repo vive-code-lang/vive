@@ -22,6 +22,21 @@ bool vv_test_fp(uint64_t mode) {
     return mode;
 }
 
+bool vv_raise_mode(void) { return !fesetround(FE_UPWARD); }
+
+bool vv_check_mode(uint64_t expected) {
+    return fegetround() == (expected ? FE_UPWARD : FE_TONEAREST);
+}
+
+static unsigned settled;
+bool vv_settle(uint64_t value) {
+    assert(value == 1);
+    assert(fegetround() == (settled ? FE_UPWARD : FE_TONEAREST));
+    feraiseexcept(FE_INVALID);
+    ++settled;
+    return false;
+}
+
 static uint64_t reads;
 bool vv_test_read(void) {
     __atomic_fetch_add(&reads, 1, __ATOMIC_RELAXED);
@@ -51,6 +66,12 @@ int main(void) {
     assert(vive_run_fp(1));
     assert(fegetround() == FE_DOWNWARD);
     assert(fetestexcept(FE_ALL_EXCEPT) == FE_INEXACT);
+    assert(vive_check_scope(1));
+    assert(fegetround() == FE_UPWARD);
+    fesetround(FE_DOWNWARD);
+    assert(vive_check_cleanup(1));
+    assert(settled == 2 && fegetround() == FE_DOWNWARD);
+    assert(fetestexcept(FE_INVALID | FE_INEXACT) == (FE_INVALID | FE_INEXACT));
     fesetenv(FE_DFL_ENV);
 
     assert(vive_check_pages());

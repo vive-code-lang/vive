@@ -37,7 +37,7 @@ def ProtectedRoute (symbol worker code : String) (split : Bool) : Prop :=
   Enclosed worker code ∨ split ∧ ∃ b : HostABI.BoundFrame, b.symbol = symbol ∧ Includes b.forward code
 
 theorem host_route
-    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks form reborrow sharedFrame storageDeclared = .ok w) :
+    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks form reborrow sharedFrame storageDeclared cleanupFP = .ok w) :
     ProtectedRoute symbol (m.symbol q.decl.name) w.code
       (if form.prepared then form == .bound .dispatch else sharedFrame) := by
   unfold HostABI.exportWrapper at built

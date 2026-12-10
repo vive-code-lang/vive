@@ -7,6 +7,7 @@ sources = "client"
 std = { modules = "owned_vector byte_copy native/host_storage native/host_files native/once_bytes native/shared_pin native/mutex native/default_fp" }
 
 [native]
+local = ["vive_check_scope"]
 separate = ["client.vive#observe_fp"]
 
 [native.headers]
@@ -22,4 +23,4 @@ separate = ["client.vive#observe_fp"]
 "region:host@1" = "client"
 
 [[exports]]
-procedures = "run_fp check_pins check_pages map_path read_path new_table read_slot new_mutex mutex_layout new_mutex_at locked_increment check_reason"
+procedures = "run_fp check_scope check_cleanup check_pins check_pages map_path read_path new_table read_slot new_mutex mutex_layout new_mutex_at locked_increment check_reason"

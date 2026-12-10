@@ -165,9 +165,12 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
   let q ← graph.procedure root
   let stores := recipe.stateTypes
   -- The header needs all the ordinary types, but only descriptors for stores.
-  let workers := graph.procs.filterMap fun p => match p.decl.nativeLeaf with
-    | some (.linked w) => some ((Native.workerLink w.toLinkedWorker l.fpEnvironment).symbol,p.decl.args.length)
-    | _ => none
+  let workers := l.graph.procs.flatMap fun p => match p.decl.nativeLeaf with
+    | some (.linked w) =>
+      let provide := fun strict => ((Native.workerLink w.toLinkedWorker strict).symbol,p.decl.args.length)
+      let ordinary := provide (l.protectsWorker p.decl.name)
+      if l.controls.any (·.shared.contains p.decl.name) then [ordinary,provide true] else [ordinary]
+    | _ => []
   -- An uncalled method can expose a store layout without using its disposer.
   let layout ← if stores.isEmpty && workers.isEmpty && !l.layout.types.any Foreign.isStore then pure l.layout else do
     let params := graph.procs.flatMap fun p => p.decl.slots.map (·.ty)
@@ -230,15 +233,6 @@ private def workerExports (recipe : Recipe) (l : Native.Lowering) (guarded := fa
   let call := l.toModule.symbol root ++ "(" ++ String.intercalate ", " link.operands ++ ")"
   return workers ++ [Native.HostABI.specialize link.prototype ++ " {\n  return " ++ call ++ ";\n}"]
 
-/-- Share the optimized frame, storage, loop helpers and all computations
-    with no path to a provider. Only paths to foreign code need two names. -/
-private def inheritControls (l : Native.Lowering) : Native.Lowering :=
-  let env := environment l.graph
-  let names := l.graph.procs.toArray.map fun q =>
-    let name := l.toModule.symbol q.decl.name
-    if (env.getD q.decl.name 0).testBit 4 then Native.protectedSymbol name else name
-  {l with localSymbols := names, fpEnvironment := true}
-
 /-- A group of entries sharing a state disposer also shares its C declaration
     scope. Both sides of a bound entry use the same public frame layout. -/
 structure UnitDeclarations where
@@ -256,6 +250,14 @@ def UnitDeclarations.wordHelpers (s : UnitDeclarations) (l : Native.Lowering) :=
   let lanes := l.lanes.filter (!s.lanes.contains ·)
   ({l with widths,lanes} : Native.Lowering).wordHelpers
 
+/-- A linked worker can also be called under controls admitted by its caller. -/
+private def Recipe.workerContexts (recipe : Recipe) (l : Native.Lowering) (protect : Bool) :
+    Result Native.Lowering := do
+  if !protect || l.entryFP then return l
+  let controls ← Native.WorkerControls.plan l.graph recipe.root false true
+  let m := {l.toModule with controls := some controls}
+  return {l with toModule := m, protectedNames := m.controlSymbols}
+
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     (types : String) (headers : ProviderHeaders) (options : RenderPolicy := {}) (seen : UnitDeclarations := {})
     (others : List Recipe := []) : Result NativeProduct := do
@@ -263,9 +265,11 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let protect := options.protect.contains recipe.symbol
   let root := recipe.root
   let symbol := recipe.symbol
-  let guarded := if protect then some (inheritControls l) else none
+  let routed ← recipe.workerContexts l protect
   let mut decls := [Native.exportHeader l.fpEnvironment]
-  if protect then decls := decls ++ ["#include \"ieee_control.h\""]
+  let cleanup := recipe.host && symbol.startsWith StorageProvider.cleanupPrefix
+  let cleanupFP := cleanup && (l.entryFP || recipe.flags.testBit 4)
+  if protect || cleanupFP then decls := decls ++ ["#include \"ieee_control.h\""]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := Native.Mask.required graph
   if concurrent then decls := "#include <pthread.h>" :: decls
@@ -273,12 +277,11 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
-    let cleanup := symbol.startsWith StorageProvider.cleanupPrefix
     let q := if cleanup then {q with decl := {q.decl with isPrivate := false}} else q
     let invalid := recipe.entryRanges.map WordContract.invalidInput
     let declared := seen.frames.contains symbol
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
-      (invalidInputs := invalid) (reborrow := recipe.reborrow) (sharedFrame := recipe.sharedFrame) (storageDeclared := declared)
+      (cleanupFP := cleanupFP) (invalidInputs := invalid) (reborrow := recipe.reborrow) (sharedFrame := recipe.sharedFrame) (storageDeclared := declared)
     let extra ← recipe.companions.mapM fun (form, reborrow) =>
       Native.HostABI.companion form l.toModule q symbol concurrent invalid reborrow recipe.sharedFrame declared
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
@@ -289,7 +292,9 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let output ← (recipe :: others).mapM fun recipe => do
       let root := recipe.root
       let workers ← workerExports recipe l
-      let extra ← match guarded with | some scope => workerExports recipe scope true | none => pure []
+      let extra ← if protect then
+          workerExports recipe {l with localSymbols := routed.protectedNames} true
+        else pure []
       let frames ← recipe.splitFrames.mapM fun frame => do
         let q ← graph.procedure root
         let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol concurrent false false
@@ -312,10 +317,10 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
         definitions := (← ({image with internal}).definition l.toModule proc (tables.words graph)) :: definitions
   let direct := Std.HashSet.ofList recipe.directCalls
   -- A linked host needs no raw worker bridge when every path calls vv_exec.
-  let bodies ← if recipe.host && recipe.sharedFrame then pure {l with workerFrames := []} else recipe.emitted l
+  let bodies ← if recipe.host && recipe.sharedFrame then pure {l with workerFrames := []} else recipe.emitted routed
   let policy : Native.InlinePolicy := if recipe.host then .host else .clones
   let defs ← bodies.definitions (some ⟨root, policy⟩) tables (wrappers := wrappers)
-    (direct := direct.contains) (inheritFrom := guarded.map (·.toModule)) (inlineWorkers := inlineWorkers)
+    (direct := direct.contains) (inlineWorkers := inlineWorkers)
     (tableReads := {literal? := fun n => tableReads[n]?, image? := l.rowImage?})
     (providers := (recipe :: others).filterMap (·.directEntry?)) (frames := options.frames)
   let mut remarks := #[]
@@ -372,7 +377,8 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options :
     -- Different entries can import the same worker into one translation unit.
     let m := l.toModule
     let names := l.graph.procs.toArray.map fun q => m.symbol q.decl.name ++ "_" ++ toString i
-    let product ← renderUnit entry g {l with layout, localSymbols := names} (if i == 0 then decls else "") headers options seen
+    let m := {m with layout, localSymbols := names}
+    let product ← renderUnit entry g {l with toModule := m, protectedNames := m.controlSymbols} (if i == 0 then decls else "") headers options seen
     return (products.push product, seen.add entry l)
   return products.toList
 

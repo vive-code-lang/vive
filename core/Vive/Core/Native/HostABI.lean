@@ -352,7 +352,7 @@ def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBi
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation embedded byValue : Bool) (workspace := false)
     (invalidInputs : List String := []) (form : Form := .ordinary) (reborrow : List Nat := [])
-    (sharedFrame storageDeclared := false) : Result Wrapper := do
+    (sharedFrame storageDeclared := false) (cleanupFP := false) : Result Wrapper := do
   let layout := module.layout
   let target := module.symbol proc.decl.name
   let mayFault := module.faulty.contains proc.decl.name
@@ -420,7 +420,15 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else ""
   let failure := publication.decline
   let dispose := if banked then module.frames.dispose entry.name "rows" 0 args.length else []
-  let finish := publication.finish status invocation protectCancellation banked (state.retire ++ dispose) state.take
+  -- A disposer has no caller to handle a preflight refusal. Run it in
+  -- the required mode and restore controls before reenabling cancellation.
+  let enter := if cleanupFP then
+      ["  vv_ieee_control prior_fp = vv_ieee_save();"] ++
+      (if module.entryFP then ["  vv_ieee_restore(vv_ieee_defaults(prior_fp));"] else []) ++ state.take
+    else state.take
+  let retire := state.retire ++ dispose
+  let leave := if cleanupFP then retire ++ ["  vv_ieee_restore(prior_fp);"] else retire
+  let finish := publication.finish status invocation protectCancellation banked leave enter
   let checksBySlot ← args.mapM fun (s,i) => do
     if isState s.ty then return []
     if s.live then
@@ -440,7 +448,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     if owned.contains lane.carrier then some s!"  if ({lane.name}->drop) return {failure};" else none
   let refinements := checksBySlot.flatten ++ vacancies
   let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
-    (if module.entryFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
+    (if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
   let binding := state.prepare ++ (if banked then bankInit else [])
   let frame := fun (_ : Unit) =>
     let slots := entry.args.toArray

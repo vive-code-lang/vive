@@ -20,16 +20,20 @@ static inline vv_ieee_control vv_ieee_save(void) {
     vv_ieee_control c = {_mm_getcsr(), vv_ieee_cw()};
     return c;
 }
-static inline bool vv_ieee_x87(uint16_t mask) {
-    return (vv_ieee_cw() & mask) == 0x003f;
+/* Change only the controls required by admission. Retain accrued flags. */
+static inline vv_ieee_control vv_ieee_defaults(vv_ieee_control c) {
+    c.mxcsr = (c.mxcsr & ~0xffc0u) | 0x1f80u;
+    c.cw = (c.cw & ~0x0c3fu) | 0x003fu;
+    return c;
 }
 static inline bool vv_ieee_admitted(void) {
-    return (_mm_getcsr() & 0xffc0u) == 0x1f80u && vv_ieee_x87(0x0c3f);
+    vv_ieee_control current = vv_ieee_save(), defaults = vv_ieee_defaults(current);
+    return current.mxcsr == defaults.mxcsr && current.cw == defaults.cw;
 }
 /* Scalar and packed SSE operators share MXCSR rounding and denormal
    modes. An unmasked exception requires the original instruction order. */
 static inline bool vv_ieee_ambient_lanes(void) {
-    return (_mm_getcsr() & 0x1f80u) == 0x1f80u && vv_ieee_x87(0x003f);
+    return (_mm_getcsr() & 0x1f80u) == 0x1f80u && (vv_ieee_cw() & 0x003fu) == 0x003fu;
 }
 /* Restore changed controls while retaining the callback's exception flags. */
 static __attribute__((cold)) void vv_ieee_repair(vv_ieee_control c, unsigned now, uint16_t cw) {
@@ -61,8 +65,12 @@ static inline vv_ieee_control vv_ieee_save(void) {
     __asm__ volatile("mrs %0, fpcr" : "=r"(c));
     return c;
 }
+static inline vv_ieee_control vv_ieee_defaults(vv_ieee_control c) {
+    return c & ~((UINT64_C(1)<<24)|(UINT64_C(3)<<22)|0x9f00u|3u);
+}
 static inline bool vv_ieee_admitted(void) {
-    return !(vv_ieee_save() & ((UINT64_C(1)<<24)|(UINT64_C(3)<<22)|0x9f00u|3u));
+    vv_ieee_control current = vv_ieee_save();
+    return current == vv_ieee_defaults(current);
 }
 static inline void vv_ieee_restore(vv_ieee_control c) {
     if (vv_ieee_save() != c)
@@ -86,6 +94,7 @@ static inline vv_ieee_control vv_ieee_save(void) {
     __asm__ volatile("frrm %0" : "=r"(mode));
     return mode;
 }
+static inline vv_ieee_control vv_ieee_defaults(vv_ieee_control c) { (void)c; return 0; }
 static inline bool vv_ieee_admitted(void) { return vv_ieee_save() == 0; }
 static inline void vv_ieee_restore(vv_ieee_control mode) {
     __asm__ volatile("fsrm %0" : : "r"(mode) : "memory");

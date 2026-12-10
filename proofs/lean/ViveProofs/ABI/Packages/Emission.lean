@@ -26,7 +26,8 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
   selected : g.procedure r.root = .ok q
   wrapper : Native.HostABI.exportWrapper l.toModule (hostWorker r q) r.symbol (Native.Mask.required g)
     false false (invalidInputs := r.entryRanges.map WordContract.invalidInput)
-    (reborrow := r.reborrow) (sharedFrame := r.sharedFrame) = .ok w
+    (reborrow := r.reborrow) (sharedFrame := r.sharedFrame)
+    (cleanupFP := r.symbol.startsWith StorageProvider.cleanupPrefix && (l.entryFP || r.flags.testBit 4)) = .ok w
   code : product.host?.map (·.code) =
     if r.symbol.startsWith StorageProvider.cleanupPrefix then none else some w.code
   included : w.code ∈ product.unit.definitions
@@ -48,6 +49,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
   obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   unfold Vive.Compiler.Package.renderUnit at emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   rw [host] at emitted
   obtain emitted|emitted := branch emitted <;>
     obtain emitted|emitted := branch emitted <;>
@@ -58,7 +60,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     obtain ⟨q,selected,emitted⟩ := Result.bind_ok emitted
     obtain ⟨w,built,emitted⟩ := Result.bind_ok emitted
     obtain ⟨extra,made,emitted⟩ := Result.bind_ok emitted
-    simp only [Std.HashSet.contains_empty] at built made
+    simp only [Std.HashSet.contains_empty, Bool.true_and] at built made
     obtain ⟨_,embedded,emitted⟩ := Result.bind_ok emitted
     rw [pure_bind] at emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
@@ -86,8 +88,9 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
         (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
       w.code ∈ product.unit.definitions := by
   unfold Vive.Compiler.Package.renderUnit at emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   cases hp : policy.protect.contains r.symbol <;>
-    simp only [worker,hp,Std.HashSet.contains_empty,Bool.false_eq_true,↓reduceIte,pure_bind] at emitted <;>
+    simp only [worker,hp,Std.HashSet.contains_empty,Bool.false_eq_true,Bool.false_and,Bool.or_false,↓reduceIte,pure_bind] at emitted <;>
     split at emitted <;> split at emitted
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted

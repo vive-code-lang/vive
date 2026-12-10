@@ -31,7 +31,7 @@ theorem envelope {w : WorkerPlan} {plan : SelectedWorkers} (member : w ∈ plan.
   obtain ⟨_,_,made⟩ := Result.bind_ok made
   cases Except.ok.inj made
   obtain ⟨sig,used⟩ := prototype (inlineRoot := root) member
-  obtain ⟨text,part,run⟩ := Requirements.mapM_member emitted (List.mem_append_left [] used)
+  obtain ⟨text,part,run⟩ := Requirements.mapM_member emitted (List.mem_append_left _ used)
   obtain ⟨sites,placed,run⟩ := Result.bind_ok run
   obtain ⟨body,code,run⟩ := Result.bind_ok run
   refine ⟨_,sig,sites,body,text,used,placed,?_,code,?_,?_⟩
