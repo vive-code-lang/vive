@@ -3,6 +3,7 @@
 #include <Python.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include "ieee_control.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -53,7 +54,16 @@ static inline void vive_cpython_fetch_error(PyObject **kind, PyObject **value, P
 }
 
 static inline void vive_cpython_release(uint64_t ptr) {
-  Py_XDECREF((PyObject *)(uintptr_t)ptr);
+  PyObject *item = (PyObject *)(uintptr_t)ptr;
+  if (!item) return;
+  /* Under the GIL only the last release can run a finalizer. */
+  if (Py_REFCNT(item) != 1) {
+    Py_DECREF(item);
+    return;
+  }
+  vv_ieee_control saved = vv_ieee_save();
+  Py_DECREF(item);
+  vv_ieee_restore(saved);
 }
 
 #ifdef __cplusplus

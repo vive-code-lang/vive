@@ -10,6 +10,9 @@ fn echo raw callback
   expand Hold reply py_call(callback item)?
   guard reply == item
 
+fn relinquish raw
+  py_release(py_adopt(raw)?)?
+
 fn assemble tuple count attempts callback arg =>
   using row := py_begin(count tuple)?
   for index in ..attempts

@@ -27,13 +27,16 @@ def build(work):
     product = work / "host.so"
     subprocess.run([cc, "-I", out, "-shared", "-fPIC",
                     "-I", sysconfig.get_path("include"), "-I", out / "runtime",
-                    "-I", vive.runtime, *(out / file for file in report["units"]), *flags, "-o", product],
-                   check=True)
+                    "-I", vive.runtime, *(out / file for file in report["units"]), *flags,
+                    "-x", "c", "-", "-lm", "-o", product], input=b"""
+#include <fenv.h>
+int other_mode(void) { return fegetround() == FE_UPWARD ? FE_DOWNWARD : FE_UPWARD; }
+""", check=True)
     if sys.version_info >= (3, 12):
         exercise_module(vive.build_extension(fixture, work / "objects.so", cache=work / "cache", cc=cc))
     lib = c.PyDLL(str(product))
     for name, inputs, outputs in (
-        ("first_column", 1, 1), ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
+        ("first_column", 1, 1), ("lookup", 3, 1), ("echo", 2, 0), ("relinquish", 1, 0), ("assemble", 5, 1),
         ("stack_site", 2, 1), ("report_stride", 2, 0),
         ("allocate_ticket", 1, 1), ("ticket_address", 1, 1),
         ("collect", 1, 1), ("replace", 4, 0), ("inspect", 4, 3),
@@ -327,6 +330,26 @@ def exercise(lib):
         c.pythonapi.Py_IncRef(c.c_void_p(raw))
         assert lib.vive_echo(raw, id(callback)) == (callback is remove)
         assert not source and released[-1] == index
+
+    class Finalizer:
+        def __del__(self):
+            lib.fesetround(lib.other_mode())
+            released.append(lib.fegetround())
+
+    source.append(Finalizer())
+    raw = id(source[0])
+    c.pythonapi.Py_IncRef(c.c_void_p(raw))
+    mode = lib.fegetround()
+    try:
+        assert lib.vive_echo(raw, id(remove))
+        assert not source and released[-1] != mode and lib.fegetround() == mode
+        item = Finalizer()
+        raw = id(item)
+        c.pythonapi.Py_IncRef(c.c_void_p(raw))
+        del item
+        assert lib.vive_relinquish(raw) and lib.fegetround() == released[-1] != mode
+    finally:
+        lib.fesetround(mode)
 
     def assemble(kind, count, attempts, fail=None):
         released.clear()

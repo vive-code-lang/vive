@@ -320,6 +320,19 @@ For a synchronous callback on the same Python-created thread, use
 restores the prior state. Use it with the main interpreter while
 Python is running. Release conflicting loans and locks before entering
 Python. A callback or finalizer may reenter the same extension.
+When replacing a Python object in a pinned store, move the old reference
+out and close the outermost overlapping edit. Drop the reference under
+the GIL, then reopen the store through the pin. Check that the operation
+is still pending before publishing its result. Reentry may have completed
+it or replaced the slot.
+
+Dropping the last `PyRef` restores the caller’s floating-point controls
+if a finalizer changes them. Exception flags remain observable.
+For a Python operation whose next step must see a finalizer's control
+changes, call `py_release(move item)?` with the GIL held. This consumes
+one reference as an ordinary host call. A [scope](../../std/native-services.md#run-with-the-default-floating-point-environment)
+with no deterministic arithmetic can observe those changes until it
+returns. The same reentry and borrow rules apply to either release.
 Detach for a blocking wait if its completion requires Python.
 
 ## Report a Python error before propagating it
