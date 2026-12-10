@@ -1,3 +1,4 @@
+import Vive.C.Word
 import Vive.Core.Requirements.Structural
 import Vive.Identifier
 import Vive.Core.OwnerHeaders.Effects
@@ -471,8 +472,18 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     | some p => p.checks (guardHostRanges layout owned views ("site" :: results) false
         module.fixedReads minimum failure)
   let admit := fun ranges => values ++ ranges ++ refinements
+  -- Finish host admission before testing the effect-free edge. No resource
+  -- or output crosses it, so cancellation can stay in the caller's state.
+  let early := if protectCancellation && publication.lanes.isEmpty && !byValue &&
+      module.debugInfo.isNone && form == .ordinary then
+    ((module.effects.summary entry.name).earlySuccess?).toList.map fun e =>
+      let word := C.word fun i => s!"x{i}"
+      let test := C.compare e.op (word e.left) (word e.right)
+      let test := if e.whenTrue then test else "!(" ++ test ++ ")"
+      s!"  if ({test}) return true;"
+    else []
   let run := fun start ranges =>
-    start ++ String.intercalate "\n" (admit ranges ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
+    start ++ String.intercalate "\n" (admit ranges ++ early ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
   let data := site.elim "" fun p => p.storage symbol ++ "\n"
   let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
   let code := if sharedFrame then

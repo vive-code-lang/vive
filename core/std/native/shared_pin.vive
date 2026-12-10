@@ -79,14 +79,16 @@ fn pin_promote pin =>
   0
 
 private last_pin pin index =>
-  !pin => 0
   fetch_sub(pin_field(pin index)?, 1 ::AcqRel)? == 1
 
 fn pin_release_weak pin
+  if !pin then return
   if last_pin(pin ::Weak)? then release(pin)?
 
 # The caller owns finalization if this was the last strong reference.
-fn pin_retire pin => last_pin(pin ::Strong)?
+fn pin_retire pin =>
+  !pin => 0
+  last_pin(pin ::Strong)?
 
 fn pin_dispose pin
   action = load_count(pin_field(pin ::Dispose)?, ::Relaxed)?
@@ -101,7 +103,8 @@ fn pin_dispose pin
   else pin_release_weak(pin)?
 
 fn pin_drop pin
-  if pin_retire(pin)? then pin_dispose(pin)?
+  if !pin then return
+  if last_pin(pin ::Strong)? then pin_dispose(pin)?
 
 extern region store_body<T>(address:word, take value:T) -> dispose:word ! value = initialize
 
@@ -127,7 +130,12 @@ fn new_body<T>(take value:T, alignment:word=0) -> pin:word
 extern region read_pin_address<T>(anchor:&word, address:word) -> value:&T@anchor = location
 
 fn read_body<T>(anchor:&word, pin:word) -> value:&T@anchor
-  return read_pin_address<T>(anchor, body_address(pin)?)?
+  guard pin
+  # Publication fixes the address for the lifetime of this borrow.
+  at := read_pin_address<word>(anchor, pin_field(pin ::Address)?)?
+  let address:word
+  ref.word address at
+  return read_pin_address<T>(anchor address)?
 
 fn shared_body<T>(pin:&word) -> value:&T@pin
   let id:word

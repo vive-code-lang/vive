@@ -160,6 +160,9 @@ fn advance pc base step -> :word
 fn echo(x:i32) -> :i32 = x
 pub extern c threadsafe noescape thread_swap next -> previous = cursor thread_local
 pub extern c threadsafe noescape global_swap next -> previous = cursor global
+fn remember x limit
+  if x >= limit then return
+  old = thread_swap(x)?
 """)
     source = project / "vive.toml"
     spec = """[package]
@@ -170,6 +173,7 @@ advance="vive_checked_advance"
 echo="vive_checked_echo"
 thread_swap="vive_thread_swap"
 global_swap="vive_global_swap"
+remember="vive_remember"
 [native]
 trust=["entries@1/lib.vive"]
 [native.c_abi]
@@ -183,6 +187,8 @@ relay="vive_checked_echo(int) -> int"
     client.write_text("""#include "client.h"
 int main(void) {
   char data[4];
+  if (!vive_remember(7, 7) || swap_here(0)) return 1;
+  if (!vive_remember(7, 8) || swap_here(0) != 7) return 1;
   return offset(data, 2) != data + 2 || offset(data, 0) || relay(-8) != -8;
 }
 """)
@@ -196,13 +202,20 @@ int main(void) {
     lib = project / "client.so"
     invoke(project, cache, "build", "--kind", "shared", "-o", lib)
     # Two global libraries must still dispatch to their own checked workers.
-    other = shutil.copyfile(lib, project / "other.so")
+    # Changing only the guard must change the cached entry's empty path.
+    code = project / "lib.vive"
+    code.write_text(code.read_text().replace("x >= limit", "x > limit"))
+    other = project / "other.so"
+    invoke(project, cache, "build", "--kind", "shared", "-o", other)
     loaded, twin = [ctypes.CDLL(str(f), mode=ctypes.RTLD_GLOBAL) for f in (lib, other)]
     for image in (loaded, twin):
         for fn in (image.swap_here, image.swap_image):
             fn.argtypes, fn.restype = [ctypes.c_uint64], ctypes.c_uint64
+        image.vive_remember.argtypes = [ctypes.c_uint64, ctypes.c_uint64]
+        image.vive_remember.restype = ctypes.c_bool
     assert loaded.swap_image(47) == twin.swap_image(81) == 0
-    assert loaded.swap_here(6) == 0
+    assert loaded.vive_remember(7, 7) and loaded.swap_here(6) == 0
+    assert twin.vive_remember(7, 7) and twin.swap_here(0) == 7
     with ThreadPoolExecutor() as threads:
         assert threads.submit(loaded.swap_image, 19).result() == 47
         assert threads.submit(loaded.swap_here, 8).result() == 0
@@ -211,8 +224,7 @@ int main(void) {
     source.write_text(spec.replace("void*, size_t", "void*, unsigned"))
     assert "vive_checked_advance" in invoke(project, cache, "build", *options, success=False)
     source.write_text(spec)
-    code = project / "lib.vive"
-    code.write_text(code.read_text().replace("thread_swap next", "thread_swap(edit next:word)"))
+    code.write_text(code.read_text().replace("global_swap next", "global_swap(edit next:word)"))
     assert "one word by value" in invoke(project, cache, "interface", success=False)
 
 

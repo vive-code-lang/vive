@@ -3797,7 +3797,19 @@ show the logical interface.
 | Mandatory contracts | Admit calls with the declared types, generic bounds, methods, grants, effects, occupancy on each exit and returned-loan origins. The public view hides private targets while the archive retains their linking symbols. |
 | Required checked definitions | Instantiate generics and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. Add `--body NAME` or `--body '*'` to include concrete bodies for Reference execution or import into a caller. |
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
-| Optional summaries | Preserve memory facts before and after a call. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
+| Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
+
+A host entry can use a summary to skip a call that would do nothing.
+For example, a disposer might return immediately when its handle is zero.
+The [compiler](../Vive/Core/Optimize/EffectSummary.lean) looks for an entry
+comparison of word inputs or literals with a direct success exit. Only
+assignments to scratch words may precede it. A status-only entry checks
+the host arguments first. On that exit it can return without changing
+the thread’s cancellation state. If the worker has work to do, the entry
+still protects the call through publication. Debug entries execute the
+worker on both paths.
+The [path proof](../../proofs/lean/ViveProofs/Optimization/EarlySuccess.lean)
+checks the shape of the worker path that a summary describes.
 
 A split summary lets the caller use two disjoint byte windows returned
 on success, including when it lends a subwindow as the input. The

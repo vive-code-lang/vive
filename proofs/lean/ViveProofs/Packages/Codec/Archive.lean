@@ -23,6 +23,8 @@ record_codec ReturnBounds.Summary
 payload_codec ReturnBounds.Summary
 record_codec LoanSplit
 payload_codec LoanSplit
+record_codec EarlySuccess
+payload_codec EarlySuccess
 record_codec CallSummary
 payload_codec CallSummary
 variant_codec Requirements.Property

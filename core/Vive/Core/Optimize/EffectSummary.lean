@@ -38,6 +38,39 @@ def Footprint.stableExtent (e : Footprint) (slot : Nat) : Bool :=
 
 private def bit (i : Nat) : Nat := 1 <<< i
 
+/-- Comparing two entry words can lead directly to an effect-free success.
+    This is a conditional call fact, independent of the worker's other paths. -/
+structure EarlySuccess where
+  op : IR.Cmp
+  left : Arg
+  right : Arg
+  whenTrue : Bool
+  deriving Inhabited, Repr, BEq
+
+private def entryWord (arity : Nat) : Arg → Bool
+  | .lit _ => true
+  | .reg i => i < arity
+
+/-- The frontend may initialize scratch words before the first branch.
+    Ignore those writes only if the branch reads literals or original inputs. -/
+def EarlySuccess.find? (code : Array Instr) (arity pc : Nat) : Option EarlySuccess :=
+  if h : pc < code.size then
+    match code[pc] with
+    | .step (.set i _) next _ =>
+      if i >= arity && next == pc + 1 then EarlySuccess.find? code arity (pc + 1) else none
+    | .step (.cmp op x y) yes no =>
+      let hit := code[yes]? matches some (.ret true)
+      if entryWord arity x && entryWord arity y && (hit || (code[no]? matches some (.ret true))) then
+        some ⟨op,x,y,hit⟩ else none
+    | _ => none
+  else none
+termination_by code.size - pc
+
+def EarlySuccess.ofProc? (p : CheckedProc) : Option EarlySuccess := do
+  guard (p.decl.nativeLeaf.isNone && p.decl.args.all fun s =>
+    s.live && s.ty == .word && s.methodMode == .input)
+  EarlySuccess.find? p.code p.decl.args.length 0
+
 /-- The effects accumulated up to an ordinary return include earlier writes
     even if the final operation refuses. Effects on a faulting or divergent
     prefix also appear in `during`. -/
@@ -47,6 +80,7 @@ structure CallSummary where
   during : Footprint := {}
   mayFault : Bool := false
   mayDiverge : Bool := false
+  earlySuccess? : Option EarlySuccess := none
   exactAccess : Option ExactAccess := none
   indices : Option ReturnBounds.Summary := none
   split? : Option LoanSplit := none
@@ -394,6 +428,7 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
   let indexed := backing indexedSlots
   let formal := exportFootprint backing arity
   let contract := {result with
+    earlySuccess? := EarlySuccess.ofProc? p
     indexedReads? := if indexed == 0 then none else some indexed
     success := if ends[0]!.testBit 0 then some (formal yes) else none
     refusal := if ends[0]!.testBit 1 then some (formal no) else none
