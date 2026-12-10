@@ -833,7 +833,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if together:
         plan = planning.worker_groups(plan, together)
     protected = planning.fp_companions(link["units"], linked, args.action == "pack")
-    masked = planning.cleanup_masks(link["units"], linked)
+    cleanup = {n: obj for n, (_, _, obj) in linked.items()} | link["units"] if linked else link["units"]
+    masked = planning.cleanup_masks(cleanup)
     layouts = planning.worker_frames(link["units"])
     row_owners, public_rows = planning.computed_rows(plan, link["units"])
     objects, tasks, object_keys = [], {}, []
@@ -998,7 +999,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         images_to_pack = [images.unit(p) for p in packages]
         # A downstream compiler can evaluate a table across separately compiled helpers.
         bodies = index.reachable(index.tables).union(args.body)
-        payload = distribution.assemble(root, images_to_pack, artifacts, bodies, not args.no_summaries, target, lock(packages), data, source_members, masked)
+        payload = distribution.assemble(root, images_to_pack, artifacts, bodies, not args.no_summaries, target, lock(packages), data, source_members, cleanup)
         return stats, payload
     for i, (name, (payload, _, _)) in enumerate(sorted(native_deps.items())):
         member = work / f"installed{i}.o"

@@ -183,23 +183,30 @@ def fp_companions(units, linked, pack):
     return protected
 
 
-def cleanup_masks(units, linked):
-    """Protect callers until retirement finishes, including implicit adapter calls."""
-    objects = {name: obj for name, (_, _, obj) in linked.items()} | units if linked else units
-    pending = [n for n, obj in objects.items() if obj.get("threadedCleanup")]
-    if not pending:
+def _callers_of(callers, seeds):
+    reached = set(seeds)
+    pending = list(reached)
+    while pending:
+        for caller in callers[pending.pop()]:
+            if caller not in reached:
+                reached.add(caller)
+                pending.append(caller)
+    return reached
+
+
+def cleanup_masks(objects):
+    """A control scope must finish before a cleanup can deliver cancellation."""
+    threaded = {n for n, obj in objects.items() if obj.get("threadedCleanup")}
+    scopes = {n for n, obj in objects.items() if obj.get("controlScope")}
+    if not threaded or not scopes:
         return set()
     callers = defaultdict(list)
     for n, obj in objects.items():
         for callee in obj["calls"]:
             callers[callee].append(n)
-    masked = set(pending)
-    while pending:
-        for caller in callers[pending.pop()]:
-            if caller not in masked:
-                masked.add(caller)
-                pending.append(caller)
-    return masked
+    # Ordinary cleanup restores its own controls. Only extend the mask
+    # if an enclosing scope or opted-in release can delegate restoration.
+    return _callers_of(callers, scopes & _callers_of(callers, threaded))
 
 
 def worker_frames(units):

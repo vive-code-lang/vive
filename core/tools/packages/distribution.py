@@ -25,7 +25,7 @@ def read(path):
         return info, image
 
 
-def assemble(pkg, images, objects, body_names, summaries, target, sources, data, source_members=(), masked=()):
+def assemble(pkg, images, objects, body_names, summaries, target, sources, data, source_members, cleanup):
     unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
     for image in images:
         for field in unit:
@@ -71,8 +71,9 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources, data,
         for i, (symbol, (payload, deps, runtime)) in enumerate(sorted(objects.items())):
             path = f"objects/{i}.o"
             info["objects"][symbol] = dict(path=path, calls=deps, runtime=runtime)
-            if symbol in masked:
-                info["objects"][symbol]["threadedCleanup"] = True
+            for key in ("threadedCleanup", "controlScope"):
+                if cleanup[symbol].get(key):
+                    info["objects"][symbol][key] = True
             archive.writestr(path, payload)
         if data.versions:
             info["data"] = data.declarations

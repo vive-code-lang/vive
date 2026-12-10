@@ -21,10 +21,12 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
   -- A scope can stop entry preflight while a local worker still calls
   -- providers that must preserve its default controls.
   let mut strict := r.flags.testBit 1
+  let mut scope := r.symbol.startsWith StorageProvider.effectPrefix
   let mut fpCalls : Std.HashSet String := {}
   for bodies in [r.bodies,r.inlineBodies] do
     for body in r.linkBodies bodies do
       strict := strict || body.decl.foreignMode.establishesDefault
+      scope := scope || body.decl.foreignMode.scopesControls
       if let some (.linked w) := body.decl.nativeLeaf then
         calls := calls.insert w.symbol
         if Native.inheritedControls w.toLinkedWorker then fpCalls := fpCalls.insert w.symbol
@@ -45,6 +47,8 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
   -- the released value reaches its caller through separately built objects.
   let out := if r.symbol.startsWith StorageProvider.cleanupPrefix && r.flags.testBit 2
     then out.setObjVal! "threadedCleanup" (.bool true) else out
+  let out := if scope || (strict && r.flags.testBit 4)
+    then out.setObjVal! "controlScope" (.bool true) else out
   if r.rowImages.isEmpty then return out
   let candidates := Std.HashSet.ofList <| r.bodies.filterMap fun b =>
     if b.decl.tabulate.isSome && b.decl.nativeLeaf.isNone then some b.decl.name else none
