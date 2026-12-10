@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "5ef81422a0b99f201e65841b0b1501ea57970eea",
+  "reviewed_commit": "c02c278a7d359fcbc47a66bde723c6f4dbe1ac76",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19888,5 +19888,5 @@
       "path": "core/tools/packages/c_abi.py"
     }
   ],
-  "review_reason": "Review worker summaries for effect-free branches, cached host entries and published pin addresses."
+  "review_reason": "Review region producer signatures and grants, direct initialization, and ownership across Python iteration and callback failures."
 }

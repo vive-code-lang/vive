@@ -341,7 +341,7 @@ assembly-header = "private", "asm", "fn", ( CORE-NAME | family-name ),
                   ( logical-signature | grouped-signature | ":", CORE-NAME ) ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
-                 "=", ( CORE-NAME, [ CORE-NAME ] | "edit", "via", frame-word ) ;
+                 "=", ( CORE-NAME, [ CORE-NAME ] | ( "edit" | "initialize" ), "via", frame-word ) ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
 logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"

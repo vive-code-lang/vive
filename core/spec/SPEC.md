@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.487 / contract 499.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `5ef81422a0b99f201e65841b0b1501ea57970eea`.
+> **Paired edition 0.1-draft.488 / contract 500.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c02c278a7d359fcbc47a66bde723c6f4dbe1ac76`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3160,8 +3160,16 @@ covers the allocation, type, access and lifetime. The provider must
 call the disposer once before releasing the storage. Raw addresses
 have no lifetime tracking.
 
-`region edit - via WORKER` invokes the selected checked worker synchronously.
-Only this region form takes a worker and it cannot bind a capture prefix.
+`region construct - via WORKER` initializes vacant storage from a
+shared seed. The worker borrows that seed on both exits and has one
+fresh success result. The result must be mobile and have an implicit
+disposer. The adapter validates the address before calling the worker
+and uses it as the result slot. Only success creates a resident and
+returns its disposer. The grant must keep the location exclusively
+available and disjoint from the seed for the entire call.
+
+`region edit - via WORKER` edits initialized storage. Both worker forms
+run synchronously and cannot bind a capture prefix.
 One or more live address words supply mobile, nonscalar edits at the same
 positions. Those edits remain live on both ordinary exits. All other
 positions retain their types, permissions, loan origins and exit masks.
@@ -4602,10 +4610,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/5ef81422a0b99f201e65841b0b1501ea57970eea/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/c02c278a7d359fcbc47a66bde723c6f4dbe1ac76/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 5ef81422a0b99f201e65841b0b1501ea57970eea:core/Vive/Core/Check.lean
+git show c02c278a7d359fcbc47a66bde723c6f4dbe1ac76:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

@@ -9,6 +9,11 @@ Use the generated owner when a host method
 or [returns](../core/design/packages.md#return-an-owner-from-a-host-method) a resource.
 The C++ adapter requires C++20 and `VIVE_CPP_SPANS` before the package header.
 
+A [region adapter](../core/design/packages.md#keep-one-value-at-a-stable-address)
+that initializes or edits native storage needs a `region:` grant in
+`vive.toml` for its declaring module. Run `./vive check DIRECTORY`
+to check its worker and the package grants together.
+
 For a package with many C entry points, [group explicit exports](../core/design/packages.md#declare-dependencies-and-exports)
 under `[[exports]]` to specify the symbol prefix and placement once.
 

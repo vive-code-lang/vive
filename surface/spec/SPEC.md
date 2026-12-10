@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.487 / contract 499.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `5ef81422a0b99f201e65841b0b1501ea57970eea`.
+> **Paired edition 0.1-draft.488 / contract 500.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c02c278a7d359fcbc47a66bde723c6f4dbe1ac76`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1143,6 +1143,15 @@ is an error. A declaration named `static` in scope takes precedence.
 The result has the same native behavior as a literal. It raises no
 host floating-point exceptions and adds no rounding-mode requirement.
 Ordinary and ambient operations around it retain their own policies.
+
+### Construct a native object at its address
+
+With a [region grant](../../core/design/packages.md#keep-one-value-at-a-stable-address),
+`extern region … = initialize via producer` constructs the result at
+the supplied address. The producer borrows one seed and returns a
+fresh mobile value with an implicit disposer. The location must be
+vacant, exclusive and disjoint from the seed. Success returns the
+disposer. On refusal or fault there is no resident to dispose of.
 
 ### Edit a native object at its address
 
@@ -2795,7 +2804,7 @@ assembly-header = "private", "asm", "fn", ( CORE-NAME | family-name ),
                   ( logical-signature | grouped-signature | ":", CORE-NAME ) ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
-                 "=", ( CORE-NAME, [ CORE-NAME ] | "edit", "via", frame-word ) ;
+                 "=", ( CORE-NAME, [ CORE-NAME ] | ( "edit" | "initialize" ), "via", frame-word ) ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
 logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"

@@ -2300,6 +2300,13 @@ in its module. Callers borrow `mutbytes` from the owner and can use
 borrow `slice<T>` through a reference to the owner. Its extent counts
 rows, so `slice<u8>` reads bytes and `slice<bytes>` reads byte descriptors.
 
+To construct directly in vacant storage, declare
+`extern region fill(address:word, seed:&Seed) -> dispose:word = initialize via make`.
+The `make` worker borrows `&Seed` and returns the value to store.
+On success, release it with the returned disposer after its last use.
+See the [pin example](../core/std/native-services.md#reference-counted-native-storage)
+for a library owner that handles disposal.
+
 In a type annotation, use `T[n]` for an array of `n` items and `T[]`
 for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
 `&u8[4]` borrows one complete row. A return type such as `u8[]@row`

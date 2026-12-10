@@ -18,6 +18,11 @@ A host table exposes the same input modes as a Vive call. An editable
 owner goes back to the caller on success or refusal. A taken owner
 leaves a vacant input on either exit. See the [C and C++ equivalents](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method).
 
+For native storage, `initialize via producer` lowers to
+`region construct - via producer`. Core checks the producer's shared
+input and fresh result. The [provider](../core/design/packages.md#keep-one-value-at-a-stable-address)
+supplies vacant, aligned storage that cannot overlap the input.
+
 A fresh owner result is vacant on entry and refusal. On success
 it lives independently of the receiver. Returning a reference tied
 to `@self` instead keeps the ownership in the receiver.

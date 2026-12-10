@@ -40,6 +40,12 @@ Some modules declare procedures implemented by a Core source file called a *prov
 | Associate a word key with a word value | [`std.hashmap`](hashmap.vive) | `core/std/owned_hash_map.vive` |
 | Track membership of word keys | [`std.hashset`](hashset.vive) | `core/std/owned_hash_set.vive` |
 
+For a stable address across Python or other native calls, use the SDK's
+[shared pins](../../core/std/native-services.md#reference-counted-native-storage)
+in a native package. `build_body` takes a reservation and borrows a
+producer. It returns a strong handle on success and releases the
+reservation on refusal.
+
 ### Export an operation on a byte window
 
 The [byte client](../tests/stdlib/bytes/client.vive) calls `b.reverse(input[first..last])` with an editable byte span. For input `[10,20,30,40]` and bounds `1..3`, the operation produces `[10,30,20,40]` and returns the window length, 2. The host supplies the byte span at runtime. Run these commands from the repository root to inspect the contract, emit a callable procedure and check it with Core.

@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 488 / contract 500 — Construct a value in vacant native storage
+
+An [initialization worker](../../core/design/packages.md#keep-one-value-at-a-stable-address)
+can write a fresh result directly into the caller's storage. The
+grant supplies exclusive, aligned space. Only success publishes a
+disposer (VC-004, VC-013). In the standard library, use
+[`build_body`](../../core/std/native-services.md#reference-counted-native-storage)
+to construct at a reserved address. Existing callers need no changes.
+
+[Python collection helpers](../../core/packages/cpython/README.md#traverse-python-collections)
+retain the current dictionary entry or iterator item across a callback.
+Dictionary keys must stay fixed during traversal.
+
 ## Draft 487 / contract 499 — Skip empty cleanup and borrow a stable address
 
 A [native host entry](../../core/design/packages.md) can skip a worker
@@ -10699,3 +10712,5 @@ Interface review at `8acf2cc78552c3f2a22375b51028ac8177a18170`: Bind private nat
 Interface review at `35f98ac4bc5125ef2d93a3f3f0836393b74a1d4d`: Review scoped callback control inheritance, protected worker linkage and native output member selection.
 
 Interface review at `5ef81422a0b99f201e65841b0b1501ea57970eea`: Review worker summaries for effect-free branches, cached host entries and published pin addresses.
+
+Interface review at `c02c278a7d359fcbc47a66bde723c6f4dbe1ac76`: Review region producer signatures and grants, direct initialization, and ownership across Python iteration and callback failures.
