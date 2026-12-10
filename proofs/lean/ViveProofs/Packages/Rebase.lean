@@ -254,17 +254,11 @@ private theorem releases_kept (affects : Ty → Bool) :
   rw [atPC]
 
 open CallEnvironment in
-private theorem dropTypes_kept : graphDrops (idx.rename p) = graphDrops p := by
-  unfold graphDrops
-  rw [bodies, List.flatMap_map]
-  rfl
-
-open CallEnvironment in
-private theorem release_kept : releaseEffect (graphDrops (idx.rename p)) (body idx p q) =
-    releaseEffect (graphDrops p) q := by
-  rw [dropTypes_kept]
+private theorem release_kept : releaseEffect (DropEffects.index (idx.rename p).records) (body idx p q) =
+    releaseEffect (DropEffects.index p.records) q := by
+  change releaseEffect (DropEffects.index p.records) _ = _
   unfold releaseEffect body
-  cases graphDrops p <;> simp [releases_kept]
+  cases DropEffects.index p.records <;> simp [releases_kept]
 
 private theorem localFlag (n : String) (bit : Nat) :
     (∃ q, (idx.rename p).procs.reverse.find? (·.decl.name == n) = some q ∧ Environment.Local (idx.rename p) q bit) ↔

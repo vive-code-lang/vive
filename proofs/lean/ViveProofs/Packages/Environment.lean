@@ -149,10 +149,10 @@ def Via (p : Checked) (i : Nat) (src dst : String) :=
 
 /-- A procedure can reach a host both explicitly and by settling an owner. -/
 def Local (p : Checked) (q : CheckedProc) (i : Nat) :=
-  Direct q i ∨ (CallEnvironment.releaseEffect (CallEnvironment.graphDrops p) q ∧ i = 4)
+  Direct q i ∨ (CallEnvironment.releaseEffect (DropEffects.index p.records) q ∧ i = 4)
 
 theorem worker_iff (p : Checked) (q : CheckedProc) (i : Nat) :
-    (CallEnvironment.workerFlags (CallEnvironment.graphDrops p) q).testBit i ↔ Local p q i := by
+    (CallEnvironment.workerFlags (DropEffects.index p.records) q).testBit i ↔ Local p q i := by
   simp [Local,CallEnvironment.workerFlags,Nat.testBit_or,local_iff]
 
 /-- Initial flags are read from the last declaration at the symbol. -/
@@ -186,7 +186,7 @@ private theorem analyze (ok : ∀ q, (flags q).testBit i ↔ Local p q i)
       Bool.not_false,Bool.or_true,Bool.and_true,row,Origin]
     cases p.procs.reverse.find? (·.decl.name == s) <;> simp [row,ok]
 
-private abbrev full (p : Checked) := table p calls (CallEnvironment.workerFlags (CallEnvironment.graphDrops p))
+private abbrev full (p : Checked) := table p calls (CallEnvironment.workerFlags (DropEffects.index p.records))
 private abbrev strict (p : Checked) := table p CallEnvironment.entryCallees (fun q => localFlags q &&& 2)
 
 private theorem allPaths (p : Checked) (n : String) (i : Nat) :

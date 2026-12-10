@@ -159,7 +159,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
     else if fpEnvironment then CallEnvironment.entryRequiresFP graph root else pure false
   let admittedFP := entryFP && !(layout.viewABI matches .callbacks) &&
     (boundary matches .host | .worker true)
-  let effectfulDrops := CallEnvironment.graphDrops graph
+  let effectfulDrops := DropEffects.index graph.records
   let controls ← if fpEnvironment && graph.procs.any (·.decl.foreignMode.scopesControls) then
       some <$> WorkerControls.plan graph root entryFP false effectfulDrops
     else pure none

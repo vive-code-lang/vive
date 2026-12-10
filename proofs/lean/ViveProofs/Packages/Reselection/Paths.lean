@@ -119,11 +119,18 @@ theorem propagates (here : Needed p (roots.map concrete) (concrete n)) :
 def Feature (p : Checked) (n : String) (bit : Nat) :=
   Inherits (fun a k => Instances.Edge p (concrete a) (concrete k) ∧
     ∃ q, p.procedure a = .ok q ∧ Environment.Carries q bit)
-    (fun a => ∃ q, p.procedure a = .ok q ∧ Environment.Direct q bit) n
+    (fun a => ∃ q, p.procedure a = .ok q ∧ Environment.Local p q bit) n
+
+include keep in
+private theorem local_eq : Environment.Local g = Environment.Local p := by
+  funext q bit
+  unfold Environment.Local
+  rw [(KeyLower.sourceGraph_workers (search keep)).1]
 
 include keep mono unique in
 theorem feature_paths (live : Needed p (roots.map concrete) (concrete n)) :
-    Inherits (Rebase.Via f g bit) (seeds g f (Environment.Direct · bit)) (f n) ↔ Feature p n bit := by
+    Inherits (Rebase.Via f g bit) (seeds g f (Environment.Local g · bit)) (f n) ↔ Feature p n bit := by
+  rw [local_eq keep]
   constructor
   · generalize eq : f n = sym
     intro h
@@ -157,8 +164,8 @@ include keep mono unique in
     the full source instance closure, as do controls with no driver grant. -/
 theorem feature_unrestricted (live : Needed p (roots.map concrete) (concrete n))
     (all : ∀ q ∈ g.procs, Environment.Carries q bit) :
-    Feature p n bit ↔ SourceRequires p n (Environment.Direct · bit) := by
-  rw [←feature_paths keep mono unique live,←propagates keep mono unique live]
+    Feature p n bit ↔ SourceRequires p n (Environment.Local p · bit) := by
+  rw [←feature_paths keep mono unique live,←propagates keep mono unique live,local_eq keep]
   apply Inherits.congr _ (fun _ => Iff.rfl)
   intro a b
   constructor

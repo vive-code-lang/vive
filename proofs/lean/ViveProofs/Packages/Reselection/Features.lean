@@ -19,7 +19,7 @@ private theorem find (m : q ∈ (xs : List α)) (yes : pred q = true)
     rw [unique _ (List.mem_reverse.mp (List.mem_of_find?_eq_some value)) (List.find?_some value)]
 
 private theorem flag_iff (only : Exclusive g f) :
-    Rebase.Flag f g n bit ↔ Inherits (Rebase.Via f g bit) (seeds g f (Environment.Direct · bit)) n := by
+    Rebase.Flag f g n bit ↔ Inherits (Rebase.Via f g bit) (seeds g f (Environment.Local g · bit)) n := by
   apply Inherits.congr (fun _ _ => Iff.rfl)
   intro key
   constructor
