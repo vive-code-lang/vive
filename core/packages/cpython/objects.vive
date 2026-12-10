@@ -203,6 +203,42 @@ fn py_replace list index take value:PyRef
   guard raw
   replace(list index raw)?
 
+pub extern c noescape py_is_dict source -> ok = PyDict_Check(PyObject*) value
+pub extern c noescape py_dict_next dict cursor -> next key value = PyDict_Next(PyObject*, inout:Py_ssize_t*, out:PyObject**, out:PyObject**) nonzero
+pub extern c noescape py_dict_set dict key value = PyDict_SetItem(PyObject*, PyObject*, PyObject*) zero
+pub extern c noescape py_append list value = PyList_Append(PyObject*, PyObject*) zero
+extern c noescape new_dict() -> raw = PyDict_New nonnull
+extern c noescape get_iterator source -> raw = PyObject_GetIter(PyObject*) nonnull
+extern c noescape advance_iterator iterator -> raw = PyIter_Next(PyObject*) nullable
+extern c noescape sequence_item source index -> raw = PySequence_GetItem(PyObject*) nonnull
+
+fn py_dict(): PyRef = .(new_dict()?)
+fn py_list(): PyRef = .(new_list(0)?)
+fn py_at(source index): PyRef = .(sequence_item(source index)?)
+fn py_iter(source): PyRef = .(get_iterator(source)?)
+fn py_next(iterator): PyRef
+  raw := advance_iterator(iterator)?
+  guard raw || !py_pending()?
+  .(raw)
+
+# A vacant step marks exhaustion. A raised exception refuses instead.
+fragment PyIter item source:word local it
+  using {it} := py_iter(source)?
+    while 1
+      Hold item py_next({it}.handle)?
+      if !item then break
+      ..body
+
+# Keep the key set stable. Python may replace values during the body.
+fragment PyEntries key value dict:word local held pos after k v
+  using {held} := py_retain(dict)?
+    {pos} = 0
+    while try py_dict_next({held}.handle {pos}, {after} {k} {v})
+      {pos} = {after}
+      Hold key py_retain({k})?
+      Hold value py_retain({v})?
+      ..body
+
 # The private partial sequence owns its populated prefix. Keeping it
 # untracked hides its empty slots from GC inspection during callbacks.
 private mobile record PyBuilder owner:PyRef count used:word

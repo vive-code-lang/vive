@@ -428,6 +428,34 @@ operation that can remove its last reference. A property lookup, item lookup,
 function call or finalizer can run Python. Keep an owner in a named scope
 while using its handle.
 
+### Traverse Python collections
+
+Use `PyEntries key value source` with a dictionary and `PyIter item source`
+with an iterable. Both evaluate the source once. Each body borrows handles
+from references held until that iteration ends, even across callbacks.
+Retain an item to use it after the iteration. Keep the dictionary's key set
+unchanged throughout traversal. Callbacks may replace existing values. The
+dictionary traversal uses the underlying entries, including on subclasses.
+
+The [first-column example](../../../python/examples/cpython/lib.vive) builds
+a dictionary of lists. It checks `py_is_dict(source)?` before traversal.
+
+```vive
+  PyEntries key rows source
+    Hold values py_list()?
+    PyIter entry rows
+      Hold item py_at(entry 0)?
+      py_append(values item)?
+    py_dict_set(out.handle key values)?
+```
+
+`py_list()` and `py_dict()` return new empty containers as `PyRef` owners.
+Both insertion calls borrow the objects they store. `py_at(sequence index)?`
+owns the result of integer sequence indexing. Use `py_item` for mapping keys.
+`py_iter(source)?` owns an iterator. `py_next(iterator)?` returns a vacant
+owner at exhaustion and propagates a Python exception on failure.
+The lower-level `py_dict_next` returns borrowed handles and refuses at the end.
+
 ### Use a handle for one block
 
 `expand Hold name expression` evaluates an expression returning a

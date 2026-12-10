@@ -21,8 +21,6 @@ fn py_positional args kw count
 # A dictionary comparison may run Python and reenter the caller.
 fn py_args_copy kw -> :PyRef = py_adopt(copy_keywords(kw)?)?
 
-extern c noescape next_keyword dict cursor -> next key value = PyDict_Next(PyObject*, inout:Py_ssize_t*, out:PyObject**, out:PyObject**) nonzero
-
 private fn match_name kw duplicate remove, name:bytes -> :PyRef
   Hold key py_text(name)?
   raw = lookup(kw key)?
@@ -45,7 +43,7 @@ fn py_keywords kw -> :PyKeywords
   count = if kw then py_keywords_count(kw)? else 0
   cursor = 0
   for i in ..count
-    cursor key value = next_keyword(kw cursor)?
+    cursor key value = py_dict_next(kw cursor)?
     if !py_exact_text(key)? return .(py_args_copy(kw)?, 0 0 count)
   return .(py_adopt(), 0 count count)
 
@@ -59,8 +57,8 @@ fn PyKeywords_bind edit keys:PyKeywords, kw duplicate, name:bytes -> :PyRef
     return move matched
   if duplicate return py_adopt()?
   while keys.skips
-    if !try next_keyword(kw keys.cursor, next key raw)
-      next key raw = next_keyword(kw 0)?
+    if !try py_dict_next(kw keys.cursor, next key raw)
+      next key raw = py_dict_next(kw 0)?
     keys.cursor = next
     if py_same_ascii(key name)?
       keys.remaining -= 1

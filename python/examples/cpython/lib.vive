@@ -32,6 +32,18 @@ fn collect source =>
   row.repeat(0)?
   return py_detach(row.finish()?)?
 
+# Gather the first element of each row in the iterables under each key.
+fn first_column source =>
+  guard py_is_dict(source)?
+  using on fail out := py_dict()?
+  PyEntries key rows source
+    Hold values py_list()?
+    PyIter entry rows
+      Hold item py_at(entry 0)?
+      py_append(values item)?
+    py_dict_set(out.handle key values)?
+  py_detach(move out)?
+
 fn replace list index callback arg
   py_replace(list index, py_call(callback arg)?)?
 

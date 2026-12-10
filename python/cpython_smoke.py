@@ -33,7 +33,7 @@ def build(work):
         exercise_module(vive.build_extension(fixture, work / "objects.so", cache=work / "cache", cc=cc))
     lib = c.PyDLL(str(product))
     for name, inputs, outputs in (
-        ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
+        ("first_column", 1, 1), ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
         ("stack_site", 2, 1), ("report_stride", 2, 0),
         ("allocate_ticket", 1, 1), ("ticket_address", 1, 1),
         ("collect", 1, 1), ("replace", 4, 0), ("inspect", 4, 3),
@@ -250,6 +250,34 @@ def exercise(lib):
         pass
     else:
         raise AssertionError("missing name did not raise IndexError")
+
+    class Entry:
+        def __getitem__(self, index):
+            gc.collect()
+            assert active() is not None and index == 0
+            return self
+
+    class Rows:
+        def __iter__(self):
+            source["x"] = []
+            assert result(lib.vive_first_column, id(source)) == {"x": []}
+            return iter([entry])
+
+    entry = Entry()
+    source = {"x": Rows()}
+    active = weakref.ref(source["x"])
+    assert result(lib.vive_first_column, id(source))["x"][0] is entry
+    assert active() is None
+
+    def broken():
+        yield [entry]
+        raise LookupError("iterator failed")
+
+    source["x"] = broken()
+    refs = sys.getrefcount(entry)
+    with TestCase().assertRaisesRegex(LookupError, "iterator failed"):
+        result(lib.vive_first_column, id(source))
+    assert sys.getrefcount(entry) == refs
 
     released = []
 
