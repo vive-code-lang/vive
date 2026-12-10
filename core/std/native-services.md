@@ -89,7 +89,6 @@ using builder
 id address := build_body(move pending, &builder)?
 ```
 
-
 `shared_body<T>(&handle)?` borrows the published value, with its reference rooted at the held pin. Publication fixes the address, so reading it through that pin needs no atomic operation. The reference counts remain atomic. When the owner holds an independently selected address, use `read_body<T>(&anchor, handle)?` with an anchor that retains the selected pin for the duration of the read.
 
 A raw `word` handle carries no lifetime or type evidence. Hold a strong reference from before the first projection through the last use, and supply the exact stored type. The caller provides synchronization and keeps all relevant storage live during a callback. Retaining a handle protects lifetime. Use `pin_retain(handle)?` to make another strong reference and `pin_drop(handle)?` to release it. A private, one-word record with `dispose via pin_drop` makes this release automatic. `pin_readers(handle)?` observes the strong count at the instant of the read.

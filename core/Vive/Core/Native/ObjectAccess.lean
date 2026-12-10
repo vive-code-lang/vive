@@ -66,6 +66,16 @@ def zero? (e : Emitter) (pc dst yes : Nat) : Option Statement := do
     guard ((ObjectShape.byteLayoutOf e.graph.records ty).toOption.any Prod.snd)
   return s!"{e.place dst} = VV_ZERO({e.layout.ctype ty}); " ++ go yes
 
+/-- Construct a zero field at its final address. The aggregate's SSA
+    producer must be its only other use, with no storage alias. -/
+def zeroField (e : Emitter) (pc i : Nat) : Bool := Id.run do
+  unless i >= e.argumentCount && !e.fieldHomes.contains i &&
+      (e.slots[i]!.ty matches .named .. | .array ..) do return false
+  let some (.result site home true) := e.proc.graph.valueAt? pc i | return false
+  return home == i && (e.proc.code[site]! matches .step (.pack ..) ..) &&
+    e.zeroConstructions.get.contains site && e.operandCounts.get.any (fun ns => ns[i]! == 2) &&
+    (e.layout.hostBinding e.slots[i]!.ty).isNone
+
 /-- A successful read at limit - 1 bounds an upcoming traversal by limit.
     Follow its SSA definition, which is shared across copies and labels. -/
 private def indexesExtent (e : Emitter) (pc : Nat) (index : Arg) : Bool := Id.run do

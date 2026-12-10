@@ -664,7 +664,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let ty ← e.typeAt dst
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
       let member := if ty matches .array .. then s!".data[{f}]" else "." ++ e.layout.field ty f
-      return e.layout.transfer (← e.typeAt i) (r dst ++ member) (r i)
+      let fieldTy ← e.typeAt i
+      let value := if Object.zeroField e pc i then s!"VV_ZERO({e.layout.ctype fieldTy})" else r i
+      return e.layout.transfer fieldTy (r dst ++ member) value
     let stores := success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
     -- An unoptimized compound literal can require another record on the stack.
     return init?.elim stores (fun init => Statement.target Target.speed init stores)
@@ -808,7 +810,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if ty == .owner then
       let gate := if e.banked then s!"vive_allocation_allowed({e.bank i}, {a n}) && " else ""
       return cond (gate ++ "vv_owner_grow" ++ args ++ ")") yes no
-    if e.layout.imports?.isSome && (Instructions.emptyStore? op).isSome then
+    if (Instructions.emptyStore? op).isSome then
       return success s!"{r i} = VV_ZERO({e.layout.ctype ty});"
     let elem ← elemType e i
     let operation := match op, ty with

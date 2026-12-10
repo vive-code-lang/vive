@@ -136,7 +136,6 @@ fn build_body<T,B>(take pending:PendingBody<T>, builder:&B) -> pin:word location
   unpack pending pin
   location = address
 
-
 fn new_body<T>(take value:T, alignment:word=0) -> pin:word
   if try reserve_body<T> alignment pending
     return publish_body(move pending, move value)?

@@ -84,7 +84,11 @@ fn check_reason(code, expected:bytes)
 
 private mobile record PinHold dispose via pin_drop handle:word
 private mobile record PinWatch dispose via pin_release_weak handle:word
-mobile record ResidentRow serial:word data:buffer<word>
+struct Page words:word[16] marker:word
+mobile record ResidentRow serial:word data:buffer<word> fresh edited:Page
+
+private write_page(cells:mutview<word>, value:word)
+  cells[7] = value
 
 private bump_serial(address finish:word) =>
   delta = 4
@@ -102,7 +106,10 @@ fn check_pins()
   guard !(address % 64), !(tail % 64), tail >= address + sizeof<ResidentRow>()
   let serial:word = 5
   let builder:BodyBuilder<ResidentRow> = fn
-    return ResidentRow(serial ..0)
+    let page:Page = ..0
+    cells := edit page.words[..]
+    write_page(cells serial)?
+    return ResidentRow(serial, ..0, edited: page)
   using builder
   on fail fail
   id location := build_body(move pending, &builder)?
@@ -120,6 +127,7 @@ fn check_pins()
   guard pin_promote(observer.handle)? == alias
   pin_drop(alias)?
   borrowed := shared_body<ResidentRow>(&alias)?
+  guard !borrowed.fresh.words[7], borrowed.edited.words[7] == 5
   guard borrowed.serial == 13, body_address(alias)? == address
   guard pin_retire(alias)?
   guard !pin_promote(observer.handle)?, pin_readers(id)? == 2

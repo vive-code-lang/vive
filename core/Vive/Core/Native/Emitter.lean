@@ -38,6 +38,17 @@ structure BoundCalls where
 /-- Indexed membership tied to the ordered roles of the selected variant. -/
 abbrev SlotIndex (ids : List Nat) := { s : Std.HashSet Nat // s = Std.HashSet.ofList ids }
 
+/-- An initialized local with just its definition and consumer cannot
+    have lent its address in between. Implicit frame effects defeat this count. -/
+private def operandCounts (p : CheckedProc) : Option (Array Nat) := do
+  let mut counts := Array.replicate p.decl.slots.length 0
+  for ins in p.code do
+    let .step op .. := ins | continue
+    guard (!op.implicitFrame)
+    counts := op.foldOperands counts (fun ns _ i => ns.modify i (· + 1)) fun ns a =>
+      match a with | .reg i => ns.modify i (· + 1) | .lit _ => ns
+  return counts
+
 structure Emitter extends Optimizer.Workers.Frame, Module where
   literalBytes : String → Option (String × Nat) := fun _ => none
   borrowedRows : Thunk (Std.HashSet Nat) := Thunk.mk fun _ =>
@@ -77,6 +88,7 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
         | _ => pure ()
     return (producers,joins)
   masks : Thunk BooleanMasks.Table := Thunk.mk fun _ => BooleanMasks.choices proc maskProducers.get.2
+  operandCounts : Thunk (Option (Array Nat)) := Thunk.mk fun _ => operandCounts proc
   zeroConstructions : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => ZeroConstruction.sites proc
   callViews : Thunk (Std.HashSet Nat) := Native.callViews proc
   writtenPrefixes : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => Initialization.Prefix.sites proc graph.records
@@ -166,12 +178,7 @@ private def Emitter.constructorHomes (e : Emitter) : Std.HashMap Nat (Nat × Lis
   if candidates.isEmpty then return homes
   let mut shared : Std.HashSet Nat := {}
   for (field,(root,_)) in homes do shared := (shared.insert root).insert field
-  let mut uses := Array.replicate e.slots.size 0
-  for ins in e.proc.code do
-    let .step op .. := ins | continue
-    if op.implicitFrame then return homes
-    uses := op.foldOperands uses (fun ns _ i => ns.modify i (· + 1)) fun ns a =>
-      match a with | .reg i => ns.modify i (· + 1) | .lit _ => ns
+  let some uses := e.operandCounts.get | return homes
   for (pc,tmp,fields,dst,field) in candidates do
     unless uses[tmp]! == 2 && !shared.contains tmp && !shared.contains dst do continue
     -- A callee can write bytes before refusing. Its output can use a
