@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.489 / contract 501.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c461f3557781ba7defe90433d287c3fbc68a4ec1`.
+> **Paired edition 0.1-draft.490 / contract 502.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `12a8eded5c82c8b29c2bb36e27339444db4ee3b5`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1215,6 +1215,19 @@ disposer. The trusted module and provider must maintain the ownership
 represented by the words. The provider must preserve the floating-point
 environment and complete without refusal, reentry into the same storage
 or unwinding. Worker use requires a safe concurrent provider.
+
+An optional `clobbers_fp` after `dispose` allows a C provider or a
+Vive worker to change floating-point controls. The rule applies to the
+whole dropped value, including the owned contents of records and stores.
+Releases within it run in order and can observe changes from earlier
+releases. A caller that requires deterministic controls restores them
+after the drop, including during fault cleanup. Other callers can
+observe the changes. A worker that itself requires deterministic
+arithmetic still receives default controls and restores its caller's
+controls. A callback borrowing controls with `noescape ambient` cannot
+release such storage. Merely borrowing it incurs no disposal effect.
+All other disposal and provider obligations remain.
+
 Reference consumes the logical token without executing the host release.
 [Host owner example](../design/packages.md#retain-a-host-owner)
 
@@ -1404,7 +1417,7 @@ These operations run in the ordinary typed procedure graph with the existing cus
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
 signed-bound = [ "-" ], NAT ;
 record-layout = [ "open", "in", PATH ], [ "repr", "C" ], [ "align", NAT ], [ "allocator", "c", C-SYMBOL, C-SYMBOL ],
-                [ "dispose", ( "c", C-SYMBOL | "via", NAME ) ] ;
+                [ "dispose", [ "clobbers_fp" ], ( "c", C-SYMBOL | "via", NAME ) ] ;
 storage-type = integer-type | "bool" | "f32" | "f64"
              | "range<", signed-bound, ",", signed-bound, [ ",", integer-type ], ">"
              | "array<", storage-type, ",", NAT, ">"
@@ -1466,7 +1479,7 @@ storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GEN
 foreign-target = "c", [ "." | "const:" | "address:" | "defined:" | "sizeof:" | "alignof:" ], C-SYMBOL | "vtable", NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
-foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape", [ "ambient" | "default_fp" ] ] | "transfer", "nounwind" ;
+foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape", [ "ambient" | "default_fp" | "saved_fp" ] ] | "transfer", "nounwind" ;
 storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", [table-width], NAT, NL
@@ -3274,6 +3287,12 @@ arithmetic, each synchronous provider call restores its controls. Otherwise
 successive provider calls may observe each other’s changes. Apply this rule
 independently at each nested driver.
 
+A driver marked `nounwind noescape saved_fp` starts each callback with
+the caller's controls and restores those controls on return, retaining
+accrued exception flags. The callback determines protection inside
+its scope as for `default_fp`. Its deterministic arithmetic requirement
+still propagates to the caller.
+
 A driver marked `nounwind noescape ambient` must bind a callback. Each
 invocation of that callback uses the provider’s current floating-point
 controls. A `threadsafe` driver can also lend those controls. The selected
@@ -4616,10 +4635,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/c461f3557781ba7defe90433d287c3fbc68a4ec1/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/12a8eded5c82c8b29c2bb36e27339444db4ee3b5/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show c461f3557781ba7defe90433d287c3fbc68a4ec1:core/Vive/Core/Check.lean
+git show 12a8eded5c82c8b29c2bb36e27339444db4ee3b5:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

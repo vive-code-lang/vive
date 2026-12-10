@@ -4,6 +4,24 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 490 / contract 502 — Declare host effects at disposal
+
+Use `dispose clobbers_fp c` or `dispose clobbers_fp via` when release
+can change floating-point controls. The effect follows owned fields
+and separate workers. Deterministic code restores controls after
+disposing of the whole value. Unmarked disposers keep their existing
+promises (VC-001, VC-007, VC-013). Entries that can reach a threaded
+cleanup adapter mask cancellation through retirement and publication
+(VC-009).
+
+[Python references](../../core/packages/cpython/README.md) use this
+effect. An integer-only caller can now observe a finalizer’s control
+changes on implicit drop. Wrap a host transaction in
+[`WithSavedFP`](../../core/std/native-services.md#run-with-the-default-floating-point-environment)
+to restore incoming controls and retain accrued exception flags. A
+`noescape saved_fp` driver does not discharge arithmetic requirements.
+Rebuild packages and archives that depend on the changed declarations.
+
 ## Draft 489 / contract 501 — Scope native calls and cleanup
 
 A [default-control callback](../../core/std/native-services.md#run-with-the-default-floating-point-environment)
@@ -10732,3 +10750,5 @@ Interface review at `5ef81422a0b99f201e65841b0b1501ea57970eea`: Review worker su
 Interface review at `c02c278a7d359fcbc47a66bde723c6f4dbe1ac76`: Review region producer signatures and grants, direct initialization, and ownership across Python iteration and callback failures.
 
 Interface review at `c461f3557781ba7defe90433d287c3fbc68a4ec1`: Reviewed VC-001 and VC-013. Each default-control callback owns its provider context. Implicit cleanup establishes required controls and restores its caller on both exits. Python owners can opt into explicit host release.
+
+Interface review at `12a8eded5c82c8b29c2bb36e27339444db4ee3b5`: Reviewed VC-001, VC-007, VC-009 and VC-013. Disposal effects follow owned type arguments and worker calls. Saved scopes retain accrued flags. Native entries defer cancellation through threaded disposal.

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.489 / contract 501.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c461f3557781ba7defe90433d287c3fbc68a4ec1`.
+> **Paired edition 0.1-draft.490 / contract 502.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `12a8eded5c82c8b29c2bb36e27339444db4ee3b5`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -3015,7 +3015,7 @@ place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
 place-name = ( CORE-NAME | family-name ), [ place-parameters ] ;
 record-layout = [ "open", "in", frame-word ], [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
-                [ "dispose", ( "c" | "via" ), CORE-NAME ] ;
+                [ "dispose", [ "clobbers_fp" ], ( "c" | "via" ), CORE-NAME ] ;
 anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
 permissions = "derive", permission, { permission } ;
 permission = CORE-NAME | "zero", "(", empty-field, { ",", empty-field }, ")" ;
@@ -3069,7 +3069,7 @@ effect-path = place-path, effect-target ;
 effect-target = "@", ( CORE-NAME | INT ), { ".", CORE-NAME } ;
 call-policy = "invoke" | "isolated" | "permit", "[", [ effect-path, { ",", effect-path } ], "]" ;
 provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", CORE-NAME ] ;
-provider-mode = "noescape", [ "ambient" | "default_fp" ] | "threadsafe", [ "noescape", [ "ambient" | "default_fp" ] ] | "transfer" ;
+provider-mode = "noescape", [ "ambient" | "default_fp" | "saved_fp" ] | "threadsafe", [ "noescape", [ "ambient" | "default_fp" | "saved_fp" ] ] | "transfer" ;
 provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-word, [ "(", code-name, { ",", code-name }, ")" ] ]
                 | "*", CORE-NAME, [ c-arguments ], c-function-result
                 | ".", CORE-NAME, "(", c-pointer, ")", ( "value" | "nonnull" | "nullable" )
@@ -4941,6 +4941,14 @@ as input words, returns no values and must complete cleanup even if
 it refuses. If the worker needs default floating-point controls, cleanup
 supplies them. Both exits restore the caller’s controls and retain accrued
 exception flags. Only reached native dependencies need grants.
+
+Write `dispose clobbers_fp c unpin` or `dispose clobbers_fp via unpin`
+when later host operations must see control changes from the release.
+The fields of one owner share the changes until the whole drop finishes.
+A caller that requires deterministic controls then recovers its controls.
+A worker doing deterministic arithmetic always restores its caller’s
+controls. A callback borrowing controls cannot release an effectful owner.
+
 A pin can be a field of an
 ordinary record or a resident of an owning collection. Moving it
 transfers the release obligation. Dropping the containing value, including
@@ -6893,6 +6901,11 @@ controls from the caller. Each nested callback has its own requirements.
 If it needs no deterministic arithmetic, a host call inside it can observe
 control changes made by a previous host call there. Use the [standard scope](../../core/std/native-services.md)
 when the worker needs deterministic arithmetic inside an ambient host.
+
+Use `extern c noescape saved_fp` for a driver that starts each
+callback with the caller's controls and restores them on return.
+Accrued exception flags remain visible. A callback with deterministic
+arithmetic still requires its caller to supply default controls.
 
 Write `extern c noescape ambient` when the callback must use the rounding
 or subnormal mode selected by the provider. The declared callback and its

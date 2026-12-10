@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c461f3557781ba7defe90433d287c3fbc68a4ec1",
+  "reviewed_commit": "12a8eded5c82c8b29c2bb36e27339444db4ee3b5",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19204,6 +19204,9 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/Indexed/Edits/Workers/Guarded.lean"
     },
     {
+      "path": "core/Vive/Core/DropEffects.lean"
+    },
+    {
       "path": "core/Vive/Core/CallEnvironment.lean"
     },
     {
@@ -19888,5 +19891,5 @@
       "path": "core/tools/packages/c_abi.py"
     }
   ],
-  "review_reason": "Reviewed VC-001 and VC-013. Each default-control callback owns its provider context. Implicit cleanup establishes required controls and restores its caller on both exits. Python owners can opt into explicit host release."
+  "review_reason": "Reviewed VC-001, VC-007, VC-009 and VC-013. Disposal effects follow owned type arguments and worker calls. Saved scopes retain accrued flags. Native entries defer cancellation through threaded disposal."
 }

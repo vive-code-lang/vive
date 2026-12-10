@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Core guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.489 / contract 501<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/c461f3557781ba7defe90433d287c3fbc68a4ec1">c461f35</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.490 / contract 502<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/12a8eded5c82c8b29c2bb36e27339444db4ee3b5">12a8ede</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. <a href="../../surface/spec/SPEC.html">Surface</a> lowers its procedures to this same graph.</p>
 <p>Start with the <a href="#a-complete-ordinary-program">split-view example</a> to follow one allocation from acquisition to release. If you already have a program, use the <a href="#typed-cpu-programs">rule map</a> to find its contract or the <a href="#running-the-reference-tools">reference tools</a> to inspect it. The <a href="../README.md">Core guide</a> covers setup.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -1083,8 +1083,19 @@ instance, even inside another product. A phantom type argument by itself needs n
 disposer. The trusted module and provider must maintain the ownership
 represented by the words. The provider must preserve the floating-point
 environment and complete without refusal, reentry into the same storage
-or unwinding. Worker use requires a safe concurrent provider.
-Reference consumes the logical token without executing the host release.
+or unwinding. Worker use requires a safe concurrent provider.</p>
+<p>An optional <code>clobbers_fp</code> after <code>dispose</code> allows a C provider or a
+Vive worker to change floating-point controls. The rule applies to the
+whole dropped value, including the owned contents of records and stores.
+Releases within it run in order and can observe changes from earlier
+releases. A caller that requires deterministic controls restores them
+after the drop, including during fault cleanup. Other callers can
+observe the changes. A worker that itself requires deterministic
+arithmetic still receives default controls and restores its caller's
+controls. A callback borrowing controls with <code>noescape ambient</code> cannot
+release such storage. Merely borrowing it incurs no disposal effect.
+All other disposal and provider obligations remain.</p>
+<p>Reference consumes the logical token without executing the host release.
 <a href="../design/packages.md#retain-a-host-owner">Host owner example</a></p>
 <p><strong>Allocation policy.</strong> A product may name <code>allocator c pool_alloc pool_free</code> after its representation and alignment. The two distinct symbols must be valid C identifiers. Each instance selects this pair when it is the direct resident of a buffer, sparse store or compactor, including the cell in a box. Inline containment propagates alignment independently of allocation policy. Erased descriptors, compiled workers and a C state retained across calls carry the resident's allocation and release policy.</p>
 <p>The provider supplies <code>void *pool_alloc(size_t bytes, size_t alignment)</code> and <code>void pool_free(void *data)</code>. Allocation returns fresh aligned memory or null. The requested size can include sparse membership bytes and need not be a multiple of the alignment. After relocation or disposal of initialized residents, release receives the original non-null pointer. Failed resize preserves occupancy, values and capacity. The provider must preserve the floating environment, return without unwinding and support concurrent use by workers. The declaring module's grant follows reachable storage across package boundaries. Reference uses its own logical allocator. <a href="../tests/integration/allocators/README.md">Allocation examples</a></p>
@@ -1230,7 +1241,7 @@ reaches the label. On refusal the label sees the previous result.
 <pre><code class="language-ebnf">integer-type = &quot;i8&quot; | &quot;u8&quot; | &quot;i16&quot; | &quot;u16&quot; | &quot;i32&quot; | &quot;u32&quot; | &quot;i64&quot; | &quot;u64&quot; ;
 signed-bound = [ &quot;-&quot; ], NAT ;
 record-layout = [ &quot;open&quot;, &quot;in&quot;, PATH ], [ &quot;repr&quot;, &quot;C&quot; ], [ &quot;align&quot;, NAT ], [ &quot;allocator&quot;, &quot;c&quot;, C-SYMBOL, C-SYMBOL ],
-                [ &quot;dispose&quot;, ( &quot;c&quot;, C-SYMBOL | &quot;via&quot;, NAME ) ] ;
+                [ &quot;dispose&quot;, [ &quot;clobbers_fp&quot; ], ( &quot;c&quot;, C-SYMBOL | &quot;via&quot;, NAME ) ] ;
 storage-type = integer-type | &quot;bool&quot; | &quot;f32&quot; | &quot;f64&quot;
              | &quot;range&lt;&quot;, signed-bound, &quot;,&quot;, signed-bound, [ &quot;,&quot;, integer-type ], &quot;&gt;&quot;
              | &quot;array&lt;&quot;, storage-type, &quot;,&quot;, NAT, &quot;&gt;&quot;
@@ -1292,7 +1303,7 @@ storage-foreign = [ &quot;private&quot; ], &quot;foreign&quot;, &quot;trusted&qu
 foreign-target = &quot;c&quot;, [ &quot;.&quot; | &quot;const:&quot; | &quot;address:&quot; | &quot;defined:&quot; | &quot;sizeof:&quot; | &quot;alignof:&quot; ], C-SYMBOL | &quot;vtable&quot;, NAME ;
 provider-effect = &quot;effect&quot;, provider-spec | &quot;nowait&quot;, provider-spec ;
 provider-spec = &quot;pure&quot; | NAME, { &quot;.&quot;, NAME }, &quot;@&quot;, NAME, [ &quot;:&quot;, NAME ] ;
-foreign-mode = [ &quot;threadsafe&quot; ], &quot;nounwind&quot;, [ &quot;noescape&quot;, [ &quot;ambient&quot; | &quot;default_fp&quot; ] ] | &quot;transfer&quot;, &quot;nounwind&quot; ;
+foreign-mode = [ &quot;threadsafe&quot; ], &quot;nounwind&quot;, [ &quot;noescape&quot;, [ &quot;ambient&quot; | &quot;default_fp&quot; | &quot;saved_fp&quot; ] ] | &quot;transfer&quot;, &quot;nounwind&quot; ;
 storage-parallel = storage-workers, NL ;
 storage-directive = &quot;locals&quot;, TYPED-SLOTS, NL
                   | &quot;tabulate&quot;, [table-width], NAT, NL
@@ -2940,6 +2951,11 @@ callback starts with the driver’s controls. If it requires deterministic
 arithmetic, each synchronous provider call restores its controls. Otherwise
 successive provider calls may observe each other’s changes. Apply this rule
 independently at each nested driver.</p>
+<p>A driver marked <code>nounwind noescape saved_fp</code> starts each callback with
+the caller's controls and restores those controls on return, retaining
+accrued exception flags. The callback determines protection inside
+its scope as for <code>default_fp</code>. Its deterministic arithmetic requirement
+still propagates to the caller.</p>
 <p>A driver marked <code>nounwind noescape ambient</code> must bind a callback. Each
 invocation of that callback uses the provider’s current floating-point
 controls. A <code>threadsafe</code> driver can also lend those controls. The selected
@@ -4405,8 +4421,8 @@ covers the paired editions and conformance fixtures.</p>
 </section><section class="chapter"><h2 id="interface-source-appendix">Interface source appendix</h2>
 <p>Standalone Lean clients import <code>Vive.Compiler.Load</code> to load and check a Core program, <code>Vive.Source.Module</code> to read its source files, or <code>Vive.Core.SourceScope</code> for procedure lookup and diagnostics. <code>Vive.Core.ByteRanges.Guards</code> contains the host overlap rows and their coverage theorem. The full byte-range model is available from <code>Vive.Core.ByteRanges</code>.</p>
 <!-- sources:start -->
-<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/c461f3557781ba7defe90433d287c3fbc68a4ec1/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
-<pre><code class="language-sh">git show c461f3557781ba7defe90433d287c3fbc68a4ec1:core/Vive/Core/Check.lean
+<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/12a8eded5c82c8b29c2bb36e27339444db4ee3b5/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
+<pre><code class="language-sh">git show 12a8eded5c82c8b29c2bb36e27339444db4ee3b5:core/Vive/Core/Check.lean
 </code></pre>
 <!-- sources:end -->
 
@@ -4455,5 +4471,5 @@ covers the paired editions and conformance fixtures.</p>
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/spec/SPEC.md#qualification-notes">full qualification notes at <code>6110b259</code></a> retain the original descriptions, counts, pins, failure cases and references for these studies, including package reports, call planning and declaration catalogs. The <a href="../../docs/spec/CHANGES.md">edition history</a> records changes to shared contracts.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: c461f3557781ba7defe90433d287c3fbc68a4ec1 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 12a8eded5c82c8b29c2bb36e27339444db4ee3b5 -->
 </body></html>
