@@ -36,7 +36,8 @@ int other_mode(void) { return fegetround() == FE_UPWARD ? FE_DOWNWARD : FE_UPWAR
         exercise_module(vive.build_extension(fixture, work / "objects.so", cache=work / "cache", cc=cc))
     lib = c.PyDLL(str(product))
     for name, inputs, outputs in (
-        ("first_column", 1, 1), ("lookup", 3, 1), ("echo", 2, 0), ("relinquish", 1, 0), ("assemble", 5, 1),
+        ("first_column", 1, 1), ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),
+        ("release_pair", 2, 0), ("round_after_release", 3, 1),
         ("stack_site", 2, 1), ("report_stride", 2, 0),
         ("allocate_ticket", 1, 1), ("ticket_address", 1, 1),
         ("collect", 1, 1), ("replace", 4, 0), ("inspect", 4, 3),
@@ -332,22 +333,28 @@ def exercise(lib):
         assert not source and released[-1] == index
 
     class Finalizer:
-        def __del__(self):
-            lib.fesetround(lib.other_mode())
-            released.append(lib.fegetround())
+        def __init__(self, first):
+            self.first = first
 
-    source.append(Finalizer())
-    raw = id(source[0])
-    c.pythonapi.Py_IncRef(c.c_void_p(raw))
-    mode = lib.fegetround()
+        def __del__(self):
+            released.append((self.first, lib.fegetround()))
+            if self.first:
+                lib.fesetround(lib.other_mode())
+
+    def owned(first):
+        item = Finalizer(first)
+        c.pythonapi.Py_IncRef(c.c_void_p(id(item)))
+        return id(item)
+
+    mode, other = lib.fegetround(), lib.other_mode()
+    one, bits = 0x3FF0000000000000, c.c_uint64()
     try:
-        assert lib.vive_echo(raw, id(remove))
-        assert not source and released[-1] != mode and lib.fegetround() == mode
-        item = Finalizer()
-        raw = id(item)
-        c.pythonapi.Py_IncRef(c.c_void_p(raw))
-        del item
-        assert lib.vive_relinquish(raw) and lib.fegetround() == released[-1] != mode
+        assert lib.vive_round_after_release(owned(True), owned(False), one, c.byref(bits))
+        assert released[-2:] == [(True, mode), (False, other)]
+        assert bits.value == one and lib.fegetround() == mode
+        assert lib.vive_release_pair(owned(True), owned(False))
+        assert released[-2:] == [(True, mode), (False, other)]
+        assert lib.fegetround() == other
     finally:
         lib.fesetround(mode)
 

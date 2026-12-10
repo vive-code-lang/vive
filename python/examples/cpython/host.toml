@@ -19,6 +19,6 @@ trust = [
 
 [[exports]]
 procedures = """
-  lookup echo relinquish assemble extend collect first_column replace stack_site inspect recover
+  lookup echo release_pair round_after_release assemble extend collect first_column replace stack_site inspect recover
   names choose visit_lines visit_once report_stride allocate_ticket ticket_address
 """

@@ -3,7 +3,7 @@ imports threads
 places: word
 
 # Hold the GIL through disposal. A handle is borrowed from its owner.
-private mobile record PyRef dispose c vive_cpython_release read handle:word derive zero
+private mobile record PyRef dispose clobbers_fp c vive_cpython_release read handle:word derive zero
 extern c noescape retain object -> raw = Py_XNewRef(PyObject*) nonnull
 
 fn py_adopt(raw=0) -> :PyRef = .(raw)
@@ -11,11 +11,8 @@ fn py_retain raw -> :PyRef = .(retain(raw)?)
 fn py_detach take ref:PyRef -> raw
   unpack ref raw
 
-# An explicit host call can expose the finalizer's effects to its caller.
-extern c noescape decref raw = Py_XDECREF(PyObject*) void
 fn py_release take ref:PyRef
-  unpack ref raw
-  decref(raw)?
+  drop ref
 
 # Hold the GIL while inspecting a Python stack, including owner disposal.
 extern c noescape trace_type source -> kind = Py_TYPE(PyObject*) nonnull

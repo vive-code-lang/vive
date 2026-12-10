@@ -326,13 +326,18 @@ the GIL, then reopen the store through the pin. Check that the operation
 is still pending before publishing its result. Reentry may have completed
 it or replaced the slot.
 
-Dropping the last `PyRef` restores the caller’s floating-point controls
-if a finalizer changes them. Exception flags remain observable.
-For a Python operation whose next step must see a finalizer's control
-changes, call `py_release(move item)?` with the GIL held. This consumes
-one reference as an ordinary host call. A [scope](../../std/native-services.md#run-with-the-default-floating-point-environment)
-with no deterministic arithmetic can observe those changes until it
-returns. The same reentry and borrow rules apply to either release.
+Releasing the last `PyRef` can run a finalizer. An implicit drop and
+`py_release(move item)?` both have the floating-point effects of a host
+call. When a record or collection is dropped, its references are released
+in order. Their finalizers can observe each other's changes. If the
+caller requires deterministic arithmetic, it recovers its controls
+after the whole value is dropped.
+
+Use [`expand WithSavedFP`](../../std/native-services.md#run-with-the-default-floating-point-environment)
+around a sequence of Python calls and releases that need to share
+control changes. The scope restores the incoming controls and leaves
+exception flags observable. Keep deterministic arithmetic outside that
+sequence if Python must see an earlier change in rounding.
 Detach for a blocking wait if its completion requires Python.
 
 ## Report a Python error before propagating it

@@ -10,8 +10,16 @@ fn echo raw callback
   expand Hold reply py_call(callback item)?
   guard reply == item
 
-fn relinquish raw
-  py_release(py_adopt(raw)?)?
+private mobile record Refs last:PyRef first:PyRef
+
+fn release_pair first last
+  using pair := Refs(py_adopt(last)?, py_adopt(first)?)
+
+fn round_after_release(first last bits) =>
+  release_pair(first last)?
+  x := f64.from_bits(bits)?
+  let sum:f64 = x + 1.1102230246251565e-16
+  sum.bits
 
 fn assemble tuple count attempts callback arg =>
   using row := py_begin(count tuple)?
