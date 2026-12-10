@@ -10,9 +10,9 @@ Use `dispose clobbers_fp c` or `dispose clobbers_fp via` when release
 can change floating-point controls. The effect follows owned fields
 and separate workers. Deterministic code restores controls after
 disposing of the whole value. Unmarked disposers keep their existing
-promises (VC-001, VC-007, VC-013). Entries that can reach a threaded
-cleanup adapter mask cancellation through retirement and publication
-(VC-009).
+promises (VC-001, VC-007, VC-013). When a threaded release can interrupt
+a control scope, the entry masks cancellation through retirement and
+publication (VC-009).
 
 [Python references](../../core/packages/cpython/README.md) use this
 effect. An integer-only caller can now observe a finalizer’s control
@@ -10752,3 +10752,5 @@ Interface review at `c02c278a7d359fcbc47a66bde723c6f4dbe1ac76`: Review region pr
 Interface review at `c461f3557781ba7defe90433d287c3fbc68a4ec1`: Reviewed VC-001 and VC-013. Each default-control callback owns its provider context. Implicit cleanup establishes required controls and restores its caller on both exits. Python owners can opt into explicit host release.
 
 Interface review at `12a8eded5c82c8b29c2bb36e27339444db4ee3b5`: Reviewed VC-001, VC-007, VC-009 and VC-013. Disposal effects follow owned type arguments and worker calls. Saved scopes retain accrued flags. Native entries defer cancellation through threaded disposal.
+
+Interface review at `c5a555af1fc07a9c177a09f238bf620364a42eec`: Reviewed VC-009 and VC-013. Native link plans include implicit releases when protecting enclosing control scopes. Ordinary cleanup keeps its effect-free exit path.
