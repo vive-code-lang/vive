@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 487 / contract 499 — Skip empty cleanup and borrow a stable address
+
+A [native host entry](../../core/design/packages.md) can skip a worker
+when its word inputs select an immediate success with no effects.
+[Shared pins](../../core/std/native-services.md#reference-counted-native-storage)
+expose their published address under the held borrow. Reference counts
+remain atomic. These optimizations preserve VC-004 and VC-013. Callers
+need no changes.
+
 ## Draft 486 / contract 499 — Scope the host's floating-point requirements
 
 - [WithDefaultFP](../../core/std/native-services.md) supplies default
@@ -10688,3 +10697,5 @@ Interface review at `bfde831635c00372a035f7fe7cfa2da14c5ae852`: Keep matched key
 Interface review at `8acf2cc78552c3f2a22375b51028ac8177a18170`: Bind private native disposers and callback addresses, preserve both exits and terminal cleanup of scoped edits, and transfer typed values to Python owners.
 
 Interface review at `35f98ac4bc5125ef2d93a3f3f0836393b74a1d4d`: Review scoped callback control inheritance, protected worker linkage and native output member selection.
+
+Interface review at `5ef81422a0b99f201e65841b0b1501ea57970eea`: Review worker summaries for effect-free branches, cached host entries and published pin addresses.
