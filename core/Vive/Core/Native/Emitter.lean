@@ -137,6 +137,16 @@ def Emitter.sharedInput? (e : Emitter) (i : Nat) :=
     | some (.input src) => some src
     | _ => none
 
+/-- A composite release is one host operation. Its children share changes,
+    and a protected continuation recovers the enclosing controls once. -/
+def Emitter.protectDrop (e : Emitter) (ty : Ty) (body : String) : String :=
+  if e.fpEnvironment && e.effectfulDrops.any (· ty) then
+    "{ vv_ieee_control saved_drop = vv_ieee_save(); " ++ body ++ " vv_ieee_restore(saved_drop); }"
+  else body
+
+def Emitter.disposeValue (e : Emitter) (ty : Ty) (place : String) : String :=
+  e.protectDrop ty (e.layout.drop ty place)
+
 def Module.protectsWorker (m : Module) (name : String) : Bool :=
   m.controls.elim m.fpEnvironment (·.protectedOnly.contains name)
 

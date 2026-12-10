@@ -35,14 +35,14 @@ private theorem OwnedEdge.expands (edge : OwnedEdge rs t child) :
   cases edge with
   | array | arrayPrefix | buffer | slots | cell | compact => exact ⟨_, rfl, List.mem_cons_self⟩
   | field found ordinary visible member =>
-    exact ⟨_, by simp [children,ParamStep.children,Ty.dropStep,findDecl?_eq,found,ordinary,visible],
+    exact ⟨_, by simp [children,ParamStep.children,Ty.dropStep,Ty.dropStepWith,findDecl?_eq,found,ordinary,visible],
       List.mem_map_of_mem member⟩
 
 private theorem OwnsResource.reaches (owned : OwnsResource rs t)
     (current : Analysis.Reachable.Reach roots (children rs) t) :
     ∃ u, Analysis.Reachable.Reach roots (children rs) u ∧ children rs u = .error "" := by
   induction owned with
-  | here found mandatory => exact ⟨_,current,by simp [children,ParamStep.children,Ty.dropStep,findDecl?_eq,found,mandatory]⟩
+  | here found mandatory => exact ⟨_,current,by simp [children,ParamStep.children,Ty.dropStep,Ty.dropStepWith,findDecl?_eq,found,mandatory]⟩
   | next edge _ ih =>
     obtain ⟨cs,step,member⟩ := edge.expands
     exact ih (.step current step member)

@@ -132,6 +132,7 @@ theorem lent_controls (checked : CallEnvironment.checkCallbacks p instances = .o
   have seen : visits.value.contains q.decl.name := by
     rw [name,names,List.map_id]
     exact names_of_visits order {} i (.inr wanted)
+  obtain ⟨_,_,rest⟩ := Result.bind_ok rest
   have valid := Check.forM_ok rest member
   simp only [seen,↓reduceIte,Bool.or_eq_true] at valid
   split at valid
@@ -146,16 +147,24 @@ def Carries (q : CheckedProc) (i : Nat) := i ≠ 1 ∨ q.decl.foreignMode.establ
 def Via (p : Checked) (i : Nat) (src dst : String) :=
   ∃ q ∈ p.procs, q.decl.name = src ∧ Carries q i ∧ q.callSites.isOk ∧ ∃ types, q.Invokes dst types
 
+/-- A procedure can reach a host both explicitly and by settling an owner. -/
+def Local (p : Checked) (q : CheckedProc) (i : Nat) :=
+  Direct q i ∨ (CallEnvironment.releaseEffect (CallEnvironment.graphDrops p) q ∧ i = 4)
+
+theorem worker_iff (p : Checked) (q : CheckedProc) (i : Nat) :
+    (CallEnvironment.workerFlags (CallEnvironment.graphDrops p) q).testBit i ↔ Local p q i := by
+  simp [Local,CallEnvironment.workerFlags,Nat.testBit_or,local_iff]
+
 /-- Initial flags are read from the last declaration at the symbol. -/
 def Origin (p : Checked) (i : Nat) (n : String) :=
-  ∃ q, p.procs.reverse.find? (·.decl.name == n) = some q ∧ Direct q i
+  ∃ q, p.procs.reverse.find? (·.decl.name == n) = some q ∧ Local p q i
 
 def Requires (p : Checked) (n : String) (i : Nat) := Inherits (Via p i) (Origin p i) n
 
 private def table (p : Checked) (targets : CheckedProc → List String) (flags : CheckedProc → Nat) :=
   Vive.Compiler.Package.Dependencies.flags.analyze p.procs fun q => ⟨q.decl.name,targets q,flags q⟩
 
-private theorem analyze (ok : ∀ q, (flags q).testBit i ↔ Direct q i)
+private theorem analyze (ok : ∀ q, (flags q).testBit i ↔ Local p q i)
     (edge : ∀ src dst, (∃ q ∈ p.procs, q.decl.name = src ∧ dst ∈ targets q) ↔ routes src dst) :
     ((table p targets flags).getD n 0).testBit i ↔ Inherits routes (Origin p i) n := by
   let row (q : CheckedProc) : Row Nat := ⟨q.decl.name,targets q,flags q⟩
@@ -177,17 +186,17 @@ private theorem analyze (ok : ∀ q, (flags q).testBit i ↔ Direct q i)
       Bool.not_false,Bool.or_true,Bool.and_true,row,Origin]
     cases p.procs.reverse.find? (·.decl.name == s) <;> simp [row,ok]
 
-private abbrev full (p : Checked) := table p calls localFlags
+private abbrev full (p : Checked) := table p calls (CallEnvironment.workerFlags (CallEnvironment.graphDrops p))
 private abbrev strict (p : Checked) := table p CallEnvironment.entryCallees (fun q => localFlags q &&& 2)
 
 private theorem allPaths (p : Checked) (n : String) (i : Nat) :
     ((full p).getD n 0).testBit i ↔ Inherits (Calls p) (Origin p i) n :=
-  analyze (fun q => local_iff q i) (by simp [Calls,calls_iff])
+  analyze (fun q => worker_iff p q i) (by simp [Calls,calls_iff])
 
 private theorem strictPaths (p : Checked) (n : String) :
     ((strict p).getD n 0).testBit 1 ↔ Requires p n 1 := by
   apply analyze
-  · simp [Nat.testBit_and,local_iff]
+  · simp [Nat.testBit_and,local_iff,Local]
   · have targets (q : CheckedProc) (dst : String) :
         dst ∈ CallEnvironment.entryCallees q ↔ Carries q 1 ∧ dst ∈ calls q := by
       unfold CallEnvironment.entryCallees calls Carries

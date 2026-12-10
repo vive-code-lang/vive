@@ -27,7 +27,7 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
   wrapper : Native.HostABI.exportWrapper l.toModule (hostWorker r q) r.symbol (Native.Mask.required g)
     false false (invalidInputs := r.entryRanges.map WordContract.invalidInput)
     (reborrow := r.reborrow) (sharedFrame := r.sharedFrame)
-    (cleanupFP := r.symbol.startsWith StorageProvider.cleanupPrefix && (l.entryFP || r.flags.testBit 4)) = .ok w
+    (cleanupFP := r.symbol.startsWith StorageProvider.cleanupPrefix && (l.entryFP || (r.flags.testBit 4 && !r.symbol.startsWith StorageProvider.effectPrefix))) = .ok w
   code : product.host?.map (·.code) =
     if r.symbol.startsWith StorageProvider.cleanupPrefix then none else some w.code
   included : w.code ∈ product.unit.definitions

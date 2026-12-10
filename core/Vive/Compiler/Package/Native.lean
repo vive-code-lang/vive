@@ -254,7 +254,7 @@ def UnitDeclarations.wordHelpers (s : UnitDeclarations) (l : Native.Lowering) :=
 private def Recipe.workerContexts (recipe : Recipe) (l : Native.Lowering) (protect : Bool) :
     Result Native.Lowering := do
   if !protect || l.entryFP then return l
-  let controls ← Native.WorkerControls.plan l.graph recipe.root false true
+  let controls ← Native.WorkerControls.plan l.graph recipe.root false true l.effectfulDrops
   let m := {l.toModule with controls := some controls}
   return {l with toModule := m, protectedNames := m.controlSymbols}
 
@@ -268,7 +268,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let routed ← recipe.workerContexts l protect
   let mut decls := [Native.exportHeader l.fpEnvironment]
   let cleanup := recipe.host && symbol.startsWith StorageProvider.cleanupPrefix
-  let cleanupFP := cleanup && (l.entryFP || recipe.flags.testBit 4)
+  let cleanupFP := cleanup && (l.entryFP || (recipe.flags.testBit 4 && !symbol.startsWith StorageProvider.effectPrefix))
   if protect || cleanupFP then decls := decls ++ ["#include \"ieee_control.h\""]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := Native.Mask.required graph

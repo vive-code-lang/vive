@@ -17,6 +17,7 @@ def providerMode : ForeignMode → List String
   | .noescape threadSafe ambient =>
     (if threadSafe then ["threadsafe"] else []) ++ ["nounwind","noescape"] ++ (if ambient then ["ambient"] else [])
   | .defaultFP threadSafe => (if threadSafe then ["threadsafe"] else []) ++ ["nounwind","noescape","default_fp"]
+  | .savedFP threadSafe => (if threadSafe then ["threadsafe"] else []) ++ ["nounwind","noescape","saved_fp"]
   | .transport => ["transfer","nounwind"]
 
 inductive ForeignHead (mode : ForeignMode) (name : String) (tail : List String) :
@@ -88,6 +89,7 @@ private theorem ForeignHead.read (h : ForeignHead mode name tail d.words target)
     unfold readMode
     rw [src]
     cases mode <;> try rfl
+    case savedFP t => cases t <;> rfl
     case defaultFP t => cases t <;> rfl
     case noescape t a => cases t <;> cases a <;> rfl
   | @indirect member =>
@@ -95,6 +97,7 @@ private theorem ForeignHead.read (h : ForeignHead mode name tail d.words target)
     unfold readMode
     rw [src]
     cases mode <;> try rfl
+    case savedFP t => cases t <;> rfl
     case defaultFP t => cases t <;> rfl
     case noescape t a => cases t <;> cases a <;> rfl
 

@@ -15,20 +15,39 @@ open Vive.Core.StorageProvider (worker?)
 
 /-- Core distinguishes a worker reference from a C symbol. The physical
     member reader checked the worker name before it was encoded. -/
-def Disposer (s : Option String) := s.all (fun n => (worker? n).isSome || isCSymbol n) = true
+def Disposer (s : Option String) := s.all (fun n => (worker? n).isSome || isCSymbol (Vive.Core.StorageProvider.symbol n)) = true
+
+private theorem resolve_target (plain : worker? binding = none)
+    (target : Vive.Core.StorageProvider.target binding = n) : Vive.Core.StorageProvider.symbol binding = n := by
+  unfold Vive.Core.StorageProvider.symbol
+  rw [plain]
+  exact target
+
+private theorem name_valid (ok : Disposer (some binding)) (plain : worker? binding = none)
+    (target : Vive.Core.StorageProvider.target binding = n) : isCSymbol n := by
+  simpa only [Disposer, Option.all, resolve_target plain target, plain, Option.isSome, Bool.false_or] using ok
 
 private theorem dispose (shape : Physical.Nominal.Disposal input s rest) (ok : Disposer s) :
     Written g (.optional disposal) (writeMark Physical.Nominal.disposal s) := by
   cases shape with
   | absent => exact Written.absent
   | external valid =>
-    simp [Disposer,worker?,valid] at ok
-    simp only [writeMark,Physical.Nominal.disposal,worker?,if_neg valid]
-    exact ((Written.lit "dispose").seq ((Written.lit "c").seq (Written.symbol ok)).left).present
+    obtain ⟨_,label,code,_⟩ := Physical.Nominal.plain valid
+    have cs := name_valid ok code label
+    simp [writeMark,Physical.Nominal.disposal,Physical.Nominal.plain valid]
+    exact ((Written.lit "dispose").seq (Written.absent.seq ((Written.lit "c").seq (Written.symbol cs)).left)).present
   | via valid =>
-    simp only [writeMark,Physical.Nominal.disposal,Physical.Nominal.worker_via]
     have name := (Grammar.Lexical.name_iff _ _).mp valid
-    exact ((Written.lit "dispose").seq ((Written.lit "via").seq (Written.name name)).right).present
+    simp [writeMark,Physical.Nominal.disposal]
+    exact ((Written.lit "dispose").seq (Written.absent.seq ((Written.lit "via").seq (Written.name name)).right)).present
+  | externalFP valid =>
+    have cs := name_valid ok (Physical.Nominal.plain valid).2.2.2 (Physical.Nominal.fp_target _)
+    simp [writeMark,Physical.Nominal.disposal,Physical.Nominal.plain valid]
+    exact ((Written.lit "dispose").seq ((Written.lit "clobbers_fp").present.seq ((Written.lit "c").seq (Written.symbol cs)).left)).present
+  | viaFP valid =>
+    have name := (Grammar.Lexical.name_iff _ _).mp valid
+    simp [writeMark,Physical.Nominal.disposal]
+    exact ((Written.lit "dispose").seq ((Written.lit "clobbers_fp").present.seq ((Written.lit "via").seq (Written.name name)).right)).present
 
 private theorem peerName {words rest : List String} (h : Physical.Nominal.Peer words peer rest) :
     Written g (.optional extensionFile) (writeMark Physical.Nominal.peerWords peer) := by

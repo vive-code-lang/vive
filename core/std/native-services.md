@@ -81,7 +81,13 @@ the next. Wrap a sequence of such calls in its own scope to let them
 share those changes while keeping the enclosing arithmetic deterministic.
 See the [nested scope example](../tests/integration/packages/native_services/client.vive).
 
-The fragment captures ordinary values. For a worker borrowing explicit views, bind them in `extern c noescape default_fp scoped_run(edit dst:mutbytes, src:bytes) = vv_with_default_fp via run_one(dst, src)` and select `default_fp.h` for the declaring module. Native C++ callers can place `vive::default_fp_scope` in the scope that may unwind. [Native driver](../runtime/default_fp.h)
+Use `expand WithSavedFP` to start with the incoming controls and
+keep exception flags raised inside the scope. The matching typed call
+is `with_saved_fp(edit worker)?`. Both forms restore the caller's
+controls on success, refusal and fault. If the worker needs deterministic
+arithmetic, the caller must already supply default controls.
+
+The fragments capture ordinary values. For a worker borrowing explicit views, bind them in `extern c noescape default_fp scoped_run(edit dst:mutbytes, src:bytes) = vv_with_default_fp via run_one(dst, src)` and select `default_fp.h` for the declaring module. Native C++ callers can place `vive::default_fp_scope` in the scope that may unwind. [Native driver](../runtime/default_fp.h)
 
 ## Reference-counted native storage
 

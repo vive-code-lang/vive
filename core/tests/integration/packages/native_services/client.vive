@@ -23,6 +23,9 @@ private change_and_check(expected:word)
 struct Mode value:word
 
 private sum_nearest(edit mode:Mode)
+  expand WithSavedFP
+    change_and_check(1)?
+  check_mode(0)?
   # This inner scope has no arithmetic. Its host calls share one environment.
   expand WithDefaultFP
     change_and_check(1)?
@@ -35,14 +38,26 @@ private sum_nearest(edit mode:Mode)
 impl DefaultFPWorker for Mode
   apply = sum_nearest
 
+struct Sample expected:word
+private observe_saved(edit s:Sample)
+  check_mode(s.expected)?
+  raise_mode()?
+
+impl DefaultFPWorker for Sample
+  apply = observe_saved
+
 fn check_scope mode
   current := Mode(mode)
   with_default_fp(edit current)?
+  sample := Sample(2)
+  with_saved_fp(edit sample)?
+  check_mode(2)?
   change_and_check(1)?
 
 # Both disposers decline after settling the obligation.
 extern c noescape settle value = vv_settle
 private mobile record Ambient dispose via release_ambient value:word
+private mobile record Observable dispose clobbers_fp via release_ambient value:word
 private mobile record Strict dispose via release_strict value:word
 
 private release_ambient value
@@ -55,6 +70,9 @@ private release_strict value
   settle(mode.value)?
 
 fn check_cleanup mode
+  if mode == 0
+    using changed := Observable(1)
+    return
   using first := Ambient(mode)
   using second := Strict(mode)
 

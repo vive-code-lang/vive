@@ -72,7 +72,8 @@ export Core.CallEnvironment (instructionFlag providerFlags localFlags)
 
 /-- A calling convention includes requirements of all nested calls. -/
 def environment (p : Checked) : Std.HashMap String Nat :=
-  let flags := Dependencies.flags.analyze p.procs fun q => ⟨q.decl.name,calls q,localFlags q⟩
+  let drops := CallEnvironment.graphDrops p
+  let flags := Dependencies.flags.analyze p.procs fun q => ⟨q.decl.name,calls q,CallEnvironment.workerFlags drops q⟩
   if !p.procs.any (·.decl.foreignMode.establishesDefault) then flags else
     let strict := Dependencies.flags.analyze p.procs fun q =>
       ⟨q.decl.name,CallEnvironment.entryCallees q,localFlags q &&& 2⟩

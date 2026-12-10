@@ -531,9 +531,11 @@ private def cleanupRoots (p : Checked) (roots : List String) : Result (List Expo
     return calls ++ drops.map fun n => (⟨n,[]⟩ : ProcInstance)
   let used ← ProcInstance.reachableFromRoots (roots.map fun n => ⟨n,[]⟩) edges
   let names := Std.HashSet.ofList (used.map (·.name))
-  let targets := (p.records.filterMap fun r => r.disposer.bind StorageProvider.worker?).eraseDups
-  return targets.filterMap fun name =>
-    if names.contains name then some {name, symbol := StorageProvider.cleanupSymbol name} else none
+  let targets := (p.records.filterMap (·.disposer)).eraseDups
+  return targets.filterMap fun d => do
+    let name ← StorageProvider.worker? d
+    guard (names.contains name)
+    return {name, symbol := StorageProvider.symbol d}
 
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary := {}) (optimize := true)

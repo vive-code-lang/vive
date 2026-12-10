@@ -448,7 +448,8 @@ def bindDisposers (p : Program) (imports : List Record) : Program := Id.run do
     | none => r
     | some name =>
       let target := locals.getD (r.origin,name) name
-      {r with disposer := imported.getD (r.origin,r.name) (some ("via:" ++ target))}
+      let mode := if r.disposer.any StorageProvider.clobbersFP then "fp:via:" else "via:"
+      {r with disposer := imported.getD (r.origin,r.name) (some (mode ++ target))}
   return {p with records}
 
 /-- The checker and saved rows must see the same resolved storage policies. -/

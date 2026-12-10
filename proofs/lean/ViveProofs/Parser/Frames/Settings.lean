@@ -56,26 +56,38 @@ inductive Disposer (s : Cursor) : List String → Cursor → Prop
       (id : Name (advance (advance s)) symbol t) : Disposer s ["dispose","c",symbol.text] t
   | worker (kw : (token s).text = "dispose") (via : (token (advance s)).text = "via")
       (id : Name (advance (advance s)) symbol t) : Disposer s ["dispose","via",symbol.text] t
+  | suppliedFP (kw : (token s).text = "dispose") (ef : (token (advance s)).text = "clobbers_fp")
+      (abi : (token (advance (advance s))).text = "c")
+      (id : Name (advance (advance (advance s))) symbol t) : Disposer s ["dispose","clobbers_fp","c",symbol.text] t
+  | workerFP (kw : (token s).text = "dispose") (ef : (token (advance s)).text = "clobbers_fp")
+      (via : (token (advance (advance s))).text = "via")
+      (id : Name (advance (advance (advance s))) symbol t) : Disposer s ["dispose","clobbers_fp","via",symbol.text] t
 
 theorem disposer_iff : Reads Nominal.disposer s words t ↔ Disposer s words t := by
-  simp only [Nominal.disposer,accept_bind,Bool.false_eq_true,↓reduceIte,pure_bind,true_and,
-    reads_expect,name_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left']
-  simp only [reads_bind,reads_expect,name_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left']
+  simp only [Nominal.disposer,accept_bind,Bool.false_eq_true,↓reduceIte,pure_bind,true_and]
+  simp only [reads_bind,reads_expect,name_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left',
+    List.cons_append,List.nil_append]
   constructor
-  · rintro (⟨a,(⟨b,_,_,x,rfl,rfl⟩ | ⟨_,b,_,_,_,x,rfl,rfl⟩)⟩ | ⟨no,rfl,rfl⟩)
-    · exact .worker a b x
-    · exact .supplied a b x
+  · rintro (⟨a,(⟨b,(⟨d,_,_,x,rfl,rfl⟩ | ⟨_,d,_,_,_,x,rfl,rfl⟩)⟩ |
+                 ⟨_,(⟨d,_,_,x,rfl,rfl⟩ | ⟨_,d,_,_,_,x,rfl,rfl⟩)⟩)⟩ | ⟨no,rfl,rfl⟩)
+    · exact .workerFP a b d x
+    · exact .suppliedFP a b d x
+    · exact .worker a d x
+    · exact .supplied a d x
     · exact .omitted no
   · intro h
     cases h with
-    | worker a b x => exact .inl ⟨a,.inl ⟨b,_,_,x,rfl,rfl⟩⟩
-    | supplied a b x => exact .inl ⟨a,.inr ⟨by simp [b],b,(),_,_,x,rfl,rfl⟩⟩
+    | workerFP a b d x => exact .inl ⟨a,.inl ⟨b,.inl ⟨d,_,_,x,rfl,rfl⟩⟩⟩
+    | suppliedFP a b d x => exact .inl ⟨a,.inl ⟨b,.inr ⟨by simp [d],d,(),_,_,x,rfl,rfl⟩⟩⟩
+    | worker a d x => exact .inl ⟨a,.inr ⟨by simp [d],.inl ⟨d,_,_,x,rfl,rfl⟩⟩⟩
+    | supplied a d x => exact .inl ⟨a,.inr ⟨by simp [d],.inr ⟨by simp [d],d,(),_,_,x,rfl,rfl⟩⟩⟩
     | omitted no => exact .inr ⟨no,rfl,rfl⟩
 
 theorem Disposer.span (h : Disposer s words t) : Span s t := by
   cases h with
   | omitted => exact .refl
   | supplied _ _ id | worker _ _ id => exact (Span.advance.trans .advance).trans id.span
+  | suppliedFP _ _ _ id | workerFP _ _ _ id => exact ((Span.advance.trans .advance).trans .advance).trans id.span
 
 def marked (kind : String) (unmarked : Bool) (words : List String) :=
   if unmarked then (if kind == "variant" then "sealed" else "private") :: words else words

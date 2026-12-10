@@ -250,12 +250,14 @@ def Provider.params : Provider → List Foreign.Param
   | .call ps => ps
   | _ => []
 
+def Provider.disposer (binding : String) (arity : Nat) : String × Provider :=
+  let abi := if (StorageProvider.worker? binding).isSome then
+      Provider.call (List.replicate arity .wordIn) else Provider.dispose arity
+  (StorageProvider.symbol binding, abi)
+
 def Layout.storageProviders (l : Layout) : List (String × Provider) :=
   let pools := l.allocators.flatMap fun (_, a) => [(a.allocate, Provider.allocate), (a.release, Provider.release)]
-  let drops := l.disposers.map fun (name, n) =>
-    match StorageProvider.worker? name with
-    | some worker => (StorageProvider.cleanupSymbol worker, Provider.call (List.replicate n .wordIn))
-    | none => (name, Provider.dispose n)
+  let drops := l.disposers.map fun (name, n) => Provider.disposer name n
   (pools ++ drops).eraseDups
 
 private def Provider.signature (symbol : String) : Provider → Option (String × String)

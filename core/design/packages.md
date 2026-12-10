@@ -1101,6 +1101,11 @@ caller's environment on return. The shortest path excludes these
 callback edges. Strict arithmetic elsewhere still requires entry
 preflight. A scope does not waive any other provider or storage grant.
 
+Use `WithSavedFP` or a trusted `noescape saved_fp` driver when a
+callback should start with the current controls and retain accrued
+exception flags. The driver restores the caller’s controls on return.
+A saved scope keeps the callback’s entry requirement for arithmetic.
+
 An entry can use the same helper inside and after a scope. While a
 strict callback is active, the helper restores the controls after its
 host calls. When the driver returns, an ordinary caller resumes in its
@@ -2455,12 +2460,21 @@ grants and rebuilds. Disposal has no return channel. Settle the
 obligation on every exit. If the caller needs an error result,
 offer an explicit close operation that unpacks the token.
 
-Implicit cleanup restores the caller’s floating-point controls on
+An ordinary `dispose via` restores the caller’s floating-point controls on
 both exits. A release worker that needs deterministic arithmetic gets
 default controls even when the caller runs with a different rounding
 mode. Other releases start with the caller’s controls. Accrued
 exception flags survive cleanup. An explicit call to the same worker
 keeps the usual entry requirements.
+
+If the release can change controls, declare `dispose clobbers_fp c release`
+or `dispose clobbers_fp via release`. The [Python package](../packages/cpython/README.md)
+uses this rule for finalizers. A strict worker restores its controls
+once after dropping a whole owner. Its fields share the changes until
+then. Integer-only callers can observe the final controls. A cleanup
+worker that needs deterministic arithmetic always restores its caller.
+The effect follows owned storage through separate compilation. A loan
+does not release the value behind it.
 
 Use `dispose c` when the host already supplies the release function.
 A queued item can outlive the host call that created it. Keep the

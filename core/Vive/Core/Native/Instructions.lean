@@ -115,7 +115,7 @@ where
 
 def Emitter.faultExits (e : Emitter) (plans : List (List Nat)) : Result (List Statement) :=
   plans.zipIdx.mapM fun (plan,i) => do
-    let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
+    let drops ← plan.mapM fun slot => do return e.disposeValue (← e.typeAt slot) (e.place slot)
     return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
 
 def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat) (args : List Nat) :
@@ -577,7 +577,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     | .views i body => return Statement.join " " (NativeViews.emitCells (r i ++ ".data") (r i ++ ".len") yes no body)
     | .cleanup =>
       let owners := (e.proc.unwindAt (pc)).filter fun i => e.slots[i]!.ty == .owner
-      let drops := owners.map fun i => e.layout.drop .owner (r i)
+      let drops := owners.map fun i => e.disposeValue .owner (r i)
       let forget := if e.banked then ((e.frames.saved.getD e.proc.decl.name []).filter (fun i => !ValueInputs.retained e.proc.decl i)).map fun i => s!"vive_forget_saved({e.bank i});" else []
       return success (String.intercalate " " (drops ++ forget))
   | .choice => return cond "vive_branch" yes no
@@ -633,7 +633,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return success ((e.placeMove ty src dst).render e.layout)
   | .drop i =>
     let type ← e.typeAt i
-    return success (e.layout.drop type (r i))
+    return success (e.disposeValue type (r i))
   | .inject dst tag fields | .caseOf dst tag fields _ =>
     let ty ← e.typeAt dst
     let .named name args := ty.referent | throw "expected variant"

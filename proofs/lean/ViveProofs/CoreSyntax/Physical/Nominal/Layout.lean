@@ -54,33 +54,71 @@ theorem peer_iff : RecordMembers.peerFile words = (file,rest) ↔ Peer words fil
         · rfl
       · rfl
 
-open Vive.Core.StorageProvider (worker?)
+open Vive.Core.StorageProvider (worker? target clobbersFP)
 
-def disposal (symbol : String) :=
-  match worker? symbol with
-  | none => ["dispose","c",symbol]
-  | some n => ["dispose","via",n]
+def disposal (binding : String) :=
+  ["dispose"] ++ (if clobbersFP binding then ["clobbers_fp"] else []) ++
+    match worker? binding with
+    | none => ["c",target binding]
+    | some n => ["via",n]
 
-theorem worker_via (n : String) : worker? ("via:" ++ n) = some n := by
-  have prefix_ : ("via:" ++ n).startsWith "via:" := (Text.startsWith_iff ..).mpr ⟨n.data,rfl⟩
-  simp only [worker?,prefix_,↓reduceIte,Option.some.injEq]
+@[simp] theorem fp_mark (n : String) : clobbersFP ("fp:" ++ n) := by
+  exact (Text.startsWith_iff ..).mpr ⟨n.data,rfl⟩
+
+@[simp] theorem fp_target (n : String) : target ("fp:" ++ n) = n := by
+  simp only [target,fp_mark,↓reduceIte]
   apply String.ext
   rw [Text.drop_eq,String.data_append]
   rfl
 
+@[simp] theorem via_plain (n : String) : clobbersFP ("via:" ++ n) = false := by
+  apply Bool.eq_false_iff.mpr
+  intro h
+  obtain ⟨rest,bad⟩ := (Text.startsWith_iff ..).mp h
+  change ("via:" ++ n).data = "fp:".data ++ rest at bad
+  rw [String.data_append] at bad
+  exact (by decide : ('v' : Char) ≠ 'f') (List.cons.inj bad).1
+
+private theorem via_name (n : String) : ("via:" ++ n).startsWith "via:" :=
+  (Text.startsWith_iff ..).mpr ⟨n.data,rfl⟩
+
+private theorem via_tail (n : String) : ("via:" ++ n).drop 4 = n := by
+  apply String.ext
+  rw [Text.drop_eq,String.data_append]
+  rfl
+
+@[simp] theorem worker_via (n : String) : worker? ("via:" ++ n) = some n := by
+  simp [worker?,target,via_name,via_tail]
+
+@[simp] theorem worker_fp_via (n : String) : worker? ("fp:" ++ ("via:" ++ n)) = some n := by
+  simp only [worker?,fp_target,via_name,↓reduceIte,via_tail]
+
+theorem plain (h : RecordMembers.cDisposer n) :
+    clobbersFP n = false ∧ target n = n ∧ worker? n = none ∧ worker? ("fp:" ++ n) = none := by
+  simp only [RecordMembers.cDisposer,Bool.not_eq_true',Bool.or_eq_false_iff] at h
+  have unmarked : clobbersFP n = false := h.2
+  have untouched : target n = n := by simp [target,unmarked]
+  simp [untouched,unmarked,worker?,h.1]
+
 inductive Disposal : List String → Option String → List String → Prop where
-  | external (valid : ¬symbol.startsWith "via:") :
+  | external (valid : RecordMembers.cDisposer symbol) :
       Disposal ("dispose" :: "c" :: symbol :: tail) (some symbol) tail
   | via (valid : Vive.Identifier.valid n true) :
       Disposal ("dispose" :: "via" :: n :: tail) (some ("via:" ++ n)) tail
-  | absent (noC : ∀ s tail, ¬s.startsWith "via:" → words ≠ "dispose" :: "c" :: s :: tail)
-      (noVia : ∀ n tail, Vive.Identifier.valid n true → words ≠ "dispose" :: "via" :: n :: tail) :
+  | externalFP (valid : RecordMembers.cDisposer symbol) :
+      Disposal ("dispose" :: "clobbers_fp" :: "c" :: symbol :: tail) (some ("fp:" ++ symbol)) tail
+  | viaFP (valid : Vive.Identifier.valid n true) :
+      Disposal ("dispose" :: "clobbers_fp" :: "via" :: n :: tail) (some ("fp:" ++ ("via:" ++ n))) tail
+  | absent (noC : ∀ s tail, RecordMembers.cDisposer s → words ≠ "dispose" :: "c" :: s :: tail)
+      (noVia : ∀ n tail, Vive.Identifier.valid n true → words ≠ "dispose" :: "via" :: n :: tail)
+      (noCFP : ∀ s tail, RecordMembers.cDisposer s → words ≠ "dispose" :: "clobbers_fp" :: "c" :: s :: tail)
+      (noViaFP : ∀ n tail, Vive.Identifier.valid n true → words ≠ "dispose" :: "clobbers_fp" :: "via" :: n :: tail) :
       Disposal words none words
 
 theorem Disposal.words (h : Disposal input s tail) : input = writeMark disposal s ++ tail := by
   cases h with
-  | external valid => simp [writeMark,disposal,worker?,valid]
-  | via => simp [writeMark,disposal,worker_via]
+  | external valid | externalFP valid => simp [writeMark,disposal,plain valid]
+  | via | viaFP => simp [writeMark,disposal]
   | absent => rfl
 
 def alignment (n : String) := ["align",n]
@@ -110,24 +148,35 @@ theorem dispose_iff : RecordMembers.dispose words = (n,tail) ↔ Disposal words 
   · unfold RecordMembers.dispose
     split
     · split
-      · rintro ⟨⟩; apply Disposal.absent <;> intro n tail valid same <;> simp_all
       · rintro ⟨⟩; exact .external (by assumption)
+      · rintro ⟨⟩; apply Disposal.absent <;> intro n tail valid same <;> simp_all
     · split
       · rintro ⟨⟩; exact .via (by assumption)
       · rintro ⟨⟩; apply Disposal.absent <;> intro n tail valid same <;> simp_all
-    · rintro ⟨⟩; exact .absent (fun _ _ _ => by apply_assumption) (fun _ _ _ => by apply_assumption)
+    · split
+      · rintro ⟨⟩; exact .externalFP (by assumption)
+      · rintro ⟨⟩; apply Disposal.absent <;> intro n tail valid same <;> simp_all
+    · split
+      · rintro ⟨⟩; exact .viaFP (by assumption)
+      · rintro ⟨⟩; apply Disposal.absent <;> intro n tail valid same <;> simp_all
+    · rintro ⟨⟩; apply Disposal.absent <;> intro n tail _ <;> apply_assumption
   · intro h
     cases h with
-    | external valid => simp [RecordMembers.dispose,valid]
-    | via valid => simp [RecordMembers.dispose,valid]
-    | absent noC noVia =>
+    | external valid | via valid | externalFP valid | viaFP valid => simp [RecordMembers.dispose,valid]
+    | absent noC noVia noCFP noViaFP =>
       unfold RecordMembers.dispose
       split
       · split
-        · rfl
         · exact (noC _ _ (by assumption) rfl).elim
+        · rfl
       · split
         · exact (noVia _ _ (by assumption) rfl).elim
+        · rfl
+      · split
+        · exact (noCFP _ _ (by assumption) rfl).elim
+        · rfl
+      · split
+        · exact (noViaFP _ _ (by assumption) rfl).elim
         · rfl
       · rfl
 

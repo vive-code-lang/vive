@@ -21,7 +21,7 @@ def escapes (ts : Array Token) := ts[3]!.text = "noescape" ∧ named ts 4
 
 def scopedResult (ts : Array Token) (i : Nat) (words : List String) (out : Nat × List String) :=
   let mode := (ts[i]?.map (·.text)).getD ""
-  let controls := (mode = "ambient" ∨ mode = "default_fp") ∧ named ts (i+1)
+  let controls := ((mode = "ambient" ∨ mode = "default_fp") ∨ mode = "saved_fp") ∧ named ts (i+1)
   (controls ∧ (i+1,words ++ [mode]) = out) ∨ (¬controls ∧ (i,words) = out)
 
 theorem scoped_iff : scopedMode ts i words = out ↔ scopedResult ts i words out := by

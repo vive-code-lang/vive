@@ -56,8 +56,8 @@ private theorem disposer_ok (ok : Vive.Core.Check.checkDisposer r = .ok ()) : Di
   · rfl
   · simp only [d] at ok
     split at ok
-    · rename_i valid; exact valid
-    · contradiction
+    · rename_i valid; simpa only [Disposer, Option.all] using valid
+    · cases ok
 
 theorem providers (ok : checkDeclarations p locals mode = .ok rs) (member : r ∈ p.records) :
     Allocator r.allocator ∧ Disposer r.disposer := by

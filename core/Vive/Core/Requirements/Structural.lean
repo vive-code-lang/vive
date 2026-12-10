@@ -73,17 +73,19 @@ def ThreadAccess.step (access : ThreadAccess) (rs : List Record) : Ty → Option
 
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
-def Ty.dropStep (rs : List Record) : Ty → Option ParamStep
+def Ty.dropStepWith (record? : String → Option Record) : Ty → Option ParamStep
     | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. | .view .. | .ref _ | .slice _ => some (.done [])
     | .var n => some (.done [n])
     | .destination _ | .destinations _ => none
     | .array _ e | .arrayPrefix _ e | .cell e | .buf e | .slots e | .compact e => some (.element e)
     | .named name args => do
-      let r ← findDecl? rs Record.name name
+      let r ← record? name
       if r.isResource then none else if r.isHostOwned then do
         discard r.hostBinding
         return .done []
       else return .fields (r.fieldsAt args)
+
+@[inline] def Ty.dropStep (rs : List Record) := Ty.dropStepWith (findDecl? rs Record.name)
 
 def Ty.dropParams (rs : List Record) (ty : Ty) := ty.collectParams (Ty.dropStep rs)
 

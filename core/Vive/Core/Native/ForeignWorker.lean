@@ -282,7 +282,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     match t with | .buf _ => ".buffer" | .slots _ => ".slots" | _ => ".value"
   let discardOwners := fresh.reverse.map fun (s,i) =>
     let x := carrier s.ty i
-    if Foreign.isStore s.ty then s!"    {HostABI.stateCarrier s.ty}_dispose(&{x});"
+    e.protectDrop s.ty <| if Foreign.isStore s.ty then s!"    {HostABI.stateCarrier s.ty}_dispose(&{x});"
     else s!"    if ({x}.drop) {x}.drop(&{x}.value);"
   -- A nested fault settled its stores. Settle the remaining actuals before
   -- reporting the fault, even if the provider returned ordinary success.
@@ -293,7 +293,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     | _ =>
       let any := String.intercalate " || " (stores.map fun (s,i) => failed s i)
       let settle := stores.map fun (s,i) =>
-        "    if (!" ++ failed s i ++ ") " ++ e.layout.drop s.ty ("*" ++ arg i)
+        "    if (!" ++ failed s i ++ ") " ++ e.disposeValue s.ty ("*" ++ arg i)
       ["  if (" ++ any ++ ") {"] ++ discardOwners ++ settle ++ ["    return -1;", "  }"]
   let temps := outputs.map fun (s, i) =>
     let count := if s.ty matches .slice _ then " size_t " ++ out i ++ "_len;" else ""

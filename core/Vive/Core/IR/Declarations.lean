@@ -268,6 +268,8 @@ inductive ForeignMode where
   | localCall | threadSafe | transport
   /-- A noescape driver that establishes default FP controls for each callback. -/
   | defaultFP (threadSafe : Bool)
+  /-- A driver restores incoming controls without supplying defaults. -/
+  | savedFP (threadSafe : Bool)
   | noescape (threadSafe : Bool := false) (providerControls : Bool := false)
   deriving Repr, Inhabited, DecidableEq
 
@@ -468,7 +470,7 @@ def Proc.callbackWidth (d : Proc) := max 1 d.callbackPrefix
 def Proc.acceptsReceiver (d : Proc) (ty : Ty) :=
   (ty matches .var _ | .named .. | .ref _) || (d.callbackLoans && ty.isLoanDescriptor)
 
-def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .noescape true _ | .defaultFP true | .transport
+def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .noescape true _ | .defaultFP true | .savedFP true | .transport
 
 /-- The scoped callback executes with controls selected by its provider. -/
 def ForeignMode.lendsControls (mode : ForeignMode) : Bool :=
@@ -477,8 +479,11 @@ def ForeignMode.lendsControls (mode : ForeignMode) : Bool :=
 def ForeignMode.establishesDefault (mode : ForeignMode) : Bool :=
   mode matches .defaultFP _
 
+def ForeignMode.scopesControls (mode : ForeignMode) : Bool :=
+  mode matches .defaultFP _ | .savedFP _
+
 def ForeignMode.borrowsBytes : ForeignMode → Bool
-  | .noescape .. | .defaultFP _ => true
+  | .noescape .. | .defaultFP _ | .savedFP _ => true
   | _ => false
 
 def Proc.slots (p : Proc) := p.args ++ p.locals

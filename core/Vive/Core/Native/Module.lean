@@ -53,6 +53,7 @@ structure Module where
   /-- Some path needs default controls before entering a protected callback. -/
   entryFP : Bool
   controls : Option WorkerControls := none
+  effectfulDrops : Option (Ty → Bool) := none
   /-- The caller has admitted default controls and every intervening call preserves them. -/
   admittedFP : Bool := false
   admittedByteLoans : Bool
@@ -158,13 +159,14 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
     else if fpEnvironment then CallEnvironment.entryRequiresFP graph root else pure false
   let admittedFP := entryFP && !(layout.viewABI matches .callbacks) &&
     (boundary matches .host | .worker true)
-  let controls ← if fpEnvironment && graph.procs.any (·.decl.foreignMode.establishesDefault) then
-      some <$> WorkerControls.plan graph root entryFP false
+  let effectfulDrops := CallEnvironment.graphDrops graph
+  let controls ← if fpEnvironment && graph.procs.any (·.decl.foreignMode.scopesControls) then
+      some <$> WorkerControls.plan graph root entryFP false effectfulDrops
     else pure none
   let admittedByteLoans := boundary.admitsByteLoans
   return {
     effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment, entryFP,
-    admittedFP, admittedByteLoans, controls, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
+    admittedFP, admittedByteLoans, controls, effectfulDrops, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
     zeroInputs := Thunk.mk (fun _ => ContextCalls.zeroInputs graph root),
     frames := {frames with interacting}}
 

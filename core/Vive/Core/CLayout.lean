@@ -101,7 +101,7 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
   if let some plan := ps.find? (·.ty == t) then
     return dropSignature l t ++ " { " ++ RecursiveDrop.walkName l ++ "(" ++ toString plan.id ++ ", p); }"
   let record? : Option Record := match t with | .named n _ => p.records.find? (·.name == n) | _ => none
-  let param := (record?.bind (·.disposer)).elim "p" foreignLocalPrefix
+  let param := (record?.bind (·.disposer)).elim "p" (foreignLocalPrefix ∘ StorageProvider.symbol)
   let body ← match t with
     | .named n args => do
       let some r := record? | throw s!"unknown type '{n}'"

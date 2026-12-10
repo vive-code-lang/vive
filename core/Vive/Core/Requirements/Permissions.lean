@@ -98,7 +98,7 @@ private theorem implemented (k : Duty) (kind : k ≠ .object) (rs) : Implements 
   all_goals rename_i n args
   all_goals cases h : rs.find? (·.name == n)
   all_goals rw [view_eq]
-  all_goals simp only [Duty.children,Ty.dropStep,ThreadAccess.step,findDecl?_eq,h,bind,when_,visible_if]
+  all_goals simp only [Duty.children,Ty.dropStep,Ty.dropStepWith,ThreadAccess.step,findDecl?_eq,h,bind,when_,visible_if]
   all_goals simp [when_,visible_if,some_if,Record.isScoped,h,and_assoc]
   all_goals simp [visible,Ty.intDomain?]
   case dispose.named.some r => cases r.isResource <;> cases r.hostBinding <;> rfl

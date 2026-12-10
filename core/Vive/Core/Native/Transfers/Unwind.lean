@@ -56,7 +56,7 @@ theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : 
     (site : (instr,pc) ∈ code) (fault : instr.faultArgs e.faulty = some passed) :
     let route := (e.proc.unwindAt pc).filter fun i => !passed.contains i
     ∃ label drops, e.faultJump plans pc passed = .ok (.jump label) ∧
-      route.mapM (fun i => do return e.layout.drop (← e.typeAt i) (e.place i)) = (.ok drops : Result _) ∧
+      route.mapM (fun i => do return e.disposeValue (← e.typeAt i) (e.place i)) = (.ok drops : Result _) ∧
       C.Statement.mark label ++ " " ++ String.intercalate " " (drops ++ ["return -1;"]) ∈ exits := by
   obtain ⟨route,called,ticket⟩ := (collected table).2 _ site passed fault
   have fetch : e.cleanup pc passed = .ok route := ticket

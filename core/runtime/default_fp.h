@@ -2,6 +2,8 @@
 #pragma once
 #include <fenv.h>
 #include <stdbool.h>
+#include <stdint.h>
+#include "ieee_control.h"
 
 /* One frame per invocation, including synchronous reentry on the same thread. */
 static inline void vv_enter_default_fp(fenv_t *previous) {
@@ -14,6 +16,14 @@ static inline bool vv_with_default_fp(bool (*work)(void *), void *context) {
     vv_enter_default_fp(&previous);
     bool result = work(context);
     fesetenv(&previous);
+    return result;
+}
+
+/* Keep the incoming controls and accrued flags across a synchronous call. */
+static inline bool vv_with_saved_fp(bool (*work)(void *), void *context) {
+    vv_ieee_control previous = vv_ieee_save();
+    bool result = work(context);
+    vv_ieee_restore(previous);
     return result;
 }
 

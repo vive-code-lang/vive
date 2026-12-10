@@ -143,7 +143,7 @@ def providerTarget : Parse (List String) := do
 
 def scopedMode (tokens : Array Token) (n : Nat) (words : List String) : Nat × List String :=
   let mark := (tokens[n]?.map (·.text)).getD ""
-  if (mark == "ambient" || mark == "default_fp") && tokens[n+1]?.any (fun t => Identifier.valid t.text) then
+  if (mark == "ambient" || mark == "default_fp" || mark == "saved_fp") && tokens[n+1]?.any (fun t => Identifier.valid t.text) then
     (n+1, words ++ [mark]) else (n, words)
 
 def providerMode (tokens : Array Token) : Nat × List String :=

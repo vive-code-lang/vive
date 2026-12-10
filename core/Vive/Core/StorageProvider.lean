@@ -10,15 +10,23 @@ inductive StorageProvider where
 
 namespace StorageProvider
 
-/-- C identifiers cannot contain the separator in a checked disposal binding. -/
+/-- C identifiers cannot contain the separator in a disposal binding. -/
+def clobbersFP (disposer : String) := disposer.startsWith "fp:"
+
+def target (disposer : String) :=
+  if clobbersFP disposer then disposer.drop 3 else disposer
+
 def worker? (disposer : String) : Option String :=
-  if disposer.startsWith "via:" then some (disposer.drop 4) else none
+  let ref := target disposer
+  if ref.startsWith "via:" then some (ref.drop 4) else none
 
 def cleanupPrefix := "vive__cleanup_"
+def effectPrefix := cleanupPrefix ++ "effect_"
 
-def cleanupSymbol (worker : String) := cleanupPrefix ++ Identifier.component worker
-
-def symbol (disposer : String) := (worker? disposer).elim disposer cleanupSymbol
+def symbol (disposer : String) :=
+  match worker? disposer with
+  | none => target disposer
+  | some worker => (if clobbersFP disposer then effectPrefix else cleanupPrefix) ++ Identifier.component worker
 
 def callee? : StorageProvider → Option String
   | .dispose s => worker? s

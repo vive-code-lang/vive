@@ -22,10 +22,11 @@ def allocator : Parse (List String) := do
 
 def disposer : Parse (List String) := do
   unless ← Surface.accept "dispose" do return []
-  if ← Surface.accept "via" then
-    return ["dispose","via",(← Surface.identifier).text]
-  Surface.expect "c"
-  return ["dispose", "c", (← Surface.identifier).text]
+  let effect ← Surface.accept "clobbers_fp"
+  let worker ← Surface.accept "via"
+  unless worker do Surface.expect "c"
+  let mode := if effect then ["clobbers_fp"] else []
+  return "dispose" :: mode ++ [if worker then "via" else "c",(← Surface.identifier).text]
 
 def ownership (kind : String) (unmarked : Bool) (words : List String) : Parse (List String) := do
   if ← Surface.accept "anchored" then

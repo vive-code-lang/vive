@@ -556,7 +556,7 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   let kept := e.proc.decl.exitNames false
   let cleanup := edit.stateArgs.reverse.filterMap fun i =>
     let s := e.slots[i]!
-    if s.live && !kept.contains s.name then some (e.layout.drop s.ty (e.place i)) else none
+    if s.live && !kept.contains s.name then some (e.disposeValue s.ty (e.place i)) else none
   let refusal := if cleanup.isEmpty then "return false;" else
     "{ " ++ String.intercalate " " cleanup ++ " return false; }"
   let intro := prototype ++ " {\n  if (" ++ invalid ++ ") " ++ refusal ++ "\n  "
@@ -565,7 +565,7 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   if !e.faulty.contains e.proc.decl.name || e.slots[edit.root]!.canForget then
     return some (intro ++ "return " ++ call ++ ";\n}")
   let some unwind := e.layout.residentUnwind store root offset | return none
-  return some (intro ++ "int status = " ++ call ++ ";\n  if (status < 0) { " ++ unwind ++ " }\n  return status;\n}")
+  return some (intro ++ "int status = " ++ call ++ ";\n  if (status < 0) { " ++ e.protectDrop store unwind ++ " }\n  return status;\n}")
 
 private def Emitter.reserved? (e : Emitter) : Option String :=
   let name := e.proc.decl.name

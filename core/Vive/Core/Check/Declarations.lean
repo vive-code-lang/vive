@@ -118,8 +118,8 @@ def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
     throw "a captured prefix requires a scoped callback"
   else if d.foreignMode.lendsControls then
     throw "an ambient driver must bind a scoped callback"
-  else if d.foreignMode.establishesDefault then
-    throw "a default_fp driver must bind a scoped callback"
+  else if d.foreignMode.scopesControls then
+    throw "a control scope must bind a scoped callback"
 
 def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
   checkParams d.params
@@ -233,7 +233,7 @@ def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty
 
 def Check.checkDisposer (r : Record) : Result Unit := do
   if let some symbol := r.disposer then
-    unless (StorageProvider.worker? symbol).isSome || Foreign.isCSymbol symbol do
+    unless (StorageProvider.worker? symbol).isSome || Foreign.isCSymbol (StorageProvider.symbol symbol) do
       throw s!"'{r.name}': dispose requires a C function name"
     unless r.isPrivate && !r.isScoped && !r.isResource && r.derives.isEmpty &&
         !r.fields.isEmpty && r.fields.all (·.ty == .word) do

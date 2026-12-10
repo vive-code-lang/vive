@@ -16,6 +16,7 @@ namespace ForeignBinding
 
 def readScope (threadSafe : Bool) : List String → Core.ForeignMode × List String
   | "noescape" :: "ambient" :: ws => (.noescape threadSafe true, ws)
+  | "noescape" :: "saved_fp" :: ws => (.savedFP threadSafe, ws)
   | "noescape" :: "default_fp" :: ws => (.defaultFP threadSafe, ws)
   | "noescape" :: ws => (.noescape threadSafe, ws)
   | ws => (if threadSafe then .threadSafe else .localCall, ws)

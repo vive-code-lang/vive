@@ -25,7 +25,7 @@ bool vv_test_fp(uint64_t mode) {
 bool vv_raise_mode(void) { return !fesetround(FE_UPWARD); }
 
 bool vv_check_mode(uint64_t expected) {
-    return fegetround() == (expected ? FE_UPWARD : FE_TONEAREST);
+    return fegetround() == (expected == 2 ? FE_DOWNWARD : expected ? FE_UPWARD : FE_TONEAREST);
 }
 
 static unsigned settled;
@@ -72,6 +72,8 @@ int main(void) {
     assert(vive_check_cleanup(1));
     assert(settled == 2 && fegetround() == FE_DOWNWARD);
     assert(fetestexcept(FE_INVALID | FE_INEXACT) == (FE_INVALID | FE_INEXACT));
+    assert(vive_check_cleanup(0));
+    assert(settled == 3 && fegetround() == FE_UPWARD);
     fesetenv(FE_DFL_ENV);
 
     assert(vive_check_pages());

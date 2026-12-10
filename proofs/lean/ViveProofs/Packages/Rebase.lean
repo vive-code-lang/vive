@@ -191,7 +191,7 @@ def Via (p : Checked) (bit : Nat) (src dst : String) :=
 
 def Flag (p : Checked) (n : String) (bit : Nat) :=
   Dependencies.Inherits (Via f p bit)
-    (fun k => ∃ q, p.procs.reverse.find? (fun r => f r.decl.name == k) = some q ∧ Environment.Direct q bit) n
+    (fun k => ∃ q, p.procs.reverse.find? (fun r => f r.decl.name == k) = some q ∧ Environment.Local p q bit) n
 
 def origins (p : Checked) : Symbols CheckedProc where
   name q := f q.decl.name
@@ -228,13 +228,52 @@ theorem via (bit src dst) : Environment.Via (idx.rename p) bit src dst ↔ Via i
 theorem uses (src dst) : Environment.Calls (idx.rename p) src dst ↔ Uses idx.change p src dst := by
   simpa [Via,Uses,Environment.Calls,Environment.Via,Environment.Carries] using via idx p 0 src dst
 
+open CallEnvironment in
+private theorem releaseAt_kept (slots : Array Bool) (cu : Cleanup) (pc : Nat) (ins : Instr) :
+    releasesAt slots cu pc (renameCall f ins) = releasesAt slots cu pc ins := by
+  cases ins <;> try rfl
+  rename_i op _ _
+  cases op <;> rfl
+
+open CallEnvironment in
+private theorem releases_kept (affects : Ty → Bool) :
+    releases (renameWorker f sigs q) affects = releases q affects := by
+  let slots := q.decl.slots.toArray.map fun s => affects s.ty
+  have atPC : (fun pc => releasesAt slots q.cleanup pc (q.code.map (renameCall f))[pc]!) =
+      (fun pc => releasesAt slots q.cleanup pc q.code[pc]!) := by
+    funext pc
+    by_cases h : pc < q.code.size
+    · have mapped : pc < (q.code.map (renameCall f)).size := by simpa only [Array.size_map] using h
+      rw [getElem!_pos _ pc mapped, getElem!_pos _ pc h, Array.getElem_map, releaseAt_kept]
+    · have mapped : ¬pc < (q.code.map (renameCall f)).size := by simpa only [Array.size_map] using h
+      rw [getElem!_neg _ pc mapped, getElem!_neg _ pc h]
+  unfold releases
+  rw [renameWorker_code, Array.size_map]
+  change (slots.contains true && (List.range q.code.size).any
+    (fun pc => releasesAt slots q.cleanup pc (q.code.map (renameCall f))[pc]!)) = _
+  rw [atPC]
+
+open CallEnvironment in
+private theorem dropTypes_kept : graphDrops (idx.rename p) = graphDrops p := by
+  unfold graphDrops
+  rw [bodies, List.flatMap_map]
+  rfl
+
+open CallEnvironment in
+private theorem release_kept : releaseEffect (graphDrops (idx.rename p)) (body idx p q) =
+    releaseEffect (graphDrops p) q := by
+  rw [dropTypes_kept]
+  unfold releaseEffect body
+  cases graphDrops p <;> simp [releases_kept]
+
 private theorem localFlag (n : String) (bit : Nat) :
-    (∃ q, (idx.rename p).procs.reverse.find? (·.decl.name == n) = some q ∧ Environment.Direct q bit) ↔
-    (∃ s, p.procs.reverse.find? (fun q => idx.change q.decl.name == n) = some s ∧ Environment.Direct s bit) := by
+    (∃ q, (idx.rename p).procs.reverse.find? (·.decl.name == n) = some q ∧ Environment.Local (idx.rename p) q bit) ↔
+    (∃ s, p.procs.reverse.find? (fun q => idx.change q.decl.name == n) = some s ∧ Environment.Local p s bit) := by
   rw [bodies,←List.map_reverse,List.find?_map]
   let pick := p.procs.reverse.find? (fun q => idx.change q.decl.name == n)
   change (∃ q, pick.map (body idx p) = some q ∧ _) ↔ ∃ s, pick = some s ∧ _
-  cases pick <;> simp [←Environment.local_iff,body,localFlags_eq]
+  cases pick <;> simp [Environment.Local,release_kept,←Environment.local_iff]
+  simp [body,localFlags_eq]
 
 theorem flag_iff (n bit) :
     Environment.Requires (idx.rename p) n bit ↔ Flag idx.change p n bit :=

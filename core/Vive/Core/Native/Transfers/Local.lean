@@ -79,14 +79,14 @@ theorem Live.dropped [DecidableEq α] (live : Live e address cells s)
     (typed : e.typeAt src = .ok ty) (get : s[src]? = some (some v))
     (apart : Apart e address s src) (stale : Option Value) :
     Instructions.emitOp e plans pc (.drop src) y z mode gate narrow =
-      .ok (e.layout.drop ty (e.place src) ++ " " ++ C.go y) ∧
+      .ok (e.disposeValue ty (e.place src) ++ " " ++ C.go y) ∧
     cells (address (e.place src)) = some v ∧
     advance e.graph policy ⟨e.proc,pc,s⟩ stack m = .ok (.next ⟨e.proc,y,s.set! src none⟩ stack (release v m)) ∧
     Live e address (write cells (address (e.place src)) stale) (s.set! src none) := by
   refine ⟨?_,live _ _ get,?_,live.put apart _ _ (by simp)⟩
   · change (do
       let t ← e.typeAt src
-      return e.layout.drop t (e.place src) ++ " " ++ C.go y) = _
+      return e.disposeValue t (e.place src) ++ " " ++ C.go y) = _
     rw [typed]; rfl
   · simp [advance,hit,runOp,liveAt,get,bind,Except.bind,pure,Except.pure]
 
