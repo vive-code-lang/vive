@@ -32,12 +32,17 @@ def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
     else uses
   | none => uses
 
+private def residentUses (d : Proc) (ty : Ty) : List Use :=
+  [.mobile,.dispose].map fun k => ⟨.property k ty, d.location, .direct "initialize", none⟩
+
 /-- Ordinary callbacks cross a C boundary. A scoped edit instead invokes
     the selected worker on an initialized, mobile value that must survive. -/
 private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
   let some (name,types) := d.callback | return []
   let target := ctx.procs[name]!.decl
   let subst := target.params.zip types
+  if let some (.region "construct" "-") := d.nativeLeaf then
+    return residentUses d (target.args[1]!.ty.subst subst)
   if d.isRegion then
     let unwind := ctx.isConcrete d.name && ctx.faults.callEffect name types != .safe
     let mut edits := #[]
@@ -58,7 +63,7 @@ private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
     Its lexical type still determines which parameters must admit C objects. -/
 private def objectQueries (d : Proc) : List Use :=
   if let some (.region "initialize" "-") := d.nativeLeaf then
-    [.mobile,.dispose].map fun k => ⟨.property k d.args[1]!.ty, d.location, .direct "initialize", none⟩
+    residentUses d d.args[1]!.ty
   else if d.params.isEmpty then [] else Array.toList <| d.body.filterMap fun row => do
     let some [t] := row.resolvedCall | none
     let op := Source.LayoutQuery.plain.op

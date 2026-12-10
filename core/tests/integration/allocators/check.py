@@ -188,6 +188,7 @@ key_views = "vive_key_views"
 increment_page = "vive_increment_page"
 inspect_table = "vive_inspect_table"
 window_layout = "vive_window_layout"
+build_window = "vive_build_window"
 publish_window = "vive_publish_window"
 read_window = "vive_read_window"
 note_window = "vive_note_window"
@@ -210,6 +211,8 @@ byte_location = "vive_byte_location"
     subprocess.run([work/'pins-test'], check=True)
     pin = Path(source)
     valid = pin.read_text()
+    pin.write_text(valid.replace('= initialize via make_window', '= initialize via replace_window'))
+    refused(build, 'initialize via expects a producer')
     for conflict in ('guard page.extent == data.len', 'drop page', 'second := page_bytes(edit page)?'):
         pin.write_text(valid.replace('  if write', f'  {conflict}\n  if write'))
         refused(build, "Finish using 'data'")

@@ -44,6 +44,14 @@ int main(void) {
     assert(vive_window_layout(&size, &alignment) && size && alignment);
     void *window = malloc(size);
     assert(window && !((uintptr_t)window % alignment));
+    assert(!vive_build_window(0, 0, &dispose) && !last && !dispose);
+    assert(!vive_build_window((uintptr_t)window, 0, &dispose) && last == 1 && !refs[1] && !dispose);
+    last = 0;
+    assert(!vive_build_window((uintptr_t)window, 1, &dispose) && last == 1 && !refs[1] && !dispose);
+    assert(vive_build_window((uintptr_t)window, 35, &dispose) && refs[1] == 1);
+    assert(vive_read_window((uintptr_t)window, &row_count, &field) && row_count == 35);
+    ((void (*)(void *))(uintptr_t)dispose)(window);
+    dispose = 0;
     assert(!vive_publish_window(0, &dispose) && !refs[1] && !dispose);
     assert(!vive_publish_window((uintptr_t)window + 1, &dispose) && !refs[1] && !dispose);
     assert(vive_publish_window((uintptr_t)window, &dispose) && refs[1] == 1);

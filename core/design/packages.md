@@ -2139,6 +2139,21 @@ allocation or unloading the library. It drops the value's contents.
 The provider owns the storage and must keep it initialized, in place
 and immutable through every read.
 
+For direct construction, declare an adapter with `= initialize via producer`.
+The adapter takes the address and a shared seed. Its worker borrows that seed
+and returns a fresh mobile value with a disposer. The adapter checks the
+address before invoking the worker and passes the vacant storage as its
+result slot. Only success publishes the disposer.
+
+```vive
+private make_number(seed:&word) -> value:word
+  let n:word = seed
+  return n
+
+extern region fill_number(address:word, seed:&word) -> dispose:word = initialize via make_number
+```
+
+
 To measure the emitted type, including a variant, use an empty buffer
 to select its element type. The query reads no elements and needs no
 allocation.

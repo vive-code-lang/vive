@@ -177,15 +177,17 @@ def readProvider (path : String) (tokens : Array Token) (exported : Bool) : Exce
 def singleExtent (address : String) : String :=
   if address == "initialize" || address == "location" || address == "layout" then "-" else "1"
 
+def adapterName (op : String) := if op == "initialize" then "construct" else op
+
 def readRegion (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
   let site := tokens[0]!
-  let expected := "expected = followed by an address field, address and extent fields, initialize, location, layout, or edit via a worker"
+  let expected := "expected = followed by an address field, address and extent fields, initialize, location, layout, or initialize/edit via a worker"
   let some (binding,address) := cBinding? tokens | failAt path site.toSite "S_SIGNATURE" expected
-  if address.text == "edit" && binding+4 < tokens.size then
+  if address.text ∈ ["edit","initialize"] && binding+4 < tokens.size then
     let (route,_) ← Pass.finish callback {path,tokens,pos := binding+2}
     let ["via",worker] := route | failAt path site.toSite "S_SIGNATURE" expected
     return (#[site.toSite.token "fn"] ++ tokens.extract 2 binding ++ #[tokens.back!],
-            {exported, contract := ["nounwind","noescape"], target := ["region","edit","-","via",worker]})
+            {exported, contract := ["nounwind","noescape"], target := ["region",adapterName address.text,"-","via",worker]})
   let extent ← if binding+3 == tokens.size then pure (singleExtent address.text) else do
     let some field := tokens[binding+2]? | failAt path site.toSite "S_SIGNATURE" expected
     unless Identifier.valid field.text && binding+4 == tokens.size do

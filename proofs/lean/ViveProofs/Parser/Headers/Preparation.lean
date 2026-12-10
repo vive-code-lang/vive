@@ -7,7 +7,7 @@ import ViveProofs.Parser.Declarations.Module
     and its native target, or retains a local function's mode and site. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame.Logical (Provider Prepared readPeer readRegion readProvider explicitHeader prepareHeader providerMode progressAt argumentStart)
+open Vive.Surface.Frame.Logical (Provider Prepared readPeer adapterName readRegion readProvider explicitHeader prepareHeader providerMode progressAt argumentStart)
 open Declarations (except_bind_ok)
 open Direct (word word_test)
 
@@ -39,7 +39,7 @@ def ValidTarget (target : List String) : Prop :=
   (∃ n tail, target = "c" :: n :: tail ∧ DirectName n) ∨
   (∃ a b, target = ["region",a,b] ∧ Grammar.Lexical.Name a false ∧
      (Grammar.Lexical.Name b false ∨ b = Vive.Surface.Frame.Logical.singleExtent a)) ∨
-  (∃ worker, target = ["region","edit","-","via",worker])
+  (∃ mode worker, mode ∈ ["edit","initialize"] ∧ target = ["region",adapterName mode,"-","via",worker])
 
 theorem Foreign.valid (h : Foreign path ts export_ (raw,p)) :
     ValidTarget p.target ∧ "nounwind" ∈ p.contract ∧ p.exported = export_ := by
@@ -57,9 +57,9 @@ def RegionExtent (ts : Array Token) (i : Nat) (a b : String) : Prop :=
 
 def Region (path : String) (ts : Array Token) (exported : Bool) (out : Array Token × Provider) :=
   ∃ i address, External.Binding ts i address ∧
-    if address.text = "edit" ∧ i+4 < ts.size then
+    if address.text ∈ ["edit","initialize"] ∧ i+4 < ts.size then
       ∃ n t, External.Callback {path,tokens := ts,pos := i+2} ["via",n] t ∧
-        (externalTokens ts 2 i, {exported, contract := ["nounwind","noescape"], target := ["region","edit","-","via",n]}) = out
+        (externalTokens ts 2 i, {exported, contract := ["nounwind","noescape"], target := ["region",adapterName address.text,"-","via",n]}) = out
     else ∃ b, RegionExtent ts i address.text b ∧
       (externalTokens ts 2 i, {exported, contract := ["nounwind","noescape"], target := ["region",address.text,b]}) = out
 
@@ -71,7 +71,7 @@ theorem region_iff : readRegion path ts export_ = .ok out ↔ Region path ts exp
   | some pair =>
     obtain ⟨i,name⟩ := pair
     simp only [found,Option.some.injEq,Prod.mk.injEq,and_assoc,exists_and_left,exists_eq_left',Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq]
-    by_cases special : name.text = "edit" ∧ i+4 < ts.size
+    by_cases special : name.text ∈ ["edit","initialize"] ∧ i+4 < ts.size
     · simp only [if_pos special,except_bind_ok,Prod.exists,finish_iff,External.callback_iff]
       constructor
       · rintro ⟨route,t,read,ok⟩
@@ -95,9 +95,10 @@ theorem Binding.valid (h : Binding path ts export_ (raw,p)) :
   split at h
   · obtain ⟨_,_,address,route⟩ := h
     split at route
-    · obtain ⟨n,_,_,eq⟩ := route
+    · rename_i special
+      obtain ⟨n,_,_,eq⟩ := route
       cases eq
-      exact ⟨.inr (.inr ⟨n,rfl⟩),List.mem_cons_self ..,rfl⟩
+      exact ⟨.inr (.inr ⟨_,n,special.1,rfl⟩),List.mem_cons_self ..,rfl⟩
     obtain ⟨_,extent,eq⟩ := route
     cases eq
     refine ⟨.inr (.inl ⟨_,_,rfl,address.2.2,?_⟩),List.mem_cons_self ..,rfl⟩

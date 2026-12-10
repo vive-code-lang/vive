@@ -179,6 +179,10 @@ def checkRegion (d : Proc) (records : List Record) (address extent : String) : R
     throw "a region must lend mutbytes or a mutable view of plain C objects from its edited owner, or a reference or a slice of bytes or plain C objects from its shared owner on success only"
   discard <| regionFields d records address extent
 
+def checkResidentType (ty : Ty) (records : List Record) : Result Unit := do
+  unless (ty.collectParams (ThreadAccess.transfer.step records)).isSome && (ty.dropParams records).isSome do
+    throw "initialize requires a mobile value with a disposer"
+
 /-- The grant supplies vacant storage. Only success transfers the value and publishes its disposer. -/
 def checkInitialize (d : Proc) (records : List Record) : Result Unit := do
   let [addr,item,dispose] := d.args | throw "initialize expects an address, a value and its disposer"
@@ -187,8 +191,7 @@ def checkInitialize (d : Proc) (records : List Record) : Result Unit := do
       item.live && !d.liveOnExit true item && d.liveOnExit false item &&
       dispose.ty == .word && d.isFreshSuccessResult dispose do
     throw "initialize must retain the address and transfer the value for a disposer on success only"
-  unless (item.ty.collectParams (ThreadAccess.transfer.step records)).isSome && (item.ty.dropParams records).isSome do
-    throw "initialize requires a mobile value with a disposer"
+  checkResidentType item.ty records
 
 /-- Both location forms preserve each input on both exits. -/
 def locationInput (d : Proc) (s : Slot) :=
@@ -218,9 +221,9 @@ def checkLayout (d : Proc) : Result Unit := do
     throw "layout needs fresh size and alignment words"
 
 /-- A direct region adapter calls exactly one checked worker. -/
-def checkEdit (d : Proc) : Result Unit := do
+def checkRegionWorker (d : Proc) (op : String) : Result Unit := do
   unless d.callback.isSome && !d.callbackLoans && d.cCall?.isNone && d.foreignMode == .noescape do
-    throw "region edit requires a direct scoped worker"
+    throw s!"region {op} requires a direct scoped worker"
 
 def checkReadOnly (arg : Option Slot) : Result Unit := do
   if let some s := arg then
@@ -251,9 +254,10 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
       throw "invalid ambient floating instruction signature"
   else if let some (.region address extent) := d.nativeLeaf then
     if address == "initialize" && extent == "-" then checkInitialize d records
+    else if address == "construct" && extent == "-" then checkRegionWorker d address
     else if address == "location" && extent == "-" then checkLocation d
     else if address == "layout" && extent == "-" then checkLayout d
-    else if address == "edit" && extent == "-" then checkEdit d
+    else if address == "edit" && extent == "-" then checkRegionWorker d address
     else checkRegion d records address extent
   else throw "expected a native instruction"
 
@@ -282,6 +286,19 @@ def checkEditWorker (d target : Proc) (types : List Ty) : Result Unit := do
   pairs.zipIdx.forM fun ((a,b),i) => do
     unless editPair a b (inputs.contains i) (kept.contains i) do
       throw s!"region edit argument {i+1} must match the worker or address an edit retained on both exits"
+
+/-- The producer borrows its seed and fills one vacant place on success. -/
+def checkProducer (d target : Proc) (types : List Ty) (records : List Record) : Result Unit := do
+  let [addr,seed,dispose] := d.args | throw "initialize via expects an address, a shared seed and a disposer result"
+  let [arg,item] := target.args | throw "initialize via expects a producer taking a shared seed and returning one value"
+  let bind := target.params.zip types
+  unless !d.capabilities.used && !target.capabilities.used &&
+      addr.ty == .word && locationInput d addr &&
+      oneObject seed.ty && locationInput d seed &&
+      arg.ty.subst bind == seed.ty && locationInput target arg &&
+      dispose.ty == .word && d.isFreshSuccessResult dispose && target.isFreshSuccessResult item do
+    throw "initialize via must retain the seed and publish the producer's disposer on success"
+  checkResidentType (item.ty.subst bind) records
 
 private def retainedLoans (p : Proc) : Slot → Bool :=
   let yes := Std.HashSet.ofList p.yes
@@ -341,6 +358,7 @@ def callbackBase? (d : Proc) : Option String := do
     argument when the pointer is invoked, possibly after the getter returns. -/
 def checkDriverCallback (d target : Proc) (types : List Ty) (records : List Record) : Result Unit := do
   checkCallbackArity target types
+  if let some (.region "construct" "-") := d.nativeLeaf then return ← checkProducer d target types records
   if d.isRegion then return ← checkEditWorker d target types
   if (callbackBase? d).isNone then
     return ← checkCallback d target types records

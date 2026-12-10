@@ -80,17 +80,38 @@ private def nativeReturn (mode : Foreign.CResult) (call status endPtr : String)
 private def checkAddress (ty source : String) : String :=
   s!"  if (!vv_element_range_valid((const void *)(uintptr_t){source}, 1, sizeof({ty}), alignof({ty}))) return false;"
 
+/-- Pass the sole result slot directly to the constructor. -/
+private def Emitter.constructAt (e : Emitter) : Result (Ty × List String) := do
+  let some (target,[]) := e.proc.decl.callback | throw "expected a concrete region producer"
+  let d := e.graph.proceduresByName[target]!.decl
+  Foreign.checkProducer e.proc.decl d [] e.graph.records
+  let item := d.args[1]!.ty
+  let arg := e.formal 1
+  let byValue := (e.inputs.getD target []).contains 0
+  let seed := if byValue == e.supplied.val.contains 1 then arg else if byValue then "*" ++ arg else "&" ++ arg
+  let dest := s!"({e.layout.ctype item} *)(uintptr_t){e.place 0}"
+  let banked := e.frames.banked target
+  let args := if banked then ["frame",seed,dest] else [seed,dest]
+  let call := e.toModule.symbol target ++ "(" ++ String.intercalate ", " args ++ ")"
+  let setup := if banked then [
+    "  struct vive_row row = {0};",
+    "  vive_init_private(&row, 1);",
+    "  struct vive_row *frame[] = {" ++ e.bank 1 ++ ", &row};"] else []
+  let release := if banked then ["  vive_dispose(&row, 1);"] else []
+  return (item, setup ++ [s!"  int status = {call};"] ++ release ++ ["  if (status <= 0) return status;"])
+
 private def Emitter.initializeBody (e : Emitter) (prototype : String) : Result String := do
-  let t ← e.typeAt 1
+  let (t,write) ← if e.proc.decl.callback.isSome then e.constructAt else do
+    let t ← e.typeAt 1
+    let ty := e.layout.ctype t
+    pure (t, [s!"  {ty} *base = ({ty} *)(uintptr_t){e.place 0};",
+              "  " ++ e.layout.transfer t "(*base)" (e.place 1)])
   let ty := e.layout.ctype t
   let drop := e.toModule.symbol e.proc.decl.name ++ "_dispose"
   let fn := C.function s!"static void {drop}(void *p)" [
     .text "  (void)p;", .text ("  " ++ e.layout.drop t s!"(*({ty} *)p)")]
-  return fn ++ C.function prototype [
-    .text (checkAddress ty (e.place 0)),
-    .text s!"  {ty} *base = ({ty} *)(uintptr_t){e.place 0};",
-    .text ("  " ++ e.layout.transfer t "(*base)" (e.place 1)),
-    .text s!"  {e.place 2} = (uintptr_t)&{drop}; return true;"]
+  let body := [checkAddress ty (e.place 0)] ++ write ++ [s!"  {e.place 2} = (uintptr_t)&{drop}; return true;"]
+  return fn ++ C.function prototype (body.map (.text ·))
 
 private def Emitter.lendObject (e : Emitter) (prototype src : String) (result : Nat) (t : Ty) : String :=
   C.function prototype [
@@ -148,7 +169,7 @@ private def Emitter.editBody (e : Emitter) (prototype : String) : Result String 
 
 def Emitter.regionBody (e : Emitter) (prototype address extent : String) : Result String := do
   if address == "edit" && extent == "-" then return ← e.editBody prototype
-  if address == "initialize" && extent == "-" then return ← e.initializeBody prototype
+  if (address == "initialize" || address == "construct") && extent == "-" then return ← e.initializeBody prototype
   if address == "location" && extent == "-" then
     if e.proc.decl.args.length == 3 then
       return e.lendObject prototype (e.place 1) 2 (← e.typeAt 2).referent

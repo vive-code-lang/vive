@@ -330,6 +330,17 @@ fn publish_window(address:word) -> dispose:word
   using on fail value:WindowState = Open(Window<word>(claim(1)?, 27))
   dispose = publish_at(address, move value)?
 
+private make_window(seed:&word) -> value:WindowState
+  using on fail pin := claim(1)?
+  let rows:word = seed
+  if rows == 1 then fault()
+  guard rows
+  return Open(Window<word>(move pin, rows))
+
+extern region fill_window(address:word, seed:&word) -> disposer:word = initialize via make_window
+
+fn build_window(address:word, val rows:word) -> disposer:word = fill_window(address, &rows)?
+
 fn read_window(address:word) -> rows field:word
   using owner := Location<WindowState>(address)
   value := resident_at(&owner)?

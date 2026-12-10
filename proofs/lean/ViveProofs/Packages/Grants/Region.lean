@@ -142,7 +142,7 @@ structure Initialization (records : List Record) (d : Proc) (addr item dispose :
 
 theorem initializes (ok : Foreign.checkInitialize d records = .ok ()) :
     ∃ a v f, Initialization records (Admission.contract d) a v f := by
-  unfold Foreign.checkInitialize at ok
+  unfold Foreign.checkInitialize Foreign.checkResidentType at ok
   split at ok <;> try contradiction
   rename_i a v f args
   dsimp only at ok
@@ -209,9 +209,10 @@ theorem measures (ok : Foreign.checkLayout d = .ok ()) :
 private theorem declaration (ok : Check.checkDecl p d mode = .ok ())
     (leaf : d.nativeLeaf = some (.region address extent)) :
     (if address == "initialize" && extent == "-" then Foreign.checkInitialize d p.records
+     else if address == "construct" && extent == "-" then Foreign.checkRegionWorker d address
      else if address == "location" && extent == "-" then Foreign.checkLocation d
      else if address == "layout" && extent == "-" then Foreign.checkLayout d
-     else if address == "edit" && extent == "-" then Foreign.checkEdit d
+     else if address == "edit" && extent == "-" then Foreign.checkRegionWorker d address
      else Foreign.checkRegion d p.records address extent) = .ok () := by
   unfold Check.checkDecl at ok
   simp only [leaf,Bool.false_eq_true,if_true,if_false,pure_bind] at ok
@@ -249,13 +250,12 @@ theorem edit_worker (ok : Foreign.checkEditWorker d t types = .ok ()) : Edit d t
   dsimp only at pair
   split at pair <;> first | contradiction | exact edit_pair (by assumption)
 
-/-- Check the lexical target before specialization or method selection. -/
-theorem edit_target (ok : Check.checkDecl p d mode = .ok ())
-    (route : d.nativeLeaf = some (.region "edit" "-")) :
-    ∃ n ts t, d.callback = some (n,ts) ∧ Check.findProc p n = .ok t ∧ Edit d t ts := by
-  have header := declaration ok route
-  change Foreign.checkEdit d = .ok () at header
-  unfold Foreign.checkEdit at header
+/-- Find the lexical worker before specialization or method selection. -/
+private theorem scoped_target (ok : Check.checkDecl p d mode = .ok ())
+    (route : d.nativeLeaf = some (.region op "-")) (header : Foreign.checkRegionWorker d op = .ok ()) :
+    ∃ n ts t, d.callback = some (n,ts) ∧ Check.findProc p n = .ok t ∧
+      Foreign.checkDriverCallback d t ts p.records = .ok () := by
+  unfold Foreign.checkRegionWorker at header
   split at header <;> try contradiction
   rename_i shape
   simp only [Bool.and_eq_true,and_assoc,Option.isSome_iff_exists] at shape
@@ -265,15 +265,57 @@ theorem edit_target (ok : Check.checkDecl p d mode = .ok ())
   obtain ⟨t,found,via⟩ := Result.bind_ok via
   obtain ⟨_,_,via⟩ := Result.bind_ok via
   obtain ⟨_,_,via⟩ := Result.bind_ok via
+  exact ⟨n,ts,t,cb,found,via⟩
+
+theorem edit_target (ok : Check.checkDecl p d mode = .ok ())
+    (route : d.nativeLeaf = some (.region "edit" "-")) :
+    ∃ n ts t, d.callback = some (n,ts) ∧ Check.findProc p n = .ok t ∧ Edit d t ts := by
+  obtain ⟨n,ts,t,cb,found,via⟩ := scoped_target ok route (declaration ok route)
   unfold Foreign.checkDriverCallback at via
   obtain ⟨_,_,via⟩ := Result.bind_ok via
   simp only [Proc.isRegion,route,if_true,bind_pure] at via
   exact ⟨n,ts,t,cb,found,edit_worker via⟩
 
+/-- A constructor turns one shared seed into a fresh mobile resident. -/
+def Produced (records : List Record) (d t : Proc) (types : List Ty) : Prop :=
+  ∃ addr seed disposer arg item : Slot,
+    d.args = [addr,seed,disposer] ∧ t.args = [arg,item] ∧
+    addr.ty = .word ∧ Foreign.locationInput d addr ∧
+    Foreign.oneObject seed.ty ∧ Foreign.locationInput d seed ∧
+    arg.ty.subst (t.params.zip types) = seed.ty ∧ Foreign.locationInput t arg ∧
+    disposer.ty = .word ∧ d.isFreshSuccessResult disposer ∧ t.isFreshSuccessResult item ∧
+    ((item.ty.subst (t.params.zip types)).collectParams (ThreadAccess.transfer.step records)).isSome ∧
+    ((item.ty.subst (t.params.zip types)).dropParams records).isSome
+
+theorem producer_worker (ok : Foreign.checkProducer d t types records = .ok ()) : Produced records d t types := by
+  unfold Foreign.checkProducer Foreign.checkResidentType at ok
+  split at ok <;> try contradiction
+  rename_i a b f frame
+  split at ok <;> try contradiction
+  rename_i arg item args
+  dsimp only at ok
+  split at ok <;> try contradiction
+  split at ok <;> try contradiction
+  rename_i shape stored
+  simp only [Bool.and_eq_true,beq_iff_eq,and_assoc] at shape stored
+  exact ⟨a,b,f,arg,item,frame,args,by simpa only [and_assoc] using And.intro shape.2.2 stored⟩
+
+theorem producer_target (ok : Check.checkDecl p d mode = .ok ())
+    (route : d.nativeLeaf = some (.region "construct" "-")) :
+    ∃ n ts t, d.callback = some (n,ts) ∧ Check.findProc p n = .ok t ∧ Produced p.records d t ts := by
+  obtain ⟨n,ts,t,cb,found,via⟩ := scoped_target ok route (declaration ok route)
+  unfold Foreign.checkDriverCallback at via
+  obtain ⟨_,_,via⟩ := Result.bind_ok via
+  simp only [Proc.isRegion,route,if_true,bind_pure] at via
+  exact ⟨n,ts,t,cb,found,producer_worker via⟩
+
 theorem checked (ok : check p = .ok image) (entry : q ∈ image.procs)
     (leaf : q.decl.nativeLeaf = some (.region address extent)) :
     if address == "initialize" && extent == "-" then
       ∃ a v f, Initialization p.records (Admission.contract q.decl) a v f
+    else if address == "construct" && extent == "-" then
+      ∃ o : Admission.Origin, o.Produces p false {} image ∧
+        ∃ n ts t, Check.findProc o.source n = .ok t ∧ Produced o.source.records (Admission.contract q.decl) t ts
     else if address == "location" && extent == "-" then
       Located (Admission.contract q.decl)
     else if address == "layout" && extent == "-" then
@@ -296,6 +338,13 @@ theorem checked (ok : check p = .ok image) (entry : q ∈ image.procs)
     rw [eq,←source.records]
     exact initializes result
   rw [if_neg route] at result
+  split <;> rename_i produce
+  · obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp produce
+    rw [eq_of_beq a,eq_of_beq b] at selected
+    obtain ⟨n,ts,t,_,found,matched⟩ := producer_target decl selected
+    rw [eq]
+    exact ⟨o,source,n,ts,t,found,matched⟩
+  rw [if_neg produce] at result
   split <;> rename_i location
   · rw [if_pos location] at result
     rw [eq]
