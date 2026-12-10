@@ -154,10 +154,11 @@ structure RenderPolicy where
   frames : Native.BoundWorker.Frames := {}
   rows : RowOwners := {}
   sourceMembers : Std.HashSet String := {}
+  masked : Std.HashSet String := {}
 
 def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : RenderPolicy) :
     Result (Option InlineHost) := do
-  if recipe.inlineBodies.isEmpty then return none
+  if recipe.inlineBodies.isEmpty || policy.masked.contains recipe.symbol then return none
   let root := recipe.root
   let symbol := recipe.symbol
   let localRecipe := {recipe with bodies := recipe.inlineBodies, inlineBodies := [], effects := []}
@@ -272,7 +273,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   if protect || cleanupFP then decls := decls ++ ["#include \"ieee_control.h\""]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := Native.Mask.required graph
-  if concurrent then decls := "#include <pthread.h>" :: decls
+  if concurrent || !options.masked.isEmpty then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
   let (wrappers, host, embedded) ← if recipe.host then do
@@ -280,10 +281,11 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let q := if cleanup then {q with decl := {q.decl with isPrivate := false}} else q
     let invalid := recipe.entryRanges.map WordContract.invalidInput
     let declared := seen.frames.contains symbol
-    let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
+    let masked := concurrent || options.masked.contains symbol
+    let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol masked false false
       (cleanupFP := cleanupFP) (invalidInputs := invalid) (reborrow := recipe.reborrow) (sharedFrame := recipe.sharedFrame) (storageDeclared := declared)
     let extra ← recipe.companions.mapM fun (form, reborrow) =>
-      Native.HostABI.companion form l.toModule q symbol concurrent invalid reborrow recipe.sharedFrame declared
+      Native.HostABI.companion form l.toModule q symbol masked invalid reborrow recipe.sharedFrame declared
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
     let embedded ← recipe.inlineHost? headers options
@@ -297,7 +299,8 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
         else pure []
       let frames ← recipe.splitFrames.mapM fun frame => do
         let q ← graph.procedure root
-        let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol concurrent false false
+        let masked := concurrent || options.masked.contains recipe.symbol
+        let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol masked false false
           (form := .bound .execute) (reborrow := frame.reborrow) (storageDeclared := seen.frames.contains frame.symbol)
         return w.code
       return workers ++ extra ++ frames

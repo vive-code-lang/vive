@@ -41,6 +41,10 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
     ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
     ("strict",toJson strict), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),
     ("fpCalls",toJson fpCalls.toList.mergeSort), ("calls",toJson calls.toList.mergeSort)]
+  -- A threaded adapter can deliver cancellation on return, even when
+  -- the released value reaches its caller through separately built objects.
+  let out := if r.symbol.startsWith StorageProvider.cleanupPrefix && r.flags.testBit 2
+    then out.setObjVal! "threadedCleanup" (.bool true) else out
   if r.rowImages.isEmpty then return out
   let candidates := Std.HashSet.ofList <| r.bodies.filterMap fun b =>
     if b.decl.tabulate.isSome && b.decl.nativeLeaf.isNone then some b.decl.name else none

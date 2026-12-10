@@ -3620,9 +3620,11 @@ installing any missing disposer. Repeating a valid binding requires no
 disposer writes. Prebuilt workers use their published ABI.
 
 A thread-safe foreign call can require cancellation protection even
-several calls below the entry. The executor disables cancellation
-before invoking the worker and restores the caller's state after
-cleanup and publication. Repeated calls inside this scope can reuse a
+several calls below the entry. The linker follows disposal adapters through
+compiled objects and archives. An entry that can reach a threaded
+disposer uses its external wrapper even for direct calls. The executor
+disables cancellation before invoking the worker and restores the
+caller's state after cleanup and publication. Repeated calls inside this scope can reuse a
 prepared frame. Restoring an enabled state can deliver a pending
 cancellation. On systems that unwind the C++ stack to deliver it, the
 caller's frames must allow unwinding. The generated call-site and

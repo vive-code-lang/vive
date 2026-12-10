@@ -183,6 +183,25 @@ def fp_companions(units, linked, pack):
     return protected
 
 
+def cleanup_masks(units, linked):
+    """Protect callers until retirement finishes, including implicit adapter calls."""
+    objects = {name: obj for name, (_, _, obj) in linked.items()} | units if linked else units
+    pending = [n for n, obj in objects.items() if obj.get("threadedCleanup")]
+    if not pending:
+        return set()
+    callers = defaultdict(list)
+    for n, obj in objects.items():
+        for callee in obj["calls"]:
+            callers[callee].append(n)
+    masked = set(pending)
+    while pending:
+        for caller in callers[pending.pop()]:
+            if caller not in masked:
+                masked.add(caller)
+                pending.append(caller)
+    return masked
+
+
 def worker_frames(units):
     """Use one layout per worker across the final set of recipe revisions."""
     offers = defaultdict(Counter)

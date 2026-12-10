@@ -24,7 +24,7 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
     (policy : RenderPolicy) : Prop where
   prepared : r.prepareUnit policy = .ok (g,l)
   selected : g.procedure r.root = .ok q
-  wrapper : Native.HostABI.exportWrapper l.toModule (hostWorker r q) r.symbol (Native.Mask.required g)
+  wrapper : Native.HostABI.exportWrapper l.toModule (hostWorker r q) r.symbol (Native.Mask.required g || policy.masked.contains r.symbol)
     false false (invalidInputs := r.entryRanges.map WordContract.invalidInput)
     (reborrow := r.reborrow) (sharedFrame := r.sharedFrame)
     (cleanupFP := r.symbol.startsWith StorageProvider.cleanupPrefix && (l.entryFP || (r.flags.testBit 4 && !r.symbol.startsWith StorageProvider.effectPrefix))) = .ok w
@@ -33,7 +33,7 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
   included : w.code ∈ product.unit.definitions
   embedded : r.inlineHost? headers policy = .ok product.inline?
   companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
-    Native.HostABI.companion form l.toModule (hostWorker r q) r.symbol (Native.Mask.required g)
+    Native.HostABI.companion form l.toModule (hostWorker r q) r.symbol (Native.Mask.required g || policy.masked.contains r.symbol)
         (r.entryRanges.map WordContract.invalidInput) reborrow r.sharedFrame = .ok (code,header) ∧
       code ∈ product.unit.definitions
 
@@ -84,7 +84,7 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
     (selected : member ∈ r :: others) (request : frame ∈ member.splitFrames)
     (emitted : Vive.Compiler.Package.renderUnit r g l types headers policy {} others = .ok product) :
     ∃ q w, g.procedure member.root = .ok q ∧
-      Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g) false false
+      Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g || policy.masked.contains member.symbol) false false
         (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
       w.code ∈ product.unit.definitions := by
   unfold Vive.Compiler.Package.renderUnit at emitted
@@ -122,7 +122,7 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
 theorem execute_included (r : Recipe) (worker : r.host = false)
     (request : frame ∈ r.splitFrames) (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
     ∃ g l q w, r.prepareUnit policy = .ok (g,l) ∧ g.procedure r.root = .ok q ∧
-      Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g) false false
+      Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g || policy.masked.contains r.symbol) false false
         (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
       w.code ∈ product.unit.definitions := by
   unfold Vive.Compiler.Package.render at emitted
@@ -150,7 +150,7 @@ theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
   obtain ⟨_,_,_,_,h⟩ := assembled r host emitted
   have found := h.embedded
   rw [header] at found
-  by_cases empty : r.inlineBodies.isEmpty
+  by_cases empty : (r.inlineBodies.isEmpty || policy.masked.contains r.symbol) = true
   · simp [Recipe.inlineHost?,empty,pure,Except.pure] at found
   simp only [Recipe.inlineHost?,if_neg empty,pure_bind] at found
   obtain ⟨_,_,found⟩ := Result.bind_ok found

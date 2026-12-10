@@ -55,7 +55,8 @@ fn check_scope mode
   change_and_check(1)?
 
 # Both disposers decline after settling the obligation.
-extern c noescape settle value = vv_settle
+extern c noescape retired() = vv_retired
+extern c threadsafe noescape settle value = vv_settle
 private mobile record Ambient dispose via release_ambient value:word
 private mobile record Observable dispose clobbers_fp via release_ambient value:word
 private mobile record Strict dispose via release_strict value:word
@@ -71,7 +72,9 @@ private release_strict value
 
 fn check_cleanup mode
   if mode == 0
-    using changed := Observable(1)
+    changed := Observable(1)
+    drop changed
+    retired()?
     return
   using first := Ambient(mode)
   using second := Strict(mode)

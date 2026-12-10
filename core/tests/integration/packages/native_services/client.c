@@ -37,6 +37,14 @@ bool vv_settle(uint64_t value) {
     return false;
 }
 
+/* Nested cleanup must not deliver cancellation before the caller finishes. */
+bool vv_retired(void) {
+    int state;
+    assert(!pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &state));
+    assert(!pthread_setcancelstate(state, NULL));
+    return state == PTHREAD_CANCEL_DISABLE;
+}
+
 static uint64_t reads;
 bool vv_test_read(void) {
     __atomic_fetch_add(&reads, 1, __ATOMIC_RELAXED);
@@ -74,6 +82,7 @@ int main(void) {
     assert(fetestexcept(FE_INVALID | FE_INEXACT) == (FE_INVALID | FE_INEXACT));
     assert(vive_check_cleanup(0));
     assert(settled == 3 && fegetround() == FE_UPWARD);
+    assert(!vv_retired());
     fesetenv(FE_DFL_ENV);
 
     assert(vive_check_pages());

@@ -34,7 +34,7 @@ theorem packaged {r : Recipe} (host : r.host)
   obtain ⟨_,_,q,_,h⟩ := ABI.Packages.assembled r host emitted
   cases Except.ok.inj (h.prepared.symm.trans prepared)
   have built := h.wrapper
-  rw [needs] at built
+  rw [needs,Bool.true_or] at built
   have present := definition_in_unit _ h.included
   refine ⟨q,h.selected,?_⟩
   rw [← ABI.Packages.hostWorker_name (r := r) (q := q)]
@@ -53,7 +53,7 @@ theorem packaged_companion {r : Recipe} (host : r.host) (requested : (form,rebor
   cases Except.ok.inj (h.prepared.symm.trans prepared)
   obtain ⟨code,_,built,member⟩ := h.companion requested
   refine ⟨q,code,h.selected,member,?_⟩
-  rw [needs] at built
+  rw [needs,Bool.true_or] at built
   unfold HostABI.companion at built
   split at built
   · cases built
@@ -73,7 +73,7 @@ theorem packaged_executor {r : Recipe} (worker : r.host = false) (requested : fr
       w.code ∈ product.unit.definitions ∧ Enclosed (l.toModule.symbol q.decl.name) w.code := by
   obtain ⟨_,_,q,w,unit,found,built,present⟩ := ABI.Packages.execute_included r worker requested emitted
   cases Except.ok.inj (unit.symm.trans prepared)
-  rw [needs] at built
+  rw [needs,Bool.true_or] at built
   exact ⟨q,w,found,built,present,host_issued built⟩
 
 end ViveProofs.Protocols.Native

@@ -833,6 +833,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if together:
         plan = planning.worker_groups(plan, together)
     protected = planning.fp_companions(link["units"], linked, args.action == "pack")
+    masked = planning.cleanup_masks(link["units"], linked)
     layouts = planning.worker_frames(link["units"])
     row_owners, public_rows = planning.computed_rows(plan, link["units"])
     objects, tasks, object_keys = [], {}, []
@@ -854,6 +855,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         # consumers need a new rendering, even in a multi-entry object.
         requested = local_definitions(members, link, inline_workers, inline_in)
         inputs = [name, native_config, GENERATED_INPUT, bindings, *protect]
+        mask = [n for n in members if n in masked]
+        if mask:
+            inputs.append({"masked": mask})
         if bindings and raw_declarations:
             inputs.append(raw_declarations)
             declares_raw.add(i)
@@ -896,8 +900,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         path = obj.with_suffix(".input")
         recipes.write(path, members, grouped="members" in unit)
         job = dict(input=str(path), output=str(obj.with_suffix(".c")))
-        if protect or requested or frames or rows or named:
-            job["policy"] = dict(protect=protect, inlineWorkers=requested, frames=frames, rows=rows,
+        if protect or mask or requested or frames or rows or named:
+            job["policy"] = dict(protect=protect, masked=mask, inlineWorkers=requested, frames=frames, rows=rows,
                                  sourceMembers=named)
         if unit.get("together"):
             job["together"] = [recent[n] for n in members] if all(n in recent for n in members) else []
@@ -994,7 +998,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         images_to_pack = [images.unit(p) for p in packages]
         # A downstream compiler can evaluate a table across separately compiled helpers.
         bodies = index.reachable(index.tables).union(args.body)
-        payload = distribution.assemble(root, images_to_pack, artifacts, bodies, not args.no_summaries, target, lock(packages), data, source_members)
+        payload = distribution.assemble(root, images_to_pack, artifacts, bodies, not args.no_summaries, target, lock(packages), data, source_members, masked)
         return stats, payload
     for i, (name, (payload, _, _)) in enumerate(sorted(native_deps.items())):
         member = work / f"installed{i}.o"
