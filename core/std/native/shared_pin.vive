@@ -120,6 +120,23 @@ fn publish_body<T>(take pending:PendingBody<T>, take value:T, alias:word=0) -> p
   drop pending
   fail
 
+interface BodyBuilder
+  type Item
+  fn build(self:&Self) -> value:Item
+
+extern region construct_body<T,B>(address:word, builder:&B) -> disposer:word = initialize via BodyBuilder.build<B,T>
+
+# Build directly in vacant storage. The pending token owns the allocation
+# until the producer returns its value and the pin receives its disposer.
+fn build_body<T,B>(take pending:PendingBody<T>, builder:&B) -> pin:word location:word
+  using on fail pending
+  address = body_address(pending.handle)?
+  disposer = construct_body<T,B>(address builder)?
+  publish_pin(pending.handle disposer 0) either
+  unpack pending pin
+  location = address
+
+
 fn new_body<T>(take value:T, alignment:word=0) -> pin:word
   if try reserve_body<T> alignment pending
     return publish_body(move pending, move value)?

@@ -100,11 +100,14 @@ fn check_pins()
   using on fail pending
   address = body_address(pending.handle)?
   guard !(address % 64), !(tail % 64), tail >= address + sizeof<ResidentRow>()
-  row := ResidentRow(5 ..0)
+  let serial:word = 5
+  let builder:BodyBuilder<ResidentRow> = fn
+    return ResidentRow(serial ..0)
+  using builder
   on fail fail
-  id := publish_body(move pending, move row)?
+  id location := build_body(move pending, &builder)?
   using initial := PinHold(id)
-  guard body_address(id)? == address
+  guard body_address(id)? == address, location == address
   guard bump_serial(address 1)? == 9, bump_serial(address 0)? == 14
 
   # The second pin lends the same value and owns one reference to the first.

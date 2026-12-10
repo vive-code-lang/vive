@@ -80,6 +80,16 @@ The fragment captures ordinary values. For a worker borrowing explicit views, bi
 
 [Shared pins](native/shared_pin.vive) keep a mobile value at a stable address across native calls. Clients grant `native/shared_pin` for both foreign calls and regions. `new_body(move value)?` consumes the value on both exits and returns one strong handle on success. For an identity needed before construction, `reserve_body<T>()?` creates a move-only pending token. Its `.handle` is the future identity and `body_address(pending.handle)?` is the aligned storage address. An optional power-of-two alignment increases the natural alignment. `reserve_body_with_tail<T>(size alignment)?` returns the pending token and the raw address of an aligned region after the value. The region has the requested byte size and lives through disposal of the value. Size zero returns a zero tail address. `publish_body(move pending, move value)?` initializes the reserved location without an allocation. Dropping an unpublished token releases its allocation.
 
+Use `build_body` when the producer can fill the reserved storage directly. The builder borrows its captured inputs. On success, you receive the strong handle and its payload address. On refusal, the pending allocation is released. The [native services test](../tests/integration/packages/native_services/client.vive) builds a pinned row with a stored closure.
+
+```vive
+let builder:BodyBuilder<ResidentRow> = fn
+  return ResidentRow(serial ..0)
+using builder
+id address := build_body(move pending, &builder)?
+```
+
+
 `shared_body<T>(&handle)?` borrows the published value, with its reference rooted at the held pin. Publication fixes the address, so reading it through that pin needs no atomic operation. The reference counts remain atomic. When the owner holds an independently selected address, use `read_body<T>(&anchor, handle)?` with an anchor that retains the selected pin for the duration of the read.
 
 A raw `word` handle carries no lifetime or type evidence. Hold a strong reference from before the first projection through the last use, and supply the exact stored type. The caller provides synchronization and keeps all relevant storage live during a callback. Retaining a handle protects lifetime. Use `pin_retain(handle)?` to make another strong reference and `pin_drop(handle)?` to release it. A private, one-word record with `dispose via pin_drop` makes this release automatic. `pin_readers(handle)?` observes the strong count at the instant of the read.
