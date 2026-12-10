@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.488 / contract 500.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c02c278a7d359fcbc47a66bde723c6f4dbe1ac76`.
+> **Paired edition 0.1-draft.489 / contract 501.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c461f3557781ba7defe90433d287c3fbc68a4ec1`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4938,7 +4938,9 @@ A private declaration such as `private record Pin dispose c unpin key:word`
 calls a C function on disposal. Write `dispose via unpin` to call a
 Vive procedure in a native package. It takes the current field values
 as input words, returns no values and must complete cleanup even if
-it refuses. Only reached native dependencies need grants.
+it refuses. If the worker needs default floating-point controls, cleanup
+supplies them. Both exits restore the caller’s controls and retain accrued
+exception flags. Only reached native dependencies need grants.
 A pin can be a field of an
 ordinary record or a resident of an owning collection. Moving it
 transfers the release obligation. Dropping the containing value, including
@@ -6887,7 +6889,9 @@ A scoped driver declared `extern c noescape default_fp` supplies
 default floating-point controls for each callback and restores the
 caller’s environment on return. The host must honor this declaration.
 Only arithmetic reachable outside such a scope requires default
-controls from the caller. Use the [standard scope](../../core/std/native-services.md)
+controls from the caller. Each nested callback has its own requirements.
+If it needs no deterministic arithmetic, a host call inside it can observe
+control changes made by a previous host call there. Use the [standard scope](../../core/std/native-services.md)
 when the worker needs deterministic arithmetic inside an ambient host.
 
 Write `extern c noescape ambient` when the callback must use the rounding

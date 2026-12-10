@@ -4,6 +4,22 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 489 / contract 501 — Scope native calls and cleanup
+
+A [default-control callback](../../core/std/native-services.md#run-with-the-default-floating-point-environment)
+determines independently whether its host calls must preserve floating-point
+controls. Outside a strict callback the same helper can observe changes
+made by successive host calls. Implicit `dispose via` supplies default controls
+when required and restores the caller’s controls on either exit (VC-001,
+VC-013). Rebuild native objects and archives to pick up the change.
+Existing callers and the ABI stay the same.
+
+Dropping a [Python reference](../../core/packages/cpython/README.md)
+preserves controls even if it runs a finalizer. Use `py_release(move item)?`
+when later host calls need to see the finalizer's effects.
+The [nested callback and disposer example](../../core/tests/integration/packages/native_services/client.vive)
+exercises both modes.
+
 ## Draft 488 / contract 500 — Construct a value in vacant native storage
 
 An [initialization worker](../../core/design/packages.md#keep-one-value-at-a-stable-address)
@@ -10714,3 +10730,5 @@ Interface review at `35f98ac4bc5125ef2d93a3f3f0836393b74a1d4d`: Review scoped ca
 Interface review at `5ef81422a0b99f201e65841b0b1501ea57970eea`: Review worker summaries for effect-free branches, cached host entries and published pin addresses.
 
 Interface review at `c02c278a7d359fcbc47a66bde723c6f4dbe1ac76`: Review region producer signatures and grants, direct initialization, and ownership across Python iteration and callback failures.
+
+Interface review at `c461f3557781ba7defe90433d287c3fbc68a4ec1`: Reviewed VC-001 and VC-013. Each default-control callback owns its provider context. Implicit cleanup establishes required controls and restores its caller on both exits. Python owners can opt into explicit host release.

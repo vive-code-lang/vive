@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c02c278a7d359fcbc47a66bde723c6f4dbe1ac76",
+  "reviewed_commit": "c461f3557781ba7defe90433d287c3fbc68a4ec1",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -19888,5 +19888,5 @@
       "path": "core/tools/packages/c_abi.py"
     }
   ],
-  "review_reason": "Review region producer signatures and grants, direct initialization, and ownership across Python iteration and callback failures."
+  "review_reason": "Reviewed VC-001 and VC-013. Each default-control callback owns its provider context. Implicit cleanup establishes required controls and restores its caller on both exits. Python owners can opt into explicit host release."
 }

@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.488 / contract 500.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c02c278a7d359fcbc47a66bde723c6f4dbe1ac76`.
+> **Paired edition 0.1-draft.489 / contract 501.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c461f3557781ba7defe90433d287c3fbc68a4ec1`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1203,8 +1203,11 @@ visible in the declaring module. It takes one unbranded input word per
 field in declaration order, has no protocol capabilities and returns no
 values. The package links a private entry for every reachable worker,
 including workers selected by nested records. Cleanup discards its status.
-The worker must settle the obligation on either exit. The host grants
-any native providers reached by the worker.
+The worker must settle the obligation on either exit. If it requires
+default floating-point controls, implicit cleanup supplies them. Otherwise
+it starts with the caller’s controls. Both exits restore those controls
+and retain accrued exception flags. Explicit calls keep the worker’s
+entry requirements. The host grants any native providers it reaches.
 
 For `dispose c`, the host grants the defining module for each reachable
 instance, even inside another product. A phantom type argument by itself needs no
@@ -3266,7 +3269,10 @@ callback. The trusted driver must install default floating-point controls
 before each invocation and restore the caller’s environment on return.
 A requirement for default controls propagates along paths that do not
 cross such a callback. All other requirements still cross it. The
-trampoline keeps the driver's controls in force during the callback.
+callback starts with the driver’s controls. If it requires deterministic
+arithmetic, each synchronous provider call restores its controls. Otherwise
+successive provider calls may observe each other’s changes. Apply this rule
+independently at each nested driver.
 
 A driver marked `nounwind noescape ambient` must bind a callback. Each
 invocation of that callback uses the provider’s current floating-point
@@ -4610,10 +4616,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/c02c278a7d359fcbc47a66bde723c6f4dbe1ac76/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/c461f3557781ba7defe90433d287c3fbc68a4ec1/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show c02c278a7d359fcbc47a66bde723c6f4dbe1ac76:core/Vive/Core/Check.lean
+git show c461f3557781ba7defe90433d287c3fbc68a4ec1:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
