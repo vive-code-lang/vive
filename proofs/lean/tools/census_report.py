@@ -272,7 +272,9 @@ def source_paths(archives):
                 for d in row['local']:
                     if kind == 'package':
                         # Package locations use the manifest's module label and relative path.
-                        filename = d['location'].split(':', 1)[0].split('/', 1)[1]
+                        filename = d['location'].partition(':')[0].partition('/')[2]
+                        if not filename:  # Generated sites like <mutslice.exchange> have no file.
+                            continue
                         origin = path.parent / filename
                     else:
                         origin = path
