@@ -115,7 +115,7 @@ The [point reader](../spec/examples/host.vive) borrows a host object and reads i
 ```sh
 cd core
 out=$(mktemp -d)
-VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py export spec/examples/host.vive read_point > "$out/reader.rs"
+VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py export-many --library points spec/examples/host.vive read_point "$out/reader.rs"
 cat > "$out/main.rs" <<'RS'
 mod reader;
 
@@ -146,6 +146,14 @@ Repeat the three arguments for each entry and choose distinct output paths.
 The builder checks each source once and links all the modules against one
 archive. Set `VIVE_RUST_LIB_DIR` for both commands as above, or pass
 `--lib-dir DIR` to `export-many` and `-L DIR` to `rustc`.
+
+For incremental builds, pass the same `--library NAME` and library directory
+on each export. The builder rechecks the Vive sources, reuses unchanged C
+workers and updates `libNAME.a` with exactly the requested entries.
+`export-many` keeps unchanged Rust files in place. Relink the Rust caller
+when the archive changes, even if the Rust signatures stay the same.
+Omit `--library` to keep independent exports side by side. For one module
+on standard output, use `export SOURCE PROCEDURE`.
 
 For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs).
 
