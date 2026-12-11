@@ -72,19 +72,8 @@ theorem visibility (ok : lowerProc records scope ids edits n pairs bound d = .ok
 
 theorem child_slots (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
     ∃ w ∈ out.procs, Translated d w ∧ Visible d w := by
-  simp only [lower,pure_bind] at ok
-  split at ok
-  · obtain ⟨_,_,ok⟩ := bind_ok ok
-    obtain ⟨_,_,ok⟩ := bind_ok ok
-    obtain ⟨_,_,ok⟩ := bind_ok ok
-    obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
-    obtain ⟨_,_,ok⟩ := bind_ok ok
-    obtain ⟨groups,run,ok⟩ := bind_ok ok
-    obtain ⟨g,made,work⟩ := Result.mapM_keeps run member
-    cases Except.ok.inj ok
-    exact ⟨g.worker,List.mem_append_right _ (List.mem_flatMap.mpr ⟨g,made,List.mem_cons_self⟩),group work,visibility work⟩
-  · cases Except.ok.inj ok
-    exact ⟨d,member,Translated.refl _,.inl rfl⟩
+  refine (emission ok).primary member (fun _ => ⟨Translated.refl _,.inl rfl⟩) ?_
+  exact fun made => ⟨group made,visibility made⟩
 
 theorem children (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
     ∃ w ∈ out.procs, Translated d w := by
