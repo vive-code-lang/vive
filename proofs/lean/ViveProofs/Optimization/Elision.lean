@@ -21,16 +21,13 @@ private theorem lower_sizes (h : Form.lower xs = some n) : xs.any Terms.negative
 
 private theorem entails (prior : ∀ g ∈ row, Possible plain g)
     (known : Row.entails row g) : Possible plain g := by
-  rcases Bool.or_eq_true_iff.mp known with yes|hit
+  rcases Row.entails_iff.mp known with yes | ⟨f,mem,lo,same⟩
   · obtain ⟨k,h,nonneg⟩ := Form.obvious_iff.mp yes
     refine ⟨lower_sizes h, fun _ empty => ?_⟩
     simp [empty,Form.lower] at h
     omega
-  · obtain ⟨f,mem,both⟩ := List.any_eq_true.mp hit
-    obtain ⟨lo,terms⟩ := Bool.and_eq_true_iff.mp both
-    have same := beq_iff_eq.mp terms
-    obtain ⟨a,b⟩ := prior f mem
-    exact ⟨same ▸ a,fun yes h => Int.le_trans (b yes (same.trans h)) (of_decide_eq_true lo)⟩
+  · obtain ⟨a,b⟩ := prior f mem
+    exact ⟨same ▸ a,fun yes h => Int.le_trans (b yes (same.trans h)) lo⟩
 
 private theorem reduce (r : Rule) (rule : r ∈ Rule.instruction n op ok)
     (plainHints : plain = true → hints = []) (selected : k ∈ r.factors g hints)
