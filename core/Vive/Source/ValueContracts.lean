@@ -47,14 +47,20 @@ def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String 
     modules := modules.push {unit with parsed := {m with declarations := decls}}
   return ({graph with modules},targets)
 
-def frameGraph (graph : ModuleGraph) :
-    Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
+def frameRoot (graph : ModuleGraph) : Surface.Frame.Pending :=
   let root := graph.modules[0]!
-  let places := graph.frames.getD graph.root (importHeaders root.path root.parsed)
-  unless root.parsed.declarations.any (·.value matches .function .. | .projection ..) do
+  graph.frames.getD graph.root (importHeaders root.path root.parsed)
+
+def hasValueFunctions (graph : ModuleGraph) : Bool :=
+  graph.modules[0]!.parsed.declarations.any (·.value matches .function .. | .projection ..)
+
+def frameGraph (graph : ModuleGraph) (provider : Option Surface.Provider.Catalog := none) :
+    Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
+  let places := frameRoot graph
+  unless hasValueFunctions graph do
     return (graph.root,places,none)
   let (graph,targets) := valueCalls graph
-  let p ← Surface.Frontend.admit graph
+  let p ← Surface.Frontend.admit graph provider
   let values ← p.lowerLinked targets
   let unit := {places.unit with declarations := places.unit.declarations ++ values.unit.declarations}
   return (graph.root,{places with unit},some p)

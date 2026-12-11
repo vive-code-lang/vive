@@ -512,7 +512,8 @@ In line-based source, the three bare names `channel`, `publication` and
 with one of those names.
 
 In a standalone file, `import std.utf8 as u` looks for a local module,
-then the bundled value module and its checked provider. A dotted name
+then the bundled value module and its checked provider. Value functions
+and place procedures in one braced module use this same selection. A dotted name
 without a bundled value module can select a named Core module such as
 `std.map`. A path such as `import std/utf8.vive` selects a local file
 or the bundled Core file.

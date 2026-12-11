@@ -62,6 +62,21 @@ fn mixed(x:word) -> answer:word = value(x)? +% alpha.value(x)? *% 10 +% right.va
                    'fn valid(x:word) -> result:word = utf8.valid("é")? +% x\n')
     run_native_and_reference(work, app, 'valid', [(4, 5)])
 
+    # The place body and a lowered bytes helper both begin at 5:5 in different files.
+    app.write_text("""module mixed;
+import std.utf8;
+import std.bytes as b;
+pub same(view lhs:Bytes, view rhs:Bytes) -> Bool => utf8.valid(lhs) && b.equal(lhs,rhs);
+pub fn present(x:word) -> n:word { n = same("é","é")? +% x; }
+""")
+    run_native_and_reference(work, app, 'present', [(4, 5)])
+    capture = work / 'mixed.vir'
+    subprocess.run([BIN / 'vive', 'opt', 'repro', app, 'present', '--out', capture], check=True)
+    app.unlink()
+    restored = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
+                                        'present', '--emit', 'reference', '--', '4'])
+    assert json.loads(restored) == {'status':'ok','result':5}
+
     for alias, provider in [('left', 'alpha'), ('right', 'beta')]:
         app.write_text(f"""import alpha as left
 import beta as right

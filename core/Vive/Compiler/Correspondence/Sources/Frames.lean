@@ -78,7 +78,7 @@ def FrameEntries.of (unit : Surface.Frame.Pending) : FrameEntries :=
     match declaredProc f.name with
     | .error e => return .error e
     | .ok sig =>
-      let body ← unit.bodies[(d.header.number,d.header.column)]?
+      let body ← unit.body? d
       return .ok (sig,{signature := f.frame,body,params := sig.params,declaration := d})
 
 /-- A reader keeps the same file and lexical scope across worker queries. -/

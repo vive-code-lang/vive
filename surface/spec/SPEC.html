@@ -439,7 +439,8 @@ In line-based source, the three bare names <code>channel</code>, <code>publicati
 <code>transaction</code> select protocols. Use an explicit alias to select a module
 with one of those names.</p>
 <p>In a standalone file, <code>import std.utf8 as u</code> looks for a local module,
-then the bundled value module and its checked provider. A dotted name
+then the bundled value module and its checked provider. Value functions
+and place procedures in one braced module use this same selection. A dotted name
 without a bundled value module can select a named Core module such as
 <code>std.map</code>. A path such as <code>import std/utf8.vive</code> selects a local file
 or the bundled Core file.</p>

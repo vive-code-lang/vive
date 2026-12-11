@@ -71,9 +71,15 @@ theorem Update.linked {s : Snapshot} (current : placed s.texts key) (m) :
   intro name neq
   simp [slots,Std.HashMap.getElem?_insert,neq]
 
+theorem Update.framed {s : Snapshot} (current : placed s.texts key) (m) (front) :
+    Update s {s with frames := s.frames.insert key m,entryValues? := front} := by
+  refine update ⟨rfl,rfl⟩ rfl current ?_
+  intro name neq
+  simp [slots,Std.HashMap.getElem?_insert,neq]
+
 theorem parsed (run : Returned (Snapshot.parseImports path base text tab) s (out,imports,values) t)
     (present : (path.toString,text) ∈ base.texts) : Update base out ∧ (values.isSome → rich text) := by
-  simp only [Snapshot.parseImports,Snapshot.withFrame,Snapshot.withImports,proceed] at run
+  simp only [Snapshot.parseImports,Snapshot.withImports,proceed] at run
   split at run
   · rename_i enabled
     have current : placed base.texts path.toString := ⟨text,present,(Bool.and_eq_true_iff.mp enabled).2⟩

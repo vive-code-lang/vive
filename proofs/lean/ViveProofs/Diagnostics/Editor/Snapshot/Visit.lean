@@ -77,14 +77,20 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
     cases (given.mp run).1
     exact ⟨deps.valid,moved,deps.present⟩
   | some graph =>
-    obtain ⟨m,_,_,done⟩ := then_.mp run
-    cases (given.mp done).1
     obtain ⟨_,more⟩ := deps.extends_.added
     have mem : (path.toString,text) ∈ out.texts := by
       rw [more,updated.1.2]
       exact List.mem_append_right _ List.mem_cons_self
-    have final_ := Update.linked (s := out) ⟨text,mem,preamble rfl⟩ m
-    exact ⟨deps.valid.copy final_.1,moved.trans final_.2,deps.present⟩
+    have final_ : Update out z := by
+      simp only [proceed] at run
+      split at run
+      · obtain ⟨m,_,_,done⟩ := then_.mp run
+        cases (given.mp done).1
+        exact Update.linked ⟨text,mem,preamble rfl⟩ m
+      · obtain ⟨⟨_,m,front⟩,_,_,done⟩ := then_.mp run
+        cases (given.mp done).1
+        exact Update.framed ⟨text,mem,preamble rfl⟩ m _
+    exact ⟨deps.valid.copy final_.1,moved.trans final_.2,final_.1.2.symm ▸ deps.present⟩
 
 theorem visit (run : Returned (Snapshot.visit path s tab choices site) u z v) (before : Recorded tab s) :
     After tab s path.toString z := visits tab choices path s site u z v run before

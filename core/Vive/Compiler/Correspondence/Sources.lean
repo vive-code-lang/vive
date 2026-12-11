@@ -163,7 +163,7 @@ private def moduleSources (files : Source.Files) (names : Definitions) (file : S
 
 private def mixedSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
   let (_,_,front) ← match files.surfaceCaptures[file]? with
-    | some c => Source.frameGraph (← Surface.ModuleGraph.restore c (files.lexicalTexts.insertMany files.texts))
+    | some c => files.admitFrame (← Surface.ModuleGraph.restore c (files.lexicalTexts.insertMany files.texts))
     | none =>
       let some text := files.texts.lookup file | missing
       Source.frameWithValues file text (some file)
