@@ -4,7 +4,11 @@ import Vive.Core.Optimize.Loops.Lanes
 import Vive.Core.Optimize.Loops.Channels
 import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Affine.Point
-import Vive.Core.Optimize.Patterns
+import Vive.Core.Optimize.PrefixScan
+import Vive.Core.Optimize.RepeatedStores
+import Vive.Core.Optimize.ShiftRuns
+import Vive.Core.Optimize.ExchangeRuns
+import Vive.Core.Optimize.ByteMoveRuns
 import Vive.Core.Optimize.Versions
 import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.CountedAccess

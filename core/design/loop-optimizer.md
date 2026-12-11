@@ -149,7 +149,7 @@ When a mismatch stays in the loop, another test can still accept it.
 For example, after a space test, a whitespace scan can accept a tab.
 In that case the compiler keeps the original predicate traversal.
 Before creating a second worker
-with a length check at entry, the [range planner](../Vive/Core/RangeBounds.lean)
+with a length check at entry, the [range planner](../Vive/Core/Range/Select.lean)
 looks for a check it can remove. The scan already checks its own
 window. Only other accesses can justify the extra worker.
 
@@ -343,6 +343,11 @@ The lookup replaces decisions with a bound, a row read, an optional hole test an
 A partial table has a membership test and a fallback. The planner
 keeps the window to four rows per key. Zero marks a hole. Offsetting a
 real zero payload can widen the row.
+
+For a literal table, the [lookup reader](../Vive/Core/Optimize/TableScans/Lookup.lean)
+checks the load and both returns. The [Reference proof](../Vive/Core/Optimize/TableScans/Execution.lean)
+shows that the worker returns in two steps. It replaces the key with the
+selected word on success and leaves the key in place on refusal.
 
 A local literal table or a packed result table can omit its array when
 every row equals `first + step * index` modulo 2⁶⁴. The
