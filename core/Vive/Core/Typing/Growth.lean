@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Nominals
-import Vive.Core.CallEffects
+import Vive.Core.Dependents
 
 /-! A growing parameter edge is legal only when its target cannot reach
     its source. Components containing only bare forwarding are legal. -/

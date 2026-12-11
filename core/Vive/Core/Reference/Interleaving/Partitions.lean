@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Rights
 import Vive.Core.Reference.Interleaving.Windows
-import Vive.Core.CallEffects
+import Vive.Core.Dependents
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 

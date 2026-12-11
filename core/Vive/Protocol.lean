@@ -9,15 +9,6 @@ checker checks each endpoint independently against its side of a shared protocol
 
 namespace Vive.Protocol
 
-def Value.kind : Value → Kind
-  | .word _ => .word
-  | .bit _ => .bit
-
-def Value.bits : Value → UInt64
-  | .word n => n
-  | .bit false => 0
-  | .bit true => 1
-
 inductive Packet where
   | data (v : Value)
   | left | right

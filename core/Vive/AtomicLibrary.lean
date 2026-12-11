@@ -1,4 +1,4 @@
-import Vive.Protocol.Types
+import Vive.Protocol.Rules
 import Vive.Language
 import Vive.Publish
 
@@ -13,16 +13,6 @@ structure Local where
   cursor : Reader := {}
   value : Nat := 0
   deriving Repr
-
-def rules : Language.Rules Ty Op Unit where
-  prim op t := match op, t with
-    | .publish _, .writer => some (some .writer, some .writer)
-    | .poll, .reader => some (some .granted, some .reader)
-    | .read, .granted => some (some .observed, none)
-    | _, _ => none
-  split _ t := if t = .root then some (.writer, .reader) else none
-  join _ l r := if l = .writer ∧ r = .observed then some .observed else none
-  fits s t := decide (s = t)
 
 /-- An unavailable or incoherent reads-from choice stutters. Observing an
     older, coherent store updates the cursor and takes the negative edge.

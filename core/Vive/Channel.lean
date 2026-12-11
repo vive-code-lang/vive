@@ -1,6 +1,5 @@
-import Vive.Protocol.Types
+import Vive.Protocol.Rules
 import Vive.Language
-import Vive.Protocol
 
 /-!
 A bounded FIFO shared by siblings in the common Language machine. All accesses
@@ -14,18 +13,6 @@ open Protocol (Kind Value)
 open Language (Effect)
 
 namespace Rights
-
-def both : Rights := ⟨true, true⟩
-def sender : Rights := ⟨true, false⟩
-def receiver : Rights := ⟨false, true⟩
-
-def has (t : Rights) : Side → Bool | .tx => t.tx | .rx => t.rx
-def left (t mask : Rights) : Rights := ⟨t.tx && mask.tx, t.rx && mask.rx⟩
-def right (t mask : Rights) : Rights := ⟨t.tx && !mask.tx, t.rx && !mask.rx⟩
-def union (l r : Rights) : Rights := ⟨l.tx || r.tx, l.rx || r.rx⟩
-def drop (t : Rights) : Side → Rights
-  | .tx => {t with tx := false}
-  | .rx => {t with rx := false}
 
 @[simp] theorem has_left (t mask : Rights) (s : Side) :
     (t.left mask).has s = (t.has s && mask.has s) := by cases s <;> rfl
@@ -105,18 +92,6 @@ structure Local where
   last : Option Value := none
   status : Status := .ok
   deriving Repr, DecidableEq
-
-private def bothOut (t : Rights) : Option (Option Rights × Option Rights) := some (some t, some t)
-
-def rules (kind : Kind) : Language.Rules Rights Op Rights where
-  prim
-    | .send _ v, t => if t.tx && v.kind == kind then bothOut t else none
-    | .recv _ want, t => if t.rx && want == kind then bothOut t else none
-    | .close side, t => if t.has side then some (some (t.drop side), none) else none
-    | .matches _, t | .wasClosed, t => bothOut t
-  split mask t := some (t.left mask, t.right mask)
-  join _ l r := some (l.union r)
-  fits s t := decide (s = t)
 
 private def noRoom (b : Bool) (x : Local) (q : Queue) : Effect Local Queue :=
   if b then .wait else .next false {x with status := .wouldBlock} q
@@ -220,7 +195,7 @@ private theorem prim_safe (typed : (rules k).prim op t = some outs) (fit : Fits 
   cases op with
   | send blocking v =>
     obtain ⟨parts, rfl⟩ : (t.tx = true ∧ v.kind = k) ∧ (some t, some t) = outs := by
-      simpa [rules, bothOut] using typed
+      simpa [rules, Language.unchanged] using typed
     obtain ⟨hx, hg⟩ := available fit .tx parts.1
     change x.owned.tx = true at hx
     change g.ends.tx = true at hg
@@ -239,7 +214,7 @@ private theorem prim_safe (typed : (rules k).prim op t = some outs) (fit : Fits 
         · simpa [raw, hx, hg, peer, room] using backpressure fit good blocking
   | recv blocking want =>
     obtain ⟨parts, rfl⟩ : (t.rx = true ∧ want = k) ∧ (some t, some t) = outs := by
-      simpa [rules, bothOut] using typed
+      simpa [rules, Language.unchanged] using typed
     obtain ⟨hx, hg⟩ := available fit .rx parts.1
     change x.owned.rx = true at hx
     change g.ends.rx = true at hg
@@ -270,11 +245,11 @@ private theorem prim_safe (typed : (rules k).prim op t = some outs) (fit : Fits 
       simp [raw, hx, hg]
       exact .inr ⟨true, _, _, _, rfl, rfl, close_fits fit s, close_valid good s, close_acts fit own⟩
   | «matches» v =>
-    simp [rules, bothOut] at typed
+    simp [rules, Language.unchanged] at typed
     subst outs
     exact .inr ⟨_, x, g, t, rfl, by simp [Language.pick], fit, good, fun _ _ => rfl⟩
   | wasClosed =>
-    simp [rules, bothOut] at typed
+    simp [rules, Language.unchanged] at typed
     subst outs
     exact .inr ⟨_, x, g, t, rfl, by simp [Language.pick], fit, good, fun _ _ => rfl⟩
 
