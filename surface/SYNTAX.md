@@ -140,12 +140,13 @@ the usual shape in this decoder has zero width and flags.
 places: word
 fn decode tag -> kind, width flags=0
   if tag == 1 return 5
+  if tag == 2 return 7 32
   return 7 32 1
 ```
 
-The first return supplies all three values, `5 0 0`. The second
-supplies them explicitly. A caller still receives three words.
-You can omit the whole final group or write all its values.
+A caller always receives three words. The first branch returns `5 0 0`,
+the second `7 32 0` and the last `7 32 1`. You can omit any trailing
+values covered by the default.
 Separate the two groups with a comma or a type annotation. The default must
 be an integer literal that fits every result in the final group. Vive
 checks the resolved types even if you supply every result explicitly.
@@ -197,6 +198,12 @@ contains only `kind`, `fault(..p)?` uses that same default.
 requires each selected field. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
 A physical invocation supplies its full frame.
+
+In a logical call, you can name inputs after any positional inputs.
+Write each name once, in declaration order. With
+`fn price(seed:word, fee:word=7, scale:word=2)`,
+`price(seed, scale: 5)?` uses a fee of 7 even if the caller has a local
+`fee`. Write `price(seed, .., scale: 5)?` to use that local.
 
 ### Give record fields a default
 

@@ -443,7 +443,8 @@ result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;
 argument-cell = [ CORE-NAME, ":" ], positional-cell | argument-range ;
 argument-group = argument-cell, argument-cell, { argument-cell } ;
-(* Named operands immediately follow a range in declaration order. *)
+(* Named operands occur in declaration order. With a range they immediately
+   follow it. Without one they form a suffix in a logical call or constructor. *)
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
                      | ( "edit" | "move" ), frame-place, { frame-place }
                      | argument-group ;

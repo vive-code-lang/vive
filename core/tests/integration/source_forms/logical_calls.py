@@ -279,6 +279,7 @@ fn caller mode x -> key, note width=13
     if try decode(x, value, delta, offset, reason)
       return value, delta.bits & 255, 0
     return offset, reason.len, 1
+  if mode == 6 return x 6
   fail
 """, [WORD, WORD])
     assert observe(fn, 0, 4) == (5, 13, 13)
@@ -287,6 +288,7 @@ fn caller mode x -> key, note width=13
     assert observe(fn, 3, 4) == (4, 6, 7)
     assert observe(fn, 5, 4) == (4, 254, 0)
     assert observe(fn, 5, 0) == (5, 6, 1)
+    assert observe(fn, 6, 4) == (4, 6, 13)
     for mode, x in [(0, 0), (4, 4)]:
         outputs = [WORD(v) for v in (23, 45, 67)]
         assert not fn(mode, x, *(c.byref(v) for v in outputs))
@@ -294,7 +296,6 @@ fn caller mode x -> key, note width=13
 
     for results, values, error in [
         ("x y, z=3", "1", "expected 3 return values"),
-        ("x, y z=3", "1 2", "expected 3 return values"),
         ("x, y:f32=-0", "1", "integer result in range"),
         ("x, y:i8=128", "1, 0", "integer result in range"),
     ]:
@@ -332,6 +333,28 @@ fn caller(input) -> a b c
 """, [WORD])
     assert observe(fn, 2) == (22, 768, 511)
     check_framed(work)
+
+
+def check_named_call_inputs(work):
+    source = """defaults word wrapping
+private fn next(edit n) =>
+  n += 1
+  return n
+private fn price(seed, fee=7, scale=2) =>
+  seed * 100 + fee * 10 + scale
+fn caller(val seed) -> plain forwarded visits
+  fee = seed
+  plain = price(seed, scale: next(n: edit seed)?)?
+  forwarded = price(.., scale: seed)?
+  visits = seed
+"""
+    fn = export(work, source, [WORD])
+    check_framed(work)
+    assert observe(fn, 3) == (374, 434, 4)
+    rejected = work / "missing.vive"
+    rejected.write_text(source.replace("price(seed, scale:", "price(scale:"))
+    result = subprocess.run([CORE / ".lake/build/bin/vive", "check", rejected], capture_output=True)
+    assert result.returncode == 1 and b"missing required input 'seed'" in result.stderr, result.stderr
 
 
 def check_forwarded_defaults(work):
@@ -5153,7 +5176,7 @@ def main():
         check_indexed_methods, check_tested_method, check_signed_coordinates,
         check_indexed_places, check_mutable_child_place, check_computed_places, check_indexed_header,
         check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
-        check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
+        check_default_inputs, check_named_call_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
         check_word_conditions, check_type_policy, check_fragment_locals, check_repeated_fragments, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,

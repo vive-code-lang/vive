@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface
+import Vive.Surface.Frame.Emit
 
 /-! An implementing closure owns a nominal environment. Library callers see
     the usual static method contract. Its worker exposes the fields to the
