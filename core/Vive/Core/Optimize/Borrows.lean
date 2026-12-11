@@ -208,7 +208,7 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
         let first := if args.any (fun i => slots[i]!.placeHome.isSome) then pc else max start p.graph.heads[pc]!
         for i in args, pos in [:args.length] do
           if slots[i]!.ty.isLoan then
-            let indexed := (s.indexedReads?.getD 0).testBit pos
+            let indexed := (s.indexedReads?.getD 0).contains pos
             if !indexed && !s.readOnly then uses := uses.modify i (· + 1)
             runs := runs.modify i fun | .unused => .once (if indexed then first else pc) pc | _ => .repeated
     let mut dst? := none

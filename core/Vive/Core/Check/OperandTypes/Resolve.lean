@@ -25,6 +25,7 @@ theorem Matched.resolve (m : Matched d g) (tickets : RootNames d g) (width : d.d
     | simp only [pure_bind,bind_pure,present m.integers,present m.lane,present m.scalars,standard size,backing size,
         m.ordinary tickets origin lookup]
     | split
+    | exact ensures_throw _
 
 /-- Primitive operand types follow from successful lexical resolution
     and a single actual arrival at the source flow checker. -/
