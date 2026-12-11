@@ -44,11 +44,11 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSour
   let start : Cursor := {path,tokens:=ts,pos:=2}
   match Frame.FamilyDirective.operation ts 0 with
   | "let" =>
-    ∃ mark t key digits last,
-      Layout.Static.BindingPrefix path ts 0 mark t ∧ Layout.Static.Binding books path (bound env ts t.pos) 0 key digits last ∧
-      Action.binding key digits = d
+    ∃ key t text, Layout.Static.BindingPrefix path ts 0 key t ∧
+      (∃ n, Layout.Static.BindingValue books path (operands env ts t.pos) ts[0]!.toSite n text) ∧
+      Action.binding key text = d
   | "if" =>
-    ∃ n, Layout.Static.NamedValue books path ((bound env ts 2).extract 2 (ts.size-1)) ts[0]!.toSite n ∧
+    ∃ n, Layout.Static.NamedValue books path (operands env ts 2) ts[0]!.toSite n ∧
       Action.rows (whenEnabled (n != 0)) (some (n != 0)) = d
   | "else" =>
     (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Action.rows (whenEnabled b) none = d
@@ -70,7 +70,7 @@ theorem read_iff {d : Action} :
   unfold Starts
   split
   all_goals simp only [Layout.bind_result,Prod.exists,Layout.Static.binder_iff,loop_iff,
-    Layout.Static.binding_iff,Layout.Static.named_iff,pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
+    Layout.Static.initializer_iff,Layout.Static.named_iff,pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
   all_goals simp_all only [exists_and_left]
   simp [Layout.Static.otherwise_iff,finish_iff]
 
