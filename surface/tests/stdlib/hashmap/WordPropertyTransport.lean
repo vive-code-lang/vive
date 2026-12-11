@@ -59,7 +59,7 @@ def main (args : List String) : IO UInt32 := do
   let [providerFile,snapshotFile] := args
     | throw (IO.userError "usage: WordPropertyTransport.lean CHECKED_CORE_PROVIDER INTERFACE_JSON")
   let direct <- Provider.Catalog.load (System.FilePath.mk providerFile)
-  let amended (p : Provider.Procedure) := {direct with procedures := direct.procedures.insert p.name (.ok p)}
+  let amended (p : Provider.Procedure) := {direct with procedures := direct.procedures.insert p.name (.checked p)}
   let wire <- IO.ofExcept (Json.parse (<- IO.FS.readFile (System.FilePath.mk snapshotFile)))
   let decoded <- IO.ofExcept (Provider.Catalog.ofJson wire)
   let original <- checkBase direct

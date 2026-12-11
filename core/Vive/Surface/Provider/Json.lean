@@ -220,12 +220,12 @@ def Catalog.ofJson (j : Json) : Except String Catalog := do
   for row in ps do
     let name : String ← field row "name"
     if c.procedures.contains name then throw s!"ambiguous Core procedure: {name}"
-    c := {c with procedures := c.procedures.insert name (proc row)}
+    c := {c with procedures := c.procedures.insert name (.saved (Thunk.mk fun _ => proc row))}
   for row in ns do
     let name : String ← field row "name"
     unless validName name do throw "host schemas require nonempty Core declaration names"
     if c.nominals.contains name then throw s!"ambiguous Core nominal: {name}"
-    c := {c with nominals := c.nominals.insert name (nominalOfJson row)
+    c := {c with nominals := c.nominals.insert name (.saved (Thunk.mk fun _ => nominalOfJson row))
                  nominalOrder := c.nominalOrder.push name}
   return c
 

@@ -22,7 +22,7 @@ def schemas (catalog : Provider.Catalog) (roots : Array String) : Except String 
     pending := pending.tail
     if result.contains root then continue
     let some decl := catalog.nominals[root]? | throw s!"missing checked public host schema: {root}"
-    let n ← decl.mapError fun why => s!"{root}: {why}"
+    let n ← decl.read root
     unless n.hostView do throw s!"{root}: requires the exact checked hostView marker"
     unless n.constructible && !n.resource && !n.hostOwned && n.params.isEmpty &&
         n.anchor.isNone && n.anchorView?.isNone && n.anchorField?.isNone &&
