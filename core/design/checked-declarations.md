@@ -718,9 +718,18 @@ in a forwarding chain and follows [private copies](../Vive/Compiler/Optimization
 that stage the index or the loaded value.
 
 [Load forwarding](../Vive/Compiler/Optimization/Cells.lean) remembers
-the index and value of each successful word access. A later load can
-read the saved value while the source, index and value keep their
-meaning. This also proves the value used by subsequent scalar operations.
+the index and value of each successful word access alongside
+[proved word equalities](../Vive/Compiler/Optimization/WordFlow.lean).
+If a store writes a computed constant, the checker can reuse that value
+after the register changes, as long as the owner and index still refer
+to the same cell. Reloading a word into its own register preserves
+equalities with earlier copies.
+
+The target can retain a refusal block that the source can never enter.
+The [graph check](../Vive/Compiler/Optimization/Reader.lean) can omit
+an instruction pairing there only when a validated source table excludes
+that site. If inference fails, every target-reachable site still needs
+a pairing. See the [store and reload examples](../tests/integration/checked_optimizer/accesses.vive).
 
 [Borrow projections](../Vive/Compiler/Optimization/Borrows.lean) use
 the original place and field path while both the loan and its base

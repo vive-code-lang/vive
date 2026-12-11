@@ -43,6 +43,11 @@ def Valid (holds : α → Slots → Prop) (q : CheckedProc) (fs : α) (s : Slots
 def row [EmptyCollection α] (facts : Option (Array (Option α))) (pc : Nat) :=
   (facts.bind fun table => table[pc]?.join).getD ∅
 
+/-- A closed table can exclude a site. If inference failed, every site
+    remains possible. -/
+def mayVisit (facts : Option (Array (Option α))) (pc : Nat) : Bool :=
+  facts.all fun table => table[pc]?.join.isSome
+
 theorem onVisit {α : Type} {seed : α} [EmptyCollection α] [BEq α] [LawfulBEq α] {holds : α → Slots → Prop}
     {join : α → α → α} {advance : Nat → α → List (Nat × α)}
     (empty : ∀ s, holds ∅ s)
@@ -52,9 +57,10 @@ theorem onVisit {α : Type} {seed : α} [EmptyCollection α] [BEq α] [LawfulBEq
       ∃ f, (j,f) ∈ advance pc fs ∧ Valid holds q f t)
     (path : Analysis.Visit (CallFrame.SizedStep plan q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) (initial : holds seed start) :
+    mayVisit (Analysis.forward q.code.size seed join advance) pc ∧
     holds (row (Analysis.forward q.code.size seed join advance) pc) slots := by
   cases result : Analysis.forward q.code.size seed join advance with
-  | none => exact empty slots
+  | none => exact ⟨rfl,empty slots⟩
   | some table =>
     let good pc fs s := Valid holds q fs s ∧ Analysis.Visit (CallFrame.SizedStep plan q policy) start pc s
     have transfer {pc fs s j t} (h : good pc fs s) (step : CallFrame.SizedStep plan q policy pc s j t) :
@@ -65,8 +71,8 @@ theorem onVisit {α : Type} {seed : α} [EmptyCollection α] [BEq α] [LawfulBEq
       (Analysis.forward_closed result) ⟨⟨arity,initial⟩,.entry⟩
       (fun same h => ⟨⟨h.1.1,merge same h.1.2⟩,h.2⟩) transfer path
     change table[pc]?.join = some facts at hit
-    change holds (table[pc]?.join.getD ∅) slots
+    change table[pc]?.join.isSome ∧ holds (table[pc]?.join.getD ∅) slots
     rw [hit]
-    exact valid
+    exact ⟨rfl,valid⟩
 
 end Vive.Compiler.Optimization.Flow

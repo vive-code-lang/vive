@@ -3,8 +3,8 @@ import Vive.Compiler.Optimization.Flow
 
 /-! A snapshot depends on selected slots. Keep it when those slots
 survive the edge, learn a new snapshot from the primitive's result,
-and intersect the snapshots reaching a join. Loans and loaded cells
-use separate tables so an idle analysis stays lazy. -/
+and intersect the snapshots reaching a join. Loans and tags use
+separate tables so an idle analysis stays lazy. -/
 
 namespace Vive.Compiler.Optimization.Flow
 open Core Reference
@@ -84,7 +84,7 @@ theorem onVisitWith (path : Analysis.Visit (CallFrame.SizedStep plan.get q polic
     (arity : start.size = q.decl.slots.length) (init : Holds tracker.meaning seed start)
     (merge : ∀ {old out s}, join old out == old → Holds tracker.meaning out s → Holds tracker.meaning old s) :
     Holds tracker.meaning (row (tracker.inferWith plan q seed join) pc) slots :=
-  Flow.onVisit (fun _ => by simp [Holds]) merge (fun _ h step => tracker.transition h step) path arity init
+  (Flow.onVisit (fun _ => by simp [Holds]) merge (fun _ h step => tracker.transition h step) path arity init).2
 
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) := tracker.inferWith plan q [] meet
 
