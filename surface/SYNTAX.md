@@ -174,7 +174,11 @@ See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome
 
 ### Infer private parameter and result types
 
-In the [pair example](spec/examples/private-value-returns.vive), `pair(a,b) { return Pair(a,b); }` needs no type annotations. The constructor names the record and its two fields have type `Digit`. The public caller supplies `Result[Digit,Digit]` when it returns `choose(pair(a,b))`. That tells `choose` which outcome its `Ok` and `Err` belong to.
+In the [pair example](spec/examples/private-value-returns.vive),
+`pair(a b) => Pair(a,b);` takes two inputs. The record constructor gives
+both inputs type `Digit` and the result type `Pair`. The public caller
+returns `choose(pair(a,b))` as `Result[Digit,Digit]`. That contract lets
+`choose` use `Ok` and `Err` in the two arms of its conditional.
 
 <!-- vive:run -->
 ```sh

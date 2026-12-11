@@ -45,7 +45,7 @@ def inputTypes (t : NumericTemplate) (arg : Ty) := t.parameterTypes.map (·.getD
 def outputType (t : NumericTemplate) (arg : Ty) := t.resultType.getD arg
 
 def ClosedTypes (env : TypeEnv) (t : NumericTemplate) (arg : Ty) (fn : FunctionDecl) :=
-  fn.params.size = t.arity ∧ (∀ p ∈ fn.params, p.mode = .value) ∧
+  fn.params.size = t.parameterTypes.size ∧ (∀ p ∈ fn.params, p.mode = .value) ∧
     fn.params.map (fun p => p.type.map env.resolve) = (inputTypes t arg).map some ∧
     fn.result.map env.resolve = some (outputType t arg)
 
@@ -53,7 +53,7 @@ private theorem positions (named : Named env arg) (h : Valid env pub d fn b)
     (params : Paired (Retyped b.text arg) fn.params ps) (result : Optional (Reference b.text arg) fn.result ret) :
     ClosedTypes env (plan env path d fn b) arg {fn with params := ps, result := ret} := by
   have output := specialize_ref named h.2.1 result
-  refine ⟨params.1.symm, ?_, ?_, output⟩
+  refine ⟨by simpa only [plan, Array.size_map] using params.1.symm, ?_, ?_, output⟩
   · intro q mem
     obtain ⟨p, m, eq⟩ := params.mem_right mem
     rw [← eq.2.1]

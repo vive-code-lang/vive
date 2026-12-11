@@ -2,19 +2,11 @@ module pair_choice;
 pub domain Digit = 0..9;
 record Pair { left:Digit; right:Digit; }
 
-pair(a,b) { return Pair(a,b); }
-choose(p) {
-  if p.right == 0 { return Err(p.left); }
-  return Ok(p.right);
-}
+pair(a b) => Pair(a,b);
+choose(p) => if p.right == 0 then Err(p.left) else Ok(p.right);
 
-pub select(a:Digit,b:Digit) -> Result[Digit,Digit] {
-  return choose(pair(a,b));
-}
-
-pub digit(a:Digit,b:Digit) -> Digit {
-  return match select(a,b) {
-    Ok(x) => x;
-    Err(y) => y;
-  };
-}
+pub select(a b:Digit) -> Result[Digit,Digit] => choose(pair(a,b));
+pub digit(a b:Digit) -> Digit => match select(a,b) {
+  Ok(x) => x;
+  Err(y) => y;
+};
