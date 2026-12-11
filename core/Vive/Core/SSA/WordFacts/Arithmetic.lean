@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.WordFacts.Meaning
+import Vive.Core.WordProductBounds
 
 /-! Arithmetic endpoints for unsigned operations whose result fits
     in a machine word. -/
@@ -39,16 +40,11 @@ theorem multiplied (p : Matches a x) (q : Matches b y) (ok : a.high.toNat*b.high
   apply within <;> simp only [UInt64.le_iff_toNat_le,UInt64.toNat_mul,Nat.mod_eq_of_lt ok,
     Nat.mod_eq_of_lt ok_,Nat.mod_eq_of_lt lo] <;> assumption
 
-theorem div_mono {x₁ x₂ d : Nat} (le : x₁ ≤ x₂) (pos : 0 < d) : x₁ / d ≤ x₂ / d :=
-  (Nat.le_div_iff_mul_le pos).mpr (Nat.le_trans (Nat.div_mul_le_self x₁ d) le)
-
-private theorem high_nat (x y : UInt64) : (IR.Bin.eval .mulHi x y).toNat = x.toNat*y.toNat/2^64 := by
-  have lt : x.toNat*y.toNat < 2^64 * 2^64 := Nat.mul_lt_mul_of_lt_of_lt x.toNat_lt y.toNat_lt
-  rw [IR.Bin.eval,UInt64.toNat_ofNat',Nat.mod_eq_of_lt ((Nat.div_lt_iff_lt_mul (by decide)).mpr lt)]
-
 theorem high_product (p : Matches a x) (q : Matches b y) :
     Matches (interval (IR.Bin.eval .mulHi a.low b.low) (IR.Bin.eval .mulHi a.high b.high)) (IR.Bin.eval .mulHi x y) := by
   obtain ⟨lo,hi⟩ := product p q
-  apply within <;> simp only [UInt64.le_iff_toNat_le,high_nat] <;> apply div_mono (by assumption) (by decide)
+  apply within <;> simp only [UInt64.le_iff_toNat_le,WordProducts.high_eq]
+  · exact WordProducts.div_mono lo
+  · exact WordProducts.div_mono hi
 
 end Vive.Core.SSA.WordFacts

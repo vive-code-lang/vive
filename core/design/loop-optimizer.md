@@ -714,7 +714,7 @@ only when needed. [Both forms of the guard](../Vive/C/Objects/Loops.lean)
 take the same edge for every 64-bit index and length.
 
 A helper that returns a value no wider than 32 bits can pass that
-bound back through another helper. The [width analysis](../Vive/Core/WordNarrow.lean)
+bound back through another helper. The [width analysis](../Vive/Core/WordNarrow/Plan.lean)
 checks both exits and each argument position separately. When two
 arguments refer to one slot, both positions must preserve the bound.
 A summary can use proofs from callees later in the checked graph.

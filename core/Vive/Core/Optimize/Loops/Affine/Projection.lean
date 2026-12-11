@@ -3,7 +3,7 @@ import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.AccessSummary
 import Vive.Core.Optimize.Loops.Facts
-import Vive.Core.StoredWordPlan
+import Vive.Core.StoredWord.Scalar
 
 namespace Vive.Core.Loops.Affine
 

@@ -1,4 +1,5 @@
 import Vive.Core.Native.Operands
+import Vive.Core.Foreign
 import Vive.Core.Foreign.Recovery
 import Vive.Core.Native.Integer
 import Vive.Core.Foreign.SlotEffects
