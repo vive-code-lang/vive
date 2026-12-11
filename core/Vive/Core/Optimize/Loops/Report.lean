@@ -13,6 +13,18 @@ namespace Vive.Core.Loops.Report
 
 open Vive.JsonOutput (encode object)
 
+private def dispositionName : Disposition → String
+  | .selected => "selected" | .unavailable => "unavailable"
+  | .cost => "cost" | .budget => "budget" | .overlap => "overlap"
+
+private def tripName : TripKind → String
+  | .exact => "exact" | .upper => "upper"
+
+private def barrierName : Barrier → String
+  | .external => "external" | .allocation => "allocation" | .release => "release"
+  | .ownership => "ownership" | .fpEnvironment => "fpEnvironment"
+  | .fault => "fault" | .divergence => "divergence"
+
 private def argName (slot : Nat → String) : Arg → String
   | .reg i => "%" ++ slot i
   | .lit n => toString n
@@ -58,7 +70,7 @@ private def footprintJSON (slot : Nat → String) (f : Footprint) := object [
 
 private def effectsJSON (p : CheckedProc) (slot : Nat → String) (e : RegionEffects) := object [
   ("during",footprintJSON slot e.footprint), ("continuing",footprintJSON slot e.continuing),
-  ("barrier",encode (e.barrier.map fun (pc,b) => siteJSON p pc b.describe (name b)))]
+  ("barrier",encode (e.barrier.map fun (pc,b) => siteJSON p pc b.describe (barrierName b)))]
 
 private def footprintText (slot : Nat → String) (f : Footprint) :=
   let masks := [("reads",f.reads), ("writes",f.writes), ("changes descriptors of",f.descriptors)]
@@ -89,7 +101,7 @@ private def factsJSON {p : CheckedProc} (slot : Nat → String) (facts : Facts p
   let trip := facts.trip.map fun t => object [
     ("test", encode t.test), ("counter", encode (slot t.counter)), ("step", encode t.step),
     ("phase", encode t.phase), ("comparison", encode (relationName t.relation)),
-    ("limit", encode (argName slot t.limit)), ("kind", encode (name t.kind)),
+    ("limit", encode (argName slot t.limit)), ("kind", encode (tripName t.kind)),
     ("postTest", encode t.postTest), ("body", encode t.body), ("exit", encode t.exit)]
   let recurrences := facts.recurrences.map fun r => object [
     ("value", encode (SSA.valueName slot r.value)), ("step", encode r.step),
@@ -130,13 +142,21 @@ private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
    ("baseScale",encode (base.map (·.2.1))), ("baseDivisor",encode (base.map (·.2.2))),
    ("scale",encode s.scale), ("divisor",encode s.divisor), ("offset",encode s.offset)]
 
+private def ruleFields (rule : Lanes.SeparationRule) :=
+  let label := match rule with
+    | .disjointViews => "disjointViews" | .admittedLoans => "admittedLoans"
+    | .sameLane => "sameLane" | .forwardOnly => "forwardOnly"
+    | .disjointPlanes _ => "disjointPlanes" | .planePrefix _ => "planePrefix"
+    | .disjointPrefix => "disjointPrefix" | .identicalOrDisjointPrefix => "identicalOrDisjointPrefix"
+    | .disjointGroup => "disjointGroup" | .identicalOrDisjointGroup => "identicalOrDisjointGroup"
+  let bounds := match rule with
+    | .disjointPlanes n | .planePrefix n => [("maxIterations",encode n)]
+    | _ => []
+  ("rule",encode label) :: bounds
+
 private def LaneOutput.json (o : LaneOutput) (slot : Nat → String) :=
   let w := o.stores.window
   let stage := o.compactionWidth.toList.map fun n => ("stagedLanes", encode n)
-  let ruleFields (r : Lanes.SeparationRule) := match r with
-    | .disjointPlanes n => [("rule",encode "disjointPlanes"), ("maxIterations",encode n)]
-    | .planePrefix n => [("rule",encode "planePrefix"), ("maxIterations",encode n)]
-    | _ => [("rule",encode (name r))]
   object (streamFields slot w.first ++ stage ++
     [("width",encode w.width), ("independentWrites",encode w.independentWrites),
      ("samplePeriod",encode o.samplePeriod),
@@ -254,9 +274,9 @@ private def offerJSON (p : CheckedProc) {stored : StoredWord.Plan p} (slot : Nat
     | [out] => [("laneOutput",out.json slot)]
     | outs => [("laneOutputs",encode (outs.map (·.json slot)))]
   object (regionContract slot o ++ output ++ domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
-    ("kind", encode (name o.kind)), ("index", encode o.profileIndex), ("recipe", encode recipe.label),
+    ("kind", encode o.kind.name), ("index", encode o.profileIndex), ("recipe", encode recipe.label),
     ("members", encode o.members),
-    ("targets", encode (["c"] : List String)), ("disposition", encode (name (selection.dispositionAt i))),
+    ("targets", encode (["c"] : List String)), ("disposition", encode (dispositionName (selection.dispositionAt i))),
     ("guards", encode recipe.guards), ("cost", costJSON o.cost selection.quotes[i]!)])
 
 /-- Associate each choice with its source once. An outer schedule can cover a
@@ -335,7 +355,7 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     let schedule := if chosen.isEmpty then "original header" else "covered by " ++ pcList chosen
     lines := lines.push s!"  loop ^{r.header} ({location p r.header}), {r.size} sites, latches {pcList r.latches}, {schedule}"
     if let some t := f.trip then
-      lines := lines.push s!"    {name t.kind} trip at ^{t.test}, %{slot t.counter} {relationName t.relation} {argName slot t.limit}, step {t.step}"
+      lines := lines.push s!"    {tripName t.kind} trip at ^{t.test}, %{slot t.counter} {relationName t.relation} {argName slot t.limit}, step {t.step}"
     else lines := lines.push "    trip count unknown"
     let e := f.effects.get
     unless e.footprint == {} do lines := lines.push ("    possible effects " ++ footprintText slot e.footprint)
@@ -353,7 +373,7 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     let recipe := describe o
     let rank := if recipe.dimensions.isEmpty then "" else s!" (rank {recipe.dimensions.size})"
     let q := s.quotes[i]!
-    lines := lines.push s!"  {name (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, group saving {q.groupSaving}, setup {q.setup}, break-even {q.breakEven}, growth {q.growthBytes} bytes"
+    lines := lines.push s!"  {dispositionName (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, group saving {q.groupSaving}, setup {q.setup}, break-even {q.breakEven}, growth {q.growthBytes} bytes"
     lines := lines ++ (recipe.laneOutputs.flatMap (·.evidence slot)).eraseDups.toArray
     for guard in recipe.guards.getD [] do lines := lines.push s!"    guard {guard}"
     if let some (_,spans) := recipe.preflight then

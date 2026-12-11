@@ -249,7 +249,7 @@ def describe (admitted : Bool) (slots : Array Slot) (o : Offer p stored) : Repor
       v.views.map fun owner => s!"extent({slot owner}) >= {v.stride} and {last} <= extent({slot owner}) - {v.stride}")
   | .lap (.peeled v) =>
     return recipe "two-lap version" [s!"{slot v.index} < {arg v.limit}",s!"{arg v.limit} - {slot v.index} <= 2"]
-  | .lap (.structured _) | .counterCycle _ => return recipe (Report.name o.kind) []
-  | _ => return {label := Report.name o.kind}
+  | .lap (.structured _) | .counterCycle _ => return recipe o.kind.name []
+  | _ => return {label := o.kind.name}
 
 end Vive.Compiler.LoopReport

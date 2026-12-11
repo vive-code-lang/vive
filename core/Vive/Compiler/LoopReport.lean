@@ -60,7 +60,7 @@ private def instances (program : Checked) (r : Request) (policy : PolicyFile) (o
 
 private def envelope (r : Request) (status : String) (fields : List (String × JsonOutput.Value)) :=
   object ([("root",encode r.root), ("requestedInstance",encode r.instanceName),
-           ("target",encode "c"), ("goal",encode (Report.name r.goal)),
+           ("target",encode "c"), ("goal",encode r.goal.name),
            ("status",encode status)] ++ fields)
 
 private def failure (r : Request) (status diagnostic : String) (details : List (String × JsonOutput.Value) := []) : IO UInt32 := do
@@ -86,7 +86,7 @@ def runChecked (program : Checked) (r : Request) (policy : PolicyFile) (options 
         (workerViews i.worker r.goal).map (·.json (i.source.map ProcInstance.spelling))
       write (envelope r "ok" (("profiles",encode profiles) :: details)).compress
     else
-      write s!"C export {r.root}, {Report.name r.goal}"
+      write s!"C export {r.root}, {r.goal.name}"
       for i in rows do
         for v in workerViews i.worker r.goal do v.write i.display write
     return 0

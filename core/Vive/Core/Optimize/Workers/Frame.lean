@@ -45,9 +45,6 @@ def WorkerVariant.name : WorkerVariant → String
   | .ordinary => "ordinary" | .range => "range" | .checked => "checked"
   | .full => "full" | .finite => "finite"
 
-def goalName : Loops.Goal → String
-  | .size => "size" | .speed => "speed"
-
 structure SelectedFrame (p : CheckedProc) (stored : StoredWord.Plan p) where
   variant : WorkerVariant
   targets : List (Loops.Goal × Loops.Selection p stored)
@@ -66,6 +63,6 @@ def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := n
 def WorkerPlan.loopSelections (w : WorkerPlan) (goal : Loops.Goal) : List (String × Loops.Selection w.proc w.storedWords) :=
   w.bodies.flatMap fun frame =>
     frame.targets.filterMap fun (target,selection) =>
-      if target == goal then some (frame.variant.name ++ "/" ++ goalName target,selection) else none
+      if target == goal then some (frame.variant.name ++ "/" ++ target.name,selection) else none
 
 end Vive.Core.Optimizer.Workers
