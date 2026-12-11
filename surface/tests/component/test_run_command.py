@@ -83,6 +83,22 @@ class RunCommand(unittest.TestCase):
                 self.assertTrue(maps[0]['mappings'])
                 self.assertEqual(*maps)
 
+    def test_calling_an_owner_factory_reports_its_declaration(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            root = Path(cwd)
+            source = root / 'factory.vive'
+            source.write_text('module factory; import std.vector as v;\n'
+                              'pub create(n:v.Count)->Result[v.Vector,v.Refused] => v.init(n);')
+            (root / 'vive.toml').write_text('[package]\nname="creator"\nversion="1"\n'
+                                           '[dependencies]\nstd={modules="std.vector"}\n'
+                                           '[[module]]\nname="factory"\nsurface=["factory.vive"]\n')
+            for target, name in ((source, 'create'), (root, 'factory.create')):
+                call = subprocess.run([ROOT / 'vive', 'surface', 'run', target,
+                                       '--entry', name, '--inputs', '4'], capture_output=True)
+                self.assertEqual(call.returncode, 2, call.stderr)
+                d = json.loads(call.stderr)['diagnostic']
+                self.assertEqual((d['code'], Path(d['source']).name, d['line']), ('S_ENTRY', source.name, 2))
+
     def test_package_values_roundtrip_without_sources(self):
         with tempfile.TemporaryDirectory() as cwd:
             root = Path(cwd)

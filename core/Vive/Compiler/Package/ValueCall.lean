@@ -34,6 +34,7 @@ private def ValueCall.resolve (r : ValueCall) :
     | some h => (h.file.getD m.path, {f.name with line := h.number, column := h.column})
     | none => (m.path, f.name)
   let fn : Surface.Driver.ValueEntry := ⟨path, {site with text := r.entry}, ty.params,ty.result⟩
+  fn.checkHost types r.entry
   return (types, fn, abi.layout)
 
 /-- Split exits can share physical homes and use them in different orders.
