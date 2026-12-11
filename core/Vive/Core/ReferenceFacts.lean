@@ -17,6 +17,24 @@ theorem readArg_set_word_other (a : Arg) (away : a ≠ .reg i) (s : Slots) (x : 
     have ne : i ≠ j := fun same => away (by rw [same])
     simp [readArg,liveAt,Array.set!_eq_setIfInBounds,ne]
 
+/-- A register operand reads exactly the live word in its physical slot. -/
+theorem readArg_reg_iff {s : Slots} : readArg s (.reg i) = .ok w ↔ s[i]? = some (some (.word w)) := by
+  simp only [readArg, liveAt]
+  cases s[i]? with
+  | none => simp [bind, Except.bind]
+  | some slot =>
+    cases slot with
+    | none => simp [bind, Except.bind]
+    | some value => cases value <;> simp [bind, Except.bind, pure, Except.pure]
+
+theorem readArg_reg_inside (read : readArg s (.reg i) = .ok w) : i < s.size :=
+  (Array.getElem?_eq_some_iff.mp (readArg_reg_iff.mp read)).1
+
+theorem readArg_set_word_self {s : Slots} (inside : i < s.size) (w : UInt64) :
+    readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
+  apply readArg_reg_iff.mpr
+  simp [Array.set!_eq_setIfInBounds, inside]
+
 theorem liveAt_set_self {s : Slots} (bound : i < s.size) (v : Value) : liveAt (s.set! i (some v)) i = .ok v := by
   simp [liveAt, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt bound]
 
