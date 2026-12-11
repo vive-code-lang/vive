@@ -20,6 +20,11 @@ structure Method where
   proc : String
   receiver : String
 
+private structure Owners where
+  ordered : Array Owner := #[]
+  byName : Std.HashMap String Owner := {}
+  byType : Std.HashMap Ty Owner := {}
+
 private partial def movable (p : Checked) (ty : Ty) (active : List Ty := []) : Result Unit :=
   match ty with
   | .word | .owner => pure ()
@@ -36,38 +41,45 @@ private partial def movable (p : Checked) (ty : Ty) (active : List Ty := []) : R
     for f in ← concreteFields p t do movable p f.ty (t :: active)
   | t => throw s!"{t.spelling}: first profile rejects borrowed, address-dependent, cursor and unresolved storage"
 
-private def ownerFor (p : Checked) (owners : List Owner) (ty : Ty) : Result Owner := do
+private def ownerFor (p : Checked) (owners : Owners) (ty : Ty) : Result Owner := do
   let target := match ty with | .ref t => t | _ => ty
-  let some owner := owners.find? (·.ty == target) | do
+  let some owner := owners.byType[target]? | do
     -- Declared owners passed movable during configuration. Diagnose unsupported
     -- storage before asking for a declaration that could never admit it.
     unless ty.isBorrowed do movable p ty
     throw s!"{target.spelling}: exported ownership type needs one API type declaration"
   return owner
 
-private def parseConfig (p : Checked) (src : String) : Result (List Owner × List Method) := do
-  let mut owners := []
-  let mut methods := []
-  for line in src.splitOn "\n" do
-    let words := (((line.splitOn "#").head!).split Char.isWhitespace).filter (· != "")
-    match words with
-    | [] => pure ()
-    | ["type", name, proc, slot] =>
-      unless Identifier.valid name do throw "API type must be an ASCII identifier"
-      let d := (← p.procedure proc).decl
-      let some s := d.args.find? (·.name == slot)
-        | throw s!"{d.name}: no formal '{slot}'"
-      unless s.ty.owns do throw s!"{name}: API type must own its representation"
-      movable p s.ty
-      if owners.any (fun o => o.name == name || o.ty == s.ty) then throw "duplicate API owner"
-      owners := owners ++ [⟨name,s.ty,(s.ty.hostOwnedBinding p.records).map (·.typeIdentity)⟩]
-    | ["method", owner, name, proc, receiver] =>
-      unless Identifier.valid name && name != "as_ref" do throw "invalid or reserved API method name"
-      if methods.any (fun m => m.owner == owner && m.name == name) then throw "duplicate API method"
-      methods := methods ++ [⟨owner,name,proc,receiver⟩]
-    | _ => throw "expected: type API_NAME PROCEDURE SLOT | method API_NAME METHOD PROCEDURE RECEIVER_OR_-"
-  unless !owners.isEmpty && !methods.isEmpty do throw "expected API types and methods"
-  return (owners, methods)
+private def parseConfig (p : Checked) (src : String) : Result (Owners × List Method) :=
+  go (src.splitOn "\n") {} #[] {}
+where
+  go : List String → Owners → Array Method → Std.HashSet (String × String) → Result (Owners × List Method)
+    | [], owners, methods, _ => do
+      unless !owners.ordered.isEmpty && !methods.isEmpty do throw "expected API types and methods"
+      return (owners, methods.toList)
+    | line :: rest, owners, methods, keys => do
+      let words := (((line.splitOn "#").head!).split Char.isWhitespace).filter (· != "")
+      match words with
+      | [] => go rest owners methods keys
+      | ["type", name, proc, slot] =>
+        unless Identifier.valid name do throw "API type must be an ASCII identifier"
+        let d := (← p.procedure proc).decl
+        let some s := d.args.find? (·.name == slot)
+          | throw s!"{d.name}: no formal '{slot}'"
+        unless s.ty.owns do throw s!"{name}: API type must own its representation"
+        movable p s.ty
+        let item : Owner := ⟨name,s.ty,(s.ty.hostOwnedBinding p.records).map (·.typeIdentity)⟩
+        let ⟨ordered,byName,byType⟩ := owners
+        let (named, byName) := byName.containsThenInsert name item
+        let (typed, byType) := byType.containsThenInsert s.ty item
+        if named || typed then throw "duplicate API owner"
+        go rest ⟨ordered.push item,byName,byType⟩ methods keys
+      | ["method", owner, name, proc, receiver] =>
+        unless Identifier.valid name && name != "as_ref" do throw "invalid or reserved API method name"
+        let (seen, next) := keys.containsThenInsert (owner,name)
+        if seen then throw "duplicate API method"
+        go rest owners (methods.push ⟨owner,name,proc,receiver⟩) next
+      | _ => throw "expected: type API_NAME PROCEDURE SLOT | method API_NAME METHOD PROCEDURE RECEIVER_OR_-"
 
 inductive ReceiverMode where
   | shared | edit | move
@@ -104,7 +116,7 @@ structure Root where
   args : List ABISlot
   receiver : Option (Nat × ReceiverMode)
 
-private def admitSlot (p : Checked) (owners : List Owner) (name : String)
+private def admitSlot (p : Checked) (owners : Owners) (name : String)
     (s : Slot) (i : Nat) (ok err : Bool) : Result ABISlot := do
   let (apiType, caller) ← match s.ty with
     | .word => pure ("u64", if s.live then ABICaller.wordInput else .wordOutput)
@@ -129,8 +141,8 @@ private def admitSlot (p : Checked) (owners : List Owner) (name : String)
         else if s.live then .controlInput else .controlOutput)
   return ⟨s, i, apiType, caller, ok, err⟩
 
-private def admit (p : Checked) (owners : List Owner) (method : Method) : Result Root := do
-  let some owner := owners.find? (·.name == method.owner) | throw "unknown API owner"
+private def admit (p : Checked) (owners : Owners) (method : Method) : Result Root := do
+  let some owner := owners.byName[method.owner]? | throw "unknown API owner"
   if owner.isHost then throw "methods belong to generated native owners; Rust T remains its original type"
   let lowered ← lowerKeys p method.proc
   let faulty ← lowered.faultingProcs
@@ -160,6 +172,6 @@ private def admit (p : Checked) (owners : List Owner) (method : Method) : Result
 /-- Resolve the owners first. A method may precede its owner in the API file. -/
 def select (p : Checked) (config : String) : Result (List Owner × List Root) := do
   let (owners, methods) ← parseConfig p config
-  return (owners, ← methods.mapM (admit p owners))
+  return (owners.ordered.toList, ← methods.mapM (admit p owners))
 
 end Vive.Core.Native.HostOwning
