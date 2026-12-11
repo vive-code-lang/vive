@@ -2,7 +2,7 @@
 import Vive.Core.Reference.BankLifetime.Saved
 
 namespace Vive.Core.Reference.BankLifetime
-open Scheduler (Activation)
+open Scheduler (Activation physical_at)
 open System (Row)
 
 private abbrev Rows := MProd (Array Row) (MProd Memory Slots)
@@ -56,7 +56,7 @@ private theorem banks {a b : Activation} (ran : Scheduler.runBank cfg a w .clean
   simp only [Scheduler.runBank,IR.BankOp.model,System.exec,Option.pure_def,if_true] at ran
   obtain ⟨endState,loop,done⟩ := Result.bind_ok ran
   cases done
-  obtain ⟨size,old⟩ := sweep a.frame.proc.decl a.banks _ (by simp [Scheduler.physical]) loop (by
+  obtain ⟨size,old⟩ := sweep a.frame.proc.decl a.banks _ (by simp) loop (by
     intro item s t change
     simp only [pure_bind] at change
     split at change

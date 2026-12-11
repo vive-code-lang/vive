@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Display
 import Vive.Core.IR.Program
 
 namespace Vive.Core.SSA
@@ -70,7 +71,7 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
   | .call f _ args windows => return "call " ++ f ++ " (" ++ String.intercalate ", " args ++ ")" ++
       (if windows.isEmpty then "" else " windows " ++ String.intercalate ", " (windows.map fun w =>
         s!"{w.position}[{w.start}, {w.count}]"))
-  | o => return (reprStr o).replace "Vive.Core.Operation." "" |>.replace "\n" " "
+  | o => return o.describe.replace "Vive.Core.Operation." "" |>.replace "\n" " "
 
 private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat) : String :=
   let site := g.sites[pc]!
@@ -78,7 +79,7 @@ private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat
   let name := valueName slot
   let text := match site.instruction with
     | .step op yes no => operationText slot op ++
-      (if op matches .call _ _ _ (_ :: _) then s!" -> ok ^{yes}, err ^{no}, preflight ^{no}"
+      (if let some dst := preflight? site.instruction then s!" -> ok ^{yes}, err ^{no}, preflight ^{dst}"
        else if yes == pc+1 && g.heads[yes]? == some head then ""
        else if yes == no && !(op matches .call ..) then s!" -> ^{yes}"
        else s!" -> ok ^{yes}, err ^{no}")

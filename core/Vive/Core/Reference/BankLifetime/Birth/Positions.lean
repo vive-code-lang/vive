@@ -2,6 +2,7 @@
 import Vive.Core.Reference.BankLifetime.Birth.Plan
 
 namespace Vive.Core.Reference.BankLifetime
+open Scheduler (epoch)
 namespace Birth
 
 open System (Row)

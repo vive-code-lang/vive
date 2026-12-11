@@ -36,7 +36,7 @@ private theorem invoke (fit : shape p) (h : Current p a) (site : a.frame.proc.co
   rename_i pair
   obtain ⟨_,_⟩ := pair
   cases ran
-  refine Current.enter found start rfl rfl rfl (Scheduler.gather_size ..) ?_
+  refine Current.enter found start rfl rfl rfl (gatherArgs_size ..) ?_
   intro k old
   rcases List.mem_cons.mp old with rfl | saved
   · exact ⟨h.member,info.1⟩
@@ -65,8 +65,8 @@ private theorem launch (fit : shape p) (h : Current p a) (site : a.frame.proc.co
   refine ⟨⟨h.member,?_,h.stack⟩,?_,?_⟩
   · intro a b
     cases a <;> cases b <;> first | exact R.1.1 | exact R.1.2 | exact F.1.1 | exact F.1.2
-  · exact Current.enter qAt (Resolved.call L.2 qAt) rfl rfl rfl (Scheduler.gather_size ..) (by simp [Stack])
-  · exact Current.enter uAt (Resolved.call R.2 uAt) rfl rfl rfl (Scheduler.gather_size ..) (by simp [Stack])
+  · exact Current.enter qAt (Resolved.call L.2 qAt) rfl rfl rfl (gatherArgs_size ..) (by simp [Stack])
+  · exact Current.enter uAt (Resolved.call R.2 uAt) rfl rfl rfl (gatherArgs_size ..) (by simp [Stack])
 
 theorem Current.action (fit : shape p) (h : Current p a) (ran : Scheduler.active p {} policy a w = .ok (t,z)) :
     Interference.advance p {} policy (thread a) w.memory = .ok (job t,z.memory) :=

@@ -67,6 +67,19 @@ def validate (p q : Checked) (root : String)
   if let .ok aligned := align p q root then return .exact aligned
   projectWith p q root frames choices mode
 
+def providerFree (p : Checked) := p.procs.all (·.decl.nativeLeaf.isNone)
+
+/-- Find the weakest reply contract under which this graph validates. -/
+def inspectGraph (p q : Checked) (root : String)
+    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied p.declarations p root)
+    (picks : List Worker := []) :
+    Except Failure ((mode : Assumptions) × Certificate p q root mode) := do
+  if let .ok aligned := align p q root then return ⟨.frame,.exact aligned⟩
+  let modes := if providerFree p then [Assumptions.frame,.unrestricted] else [.unrestricted,.frame]
+  for mode in modes do
+    if let .ok cert := projectWith p q root frames picks mode then return ⟨mode,cert⟩
+  return ⟨.byValue,← projectWith p q root frames picks .byValue⟩
+
 /-- Alignment requires the same foreign replies. A projection can also
 rely on the selected reply contract to justify a deleted read or a substitution. -/
 def Certificate.requires {p q : Checked} {root : String} (cert : Certificate p q root mode)
@@ -83,8 +96,6 @@ theorem Certificate.requires_of (cert : Certificate p q root mode) (entry : p.fi
   cases cert with
   | exact _ => trivial
   | projected _ => exact ⟨fun _ found => by cases Option.some.inj (found.symm.trans entry); exact inputs,supply⟩
-
-def providerFree (p : Checked) := p.procs.all (·.decl.nativeLeaf.isNone)
 
 theorem supplies (local_ : providerFree p) : Provider.Supplies p oracle contract := by
   intro name proc leaf resolved native

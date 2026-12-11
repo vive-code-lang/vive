@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Instances
+import Vive.Core.CallEffects.Diagnostic
 import Vive.Core.CallEffects.Policy
 
 /-! The call-policy diagnostic names a finite path of selected

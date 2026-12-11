@@ -89,6 +89,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         w.writestr("vive/revision", revision + "\n")
         for path in sorted((ROOT / "surface/std").glob("*.vive")):
             w.write(path, "vive/surface/std/" + path.name)
+        w.write(ROOT / "surface/std/vive.toml", "vive/surface/std/vive.toml")
         for pattern in ("runtime/*.[ch]", "std/*.vive", "std/native/*.vive", "std/vive.toml",
                         "packages/*/vive.toml", "packages/*/**/*.vive", "packages/*/**/*.h",
                         "tools/__init__.py", "tools/packages/*.py", "tools/native_build_inputs.py"):

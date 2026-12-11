@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Worker.Labels
 import Vive.C.Scalar.Peeling.Trip
 
 /-! Infer a candidate mapping from the two copies and entry gate to

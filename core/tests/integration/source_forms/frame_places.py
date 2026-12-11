@@ -113,6 +113,13 @@ fn literal seed -> out
     path.write_text(source.replace('0xff', '256'))
     rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
     assert rejected.returncode == 1 and b'outside u8' in rejected.stderr, rejected.stderr
+def emitted_method(work):
+    source = CORE/'std/tests/sync/flight.vive'
+    physical = work/'flight.vive'
+    subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'run',
+                    '--output', physical], check=True)
+    expected = subprocess.check_output([BIN/'vive', 'run', source, 'run', '2'])
+    assert subprocess.check_output([BIN/'vive', 'run', physical, 'run', '2']) == expected
 
 
 def imported_split(work):
@@ -554,6 +561,7 @@ def main():
         emitted_result(work)
         named_exits(work)
         typed_inputs(work)
+        emitted_method(work)
         refusal_groups(work)
         input_defaults(work)
         imported_split(work)

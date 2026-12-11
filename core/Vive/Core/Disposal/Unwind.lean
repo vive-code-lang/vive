@@ -103,19 +103,20 @@ private theorem local_types {proc : CheckedProc} {site : Analysis.Site} {t : Ty}
     apply List.mem_append.mpr
     exact wanted.elim (fun h => Or.inl (dropped_member h)) (fun h => Or.inr (kept_member tr h))
 
+theorem Admitted.inferred (ok : Admitted p instances)
+    (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true) :
+    ∃ table, Nonempty (Requirements.Inference p instances [] table) := by
+  obtain ⟨rows,checked⟩ := ok
+  obtain ⟨_,member,resource⟩ := List.any_eq_true.mp enabled
+  exact ⟨rows,(Requirements.inference_iff (Requirements.on_resource member resource)).mp checked⟩
+
 theorem checked_summaries {p : Checked} {instances : List ProcInstance} {faulty : CallRestrictions}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Admitted p instances) (restrictions : p.callRestrictions instances .noFault = .ok faulty) :
     ∃ known, Analysis.Solution p faulty known := by
-  obtain ⟨rows,ok⟩ := accepted
-  unfold Requirements.infer Requirements.needsInference at ok
-  simp only [enabled, Bool.true_or, if_true, Requirements.Context.forInference_eq, bind_assoc, pure_bind] at ok
-  obtain ⟨actual,restr,rest⟩ := Result.bind_ok ok
-  obtain rfl := Except.ok.inj (restrictions.symm.trans restr)
-  obtain ⟨workers,_,rest⟩ := Result.bind_ok rest
-  obtain ⟨bodies,prepared,finished⟩ := Result.bind_ok rest
-  obtain ⟨facts,closed⟩ := Requirements.solved finished
-  exact ⟨_,workers,bodies,facts,prepared,closed,rfl⟩
+  obtain ⟨_,⟨r⟩⟩ := accepted.inferred enabled
+  obtain rfl := Except.ok.inj (restrictions.symm.trans r.effects)
+  exact ⟨_,r.workers,r.bodies,r.facts,r.prepared,r.least.2.1,rfl⟩
 
 /-- Local disposal obligations contribute their actual parameters to the inferred row. -/
 theorem checked_local_argument {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}

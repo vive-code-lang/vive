@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.LoopReport.Recipes
 import Vive.Core.Native.WorkerSelection
+import Vive.Core.Optimize.Loops.Report
 
 /-! Project a selected worker and its alternatives for package and standalone inspection. -/
 namespace Vive.Compiler.LoopReport

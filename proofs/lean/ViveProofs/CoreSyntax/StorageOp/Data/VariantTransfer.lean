@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Resolve.Data
 import ViveProofs.CoreSyntax.StorageOp.Data.Variant
 import ViveProofs.CoreSyntax.StorageOp.Guards
 

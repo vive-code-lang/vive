@@ -103,7 +103,7 @@ entry-item = formal | frame-ref | capability ;
 signature-list = "-" | entry-item, { entry-item } ;
 exit-item = NAME, [ ":", TYPE ] | frame-ref | capability ;
 exit-list = "-" | "=", { exit-item } | exit-item, { exit-item } ;
-typed-slot-group = [ "val" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
+typed-slot-group = [ "val" | "read" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
 procedure = [ "private" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
             ( "in", signature-list | "(", { typed-slot-group }, ")" ),
             "ok", exit-list, "err", exit-list, NL, { line }, "end", NL ;
@@ -160,6 +160,12 @@ At the left margin, `imports bounds detail/rows` expands to `import bounds.vive`
 A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
 Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. Without `as`, the last name is the qualifier, so `import std.utf8` supplies `utf8.valid`. The bare names `channel`, `publication` and `transaction` select protocols. Use an explicit alias to select a module with one of those names. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. For a standalone dotted standard name, lookup checks the project first, then the [bundled value modules](../../surface/std/README.md), then Core. A bundled value module also selects its checked provider. For example, `import std.search as s` supplies `s.lower` and `import std/search.vive` supplies `lower_bound`. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
+
+In a [package](../design/packages.md#select-standard-value-modules),
+the `std.modules` selector `"std.utf8"` admits the named value module
+and its required Core provider. The selector `"utf8"` admits the
+physical Core file. The selections combine across dependencies and
+a provider shared by both forms is loaded once.
 
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
@@ -467,6 +473,12 @@ A nominal variant declares named alternatives with zero or more typed fields. Fo
 Within one case, a type applies to the preceding untyped payload names. In `private variant Node = Leaf | Branch left right:Box<Node>`, a `Branch` holds two boxes in the order written. Each group must end in a type before the next `|` or the end of the declaration. Every field must be live and names must be unique within the case.
 
 `inject result Displaced old` moves the payload into the result. `return result Displaced old` also takes the procedure's ordinary success exit. `case result Displaced old -> hit other` consumes the result and initializes the selected fields on a hit. A miss retains the result. `match result Inserted -> fresh | Displaced old -> replaced | Refused key -> declined` must name every alternative exactly once. `match call replace set key with …` supplies the fresh variant result and dispatches its cases directly. An optional `else label` before `with` handles ordinary call refusal. Without it, ordinary refusal propagates through `?`. Both spellings use the same checked type and payload duties.
+
+An inferred `match call` resolves its operands like an ordinary call.
+Case payload slots can determine type parameters. A discarded scalar
+result supplies no type evidence. In the [`classified` example](../tests/integration/place_values/values.vive),
+`"A["[offset,1]` supplies a one-byte window. An out-of-bounds offset
+refuses the call before either payload arm runs.
 
 A returned or expression match selects one arm after evaluating the scrutinee once. Every arm must establish the required result contract and live duties. An expression join preserves the incoming duties. Call-scoped references and windows are closed before the caller resumes. [Surface match rules](../../surface/spec/SPEC.md#s-outcome-016)
 
@@ -1103,6 +1115,12 @@ argument.
   whitespace or a comma. In `(n:range<1,99>,out?:word)`, the first
   comma belongs to the type and the second starts a new group.
   A trailing comma is optional. `()` is an empty entry.
+- `(read x y:word, out?:word)` requires both live inputs to pass
+  the same readonly check as ordinary logical inputs. Core verifies
+  scalar effects on both exits, including calls. Non-scalar places
+  retain their resource and view rules. Omit `read` to allow an
+  in-place update, or use `val` for a private copy. If a live slot
+  itself is named `read` or `val`, attach its type as in `read:word`.
 - With `in`, each annotation applies to one slot. `in x y:word`
   starts `x` vacant and `y` live. `(x y:word)` starts both live.
   Use `in` for untyped places, frame references and protocol grants.

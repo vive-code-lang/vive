@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Counted.Body
-import Vive.C.Views.Worker.Ordered
+import Vive.C.Views.Iteration.Lap
 
 /-! The emitted loop tests an unsigned lap counter against a captured
     count. Its optional word temporary has an initializer and a
@@ -56,57 +56,41 @@ def Loop.project (t : Loop) (loc : String) : Statement → Statement
     .assign dst (if t.cached x then scale t.index t.stride else x) l
   | b => b
 
-private def items (memo : Option String) : Nat → Tokens → Option (Rows × String × Tokens)
-  | _+1,.name label :: .symbol ":" :: .symbol ";" :: rest => some ([],label,rest)
-  | n+1,.name label :: .symbol ":" :: tail => do
-    guard (Scalar.Lexer.identifier label)
-    let (b,rest) ← Statement.parse tail
-    let use_ := tail.take (tail.length-rest.length)
-    guard (!use_.contains (.name "laps") && !use_.contains (.name "lap"))
-    if let some name := memo then
-      if use_.contains (.name name) then
-        let .assign _ x _ := b | none
-        guard (readMemo memo x && use_.count (.name name) == 1)
-    let (rows,last,rest) ← items memo n rest
-    return ((label,b)::rows,last,rest)
-  | _,_ => none
+private def item (memo : Option String) : Scalar.TokenReader Statement := fun ts => do
+  let (b,rest) ← Statement.parse ts
+  let use_ := ts.take (ts.length-rest.length)
+  guard (!use_.contains (.name "laps") && !use_.contains (.name "lap"))
+  if let some name := memo then
+    if use_.contains (.name name) then
+      let .assign _ x _ := b | none
+      guard (readMemo memo x && use_.count (.name name) == 1)
+  return (b,rest)
 
-private def declaration : Tokens → Option (Option (String × Expr) × Tokens)
-  | .name "uint64_t" :: .name name :: .symbol "=" :: tail => do
-    guard (Scalar.Lexer.identifier name && name != "lap" && name != "laps")
-    let (term,.symbol ";" :: rest) ← Scalar.Parser.expression {} tail | none
-    return (some (name,term),rest)
-  | ts => some (none,ts)
-
-private def update : Option (String × Expr) → Tokens → Option (Option Memo × Tokens)
-  | some (name,term),.name same :: .symbol "+=" :: ts => do
+private def memo? : List (String × Expr) → List (String × UInt64) → Option (Option Memo)
+  | [],[] => some none
+  | [(name,term)],[(same,k)] => do
     guard (same == name)
-    let (k,.symbol ";" :: rest) ← Ordered.constant ts | none
-    return (some ⟨name,term,k⟩,rest)
-  | none,ts => some (none,ts)
+    return some ⟨name,term,k⟩
   | _,_ => none
-
-private def header : Tokens → Option Tokens
-  | .name "for" :: .symbol "(" :: .name "uint64_t" :: .name "lap" :: .symbol "=" :: .number 0 :: .symbol ";" ::
-    .name "lap" :: .symbol "<" :: .name "laps" :: .symbol ";" :: .symbol "++" :: .name "lap" ::
-    .symbol ")" :: .symbol "{" :: rest => some rest
-  | _ => none
 
 /-- Local labels are represented by names outside the C identifier
     alphabet. External target names continue in the surrounding worker. -/
+private def Loop.resolveLabels (t : Loop) : Option Loop := do
+  let names := t.next :: t.rows.map Prod.fst
+  guard (names.Nodup ∧ t.head ∈ names ∧ t.exit ∉ names ∧ t.gate.no ∉ names)
+  let mark := fun l => "@" ++ l
+  let target := fun l => if names.contains l then mark l else l
+  let rows := t.rows.map fun (l,b) => (mark l,b.labels target)
+  return {t with gate.yes := mark t.head, rows, next := mark t.next}
+
 def Loop.parse (ts : Tokens) : Option (Loop × Tokens) := do
   let (count,minimum,maximum,.symbol ")" :: .symbol "{" :: rest) ← Ordered.interval ts | none
   let .cond (.binary .gt (.load (.outer limit)) (.load (.outer index))) .. := count | none
-  let (decl,rest) ← declaration rest
-  let (enter,rest) ← Scalar.Parser.jump (← header rest)
-  let (rows,next,ts) ← items (decl.map Prod.fst) rest.length rest
-  let (memo,.symbol "}" :: ts) ← update decl ts | none
-  let (exit,.symbol "}" :: .symbol "}" :: rest) ← Scalar.Parser.jump ts | none
-  let .name no :: .symbol ":" :: _ := rest | none
-  let names := next :: rows.map Prod.fst
-  guard (names.Nodup ∧ enter ∈ names ∧ exit ∉ names ∧ no ∉ names)
-  let mark := fun l => if names.contains l then "@" ++ l else l
-  let rows := rows.map fun (l,b) => (mark l,b.labels mark)
-  return (⟨⟨count,minimum,maximum,mark enter,no⟩,index,limit,memo,rows,mark next,exit⟩,rest)
+  let (decls,rest) := Scalar.TokenReader.many Iteration.declaration rest
+  let (lap,rest) ← Iteration.Lap.parse (item (decls.head?.map Prod.fst)) rest
+  let memo ← memo? decls lap.changes
+  let gate := Ordered.mk count minimum maximum lap.head lap.fallback
+  let loop : Loop := ⟨gate,index,limit,memo,lap.rows,lap.next,lap.exit⟩
+  return (← loop.resolveLabels,rest)
 
 end Vive.C.Views.Counted

@@ -71,6 +71,7 @@ def follow (b : Case) (p : Checked) (q : CheckedProc) : Nat → (pc : Nat) → (
       let next ← follow b p q fuel dst s m
       return ⟨_,_,_,next.count+1,fun u => .jump site (next.run u)⟩
     | some (.step op y n) => do
+      -- A separate test keeps Lean from specializing the effect reader per Op constructor.
       if op matches .call .. then return here
       if let some effect := (b.reader p).effect? op s m then
         let next ← follow b p q fuel (if effect.ok then y else n) effect.out effect.final

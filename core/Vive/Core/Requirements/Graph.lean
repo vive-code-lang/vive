@@ -4,6 +4,7 @@ import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
 import Vive.Core.Check.BankEffects
 import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Diagnostic
 import Vive.Core.Effects.Policy
 
 /-! Propagate each residual requirement to its callers under the call's type substitution.

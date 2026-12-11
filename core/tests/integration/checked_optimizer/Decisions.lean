@@ -40,12 +40,22 @@ private def projections (path : System.FilePath) : IO Unit := do
   let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
     | throw (IO.userError "unproved field equality after replacing the comparison temporary")
 
-private def predicates (source : Checked) : IO Unit := do
-  let name := "writable_width"
-  let graph ← IO.ofExcept <| lowerKeys source name
+private def importCalls (graph : Checked) (name : String) : Checked :=
   let sources := Optimizer.ImportBody.Sources.build graph (Std.HashMap.ofList <| graph.procs.map fun q => (q.decl.name,q))
   let procs := graph.procs.map fun q => if q.decl.name == name then (Optimizer.ImportBody.atCalls sources q).1 else q
-  let imported := {graph with procs}
+  {graph with procs}
+
+private def predicates (source : Checked) : IO Unit := do
+  let pair := "paired_headers"
+  let g ← IO.ofExcept <| lowerKeys source pair
+  let q ← IO.ofExcept <| (importCalls g pair).procedure pair
+  let remaining := q.code.toList.filterMap fun
+    | .step (.call _ _ (view :: _) _) .. => some (Check.slotAt q.decl view).name
+    | _ => none
+  unless remaining == ["b"] do throw (IO.userError "only the first header read has a proved extent")
+  let name := "writable_width"
+  let graph ← IO.ofExcept <| lowerKeys source name
+  let imported := importCalls graph name
   let compiled ← IO.ofExcept (Optimizer.run imported name)
   let .ok _ := Vive.Compiler.Optimization.inspectGraph imported compiled.graph name
     | throw (IO.userError "unproved branch after a writable length query")
@@ -67,7 +77,7 @@ def main (args : List String) : IO Unit := do
   predicates source
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("ordered_reads",[true,false]), ("interval_reads",[false,true]),
-                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),
+                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("move_reads",[false,false]), ("record_margin",[false,true]),
                         ("record_field",[true,true,true]), ("record_copy_join",[true]), ("record_mixed_join",[false]), ("copied_call",[false,false]), ("chained_field",[true]), ("reused_extent",[true]), ("repainted",[true,true]), ("register_guard",[true]), ("weakening_loop",[false]),
                         ("read_field",[true]), ("read_sized",[true]), ("rebound_window",[true,false])] do
     let decisions ← IO.ofExcept (bounds source name)

@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.Check.SlotNames
+import Vive.Core.DeferredIndex
 import Vive.Core.Check.PlaceKeys
-import Vive.Core.IR.Operands
+import Vive.Core.Check.Flow.Operands
 import Vive.Core.Loans
 
 namespace Vive.Core.Check
@@ -14,15 +15,6 @@ def partition (slot : Nat → Slot) (root : Nat) (members : List Nat) : Bool :=
 /-- Opening field places leaves the value in its original home. Its
     nominal obligation survives even when the fields own nothing. -/
 def keepsOwner (r : Record) : Bool := r.isResource || r.disposer.isSome
-
-/-- Destruction order for whole owners, including projected homes. -/
-@[inline] def ownerOrder (d : Proc) (slots : Array Slot) : List Nat :=
-  let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
-    if slot.ty.owns then some i else none
-  if slots.any (·.placeHome.isSome) then
-    let addresses := Slot.addresses slots
-    owners.mergeSort (fun a b => compare addresses[a]! addresses[b]! != .lt)
-  else owners
 
 /-- Root multiplicities serve exact and mutable loan checks. The
     place tables count loans at a label and beneath a prefix. -/
@@ -60,8 +52,8 @@ def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Ar
       loans := loans.change places slots[i]! parent true
   return loans
 
-@[inline] def PlaceLoans.writes (op : Op) := op.foldOperands [] (fun changed role i => match role with
-  | .read | .address => changed | _ => i :: changed) (fun acc _ => acc)
+@[inline] def PlaceLoans.writes (op : Op) := op.foldOperands []
+  (fun xs role i => if Flow.changed role then i :: xs else xs) (fun xs _ => xs)
 
 @[inline] def PlaceLoans.replaceParents (loans : PlaceLoans) (places : Option Places)
     (slots : Array Slot) (i : Nat) (before value : SlotState) : PlaceLoans := Id.run do
@@ -72,7 +64,7 @@ def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Ar
 
 def PlaceLoans.after (loans : PlaceLoans) (places : Option Places) (slots : Array Slot)
     (old next : Array SlotState) (op : Op) : PlaceLoans := Id.run do
-  if op matches .bank .cleanup then return ofState places slots next
+  if Flow.refreshAll op then return ofState places slots next
   let mut loans := loans
   let mut done : Std.HashSet Nat := {}
   for i in writes op do
@@ -88,7 +80,7 @@ theorem PlaceLoans.after_one (loans : PlaceLoans) (h : writes op = [i]) :
     loans.after places slots old next op =
       if old[i]! == next[i]! then loans
       else loans.replaceParents places slots i old[i]! next[i]! := by
-  simp [after, h, Id.run]
+  simp [after, Flow.refreshAll, h, Id.run]
   split
   · cases h
   · by_cases same : old[i]! = next[i]! <;> simp [same]
@@ -122,6 +114,7 @@ structure TransferScope where
   decl : Proc
   slot : Nat → Slot
   bindingSites : (pc holder : Nat) → List String := fun _ _ => []
+  names : Thunk (SlotNames decl.slots.toArray) := deferredIndex fun _ => ⟨_,rfl⟩
 
 private def TransferScope.finishLoan (scope : TransferScope) (pc holder : Nat) : String :=
   let origin := match scope.bindingSites pc holder with
@@ -130,12 +123,17 @@ private def TransferScope.finishLoan (scope : TransferScope) (pc holder : Nat) :
     | sites => s!" (possible bindings at {String.intercalate ", " sites})"
   s!". Finish using '{(scope.slot holder).name}'{origin} before this operation"
 
-/-- Find an actual holder only when the indexed permission check fails. -/
-def TransferScope.loanNote (scope : TransferScope) (pc : Nat) (states : Array SlotState)
-    (blocks : Nat → SlotState → Bool) : String := Id.run do
+/-- Find the first blocking loan and where it was bound. Lookup runs
+    only after the indexed permission check fails. -/
+def TransferScope.blockingLoan? (scope : TransferScope) (pc : Nat) (states : Array SlotState)
+    (blocks : Nat → SlotState → Bool) : Option (SlotState × String) := Id.run do
   for h : i in [:states.size] do
-    if blocks i states[i] then return scope.finishLoan pc i
-  return ""
+    if blocks i states[i] then return some (states[i],scope.finishLoan pc i)
+  return none
+
+def TransferScope.loanNote (scope : TransferScope) (pc : Nat) (states : Array SlotState)
+    (blocks : Nat → SlotState → Bool) : String :=
+  ((scope.blockingLoan? pc states blocks).map Prod.snd).getD ""
 
 def inPlace (slot : Nat → Slot) : Op → Bool
   | .pack root fields | .unpack root fields => partition slot root fields
@@ -160,7 +158,7 @@ def checkPlaceAccess (scope : TransferScope) (pc : Nat) (ps : Places)
   if inPlace scope.slot op then return
   let touched := placeOperands op
   for (role,i) in touched do
-    if role matches .read | .address then continue
+    if !Flow.changed role then continue
     checkPlaceLoan scope pc ps states loans i
     checkPlaceOperands scope ps touched i
 

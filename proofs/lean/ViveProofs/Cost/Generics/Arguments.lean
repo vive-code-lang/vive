@@ -73,12 +73,12 @@ private theorem next {action : Result α} {left right : α → Result β} (same 
     (action >>= left) = action.bind right := by rw [funext same]; rfl
 
 theorem reader (worker caller : Proc) (spelled args methods) :
-    Check.callTypes worker caller spelled args methods =
+    Check.callTypes worker (.ofProc caller) spelled args methods =
       if worker.params.isEmpty || !spelled.isEmpty then .ok spelled else
         result worker methods (observations worker caller args) := by
   unfold result observations
   rw [←checked]
-  simp only [Check.callTypes,pure_bind]
+  simp only [Check.callTypes,Check.argumentBindings,pure_bind]
   by_cases h : worker.params.isEmpty || !spelled.isEmpty
   · rw [if_pos h,if_pos h]; rfl
   rw [if_neg h,if_neg h]
@@ -190,7 +190,7 @@ theorem result_iff : result worker methods es = .ok ts ↔ Selected worker metho
 
 /-- A declarative description of all type argument choices made by
     the actual call elaborator, including interface dispatch. -/
-theorem call_iff : Check.callTypes worker caller spelled args methods = .ok ts ↔
+theorem call_iff : Check.callTypes worker (.ofProc caller) spelled args methods = .ok ts ↔
     if worker.params.isEmpty || !spelled.isEmpty then ts = spelled else
       Selected worker methods (observations worker caller args) ts := by
   rw [reader]
@@ -201,7 +201,7 @@ theorem call_iff : Check.callTypes worker caller spelled args methods = .ok ts �
 /-- For an ordinary unannotated generic, every parameter has a
     consistent witness among the supplied operands, in formal order. -/
 theorem ordinary_iff {worker : Proc} (normal : worker.interfaceMember = none) (generic : worker.params ≠ []) :
-    Check.callTypes worker caller [] args methods = .ok ts ↔
+    Check.callTypes worker (.ofProc caller) [] args methods = .ok ts ↔
       Consistent (observations worker caller args) ∧ Assigned (observations worker caller args) worker.params ts := by
   have no (bs : Env) : preferred? worker methods bs = none := by simp [preferred?,normal,guard]
   rw [call_iff,consistent_iff]
@@ -210,7 +210,7 @@ theorem ordinary_iff {worker : Proc} (normal : worker.interfaceMember = none) (g
 /-- An unannotated generic reports the source name and first inconsistent
     request before consulting the method table. -/
 theorem conflict {worker : Proc} (generic : worker.params ≠ []) (bad : ConflictAt [] (observations worker caller args) n a b) :
-    Check.callTypes worker caller [] args methods = .error (diagnostic worker.sourceName n a b) := by
+    Check.callTypes worker (.ofProc caller) [] args methods = .error (diagnostic worker.sourceName n a b) := by
   simp [reader,generic,result,first_conflict.mpr bad,issue,Except.mapError,Except.bind]
 
 /-- Binding work in the argument reader before selecting a tuple. -/

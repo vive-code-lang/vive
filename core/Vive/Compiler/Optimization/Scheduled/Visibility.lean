@@ -16,8 +16,8 @@ theorem slot (eq : Agree m s t) (ok : m.visible i) : s[i]! = t[i]! := by
   simp only [Hidden.view,Visibility.get ok] at at_
   rw [at_]
 
-theorem args (eq : Agree m s t) (ok : ∀ i ∈ xs, m.visible i) : actuals s xs = actuals t xs := by
-  unfold actuals
+theorem args (eq : Agree m s t) (ok : ∀ i ∈ xs, m.visible i) : gatherArgs s xs = gatherArgs t xs := by
+  unfold gatherArgs
   congr 1
   apply List.map_congr_left
   exact fun i h => slot eq (ok i h)

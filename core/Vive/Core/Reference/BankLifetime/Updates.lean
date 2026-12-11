@@ -4,7 +4,7 @@ import Vive.Core.Reference.Interleaving.Bank
 
 namespace Vive.Core.Reference.BankLifetime
 open System (Row Word)
-open Scheduler (Activation)
+open Scheduler (Activation epoch overlay physical_at)
 
 variable {i : Nat} {ss us : Slots} {r t : Row} {a b : Activation}
 
@@ -32,20 +32,6 @@ theorem Refresh.keeps (h : Refresh ss us) (slot : ss[i]! = some (.owner token xs
 
 def stamp (r : Row) : Nat × Nat × Nat := (r.bank,r.next,epoch r)
 
-def overlay (r : Row) : Option Value → Row
-  | some (.word x) => {r with val := .word x}
-  | some (.owner _ xs) => {r with val := .owner (epoch r) xs}
-  | _ => {r with val := .vacant}
-
-theorem physical_at (s : Slots) (banks : Array Row) (i : Nat) :
-    (Scheduler.physical s banks)[i]? = banks[i]?.map (overlay · s[i]!) := by
-  by_cases hi : i < banks.size
-  · rw [getElem?_pos banks i hi,getElem?_pos _ _ (by simp [Scheduler.physical,hi])]
-    simp only [Scheduler.physical,List.getElem_map,List.getElem_zipIdx,Nat.zero_add,Array.getElem_toList]
-    rfl
-  · rw [getElem?_neg banks i hi,getElem?_neg _ _ (by simp [Scheduler.physical,hi])]
-    rfl
-
 theorem overlay_name (r : Row) (v : Option Value) :
     (overlay r v).bank = r.bank ∧ (overlay r v).next = r.next := by
   unfold overlay; split <;> exact ⟨rfl,rfl⟩
@@ -54,7 +40,7 @@ def Rebuilt (a : Activation) (bs : Array Row) : Prop :=
   bs.toList.map stamp = (Scheduler.physical a.frame.slots a.banks).map stamp
 
 theorem Rebuilt.width (h : Rebuilt a bs) : bs.size = a.banks.size := by
-  simpa [Scheduler.physical] using congrArg List.length h
+  simpa using congrArg List.length h
 
 private theorem Rebuilt.at (h : Rebuilt a bs) (i : Nat) :
     bs[i]?.map stamp = a.banks[i]?.map (fun r => stamp (overlay r a.frame.slots[i]!)) := by

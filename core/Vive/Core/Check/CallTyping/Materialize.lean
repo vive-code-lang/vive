@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.Check.CallTyping.Storage
 
 /-! Trace an invocation through literal binding, placement of actuals,
@@ -39,7 +38,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
     exact fun prior used place => prior.trans ((preserved_literal used).trans (preserved_actual place))
   obtain ⟨ops,spelling,rest⟩ := bind_ok rest
   have current := ok.move outer
-  simp only [Frames.scope_eq] at spelling
+  simp only [Frames.operands,Frames.actual_eq] at spelling
   have mapped : (bound.toList.zipIdx).mapM (spell (firstB.frame visible)) = .ok ops := spelling
   have pending := inputs mapped
   rw [current.1.frame] at pending
@@ -104,14 +103,14 @@ theorem materialize (ok : Ready p scope ms d visible b)
     exact fun st i origins prior => ⟨prior.1,(Homes.updated st.slots i origins).trans prior.2.1,prior.2.2⟩
   have grown : Preserves firstB last := st.preserves.trans (unchanged annotated.1 annotated.2.1 annotated.2.2)
   obtain ⟨op,checked,final_⟩ := bind_ok rest
-  rw [resolveCall_direct] at checked
-  let raw := finalFrame visible firstB last
-  have cells : Homes.cells raw = Homes.frame last.slots := final_cells current.1 grown.1
+  rw [Frames.read_eq] at checked
+  let raw := last.frame visible
+  have cells : Homes.cells raw = Homes.frame last.slots := (current.1.extend grown.1).frame
   have limits : ∀ a ∈ filled.actuals.toList, Bounds (Homes.cells raw) a := by
     rw [cells,annotated.2.1]
     intro a m
     exact (in_ a m).bounds st.preserves.1.2 (by simp [Homes.frame])
-  obtain ⟨origin,params⟩ := final_caller visible firstB last
+  obtain ⟨origin,params⟩ := last.frame_header visible
   have issued : Issued p scope ms d visible (Homes.frame last.slots) op :=
     .mk read seq limits origin params (by simp [cells]) checked
   have good := current.move grown

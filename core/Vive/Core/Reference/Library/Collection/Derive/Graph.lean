@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Display
 import Vive.Core.Reference.Library.Collection.Derive.Domain
 import Vive.Core.Reference.Library.Collection.Derive.Step
 
@@ -37,7 +38,7 @@ private def walk (p : Checked) (invoke : Invoke) (proc : CheckedProc) :
         let d ← invoke sub (f.gather slots) trace tests
         return ← follow d fun x => next (if x.ok then yes else no) (f.restore slots x.out) x.trace x.tests
       let step (x : Step) := next (if x.ok then yes else no) x.out (trace++x.trace)
-      let some t := analyze p op f trace tests | fail proc pc s!"unsupported {repr op}"
+      let some t := analyze p op f trace tests | fail proc pc s!"unsupported {op.describe}"
       match t with
       | .next x => step x tests
       | .choose q left right => return .branch q (← step left ((q,true)::tests)) (← step right ((q,false)::tests))

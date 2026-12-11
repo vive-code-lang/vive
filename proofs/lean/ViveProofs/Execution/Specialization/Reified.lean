@@ -41,7 +41,7 @@ private theorem order (h : w left) : Commands w ([.text ["value.cmp",dst,left,ri
   exact ⟨Ground.order h,Ground.plain (by simp [heads]),fun _ h => h.elim⟩
 
 private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Ordered w d bindings_ ins) :
-    Ensures (Commands w) (reifyInstruction p called label d bindings_ locals line ins rest) := by
+    Ensures (Commands w) (reifyInstruction plan d bindings_ locals line ins rest) := by
   unfold reifyInstruction
   dsimp only []
   split
@@ -70,14 +70,14 @@ private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Or
     | intro _
 
 theorem reified (ok : RetainsText ins → Ground w (raw line)) (cmp : Ordered w d bindings_ ins)
-    (run : reifyInstruction p called label d bindings_ locals line ins rest = .ok (commands,extra))
+    (run : reifyInstruction plan d bindings_ locals line ins rest = .ok (commands,extra))
     (mem : item ∈ Diagnostics.Clone.segment bindings_ line commands extra) : Ground w item.words := by
   obtain left|right := List.mem_append.mp mem
   · obtain ⟨_,_,rfl⟩ := List.mem_map.mp left
     apply Ground.plain
     simp [Diagnostics.Clone.snapshot,Line.words,Instruction.words,heads]
   obtain ⟨i,hi,rfl⟩ := List.mem_map.mp right
-  have issued := command (locals:=locals) (rest:=rest) (p:=p) (called:=called) (label:=label) ok cmp
+  have issued := command (locals:=locals) (rest:=rest) (plan:=plan) ok cmp
   unfold Ensures at issued
   exact issued _ run _ hi
 

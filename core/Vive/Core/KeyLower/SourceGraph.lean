@@ -1,4 +1,4 @@
-import Vive.Core.Instantiation
+import Vive.Core.Instantiation.Reader
 import Vive.Core.Keys.Kind
 
 /-! Discover concrete instances and determine when their checked source bodies can be reused. -/
