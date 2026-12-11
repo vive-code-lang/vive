@@ -1,4 +1,5 @@
 import Vive.Core.CopyBytes.Fields
+import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.FieldSlice.Packing
 
 /-! Packed fields are storage representations of one machine word. -/

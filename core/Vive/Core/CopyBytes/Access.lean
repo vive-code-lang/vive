@@ -1,4 +1,5 @@
 import Vive.Core.CopyBytes.Writes
+import Vive.Core.Reference.Primitive.Eval
 
 /-! Reference execution of a single byte-field load or store. -/
 namespace Vive.Core
@@ -12,12 +13,6 @@ theorem EqualFields.run_field (descriptor : readByteView s source = .ok view) (c
   simp [runOp,descriptor,cursor,Nat.not_lt.mpr fits,bind,pure,Except.bind,Except.pure]
 
 namespace RepeatedStores
-
-/-- Byte mutation of one complete, representable field in its original region. -/
-def writeField (view : ByteView) (m : Memory) (i : Nat) (word : UInt64) (layout : ByteLayout) : Memory :=
-  let bytes := CopyBytes.writeBytes m.regions[view.region]! (view.start+i)
-    (fun k => (word >>> (layout.shiftAt k).toUInt64).toUInt8) layout.bytes
-  {m with regions := view.region.set m.regions bytes}
 
 /-- An immutable backing cannot receive even a single-byte store. -/
 theorem refused_immutable (descriptor : readByteView s dst = .ok view)
