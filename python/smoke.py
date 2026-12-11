@@ -433,7 +433,7 @@ def resize_owner(work):
     src.mkdir()
     (src / "vive.toml").write_text(
         '[package]\nname="palette"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n[exports]\n'
-        'create="vive_create"\nadd="vive_add"\nborrow="vive_borrow"\ncount="vive_count"\n'
+        'create="vive_create"\nadd="vive_add"\nborrow="vive_borrow"\ncount="vive_count"\nretire="vive_retire"\n'
         '[native]\nsignatures="palette_api"\n')
     # The owner size and field offset change. The native signatures stay the same.
     for i, extra in enumerate(["", "label:word "]):
@@ -444,6 +444,11 @@ fn add(edit p:Palette, val color:u32)
   vector_push(edit p.colors.data, move color)?
 fn borrow(p:&Palette) -> c:&Colors@p = &p.colors
 fn count(c:&Colors) -> n:word = c.data.len
+fn retire(take p:Palette, expected:word) ! p
+  if !expected
+    fault()
+  guard p.colors.data.len == expected
+  drop(p)
 """)
         product = work / f"palette{i}.so"
         vive.build(src, product, cc=CC, cache=work / "cache")
@@ -455,6 +460,10 @@ fn count(c:&Colors) -> n:word = c.data.len
             colors = Reader()
             assert api.bind("vive_borrow", release_gil=False)(p, C.byref(colors))
             assert api.bind("vive_count")(colors, C.byref(n)) and n.value == 1
+            retire = api.bind("vive_retire")
+            assert not retire(p, 2) and p.live
+            assert not retire(p, 0) and not p.live
+            assert api.bind("vive_create")(p)
 
 
 def package_cleanup(work):

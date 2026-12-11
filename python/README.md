@@ -365,7 +365,9 @@ needs an owner. Each scope keeps the library loaded and the record at
 a fixed address. Its layout comes from that build.
 On exit, including an exception, the binding calls
 the record’s disposer if it still owns a value. A `take` can transfer
-that value to Vive.
+that value to Vive. Check `p.live` after the call to see if the owner
+still holds a value. A `False` status can mean a guard returned the
+value or a fault released it. See [how each exit affects ownership](../core/design/packages.md#give-the-owner-back-to-vive).
 
 A `Reader` holds [two pointers](../core/design/packages.md#read-a-field-without-creating-another-owner).
 It does not keep the owner alive. Finish using all borrowed results
