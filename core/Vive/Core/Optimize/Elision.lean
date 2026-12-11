@@ -11,16 +11,27 @@ def Simple.bits (b : Simple p graph inputs) : Array Bool :=
   let pcs := b.sites.get.pcs
   if pcs.isEmpty then #[] else p.code.mapIdx fun pc _ => pcs.contains pc
 
+def AddressPlan.prepare (graph : Checked) (inputs : InputPlan) (request : Unit → List CallFrame.Formal) :
+    AddressPlan graph inputs :=
+  let lookup := CallFrame.bodies graph
+  ⟨⟨lookup,rfl⟩,Frames.infer lookup inputs request,request,rfl⟩
+
+/-- Workers with indexed accesses share the forwarding graph. The first
+    address query that needs a call summary discovers their requests. -/
+def AddressPlan.indexed (graph : Checked) (inputs : InputPlan) : AddressPlan graph inputs :=
+  AddressPlan.prepare graph inputs fun _ => graph.procs.flatMap fun p =>
+    if p.code.any (fun ins => (Access.atInstr ins).isSome) then Frames.requests inputs p else []
+
 /-- Ask the certificate search about the final address of each access. -/
 def start (p : CheckedProc) (graph : Checked) (inputs : InputPlan) (enabled : Bool)
-    (lookup : {b // b = CallFrame.bodies graph} := ⟨_,rfl⟩) (observe := false) : Simple p graph inputs :=
-  let frames := Frames.prepare lookup.val inputs p
-  ⟨lookup,frames,congrArg (Frames.prepare · inputs p) lookup.property,Thunk.mk fun _ => Id.run do
+    (plan : AddressPlan graph inputs := AddressPlan.prepare graph inputs fun _ => Frames.requests inputs p)
+    (observe := false) : Simple p graph inputs :=
+  ⟨plan,Thunk.mk fun _ => Id.run do
     unless enabled do return {}
     let mut claims := #[]
     for h : pc in [:p.code.size] do
       if (Access.atInstr p.code[pc]).isSome then claims := claims.push pc
-    return selectSites p frames {} {} claims observe⟩
+    return selectSites p plan.frames {} {} claims observe⟩
 
 /-- A proposed stride supplies a multiplier only. Checking on the real
     incoming edges establishes induction even if discovery missed a path. -/
@@ -36,8 +47,11 @@ def incoming (graph : Checked) (root : String) (inputs : InputPlan) (claims : Lo
 
 def Evidence.withLoops (e : Evidence w) (gaps : GapPlan.Plan w.proc) (facts : Array (Loops.Facts w.proc))
     (claims : Std.HashSet Nat) : Evidence w :=
-  {e with gaps, entries := if claims.isEmpty then {} else
-    selectSites w.proc e.basic.frames {} (hintsOf facts) claims.toArray}
+  -- Loop proposals include borrowed cells. Only ordinary indexed accesses
+  -- have a goal in this table.
+  let ordinary := claims.any fun pc => (w.proc.code[pc]?.bind Access.atInstr).isSome
+  {e with gaps, entries := if ordinary then
+    selectSites w.proc e.basic.frames {} (hintsOf facts) claims.toArray else {}}
 
 def Evidence.local (e : Evidence w) (pc : Nat) (a : Access) :=
   ([.callWindow,.simplified,.returned,.preflight,.range,.window,.guardedRange,.fullStore].find?

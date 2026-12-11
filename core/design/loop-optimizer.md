@@ -292,6 +292,10 @@ the [address effects](../Vive/Core/Optimize/Elision/Address.lean) and
 At a call, a slot can appear in more than one argument position. The
 [call index proof](../Vive/Core/Optimize/CallIndexProof.lean) shows that
 the write list keeps each occurrence in a position the callee may replace.
+Workers with ordinary indexed accesses share an
+[address plan](../Vive/Core/Optimize/Elision.lean). On first use it follows
+every forwarded position of an actual that may change and checks address
+preservation separately on success and refusal.
 The [reduction proof](../Vive/Core/Optimize/Elision/RuleProof.lean)
 justifies subtracting a rule from a required inequality.
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)

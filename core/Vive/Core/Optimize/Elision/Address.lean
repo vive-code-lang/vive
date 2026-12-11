@@ -32,8 +32,12 @@ def Frames.opaque : Frames := ⟨{},Thunk.mk fun _ => {}⟩
 def Frames.requests (inputs : InputPlan) (p : CheckedProc) : List CallFrame.Formal :=
   CallFrame.forwardsWith p.code (fun name args => Std.HashSet.ofList (inputs.writes name args)) (·.contains ·)
 
+@[inline] def Frames.infer (lookup : CallFrame.Bodies) (inputs : InputPlan)
+    (request : Unit → List CallFrame.Formal) : Frames :=
+  ⟨inputs,Thunk.mk fun _ => CallFrame.inferFrom (addressBodies lookup) (request ())⟩
+
 def Frames.prepare (lookup : CallFrame.Bodies) (inputs : InputPlan) (p : CheckedProc) : Frames :=
-  ⟨inputs,Thunk.mk fun _ => CallFrame.inferFrom (addressBodies lookup) (Frames.requests inputs p)⟩
+  Frames.infer lookup inputs fun _ => Frames.requests inputs p
 
 /-- Index the actuals with at least one unprotected formal position.
     A retained alias cannot hide a replacement through another position. -/

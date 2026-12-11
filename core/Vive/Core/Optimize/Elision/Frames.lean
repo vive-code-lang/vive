@@ -186,12 +186,12 @@ theorem Frames.exempt (inputs : Frames) (candidate : i ∈ inputs.retained.write
 def Frames.Valid (prog : Checked) (inputs : Frames) :=
   ReturnBounds.InputEvidence prog inputs.retained ∧ Authorized prog inputs.payload.get
 
-theorem Frames.authorized : Authorized prog (Frames.prepare (CallFrame.bodies prog) inputs proc).payload.get := by
+theorem Frames.authorized : Authorized prog (Frames.infer (CallFrame.bodies prog) inputs request).payload.get := by
   unfold Authorized
   exact CallFrame.inferredFrom_closed _ _
 
 theorem Frames.valid (input : ReturnBounds.InputEvidence prog inputs) :
-    Frames.Valid prog (Frames.prepare (CallFrame.bodies prog) inputs proc) :=
+    Frames.Valid prog (Frames.infer (CallFrame.bodies prog) inputs request) :=
   ⟨input,Frames.authorized⟩
 
 def Edge.applies (e : Edge) (s t : Slots) :=

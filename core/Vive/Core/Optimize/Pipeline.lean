@@ -29,10 +29,10 @@ structure Worker (graph : Checked) (inputs : InputPlan) extends CallBounds.Worke
   base : Elision.Simple proc graph inputs
 
 def workers (graph : Checked) (inputs : InputPlan) (options : Options) : List (Worker graph inputs) :=
-  let lookup := CallFrame.bodies graph
+  let addresses := Elision.AddressPlan.indexed graph inputs
   (CallBounds.plan graph).map fun w =>
     let observe := options.observeBounds == some w.proc.decl.name
-    ⟨w, Loops.discover w.proc, Elision.start w.proc graph inputs options.accesses ⟨lookup,rfl⟩ observe⟩
+    ⟨w, Loops.discover w.proc, Elision.start w.proc graph inputs options.accesses addresses observe⟩
 
 private def chooseInputs (g : Checked) (root : String) (inputs : InputPlan) (effects : EffectPlan) (options : Options)
     (workers : List (Worker g inputs)) : Loops.Inputs :=
