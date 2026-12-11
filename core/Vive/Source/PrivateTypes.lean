@@ -22,6 +22,8 @@ private def unmarked : List String → List String
   | "private" :: rest | "policy" :: rest | "pub" :: rest => rest
   | words => words
 
+local instance [Inhabited α] : Inhabited (Thunk α) := ⟨.pure default⟩
+
 private structure Header where
   name : Token
   line : Nat
@@ -32,6 +34,8 @@ private structure Header where
   holes : Array (Nat × Token)
   positions : Std.HashMap String Nat
   groups : InputGroups
+  places : Thunk (Std.HashSet String)
+  wordsOnly : Bool
   deriving Inhabited
 
 private inductive Evidence where
@@ -106,10 +110,12 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
     failAt path name.toSite "S_UNSUPPORTED" "inferred private helpers require a separate body"
   -- The frame keeps the source order, then appends fresh exit places.
   -- Provisional words locate the missing inputs but supply no evidence.
-  let mut types := #[]
-  let mut holes := #[]
-  let mut positions : Std.HashMap String Nat := {}
-  for f in checked.declaration.procedure.get!.frame.formals do
+  let slots := checked.declaration.procedure.get!.frame.formals
+  let count := slots.length
+  let mut types := Array.mkEmpty count
+  let mut holes := Array.mkEmpty unknown.size
+  let mut positions : Std.HashMap String Nat := .emptyWithCapacity count
+  for f in slots do
     let i := types.size
     positions := positions.insert f.name i
     if let some t := unknown[holes.size]? then
@@ -118,14 +124,21 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
         types := types.push none
         continue
     types := types.push f.type
-  let mut live := #[]
+  let mut live := Array.mkEmpty checked.inputs.length
   let mut required := 0
   for input in checked.inputs do
     let some i := positions[input.name]? |
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
     if input.defaultValue?.isNone then required := live.size
-  return some ⟨name,line,types,live,checked.inputs,required,holes,positions,checked.inputGroups⟩
+  let groups := checked.inputGroups
+  -- A relay can make many marked calls using the same lexical scope.
+  let places := Thunk.mk fun _ =>
+    let names : Std.HashSet String := .emptyWithCapacity (positions.size + groups.widths.size)
+    let names := positions.fold (fun acc name _ => acc.insert name) names
+    groups.widths.fold (fun acc name _ => acc.insert name) names
+  let wordsOnly := types.all (·.all (· == "word"))
+  return some {name,line,types,liveSlots := live,inputs := checked.inputs,required,holes,positions,groups,places,wordsOnly}
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
@@ -303,9 +316,7 @@ private def directCall (path : String) (tokens : Array Token) (caller : Header) 
     let e ← Surface.expression
     expect "<eof>"
     return e
-  let placeNames := if tokens.any (fun t => transferWord t.text) then
-      Std.HashSet.ofList (caller.positions.keys ++ caller.groups.widths.keys)
-    else {}
+  let placeNames := if tokens.any (fun t => transferWord t.text) then caller.places.get else {}
   let pos := if tokens[0]!.text == "return" then 1 else (Frame.Logical.Calls.testHead? tokens 0).getD 0
   let (expression,_) ← Pass.finish parse {path,pos,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true,placeNames}
   let expression := match expression with | .propagate _ e => e | e => e
@@ -326,8 +337,7 @@ private def connect (path : String) (hs : Array Header) (byName : Std.HashMap St
   let some which := byName[Frame.symbolText target]? |
     failAt path sites.targets[0]!.2.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
   let callee := hs[which]!
-  let wordsOnly := fun (h : Header) => h.types.all (·.all (· == "word"))
-  unless wordsOnly callee && (from_.isNone || wordsOnly caller) do
+  unless callee.wordsOnly && (from_.isNone || caller.wordsOnly) do
     failAt path target.toSite "S_UNSUPPORTED" "private graph calls require word formal contracts"
   let edge : Nat → Expr → Except String Equality := fun slot arg => do
     let arg := match arg with
@@ -470,8 +480,10 @@ def infer (path source : String) (groups : Frame.InputScope := {}) : Except Stri
   let equalities ← constraints path spans decls byName byLine component
   let solve : Elaboration.Solve (Std.HashMap Nat Frame.PlaceTypes) := do
     let mut cells : Array (Array Elaboration.Var) := #[]
-    for h in hs do
-      cells := cells.push (← h.types.mapM fun ty => Elaboration.fresh (ty.map physical))
+    for i in [:hs.size] do
+      let vars ← if active.contains i then hs[i]!.types.mapM fun ty => Elaboration.fresh (ty.map physical)
+        else pure #[]
+      cells := cells.push vars
     for eq in equalities do
       let evidence ← match eq.evidence with
         | .ground ty => Elaboration.fresh (some ty)
