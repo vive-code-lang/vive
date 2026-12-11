@@ -8,8 +8,8 @@ abbrev WordSlots := Array (Option (List Formal))
 
 def initial (proc : CheckedProc) : WordSlots :=
   let args := proc.decl.args.toArray
-  let allowed := allowedSlots args proc
-  args.mapIdx fun i arg => if arg.ty == .word && allowed i then some [] else none
+  withAllowedSlots args proc fun allowed =>
+    args.mapIdx fun i arg => if arg.ty == .word && allowed i then some [] else none
 
 @[inline] def pass (name : String) (window : Nat → Bool) (slots : WordSlots) (pos : Nat × Nat) :=
   let (a,j) := pos
@@ -53,9 +53,9 @@ def permitsGroup (formals : Std.HashSet Formal) (members : Std.HashSet Nat) : In
 def validatesGroup (workers : Std.HashMap String CheckedProc) (formals : Std.HashSet Formal)
     (group : String × List Nat) : Bool :=
   group.2.isEmpty || (workers[group.1]?).any fun proc =>
-    let allowed := allowedSlots proc.decl.args.toArray proc
     let members := Std.HashSet.ofList group.2
-    group.2.all allowed && proc.code.all (permitsGroup formals members)
+    withAllowedSlots proc.decl.args.toArray proc fun allowed =>
+      group.2.all allowed && proc.code.all (permitsGroup formals members)
 
 /-- Share the procedure and position indexes across the entire certificate. -/
 def validatesPlan (p : Checked) (plan : FormalPlan.Plan) :=

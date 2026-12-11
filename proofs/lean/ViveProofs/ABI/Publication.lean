@@ -113,7 +113,7 @@ structure Issued (w : Wrapper) (p : Publication) (m : Native.Module) (d : Proc)
     (protect : Bool) : Prop where
   suffix : ∃ init,
     let banked := m.frames.banked d.name
-    let invoke := workerCall m d.name d.args.zipIdx (bankFrame d.args.length).2
+    let invoke := workerCall m d.name d.args.zipIdx (bankFrame banked d.args.length).2
     let dispose := if banked then m.frames.dispose d.name "rows" 0 d.args.length else []
     let state := frameBinding m d
     w.code = init ++ p.finish (frameStatus m d) invoke protect banked (state.retire ++ dispose) state.take

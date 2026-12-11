@@ -167,7 +167,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let ret := fun ok =>
     let members := (if ok then outputs.yes else outputs.no).map fun (_,i) => s!".f{i} = x{i}"
     "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if m.entryFP then [".admitted = true"] else []) ++ members) ++ " }"
-  let target := HostABI.workerCall m decl.name decl.args.zipIdx ""
+  let target := HostABI.workerCall m decl.name decl.args.zipIdx []
   let locals := (vacantParams decl.args.zipIdx).map fun (s,i) => s!"  {m.layout.ctype s.ty} x{i};"
   let shapedName := Rust.Adapter.symbolPrefix symbol ++ "_layout"
   let comparesText := !schema.isEmpty && m.graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.textEq ..)) ..
