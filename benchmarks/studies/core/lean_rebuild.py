@@ -14,7 +14,8 @@ EDITS = {
     'call': (['Source/Call', 'Source/Instruction'], "expected '-> success", "require '-> success"),
     'ssa': (['Core/SSA/Build'], 'private def footprint', '@[noinline] private def footprint'),
     'protocol': (['ProtocolLibrary'], 'def primRule', '@[noinline] def primRule'),
-    'expression': (['Surface/Frame/Expressions'], " declares '{formal}' at", " declared '{formal}' at"),
+    'expression': (['Surface/Frame/Expressions/Calls', 'Surface/Frame/Expressions'],
+                   " declares '{formal}' at", " declared '{formal}' at"),
     'shared': (['Source/Instruction'], 'structure Invocation where', 'structure Invocation where\n  -- shared declaration'),
 }
 
