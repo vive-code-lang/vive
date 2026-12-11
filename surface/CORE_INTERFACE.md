@@ -102,6 +102,15 @@ can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
 
 A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. A framed procedure keeps its authored name by default. Use `--export-name` to choose a different Core name. For both forms, `emit-core-export --map FILE` records the selected name in `core_entry`. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
 
+With a Core provider, choose an export name outside its public procedures.
+If the provider exports `surface_export`, pass another name with `--export-name`.
+The default name and generated helpers cannot overlap public procedures imported
+into the unit. A saved interface reserves each public name even if Surface
+cannot read its signature. You can still select another procedure.
+
+Fixed-input execution generates `main`. If an imported provider already exports
+`main`, rename that procedure or declare it `private` in the provider.
+
 For the triangle example the default C pointer interface has this shape. [Source declaration](spec/examples/sum.vive)
 
 ```c

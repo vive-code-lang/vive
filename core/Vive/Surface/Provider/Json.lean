@@ -219,18 +219,14 @@ def Catalog.ofJson (j : Json) : Except String Catalog := do
   let mut c : Catalog := {}
   for row in ps do
     let name : String ← field row "name"
-    if c.procedures.contains name || c.procedureErrors.contains name then throw s!"ambiguous Core procedure: {name}"
-    match proc row with
-    | .ok p => c := {c with procedures := c.procedures.insert name p}
-    | .error why => c := {c with procedureErrors := c.procedureErrors.insert name why}
+    if c.procedures.contains name then throw s!"ambiguous Core procedure: {name}"
+    c := {c with procedures := c.procedures.insert name (.saved (Thunk.mk fun _ => proc row))}
   for row in ns do
     let name : String ← field row "name"
     unless validName name do throw "host schemas require nonempty Core declaration names"
-    if c.nominals.contains name || c.nominalErrors.contains name then throw s!"ambiguous Core nominal: {name}"
-    c := {c with nominalOrder := c.nominalOrder.push name}
-    match nominalOfJson row with
-    | .ok n => c := {c with nominals := c.nominals.insert name n}
-    | .error why => c := {c with nominalErrors := c.nominalErrors.insert name why}
+    if c.nominals.contains name then throw s!"ambiguous Core nominal: {name}"
+    c := {c with nominals := c.nominals.insert name (.saved (Thunk.mk fun _ => nominalOfJson row))
+                 nominalOrder := c.nominalOrder.push name}
   return c
 
 end Vive.Surface.Provider
