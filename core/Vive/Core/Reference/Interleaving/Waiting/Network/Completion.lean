@@ -55,29 +55,16 @@ def bound? (src : Program) (p : Checked) (name : String) (q : CheckedProc) (reso
 
 theorem entry_inputs (taken : Compiler.Service.entry p = .ok (q,g)) : g = Runnable.grants q ∧
     FrameOccupancy.Composition.Inputs p.records q.decl (Array.replicate q.decl.args.length none) := by
-  unfold Compiler.Service.entry at taken
-  obtain ⟨proc,_,rest⟩ := Result.bind_ok taken
-  dsimp only at rest
-  split at rest <;> try contradiction
-  split at rest <;> try contradiction
-  rename_i noLive
-  have absent (a : Slot) (inside : a ∈ proc.decl.args) : a.live = false := by
-    cases eq : a.live
-    · rfl
-    · exact (noLive (List.any_eq_true.mpr ⟨a,inside,eq⟩)).elim
-  split at rest <;> try contradiction
-  simp only [pure_bind] at rest
-  obtain ⟨_,_,done_⟩ := Result.bind_ok rest
-  cases done_
-  refine ⟨rfl,by simp,?_,?_,?_⟩
+  have checked := Authority.entry_spec taken
+  refine ⟨checked.issued,by simp,?_,?_,?_⟩
   · intro i a got
-    rw [absent a (List.mem_of_getElem? got)]
+    rw [checked.vacant a (List.mem_of_getElem? got)]
     simp [(List.getElem?_eq_some_iff.mp got).1]
   · intro _ a got present
-    rw [absent a (List.mem_of_getElem? got)] at present
+    rw [checked.vacant a (List.mem_of_getElem? got)] at present
     contradiction
   · intro _ a got present
-    rw [absent a (List.mem_of_getElem? got)] at present
+    rw [checked.vacant a (List.mem_of_getElem? got)] at present
     contradiction
 
 /-- The shipped service runner starts with the checked vacant inputs,

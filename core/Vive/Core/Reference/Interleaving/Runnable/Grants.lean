@@ -7,6 +7,8 @@ import Vive.Core.Reference.Scheduler.Execution
 namespace Vive.Core.Reference.Interleaving.Runnable
 open Scheduler (Task World Activation)
 
+def grants (q : CheckedProc) := Runtime.Service.Grants.ofEntry q.decl.capabilities.entry.model
+
 structure ActiveGrants (p : Checked) (cfg : Runtime.Service.RunOptions) (w : World) (a : Activation) : Prop where
   call : ∀ {name ts xs ws y n child actual parents},
     a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n) →

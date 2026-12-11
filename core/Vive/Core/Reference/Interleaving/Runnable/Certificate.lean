@@ -15,8 +15,6 @@ open FrameOccupancy.Composition (Inputs)
 open Ownership (Asset)
 open Ownership.Arena (pending)
 
-def grants (q : CheckedProc) := Runtime.Service.Grants.ofEntry q.decl.capabilities.entry.model
-
 def boot (q : CheckedProc) (args : Slots) (mem : Memory) := Authority.boot q args (grants q) mem 17
 
 private theorem width : Widths (boot q args mem).1 := by
