@@ -89,6 +89,26 @@ static for name scale in [(caller,100)]
         site.write_text(source.replace("score, .., step", "score, .., .., step"))
         self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"], f"{site}:6:")
 
+    def test_static_callee_scope(self):
+        fn = self.export("""codes Ops = chosen
+private fn chosen()
+  return
+fragment pick()
+  x +%= 1
+fn caller() -> a b c:word
+  x := 0
+  static if 1
+    static pick := nameof(Ops, 0)
+    pick()
+  a = x
+  pick()
+  b = x
+  static for {pick} in [1]
+    pick()
+  return a, b, x
+""", [])
+        assert observe(fn) == (0, 1, 2)
+
     def test_direct_fragments(self):
         (self.work / "provider.vive").write_text("""fragment step dst amount
   dst += 2 * amount

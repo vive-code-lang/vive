@@ -2964,8 +2964,9 @@ fn observe(edit total:Tally, edit rows:mutview<Tally>, i size:word)
 In a logical function, write `Count(total, size)` or `Count total size`
 on its own row. Use `Name()` for a fragment without arguments. Omit
 the trailing `?`. The inserted statements use the caller’s refusal path.
-A procedure or local function of the same name takes precedence. Use
-`expand` for shared or computed names and in reusable templates.
+A procedure, local function or bare static binding of the same name
+takes precedence. Use `expand` for shared or computed names and in
+reusable templates.
 
 In the second expansion each statement reads the current `i` and
 updates one field of the borrowed row. Earlier writes survive a later
