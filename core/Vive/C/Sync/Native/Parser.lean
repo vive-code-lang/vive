@@ -48,8 +48,7 @@ private def parallel (l : Layout) (extend : Callback.Workers.Parser.Extension) (
       | some read => fun input => launch input <|> read input
 
 def parseWith (l : Layout) (decls : List String) (extend : Callback.Workers.Parser.Extension) (text : String) :=
-  ((Scalar.Lexer.functionTokens text).bind fun ts => Callback.Workers.Parser.fromTokens l ts extend) <|>
-    Callback.Workers.parseAdapter decls text <|> parallel l extend text
+  Callback.Workers.workerOrAdapter l extend (Callback.Workers.wordAdapter decls) text <|> parallel l extend text
 
 def parse (l : Layout) (decls : List String) (text : String) := parseWith l decls (fun _ _ => none) text
 

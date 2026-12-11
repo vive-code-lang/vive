@@ -55,6 +55,10 @@ def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Opti
 
 def annotation := "/* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"
 
+def unannotated (text : String) := text.replace annotation " "
+
+def tokens (text : String) := Lexer.functionTokens (unannotated text)
+
 structure Seen (V L : Type) where
   name : String
   params : List V
@@ -65,8 +69,8 @@ structure Seen (V L : Type) where
   rest : Tokens
 
 def seen (signature : Tokens → Option (String × List V × Tokens)) (decls : Tokens → List L × Tokens)
-    (text : String) : Option (Seen V L) := do
-  let .name "static" :: .name "inline" :: ts ← Lexer.functionTokens (text.replace annotation " ") | none
+    (ts : Tokens) : Option (Seen V L) := do
+  let .name "static" :: .name "inline" :: ts := ts | none
   let (name,formals,.symbol "{" :: ts) ← signature ts | none
   let (locals,ts) := decls ts
   let .name "bool" :: .name status :: .symbol "=" :: ts := ts | none
@@ -96,8 +100,8 @@ def exits (params : List Variable) (args : List Actual) (status : String) (ts : 
 
 def readWith (signature : Tokens → Option (String × List V × Tokens))
     (operands : List V → List Actual → Option (List Variable × List Actual))
-    (text : String) : Option (List V × Handler) := do
-  let ⟨name,formals,locals,symbol,args,status,ts⟩ ← seen signature Scalar.Parser.localDecls text
+    (ts : Tokens) : Option (List V × Handler) := do
+  let ⟨name,formals,locals,symbol,args,status,ts⟩ ← seen signature Scalar.Parser.localDecls ts
   let (params,args) ← operands formals args
   let vars := params ++ locals
   guard (vars.all (·.ty == .u64))
@@ -107,8 +111,11 @@ def readWith (signature : Tokens → Option (String × List V × Tokens))
   let (yes,no) ← exits params args status ts
   return (formals,⟨name,params,symbol,actuals,yes,no⟩)
 
+def fromTokens (ts : Tokens) : Option Handler :=
+  (readWith (Scalar.Parser.boolSignature .restricted) (fun ps xs => some (ps,xs)) ts).map Prod.snd
+
 def read (text : String) : Option Handler :=
-  (readWith (Scalar.Parser.boolSignature .restricted) (fun ps xs => some (ps,xs)) text).map Prod.snd
+  (tokens text).bind fromTokens
 
 def mode : Tokens → Option (Bool × Tokens)
   | .name "uint64_t" :: .symbol "*" :: ts => some (true,ts)

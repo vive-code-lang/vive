@@ -65,7 +65,7 @@ def adapter : Read Adapter := do
   return {callback,worker,symbol,inputs,raiseFault,publish}
 
 def parse (text : String) : Option Adapter := do
-  complete adapter (← Scalar.Lexer.tokenize (text.replace Scalar.Foreign.Parser.annotation " "))
+  complete adapter (← Scalar.Lexer.tokenize (Scalar.Foreign.Parser.unannotated text))
 
 end Parser
 
