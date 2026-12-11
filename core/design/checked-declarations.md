@@ -943,6 +943,12 @@ checks the layout after substituting the caller's type arguments.
   If a generated split or range adapter needs the binding, the diagnostic
   names the source method and points to its declaration.
 
+A recursive specialization is unbounded if it can repeatedly wrap a type
+parameter in another constructor. The diagnostic identifies the growing
+parameter and the call or record field that introduces the wrapper.
+In the [receiver example](../bench/static-methods/unbounded-receiver.vive),
+`score` dispatches back to `step` with `buffer<V>` in place of `V`.
+
 An `anchor` names the referent type that a scoped record needs. In the
 [position example](../bench/scoped-records/host-boundary.vive), `HostPosition`
 requires `HostRoot`. The `pos` output of `host_position` has `loanFrom` set

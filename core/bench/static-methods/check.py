@@ -63,7 +63,7 @@ def main():
             visible["compare_by"]["methodBindings"]] == [("Ascending", "word"), ("Descending", "word")]
     library = json.loads(run(tools / "declarations", HERE / "default_client.vive"))
     assert "methodBindings" not in next(p for p in library["procedures"] if p["name"] == "score")
-    refused(tools, HERE / "unbounded-receiver.vive", "step.V grows through step.V")
+    refused(tools, HERE / "unbounded-receiver.vive", ":7: unbounded type specialization: step.V grows through step.V")
     receiver = json.loads(run(tools / "declarations", HERE / "receiver.vive"))
     projected = {p["name"]: p for p in receiver["procedures"]}
     assert not {"discard", "settle"} & projected.keys()

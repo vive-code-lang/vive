@@ -10,6 +10,7 @@ structure Edge where
   src : Vertex
   dst : Vertex
   grows : Bool
+  deriving BEq
 
 def link (caller callee : String) (param : String) (v : String × Bool) : Edge :=
   ⟨(caller,v.1),(callee,param),v.2⟩
@@ -49,8 +50,9 @@ def first? (es : List Edge) : Option Edge :=
 
 def why (e : Edge) := s!"unbounded type specialization: {e.src.1}.{e.src.2} grows through {e.dst.1}.{e.dst.2}"
 
-def verdict (selected : Option Edge) : Result Unit := selected.elim (.ok ()) (fun e => .error (why e))
-
-def check (es : List Edge) : Result Unit := verdict (first? es)
+@[inline] def check (es : List Edge) (report : Edge → String := why) : Result Unit :=
+  match first? es with
+  | none => .ok ()
+  | some edge => .error (report edge)
 
 end Vive.Core.TypeGrowth
