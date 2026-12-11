@@ -289,7 +289,7 @@ def Document.coreImports (doc : Document) (imports : Array Source.FileImport) : 
   imports.filterMap fun entry => do
     let alias ← entry.alias
     let path ← doc.findName entry.name entry.line 1
-    let qualifier ← doc.findName alias entry.line (path.column+path.text.length)
+    let qualifier := (doc.findName alias entry.line (path.column+path.text.length)).getD {path with text := alias}
     return ⟨path,qualifier⟩
 
 def Index.importSites (idx : Index) (entries : Array Surface.ImportDecl) : Array Binding :=
@@ -316,11 +316,7 @@ private def fileModules (doc : Document) (input : Source.Files) (docs : Std.Hash
 
 def physical (doc : Document) (files : Std.HashMap String String)
     (graph : Option Surface.ModuleGraph := none) : IO Index := do
-  let (frames,values) ← if let some graph := graph then do
-    let (_,places,values) ← IO.ofExcept (Source.frameGraph graph)
-    pure (Std.HashMap.ofList [(doc.path,places)],values)
-    else pure ({},none)
-  let input ← Source.loadRoots [doc.path] files.toList (frames := frames)
+  let (input,values) ← Source.loadEntry doc.path files.toList graph
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}

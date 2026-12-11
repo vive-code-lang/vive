@@ -13,8 +13,8 @@ open Vive.Editor
 open Vive.Surface (ModuleGraph Frontend CheckedFunction)
 open ViveProofs.Inference
 
-theorem mixed_admitted (source : Vive.Source.frameGraph graph = .ok (file,entry,some f)) :
-    Frontend.admit (Vive.Source.valueCalls graph).1 = .ok f := by
+theorem mixed_admitted (source : Vive.Source.frameGraph graph provider = .ok (file,entry,some f)) :
+    Frontend.admit (Vive.Source.valueCalls graph).1 provider = .ok f := by
   unfold Vive.Source.frameGraph at source
   dsimp only at source
   split at source

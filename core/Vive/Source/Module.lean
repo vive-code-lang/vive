@@ -141,6 +141,14 @@ def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices :
   let files ← captureRoots paths supplied choices frames
   IO.ofExcept (files.bindFrameImports none seed symbol types)
 
+/-- File commands and the editor share one capture. A braced entry
+    retains its value contracts and the graph already read by the caller. -/
+def loadEntry (path : System.FilePath) (supplied : Texts) (graph : Option Surface.ModuleGraph) :
+    IO (Files × Option Surface.Frontend) := do
+  let some graph := graph | return (← loadRoots [path] supplied,none)
+  let snap ← Snapshot.capture [path] supplied {} {entryGraph? := some graph}
+  return (← IO.ofExcept snap.toFiles.bindFrameImports,snap.entryValues?)
+
 /-- Module aliases live in the manifest. Leave their rows for the logical
     reader and traverse only file imports in the provisional header graph. -/
 private def physicalImports (source : String) (modules : Std.HashSet String) : String × Bool :=

@@ -29,16 +29,12 @@ theorem surface (ok : Returned (Vive.Editor.surface d graph provider tab) u i v)
 
 theorem physical (ok : Returned (Vive.Editor.physical d tab graph) u i v) : i.doc = d := by
   unfold Vive.Editor.physical at ok
-  cases graph <;> simp only [proceed] at ok
-  case' some graph =>
-    obtain ⟨⟨_,places,fs⟩,_,_,ok⟩ := then_.mp ok
-    simp only [proceed] at ok
-  all_goals
-    obtain ⟨files,w,_,ok⟩ := then_.mp ok
-    obtain ⟨infos,_,_,ok⟩ := then_.mp ok
-    repeat' first
-      | cases (given.mp ok).1; simp only [frames,types,optional,headers]
-      | split at ok
+  obtain ⟨⟨files,fs⟩,_,_,ok⟩ := then_.mp ok
+  simp only [proceed] at ok
+  obtain ⟨infos,_,_,ok⟩ := then_.mp ok
+  repeat' first
+    | cases (given.mp ok).1; simp only [frames,types,optional,headers]
+    | split at ok
 
 
 end State

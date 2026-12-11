@@ -45,11 +45,10 @@ def capture (path : FilePath) (source : FileInput) (r : Json) : IO (Source.Files
     for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
       let actual ← ModuleGraph.overlayPath (dir / name)
       unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
-  let initial : Source.Snapshot := match source with
-    | .raw _ => {}
-    | .modules graph => {entryGraph? := some graph}
-  let snap ← Source.Snapshot.capture [entry] supplied {} initial
-  return (← IO.ofExcept snap.toFiles.bindFrameImports,snap.entryValues?)
+  let graph := match source with
+    | .raw _ => none
+    | .modules graph => some graph
+  Source.loadEntry entry supplied graph
 
 /-- Export readonly obligations and the loans inferred from logical
     roles before specializing any generic declarations. -/

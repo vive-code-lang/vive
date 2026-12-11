@@ -29,7 +29,7 @@ inductive Supplies (d : Document) (tab : Overlay) (s : Server) (u v : IO.RealWor
   | scalar (loaded : Returned (load d tab) u g t) (plain : g.frames.isEmpty)
       (accepted : Returned (s.provider.admit g tab) t prog v) (selected : owned prog fn)
   | mixed (loaded : Returned (load d tab) u g t) (mixed : ¬g.frames.isEmpty)
-      (source : Vive.Source.frameGraph g = .ok (file,entry,some f)) (selected : owned (program f) fn)
+      (source : Vive.Source.frameGraph g provider = .ok (file,entry,some f)) (selected : owned (program f) fn)
 
 /-- Every indexed variable has an identified checked function and its
     precise typed binding at that source position, through all readers. -/
@@ -51,10 +51,10 @@ theorem supplied (run : Returned (validate d tab s) u i v) (hit : lookup p sym i
           obtain ⟨_,admit,fn,member,b⟩ := producer run hit
           exact ⟨fn,.scalar modules plain admit member,b⟩
         · rename_i frames
-          obtain ⟨_,_,_,_,same,source,fn,member,b⟩ := Navigation.physical run hit
+          obtain ⟨_,_,same,⟨_,_,_,source⟩,fn,member,b⟩ := Navigation.physical run hit
           cases Option.some.inj same
           exact ⟨fn,.mixed modules frames source member,b⟩
-      · obtain ⟨_,_,_,_,bad,_⟩ := Navigation.physical run hit
+      · obtain ⟨_,_,bad,_⟩ := Navigation.physical run hit
         cases bad
   · cases (given.mp run).1
     simp [lookup] at hit

@@ -199,9 +199,13 @@ def session(work):
     open_file("helper", "module helper; pub keep(x:Bool)->Bool !{spawn} {return x;}\n"
               "pub record Pair { n:word; }\n"
               "pub fn first(item:ref<Pair>) -> y:word = item.n;\n")
-    open_file("mixed", "module mixed; import helper as h; import helper as longer;\n"
+    open_file("mixed", "module mixed; import helper as h; import helper as longer; import std.utf8;\n"
               "pub run(x:Bool)->Bool !{spawn} {return h.keep(x);}\n"
-              "pub fn copy(item:ref<longer.Pair>) -> y:word = h.first(item)?;\n")
+              "pub fn copy(item:ref<longer.Pair>) -> y:word = h.first(item)?;\n"
+              "valid(view data:Bytes) -> Bool => utf8.valid(data);\n")
+    ask(64, "definition", "mixed", 3, len("valid(view data:Bytes) -> Bool => utf8."))
+    open_file("validate", 'import std.utf8\nfn count(x:word) -> n:word = x +% utf8.valid("é")?\n')
+    ask(65, "definition", "validate", 0, len("import std."))
     call = len("pub run(x:Bool)->Bool !{spawn} {return ")
     ask(37, "signatureHelp", "mixed", 1, call + len("h.keep("))
     ask(38, "definition", "mixed", 1, call + 3)
@@ -223,6 +227,8 @@ def session(work):
     assert values[37]["signatures"][0]["label"] == "h.keep(x: Bool) -> Bool !{spawn}", values[37]
     start = len("module helper; pub ")
     assert values[38] == {**doc("helper"), "range": {"start": at(0, start), "end": at(0, start + 4)}}
+    assert values[64]["uri"] == (HERE.parents[3] / "surface/std/utf8.vive").as_uri(), values[64]
+    assert values[65]["uri"] == values[64]["uri"] and values[65]["range"]["start"] == at(0, 7)
     helpers = [s["label"] for s in values[39] if "keep" in s["label"] or "surface_link" in s["label"]]
     assert sorted(helpers) == ["h.keep", "longer.keep"], helpers
     assert values[50] == {**doc("helper"), "range": {"start": at(1, 11), "end": at(1, 15)}}
