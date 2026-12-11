@@ -58,7 +58,7 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
   let dir := root.parent.getD "."
   let label := root.fileName.getD ""
   let mut links := #[(label,root.toString)]
-  let mut libraries : Std.HashMap String (String × Option String) := {}
+  let mut lookups : Std.HashMap (String × String) Authoring.LibraryLookup := {}
   for (path,src) in i.files.texts do
     if let some capture := i.files.surfaceCaptures[path]? then
       let parent := (FilePath.mk path).parent.getD "."
@@ -66,7 +66,8 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
         if name == capture.entry then continue
         let logical := Source.relativeImport (parent / name) dir
         links := links.push (logical,target)
-        if ModuleGraph.standardLabel name then libraries := libraries.insert logical (name,some parent.toString)
+        if ModuleGraph.standardLabel name then
+          lookups := lookups.insert (logical,target) ⟨name,true,some parent.toString⟩
     -- Value modules have lexical imports above and inferred provider
     -- roots here. The latter have no authored file import to pair with.
     if i.files.surfaceModules.contains path then
@@ -78,7 +79,8 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
       let (name,requested) := Source.importPath path owner dep.name
       let logical := Source.relativeImport requested dir
       links := links.push (logical,target)
-      if ModuleGraph.standardLabel name then libraries := libraries.insert logical (name,none)
-  return ⟨⟨label,links⟩,Std.HashMap.ofList i.files.sourceTexts,toJson i.root.imports,libraries⟩
+      if ModuleGraph.standardLabel name then
+        lookups := lookups.insert (logical,target) ⟨name,!Source.FileImport.isPath dep.name,none⟩
+  return ⟨⟨label,links⟩,Std.HashMap.ofList i.files.sourceTexts,toJson i.root.imports,lookups⟩
 
 end Vive.Surface.Driver.FrameRequest

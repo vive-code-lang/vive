@@ -92,6 +92,20 @@ pub main() -> Bool {
             providers = Graph(entry, entry.read_bytes()).inferred_providers
             self.assertLessEqual(set(providers), {path for path, _ in captured.files.values()})
 
+    def test_named_and_file_imports_capture_distinct_bundled_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / 'valid.vive'
+            entry.write_text('import std.utf8 as u\nimport std/utf8.vive\n'
+                             'fn valid() -> result:word = u.valid("é")?\n')
+            captured = Graph(entry, entry.read_bytes())
+            self.assertTrue(captured.unchanged())
+            self.assertEqual({path.parent.parent.name for path, _ in captured.files.values()
+                              if path.name == 'utf8.vive'}, {'surface', 'core'})
+            local = entry.parent / 'std/utf8.vive'
+            local.parent.mkdir()
+            local.write_text('module std.utf8; pub valid(view src:Bytes)->Bool { return false; }')
+            self.assertFalse(captured.unchanged())
+
     def test_physical_library_override_invalidates_a_transitive_capture(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
