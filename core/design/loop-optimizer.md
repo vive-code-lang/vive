@@ -886,7 +886,7 @@ only a complete mask starting at bit zero. If the loop starts later
 or the input ends early, the ordered loop handles those bits.
 
 For a complete mask spanning two or four 16-byte vectors, the
-[native runtime](../runtime/vive_core.h) can sum adjacent pairs of
+[native runtime](../runtime/vive_words.h) can sum adjacent pairs of
 weighted bytes when the C compiler exposes that vector operation.
 Three rounds leave one byte per eight flags. Smaller masks use the
 compiler's Boolean vector conversion or pack eight flags at a time.

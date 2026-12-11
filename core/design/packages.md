@@ -2290,7 +2290,7 @@ The choice is made at compile time. Include the desired headers before
 the first use.
 
 ```cpp
-#include "vive_core.h"
+#include "vive_abi.h"
 #include "package.h"
 
 template<auto Request>
