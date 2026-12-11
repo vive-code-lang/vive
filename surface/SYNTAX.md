@@ -126,6 +126,12 @@ zero on refusal and uses `count` on success. A single `return` can also
 stand alone after an `if` condition, an `else` or a match arrow. Use braces
 for other branch bodies.
 
+The [vector client](../examples/stdlib/vector.vive) also binds an owner
+this way. Name every owner on success and release it or pass it on.
+Use an explicit `match` if an unselected alternative could carry an
+owner or the result borrows a resident. The [map client](../examples/stdlib/hashmap.vive)
+handles the iterator on success and the returned map on refusal.
+
 `sum Choice { Empty, Item(N) }` declares a type. You can also name a
 function `sum`, bind `sum := a + b;` or read a field with `row.sum`.
 

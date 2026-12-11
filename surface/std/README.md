@@ -83,7 +83,7 @@ Windows are half-open. `input[first..last]` starts at `first` and ends just befo
 
 ## Manage an owned collection
 
-Match the result of `init`. Its `Ok` arm gives you the owner. A `view` lets a procedure read it, an `edit` lets the procedure change it, and a `take` transfers it. Each branch that owns a collection must pass it on or consume it with `release`. Check the payload on each arm when transferring ownership. For example, `deque.drain` returns a drain on success and the original deque on refusal. [Composing resource calls](../BUILDING.md#compose-resource-and-value-modules)
+Receive the owner with an explicit `match` or a binding such as `Ok(vec) := v.init(4) else return InitRefused();`. The [vector client](../../examples/stdlib/vector.vive) releases the owner after running its checks. A `view` lets a procedure read it, an `edit` lets the procedure change it, and a `take` transfers it. Each branch that owns a collection must pass it on or consume it with `release`. Check the payload on each arm when transferring ownership. For example, `deque.drain` returns a drain on success and the original deque on refusal. [Composing resource calls](../BUILDING.md#compose-resource-and-value-modules)
 
 ### Owned word vectors
 
