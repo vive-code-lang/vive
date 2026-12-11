@@ -49,6 +49,10 @@ theorem Trail.answer?_eq [DecidableEq T] (t : Trail T A) (q : T) :
       · simp [answer?.scan,ih,eq]
   exact h _ _ none
 
+/-- Different answers must belong to different tests. -/
+abbrev Trail.consistent (t : Trail T A) :=
+  t.tests.Pairwise fun x y => x.2 = y.2 ∨ x.1 ≠ y.1
+
 def Trail.cons (p : T) (b : Bool) (t : Trail T A) := {t with tests := (p,b)::t.tests}
 def trace (f : T → Bool) : Diagram T A → Trail T A
   | .leaf a => ⟨a,[]⟩
@@ -110,6 +114,15 @@ theorem agrees (d : Diagram T A) (f) (h : (t,b) ∈ (d.trace f).tests) : f t = b
     cases e : f p <;> simp [e,Trail.cons] at h
     · rcases h with ⟨rfl,rfl⟩ | h; exact e; exact ir h
     · rcases h with ⟨rfl,rfl⟩ | h; exact e; exact il h
+
+theorem trace_consistent (d : Diagram T A) (f) : (d.trace f).consistent := by
+  apply List.pairwise_of_forall_mem_list
+  rintro ⟨q,b⟩ i ⟨r,c⟩ j
+  by_cases eq : b = c
+  · exact .inl eq
+  right
+  rintro rfl
+  exact eq ((d.agrees f i).symm.trans (d.agrees f j))
 
 abbrev Leaf (d : Diagram T A) := {t // t ∈ d.leaves}
 def choose (d : Diagram T A) (f : T → Bool) : d.Leaf := ⟨d.trace f,d.covers f⟩
