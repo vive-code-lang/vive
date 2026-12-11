@@ -67,6 +67,12 @@ theorem Trace.seek_bound (input : Trace text c rows last) :
       simp only [Row.after,Cursor.row] at ih ⊢
       omega
 
+theorem Trace.foldl_eq (trace : Trace text c rows stop) (step : α → Row → α) (acc : α) :
+    Vive.Source.Rows.foldl text step c acc = rows.foldl step acc := by
+  induction trace generalizing acc with
+  | eof h => rw [Vive.Source.Rows.foldl,dif_neg (Nat.not_lt.mpr h)]; rfl
+  | step inside first _ ih => rw [Vive.Source.Rows.foldl,dif_pos inside,first,ih,List.foldl_cons]
+
 /-- Interpret rows using a relation describing the transition in the
     declaration parser. Each row consumes its own LF or reaches EOF. -/
 inductive Read (step : Row → α → α → Prop) : List Row → α → α → Prop where
