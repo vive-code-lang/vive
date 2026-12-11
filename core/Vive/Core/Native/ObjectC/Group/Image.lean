@@ -10,6 +10,7 @@ import Vive.Core.IR.RecordForms.Check
 import Vive.Core.Instantiation.ReachProof
 import Vive.Core.Reference.Typing.Preservation
 import Vive.Core.Native.ObjectC.Locals.Rule
+import Vive.Core.Native.WorkerIndex
 import Vive.Certification.Traversal
 
 namespace Vive.Core.Native.ObjectC.Group
@@ -51,6 +52,7 @@ private structure Frame (root : String) (all : List (Member p u)) (f : Member p 
   exact : scope = f.scope (alignments all)
   analysis : Machine.Analysis f.proc
   plan : ViewC.Group.AccessPlan p root f.proc
+  callees : WorkerIndex Member.key all
 
 private def Frame.retention (frame : Frame root all f) (pc : Nat) (i : Instr) : Decidable (retains all f pc i) :=
   decidable_of_iff (flow f.anchors pc i ∧ Partition.retains frame.scope f.aliases pc i)
@@ -90,17 +92,16 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
       | none => .error "C instruction differs from the source"
     else .error "missing local pointer provenance"
   | .call site mode,.step (.call name [] args ws) y n =>
-    match found : all.find? (·.key == (name,site.symbol)) with
+    match frame.callees.lookup (name,site.symbol) with
     | none => .error s!"missing callee {site.symbol}"
-    | some g => do
+    | some ⟨g,known,eq⟩ => do
       let pass ← edge f g frame.scope.alignments site args ws y n
-      have eq : g.key = (name,site.symbol) := by simpa using List.find?_some found
       have id : g.key.1 = name := congrArg Prod.fst eq
       if safe : pass.permits pc then
         if sign : g.worker.signed = mode then
           return ⟨by
-            obtain ⟨_,rfl,_,_⟩ := frame
-            exact sign ▸ id ▸ Rule.call g (List.mem_of_find?_eq_some found) pass safe⟩
+            obtain ⟨_,rfl,_,_,_⟩ := frame
+            exact sign ▸ id ▸ Rule.call g known pass safe⟩
         else throw "missing or mismatched signed status handler"
       else throw "call could write a borrowed home"
   | _,_ => .error "different call site"
@@ -155,13 +156,13 @@ private theorem included {q : CheckedProc} (ran : q.reachableMask = .ok bits) (v
 def Complete (root : String) (all : List (Member p u)) (f : Member p u) := ∀ pc, ProcFlow.Visited f.proc.code pc → Landing root all f pc
 
 private def certifyBody (ctx : ViewC.Group.AccessContext p root) (all : List (Member p u))
-    (req : Machine.Requirements) (same : req = alignments all) (f : Member p u) : Result (PLift (Complete root all f)) := do
+    (callees : WorkerIndex Member.key all) (req : Machine.Requirements) (same : req = alignments all) (f : Member p u) : Result (PLift (Complete root all f)) := do
   match ran : f.proc.reachableMask with
   | .error why => throw why
   | .ok bits =>
     let plan := ctx.plan (ScalarC.Workers.bounds f.proc)
     let analysis : Machine.Analysis f.proc := {bounds := plan.stored, gaps := plan.gaps}
-    let frame : Frame root all f := ⟨f.scope req,congrArg f.scope same,analysis,plan⟩
+    let frame : Frame root all f := ⟨f.scope req,congrArg f.scope same,analysis,plan,callees⟩
     let cases_ ← Certification.all (check frame) (livePositions bits)
     return ⟨fun pc visited => cases_.down pc (included ran visited)⟩
 
@@ -181,12 +182,13 @@ structure Image (p : Checked) (root symbol : String) (u : C.TranslationUnit) whe
 def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Result (Image p root symbol u) := do
   let ⟨forms⟩ ← if h : represented p.records then pure (PLift.up h) else throw "invalid record declaration"
   let all ← members p u (root,symbol)
-  match first : all.find? (·.key == (root,symbol)) with
+  let callees := WorkerIndex.prepare Member.key all
+  match callees.lookup (root,symbol) with
   | none => throw "missing root worker"
-  | some f =>
+  | some ⟨f,first,key⟩ =>
     let ctx := ViewC.Group.accessContext p root
-    let valid ← Certification.all (certifyBody ctx all (alignments all) rfl) all
-    return ⟨forms,all,f,List.mem_of_find?_eq_some first,by simpa using List.find?_some first,valid.down⟩
+    let valid ← Certification.all (certifyBody ctx all callees (alignments all) rfl) all
+    return ⟨forms,all,f,first,key,valid.down⟩
 
 variable (im : Image p root sym u)
 abbrev Image.proc := im.top.proc
