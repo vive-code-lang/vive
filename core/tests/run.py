@@ -235,7 +235,7 @@ SUITES = {
         loop_plan('loop_plans/CallAccess.lean', 'calls'),
         loop_plan('loop_storage.lean', 'storage'),
         loop_plan('loop_affine/Plans.lean', 'affine', 'tests/integration/loop_affine/kernels.vive'),
-        python('loop_affine/check.py', 'nativeC'),
+        python('loop_affine/check.py', 'nativeC', REFERENCE_CASES),
         python('loop_affine/rank.py', 'vive', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/refusing_nest.py', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/linear_fold.py', 'nativeC'),

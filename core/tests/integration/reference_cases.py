@@ -141,20 +141,25 @@ def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False
             view.check(expected, f"{context} view {i}")
 
 
-def check_accesses(core, cc, work, source, rows):
-    """Read or edit a byte view with two word arguments and a guarded word result."""
+def load_frame_image(core, cc, work, source, frames, prefix, flags):
+    """Check the expected frames in Reference and build those entries for native replay."""
     directory = work / source.stem
     directory.mkdir()
-    frames = [Frame(name, (), data, (mode, value), result is not None, after, result)
-              for name, data, mode, value, result, after in rows]
     check_reference(source, frames, directory / "cases", core)
     names = dict.fromkeys(f.name for f in frames)
-    entries = [arg for name in names for arg in (name, "vive_probe_" + name)]
+    entries = [arg for name in names for arg in (name, prefix + name)]
     subprocess.run([core / ".lake/build/bin/nativeC", "export-many", source, directory, *entries], check=True)
     lib = directory / "probes.so"
-    subprocess.run([cc, "-std=c11", "-O2", "-shared", "-fPIC", "-I", core / "runtime",
+    subprocess.run([cc, "-std=c11", *flags, "-shared", "-fPIC", "-I", core / "runtime",
                     *sorted(directory.glob("*.c")), "-o", lib], check=True)
-    image = ct.CDLL(str(lib))
+    return ct.CDLL(str(lib))
+
+
+def check_accesses(core, cc, work, source, rows):
+    """Read or edit a byte view with two word arguments and a guarded word result."""
+    frames = [Frame(name, (), data, (mode, value), result is not None, after, result)
+              for name, data, mode, value, result, after in rows]
+    image = load_frame_image(core, cc, work, source, frames, "vive_probe_", ["-O2"])
     for pad in (0, 1, 7):
         check_native(image, "vive_probe_", frames, left=b"\xa5" * pad, right=b"\xb7" * 11,
                      sentinel=0xface879abc218567)

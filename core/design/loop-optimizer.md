@@ -2131,6 +2131,13 @@ To supply a different packet, multiview or affine fixture, run
 `lake exe loopPlans affine FILE` in `core/`. The fixture must still
 satisfy the selected client’s expectations.
 
+For [affine transfers](../tests/integration/loop_affine/check.py), run
+`./dev check loops --test core/tests/integration/loop_affine/check.py`.
+The client compares Reference and C with independent byte images,
+including the prefix written before a short read or store. It checks
+overlapping views through the C entry and the ordered reductions
+through Rust.
+
 For loop-invariant code motion and induction-variable strength reduction,
 run `./dev check loops --test core/tests/integration/loop_plans/motion.py`.
 The same executable [checks both motion plans](../tests/integration/loop_plans/MotionRows.lean)
