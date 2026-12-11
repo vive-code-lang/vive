@@ -34,20 +34,22 @@ private def payloadSources (p : CheckedProc) (slots : Array Slot) (inputs : Inpu
   let mut edges := Array.replicate slots.size []
   for ins in p.code do
     let .step op .. := ins | continue
-    let (sources,targets) := op.foldOperands (([],[]) : List Nat × List Nat) (fun (src,dst) role i =>
-      if slots[i]!.ty.isScalar then (src,dst) else
-        (if role matches .read | .take | .update | .address | .actual then i :: src else src,
-         if role matches .write | .update | .actual then i :: dst else dst)) fun acc _ => acc
-    -- Passing a descriptor by value or lending a window cannot replace
-    -- its backing. Payload writes belong to that actual alone.
-    let targets := match op with
+    let start : List Nat × List Nat := ([],[])
+    let (sources,targets) := match op with
       | .call name _ args windows =>
         let retained := inputs.getD name []
-        args.zipIdx.filterMap fun (actual : Nat × Nat) =>
-          let (j,pos) := actual
-          if slots[j]!.ty.isScalar || (slots[j]!.ty.isByteView &&
-              (retained.contains pos || windows.any (·.position == pos))) then none else some j
-      | _ => targets
+        args.zipIdx.foldl (init := start) fun (src,dst) (actual : Nat × Nat) =>
+          let (i,pos) := actual
+          let ty := slots[i]!.ty
+          if ty.isScalar then (src,dst) else
+            -- Lending a window or passing a descriptor by value preserves
+            -- its backing. Payload writes still belong to that actual.
+            let stays := ty.isByteView && (retained.contains pos || windows.any (·.position == pos))
+            (i :: src,if stays then dst else i :: dst)
+      | _ => op.foldOperands start (fun (src,dst) role i =>
+        if slots[i]!.ty.isScalar then (src,dst) else
+          (if role matches .read | .take | .update | .address then i :: src else src,
+           if role matches .write | .update then i :: dst else dst)) fun acc _ => acc
     if sources.isEmpty || targets.isEmpty then continue
     let mut from_ := sources
     if (sources matches _ :: _ :: _) && (targets matches _ :: _ :: _) then
@@ -82,8 +84,10 @@ private def payloadInputs (edges : Array (List Nat)) (slots : Array Slot) (arity
         work := j :: work
   return roots
 
-private def exportFootprint (backing : Nat → Nat) (arity : Nat) (e : Footprint) : Footprint :=
-  {e with reads := backing e.reads, writes := backing e.writes, descriptors := e.descriptors &&& BitMask.full arity}
+private def exportFootprint (backing : BitMask → BitMask) (arity : Nat) (e : Footprint) : Footprint :=
+  let reads := backing e.reads
+  let writes := if e.writes == e.reads then reads else backing e.writes
+  {e with reads, writes, descriptors := e.descriptors &&& BitMask.full arity}
 
 /-- A syntactic cycle can diverge. DFS colors avoid classifying a backwards
     edge in an acyclic source layout as divergence. -/
@@ -209,14 +213,21 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
   let arity := p.decl.args.length
   let edges := if result.during.reads == 0 && result.during.writes == 0 then #[] else payloadSources p slots inputs
   let backing := payloadInputs edges slots arity
-  let indexed := backing indexedSlots
-  let formal := exportFootprint backing arity
+  let during := exportFootprint backing arity result.during
+  -- Both exits often observe the same sets as the whole prefix. Reuse
+  -- their input origins even when the exits differ in other effects.
+  let origins := fun mask =>
+    if mask == result.during.reads then during.reads
+    else if mask == result.during.writes then during.writes
+    else backing mask
+  let indexed := origins indexedSlots
+  let formal := exportFootprint origins arity
   let contract := {result with
     earlySuccess? := EarlySuccess.ofProc? p
     indexedReads? := if indexed == 0 then none else some indexed
     success := if ends[0]!.contains 0 then some (formal yes) else none
     refusal := if ends[0]!.contains 1 then some (formal no) else none
-    during := formal result.during, exactAccess := access p.decl.name}
+    during, exactAccess := access p.decl.name}
   return contract.preserving (unchangedPartitions slots inputs p live rows keptScalar contract.during.descriptors)
 
 /-- Returning paths and effects grow monotonically from the empty set. An
