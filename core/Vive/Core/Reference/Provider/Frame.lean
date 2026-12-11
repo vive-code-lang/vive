@@ -11,13 +11,8 @@ theorem resume_at (f : Machine.Frame) (args : List Nat) (parents : List (Nat × 
     (yes no : Nat) (out : Effect) {i j : Nat} (atArg : args[j]? = some i)
     (last : i ∉ args.drop (j+1)) (bound : i < f.slots.size) :
     (resume f args parents yes no out).slots[i]? = some (restoreParents parents out.slots)[j]! := by
-  obtain ⟨inside,hit⟩ := List.getElem?_eq_some_iff.mp atArg
-  have layout : args.take j ++ i :: args.drop (j+1) = args := by
-    rw [← hit, ← List.drop_eq_getElem_cons inside,List.take_append_drop]
-  have eq := Range.restore_last_actual (moveArgs f.slots args) (restoreParents parents out.slots)
-    (args.take j) (args.drop (j+1)) i (by simpa only [moveArgs_size] using bound) last
-  rw [layout] at eq
-  simpa [resume,List.length_take,Nat.min_eq_left (Nat.le_of_lt inside)] using eq
+  change (restoreArgs (moveArgs f.slots args) args (restoreParents parents out.slots))[i]? = _
+  rw [Range.restore_moved,Range.restore_at ⟨atArg,last⟩ bound]
 
 theorem resume_unpassed (f : Machine.Frame) (args : List Nat) (parents : List (Nat × ByteView))
     (yes no : Nat) (out : Effect) (away : i ∉ args) :

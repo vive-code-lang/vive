@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Bindings
 import ViveProofs.Parser.Family.Named.Source
-import ViveProofs.Grammar.Lexer
+import ViveProofs.Grammar.Lexer.Locations
 
 /-! Family arguments preserve their token spelling, including
     quoted bytes. Tokens and reconstructed dotted paths exclude LF. -/

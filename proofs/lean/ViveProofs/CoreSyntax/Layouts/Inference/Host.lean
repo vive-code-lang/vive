@@ -30,7 +30,7 @@ private theorem member_iff : hostField? host w = some (key,ty) ↔
     · cases used
   · rintro ⟨member,form,rfl⟩
     have parts : w.splitOn ":" = [member,ty] := (Text.splitOn_two _ ':').mpr form
-    rw [parts]
+    simp [parts]
 
 def Member (ms : List Module) (key ty : String) :=
   ∃ m ∈ ms, ∃ d ∈ m.declarations.toList, ∃ name fs, d.words = "host"::name::fs ∧

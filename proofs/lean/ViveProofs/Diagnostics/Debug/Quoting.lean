@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Debug
-import ViveProofs.Text.Replace
+import ViveProofs.Text.Cursor
 
 /-! VC-018. Native directives escape the file path as a C string.
-    Characterize the actual series of UTF-8 replacements, then read
-    the resulting literal to recover the original path. -/
+    Relate the UTF-8 writer to the escape sequence for each scalar
+    and read the complete literal to recover the original path. -/
 namespace ViveProofs.Diagnostics.Debug
 open Vive.Core.Native ViveProofs.Text
 
@@ -16,29 +16,23 @@ def escape (c : Char) : List Char :=
   else if c = '\n' then ['\\','n']
   else [c]
 
-private def replaced (xs : List Char) :=
-  substitute '\n' ['\\','n'] (substitute '\r' ['\\','r']
-    (substitute '?' ['\\','?'] (substitute '"' ['\\','"'] (substitute '\\' ['\\','\\'] xs))))
+private theorem escaped (s : String) (c : Char) :
+    (quotePath.append s c).data = s.data ++ escape c := by
+  unfold quotePath.append
+  split <;> simp_all [escape,String.push,String.data_append]
 
-private theorem passes (xs : List Char) : replaced xs = xs.flatMap escape := by
-  induction xs with
-  | nil => rfl
-  | cons c cs ih =>
-    rw [List.flatMap_cons,←ih]
-    simp only [escape]
-    repeat' first | split | (simp_all [replaced])
-
-private theorem chars (x y : String) : (x ++ y).data = x.data ++ y.data := rfl
+private theorem folded (xs : List Char) (s : String) :
+    (xs.foldl quotePath.append s).data = s.data ++ xs.flatMap escape := by
+  induction xs generalizing s with
+  | nil => simp
+  | cons c cs ih => simp [ih,escaped,List.append_assoc]
 
 theorem quote (path : String) :
     (quotePath path).data = '"' :: path.data.flatMap escape ++ ['"'] := by
-  unfold quotePath
-  simp only [chars]
-  simp only [show "\n" = String.singleton '\n' from rfl, show "\r" = String.singleton '\r' from rfl,
-    show "?" = String.singleton '?' from rfl, show "\"" = String.singleton '"' from rfl,
-    show "\\" = String.singleton '\\' from rfl,replace_scalar]
-  change '"' :: replaced path.data ++ ['"'] = _
-  rw [passes]
+  have fold : path.foldl quotePath.append "\"" = path.data.foldl quotePath.append "\"" :=
+    Suffix.foldl (i := 0) (Suffix.start path) _ _
+  simp only [quotePath,fold,String.push,folded]
+  rfl
 
 def unescape : Char → Option Char
   | 'n' => some '\n'

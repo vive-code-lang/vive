@@ -38,8 +38,7 @@ def ReturnedBody (p : Parts) : ArmBody StmtArm := fun tag names arrow s item t =
     t = remember (e.returnAt arrow.toSite).site arrow (advance u)
 
 def BranchBody (p : Parts) : ArmBody StmtArm := fun tag names _ s item t =>
-  ((token s).text = "{" ∧ ∃ body, p.body s body t ∧ item = (tag,names,body)) ∨
-  ((token s).text = "return" ∧ ∃ stmt, p.stmt s stmt t ∧ item = (tag,names,#[stmt]))
+  ∃ body, p.branch s body t ∧ item = (tag,names,body)
 
 def Matched (p : Parts) (arm : ArmBody StmtArm) (s : Cursor) (x : Stmt) (t : Cursor) :=
   ∃ value u arms, p.value (advance s) value u ∧ Arms arm u arms t ∧ x = .matchValue (token s) value arms
@@ -63,9 +62,8 @@ theorem Change.returnedBody (f : Change p q lo hi) (tag names arrow) :
 
 theorem Change.branchBody (f : Change p q lo hi) (tag names arrow) :
     Lifts (BranchBody p tag names arrow) (BranchBody q tag names arrow) lo hi := by
-  rintro s x t (⟨kw,v,body,eq⟩ | ⟨kw,v,stmt,eq⟩)
-  · exact (f.body body).map fun h => .inl ⟨kw,v,h,eq⟩
-  · exact (f.stmt stmt).map fun h => .inr ⟨kw,v,h,eq⟩
+  rintro s x t ⟨v,body,eq⟩
+  exact (f.branch body).map fun h => ⟨v,h,eq⟩
 
 theorem Change.matched {body body' : ArmBody StmtArm} (f : Change p q (advance lo) hi)
     (item : ∀ tag names arrow, Lifts (body tag names arrow) (body' tag names arrow) (advance lo) hi) :
@@ -102,20 +100,11 @@ private theorem returnedBody_iff (tag names arrow s x t) :
   simp only [and_comm]
 
 private def readBranch (tag : Token) (payload : Array Token) (_arrow : Token) : Parse StmtArm := do
-  let body ← if (← peek).text == "{" then block else do
-    unless (← peek).text == "return" do
-      syntaxError (← peek) "expected a block or explicit return after '=>'"
-    let terminal ← statement
-    pure #[terminal]
-  return (tag,payload,body)
+  return (tag,payload,← branchBody)
 
 private theorem branchBody_iff (tag names arrow s x t) :
     Reads (readBranch tag names arrow) s x t ↔ BranchBody current tag names arrow s x t := by
-  unfold readBranch BranchBody
-  simp only [reads_bind,reads_peek,reads_ite,reads_syntaxError,reads_pure,
-    and_assoc,exists_and_left,exists_eq_left']
-  simp [current,and_assoc,exists_and_left]
-  by_cases ret : (token s).text = "return" <;> simp [ret,eq_comm]
+  simp [readBranch,BranchBody,reads_bind,reads_branch,reads_pure,eq_comm]
 
 theorem matched_iff (kw : (token s).text = "match") :
     Reads (statementFrom (token s)) s x t ↔ Matched current (BranchBody current) s x t := by

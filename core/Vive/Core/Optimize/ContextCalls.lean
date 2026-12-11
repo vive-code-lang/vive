@@ -67,20 +67,24 @@ private def link (existing : List (Sourced g)) (clones : Array (Sourced g))
     let calls := SSA.signatures (all.map (·.val.decl))
     all.map fun s => redirects[s.val.decl.name]?.elim s fun sites => s.patch sites calls inputs
 
-private def issued (code : List (Instr × Nat)) : Nat :=
-  code.foldl (fun n (ins,_) => n + Loops.Work.issued ins) 0
+private def issued (q : CheckedProc) (flow : ProcFlow) : Nat := Id.run do
+  if flow.allReachable then return Loops.Work.procedure q
+  let mut work := 0
+  for h : pc in [:flow.live.size] do
+    if flow.live[pc] then work := work + Loops.Work.issued q.code[pc]!
+  return work
 
 private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat)
     (leafOnly := false) : Option (Variant q) := do
   guard (!group.arguments.isEmpty)
   let facts ← Optimizer.WordPropagation.analyze q inputs group.arguments.seed
   let worker := facts.materialize inputs
-  let code ← worker.reachable.toOption
-  let cost := issued code
+  let flow ← worker.bodyFlow.toOption
+  let cost := issued worker flow
   guard (cost < original)
   -- A non-leaf public specialization must save at least its remaining cost.
   if leafOnly || (!q.decl.isPrivate && cost > original - cost) then
-    guard (!code.any fun (op,_) => op matches .step (.call ..) ..)
+    guard flow.calls.isEmpty
   return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs,facts.materialize_graph inputs⟩
 
 /-- A public split must price its full set of residuals. The remaining
@@ -128,7 +132,7 @@ private def propose (q : CheckedProc) (inputs : InputPlan) (rows : List (Site ×
     | none, some (group,false) => [group]
     | none, _ => if mixed then branchGroups q rows [] else groups rows
   guard (common.isSome || entries.any (!·.arguments.isEmpty))
-  let original := issued (q.reachable.toOption.getD [])
+  let original := q.bodyFlow.toOption.elim 0 (issued q)
   let proposal : Proposal q := {uniform? := uniform.map Prod.fst, original, remaining := work}
   let mut keepGeneral := mixed
   if let some (group,more) := common then

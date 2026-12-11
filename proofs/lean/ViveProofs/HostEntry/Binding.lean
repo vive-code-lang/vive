@@ -24,6 +24,7 @@ mutual
 
 /-- The value and additional byte regions supplied by one host argument. -/
 inductive Binding (rs : List Record) : Ty → HostInput → Nat → Value → Array ByteArray → Prop where
+  | fp : Binding rs (.fp p) (.fp p bits) start (.fp p bits) #[]
   | word : Binding rs .word (.word n) start (.word n) #[]
   | integer (valid : Encodable d n) : Binding rs (.integer d) (.word n) start (integerValue d n) #[]
   | octet (valid : Encodable .octet n) : Binding rs .octet (.word n) start (.octet n.toUInt8) #[]
@@ -226,8 +227,24 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
     · rintro ⟨_, bound, _⟩
       cases bound with
       | slice found _ => exact (absent _ found).elim
-  case case18 =>
-    rw [bindHostInput.eq_13] <;> try assumption
+  case case18 rs a b bits same =>
+    cases eq_of_beq same
+    simp only [bindHostInput, beq_self_eq_true, ↓reduceIte, pure_bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq]
+    constructor
+    · rintro ⟨rfl, rfl⟩
+      exact ⟨#[], .fp, by simp⟩
+    · rintro ⟨_, bound, rfl⟩
+      cases bound
+      simp [bind, Except.bind]
+  case case19 rs a b bits diff =>
+    rw [bindHostInput.eq_13, if_neg diff]
+    constructor
+    · intro eq; cases eq
+    · rintro ⟨_, bound, _⟩
+      cases bound
+      exact (diff (beq_self_eq_true _)).elim
+  case case20 =>
+    rw [bindHostInput.eq_14] <;> try assumption
     constructor
     · intro eq; cases eq
     · rintro ⟨_, bound, _⟩

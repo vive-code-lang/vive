@@ -42,7 +42,13 @@ def Interface.bindScheme (m : Interface) (d : Decl) : Result Unit := do
   for ref in (f.params.map (·.type)).push f.result do
     let some (.named t) := ref | unreachable!
     discard <| fixed t
-  let names : NameRewrite := {call := fixed,annotation := fixed}
+  let names : NameRewrite := {
+    call := fixed
+    annotation := fixed
+    selector := fun owner field => do
+      if let some (name,none) := endpointHead? owner field then discard <| fixed name
+      return field.role
+  }
   let .statements body := f.body | unreachable!
   for stmt in body do discard <| names.stmt stmt
 

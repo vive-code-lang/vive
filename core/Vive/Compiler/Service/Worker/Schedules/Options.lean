@@ -17,7 +17,7 @@ open Domain (Refines)
 open Runtime.Service (RunOptions)
 open C.Service (Wrapper Response)
 open C.Service.Body (Definitions Effect)
-open C.Service.Body.Scheduling (Profile Granularity Starts examine Goal State Node layer breadth unique search cost bootAt)
+open C.Service.Body.Scheduling (Profile Granularity Starts examine Goal State Node Frontier layer breadth unique search cost bootAt)
 
 private def questionsAt (node : Node) := node.turns.flatMap Worker.questions
 
@@ -81,11 +81,20 @@ private def loop (how : Starts) (defs : Definitions) (probe : Goal)
           simp only [valid cfg (smaller cfg ok) probe (Goal.Relaxes.refl probe),Cursor.run,search]
           rw [same_layer ready ok,shift]
           rfl, fun cfg ok => valid cfg (smaller cfg ok)⟩
-      | some ys => loop how defs probe finish (spent+breadth (s::rest)) (unique ys) n part smaller'
-          (fun cfg ok want accepts => by
-            simp only [valid cfg (smaller cfg ok) want accepts,Cursor.run,search]
-            rw [same_layer ready ok,accepts.layer shift]
-            cases out : search defs cfg how want n (unique ys) <;> simp [out,Nat.add_assoc])
+      | some ys =>
+        match Frontier.build (s::rest) ys with
+        | .persistent repeated =>
+          have exhausted : Prefix how defs f probe part ⟨spent,s::rest,0⟩ := fun cfg ok want accepts => by
+            have same := (same_layer (want := want) ready ok).trans (accepts.layer shift)
+            rw [valid cfg (smaller cfg ok) want accepts,Cursor.run,C.Service.Body.Scheduling.persistent same repeated]
+            rfl
+          finish part smaller' ⟨⟨spent,s::rest,0⟩,none,fun cfg ok => exhausted cfg ok probe (.refl probe),exhausted⟩
+        | .next next exact_ =>
+          loop how defs probe finish (spent+breadth (s::rest)) next n part smaller'
+            (fun cfg ok want accepts => by
+              simp only [exact_,valid cfg (smaller cfg ok) want accepts,Cursor.run,search]
+              rw [same_layer ready ok,accepts.layer shift]
+              cases out : search defs cfg how want n (unique ys) <;> simp [out,Nat.add_assoc])
 
 def examineWith (how : Starts) (defs : Definitions) (main : C.Service.Wrapper) (want : Goal) (fuel : Nat) (g : Granularity)
     (scope : Domain) (finish : Continue scope (fun cfg => examine defs cfg main want fuel g how) goal) : Build scope goal :=

@@ -8,29 +8,22 @@ open Relabel
 namespace Projection
 variable (b : Projection copies original) {f : Machine.Frame}
 
-private theorem operands {v : Result α} {fn : α → β} (ok : fn <$> v = .ok r) : ∃ a, v = .ok a ∧ fn a = r := by
-  cases v <;> cases ok; exact ⟨_,rfl,rfl⟩
-
 theorem machine (loc : f.proc ∈ copies.procs) (run : Machine.advance copies policy f ks mem = .ok result_) :
     Machine.advance original policy (b.frame f) (b.stack ks) mem = .ok (b.next result_) := by
-  unfold Machine.advance at run ⊢
-  dsimp only [frame]
-  rw [b.code _ loc]
+  have ordinary {i : Option Instr} (site : f.proc.code[f.pc]? = i)
+      (same : i.map (redirect b.name) = i) (lookup : b.toRelabel.Resolves copies original i) :
+      Machine.advance original policy (b.frame f) (b.stack ks) mem = .ok (b.next result_) := by
+    have fetch : (b.proc f.proc).code[f.pc]? = f.proc.code[f.pc]? := by rw [b.code _ loc,site,same]
+    rw [b.toRelabel.machine fetch (site.symm ▸ lookup),run]
+    rfl
   cases got : f.proc.code[f.pc]? with
-  | none => simp [got,throw] at run
+  | none => exact ordinary got rfl trivial
   | some ins =>
-    simp only [got,Option.map] at *
-    cases ins with
-    | fault =>
-      cases run
-      simp only [redirect,stack,caller,frame,List.foldl_map,next,b.header]
-      rfl
-    | ret ok => cases ks <;> cases run <;> rfl
-    | jump => cases run; rfl
-    | step op yes no =>
-      cases op
+    cases ins <;> try exact ordinary got rfl trivial
+    case step op yes no =>
+      cases op <;> try exact ordinary got rfl trivial
       case call name types args windows =>
-        simp only [redirect] at run ⊢
+        simp only [Machine.advance,frame,b.code _ loc,got,Option.map,redirect] at run ⊢
         obtain ⟨input,pre,done⟩ := Result.bind_ok run
         simp only [pre,pure_bind]
         cases input with
@@ -44,12 +37,6 @@ theorem machine (loc : f.proc ∈ copies.procs) (run : Machine.advance copies po
           cases done
           simp [local_,b.resolves found,b.header,bind,Except.bind,pure,Except.pure,b.entry]
           rfl
-      all_goals
-        simp [redirect] at run ⊢
-        obtain ⟨_,exec,eq⟩ := operands run
-        cases eq
-        rw [exec]; rfl
 
 end Projection
-
 end ViveProofs.Scheduling.Copies

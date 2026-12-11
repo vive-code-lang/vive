@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Templates.Purity.Program
 import ViveProofs.Effects.Generation.Prepared
+import ViveProofs.Surface.CheckedIndex
 
 /-! Follow actual procedure annotations in the emitted expression
     tables. A path from a worker or an ordinary helper of an
@@ -11,23 +12,8 @@ namespace ViveProofs.Inference.Templates.Purity
 
 open Vive.Surface Vive.Surface.Elaboration
 
-open Elaboration.Templates (checkedIndex)
+open ViveProofs.Surface.CheckedIndex (member)
 open ViveProofs.Effects.Generation (Seeded LocalScope check_prepared)
-
-theorem member {fs : Array CheckedFunction} {k : String} (hit : (checkedIndex fs)[k]? = some f) :
-    f ∈ fs ∧ f.decl.name.text = k := by
-  let contains (m : CallClosure.Index CheckedFunction) := m[k]? = some f → f ∈ fs ∧ f.decl.name.text = k
-  suffices contains (checkedIndex fs) from this hit
-  unfold checkedIndex
-  rw [← Array.foldl_toList]
-  apply List.foldlRecOn (motive := contains)
-  · simp [contains]
-  intro m old g seen lookup
-  simp only [Std.HashMap.getElem?_insert,beq_iff_eq] at lookup
-  split at lookup
-  · cases Option.some.inj lookup
-    exact ⟨Array.mem_toList.mp seen,by assumption⟩
-  · exact old lookup
 
 def Targets (f : CheckedFunction) (n : String) :=
   ∃ pos : Nat × Nat, ∃ info, f.exprs[pos]? = some info ∧ info.call = some (.procedure n)

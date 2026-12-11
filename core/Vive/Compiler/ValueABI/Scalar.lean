@@ -28,10 +28,10 @@ def representable (d : Domain) : Prop :=
 
 instance (d : Domain) : Decidable (representable d) := by unfold representable; infer_instance
 
-def boolean : Domain := ⟨0,1⟩
+def boolean : Domain := .interval 0 1
 
 theorem boolean_iff (w : UInt64) : fits boolean w ↔ w = 0 ∨ w = 1 := by
-  simp [fits,decode,boolean,← UInt64.toNat_inj]
+  simp [fits,decode,boolean,Surface.NumericDomain.lower,Surface.NumericDomain.upper,← UInt64.toNat_inj]
   omega
 
 def bias (d : Domain) : Int := if d.lower < 0 then 2^63 else 0

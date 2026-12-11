@@ -88,6 +88,25 @@ fn caller() -> result:word
 """)
         self.assert_rejected([VIVE, "check", bad], "live read span or reference")
 
+    def test_inferred_byte_rows(self):
+        source = """fn caller(n:word) -> original edited letter:word
+  data:u8[2] := [4 7]
+  copies := [data]
+  data[0] = 9
+  views := [data[..]]
+  labels := ["OK"]
+  first := copies[0]
+  return word(first[0]), views[0][0], labels[0][n]
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 0) == (4, 9, 79)
+        assert observe(fn, 1) == (4, 9, 75)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        bad.write_text(source.replace("  labels :=", "  data[0] = 8\n  labels :="))
+        self.assert_rejected([VIVE, "check", bad], "live read span or reference")
+
     def test_byte_table_lengths(self):
         fn = self.export("""places: word
 fn caller(left right:bytes, n index side) -> first last size
@@ -96,7 +115,7 @@ fn caller(left right:bytes, n index side) -> first last size
   else head = right[1,n]
   width = n
   next := right[..width]
-  let rows:bytes[] = [head next]
+  rows := [head next]
   item := rows[index]
   width += 1
   longer := left[..width]

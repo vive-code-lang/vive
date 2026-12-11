@@ -46,4 +46,15 @@ def Every (xs : Array α) (P : Nat → α → Prop) : Prop :=
     · intro ok i _
       exact decide_eq_true (ok (Array.getElem?_eq_getElem i.isLt)))
 
+/-- Specialize hot list predicates without allocating a closure per traversal.
+    Enable this decision locally where the caller can inline the predicate. -/
+@[specialize] def decideAll {P : α → Prop} [DecidablePred P] :
+    (xs : List α) → Decidable (∀ x ∈ xs, P x)
+  | [] => isTrue (by simp)
+  | x :: xs =>
+    if yes : P x then
+      letI := decideAll (P := P) xs
+      decidable_of_iff (∀ x ∈ xs, P x) (by simp [yes])
+    else isFalse (by simp [yes])
+
 end Vive.Certification

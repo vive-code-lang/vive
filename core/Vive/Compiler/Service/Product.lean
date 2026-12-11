@@ -23,7 +23,6 @@ theorem preparation (made : prepare graph trusted opts = .ok s) :
   unfold prepare at made
   obtain ⟨⟨q,g⟩,found,made⟩ := Result.bind_ok made
   obtain ⟨_,_,made⟩ := Result.bind_ok made
-  obtain ⟨_,_,made⟩ := Result.bind_ok made
   obtain ⟨l,issued,made⟩ := Result.bind_ok made
   cases made
   exact ⟨found,issued⟩

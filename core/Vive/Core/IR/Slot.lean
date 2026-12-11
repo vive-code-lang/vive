@@ -49,17 +49,18 @@ def Slot.productRoots? (s : Slot) := s.origins.bind LoanOrigin.product?
 
 def Slot.typeAt? (slots : Array Slot) (i : Nat) := slots[i]?.map (·.ty)
 
-/-- Parents precede their fields, so all physical addresses need a single forward walk. -/
-def Slot.addresses (slots : Array Slot) : Array (Nat × List Nat) := Id.run do
-  let mut addresses : Array (Nat × List Nat) := #[]
-  for (s,i) in slots.toList.zipIdx do
-    let address := match s.placeHome with
-      | some (parent,field) =>
-        let (root,path) := addresses[parent]!
-        (root,path ++ [field])
-      | none => (i,[])
-    addresses := addresses.push address
-  return addresses
+/-- Build one location per slot. A field's parent precedes it in the
+    table, so both physical paths and loan labels use one forward pass. -/
+@[inline] def Slot.indexHomes (slots : Array Slot) (root : Nat → α)
+    (field : Array α → Nat → Nat → α) : Array α :=
+  slots.foldl (fun xs s => xs.push <| match s.placeHome with
+    | some (p,f) => field xs p f
+    | none => root xs.size) (Array.emptyWithCapacity slots.size)
+
+def Slot.addresses (slots : Array Slot) : Array (Nat × List Nat) :=
+  Slot.indexHomes slots (fun i => (i,[])) fun xs p f =>
+    let (r,path) := xs[p]!
+    (r,path ++ [f])
 
 def Slot.byteLiteral (slot : Slot) : Option ByteLiteral :=
   match slot.byteSource with | some (.literal b) => some b | _ => none

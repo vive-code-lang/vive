@@ -7,19 +7,23 @@ open Vive.Core.Result (bind_ok)
 
 theorem parse_iff : CodeGroup.parseMember line token n = .ok (key,value) ↔ Assigned token n key value := by
   unfold CodeGroup.parseMember Assigned
+  simp only [← constant_iff]
   by_cases explicit : token.contains '='
   · simp only [explicit,↓reduceIte,pure_bind]
     split
     · rename_i k l form
-      cases read : Vive.Core.wordLiteral? l with
+      cases read : integerConstant? l with
       | error e => simp [form,read,Except.mapError, bind, Except.bind]
       | ok v =>
-        cases v <;> simp [form,read,Except.mapError, bind, Except.bind,Vive.Source.Line.problem,pure,Except.pure,and_assoc]
+        cases v with
+        | none => simp [form,read,Except.mapError,bind,Except.bind,Vive.Source.Line.problem]
+        | some val =>
+          cases val <;> simp [form,read,Except.mapError,bind,Except.bind,Vive.Source.Line.problem,pure,Except.pure,and_assoc]; omega
     · rename_i invalid
       simp only [Vive.Source.Line.problem]
       constructor
       · intro bad; contradiction
-      · rintro ⟨lit,_,eq,_⟩
+      · rintro ⟨lit,eq,_⟩
         exact (invalid _ _ eq).elim
   · simp [explicit, pure, Except.pure,eq_comm]
 

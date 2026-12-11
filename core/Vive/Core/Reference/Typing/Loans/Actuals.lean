@@ -80,6 +80,6 @@ theorem restored_live [Resources] (app : Application g d [] xs ws)
     simp only [held,Option.isSome_some] at live
     rw [←live] at status
     simpa only [CallInventory.value_eq_join,restored_descriptor app callee reads (read_loan read) status prep kept] using held
-  simpa only [CallInventory.value_eq_join,ReturnInventory.restore_moved,Range.restore_unpassed _ _ _ _ mem] using held
+  simpa only [CallInventory.value_eq_join,Range.call_other _ _ _ _ mem] using held
 
 end Vive.Core.Reference.Typed.Loans

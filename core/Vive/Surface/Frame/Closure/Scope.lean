@@ -147,6 +147,8 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     {h with headers := parent.headers, inputGroups, declaration := capturedLoans inputGroups h.declaration}
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
+    if b.params[0]!.text == "=>" then
+      return enclose (e.header site worker (some (b.params.extract 1 b.params.size)))
   let h ← if let some selection := b.selection? then do
       let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}

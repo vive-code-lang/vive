@@ -257,8 +257,7 @@ def strings : Labels Dependencies.names String where
   encode _ _ := Iff.rfl
   same := by
     intro x y h b m
-    unfold Dependencies.names at h
-    dsimp only at h
+    simp only [Dependencies.names_extend] at h
     split at h
     · rename_i empty
       apply Classical.byContradiction; intro absent
@@ -268,16 +267,14 @@ def strings : Labels Dependencies.names String where
     · cases h
   union := by
     intro x y z h b
-    unfold Dependencies.names at h
-    dsimp only at h
+    simp only [Dependencies.names_extend] at h
     split at h
     · cases h
     · cases h
       by_cases present : b ∈ x <;> simp [present]
   novel := by
     intro x y z h
-    unfold Dependencies.names at h
-    dsimp only at h
+    simp only [Dependencies.names_extend] at h
     split at h
     · cases h
     · rename_i added

@@ -2,6 +2,7 @@
 import Vive.Core.Check
 import Vive.Core.Declarations.Interface
 import Vive.Core.Declarations.Requirements
+import Vive.Core.IR.CaseFields
 import Vive.Core.IR.ExitMasks
 
 /-! Caller-visible declarations of a checked Core program. -/
@@ -57,7 +58,7 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
     pairedFields? := if r.canOpenFrom origin then r.pairedFields else none,
     constructible := r.canOpenFrom origin, fields := if r.cases.isEmpty then fields else []
     alternatives := if r.openCases || r.canOpenFrom origin then
-      r.cases.zipIdx.map fun ((name,_),i) => (name,(r.caseFields (r.params.map Ty.var) i).map (·.1.ty))
+      (r.casesAt (r.params.map Ty.var)).map fun (name,fs) => (name,fs.map (·.1.ty))
       else []
     uses := r.derives.map ValueUse.spelling
     openMethods := r.vtable.map Prod.fst

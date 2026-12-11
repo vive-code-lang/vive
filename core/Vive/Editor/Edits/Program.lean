@@ -93,8 +93,8 @@ private def standalone (r : Input) : IO Program := do
       IO.ofExcept (Surface.ModuleGraph.restore capture texts)
     else if files.frames.contains path then Surface.ModuleGraph.load path (some src) texts
     else continue
-    let frontend ← if graph.frames.isEmpty then some <$> IO.ofExcept (Surface.Frontend.admit graph)
-      else pure (← IO.ofExcept (Source.frameGraph graph)).2.2
+    let frontend ← if graph.frames.isEmpty then some <$> IO.ofExcept (files.admitValues graph)
+      else pure (← IO.ofExcept (files.admitFrame graph)).2.2
     let labels := Std.HashMap.ofList (graph.modules.toList.map fun u => (u.label,u.path))
     for u in graph.modules do x := x.addModule u.path u.source u.parsed
     if let some f := frontend then

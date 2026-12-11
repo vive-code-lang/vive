@@ -30,7 +30,9 @@ private def selectFrom (s : Snapshot o) (input : FileInput) (compiled : s.compil
 def fromInput {o} (s : Snapshot o) (input : FileInput) (compiled : s.compile = .ok input) : Result (Select s) := do
   match o,evidence : input.evidence with
   | .provider,.client catalog => return selectFrom s input compiled catalog evidence
-  | .surface,.standalone (some files) => return selectFrom s input compiled (fileCatalog files input.program) ⟨files,evidence,rfl⟩
+  | .surface,.standalone (some src) =>
+    return selectFrom s input compiled (src.catalog input.program) ⟨src.toFiles,
+      by simpa only [src.of_files] using evidence, by simp only [fileCatalog,src.of_files]⟩
   | _,_ => throw "expected the captured source catalog"
 
 /-- Admit a snapshot once, then select any number of roots with the same
@@ -97,7 +99,7 @@ private theorem fromInput_retained (s : Snapshot o) (input : FileInput) (compile
       rfl
     | surface =>
       obtain ⟨files,found,cat⟩ := keep
-      change evidence = .standalone (some files) at found
+      change evidence = .standalone (some (.of files)) at found
       subst evidence
       subst catalog
       rfl

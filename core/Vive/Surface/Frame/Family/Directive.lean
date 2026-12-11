@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.RowHead
 import Vive.Surface.Lexer
 
 /-! Identify declaration families and fragment calls before the
@@ -10,9 +11,9 @@ namespace Vive.Surface.Frame.FamilyDirective
 def gap (tail : Substring) :=
   (!tail.isEmpty && tail.front.isWhitespace) || (tail.dropPrefix? "/*".toSubstring).isSome
 
-def after (row : Substring) (name : String) := (row.dropPrefix? name.toSubstring).filter gap
+@[inline] def after (row : Substring) (name : String) := (Source.RowHead.dropPrefix? row name).filter gap
 
-def starts (row : Substring) (name : String) := (after row name).isSome
+@[inline] def starts (row : Substring) (name : String) := (after row name).isSome
 
 /-- First visible token within the physical row, using the mixed
     scanner's maximal token and trivia spans. -/
@@ -56,7 +57,7 @@ def control? (row : Substring) : Option String := do
 
 def control (row : Substring) := (control? row).isSome
 
-def pair (row : Substring) (first second : String) :=
+@[inline] def pair (row : Substring) (first second : String) :=
   (after row first).any fun tail =>
     (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some second
 

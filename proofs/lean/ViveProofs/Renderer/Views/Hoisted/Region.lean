@@ -16,13 +16,7 @@ variable {q : CheckedProc} {w : Worker} {b : Block}
 
 theorem fence_ (r : Region q w) (fetch : w.fetch src = some b) (edge : dst ∈ b.targets) (mem : dst ∈ r.labels) :
     (src = r.entry ∧ b = .mark r.gate) ∨ (src ∈ r.labels ∧ primary b) := by
-  obtain ⟨_,_,rows,_⟩ := List.lookup_eq_some_iff.mp fetch
-  have out := List.all_eq_true.mp r.closed (src,b) (by rw [rows]; simp)
-  have ok := List.all_eq_true.mp out dst edge
-  simp only [List.contains_iff_mem.mpr mem,Bool.not_true,Bool.false_or,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at ok
-  rcases ok with rfl | ⟨here,one⟩
-  · exact .inl ⟨rfl,Option.some.inj (fetch.symm.trans r.fetch)⟩
-  · exact .inr ⟨List.contains_iff_mem.mp here,one⟩
+  simpa using Ordinal.edgeFence_incoming r.closed r.fetch fetch edge mem
 
 def Armed (r : Region q w) (policy : RunPolicy) (pc : Nat) (s : Slots) :=
   ∃ entry i x y k, q.decl.slots.length ≤ entry.size ∧ Opened r.spec entry x y k ∧

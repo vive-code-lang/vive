@@ -26,6 +26,14 @@ private def transfer (ts : Tokens) : Option (Block × Tokens) := do
     if simple.isNone || p.binding.captured.isSome then return (.mapping p,rest)
   simple.map fun (p,rest) => (.copying p,rest)
 
+private def grouped (ts : Tokens) : Option (Block × Tokens) := do
+  let (w,offset,ts) ← Lanes.window ts
+  if let some (p,tail) := SpanCopy.read w offset ts then return (.spanCopy p,tail)
+  guard offset.isNone
+  if let some (p,tail) := Lanes.read w ts then return (.lanes p,tail)
+  let (p,tail) ← Prefix.read w ts
+  return (.prefixScan p,tail)
+
 private def block : Tokens → Option (Block × Tokens)
   | .name dst :: .symbol "=" :: .symbol "&" :: .name src :: .symbol ";" :: ts => do
     let (target,rest) ← Scalar.Parser.jump ts
@@ -43,9 +51,7 @@ where
     if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
     if let some (p,tail) := Seeking.parse ts then return (.seeking p,tail)
-    if let some (p,tail) := SpanCopy.read ts then return (.spanCopy p,tail)
-    if let some (p,tail) := Lanes.read ts then return (.lanes p,tail)
-    if let some (p,tail) := Prefix.read ts then return (.prefixScan p,tail)
+    if let some code := grouped ts then return code
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
     if let some code := transfer ts then return code
     if let some (p,tail) := Affine.Parser.parse ts then return (.affine p,tail)

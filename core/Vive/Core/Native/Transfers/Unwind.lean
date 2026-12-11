@@ -41,15 +41,6 @@ private theorem collected {e : Emitter} {code : List (Instr × Nat)}
       exact ⟨route,retain _ known,h⟩
     · exact others _ later _ needs
 
-private theorem numbered {plans : List (List Nat)} (h : route ∈ plans) : plans[plans.idxOf route]? = some route := by
-  induction plans with
-  | nil => cases h
-  | cons x tail ih =>
-    by_cases eq : x = route
-    · simp [eq]
-    · have diff : (x == route) = false := by simpa using eq
-      simpa [List.idxOf_cons,diff] using ih ((List.mem_cons.mp h).resolve_left (Ne.symm eq))
-
 /-- The emitted jump targets a real exit. Its statements release exactly
     the unpassed positions in the order supplied by the checker. -/
 theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : e.faultExits plans = .ok exits)
@@ -68,7 +59,7 @@ theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : 
       exact Except.ok.inj fetch
     · contradiction
   obtain ⟨exit_,member,emit⟩ := Result.mapM_keeps built
-    ((List.mem_zipIdx_iff_getElem? (x := (route,plans.idxOf route))).mpr (numbered called))
+    ((List.mem_zipIdx_iff_getElem? (x := (route,plans.idxOf route))).mpr (Analysis.ListCounts.at_index called))
   obtain ⟨drops,rendered,marker⟩ := Result.bind_ok emit
   refine ⟨"F" ++ toString (plans.idxOf route),drops,?_,shape ▸ rendered,?_⟩
   · simp [Emitter.faultJump,fetch,bind,Except.bind,pure,Except.pure]

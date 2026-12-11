@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.ReturnInventory
+import Vive.Core.Range.Restoration
 import Vive.Core.Reference.Typing.Application
 
 /-! Restoration of a typed caller, including repeated actuals and
@@ -146,7 +146,7 @@ theorem Realizes.resume {returned : Slots} (sig : Signature (env p d plan)) (app
     Realizes g (result g f (.call name [] xs ws) ok)
       (restoreArgs (moveArgs s xs) xs (restoreParents views returned)) := by
   have actuals_ := parents sig app prep out caller
-  rw [ReturnInventory.restore_moved]
+  rw [Range.restore_moved]
   simp only [result, updates, target, Option.getD_some, restoreArgs]
   apply writeback (before := f) xs d.args 0 (restoreParents views returned) app.2.1 caller (fun _ live => live.2)
   intro k i a actual formal
