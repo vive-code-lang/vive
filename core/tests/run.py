@@ -78,7 +78,11 @@ def logical_clients():
 NETWORK = CORE / 'bench/concurrency/network-effects'
 NETWORK_CHECK = python(NETWORK / 'replay.py', 'vive', 'viveCoverage',
                        imports(NETWORK / 'Cases.lean'), args=('--proof-only',))
-LINKED_CALLS = python('linked_calls.py', 'vive', 'nativeC', 'declarations')
+LINKED_CALLS = [
+    python('linked_calls/admission.py', 'vive', 'declarations', replay=INTEGRATION / 'linked_calls.py'),
+    *(python(f'linked_calls/{name}.py', 'vive', 'nativeC', replay=INTEGRATION / 'linked_calls.py')
+      for name in ('banks', 'exports', 'services')),
+]
 CORRESPONDENCE = [
     unit('CoreTyping'), unit('ReferenceOwnership'),
     lean('tooling/Correspondence.lean'), compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
@@ -116,7 +120,7 @@ SUITES = {
         lean('packages/Effects.lean'),
     ],
     'core-differential': [
-        LINKED_CALLS, python('differential/check.py', 'nativeC', REFERENCE_CASES),
+        *LINKED_CALLS, python('differential/check.py', 'nativeC', REFERENCE_CASES),
         *(python(CORE / 'bench/foreign' / view / 'check.py', 'nativeC', args=('--cc', os.getenv('CC', 'clang')))
           for view in ('readonly-view', 'writable-view')),
     ],
@@ -168,7 +172,7 @@ SUITES = {
         python('scan_views.py', 'nativeC'), python('initialization/check.py', 'nativeC'),
     ],
     'core-linked-calls': [
-        lean(CORE / 'std/tests/sync/Projection.lean'), NETWORK_CHECK, LINKED_CALLS,
+        lean(CORE / 'std/tests/sync/Projection.lean'), NETWORK_CHECK, *LINKED_CALLS,
         python('requirements/check.py', 'vive', 'nativeC', 'declarations'),
         python('place_values/check.py', 'vive', 'nativeC', 'viveCoverage'),
         python(CORE / 'std/tests/sync/check.py', 'vive', 'nativeC'),
