@@ -1,4 +1,4 @@
-"""Bounded pure export groups through the normal Surface checker and emitters."""
+"""Publish callable Core exports from a checked Surface graph."""
 import argparse
 from contextlib import contextmanager, suppress
 import json
@@ -11,12 +11,11 @@ import sys
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from surface.tools.authored_source import Graph
-from surface.tools.provider_snapshot import ProviderSnapshot
+from surface.tools.provider_snapshot import ProviderSnapshot, capture
 from surface.tools.native_frontend import Diagnostic, entry_path, request
-from surface.tools.edit import source_revision, revision_scope
+from surface.tools.edit import EditError, source_revision, revision_scope
 
 PROFILE = 'scalar-0'
-
 
 
 class ExportGroupError(Exception):
@@ -46,6 +45,9 @@ class ExportSource(Graph):
 
     def unchanged(self):
         return entry_path(self.spelling, self.directory) == self.requested_entry and super().unchanged()
+
+    def provider_paths(self, explicit):
+        return (explicit,) if explicit else self.inferred_providers
 
 
 def prepare(source, entries, *, calls='inline', bundle=False, library=None,
@@ -83,6 +85,9 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
         manifest['core_module'] = 'exports.vive'
         files['exports.vive'] = ''.join('import ' + p['core'] + '\n' for p in products)
     plan = dict(logical=logical,graph=graph,files=files,manifest=manifest,bindings=response.get('bindings',{}))
+    if isinstance(library, ProviderSnapshot):
+        plan['provider'] = library
+        manifest['provider_revision'] = library.revision
     fresh(plan)
     return plan
 
@@ -124,7 +129,15 @@ def publication(plan, destination, manifest, *, recheck=None):
 def publish(plan, destination):
     destination = Path(destination).absolute()
     manifest = plan['manifest']
-    with publication(plan, destination, manifest) as create:
+    provider = plan.get('provider')
+
+    def recheck():
+        try:
+            provider.require_current(engine='surface', mode='sources')
+        except EditError as error:
+            raise ExportGroupError('S_STALE', 'Core provider changed during export') from error
+
+    with publication(plan, destination, manifest, recheck=recheck if provider else None) as create:
         for name, text in plan['files'].items():
             with create(name) as stream:
                 stream.write(text.encode('utf-8'))
@@ -143,13 +156,19 @@ def main(argv=None):
     parser.add_argument('--output-dir',type=Path,required=True)
     parser.add_argument('--calls',choices=('inline','shared','auto'),default='inline')
     parser.add_argument('--bundle',action='store_true',help='emit one importing Core module with distinct named roots')
+    parser.add_argument('--core-library', type=Path, help='use a checked Core provider for the group')
     args=parser.parse_args(argv)
     try:
         # A missing destination is part of this command's contract. Refuse
         # before planning, then rely on exclusive mkdir to close the race.
         if args.output_dir.exists() or args.output_dir.is_symlink():
             raise ExportGroupError('S_OUTPUT_EXISTS','export output directory must not exist')
-        print(json.dumps(publish(prepare(args.source,args.entry,calls=args.calls,bundle=args.bundle,output_dir=args.output_dir),args.output_dir)))
+        graph = ExportSource(args.source)
+        roots = graph.provider_paths(args.core_library)
+        provider = capture(*roots, engine='surface') if roots else None
+        plan = prepare(graph, args.entry, calls=args.calls, bundle=args.bundle, output_dir=args.output_dir,
+                       library=provider, allow_provider=provider is not None)
+        print(json.dumps(publish(plan, args.output_dir)))
         return 0
     except Diagnostic as error:
         diagnostic=error.record()

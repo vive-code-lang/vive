@@ -26,7 +26,7 @@ def prepare(args, stage, selection):
     from surface.tools.provider_stage import stage_provider
     from surface.tools.edit import EditError
     graph = export_groups.ExportSource(args.source)
-    roots = (args.core_library,) if args.core_library else graph.inferred_providers
+    roots = graph.provider_paths(args.core_library)
     if not roots:
         plan = selection.prepare(graph, args.calls)
         return plan, plan, None, None

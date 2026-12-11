@@ -211,6 +211,22 @@ entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])'
 
 For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. Each export supports `--calls inline`, `shared` or `auto`. See [call sharing](CALL_SHARING.md) to interpret the selection.
 
+A bundled value module selects its Core providers automatically. Use `--core-library FILE` to select your own provider for the whole group. Keep the provider files in place after emission. The generated Core imports them by relative path, and the manifest records their `provider_revision` separately from the Surface source `revision`.
+
+This example exports both bounds of a sorted search. The second entry returns the index after the last 3.
+
+<!-- vive:run -->
+```sh
+d=$(mktemp -d)
+./vive emit-core-exports std.search --entry lower --entry upper --bundle \
+  --output-dir "$d/search" > /dev/null
+./vive run "$d/search/exports.vive" bundle_entry_1 span:1,3,3,6 3
+```
+
+```json
+{"status":"ok","result":3}
+```
+
 ## Inspect a call
 
 With the [installed compiler](../python/README.md#look-up-a-call), run
