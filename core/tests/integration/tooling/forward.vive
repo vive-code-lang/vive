@@ -37,3 +37,8 @@ fn count_next(row:Row, narrow:word) -> size:word
   count = word(row.count)
   count += 1
   return count
+
+private fn advance_word(edit x:word) -> next:word
+  x += 1
+  return x
+fn sampled_word(val x:word) -> sum:word = joined(x, advance_word(edit x)?)?

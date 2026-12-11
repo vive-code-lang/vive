@@ -430,6 +430,14 @@ parent index once. The compiler and reader use the same
 `sourceFramed` independently follows the index evaluations and checks
 each selected editor’s arguments and both exits.
 
+In [`copy`](../tests/integration/tooling/forward.vive),
+`joined(src.first, src.second)?` passes a reference to a copy of the
+first field. `joined(..src)?` lends the field itself.
+`sourceFramed` follows the [captured word and its reference](../Vive/Compiler/Correspondence/Framed/PreparedReference.lean)
+through call preparation. Starting with `x = 3`,
+`joined(x, advance_word(edit x)?)?` supplies a reference to 3 and a
+second argument of 4.
+
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store
