@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Problem
 
 /-! Private-input discovery and body checking use the same call head. A
     contextual alternative can hide a helper with the same spelling. -/

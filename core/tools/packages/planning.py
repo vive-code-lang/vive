@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from functools import cache
 import json
 
-from manifest import encode
+from .manifest import encode
 
 
 def unit_key(project, symbol):
@@ -206,7 +206,7 @@ def fp_companions(units, linked, pack):
         return {name for name, unit in units.items() if unit["fpWorker"]}
     pending = [n for unit in units.values() if unit["strict"] for n in unit["fpCalls"]]
     # An installed object can call either entry of a local worker.
-    pending.extend(n for _, _, obj in linked.values() for n in obj["calls"])
+    pending.extend(n for worker in linked.values() for n in worker.calls)
     protected = set()
     while pending:
         name = pending.pop()
@@ -374,7 +374,7 @@ def linked_plan(link, installed, *, pack):
             include(owners[name])
         elif name not in linked:
             linked[name] = installed[name]
-            pending.extend(installed[name][2]["calls"])
+            pending.extend(installed[name].calls)
     return [unit for unit in plan if unit["symbol"] in live], linked
 
 
@@ -559,9 +559,7 @@ def update(recipes, compile_plan, changed, stats, inline, *, located=False):
     for result in results:
         for name, boundary in result["facts"]:
             key = unit_key(project, name)
-            value = encode(boundary)
-            if store.get("plan-facts", key) != value:
-                store.save("plan-facts", key, value)
+            store.save_if_changed("plan-facts", key, encode(boundary))
         uses = dict(result["uses"])
         for unit in result["units"]:
             name = unit["symbol"]

@@ -2,7 +2,6 @@
 import Vive.Core.Check.Flow.RecordLookup
 import Vive.Core.Check.Flow.Lending
 import Vive.Core.Check.Nominals
-import Vive.Core.Requirements.Closure
 import Vive.Core.Result.Lists
 
 /-! The product producer and declarative frame agree on names, record
@@ -88,7 +87,7 @@ theorem Matched.nested (h : Matched c g) (layout : g.fields (g.ty dst) = some ts
   rename_i n args ty
   simp only [pure_bind] at built
   obtain ⟨r,read,map⟩ := bind_ok built
-  obtain ⟨pair,hit,out⟩ := Requirements.mapM_member map needed
+  obtain ⟨pair,hit,out⟩ := Result.mapM_keeps map needed
   try dsimp only at out
   split at out <;> try contradiction
   rename_i name declared
@@ -145,7 +144,7 @@ theorem Matched.roles (h : Matched c g) (built : pairedMembers c.program c.decl 
   refine ⟨n,args,r,by rw [←h.typeAt,ty],h.toProducts.lookup read,by simp [selects],?_⟩
   intro ix parent hit
   simp only [Record.fieldOrigin?,selects,Option.bind_some] at hit
-  obtain ⟨pair,member,out⟩ := Requirements.mapM_member built (pair_member hit)
+  obtain ⟨pair,member,out⟩ := Result.mapM_keeps built (pair_member hit)
   dsimp only at out
   split at out <;> try contradiction
   rename_i i name picked

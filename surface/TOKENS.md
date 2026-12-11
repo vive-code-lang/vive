@@ -61,8 +61,10 @@ private and policy tables. It keeps the declaration and `end`. Check
 and inline literals remain in the count.
 
 In the JSON report, `matched` totals the paths present in both commits.
-`changed` gives both counts for each edited file. Moves appear in `added`
-and `removed`. Count any new helpers required by the same task and examine
+`shorter`, `tied` and `longer` count those files by token length.
+`changed` gives both counts for each edited file, including edits that
+leave its token count unchanged. Moves appear in `added` and `removed`.
+Count any new helpers required by the same task and examine
 each increase. Check both versions against the same expected behavior before
 attributing a size difference to the language. This comparison measures
 authored source and excludes model usage.

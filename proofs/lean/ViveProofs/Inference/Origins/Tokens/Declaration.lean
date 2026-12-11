@@ -11,7 +11,7 @@ open ViveProofs.Parser (Reads reads_bind)
 open ViveProofs.Effects.Generation (Relates)
 
 open ViveProofs.Parser
-open ViveProofs.Parser.Declarations (completeBodies MoreNames ParamGroup Parameters Commas Parens Procedure Definition Call Nominal)
+open ViveProofs.Parser.Declarations (completeBodies MoreNames ParamGroup Parameters Procedure Definition Call Nominal)
 
 private theorem moreNames (h : MoreNames s ns t) (ctx : Input ts s) : Held ts ns := by
   induction h with
@@ -25,26 +25,14 @@ private theorem formal (h : ParamGroup pub s ps t) (ctx : Input ts s) : Held ts 
     have here := ctx.next access.span
     simpa [Function.comp_def] using (moreNames more here.step).add (here.named name)
 
-private theorem tail_params (h : Commas (ParamGroup pub) s xs t) (ctx : Input ts s) :
-    ∀ ps ∈ xs, Held ts (ps.toList.map ParamDecl.name) := by
-  induction h with
-  | stop => simp
-  | more _ a _ ih => exact List.forall_mem_cons.mpr ⟨formal a ctx.step,ih (ctx.step.next a.span)⟩
-
-private theorem groups (h : Parens (ParamGroup pub) s xs t) (ctx : Input ts s) :
-    ∀ ps ∈ xs, Held ts (ps.toList.map ParamDecl.name) := by
-  cases h with
-  | empty => simp
-  | items _ _ token_ _ =>
-    cases token_ with
-    | first x xs => exact List.forall_mem_cons.mpr ⟨formal x ctx.step,tail_params xs (ctx.step.next x.span)⟩
-
 private theorem params (h : Parameters pub s ps t) (ctx : Input ts s) : Held ts (ps.toList.map ParamDecl.name) := by
   obtain ⟨read⟩ := h
+  have group : Emits (fun ts ps => Held ts (ps.toList.map ParamDecl.name)) (ParamGroup pub) :=
+    fun {_ _ _} p {_} here => ⟨here.next p.span,formal p here⟩
   intro tok mem
   obtain ⟨p,hp,rfl⟩ := List.mem_map.mp mem
   obtain ⟨xs,hxs,hp⟩ := Array.mem_flatten.mp (Array.mem_toList.mp hp)
-  exact groups read ctx xs (Array.mem_toList.mpr hxs) _ (List.mem_map.mpr ⟨p,Array.mem_toList.mpr hp,rfl⟩)
+  exact (group.parens read ctx).2 xs (Array.mem_toList.mpr hxs) _ (List.mem_map.mpr ⟨p,Array.mem_toList.mpr hp,rfl⟩)
 
 private theorem declared (h : Declarations.Signature pub role bs s fn t) (ctx : Input ts s) : Form ts fn := by
   cases h with

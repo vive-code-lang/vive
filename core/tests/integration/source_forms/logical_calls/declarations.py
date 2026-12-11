@@ -249,7 +249,7 @@ fn caller(val x) -> v
 record Item _frame0 __vive_0:word derive copy forget
 private fn claim(n) -> _frame0 __vive_0 = n, n
 private fn read_value(val item:Item) -> k
-  using fixed := 3
+  using fixed:word := 3
     with edit item as ..
       k = fixed
 fn caller(n) -> result

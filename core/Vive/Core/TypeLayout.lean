@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.ObjectQueries
-import Vive.Core.ScopedRecords
 import Vive.Source.LayoutQuery
 
 /-! Representation queries on a type argument. Their results never grant

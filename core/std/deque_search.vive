@@ -2,9 +2,7 @@ import owned_deque.vive
 
 places: word
 
-places policy:P
-places data:ref<Deque<T>>
-places needle:ref<K>
+places policy:P data:ref<Deque<T>> needle:ref<K>
 
 # The position is the first equal key or its insertion index.
 fn deque_binary_search<T> edit data edit key:ref<T> -> pos found
@@ -19,8 +17,8 @@ fn deque_binary_search<T> edit data edit key:ref<T> -> pos found
 
 # The projection owns its policy on each call, so the next probe sees any
 # updates. A mandatory projected key supplies its own settlement binding.
-method project_deque_key<P,T,K:ord> in policy:P item:ref<T> key?:K ok = key err =
-method settle_deque_key<P,K:ord> in policy:P key:K ok policy err policy
+method project_deque_key<P,T,K:ord>(policy:P item:ref<T> key?:K) ok = key err =
+method settle_deque_key<P,K:ord>(policy:P key:K) ok policy err policy
 
 private fn deque_project_order<P,T,K:ord> edit policy edit item:ref<T> edit needle -> key:K, order
   invoke project_deque_key policy item key ?

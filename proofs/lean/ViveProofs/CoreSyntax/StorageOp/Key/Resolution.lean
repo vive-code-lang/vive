@@ -1,16 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Key.Meaning
-import ViveProofs.CoreSyntax.StorageOp.WordOp.Resolution
+import ViveProofs.CoreSyntax.StorageOp.Cases
 
 /-! Structural operations select an indexed pair with matching
     types. Comparing words produces the scalar order instruction. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Key
 open Vive.Core
-open Check (resolveKeyOrWordOp)
+open Check (resolveKeyOp)
 open Header (bind_iff)
 open SystemOp (typed_iff)
 
-private theorem order_iff : resolveKeyOrWordOp p s ["value.cmp",dst,a,b] = .ok op ↔
+private theorem order_iff : resolveKeyOp p s ["value.cmp",dst,a,b] = .ok op ↔
     Ordered p.records s dst a b op := by
   constructor
   · intro ok
@@ -28,15 +28,15 @@ private theorem order_iff : resolveKeyOrWordOp p s ["value.cmp",dst,a,b] = .ok o
     by_cases eq : (s.slot i).ty = .word <;>
       simp [compare,eq,typed_iff.mpr out,bind,Except.bind,pure,Except.pure]
 
-theorem resolve_iff : resolveKeyOrWordOp p s ws = .ok op ↔ Meaning p.records s ws op := by
+theorem resolve_iff : resolveKeyOp p s ws = .ok op ↔ Meaning p.records s ws op := by
   rcases ws with _ | ⟨key,args⟩
-  · exact WordOp.resolve_iff (p := p) (s := s) (ws := [])
-  delta resolveKeyOrWordOp Meaning
-  delta resolveKeyOrWordOp.match_1 Meaning.match_1
+  · exact iff_false_intro (by intro h; cases h)
+  delta resolveKeyOp Meaning
+  delta resolveKeyOp.match_1 Meaning.match_1
   dsimp only
   repeat' (apply Cases.tag <;> intro c <;> try subst key)
   all_goals repeat' (apply Cases.args <;> try (intro hd rest))
-  all_goals first | rw [WordOp.resolve_iff] | (rw [←order_iff (p := p)]; rfl) | skip
+  all_goals first | exact iff_false_intro (by intro h; cases h) | (rw [←order_iff (p := p)]; rfl) | skip
   all_goals try simp only [show ("ref.cmp" == "ref.eq") = false by decide,show ("ref.eq" == "ref.cmp") = false by decide,
     beq_self_eq_true,Bool.false_eq_true,↓reduceIte]
   all_goals simp only [Related,Borrowed,Value,Args.one,Args.two,bind_iff,typed_iff,referent_iff,

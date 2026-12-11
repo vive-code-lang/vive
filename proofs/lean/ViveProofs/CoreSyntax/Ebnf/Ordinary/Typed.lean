@@ -1,0 +1,103 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Ebnf.Ordinary.Items
+import ViveProofs.CoreSyntax.Ebnf.Blocks
+
+/-! Each written group in a parenthesized header ends in a typed
+    name. Keep the original word boundaries and vacancy suffixes. -/
+namespace ViveProofs.CoreSyntax.Ebnf.Ordinary
+open Grammar (Rules)
+open Grammar.Rule (literal ref many)
+open Vive.Source.Signature (groupWords)
+
+theorem groupWords_pack (w : String) : pack (groupWords w) = w :=
+  congrArg String.mk (Header.Commas.restore w)
+
+private theorem split_blocks (ws : List String) : Blocks ws (ws.flatMap groupWords) :=
+  ⟨ws.map groupWords,by simp [List.map_map,Function.comp_def,groupWords_pack],rfl⟩
+
+private theorem flag (b : Bool) (w : String) :
+    Accepts g (.optional (literal w)) (if b then [w] else []) := by
+  cases b
+  · exact .absent
+  · exact .present (literal_iff.mpr rfl)
+
+private theorem earlier (slot : Header.SlotName w n v) : Packed g prefixName w := by
+  refine ⟨[n] ++ (if v then ["?"] else []),.seq (name_iff.mpr ⟨_,rfl,slot.1⟩) (flag v "?"),?_⟩
+  apply String.ext
+  cases v <;> simpa [pack,Header.vacancy] using slot.2
+
+private theorem last (colon : ':' ∈ w.toList) (slot : Header.EntryItem w role (.slot f))
+    (ok : Allowed (.slot f)) (sep : Bool) :
+    ∃ ts, Blocks (w :: Header.comma sep) ts ∧ Accepts g typedName ts := by
+  obtain ⟨n,t,v,known,src,eq⟩ := Header.typed_source colon slot
+  have ty := declared (eq ▸ ok)
+  let ts := [n] ++ (if v then ["?"] else []) ++ [":"] ++ [t]
+  have printed : w = pack ts := by
+    apply String.ext
+    cases v <;> simpa [ts,pack,Header.vacancy] using src
+  rw [printed]
+  refine ⟨ts ++ Header.comma sep,(Blocks.packed ts).append (Blocks.plain _),?_⟩
+  simp only [ts,List.append_assoc]
+  exact .seq (name_iff.mpr ⟨_,rfl,known⟩) (.seq (flag v "?")
+    (.seq (literal_iff.mpr rfl) (.seq (typeWord_token.mpr ⟨_,rfl,ty⟩) (flag sep ","))))
+
+private def Groups (g : Rules) := Accepts g (many (ref "typed-slot-group"))
+
+private def Pending (g : Rules) (xs : List String) := ∃ names final rest,
+  xs = names ++ final ++ rest ∧ Accepts g (many prefixName) names ∧ Accepts g typedName final ∧ Groups g rest
+
+private theorem Pending.finish (h : Pending g xs) (link : Syntax g) (val : Bool) :
+    Groups g (passing val ++ xs) := by
+  obtain ⟨names,final,rest,rfl,first,final_,more⟩ := h
+  have grp : Accepts g slotGroup (passing val ++ (names ++ final)) :=
+    .seq (flag val "val") (.seq first final_)
+  rw [←List.append_assoc]
+  exact .more (.ref link.rules.slotGroup grp) more
+
+private theorem Pending.share (h : Pending g xs) (pre : Accepts g prefixName ns) : Pending g (ns ++ xs) := by
+  obtain ⟨names,final,rest,rfl,first,item,more⟩ := h
+  exact ⟨ns ++ names,final,rest,by simp,.more pre first,item,more⟩
+
+private def Follows (g : Rules) (pending : Option Bool) (xs : List String) :=
+  if pending.isSome then Pending g xs else Groups g xs
+
+private theorem Pending.follows (s : Syntax g) (p : Pending g xs) (mode : Option Bool) : Follows g mode xs := by
+  cases mode
+  · exact p.finish s false
+  · exact p
+
+private theorem groups (link : Syntax g) (h : Header.TypedEntry mode ws fs)
+    (ok : ∀ f ∈ fs, Allowed (.slot f)) : ∃ ts, Blocks ws ts ∧ Follows g mode ts := by
+  induction h with
+  | done => exact ⟨[],Blocks.plain _,.nil⟩
+  | value _ ih =>
+    obtain ⟨ts,spell,p⟩ := ih ok
+    exact ⟨_,(Blocks.plain ["val"]).append spell,Pending.finish p link true⟩
+  | share _ name _ ih =>
+    obtain ⟨_,rest⟩ := List.forall_mem_cons.mp ok
+    obtain ⟨ts,spell,p⟩ := ih rest
+    obtain ⟨ns,pre,rfl⟩ := earlier (g := g) name
+    exact ⟨_,(Blocks.packed ns).append spell,Pending.follows link (Pending.share p pre) _⟩
+  | typed colon slot sep _ ih =>
+    obtain ⟨first,rest⟩ := List.forall_mem_cons.mp ok
+    obtain ⟨ts,spell,more⟩ := ih rest
+    obtain ⟨ns,written,final⟩ := last (g := g) colon slot first sep
+    exact ⟨_,written.append spell,Pending.follows link ⟨[],_,_,rfl,.nil,final,more⟩ _⟩
+
+theorem Syntax.entry (s : Syntax g) (h : (c : Segments).Entry fs) (ok : ∀ f ∈ fs, Allowed f) :
+    Written g entryClause c.inputs := by
+  unfold Segments.Entry at h
+  unfold Segments.inputs
+  split at h
+  · rename_i typed
+    rw [if_pos typed]
+    obtain ⟨_,read,rfl⟩ := h
+    obtain ⟨ts,spell,accepted⟩ := groups s read.slots (fun f mem => ok _ (List.mem_map_of_mem mem))
+    obtain ⟨parts,original,rfl⟩ := (split_blocks c.entry).trans spell
+    rw [←original]
+    exact ((Written.lit "(").seq ((Written.ofParts accepted).seq (Written.lit ")"))).right
+  · rename_i typed
+    rw [if_neg typed]
+    exact ((Written.lit "in").seq (s.inputs h ok)).left
+
+end ViveProofs.CoreSyntax.Ebnf.Ordinary

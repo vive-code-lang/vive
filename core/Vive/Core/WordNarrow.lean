@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
 import Vive.Core.ReferenceHistory
 import Vive.Core.CopyBytes.Fields
 import Vive.Core.RangeReference
@@ -40,17 +41,7 @@ private theorem arg_fits (h : Holds s narrow) (known : arg narrow.contains a = t
     (read : readArg s a = .ok v) : Fits v := by
   cases a with
   | lit x => change Except.ok x = _ at read; cases read; exact of_decide_eq_true known
-  | reg i =>
-    have mark : i ∈ narrow := List.contains_iff_mem.mp known
-    cases found : s[i]? with
-    | none => simp [readArg,liveAt,found,bind,Except.bind] at read
-    | some value =>
-      cases value with
-      | none => simp [readArg,liveAt,found,bind,Except.bind] at read
-      | some value =>
-        cases value <;> simp [readArg,liveAt,found,bind,Except.bind,pure,Except.pure,throw] at read
-        subst v
-        exact h i mark _ found
+  | reg i => exact h i (List.contains_iff_mem.mp known) _ (readArg_reg_iff.mp read)
 
 private theorem bin_fits (h : Holds s narrow) (known : bin narrow.contains op a b = true)
     (ra : readArg s a = .ok x) (rb : readArg s b = .ok y) : Fits (op.eval x y) := by

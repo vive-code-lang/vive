@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Hosted.Contract
-import Vive.Core.Native.Transfers.Retention
 import Vive.Compiler.Optimization.Retention
 
 /-! The word provider induces the ordinary staged ABI. Its obligation

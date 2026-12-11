@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from surface.tools.authored_source import Graph
 from surface.tools.provider_snapshot import ProviderSnapshot
-from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.native_frontend import Diagnostic, entry_path, request
 from surface.tools.edit import source_revision, revision_scope
 
 PROFILE = 'scalar-0'
@@ -36,9 +36,16 @@ def validate_entries(entries):
         raise ExportGroupError('S_EXPORT_GROUP','select distinct public entry names')
 
 
-def read_graph(source):
-    path = Path(source).absolute()
-    return Graph(path, path.read_bytes())
+class ExportSource(Graph):
+    """A captured graph whose entry can be shadowed by a new project file."""
+
+    def __init__(self, source):
+        self.spelling, self.directory = source, Path.cwd()
+        path = entry_path(source, self.directory)
+        super().__init__(path, path.read_bytes())
+
+    def unchanged(self):
+        return entry_path(self.spelling, self.directory) == self.requested_entry and super().unchanged()
 
 
 def prepare(source, entries, *, calls='inline', bundle=False, library=None,
@@ -50,7 +57,7 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
         raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
     if type(allow_provider) is not bool or (allow_provider and library is None):
         raise ExportGroupError('S_EXPORT_GROUP', 'provider admission requires an explicit checked library')
-    graph = source if isinstance(source, Graph) else read_graph(source)
+    graph = source if isinstance(source, Graph) else ExportSource(source)
     logical = graph.requested_entry
     provider = {}
     if library is not None:
@@ -130,8 +137,8 @@ def publish(plan, destination):
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description='Emit Surface callable exports')
-    parser.add_argument('source',type=Path)
+    parser=argparse.ArgumentParser(prog='vive emit-core-exports', description='Emit Surface callable exports')
+    parser.add_argument('source')
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)
     parser.add_argument('--calls',choices=('inline','shared','auto'),default='inline')

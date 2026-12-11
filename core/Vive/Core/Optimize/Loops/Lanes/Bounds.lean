@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Lanes.TermBounds
 import Vive.Core.Optimize.Loops.Lanes.PrefixProof
-import Vive.Core.StoredWordBounds
+import Vive.Core.StoredWord.Retained
 
 namespace Vive.Core.Loops.Lanes
 
@@ -260,8 +260,11 @@ theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member :
     (physical : liveSpans input plan.body.fittedSpans)
     (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer) :
     answer = true := by
-  simp only [plan.fitted_eq,Body.fittedMap,Bool.and_eq_true,Bool.or_eq_true] at fit
-  rcases fit.2 with ordinary | fitted
+  simp only [plan.fitted_eq,Body.fittedMap,Body.mapChecks] at fit
+  split at fit <;> try contradiction
+  rename_i accepted
+  simp only [Bool.and_eq_true,Bool.or_eq_true] at accepted
+  rcases accepted.2 with ordinary | fitted
   · have fits := (Array.all_eq_true_iff_forall_mem.mp ordinary) test member
     rw [plan.bounds_eq] at fits
     exact test.fittedMap_passes plan.body (plan.body.values_bounded computed) computed fits got
@@ -269,6 +272,15 @@ theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member :
     rcases Bool.or_eq_true_iff.mp fits with upper | product
     · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed upper got
     · exact test.fittedCells_passes plan.body computed physical product got
+
+private theorem Plan.pending_of_unfit (plan : Plan p) (unfit : ¬plan.fittedMap) :
+    plan.pendingTests = plan.body.tests.filter (fun t =>
+      !(t.fittedMap plan.body plan.wordBounds.get ||
+        t.fittedMap plan.body (plan.body.upperBounds plan.body.fittedSpans))) := by
+  simp only [Plan.fittedMap,Plan.pendingTests,plan.checks_eq,Body.mapChecks] at unfit ⊢
+  split
+  · simp_all only [MapChecks.isFitted,if_pos,not_true_eq_false]
+  · rfl
 
 /-- A partially validated group may omit only tests already known to pass.
     The original predicates and their operands are unchanged. -/
@@ -278,7 +290,7 @@ theorem Plan.omitted_test (plan : Plan p) (member : test ∈ plan.body.tests)
     answer = true := by
   by_cases fit : plan.fittedMap = true
   · exact plan.fitted_test fit member physical computed got
-  rw [Plan.pendingTests,if_neg fit] at omitted
+  rw [plan.pending_of_unfit fit] at omitted
   simp only [Array.mem_filter,member,true_and,
     Bool.not_eq_true',Bool.not_eq_false,Bool.or_eq_true] at omitted
   rcases omitted with ordinary | fitted

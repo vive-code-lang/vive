@@ -22,7 +22,15 @@ def Snapshot.resolve (input : Snapshot) (choices : Implementations)
   let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested)) pure
   let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
   if requested == selected then return (input, selected)
-  return ({input with aliases := input.aliases.push requested.toString}, selected)
+  return ({input with aliases := input.aliases.push (requested.toString,selected.toString)}, selected)
+
+private def moduleRoot (dir : System.FilePath) (owner : Option String) : System.FilePath := Id.run do
+  let mut root := dir
+  if let some mod := owner then
+    for part in (mod.splitOn ".").reverse.drop 1 do
+      if root.fileName != some part then break
+      root := root.parent.getD "."
+  return root
 
 /-- The library label and requested path before any bundled fallback.
     Dotted names resolve from the module root, paths from beside the caller. -/
@@ -30,13 +38,20 @@ def importPath (path : System.FilePath) (owner : Option String) (name : String) 
     String × System.FilePath := Id.run do
   let dir := path.parent.getD "."
   if FileImport.isPath name then return (name,dir / name)
-  let mut root := dir
-  if let some mod := owner then
-    for part in (mod.splitOn ".").reverse.drop 1 do
-      if root.fileName != some part then break
-      root := root.parent.getD "."
   let label := name.replace "." "/" ++ ".vive"
-  return (label,root / label)
+  return (label,moduleRoot dir owner / label)
+
+/-- Copying sibling modules can still require their shared namespace directories. -/
+def Files.moduleRoots (files : Files) : Array String := Id.run do
+  if files.localImports || files.frames.isEmpty then return #[]
+  let mut roots := #[]
+  for (file,_) in files.texts do
+    let some owner := files.frames[file]?.bind (·.sourceModule) | continue
+    unless files.dependencies.contains file do continue
+    let dir := (System.FilePath.mk file).parent.getD "."
+    let root := moduleRoot dir (some owner)
+    if dir != root && !roots.contains root.toString then roots := roots.push root.toString
+  return roots
 
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with
@@ -46,6 +61,18 @@ def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String Strin
     let some text := String.fromUTF8? data | throw (IO.userError "source must be UTF-8")
     pure text
 
+def Snapshot.withImports (s : Snapshot) (path : String) (graph : Surface.ModuleGraph) : Snapshot :=
+  let docs := graph.modules.foldl (fun docs u => docs.insert u.path u.source) s.lexicalTexts 1
+  {s with lexicalTexts := docs,surfaceCaptures := s.surfaceCaptures.insert path graph.capture}
+
+/-- A file command may already have parsed the root and its lexical imports
+    when it discovers a frame. Keep that graph through the physical traversal. -/
+def Snapshot.withFrame (s : Snapshot) (path : String) (graph : Surface.ModuleGraph)
+    (frame : Surface.Frame.Pending) (values? : Option Surface.Frontend) : Snapshot :=
+  let entryValues? := if s.texts.tail.isEmpty then values? else s.entryValues?
+  let s := {s with frames := s.frames.insert path frame,entryValues?}
+  if graph.modules.size > 1 then s.withImports path graph else s
+
 /-- A brace module has already visited its lexical imports. Visit the
     providers they selected before lowering that graph. -/
 def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : String)
@@ -53,18 +80,13 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
   let mut input := base
   if !input.frames.contains path.toString && Surface.Preamble.present source then
     let graph ← Surface.ModuleGraph.load path none (supplied.insert path.toString source)
-    let mut docs := input.lexicalTexts
-    for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source
     if graph.frames.isEmpty then
       let roots := (← Surface.ModuleGraph.libraries).providers graph
       let imports := roots.toArray.map fun file => (⟨file.toString,none,1,false⟩ : FileImport)
-      return ({input with lexicalTexts := docs, localImports := input.localImports && imports.isEmpty,
-                          surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture},imports,some graph)
+      input := input.withImports path.toString graph
+      return ({input with localImports := input.localImports && imports.isEmpty},imports,some graph)
     let (_,m,values?) ← IO.ofExcept (frameGraph graph)
-    let entryValues? := if input.texts.tail.isEmpty then values? else input.entryValues?
-    input := {input with frames := input.frames.insert path.toString m,entryValues?}
-    if graph.modules.size > 1 then
-      input := {input with lexicalTexts := docs, surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
+    input := input.withFrame path.toString graph m values?
   let imports := fileImports source (input.frames[path.toString]?.map (·.unit))
   let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)
   return ({input with localImports},imports,none)
@@ -93,9 +115,9 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
 partial_fixpoint
 
 def Snapshot.capture (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
-    (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Snapshot := do
+    (initial : Snapshot := {}) : IO Snapshot := do
   let overlay := Std.HashMap.ofList supplied.reverse
-  let mut snapshot : Snapshot := {frames}
+  let mut snapshot := initial
   let dir ← IO.currentDir
   for path in paths do
     let (resolved, root) ← snapshot.resolve choices (dir / path) none
@@ -104,7 +126,7 @@ def Snapshot.capture (paths : List System.FilePath) (supplied : Texts) (choices 
 
 def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
     (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Files := do
-  return (← Snapshot.capture paths supplied choices frames).toFiles
+  return (← Snapshot.capture paths supplied choices {frames}).toFiles
 
 /-- Keep canonical origins and source order, even around an import cycle. -/
 def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices : Implementations := {})

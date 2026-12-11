@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Loops.Lanes.Terms
 import Vive.Core.IR.Comparison
 
@@ -94,13 +95,35 @@ def Test.fittedMap (test : Test) (body : Body) (bounds : StoredWord.Bounds) : Bo
 def Body.fittedSpans (body : Body) : List Span :=
   body.requiredSpans.filter (!·.descending)
 
-/-- Try the bounds shared with ordinary lanes before using a prefix. -/
+/-- A fitted map can publish the entire clipped prefix. Other schedules
+    check the remaining predicates before committing a group. -/
+inductive MapChecks where
+  | fitted
+  | checked (pending : Thunk (Array Test))
+
+@[inline] def MapChecks.isFitted : MapChecks → Bool
+  | .fitted => true
+  | .checked _ => false
+
+@[inline] def MapChecks.pending : MapChecks → Array Test
+  | .fitted => #[]
+  | .checked tests => tests.get
+
+/-- Width selection, entry fitting and emission ask about the same tests.
+    Solve clipped bounds at most once and retain the residual predicates. -/
+def Body.mapChecks (body : Body) (bounds : Thunk StoredWord.Bounds) : MapChecks :=
+  let clipped := deferredIndex fun _ =>
+    let spans := body.fittedSpans
+    (spans,body.upperBounds spans)
+  if !body.stores.isEmpty && !body.readsAfterStore &&
+      (body.tests.all (·.fittedMap body bounds.get) ||
+        body.tests.all fun t => t.fittedMap body clipped.get.2 || t.fittedCells body clipped.get.1)
+  then .fitted
+  else .checked (Thunk.mk fun _ => body.tests.filter fun t =>
+    !(t.fittedMap body bounds.get || t.fittedMap body clipped.get.2))
+
 def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
-  !body.stores.isEmpty && !body.readsAfterStore &&
-    (body.tests.all (·.fittedMap body bounds.get) ||
-      let spans := body.fittedSpans
-      let fitted := body.upperBounds spans
-      body.tests.all fun t => t.fittedMap body fitted || t.fittedCells body spans)
+  (body.mapChecks bounds).isFitted
 
 private def Test.fittedTransfer (test : Test) (body : Body) (bounds : StoredWord.Bounds)
     (t : Transfer) (counter : Nat) : Bool :=

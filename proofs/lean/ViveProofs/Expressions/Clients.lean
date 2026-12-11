@@ -2,7 +2,6 @@
 import Vive.Compiler.Correspondence.Lexical.Services.Verifier
 import ViveProofs.Expressions.Views
 import ViveProofs.Expressions.Documents
-import ViveProofs.Supplied
 
 /-! Interpret a supplied client and provider directly from the captured
     documents. Each checked client body uses lexical values. Its provider

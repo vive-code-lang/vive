@@ -15,6 +15,19 @@ structure MethodBinding where
   location : String
   deriving Repr, Inhabited
 
+/-- Substitute an ordered type tuple under one shared assignment. -/
+def TypeBindings.substTuple (types : List Ty) (bs : List (String × Ty)) :=
+  types.map (·.subst bs)
+
+@[inline] private def TypeBindings.specializeTuple (types : List Ty) (bs : List (String × Ty)) :=
+  match bs with
+  | [] => types
+  | _ => substTuple types bs
+
+@[csimp] private theorem TypeBindings.substTuple_eq : TypeBindings.substTuple = TypeBindings.specializeTuple := by
+  funext types bs
+  cases bs <;> simp [substTuple, specializeTuple, Ty.subst_empty]
+
 /-- An interface implementation for every application of a receiver
     constructor. Its arguments determine the associated types and worker. -/
 structure InterfaceImpl where
@@ -24,7 +37,9 @@ structure InterfaceImpl where
   deriving BEq, Repr, Inhabited
 
 def InterfaceImpl.types (f : InterfaceImpl) (args : List Ty) :=
-  f.associated.map (·.subst (f.params.zip args))
+  match f.associated with
+  | [] => []
+  | types => TypeBindings.substTuple types (f.params.zip args)
 
 /-- A signature requires a binding. An ordinary generic keeps its checked body
     for every tuple without a binding. Exact tuples precede a nominal policy’s open implementation. -/

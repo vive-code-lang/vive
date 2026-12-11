@@ -5,7 +5,7 @@ import ViveProofs.Inference.Origins.Linked
 namespace ViveProofs.Inference.Origins
 
 open Vive.Surface Vive.Surface.Elaboration
-open ViveProofs.Parser (Reads reads_bind)
+open ViveProofs.Parser (Commas Parens Reads reads_bind)
 open ViveProofs.Effects.Generation (Relates)
 
 open ViveProofs.Parser.Declarations

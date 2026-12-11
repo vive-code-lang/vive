@@ -145,10 +145,7 @@ def TypeEnv.isScalar (e : TypeEnv) (ty : Ty) := ty == .named "Bool" || (e.domain
 def TypeEnv.known (e : TypeEnv) (n : String) := e.declared n || e.isScalar (.named n)
 
 def TypeEnv.annotation (e : TypeEnv) (n : String) : Ty :=
-  if n.startsWith "Result[" && n.endsWith "]" then
-    match (n.drop 7 |>.dropRight 1).splitOn "," with
-    | [a,b] => .result (e.asType a) (e.asType b)
-    | _ => e.asType n
+  if let some (ok,err) := TypeRef.resultNames? n then .result (e.asType ok) (e.asType err)
   else if n.startsWith "host " then .host (n.drop 5) else e.asType n
 
 def TypeEnv.resolve (e : TypeEnv) : TypeRef → Ty

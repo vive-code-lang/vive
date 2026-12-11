@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Indexed.Inputs
 import Vive.Compiler.Correspondence.Framed.Indexed.Code
+import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Child
 import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Direct
 import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested.Check
 
@@ -73,7 +74,8 @@ def check (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assig
 end Views
 
 def Store.Valid (s : Store) (p : Frame.Order.Program) (q : CheckedProc) :=
-  ∃ a, Prepared s p q a ∧ Views.Certified s p q a ∧ Edits.Certified s p q a ∧ Edits.Nested.Certified s p q a
+  ∃ a, Prepared s p q a ∧ Views.Certified s p q a ∧ Edits.Certified s p q a ∧
+    Edits.Nested.Certified s p q a ∧ (s.kind = "mutslice" → Edits.Child.Valid s p q a)
 
 private def check (p : Frame.Order.Program) (q : CheckedProc) (x : Store) (table : Thunk (Result (Sites p q))) :
     Result (PLift (x.Valid p q)) := do
@@ -81,7 +83,8 @@ private def check (p : Frame.Order.Program) (q : CheckedProc) (x : Store) (table
   let code ← Views.check x p q a.val table
   let one ← Edits.direct x p q a.val table
   let nested ← Edits.Nested.check x p q a.val table
-  return ⟨a.val,a.property,code.down,one.down,nested.down⟩
+  let child ← Edits.Child.check x p q a.val table
+  return ⟨a.val,a.property,code.down,one.down,nested.down,child.down⟩
 
 private def verify (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
     (xs : List Store) → Result (PLift (∀ x ∈ xs, x.Valid p q))

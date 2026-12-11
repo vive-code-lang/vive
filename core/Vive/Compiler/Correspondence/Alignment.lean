@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.QueryProof
 import Vive.Core.Reference.Refusal
 
 /-! Check reachable pairs of instructions. Specialization can insert
@@ -168,13 +168,12 @@ theorem Live.branch (h : Live code i) (hit : code[i]? = some (.step op y n))
 
 /-- Needed only for a command whose worker has no selected instance. -/
 def unreachable (code : Array Instr) (pc : Nat) (can : Op → Bool := fun _ => true) : Bool :=
-  (reachableFromRoots [0] (targets code can)).toOption.any fun reached => !reached.contains pc
+  allFromRoots [0] (targets code can) (· != pc)
 
 theorem unreachable_sound (h : unreachable code i can = true) : ¬ Live code i can := by
-  unfold unreachable at h
-  cases found : reachableFromRoots [0] (targets code can) <;> simp [found,Except.toOption] at h
   intro visit
-  exact h (((reachableFromRoots_exact found).2.1 _).mpr visit)
+  have excluded := allFromRoots_at h visit
+  simp at excluded
 
 private theorem left_visit (h : Reach [(0,0)] (edges p q a b) pair) : Live a.code pair.1 := by
   induction h with

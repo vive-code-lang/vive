@@ -14,7 +14,7 @@ private theorem inputError_of_failure (h : (failAt path site "S_INPUT" message :
   ⟨message, congrArg Except.error (Except.error.inj h)⟩
 
 theorem bindWord_error {env : TypeEnv} (scalar : env.isScalar ty)
-    (failed : bindWord env path site ty v = .error e) : InputError path site e := by
+    (failed : bindWord env path site name ty v = .error e) : InputError path site e := by
   unfold bindWord at failed
   split at failed
   · split at failed
@@ -62,7 +62,7 @@ theorem boundWords_error {env : TypeEnv} {fn : CheckedFunction}
   · exact inputError_of_failure err
   rw [Array.mapM_eq_mapM_toList, Array.toList_zip] at err
   let f : (String × Ty) × Json → Except String UInt64 :=
-    fun ((_,ty),v) => bindWord env fn.path fn.decl.name.toSite ty v
+    fun ((name,ty),v) => bindWord env fn.path fn.decl.name.toSite name ty v
   let args := fn.params.toList.zip vs.toList
   change List.toArray <$> args.mapM f = .error e at err
   cases read : args.mapM f with

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.HostCall
 
-namespace Vive.Compiler.Opt
+namespace Vive.Compiler.HostCall
 
 private structure ArgumentC where
   parameters : List (String × String)
@@ -17,13 +17,14 @@ private def region (index : Nat) (ty : String) (values : List String) (writable 
     [s!"  for (size_t i = 0; i < {size}; ++i) printf(\"%02x\", (unsigned){name}[i]);","  putchar('\\n');"] else []
   ⟨[(pointer,name),("size_t",size)],some ("  " ++ ty ++ " " ++ name ++ "[] = {" ++ initializer ++ "};"),observe⟩
 
-private def argument (i : Nat) (a : ProbeArgument) : ArgumentC :=
+private def argument (i : Nat) (a : Argument) : ArgumentC :=
   match a.value with
   | .word rep n => {parameters := [(rep.ctype,s!"({rep.ctype})UINT64_C({n})")]}
+  | .boolean b => {parameters := [("bool",toString b)]}
   | .bytes data writable => region i "uint8_t" (data.data.toList.map (toString ·.toNat)) writable
   | .span data => region i "uint64_t" (data.toList.map fun n => s!"UINT64_C({n})") false
 
-def ProbeABI.caller (abi : ProbeABI) : String :=
+def caller (abi : HostCall) : String :=
   let arguments := abi.arguments.mapIdx argument
   let indices := List.range abi.outputs.size
   let parameters := arguments.flatMap (·.parameters) ++ indices.map fun i =>
@@ -42,4 +43,4 @@ def ProbeABI.caller (abi : ProbeABI) : String :=
   let results := indices.map fun i => s!"  printf(\"%\" PRIu64 \"\\n\", (uint64_t)out{i});"
   String.intercalate "\n" (declarations ++ call ++ results ++ arguments.flatMap (·.observe) ++ ["}",""])
 
-end Vive.Compiler.Opt
+end Vive.Compiler.HostCall

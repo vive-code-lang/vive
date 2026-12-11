@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Syntax.Scope
 
 /-! Interpret projected places, named operands and ranges in an expression. -/
@@ -23,6 +24,14 @@ def namedArgument? : Expr → Option (Token × Expr)
 
 def rangeArgument (e : Expr) := (operandRange? e).isSome || (namedArgument? e).isSome
 
+/-- A quoted operand has a constant extent, including when an open window
+    supplies an implicit length read. Its dots belong to the payload. -/
+def byteLiteralProperty? (base : Expr) (property : String) : Core.Result (Option Nat) := do
+  let .name t := base | return none
+  unless t.text.front == '"' && (property == "len" || property == "stride") do return none
+  let bytes ← Core.ByteLiterals.decode t.text
+  return some (if property == "len" then bytes.size else 1)
+
 def fieldPath (e : Expr) : Expr × List String := collect e []
 where
   collect : Expr → List String → Expr × List String
@@ -46,10 +55,6 @@ private def sameSelector : Expr → Expr → Bool
 def siblingWindows : Expr → Expr → Bool
   | .window root .., .window other .. => sameSelector (fieldPath root).1 (fieldPath other).1
   | _, _ => false
-
-def editsWindow (arg : Expr) : Expr → Bool
-  | .unary op e => op.text == "edit" && siblingWindows arg e
-  | _ => false
 
 private def firstResident : Expr → Option Expr
   | e@(.index base ..) => (firstResident base).orElse fun _ => some e
