@@ -1,3 +1,4 @@
+import Vive.Core.CopyBytes.Fields
 import Vive.Core.RangeReference
 import Vive.Core.LowWordPlan
 import Vive.Core.ReferenceHistory
@@ -171,36 +172,10 @@ private theorem unchanged (raw : runOp policy s m op = .ok out) (known : Range.p
   rw [Range.reference_writes raw found i away] at read
   exact old _ read
 
-private theorem lane_fits (b : UInt8) {n : Nat} (count : n ≤ 24) :
-    (b.toNat <<< n) % 2^64 < 2^32 := by
-  apply Nat.lt_of_le_of_lt (Nat.mod_le ..)
-  rw [Nat.shiftLeft_eq]
-  calc
-    b.toNat * 2^n ≤ b.toNat * 2^24 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) count)
-    _ < 256 * 2^24 := Nat.mul_lt_mul_of_pos_right (UInt8.toNat_lt b) (by decide)
-    _ = 2^32 := by decide
-
-private theorem byte_nat (b : UInt8) : b.toNat < 2^32 :=
-  Nat.lt_trans (UInt8.toNat_lt _) (by decide)
-
 private theorem byte_fits (view : ByteView) (mem : Memory) (i : Nat) (width : layout.bytes ≤ 4) :
     Fits (view.wordAt mem i layout) := by
-  cases layout <;> simp [ByteLayout.bytes] at width <;>
-    simp [ByteView.wordAt,ByteLayout.bytes,ByteLayout.shiftAt,ByteLayout.bigEndian,
-      Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
-  case u8 => exact byte_nat _
-  case u16le => exact Nat.or_lt_two_pow (byte_nat _) (lane_fits _ (by decide))
-  case u16be => exact Nat.or_lt_two_pow (lane_fits _ (by decide)) (byte_nat _)
-  case u24le =>
-    exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (byte_nat _) (lane_fits _ (by decide))) (lane_fits _ (by decide))
-  case u24be =>
-    exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (lane_fits _ (by decide)) (lane_fits _ (by decide))) (byte_nat _)
-  case u32le =>
-    exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (Nat.or_lt_two_pow (byte_nat _) (lane_fits _ (by decide)))
-      (lane_fits _ (by decide))) (lane_fits _ (by decide))
-  case u32be =>
-    exact Nat.or_lt_two_pow (Nat.or_lt_two_pow (Nat.or_lt_two_pow (lane_fits _ (by decide)) (lane_fits _ (by decide)))
-      (lane_fits _ (by decide))) (byte_nat _)
+  have cap : layout.bytes ≤ 4 → layout.maxValue.toNat < 2^32 := by cases layout <;> decide
+  exact Nat.lt_of_le_of_lt (UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view mem i layout)) (cap width)
 
 private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
     (known : keeps narrow.contains i op = true) (raw : runOp policy s m op = .ok out) : At out.slots i := by
@@ -583,6 +558,21 @@ def select (p : Checked) (proc : CheckedProc) := selectWith (summaries p) proc
 theorem selected_local (hit : i ∈ select graph proc) : proc.decl.args.length ≤ i :=
   (plan (summaries graph).lookup proc).localSlot i hit
 
+/-- Every word read from a selected slot fits in 32 bits at any reachable instruction. -/
+theorem selected_fit (reach : Reachable p policy root args initial proc pc s)
+    (rootMember : root ∈ p.procs) (rootShape : args.size = root.decl.args.length)
+    (arity : incomingArity p proc = true) (selected : i ∈ select p proc)
+    (read : readArg s (.reg i) = .ok v) : Fits v := by
+  obtain ⟨argv,shape,trace⟩ := reach.entry_history rootMember rootShape arity
+  have start : Holds (entrySlots proc argv) (plan (summaries p).lookup proc).slots := by
+    intro j hj w seen
+    have localSlot := (plan (summaries p).lookup proc).localSlot j hj
+    exact False.elim (entry_local_not_word proc argv j (by omega) w seen)
+  have closed : Closed proc (summaries p).lookup (plan (summaries p).lookup proc).slots :=
+    fun i m => ⟨_,m,fun _ e => e,(plan (summaries p).lookup proc).closed i m⟩
+  exact arg_fits (a := .reg i) (history trace (summaries_sound p) closed start)
+    (List.contains_iff_mem.mpr selected) read
+
 /-- On every reachable interpreter prefix, the selected C expression has the
     exact Core word value. Every emitted 32-bit shift has a defined count. -/
 theorem reference_shift (reach : Reachable p policy root args initial proc pc s)
@@ -595,16 +585,7 @@ theorem reference_shift (reach : Reachable p policy root args initial proc pc s)
   unfold shift? at hit
   split at hit <;> try contradiction
   rename_i mark
-  have selected : i ∈ (plan (summaries p).lookup proc).slots := Selection.contains_iff_mem.mp mark
-  obtain ⟨argv,shape,trace⟩ := reach.entry_history rootMember rootShape arity
-  have start : Holds (entrySlots proc argv) (plan (summaries p).lookup proc).slots := by
-    intro j hj w seen
-    have localSlot := (plan (summaries p).lookup proc).localSlot j hj
-    exact False.elim (entry_local_not_word proc argv j (by omega) w seen)
-  have closed : Closed proc (summaries p).lookup (plan (summaries p).lookup proc).slots :=
-    fun i m => ⟨_,m,fun _ e => e,(plan (summaries p).lookup proc).closed i m⟩
-  have fit := arg_fits (history trace (summaries_sound p) closed start)
-    (by simpa [arg,List.contains_iff_mem] using selected : arg (plan (summaries p).lookup proc).slots.contains (.reg i) = true) read
+  have fit := selected_fit reach rootMember rootShape arity (Selection.contains_iff_mem.mp mark) read
   dsimp only at hit
   split at hit <;> rename_i count <;> cases Option.some.inj hit
   · exact ⟨count,shift_eq fit count⟩
