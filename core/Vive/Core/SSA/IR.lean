@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Names
+import Vive.Core.SSA.Values
 import Vive.Core.IR.Operands
 import Vive.Core.IR.ControlFlow
-import Std.Data.TreeMap.AdditionalOperations
 
 namespace Vive.Core.SSA
 
@@ -111,15 +110,6 @@ def signature (d : Proc) (typeAt : Ty → Ty := id) : Array Formal :=
 def signatures (procs : List Proc) : Signatures :=
   procs.foldl (fun calls d => calls.insert d.name (signature d)) {}
 
-/-- Only demanded scalar homes have entries at an instruction. -/
-abbrev Values := Array (Std.TreeMap Nat Value)
-
-@[inline] def Values.lookup (values : Values) (pc home : Nat) :=
-  values[pc]?.bind fun row => row[home]?
-
-@[inline] def Values.record (values : Values) (pc home : Nat) (v : Value) :=
-  values.modify pc (·.insert home v)
-
 /-- Checked operations, basic-block entries and the values carried by their edges. -/
 structure Body where
   sites : Array Site
@@ -153,9 +143,6 @@ def Graph.withCalls (g : Graph) (calls : Signatures) : Graph := {g with calls}
 instance : Inhabited Graph := ⟨Graph.ofSites #[] #[] #[] #[] {}⟩
 instance : Repr Graph where
   reprPrec g _ := repr (g.sites,g.parameters)
-
-@[inline] def valueIn (fixed : Array Bool) (row : Std.TreeMap Nat Value) (home : Nat) : Option Value :=
-  if fixed[home]?.getD false then some (.input home) else row[home]?
 
 def Graph.valueAt? (g : Graph) (pc home : Nat) := g.values[pc]?.bind (valueIn g.fixedInputs · home)
 
