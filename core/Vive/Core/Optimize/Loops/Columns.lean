@@ -11,6 +11,12 @@ structure ColumnSeries (seed : Lanes.Plan p) where
   tile : Lanes.SeededTile seed update
   finish : Lanes.TileFinish
 
+/-- Match the recipe here so Lean shares the fallback across all other variants. -/
+private def Selection.lanesAt? (choice : Selection p stored) (pc : Nat) : Option (Lanes.Plan p) :=
+  match choice.implementationAt? pc with
+  | some (.lanes plan) => some plan
+  | _ => none
+
 /-- Look only below the row header that follows a selected copy. A checked
     update can be safe across the fitted series even when its isolated
     floating-point loop has no lane offer. Require the selected final map. -/
@@ -19,20 +25,16 @@ def Plans.columns? (plans : Plans p stored) (effects : EffectPlan) (choice : Sel
   let parent ← seed.nextRows?
   guard (!choice.covered parent)
   let rows ← plans.info.atHeader? parent
-  for h in rows.children do
-    let update? := match choice.implementationAt? h with
-      | some (.lanes plan) => some plan
-      | _ => do
-        let inner ← plans.info.atHeader? h
-        guard (inner.members.any fun pc => p.code[pc]! matches .step (.scalar _ (.binary ..)) ..)
-        let f ← plans.facts[plans.info.directOwners[h]!]?
-        Lanes.compile? effects p h inner.members (Lanes.unitCursors f)
-    let some update := update? | continue
-    let some tile := seed.seededTile? update parent | continue
-    let some last := tile.nextMap? | continue
-    let some (.lanes next) := choice.implementationAt? last | continue
-    let some finish := tile.finish? next | continue
+  rows.children.findSome? fun h => do
+    let update ← (choice.lanesAt? h).orElse fun _ => do
+      let inner ← plans.info.atHeader? h
+      guard (inner.members.any fun pc => p.code[pc]! matches .step (.scalar _ (.binary ..)) ..)
+      let f ← plans.facts[plans.info.directOwners[h]!]?
+      Lanes.compile? effects p h inner.members (Lanes.unitCursors f)
+    let tile ← seed.seededTile? update parent
+    let last ← tile.nextMap?
+    let next ← choice.lanesAt? last
+    let finish ← tile.finish? next
     return ⟨update,tile,finish⟩
-  none
 
 end Vive.Core.Loops
