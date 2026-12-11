@@ -821,6 +821,18 @@ A variant gives each case a zero-based ordinal. In the
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
 
+The destination type selects the variant. As with a record, append `?` to
+check each integer field before evaluating the next one.
+
+```vive
+variant Token = End | Letter byte:u8
+
+fn letter(n:word): Token
+  return Letter(n)?
+```
+
+`letter(255)` produces `Letter(255)`. `letter(256)` refuses.
+
 ### Borrow or copy record fields
 
 To use all the fields of a record throughout a procedure, put `..` before

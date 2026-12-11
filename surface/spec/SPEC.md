@@ -1420,7 +1420,10 @@ after all operands succeed. Refusal skips later operands and preserves
 earlier edits. Use `..0` as the initializer of the whole array to fill
 it with typed zeros.
 
-Use `Sample(..)?` or `.(..)?` to initialize a record with checked integer conversions.
+Append `?` to a record or variant constructor to check integer conversions.
+For example, `Sample(..)?` and `.(..)?` initialize records. Given
+`variant Token = End | Letter byte:u8` and a destination of type `Token`,
+`Letter(n)?` converts `n` to `u8`.
 Each integer field receives the value of its initializer after evaluation.
 For example, if `base` has type `i8`, `base +% 1` wraps in eight bits before
 conversion to the field's type. A literal expression takes its type from
@@ -1428,7 +1431,7 @@ the field. A conditional supplies its selected arm. An out-of-range
 result takes the enclosing refusal edge before the next initializer
 runs. The constructor drops fresh owners from earlier initializers on
 refusal and transfers explicitly moved local places when it packs the
-completed record. Ordinary callable resolution still takes priority.
+record or injects the variant arm. Ordinary callable resolution still takes priority.
 [Executable examples](../../core/tests/integration/source_forms/logical_calls.py)
 
 With a known destination type, `..0` can also initialize the whole

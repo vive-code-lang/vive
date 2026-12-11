@@ -1911,6 +1911,25 @@ fn caller(value) -> first last accepted
     check_framed(work)
 
 
+def check_variant_payload(work):
+    fn = export(work, """variant Token = End | Letter byte:u8 rest:word derive copy forget
+private fn next(edit n:word): word
+  before := n
+  n++
+  return before
+private fn read(edit n:word): Token
+  return Letter(next(edit n)?, next(edit n)?)?
+fn caller(val n:word) -> at value rest:word
+  if !try read(edit n, token) return n 0 0
+  match token
+    End => fail
+    Letter(b, r) => return n, word(b), r
+""", [WORD])
+    assert observe(fn, 255) == (257, 255, 256)
+    assert observe(fn, 256) == (257, 0, 0)
+    check_framed(work)
+
+
 def check_checked_constructor_move(work):
     fn = export(work, """places: word
 record Packet input fresh:owner code:u8
@@ -5109,7 +5128,7 @@ def main():
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_static_elements, check_static_table, check_array_constructor, check_owned_array, check_checked_constructor,
-        check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
+        check_constructor_replacement, check_variant_payload, check_checked_constructor_move, check_checked_update, check_unit_update,
         check_indexed_methods, check_tested_method, check_signed_coordinates,
         check_indexed_places, check_mutable_child_place, check_computed_places, check_indexed_header,
         check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
