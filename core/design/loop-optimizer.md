@@ -287,10 +287,11 @@ the full logical width.
 A packed three-byte field never requires a fourth byte.
 
 For ordinary loads and stores, the solver starts at each final access.
-It indexes the control-flow edges first. When it visits a predecessor,
-it computes that edge’s frame effects and arithmetic rules. Suppose
-`src[j]` succeeded.
-That tells us the view contains at least one byte. It gives no upper
+It indexes the control-flow edges first. Two exits of an assignment can
+share a predecessor when the destination, write set and rules are identical.
+The search computes the frame effects and arithmetic rules when it first
+visits the edge. Suppose `src[j]` succeeded. That tells us the view
+contains at least one byte. It gives no upper
 bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
 use a small value for `i`, its neighbor and a large value. The neighbor helps when
 wrapping sends the largest input back to a small index. The solver
@@ -316,9 +317,10 @@ join. A one-byte read at offset zero leaves at least seven bytes
 to spare on both paths. The solver proposes the stronger eight-byte
 bound and checks it on every incoming edge. Later reads can reuse
 that fact while the extent stays unchanged. Offset 8 still needs
-a check. When all edges point forward, the search records each fact
-after checking its predecessors. In a cyclic procedure, the search can
-depend on a provisional fact, so new proofs clear failed root questions.
+a check. Before the first possible loop header, every predecessor has
+a smaller instruction number. The search records a fact there only
+after checking its predecessors. Inside a cycle, a search can depend
+on a provisional fact, so new proofs clear failed root questions.
 
 [The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
 shows that neither shortcut rules out a bound the verifier could justify
