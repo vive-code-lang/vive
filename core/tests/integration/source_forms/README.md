@@ -74,6 +74,12 @@ From the repository root, run `./dev check source --test core/tests/integration/
 
 The same source suite includes [integer ranges](../integers/README.md), [objects](../objects/README.md), [typed views](../object_views/README.md), [allocators](../allocators/README.md), [C providers](../object_providers/README.md), [callbacks](../foreign_callback/README.md) and [plugin interfaces](../open_interface/README.md). For a generated corpus, use the [differential suite](../differential/README.md).
 
+### Framed procedures
+
+Run `./dev check source --match frame_places` to replay the [framed clients](frame_places/) together. Use `--match frame_places/ownership.py` for loan and refusal cases, or `--match frame_places/declarations.py` for fields and generated statements. Each group replays its scalar cases through Reference and C.
+
+Only [inputs](frame_places/inputs.py) and [transfers](frame_places/transfers.py) require the proof reader. [Exports](frame_places/exports.py) uses the Surface compiler and [package calls](frame_places/package.py) uses the package driver.
+
 ### Logical calls
 
 `./dev check source --match logical_calls` runs the [clients](logical_calls/) in parallel. Select `logical_calls/native_` for the groups that need only `nativeC` and a C compiler. The other groups also check `sourceFramed` coverage. The [declaration tests](logical_calls/declarations.py) inspect Surface signatures.

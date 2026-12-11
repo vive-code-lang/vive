@@ -158,7 +158,7 @@ If a file path contains spaces, parentheses or a comment marker, put it in doubl
 
 At the left margin, `imports bounds detail/rows` expands to `import bounds.vive` and `import detail/rows.vive` in that order. Each member is a sibling file name or a relative path. The `.vive` suffix is optional on each member. Write the group directly in the importing file, outside templates. A missing file is reported at the grouped line. For instance, `imports channel` loads `channel.vive`, and `import channel` selects the built-in protocol.
 
-Use `providers bounds detail/rows` to import checked implementations for value functions. It accepts the same paths as `imports`. The explicit files replace the providers that bundled modules would select. They also apply to value modules reached through ordinary imports. All paths to the same physical value module must select the same provider files in the same order. An explicit selection may name the inferred files. Aliases of the same physical provider count once. Each provider resolves its own dependencies independently. To supply several implementations, include all their files in one group or repeat the directive.
+Use `providers bounds detail/rows` to import checked implementations for value functions. It accepts the same paths as `imports`. A missing file points to the `providers` line, even if an earlier import needs it. The explicit files replace the providers that bundled modules would select. They also apply to value modules reached through ordinary imports. All paths to the same physical value module must select the same provider files in the same order. An explicit selection may name the inferred files. Aliases of the same physical provider count once. Each provider resolves its own dependencies independently. To supply several implementations, include all their files in one group or repeat the directive.
 
 A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
@@ -187,10 +187,11 @@ The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. A file path opens the short
 names of public procedures in a typed module. A local declaration takes
-precedence, including a private one. Two paths to the same module count once.
-If two imported files expose `value`, a short call is ambiguous in either
-order, including in a registered package module. Write `import alpha as a`
-and call `a.value(x)?` to select one.
+precedence, including a private one. In a registered package module, its
+public procedures can be declared in another file of that module. Two paths
+to the same imported module count once. Without a local declaration, a
+short call to `value` offered by two files is ambiguous in either import
+order. Write `import alpha as a` and call `a.value(x)?` to select one.
 A qualifier is one identifier, even when the imported module name has
 several parts. It belongs to the file that declares it. If `a.value` is
 unexpected, check that this file declares the import and that `alpha`

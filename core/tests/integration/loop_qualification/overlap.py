@@ -1,14 +1,15 @@
 """Compare grouped byte maps against ordered writes into the same backing."""
 import os
 from pathlib import Path
-import runpy
 import subprocess
+import sys
 import tempfile
 
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
-check = runpy.run_path(str(HERE.parent / "fixed_byte_reads.py"))["check"]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_accesses
 
 
 def cases():
@@ -117,5 +118,5 @@ int main(void) {{
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-overlapping-lanes-") as tmp:
         cc = os.environ.get("CC", "cc")
-        check(CORE, cc, Path(tmp), HERE / "overlap.vive", [*cases(), *copy_cases()])
+        check_accesses(CORE, cc, Path(tmp), HERE / "overlap.vive", [*cases(), *copy_cases()])
         entry_checks(CORE / ".lake/build/bin/nativeC", cc, Path(tmp))

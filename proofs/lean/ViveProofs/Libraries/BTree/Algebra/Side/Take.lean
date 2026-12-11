@@ -38,7 +38,7 @@ theorem worker (g : Layout p q) (h : Prepared v 0 s i) (lt : i < v.n) :
       (args v (i+1) t (ref (v.key i))) m ∧ Prepared v 0 t (i+1) ∧ s.path.Same t.path := by
   obtain ⟨_,t,step,ok,same⟩ := Key.take (pol:=pol) (m:=m) g.getJob h lt
   have proof : ∃ n, Returns p pol n (Machine.frame q (args v i s none)) m true (args v (i+1) t (ref (v.key i))) m := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     let b := ((Bank.empty.set 0 (Shared.loan v)).set 1 (own v i s)).set 2 (reg (count_ v i))
     refine Produces.start g.body (n:=5) (s:=b) ?_ rfl
     refine At.write (g.body.site 0) 4 1 rfl ?_
@@ -77,7 +77,7 @@ theorem worker (g : Layout p q) (h : Prepared v 0 s i) (lt : i < v.n) :
       Prepared v 0 t (i+1) ∧ s.path.Same t.path := by
   obtain ⟨_,t,step,ok,same⟩ := Take.worker (pol:=pol) (m:=m) g.takeJob h lt
   have proof : ∃ n, Returns p pol n (Machine.frame q (args v i s)) m true (args v (i+1) t) m := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     let b := ((Bank.empty.set 0 (Shared.loan v)).set 1 (own v i s)).set 2 (reg (count_ v i))
     refine Produces.start g.body (n:=4) (s:=b) ?_ rfl
     refine At.call g.take (g.body.site 0)

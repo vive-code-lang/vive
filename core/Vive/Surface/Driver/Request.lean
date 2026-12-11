@@ -40,13 +40,14 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
 
 /-- Call a typed export directly when a bound scalar main cannot carry
     the inputs or the result. -/
-private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
+private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : Array Json)
+    (buffers : Std.HashMap String String) : IO Json := do
   let types := p.checked.types
   let target := ValueEntry.ofFunction fn
   let inputs ← IO.ofExcept <| target.bind types args
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.currentDir))
   let prod ← IO.ofExcept <| Export.produce input
-  let graph ← checkProduct prod
+  let graph ← checkProduct prod buffers
   let result ← IO.ofExcept <| target.run types graph prod.entry inputs
   return executionJson r prod result
 
@@ -122,7 +123,8 @@ private def providerReply [ToJson α] (file : FilePath) : Except String α → I
 
 private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptions)
     (graph : ModuleGraph) (session? : Option Core.Declarations.Session) (mapped : Bool) : IO Json := do
-  let p ← Program.ofGraph graph opts session?
+  let buffers ← providerBuffers (FilePath.mk graph.modules[0]!.path) opts.files
+  let p ← Program.ofGraph graph {opts with providerBuffers := buffers} session?
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
   match op with
@@ -131,7 +133,7 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
     if physical then
       let unit ← IO.ofExcept p.toFrontend.lowerModule
       let providers ← if p.providerFiles.isEmpty then pure [] else do
-        let docs ← Source.loadRoots p.providerFiles
+        let docs ← Source.loadRoots p.providerFiles buffers.toList
         IO.ofExcept docs.modules
       discard <| IO.ofExcept (Compiler.check (unit :: providers))
     let functions := p.operations.elim p.checked.functions.size (·.members.size)
@@ -155,7 +157,7 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
     let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t
     if !scalar then
       if op == "run" && fn.params.all (fun (_,t) => Ownership.copyableMatchField types t || (t matches .view _)) then
-        return ← runCallable r p fn args
+        return ← runCallable r p fn args buffers
       if fn.params.any fun (_,t) => t matches .view _ | .host _ then
         throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: use emit-core-export for this entry"
       throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: fixed-input execution requires a scalar entry; use emit-core-export"
@@ -164,8 +166,9 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
     let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (dir.getD (← IO.currentDir)))
     let prod ← IO.ofExcept <| Export.bindWords input words
     if op == "emit-core" then return productJson prod mapped
-    let result ← if op == "run" then runCore prod types fn.result
-      else buildCore prod (← stringField r "output") ((string? r "opt").getD "2")
+    let checked ← checkExecutableProduct prod buffers
+    let result ← if op == "run" then IO.ofExcept (runCore checked types fn.result)
+      else buildCore checked (← stringField r "output") ((string? r "opt").getD "2")
     return executionJson r prod result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 

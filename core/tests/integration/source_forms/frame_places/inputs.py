@@ -1,0 +1,124 @@
+"""Check named groups, typed inputs and the checked source of each call."""
+import subprocess
+
+from caller import BIN, check_framed, run, run_cases
+
+
+def named_exits(work):
+    path = work / 'named.vive'
+    path.write_text("""defaults word wrapping
+private fn read(x, scale=2, bias:u8=1) -> value ! code
+  if !x fail 9
+  return x * scale + word(bias)
+fn named seed -> out
+  scale = 3
+  if !try read(seed, value: first, code: reason)
+    return reason
+  read(first, .., value: result, code: reason)?
+  return result
+
+struct Meter value:word
+private fn Meter_read(edit meter:Meter, n, step=2) -> value ! code
+  meter.value += n
+  if !n fail 9
+  return meter.value * step
+fn measured n -> out
+  meter := Meter(10)
+  if !try meter.read(n, value: first, code: reason)
+    return reason
+  if try meter.read(.., step: 3, value: second)
+    return first + second
+  return code
+""")
+    run_cases(path, named=[(0, 9), (4, 28)], measured=[(0, 9), (4, 82)])
+    check_framed(path, 'named')
+    check_framed(path, 'measured')
+
+
+def qualified_inputs(work):
+    path = work / 'groups.vive'
+    source = """defaults word wrapping
+signature Point x view
+private fn score ..left:Point ..right:Point -> total ! code
+  if !left.x fail 9
+  return 1000 * left.x + 100 * left.view + 10 * right.x + right.view
+private fn adjusted ..left:Point ..right:Point =>
+  if left.x == 2 return score(..left, ..right, right.x: 7)?
+  return score(.., right.x: 3)?
+private fn handled ..a:Point ..b:Point =>
+  if try score(..a, ..b, right.x: 7, total: n, code: why)
+    return n
+  return why
+fn routed seed => handled(seed, 2, 3, 4)?
+fn labels seed -> out
+  if !try score(seed, left.view: 2, right.x: 3, right.view: 4, total: n, code: reason)
+    return reason
+  return n + adjusted(left.x: seed left.view: 2 right.x: 9 right.view: 4)?
+"""
+    path.write_text(source)
+    run_cases(path, labels=[(0, 9), (1, 2468), (2, 4508)], routed=[(0, 9), (1, 1274), (2, 2274)])
+    check_framed(path, 'labels')
+    check_framed(path, 'routed')
+    for text, diagnostic in [
+        (source.replace('adjusted(left.x:', 'adjusted(x:'), b"missing required input 'left.x'"),
+        (source.replace('score(seed, left.view:', 'score(.., left.view:'), b"no visible place 'left.x'"),
+    ]:
+        path.write_text(text)
+        rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+        assert rejected.returncode == 1 and diagnostic in rejected.stderr, rejected.stderr
+
+
+def typed_inputs(work):
+    path = work / 'literals.vive'
+    source = """defaults word wrapping
+type Tag = u8
+private fn decode(x, tag:Tag, unit:f32, ready:bool) -> value
+  guard x, ready, unit.bits == 0x40200000
+  return x + word(tag)
+fn literal seed -> out
+  if try decode(seed, 0xff, 2.5, true, result)
+    return result
+  return 9
+"""
+    path.write_text(source)
+    run_cases(path, literal=[(0, 9), (4, 259)])
+    check_framed(path, 'literal')
+    path.write_text(source.replace('0xff', '256'))
+    rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert rejected.returncode == 1 and b'outside u8' in rejected.stderr, rejected.stderr
+
+
+def shared_inputs(work):
+    path = work / 'shared.vive'
+    source = """signature edit: item:word
+private fn add(view item, view:word) -> total:word
+  return item +% view
+fn shared(seed:word) -> result:word = add(seed, 2)?
+"""
+    path.write_text(source)
+    run_cases(path, shared=[(41, 43)])
+    check_framed(path, 'shared')
+    path.write_text(source.replace('return item +% view', 'item +%= view\n  return item'))
+    rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert rejected.returncode == 1 and b'read-only' in rejected.stderr, rejected.stderr
+
+
+def scoped_modes(work):
+    source = work / 'modes.vive'
+    source.write_text("""private fn pair(n:word) -> first second:word = n,n
+private fn advance(edit dst:word, by:word)
+  dst +%= by
+fn sum(n:word) -> word
+  total = 3
+  if n
+    invoke pair n edit right ?
+    guard edit == right
+  advance dst:edit total by:n ?
+  return total
+""")
+    run_cases(source, sum=[(0, 3), (4, 7)])
+    check_framed(source, 'sum')
+
+
+if __name__ == '__main__':
+    run(named_exits, qualified_inputs, typed_inputs, shared_inputs, scoped_modes)

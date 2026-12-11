@@ -35,7 +35,7 @@ def active (ts : Array Token) : Bool := Id.run do
   let mut results := false
   for i in [:ts.size] do
     let t := ts[i]!
-    if t.text == "edit" || t.text == "move" then return true
+    if transferWord t.text then return true
     if depth == 0 then
       if t.line != ts[i-1]!.line then results := false
       if resultHead ts i then results := true

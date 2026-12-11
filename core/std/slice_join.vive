@@ -134,7 +134,7 @@ private record JoinSeparator<T> anchored slice<T> index:word
 private record SliceJoin<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining in_gap:word
 private record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining in_gap:word
 
-fn join<T> edit rows edit sep -> scan:SliceJoin<T>@rows&sep
+fn join<T> edit rows sep -> scan:SliceJoin<T>@rows&sep
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, dest:Vector<T>
   gap = sep.len
   joined_length .. remaining ?
@@ -146,7 +146,7 @@ fn join<T> edit rows edit sep -> scan:SliceJoin<T>@rows&sep
 
 namespace slice_join
 
-fn next<T> edit rows edit sep take scan:SliceJoin<T>@rows&sep -> slot:SliceJoinSlot<T>@rows&sep, item:ref<T>@rows|sep ! scan
+fn next<T> edit rows sep take scan:SliceJoin<T>@rows&sep -> slot:SliceJoinSlot<T>@rows&sep, item:ref<T>@rows|sep ! scan
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, row, inner:ref<Vector<T>>
   with move scan as left right ..
     unpack left ..

@@ -9,7 +9,7 @@ theorem move (site : q.code[pc]? = some (.step (.move src dst) y z))
     (source : liveAt (packed n s) src = .ok val)
     (next : At p pol q n y m ((Bank.set s src none).set dst (some val)) P) : At p pol q n pc m s P := by
   refine At.advance site (ok := true) ?_ next
-  simp [runOp,source,pure,bind,Except.pure,Except.bind,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,source,pure,bind,Except.pure,Except.bind,packed_set,-Array.set!_eq_setIfInBounds]
 
 namespace IndexPlan
 

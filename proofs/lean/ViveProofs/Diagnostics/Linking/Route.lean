@@ -37,8 +37,7 @@ theorem entries (cert : Selection.Validation src linked graph named root)
     a.decl.nativeLeaf = none ∧ b.decl.nativeLeaf = none := by
   have local_ : b.decl.nativeLeaf = none := by
     simpa only [right,Option.any_some,Option.isNone_iff_eq_none] using cert.local_
-  have pair : Alignment.Body cert.meaning graph cert.forward.names a b := by
-    simpa [Alignment.Covered,-Checked.findProc?_eq,left,right] using cert.forward.lookup root cert.forward.rootMem
+  have pair := cert.forward.rootBody left right
   exact ⟨pair.header.2.1.trans local_,local_⟩
 
 theorem suspended (save : Saves rename names ks ls) : callers ls = (callers ks).map rename := by

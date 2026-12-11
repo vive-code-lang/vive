@@ -15,7 +15,7 @@ theorem dispose (site : q.code[pc]? = some (.step (.drop i) y z)) (x : Value)
     (read : liveAt (packed n s) i = .ok x)
     (next_ : At p pol q n y (release x m) (Bank.set s i none) P) : At p pol q n pc m s P := by
   refine At.advance site (ok:=true) ?_ next_
-  simp [runOp,read,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,read,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 namespace Drain
 

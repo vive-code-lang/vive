@@ -17,6 +17,7 @@ def main():
     run = subprocess.run
     with tempfile.TemporaryDirectory(prefix="vive-host-views-") as tmp:
         out = Path(tmp)
+        check_host_writes(binary / "vive", out)
         run(["lake", "env", "lean", "--run", FIXTURES / "HostViews.lean", source, out / "bare_field.inc"], cwd=CORE, check=True)
         run([binary / "nativeC", "export-many", "--rust-bindings", source, out,
              "sum_pairs", "vive_sum_pairs", "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
@@ -71,6 +72,17 @@ def main():
 def expect_rejection(command, diagnostic):
     result = subprocess.run(command, capture_output=True, text=True)
     assert result.returncode > 0 and diagnostic in result.stderr, (command, result.returncode, result.stderr)
+
+
+def check_host_writes(vive, out):
+    file = out / "write.vive"
+    schema = ("host Row amount:word\n"
+              "host Group rows:Row[]\n"
+              "fn edit_row(view g:Group, i:word) -> amount:word\n"
+              "  view row := g.rows[i]\n")
+    for lhs in ("row.amount", "g.rows[i].amount"):
+        file.write_text(schema + f"  {lhs} = 7\n  return row.amount\n")
+        expect_rejection([vive, "check", file], f":5:3: S_EFFECT: '{lhs.split('.')[0]}' borrows read-only host data")
 
 
 def check_projection(native, out, compile_c):

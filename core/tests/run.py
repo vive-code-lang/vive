@@ -48,8 +48,8 @@ def lean(path, *args, run=True):
     return Check(path, (imports(path),), command, CORE)
 
 
-def compiled(path, target):
-    return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target,), CORE)
+def compiled(path, target, *args):
+    return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target, *args), CORE)
 
 
 def python(path, *targets, args=(), replay=None):
@@ -60,6 +60,30 @@ def python(path, *targets, args=(), replay=None):
 def package_clients(script, pattern):
     replay = INTEGRATION / 'packages' / script
     return [python(p, 'packageCore', replay=replay) for p in sorted(replay.parent.glob(pattern))]
+
+
+def object_clients(directory, *execution_tools):
+    root = INTEGRATION / directory
+    replay = root / 'check.py'
+    return [
+        python(root / 'admission.py', 'vive', replay=replay),
+        python(root / 'execution.py', 'nativeC', REFERENCE_CASES, *execution_tools, replay=replay),
+        python(root / 'proofs.py', 'vive', 'viveCoverage', replay=replay),
+    ]
+
+
+def framed_clients():
+    replay = INTEGRATION / 'source_forms/frame_places.py'
+    root = replay.with_suffix('')
+    tools = ('vive', 'nativeC', REFERENCE_CASES)
+    return [
+        python(root / 'declarations.py', *tools, replay=replay),
+        python(root / 'ownership.py', *tools, replay=replay),
+        python(root / 'exports.py', *tools, 'surfaceCompiler', replay=replay),
+        python(root / 'inputs.py', *tools, 'viveCoverage', replay=replay),
+        python(root / 'transfers.py', *tools, 'viveCoverage', replay=replay),
+        python(root / 'package.py', 'packageCore', replay=replay),
+    ]
 
 
 def logical_clients():
@@ -91,10 +115,8 @@ CORRESPONDENCE = [
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
-OBJECT_VIEWS = INTEGRATION / 'object_views/check.py'
-PLACE_VALUES = INTEGRATION / 'place_values/check.py'
-FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
-DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
+DECISIONS = compiled('checked_optimizer/Decisions.lean', 'optimizerDecisions',
+                     'tests/integration/checked_optimizer/accesses.vive')
 
 # Unit checks run during the build. Each client declares its executables and
 # Lean entry points so a focused run uses the same prerequisites as a suite.
@@ -124,6 +146,7 @@ SUITES = {
     ],
     'core-differential': [
         *LINKED_CALLS, python('differential/check.py', 'nativeC', REFERENCE_CASES),
+        python('portable_sha/check.py', 'nativeC', REFERENCE_CASES),
         *(python(CORE / 'bench/foreign' / view / 'check.py', 'nativeC', args=('--cc', os.getenv('CC', 'clang')))
           for view in ('readonly-view', 'writable-view')),
     ],
@@ -140,7 +163,7 @@ SUITES = {
     'core-byte-unit': [unit('Difference')],
     'core-loop-unit': [unit(p.stem) for p in sorted(UNITS.glob('Loop*.lean'))],
     'core-byte-integration': [
-        python('fixed_byte_reads.py', 'nativeC', FIXED_READS, *DECISIONS.targets),
+        DECISIONS, python('fixed_byte_reads.py', 'nativeC', REFERENCE_CASES),
         python('named_byte_fields.py', 'nativeC', 'declarations', imports('named_byte_fields.lean')),
         lean('checked_optimizer/Elision.lean'),
     ],
@@ -153,21 +176,20 @@ SUITES = {
         unit('SurfaceInference'),
         python('typed_modules/check.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore'),
         python('typed_modules/packages.py', 'vive', 'packageCore'),
-        python('callable/check.py', 'vive', 'nativeC'), python('callable/packages.py', 'packageCore'),
+        python('callable/check.py', 'vive', 'nativeC', REFERENCE_CASES),
+        python('callable/packages.py', 'packageCore'),
         python('integers/admission.py', 'vive', replay=INTEGERS),
         python('integers/scalars.py', 'nativeC', REFERENCE_CASES, replay=INTEGERS),
         python('integers/storage.py', 'nativeC', replay=INTEGERS),
         python('integers/proofs.py', 'vive', 'viveCoverage', replay=INTEGERS),
-        python('objects/check.py', 'vive', 'nativeC'),
-        python('object_views/admission.py', 'vive', replay=OBJECT_VIEWS),
-        python('object_views/execution.py', 'nativeC', 'vive', REFERENCE_CASES, replay=OBJECT_VIEWS),
-        python('object_views/proofs.py', 'vive', 'viveCoverage', replay=OBJECT_VIEWS),
+        *object_clients('objects'),
+        *object_clients('object_views', 'vive'),
         python('object_providers/check.py', 'vive', 'nativeC'),
         python('foreign_callback/check.py', 'vive', 'nativeC', 'packageCore'),
         python('open_interface/check.py', 'vive', 'nativeC', 'packageCore'),
         python('allocators/check.py', 'vive', 'nativeC', 'packageCore'),
         python('source_forms/check.py', 'vive', 'surfaceCompiler'),
-        python('source_forms/frame_places.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'viveCoverage'),
+        *framed_clients(),
         *logical_clients(),
         python('source_forms/hex.py', 'vive'),
         python('source_forms/propagate.py', 'vive', 'nativeC'), python('source_forms/word_or.py', 'vive', 'nativeC'),
@@ -181,9 +203,7 @@ SUITES = {
     'core-linked-calls': [
         lean(CORE / 'std/tests/sync/Projection.lean'), NETWORK_CHECK, *LINKED_CALLS,
         python('requirements/check.py', 'vive', 'nativeC', 'declarations'),
-        python('place_values/admission.py', 'vive', replay=PLACE_VALUES),
-        python('place_values/execution.py', 'nativeC', REFERENCE_CASES, replay=PLACE_VALUES),
-        python('place_values/proofs.py', 'vive', 'viveCoverage', replay=PLACE_VALUES),
+        *object_clients('place_values'),
         *(python(CORE / f'std/tests/sync/{name}.py', tool, replay=CORE / 'std/tests/sync/check.py')
           for name, tool in [('ownership', 'vive'), ('policies', 'vive'), ('workers', 'nativeC')]),
     ],
@@ -195,11 +215,11 @@ SUITES = {
         lean('loop_affine/Plans.lean', 'tests/integration/loop_affine/kernels.vive'),
         python('loop_affine/check.py', 'nativeC'),
         python('loop_affine/rank.py', 'vive', 'nativeC', REFERENCE_CASES),
-        python('loop_qualification/refusing_nest.py', 'nativeC', FIXED_READS),
+        python('loop_qualification/refusing_nest.py', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/linear_fold.py', 'nativeC'),
         python('loop_qualification/packed_word.py', 'nativeC'),
         python('ambient_region/check.py', 'nativeC'),
-        python('loop_qualification/overlap.py', 'nativeC', FIXED_READS),
+        python('loop_qualification/overlap.py', 'nativeC', REFERENCE_CASES),
         python('loop_plans/motion.py', 'nativeC', imports('loop_plans/MotionRows.lean')),
         python('ordered_loops.py', 'nativeC', REFERENCE_CASES),
         python('loop_profile.py', 'vive', 'nativeC'),

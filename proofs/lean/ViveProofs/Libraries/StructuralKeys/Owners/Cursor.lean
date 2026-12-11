@@ -46,7 +46,7 @@ theorem load (site : q.code[pc]? = some (.step (.load dst src index) yes no))
     (pos : Position xs i (a::as)) (next : At p pol q n yes m (s.put dst a) P) : At p pol q n pc m s P := by
   refine At.write site dst a ?_ next
   simp [runOp,held,at_,bind,Except.bind,pure,Except.pure,UInt64.toNat_ofNat_of_lt' fits,pos.index,
-    Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem eof (site : q.code[pc]? = some (.step (.load dst src index) yes no))
     (held : readWords (packed n s) src = .ok xs.toSubarray)

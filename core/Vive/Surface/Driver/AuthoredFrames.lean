@@ -1,9 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
+import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Frontend
 
 namespace Vive.Surface.Driver
 open Frame
+
+/-- Prefer the caller's alias. A type reached only through an imported
+    field or signature keeps its declaring module's name. -/
+def fileTypeNames (files : Source.Files) (scope : Callables) : TypeNames := Id.run do
+  let mut names := sourceTypeNames scope
+  for (file,local_) in files.names do
+    let some owner := files.frames[file]?.bind (·.sourceModule) | continue
+    for (name,id) in local_.types.bindings do
+      if names.bindings.contains id then continue
+      if (scope.typeOrigins.getD id []).any (·.file == some file) then
+        names := names.insert id (owner ++ "." ++ name)
+  return names
 
 /-- Several generated workers can point to one value declaration, including
     a private name from a dependency. Expose only its lexical spellings. -/

@@ -37,8 +37,7 @@ theorem Certificate.execution_iff {t : Whole.Certificate catalog v} (cert : Cert
       Provider.Execution graph policy oracle (frame b args) [] m start stop n final := by
   have local_ : b.decl.nativeLeaf = none := by
     simpa only [right,Option.any_some,Option.isNone_iff_eq_none] using v.local_
-  have body : Alignment.Body t.meaning graph t.forward.names a b := by
-    simpa [Alignment.Covered,-Checked.findProc?_eq,left,right] using t.forward.lookup root t.forward.rootMem
+  have body := t.forward.rootBody left right
   exact ⟨cert.forward.execution t.forward left right (body.header.2.1.trans local_),
     cert.backward.execution t.backward right left local_⟩
 

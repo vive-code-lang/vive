@@ -65,7 +65,7 @@ private theorem repeat_ (src : Vive.Core.check raw = .ok p) (keep : sourceGraph?
   split at req <;> try contradiction
   rename_i manyArgs
   obtain ⟨⟨slot,index⟩,pos,eq⟩ := List.mem_filterMap.mp req
-  by_cases many : 1 < args.count slot <;> simp [many] at eq
+  by_cases many : 1 < args.count slot <;> simp [repeatedSlots,many] at eq
   subst key
   obtain ⟨_,made⟩ := check_bodies src
   have old := ((sourceGraph_workers keep).2.2 q member).1

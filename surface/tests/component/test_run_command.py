@@ -40,6 +40,23 @@ class RunCommand(unittest.TestCase):
         self.assertEqual(d['code'], 'S_INPUT')
         self.assertIn('argument 2', d['message'])
 
+    def test_unsaved_provider_is_local_to_each_call_and_build(self):
+        modules = ROOT / 'core/tests/integration/typed_modules'
+        files = {'refuse.vive': 'fn utf8_validate(edit src:bytes) -> valid:word ! valid:word, error:word\n'
+                                '  valid = src.len\n  return\n'}
+        mixed = dict(path=str(modules / 'selected.vive'), providerFiles=[str(modules / 'refuse.vive')])
+        call = dict(mixed, operation='run', entry='valid', inputs=['hex:41'], observationOnly=True,
+                    source='module mixed; import std.utf8; pub valid(view src:Bytes) -> Bool => utf8.valid(src);')
+        with tempfile.TemporaryDirectory() as cwd:
+            program = Path(cwd) / 'present'
+            build = dict(mixed, operation='build', entry='present', inputs=[7], files=files, output=str(program))
+            requests = [dict(call, files=files), build, call]
+            out = subprocess.check_output([ROOT / 'vive', 'serve'], text=True,
+                                          input=''.join(json.dumps(r) + '\n' for r in requests))
+            edited, built, saved = (json.loads(line)['result']['observation'] for line in out.splitlines())
+            self.assertEqual((edited['value'], built['status'], saved['value']), (True, 'built', False))
+            self.assertEqual(json.loads(subprocess.check_output([program]))['rows'][0]['word'], 8)
+
     def test_malformed_request_does_not_call_main(self):
         for text in ('module zero; pub main() -> Bool { return true; }',
                      'proc main(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):

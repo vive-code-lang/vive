@@ -352,7 +352,7 @@ fn next<T> take scan -> visit, item ! scan
   pack visit scan
 
 # A mutable visit accepts the original or a separately produced replacement.
-fn put<T> take visit take item -> scan ! visit item
+fn put<T> take visit item -> scan ! visit item
   with move visit as ..
     with edit scan as ..
       cap = mask + 1

@@ -121,6 +121,21 @@ open Lean.Order in
   unfold Parser.returned
   repeat' first | assumption | apply monotone_const | monotonicity
 
+@[inline] def Parser.actualValue (logical : Bool) (read : Parse Expr) : Parse Expr := do
+  let c ← get
+  if logical && c.separatedMode c.pos then
+    let mode ← take
+    discard take
+    return .unary mode (← read)
+  read
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.actualValue_mono {γ : Type} [PartialOrder γ]
+    (logical : Bool) (read : γ → Parse Expr) (hf : monotone read) :
+    monotone (fun k => Parser.actualValue logical (read k)) := by
+  unfold Parser.actualValue
+  repeat' first | assumption | apply monotone_const | monotonicity
+
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
@@ -194,8 +209,9 @@ mutual
   def Parser.argument (logical : Bool) : Parse Expr := do
     if logical && (← get).hasOperandLabel then
       let (label,colon) ← Parser.operandLabel
-      return .binary colon (.name label) (← expression)
-    unless logical && (← peek).text == ".." do return ← expression
+      return .binary colon (.name label) (← Parser.actualValue logical expression)
+    unless logical && (← peek).text == ".." do
+      return ← Parser.actualValue logical expression
     let gap ← take
     let next ← peek
     if next.text == ")" || next.text == "," then return .name gap

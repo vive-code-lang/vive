@@ -83,7 +83,7 @@ private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode exclu
   split at seed <;> try contradiction
   rename_i manyArgs
   obtain ⟨⟨slot,index⟩,pos,eq⟩ := List.mem_filterMap.mp seed
-  by_cases many : 1 < args.count slot <;> simp [many] at eq
+  by_cases many : 1 < args.count slot <;> simp [repeatedSlots,many] at eq
   subst key
   rcases (produced_operator (plan := {}) ok member hit).resolved with typed | absent <;> try contradiction
   obtain ⟨_,callee,app⟩ := typed.1

@@ -36,8 +36,7 @@ def invocationOrGuard (line : Array Token) (first other : Nat) :=
       ((Identifier.valid arg && arg != "in") ||
        (key == "guard" && (arg.front.isDigit || arg == "!" || arg == "~")))
 
-/-- The logical reader stamps an inserted delimiter at the next token's position. -/
-def insertedBefore (mark next : Token) := mark.line == next.line && mark.column == next.column
+abbrev insertedBefore := Token.insertedBefore
 
 namespace Line
 

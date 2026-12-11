@@ -62,9 +62,7 @@ structure NominalScope where
 
 def Files.nominalScope (files : Files) (sources : List ExpandedSource)
     (scopes : List (String × ImportPaths)) : NominalScope :=
-  let index := Thunk.mk fun _ => files.nominalIndex sources ExpandedSource.file
-    (fun input => input.expansion?.elim input.source (·.source))
-  ⟨index,.ofList scopes⟩
+  ⟨files.expandedNominals sources,.ofList scopes⟩
 
 def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Frame.Callables)
     (types : String → Surface.Frame.TypeNames) (dimensions : Std.HashMap String Surface.Frame.TypeNames)
@@ -96,10 +94,10 @@ def Files.planHeaders (files : Files) (available : FamilyMap) (callers : List St
   let families := fun file => files.importedFamilies available file templates published
   let imported := fun file => files.declarationCodes codes file index
   let sources := files.expansions families imported
-  let dimensions := files.dimensions sources codes
   let edges := files.dependencies
   let scopes := callers.map fun file => (file, importsFor edges file)
   let scope := files.nominalScope sources scopes
+  let dimensions := files.dimensions sources codes scope.index
   let nominalTypes := files.headerTypes scope seed types dimensions
   let bindings ← files.headerScopes sources nominalTypes templates publicImports
   return {publicImports,published,templates := families,codes := imported,sources,
@@ -244,14 +242,13 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
                                    inputs? := (plan.bindings file).inputs?,
                                    codes := {env.codes with inheritedRows? := visibleRows}}
 
-/-- A file sees the public declarations in its own import closure.
-    A package can additionally supply explicit implementation bindings. -/
-def Files.bindFrameImports (files : Files) (focus : Option String := none)
-    (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n)
-    (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {})
-    (templates : Surface.Frame.DeclarationFamilies := {}) (retainReaderTypes := false) :
+/-- Publish declarations and prepare the bodies using the resolved
+    file scopes. Packages can supply their own module members first. -/
+def Files.bindHeaders (files : Files) (focus : Option String)
+    (seed : Surface.Frame.Callables) (symbol : String → String → String)
+    (types : String → Surface.Frame.TypeNames) (codes : Surface.Frame.Codes)
+    (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) :
     Except String Files := do
-  let files ← files.bindFileNames
   let includeValues := files.texts.length > 1 || !seed.own.isEmpty
   let callers := files.texts.filterMap fun (file,src) =>
     if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
@@ -269,6 +266,16 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     some ⟨plan.bindings, .ofList (plan.sources.map fun input => (input.file,input.codes))⟩
     else none
   return {files with frameImports := imported, preparedFrames, publicCalls := providers.calls, readerInputs?}
+
+/-- A file sees the public declarations in its own import closure.
+    A package can additionally supply explicit implementation bindings. -/
+def Files.bindFrameImports (files : Files) (focus : Option String := none)
+    (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n)
+    (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {})
+    (templates : Surface.Frame.DeclarationFamilies := {}) (retainReaderTypes := false) :
+    Except String Files := do
+  let files ← files.bindFileNames
+  files.bindHeaders focus seed symbol types codes templates retainReaderTypes
 
 /-- Inspect the caller's lexical interface before lowering its implementation.
     Keep the defining scope even when a declaration originates in a template. -/

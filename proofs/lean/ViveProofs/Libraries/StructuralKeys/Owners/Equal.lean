@@ -23,8 +23,8 @@ def code : List Instr :=
    .step (.set 2 (.lit 0)) 13 13,
    .ret true]
 
-private def post (x y : Value) (as bs : List UInt64) (m : Memory) : Post := fun ok fields t =>
-  ok = true ∧ fields = pair x y (bit (as == bs)) ∧ t = m
+private def post (x y : Value) (as bs : List UInt64) (m : Memory) : Post :=
+  Post.exact true (pair x y (bit (as == bs))) m
 
 private def state (x y : Value) (i count : Nat) (s : Bank) :=
   ((pairBank x y s).put 3 count.toUInt64).put 7 i.toUInt64
@@ -69,7 +69,7 @@ private theorem scan (body : Body q code 5) (left : Position xs i as) (right : P
         refine At.jump (body.site 9) ?_
         have run_ := ih left.next right.next
         apply At.weaken (At.rebase run_ rfl)
-        simp [post,bit]
+        simp [post,Post.exact,bit]
       · intro ne
         have diff : a::as ≠ b::bs := fun eq => ne (List.cons.inj eq).1
         exact At.rebase (different body diff) rfl
@@ -91,7 +91,7 @@ theorem fromInitial (body : Body q code 5) (initial : UInt64) : RelatedFrom init
     · intro ne
       have diff : xs.toList ≠ ys.toList := fun eq => ne (congrArg (fun zs : List UInt64 => zs.length.toUInt64) eq)
       exact At.rebase (different body diff) rfl
-  obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := out
+  obtain ⟨fuel,ran⟩ := Produces.returns out
   exact ⟨fuel,_,ran,rfl⟩
 
 theorem related (body : Body q code 5) : Related .equality p q .owner := fromInitial body 1

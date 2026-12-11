@@ -99,8 +99,7 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
     embedded := {embedded with values := embedded.values.push entry}
   return ({state.appendFrame group with blocks.current := none,embedded},row.after.extent last.after)
 
-def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := do
-  let header := ctx.headers[row.number]!
+def Context.logical (ctx : Context) (row : Rows.Row) (state : State) (header : Surface.Frame.Logical.Header) : Step := do
   if header.declaration.isTypedAssembly then
     ctx.requirePlain row.number row.number
     return ({state with blocks.current := some header.declaration},{})
@@ -122,7 +121,7 @@ def Context.elaborate (ctx : Context) (row : Rows.Row) (state : State) (d : Decl
   return {state.append ds with blocks.shapes := shapes}
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
-  match directive ctx.interfaces row state.blocks.current ctx.surfaceNotes with
+  match directive ctx.headers ctx.interfaces row state.blocks.current ctx.surfaceNotes with
   | some .fileGroup =>
     if ctx.sites[row.number-1]?.any (fun site => !site.changes.isEmpty) then
       Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
@@ -158,7 +157,7 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     let (defaults,mode) ← Surface.Frame.Logical.readPlaceSettings ctx.path row.number row.slice.toString state.defaults
     return ({state with defaults, arithmetic := mode.getD state.arithmetic},{})
   | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)
-  | some .logical => ctx.logical row state
+  | some (.logical header) => ctx.logical row state header
 
 def Context.finish (ctx : Context) (state : State) : Except String (Module × Embedded) := do
   let result ← state.blocks.finished

@@ -93,7 +93,7 @@ private theorem decide_ (start : x.lo ≤ v.n) (u : Bank) : PC p pol q m v x s 0
 omit bounds first_ last in
 theorem worker (start : x.lo ≤ v.n) (stop : x.hi ≤ v.n) (s : Paths) :
     ∃ cost, Returns p pol cost (Machine.frame q (input v x s)) m true (output v x s) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let u := bank v x s Bank.empty
   refine Produces.start w.body (decide_ (s:=s) w stop start Bank.empty) ?_
   apply initialSlots (n:=6) (input v x s) u rfl _ 9

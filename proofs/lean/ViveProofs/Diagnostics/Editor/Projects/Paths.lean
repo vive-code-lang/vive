@@ -22,10 +22,10 @@ theorem dropped (a b : String) : (a ++ b).drop a.length = b := by
 
 theorem suffix (line : Nat) (addr : Address) (why : String) :
     ∃ tail : String, ∀ f : String, render (some f) line addr why = f ++ ":" ++ tail := by
+  have text (s : String) : toString s = s := rfl
   cases addr with
-  | token col => exact ⟨s!"{line}:{col}: {why}",by intro f; simp [render,String.append_assoc];rfl⟩
-  | row => exact ⟨s!"{line}: {why}",by intro f; simp [render,String.append_assoc];rfl⟩
-  | declaration => exact ⟨s!" line {line}: {why}",by intro f; simp [render,String.append_assoc];rfl⟩
+  | token col => exact ⟨s!"{line}:{col}: {why}",by intro f; simp [text,render,String.append_assoc]⟩
+  | row => exact ⟨s!"{line}: {why}",by intro f; simp [text,render,Vive.Source.lineLocation,String.append_assoc]⟩
 
 theorem qualified_path (r : SourceRequest) (disk : String) :
     Project.onDisk r (r.identity ++ "/" ++ disk) = (FilePath.mk r.directory / disk).toString := by

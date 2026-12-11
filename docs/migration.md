@@ -11,6 +11,13 @@ For earlier releases, review the [edition changes](spec/CHANGES.md).
 [Commands and dependencies](#update-commands-and-dependencies) ·
 [Optional syntax](#optional-shorter-forms)
 
+| If your program uses | Review first |
+| --- | --- |
+| Named inputs and outputs | [Result names](#preserve-named-procedure-results), [refusal types](#check-shared-types-after-), [inputs named view](#name-an-input-called-view) |
+| Integer arithmetic | [Casts](#choose-the-checked-integer-conversion), [inferred widths](#give-a-wider-local-its-intended-type), [masked shifts](#review-masked-shifts-in-value-functions) |
+| Shared names | [Imports](#qualify-names-shared-by-typed-files), [method selection](#check-method-calls-with-explicit-type-arguments), [static bindings](#distinguish-nested-static-loop-variables) |
+| Scripts and native callers | [Status and result](#read-the-status-and-the-value), [saved optimizer cases](#refresh-a-saved-optimizer-case), [C arguments](#regenerate-c-callers-of-emitted-core) |
+
 ## Source changes to check
 
 ### Preserve named procedure results
@@ -169,7 +176,12 @@ and both modules provide the procedure, the short call is ambiguous.
 Use `import alpha as a` and call `a.value(x)?` to select that
 module. For a type shared by two imports, use `a.Cell` or define
 `private type Cell = a.Cell`. A qualifier stays in the file
-that declares it.
+that declares it. In a package, a typed import and a plain file
+can also expose the same short name. Qualify the typed call. Use
+the same qualifier for constructors such as `a.Cell(x)`.
+
+An import alias must be one identifier. After `import util.steps as steps`,
+call `steps.next(x)?`. Replace numeric or dotted aliases at each use.
 
 ### Disambiguate dependency paths
 
@@ -197,6 +209,13 @@ method as `p.score()?` before applying the type arguments.
 Draft 490 could call a free generic `score` instead of a
 visible interface method. To keep that free call, write
 `score<Packet,word>(&p)?` for a reference receiver.
+
+### Check imported methods
+
+After `impl lib.Read for Row`, `row.score()?` now finds the
+imported method. To call a free function with the same name, use
+`score(&row)?`. To select this method among several installed
+bindings, use `lib.Read.score(&row)?`.
 
 ### Honor a method’s read access
 
@@ -354,7 +373,7 @@ Keep the source and the rest of the command. Package commands stay the same.
 | Previous command | Command from the checkout root |
 | --- | --- |
 | `./vive run kernel.vive --input 10` | `./vive numeric run kernel.vive --input 10` |
-| `./surface/vive check FILE` | `./vive surface check FILE` for the same JSON report |
+| `./surface/vive check FILE` | `./vive surface check FILE` for the Surface JSON report |
 | `core/.lake/build/bin/vive check FILE` | `./vive check FILE` for Core admission |
 | `./surface/vive run FILE --entry f --inputs '[10]'` | `./vive run FILE --entry f --inputs 10` |
 | `core/.lake/build/bin/vive run FILE f 10` | `./vive run FILE f 10` |
@@ -441,6 +460,8 @@ An explicit selection replaces **all** bundled providers, including
 those for value modules reached through other imports. List every
 required provider. In Core or an indented module, write
 `providers local/utf8 detail/rows`. Each file resolves its own imports.
+If two paths reach the same value module, use the same provider files
+in the same order or select them once in the common caller.
 
 In `emit-core-exports` and `build-lib`, `--core-library std/utf8`
 looks for `std/utf8.vive` in the current directory first, then the
@@ -500,6 +521,12 @@ expected generated names beginning with `vvarg_`.
 If a script reads a generic method binding in `./vive package interface DIR`,
 read `binding.call.name` and `binding.call.types`. These fields replace
 `binding.method` and `binding.types`.
+
+Package procedure records no longer store `logicalCall.edits`.
+Physical slots in `args` carry their bindings, but their names can
+be numbers. To get the source names, run
+`./vive package signature DIR --entry NAME` and select the
+`parameters` with `mode` equal to `edit`.
 
 ### Regenerate C callers of emitted Core
 
@@ -571,6 +598,7 @@ Keep the spelling on the left when it expresses your intent.
 
 | Task | Existing form | Alternative |
 | --- | --- | --- |
+| Select two code bits | `Role::Busy.mask \| Role::Ready.mask` | `maskof(Role Busy Ready)` |
 | Declare a fresh local | `let count:u32 = 3` | `count:u32 := 3` |
 | Scope a fresh owner | `using row:T = acquire()?` | `using row:T := acquire()?` |
 | Group case fields | `Shift first:word last:word` | `Shift first last:word` |

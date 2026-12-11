@@ -76,7 +76,7 @@ theorem allocate (site : q.code[pc]? = some (.step (.alloc dst count) y z))
   by_cases allowed : permits pol m n
   · refine At.advance site (ok := true) ?_ (yes allowed)
     simp [runOp,read,UInt64.toNat_ofNat_of_lt' fit,newOwner,Reference.request,nz,allowed.1,allowed.2,
-      grant,fresh,Indices.slot,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+      grant,fresh,Indices.slot,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · refine At.advance site (ok := false) ?_ (no allowed)
     have bad : (decide (m.held+n ≤ pol.maxElements) && pol.denyAttempt != some m.attempts) = false := by
       by_cases fits : m.held+n ≤ pol.maxElements
@@ -93,7 +93,7 @@ theorem drop (site : q.code[pc]? = some (.step (.drop idx) y z))
     (xs : Indices) (read : liveAt (packed r s) idx = .ok (.owner xs.id_ xs.table))
     (next : At p pol q r y (retire xs m) (Bank.set s idx none) P) : At p pol q r pc m s P := by
   refine At.advance site (ok := true) ?_ next
-  simp [runOp,read,release,retire,Indices.size,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,read,release,retire,Indices.size,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 end Scratch
 

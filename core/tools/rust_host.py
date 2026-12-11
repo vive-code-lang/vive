@@ -14,7 +14,7 @@ import tempfile
 from uuid import uuid4
 
 from native_build_inputs import locked, publish_if_changed
-from native_objects import assemble_archive, compile_object
+from native_objects import assemble_archive, build_rust_tool, compile_object
 
 CORE = Path(__file__).resolve().parents[1]
 LIBS = Path(os.environ.get("VIVE_RUST_LIB_DIR", CORE / ".lake/build/rust-host"))
@@ -30,6 +30,16 @@ def rustc(arguments, compiler=None, libraries=LIBS):
 
 def view_crate(library):
     return f"vive_{library}_views"
+
+
+def member_flags(libraries, library, target, out):
+    rust = os.environ.get("RUSTC", "rustc")
+    probe = libraries / ".vive" / "rust-views"
+    with locked(probe):
+        build_rust_tool(CORE / "tools/rust_views.rs", probe, rust)
+    # Each export gets offsets and an alloc type witness from its target compiler.
+    args = [probe, rust, target or "", out, view_crate(library), *shlex.split(os.environ.get("RUSTFLAGS", ""))]
+    return subprocess.check_output(args, text=True).splitlines()
 
 
 def require_views(module, library):
@@ -84,11 +94,7 @@ def build(entries, libraries, library, native=NATIVE, cc=None, cflags=(), goal=N
         out = Path(tmp)
         roots = emit_sources(entries, out, library, native, host, members)
         if members:
-            rust = os.environ.get("RUSTC", "rustc")
-            probe = out / "rust-views"
-            subprocess.run([rust, "--edition=2021", CORE / "tools/rust_views.rs", "-o", probe], check=True)
-            flags = subprocess.check_output([probe, rust, target or "", out, view_crate(library), *shlex.split(os.environ.get("RUSTFLAGS", ""))], text=True)
-            cflags = [*cflags, *flags.splitlines()]
+            cflags = [*cflags, *member_flags(libraries, library, target, out)]
         cc = cc or os.environ.get("CC", "clang")
         flags = ["-std=c11", "-Os" if goal == "size" else "-O3", "-fPIC", "-fexceptions", "-ffunction-sections", "-I", CORE / "runtime",
                  *(["--target=" + target] if target else []),

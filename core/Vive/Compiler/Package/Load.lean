@@ -6,6 +6,7 @@ import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Refinements
 import Vive.Core.Declarations.Checked
 import Vive.Core.DeferredIndex
+import Vive.Surface.Package.Manifest
 import Vive.Surface.Package.Sources
 
 namespace Vive.Compiler.Package
@@ -122,7 +123,15 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let imported := shapes
   let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
   let declarationCodes := {codes with nominal? := fun key => if dependencies.knowsType key then some key else none}
-  let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
+  let linked ← IO.ofExcept captured.bindFileNames
+  -- A public declaration can belong to another file in the same
+  -- registered module. Keep its name through both lowering and replay.
+  let names := linked.names.map fun path scope =>
+    match logical[path]? with
+    | none => scope
+    | some (_,ctx) => {scope with opened := scope.opened.filter fun n _ => ctx.local n == n}
+  let files := {linked with names}
+  let files ← IO.ofExcept (files.bindHeaders none dependencies symbol
     (fun path => (logical[path]?).elim {} (·.2.typeNames)) declarationCodes templates retainReaderTypes)
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes ← IO.ofExcept (Source.Headers.importShape shapes d)

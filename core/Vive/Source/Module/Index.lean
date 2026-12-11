@@ -69,24 +69,31 @@ abbrev Projection := String × Thunk Surface.Frame.Codes
 structure Projections where
   groups : Std.TreeMap String Projection := {}
   tables : Std.TreeMap String (List Projection) := {}
+  generated : List Projection := []
 
 inductive Collection where
   | codes (name : String)
   | table (name : String)
+  | generated
 
 def Projections.insert (index : Projections) (key : Collection) (provider : Projection) :=
   match key with
   | .codes n => {index with groups := index.groups.insert n provider}
   | .table n => {index with tables := index.tables.insert n (provider :: index.tables.getD n [])}
+  | .generated => {index with generated := provider :: index.generated}
 
-def Projections.lookup? (index : Projections) (paths : ImportPaths)
-    (name : String) : Option Surface.Frame.CodeGroup := do
-  let (file,rows) ← index.groups[name]?
-  guard (paths.contains file)
-  rows.get.group? name
+def Projection.select? (paths : ImportPaths) (providers : List Projection)
+    (read : Surface.Frame.Codes → Option α) :=
+  providers.findSome? fun (file,rows) => if paths.contains file then read rows.get else none
+
+def Projections.lookup? (index : Projections) (paths : ImportPaths) (name : String) :=
+  Projection.select? paths (index.groups[name]?.toList ++ index.generated) (·.group? name)
+
+def Projections.nominal? (index : Projections) (paths : ImportPaths) (name : String) :=
+  Projection.select? paths index.generated (·.nominal? name)
 
 def Projections.lookupRows? (index : Projections) (paths : ImportPaths) (name : String) :=
-  visibleRows? (index.tables.getD name []) paths fun sources => sources.get.staticTables[name]?
+  visibleRows? (index.tables.getD name [] ++ index.generated) paths fun sources => sources.get.staticTables[name]?
 
 /-- Keep each lazy scope in the closure so selections reuse it. -/
 @[noinline] def DeclarationIndex.lookup? (scope : Thunk Surface.Frame.Codes) (external : Surface.Frame.Codes)

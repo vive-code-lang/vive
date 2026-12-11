@@ -51,7 +51,7 @@ theorem worker (g : Layout p q pick) (fit : Fits v z) (ok : Consuming v s x) (b 
   have run_ : ∃ fuel, Returns p pol fuel (Machine.frame q (args v x s b none)) m (decide x.live)
       (args v y out b (field pick v x b)) mem := by
     let init := (Bank.empty.set 0 (some (wrap start))).put 1 (dir b)
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=7) (s:=init) ?_ rfl
     refine Records.unpack (g.body.site 0) [start] rfl ?_
     refine At.write (g.body.site 1) 5 (dir b) rfl ?_
