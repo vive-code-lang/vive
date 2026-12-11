@@ -219,21 +219,41 @@ def current(receipt, recipe, *, lookup=stamp):
         old = json.loads(receipt.read_bytes())
         return (old['recipe'] == recipe
                 and files_current(old['files'], lookup=lookup)
-                and all(os.path.realpath(p) == target for p, target in old['bindings'].items()))
+                and all(not os.path.exists(p) if target is None else os.path.realpath(p) == target
+                        for p, target in old['bindings'].items()))
     except (FileNotFoundError, NotADirectoryError):
         return False
 
 
-def remember(receipt, recipe, inputs, outputs, started_ns, *, bindings=()):
-    """Record completed products. Retry next build if an input changed during this one."""
+def capture_inputs(inputs, started_ns, *, sources=()):
+    """Snapshot a completed step's inputs before publishing its products."""
+    links = {}
     try:
         files = file_stamps(inputs)
+        for path in sources:
+            try:
+                files[path] = stamp(path)
+                links[path] = os.path.realpath(path)
+            except (FileNotFoundError, NotADirectoryError):
+                links[path] = None
+        # A removed input can look like an absent import candidate. Retry if
+        # its parent changed during the check. On later builds only the
+        # candidate matters, so sibling edits and in-place outputs stay cheap.
+        absent = (p for p, target in links.items() if target is None)
+        if any(p.stat().st_ctime_ns >= started_ns for p in watched_inputs(absent)):
+            return None
     except (FileNotFoundError, NotADirectoryError):
-        receipt.unlink(missing_ok=True)
-        return
+        return None
     if any(s[-1] >= started_ns for s in files.values()):
+        return None
+    return files, links
+
+
+def remember(receipt, recipe, inputs, outputs):
+    """Record completed products. Retry next build if an input changed during this one."""
+    if inputs is None:
         receipt.unlink(missing_ok=True)
         return
+    files, links = inputs
     files.update(file_stamps(outputs))
-    links = {str(p): os.path.realpath(p) for p in bindings}
     publish(receipt, json.dumps(dict(recipe=recipe, files=files, bindings=links)).encode())
