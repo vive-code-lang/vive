@@ -64,14 +64,17 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   obtain ⟨sameRows,issued⟩ := Arguments.gathered (fun v => stream v.builder) CallArgs.actuals
     Arguments.Projected places rfl (by
       rintro ⟨⟨operand,formal⟩,pos⟩ args next read
-      dsimp only [CallArgs.push] at read
-      repeat' first
-        | cases Except.ok.inj read
-          refine ⟨_,_,rfl,rfl,rfl,?_⟩
-          first | exact .whole | exact .carry
-        | obtain ⟨_,_,read⟩ := Result.bind_ok read
-        | split at read
-        | contradiction)
+      obtain ⟨mode,_,read⟩ := Result.bind_ok read
+      cases Except.ok.inj read
+      cases operand
+      case' place => cases mode
+      all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
+      case discard | shadow | range => exact ⟨_,_,rfl,rfl,rfl,.whole⟩
+      case direct => exact ⟨_,_,rfl,rfl,rfl,.carry⟩
+      case loan =>
+        split
+        · exact ⟨_,_,rfl,rfl,rfl,.carry⟩
+        split <;> exact ⟨_,_,rfl,rfl,rfl,.carry⟩)
   obtain ⟨final,links,rest⟩ := Result.bind_ok rest
   have last := rebindResults_keeps links (fun v => stream v = stream b) (sameRows.trans first) (fun _ _ _ h => h)
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest

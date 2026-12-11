@@ -141,7 +141,8 @@ a separate index on the first projected path.
 that these lookups agree with reading the declarations directly.
 
 When a call expands a field group, each argument still names one slot.
-The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
+Ordinary calls and variant-result inference use the same
+[operand reader](../Vive/Core/Check/Elaboration/Inputs.lean). It shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
 entries as it creates literals, loans and discarded outputs.
@@ -155,6 +156,16 @@ and slot array directly. A call with explicit operands skips the list of
 implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaboration/CallStages.lean)
 show that name, window and ordinal lookup agree with rebuilding the
 declaration from the current frame.
+
+The [storage decision](../Vive/Core/Check/Elaboration/Calls.lean) for
+an omitted output contains its scalar type. A supplied place can keep
+its slot, open a range or reuse a loan descriptor. If multiple
+fresh byte results name the same destination, earlier results use
+temporary slots. The last result remains visible.
+`CallArgs.issue` applies these decisions in formal order.
+[`materialize_keeps`](../Vive/Core/Check/Elaboration/CallStages.lean)
+lets a proof establish a frame property for each kind of decision
+and carry it through the entire call.
 
 For a whole-slot call the checker counts
 an actual directly when only one formal needs a unique slot. It builds a
