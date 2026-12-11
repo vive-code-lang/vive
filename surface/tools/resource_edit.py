@@ -12,7 +12,7 @@ from surface.tools import edit, provider_snapshot
 
 def selected_span(root, entry):
     return edit.parsed_body_span(root.text, root.functions, entry,
-                                 selection_error='select a root Surface function with a brace-delimited body')
+                                 selection_error='select a value function with a body in the entry file')
 
 
 def bound_revision(graph, root, provider):

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.IntegerOp
-import Vive.Surface.Syntax
+import Vive.Surface.Token
 
 namespace Vive.Surface.IntegerConstant
 

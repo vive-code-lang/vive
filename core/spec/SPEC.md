@@ -262,6 +262,9 @@ On little-endian views, `f32_to_f16_words_inplace` narrows each binary32 word, p
 
 A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.
 
+A Surface value function with [one expression](../../surface/spec/SPEC.md#vc-002)
+lowers to an ordinary return with the same Core exit obligations.
+
 #### Reading an entry and its exits
 
 Slots appear in the physical order of the `in` list. A typed input such as `n:word` is live at entry. `answer?:word` declares a vacant destination with a known type. A bare slot name starts vacant, with its type determined by its exits and checked uses. An exit lists the formal slots that must be live at that return. Omitted formals must be vacant. `-` denotes an empty list. `=` inherits the live slots and grants from entry, and can be followed by additional results. A result position belongs to the declared frame. The checker expands frame and capability declarations before inferring the contexts within the body.

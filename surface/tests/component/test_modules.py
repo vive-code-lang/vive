@@ -13,6 +13,20 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_concise_body_returns_the_selected_imported_outcome(self):
+        source = """module entry;
+        import units as u;
+        twice(x) => x+x;
+        pub run(n:u.N) -> u.N => match u.bump(n) {
+            Ok(next) => twice(next);
+            Err(_) => 0;
+        };"""
+        for n, expected in [(2, {'status': 'ok', 'value': 6}), (3, {'status': 'trap'}),
+                            (7, {'status': 'ok', 'value': 0})]:
+            with self.subTest(n=n):
+                result = request('run', path=HERE/'fixtures/entry.vive', source=source, entry='run', inputs=[n])
+                self.assertEqual(result['observation'], expected)
+
     def test_requested_entry_retarget_invalidates_an_equal_byte_graph(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

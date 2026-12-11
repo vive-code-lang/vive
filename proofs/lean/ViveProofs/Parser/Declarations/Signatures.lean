@@ -6,8 +6,8 @@ import ViveProofs.Parser.Declarations.Parameters
 
 /-! Function signatures. Public and package-interface contracts require
 an explicit result. A private ordinary function can omit the result
-contract before its block. A numeric template has exactly one binder,
-typed value parameters and an explicit result. -/
+contract before a block or a concise body. A numeric template has one
+binder, typed value parameters and an explicit result. -/
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Cursor Token TypeRef FunctionDecl ParamMode ModuleRole ParamDecl ExitDecl)
@@ -35,14 +35,15 @@ def CanInfer (public_ : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array
 
 inductive ResultContract (pub : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array ParamDecl)
     (s : Cursor) : Option TypeRef → Cursor → Prop
-  | inferred (infer_ : CanInfer pub role bs ps) (block_ : (token s).text = "{") :
+  | inferred (infer_ : CanInfer pub role bs ps) (body : (token s).text = "{" ∨ (token s).text = "=>") :
       ResultContract pub role bs ps s none s
   | explicit (arrow : (token s).text = "->") (ty : TypeForm (advance s) a t) :
       ResultContract pub role bs ps s (some a) t
 
 def TemplateOK (bs : Array Token) (ps : Array ParamDecl) (res : Option TypeRef) (s : Cursor) : Prop :=
   ∀ b, bs[0]? = some b → (∀ p ∈ ps, p.mode = .value ∧ p.type ≠ none) ∧
-    (∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool")) ∧ (token s).text = "{"
+    (∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool")) ∧
+    ((token s).text = "{" ∨ (token s).text = "=>")
 
 inductive PackageExits (role : ModuleRole) (s : Cursor) : Array ExitDecl → Cursor → Prop
   | source (src : role ≠ .interface) : PackageExits role s #[] s
@@ -70,7 +71,7 @@ theorem binders_iff : Reads (typeParameters role) s bs t ↔ Binders role s bs t
     | single op src name cl => exact .inr ⟨op,src,_,_,name,cl,rfl,rfl⟩
 
 theorem result_iff : Reads (resultContract pub role bs ps) s res t ↔ ResultContract pub role bs ps s res t := by
-  simp [resultContract,typeRef_iff,reads_ite,-Array.all_eq_true,Array.all_eq_true_iff_forall_mem,and_assoc,exists_and_left]
+  simp [resultContract,Vive.Surface.Parser.opensBody,typeRef_iff,reads_ite,-Array.all_eq_true,Array.all_eq_true_iff_forall_mem,and_assoc,exists_and_left]
   constructor
   · rintro (⟨_,priv,src,empty,values,start,rfl,rfl⟩ | ⟨arrow,ty,ct,rfl⟩)
     · exact .inferred ⟨priv,src,empty,values⟩ start
@@ -79,7 +80,7 @@ theorem result_iff : Reads (resultContract pub role bs ps) s res t ↔ ResultCon
     cases h with
     | inferred infer_ start =>
       obtain ⟨priv,src,empty,values⟩ := infer_
-      exact .inl ⟨by simp [start],priv,src,empty,values,start,rfl,rfl⟩
+      exact .inl ⟨by rcases start with h|h <;> simp [h],priv,src,empty,values,start,rfl,rfl⟩
     | explicit arrow ty => exact .inr ⟨arrow,_,ty,rfl⟩
 
 private theorem result_name {res : Option TypeRef} {b : Token} :
@@ -97,7 +98,7 @@ theorem checkTemplate_iff {v : Unit} : Reads (checkTemplate bs ps res) s v t ↔
   simp only [TemplateOK, ← good]
   unfold bad at *
   cases binder : bs[0]? <;> cases inputs : ps.find? (fun p => p.mode != .value || p.type.isNone) <;>
-    simp [checkTemplate,binder,inputs,reads_ite,and_assoc,exists_and_left]
+    simp [checkTemplate,Vive.Surface.Parser.opensBody,binder,inputs,reads_ite,and_assoc,exists_and_left]
   intro _ _
   exact result_name
 

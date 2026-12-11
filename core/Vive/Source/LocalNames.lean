@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Rows
 import Vive.Source.Comments
-import Vive.Surface.Syntax
+import Vive.Surface.Token
 import Vive.Surface.Frame.TypeNames
 
 /-! File-local spellings for nominal types and procedures. Both groups
