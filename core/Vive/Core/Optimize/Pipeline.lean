@@ -11,7 +11,7 @@ import Vive.Core.BytePrefix
 import Vive.Core.Optimize.Compaction.Vacancy
 import Vive.Core.Optimize.ElementCheck
 import Vive.Core.CursorBounds
-import Vive.Core.WordNarrow
+import Vive.Core.WordNarrow.Plan
 import Vive.Core.WordDemand
 import Vive.Core.LowWordPlan
 import Vive.Core.WordInputs.Select
