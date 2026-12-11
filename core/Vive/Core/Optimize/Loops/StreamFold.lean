@@ -33,14 +33,17 @@ private structure Cell where
   deriving Inhabited, Repr
 
 /-- Extend the checked frame with one home for each fixed cell of a local array. -/
-private structure Homes where
-  slots : Array Slot
+private structure Homes (proc : CheckedProc) where
+  table : SlotTable proc
   arity : Nat
   cells : Array Cell
   lookup : Std.HashMap (Nat × Nat) Nat
 
-private def localHomes (p : CheckedProc) (region : Region) : Homes := Id.run do
-  let slots := p.decl.slots.toArray
+@[inline] private def Homes.slots (h : Homes proc) := h.table.val
+
+private def localHomes (p : CheckedProc) (region : Region) : Homes p := Id.run do
+  let table := p.slotTable
+  let slots := table.val
   let arity := p.decl.args.length
   let mut cells : Array Cell := #[]
   let mut lookup : Std.HashMap (Nat × Nat) Nat := {}
@@ -53,18 +56,18 @@ private def localHomes (p : CheckedProc) (region : Region) : Homes := Id.run do
     if !lookup.contains key then
       lookup := lookup.insert key (slots.size + cells.size)
       cells := cells.push ⟨key,prec⟩
-  return ⟨slots,arity,cells,lookup⟩
+  return ⟨table,arity,cells,lookup⟩
 
-private def Homes.cell? (h : Homes) (i : Nat) : Option Cell :=
+private def Homes.cell? (h : Homes proc) (i : Nat) : Option Cell :=
   if i < h.slots.size then none else h.cells[i - h.slots.size]?
 
-private def Homes.ty? (h : Homes) (i : Nat) : Option Ty :=
+private def Homes.ty? (h : Homes proc) (i : Nat) : Option Ty :=
   if i < h.slots.size then some h.slots[i]!.ty
   else (h.cell? i).map fun c => .fp c.precision
 
 /-- A cell borrow holds its identity until projection. An exchange can
     change its value between the borrow and the projection. -/
-private def Homes.effect (h : Homes) (lap : Lap) : Op → Option Lap
+private def Homes.effect (h : Homes proc) (lap : Lap) : Op → Option Lap
   | .borrowCell dst root (.lit index) => do
     let i ← h.lookup[(root,index.toNat)]?
     return lap.bind dst (some (.input i))
@@ -131,21 +134,20 @@ private def mayUpdate : Op → Bool
 
 /-- A binary32 home and every masked version of it fit the word
     accepted by a binary32 bit constructor. -/
-private def fitsOperand (body : Body) (homes : Homes) (test : Test) : Bool := Id.run do
+private def fitsOperand (body : Body) (homes : Homes proc) (test : Test) : Bool := Id.run do
   let ⟨.le, v, .literal limit, true⟩ := test | return false
   if limit < 0xffffffff then return false
   let (.input i, _) := operand body .binary32 v | return false
   return homes.ty? i == some (.fp .binary32)
 
-private def trace? (homes : Homes) (effects : EffectPlan) (proc : CheckedProc) (region : Region)
+private def trace? (homes : Homes proc) (effects : EffectPlan) (region : Region)
     (first index : Nat) (limit : Arg) : Option (Lap × Lap) := do
-  let header := region.header
-  let start := Lap.enter proc header homes.slots #[index] [] region.size
+  let walk : Traversal proc := {effects,table := homes.table,region,first}
+  let start := walk.enter #[index]
   let state := homes.cells.mapIdx fun i _ => some (Value.input (homes.slots.size + i))
   let start := { start with frame := start.frame ++ state }
   let interpret := if homes.cells.isEmpty then none else some homes.effect
-  let (lap,decision,choices) ← start.run? effects proc homes.slots
-    region.contains region.size header first none interpret
+  let (lap,decision,choices) ← walk.run? start none interpret
   guard (decision.isEmpty && choices.choices.isEmpty && !choices.fitsPresence)
   let body := lap.body
   guard (body.stores.isEmpty && body.windows.isEmpty)
@@ -169,7 +171,7 @@ structure Plan (effects : EffectPlan) (proc : CheckedProc) (region : Region) whe
   op : IEEE.Binary
   ambient : Bool
   streams : Array Stream
-  source : ∃ start lap, trace? (localHomes proc region) effects proc region first index limit = some (start,lap) ∧
+  source : ∃ start lap, trace? (localHomes proc region) effects region first index limit = some (start,lap) ∧
     ∀ s ∈ streams, s.follows lap precision op
 
 -- For scheduling, follow sole inputs through the initial cell's
@@ -193,7 +195,7 @@ def Plan.startsAtFirstCells (p : Plan effects proc region) : Bool :=
       s.cell.isNone && s.span.offset == 0 &&
         (initial s.state).bind (firstCell? proc proc.graph.sites.size) == some (s.span.view,s.span.layout)
 
-private def collects? (homes : Homes) (index : Nat) (start lap : Lap)
+private def collects? (homes : Homes proc) (index : Nat) (start lap : Lap)
     (p : IEEE.Precision) (op : IEEE.Binary) :
     Option {ss : Array Stream // ∀ s ∈ ss, s.follows lap p op} := do
   let body := lap.body
@@ -238,7 +240,7 @@ def select? (effects : EffectPlan) (proc : CheckedProc) (region : Region) : Opti
       | .step op .. => mayUpdate op
       | _ => false)
     let homes := localHomes proc region
-    match traced : trace? homes effects proc region first index limit with
+    match traced : trace? homes effects region first index limit with
     | none => none
     | some (start,lap) =>
       let (precision,op) ← lap.body.terms.findSome? fun

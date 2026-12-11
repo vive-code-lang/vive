@@ -51,8 +51,11 @@ the array lists exactly the slots from the checked declaration. The
 [proof for omitted lane tests](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 uses that equality when applying bounds from the loop header.
 
-For a lane candidate, [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean)
-follows one iteration from the checked header and records its
+Lane maps and [stream folds](../Vive/Core/Optimize/Loops/StreamFold.lean)
+use the same [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean).
+It tests each successor against the loop’s rank interval. All arms of
+a candidate share the checked frame, entry edge and branch joins.
+Traversal follows one iteration from the checked header and records its
 [terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
 The [planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) decides which
 updates can run as a group. When a helper branches on an invariant
