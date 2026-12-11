@@ -181,7 +181,8 @@ SUITES = {
         lean(CORE / 'std/tests/sync/Projection.lean'), NETWORK_CHECK, *LINKED_CALLS,
         python('requirements/check.py', 'vive', 'nativeC', 'declarations'),
         python('place_values/check.py', 'vive', 'nativeC', 'viveCoverage'),
-        python(CORE / 'std/tests/sync/check.py', 'vive', 'nativeC'),
+        *(python(CORE / f'std/tests/sync/{name}.py', tool, replay=CORE / 'std/tests/sync/check.py')
+          for name, tool in [('ownership', 'vive'), ('policies', 'vive'), ('workers', 'nativeC')]),
     ],
     'core-loop-integration': [
         lean('checked_optimizer/OrderedMaps.lean', 'tests/fixtures/media/pcm.vive'),
