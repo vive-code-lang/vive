@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Load
+import Vive.Compiler.CommandSource
 import Vive.Compiler.LoopProfile
 import Vive.Compiler.LoopReport.Profiles
 import Vive.Core.Foreign.Origins
@@ -91,7 +91,7 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
     return 0
 
 def run (path : String) (r : Request) : IO UInt32 := do
-  let program ← try load path catch e => return ← failure r "input-error" (toString e)
+  let program ← try CommandSource.load path catch e => return ← failure r "input-error" (toString e)
   runChecked program r
 
 def command (args : List String) : IO UInt32 := do
