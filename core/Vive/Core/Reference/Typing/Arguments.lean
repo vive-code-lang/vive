@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Rules
 import Vive.Core.Reference.Typing.Frame
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.FrameProof
 
 /-! Relate the public parameters and the lexical locals of an actual
     activation to its entry and return contexts in declarative typing. -/

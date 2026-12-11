@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.SlicePair.Model
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 
 /-! A typed pair adapter starts with a live buffer and one word
     per declared coordinate. Separate this public header from

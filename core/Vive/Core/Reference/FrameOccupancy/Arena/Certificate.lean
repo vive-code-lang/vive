@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification.Traversal
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Reader
 import Vive.Core.Reference.FrameOccupancy.Arena.Transition
 
 /-! Destination transfer needs a memory store across calls. Keep the
