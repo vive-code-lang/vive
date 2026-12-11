@@ -1,13 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Scheduled.Note
+import Vive.C.Sync.Atomic.Lifetime
 
-/-! The chronological atomic journal of any completed hosted run. Each entry is a defined C request paired with its actual reply and specifies the exact next physical table. Waiting and shared-cell interactions preserve the atomic table. -/
+/-! The chronological journal of completed atomic operations. Each
+entry pairs a physical request with its reply and fixes the next table. -/
 namespace Vive.C.Sync.Scheduled
 
-open Core.Reference.Interleaving.CallTree (Flow)
-open Runtime (State Installed driver)
-open Atomic (Heap)
-variable {s : Installed text}
+open Atomic (Request Reply Heap)
+
+structure Note where
+  call : Request
+  reply : Reply
+  deriving Repr, DecidableEq
+
+def Step (text : String) (heap : Atomic.Heap) (n : Note) (after_ : Atomic.Heap) :=
+  ∃ out, Atomic.Ready heap n.call ∧ Atomic.run text heap n.call = some out ∧ n.reply = out.reply ∧ after_ = out.heap
 
 inductive History (text : String) : Heap → List Note → Heap → Prop where
   | nil : History text h [] h

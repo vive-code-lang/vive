@@ -42,7 +42,6 @@ theorem point_issue (r : Role) (v : Option Term) :
       issue r id x y z (v.map (point x y z n).eval) := by
   cases r <;> rename_i op <;> cases op <;> cases v <;> rfl
 
-def choice (r : Role) (rep : Atomic.Reply) := if r.tests then rep.output.getD 0 == 0 else rep.ok
 
 theorem test (r : Role) (v : Atomic.Reply) : Valid (point x y z (v.output.getD 0)) (guarded r (choice r v)) := by
   unfold guarded choice
