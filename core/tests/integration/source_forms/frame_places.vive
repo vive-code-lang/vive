@@ -7,6 +7,22 @@ proc take_payload<T>(src:Box<T>, dest?:T) ok(dest) err(src) {
   return ok;
 }
 
+private proc swap<T>(first:T, second:T) ok(=) err(=) {
+  return ok(first = move second, second = move first);
+}
+
+proc swapped(val n:word, out?:word) ok(=,out) err(=) {
+  let a b:Box<word>, x:word;
+  seed:word := 10;
+  pack(a,n);
+  pack(b,seed);
+  invoke swap<Box<word>>(a,b) -> done, done;
+done:
+  unpack(a,x);
+  unpack(b,out);
+  return ok(x -% out);
+}
+
 proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low) {
   if x == 0 {
     return err(low = 7);

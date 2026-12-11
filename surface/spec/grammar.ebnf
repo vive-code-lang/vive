@@ -550,7 +550,7 @@ logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label 
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
-frame-output = [ CORE-NAME, "=" ], ( logical-value | "move", "(", CORE-NAME, ")" ) ;
+frame-output = [ CORE-NAME, "=" ], ( logical-value | "move", ( CORE-NAME | "(", CORE-NAME, ")" ) ) ;
 frame-operation = frame-call, [ frame-successors | "either" | "or", "retry" ], ";" ;
 frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
 

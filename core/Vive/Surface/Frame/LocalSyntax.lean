@@ -11,7 +11,8 @@ def typedBinding? (c : Cursor) : Option Nat := do
   let next := c.pos+1
   let stop := Logical.Calls.through c.tokens.size (fun j => placeName c.tokens[j]!.text) next
   let eq ← Logical.typedInitializer? c.tokens (stop-1)
-  guard (stop == next || !Logical.Calls.reserved.contains c.tokens[c.pos]!.text)
+  let head := c.tokens[c.pos]!.text
+  guard (stop == next || (placeName head && !Logical.Calls.reserved.contains head))
   return eq
 
 /-- A physical frame can also declare a local table of byte descriptors. -/

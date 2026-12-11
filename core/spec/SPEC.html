@@ -2619,8 +2619,11 @@ frame and matching intervals. Native address comparisons and host
 storage lifetimes remain trusted.</p>
 <p>A <code>slice&lt;bytes&gt;</code> parameter borrows an array of immutable byte views. <code>slice.get block entries index ?</code> supplies the descriptor at that index, including an empty view. The selected descriptor retains its parent loan. The C entry takes a <code>const vv_bytes *</code> and an element count. Keep the descriptor array and every nonempty region live for the call. The wrapper checks their extents and separation from every writable argument and output. Read-only regions may overlap. A zero-length region can have a null pointer. A bound call checks every row at bind time. Keep every row's address, length and backing storage valid until reset. Payload bytes can change between calls. Watching the table compares only its address and row count. Reset before editing any descriptor in place. A call site cannot cache a descriptor table. An explicitly granted assembly leaf can consume the descriptor pointer and count. <a href="../tests/integration/native_assembly/segments.vive">Segmented inputs</a> · <a href="../tests/integration/packages/check.py">Native and inline clients</a></p>
 <h4 id="reading-a-host-record">Reading a host record</h4>
-<p>Declare a logical schema with <code>host Record field:Type ...</code>. Bind a read-only
-input with <code>val</code> and declare scratch with <code>locals</code>. A procedure can project
+<p>Declare a borrowed record with <code>host Record field:Type ...</code> or indent its
+typed field groups below <code>host Record</code>. In a host field, <code>Row[]</code>,
+<code>slice&lt;Row&gt;</code> and <code>slice.Row</code> denote the same borrowed sequence of host
+records. Use <code>str[]</code> for a sequence of strings. Bind a read-only input
+with <code>val</code> and declare scratch with <code>locals</code>. A procedure can project
 a field, call a scalar helper and write to an owned buffer in the same
 checked graph. The following procedure reads one word from an application
 record.</p>

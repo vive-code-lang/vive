@@ -130,7 +130,7 @@ proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low) {
 }
 </code></pre>
 <p>Here <code>val x:word</code> passes a word by value. <code>low? high?:word</code> declares two vacant words. Within a group, the type and any leading <code>val</code> apply to each name. A vacancy marker applies only to the name it follows. Separate groups with commas. Each exit lists the live places its caller will observe. The <code>=</code> includes the live entry places. For input zero, this procedure takes the failure continuation with <code>low</code> initialized to 7 and <code>high</code> still vacant.</p>
-<p>On either exit, assignments evaluate their right-hand sides in the declared destination types before writing any destinations. For example, with live bytes <code>a</code> and <code>b</code>, <code>return ok(a = b, b = u8(n)?);</code> keeps both values if the conversion refuses. Write <code>move(source)</code> to consume a source during evaluation. A procedure that has already initialized its outputs can finish with <code>return ok;</code> or <code>return err;</code>. Core checks the resulting places against that exit even when a branch or call has changed their state. <a href="#vc-003">VC-003</a></p>
+<p>On either exit, assignments evaluate their right-hand sides in the declared destination types before writing any destinations. For example, with live bytes <code>a</code> and <code>b</code>, <code>return ok(a = b, b = u8(n)?);</code> keeps both values if the conversion refuses. Write <code>move source</code> or <code>move(source)</code> to consume a named place during evaluation. For example, <code>return ok(first = move second, second = move first);</code> swaps two owners without copying either one. A procedure that has already initialized its outputs can finish with <code>return ok;</code> or <code>return err;</code>. Core checks the resulting places against that exit even when a branch or call has changed their state. <a href="#vc-003">VC-003</a></p>
 <p>A procedure can declare a type parameter, use it in the physical layout, and call another procedure with an explicit type argument. An invocation such as <code>invoke take_payload&lt;word&gt;(box, item) else clean;</code> binds the caller's places to the target's frame. Core checks the instantiated types, transfer of the owning <code>box</code>, and which places are live at <code>clean</code>. It also checks operation calls such as <code>ref.local(key, item);</code> and <code>drop(key);</code> against the ordinary loan and release rules. Use explicit place operations for moves, borrows and resource construction. Scalar expression assignment computes a value. <a href="#vc-004">VC-004</a> · <a href="#vc-005">VC-005</a> · <a href="../../core/tests/integration/source_forms/frame_places.vive">Worked generic owner and split-exit example</a></p>
 <p>Ordinary value modules may include a physical <code>proc</code> with live word or view inputs and one fresh word on success. It uses the ordinary expression call convention. Use a logical <code>fn</code> or a frame module for other physical signatures. A frame module may import another physical file, including a file containing ordinary Surface source. A package can bind a frame module's definitions to its shared logical interface and checks the physical entry and exit sets against that interface.</p>
 <p>The public <code>api</code> of a physical module includes the frame of each public
@@ -2786,7 +2786,7 @@ logical-arm = ( CORE-NAME, place-bindings | logical-label, { &quot;|&quot;, logi
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-conditional = &quot;if&quot;, logical-condition, frame-block, [ &quot;else&quot;, ( frame-block | frame-conditional ) ] ;
 frame-exit = &quot;return&quot;, ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, [ frame-output, { &quot;,&quot;, frame-output } ], &quot;)&quot; ], &quot;;&quot; ;
-frame-output = [ CORE-NAME, &quot;=&quot; ], ( logical-value | &quot;move&quot;, &quot;(&quot;, CORE-NAME, &quot;)&quot; ) ;
+frame-output = [ CORE-NAME, &quot;=&quot; ], ( logical-value | &quot;move&quot;, ( CORE-NAME | &quot;(&quot;, CORE-NAME, &quot;)&quot; ) ) ;
 frame-operation = frame-call, [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ], &quot;;&quot; ;
 frame-successors = &quot;?&quot; | &quot;else&quot;, CORE-NAME | &quot;-&gt;&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME } ;
 
@@ -2799,8 +2799,9 @@ dimension = dimension-term, { ( &quot;+&quot; | &quot;-&quot; ), dimension-term 
 dimension-term = dimension-atom, { ( &quot;*&quot; | &quot;/&quot; | &quot;%&quot; ), dimension-atom } ;
 dimension-atom = INT | code-value | code-name, &quot;.&quot;, &quot;len&quot; | &quot;(&quot;, dimension, &quot;)&quot; ;
 object-view = ( &quot;view&quot; | &quot;mutview&quot; ), &quot;&lt;&quot;, place-type, &quot;&gt;&quot; ;
-place-type = integer-type | range-type | array-type | object-view | &quot;&amp;&quot;, place-type
-           | ( place-path | family-name ), [ &quot;&lt;&quot;, place-type, { &quot;,&quot;, place-type }, &quot;&gt;&quot; ] ;
+place-type = &quot;&amp;&quot;, place-type | place-type-base, { &quot;[&quot;, [ dimension ], &quot;]&quot; } ;
+place-type-base = integer-type | range-type | array-type | object-view
+                | ( place-path | family-name ), [ &quot;&lt;&quot;, place-type, { &quot;,&quot;, place-type }, &quot;&gt;&quot; ] ;
 place-path = CORE-NAME, { &quot;.&quot;, CORE-NAME } ;
 place-parameters = &quot;&lt;&quot;, place-parameter, { &quot;,&quot;, place-parameter }, &quot;&gt;&quot; ;
 place-parameter = CORE-NAME, [ &quot;:&quot;, CORE-NAME ] ;
@@ -2814,7 +2815,8 @@ empty-field = CORE-NAME, &quot;:&quot;, ( signed-integer | CORE-NAME, &quot;.&qu
 place-field = CORE-NAME, &quot;:&quot;, place-type ;
 struct-header = [ &quot;mobile&quot; ], &quot;struct&quot;, place-name, [ &quot;align&quot;, INT ] ;
 record-header = &quot;record&quot;, place-name, record-layout, [ anchor | &quot;paired&quot;, CORE-NAME, CORE-NAME ]
-              | &quot;resource&quot;, place-name, record-layout, [ anchor ] ;
+              | &quot;resource&quot;, place-name, record-layout, [ anchor ]
+              | &quot;host&quot;, CORE-NAME ;
 (* GROUP-NAME is an unquoted identifier excluding read, order, repr, align, allocator, anchored, paired, vtable and derive.
    GROUP-TAIL is an unquoted identifier excluding derive. *)
 selected-field = CORE-NAME, &quot;(&quot;, ( &quot;*&quot; | GROUP-TAIL, { GROUP-TAIL } ), &quot;)&quot;, &quot;:&quot;, place-type ;
@@ -7336,10 +7338,10 @@ native observations. The complete source counts fell short of the 2×
 target. Broader editor behavior, getter traces and whole-agent costs remain
 open.</p>
 <h4 id="borrowing-application-records-in-framed-procedures">Borrowing application records in framed procedures</h4>
-<p>In a framed module, declare or import a <code>host</code> record with the fields the procedure needs. Here, a group contains rows, and each row has an embedded detail. The helper reads that detail through the incoming borrow.</p>
+<p>Declare or import a <code>host</code> record with the fields the procedure needs. Put typed groups on the header or on indented lines. In a braced module, write <code>pub host Group { rows:Row[]; }</code>. The field types <code>Row[]</code>, <code>slice&lt;Row&gt;</code> and <code>slice.Row</code> select the same borrowed sequence. Here, a group contains rows, and each row has an embedded detail. The helper reads that detail through the incoming borrow.</p>
 <pre><code class="language-vive">host Detail amount:word ready:bool
 host Row label:str detail:Detail visits:word
-host Group rows:slice.Row
+host Group rows:Row[]
 
 fn checked_amount(val detail:Detail) -&gt; amount:word ! amount
   amount = detail.amount
