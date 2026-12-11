@@ -191,7 +191,8 @@ private theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok
     already relocated its value. Literal values stay fixed. -/
 def original : Facts → Arg → Arg
   | [],a => a
-  | (dst,src)::rest,a => original rest (if a = .reg dst then src else a)
+  | _::_,a@(.lit _) => a
+  | (dst,src)::rest,a@(.reg i) => original rest (if i = dst then src else a)
 
 theorem original_value (held : Holds facts s) :
     meaning s (original facts a) = meaning s a := by
@@ -200,12 +201,14 @@ theorem original_value (held : Holds facts s) :
   | cons pair rest ih =>
     rcases pair with ⟨dst,src⟩
     obtain ⟨copy,prior⟩ := List.forall_mem_cons.mp held
-    rw [original,ih prior]
-    split
-    · rename_i eq
-      subst a
-      exact copy.symm
-    · rfl
+    cases a with
+    | lit _ => rfl
+    | reg i =>
+      rw [original,ih prior]
+      split
+      · subst i
+        exact copy.symm
+      · rfl
 
 private def entails (facts : Facts) (eq : Nat × Arg) :=
   original facts (.reg eq.1) == original facts eq.2
