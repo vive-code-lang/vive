@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Catalog
-import ViveProofs.Packages.Declarations
-import ViveProofs.Packages.Resolution.Winner
+import ViveProofs.Packages.Declarations.Layers
+import ViveProofs.Packages.Resolution.Trace
 
 /-! Typed records, selection tables and resident edits survive
     structured archive transport and the subsequent package link. -/
