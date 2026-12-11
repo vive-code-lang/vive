@@ -25,6 +25,28 @@ typical shared success. Cost per acceptance captures expensive repairs and
 unsuccessful work across the cohort. Zero accepted tasks or incomplete usage
 makes that cost undefined. Report the known subtotal and the missing receipt.
 
+## Compare source across revisions
+
+Run the [source counter](authoring/source_tokens.py) from the repository root
+with the [authoring dependencies](authoring/requirements.txt) installed. For
+example, compare the standard libraries at the last two commits.
+
+```sh
+python3 surface/authoring/source_tokens.py HEAD~1 HEAD core/std surface/std --exclude core/std/tests
+```
+
+Choose files or directories to include, or omit them to count all regular
+`.vive` files. The command reads both commits without changing the checkout.
+It tokenizes each complete file separately, including comments and imports,
+with `cl100k_base` and `o200k_base`.
+
+In the JSON report, `matched` totals the paths present in both commits.
+`changed` gives both counts for each edited file. Moves appear in `added`
+and `removed`. Count any new helpers required by the same task and examine
+each increase. Check both versions against the same expected behavior before
+attributing a size difference to the language. This comparison measures
+authored source and excludes model usage.
+
 ## Generation and repair results
 
 In the public scalar pilots, `claude-opus-5-5` at max effort solved all six
