@@ -24,17 +24,17 @@ from proofs.lean.tools import census_report as report
 from scripts.lean_tools import lake_for
 
 
-def build(compiler, work, source, needs_pack, discover=False):
+def build(compiler, work, source, env, needs_pack, discover=False):
     """Compile the probe against this checkout's actual reader implementation."""
     work.mkdir()
     lib = compiler / 'proofs/lean'
     lake = lake_for(lib, os.getenv('LAKE'))
     if os.path.dirname(lake):
         lake = str(Path(lake).absolute())
-        os.environ['PATH'] += os.pathsep + str(Path(lake).parent)
-    version = subprocess.check_output([lake, 'env', 'lean', '--version'], cwd=lib, text=True).strip()
+        env['PATH'] += os.pathsep + str(Path(lake).parent)
+    version = subprocess.check_output([lake, 'env', 'lean', '--version'], cwd=lib, env=env, text=True).strip()
     if needs_pack:
-        subprocess.run([lake, 'build', 'packageCore'], cwd=compiler / 'core', check=True, stdout=sys.stderr)
+        subprocess.run([lake, 'build', 'packageCore'], cwd=compiler / 'core', env=env, check=True, stdout=sys.stderr)
     (work / 'lakefile.toml').write_text(f"""name = "viveCensus"
 [[require]]
 name = "viveProofs"
@@ -86,24 +86,24 @@ root = "CensusProviders"
                 'import Vive.Compiler.Coverage.File\n'
                 f'def Census.{check} (_ : Vive.Compiler.Correspondence.Selection.Validation src input graph named root) : '
                 'List (String × Vive.JsonOutput.Value) := []\n')
-    # ModuleGraph.bundled looks three levels above the executable for std.
+    # Earlier readers locate Core std beside the executable.
     (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
     targets = ['census', 'suppliers'] if discover else ['census']
-    subprocess.run([lake, 'build', *targets], cwd=work, check=True, stdout=sys.stderr)
+    subprocess.run([lake, 'build', *targets], cwd=work, env=env, check=True, stdout=sys.stderr)
     return work / '.lake/build/bin/census', version
 
 
-def generate_clients(source, cohort, revision):
+def generate_clients(source, cohort, revision, env):
     """Generate clients with the harness's declaration reader, once per fresh cohort."""
     jobs = [job for job in cohort if job['kind'] == 'forwarding']
     if not jobs:
         return
     lib = HERE.parent
     lake = lake_for(lib, os.getenv('LAKE'))
-    subprocess.run([lake, 'build', '+ViveProofs.Libraries.Forwarding'], cwd=lib, check=True, stdout=sys.stderr)
+    subprocess.run([lake, 'build', '+ViveProofs.Libraries.Forwarding'], cwd=lib, env=env, check=True, stdout=sys.stderr)
     command = [lake, 'env', 'lean', '--run', 'tools/GenerateForwarding.lean']
     paths = [source / job['path'] for job in jobs]
-    results = subprocess.check_output([*command, *paths], text=True, cwd=lib)
+    results = subprocess.check_output([*command, *paths], text=True, cwd=lib, env=env)
     for job, line in zip(jobs, results.splitlines(), strict=True):
         client = json.loads(line)
         job['generated'] = dict(revision=revision, **client)
@@ -111,7 +111,7 @@ def generate_clients(source, cohort, revision):
             job['copies'] = {client['label']: job['path']}
 
 
-def query(source, prepared, exe, job):
+def query(source, prepared, exe, job, env):
     directory = prepared if job['kind'] == 'fixture' else source
     request = {'path': job['path'], 'provider': job.get('provider')}
     if job['kind'] == 'host':
@@ -122,11 +122,11 @@ def query(source, prepared, exe, job):
         request['path'] = str(inputs.vendor(source, source.parent / job['kind'], job))
     if job['kind'] in ('package', 'fixture'):
         cmd = [sys.executable, source / 'core/tools/packages/editor.py', directory / job['path']]
-        resolver = subprocess.run(cmd, capture_output=True, text=True, cwd=source)
+        resolver = subprocess.run(cmd, capture_output=True, text=True, cwd=source, env=env)
         if resolver.returncode:
             return dict(unavailable=resolver.stderr.strip(), stage='manifest', resolverExit=resolver.returncode)
         request['packages'] = json.loads(resolver.stdout)
-    run = subprocess.run([exe], input=json.dumps(request), capture_output=True, text=True, cwd=directory)
+    run = subprocess.run([exe], input=json.dumps(request), capture_output=True, text=True, cwd=directory, env=env)
     if run.returncode:
         return dict(failed=run.stderr.strip(),exit=run.returncode)
     row = json.loads(run.stdout)
@@ -164,6 +164,7 @@ def run(args, work):
     if grammar != revision:
         path = 'surface/spec/grammar.ebnf'
         (source / path).write_bytes(subprocess.check_output(['git', 'show', f'{grammar}:{path}'], cwd=compiler))
+    env = dict(os.environ, VIVE_LIBRARY_ROOT=str(source))
     edition = None
     if (compiler / 'proofs/lean/ViveProofs/CoreSyntax/Composition/Prepared.lean').is_file():
         pinned = meta.get('compositionRevision') if previous else None
@@ -172,7 +173,7 @@ def run(args, work):
         for path in ('surface/spec/grammar.ebnf', 'core/spec/SPEC.md'):
             (pair / path).parent.mkdir(parents=True, exist_ok=True)
             (pair / path).write_bytes(subprocess.check_output(['git', 'show', f'{edition}:{path}'], cwd=compiler))
-        os.environ['VIVE_CENSUS_COMPOSITION_DIR'] = str(pair)
+        env['VIVE_CENSUS_COMPOSITION_DIR'] = str(pair)
     applications = inputs.applications(source, projects)
     if not previous:
         cohort = inputs.contexts(source)
@@ -187,20 +188,20 @@ def run(args, work):
         if not cohort:
             raise ValueError('no input matched this selection')
     if not previous:
-        generate_clients(source, cohort, harness)
+        generate_clients(source, cohort, harness, env)
     pack = not previous and any(job['kind'] == 'package' for job in cohort)
-    exe, version = build(compiler, work / 'build', source, pack, discover=args.discover)
+    exe, version = build(compiler, work / 'build', source, env, pack, discover=args.discover)
     if args.discover:
-        pairs = providers.discover(args.discover, source, prepared, exe.with_name('suppliers'), selected, current)
+        pairs = providers.discover(args.discover, source, prepared, exe.with_name('suppliers'), selected, current, env)
         cohort = list(filter(wanted, pairs))
     if pack:
-        cohort.extend(inputs.prepare(source, prepared, compiler, selected))
+        cohort.extend(inputs.prepare(source, prepared, compiler, selected, env))
     raw = work / 'raw'
     raw.mkdir()
 
     def survey(job_number):
         n, job = job_number
-        row = dict(input=job, **query(source, prepared, exe, job))
+        row = dict(input=job, **query(source, prepared, exe, job, env))
         line = json.dumps(row, separators=(',', ':')).replace(str(work), '$CENSUS')
         path = raw / f'{n}.json'
         path.write_text(line + '\n')

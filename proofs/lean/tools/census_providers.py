@@ -26,7 +26,7 @@ def candidates(base, selected):
     return meta['compilerRevision'], providers, [c for c in rejected if c not in admitted]
 
 
-def discover(base, source, prepared, exe, selected, compiler):
+def discover(base, source, prepared, exe, selected, compiler, env):
     """Query every candidate pair, then return the admitted pairs for proof checking."""
     previous, providers, pending = candidates(base, selected)
     data = prepared / 'discovery'
@@ -38,7 +38,7 @@ def discover(base, source, prepared, exe, selected, compiler):
         return file
 
     def call(clients, options):
-        rows = subprocess.check_output([exe, clients, *options], cwd=source, text=True)
+        rows = subprocess.check_output([exe, clients, *options], cwd=source, env=env, text=True)
         return rows.replace(str(source.parent), '$CENSUS').removesuffix('\n').split('\n') if rows else []
 
     checked = call(write('pending', pending), ['preflight'])
