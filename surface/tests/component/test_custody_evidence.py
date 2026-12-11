@@ -208,7 +208,7 @@ def cases(base, candidate):
             self.assertEqual(calls[0],self.text.encode())
             self.assertTrue(calls[1].startswith(b'vive-provider-bound-edit-v1\0'))
             self.assertEqual(calls[2:],[expected['source'][0][2],*[r[1] for r in expected['provider']],expected['interface'][0]])
-            self.assertEqual(base.custody_provider.revision.call_count,2)
+            self.assertEqual(base.provider_snapshot.revision.call_count,2)
             pending = [evidence]
             while pending:
                 value = pending.pop()
