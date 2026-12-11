@@ -10,6 +10,16 @@ namespace ViveProofs.Parser.Family
 open Vive.Source (Files FamilyMap FrameSource)
 open Vive.Source.Rows (all)
 open Vive.Surface.Frame (ExpandedRow)
+namespace Lines
+
+theorem imported {files : Vive.Source.Files} (table : files.availableFamilies = .ok env) (path : String) :
+    Providers (files.importedFamilies env path) := by
+  intro n d found
+  obtain ⟨_,_,_,where_⟩ := ((Scope.imported_iff table).mp found).source
+  exact definition where_
+
+end Lines
+
 namespace Loader
 open Expansion (Reached Address)
 open Lines (Mapped Active Visited)

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Lines.Lookup
+import Vive.Surface.Frame.ColumnTypes
+import ViveProofs.Parser.Family.Lines.Text
+import ViveProofs.CodeColumns.Scope.Members
 import ViveProofs.CodeColumns.Scope.Qualification
 import ViveProofs.Text.Trim
 import ViveProofs.Text.Pattern
@@ -8,7 +10,6 @@ import ViveProofs.Text.Suffix
 /-! A completed column declaration copies its names and values
     from complete fields or their prefixes and suffixes. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Source (Line)
 namespace Projection

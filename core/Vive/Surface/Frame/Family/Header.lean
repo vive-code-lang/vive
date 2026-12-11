@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.Family.Cells
+import Vive.Surface.Frame.Origins
 
 /-! A static loop binds names or tuples from literals and visible declarations. -/
 namespace Vive.Surface.Frame
@@ -18,8 +19,11 @@ structure Scope where
   codes : Codes := {}
   fields? : String → Option (List (String × String)) := fun _ => none
   collection : String → String := id
-  privateRoots : Nat → PrivateRoots := fun _ => .pure {}
-  rowBindings : Thunk (Std.HashMap String String) := .pure {}
+  sites : Array RowOrigin := #[]
+  rowBindings : Thunk Substitution.Bindings := .pure {}
+
+def Scope.privateRoots (s : Scope) (line : Nat) :=
+  s.sites[line-1]?.map RowOrigin.privateRoots |>.getD (.pure {})
 
 def fieldRows (fields : List (String × String)) (indexed : Bool) : Array (Array String) :=
   fields.toArray.mapIdx fun i (field, _) => if indexed then #[field, toString i] else #[field]
@@ -89,13 +93,31 @@ def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
   let tokens ← lexFrame path source 1
   return (← Pass.finish (literal arity <* expect "<eof>") {path,tokens}).1
 
-/-- Symbolic cells of a named table or forwarded list use the enclosing
-    row. Code members and record fields keep their declared spelling. -/
-def Scope.contextualRows (s : Scope) (name : String) (rows : Array (Array String)) :=
-  let key := s.collection name
+/-- A table cell can refer to a captured input or a forwarded place.
+    Substitute marked spans from right to left so offsets remain valid. -/
+private def argumentCell (site : RowOrigin) (key : String) : String :=
+  match site.caller[key]? with
+  | none => key
+  | some value =>
+    match site.fragment.bind (fun f => f.keys.find? key) with
+    | none => value
+    | some local_ =>
+      let marks := local_.marks.mergeSort fun a b => a.1 >= b.1
+      marks.foldl (fun s (offset,mark) =>
+        let name := mark.member?.getD (privateSymbol ((s.drop offset).take mark.width))
+        s.take offset ++ name ++ s.drop (offset + mark.width)) value
+
+/-- Symbolic table cells see the arguments of this source row followed
+    by its static bindings. Code members and record fields keep their names. -/
+def Scope.contextualRows (s : Scope) (selector : Token) (rows : Array (Array String)) :=
+  let key := s.collection selector.text
   if key.front == '[' || (s.codes.namedRows? key).isSome then
     let env := s.rowBindings.get
-    if env.isEmpty then rows else rows.map fun row => row.map fun value => env.getD value value
+    let caller := s.sites[selector.line-1]?.filter fun site => !site.caller.isEmpty
+    if env.isEmpty && caller.isNone then rows else
+      rows.map fun row => row.map fun cell =>
+        let value := caller.elim cell (fun site => argumentCell site cell)
+        env.getD value value
   else rows
 
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
@@ -103,7 +125,7 @@ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
     unless (← peek).text == "[" do
       let group ← identifier
       match s.boundRows group.text (tuple || arity > 1) arity with
-      | .ok rows => return s.contextualRows group.text rows
+      | .ok rows => return s.contextualRows group rows
       | .error msg => syntaxError group msg
   literal arity
 

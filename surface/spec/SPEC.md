@@ -2219,8 +2219,13 @@ outer binding. A literal list can refer to outer parameters.
 A named static table resolves symbolic cells at each use. For a cell
 named `amount` inside `static amount := 3`, both a loop over the table
 and an inline operand selection receive 3. Outside that scope the same
-cell can refer to a runtime place named `amount`. A forwarded list,
-grouped expression or projected path occupies one cell.
+cell can refer to a runtime place named `amount`. In a fragment or
+generated procedure a cell can name a template parameter. The selector
+uses that invocation's argument, retaining any private places, before
+applying the active static bindings. A forwarded list, grouped
+expression or projected path occupies one cell.
+For example, `.(static for field in [p.y p.x] => field)` supplies
+`p.y` followed by `p.x` as constructor operands.
 Code-family members keep their spelling even if an outer parameter
 has the same name.
 
@@ -2440,6 +2445,9 @@ ordinary rules for a literal argument.
 In a static expression, `Family.len` counts the members of a visible
 code family. The count is independent of their assigned integers.
 For `codes Level = First=8 Last=3`, `static n := Level.len` binds 2.
+Static rows can supply the whole property. Inside
+`static for prop in [Level.len u8.max]`, `static n := prop` binds 2
+in the first copy and 255 in the second.
 
 The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. A runtime value or a call on an evaluated path is an error.
 

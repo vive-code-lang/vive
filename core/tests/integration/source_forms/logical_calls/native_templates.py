@@ -48,6 +48,34 @@ fn caller(x:word) -> a b c:word
 """, [WORD])
         assert observe(fn, 3) == (4, 255, 3)
 
+    def test_selected_fields(self):
+        fn = self.export("""struct Point x y:word
+fn caller(n:word) -> x y total:word
+  let p:Point = .(n, 7)
+  sum := 0
+  static for value in [p.x u8.max]
+    sum +%= word(value)
+  let q:Point = .(static for field in [p.y p.x] => field)
+  return q.x, q.y, sum
+""", [WORD])
+        assert observe(fn, 5) == (7, 5, 260)
+
+    def test_selected_static_properties(self):
+        fn = self.export("""codes Color = White=4 Black=1
+static codes Meta =
+  static for label prop in [High u8.max, Count Color.len]
+    static value := prop
+    label=value
+fn caller -> count limit total:word
+  sum := 0
+  static for prop in [Color.len u16.max]
+    static n := prop
+    static if prop > 1
+      sum +%= n
+  return Meta::Count, Meta::High, sum
+""", [])
+        assert observe(fn) == (2, 255, 65537)
+
     def test_imported_static_length(self):
         (self.work / "labels.vive").write_text("codes Level = First=8 Last=3\n")
         fn = self.export("""import labels.vive
@@ -110,6 +138,30 @@ fn caller(value:word) -> total nested outside:word
   return sum, inner, pair(static for _ amount in Entries => amount)?
 """, [WORD])
         assert observe(fn, 9) == (16, 64, 94)
+
+    def test_table_cells_in_templates(self):
+        fn = self.export("""static table Entries
+  First item, Second 4
+private fn pair(x y:word) -> out:word = x *% 10 +% y
+family Maker item
+  fn generated -> out:word = pair(static for _ amount in Entries => amount)?
+instantiate Maker 5
+fragment Visit item total
+  static for _ amount in Entries
+    total +%= amount
+fragment Outer(index:word, dest) local items
+  let items:word[2] = [7 9]
+  Visit(items[index], dest)
+fn caller(i:word) -> first second third:word
+  sum := 0
+  Outer(i, sum)
+  prior := sum
+  static n := 3
+  Visit(n, sum)
+  return prior, sum, generated()?
+""", [WORD])
+        assert observe(fn, 0) == (11, 18, 54)
+        assert observe(fn, 1) == (13, 20, 54)
 
     def test_mixed_template_input(self):
         (self.work / "family.vive").write_text("""family Named name fields

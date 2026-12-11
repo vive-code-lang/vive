@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Projection.Bindings
+import ViveProofs.Parser.Family.Lines.Substitution
+import ViveProofs.Parser.Family.Projection.Rows
 import ViveProofs.Parser.Layout.Template.Reader
 
 /-! A projected table reads literal or named values after

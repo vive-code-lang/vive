@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Lookup.Producer.Text
 import ViveProofs.Codes.Lookup.Producer.Fields
-import ViveProofs.CoreSyntax.Physical.Tables.Source
+import ViveProofs.CoreSyntax.Physical.Tables.Series
 import ViveProofs.Codes.Canonical
 
 /-! Every generated numeral is read as one scalar of the

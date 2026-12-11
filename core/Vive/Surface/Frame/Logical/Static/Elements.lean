@@ -16,9 +16,10 @@ def Expanded.merge (w : Expanded) (seen : Std.HashSet String) :=
     when none of its tokens survive expansion. -/
 def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSet String :=
   if codes.observe?.isNone then {} else
+  let expression := fun start => CodeScope.queries codes [] (selectOperands (ts.extract start first)) {}
   match FamilyDirective.operation ts i with
-  | "if" => CodeScope.queries codes [] (ts.extract (i+2) first) {}
-  | "let" => CodeScope.queries codes [] (ts.extract (FamilyDirective.bindingHead ts i).1 first) {}
+  | "if" => expression (i+2)
+  | "let" => expression (FamilyDirective.bindingHead ts i).1
   | "else" => {}
   | _ => codes.observe ts[first-1]!.text {}
 

@@ -1,15 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Comments.Rows
 import ViveProofs.Text.Join
 import ViveProofs.Wire.Decimal
 import ViveProofs.Grammar.Identifier
-import Vive.Surface.Frame.Family.Render
+import Vive.Surface.Frame.Origins
 
 /-! A single physical source row excludes LF. Substitutions,
     marked assembly and generated lookup columns must preserve
     this property for row-indexed origins to follow the joined text. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+open Vive.Surface.Frame (ExpandedRow)
 namespace Lines
 
 def Single (s : String) := '\n' ∉ s.toList
@@ -52,10 +51,6 @@ theorem OutputRows.written (h : OutputRows xs) : Written (xs.map ExpandedRow.tex
   intro _ mem
   obtain ⟨r,at_,rfl⟩ := List.mem_map.mp mem
   exact h r at_
-
-theorem resolved (h : CoreSyntax.Comments.Input src lines) : Written lines.toList := by
-  obtain ⟨_,_,_,_,fields⟩ := h
-  exact fields.clean
 
 theorem number (n : Nat) : Single (toString n) := by
   intro c; have digit := (Wire.Numeral.rendered n).digits _ c
