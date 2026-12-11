@@ -1,22 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Facts
-import Vive.Core.Optimize.Loops.Select
+import Vive.Core.Optimize.Loops.Summary
+import Vive.Core.Optimize.Loops.Selection
+import Vive.Core.Optimize.Loops.Report.Recipe
 import Vive.Core.Optimize.Loops.Affine.Projection
 import Vive.Core.ByteLayout
 import Vive.Core.SSA.Print
-import Vive.JsonOutput
+import Vive.JsonOutput.Value
 
 /-! Read-only projections of the region facts and alternatives consumed by a backend. -/
 namespace Vive.Core.Loops.Report
 
 open Vive.JsonOutput (encode object)
 
-def name [Repr α] (value : α) : String :=
-  ((reprStr value).splitOn ".").getLast!
+private def dispositionName : Disposition → String
+  | .selected => "selected" | .unavailable => "unavailable"
+  | .cost => "cost" | .budget => "budget" | .overlap => "overlap"
 
-private def argName (slot : Nat → String) : Arg → String
-  | .reg i => "%" ++ slot i
-  | .lit n => toString n
+private def tripName : TripKind → String
+  | .exact => "exact" | .upper => "upper"
+
+private def barrierName : Barrier → String
+  | .external => "external" | .allocation => "allocation" | .release => "release"
+  | .ownership => "ownership" | .fpEnvironment => "fpEnvironment"
+  | .fault => "fault" | .divergence => "divergence"
 
 private def relationName : IR.WordRelation → String
   | .equal => "=" | .different => "!=" | .less => "<"
@@ -59,7 +65,7 @@ private def footprintJSON (slot : Nat → String) (f : Footprint) := object [
 
 private def effectsJSON (p : CheckedProc) (slot : Nat → String) (e : RegionEffects) := object [
   ("during",footprintJSON slot e.footprint), ("continuing",footprintJSON slot e.continuing),
-  ("barrier",encode (e.barrier.map fun (pc,b) => siteJSON p pc b.describe (name b)))]
+  ("barrier",encode (e.barrier.map fun (pc,b) => siteJSON p pc b.describe (barrierName b)))]
 
 private def footprintText (slot : Nat → String) (f : Footprint) :=
   let masks := [("reads",f.reads), ("writes",f.writes), ("changes descriptors of",f.descriptors)]
@@ -83,14 +89,14 @@ private def spanLayout (p : CheckedProc) (s : Span) : Option String :=
 private def spanFields (p : CheckedProc) (slot : Nat → String) (s : Span) := [
   ("pc", encode s.pc), ("location", encode (location p s.pc)), ("access", encode (spanAccess p s)),
   ("layout", encode (spanLayout p s)), ("view", encode (slot s.view)), ("width", encode s.width),
-  ("base", encode (argName slot s.base)), ("scale", encode s.scale),
+  ("base", encode (ssaArgName slot s.base)), ("scale", encode s.scale),
   ("offset", encode s.offset), ("step", encode s.step)]
 
 private def factsJSON {p : CheckedProc} (slot : Nat → String) (facts : Facts p) : JsonOutput.Value :=
   let trip := facts.trip.map fun t => object [
     ("test", encode t.test), ("counter", encode (slot t.counter)), ("step", encode t.step),
     ("phase", encode t.phase), ("comparison", encode (relationName t.relation)),
-    ("limit", encode (argName slot t.limit)), ("kind", encode (name t.kind)),
+    ("limit", encode (ssaArgName slot t.limit)), ("kind", encode (tripName t.kind)),
     ("postTest", encode t.postTest), ("body", encode t.body), ("exit", encode t.exit)]
   let recurrences := facts.recurrences.map fun r => object [
     ("value", encode (SSA.valueName slot r.value)), ("step", encode r.step),
@@ -113,17 +119,6 @@ private def dimensionJSON (dim : Affine.Dimension) :=
   object [("counter",encode dim.home), ("limit",operandJSON dim.limit),
     ("maximum",encode dim.maximum), ("dependent",encode (dim.dependent.map indexJSON))]
 
-/-- The chosen profile decides whether a proof may rely on admitted loans. -/
-structure LaneOutput where
-  stores : Lanes.Stores
-  samplePeriod : Option Nat
-  compactionWidth : Option Nat
-  rules : List (Lanes.Span × Lanes.SeparationRule)
-
-def LaneOutput.ofPlan (v : Lanes.Plan p) (admitted : Bool) : List LaneOutput :=
-  v.body.stores.toList.zipIdx.map fun (stores,i) =>
-    ⟨stores, v.samplePeriod?, v.compactionWidth?, v.separationRules admitted i⟩
-
 private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
   let base := s.base.map fun o =>
     o.resolve (fun c => (slot c.axis,c.scale,c.divisor)) fun v => (slot v ++ ".len",1,1)
@@ -131,13 +126,21 @@ private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
    ("baseScale",encode (base.map (·.2.1))), ("baseDivisor",encode (base.map (·.2.2))),
    ("scale",encode s.scale), ("divisor",encode s.divisor), ("offset",encode s.offset)]
 
+private def ruleFields (rule : Lanes.SeparationRule) :=
+  let label := match rule with
+    | .disjointViews => "disjointViews" | .admittedLoans => "admittedLoans"
+    | .sameLane => "sameLane" | .forwardOnly => "forwardOnly"
+    | .disjointPlanes _ => "disjointPlanes" | .planePrefix _ => "planePrefix"
+    | .disjointPrefix => "disjointPrefix" | .identicalOrDisjointPrefix => "identicalOrDisjointPrefix"
+    | .disjointGroup => "disjointGroup" | .identicalOrDisjointGroup => "identicalOrDisjointGroup"
+  let bounds := match rule with
+    | .disjointPlanes n | .planePrefix n => [("maxIterations",encode n)]
+    | _ => []
+  ("rule",encode label) :: bounds
+
 private def LaneOutput.json (o : LaneOutput) (slot : Nat → String) :=
   let w := o.stores.window
   let stage := o.compactionWidth.toList.map fun n => ("stagedLanes", encode n)
-  let ruleFields (r : Lanes.SeparationRule) := match r with
-    | .disjointPlanes n => [("rule",encode "disjointPlanes"), ("maxIterations",encode n)]
-    | .planePrefix n => [("rule",encode "planePrefix"), ("maxIterations",encode n)]
-    | _ => [("rule",encode (name r))]
   object (streamFields slot w.first ++ stage ++
     [("width",encode w.width), ("independentWrites",encode w.independentWrites),
      ("samplePeriod",encode o.samplePeriod),
@@ -145,21 +148,6 @@ private def LaneOutput.json (o : LaneOutput) (slot : Nat → String) :=
        object [("offset",encode s.offset), ("layout",encode s.layout.spelling)])),
      ("separation",encode (o.rules.map fun (s,rule) =>
        object (streamFields slot s ++ [("layout",encode s.layout.spelling)] ++ ruleFields rule)))])
-
-private def laneWindow (slot : Nat → String) (s : Lanes.Span) (width : Nat) :=
-  s!"{slot s.view}[{s.indexExpr (argName slot) (some "lane")}, {width} byte(s)]"
-
-def LaneOutput.guards (o : LaneOutput) (slot : Nat → String) : List String :=
-  let w := o.stores.window
-  o.rules.filterMap fun (src,rule) => do
-    let requirement ← match rule with
-      | .disjointPrefix => some "disjoint byte envelopes across the fitted prefix"
-      | .identicalOrDisjointPrefix => some "identical or disjoint windows across the fitted prefix"
-      | .disjointGroup => some "disjoint byte envelopes per group"
-      | .identicalOrDisjointGroup => some "identical or disjoint windows per group"
-      | .planePrefix cap => some s!"at most {cap} iterations across the fitted prefix"
-      | .disjointViews | .admittedLoans | .sameLane | .forwardOnly | .disjointPlanes _ => none
-    return s!"parallel execution requires {requirement} for {laneWindow slot src src.layout.bytes} and {laneWindow slot w.first w.width}"
 
 private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List String := Id.run do
   let w := o.stores.window
@@ -180,15 +168,6 @@ private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List 
     return s!"    {slot src.view} and {slot w.first.view} {evidence}"
   return lines ++ proofs
 
-structure Recipe where
-  label : String
-  guards : Option (List String) := none
-  dimensions : Array Affine.Dimension := #[]
-  preflight : Option (Nat × Array Span) := none
-  tiling : Option Nat := none
-  shuffleTile : Bool := false
-  laneOutputs : List LaneOutput := []
-
 private def spanEdges (p : CheckedProc) (s : Span) :=
   (SSA.successors p.code[s.pc]!).map fun (dst,kind) => Continuation.ofEdge p (.from s.pc kind) dst
 
@@ -205,7 +184,7 @@ private def costJSON (c : Cost) (q : Quote) :=
 
 private def exitJSON (slot : Nat → String) (words : List Nat) (exit : TerminalWords.Exit) :=
   object [("returns",encode exit.ok), ("values",encode ((words.zip exit.words).map fun (i,a) =>
-    object [("home",encode (slot i)),("value",encode (argName slot a))]))]
+    object [("home",encode (slot i)),("value",encode (ssaArgName slot a))]))]
 
 private def regionContract (slot : Nat → String) (o : Offer p stored) : List (String × JsonOutput.Value) := Id.run do
   let replay := fun pc => object [("mode",encode "scalar"),("entry",encode pc)]
@@ -254,15 +233,15 @@ private def offerJSON (p : CheckedProc) {stored : StoredWord.Plan p} (slot : Nat
     | [out] => [("laneOutput",out.json slot)]
     | outs => [("laneOutputs",encode (outs.map (·.json slot)))]
   object (regionContract slot o ++ output ++ domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
-    ("kind", encode (name o.kind)), ("index", encode o.profileIndex), ("recipe", encode recipe.label),
+    ("kind", encode o.kind.name), ("index", encode o.profileIndex), ("recipe", encode recipe.label),
     ("members", encode o.members),
-    ("targets", encode (["c"] : List String)), ("disposition", encode (name (selection.dispositionAt i))),
+    ("targets", encode (["c"] : List String)), ("disposition", encode (dispositionName (selection.dispositionAt i))),
     ("guards", encode recipe.guards), ("cost", costJSON o.cost selection.quotes[i]!)])
 
 /-- Associate each choice with its source once. An outer schedule can cover a
     child or a sibling loop even though its own entry is in a different region. -/
 private def coverage (r : Region) (s : Selection p stored) : Array Nat :=
-  s.chosen.filterMap fun o => if o.members.contains r.header || o.entry == r.header then some o.entry else none
+  (s.coveringEntry? r.header).toArray
 
 private def missingSpans (p : CheckedProc) (f : Facts p) : Array Nat :=
   f.foldAccesses #[] fun out pc _ known => if known then out else out.push pc
@@ -305,38 +284,37 @@ def affineText (a : Affine.Assessment) : String :=
   let fusion := a.fusion.map fun f => s!"fusion with ^{f.nextHeader}: " ++ (if f.legal then "proved" else f.reason)
   s!"  affine ^{a.header}: " ++ String.intercalate ", " (([proved,reason] ++ fusion.toList).filter (!·.isEmpty))
 
-def json (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Nat → Facts p) (s : Selection p stored)
-    (describe : Offer p stored → Recipe) : JsonOutput.Value := Id.run do
+def json (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Array (Facts p)) (s : Selection p stored)
+    (describe : Array Slot → Offer p stored → Recipe) : JsonOutput.Value := Id.run do
   let slots := p.decl.slots.toArray
-  let slot := fun i => (slots[i]?).elim (toString i) (·.name)
-  let regions := info.regions.map fun r =>
-    let f := facts r.header
-    object [
+  let slot := SSA.slotName slots
+  let describe := describe slots
+  let regions := info.regions.zipWith (fun r f => object [
     ("header", encode r.header), ("location", encode (location p r.header)),
     ("members", encode r.members), ("parent", encode r.parent),
     ("children", encode r.children), ("latches", encode r.latches),
     ("entries", encode (r.entries.map (edgeJSON slot))), ("exits", encode (r.exits.map (edgeJSON slot))),
     ("backedges", encode (r.backedges.map (edgeJSON slot))), ("facts", factsJSON slot f),
     ("unknownAffineAccesses", encode (missingSpans p f)),
-    ("selectedEntries", encode (coverage r s))]
+    ("selectedEntries", encode (coverage r s))]) facts
   return object [("instance", encode p.decl.name), ("regions", encode regions),
     ("irreducible", encode info.irreducible), ("offers", encode (s.offers.mapIdx (offerJSON p slot s describe)))]
 
 private def pcList (pcs : Array Nat) : String :=
   String.intercalate ", " (pcs.toList.map fun pc => s!"^{pc}")
 
-def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Nat → Facts p) (s : Selection p stored)
-    (describe : Offer p stored → Recipe) : String := Id.run do
+def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Array (Facts p)) (s : Selection p stored)
+    (describe : Array Slot → Offer p stored → Recipe) : String := Id.run do
   let slots := p.decl.slots.toArray
-  let slot := fun i => (slots[i]?).elim (toString i) (·.name)
+  let slot := SSA.slotName slots
+  let describe := describe slots
   let mut lines := #[s!"proc {p.decl.name} ({info.regions.size} natural loops)"]
-  for r in info.regions do
-    let f := facts r.header
+  for r in info.regions, f in facts do
     let chosen := coverage r s
     let schedule := if chosen.isEmpty then "original header" else "covered by " ++ pcList chosen
     lines := lines.push s!"  loop ^{r.header} ({location p r.header}), {r.size} sites, latches {pcList r.latches}, {schedule}"
     if let some t := f.trip then
-      lines := lines.push s!"    {name t.kind} trip at ^{t.test}, %{slot t.counter} {relationName t.relation} {argName slot t.limit}, step {t.step}"
+      lines := lines.push s!"    {tripName t.kind} trip at ^{t.test}, %{slot t.counter} {relationName t.relation} {ssaArgName slot t.limit}, step {t.step}"
     else lines := lines.push "    trip count unknown"
     let e := f.effects.get
     unless e.footprint == {} do lines := lines.push ("    possible effects " ++ footprintText slot e.footprint)
@@ -354,7 +332,7 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     let recipe := describe o
     let rank := if recipe.dimensions.isEmpty then "" else s!" (rank {recipe.dimensions.size})"
     let q := s.quotes[i]!
-    lines := lines.push s!"  {name (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, group saving {q.groupSaving}, setup {q.setup}, break-even {q.breakEven}, growth {q.growthBytes} bytes"
+    lines := lines.push s!"  {dispositionName (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, group saving {q.groupSaving}, setup {q.setup}, break-even {q.breakEven}, growth {q.growthBytes} bytes"
     lines := lines ++ (recipe.laneOutputs.flatMap (·.evidence slot)).eraseDups.toArray
     for guard in recipe.guards.getD [] do lines := lines.push s!"    guard {guard}"
     if let some (_,spans) := recipe.preflight then

@@ -34,19 +34,26 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
       let place ← name (".".intercalate fields)
       if let some (.array ..) := (← typeOf place).bind (← read).calls.comparableSequence? then
         return place
-  let explicit := decimals (← read) x.term
+  let explicit := contextualFloat (← read) x.term
   if explicit || (Surface.Frame.decimalAtom? x.term).isSome then
     let target := (← dst.mapM floatPlace?).join
     if explicit then
       if let some ty := target then return ← x.eval (some (← temporary ty))
     let peer ← other.typeHint
     if let some peer := (← read).source.environment.shapes.floatName? peer then return ← x.eval (some (← temporary (target.getD peer)))
-  if let some lit := negative? x.term then
-    if (← fixedDestination? dst).isSome || (← fixed (← other.typeHint true)) then return lit
+  if let some n := Surface.Frame.negatedInteger? x.term then
+    if (← fixedDestination? dst).isSome ||
+        (!Surface.Frame.integerAtom other.term && (← fixed (← other.typeHint true))) then
+      return "-" ++ toString n
+    return ← x.wordInput
   x.word
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     (mixed := false) : Read (String × String) := do
+  if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term &&
+      (← read).source.body.logical.isSome then
+    let first ← a.eval (some (← temporary "i64"))
+    return (first, ← b.number a (some first))
   let input := fun (x other : Input) => do
     if compared then
       if ← (← read).source.environment.shapes.wordTest (fun _ => x.typeHint) x.term other.term then return ← x.wordInput
@@ -58,13 +65,13 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
   consumes [held]
   return (held.saved, y)
 
-def inputWords (xs : List Input) : Read (List String) := do
+def inputValues (xs : List Input) (operand : Input → Read String := Input.wordInput) : Read (List String) := do
   let ctx ← read
   let mut remaining := xs.countP fun x => ctx.editsInput x.term
   let mut reads := #[]
   for x in xs do
     if ctx.editsInput x.term then remaining := remaining - 1
-    reads := reads.push (← hold x.term (← x.wordInput) (remaining != 0))
+    reads := reads.push (← hold x.term (← operand x) (remaining != 0))
   consumes reads.toList
   return reads.toList.map (·.saved)
 

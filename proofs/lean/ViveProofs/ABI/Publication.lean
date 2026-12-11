@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native
+import Vive.Core.Requirements.Permissions
 import ViveProofs.Execution
 import ViveProofs.Packages.Enumeration
 
@@ -69,7 +70,7 @@ private theorem live (d : Proc) (xs : List (Slot × Nat)) (out : List (Slot × N
 
 private theorem eligible (ok : d.hostSuccessResults objects = .ok xs) :
     xs = vacantParams d.args.zipIdx ∧ ∀ x ∈ xs, d.liveOnExit true x.1 = true := by
-  unfold Proc.hostSuccessResults at ok
+  simp only [Proc.hostSuccessResults, Proc.withHostExit_eq] at ok
   obtain ⟨out, slots, checked⟩ := Result.bind_ok ok
   obtain ⟨rfl, held⟩ := live _ _ _ checked
   exact ⟨vacant slots, held⟩
@@ -112,7 +113,7 @@ structure Issued (w : Wrapper) (p : Publication) (m : Native.Module) (d : Proc)
     (protect : Bool) : Prop where
   suffix : ∃ init,
     let banked := m.frames.banked d.name
-    let invoke := workerCall m d.name d.args.zipIdx (bankFrame d.args.length).2
+    let invoke := workerCall m d.name d.args.zipIdx (bankFrame banked d.args.length).2
     let dispose := if banked then m.frames.dispose d.name "rows" 0 d.args.length else []
     let state := frameBinding m d
     w.code = init ++ p.finish (frameStatus m d) invoke protect banked (state.retire ++ dispose) state.take
@@ -122,7 +123,8 @@ def Ordinary (d : Proc) :=
   d.args.head?.any (fun s => s.live && s.ty == .owner) = false
 
 theorem issued
-    (built : exportWrapper m q symbol protect embedded value workspace checks = .ok w)
+    (built : exportWrapper m q symbol
+      {protectCancellation := protect, embedded, byValue := value, workspace, invalidInputs := checks} = .ok w)
     (ordinary : Ordinary q.decl) :
     ∃ xs, q.decl.hostSuccessResults true = .ok xs ∧
       Declared q.decl (Publication.ofSlots symbol value xs) ∧
@@ -135,10 +137,6 @@ theorem issued
   · obtain ⟨xs, pick, built⟩ := Result.bind_ok built
     obtain ⟨order, held⟩ := eligible pick
     refine ⟨xs, pick, fromSlots order held, ?_⟩
-    obtain ⟨_, _, built⟩ := Result.bind_ok built
-    obtain ⟨_, _, built⟩ := Result.bind_ok built
-    obtain ⟨⟨_, _⟩, _, built⟩ := Result.bind_ok built
-    obtain ⟨_, _, built⟩ := Result.bind_ok built
     obtain ⟨_, _, built⟩ := Result.bind_ok built
     cases built
     constructor
@@ -386,7 +384,8 @@ def Published (p : Publication) (rs : List Record) (ok : Bool) : Outcome → Pro
 when the worker reports the certified Reference outcome. Refusal and fault
 are independent of the contents of every result local. -/
 theorem issued_exit
-    (built : exportWrapper m q symbol protect embedded value workspace checks = .ok w)
+    (built : exportWrapper m q symbol
+      {protectCancellation := protect, embedded, byValue := value, workspace, invalidInputs := checks} = .ok w)
     (ordinary : Ordinary q.decl)
     (done : Execution.Exit rs q.decl args before result after)
     (reported : Reports (m.faulty.contains q.decl.name) code result) :
@@ -406,7 +405,8 @@ theorem issued_exit
 private theorem preparation
     (prepared : Native.prepareCallable graph name symbol embedded value policy options workspace none binding = .ok run)
     (found : Native.lookupProc graph name = .ok proc) (ordinary : Ordinary proc.decl) :
-    ∃ protect, exportWrapper run.lowering.toModule proc symbol protect embedded value workspace = .ok run.wrapper := by
+    ∃ protect, exportWrapper run.lowering.toModule proc symbol
+      {protectCancellation := protect, embedded, byValue := value, workspace} = .ok run.wrapper := by
   unfold Native.prepareCallable at prepared
   obtain ⟨_, hit, prepared⟩ := Result.bind_ok prepared
   cases Except.ok.inj (hit.symm.trans found)

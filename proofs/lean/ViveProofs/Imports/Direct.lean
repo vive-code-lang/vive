@@ -62,7 +62,7 @@ theorem Visible.unique (cat : Catalog headers index) (a : Visible deps headers f
 
 def scope (deps : Imports) (headers : Headers) (origins : CodeOrigins) (file : String) (calls : Callables) :=
   (FrameInterface.importProviders calls (deps.getD file []) headers origins
-      (Thunk.mk fun _ => reachableFiles deps file)).includeProvider (headers.getD file {})
+      (importsFor deps file)).includeProvider (headers.getD file {})
 
 theorem scope_direct (deps : Imports) (headers : Headers) (origins : CodeOrigins) (file name : String) :
     (scope deps headers origins file calls).codes.direct[name]? =

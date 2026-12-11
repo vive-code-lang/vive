@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Bounds
+import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.Optimize.Loops.Lanes.TermBounds
+import Vive.Core.IR.Comparison.Proof
 
 namespace Vive.Core.Loops.Lanes
 
-variable {input : Inputs} {w : UInt64} {v : Value} {values : Array UInt64} {ranges : WordRanges}
+variable {input : Inputs} {w : UInt64} {v : Value} {values : Array UInt64}
 
 /-- A short signed representative of a modular Core word. -/
 private def Within (word : UInt64) (radius : Nat) : Prop :=
@@ -284,7 +286,7 @@ private theorem Ranged.value (old : Ranged values facts) (v : Value)
   | literal x =>
     cases got
     exact ⟨Nat.le_refl _,w.toBitVec.toInt,Nat.le_refl _,BitVec.ofInt_toInt.symm⟩
-  | input i => exact unsigned_valid (Nat.le_of_lt_succ w.toNat_lt)
+  | input i => exact unsigned_valid (StoredWord.word_le_max w)
   | term i => exact old.holds i w got
 
 private theorem range_valid (old : Ranged values facts) (node : Term)
@@ -345,28 +347,41 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
           apply capped_valid bound (left.signedShift width y (b.minShift width) ?_)
           cases b <;> simp_all [Value.minShift,Value.eval?]
 
-private theorem fold_ranges (nodes : List Term) (bounded : Bounded values ranges.bounds)
-    (ranged : Ranged values ranges.facts)
-    (observed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out) :
-    Ranged out (nodes.foldl WordRanges.push ranges).facts := by
-  induction nodes generalizing values ranges with
-  | nil => cases observed; exact ranged
+private def recordCap (bounds : StoredWord.Bounds) (node : Term) :=
+  StoredWord.encode (node.upperBound bounds)
+
+/-- Appending facts for more terms preserves every index already solved. -/
+private theorem fold_preserves (nodes : List Term) (step : Array α → Term → α)
+    (facts : Array α) (i : Nat) (present : i < facts.size) :
+    (nodes.foldl (fun old t => old.push (step old t)) facts)[i]? = facts[i]? := by
+  induction nodes generalizing facts with
+  | nil => rfl
   | cons term rest ih =>
+    rw [List.foldl_cons, ih _ (by simp; omega)]
+    simp [Array.getElem?_push,Nat.ne_of_lt present]
+
+private theorem fold_ranges (nodes rest : List Term) (bounded : Bounded values bounds)
+    (ranged : Ranged values facts)
+    (observed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out) :
+    let caps := (nodes ++ rest).foldl (fun old t => old.push (recordCap old t)) bounds
+    Ranged out (nodes.foldl (fun old t => old.push (t.rangeAt caps old)) facts) := by
+  induction nodes generalizing values bounds facts with
+  | nil => cases observed; exact ranged
+  | cons term tail ih =>
     cases got : term.eval? input values with
     | none => simp [List.foldlM,got] at observed
     | some w =>
-      have cap := term.bound_of_eval bounded got
-      apply ih (bounded.push cap) (ranged.push (range_valid ranged term got cap))
+      let next := bounds.push (recordCap bounds term)
+      let caps := (tail ++ rest).foldl (fun old t => old.push (recordCap old t)) next
+      have valid : Bounded (values.push w) next := bounded.push (term.bound_of_eval bounded got)
+      have cap : w.toNat ≤ StoredWord.argBound caps (.reg facts.size) := by
+        have fits := valid.holds values.size w (by simp)
+        rw [← ranged.size_eq]
+        simp only [StoredWord.argBound,caps]
+        rw [fold_preserves (tail ++ rest) recordCap next values.size (by simp [next,bounded.size_eq])]
+        exact fits
+      apply ih valid (ranged.push (range_valid ranged term got cap))
       simpa [List.foldlM,got] using observed
-
-private theorem fold_preserves (rest : List Term) (ranges : WordRanges) (i : Nat)
-    (present : i < ranges.facts.size) :
-    (rest.foldl WordRanges.push ranges).facts[i]? = ranges.facts[i]? := by
-  induction rest generalizing ranges with
-  | nil => rfl
-  | cons term rest ih =>
-    rw [List.foldl_cons, ih _ (by simp [WordRanges.push]; omega)]
-    simp [WordRanges.push,Array.getElem?_push,Nat.ne_of_lt present]
 
 private theorem Body.ranges_valid (body : Body) {initial : Body}
     (got : initial.values? input = some values) (observed : v.eval? input values = some w)
@@ -374,15 +389,19 @@ private theorem Body.ranges_valid (body : Body) {initial : Body}
     Valid (v.range body.wordRanges.facts) w := by
   obtain ⟨rest,eq⟩ := before
   rw [Body.values?,← Array.foldlM_toList] at got
-  have all := fold_ranges (ranges := {}) initial.terms.toList ⟨rfl,by simp⟩ ⟨rfl,by simp⟩ got
-  rw [Body.wordRanges,← Array.foldl_toList,← eq,List.foldl_append]
+  have all := fold_ranges (bounds := #[]) (facts := #[]) initial.terms.toList rest ⟨rfl,by simp⟩ ⟨rfl,by simp⟩ got
+  have caps : (initial.terms.toList ++ rest).foldl (fun old t => old.push (recordCap old t)) #[] = body.upperBounds := by
+    rw [eq,Body.upperBounds_eq,←Array.foldl_toList]; rfl
+  rw [caps] at all
+  simp only [Body.wordRanges]
+  rw [← Array.foldl_toList,← eq,List.foldl_append]
   have old := all.value v observed
   cases v with
   | literal _ | input _ => exact old
   | term i =>
     obtain ⟨present,_⟩ := Array.getElem?_eq_some_iff.mp observed
     rw [all.size_eq] at present
-    simpa only [Value.range, fold_preserves rest _ i present] using old
+    simpa only [Value.range, fold_preserves rest (Term.rangeAt body.upperBounds) _ i present] using old
 
 /-- Sign-extending a field in a dword agrees with the original word shifts. -/
 theorem shift_field (w : UInt64) (k : Nat) (lo : 32 ≤ k) (hi : k < 64) :
@@ -481,22 +500,6 @@ theorem Plan.decideTest_sound (plan : Plan p) (got : plan.body.values? input = s
     {t : Test} (evaluated : t.eval? input values = some b) (hit : plan.decideTest? t = some taken) :
     b = taken :=
   t.decideWith_sound (plan.wordCap_sound got) (plan.wordCap_sound got) evaluated hit
-
-open Reference in
-/-- A non-cursor word keeps its certified header bound at every lane.
-    Either operand may use this bound in `WordNarrow.shift_eq`. -/
-theorem Plan.invariantCap_sound (plan : Plan p) (stored : StoredWord.Plan p)
-    (reach : Reachable prog policy root args initial p plan.header slots)
-    (live : liveAt slots i = .ok (.word x)) (fixed : plan.cursors.contains i = false)
-    (mem : Memory) (n : Nat) :
-    (⟨slots,mem,plan.cursors,n,images⟩ : Inputs).word i = some x ∧
-      x.toNat ≤ plan.operandCap stored (.input i) := by
-  constructor
-  · simp only [Inputs.word,live,fixed]; rfl
-  · simp only [Plan.operandCap,fixed,Bool.false_eq_true,↓reduceIte]
-    cases hit : stored.upper? plan.header (.reg i) with
-    | none => have := UInt64.toNat_lt x; simp [StoredWord.wordMax]; omega
-    | some cap => exact stored.upper_bound reach hit (by simp only [readArg,live]; rfl)
 
 /-- The original comparison and its low-word projection agree, even when
     the following lane terms have yet to run. -/

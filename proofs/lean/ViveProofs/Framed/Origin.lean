@@ -24,7 +24,7 @@ abbrev InFile := FileDefinition Retained.FromText
 abbrev InPackage := PackageDefinition Retained.FromText
 
 def Located (at_ : String → Frame.Source → Prop) (named : Selection.Names) (n : String) (s : Frame.Source) :=
-  ∃ inst raw, Selection.instanceOf named n = some inst ∧ at_ inst.name raw ∧ s = {raw with inst := inst.types}
+  ∃ inst raw, Selection.instanceOf named n = some inst ∧ at_ inst.name raw ∧ s = raw.specialize inst.types
 
 /-- Capture the selected body at its physical row, after applying an
     instance's type arguments. The layout reader and token interpreter
@@ -52,7 +52,7 @@ theorem located_block (retained : Retained.Registered unit file proc raw)
 /-- The original retained worker and its concrete instantiation. -/
 theorem lexical_source {catalog : Catalog} (found : (Whole.read catalog named n).map retained = .ok (some s)) :
     ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some (.framed raw)) ∧
-      retained (some (.framed raw)) = some raw ∧ s = {raw with inst := inst.types} := by
+      retained (some (.framed raw)) = some raw ∧ s = raw.specialize inst.types := by
   unfold Whole.read at found
   split at found
   · rename_i inst hit
@@ -67,8 +67,8 @@ theorem lexical_source {catalog : Catalog} (found : (Whole.read catalog named n)
         | value _ => cases found
         | framed raw =>
           refine ⟨inst,raw,hit,lookup,?_⟩
-          change Except.ok (retained (some (.framed {raw with inst := inst.types}))) = Except.ok (some s) at found
-          unfold retained at found
+          change Except.ok (retained (some (.framed (raw.specialize inst.types)))) = Except.ok (some s) at found
+          unfold retained Frame.Source.specialize at found
           dsimp only at found
           split at found
           · cases found
@@ -78,7 +78,7 @@ theorem lexical_source {catalog : Catalog} (found : (Whole.read catalog named n)
 
 theorem selection_source {catalog : Catalog} (found : (Whole.read catalog named n).map retained = .ok (some s)) :
     ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some (.framed raw)) ∧
-      s = {raw with inst := inst.types} := by
+      s = raw.specialize inst.types := by
   obtain ⟨inst,raw,where_,look,_,rfl⟩ := lexical_source found
   exact ⟨inst,raw,where_,look,rfl⟩
 

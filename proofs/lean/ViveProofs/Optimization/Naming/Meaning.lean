@@ -57,15 +57,24 @@ theorem Described.incoming {path : Routes cfg} (here : Described path n) (base :
     have none_ := skipped hit
     exact (here base (sent.inherit none_) key).next (by omega) (.keep none_)
 
-theorem common (h : (k : Value).commonIncoming? xs = some v) (mem : w ∈ xs) : w = k ∨ w = v := by
-  unfold Value.commonIncoming? at h
-  obtain ⟨x,_,h⟩ := Option.bind_eq_some.mp h
-  obtain ⟨_,test,eq⟩ := Option.bind_eq_some.mp h
-  cases Option.some.inj eq
-  have yes : xs.all (fun a => a == k || a == v) := by
-    unfold guard at test
-    split at test <;> first | assumption | contradiction
-  simpa using List.all_eq_true.mp yes _ mem
+theorem common {self : Value} {norm : α → Value} {vs : List α}
+    (hit : self.commonBy? norm vs = some v) (raw : x ∈ vs) :
+    norm x = self ∨ norm x = v := by
+  induction vs with
+  | nil => contradiction
+  | cons h tail ih =>
+    rw [Value.commonBy?] at hit
+    split at hit
+    · rename_i same
+      rcases List.mem_cons.mp raw with rfl | mem
+      · exact .inl (eq_of_beq same)
+      exact ih hit mem
+    split at hit <;> try contradiction
+    rename_i all
+    cases Option.some.inj hit
+    rcases List.mem_cons.mp raw with rfl | mem
+    · exact .inr rfl
+    simpa using List.all_eq_true.mp all _ mem
 
 theorem row_for {edges : List Edge} (order : (rows : List (Edge × Value)).map Prod.fst = edges.reverse) (mem : e ∈ edges) :
     ∃ v, (e,v) ∈ rows := by

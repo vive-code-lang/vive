@@ -29,13 +29,13 @@ fn marked_pair(first last:word)
 
 fn scoped(mode:word) -> page:word
   using outer := claim(0)?
-  using first := claim(1)?
+  using first:PagePin := claim(1)?
     guard first.page == 1
   on fail
     using fresh := claim(1)?
     return outer.page
   repeat 2
-    using inner := claim(1)?
+    using inner = claim(1)?
     if mode == 0
       continue
     if mode == 1
@@ -48,7 +48,7 @@ fn scoped(mode:word) -> page:word
 type Accepted = range<1,1>
 
 private fn match_pin(take pin:PagePin, exclusive:u8) -> matched:Accepted
-  let held:u8 = pin.page == 1
+  held:u8 := pin.page == 1
   drop pin
   return Accepted(held == exclusive)
 
@@ -68,7 +68,7 @@ fn keep_pins(edit pins:slots<PagePin>, next:word)
 
 fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?
-  let item:Window<word> = Window(PagePin(page), count)
+  item := Window(PagePin(page), count)
   on fail drop(item)
   windows.store(i, move item)?
 
@@ -199,7 +199,7 @@ private fn stamp(edit row:Counter, pin:PagePin, n:word)
   if n == 1 fail
 
 fn update_inline(i n:word) -> observed:word
-  let rows:array<Counter,2> = ..0
+  rows:array<Counter,2> := ..0
   pin := claim(0)?
   success = 0
   if try edit.call(stamp, rows, i, pin, n)
@@ -209,7 +209,7 @@ fn update_inline(i n:word) -> observed:word
 
 fn resize_box(count:word)
   let box:cell<Window<word>>
-  row := Window<word>(claim(1)?, 7)
+  row := Window(claim(1)?, 7)
   if try cell.new(box, row)
     using box
     resize(edit box[0], count)?

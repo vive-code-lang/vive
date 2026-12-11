@@ -1,4 +1,4 @@
-import Vive.Core.Typing.Type
+import Vive.Core.Check.Lookup
 import Vive.Core.Check.CallAccess
 import Vive.Core.Check.SlotNames
 import Vive.Core.WordLiteral
@@ -8,24 +8,7 @@ import Vive.Core.ScopedRecords
 /-! Resolve typed instruction operands and check the permission of a single call argument. -/
 namespace Vive.Core
 
-def Check.findProc (p : Program) (name : String) : Result Proc :=
-  (findDecl? p.procs Proc.name name).elim (.error s!"unknown procedure '{name}'") .ok
-
-def Check.findRecord (p : Program) (name : String) : Result Record :=
-  (findDecl? p.records Record.name name).elim (.error s!"unknown record '{name}'") .ok
-
 open Check
-
-def Check.validTy (p : Program) := validType (findRecord p)
-
-theorem Check.validTy_iff (p : Program) :
-    validTy p params localOK ty = .ok () ↔ Typing.Formed (findDecl? p.records Record.name) params localOK ty := by
-  rw [validTy, validType_iff]
-  have found : (fun n => (findRecord p n).toOption) = findDecl? p.records Record.name := by
-    funext n
-    unfold findRecord
-    cases findDecl? p.records Record.name n <;> rfl
-  rw [found]
 
 private partial def scopedTy : Ty → String
   | .var n => "parameter " ++ n
@@ -70,6 +53,9 @@ theorem fromNames_eq {slots : Array Slot} {d : Proc} (names : SlotNames slots) (
 
 def index (scope : OperandScope) (name : String) : Result Nat :=
   requireSlot name scope.names[name]?
+
+def contains (scope : OperandScope) (name : String) : Bool :=
+  scope.names.contains name
 
 theorem index_eq (d : Proc) (name : String) :
     (ofProc d).index name = slotIndex d name :=
@@ -119,25 +105,8 @@ def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
   return elem
 
 /-- Check a single slot against the permission of a call formal. -/
-def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) (read : Ordinals d := .direct d) : Result Unit :=
-  let slot := read.val i
+def Check.checkCallType (d : Caller) (i : Nat) (formal : Ty) : Result Unit :=
+  let slot := d.slot i
   if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
-
-def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
-  if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
-  else checkCallType d i formal
-
-/-- The concrete invocation checker grants only the formal's permission, and
-    an owning or exclusive whole-view formal cannot share a repeated actual. -/
-theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
-    (ok : checkCallArg d indices i formal = .ok ()) :
-    (formal.requiresUniqueActual && indices.count i > 1) = false ∧
-    formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, checkCallType, Ordinals.direct, slotAt_eq] at ok
-  split at ok
-  · cases ok
-  · split at ok
-    · simp_all [slotAt_eq]
-    · cases ok
 
 end Vive.Core

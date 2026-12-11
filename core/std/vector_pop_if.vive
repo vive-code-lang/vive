@@ -3,8 +3,7 @@ import owned_vector.vive
 # The original backing stays inside the decision until the caller settles the tail.
 resource VectorPopIf<T> vec:Vector<T>
 
-places vec:Vector<T>
-places decision:VectorPopIf<T>
+places vec:Vector<T> decision:VectorPopIf<T>
 
 fn vector_pop_if<T> take vec -> decision, tail:T ! vec
   buffer.take vec tail ?

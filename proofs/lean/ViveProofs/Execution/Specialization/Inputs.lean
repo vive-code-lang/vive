@@ -78,7 +78,7 @@ private theorem ordinary_map (spec : MapSpec) (d : Proc) :
   exact disjoint _ (map_opcodes spec d.name d.origin d.location d.isPrivate mem)
 
 theorem expanded (flags : d.floatFamily = false ∧ Draft d) (run : Admission.expandInput true d = .ok e) : Issuable e := by
-  simp only [Admission.expandInput,↓reduceIte,flags.1,Bool.false_eq_true] at run
+  simp only [Admission.expandInput,Admission.initialFrame,↓reduceIte,flags.1,Bool.false_eq_true] at run
   cases h : d.byteMap <;> rw [h] at run
   · apply recheckInputs _ (of_mapError run)
     exact ⟨flags.1,flags.2.imp_right (fun v => v.resolve_left (by simp [h]))⟩

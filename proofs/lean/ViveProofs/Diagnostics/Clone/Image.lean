@@ -1,29 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Clone.Points
 import Vive.Core.KeyLower.Concrete
+import Vive.Core.Result.Lists
 
 /-! In the image passed to the type checker, the first declarations
     are the concrete workers in exactly the order of their instance
     map. The remaining declarations implement structural key operations. -/
 namespace ViveProofs.Diagnostics.Clone
 open Vive.Core KeyLower
-
-private theorem mapped {α β : Type} {f : α → Result β} {xs : List α} {ys : List β}
-    (ran : xs.mapM f = .ok ys) : ys.length = xs.length ∧
-      ∀ (i : Nat) x, xs[i]? = some x → ∃ y, ys[i]? = some y ∧ f x = .ok y := by
-  induction xs generalizing ys with
-  | nil => cases ran; simp
-  | cons x xs ih =>
-    rw [List.mapM_cons] at ran
-    obtain ⟨v,first,ran⟩ := Result.bind_ok ran
-    obtain ⟨vs,tail,ran⟩ := Result.bind_ok ran
-    cases ran
-    obtain ⟨size_,rest⟩ := ih tail
-    refine ⟨by simp [size_],?_⟩
-    intro i item hit
-    cases i with
-    | zero => cases hit; exact ⟨v,rfl,first⟩
-    | succ i => exact rest _ _ hit
 
 private theorem linked {names : Std.HashSet String} {ds : List Proc} {i : Nat} (hit : ds[i]? = some out)
     (ran : Output g named keyName q inst sym out) :
@@ -45,11 +29,10 @@ theorem image (made : ConcreteImage.build g entry all requests = .ok result) :
   obtain ⟨copies,run,made⟩ := Result.bind_ok made
   obtain ⟨generated,helpers,made⟩ := Result.bind_ok made
   cases Except.ok.inj made
-  obtain ⟨size_,hits⟩ := mapped run
   refine ⟨_,generated,rfl,⟨?_,?_⟩,helpers⟩
-  · simpa only [List.length_map] using size_
+  · simpa only [List.length_map] using Result.mapM_length run
   intro i inst sym hit
-  obtain ⟨decl,seen,call⟩ := hits i _ hit
+  obtain ⟨decl,seen,call⟩ := Result.mapM_target run hit
   obtain ⟨q,found,out⟩ := selected call
   exact ⟨q,found,linked seen out⟩
 

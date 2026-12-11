@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Words
 import ViveProofs.CoreSyntax.Header.Foreign
-import Vive.Core.LiteralTable
+import ViveProofs.CoreSyntax.Physical.Tables.Width
 
 /-! The typed-storage EBNF enumerates the provider modes and table
     widths read by the Core declaration parser. -/
@@ -15,7 +15,8 @@ def modeRule :=
   Rule.alt (Rule.optional (literal "threadsafe") ⋅ literal "nounwind" ⋅ Rule.optional (literal "noescape" ⋅ Rule.optional (Rule.alt (literal "ambient") (Rule.alt (literal "default_fp") (literal "saved_fp")))))
     (literal "transfer" ⋅ literal "nounwind")
 
-def widthRule := Rule.alt (literal "u8") (Rule.alt (literal "u16") (Rule.alt (literal "u32") (literal "u64")))
+def widthRule := Rule.alt (literal "u8") (Rule.alt (literal "u16")
+  (Rule.alt (literal "u32") (Rule.alt (literal "u64") (literal "word"))))
 
 structure Storage (g : Rules) : Prop where
   mode : g.lookup "foreign-mode" = some modeRule
@@ -68,9 +69,10 @@ theorem table_width_iff (linked : Storage g) :
   rw [reference linked.width]
   simp only [widthRule,choice,literal_iff]
   constructor
-  · rintro (rfl | rfl | rfl | rfl) <;> exact ⟨_,_,rfl,rfl⟩
+  · rintro (rfl | rfl | rfl | rfl | rfl) <;> exact ⟨_,_,rfl,rfl⟩
   · rintro ⟨name,w,rfl,h⟩
-    unfold tableWidth at h
-    split at h <;> cases h <;> simp
+    rcases Physical.Tables.width_iff.mp h with rfl | ⟨rfl,_⟩
+    · cases w <;> simp [Physical.Tables.spelling]
+    · simp
 
 end ViveProofs.CoreSyntax.Ebnf

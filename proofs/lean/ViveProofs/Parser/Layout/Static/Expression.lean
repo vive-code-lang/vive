@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.StaticWord
+import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Parser.Infix
 import ViveProofs.Parser.Total.Result
 import ViveProofs.CoreSyntax.Types.Expression
@@ -41,6 +42,51 @@ private theorem member_iff : Frame.StaticWord.endpoint? e = some v ↔ Member e 
     next => contradiction
   · rintro ⟨owner,key,root,fields,k,rfl,names,kind,made⟩
     simp [Frame.StaticWord.endpoint?,names,kind,made]
+
+/-- A literal has one-byte stride. Its length counts decoded bytes,
+    including raw hexadecimal escapes and multibyte UTF-8 characters. -/
+def ByteProperty (base : Expr) (key : String) (n : Nat) :=
+  ∃ t bytes, base = .name t ∧ t.text.front = '"' ∧ (key = "len" ∨ key = "stride") ∧
+    Grammar.ByteLiterals.Literal t.text bytes ∧ n = if key = "len" then bytes.length else 1
+
+theorem byteProperty_iff : Frame.byteLiteralProperty? base key = .ok (some n) ↔ ByteProperty base key n := by
+  constructor
+  · intro h
+    unfold Frame.byteLiteralProperty? at h
+    split at h
+    · rename_i t
+      by_cases prop : t.text.front = '"' ∧ (key = "len" ∨ key = "stride")
+      · simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,if_pos prop,pure_bind] at h
+        obtain ⟨bs,read,eq⟩ := Vive.Core.Result.bind_ok h
+        refine ⟨t,_,rfl,prop.1,prop.2,Grammar.ByteLiterals.decode_iff.mp read,?_⟩
+        simpa using (Option.some.inj (Except.ok.inj eq)).symm
+      · simp [prop,pure,Except.pure] at h
+    · cases h
+  · rintro ⟨t,bytes,rfl,quote,key_,lit,rfl⟩
+    have read := (Grammar.ByteLiterals.decode_iff (bytes:=bytes.toArray)).mpr lit
+    simp [Frame.byteLiteralProperty?,quote,key_,read,pure,Except.pure,bind,Except.bind]
+
+def Property (e : Expr) (v : Int) :=
+  Member e v ∨ (¬ ∃ m, Member e m) ∧
+    ∃ owner key n, e = .field owner key ∧ ByteProperty owner key.text n ∧ Int.ofNat n = v
+
+private theorem property_iff : Frame.StaticWord.property e = .ok v ↔ Property e v := by
+  unfold Frame.StaticWord.property Property
+  simp only [←member_iff,←byteProperty_iff]
+  cases hit : Frame.StaticWord.endpoint? e
+  · simp [pure_bind]
+    constructor
+    · intro h
+      split at h
+      · rename_i owner key
+        obtain ⟨result,got,h⟩ := Vive.Core.Result.bind_ok h
+        cases result with
+        | none => contradiction
+        | some n => exact ⟨owner,key,rfl,n,got,Except.ok.inj h⟩
+      · contradiction
+    · rintro ⟨owner,key,rfl,n,got,rfl⟩
+      simp [got,bind,Except.bind,pure,Except.pure]
+  · simp [pure,Except.pure]
 
 open CoreSyntax.Types (Each each_iff)
 open Frame.StaticWord (applyWord includes)
@@ -102,7 +148,7 @@ def Evaluates (path : String) : Expr → Int → Prop
       else if op.text = "||" ∧ x ≠ 0 then 1 = v
       else ∃ y, Evaluates path rhs y ∧ IntegerConstant.evaluate path op x y false = .ok v ∧ Fits v
   | .call op args,v => Applied op args.size (fun i z => Evaluates path args[i.val] z) v
-  | e,v => Member e v ∧ Fits v
+  | e,v => Property e v ∧ Fits v
 termination_by e _ => sizeOf e
 decreasing_by all_goals first | decreasing_tactic | exact smaller
 
@@ -136,10 +182,10 @@ theorem eval_iff : eval path e = .ok v ↔ Evaluates path e v := by
     rw [eval, Evaluates]
     exact applied_iff ih
   | case6 e a b c d f n hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,Evaluates.eq_6 _ _ _ a b c d f,←member_iff,hit]
+    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,Evaluates.eq_6 _ _ _ a b c d f,←property_iff,hit]
     by_cases same : n = v <;> simp [checked_iff,same]
-  | case7 e a b c d f hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,Evaluates.eq_6 _ _ _ a b c d f,←member_iff,hit]
+  | case7 e a b c d f msg hit =>
+    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,Evaluates.eq_6 _ _ _ a b c d f,←property_iff,hit]
     simp [failAt]
 
 theorem Evaluates.fits (h : Evaluates path e v) : Fits v := by
@@ -228,7 +274,7 @@ theorem evalResult (path e) : Result path (eval path e) := by
   | case6 e a b c d f _ hit =>
     rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,hit]
     exact checkResult ..
-  | case7 e a b c d f hit =>
+  | case7 e a b c d f msg hit =>
     rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,hit]
     exact Result.syntaxError _ _
 

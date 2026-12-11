@@ -1,0 +1,5 @@
+module widths;
+
+pub difference(a b:u8) -> i16 {
+  return i16(a) - i16(b);
+}

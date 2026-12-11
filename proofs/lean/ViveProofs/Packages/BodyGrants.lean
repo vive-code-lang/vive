@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Plans
 import Vive.Compiler.Package.Native
+import Vive.Compiler.Package.Recipes
 import ViveProofs.Compiler.ByteLiterals.Intern
 
 /-! Host authority carried all the way into the packed or linked
@@ -109,7 +110,7 @@ theorem host (unit : HostRecipe.Certificate l o entry r u) :
 omit h in
 /-- The granted origins of every external, indirect, ambient, assembly
     and linked worker in the final bodies come from the host request. -/
-theorem all (cert : Plans.Certificate p es trusted o objects archive closed selected out l ws hs) (member : r ∈ out.units) :
+theorem all (cert : Plans.Certificate p es trusted config out l ws hs) (member : r ∈ out.units) :
     ∀ b ∈ r.bodies ++ r.inlineBodies, Admitted trusted b := by
   cases isHost : r.host
   · obtain ⟨_,_,_,_,unit⟩ := cert.units.internal member isHost

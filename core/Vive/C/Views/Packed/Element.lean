@@ -33,7 +33,7 @@ def scope : Scalar.Parser.Scope := { names := ["offset","value","in_element","ou
 private def pointer (ts : Tokens) : Option (Address × Tokens) := do
   if let .symbol "(" :: .symbol "(" :: .name "const" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: rest := ts then
     let (.load (.outer (.field p "data")),.symbol "+" :: .name "offset" :: .symbol ")" :: tail) ←
-      Scalar.Parser.head (2*rest.length+1) scope rest | none
+      Scalar.Parser.operand scope rest | none
     return (⟨p,0,true⟩,tail)
   let (expr,tail) ← Scalar.Parser.expression scope ts
   let (base,displacement) := match expr with

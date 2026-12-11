@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.Check.Elaboration.Target
+import Vive.Core.Check.Elaboration.CallStages
 import ViveProofs.Diagnostics.SourceRows.Actual
 import ViveProofs.Diagnostics.SourceRows.Builder
 
@@ -9,13 +11,6 @@ open Vive.Core Check
 
 open Elaboration ControlFlow
 variable {holds : Line → Prop} {d : Proc} {line site : Line}
-
-private theorem argument (parent : Accepts holds line.location) (intro_ : Accepts holds d.location) (ready : Ready d b holds)
-    (lit : b.literal d line token = .ok (builder,t))
-    (resolved : PlaceOperands.actual rs d line builder.toBuilder root formal copy = .ok (places,n)) :
-    Ready d {builder with toBuilder := places} holds := by
-  have prior := literalRows intro_ ready lit
-  exact prior.places (actualRows parent prior.1 resolved)
 
 private theorem loanRow (elements : Bool) :
     (if elements then "lend elements" else "lend octets") ∈ introduced := by
@@ -39,55 +34,41 @@ theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds 
     (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out holds := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
-  obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected hit
+  obtain ⟨⟨key,spelled⟩,_,rest⟩ := Result.bind_ok hit
   obtain ⟨callee,_,rest⟩ := Result.bind_ok rest
   obtain ⟨tokens,_,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := Result.bind_ok rest
-  have initial := loop (fun v => Ready d v.1 holds) first ready (by
-    rintro ⟨token,formal⟩ _ ⟨builder,targets⟩ prior
-    unfold Result.Ensures
-    intro out ok
-    dsimp only at ok
-    split at ok
-    · cases Except.ok.inj ok; exact prior
-    · obtain ⟨⟨b,t⟩,used,ok⟩ := Result.bind_ok ok
-      obtain ⟨⟨places,n⟩,place,ok⟩ := Result.bind_ok ok
-      cases Except.ok.inj ok
-      exact argument parent intro_ prior used place)
+  have initial : Ready d firstB holds := by
+    apply bindNames_keeps first (fun s => Ready d s holds) ready
+    exact fun prior used place =>
+      let tmp := literalRows intro_ prior used
+      tmp.places (actualRows parent tmp.1 place)
   obtain ⟨ops,_,rest⟩ := Result.bind_ok rest
   obtain ⟨types,_,rest⟩ := Result.bind_ok rest
-  obtain ⟨⟨actuals,secondB,loans,drops,targets⟩,second,rest⟩ := Result.bind_ok rest
-  have carried := loop (fun v => Ready d v.2.1 holds ∧ All holds v.2.2.2.1) second ⟨initial,All.empty⟩ (by
-    rintro ⟨⟨operand,formal⟩,pos⟩ _ ⟨as_,work,stored,ds,ns⟩ ⟨⟨pre,rows,lit,table⟩,saved⟩
+  obtain ⟨filled,second,rest⟩ := Result.bind_ok rest
+  simp only [materializeArgs,bind_pure] at second
+  have carried := loop (fun v => Ready d v.builder holds ∧ All holds v.drops) second ⟨initial,All.empty⟩ (by
+    rintro ⟨⟨operand,formal⟩,pos⟩ _ args ⟨⟨pre,rows,lit,table⟩,saved⟩
     unfold Result.Ensures
     intro out ok
-    dsimp only at ok
+    dsimp only [CallArgs.push] at ok
     repeat' first
       | cases Except.ok.inj ok; complete parent
       | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
       | split at ok
       | contradiction)
   obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
-  have final := loop (fun b => Ready d b holds) third carried.1 (by
-    intro token _ builder prior
-    unfold Result.Ensures
-    intro out ok
-    repeat' first
-      | cases Except.ok.inj ok; exact prior
-      | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-      | split at ok
-      | contradiction)
+  have final := rebindResults_keeps third (fun b => Ready d b holds) carried.1 (fun _ _ _ h => h)
   obtain ⟨op,selected,done⟩ := Result.bind_ok rest
-  rw [resolveCall_direct] at selected
+  rw [Frames.read_eq] at selected
   have invoked := resolvedCall selected
   obtain ⟨pre,rows,lit,table⟩ := final
-  have saved : All holds drops := carried.2
-  dsimp only at done
-  repeat' first
-    | cases Except.ok.inj done; complete parent
-    | obtain ⟨_,_,done⟩ := Result.bind_ok done
-    | split at done
-    | contradiction
+  have saved : All holds filled.drops := carried.2
+  have extra : All holds (filled.cleanup d pc edge site.location) := by
+    unfold CallArgs.cleanup
+    repeat' first | exact saved | simp only [All.empty] | complete parent | split
+  cases Except.ok.inj done
+  complete parent
 
 theorem call (parent : Source d site) (ready : Ready d b)
     (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out :=

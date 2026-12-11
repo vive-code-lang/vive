@@ -76,6 +76,16 @@ fn loan(x:ref<Pair>,y:ref<Pair>) -> result:ref<word>@x
     assert not query(path, ref="read(x)?")
     query(path, ref="&y.value", reject="must derive from 'x'")
 
+    (path.parent / "pair.vive").write_text("private record Pair read value:i16 hidden:i16\n")
+    path.write_text("""import pair.vive
+fn borrow(src other:&i16) -> out:&i16@src = ??loan
+fn scalar(src:&Pair): i16 = ??field
+""")
+    loan, field = query(path)
+    assert "&src" in options(loan) and "&other" not in options(loan)
+    assert "src.value" in options(field) and "src.hidden" not in options(field)
+    assert not query(path, loan="&src", field="src.value")
+
     path.write_text("""fn pass<T>(take x:T, flag:word) -> y:T ! x
   if flag fail x
   return move x
@@ -109,7 +119,27 @@ fn use(x:word) -> y:word = ??use
     query(path, keep="return err", reject="grants")
 
 
+def large_draft(path):
+    # A late marker used to overflow the stack while scanning ordinary tokens.
+    helpers = "".join(f"fn f{i}(x:word) -> y:word = x\n" for i in range(1024))
+    path.write_text(helpers + "fn last(x:word) -> y:word = ??pick\n")
+    assert not query(path, pick="x")
+
+
 def local_places(path):
+    path.write_text("""places: word
+fn score(n) => ??body
+fn delta(x:i16, flag:word): i16
+  if flag
+    x:i16 := ??seed
+    return x
+  return x
+""")
+    body, seed = query(path)
+    assert body["exit"] == "ok" and set(options(body)) == {"0", "n"}
+    assert seed["expected"] == [dict(name="x", type="i16", origins=[])] and "x" in options(seed)
+    assert not query(path, body="n", seed="x")
+
     path.write_text("""fn test(flag:word,x:word) -> y:word
   if flag
     let x:bool = ??shadow
@@ -128,6 +158,24 @@ def local_places(path):
 
 
 def scalar(path):
+    path.write_text("variant State = Done | Active\n"
+                    "fn size(input:bytes, bag:&buffer<u8>, state:&State): word = ??value\n")
+    value, = query(path)
+    assert {"input.len", "input.stride", "bag.capacity", "state.tag"} <= options(value).keys()
+    assert "input.capacity" not in options(value)
+    assert not query(path, value="bag.capacity")
+
+    path.write_text("fn offset(): range<-9,-2,i8> = ??shift\nfn zero(): f32 = ??amount\n")
+    offset, zero = query(path)
+    assert "-2" in options(offset) and "0.0" in options(zero)
+    assert not query(path, shift="-2", amount="0.0")
+
+    path.write_text("fn pair() -> left right:u8 = ??pair\n"
+                    "fn mixed() -> ok:bool delta:range<1,7,u8> = ??mixed\n")
+    pair, mixed = query(path)
+    assert "..0" in options(pair) and "false, 1" in options(mixed)
+    assert not query(path, pair="..0", mixed="false, 1")
+
     (path.parent / "helper.vive").write_text(
         "module helper; pub domain N = 1..255;\n"
         "aside(x:N) -> N { return x; } pub step(x:N) -> N { return aside(x); }")
@@ -137,6 +185,30 @@ def scalar(path):
     assert set(options(value)) == {"x", "1", "helper.step(x)"}
     query(path, value="false", reject="Bool")
     assert not query(path, value="helper.step(x)")
+
+
+def session(doc, draft, requests, *args):
+    data = [
+        message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
+        message("textDocument/didOpen", dict(textDocument=dict(**doc, text=draft, languageId="vive"))),
+        *requests, message("shutdown", id=len(requests) + 2), message("exit"),
+    ]
+    p = subprocess.run([SERVER, *args], input=b"".join(data), capture_output=True, check=True)
+    return {r["id"]: r for r in replies(BytesIO(p.stdout)) if "id" in r}
+
+
+def cursor_completion(path):
+    draft = """fn ready(x:word) -> y:word = x
+fn waiting(x:word) -> y:word = ??later
+fn blocked(x:word) -> y:word = waiting(x)?
+fn choose(x:word) -> y:word = ??here
+"""
+    doc = dict(uri=path.as_uri(), version=1)
+    pos = at(3, draft.splitlines()[3].index("??"))
+    ask = message("textDocument/completion", dict(textDocument=doc, position=pos), 2)
+    choices = session(doc, draft, [ask])[2]["result"]
+    assert {c["label"] for c in choices} == {"0", "x", "ready(x)?"}
+    assert all(c["textEdit"]["range"]["start"] == pos for c in choices)
 
 
 def project(work):
@@ -156,16 +228,11 @@ implements valid(input, index) {
         return message("vive/holes", dict(textDocument=doc, fills=fills), id)
 
     pos = at(3, utf16(draft.splitlines()[3].split("??yes")[0]))
-    data = [
-        message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
-        message("textDocument/didOpen", dict(textDocument=dict(**doc, text=draft, languageId="vive"))),
+    results = session(doc, draft, [
         ask(2), ask(3, yes="value != 0"), ask(4, yes="value != 0", no="false"),
         message("textDocument/completion", dict(textDocument=doc, position=pos), 5),
         message("vive/holes", dict(textDocument={**doc, "version": 0}), 6),
-        message("shutdown", id=7), message("exit"),
-    ]
-    p = subprocess.run([SERVER, "--project", work], input=b"".join(data), capture_output=True, check=True)
-    results = {r["id"]: r for r in replies(BytesIO(p.stdout)) if "id" in r}
+    ], "--project", work)
     yes, no = results[2]["result"]["holes"]
     assert yes["visible"]["value"] == "packet.Word" and "value" not in no["visible"]
     assert yes["range"]["start"] == pos
@@ -182,7 +249,9 @@ if __name__ == "__main__":
         path = root / "entry.vive"
         split(path)
         calls(path)
+        large_draft(path)
         local_places(path)
         scalar(path)
+        cursor_completion(path)
         project(root / "packet")
     print("Hole completions, split duties, loan origins, grants, executable rejection and package overlays passed")

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable
 import ViveProofs.Exports.Origins
 
 /-! Host storage authority follows concrete storage, including storage

@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Elision.Stream
@@ -27,6 +28,31 @@ private def publishedPrefix : Bool := Id.run do
     (plan.summary "caller").success.any (·.writes == 2)
 
 #guard publishedPrefix
+
+-- Both occurrences of an actual must keep its descriptor on the selected
+-- exit. A window at the other position still prevents the exemption.
+#guard Id.run do
+  let base := Optimizer.Elision.Stream.frame [("read",0,true),("read",1,true),("read",0,false)]
+  return [[0],[0,2]].all fun retained =>
+    let inputs := {base with retained := base.retained.insert "read" retained}
+    let changes := fun windows ok =>
+      (Optimizer.Elision.writes inputs (.call "read" [] [4,4,5] windows) ok).any (·.contains 4)
+    !changes [] true && changes [] false && changes [⟨0,.lit 0,.lit 2⟩] true
+
+-- A reversed call maps writes across the machine-word boundary in both directions.
+private def wideActuals : Bool := Id.run do
+  let slots := (List.range 66).map fun i => formal s!"v{i}" .mutbytes
+  let writer := proc "writer" slots #[
+    .step (.byteStore 0 (.lit 0) (.lit 1) .u8) 1 4,
+    .step (.byteStore 63 (.lit 0) (.lit 2) .u8) 2 4,
+    .step (.byteStore 64 (.lit 0) (.lit 3) .u8) 3 4, .ret true, .ret false]
+  let caller := proc "caller" slots #[
+    .step (.call "writer" [] (List.range 66).reverse []) 1 2, .ret true, .ret false] (callees := [writer.decl])
+  let graph : Checked := {records := [], procs := [caller,writer]}
+  let s := (EffectPlan.build graph (InputPlan.analyze graph)).summary "caller"
+  return s.success.any (·.writes == 2^65 + 6) && s.refusal.any (·.writes == 2^65 + 4)
+
+#guard wideActuals
 
 private def storageAndControl : Bool := Id.run do
   let owner := formal "owner" .owner

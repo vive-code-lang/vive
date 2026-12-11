@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Types.Basic
+import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax.Declarations
 
 namespace Vive.Surface
@@ -76,6 +76,7 @@ structure TypeEnv where
   residentInputs : Std.HashMap String (Array ResidentInput) := {}
   contextualPositions : Bool := true
   hosts : Std.HashMap String (Array (String × Ty)) := {}
+  procedures : Std.HashSet String := {}
   signatures : Std.HashMap String FunctionType := {}
   deriving Inhabited
 
@@ -84,9 +85,31 @@ def TypeEnv.hasResident (env : TypeEnv) : Ty -> Bool
   | .result a b => env.hasResident a || env.hasResident b
   | _ => false
 
+def TypeEnv.declared (e : TypeEnv) (n : String) :=
+  e.domains.contains n || e.records.contains n || e.sums.contains n || e.resources.contains n
+
+def TypeEnv.asType (e : TypeEnv) (name : String) : Ty :=
+  match Intrinsic.lookup? name e.declared with
+  | some binding => binding.type name
+  | none => .named name
+
 def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
-  | .named n => e.domains[n]?
+  | .named n => do
+    if let some d := e.domains[n]? then return d
+    let some (.integer d) := Intrinsic.lookup? n e.declared | none
+    return ⟨d.lo,d.hi⟩
   | _ => none
+
+/-- Unsigned built-ins complement their representation bits. Signed values
+    are sign-extended and declared intervals use the full word carrier. -/
+def TypeEnv.complementMask (e : TypeEnv) (ty : Ty) : UInt64 := Id.run do
+  let some (.integer d) := Intrinsic.lookup? ty.spelling e.declared | return -1
+  return if d.rep.signed then -1 else d.hi.toNat.toUInt64
+
+/-- A resolved type keeps its meaning across module boundaries. In a
+    local body a helper wins even while its signature awaits inference. -/
+def TypeEnv.converts (e : TypeEnv) (t : Token) :=
+  (t.role == .numeric || !e.procedures.contains t.text) && (e.domain (e.asType t.text)).isSome
 
 def TypeEnv.fields (e : TypeEnv) : Ty → Array (String × Ty)
   | .named n => e.records.getD n #[]
@@ -112,18 +135,10 @@ def TypeEnv.isResource (e : TypeEnv) : Ty → Bool
 
 def TypeEnv.isScalar (e : TypeEnv) (ty : Ty) := ty == .named "Bool" || (e.domain ty).isSome
 
-def TypeEnv.declared (e : TypeEnv) (n : String) :=
-  e.domains.contains n || e.records.contains n || e.sums.contains n || e.resources.contains n
-
-def TypeEnv.asType (e : TypeEnv) (name : String) : Ty :=
-  if e.declared name then .named name
-  else match name with | "Bytes" => .view .bytes | "Words" => .view .words | _ => .named name
+def TypeEnv.known (e : TypeEnv) (n : String) := e.declared n || e.isScalar (.named n)
 
 def TypeEnv.annotation (e : TypeEnv) (n : String) : Ty :=
-  if n.startsWith "Result[" && n.endsWith "]" then
-    match (n.drop 7 |>.dropRight 1).splitOn "," with
-    | [a,b] => .result (e.asType a) (e.asType b)
-    | _ => e.asType n
+  if let some (ok,err) := TypeRef.resultNames? n then .result (e.asType ok) (e.asType err)
   else if n.startsWith "host " then .host (n.drop 5) else e.asType n
 
 def TypeEnv.resolve (e : TypeEnv) : TypeRef → Ty
@@ -164,7 +179,7 @@ def TypeEnv.width (e : TypeEnv) (ty : Ty) : Nat :=
 
 inductive CallTarget where
   | procedure (name : String)
-  | convert (type : Ty)
+  | convert
   | lanes
   | record (type : Ty)
   | alternative (type : Ty) (ordinal : Nat)
@@ -175,6 +190,10 @@ structure ExprInfo where
   constant : Option Int := none
   call : Option CallTarget := none
   deriving Inhabited, Repr
+
+/-- Explicit calls and checked projections convert to their solved site type. -/
+def ExprInfo.conversion? (info : ExprInfo) : Option Ty :=
+  if info.call matches some .convert then some info.type else none
 
 abbrev SiteMap (α : Type) := Std.HashMap (Nat × Nat) α
 

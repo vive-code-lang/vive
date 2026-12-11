@@ -7,6 +7,7 @@ import Vive.System
 namespace Vive.Activation
 
 open Vive.Language
+open Vive.Language.Instr (destinations)
 open Vive.System (Ctx Word)
 
 inductive Op where
@@ -269,11 +270,6 @@ def lower (p : Source) := p.map lowerProc
 def image (p : Source) := erase (lower p)
 
 /-- Source branches cannot enter the generated tail stubs directly. -/
-def destinations : Instr Op Nat → List Nat
-  | .prim _ y n | .branch y n | .call _ _ y n | .fork _ _ _ y n => [y,n]
-  | .jump pc => [pc]
-  | .ret _ | .tail _ => []
-
 def check (p : Source) :=
   (p.all fun f => f.blocks.all fun (_,i) =>
     (destinations i).all (· < f.blocks.length)) && Language.check rules (lower p)

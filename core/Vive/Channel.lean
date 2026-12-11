@@ -1,6 +1,5 @@
-import Vive.Protocol.Types
+import Vive.Protocol.Runtime
 import Vive.Language
-import Vive.Protocol
 
 /-!
 A bounded FIFO shared by siblings in the common Language machine. All accesses
@@ -15,18 +14,6 @@ open Language (Effect)
 
 namespace Rights
 
-def both : Rights := ⟨true, true⟩
-def sender : Rights := ⟨true, false⟩
-def receiver : Rights := ⟨false, true⟩
-
-def has (t : Rights) : Side → Bool | .tx => t.tx | .rx => t.rx
-def left (t mask : Rights) : Rights := ⟨t.tx && mask.tx, t.rx && mask.rx⟩
-def right (t mask : Rights) : Rights := ⟨t.tx && !mask.tx, t.rx && !mask.rx⟩
-def union (l r : Rights) : Rights := ⟨l.tx || r.tx, l.rx || r.rx⟩
-def drop (t : Rights) : Side → Rights
-  | .tx => {t with tx := false}
-  | .rx => {t with rx := false}
-
 @[simp] theorem has_left (t mask : Rights) (s : Side) :
     (t.left mask).has s = (t.has s && mask.has s) := by cases s <;> rfl
 @[simp] theorem has_right (t mask : Rights) (s : Side) :
@@ -37,24 +24,6 @@ def drop (t : Rights) : Side → Rights
     (t.drop s).has j = if s = j then false else t.has j := by cases s <;> cases j <;> rfl
 
 end Rights
-
-structure Queue where
-  ends : Rights := .both
-  pending : List Value := []
-  sent : List Value := []
-  received : List Value := []
-  discarded : List Value := []
-  deriving Repr, DecidableEq
-
-def Queue.push (g : Queue) (v : Value) : Queue :=
-  {g with pending := g.pending ++ [v], sent := g.sent ++ [v]}
-
-def Queue.pop (g : Queue) (v : Value) (tail : List Value) : Queue :=
-  {g with pending := tail, received := g.received ++ [v]}
-
-def Queue.close (g : Queue) : Side → Queue
-  | .tx => {g with ends := g.ends.drop .tx}
-  | .rx => {g with ends := g.ends.drop .rx, pending := [], discarded := g.pending ++ g.discarded}
 
 structure Valid (kind : Kind) (capacity : Nat) (q : Queue) : Prop where
   bounded : q.pending.length ≤ capacity
@@ -97,68 +66,15 @@ theorem close_valid (h : Valid k n g) (s : Side) : Valid k n (g.close s) := by
   | rx => exact ⟨by simp [Queue.close], h.typed, by simp [Queue.close, h.ordered, List.append_assoc],
       by simp [Queue.close, Rights.drop], by simp [Queue.close]⟩
 
-inductive Status where | ok | wouldBlock | peerClosed | ioError
-  deriving Repr, DecidableEq
-
-structure Local where
-  owned : Rights
-  last : Option Value := none
-  status : Status := .ok
-  deriving Repr, DecidableEq
-
-private def bothOut (t : Rights) : Option (Option Rights × Option Rights) := some (some t, some t)
-
-def rules (kind : Kind) : Language.Rules Rights Op Rights where
-  prim
-    | .send _ v, t => if t.tx && v.kind == kind then bothOut t else none
-    | .recv _ want, t => if t.rx && want == kind then bothOut t else none
-    | .close side, t => if t.has side then some (some (t.drop side), none) else none
-    | .matches _, t | .wasClosed, t => bothOut t
-  split mask t := some (t.left mask, t.right mask)
-  join _ l r := some (l.union r)
-  fits s t := decide (s = t)
-
-private def noRoom (b : Bool) (x : Local) (q : Queue) : Effect Local Queue :=
-  if b then .wait else .next false {x with status := .wouldBlock} q
-
-/-- The raw send writes the supplied value. A wrong-kind packet can therefore
-    reach a real consumer if the source checker is bypassed. An external false
-    response models an I/O failure before an enqueue or dequeue commits. -/
-def raw (capacity : Nat) (op : Op) (x : Local) (q : Queue) (ioOK : Bool) :
-    Option (Effect Local Queue) :=
-  match op with
-  | .send blocking v =>
-    if !(x.owned.tx && q.ends.tx) then none else
-    if !q.ends.rx then some (.next false {x with status := .peerClosed} q) else
-    if !ioOK then some (.next false {x with status := .ioError} q) else
-    if q.pending.length < capacity then some (.next true {x with status := .ok} (q.push v))
-    else some (noRoom blocking x q)
-  | .recv blocking want =>
-    if !(x.owned.rx && q.ends.rx) then none else
-    if !ioOK then some (.next false {x with status := .ioError} q) else
-    match q.pending with
-    | [] => if q.ends.tx then some (noRoom blocking x q) else
-        some (.next false {x with status := .peerClosed} q)
-    | v :: tail =>
-      if v.kind = want then some (.next true {x with last := some v, status := .ok} (q.pop v tail))
-      else none
-  | .close side =>
-    if x.owned.has side && q.ends.has side then
-      some (.next true {x with owned := x.owned.drop side, status := .ok} (q.close side))
-    else none
-  | .matches v => some (.next (x.last == some v) x q)
-  | .wasClosed => some (.next (x.status == .peerClosed) x q)
-
-def runtime (capacity : Nat) : Language.Runtime Local Op Rights Bool Queue where
-  prim := raw capacity
-  split mask x := some ({x with owned := x.owned.left mask}, {x with owned := x.owned.right mask})
-  join _ l r := some {r with owned := l.owned.union r.owned}
-
 structure Fits (k : Kind) (d t : Rights) (x : Local) (g : Queue) : Prop where
   shape : x.owned = t
   subset : ∀ s, t.has s = true → d.has s = true
   link : ∀ s, d.has s = true → g.ends.has s = t.has s
   payload : ∀ v, x.last = some v → v.kind = k
+
+/-- A territory covering both endpoints determines the whole queue's open ends. -/
+theorem Fits.ends (fit : Fits k .both t x g) : g.ends = t :=
+  congr (congrArg Rights.mk (fit.link .tx rfl)) (fit.link .rx rfl)
 
 def Acts (d : Rights) (g h : Queue) : Prop :=
   ∀ side, d.has side = false → g.ends.has side = h.ends.has side
@@ -220,7 +136,7 @@ private theorem prim_safe (typed : (rules k).prim op t = some outs) (fit : Fits 
   cases op with
   | send blocking v =>
     obtain ⟨parts, rfl⟩ : (t.tx = true ∧ v.kind = k) ∧ (some t, some t) = outs := by
-      simpa [rules, bothOut] using typed
+      simpa [rules, Language.unchanged] using typed
     obtain ⟨hx, hg⟩ := available fit .tx parts.1
     change x.owned.tx = true at hx
     change g.ends.tx = true at hg
@@ -239,7 +155,7 @@ private theorem prim_safe (typed : (rules k).prim op t = some outs) (fit : Fits 
         · simpa [raw, hx, hg, peer, room] using backpressure fit good blocking
   | recv blocking want =>
     obtain ⟨parts, rfl⟩ : (t.rx = true ∧ want = k) ∧ (some t, some t) = outs := by
-      simpa [rules, bothOut] using typed
+      simpa [rules, Language.unchanged] using typed
     obtain ⟨hx, hg⟩ := available fit .rx parts.1
     change x.owned.rx = true at hx
     change g.ends.rx = true at hg
@@ -270,11 +186,11 @@ private theorem prim_safe (typed : (rules k).prim op t = some outs) (fit : Fits 
       simp [raw, hx, hg]
       exact .inr ⟨true, _, _, _, rfl, rfl, close_fits fit s, close_valid good s, close_acts fit own⟩
   | «matches» v =>
-    simp [rules, bothOut] at typed
+    simp [rules, Language.unchanged] at typed
     subst outs
     exact .inr ⟨_, x, g, t, rfl, by simp [Language.pick], fit, good, fun _ _ => rfl⟩
   | wasClosed =>
-    simp [rules, bothOut] at typed
+    simp [rules, Language.unchanged] at typed
     subst outs
     exact .inr ⟨_, x, g, t, rfl, by simp [Language.pick], fit, good, fun _ _ => rfl⟩
 
@@ -424,10 +340,8 @@ theorem checked_channel (p : Language.Program Rights Op Rights) (k : Kind) (capa
   refine ⟨m, g, run, valid, ?_⟩
   intro b x stop
   have fit : Fits k .both {} x g := by simpa [exits, Language.pick] using result b x stop
-  have tx : g.ends.tx = false := fit.link .tx rfl
-  have rx : g.ends.rx = false := fit.link .rx rfl
-  have closed : g.ends = {} := by cases h : g.ends; simp_all
-  have empty := valid.drained rx
+  have closed := fit.ends
+  have empty := valid.drained (by rw [closed])
   exact ⟨closed, empty, by simpa [empty] using valid.ordered⟩
 
 namespace Examples

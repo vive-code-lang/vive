@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Mapping.Method
-import Vive.Core.Native.ScalarC.Words
+import Vive.C.Scalar.WordExpressions
 import Vive.Core.SSA.WordFacts.Definitions
 
 /-! Recognize scalar word expressions in a packed kernel. Constants
@@ -8,7 +8,7 @@ import Vive.Core.SSA.WordFacts.Definitions
     expression represented by the recipe for validation. -/
 namespace Vive.C.Views.Mapping.Facts
 open Scalar (Expr Place)
-open Core.Native.ScalarC.Workers (wordBinary)
+open Scalar.WordExpressions (wordBinary)
 open Core.SSA.WordFacts (Known)
 
 inductive Input where

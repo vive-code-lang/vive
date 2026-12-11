@@ -35,23 +35,25 @@ theorem shared_iff : sharedBody path shared name src = .ok fn ↔ Compatible sha
     simp only [fit,true_and,pure_bind]
     exact ⟨fun h => (Except.ok.inj h).symm,fun h => by rw [h]; rfl⟩
 
-private theorem resolution (pass : resolvedFn ctx fn = .ok target) :
+private theorem resolution (pass : resolvedFn ctx fn required = .ok target) :
     target.effects = fn.effects ∧ target.implementationEffects = fn.implementationEffects ∧
       target.typeParameters = fn.typeParameters ∧ resolvedBody ctx fn.typeParameters fn.body = .ok target.body := by
   unfold resolvedFn at pass
-  obtain ⟨_,_,pass⟩ := bind_ok pass
-  obtain ⟨_,_,pass⟩ := bind_ok pass
-  obtain ⟨_,body,pass⟩ := bind_ok pass
-  cases pass
-  exact ⟨rfl,rfl,rfl,body⟩
+  cases required <;> simp only [Bool.false_eq_true,↓reduceIte] at pass
+  all_goals
+    obtain ⟨_,_,pass⟩ := bind_ok pass
+    obtain ⟨_,_,pass⟩ := bind_ok pass
+    obtain ⟨_,body,pass⟩ := bind_ok pass
+    cases pass
+    exact ⟨rfl,rfl,rfl,body⟩
 
-theorem resolved (pass : resolvedFn ctx fn = .ok target) :
+theorem resolved (pass : resolvedFn ctx fn required = .ok target) :
     target.effects = fn.effects ∧ target.implementationEffects = fn.implementationEffects ∧
       target.typeParameters = fn.typeParameters :=
   let ⟨a,b,c,_⟩ := resolution pass
   ⟨a,b,c⟩
 
-theorem resolved_body (pass : resolvedFn ctx fn = .ok target) :
+theorem resolved_body (pass : resolvedFn ctx fn required = .ok target) :
     resolvedBody ctx fn.typeParameters fn.body = .ok target.body := (resolution pass).2.2.2
 
 def original? (d : Decl) : Option FunctionBody :=

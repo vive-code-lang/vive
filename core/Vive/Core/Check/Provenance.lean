@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check
+import Vive.Core.KeyLower.Concrete
 
 /-! Provenance of the records used to check a declaration. The source
     may expand procedures, generated workers and imports. Its record
@@ -28,8 +28,6 @@ private theorem lower_records (done : ExclusiveSlices.lower p hs external name r
 
 theorem Methods.inherit_records : (Methods.inheritPromises p).records = p.records := by
   unfold Methods.inheritPromises
-  split <;> try rfl
-  simp only [pure_bind]
   split <;> rfl
 
 theorem ByteLiterals.intern_records : (ByteLiterals.intern p).records = p.records := by

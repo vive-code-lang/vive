@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.HostReader
 import Vive.Core.Reference.Interleaving.HostStep
 import Vive.Core.Reference.Interleaving.Execution
 
@@ -114,46 +115,6 @@ theorem Forest.run (live : Forest source p names policy q args t) (safe : Contro
     obtain ⟨next,event⟩ := live.step safe answers step
     obtain ⟨last,trace⟩ := ih next rest
     exact ⟨last,.step event trace⟩
-
-structure Certificate (source : Program) (p : Checked) (name : String) (mode : Bool := false) where
-  proc : CheckedProc
-  resolved : p.findProc? name = some proc
-  ordinary : proc.decl.nativeLeaf.isSome = false
-  frame : Composition.Certificate source p name true
-  control : Control p frame.names mode
-
-private def boundary (ins : Instr) : String :=
-  match ins with
-  | .step (.call name ..) .. => s!"call to '{name}' lacks a verified placement for its operands"
-  | .fault => "explicit fault unwinding"
-  | _ => "instruction can leave the procedure"
-
-def controlFor (p : Checked) (name : String) (names : List String) (mode : Bool) :
-    Except Failure (PLift (Control p names mode)) := do
-  if valid : Control p names mode then return ⟨valid⟩
-  for child in names do
-    let some f := p.findProc? child | throw ⟨child,none,"missing callee"⟩
-    if decide (Admitted p names f mode) then continue
-    if f.decl.nativeLeaf.isSome then
-      if let .error why := Foreign.checkShape f.decl p.records then throw ⟨child,none,why⟩
-      throw ⟨child,none,"provider requires a callback or changes a scoped declaration"⟩
-    for pc in [:f.code.size] do
-      if !supported p names f pc mode then throw ⟨child,some pc,boundary f.code[pc]!⟩
-    throw ⟨child,none,"missing worker body"⟩
-  throw ⟨name,none,"unresolved worker graph"⟩
-
-def check (frame : Composition.Certificate source p name true) (mode : Bool := false) :
-    Except Failure (Certificate source p name mode) := do
-  match resolved : p.findProc? name with
-  | none => throw ⟨name,none,"missing entry"⟩
-  | some q =>
-    if plain : q.decl.nativeLeaf.isSome = false then
-      let control ← controlFor p name frame.names mode
-      return ⟨q,resolved,plain,frame,control.down⟩
-    throw ⟨name,none,"entry is a native provider"⟩
-
-def certify (source : Program) (p : Checked) (name : String) : Except Failure (Certificate source p name) := do
-  check (← Composition.certifySupplied source p name)
 
 theorem prefixes {c : Certificate source p name} (typed : Composition.Inputs p.records c.proc.decl args)
     (answers : Respondent p c.frame.names driver)

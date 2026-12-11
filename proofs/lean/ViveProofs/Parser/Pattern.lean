@@ -11,62 +11,25 @@ open Vive.Surface.Parser (patternPayloads closeBlock primary)
 open Pass.Recursion (loop)
 open scoped Pass.Recursion
 
-inductive Binder (names : Array Token) (s : Cursor) : ForInStep (Array Token) → Cursor → Prop
-  | done (end_ : (token s).text ≠ ",") : Binder names s (.done names) s
-  | more (comma : (token s).text = ",") (next : Named (advance s) (token (advance s)).text) :
-      Binder names s (.yield (names.push (token (advance s)))) (advance (advance s))
-
 inductive Payloads (s : Cursor) : Array Token → Cursor → Prop
   | absent (bare : (token s).text ≠ "(") : Payloads s #[] s
   | names (left : (token s).text = "(") (nonempty : (token (advance s)).text ≠ ")")
-      (first : Named (advance s) (token (advance s)).text)
-      (rest : Steps Binder #[token (advance s)] (advance (advance s)) names t)
+      (items : Separated LocatedName (advance s) names.toList t)
       (right : (token t).text = ")") : Payloads s names (advance t)
 
-private theorem payloads :
-    ∃ step : Array Token → Parse (ForInStep (Array Token)),
-      (patternPayloads = (do
-        unless ← accept "(" do return #[]
-        if (← peek).text == ")" then syntaxError (← peek) "nullary patterns use the bare alternative name, without parentheses"
-        let names ← loop step #[← identifier]
-        expect ")"
-        return names)) ∧
-      (∀ names s out t, Reads (step names) s out t ↔ Binder names s out t) := by
-  refine ⟨?_, ?_, ?_⟩
-  rotate_left
-  · unfold patternPayloads
-    simp only [forIn_eq]
-    exact rfl
-  · intro xs s out t
-    simp only [accept_bind, reads_bind, reads_pure, reads_identifier, pure_bind,
-      and_assoc, exists_and_left, exists_eq_left']
-    simp [and_assoc, exists_and_left]
-    constructor
-    · rintro (⟨end_,rfl,rfl⟩ | ⟨comma,name,rfl,rfl⟩)
-      · exact .done end_
-      · exact .more comma name
-    · intro h
-      cases h with
-      | more comma name => exact .inr ⟨comma,name,rfl,rfl⟩
-      | done end_ => exact .inl ⟨end_,rfl,rfl⟩
-
 theorem payloads_iff : Reads patternPayloads s names t ↔ Payloads s names t := by
-  obtain ⟨step, eq, rule⟩ := payloads
-  rw [eq, accept_bind]
-  simp only [reads_bind, reads_pure, reads_identifier, reads_ite, reads_peek, reads_syntaxError,
-    reads_expect, pure_bind, and_assoc, exists_and_left, exists_eq_left', loop_iff, Steps.congr rule]
-  simp [and_assoc, exists_and_left]
+  simp [patternPayloads,names_iff,reads_ite,and_assoc,exists_and_left]
   constructor
-  · rintro (⟨left,nonempty,first,_,_,rest,right,rfl,rfl⟩ | ⟨bare,rfl,rfl⟩)
-    · exact .names left nonempty first rest right
+  · rintro (⟨bare,rfl,rfl⟩ | ⟨left,nonempty,_,_,items,right,rfl,rfl⟩)
     · exact .absent bare
+    · exact .names left nonempty items right
   · intro h
     cases h with
-    | absent bare => exact .inr ⟨bare,rfl,rfl⟩
-    | names left nonempty first rest right => exact .inl ⟨left,nonempty,first,_,_,rest,right,rfl,rfl⟩
+    | absent bare => exact .inl ⟨bare,rfl,rfl⟩
+    | names left nonempty items right => exact .inr ⟨left,nonempty,_,_,items,right,rfl,rfl⟩
 
 def InBlock (s : Cursor) : Prop :=
-  (token s).text ∉ ["}", "<eof>", "module", "import", "pub", "domain", "sum", "resource"] ∧
+  (token s).text ∉ ["}", "<eof>", "module", "import", "pub", "domain", "resource"] ∧
   ¬ ((token s).text = "core" ∧ (token s 1).text = "{")
 
 theorem closes : Reads (closeBlock opening) s true t ↔ (token s).text = "}" ∧ advance s = t := by
@@ -81,18 +44,10 @@ theorem continues : Reads (closeBlock opening) s false t ↔ InBlock s ∧ s = t
     and_assoc, exists_and_left, exists_eq_left']
   simp [InBlock, and_assoc, and_comm, and_left_comm]
 
-theorem Binder.framed (xs) : Framed (Binder xs) := by
-  intro s x t h
-  cases h with
-  | done _ => exact .refl
-  | more _ _ => exact Span.advance.trans .advance
-
 theorem Payloads.span (p : Payloads s xs t) : Span s t := by
   cases p with
   | absent _ => exact .refl
-  | names _ _ _ items _ =>
-    have middle := (Lifts.steps (lo := s) (hi := s) (fun a => Lifts.id (p := Binder a) (Binder.framed a)) items).span
-    exact ((Span.advance.trans .advance).trans middle).trans .advance
+  | names _ _ items _ => exact (Span.advance.trans (items.span (fun n => n.span))).trans .advance
 
 inductive Item (read : ReadRule α) (xs : Array α) (s : Cursor) : ForInStep (Array α) → Cursor → Prop
   | done (close : (token s).text = "}") : Item read xs s (.done xs) (advance s)

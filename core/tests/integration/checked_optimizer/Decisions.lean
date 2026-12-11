@@ -19,7 +19,7 @@ private def bounds (source : Checked) (name : String) : Result (List Bool) := do
 private def projections (path : System.FilePath) : IO Unit := do
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("shared",1),("adjacent",2),("delegated",2),("mutable",0),("escaped",0),("observed",0),
-                        ("sibling",0),("joined",0),("fields",0)] do
+                        ("shared_twice",1),("observed_after_read",0),("sibling",0),("joined",0),("fields",0)] do
     let graph ← IO.ofExcept (lowerKeys source name)
     let q ← IO.ofExcept (graph.procedure name)
     let kept := Optimizer.retainedInputs graph
@@ -29,23 +29,33 @@ private def projections (path : System.FilePath) : IO Unit := do
       | _ => false
     unless redirected == wanted do throw (IO.userError s!"redirected {redirected} snapshot loans in {name}")
 
-  -- The loop overwrites the comparison temporary. Both call exits see its
-  -- new value through current.x and retain the established value of fixed.x.
+  -- Host admission separates fixed from current. The loop overwrites the
+  -- comparison temporary, but fixed.x stays constant on both call exits.
   let name := "repeated_field"
   let graph ← IO.ofExcept (lowerKeys source name)
-  let compiled ← IO.ofExcept (Optimizer.run graph name)
+  let compiled ← IO.ofExcept (Vive.Compiler.Optimization.beforeLayout graph name)
   let q ← IO.ofExcept (compiled.graph.procedure name)
   let reads := q.code.toList.countP (· matches .step (.scalar _ (.project 0 ⟨true,[0]⟩)) ..)
   unless reads == 1 do throw (IO.userError "reloaded the selected field after the call")
   let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
     | throw (IO.userError "unproved field equality after replacing the comparison temporary")
 
-private def predicates (source : Checked) : IO Unit := do
-  let name := "writable_width"
-  let graph ← IO.ofExcept <| lowerKeys source name
+private def importCalls (graph : Checked) (name : String) : Checked :=
   let sources := Optimizer.ImportBody.Sources.build graph (Std.HashMap.ofList <| graph.procs.map fun q => (q.decl.name,q))
   let procs := graph.procs.map fun q => if q.decl.name == name then (Optimizer.ImportBody.atCalls sources q).1 else q
-  let imported := {graph with procs}
+  {graph with procs}
+
+private def predicates (source : Checked) : IO Unit := do
+  let pair := "paired_headers"
+  let g ← IO.ofExcept <| lowerKeys source pair
+  let q ← IO.ofExcept <| (importCalls g pair).procedure pair
+  let remaining := q.code.toList.filterMap fun
+    | .step (.call _ _ (view :: _) _) .. => some (Check.slotAt q.decl view).name
+    | _ => none
+  unless remaining == ["b"] do throw (IO.userError "only the first header read has a proved extent")
+  let name := "writable_width"
+  let graph ← IO.ofExcept <| lowerKeys source name
+  let imported := importCalls graph name
   let compiled ← IO.ofExcept (Optimizer.run imported name)
   let .ok _ := Vive.Compiler.Optimization.inspectGraph imported compiled.graph name
     | throw (IO.userError "unproved branch after a writable length query")
@@ -67,7 +77,7 @@ def main (args : List String) : IO Unit := do
   predicates source
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("ordered_reads",[true,false]), ("interval_reads",[false,true]),
-                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),
+                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("move_reads",[false,false]), ("record_margin",[false,true]),
                         ("record_field",[true,true,true]), ("record_copy_join",[true]), ("record_mixed_join",[false]), ("copied_call",[false,false]), ("chained_field",[true]), ("reused_extent",[true]), ("repainted",[true,true]), ("register_guard",[true]), ("weakening_loop",[false]),
                         ("read_field",[true]), ("read_sized",[true]), ("rebound_window",[true,false])] do
     let decisions ← IO.ofExcept (bounds source name)

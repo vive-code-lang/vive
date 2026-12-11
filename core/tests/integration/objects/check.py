@@ -82,7 +82,7 @@ bool through_owners(uint64_t x, uint64_t *out) {
         for declaration in ['record R repr C item:owner', 'record R align 3 item:u16',
                             'record R bins:array<range<1,99>,2>\nfn init() -> row:R\n  return R(..0)',
                             'record R item:box<word>\nfn init() -> row:R\n  return ..0',
-                            'variant R = Full x:word | Empty derive zero',
+                            'variant R = Full x:range<1,99> | Empty derive zero',
                             'fn bad() -> n:word = sizeof<view<bytes>>()',
                             'record R children:array<R,2>', 'type Bad = array<i16,0>',
                             'record Cell<T> repr C x:T\nrecord R members:slots<Cell<owner>>']:

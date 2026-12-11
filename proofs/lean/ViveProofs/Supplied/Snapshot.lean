@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.File
-import ViveProofs.Parser.Capture
+import Vive.Compiler.Coverage.Input
+import ViveProofs.Parser.Capture.Replay
 
 /-! Capture a Surface module and its lexical import closure. The origin
     determines whether an explicitly supplied Core provider participates

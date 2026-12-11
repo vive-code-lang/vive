@@ -10,23 +10,48 @@ import ViveProofs.Parser.Frames.Directives
     variant arms and unnamed payloads numbered within their own arm. -/
 namespace ViveProofs.Parser.Frames.Nominals
 open Vive.Surface (Cursor Token)
-open Vive.Surface.Frame hiding name Declaration
+open Vive.Surface.Frame hiding Declaration
 open Vive.Source (Declaration)
-open Operands (Operand Words operand_iff arguments_segment_iff)
+open Operands (Operand operand_iff)
 open Declarations (Series manyWhile_iff)
 
+def PayloadGroup (s : Cursor) (fields : List String) (t : Cursor) :=
+  ∃ names u, TokenPrefix Nominal.adjacentNames s names u ∧
+    ∃ word, Operand [",",")"] u word t ∧ (names = [] ∨ word.contains ':') ∧
+      Vive.Source.sharedTypes (names.map (·.text) ++ [word]) = fields
+
+theorem payloadGroup_iff : Reads Nominal.payloadGroup s fields t ↔ PayloadGroup s fields t := by
+  unfold PayloadGroup
+  simp [Nominal.payloadGroup,reads_ite,takePrefix_iff,operand_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨names,_,leading,word,_,read,typed,eq,rfl⟩
+    exact ⟨names.toList,_,leading,word,read,by simpa using typed,eq⟩
+  · rintro ⟨names,_,leading,word,read,typed,eq⟩
+    exact ⟨names.toArray,_,leading,word,_,read,by simpa using typed,eq,rfl⟩
+
 def Payloads (s : Cursor) (args : List String) (t : Cursor) :=
-  if (token s).text = "(" then Words s args t else args = [] ∧ t = s
+  if (token s).text = "(" then
+    ∃ groups, Parens PayloadGroup s groups t ∧ groups.flatten = args
+  else args = [] ∧ t = s
 
 theorem payloads_iff : Reads Nominal.payloads s args t ↔ Payloads s args t := by
-  simp [Nominal.payloads,reads_ite,arguments_segment_iff,and_assoc,exists_and_left]
-  unfold Payloads
-  split <;> simp_all [eq_comm]
+  by_cases has : (token s).text = "("
+  · simp [Nominal.payloads,Payloads,reads_ite,parens_iff,and_assoc,exists_and_left,has]
+    constructor
+    · rintro ⟨xs,read,rfl⟩
+      exact ⟨xs.toList,read.map (fun _ _ _ => payloadGroup_iff.mp),rfl⟩
+    · rintro ⟨xs,read,rfl⟩
+      exact ⟨xs.toArray,read.map (fun _ _ _ => payloadGroup_iff.mpr),rfl⟩
+  · simp [Nominal.payloads,Payloads,reads_ite,and_assoc,exists_and_left,has]
+    exact fun _ => eq_comm
 
 theorem Payloads.span (h : Payloads s args t) : Span s t := by
   unfold Payloads at h
   split at h
-  · exact h.span
+  · obtain ⟨_,read,_⟩ := h
+    apply read.span
+    rintro _ _ _ ⟨_,_,leading,_,word,_⟩
+    exact leading.span.trans word.span
   · rw [h.2]; exact .refl
 
 def EndArm (s t : Cursor) :=

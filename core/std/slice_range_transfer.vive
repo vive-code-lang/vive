@@ -1,5 +1,4 @@
-import owned_vector.vive
-import compaction.vive
+imports owned_vector compaction
 
 places: word
 
@@ -34,7 +33,7 @@ fn swap_with_slice<T> edit left:Vector<T> edit a, b edit right:Vector<T> edit c,
     compact.keep lc y else put_left
     put_right:
     compact.keep rc x else put_right
-    count -= 1
+    count--
   until !count
   compact_finish lc left either
   compact_finish rc right -> done, done
@@ -61,8 +60,8 @@ fn swap_disjoint_slices<T>(edit vec, a b c d)
     i, j = a, c
     repeat
       buffer.swap vec i j ?
-      i += 1
-      j += 1
+      i++
+      j++
     until i >= b
 
 # Overwriting an initialized element requires both copying and forgetting it.

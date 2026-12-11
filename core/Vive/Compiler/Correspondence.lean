@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Expression.Framed
 import Vive.Compiler.ProofReport.Fields
-import Vive.Compiler.Correspondence.Framed
+import Vive.Compiler.Correspondence.Framed.Certificate
 import Vive.Compiler.Correspondence.ResidentEdit.Report
 import Vive.Compiler.Correspondence.SlicePair.Report
-import Vive.Compiler.Correspondence.Whole
+import Vive.Compiler.Correspondence.Reader
 import Vive.Compiler.Correspondence.Iteration.Report
 import Vive.Compiler.Correspondence.Tables.Report
 import Vive.Compiler.Correspondence.Move
@@ -121,7 +122,7 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     Its unbounded loop relation is independent of the generated commands. -/
 private def lexical (catalog : Catalog) (input graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector))
-    (types : ProofReport.TypeProof graph q.decl.name) : Value :=
+    (types : Typing.CheckResult graph q.decl.name) : Value :=
   let equivalent := fun theorems claims assumptions =>
     ProofReport.withField (proved theorems claims assumptions) "direction" (encode "equivalence")
   match proof with
@@ -344,6 +345,7 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.Body.Properties.serial_exchange","Framed.Indexed.Edits.Updated.accepted","Framed.Indexed.Edits.Updated.refusal",
         "Framed.Indexed.Edits.Updated.published","Framed.Indexed.Edits.replaced","Framed.Indexed.Edits.siblings",
         "Framed.Indexed.Edits.Workers.Editor.runs","Framed.Indexed.Edits.Workers.Input.Runs.unique",
+        "Framed.Body.Properties.child_assignment","Framed.Indexed.Edits.Child.Dispatch.observed",
         "Framed.Body.Properties.serial_nested","Framed.Indexed.Edits.Nested.Performed.authored","Framed.Indexed.Edits.Nested.Performed.named_result",
         "Framed.Indexed.Edits.Nested.Outcome.accepted","Framed.Indexed.Edits.Nested.Outcome.others","Framed.Indexed.Edits.Nested.Outcome.refused",
         "Framed.pair_recorded","Framed.Body.Properties.serial_pair","Framed.PairCall.Presents.split","Framed.PairCall.Presents.ranges",
@@ -381,7 +383,8 @@ private def framed {v : Selection.Validation src linked graph named root}
          "Under the same serial conditions, a snapshot is the value of the exact enclosing source expression throughout evaluation of its subscript. A concrete earlier instruction published that value in the consuming slot before the subscript began. The remaining events connect the publication to its current use. This interpretation composes nested indices and named fields back to the original view or resident, accommodating calls that edit the original storage. A field copied from the selected cell has the value of its declared members in order",
          "Under the same serial conditions a direct resident assignment exchanges one array or buffer element using the index saved before its replacement was evaluated. When the cell exists, the receiver slot contains the revised collection and the replacement slot receives its old element. Every sibling is preserved. A missing cell takes the refusal edge with the post-evaluation slots and memory",
          "Each certified typed exchange implements the part of its written assignment starting at the selected row. Its public arguments contain the revised row, remaining indices and displaced value on success, and retain the original row, indices and replacement on refusal. Its result and final memory are unique for every provider",
-         "A nested typed exchange uses its written fields and saved indices to select one path through arrays, buffers, sparse tables and cells. Under the same serial conditions it succeeds exactly when the path exists and each buffer cursor admits its index. For buffer lengths that fit in a word, presence alone suffices. Success writes the replacement, displaces the old leaf and preserves disjoint paths. Refusal preserves the storage and replacement as they stood after evaluation. Either exit restores each borrowed row to its original position and resumes the corresponding continuation",
+         "For an assignment through an exclusive child, the selected adapter receives the common owner, that child's bounds, the saved indices and the replacement. Its handler implements the remaining path of the same assignment. Both adapter exits match the lexical continuations",
+         "A nested typed exchange in an owned container uses its written fields and saved indices to select one path through arrays, buffers, sparse tables and cells. Under the same serial conditions it succeeds exactly when the path exists and each buffer cursor admits its index. For buffer lengths that fit in a word, presence alone suffices. Success writes the replacement, displaces the old leaf and preserves disjoint paths. Refusal preserves the storage and replacement as they stood after evaluation. Either exit restores each borrowed row to its original position and resumes the corresponding continuation",
          "At a written split.call or ranges.call under the same serial conditions, the actual caller supplies its named buffer or current child, relative cut or endpoints and state columns in order. Its execution is equivalent to preflight and the selected two-child handler’s reply. A failed grant leaves all public inputs and both states intact. Success supplies the backing and two windows in request order. For a representable backing length and valid parent these are exactly the disjoint requested intervals. The two ordinary edges publish the handler’s owner and state with the original coordinates. A fault passes through the wrapper with its original reason and states",
          "At a written edit.call under the same serial conditions, the selected adapter receives the named owner, child bounds when present, the relative index and each supplied or forwarded state operand in order, including hoisted literals. Its type arguments select the written handler through the linked method bindings. With representable buffer length, valid child bounds and an accurate sparse count, the caller's execution is equivalent to resident preflight and one handler invocation for a present cell. Either ordinary reply reinstalls the returned element and state before resuming the corresponding continuation. A missing cell refuses with the original public arguments and a handler fault unwinds the caller",
          "At a written buffer.repeat under the same serial conditions the selected call supplies the named destination, count and seed in order. Its single allocation request determines the returned memory and status. Success sets only the destination to a full buffer of that many copies. Refusal preserves the complete caller frame. The worker takes at most 391 Reference instructions",
@@ -393,12 +396,6 @@ private def framed {v : Selection.Validation src linked graph named root}
          "Reference execution under the same run policy and provider oracle, with instruction counts and fault locations abstracted"]
     | .error e => unsupported entry e
   return [("sourceFramed",status)]
-
-structure Reader where
-  packageInput : Bool
-  catalog : Catalog
-  src : Selection.Inputs
-  input : Checked
 
 def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (checks : ProofReport.EntryChecks graph q.decl.name)
@@ -423,15 +420,6 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
       let extra := if scheduled then some (schedule q.decl cert) else none
       return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert ++ ResidentEdit.report cert ++ SlicePair.report cert
 
-def report (files : Option Source.Files) (input : Checked) : Reader :=
-  let catalog := match files with
-    | some f => fileCatalog f input
-    | none => Catalog.ofProgram input fun _ => .ok none
-  ⟨false,catalog,Selection.standalone input,input⟩
-
-def reportPackage (units : List Package.Unit) (sources : List Package.Admitted) (input : Checked) : Reader :=
-  ⟨true,packageCatalog sources input units,Selection.packages units,input⟩
-
 def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String) : Result Value := do
   let q ← before.procedure entry
   match Move.certify before after rename entry with
@@ -454,12 +442,6 @@ private theorem framed_skip {v : Selection.Validation src linked graph named roo
     (cert : Whole.Certificate catalog v) (d : Proc) : (framed cert d).lookup "sourceProgram" = none := by
   simp only [framed]
   split <;> (first | rfl | split <;> rfl)
-
-/-- The validation performed for the sourceProgram claim. -/
-def Reader.ProgramValidated (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc) : Prop :=
-  (q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone) ∧
-  ∃ v, Selection.validate r.src r.input graph named q.decl.name = .ok v ∧
-  ∃ cert, Whole.certify r.catalog v = .ok cert
 
 theorem Reader.program_verdict (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (checks : ProofReport.EntryChecks graph q.decl.name) (tail : List (String × Value))

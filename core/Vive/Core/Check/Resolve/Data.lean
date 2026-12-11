@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Resolve.Keys
 import Vive.HostView.Resolve
-import Vive.Core.Check.Parameters
 
 /-! Resolve host values, products and variants. -/
 namespace Vive.Core.Check
@@ -11,7 +10,7 @@ def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List Stri
   if let .array n elem := slot.ty then
     unless names.length == n do throw s!"{slot.ty.spelling} requires {n} elements"
     let fields ← names.mapM (d.typed · elem)
-    unique "slot in array transfer" (record :: fields)
+    Identifier.distinct "slot in array transfer:" (record :: fields) (fun i => (d.slot i).name)
     return fields
   let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
   let r ← findRecord p name
@@ -20,7 +19,7 @@ def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List Stri
   unless r.cases.isEmpty do throw s!"use a named case of variant '{name}'"
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (d.index)
-  unique "slot in record transfer" (record :: fields)
+  Identifier.distinct "slot in record transfer:" (record :: fields) (fun i => (d.slot i).name)
   for (i, f) in fields.zip (r.fieldsAt args) do expectTy (d.slot i) f.ty
   return fields
 
@@ -42,7 +41,7 @@ def resolveVariant (p : Program) (d : OperandScope) (opening : Bool) (name arm :
   let members := r.caseFields args tag
   unless names.length == members.length do throw s!"case '{arm}' expects {members.length} payloads"
   let fields ← (members.zip names).mapM fun ((f,_),s) => d.typed s (if borrowed then .ref f.ty else f.ty)
-  unique "slot in variant transfer" (target :: fields)
+  Identifier.distinct "slot in variant transfer:" (target :: fields) (fun i => (d.slot i).name)
   return if opening then .caseOf target tag fields borrowed else .inject target tag fields
 
 def resolveDataOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do

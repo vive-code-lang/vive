@@ -33,7 +33,7 @@ theorem processed (r : Inference p instances seeds table) (mem : q ∈ p.procs) 
   exact ⟨b,where_,all _ (List.mem_append_left _ (List.mem_append_right _ needed))⟩
 
 def Reviewed (r : Inference p instances seeds table) (caller : CheckedProc)
-    (ln : Vive.Core.Line) (app : Vive.Core.Requirements.Application) (ps : List Vive.Core.Effects.Permit) :=
+    (ln : Vive.Core.Line) (app : Vive.Core.ProcInstance) (ps : List Vive.Core.Effects.Permit) :=
   (pending r.ctx caller.decl.name app ∧
     ∃ b ∈ r.bodies, ⟨caller.decl.name,restricted ln.location app.name app.types ps⟩ ∈ b.roots) ∨
     (¬pending r.ctx caller.decl.name app ∧ Discharged r.ctx app ps)

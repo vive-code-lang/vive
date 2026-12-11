@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import Vive.Core.Check.Declared.HomeInputs
 import Vive.Core.Check.Declared.Working.Bindings
 
@@ -14,13 +15,13 @@ private def Staged (d : Proc) := ∀ n ∈ d.stagedResults, Twin d.args d.locals
 
 private theorem staged (done : StagedResults.expand d = .ok q) :
     q = d ∨ q.args = d.args ∧ q.valueInputs = d.valueInputs ∧ Staged q := by
-  simp only [StagedResults.expand,pure_bind] at done
-  repeat' first | split at done | contradiction | obtain ⟨_,_,done⟩ := bind_ok done
-  all_goals cases done; try exact .inl rfl
-  refine .inr ⟨rfl,rfl,?_⟩
-  intro n hit
-  obtain ⟨s,mem,rfl⟩ := List.mem_map.mp hit
-  exact ⟨s,(List.mem_filter.mp mem).1,rfl,_,List.mem_append_right _ (List.mem_map_of_mem mem),rfl⟩
+  cases StagedResults.origin done with
+  | unchanged => exact .inl rfl
+  | staged results members _ _ =>
+    refine .inr ⟨rfl,rfl,?_⟩
+    intro n hit
+    obtain ⟨s,mem,rfl⟩ := List.mem_map.mp hit
+    exact ⟨s,members mem,rfl,_,List.mem_append_right _ (List.mem_map_of_mem mem),rfl⟩
 
 private theorem copies (done : copyInputs d names = .ok q) :
     (q.args = d.args ∧ q.valueInputs = d.valueInputs ∧ q.stagedResults = d.stagedResults) ∧
@@ -44,18 +45,13 @@ private theorem copies (done : copyInputs d names = .ok q) :
     _,List.mem_append_right _ List.mem_cons_self,rfl⟩
 
 private theorem fresh (initial : d.stagedResults = []) (run : ValueInputs.expand d = .ok q) : Twins q := by
-  obtain ⟨s,first,last⟩ := bind_ok run
+  obtain ⟨s,first,last⟩ := ValueInputs.expansion run
   have ready : Staged s := by
     rcases staged first with rfl|⟨_,_,h⟩
     · simp [Staged,initial]
     exact h
-  simp only [pure_bind] at last
-  split at last
-  · rename_i empty
-    cases last
-    simpa [Twins,List.isEmpty_iff.mp empty,Staged] using ready
-  split at last <;> try contradiction
-  split at last <;> try contradiction
+  rcases last with ⟨empty,rfl⟩|⟨_,last⟩
+  · simpa [Twins,empty,Staged] using ready
   obtain ⟨⟨_,values,results⟩,added⟩ := copies last
   intro n mem
   rw [values,results] at mem
@@ -75,13 +71,10 @@ private theorem checked (done : ValueInputs.recheck d = .ok q) (ok : Registered 
   unfold ValueInputs.recheck at done
   split at done
   · exact stage_registered done ok
-  obtain ⟨s,first,last⟩ := bind_ok done
+  obtain ⟨s,first,last⟩ := ValueInputs.expansion done
   have initial := stage_registered first ok
-  simp only [pure_bind] at last
-  split at last
-  · cases last; exact initial
-  split at last <;> try contradiction
-  split at last <;> try contradiction
+  rcases last with ⟨_,rfl⟩|⟨_,last⟩
+  · exact initial
   obtain ⟨⟨args,values,results⟩,_⟩ := copies last
   simpa only [Registered,args,values,results] using initial
 
@@ -105,10 +98,7 @@ theorem Initial.plain (values : d.valueInputs = []) (staged : d.stagedResults = 
   cases mode <;> simp [Initial,Twins,Registered,values,staged]
 
 theorem expand {recheck : Bool} (done : Admission.expandInput recheck d = .ok r) (ok : recheck → Registered d) : Initial recheck r := by
-  let q := if recheck then d else {d with
-    childWindows := [], stagedResults := []
-    args := d.args.map fun s => {s with placeHome := none}
-    locals := d.locals.map fun s => {s with placeHome := none}}
+  let q := Admission.initialFrame recheck d
   change (match q.byteMap with
     | some spec => if q.floatFamily then pure q else pure { (spec.elaborate q.name q.origin q.location q.isPrivate) with sourceName := q.sourceName }
     | none => atSource q.location (if recheck then ValueInputs.recheck q else ValueInputs.expand q)) = Except.ok r at done

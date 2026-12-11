@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.ByteLayout
-import ViveProofs.CoreSyntax.Ebnf.FrameClause
+import ViveProofs.CoreSyntax.Ebnf.FrameSequence
 import ViveProofs.CoreSyntax.Import.Targets
 import ViveProofs.CoreSyntax.Import.Discover
 
-/-! C0 imports, including the sibling groups admitted by the ordinary
+/-! C0 imports, including the file groups admitted by the ordinary
     import-line grammar and the lexical rules for the target word. -/
 namespace ViveProofs.CoreSyntax.Ebnf
 open Grammar (Rule Rules)
@@ -26,9 +26,10 @@ def library := Rule.alt (literal "channel") (.alt (literal "publication") (liter
 def qualifier := literal "as" ⋅ token "NAME"
 def filename := token "PATH" ⋅ Rule.optional qualifier
 def parameter := literal "proc" ⋅ token "NAME"
-def qualified := token "MODULE" ⋅ literal "as" ⋅ token "NAME"
+def qualified := token "MODULE" ⋅ Rule.optional qualifier
 def target := Rule.alt (ref "library") (.alt filename (.alt parameter qualified))
-def grouped := literal "imports" ⋅ token "NAME" ⋅ .many (token "NAME")
+def file := Rule.alt (token "NAME") (token "PATH")
+def grouped := literal "imports" ⋅ file ⋅ .many file
 def public_ := literal "pub" ⋅ Rule.alt (literal "import" ⋅ token "PATH") grouped
 def command := Rule.alt (literal "import" ⋅ target) (.alt grouped public_) ⋅ token "NL"
 
@@ -55,37 +56,51 @@ theorem target_iff (r : Ruleset g) : Accepts g target ws ↔ Import.Line ("impor
   simp only [target,choice,library_iff r,filename,parameter,qualified,qualifier,
     sequence (a := token "PATH"),sequence (a := token "MODULE"),path_iff,module_iff,optional,following]
   constructor
-  · rintro (⟨l,rfl⟩ | ⟨_,_,rfl,⟨n,rfl,path⟩,rest⟩ | ⟨n,rfl,named⟩ | ⟨_,_,rfl,⟨n,rfl,dotted⟩,a,rfl,alias⟩)
+  · rintro (⟨l,rfl⟩ | ⟨_,_,rfl,⟨n,rfl,path⟩,rest⟩ | ⟨n,rfl,named⟩ | ⟨_,_,rfl,⟨n,rfl,dotted⟩,rest⟩)
     · exact .lib l
     · rcases rest with rfl | ⟨a,rfl,named⟩
       · exact .file path
       · exact .qualified (.inl path) named
     · exact .parameter named
-    · exact .qualified (.inr dotted) alias
+    · rcases rest with rfl | ⟨a,rfl,alias⟩
+      · by_cases path : Import.Path n
+        · exact .file path
+        by_cases lib : ∃ l : Library, n = l.name
+        · obtain ⟨l,rfl⟩ := lib; exact .lib l
+        exact .named ⟨path,lib,dotted⟩
+      · exact .qualified (.inr dotted) alias
   · intro h
     cases h with
     | lib l => exact .inl ⟨l,rfl⟩
+    | named ok => exact .inr (.inr (.inr ⟨[_],[],rfl,⟨_,rfl,ok.2.2⟩,.inl rfl⟩))
     | file p => exact .inr (.inl ⟨[_],[],rfl,⟨_,rfl,p⟩,.inl rfl⟩)
     | parameter n => exact .inr (.inr (.inl ⟨_,rfl,n⟩))
     | qualified name alias =>
       rcases name with path|dotted
       · exact .inr (.inl ⟨[_],_,rfl,⟨_,rfl,path⟩,.inr ⟨_,rfl,alias⟩⟩)
-      · exact .inr (.inr (.inr ⟨[_],_,rfl,⟨_,rfl,dotted⟩,_,rfl,alias⟩))
+      · exact .inr (.inr (.inr ⟨[_],_,rfl,⟨_,rfl,dotted⟩,.inr ⟨_,rfl,alias⟩⟩))
 
-private theorem stems : Accepts g grouped ws ↔ ∃ names, ws = "imports" :: names ∧ Import.Stems names := by
-  simp only [grouped,keyword,name_first,FrameRules.name_list]
+private theorem file_iff : Accepts g file ws ↔ ∃ w, ws = [w] ∧ (Header.Name w ∨ Import.Path w) := by
+  simp only [file,choice,name_iff,path_iff,and_or_left,exists_or]
+
+private theorem files_iff : Accepts g grouped ws ↔ ∃ names, ws = "imports" :: names ∧ Import.GroupNames names := by
+  have repeated (xs) : Accepts g (.many file) xs ↔ ∀ x ∈ xs, Header.Name x ∨ Import.Path x := by
+    rw [series (emit := fun x => [x]) (P := fun x => Header.Name x ∨ Import.Path x)
+      (fun ts => file_iff.trans (by simp only [and_comm]))]
+    simp
+  simp only [grouped,keyword,sequence (a := file),file_iff,repeated]
   constructor
-  · rintro ⟨_,rfl,_,_,rfl,a,rest⟩
-    exact ⟨_,rfl,by simp,List.forall_mem_cons.mpr ⟨a,rest⟩⟩
+  · rintro ⟨_,rfl,_,_,rfl,⟨a,rfl,head⟩,rest⟩
+    exact ⟨_,rfl,by simp,List.forall_mem_cons.mpr ⟨head,rest⟩⟩
   · rintro ⟨ns,rfl,valid⟩
     cases ns with
     | nil => exact (valid.1 rfl).elim
     | cons a rest =>
       obtain ⟨head,tail⟩ := List.forall_mem_cons.mp valid.2
-      exact ⟨_,rfl,_,_,rfl,head,tail⟩
+      exact ⟨_,rfl,[a],rest,rfl,⟨a,rfl,head⟩,tail⟩
 
 private theorem group_iff : (Accepts g grouped ws ∨ Accepts g public_ ws) ↔ ∃ line ds, Import.Group line ws ds := by
-  simp only [choice,stems,public_,keyword,path_iff]
+  simp only [choice,files_iff,public_,keyword,path_iff]
   constructor
   · rintro (⟨_,rfl,h⟩ | ⟨_,rfl,⟨_,rfl,_,rfl,h⟩ | ⟨_,rfl,h⟩⟩)
     · exact ⟨0,_,.plain h⟩
@@ -124,7 +139,7 @@ theorem singular_iff (r : Ruleset g) :
 
 theorem bare_iff (r : Ruleset g) :
     (Accepts g (ref "import-line") ["import",n,"\n"] ∧ (Import.Path n → Import.Relative n)) ↔
-      ∃ item, Vive.Frontend.Inputs.importItem loc n = .ok item := by
+      Import.Named n ∨ ∃ item, Vive.Frontend.Inputs.importItem loc n = .ok item := by
   rw [←Import.bare_iff]
   exact and_congr (singular_iff (ws := [n]) r) Iff.rfl
 
@@ -144,16 +159,16 @@ theorem parameter_iff (r : Ruleset g) :
 /-- A lexically named dependency reported by file discovery has
     the import-line derivation at its exact physical row. -/
 theorem discovered (r : Ruleset g) (hit : d ∈ Vive.Source.fileImports text none) (name : Import.Target d) :
-    ∃ row words, (Vive.Source.Rows.all text)[d.line-1]? = some row ∧ ¬Comments.Masked text row.number ∧
-      Unicode.Sentence row.slice.toString.toList words ∧
+    ∃ row raw words, (Vive.Source.Rows.all text)[d.line-1]? = some row ∧ ¬Comments.Masked text row.number ∧
+      Unicode.Sentence row.slice.toString.toList raw ∧ Vive.Source.PathLiteral.read raw = .ok words ∧
       (Import.Form row.number words d ∨ ∃ ds, Import.Group row.number words ds ∧ d ∈ ds) ∧
       Accepts g (ref "import-line") (words ++ ["\n"]) := by
   obtain ⟨row,at_,_,ds,read,mem⟩ := (Import.member_iff text).mp hit
-  rcases read with ⟨dep,⟨active,ws,lex,shape⟩,rfl⟩ | ⟨active,_,ws,lex,group⟩
+  rcases read with ⟨dep,⟨active,_,lex,_,decoded,shape⟩,rfl⟩ | ⟨active,_,_,lex,_,decoded,group⟩
   · have eq := List.mem_singleton.mp mem
     subst dep
-    exact ⟨_,_,at_,active,lex,.inl shape,(dependency_iff r ((Import.form_iff _).mpr shape)).mpr name⟩
-  · refine ⟨_,_,at_,active,lex,.inr ⟨ds,group,mem⟩,(physical_iff r).mpr ?_⟩
+    exact ⟨_,_,_,at_,active,lex,decoded,.inl shape,(dependency_iff r ((Import.form_iff _).mpr shape)).mpr name⟩
+  · refine ⟨_,_,_,at_,active,lex,decoded,.inr ⟨ds,group,mem⟩,(physical_iff r).mpr ?_⟩
     exact .inr ⟨_,_,group⟩
 
 end Imports

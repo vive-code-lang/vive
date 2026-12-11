@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Allocation.Operands
 import Vive.Core.Check.Origin
+import Vive.Core.SSA.Allocation
 
 /-! The physical frame stores the same opcode with type-preserving
     read renaming. Local literal interning keeps those types intact. -/
@@ -11,15 +12,16 @@ private theorem build_before (d : Proc) (code : Array Instr) (calls : SSA.Signat
   have ty (s : Slot) : (unpool s).ty = s.ty := by unfold unpool; split <;> rfl
   have live (s : Slot) : (unpool s).live = s.live := by unfold unpool; split <;> rfl
   have home (s : Slot) : (unpool s).placeHome = s.placeHome := by unfold unpool; split <;> rfl
-  refine SSA.build_layout ?_ ?_ ?_ rfl ?_ rfl rfl rfl
+  refine SSA.build_layout ?_ ?_ ?_ rfl ?_ rfl rfl
   · funext i
-    have t (d : Proc) : ReadMap.typeAt d.slots.toArray i = (d.slots.map (·.ty))[i]? := by simp [ReadMap.typeAt]
+    have t (d : Proc) : Slot.typeAt? d.slots.toArray i = (d.slots.map (·.ty))[i]? := by simp [Slot.typeAt?]
     rw [t,t]
     simp only [beforePromising,Proc.slots,List.map_append,List.map_map,Function.comp_def,ty]
   · simp [SSA.scopedReads,beforePromising,Proc.slots,Function.comp_def,ty,home]
   · simp [beforePromising,Proc.slots,List.map_toArray,Function.comp_def,live]
   apply Thunk.ext
-  simp [SSA.Builder.cleanup,beforePromising,Proc.slots,ValueInputs.retained,List.zipIdx_append,List.zipIdx_map,
+  unfold SSA.Builder.cleanup ValueInputs.cleanup ValueInputs.clearing
+  simp [beforePromising,Proc.slots,ValueInputs.retained,List.zipIdx_append,List.zipIdx_map,
     List.filterMap_map,Function.comp_def,ty]
 
 /-- Literal pooling and inherited promises commute with SSA construction. -/
@@ -33,7 +35,13 @@ theorem Origin.Frame.typed_reads {o : Origin} (f : o.Frame q b) (pc : Nat) :
   rw [CheckedProc.code,f.constructed]
   exact SSA.build_typed_reads _ _ _ _ pc
 
+theorem Origin.Frame.reads {o : Origin} (f : o.Frame q b) (pc : Nat) :
+    ∃ r : ReadMap, q.code[pc]? = b.code[pc]?.map r.instruction := by
+  obtain ⟨r,_,same⟩ := f.typed_reads pc
+  exact ⟨r,same⟩
+
 end Vive.Core.Admission
+
 namespace Vive.Core
 open Typing
 

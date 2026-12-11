@@ -4,9 +4,9 @@ import Vive.C.Service.Body.Scheduling.Creation
 /-!
 # Every transition of a parsed worker state
 
-Enumerate one representative per task leaf. Invalid attempts prevent the
-expansion from succeeding. Waiting attempts stay in place, and the list
-of outgoing moves contains every possible next state of a moving turn.
+Enumerate the representative turns of each task leaf. An invalid
+attempt prevents expansion. A waiting attempt stays in place.
+The outgoing moves cover every successor of a moving turn.
 -/
 namespace Vive.C.Service.Body.Scheduling
 
@@ -32,8 +32,17 @@ private def target : Option Turn → Option State
   | some (.move s) => some s
   | _ => none
 
-def expand (defs : Definitions) (cfg : RunOptions) (started : Starts) (s : State) : Option (List State) :=
-  let events := (offers defs started s).map (Effect.run cfg)
+/-- One frontier state with the deferred turns used for both option
+    discovery and expansion. -/
+structure Node where
+  state : State
+  turns : List (Effect (Option Turn))
+
+def Node.ofState (defs : Definitions) (started : Starts) (s : State) : Node :=
+  ⟨s,offers defs started s⟩
+
+def Node.expand (node : Node) (cfg : RunOptions) : Option (List State) :=
+  let events := node.turns.map (Effect.run cfg)
   if events.all Option.isSome then some (events.filterMap target) else none
 
 theorem offered : e ∈ offers defs started s ↔ ∃ i, look defs started s i = e := by
@@ -58,9 +67,9 @@ private theorem target_eq : target x = some s ↔ x = some (.move s) := by
   | none => simp [target]
   | some t => cases t <;> simp [target]
 
-theorem expansion (ok : expand defs cfg started s = some children) :
+theorem expansion (ok : (Node.ofState defs started s).expand cfg = some children) :
     Valid defs cfg started s ∧ ∀ t, t ∈ children ↔ Advances defs cfg started s t := by
-  unfold expand at ok
+  unfold Node.expand Node.ofState at ok
   dsimp only at ok
   split at ok <;> try contradiction
   rename_i every
@@ -71,7 +80,7 @@ theorem expansion (ok : expand defs cfg started s = some children) :
   · intro t
     simp only [List.mem_filterMap,target_eq,exists_eq_right,event,Advances]
 
-theorem quiet (ok : expand defs cfg started s = some []) : Quiet defs cfg started s := by
+theorem quiet (ok : (Node.ofState defs started s).expand cfg = some []) : Quiet defs cfg started s := by
   obtain ⟨good,mem⟩ := expansion ok
   intro tick
   obtain ⟨turn,eq⟩ := good tick

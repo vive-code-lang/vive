@@ -1,8 +1,11 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.SSA.WordFacts
 
 open Vive.Core Vive.Core.Loops
+
+private def facts (p : CheckedProc) (r : Region) : Facts p := (Definitions.build p (.standalone p)).facts r
 
 private def word (s : String) := ({name := s, ty := .word, live := true} : Slot)
 private def step (pc : Nat) (op : Op) : Instr := .step op (pc+1) (pc+1)
@@ -60,8 +63,17 @@ private def joinedOK : Bool := Id.run do
   let p := joined 3
   let r := (discover p).regions[0]!
   let guards := entryGuards p r
-  let f := (Definitions.build p).facts r guards.toList
+  let f := (Definitions.build p (.standalone p)).facts r guards.toList
   return guards == #[(2,0)] && f.guards == guards.toList && f.trip.any (·.step == 1)
+
+-- A comparison already resolved on the ordinary path needs no entry
+-- guard. Taking its second edge removes the byte read from the loop.
+#guard Id.run do
+  let p := joined 2
+  let info := discover p
+  let decisions := (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p #[none,none,some 1])).run' {}
+  let f := (Definitions.build p (.standalone p) info decisions).facts info.regions[0]!
+  return f.guards.isEmpty && f.trip.any (·.step == 1) && f.accesses.isEmpty
 
 -- The comparison sees the already decremented counter. One lap is mandatory.
 private def descending : CheckedProc := check #[
@@ -98,7 +110,7 @@ private def entryScale (other : UInt64) : Option UInt64 := do
     step 7 (.bin .add 3 (.reg 3) (.lit 2)), step 8 (.bin .add 0 (.reg 0) (.lit 1)),
     .jump 5, .ret true, .ret false]
   let r ← (discover p).regions[0]?
-  let defs := Definitions.build p
+  let defs := Definitions.build p (.standalone p)
   let f := defs.facts r
   let t ← f.trip
   let expr ← ((defs.entryBases r t.limit f.accesses)[0]?).join

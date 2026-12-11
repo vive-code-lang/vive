@@ -9,9 +9,9 @@ import ViveProofs.Parser.Operands.Calls
     sealed and other declarations private. -/
 namespace ViveProofs.Parser.Frames.Nominals
 open Vive.Surface (Cursor Token)
-open Vive.Surface.Frame hiding name
+open Vive.Surface.Frame
 open Operands (Operand operand_iff)
-open Declarations (Name name_iff Series manyWhile_iff)
+open Declarations (Series manyWhile_iff)
 
 def Setting (kw : String) (s : Cursor) (words : List String) (t : Cursor) :=
   if (token s).text = kw then words = [kw,(token (advance s)).text] ∧ t = advance (advance s)
@@ -30,12 +30,12 @@ theorem Setting.span (h : Setting kw s words t) : Span s t := by
 inductive Allocator (s : Cursor) : List String → Cursor → Prop
   | omitted (no : (token s).text ≠ "allocator") : Allocator s [] s
   | names (kw : (token s).text = "allocator") (abi : (token (advance s)).text = "c")
-      (first : Name (advance (advance s)) make u) (last : Name u free t) :
+      (first : LocatedName (advance (advance s)) make u) (last : LocatedName u free t) :
       Allocator s ["allocator","c",make.text,free.text] t
 
 theorem allocator_iff : Reads Nominal.allocator s words t ↔ Allocator s words t := by
   rw [Nominal.allocator,accept_bind]
-  simp only [Bool.false_eq_true,↓reduceIte,pure_bind,true_and,reads_bind,reads_expect,name_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left']
+  simp only [Bool.false_eq_true,↓reduceIte,pure_bind,true_and,reads_bind,reads_expect,locatedName_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left']
   constructor
   · rintro (⟨a,b,_,_,_,x,_,_,y,rfl,rfl⟩ | ⟨no,rfl,rfl⟩)
     · exact .names a b x y
@@ -53,19 +53,19 @@ theorem Allocator.span (h : Allocator s words t) : Span s t := by
 inductive Disposer (s : Cursor) : List String → Cursor → Prop
   | omitted (no : (token s).text ≠ "dispose") : Disposer s [] s
   | supplied (kw : (token s).text = "dispose") (abi : (token (advance s)).text = "c")
-      (id : Name (advance (advance s)) symbol t) : Disposer s ["dispose","c",symbol.text] t
+      (id : LocatedName (advance (advance s)) symbol t) : Disposer s ["dispose","c",symbol.text] t
   | worker (kw : (token s).text = "dispose") (via : (token (advance s)).text = "via")
-      (id : Name (advance (advance s)) symbol t) : Disposer s ["dispose","via",symbol.text] t
+      (id : LocatedName (advance (advance s)) symbol t) : Disposer s ["dispose","via",symbol.text] t
   | suppliedFP (kw : (token s).text = "dispose") (ef : (token (advance s)).text = "clobbers_fp")
       (abi : (token (advance (advance s))).text = "c")
-      (id : Name (advance (advance (advance s))) symbol t) : Disposer s ["dispose","clobbers_fp","c",symbol.text] t
+      (id : LocatedName (advance (advance (advance s))) symbol t) : Disposer s ["dispose","clobbers_fp","c",symbol.text] t
   | workerFP (kw : (token s).text = "dispose") (ef : (token (advance s)).text = "clobbers_fp")
       (via : (token (advance (advance s))).text = "via")
-      (id : Name (advance (advance (advance s))) symbol t) : Disposer s ["dispose","clobbers_fp","via",symbol.text] t
+      (id : LocatedName (advance (advance (advance s))) symbol t) : Disposer s ["dispose","clobbers_fp","via",symbol.text] t
 
 theorem disposer_iff : Reads Nominal.disposer s words t ↔ Disposer s words t := by
   simp only [Nominal.disposer,accept_bind,Bool.false_eq_true,↓reduceIte,pure_bind,true_and]
-  simp only [reads_bind,reads_expect,name_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left',
+  simp only [reads_bind,reads_expect,locatedName_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left',
     List.cons_append,List.nil_append]
   constructor
   · rintro (⟨a,(⟨b,(⟨d,_,_,x,rfl,rfl⟩ | ⟨_,d,_,_,_,x,rfl,rfl⟩)⟩ |
@@ -156,10 +156,10 @@ theorem DeriveSpec.span (h : DeriveSpec name s word t) : Span s t := by
   · exact h.2 ▸ .refl
 
 def DeriveName (s : Cursor) (word : String) (t : Cursor) :=
-  ∃ n u, Name s n u ∧ ∃ v, DeriveSpec n.text u word v ∧ t = if (token v).text = "," then advance v else v
+  ∃ n u, LocatedName s n u ∧ ∃ v, DeriveSpec n.text u word v ∧ t = if (token v).text = "," then advance v else v
 
 private theorem derive_iff : Reads Nominal.deriveName s word t ↔ DeriveName s word t := by
-  simp only [Nominal.deriveName,DeriveName,accept_bind,reads_pure,reads_bind,name_iff,spec_iff]
+  simp only [Nominal.deriveName,DeriveName,accept_bind,reads_pure,reads_bind,locatedName_iff,spec_iff]
   refine exists_congr fun n => exists_congr fun u => and_congr_right fun _ => ?_
   rw [exists_comm]
   refine exists_congr fun v => ?_

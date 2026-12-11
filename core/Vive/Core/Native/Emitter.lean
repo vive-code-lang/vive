@@ -5,25 +5,14 @@ import Vive.Core.Optimize.RecordFields.Transfers
 import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.Optimize.Initialization.Prefix
 import Vive.Core.Optimize.ResultTables
+import Vive.Core.Native.Arguments
 import Vive.Core.Native.Module
 import Vive.Core.Native.ByteTable
-import Vive.Core.Optimize.Workers
+import Vive.Core.Optimize.FixedScalars
+import Vive.Core.Optimize.Workers.Frame
 
 /-! Inputs used to render a specialized C worker. -/
 namespace Vive.Core.Native
-
-/-- A descriptor issued for a call needs an address only for that call.
-    User-opened windows may be reused. A fork needs stable storage through
-    the join, beyond the expression that initializes the child frame. -/
-def callViews (q : CheckedProc) : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => Id.run do
-  let mut views := {}
-  for ins in q.code do
-    match ins with
-    | .step (.host (.shareBytes i _)) .. | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. =>
-      views := views.insert i
-    | .step .joinStart .. => return {}
-    | _ => pure ()
-  return views
 
 /-- A worker can prepare one private argument frame per repeated call.
     Forwarders carry the frame to the linked call in their second entry. -/
@@ -41,12 +30,11 @@ abbrev SlotIndex (ids : List Nat) := { s : Std.HashSet Nat // s = Std.HashSet.of
 /-- An initialized local with just its definition and consumer cannot
     have lent its address in between. Implicit frame effects defeat this count. -/
 private def operandCounts (p : CheckedProc) : Option (Array Nat) := do
-  let mut counts := Array.replicate p.decl.slots.length 0
+  let mut counts := Array.replicate p.decl.slotCount 0
   for ins in p.code do
     let .step op .. := ins | continue
     guard (!op.implicitFrame)
-    counts := op.foldOperands counts (fun ns _ i => ns.modify i (· + 1)) fun ns a =>
-      match a with | .reg i => ns.modify i (· + 1) | .lit _ => ns
+    counts := SlotUse.count op counts
   return counts
 
 structure Emitter extends Optimizer.Workers.Frame, Module where

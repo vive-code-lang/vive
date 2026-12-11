@@ -49,16 +49,14 @@ theorem active (h : Layout.Derived l p es trusted summaries objects archive clos
   have all := List.filter_eq_self.mp (boundaries h)
   exact List.filter_eq_self.mpr fun n hit => all _ ((order _).mp hit)
 
-theorem place (base : Placement.prepare p es trusted summaries objects archive closed none separate shareRows = .ok l)
+theorem place (base : Placement.prepare p es trusted ⟨o,objects,archive,closed,none⟩ = .ok l)
     (roots : s.roots = es.map (·.name)) (banks : s.bankRoots = l.convention.bankRoots)
     (single : s.singleUses = l.singleUses.names) :
-    Placement.prepare p es trusted summaries objects archive closed (some s) separate shareRows = .ok (remask l s) := by
+    Placement.prepare p es trusted ⟨o,objects,archive,closed,some s⟩ = .ok (remask l s) := by
   obtain ⟨w,original,more⟩ := Result.bind_ok base
   obtain ⟨_,ok,more⟩ := Result.bind_ok more
-  obtain ⟨_,faults,more⟩ := Result.bind_ok more
+  obtain ⟨_,policies,more⟩ := Result.bind_ok more
   obtain ⟨_,grants,more⟩ := Result.bind_ok more
-  obtain ⟨_,concurrent,more⟩ := Result.bind_ok more
-  obtain ⟨_,isolated,more⟩ := Result.bind_ok more
   obtain ⟨c,prev,more⟩ := Result.bind_ok more
   obtain ⟨_,writes,done⟩ := Result.bind_ok more
   have first : Workers.prepare p (rootsFor (some s) es) trusted archive = .ok w := by
@@ -68,13 +66,13 @@ theorem place (base : Placement.prepare p es trusted summaries objects archive c
   cases done
   have same := convention prev banks
   unfold Placement.prepare
-  simp only [first,bind,Except.bind,hosts,faults,grants,concurrent,isolated,same,writes,single]
+  simp only [first,bind,Except.bind,hosts,policies,grants,same,writes,single]
   rfl
 
-theorem prepare (base : Placement.prepare p es trusted summaries objects archive closed none separate shareRows = .ok l)
+theorem prepare (base : Placement.prepare p es trusted ⟨o,objects,archive,closed,none⟩ = .ok l)
     (roots : s.roots = es.map (·.name)) (banks : s.bankRoots = l.convention.bankRoots)
     (single : s.singleUses = l.singleUses.names) (order : s.boundaries = l.entries) :
-    Placement.prepare p es trusted summaries objects archive closed (some s) separate shareRows = .ok (trim l s.selected) := by
+    Placement.prepare p es trusted ⟨o,objects,archive,closed,some s⟩ = .ok (trim l s.selected) := by
   have h := Layout.derived base
   have sep : l.boundaries = .ofList l.entries := by rw [full_entries h]; exact h.boundaries
   have local_ : copySet l l.boundaries = l.localCopies := Thunk.ext h.localCopies.symm

@@ -43,8 +43,9 @@ def check_programs(backend, compiler, work):
         exe = work / source.stem
         if source not in guards:
             compile_native(backend, compiler, source, exe)
-            guards[source] = len(re.findall(r">= (?:r\[\d+\]\.v\.owner\.length|length_\d+)\) goto",
-                                            exe.with_suffix(".c").read_text()))
+            # Indexed word accesses branch on the owner descriptor's length.
+            code = exe.with_suffix(".c").read_text()
+            guards[source] = len(re.findall(r"\bif \([^;\n]*\.len\b[^;\n]*\) goto ", code))
         native = json.loads(run([exe, *case.args], timeout=10))
         reference = json.loads(run([backend, "reference", source, *case.args], timeout=10))
         verify(case, native, reference)

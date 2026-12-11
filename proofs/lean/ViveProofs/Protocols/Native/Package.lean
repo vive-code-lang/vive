@@ -68,8 +68,8 @@ theorem packaged_executor {r : Recipe} (worker : r.host = false) (requested : fr
     (prepared : r.prepareUnit policy = .ok (graph,l)) (needs : Mask.required graph)
     (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
     ∃ q w, graph.procedure r.root = .ok q ∧
-      HostABI.exportWrapper l.toModule q frame.symbol true false false
-        (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
+      HostABI.exportWrapper l.toModule q frame.symbol
+        {protectCancellation := true, form := .bound .execute, reborrow := frame.reborrow} = .ok w ∧
       w.code ∈ product.unit.definitions ∧ Enclosed (l.toModule.symbol q.decl.name) w.code := by
   obtain ⟨_,_,q,w,unit,found,built,present⟩ := ABI.Packages.execute_included r worker requested emitted
   cases Except.ok.inj (unit.symm.trans prepared)

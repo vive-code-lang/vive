@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Renderer.Views.Packed
 import ViveProofs.Renderer.Views.Comparison
 
@@ -6,6 +7,24 @@ namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Native
 open C.Views (Vars Block Worker)
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots} {b : Block} {q : CheckedProc} {w : Worker}
+
+def atom : Op → Bool
+  | .endLoans .. | .borrow .. | .scalar .. | .equalViews .. => true
+  | .move .. | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .divmod .. | .lookup .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
+  | _ => false
+
+theorem byteAtom (rule : ViewC.byteWith bnd fits vars cond_ t op) : atom op := by
+  cases op <;> first | rfl | exact False.elim rule
+
+theorem packedAtom (rule : ViewC.packedWith bounds size vars y n t op) : atom op := by
+  cases op <;> first | rfl | exact False.elim rule.2.2.2
+
+theorem atomic (rule : ViewC.operation vars y n op b) : atom op := by
+  cases b <;> try exact False.elim rule
+  case byte => exact byteAtom rule.2.2
+  case packed => exact packedAtom rule
+  case assign => cases op <;> first | rfl | exact False.elim rule.2
+  case jump | branch | equal => cases op <;> first | rfl | exact False.elim rule
 
 private theorem compareStep (h : Storage vars.length m s c homes) [Named homes vars]
     (dst : C.Views.word? vars target = some i) (left : C.Views.view? vars src = some a)
@@ -29,36 +48,36 @@ private theorem compareStep (h : Storage vars.length m s c homes) [Named homes v
 
 theorem follows (h : Storage vars.length m s c homes) [Named homes vars] (rule : ViewC.operation vars y n op b)
     (ran : runOp policy s m op = .ok effect) : Follows b vars m c y n effect homes := by
-  unfold ViewC.operation at rule
-  split at rule <;> (try split at rule) <;> try contradiction
-  · obtain ⟨v,live,e⟩ := Result.bind_ok ran
-    cases e
-    rw [h.release live,rule]
-    exact cleared h _
-  · cases ran
-    rw [rule]
-    exact cleared h _
-  · rw [rule.1]
+  cases b <;> try exact False.elim rule
+  case jump =>
+    cases op <;> try exact False.elim rule
+    case drop =>
+      obtain ⟨v,live,e⟩ := Result.bind_ok ran
+      cases e
+      rw [h.release live,rule]
+      exact cleared h _
+    case clear =>
+      cases ran
+      rw [rule]
+      exact cleared h _
+  case assign =>
+    rw [rule.1]
     exact assignments h rule.2 ran
-  · rw [rule.1,rule.2.1]
+  case branch =>
+    cases op <;> try exact False.elim rule
+    rw [rule.1,rule.2.1]
     exact branch h rule.2.2 ran
-  · exact byteSteps h rule.2.2 rule.1 rule.2.1 ran
-  · exact (Packed.transfer h rule (by simp) (by simp) ran).follows
-  · rw [rule.1]
+  case byte => exact byteSteps h rule.2.2 rule.1 rule.2.1 ran
+  case packed => exact (Packed.transfer h rule (by simp) (by simp) ran).follows
+  case equal =>
+    cases op <;> try exact False.elim rule
+    rw [rule.1]
     exact compareStep h rule.2.1 rule.2.2.1 rule.2.2.2 ran
 
 private theorem plain (rule : ViewC.operation vars y n op b) :
     ∀ name sig args wins, op ≠ .call name sig args wins := by
   rintro name sig args wins rfl
-  cases b <;> simp [ViewC.operation,ViewC.assignments,ViewC.byte,ViewC.byteWith,ViewC.packedWith,ViewC.field] at rule
-
-private theorem primitive (site : q.code[pc]? = some (.step op y n))
-    (ordinary : ∀ name sig args wins, op ≠ .call name sig args wins) :
-    Machine.advance p policy ⟨q,pc,s⟩ stack m = (do
-      let e ← runOp policy s m op
-      return .next ⟨q,if e.ok then y else n,e.slots⟩ stack e.mem) := by
-  simp only [Machine.advance,site]
-  rfl
+  exact Bool.false_ne_true (atomic rule)
 
 theorem corresponding (fit : ViewC.Fits q w) (h : Storage w.vars.length m s c)
     (ran : Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok next) :
@@ -88,7 +107,7 @@ theorem corresponding (fit : ViewC.Fits q w) (h : Storage w.vars.length m s c)
       cases rule
       exact ⟨rfl,rfl,by simp [C.Views.step,fetch,Block.eval]⟩
     | step op y n =>
-      rw [primitive site (plain rule)] at ran
+      rw [Machine.advance_primitive (f := ⟨q,pc,s⟩) site (plain rule)] at ran
       obtain ⟨effect,raw,e⟩ := Result.bind_ok ran
       cases e
       obtain ⟨d,go,state,edits⟩ := follows h rule raw

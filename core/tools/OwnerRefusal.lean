@@ -11,8 +11,9 @@ private def inspect (source provider : System.FilePath) (receipt : Option String
   let catalog := Provider.Catalog.ofInterface (← IO.ofExcept (Core.Declarations.ofFiles files))
   let graph ← ModuleGraph.load source (standalone := true)
   let checked := Frontend.admit graph (some catalog) {refusalEvidence := true}
+  let providerSnapshot := files.sourceSnapshot
   let newest ← Source.load provider
-  unless newest.sourceTexts == files.sourceTexts && newest.aliases == files.aliases && (← graph.unchanged) do
+  unless newest.sourceSnapshot == providerSnapshot && (← graph.unchanged) do
     throw (IO.userError "input closures changed during inspection")
   let fallback := fun status fields =>
     if receipt.isSome then Json.mkObj [("status", "stale")] else Json.mkObj (("status", status) :: fields)
@@ -23,7 +24,7 @@ private def inspect (source provider : System.FilePath) (receipt : Option String
   unless (details.getObjValAs? String "kind").toOption == some "owner-refusal-evidence/1" do
     return fallback "unsupported" [("diagnostic", diagnostic)]
   let sources := graph.modules.map fun m => (m.path, m.source)
-  let snapshot := Driver.apiFingerprint (toJson (sources, graph.logicalFiles, files.sourceTexts, files.aliases))
+  let snapshot := Driver.apiFingerprint (toJson (sources, graph.logicalFiles, providerSnapshot))
   let address := Driver.apiFingerprint (Json.arr #["owner-refusal-evidence/1", "normal",
     toJson Lean.versionString, toJson snapshot, diagnostic, details])
   if let some expected := receipt then

@@ -2,7 +2,7 @@
 
 The Core compiler proves which word and byte indexes are in bounds. It now finds indexed loads and stores in the existing instruction array. A procedure with no such access returns an empty plan without copying its instructions. For each candidate relation, the compiler records which instructions could use its certificate.
 
-Two tests avoid unnecessary forward dataflow solves. An unguarded rule starts with no length fact. Only a read of the matching storage length into the proposed limit can establish that fact. A guarded rule needs an indexed access on a backedge that the unguarded plan has yet to prove. The solver and certificate checks still decide which bounds checks the emitter may remove. [Selection](../../../../Vive/Core/RangeBounds.lean) · [Transfer functions and soundness](../../../../Vive/Core/RangeFacts.lean)
+Two tests avoid unnecessary forward dataflow solves. An unguarded rule starts with no length fact. Only a read of the matching storage length into the proposed limit can establish that fact. A guarded rule needs an indexed access on a backedge that the unguarded plan has yet to prove. The solver and certificate checks still decide which bounds checks the emitter may remove. [Selection](../../../../Vive/Core/Range/Select.lean) · [Transfer functions and soundness](../../../../Vive/Core/RangeFacts.lean)
 
 ## Measurements
 

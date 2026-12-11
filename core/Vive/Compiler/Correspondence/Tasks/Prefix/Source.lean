@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Tasks.Prefix.Plan
-import Vive.Compiler.Correspondence.Expression
+import Vive.Compiler.Correspondence.Expression.Source
 import Vive.Surface.Concurrency.Admission
 
 namespace Vive.Compiler.Correspondence.Tasks.Prefix
@@ -64,14 +64,14 @@ def domain (c : Expression.Source) (x : Term) (ty : Surface.Ty) : Result (List T
 def request (c : Expression.Source) : Result Plan := do
   unless c.adapter?.isNone do throw "expected the authored scope parent"
   let some body := checkedStatements c.fn | throw "missing checked task statements"
-  let [.bind extent _ (.call convert operands),.taskScope group statements] := body.toList
+  let [.bind extent _ value,.taskScope group statements] := body.toList
     | throw "expected a converted extent followed by its scope"
   let scope ← Surface.Concurrency.scope c.fn.path group statements
   let some part := Surface.Concurrency.partition? scope | throw "expected an editable task partition"
   let root ← formal c part.root
-  let [.field (.name token) field] := operands.toList | throw "expected a named byte length"
+  let some (.field (.name token) field) := Surface.Concurrency.extentInput? value | throw "expected a named byte length"
   unless field.text == "len" && (← formal c token) == root do throw "extent does not measure the parent"
-  let some (.convert ty) := (c.fn.exprs[convert.toSite.key]?).bind (·.call) | throw "missing extent conversion"
+  let some ty := (c.fn.exprs[value.site.key]?).bind Surface.ExprInfo.conversion? | throw "missing extent conversion"
   let limit ← domain c .extent ty
   let some layout := c.layouts[c.fn.decl.name.text]? | throw "missing parent layout"
   let some target := c.resolve layout.name | throw "missing selected parent"

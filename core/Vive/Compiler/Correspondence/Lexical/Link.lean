@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical
 import Vive.Compiler.Correspondence.Lexical.Validator
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Catalog
 
 /-! Read a lexical program from retained source definitions. Discovering
     members uses the selected call targets as hints. Acceptance checks

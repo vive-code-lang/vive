@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Projection
+import Vive.Core.Aliases
 import Vive.Core.TypeBindings
+import Vive.Source.Syntax
+import Vive.Surface.Frame.TypeAnnotation
 
 namespace Vive.Surface.Frame
 
@@ -62,17 +64,6 @@ def Associations.combine (a more : Associations) : Associations :=
 
 def Associations.isEmpty (a : Associations) := a.entries.isEmpty
 
-/-- A method or interface name may be qualified by a package alias. Only
-    the type arguments follow Core's nominal application grammar. -/
-def qualifiedApplication (target : String) : Except String (String × List String) := do
-  let name := (target.splitOn "<").head!
-  let (_,args) ← Core.typeApplication ("call" ++ target.drop name.length)
-  return (name,args)
-
-def defaultLiteral (site : Site) (n : Int) :=
-  let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
-  if n < 0 then Expr.unary (site.token "-") e else e
-
 namespace Callable
 
 def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String (String × Callable) := do
@@ -96,7 +87,7 @@ def mode (c : Callable) (f : Source.Formal) : CallMode :=
   if !f.live then .output
   else if f.byValue then .value
   else match c.frame.logical with
-    | none => .frame
+    | none => if f.mode == .read then .read else .frame
     | some m =>
       if m.edits.contains f.name then .edit
       else if m.consumed.contains f.name then .take
@@ -111,21 +102,20 @@ def captureMode (c : Callable) (f : Source.Formal) :=
 
 def inputs (c : Callable) := c.frame.formals.filter (·.live)
 
-/-- Supply a missing suffix after ordinary positional inputs. A complete
-    call or a declaration with no defaults has nothing to expand. -/
-def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.run do
-  let some defaults := c.frame.logical.bind (·.defaults?) | return []
-  let missing := c.inputs.length - count
-  if missing > defaults.length then return []
-  return (defaults.drop (defaults.length - missing)).map fun (_,n) => defaultLiteral site n
-
 /-- Logical results follow source order, including returned taken inputs.
     Physical results expose newly live places in frame order. -/
 private def results (c : Callable) (success : Bool) : List Source.Formal :=
   match c.frame.logical with
   | some m =>
-    let named := Std.HashMap.ofList (c.frame.formals.map fun f => (f.name, f))
-    (if success then m.success else m.failure).filterMap fun name => named[name]?
+    match if success then m.success else m.failure with
+    | [] => []
+    | [name] =>
+      (c.frame.entry.findSome? fun
+        | .slot f => if f.name == name then some f else none
+        | _ => none).toList
+    | names =>
+      let named := Std.HashMap.ofList (c.frame.formals.map fun f => (f.name,f))
+      names.filterMap fun name => named[name]?
   | none =>
     let exit_ := if success then c.frame.ok else c.frame.err
     let named := Std.HashMap.ofList <| exit_.fields.map fun field =>
@@ -140,27 +130,6 @@ private def results (c : Callable) (success : Bool) : List Source.Formal :=
 def successResults (c : Callable) := c.results true
 
 def failureResults (c : Callable) := c.results false
-
-/-- A total conversion of the delivered result at the caller. -/
-inductive Promotion
-  | integer (domain : Core.IntDomain)
-  | boolWord
-
-/-- Use the types of the resolved places. A type parameter can have the
-    same spelling as an alias in the caller. A taken input or an output
-    returned on refusal keeps its declared place on both exits. -/
-@[inline] def resultPromotion? {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
-    (typeOf : String → m (Option String)) (src : String) (dst hint : Option String) :
-    m (Option (String × Promotion)) := do
-  if dst == some src then return none
-  let some exits := c.frame.logical | return none
-  let [n] := exits.success | return none
-  if exits.consumed.contains n || exits.failure.contains n then return none
-  let some target ← dst.elim (pure hint) typeOf | return none
-  let some actual ← typeOf src | return none
-  if actual == target then return none
-  if shapes.boolean actual && shapes.isWord target then return some (target, .boolWord)
-  return (shapes.widening? actual target).map fun domain => (target, .integer domain)
 
 /-- Index selection can refuse before the call. Its refusal frame
     must therefore match the callee's, including any returned owners. -/
@@ -185,13 +154,9 @@ def editorExit (c : Callable) (inputs : List Source.Formal) (ok := true) : Sourc
     let kept := inputs.filterMap fun f => if f.live && !moved.contains f.name then some f.name else none
     ⟨false,kept ++ results⟩
 
-def specialize (c : Callable) (args : List String) : Except String Callable := do
-  unless args.length == c.typeParams.length do throw "wrong number of call type arguments"
-  let bindings := c.typeParams.zip args
-  let typeOf := fun (ty : String) => do
-    let parts := ty.splitOn "@"
-    let actual ← specializeType bindings parts.head!
-    pure (String.intercalate "@" (actual :: parts.tail!))
+def specialize (c : Callable) (args : List String)
+    (name := (c.frame.member.map (·.name)).getD "call") : Except String Callable := do
+  let typeOf := specializeAnnotation (← bindTypeArguments name c.typeParams args)
   let entry ← c.frame.entry.mapM fun
     | .slot f => do pure (Source.Field.slot {f with type := ← f.type.mapM typeOf})
     | other => pure other
@@ -233,8 +198,8 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
   let mut bindings := []
   for (formal,actual) in evidence do
     let some declared := formal.type <|> c.frame.resultType formal.name | continue
-    let .ok f := scope.resolve c.typeParams (declared.splitOn "@").head! | continue
-    let .ok a := scope.resolve params (actual.splitOn "@").head! | continue
+    let .ok f := scope.resolve c.typeParams (unanchored declared) | continue
+    let .ok a := scope.resolve params (unanchored actual) | continue
     -- A nominal spelling may denote an array or buffer that lends its elements.
     if let (.view .., .named n _, some aliases) := (f,a.referent,unresolved) then
       if ((← aliases.get).alias? n).isSome then continue
@@ -248,15 +213,5 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
   return {resolved with typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)}
 
 end Callable
-
-/-- Rename sources without changing alternatives or simultaneous loans. -/
-def mapAnchors (spelling : String) (root : String → String) : String := Id.run do
-  let [head,roots] := spelling.splitOn "@" | return spelling
-  let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
-  return head ++ "@" ++ String.intercalate "&" mapped
-
-/-- A forwarded place can be a field of the borrowing root. -/
-def reanchor (spelling : String) (actual : String → String) : String :=
-  mapAnchors spelling fun n => ((actual n).splitOn ".").head!
 
 end Vive.Surface.Frame

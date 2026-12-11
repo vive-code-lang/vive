@@ -22,54 +22,43 @@ def PackageEntry (read : SnapshotReader) (a : Admitted) (file proc : String) (s 
 abbrev PackageBody := PackageEntry FromText
 abbrev PackageFrame := PackageEntry Payload
 
-private theorem package_read (ok : packageSource schemas a q proc resolve = .ok (some (.framed worker)))
+private theorem package_read (ok : packageSource schemas (PackageSources.of schemas a) q proc resolve = .ok (some (.framed worker)))
     (same : bare worker = bare s) : PackageFrame a q.decl.origin proc.name s := by
   unfold packageSource at ok
   dsimp only at ok
   split at ok
-  · rename_i source found
-    split at ok
-    · obtain ⟨_,read,ok⟩ := bind_ok ok
-      cases ok
-      exact .inl ⟨source,found,payload read same⟩
-    · obtain ⟨_,_,ok⟩ := bind_ok ok
-      obtain ⟨_,read,ok⟩ := bind_ok ok
-      cases ok
-      exact .inl ⟨source,found,payload read same⟩
+  · rename_i doc found
+    obtain ⟨source,_,mem,made⟩ := document_source found
+    obtain ⟨_,read,ok⟩ := bind_ok ok
+    cases ok
+    rw [made] at read
+    exact .inl ⟨source,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,payload read same⟩
   · obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok
     · rename_i index found
       split at ok
       · cases ok
       obtain ⟨_,_,ok⟩ := bind_ok ok
-      obtain ⟨r,scan,ok⟩ := bind_ok ok
-      have saved : r.fst = some (some (.framed worker)) → Indexed a q.decl.origin proc.name s := by
-        rw [←Array.forIn_toList] at scan
-        refine each scan (fun x => x.fst = some (some (.framed worker)) → Indexed a q.decl.origin proc.name s) (by simp) ?_
-        intro input mem prev _ step got key
+      obtain ⟨⟨disk,frames⟩,picked,got⟩ := (search _ _).mp ok
+      have listed := picked.member
+      change a.sources.index? = some index at found
+      simp only [PackageSources.of,found,Option.elim_some,List.mem_filterMap] at listed
+      obtain ⟨input,mem,match_⟩ := listed
+      obtain ⟨unit,prepared,pair⟩ := Option.map_eq_some.mp match_
+      cases pair
+      dsimp only at got
+      split at got
+      · rename_i info lookup
+        obtain ⟨ctx,names,got⟩ := bind_ok got
         split at got
-        · rename_i unit prepared
-          split at got
-          · rename_i info lookup
-            obtain ⟨ctx,names,got⟩ := bind_ok got
-            split at got
-            · cases got; cases key
-            rename_i path
-            obtain ⟨_,_,got⟩ := bind_ok got
-            obtain ⟨authored,hit,got⟩ := bind_ok got
-            split at got
-            · cases got
-              cases key
-              exact ⟨index,found,input,mem,unit,prepared,info,lookup,ctx,names,by simpa using path,
-                (registered hit).atWorker same⟩
-            · cases got
-          · cases got; cases key
-        · cases got; cases key
-      split at ok
-      · cases ok
-      · rename_i value stored
-        cases ok
-        exact .inr (saved stored)
+        · cases got
+        rename_i path
+        obtain ⟨_,_,got⟩ := bind_ok got
+        obtain ⟨authored,hit,got⟩ := bind_ok got
+        split at got <;> cases got
+        exact .inr ⟨index,found,input,mem,unit,prepared,info,lookup,ctx,names,by simpa using path,
+          (registered hit).atWorker same⟩
+      · cases got
     · cases ok
 
 def publisher (sources : List Admitted) (name : String) :=
@@ -84,12 +73,9 @@ theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (som
   obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
   dsimp only at cell
   split at cell
-  · rename_i a children published
-    have first : publisher sources q.decl.name = some a := by
-      rw [List.find?_map] at published
-      obtain ⟨a',first,pair⟩ := Option.map_eq_some.mp published
-      cases pair
-      exact first
+  · rename_i unit published
+    rw [List.find?_map] at published
+    obtain ⟨a,first,rfl⟩ := Option.map_eq_some.mp published
     obtain ⟨provider,_,cell⟩ := bind_ok cell
     split at cell
     · cases cell

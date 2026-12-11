@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.GraphOrigin
 import Vive.Core.Optimize.Sites
+import Vive.Analysis.Flow.Solver
 import Vive.Analysis.WordFacts
 import Vive.Core.SSA.Arguments
+import Vive.Core.SSA.Retained
 import Vive.Core.SSA.WordFacts
-import Vive.Core.Optimize.Effects
-import Vive.Core.Instantiation.Callees
+import Vive.Core.Optimize.CallIndex
 
 namespace Vive.Core.Optimizer.WordPropagation
 
@@ -14,10 +15,18 @@ open Vive.Analysis
 private abbrev Facts := SSA.Environment
 
 private instance : BEq Facts where
-  beq a b := a.size == b.size && a.toList.all fun (v,n) => b[v]? == some n
+  beq a b := Id.run do
+    if a.size != b.size then return false
+    if a.isEmpty then return true
+    for (v,n) in a do
+      unless b[v]? == some n do return false
+    return true
 
+/-- Share the smaller environment until an incoming edge disagrees. -/
 private def meet (a b : Facts) : Facts :=
-  a.filter fun v n => b[v]? == some n
+  let (small,large) := if a.size ≤ b.size then (a,b) else (b,a)
+  if small.isEmpty then small else
+    small.fold (fun out v n => if large[v]? == some n then out else out.erase v) small
 
 /-- For a stable word field, track equality facts under the first read
     of its path. Stability accounts for aliases and effects at the boundary.
@@ -25,19 +34,21 @@ private def meet (a b : Facts) : Facts :=
 private def repeatedFields (q : CheckedProc) (stable? : Option (Nat → Bool)) : Std.HashMap Nat SSA.Value := Id.run do
   let some stable := stable? | return {}
   if !q.decl.args.any Slot.sharedReferenceInput then return {}
-  let args := q.decl.args.toArray
-  let slots := q.decl.slots.toArray
+  let arity := q.decl.args.length
+  let types := q.decl.indexedSlots
   let mut first : Std.HashMap (SSA.Value × List Nat) (Nat × SSA.Value) := {}
   let mut fields : Std.HashMap Nat SSA.Value := {}
   for h : pc in [:q.graph.sites.size] do
     let .step (.scalar dst (.project source ⟨true,path⟩)) .. := q.graph.sites[pc].instruction | continue
     let some owner := source.input? | continue
     let .input i := owner | continue
-    unless stable i && args[i]?.any Slot.sharedReferenceInput && slots[dst.home]!.ty == .word do continue
+    if i ≥ arity then continue
+    let slots := types.get
+    unless slots[i]!.sharedReferenceInput && slots[dst.home]!.ty == .word do continue
     let some result := dst.output? true | continue
     let key := (owner,path)
     if let some (origin,value) := first[key]? then
-      fields := (fields.insert origin value).insert pc value
+      if stable i then fields := (fields.insert origin value).insert pc value
     else
       first := first.insert key (pc,result)
   return fields
@@ -58,11 +69,10 @@ private def Context.valueAt? (c : Context) (pc i : Nat) :=
   let v := c.graph.valueAt? pc i
   if c.aliases.isEmpty then v else v.map c.aliases.resolve
 
-private def Context.enter (c : Context) (edge : SSA.Edge) (f : Facts) :=
-  if c.graph.parameters.isEmpty then f else
-    let moves := c.graph.edgeArguments edge
-    SSA.assignArguments f (if c.aliases.isEmpty then moves else moves.filterMap fun (dst,src) =>
-      if c.aliases.contains dst then none else some (dst,c.aliases.resolve src))
+private def Context.enter (c : Context) (dst : Nat) (edge : SSA.Edge) (f : Facts) :=
+  if c.graph.parameters.isEmpty || (c.graph.parametersAt dst).isEmpty then f
+  else if c.aliases.isEmpty then c.graph.enter edge f
+  else c.graph.enterWith edge f c.aliases.contains c.aliases.resolve
 
 private def read (c : Context) (pc : Nat) (facts : Facts) (a : Arg) : Arg :=
   match a with
@@ -111,7 +121,7 @@ private def bindResult (site : SSA.Site) (out : Facts) (pc slot : Nat) (n : UInt
 
 private def transfer (g : Context) (pc : Nat) (s : Facts) (original : Instr)
     (rewritten : Instr) (exit : SSA.Exit) : Facts := Id.run do
-  if exit == .preflight then return g.enter (.from pc exit) s
+  if exit == .preflight then return s
   let ok := exit == .success
   let mut out := s
   let site := g.graph.sites[pc]!
@@ -132,30 +142,31 @@ private def transfer (g : Context) (pc : Nat) (s : Facts) (original : Instr)
               out := out.insert v n
               if let .result origin _ true := v then
                 if let some value := g.fields[origin]? then out := out.insert value n
-  return g.enter (.from pc exit) out
+  return out
 
 private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : List (Nat × Facts) := Id.run do
   let ins := q.code[pc]!
   let .step op yes no := ins | return match ins with
-    | .jump dst => [(dst,c.enter (.from pc .success) s)]
+    | .jump dst => [(dst,c.enter dst (.from pc .success) s)]
     | _ => []
   -- Only operations that refine a word fact need evaluation in the worklist.
   -- The final materializer visits all operand kinds once.
   let rewritten := match op with
     | .scalar _ (.project ..) => if c.fields.contains pc then (rewrite c pc s ins).1 else ins
-    | .bin .. | .set .. | .cmp .. | .divmod .. | .select .. | .countZeros .. => (rewrite c pc s ins).1
+    | .bin .. | .set .. | .divmod .. | .select .. | .countZeros .. => (rewrite c pc s ins).1
     | _ => ins
-  let edge := fun dst exit => (dst,transfer c pc s ins rewritten exit)
-  if let .jump _ := rewritten then
-    if let .cmp f a b := op then
-      let x := read c pc s a
-      let y := if same c pc a b then x else read c pc s b
-      let ok := (WordFacts.foldCmp f x y).getD false
-      return [edge (if ok then yes else no) (if ok then .success else .refusal)]
+  let edge := fun dst exit =>
+    (dst,c.enter dst (.from pc exit) (transfer c pc s ins rewritten exit))
+  -- Both exits can target the same block, so retain the comparison outcome.
+  if let .cmp f a b := op then
+    let x := read c pc s a
+    let y := if same c pc a b then x else read c pc s b
+    if let some ok := WordFacts.foldCmp f x y then
+      return [if ok then edge yes .success else edge no .refusal]
   let mut edges := [edge yes .success]
   let canRefuse := match rewritten with | .step o .. => o.canTakeFailure | _ => false
   if canRefuse then edges := edge no .refusal :: edges
-  if op matches .call _ _ _ (_ :: _) then edges := edge no .preflight :: edges
+  if let some dst := SSA.preflight? ins then edges := edge dst .preflight :: edges
   return edges
 
 private def savedPair (code : Array Instr) (ins : Instr) : Option Instr := do
@@ -171,7 +182,7 @@ structure Plan (q : CheckedProc) where
 def analyze (q : CheckedProc) (inputs : InputPlan) (entry : SSA.Environment := {})
     (stable? : Option (Nat → Bool) := none) : Option (Plan q) :=
   let c := Context.make q inputs stable?
-  (forward q.code.size (c.enter .entry entry) meet (successors q c)).map (Plan.mk c)
+  (forward q.code.size (c.enter 0 .entry entry) meet (successors q c)).map (Plan.mk c)
 
 def Plan.valueAt (plan : Plan q) (pc : Nat) (a : Arg) : Arg :=
   (plan.states[pc]?.join).elim a fun f => read plan.context pc f a
@@ -192,7 +203,7 @@ def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.ru
     if let some ins := savedPair before before[pc] then
       changed := true
       code := code.set! pc ins
-  if let some coalesced := SSA.coalesce q code then
+  if let some coalesced := SSA.coalesce q.decl code then
     return q.withCode coalesced (inputs.getD · [])
   return if changed then q.withCode code (inputs.getD · []) else q
 
@@ -237,10 +248,10 @@ private theorem saved (ok : savedPair code op = some ins) : ¬Explicit ins := by
 
 private theorem emitted (q : CheckedProc) (inputs : String → List Nat) (flag : Bool)
     (old : SourcePC q.code code) :
-    SourcePC q.code (match SSA.coalesce q code with
+    SourcePC q.code (match SSA.coalesce q.decl code with
       | some new_ => q.withCode new_ inputs
       | _ => if flag then q.withCode code inputs else q).code := by
-  cases h : SSA.coalesce q code
+  cases h : SSA.coalesce q.decl code
   · cases flag
     · exact .refl _
     · exact old.trans (.allocated ..)
@@ -279,16 +290,5 @@ namespace Vive.Core.Optimizer
 
 def constants (q : CheckedProc) (inputs : InputPlan) (stable? : Option (Nat → Bool) := none) : CheckedProc :=
   (WordPropagation.analyze q inputs (stable? := stable?)).elim q (·.materialize inputs)
-
-def prune (p : CheckedProc) : Result CheckedProc := do
-  if p.code.isEmpty then return p
-  let mask ← p.reachableMask
-  let mut code := p.code
-  let mut changed := false
-  for h : pc in [:p.code.size] do
-    if !mask[pc]! && !(p.code[pc] matches .ret false) then
-      changed := true
-      code := code.set! pc (.ret false)
-  return if changed then p.withCode code else p
 
 end Vive.Core.Optimizer

@@ -49,8 +49,10 @@ structure Builder where
 @[inline] def Builder.push (b : Builder) (s : Slot) : Builder :=
   {b with slots := b.slots.push s, positions := b.positions.push s}
 
+@[inline] def Builder.position? (b : Builder) (name : String) := b.positions.val[name]?
+
 def Builder.index (b : Builder) (name : String) : Result Nat :=
-  requireSlot name b.positions.val[name]?
+  requireSlot name (b.position? name)
 
 /-- Bind the child slots of an opened product, reusing prior exposures. -/
 def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat) :
@@ -130,7 +132,7 @@ private def canOpen (records : List Record) (origin : LayoutSite) (ty : Ty) (fie
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   let some (name,fields) := unboundPath? d token | return (b,token)
-  let some root := b.positions.val[name]? | return (b,token)
+  let some root := b.position? name | return (b,token)
   let ty := b.slots[root]!.ty
   unless FieldProjection.acceptsReceiver ty do return (b,token)
   let wantsRef := formal.any (fun s => s.ty matches .ref _)
@@ -148,7 +150,7 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
 def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   if formal.any (fun s => s.live && (s.ty matches .ref _)) then
-    if let some i := b.positions.val[token]? then
+    if let some i := b.position? token then
       let ty := b.slots[i]!.ty
       if !(ty matches .ref _) then return b.borrow site token ty
   fieldActual records d site b token formal byValue

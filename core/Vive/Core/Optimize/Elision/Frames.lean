@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Optimize.Elision.Reference
 
@@ -163,6 +163,26 @@ theorem call_value (valid : Authorized prog plan)
   obtain ⟨_,leaf⟩ := Option.isSome_iff_exists.mp native
   exact values_eq (Range.call_other _ _ _ _ (external_call valid found leaf test))
 
+private theorem unprotected_eq (plan : CallFrame.Plan) (args : List Nat) (ws : List CallWindow) :
+    (unprotectedActuals plan name args ws ok).contains i = !addressKept plan i ok (.call name types args ws) := by
+  apply Bool.eq_iff_iff.mpr
+  simp [unprotectedActuals,List.contains_iff_mem,addressKept,addressOp,CallFrame.keeps,and_comm]
+
+theorem Frames.exempt (inputs : Frames) (candidate : i ∈ inputs.retained.writes name args)
+    (kept : i ∉ inputs.callWrites name args ws ok) : addressKept inputs.payload.get i ok (.call name types args ws) := by
+  unfold callWrites at kept
+  dsimp only at kept
+  split at kept
+  · contradiction
+  split at kept
+  · rename_i j one
+    have same : i = j := by simpa [one] using candidate
+    subst j
+    split at kept
+    · assumption
+    · simp at kept
+  · simpa [unprotected_eq (types := types),candidate] using kept
+
 def Frames.Valid (prog : Checked) (inputs : Frames) :=
   ReturnBounds.InputEvidence prog inputs.retained ∧ Authorized prog inputs.payload.get
 
@@ -203,7 +223,7 @@ theorem Edge.call (input : Frames.Valid prog inputs)
   by_cases written : x.slot ∈ inputs.retained.writes name args
   · apply observed
     apply restored (types := types) input.2 prepared found (visit input.2 (Provider.History.lift (supplied := fun _ _ _ _ => False) child)) exits
-    simpa [written] using kept
+    exact inputs.exempt written kept
   · exact values_eq (ReturnBounds.retained_call input.1 prepared found child written)
 
 
@@ -235,7 +255,7 @@ theorem Edge.localCall (input : Frames.Supplied prog inputs grant)
   by_cases written : x.slot ∈ inputs.retained.writes name args
   · apply observed
     apply restored (types := types) input.2 prepared found (visit input.2 child) exits
-    simpa [written] using kept
+    exact inputs.exempt written kept
   · exact values_eq (input.1.call prepared found child written)
 
 theorem Edge.externalCall (input : Frames.Supplied prog inputs grant)
@@ -251,7 +271,7 @@ theorem Edge.externalCall (input : Frames.Supplied prog inputs grant)
   by_cases written : x.slot ∈ inputs.retained.writes name args
   · apply Range.call_other
     apply external_call (types := types) (ws := ws) (ok := ok) input.2 found leaf
-    simpa [written] using kept
+    exact inputs.exempt written kept
   · exact input.1.native prepared found returned_ written
 
 end Vive.Core.Optimizer.Elision

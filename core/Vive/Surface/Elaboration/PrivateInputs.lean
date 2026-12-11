@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.IntegerOp
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Lanes
 import Vive.Surface.Ownership.Signatures
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Elaboration.PrivateInputs
 
@@ -29,36 +31,34 @@ private theorem removeWatch (w : Watch) (has : w[k]? = some deps) :
   rw [Std.HashMap.size_erase,if_pos (watched w has)]
   omega
 
-structure Pending (old : Agenda) where
+/-- Each scan uses `Eq work` for `old`. Lean erases the predicate,
+    so the proof of progress need not retain the input watch map and schedule. -/
+structure Pending (old : Agenda → Prop) where
   queue : Agenda
-  progress : Earlier queue old
+  progress : ∀ w, old w → Earlier queue w
 
-def Pending.keep (p : Pending old) (watch : Watch) (h : watch.size ≤ p.queue.watch.size) :
+@[inline] def Pending.keep (p : Pending old) (watch : Watch) (h : watch.size ≤ p.queue.watch.size) :
     Pending old :=
   ⟨{p.queue with watch},by
-    have previous := p.progress
+    intro work start
+    have previous := p.progress work start
     unfold Earlier at *
     dsimp only
     omega⟩
 
 def Pending.subscribe (p : Pending old) (i : Var) : Pending old :=
-  let w := p.queue.watch
-  match has : w[i]? with
-  | none => p
-  | some deps =>
-    p.keep (w.insert i (deps.insert p.queue.current)) (by
-      rw [Std.HashMap.size_insert,if_pos (watched w has)]
-      exact Nat.le_refl _)
+  let current := p.queue.current
+  p.keep (p.queue.watch.modify i (·.insert current)) (Nat.le_of_eq Std.HashMap.size_modify)
 
 def Pending.join (p : Pending old) (root child : Var) : Pending old :=
   let w := p.queue.watch
   match has : w[child]? with
   | none => p
   | some deps =>
-    let union := deps.fold (fun s i => s.insert i) (w.getD root {})
-    p.keep ((w.erase child).insert root union) (by
+    let combined := (w.erase child).alter root (fun dst => some (dst.getD {} ∪ deps))
+    p.keep combined (by
       have dropped := removeWatch w has
-      exact Nat.le_trans Std.HashMap.size_insert_le dropped)
+      exact Nat.le_trans Std.HashMap.size_alter_le_size dropped)
 
 def Pending.wake (p : Pending old) (i : Var) : Pending old :=
   let w := p.queue.watch
@@ -68,9 +68,10 @@ def Pending.wake (p : Pending old) (i : Var) : Pending old :=
     let scheduled := deps.fold (init := (p.queue.todo,p.queue.scheduled)) fun (todo,seen) k =>
       if seen[k]! then (todo,seen) else (k::todo,seen.set! k true)
     ⟨{p.queue with watch := w.erase i, todo := scheduled.1, scheduled := scheduled.2}, by
+      intro work start
       apply Or.inl
       have dropped := removeWatch w has
-      have prior := p.progress
+      have prior := p.progress work start
       unfold Earlier w at *
       dsimp only
       omega⟩
@@ -84,10 +85,10 @@ structure Data where
   tags : Std.HashSet String
   deferred : Std.HashMap Nat (List (Var × Var)) := {}
 
-structure Snapshot (old : Agenda) extends Data where
+structure Snapshot (old : Agenda → Prop) extends Data where
   pending : Pending old
 
-abbrev Discover (old : Agenda) := StateM (Snapshot old)
+abbrev Discover (old : Agenda → Prop) := StateM (Snapshot old)
 
 def allocate (ty : Option Ty := none) : Discover old Var := modifyGet fun q =>
   (q.forest.nodes.size,{q with forest := q.forest.push ty})
@@ -157,22 +158,21 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
   | .boolean .. => attach (← allocate (some (.named "Bool"))) expected
   | .call n args =>
     let expectedTy ← match expected with | some v => observe v | none => pure none
-    let q ← get
-    if expectedTy.isNone && deferTag && q.tags.contains n.tagName then return ← allocate
-    let env := q.types
-    let scope : Calls.Scope := ⟨env,none,q.templates,q.signatures⟩
-    let target := (scope.select expectedTy n).val
-    if let .alternative ty i := target then
+    let {types := env,tags,templates,signatures,..} := (← get).toData
+    if expectedTy.isNone && deferTag && tags.contains n.tagName then return ← allocate
+    let scope : Calls.Scope := ⟨env,none,templates,signatures⟩
+    match (scope.select expectedTy n).val with
+    | .alternative ty i =>
       let fields := (env.alternatives ty)[i]!.2
       for arg in args, field in fields do discard <| probe arg (some (← allocate (some field)))
       return ← allocate (some ty)
-    if let .record ty := target then
+    | .record ty =>
       for a in args, (_,t) in env.fields ty do discard <| probe a (some (← allocate (some t)))
       return ← attach (← allocate (some ty)) expected
-    if let .conversion ty := target then
+    | .conversion ty =>
       for a in args do discard <| probe a
       return ← attach (← allocate (some ty)) expected
-    if let .template template := target then
+    | .template template =>
       -- Discovery follows the same independent binder/result plan as Solve.
       -- A fixed Bool context must never flow backwards into numeric actuals.
       let v ← allocate
@@ -182,14 +182,15 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
         let formal ← Calls.slot (@allocate old) v closed
         discard <| probe a (some formal) true
       return result
-    if let .procedure f := target then
+    | .procedure f =>
       for a in args, (_,v,_) in f.params do discard <| probe a (some v) true
       return ← attach f.result expected
-    if (Lanes.parse? n).isSome then
-      let v ← attach (← allocate) expected
-      for arg in args do discard <| probe arg (some v)
-      return v
-    return ← allocate
+    | .unknown =>
+      if (Lanes.parse? n).isSome then
+        let v ← attach (← allocate) expected
+        for arg in args do discard <| probe arg (some v)
+        return v
+      return ← allocate
   | .field a t =>
     let v ← probe a
     let env := (← get).types
@@ -205,7 +206,7 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
       let l ← probe a; discard <| probe b (some l); attach (← allocate (some (.named "Bool"))) expected
     else
       let l ← probe a expected
-      if ["<<",">>"].contains t.text then discard <| probe b else discard <| probe b (some l)
+      if (IntegerOp.shift? t.text).isSome then discard <| probe b else discard <| probe b (some l)
       return l
   -- The fallible launch binds the worker result to the observation.
   -- Await reads that same cell, including a Result-valued payload.
@@ -219,8 +220,9 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
   | .propagate _ a => project (← probe a) successType expected
   | .index a _ b => discard <| probe a; discard <| probe b; allocate
   | .window a _ lo hi => discard <| probe lo; discard <| probe hi; probe a
-  | .matchValue _ value arms =>
-    let input ← probe value
+  | .matchValue keyword value arms =>
+    let target ← (conditionType? keyword).mapM fun ty => allocate (some ty)
+    let input ← probe value target
     let ty ← observe input
     let result ← attach (← allocate) expected
     let visible := (← get).locals
@@ -250,7 +252,7 @@ def setLocal (t : Token) (v : Var) : Discover old Unit :=
   modify fun q => {q with locals := q.locals.insert t.text v}
 
 /-- An established destination supplies the replacement context. Only
-    a scalar replacement can determine an unknown entry contract. -/
+    a copyable replacement can determine an unknown entry contract. -/
 def replacement (name : Token) (e : Expr) : Discover old Unit := do
   let some dst := (← get).locals[name.text]? | discard (probe e)
   if let some t ← observe dst then
@@ -269,26 +271,31 @@ def fieldReplacement (name field : Token) (e : Expr) : Discover old Unit := do
 
 /-- A later use may anchor a chain of replacements with open
     destinations. Try their equalities together. Only
-    a component with a scalar anchor contributes to the real forest. -/
+    a component with a copyable value anchor contributes to the real forest. -/
 def replacementTypes (forest : Unification.Forest) (edges : List (Var × Var)) :=
   edges.foldl (fun f pair => (f.learn pair.1 pair.2).1) forest
 
 def observedType (forest : Unification.Forest) (i : Var) :=
   (Unification.cell forest.nodes (forest.find i).index).type
 
-def scalarPair (env : TypeEnv) (trial : Unification.Forest) (edge : Var × Var) : Bool :=
-  (observedType trial edge.1).any (fun t => env.isScalar t && observedType trial edge.2 == some t)
+/-- A scalar equation needs no aggregate layout lookup. For a product
+    or sum, require a copyable nominal shape before learning from it. -/
+@[inline] def valueAnchor (env : TypeEnv) (ty : Ty) :=
+  env.isScalar ty || Ownership.Signatures.inferredValue env ty
 
-def touchesScalar (env : TypeEnv) (forest : Unification.Forest) (edge : Var × Var) : Bool :=
-  (observedType forest edge.1).any env.isScalar || (observedType forest edge.2).any env.isScalar
+def valuePair (env : TypeEnv) (trial : Unification.Forest) (edge : Var × Var) : Bool :=
+  (observedType trial edge.1).any (fun t => valueAnchor env t && observedType trial edge.2 == some t)
+
+def touchesValue (env : TypeEnv) (forest : Unification.Forest) (edge : Var × Var) : Bool :=
+  (observedType forest edge.1).any (valueAnchor env) || (observedType forest edge.2).any (valueAnchor env)
 
 def settleReplacements (edges : List (Var × Var)) : Discover old Unit := do
   let q ← get
   let env := q.types
-  if edges.any (touchesScalar env q.forest) then
+  if edges.any (touchesValue env q.forest) then
     let trial := replacementTypes q.forest edges
     for edge in edges do
-      if scalarPair env trial edge then learn edge.1 edge.2
+      if valuePair env trial edge then learn edge.1 edge.2
 
 def deferredEdges (q : Data) : List (Var × Var) :=
   q.deferred.fold (fun xs _ edges => edges ++ xs) []
@@ -302,7 +309,7 @@ def watchReplacements (edges : List (Var × Var)) : Discover old Unit := do
 
 /-- Revisit a replacement under the last known destination contract.
     A tag spelling can also denote an ordinary helper. Resolve all
-    independent contexts before propagating scalar replacements. -/
+    independent contexts before propagating replacements. -/
 def finishScan (q : Snapshot old) : Snapshot old :=
   if q.deferred.isEmpty then q else
   let localEdges := q.deferred.getD q.pending.queue.current []
@@ -368,12 +375,15 @@ def visit (decls : Array Decl) (n : Nat) : Discover old Unit := do
   parameters f
   scan body f.result
 
-def advance (decls : Array Decl) (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
-    (next : work.todo = n :: rest) : Snapshot work :=
+def startScan (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
+    (next : work.todo = n :: rest) : Snapshot (Eq work) :=
   let queue := {work with current := n,todo := rest,scheduled := work.scheduled.set! n false}
-  let start : Snapshot work := ⟨{ctx with locals := {}, deferred := ctx.deferred.erase n},
-    ⟨queue, .inr ⟨rfl, by simp [queue, next]⟩⟩⟩
-  finishScan (visit decls n start).2
+  ⟨{ctx with locals := {}, deferred := ctx.deferred.erase n},
+    ⟨queue, by rintro w rfl; exact .inr ⟨rfl, by simp [queue, next]⟩⟩⟩
+
+def advance (decls : Array Decl) (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
+    (next : work.todo = n :: rest) : Snapshot (Eq work) :=
+  finishScan (visit decls n (startScan ctx work n rest next)).2
 
 /-- A scan can schedule more bodies only after retiring an unresolved
     class. Lexical temporaries may grow without affecting this measure. -/
@@ -385,7 +395,7 @@ def run (decls : Array Decl) (ctx : Data) (work : Agenda) : Unification.Forest :
     run decls scanned.toData scanned.pending.queue
 termination_by (work.watch.size,work.todo.length)
 decreasing_by
-  obtain left | ⟨same,right⟩ := (advance decls ctx work n rest next).pending.progress
+  obtain left | ⟨same,right⟩ := (advance decls ctx work n rest next).pending.progress work rfl
   · exact Prod.Lex.left _ _ left
   · rw [same]
     exact Prod.Lex.right _ right
@@ -415,8 +425,7 @@ def discover (q : Problem) (decls : Array Decl) : Unification.Forest :=
   run decls (context q) (initial q.store.forest decls.size)
 
 @[inline] def eligible (env : TypeEnv) (slots : Std.HashSet Var) (i : Var) (t : Ty) : Bool :=
-  let copyable := (Ownership.coreType? env t).isNone && !env.hasResident t
-  (copyable && (env.isRecord t || env.isOutcome t || env.isScalar t)) ||
+  Ownership.Signatures.inferredValue env t ||
     (slots.contains i && Ownership.Signatures.inferredViewResource env t)
 
 def install (q : Problem) (slots : Std.HashSet Var) (forest : Unification.Forest) : Solve Unit := do

@@ -13,6 +13,7 @@ import sys
 import tempfile
 import tomllib
 
+from scripts.lean_tools import lake_for
 from .catalog import MODULE, ROOT, case_rows
 from .inputs import provenance
 from .toolchain_sources import issuer_lock
@@ -31,21 +32,6 @@ def command(args, *, cwd=None, env=None, log=None):
 
 def revision(root):
     return command(["git", "-C", root, "rev-parse", "HEAD"]).strip()
-
-
-def lake_for(core, requested):
-    requested = requested or os.environ.get("VIVE_BENCH_LAKE") or shutil.which("lake")
-    if requested:
-        return requested
-    version = (core / "lean-toolchain").read_text().strip().split(":v")[-1]
-    common = Path(command(["git", "-C", core, "rev-parse", "--path-format=absolute", "--git-common-dir"]).strip())
-    target = platform.system().lower()
-    if platform.machine().lower() in {"aarch64", "arm64"}:
-        target += "_aarch64"
-    cached = common.parent / ".research-cache/toolchains" / f"lean-{version}-{target}/bin/lake"
-    if cached.is_file():
-        return str(cached)
-    raise ValueError(f"Install Lean {version} with elan or pass --lake /path/to/lake")
 
 
 def compiler_module_prerequisites(core):
@@ -280,6 +266,15 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
         command([cc, *flags, "-std=c11", "-I", runtime, "-c", runtime / "runtime.c", "-o", obj], log=setup_commands)
         runtime_objects[arm] = obj
     keys = list(dict.fromkeys(c.kernel for c in cases))
+    standards = {key: meta["kernels"][key].get("cpp_standard", "c++17") for key in keys}
+    driver_flags = ["-O3", arch, "-I", prepared / "driver"]
+    drivers = {}
+    for standard in dict.fromkeys(standards.values()):
+        option = "-std=" + standard
+        obj = out / f"driver-{standard}.o"
+        command([cxx, option, *driver_flags, "-c", prepared / "driver/driver.cpp",
+                 "-o", obj], log=setup_commands)
+        drivers[standard] = option, obj
     arms = [*meta["compilers"], "cpp", "rust"]
     def build_kernel(key):
         inputs, folder = prepared / "kernels" / key, out / key
@@ -287,8 +282,8 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
         folder.mkdir(parents=True, exist_ok=True)
         log = []
         driver = folder / "driver"
-        standard = "-std=" + spec.get("cpp_standard", "c++17")
-        command([cxx, standard, "-O3", arch, "-I", prepared / "driver", prepared / "driver/driver.cpp",
+        standard, main = drivers[standards[key]]
+        command([cxx, standard, *driver_flags, main,
                  inputs / "workload.cpp", *([] if darwin else ["-ldl"]), "-o", driver], log=log)
         support = []
         for filename in spec["support"]:

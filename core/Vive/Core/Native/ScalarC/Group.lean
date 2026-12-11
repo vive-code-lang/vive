@@ -71,7 +71,8 @@ private def checkCall (notes : Typing.Notes) (claims : List Transfers.Formal) (m
     | .isFalse _ => throw s!"{f.key.1}:{pc}: unproved transfer to {child.key.1} or its return edges"
 
 private def inspect (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
-    (f : Member p texts) (plan : Workers.Bounds f.proc) (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=
+    (f : Member p texts) [DecidablePred (· ∈ f.pcs)] (plan : Workers.Bounds f.proc)
+    (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=
   match i,body with
   | .step (.call n ts args []) y z,.call site => checkCall notes claims members f pc site n ts args y z
   | ins,block =>
@@ -80,9 +81,11 @@ private def inspect (notes : Typing.Notes) (claims : List Transfers.Formal) (mem
     | none => .error s!"{f.key.1}:{pc}: unproved C block or successor"
 
 private def checkPoint {e : Extra p texts} (read : Reader e) (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
-    (f : Member p texts) (plan : Workers.Bounds f.proc) (pc : Nat) : Result (PLift (Point notes claims members f pc e)) :=
-  match a : f.proc.code[pc]?, b : f.worker.fetch (C.label pc) with
-  | some i,some block => do
+    (f : Member p texts) (plan : Workers.Bounds f.proc) (targets : Workers.Targets f.worker f.pcs) (pc : Nat) :
+    Result (PLift (Point notes claims members f pc e)) :=
+  letI := targets.present
+  match a : f.proc.code[pc]?, targets.blocks.read (C.label pc) with
+  | some i,some ⟨block,b⟩ => do
     if let some proof ← read notes f pc i block then return ⟨i,block,a,b,.inr proof.down⟩
     let plain ← inspect notes claims members f plan pc i block
     return ⟨i,block,a,b,.inl plain.down⟩
@@ -103,7 +106,8 @@ private def checkBody {e : Extra p texts} (read : Reader e) (root : Key) (notes 
   match f.projected? root with
   | some _ => .ok ⟨fun no => by cases no⟩
   | none => do
-    let blocks ← Workers.each (checkPoint read notes claims members f (Workers.bounds f.proc)) f.pcs
+    let targets := Workers.Targets.prepare f.worker.labelIndex f.pcs
+    let blocks ← Certification.all (checkPoint read notes claims members f (Workers.bounds f.proc) targets) f.pcs
     return ⟨fun _ => blocks.down⟩
 
 structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
@@ -125,7 +129,7 @@ def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit)
   | none => throw s!"missing root worker '{name}'"
   | some root =>
     let r ← Transfers.Retention.inspect p (seeds members)
-    let blocks ← Workers.each (checkBody read (name,symbol) notes r.claims members) members
+    let blocks ← Certification.all (checkBody read (name,symbol) notes r.claims members) members
     if links : ∀ f ∈ members, WordHelper.Linked u.declarations f.worker.helpers then
       return ⟨members,root,List.mem_of_find?_eq_some h,by simpa using List.find?_some h,r,blocks.down,links⟩
     throw s!"'{name}' requires a matching signed shift definition"

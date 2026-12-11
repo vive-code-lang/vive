@@ -9,6 +9,7 @@ namespace Vive.Source
 namespace RowHead
 
 def after? (s : Substring) (key : String) : Option Substring := do
+  guard (key.isEmpty || s.front == key.front)
   let tail ← s.dropPrefix? key.toSubstring
   if !tail.isEmpty && tail.front.isWhitespace then some tail.trimLeft else none
 
@@ -17,6 +18,15 @@ def begins (s : Substring) : List String → Bool
   | k::ks => (after? s k).any (begins · ks)
 
 end RowHead
+
+private def startsWord (row : Substring) (word : String) : Bool :=
+  (row.dropPrefix? word.toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
+
+def publicImport (row : Substring) : Bool :=
+  (RowHead.after? row "pub").any fun tail => startsWord tail "import" || startsWord tail "imports"
+
+def fileGroupDirective (row : Substring) : Bool :=
+  startsWord row "imports" || publicImport row
 
 def Bodies.isPlaceDeclaration (s : Substring) :=
   RowHead.begins s ["defaults"] || RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
@@ -57,7 +67,7 @@ end Vive.Surface.Frame.Interface
 
 namespace Vive.Surface.Frame
 
-def placeKeywords := ["fn","signature","extern","struct","packed","variant","type","private","mobile","policy"] ++ Interface.keywords
+def placeKeywords := ["fn","signature","extern","host","struct","packed","variant","type","private","mobile","policy"] ++ Interface.keywords
 
 end Vive.Surface.Frame
 
@@ -80,7 +90,8 @@ def shortHead (s : Substring) :=
 def privateHead (s : Substring) := RowHead.begins s ["private","fn"] || shortHead s
 
 def functionHead (s : Substring) :=
-  RowHead.begins s ["fn"] || privateHead s || RowHead.begins s ["policy","fn"]
+  RowHead.begins s ["fn"] || privateHead s ||
+    RowHead.begins s ["pub","fn"] || RowHead.begins s ["policy","fn"]
 
 def logicalHead (s : Substring) :=
   functionHead s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)

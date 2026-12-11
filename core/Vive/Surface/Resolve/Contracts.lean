@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unseen
+import Vive.Identifier.Qualified
 import Vive.Surface.Resolve.Names
 import Vive.Surface.Resolve.Parameters
 import Vive.Surface.Resident.Syntax
@@ -50,7 +51,7 @@ private def ownerLeaves (ds : Declarations) (ty : TypeRef) : Array Token := Id.r
 
 private def closedLeaf (ds : Declarations) (owner : Scope) (at_ ref : Token) : Except String Unit := do
   if let some d := ds[ref.text]? then
-    unless d.decl.isPublic do
+    if isType d.decl.value && !d.decl.isPublic then
       let category := if d.decl.value matches .resource _ then "resource" else "type"
       owner.problem at_ "S_VISIBILITY" s!"public signature exposes private {category} {ref.text}"
 
@@ -64,15 +65,6 @@ private def closedParameters (ds : Declarations) (owner : Scope) (at_ : Token)
   for ref in leaves ty do
     unless parameters.any (·.text == ref.text) do closedLeaf ds owner at_ ref
 
-/-- Anchored-role deferral considers only declarations resolved from the same
-    module as the candidate role itself. -/
-private def sameModule (ds : Declarations) (s : Scope) : Array Decl := Id.run do
-  let mut found := #[]
-  for (_,a) in ds do
-    if a.owner.unit.parsed.name.text == s.unit.parsed.name.text then
-      found := found.push a.decl
-  return found
-
 private def resultTags (ds : Declarations) (r : Option TypeRef) : Array String := Id.run do
   match r with
   | some (.result ..) => return #["Ok","Err"]
@@ -83,7 +75,7 @@ private def resultTags (ds : Declarations) (r : Option TypeRef) : Array String :
   return #[]
 
 def checkResultName (ds : Declarations) (s : Scope) (d : Decl) (f : FunctionDecl) : Except String Unit := do
-  let short := (d.name.text.splitOn ".").getLast!
+  let short := Identifier.short d.name.text
   if (resultTags ds f.result).contains short then
     s.problem d.name "S_DUPLICATE" "function name also names its result alternative"
 
@@ -121,13 +113,13 @@ private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : Functi
 
 /-- Every public type exposed by a signature is resolved in its declaring unit.
     Resource providers additionally belong to the module defining the resource. -/
-def checkContract (ds : Declarations) (s : Scope) (d : Decl) : Except String Unit := do
+def checkContract (ds : Declarations) (s : Scope) (roles : Std.HashSet String) (d : Decl) : Except String Unit := do
   match d.value with
   | .resource none =>
     -- Only a same-module explicit provider acquisition of the anchored shape
     -- defers the public no-finalizer refusal. Every other public unfinalized
     -- resource stays rejected.
-    if d.isPublic && !Resident.candidateAnchoredRole (sameModule ds s) d then
+    if d.isPublic && !roles.contains d.name.text then
       s.problem d.name "S_OPERATION" "view and duty declarations must be private"
   | .resource (some fin) =>
     let provided := ds[fin.text]?.any fun a => a.decl.value matches .function {body := .provider .., ..}

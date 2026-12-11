@@ -1,24 +1,43 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.PartitionPoint
 import Vive.Core.Optimize.Loops.Effects
-import Vive.Core.Optimize.Loops.Iteration
 import Vive.Core.Optimize.Loops.Linear
 import Vive.Core.Optimize.IndexedAccess
 import Vive.Core.StoredWordPlan
 
 namespace Vive.Core.Loops
 
-/-- Index joins once for all the regions of a checked procedure. -/
+/-- A natural loop, including all of its children, occupies one
+    interval in rank order. Keep original PCs for source-order readers. -/
+private abbrev Sites := Array (Nat × Nat)
+
+private def Sites.build (info : Info p) (pcs : Array Nat) : Sites :=
+  if pcs.isEmpty then #[] else
+    let ranks := info.ranks
+    (pcs.map fun pc => (ranks[pc]!,pc)).qsort (fun a b => a.1 < b.1)
+
+private def Sites.start (sites : Sites) (rank : Nat) :=
+  Analysis.partitionPoint sites (·.1 < rank)
+
+private def Sites.overlaps (sites : Sites) (r : Region) :=
+  (sites[sites.start r.first]?).any (·.1 < r.stop)
+
+private def Sites.within (sites : Sites) (r : Region) : Array Nat :=
+  if sites.isEmpty then #[] else
+    let slice := sites.extract (sites.start r.first) (sites.start r.stop)
+    (slice.map Prod.snd).qsort (· < ·)
+
+/-- Share effects, resolved comparisons and access sites across loop regions. -/
 structure Definitions (p : CheckedProc) where
   effects : Nat → RegionEffects := fun _ => {}
   decisions : Std.HashMap Nat Bool := {}
   slots : Array Slot := #[]
   accessSites : Array (Nat × Nat) := #[]
-  joins : Std.HashMap SSA.Value SSA.Parameter := {}
-  headers : Std.HashMap Nat (Array SSA.Parameter) := {}
+  private resolved : Sites := #[]
   deriving Inhabited
 
-def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
-    (info : Info p := discover p) (effects : EffectPlan := EffectPlan.build {records := [],procs := [p]} {})
+def Definitions.build (p : CheckedProc) (effects : EffectPlan) (info : Info p := discover p)
+    (decisions : Std.HashMap Nat Bool := {})
     (stored : StoredWord.Plan p := none) : Definitions p := Id.run do
   let mut decisions := decisions
   let slots := p.decl.slots.toArray
@@ -29,36 +48,14 @@ def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
     if let .step (.cmp c a b) .. := p.code[pc] then
       if stored.isSome && !decisions.contains pc then
         if let some ok := stored.comparison? pc c a b then decisions := decisions.insert pc ok
-  let mut sites := #[]
-  unless accessPCs.isEmpty do
-    let ranks := info.ranks
-    sites := (accessPCs.map fun pc => (ranks[pc]!,pc)).qsort (fun a b => a.1 < b.1)
   let table := RegionEffects.analyze effects p info
   let owners := info.directOwners
-  let mut d : Definitions p :=
-    {decisions, slots, accessSites := sites, effects := fun head => table.get[owners[head]!]!}
-  for param in p.graph.parameters do
-    let .param pc _ := param.value | continue
-    d := {d with joins := d.joins.insert param.value param
-                 headers := d.headers.alter pc fun old => some ((old.getD #[]).push param)}
-  return d
+  let accessSites := Sites.build info accessPCs
+  let resolved := if decisions.isEmpty then #[] else Sites.build info decisions.keysArray
+  return {decisions, slots, accessSites, resolved, effects := fun head => table.get[owners[head]!]!}
 
-private def Definitions.accesses (d : Definitions p) (r : Region) : Array Nat := Id.run do
-  if d.accessSites.isEmpty then return #[]
-  let lower := fun (key : Nat) => Id.run do
-    let mut lo := 0
-    let mut hi := d.accessSites.size
-    while lo < hi do
-      let mid := (lo+hi)/2
-      if d.accessSites[mid]!.1 < key then lo := mid+1 else hi := mid
-    return lo
-  return ((d.accessSites.extract (lower r.first) (lower r.stop)).map Prod.snd).qsort (· < ·)
-
-/-- Values with one definition outside the given natural loop. -/
-def invariant (r : Region) : SSA.Value → Bool
-  | .input _ | .literal _ | .boolean _ => true
-  | .result pc .. | .param pc _ => !r.contains pc
-  | .vacant => false
+def Definitions.hasDecision (d : Definitions p) (r : Region) :=
+  !d.resolved.isEmpty && d.resolved.overlaps r
 
 private structure Paths where
   members : Std.HashSet Nat := {}
@@ -100,7 +97,7 @@ private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : 
   modify (·.insert v none)
   let answer ← match v with
     | .param pc _ => do
-      let some param := q.defs.joins[v]? | pure none
+      let some param := p.graph.parameter? v | pure none
       let mut common := none
       for (edge,input) in param.incoming do
         unless q.admits edge pc do continue
@@ -161,7 +158,7 @@ def Definitions.entryBases (defs : Definitions p) (r : Region) (limit : Arg)
     let some v := value s.base | return none
     if let .param pc _ := v then
       if pc == r.header then
-        let some param := defs.joins[v]? | return none
+        let some param := p.graph.parameter? v | return none
         let mut common := none
         for (edge, input) in param.incoming do
           if let .from pred _ := edge then if r.contains pred then continue
@@ -197,13 +194,6 @@ def entryGuards (p : CheckedProc) (r : Region) : Array (Nat × UInt64) := Id.run
     if let some g := (candidate a b).orElse (fun _ => candidate b a) then
       unless guards.contains g do guards := guards.push g
   return guards
-
-structure Recurrence where
-  value : SSA.Value
-  home : Nat
-  initial : List (SSA.Edge × SSA.Value)
-  step : Int
-  deriving Repr, Inhabited
 
 private def Projection.recurrence? (q : Projection p) (param : SSA.Parameter) :
     StateM Cache (Option Recurrence) := do
@@ -304,16 +294,6 @@ private def Projection.span? (q : Projection p) (recurs : Array Recurrence) (pc 
   let offset := if x.atom.isNone then Int.ofNat x.offset.toNat else Linear.signed x.offset
   return some ⟨pc,a.owner,a.width,base,Linear.signed x.scale,offset,step⟩
 
-structure Facts (p : CheckedProc) where
-  effects : Thunk RegionEffects := Thunk.mk fun _ => {}
-  recurrences : Array Recurrence := #[]
-  trip : Option Trip := none
-  sites : Array Nat := #[]
-  accesses : Array Span := #[]
-  guards : List (Nat × UInt64) := []
-
-instance : Inhabited (Facts p) := ⟨{}⟩
-
 abbrev StepCache := Std.HashMap (Nat × SSA.Value) (Option Linear)
 
 /-- Project only the rate relative to the counted column. Every nonliteral
@@ -357,22 +337,6 @@ def Facts.readStep? {p : CheckedProc} (f : Facts p) (r : Region) (pc : Nat) :
   let rate ← column? p r (.param r.header trip.counter) index
   return rate.map fun x => Linear.signed x.scale * trip.step
 
-def Span.writes (s : Span) (p : CheckedProc) : Bool :=
-  p.code[s.pc]! matches .step (.store ..) .. | .step (.byteStore ..) ..
-
-/-- Match each access in the region to its inferred span. Both lists are in
-    instruction order. Some sites lack a span until a variant is selected. -/
-@[inline] def Facts.foldAccesses {p : CheckedProc} (f : Facts p) (init : α)
-    (visit : α → Nat → Optimizer.Access → Bool → α) : α := Id.run do
-  let mut cursor := 0
-  let mut out := init
-  for pc in f.sites do
-    let some access := Optimizer.Access.streamAt p pc | continue
-    let known := f.accesses[cursor]?.any (·.pc == pc)
-    if known then cursor := cursor + 1
-    out := visit out pc access known
-  return out
-
 /-- Guarded specialization substitutes only values defined outside this loop
     and available in the nominated frame home at the header. -/
 private def Projection.build {p : CheckedProc} (defs : Definitions p) (r : Region)
@@ -385,7 +349,7 @@ private def Projection.build {p : CheckedProc} (defs : Definitions p) (r : Regio
         constants := constants.insert v n
         required := (home,n) :: required
   let initial : Projection p := {region := r, defs, constants}
-  let q := if constants.isEmpty && (defs.decisions.isEmpty || !defs.decisions.toList.any (fun e => r.contains e.1)) then initial else
+  let q := if constants.isEmpty && !defs.hasDecision r then initial else
     {initial with paths := some (initial.reachable.run' {})}
   return (q,required.reverse)
 
@@ -406,7 +370,7 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
   let (q,required) := Projection.build defs r guards
   let action : StateM Cache (Facts p) := do
     let mut recurs := #[]
-    for param in defs.headers.getD r.header #[] do
+    for param in (p.graph.parametersAt r.header).reverse do
       if let some rec ← q.recurrence? param then recurs := recurs.push rec
     let mut trip := none
     for pc in [r.header:p.code.size] do
@@ -416,7 +380,7 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
         break
     if trip.isNone && r.latches.size == 1 then trip ← q.tripAt? recurs r.latches[0]! true
     let mut spans := #[]
-    let sites := defs.accesses r
+    let sites := Sites.within defs.accessSites r
     for pc in sites do
       if q.paths.any (!·.members.contains pc) then continue
       -- A pre-test block executes once more on the final failed comparison.
@@ -424,7 +388,5 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
       if let some span ← q.span? recurs pc then spans := spans.push span
     return ⟨Thunk.mk (fun _ => defs.effects r.header),recurs,trip,sites,spans,required⟩
   return action.run' {}
-
-def facts (p : CheckedProc) (r : Region) : Facts p := (Definitions.build p).facts r
 
 end Vive.Core.Loops

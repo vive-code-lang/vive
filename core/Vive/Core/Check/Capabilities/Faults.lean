@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEffects.Closure
 import Vive.Core.CallEffects.Policy
 import Vive.Core.Typing.Faults
 
@@ -63,27 +64,12 @@ private theorem covers {p : Checked} {c : CallRestrictions} (h : c.Closed .noFau
   have read : q.code[pc]? = some ins := by simp [hi,fetch]
   have site : (ins,pc) ∈ q.code.toList.zipIdx := List.mem_zipIdx_iff_getElem?.mpr (by simpa using read)
   obtain ⟨local_,seen,actual⟩ := observes vis site (needs_visit fault)
-  have law := CallPolicy.allows_site local_ seen read ok
-  cases ins with
-  | fault =>
-    have no := actual rfl
-    change q.excludesExplicitFault = true at law
-    rw [no] at law
-    contradiction
-  | ret _ | jump _ => contradiction
-  | step op y n =>
-    cases op with
-    | call name ts args ws =>
-      have used : q.Invokes name ts := .inl ⟨local_,pc,args,ws,y,n,seen,read⟩
-      have no := allowed used
-      simp [Instr.faultArgsWith,←Std.HashSet.mem_iff_contains,no] at fault
-    | _ =>
-      try contradiction
-      all_goals simp [CallPolicy.allowed,Instr.faultArgs,Instr.faultArgsWith] at law fault
-      all_goals contradiction
+  obtain ⟨_,_,invoked,excluded⟩ := CallPolicy.faulting_callee ok local_ seen read actual fault
+  exact (allowed invoked (Std.HashSet.mem_iff_contains.mpr excluded)).elim
 
 theorem covers_visible {p : Checked} (ran : p.faultingProcs = .ok names) (mem : q ∈ p.procs) (vis : visible q) :
     Covers (.ofList names) q := by
+  rw [Checked.faultingProcs_eq] at ran
   obtain ⟨r,issued,reported⟩ := Result.bind_ok ran
   cases Except.ok.inj reported
   obtain ⟨set,all⟩ := Checked.restrictions_closed issued

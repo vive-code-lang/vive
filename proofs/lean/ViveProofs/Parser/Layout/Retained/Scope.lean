@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Frames
 
 /-! Ambient arithmetic and the namespace are determined by the
     last visible directive of each kind before the selected header.
@@ -66,6 +66,53 @@ theorem previous (h : preceding schemas env file mask rows = .ok scope) :
   rw [←Array.foldlM_toList] at h
   exact ⟨last (Scope.observe env file mask) Scope.arithmetic (mode? mask) (fun hit => (observed hit).1) _ h,
     last (Scope.observe env file mask) Scope.qualifier (namespace? file mask) (fun hit => (observed hit).2) _ h⟩
+
+private theorem preceding_push (rows : Array Row) (row : Row) :
+    preceding schemas env file mask (rows.push row) =
+      (preceding schemas env file mask rows >>= fun s => s.observe env file mask row) := by
+  unfold preceding
+  rw [bind_assoc]
+  simp only [Array.foldlM_push]
+
+private theorem scan_push (rows : Array Row) (row : Row) :
+    scan schemas env file mask (rows.push row) =
+      let (index,prior) := scan schemas env file mask rows
+      (index.push (row,prior),prior >>= fun s => s.observe env file mask row) := by
+  unfold scan
+  rw [Array.push_eq_append,Array.foldl_append]
+  rfl
+
+private theorem scan_index (rows : Array Row) :
+    let view := scan schemas env file mask rows
+    view.1.size = rows.size ∧ view.2 = preceding schemas env file mask rows ∧
+      ∀ i, view.1[i]? = rows[i]?.map (fun row => (row,preceding schemas env file mask (rows.extract 0 i))) := by
+  dsimp only
+  induction n : rows.size generalizing rows with
+  | zero => simp [Array.size_eq_zero_iff.mp n,scan]
+  | succ k ih =>
+    obtain ⟨xs,x,rfl⟩ := Array.exists_push_of_size_eq_add_one n
+    have len : xs.size = k := by simpa using n
+    obtain ⟨size,last,index⟩ := ih xs len
+    subst k
+    rw [scan_push,preceding_push]
+    dsimp only
+    simp only [Array.size_push,size,last,true_and]
+    intro i
+    rw [Array.getElem?_push,Array.getElem?_push,size]
+    by_cases before : i ≤ xs.size
+    · rw [Array.extract_push before]
+      split <;> simp_all
+    · have past : xs[i]? = none := Array.getElem?_eq_none (by omega)
+      simp [show i ≠ xs.size by omega,index,past]
+
+/-- Indexed rows recover exactly the prefix fold, including its failures. -/
+theorem scanned_row_iff : row? (scan schemas env file mask rows).1 line = some (row,prior) ↔
+    row? rows line = some row ∧ prior = preceding schemas env file mask (rows.extract 0 (line-1)) := by
+  cases line with
+  | zero => simp [row?]
+  | succ i =>
+    simp only [row?,(scan_index rows).2.2 i,Nat.succ_sub_one]
+    cases rows[i]? <;> simp [eq_comm]
 
 def prior (text : String) (n : Nat) := (all text).extract 0 (n-1)
 def ambient (text : String) (n : Nat) := ((prior text n).toList.reverse.findSome? (mode? (hidden text))).getD .checked

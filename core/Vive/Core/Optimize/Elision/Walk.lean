@@ -73,21 +73,7 @@ private theorem Edge.sound (step : Edge.applies e s t) (hit : needs ∈ e.altern
 theorem Certificate.enter (c : Certificate p inputs scope) (entered : scope.entry.Holds s) :
     (c.rows.getD scope.start []).Holds s := by
   obtain ⟨_,valid⟩ := c.checked
-  exact fun _ h => Row.consequence entered (List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid).1 _ h)
-
-theorem closed_next (valid : closed p inputs scope hints rows)
-    (src : scope.member pc) (target : scope.member dst) (code : p.code[pc]? = some op)
-    (edge : (dst,e) ∈ edges p.decl.slots.length inputs op) :
-    ∀ g ∈ rows.getD dst [], ∃ needs ∈ e.alternatives g (hints.getD pc []),
-      ∀ f ∈ needs, (rows.getD pc []).entails f := by
-  obtain ⟨inside,hit⟩ := Array.getElem?_eq_some_iff.mp code
-  have here := List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid).2 pc (List.mem_range.mpr inside)
-  simp only [src,Bool.not_true,Bool.false_or,getElem!_pos p.code pc inside,hit] at here
-  have there := List.all_eq_true.mp here (dst,e) edge
-  simp only [target,Bool.not_true,Bool.false_or] at there
-  intro g member
-  obtain ⟨needs,chosen,proved⟩ := List.any_eq_true.mp (List.all_eq_true.mp there g member)
-  exact ⟨needs,chosen,List.all_eq_true.mp proved⟩
+  exact fun _ h => Row.consequence entered (valid.1 _ h)
 
 theorem Certificate.next (c : Certificate p inputs scope) (prior : (c.rows.getD pc []).Holds s)
     (src : scope.member pc) (target : scope.member dst) (code : p.code[pc]? = some op)
@@ -95,7 +81,7 @@ theorem Certificate.next (c : Certificate p inputs scope) (prior : (c.rows.getD 
     (c.rows.getD dst []).Holds t := by
   obtain ⟨hints,valid⟩ := c.checked
   intro g member
-  obtain ⟨needs,chosen,proved⟩ := closed_next valid src target code edge g member
+  obtain ⟨needs,chosen,proved⟩ := valid.2 code src (dst,e) edge target g member
   exact Edge.sound actual chosen (fun f h => Row.consequence prior (proved f h))
 
 private theorem at_step {b : Bool} :
@@ -172,15 +158,7 @@ theorem opaque_call :
   cases h
   apply values_eq
   apply Range.call_other
-  intro member
-  apply kept
-  apply List.mem_filter.mpr
-  refine ⟨by simpa [Frames.opaque,InputPlan.writes] using member,?_⟩
-  cases test : addressKept Frames.opaque.payload.get x.slot ok (.call name types args ws)
-  · rfl
-  obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp member
-  have slot := List.all_eq_true.mp test (x.slot,j) (List.mem_zipIdx_iff_getElem?.mpr hit)
-  simp [Frames.opaque,Thunk.get] at slot
+  simpa [Frames.callWrites,Frames.opaque,InputPlan.writes,Thunk.get] using kept
 
 private theorem crossing (step : RawStep p policy pc s dst t) (shape : p.decl.slots.length ≤ s.size) :
     ∃ ins e, p.code[pc]? = some ins ∧ (dst,e) ∈ edges p.decl.slots.length .opaque ins ∧ e.applies s t := by
@@ -232,9 +210,8 @@ theorem AtEntry.holds (cert : AtEntry p head inside facts) (shape : p.decl.slots
     fun all _ h => Form.obvious_sound (bounded s) (List.all_eq_true.mp all _ h)
   rcases cert with trivial_|⟨c,verified⟩
   · exact direct trivial_
-  obtain ⟨first,checked⟩ := Bool.and_eq_true_iff.mp verified
   cases entry with
-  | first zero => exact direct (by simpa [zero] using first)
+  | first zero => exact direct (verified.1 zero)
   | @next start pc prev _ path step outside =>
     have priorShape := (same_size step).symm ▸ shape
     have walk : Scope.Path {} p policy start pc prev ∧ prev.size = start.size := by
@@ -244,13 +221,8 @@ theorem AtEntry.holds (cert : AtEntry p head inside facts) (shape : p.decl.slots
       | next _ edge ih => exact ⟨.edge ih.1 rfl rfl edge,(same_size edge).symm.trans ih.2⟩
     have factsBefore := c.guarded (by simp [Row.Holds]) (walk.2 ▸ priorShape) walk.1
     obtain ⟨ins,e,site,edge,real⟩ := crossing step priorShape
-    obtain ⟨bound,code⟩ := Array.getElem?_eq_some_iff.mp site
-    have here := List.all_eq_true.mp checked pc (List.mem_range.mpr bound)
-    simp only [outside,Bool.false_or,getElem!_pos p.code pc bound,code] at here
-    have reached := List.all_eq_true.mp here (head,e) edge
-    simp only [bne_self_eq_false,Bool.false_or] at reached
     intro g used
-    obtain ⟨needs,allowed,required⟩ := List.any_eq_true.mp (List.all_eq_true.mp reached g used)
-    exact Edge.sound real allowed (fun _ h => Row.consequence factsBefore (List.all_eq_true.mp required _ h))
+    obtain ⟨needs,allowed,required⟩ := verified.2 site outside (head,e) edge rfl g used
+    exact Edge.sound real allowed (fun _ h => Row.consequence factsBefore (required _ h))
 
 end Vive.Core.Optimizer.Elision

@@ -1,7 +1,8 @@
-import Vive.Core.Reference.Primitive
-import Vive.Core.CallSlots
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.CallFrame
+import Vive.Core.Reference.Primitive.Eval
 
-/-! Call arguments, byte-window projection and restoration on ordinary returns. -/
+/-! Reference operations and their byte-window projection and restoration laws. -/
 namespace Vive.Core
 namespace Reference
 
@@ -18,47 +19,9 @@ theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
   subst child
   by_cases empty : count = 0 <;> simp [ByteView.Within, empty] <;> omega
 
-/-- A call moves its arguments out of the caller, then restores exactly those
-    slots on either ordinary return. The callee can change every passed slot. -/
-def moveArgs (slots : Slots) (args : List Nat) : Slots :=
-  args.foldl (fun s i => s.set! i none) slots
-
-def restoreArgs (saved : Slots) (args : List Nat) (returned : Slots) : Slots :=
-  args.zipIdx.foldl (fun (s : Slots) (i,j) => s.set! i returned[j]!) saved
-
-private def restoreArgsDirect : Slots → List Nat → Slots → Slots := CallSlots.restore
-
-@[csimp] private theorem restoreArgs_eq_direct : restoreArgs = restoreArgsDirect := by
-  funext saved args returned
-  exact CallSlots.restore_eq saved args returned
-
 end Reference
 
 open Reference
-
-private def prepareWindows (slots : Slots) (args : List Nat) :
-    List CallWindow → Slots → List (Nat × ByteView) → Result (Option (Slots × List (Nat × ByteView)))
-  | [], values, parents => pure (some (values,parents))
-  | w :: ws, values, parents => do
-    let parent ← readByteView slots args[w.position]!
-    let start := (← readArg slots w.start).toNat
-    let count := (← readArg slots w.count).toNat
-    let some child := parent.window start count | return none
-    prepareWindows slots args ws (values.set! w.position (some (.byteView child))) ((w.position,parent)::parents)
-
-private def gatherArgs (slots : Slots) (args : List Nat) : Slots :=
-  (args.map (fun i => slots[i]!)).toArray
-
-private def gatherArgsDirect : Slots → List Nat → Slots := CallSlots.gather
-
-@[csimp] private theorem gatherArgs_eq_direct : gatherArgs = gatherArgsDirect := by
-  funext slots args
-  exact CallSlots.gather_eq slots args
-
-/-- Evaluate windows against the untouched caller and retain every parent
-    descriptor for restoration on either ordinary callee return. -/
-def Reference.prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :=
-  prepareWindows slots args windows (gatherArgs slots args) []
 
 def Reference.windowRead (s : Slots) (w : CallWindow) :=
   (w.position,readArg s w.start,readArg s w.count)
@@ -115,12 +78,6 @@ theorem Reference.prepare_congr (s : Slots) (args : List Nat)
     prepareCall s args a = prepareCall s args b :=
   prepare_same (fun _ _ => rfl) (fun _ _ => rfl) equal
 
-theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
-    prepareCall s args [] = .ok (some ((args.map (fun i => s[i]!)).toArray,[])) := rfl
-
-def Reference.restoreParents (views : List (Nat × ByteView)) (returned : Slots) : Slots :=
-  views.foldl (fun s (i,view) => s.set! i (some (.byteView view))) returned
-
 /-- A successful preflight writes child descriptors in source order and
     saves the corresponding parent descriptors in reverse order. -/
 theorem Reference.prepare_regions (done : prepareCall s args windows = .ok (some (actual,parents)))
@@ -174,78 +131,6 @@ theorem Reference.restoreParents_other (parents : List (Nat × ByteView)) (s : S
     change (restoreParents tail (s.set! i (some (.byteView view))))[j]? = _
     rw [ih _ (fun p h => outside p (List.mem_cons_of_mem _ h))]
     simp [Array.set!_eq_setIfInBounds,different]
-
-def Reference.initialView (args : Slots) : ByteSource → Option ByteView
-  | .literal b => some ⟨b.region, 0, b.data.size⟩
-  | .input i => match args[i]?.join with | some (.byteView view) => some view | _ => none
-
-private def initialLocal (args : Slots) (s : Slot) : Option Reference.Value :=
-  (s.byteSource.bind (Reference.initialView args)).map .byteView
-
-def Reference.entrySlots (p : CheckedProc) (args : Slots) : Slots :=
-  args ++ p.decl.locals.toArray.map (initialLocal args)
-
-/-- A local without a byte initializer contributes a vacant cell to the
-new frame. An out-of-range slot also reads as vacant. -/
-theorem Reference.entry_vacant {args : Slots} {proc : CheckedProc}
-    (local_ : args.size ≤ i) (unbound : proc.decl.locals[i-args.size]?.all (·.byteSource.isNone)) :
-    (entrySlots proc args)[i]?.join = none := by
-  simp only [entrySlots,Array.getElem?_append_right local_,Array.getElem?_map,List.getElem?_toArray]
-  cases h : proc.decl.locals[i-args.size]? <;> simp_all [initialLocal]
-
-/-- These locals have no byte initializer and enter the reference frame vacant. -/
-abbrev Reference.VacantLocals (p : CheckedProc) (count : Nat) : Prop :=
-  p.decl.locals.length = count ∧ p.decl.locals.all (·.byteSource.isNone) = true
-
-private theorem initialLocals_vacant (args : Slots) (locals : List Slot)
-    (empty : locals.all (·.byteSource.isNone) = true) :
-    locals.map (initialLocal args) = List.replicate locals.length none := by
-  induction locals with
-  | nil => rfl
-  | cons s rest ih =>
-    simp only [List.all_cons, Bool.and_eq_true] at empty
-    have source : s.byteSource = none := Option.isNone_iff_eq_none.mp empty.1
-    simp [initialLocal, source, ih empty.2, List.replicate_succ]
-
-theorem Reference.entry_vacant_locals {p : CheckedProc} {count : Nat}
-    (vacant : VacantLocals p count) (args : Slots) :
-    entrySlots p args = args ++ Array.replicate count none := by
-  unfold entrySlots
-  congr 1
-  apply Array.toList_inj.mp
-  simpa [vacant.1] using initialLocals_vacant args p.decl.locals vacant.2
-
-/-- Capturing an input preserves its region, start and length. -/
-theorem Reference.entry_input_view (p : CheckedProc) (args : Slots) {j src : Nat} {s : Slot} {view : ByteView}
-    (localSlot : p.decl.locals[j]? = some s) (source : s.byteSource = some (.input src))
-    (input : args[src]? = some (some (Value.byteView view))) :
-    (entrySlots p args)[args.size + j]? = some (some (Value.byteView view)) := by
-  rw [entrySlots, Array.getElem?_append_right (by omega), Array.getElem?_map]
-  rw [show args.size + j - args.size = j by omega]
-  simp only [List.getElem?_toArray, localSlot, Option.map_some]
-  simp [initialLocal, source, initialView, input]
-
-/-- An initially live local holds an immutable descriptor, including a captured input. -/
-theorem Reference.entry_local_byte (p : CheckedProc) (args : Slots) (i : Nat)
-    (localSlot : args.size ≤ i) (live : (entrySlots p args)[i]? = some (some v)) :
-    ∃ view, v = .byteView view := by
-  rw [entrySlots, Array.getElem?_append_right localSlot, Array.getElem?_map] at live
-  cases found : p.decl.locals.toArray[i - args.size]? with
-  | none => simp [found] at live
-  | some slot =>
-    cases src : slot.byteSource.bind (initialView args) with
-    | none => simp [found, initialLocal, src] at live
-    | some view =>
-      exact ⟨view, (by simpa [found, initialLocal, src] using live : Value.byteView view = v).symm⟩
-
-/-- An initialized local is an immutable byte descriptor. Word locals still
-    enter vacant, including those selected for narrow arithmetic. -/
-theorem Reference.entry_local_not_word (p : CheckedProc) (args : Slots) (i : Nat)
-    (localSlot : args.size ≤ i) (v : UInt64) :
-    (entrySlots p args)[i]? ≠ some (some (.word v)) := by
-  intro live
-  obtain ⟨_, impossible⟩ := entry_local_byte p args i localSlot live
-  contradiction
 
 private def WholeSource (before after : Slots) : Prop :=
   ∀ (j : Nat) (v : Value), (∀ (view : ByteView), v ≠ .byteView view) → after[j]? = some (some v) → before[j]? = some (some v)
@@ -486,16 +371,6 @@ theorem Reference.prepare_exact (ws : List CallWindow) (ready : ∀ w ∈ ws, Wi
   rcases go ws (gatherArgs s xs) [] ready (by simp [gatherArgs]) unique with no|⟨_,_,yes,all,_⟩
   · exact .inl no
   · exact .inr ⟨_,_,yes,all⟩
-
-theorem Reference.moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s.size :=
-  args.foldlRecOn (motive := fun t : Slots => t.size = s.size) _ rfl fun _ size _ _ => by
-    simpa [Array.set!_eq_setIfInBounds] using size
-
-theorem Reference.restoreArgs_size (s : Slots) (args : List Nat) (returned : Slots) :
-    (restoreArgs s args returned).size = s.size :=
-  args.zipIdx.foldlRecOn (motive := fun t : Slots => t.size = s.size) _ rfl fun _ size pair _ => by
-    cases pair
-    simpa [Array.set!_eq_setIfInBounds] using size
 
 /-- Even if several windows name the same position, its final descriptor
     has the length of one successful request. Other positions are unchanged. -/

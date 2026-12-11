@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Statement
+import Vive.Core.Native.Edges
 import Vive.Core.CByteIO
-import Vive.Core.Optimize.BitDemand
+import Vive.Core.IR.Word
+import Vive.Core.Optimize.BitDemand.Plan
 
 namespace Vive.Core.Native
 
@@ -32,7 +33,7 @@ namespace ByteAccess
 /-- The original operand retains its literal range proof. Counted lowering can
     supply a strength-reduced spelling for the same checked index. -/
 structure Index where
-  original : Arg
+  original : IR.Arg
   expression : String
   bounds : AccessBounds
 
@@ -47,9 +48,8 @@ private def short? (view : String) (layout : ByteLayout) (i : Index) : Option St
     some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
 
 private def completed (test : List String) (code : String) (yes no : Nat) : Statement :=
-  let success := code ++ " " ++ go yes
-  if test.isEmpty then success else
-    "if (!(" ++ String.intercalate " && " test ++ ")) " ++ go no ++ " " ++ success
+  let edges : Edges := ⟨yes,no⟩
+  if test.isEmpty then edges.success code else edges.guarded (String.intercalate " && " test) code
 
 def read (dst view : String) (i : Index) (f : BitDemand.Footprint) (octets : Bool) (yes no : Nat) : Statement := Id.run do
   let layout := f.logical

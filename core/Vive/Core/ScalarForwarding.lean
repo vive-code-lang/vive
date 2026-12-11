@@ -1,7 +1,6 @@
 import Vive.Core.WordInputs
 import Vive.Core.ScalarInputs.Plan
 import Vive.Core.ScalarInputs.Preservation
-import Vive.Core.RangeHistory
 import Vive.Core.SlotUseReference
 
 namespace Vive.Core.ScalarInputs
@@ -48,20 +47,9 @@ theorem reference_writes (raw : runOp policy s m op = .ok out)
     split at done <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact Range.set_other dst _
-  case borrowCell dst store index =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok raw
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done <;> try contradiction
-    all_goals dsimp only [Bind.bind, Except.bind, Pure.pure] at done
-    all_goals repeat' first | split at done | contradiction
-    all_goals cases done <;> cases known
-    all_goals first | exact Range.set_other dst _ | exact fun _ _ => rfl
   case borrow dst source path =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
-    cases done
-    obtain ⟨indirect,fields⟩ := path
-    cases indirect <;> cases known
+    cases done; cases known
     exact Range.set_other dst _
   case openSlice dst source start count =>
     obtain ⟨_,_,next⟩ := Result.bind_ok raw
@@ -220,7 +208,7 @@ theorem preserves_slot (found : p.procs.find? (·.decl.name == name) = some proc
   have resolved : proc.decl.name = name := beq_iff_eq.mp named
   subst name
   rcases Bool.or_eq_true_iff.mp accepted with leaf | forwarded
-  · exact WordInputs.readOnly_reference_slot (Bool.and_eq_true_iff.mp leaf).2 (Range.history_visit path)
+  · exact WordInputs.readOnly_reference_slot (Bool.and_eq_true_iff.mp leaf).2 path.toRaw
   · let formals := forwardingPlan p (proc.decl.name,i)
     change (formals.contains (proc.decl.name,i) && formals.all (validates p formals)) = true at forwarded
     obtain ⟨member,closed⟩ := Bool.and_eq_true_iff.mp forwarded
@@ -234,7 +222,7 @@ theorem retainsFormal_slot (found : p.procs.find? (·.decl.name == name) = some 
     (retained : retainsFormal p proc i = true) (path : History p policy proc start pc s) :
     s[i]? = start[i]? := by
   rcases Bool.or_eq_true_iff.mp retained with localKept | forwarded
-  · exact WordInputs.reference_kept (Bool.and_eq_true_iff.mp localKept).2 (Range.history_visit path)
+  · exact WordInputs.reference_kept (Bool.and_eq_true_iff.mp localKept).2 path.toRaw
   · exact preserves_slot found (Bool.and_eq_true_iff.mp forwarded).2 path
 
 end Vive.Core.ScalarInputs

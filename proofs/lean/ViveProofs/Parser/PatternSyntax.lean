@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Lists.Syntax
 import ViveProofs.Parser.ValueShapes
 
 /-! Braced sequences and pattern headers in the maintained grammar.
@@ -11,37 +12,26 @@ open Grammar (Rule Rules Supplies)
 open Grammar.Rule (ref literal many optional)
 local infixr:60 " ⋅ " => Rule.seq
 
-/-- A judgment over the consumed segment of each read. Plain names are
-    stable within that segment because a read preserves the scope. -/
-def Yields (p : ReadRule α) (shape : Cursor → Cursor → Prop) :=
-  ∀ {s x t}, PlainNames s → p s x t → Span s t ∧ shape s t
-
-def Produces (g : Rules) (r : Rule) (p : ReadRule α) := Yields p (Syntax g r)
-
 namespace ValueShapes
 
 theorem binding (forms : Supplies g expressionShapes) (plain : PlainNames s)
     (name : Named s (token s).text) : Syntax g (ref "pattern-binding") s (advance s) :=
   (Syntax.ident (plain _ name)).grant (forms _ _ (by simp [expressionShapes]))
 
-theorem names_syntax (forms : Supplies g expressionShapes) (plain : PlainNames s)
-    (names : Steps Binder xs s ys t) : Syntax g (many nextName) s t := by
-  induction names with
-  | done stop =>
-    cases stop
-    exact .none
-  | more head _ ih =>
-    cases head with
-    | more comma value =>
-      exact ((Syntax.literal comma).seq (binding forms plain.advance value)).more (ih plain.advance.advance)
-
 theorem payload_syntax (forms : Supplies g expressionShapes) (plain : PlainNames s)
     (payload : Payloads s xs t) : Syntax g (optional binders) s t := by
   cases payload with
   | absent _ => exact .absent
-  | names start _ first tail stop =>
-    exact ((Syntax.literal start).seq ((binding forms plain.advance first).seq
-      ((names_syntax forms plain.advance.advance tail).seq (Syntax.literal stop)))).present
+  | names start _ items stop =>
+    generalize xs.toList = ys at items
+    cases items with
+    | first name tail =>
+      have item : Produces g (ref "pattern-binding") LocatedName := by
+        intro _ _ _ plain x
+        cases x with | token valid => exact ⟨.advance,binding forms plain valid⟩
+      obtain ⟨span,first⟩ := item plain.advance name
+      have rest := tail.produces item (plain.advance.span span)
+      exact ((Syntax.literal start).seq (first.seq (rest.2.seq (Syntax.literal stop)))).present
 
 theorem items_syntax {p : ReadRule α} (item : Produces g r p) (plain : PlainNames s)
     (items : Steps (Item p) xs s ys t) :

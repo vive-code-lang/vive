@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Lifetime
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 
 namespace Vive.Core.Reference.BankLifetime
 open Table (Flow)
-open Scheduler (boot)
+open Scheduler (boot epoch)
 open FrameOccupancy.Composition (Inputs layout Shaped Layout)
 
 def ClosedInputs (rs : List Record) (d : Proc) := ∀ a ∈ d.args, a.live → layout rs a.ty ≠ .owner ∧ layout rs a.ty ≠ .value

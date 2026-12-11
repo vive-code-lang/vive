@@ -2,7 +2,6 @@
 import Vive.Core.Check.Declared.Working.Bindings
 import Vive.Core.Check.PlaceOperands
 import ViveProofs.Execution.Specialization.Scope
-import ViveProofs.Text.Prefix
 import ViveProofs.Text.Split
 
 /-! A private input or staged result retains its public binding. The parenthesized physical bindings are outside field-path syntax. -/
@@ -42,11 +41,8 @@ theorem private_path {name : String} (h : name.toList.head? = some '(') : FieldP
     rw [eq] at valid
     have bad := invalid (name:=root) valid
     have generated : ¬ Vive.Identifier.privateName root := by
-      intro h
-      obtain ⟨_,prefix_⟩ := (Text.startsWith_iff ..).mp h
-      change root.toList.head? = some '(' at valid
-      have first : root.toList.head? = some '#' := by rw [prefix_]; rfl
-      exact absurd (valid.symm.trans first) (by decide)
+      simp [Vive.Identifier.privateName,initial (name := root) valid,
+        show Vive.Identifier.privatePrefix.front = '#' from rfl]
     cases rest <;> simp [bad,generated,guard]
 
 def Whole (d : Proc) (name : String) := FieldProjection.path? name = none ∨ d.slots.any (·.name == name)

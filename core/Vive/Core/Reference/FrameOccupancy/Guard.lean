@@ -1,8 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Inventory
+import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
+
+def nonOwning (rs : List Record) : Nat → Layout → Bool
+  | _, .word | _, .octet | _, .fp _ | _, .reference _ | _, .span | _, .bytes | _, .text | _, .slice _ => true
+  | fuel+1, .product ts => ts.all fun t => nonOwning rs fuel (layout rs t)
+  | fuel+1, .choice tags => tags.all fun ts => nonOwning rs fuel (.product ts)
+  | _, _ => false
+
+/-- An absent or non-owning value may be overwritten or omitted at return. -/
+def disposable (rs : List Record) : Fact → Bool
+  | .vacant | .bytes => true
+  | .possible k | .data k | .input _ k | .loan _ k => nonOwning rs (2*rs.length+1) k
+  | _ => false
 
 /-- Side conditions on pure writes and transfers. The remaining operators
     must establish custody in their own primitive proofs. -/

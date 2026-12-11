@@ -1,24 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.Memo.Proof
 import Vive.Core.Requirements
 import Vive.Core.Requirements.StructuralProof
+import Vive.Core.Result.Lists
 
 /-! Evidence from the actual requirement graph. Both source uses and every
     substitution of a propagated predicate must reduce successfully. -/
 namespace Vive.Core.Requirements
 
-theorem mapM_member {f : α → Result β} {xs : List α} {ys : List β}
-    (ok : xs.mapM f = .ok ys) (present : x ∈ xs) : ∃ y ∈ ys, f x = .ok y := by
-  induction xs generalizing ys with
-  | nil => cases present
-  | cons head tail ih =>
-    rw [List.mapM_cons] at ok
-    obtain ⟨first,atHead,rest⟩ := Result.bind_ok ok
-    obtain ⟨later,atTail,returned⟩ := Result.bind_ok rest
-    obtain rfl := Except.ok.inj returned
-    rcases List.mem_cons.mp present with rfl | member
-    · exact ⟨first,List.mem_cons_self,atHead⟩
-    · obtain ⟨y,hy,found⟩ := ih atTail member
-      exact ⟨y,List.mem_cons_of_mem _ hy,found⟩
+/-- Semantic memoization preserves the exact ordered sequence of source
+    witnesses of the uncached worklist. -/
+theorem Graph.facts_iff (g : Graph) (p : Context) :
+    g.facts p = .ok fs ↔ Analysis.Reachable.Scan (g.consequences p) g.roots [] fs :=
+  Analysis.Reachable.memoFromRoots_iff _ _
+
+theorem Graph.facts_scan (g : Graph) (p : Context) (ok : g.facts p = .ok fs) :
+    Analysis.Reachable.Scan (g.consequences p) g.roots [] fs :=
+  (g.facts_iff p).mp ok
+
+theorem Graph.facts_error {g : Graph}
+    (fail : Analysis.Reachable.Refusal (g.consequences p) g.roots [] tried culprit msg) : g.facts p = .error msg :=
+  Analysis.Reachable.memoFromRoots_error _ fail
 
 theorem indexed_iff {edges : List (String × Call)} :
     edge ∈ (indexCalls edges)[name]?.getD [] ↔ (name,edge) ∈ edges := by
@@ -35,7 +37,7 @@ private theorem sequences {f : α → Result (List β)} {xs : List α} (allowed 
     ∀ x ∈ xs, ∃ more, f x = .ok more ∧ more ⊆ allowed := by
   constructor
   · rintro ⟨ys,got,ok⟩ x hx
-    obtain ⟨y,m,hit⟩ := mapM_member got hx
+    obtain ⟨y,m,hit⟩ := Result.mapM_keeps got hx
     exact ⟨y,hit,fun _ h => ok (List.mem_flatten.mpr ⟨_,m,h⟩)⟩
   intro all
   induction xs with
@@ -156,7 +158,7 @@ theorem property_reduced {use : Use} (goal : use.goal = .property kind ty)
     exact ⟨_,included _ (List.mem_map_of_mem needed),rfl,rfl⟩
 
 /-- A selected non-faulting call imposes no disposal obligation on a retained slot. -/
-theorem safe_guard {ctx : Context} {app : Application} (safe : ctx.faults.callEffect app.name app.types = .safe) :
+theorem safe_guard {ctx : Context} {app : ProcInstance} (safe : ctx.faults.callEffect app.name app.types = .safe) :
     reduce ctx name ⟨.disposeOnFault app ty, loc, why, selected⟩ = .ok [] := by
   simp [reduce, safe, pure, Except.pure]
 
@@ -221,7 +223,7 @@ theorem prepared_inputs (ok : prepare p choose q = .ok b)
   obtain rfl := Except.ok.inj returned
   refine ⟨extra,workersOk,?_,rfl⟩
   intro use used
-  obtain ⟨fs,part,checked⟩ := mapM_member normalized (List.mem_append_left objects used)
+  obtain ⟨fs,part,checked⟩ := Result.mapM_keeps normalized (List.mem_append_left objects used)
   exact ⟨fs,checked,fun f hf => List.mem_flatten.mpr ⟨fs,part,hf⟩⟩
 
 theorem prepared_uses (ok : prepare p choose q = .ok b)
@@ -262,7 +264,7 @@ theorem forwarded_property {c : Call} {f : Fact} (required : f.use.goal = .prope
   have actual : Predicate.property k t ∈ c.actuals f.use.goal := by
     rw [required]
     exact List.mem_filterMap.mpr ⟨(n,t),bound,by simp⟩
-  obtain ⟨fs,part,reduced⟩ := mapM_member normalized actual
+  obtain ⟨fs,part,reduced⟩ := Result.mapM_keeps normalized actual
   exact property_reduced rfl reduced (fun x hx => included x (List.mem_flatten.mpr ⟨fs,part,hx⟩))
 
 /-- Substitution can turn an open condition into a definite caller unwind. -/
@@ -274,8 +276,8 @@ theorem forwarded_guard {c : Call} {f : Fact} {p : Context} (required : f.use.go
   obtain ⟨rows,normalized,returned⟩ := Result.bind_ok ok
   obtain rfl := Except.ok.inj returned
   have actual : Predicate.disposeOnFault (app.subst c.bindings) (ty.subst c.bindings) ∈ c.actuals f.use.goal := by
-    simp [required, Call.actuals, Predicate.subst]
-  obtain ⟨fs,part,reduced⟩ := mapM_member normalized actual
+    simp [required, Call.actuals, Predicate.subst, Predicate.map]
+  obtain ⟨fs,part,reduced⟩ := Result.mapM_keeps normalized actual
   exact guarded_property rfl (Or.inl faults) reduced (fun x hx => included x (List.mem_flatten.mpr ⟨fs,part,hx⟩))
 
 end Vive.Core.Requirements

@@ -161,7 +161,7 @@ theorem actual_slot (hit : actual? args j = some i) (saved returned : Slots)
     rw [Array.getElem?_eq_none missing] at live
     contradiction
   have assigned := Range.restore_last_actual saved returned (args.take j) (args.drop (j+1)) a bound outside
-  rw [cut,List.length_take,Nat.min_eq_left (Nat.le_of_lt inside),slot_eq_join] at assigned
+  rw [cut,List.length_take,Nat.min_eq_left (Nat.le_of_lt inside),CallInventory.value_eq_join] at assigned
   simpa [assigned] using live
 
 private theorem actual_live (hit : actual? args j = some i) (saved returned : Slots)

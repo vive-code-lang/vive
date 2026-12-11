@@ -6,8 +6,7 @@ namespace Vive.Editor.Holes
 open Core
 open Compiler.Inspect (Effects)
 open Lean (Json toJson)
-
-private def short (name : String) := (name.splitOn ".").getLast!
+open Identifier (short)
 
 private def headSite (d : Source.Declaration) :=
   (d.header.file.getD "",d.header.number,d.header.column)
@@ -16,7 +15,7 @@ private def headSite (d : Source.Declaration) :=
     ordinary navigation. An unrelated private helper is never a candidate. -/
 private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) : Result (Std.HashMap (String × Nat × String) String) := do
   let mut names := {}
-  if let some files := p.files? then
+  if let .file _ files := p.admission then
     let scope ← files.callScope doc.path
     for (n,c) in scope.toList do
       if let some path := c.modulePath then
@@ -60,7 +59,8 @@ private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) 
 private def constraints (ctx : Context) (q : CheckedProc) :=
   (ctx.program.requirements.getD q.decl.name []).map (Declarations.requirement false)
 
-private def report (input : Edits.Program) (doc : Document) (holes : Array Hole) : Result (Array Json) := do
+private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
+    (cursor? : Option Hole) : Result (Array Reply) := do
   let p := input.checked
   let idx? := input.project?.bind (·.index? doc)
   let (peers,decls) ← bindings input doc idx?
@@ -81,55 +81,74 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
       let .step (.call n ..) .. := op | continue
       let some target := peers[n]? | continue
       if let some h := marks[target.spelling]? then sites := sites.push (pc,h,some target)
-    if !sites.isEmpty then
-      unfinished := q.decl.name :: unfinished
-      points := points.push (q,decl,sites.toList)
+    if sites.isEmpty then continue
+    -- All unfinished procedures and their callers are ineligible, even
+    -- when the editor asks for completions at a single marker.
+    unfinished := q.decl.name :: unfinished
+    if let some cursor := cursor? then
+      sites := sites.filter (fun (_,h,_) => h.marker == cursor.marker)
+      if sites.isEmpty then continue
+    points := points.push (q,decl,sites.toList)
   let dependent := Std.HashSet.ofList (← Core.dependents edges unfinished)
   let eligible := peers.toList.filterMap fun (name,target) =>
     if dependent.contains name || target.worker.decl.capabilities.used then none else some target
   let effects ← Effects.ofChecked p
   let ctx : Context := ⟨input,effects,Requirements.Context.ofProgram p effects.faults (some effects.workers),
-    Compiler.Inspect.declarations p,eligible.mergeSort (·.spelling < ·.spelling),
+    p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
     (idx?.map (·.typeNames)).getD {}, Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
-  let mut reports : Std.HashMap String (Array Json) := {}
+  let mut reports : Std.HashMap String (Array Reply) := {}
   for (q,decl,sites) in points do
     let states ← Compiler.Inspect.sites p q effects (sites.map Prod.fst)
     let targets := sites.filterMap fun (_,_,target) => (target.bind (·.value?)).map (·.fn.decl.name.text)
     let scopes := (peers[q.decl.name]?.bind (·.value?)).map fun v =>
       Surface.Authoring.callScopes v.fn (.ofList targets)
-    let grantReport := toJson (effects.report q (q.decl.params.map Ty.var))
-    for ((pc,hole,target),snapshot) in sites.zip states do
-      let details ← if let some callee := target then do
+    let procedure := Thunk.mk fun _ =>
+      [("entry",toJson q.decl.sourceName),("grants",toJson (Compiler.Inspect.grantReport q)),
+       ("requirements",toJson (constraints ctx q))]
+    for ((_,hole,target),snapshot) in sites.zip states do
+      let reply ← if let some callee := target then do
         let some v := callee.value? | throw s!"{hole.name}: missing Surface type"
         let some visible := scopes.bind (·[v.fn.decl.name.text]?) | throw s!"{hole.name}: missing expression site"
         pure (valueReply ctx visible v)
-      else frameReply ctx q pc decl hole snapshot
-      let state := toJson snapshot.report
-      let fields ← ["slots","owners","heldGrants","reachable"].mapM fun key => do return (key,← state.getObjVal? key)
-      let result := Json.mkObj <| fields ++ [
-        ("name",toJson hole.name),("range",toJson hole.range),("entry",toJson q.decl.sourceName),
-        ("grants",← grantReport.getObjVal? "grants"),("requirements",toJson (constraints ctx q))]
-      reports := reports.alter hole.name fun old => some ((old.getD #[]).push (result.mergeObj details))
+      else frameReply ctx q decl hole snapshot
+      let fields := Thunk.mk fun _ =>
+        let state := (snapshot.stateFields p.records).map fun (key,value) => (key,toJson value)
+        [("name",toJson hole.name),("range",toJson hole.range)] ++ procedure.get ++ state ++ reply.fields.get
+      let reply := {reply with fields}
+      reports := reports.alter hole.name fun old => some ((old.getD #[]).push reply)
   let mut rows := #[]
-  for h in holes do
+  let requested := if let some h := cursor? then #[h] else holes
+  for h in requested do
     let some rs := reports[h.name]? | throw s!"{h.name}: no checked operation for this hole"
     rows := rows ++ rs
   return rows
 
-/-- One overlay and one admission per request. No candidate is installed
-    into an executable or into the editor's current program. -/
+/-- Both the CLI and completion use the same admitted overlay. -/
+private def checkDraft (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
+    (draft : Draft) (cursor? : Option Hole := none) : IO (Array Reply) := do
+  let input ← Edits.load ⟨doc.path,(project.map (·.packages)).getD #[],
+    (texts.insert doc.path draft.source).toList⟩
+  let some (_,checked) := input.docs.toList.find? (·.2.path == doc.path)
+    | throw (IO.userError "file is outside the selected program")
+  if draft.remaining.isEmpty then return #[]
+  IO.ofExcept (report input checked draft.remaining cursor?)
+
 def query (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
     (fills : List (String × String)) : IO Json := do
   let holes ← IO.ofExcept (discover doc)
   let draft ← IO.ofExcept (overlay doc holes fills)
-  let input ← Edits.load ⟨doc.path,(project.map (·.packages)).getD #[],
-    (texts.insert doc.path draft.source).toList⟩
-  unless input.docs.toList.any (·.2.path == doc.path) do throw (IO.userError "file is outside the selected program")
+  let rows ← checkDraft doc texts project draft
   let complete := draft.remaining.isEmpty
-  let rows ← if complete then pure #[] else
-    IO.ofExcept (report input (Document.parse doc.path draft.source) draft.remaining)
   return Json.mkObj [("status",toJson (if complete then "complete" else "incomplete")),
     ("admitted",toJson complete),("holes",toJson rows),("edits",toJson draft.edits)]
+
+def completion (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
+    (holes : Array Hole) (h : Hole) : IO Json := do
+  let draft ← IO.ofExcept (overlay doc holes [])
+  let rows ← checkDraft doc texts project draft (some h)
+  return .arr <| rows[0]!.options.toArray.map fun suggestion =>
+    let edit : Lean.Lsp.TextEdit := {range := h.range,newText := suggestion.text}
+    Json.mkObj [("label",toJson suggestion.text),("textEdit",toJson edit)]
 
 private structure Options where
   project : Array String := #[]

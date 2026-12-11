@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Banks
-import Vive.Core.Reference.Scheduler
-import Vive.Core.CallSlots
+import Vive.Core.Reference.Scheduler.Execution
 
 /-!
 # Private identities across the service ABI
@@ -49,9 +48,8 @@ theorem exchange (rows : Array System.Row) (src dst : Nat) (hs : src < rows.size
   simp [C.Service.Banks.swap,table,hs,hd,Array.set!_eq_setIfInBounds,getElem!_pos,pure,Except.pure]
 
 theorem passing (rows : Array System.Row) (ids : List Nat) (valid : ∀ i ∈ ids, i < rows.size) :
-    C.Service.Banks.gather (table rows) ids = .ok (table (CallSlots.gather rows ids)) := by
-  rw [←CallSlots.gather_eq]
-  unfold C.Service.Banks.gather table
+    C.Service.Banks.gather (table rows) ids = .ok (table (gatherArgs rows ids)) := by
+  unfold C.Service.Banks.gather gatherArgs table
   induction ids with
   | nil => rfl
   | cons i rest ih =>
@@ -62,7 +60,8 @@ theorem passing (rows : Array System.Row) (ids : List Nat) (valid : ∀ i ∈ id
 
 theorem returning (rows : Array System.Row) (ids : List Nat) (child : Array System.Row)
     (arity : ids.length ≤ child.size) :
-    C.Service.Banks.publish (table rows) ids (table child) = table (CallSlots.restore rows ids child) := by
+    C.Service.Banks.publish (table rows) ids (table child) = table (restoreArgs rows ids child) := by
+  rw [restoreArgs,CallSlots.restore_eq]
   have walk (ids : List Nat) (rows : Array System.Row) (j : Nat) (room : j + ids.length ≤ child.size) :
       C.Service.Banks.publish (table rows) ids ((table child).drop j) = table (CallSlots.restore.go child ids j rows) := by
     induction ids generalizing j rows with

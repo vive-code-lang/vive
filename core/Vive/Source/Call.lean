@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Signature
 import Vive.Source.Instruction
 
 namespace Vive.Core.Check
@@ -70,7 +69,8 @@ def Instruction.ofWords (words : List String) : Instruction :=
     | _ => .text words
   else .text words
 
-def Call.bind (call : Call) (name : String) (locals : List String) (arity : Nat) :
+/-- Build a prefix of caller formals only when the operands are implicit. -/
+@[macro_inline] def Call.bind (call : Call) (name : String) (locals : List String) (arity : Nat) :
     Except String (List String) := do
   let args := call.operands.getD (locals.take arity)
   unless args.length == arity do throw s!"'{name}' expects {arity} arguments"

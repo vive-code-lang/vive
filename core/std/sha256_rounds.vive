@@ -19,4 +19,4 @@ private table sha256_rotations u8
 end
 
 places: word
-instantiate Sha2Compression(sha256, false, 32, 2, 0xffffffff, 64, sha256_constant, sha256_rotations)
+instantiate Sha2Compression(sha256, false, 32, 2, u32.max, 64, sha256_constant, sha256_rotations)

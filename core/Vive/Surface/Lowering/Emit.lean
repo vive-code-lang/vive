@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Pass
 import Vive.Source.Call
 import Vive.Source.Syntax
 import Vive.Surface.Types
 import Vive.Surface.Frame.Observations
 import Vive.Surface.Layout
-import Vive.Surface.Provider.Model
+import Vive.Surface.Provider.Plans
 import Vive.Surface.Bounds
 import Vive.Surface.Ownership.Model
 
@@ -36,6 +37,9 @@ open Vive.Source (Line Signature Formal)
 inductive Kind where
   | word | boolean | bytes | mutableBytes | words | composite | place
   deriving BEq, Inhabited, Repr
+
+/-- Copyable Surface values are transported in one or more word slots. -/
+def Kind.isWordValue (k : Kind) := k matches .word | .boolean | .composite
 
 structure Binding where
   name : String
@@ -87,7 +91,7 @@ structure Context where
       have no standalone Surface binding. Other callers use their physical layouts. -/
   procedureNames : Option (Std.HashSet String) := none
   /-- Checked per-call owning actuals, keyed by source call site. -/
-  ownerOperands : SiteMap (Array (Option Ownership.OperandTemp)) := {}
+  ownerOperands : Ownership.OperandTemps := {}
   hasOwners : Bool := false
   hasHosts : Bool := false
   failure : Option String := none
@@ -103,11 +107,20 @@ def Context.physicalNames (c : Context) : Std.HashSet String := Id.run do
   for (n,_) in c.peers do names := names.insert n
   return names
 
-structure Cleanup where
-  ownerFailure : Option String := none
-  ownerParent : List (String × Option String) := []
-  ownerScopes : Array (String × Ty × Bool) := #[]
+/-- A pending duty has no trap continuation until the call takes it.
+    A marked owner also carries a finalizer policy for ordinary errors. -/
+structure OwnerCleanup where
+  home : String
+  trap : Option String
+  onError : Option (Ty × Ownership.FailurePolicy) := none
   deriving Inhabited, BEq
+
+/-- Branches snapshot the physical cleanup stack, innermost owner first. -/
+structure Cleanup where
+  owners : List OwnerCleanup := []
+  deriving Inhabited, BEq
+
+def Cleanup.hasScopes (c : Cleanup) := c.owners.any (·.onError.isSome)
 
 structure Build extends Cleanup where
   observed : Option Frame.Observed := none
@@ -180,8 +193,12 @@ def slot := localSlot ":word"
 def mark (s : Site) (label : String) := emit s [label++":"]
 def jump (s : Site) (label : String) := emit s ["jump",label]
 
-def ownerRefusal : Emit String := do
-  if let some label := (← read).failure <|> (← get).ownerFailure then return label
+def ownerRefusal (site : Option Site := none) : Emit String := do
+  if let some label := (← read).failure then return label
+  if let some owner := (← get).owners.head? then
+    let some label := owner.trap
+      | problem (site.getD (← read).fn.get!.decl.name.toSite) "S_RESOURCE" Ownership.pendingTrapMessage
+    return label
   modify fun b => {b with refusalUsed := true}
   return "_refused"
 
@@ -195,8 +212,8 @@ private def releaseOnFailure (site : Site) (op handle next : String) : Emit Stri
 
 /-- After any transfers, unwind lexical borrows before the owners still live
     at this instruction. Only identical continuations share cleanup labels. -/
-def refusal : Emit String := do
-  let mut next ← ownerRefusal
+def refusal (site : Option Site := none) : Emit String := do
+  let mut next ← ownerRefusal site
   for loan in (← read).residentExits.reverse do
     if loan.releaseAdapter then next ← releaseOnFailure loan.site "drop" loan.adapter next
     next ← releaseOnFailure loan.site "drop" loan.resident next
@@ -243,13 +260,14 @@ def findVar (t : Token) : Emit Binding := do
   return v
 
 def bind (t : Token) (v : Binding) : Emit Unit := do
-  let b ← get
-  let mutableHomes := if (← read).assigned.contains t.text then
-    v.tail.foldl (fun homes name => homes.insert name) (b.mutableHomes.insert v.name)
-    else b.mutableHomes
-  if b.scope.contains t.text then problem t.toSite "S_DUPLICATE" s!"duplicate local binding '{t.text}'"
-  let observed := b.observed.map fun o => {o with homes := o.homes.push ((t.toSite.key,t.text),v.name :: v.tail.toList)}
-  set {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes, observed}
+  if (← get).scope.contains t.text then problem t.toSite "S_DUPLICATE" s!"duplicate local binding '{t.text}'"
+  let assigned := (← read).assigned.contains t.text
+  modify fun b =>
+    let mutableHomes := if assigned then
+      v.tail.foldl (fun homes name => homes.insert name) (b.mutableHomes.insert v.name)
+      else b.mutableHomes
+    let observed := b.observed.map fun o => {o with homes := o.homes.push ((t.toSite.key,t.text),v.name :: v.tail.toList)}
+    {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes, observed}
 
 def withScope (action : Emit Bool) : Emit Bool := do
   let before ← get

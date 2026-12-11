@@ -1,12 +1,13 @@
 import Vive.Core.Check.Bodies
+import Vive.Core.Check.Declarations
 import Vive.Core.Check.Capabilities
 import Vive.Core.CallEnvironment
-import Vive.Core.ByteMap
+import Vive.Core.Check.Inputs
 import Vive.Core.ExclusiveSlices
 import Vive.Core.ScalarInputs
 import Vive.Core.Requirements
 import Vive.Core.TableCheck
-import Vive.Core.KeyLower.Concrete
+import Vive.Core.Instantiation
 import Vive.Core.AdmissionInstances
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
@@ -47,21 +48,6 @@ structure Admission.BoundBodies where
   sourceMethods : MethodTable
   scope : ProcedureScope
   authored : Option ExclusiveSlices.Authored
-
-def Admission.expandInput (rechecking : Bool) (source : Proc) : Result Proc :=
-  -- Child windows come only from checked split lowering, including for
-  -- programmatic input. A map's definition is its canonical loop.
-  let d := if rechecking then source else {source with
-    childWindows := [], stagedResults := []
-    args := source.args.map fun s => {s with placeHome := none}
-    locals := source.locals.map fun s => {s with placeHome := none} }
-  match d.byteMap with
-  | some spec =>
-    if d.floatFamily then pure d
-    else pure { (spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName }
-  -- A concrete image reifies the entry copies as ordinary instructions.
-  -- Its public names still identify the bindings used in the body.
-  | none => atSource d.location (if rechecking then ValueInputs.recheck d else ValueInputs.expand d)
 
 def Admission.callScope (scope : ProcedureScope) (imports : Admission.Imports)
     (workers : List Proc) (authored : Option ExclusiveSlices.Authored) : ProcedureScope :=
@@ -193,11 +179,6 @@ def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable �
 def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → Checked → Requirements.Table → α) :
     Result α := Admission.checkBindings p false fun unit _ table =>
       finish unit.sourceScope unit.sourceMethods unit.checked (unit.project table)
-
-/-- Concrete instances retain the certified bounds of the checked bodies from
-    which their instructions were rebuilt. User input cannot construct an image. -/
-def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
-  Admission.checkBindings image.program true (fun unit _ _ => unit.checked) (excludedFaults := image.excludedFaults)
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

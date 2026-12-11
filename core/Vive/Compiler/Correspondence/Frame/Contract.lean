@@ -1,0 +1,162 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Frontend.Header
+import Vive.Frontend.Layouts
+import Vive.Source.FrameInterface
+import Vive.Surface.Frame.Observations
+import Vive.Surface.Frame.Pending
+import Vive.Surface.Operations.Frame
+import Vive.Core.ByteFields
+import Vive.Core.Check.Operands
+import Vive.Compiler.Correspondence.ProviderEquality
+import Vive.Compiler.Correspondence.Slices
+
+/-! Recover a frame's lexical call targets and declared ports before
+    reading a body or comparing a Reference return. -/
+namespace Vive.Compiler.Correspondence.Frame
+open Core
+
+structure Source where
+  signature : Vive.Source.Signature
+  body : Surface.Frame.Body
+  types : Surface.Frame.TypeNames := {}
+  params : List String := []
+  inst : List Ty := []
+  resolve : String → Option String := some
+  declaration : Vive.Source.Declaration := default
+  expansion : Option Surface.Frame.Expansion := none
+  environment : Vive.Source.FrameInterface := {}
+  defaults : Surface.Frame.PlaceTypes := {}
+  layouts : List Vive.Source.Module := []
+  literals : Std.HashMap String Vive.Source.Declaration := {}
+  byteFields : List ByteFields := []
+  slice? : Option Slices.Projection := none
+  imports : List Vive.Std.Library := []
+  /-- A lifted worker replays the lexical body in its enclosing scope. -/
+  enclosing : Option (Vive.Source.Declaration × Vive.Source.Signature) := none
+  /-- Private continuation syntax after role and exit elaboration. -/
+  operation? : Option Surface.Operations.Unit := none
+  /-- Lexical signatures of private float families expanded before selection. -/
+  families : List Proc := []
+
+/-- Float families already carry their checked precision when the
+    closed graph supplies the remaining type arguments. -/
+def Source.specialize (s : Source) (args : List Ty) : Source :=
+  {s with inst := s.inst ++ args}
+
+def Source.typeArguments (s : Source) (ts : List String) : Result (List Ty) := do
+  let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
+  let types ← ts.mapM (scope.resolve s.params)
+  return types.map (·.subst (s.params.zip s.inst))
+
+def Source.invocation (s : Source) (target : String) : Result (String × List Ty) := do
+  let (n,ts) ← Surface.Frame.qualifiedApplication (s.types.call target)
+  let some callee := s.resolve n | throw s!"unknown lexical callee '{n}'"
+  let name := if s.families.isEmpty then callee else (floatInstance? callee).elim callee Prod.fst
+  return (name,← s.typeArguments ts)
+
+def Source.resolveCounts (s : Source) (counts : Array Surface.Frame.CountLoop) : Result (Array Surface.Frame.CountLoop) :=
+  counts.mapM fun loop => do
+    let some (offsets,payload) := loop.tables | return loop
+    let tables := ((← s.invocation offsets).1,(← s.invocation payload).1)
+    return {loop with tables := some tables}
+
+def Source.deadlockFree (s : Source) :=
+  (s.slice?.map (·.worker.deadlockFree)).getD <|
+    ((s.declaration.words.drop 2).dropWhile (· == "cold")).head? == some "deadlock_free"
+
+def Source.windows (s : Source) :=
+  (s.slice?.map (·.worker.childWindows)).getD []
+
+def Source.readonly (s : Source) :=
+  (s.slice?.map (·.worker.requiredReadOnly)).getD s.signature.requiredReadOnly
+
+def Source.capabilities (s : Source) :=
+  s.slice?.elim (Frontend.parseCapabilities s.imports s.signature) (fun p => pure p.worker.capabilities)
+
+/-- Named groups are lexical declarations. Expand only their schemas,
+    preserving hidden field names, nominal positions, and both states. -/
+def Source.expand (s : Source) (origin : String) (lines : Array Vive.Source.Line) :
+    Result Vive.Source.Declaration := do
+  let decl := {s.declaration with body := lines}
+  let decl := s.expansion.elim decl (Vive.Source.locateDeclaration · decl)
+  if s.layouts.isEmpty then return decl
+  let modules ← Frontend.Layouts.resolve ({file := some origin,declarations := #[decl]} :: s.layouts)
+  let some d := modules.head!.declarations[0]? | throw "missing framed layout"
+  return d
+
+/-- The source and the checked entrance and exits use the same positions.
+    Keep the named origin and the resolved exact root for the return proof. -/
+structure Port where
+  name : String
+  ty : Ty
+  entry : Bool
+  yes : Bool
+  no : Bool
+  value : Bool
+  roots : Option (LoanOrigin String)
+  exact : Option Nat
+  brand : Option IR.FieldIdentity
+  deriving DecidableEq
+
+def Port.live (port : Port) (ok : Bool) := if ok then port.yes else port.no
+
+def Port.ofSlot (d : Proc) (s : Slot) : Port :=
+  let name := (s.binding.map FormalBinding.name).getD s.name
+  ⟨name,s.ty,s.live,d.liveOnExit true s,d.liveOnExit false s,d.valueInputs.contains name,s.origins,
+    s.exactRoot?.bind (fun n => (Check.slotIndex d n).toOption),s.brand⟩
+
+def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := do
+  let raw := s.types.resolve ty
+  let parts := raw.splitOn "@"
+  let origins ← match parts.tail with
+    | [] => pure none
+    | [field] => match field.splitOn "&" with
+      | [a,b] => pure (some (.product a b))
+      | [_] =>
+        let first :: more := field.splitOn "|" | throw "missing loan origin"
+        pure (some (.choices first more ()))
+      | _ => throw "unsupported loan product"
+    | _ => throw "unsupported loan declaration"
+  let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
+  let t ← Core.TypeScope.resolve scope s.params parts.head!
+  return {name,ty := t.subst (s.params.zip s.inst),live,origins}
+
+def Source.ports (s : Source) : Result (List Port) := do
+  if let some projection := s.slice? then
+    let d := projection.specialize s.inst
+    return d.args.map (Port.ofSlot d)
+  let sig := s.signature
+  let formals := sig.formals
+  if sig.entry.any (· matches .group _) then throw "missing frame layout"
+  let names := formals.map (·.name)
+  let retains := fun (f : Vive.Source.Formal) (e : Vive.Source.Exit) =>
+    f.byValue || (e.inheritEntry && f.live) || e.fields.any fun field =>
+      (field.splitOn ":").head? == some f.name && !(field.endsWith ":vacant")
+  let decl := {s with inst := []}
+  let args ← formals.mapM fun f => decl.slot f.name ((f.type <|> sig.resultType f.name).getD "word") f.live
+  let args := Frontend.Header.resultOrigins sig args
+  let sub := s.params.zip s.inst
+  return formals.zipWith (fun f a =>
+    ⟨f.name,a.ty.subst sub,f.live,retains f sig.ok,retains f sig.err,f.byValue,a.origins,
+      a.exactRoot?.bind (fun n => names.idxOf? n),f.brand⟩) args
+
+structure Contract (s : Source) (q : CheckedProc) where
+  authored : List Port
+  parsed : s.ports = .ok authored
+  same : authored = q.decl.args.map (Port.ofSlot q.decl)
+  readonly : s.readonly = q.decl.requiredReadOnly
+  grants : s.capabilities.toOption = some q.decl.capabilities
+  protocol : s.deadlockFree = q.decl.deadlockFree
+  children : s.windows = q.decl.childWindows
+
+def contract (s : Source) (q : CheckedProc) : Result (Contract s q) :=
+  match parsed : s.ports with
+  | .error e => .error e
+  | .ok ps =>
+    if same : ps = q.decl.args.map (Port.ofSlot q.decl) ∧ s.readonly = q.decl.requiredReadOnly ∧
+        s.capabilities.toOption = some q.decl.capabilities ∧
+        s.deadlockFree = q.decl.deadlockFree ∧ s.windows = q.decl.childWindows then
+      .ok ⟨ps,parsed,same.1,same.2.1,same.2.2.1,same.2.2.2.1,same.2.2.2.2⟩
+    else .error "source and checked parameter types, exit ownership, loan roots or capabilities differ"
+
+end Vive.Compiler.Correspondence.Frame

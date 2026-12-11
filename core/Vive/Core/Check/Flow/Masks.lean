@@ -1,13 +1,29 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.SlotEffects
-import Vive.Core.IR.Operands
+import Vive.Analysis.Indexed
+import Vive.Core.Check.Live
+import Vive.Core.IR.Declarations
+import Vive.Core.IR.Cleanup
+import Vive.Core.Check.Flow.Operands
 
 /-! Construct the occupancy and exceptional cleanup masks recorded at a
     source flow site. Incremental updates visit the affected operands. -/
-namespace Vive.Core.Check.Flow
+namespace Vive.Core.Check
+
+/-- Destruction order for whole owners, including projected homes. -/
+@[inline] def ownerOrder (d : Proc) (slots : Array Slot) : List Nat :=
+  let owners := Analysis.Indexed.filterMapRev d.slots fun i slot =>
+    if slot.ty.owns then some i else none
+  if slots.any (·.placeHome.isSome) then
+    let addresses := Slot.addresses slots
+    owners.mergeSort (fun a b => compare addresses[a]! addresses[b]! != .lt)
+  else owners
+
+namespace Flow
 
 @[inline] def bit (includePartitions : Bool) (s : SlotState) : Bool :=
   (inline s.present).getD false || (includePartitions && (s matches .partitioned _ true))
+
+def Agrees (partitions : Bool) (mask : Occupancy) (s : Live) := ∀ i, mask.contains i = bit partitions s[i]!
 
 @[inline] def shiftIn (p : Bool) (slot : SlotState) (bits : UInt64) :=
   bits <<< 1 ||| (if bit p slot then 1 else 0)
@@ -25,15 +41,13 @@ def occupancyOf (live : Live) (includePartitions := false) : Occupancy :=
       words := if bits == 0 then words else words.insert i bits
     return words
 
-@[inline] def refreshAll (op : Op) := op matches .bank .cleanup
-
 /-- A primitive can change occupancy only at its destination, transferred
     actuals or an explicitly cleared slot. Bulk cleanup visits the frame. -/
 def afterOccupancy (before : Occupancy) (state : Live) (op : Op) (includePartitions := false) : Occupancy :=
   if refreshAll op then occupancyOf state includePartitions else
-    op.foldOperands before (fun current role i => match role with
-      | .read | .address => current
-      | _ => current.set i (bit includePartitions state[i]!)) (fun current _ => current)
+    op.foldOperands before (fun current role i =>
+      if changed role then current.set i (bit includePartitions state[i]!) else current)
+      (fun current _ => current)
 
 structure Snapshot where
   cleanup : Occupancy
@@ -51,7 +65,7 @@ private def collectForgets (rows : Array (Option Snapshot)) : List (Nat × Ty) :
   return forgets.toList
 
 def conditions (d : Proc) :=
-  d.slots.zipIdx.filterMap fun (s,i) =>
+  Analysis.Indexed.filterMap d.slots fun i s =>
     if (s.ty matches .var _) || s.derivedForget.any (!·.isEmpty) then some (i,s.ty) else none
 
 def capture (arity : Nat) (code : Array Instr) (conditional : List (Nat × Ty))
@@ -77,4 +91,5 @@ def report (d : Proc) (snapshot : Array (Option Snapshot)) : Report :=
     snapshot.map (fun s => (s.map (·.cleanup)).getD (.narrow 0)) else occupied
   (.masks owners cleanup,occupied,collectForgets snapshot)
 
-end Vive.Core.Check.Flow
+end Flow
+end Vive.Core.Check

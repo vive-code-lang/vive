@@ -47,25 +47,26 @@ theorem Materialized.policy (h : Materialized g) (x : CallPolicy) : ∃ r, g.cal
 
 theorem place (prep : Workers.prepare p (rootsFor selection exports) trusted archive = .ok w)
     (usable : Materialized w.graph) (hosts : w.checkHosts exports (Selection.mask selection) = .ok ()) :
-    ∃ l, Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l ∧ l.workers = w := by
+    ∃ l, Placement.prepare p exports trusted ⟨o,objects,archive,closed,selection⟩ = .ok l ∧ l.workers = w := by
   obtain ⟨_,_,b⟩ := NativeWorkers.basis prep
   obtain ⟨_,fault⟩ := usable.policy .noFault
   obtain ⟨_,safe⟩ := usable.policy .concurrent
   obtain ⟨_,iso⟩ := usable.policy .isolated
   obtain ⟨_,grants,_⟩ := Grants.authorized b.grants
   let single := hostOnly closed exports archive
-  let head := Layout.head w exports separate
-  let images := w.rowImages (single && shareRows) (Layout.deps w)
+  let head := Layout.head w exports o.separate
+  let images := w.rowImages (single && o.inlineCalls) (Layout.deps w)
   obtain ⟨c,conv,_⟩ := BankRoots.prepare w (Layout.flags w) single (Layout.describeNodes w closed single head images) objects selection head
   have named : BankWrites.Concrete w.byName := b.lookup.symm ▸ usable.procedures
   obtain ⟨_,writes⟩ := named.finishes w.graph c.banked
   unfold Layout.describeNodes images head Layout.head Layout.deps Layout.flags Layout.editors single at conv
-  simp only [Placement.prepare,prep,hosts,fault,safe,iso,grants,conv,writes,bind,Except.bind]
+  simp only [Placement.prepare,prep,hosts,Checked.callPolicies_eq,fault,safe,iso,grants,conv,writes,
+    bind,Except.bind,pure,Except.pure]
   exact ⟨_,rfl,rfl⟩
 
 theorem place_iff (prep : Workers.prepare p (rootsFor selection exports) trusted archive = .ok w)
     (plain : w.named = []) :
-    (∃ l, Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) ↔
+    (∃ l, Placement.prepare p exports trusted ⟨o,objects,archive,closed,selection⟩ = .ok l) ↔
       w.checkHosts exports (Selection.mask selection) = .ok () := by
   constructor
   · rintro ⟨l,run⟩
@@ -74,7 +75,7 @@ theorem place_iff (prep : Workers.prepare p (rootsFor selection exports) trusted
   · intro host
     obtain ⟨_,_,b⟩ := NativeWorkers.basis prep
     have usable : Materialized w.graph := b.renamed.symm ▸ (materialized (selected b plain)).renamed _
-    obtain ⟨l,ok,_⟩ := place prep usable host (objects := objects) (summaries := summaries) (closed := closed)
+    obtain ⟨l,ok,_⟩ := place prep usable host (objects := objects) (o := o) (closed := closed)
     exact ⟨l,ok⟩
 
 end ViveProofs.Packages.Reselection

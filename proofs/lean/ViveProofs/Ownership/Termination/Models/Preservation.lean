@@ -47,7 +47,7 @@ def preservation (src : Meaning) (name : String) (post : Guarantees) : Result (P
     let ⟨local_⟩ ← Termination.client src name
     let previous := contracts libraryOffer src (checkWorkers src.suppliers)
     for choice in proposals src name false do
-      if let .ok ⟨proof⟩ := attempt previous name ⟨choice.inputs,shape ∘ post⟩ owned then
+      if let .ok ⟨proof⟩ := attempt previous.read name ⟨choice.inputs,shape ∘ post⟩ owned then
         return validate local_ owned choice.inputs proof
   throw s!"{name}: unresolved collection result profile"
 

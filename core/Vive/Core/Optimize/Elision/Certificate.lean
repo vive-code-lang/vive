@@ -1,0 +1,165 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
+import Vive.Core.Optimize.Elision.Address
+import Vive.Core.Optimize.Elision.Rule
+import Std.Data.TreeMap.Basic
+
+/-! Check a table of inequalities against every incoming edge of a scope. -/
+namespace Vive.Core.Optimizer.Elision
+
+abbrev Row := List Form
+
+def Row.entails (row : Row) (g : Form) :=
+  g.obvious || row.any (fun f => f.offset ≤ g.offset && f.terms == g.terms)
+
+structure Edge where
+  writes : Option (List Nat)
+  delayed : Thunk (List Rule)
+
+@[inline] def Edge.rules (e : Edge) := e.delayed.get
+
+@[simp] theorem Edge.rules_mk (writes : Option (List Nat)) (f : Unit → List Rule) :
+    (Edge.mk writes (Thunk.mk f)).rules = f () := rfl
+
+def Edge.ofOp (len : Nat) (inputs : Frames) (op : Op) (ok : Bool) : Edge :=
+  ⟨Elision.writes inputs op ok,Thunk.mk fun _ => Rule.instruction len op ok⟩
+
+private abbrev unchanged : Edge :=
+  ⟨some [],Thunk.mk fun _ => []⟩
+
+def edges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Edge) :=
+  ins.mapEdges unchanged fun ok op => .ofOp len inputs op ok
+
+/-- Inspect both physical outcomes, even when they target the same instruction. -/
+@[inline] def allEdges (ins : Instr) (jump : Nat → Bool) (step : Nat → Bool → Op → Bool) : Bool :=
+  match ins with
+  | .jump d => jump d
+  | .step op y n => step y true op && step n false op
+  | .ret _ | .fault => true
+
+def Edge.alternatives (e : Edge) (g : Form) (hints : List Nat) : List Row :=
+  match e.writes with
+  | none => []
+  | some slots =>
+    let reduced := e.rules.flatMap fun r => (r.factors g hints).filterMap (r.reduce g slots)
+    if g.untouched slots then reduced ++ [[g]] else reduced
+
+def Edge.Justifies (e : Edge) (row : Row) (hints : List Nat) (g : Form) : Prop :=
+  ∃ needs ∈ e.alternatives g hints, ∀ f ∈ needs, row.entails f
+
+/-- Forward an unchanged bound before forcing any instruction rules.
+    Stop at the first sufficient reduction without building a list of alternatives. -/
+instance {e : Edge} : Decidable (e.Justifies row hints g) :=
+  let checked : Bool := match e.writes with
+    | none => false
+    | some slots =>
+      (g.untouched slots && row.entails g) ||
+        e.rules.any fun r => (r.factors g hints).any fun k =>
+          (r.reduce g slots k).any (fun (needs : Row) => needs.all row.entails)
+  decidable_of_iff (checked = true) (by
+    have same : checked = (e.alternatives g hints).any (fun needs => needs.all row.entails) := by
+      cases source : e.writes with
+      | none => simp [checked,Edge.alternatives,source]
+      | some slots =>
+        cases keep : g.untouched slots <;>
+          simp [checked,Edge.alternatives,source,keep,Option.any,Bool.or_comm] <;> rfl
+    simp only [Edge.Justifies,same,List.any_eq_true,List.all_eq_true])
+
+abbrev Rows := Std.TreeMap Nat Row
+abbrev Hints := Std.HashMap Nat (List Nat)
+
+/-- Unguarded workers start at PC zero. A guarded copy starts after its
+    gate and can use those premises only inside that copy. -/
+structure Scope where
+  start : Nat := 0
+  entry : Row := []
+  member : Nat → Bool := fun _ => true
+
+/-- With no terms to cancel or hinted factors, a constant travels
+    unchanged to entry. Subtracting descriptor lower bounds cannot
+    cancel a negative extent coefficient. -/
+@[inline] def Scope.excludes (scope : Scope) (hints : Hints) (g : Form) :=
+  scope.entry.isEmpty && (if g.terms.isEmpty then hints.isEmpty && g.offset < 0
+    else g.terms.any Terms.negativeSize)
+
+/-- Each fact at the target of a selected edge must follow from its source row.
+    Passing the slot count keeps its computation outside the instruction loop. -/
+def Transfers (len : Nat) (inputs : Frames) (code : Array Instr)
+    (src dst : Nat → Prop) (rows : Rows) (facts : Nat → Row) (hints : Nat → List Nat) : Prop :=
+  Certification.Every code fun pc ins => src pc →
+    ∀ edge ∈ edges len inputs ins, dst edge.1 →
+      ∀ g ∈ facts edge.1, edge.2.Justifies (rows.getD pc []) (hints pc) g
+
+/-- Skip unrelated successors before computing either exit's frame effects. -/
+@[inline] private def transfer (dst : Nat → Prop) [DecidablePred dst] (rows : Rows)
+    (facts : Nat → Row) (hints : Nat → List Nat) (pc target : Nat) (make : Unit → Edge) : Bool :=
+  if dst target then
+    let goals := facts target
+    if goals.isEmpty then true else
+      let e := make ()
+      let row := rows.getD pc []
+      let ks := hints pc
+      goals.all fun g => decide (e.Justifies row ks g)
+  else true
+
+private theorem transfer_ok {dst : Nat → Prop} [DecidablePred dst] :
+    transfer dst rows facts hints pc target make ↔ dst target →
+      ∀ g ∈ facts target, (make ()).Justifies (rows.getD pc []) (hints pc) g := by
+  unfold transfer
+  split
+  · cases facts target <;> simp_all [List.all_eq_true]
+  · simp_all
+
+attribute [local instance high] instDecidableForall in
+@[inline] instance [DecidablePred src] [DecidablePred dst] :
+    Decidable (Transfers len inputs code src dst rows facts hints) := by
+  let test (pc : Nat) (ins : Instr) :=
+    let check := transfer dst rows facts hints pc
+    allEdges ins (fun d => check d fun _ => unchanged)
+      (fun d ok op => check d fun _ => .ofOp len inputs op ok)
+  letI (pc : Nat) (ins : Instr) :
+      Decidable (∀ edge ∈ edges len inputs ins, dst edge.1 →
+        ∀ g ∈ facts edge.1, edge.2.Justifies (rows.getD pc []) (hints pc) g) :=
+    decidable_of_iff (test pc ins) (by cases ins <;> simp [test,allEdges,transfer_ok,edges])
+  unfold Transfers
+  infer_instance
+
+/-- Validate all predecessor obligations using only checked frame code.
+    A cyclic argument is legitimate only if every entering edge establishes
+    it and every backedge preserves it. -/
+abbrev Closed (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints) (rows : Rows) : Prop :=
+  let inside := fun pc => scope.member pc = true
+  (∀ g ∈ rows.getD scope.start [], scope.entry.entails g) ∧
+    Transfers p.decl.slots.length inputs p.code inside inside rows (rows.getD · []) (hints.getD · [])
+
+structure Certificate (p : CheckedProc) (inputs : Frames) (scope : Scope) where
+  rows : Rows
+  checked : ∃ hints, Closed p inputs scope hints rows
+
+def Certificate.admits (proof : Certificate p inputs scope) (pc : Nat) (a : Access) :=
+  (proof.rows.getD pc []).entails (.fits a)
+
+def verify (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
+    (rows : Rows) : Option (Certificate p inputs scope) :=
+  if rows.isEmpty then some ⟨{},hints,by simp [Closed,Transfers,Certification.Every]⟩
+  else if ok : Closed p inputs scope hints rows then some ⟨rows,hints,ok⟩ else none
+
+/-- Only an inspected worker retains the rows behind its approved PCs. -/
+structure Sites (p : CheckedProc) (frames : Frames) (scope : Scope := {}) where
+  pcs : Std.HashSet Nat := {}
+  observed : Rows := {}
+  checked : ∀ pc a, pcs.contains pc = true → p.code[pc]?.bind Access.atInstr = some a →
+    ∃ c : Certificate p frames scope, c.admits pc a := by simp
+
+/-- Facts established on every external edge to a loop can differ from
+    the values at its backedges. The supporting table still closes on
+    the entire graph, so earlier exits and later re-entry are covered. -/
+abbrev External (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) (rows : Rows) : Prop :=
+  (head = 0 → facts.all Form.obvious) ∧
+    Transfers p.decl.slots.length .opaque p.code (fun pc => inside.contains pc = false) (· = head)
+      rows (fun _ => facts) (fun _ => [])
+
+def AtEntry (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) : Prop :=
+  facts.all Form.obvious ∨ ∃ c : Certificate p .opaque {}, External p head inside facts c.rows
+
+end Vive.Core.Optimizer.Elision

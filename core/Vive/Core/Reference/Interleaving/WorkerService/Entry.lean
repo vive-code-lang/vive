@@ -2,8 +2,9 @@
 import Vive.Core.Reference.Interleaving.Authority.Check
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Check
 import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Check
-import Vive.Core.Reference.Interleaving.Bridge
-import Vive.Core.Reference.Interleaving.Runnable.Execute
+import Vive.Core.Declarations.Linked
+import Vive.Core.Reference.Interleaving.Unwind
+import Vive.Core.Reference.Interleaving.Runnable.Reader
 
 /-! # Selecting the typed worker entry
 
@@ -28,7 +29,7 @@ inductive Family (src : Program) (p : Checked) (name : String) : CheckedProc →
       (run : Runnable.Certificate src p scope.root scope.names) :
       Family src p name scope.root scope.names .reserved
 
-structure Entry (p : Checked) (name : String) (src : Program := Bridge.declarations p) where
+structure Entry (p : Checked) (name : String) (src : Program := p.declarations) where
   root : CheckedProc
   resolved : p.findProc? name = some root
   names : List String

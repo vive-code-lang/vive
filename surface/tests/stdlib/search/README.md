@@ -21,19 +21,17 @@ cases](../search-provider/CASES.json) for complete expected outputs.
 
 ## Check the current module
 
-After [building the compiler](../../../README.md), run the following from the
-repository root. Surface resolves `import std.search` relative to the client.
-Stage the module alongside the client and supply `--core-library` to bind
-the private prototypes.
+After [building the compiler](../../../README.md), run these commands from
+the repository root. The bundled `std.search` selects its Core provider.
+See the [module guide](../../../std/README.md#choose-a-module-and-provider)
+if the project supplies its own `std/search.vive`.
 
+<!-- vive:run -->
 ```sh
 scratch=$(mktemp -d)
-mkdir "$scratch/std"
-cp surface/std/search.vive "$scratch/std/"
-cp surface/tests/stdlib/search-provider/application.vive "$scratch/"
-./surface/vive check "$scratch/application.vive" --core-library core/std/search.vive
-./surface/vive emit-core-export "$scratch/application.vive" --entry run \
-  --core-library core/std/search.vive --output "$scratch/run.vive"
+client=surface/tests/stdlib/search-provider/application.vive
+./surface/vive check "$client"
+./surface/vive emit-core-export "$client" --entry run --output "$scratch/run.vive"
 core/.lake/build/bin/vive check "$scratch/run.vive"
 ```
 

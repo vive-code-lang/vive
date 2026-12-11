@@ -1,38 +1,14 @@
-import Vive.Core.Check.Operands
+import Vive.Core.IR.Program
+import Vive.Core.Methods.Diagnostic
+import Vive.Core.Methods.Promises
+import Vive.Core.Methods.Rows
+import Vive.Core.Requirements.Predicate
+import Vive.Core.Check.SlotType
 import Vive.Core.SourceScope
 
 /-! Link concrete implementations owned by a nominal policy or by the author
     of an ordinary generic procedure. Their bodies and calls use ordinary checking. -/
 namespace Vive.Core.Methods
-
-structure Formal where
-  ty : Ty
-  entry : Bool
-  yes : Bool
-  no : Bool
-  value : Bool
-  origins : Option (LoanOrigin Nat)
-  brand : Option Vive.Core.IR.FieldIdentity
-  deriving BEq, DecidableEq
-
-/-- Names belong to each declaration. Returned loans and both exit masks are
-    compared in terms of the original formal positions. -/
-def formals (d : Proc) (bindings : List (String × Ty)) : List Formal :=
-  let index := (d.args.map (·.name)).idxOf
-  let canonical := fun (origins : LoanOrigin String) => match origins.map index with
-    | o@(.alternatives ..) =>
-      match o.roots.mergeSort with
-      | first :: rest => LoanOrigin.choices first rest ()
-      | [] => o
-    | o => o
-  d.args.map fun s => ⟨s.ty.subst bindings, s.live, d.liveOnExit true s, d.liveOnExit false s,
-    d.valueInputs.contains s.name, s.origins.map canonical, s.brand⟩
-
-/-- Alternate call targets agree on slot types, copies, loan origins, brands
-    and the grant states visible on each ordinary outcome. -/
-def sameFrame (a : Proc) (bindings : List (String × Ty)) (b : Proc) :=
-  formals a bindings == formals b [] && a.capabilities.entry == b.capabilities.entry &&
-  a.capabilities.yes == b.capabilities.yes && a.capabilities.no == b.capabilities.no
 
 private def receiverName? (types : List Ty) : Option String :=
   match types.head? with | some (.named n _) => some n | _ => none
@@ -46,7 +22,7 @@ private def tuples (row : ProcedureBindings) : Std.HashSet (List Ty) :=
 
 /-- A physical bind and a packaged provider obey the same interface as an impl.
     After resolving aliases, every sibling must be defined on the same tuples. -/
-private def checkGroups (scope : ProcedureScope) (table : MethodTable) : Result Unit := do
+private def checkGroups (scope : ProcedureScope) (table : Rows) : Result Unit := do
   let mut groups : Std.HashMap (String × String) (List String × Std.HashSet (List Ty)) := {}
   for m in scope.procs do
     let some id := m.interfaceMember | continue
@@ -84,7 +60,7 @@ def checkOwner (p : Program) (b : MethodBinding) (m : Proc) : Result Unit := do
 /-- Instantiate the method's formals in the implementation's scope. -/
 def assignments (b : MethodBinding) (m dest : Proc) :=
   let vars := dest.params.map Ty.var
-  let tuple := if !b.params.isEmpty then b.types.map (·.subst (b.params.zip vars)) else b.types ++ vars
+  let tuple := if !b.params.isEmpty then TypeBindings.substTuple b.types (b.params.zip vars) else b.types ++ vars
   m.params.zip tuple
 
 def permittedLeaf (m dest : Proc) :=
@@ -106,7 +82,7 @@ def checkTarget (p : Program) (b : MethodBinding) (m dest : Proc) : Result Unit 
   b.types.forM (Check.validTy p b.params false)
   Requirements.checkArguments p.records m bindings
   unless sameFrame m bindings dest do
-    throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
+    throw (frameMismatch m bindings dest)
 
 def checkInterface (b : MethodBinding) (m dest : Proc) (current : ProcedureBindings) : Result Unit := do
   let family := !b.params.isEmpty
@@ -142,7 +118,7 @@ def install (b : MethodBinding) (m dest : Proc) (receiver? : Option Ty)
     if !b.params.isEmpty then return ← installFamily b dest current
   installSingle b dest receiver? current
 
-def bindImplementation (p : Program) (scope : ProcedureScope) (table : MethodTable)
+def bindImplementation (p : Program) (scope : ProcedureScope) (table : Rows)
     (b : MethodBinding) (m : Proc) : Result ProcedureBindings := do
   let receiver? ← receiverType b m
   checkOwner p b m
@@ -151,33 +127,21 @@ def bindImplementation (p : Program) (scope : ProcedureScope) (table : MethodTab
   let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
   install b m dest receiver? current
 
+/-- Register a local method signature only when no import already supplies its row. -/
+@[inline] def localSignatures (decls : List Proc) (imported : Rows) : MethodTable :=
+  decls.filterMap fun d =>
+    if d.isMethod && (imported.lookup d.name).isNone then some (d.name, {hasDefault := false}) else none
+
 def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) : Result MethodTable := do
-  let mut table : MethodTable := imported ++ scope.procs.filterMap fun d =>
-    if d.isMethod && (imported.lookup d.name).isNone then some (d.name, { hasDefault := false }) else none
+  let known := Rows.of imported
+  let mut rows := known.append (localSignatures scope.procs known)
   for b in p.bindings do
     let (name, implementations) ← problemAt b.location do
       let m ← scope.resolve b.origin b.method "procedure"
-      return (m.name, ← bindImplementation p scope table b m)
-    table := (name, implementations) :: table.filter (fun row => row.1 != name)
-  unless table.isEmpty do checkGroups scope table
+      return (m.name, ← bindImplementation p scope rows b m)
+    rows := rows.insert name implementations
+  let table := rows.table
+  unless table.isEmpty do checkGroups scope rows
   return table
-
-/-- A promised method applies to each implementation, including generated
-    closures and receivers that are specialized after the binding is linked. -/
-def inheritPromises (p : Checked) : Checked := Id.run do
-  if p.methods.isEmpty then return p
-  let mut todo := p.procs.filterMap fun q => if q.decl.deadlockFree then some q.decl.name else none
-  if todo.isEmpty then return p
-  let mut promised := Std.HashSet.ofList todo
-  repeat
-    let name :: rest := todo | break
-    todo := rest
-    let some b := p.methods.lookup name | continue
-    for target in b.implementations do
-      unless promised.contains target do
-        promised := promised.insert target
-        todo := target :: todo
-  return {p with procs := p.procs.map fun q =>
-    if promised.contains q.decl.name then {q with decl := {q.decl with deadlockFree := true}} else q}
 
 end Vive.Core.Methods

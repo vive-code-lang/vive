@@ -1,20 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Declaration
-import Vive.Surface.Frame.Statements
+import Vive.Surface.Frame.Interface.Declaration
+import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Nominal
+import Vive.Surface.Frame.Pending
 
 /-! A braced place declaration contributes Core entries and, for a
     procedure, its retained located body. -/
 namespace Vive.Surface.Frame
-
-structure Body extends Logical.ScopedBody where
-  logical : Option LogicalExits := none
-  deriving Inhabited
-
-structure Entry where
-  declaration : Source.Declaration
-  body : Option Body := none
 
 def logicalHeader (file : Option String) (modifier : List String) : Parse Logical.Header := do
   let c ← get
@@ -71,7 +65,7 @@ def readEntry (file : Option String) (vis : String) (mobile : Bool) : Parse Entr
   if op == "fn" then return ← logicalEntry file modifier
   if op == "extern" then return ← logicalEntry file (if vis == "pub" then ["pub"] else [])
   if op == "proc" then return physicalEntry modifier (← parseDeclaration (← get).path file)
-  if ["record","struct","packed","resource","variant","type"].contains op && (← Surface.peekAt 1).text != "(" then
+  if ("struct" :: "packed" :: TypeNames.dataKinds).contains op && (← Surface.peekAt 1).text != "(" then
     return {declaration := ← Nominal.parse file modifier}
   directiveEntry file (if ["import","bind"].contains op then [] else modifier)
 

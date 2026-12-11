@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.ValueType
 import Vive.SourceSlots
 
 namespace Vive.Core
@@ -12,34 +12,54 @@ inductive TypeExpr where
 
 namespace TypeExpr
 
-/-- Commas separate arguments only in the current pair of angle brackets. -/
-def scanArgs (args : Array String) (part : String) (depth : Nat) : List Char → Result (List String)
-  | [] => do
-    unless depth == 0 do throw "unterminated type argument"
-    if part.trim.isEmpty then throw "expected a type argument"
-    return (args.push part.trim).toList
-  | c :: cs =>
-    if c == ',' && depth == 0 then
-      if part.trim.isEmpty then throw "expected a type argument before ','"
-      else scanArgs (args.push part.trim) "" 0 cs
-    else if c == '<' then scanArgs args (part.push c) (depth + 1) cs
-    else if c == '>' then
-      if depth == 0 then throw "unexpected '>' in type arguments"
-      else scanArgs args (part.push c) (depth - 1) cs
-    else scanArgs args (part.push c) depth cs
+/-- Commas separate arguments only in the current pair of angle brackets.
+    The cursor slices each complete spelling once, including nested brackets. -/
+def arguments (source : String) (start : String.Pos := 0) (stop : String.Pos := source.endPos) :
+    Result (List String) :=
+  scan start start 0 #[]
+where
+  scan (first i : String.Pos) (depth : Nat) (args : Array String) : Result (List String) :=
+    if inside : i.byteIdx < stop.byteIdx then
+      let c := source.get i
+      let j := source.next i
+      if c == ',' && depth == 0 then
+        let part := (source.extract first i).trim
+        if part.isEmpty then throw "expected a type argument before ','"
+        else scan j j 0 (args.push part)
+      else if c == '<' then scan first j (depth + 1) args
+      else if c == '>' then
+        if depth == 0 then throw "unexpected '>' in type arguments"
+        else scan first j (depth - 1) args
+      else scan first j depth args
+    else do
+      unless depth == 0 do throw "unterminated type argument"
+      let part := (source.extract first i).trim
+      if part.isEmpty then throw "expected a type argument"
+      return (args.push part).toList
+  termination_by stop.byteIdx - i.byteIdx
+  decreasing_by all_goals exact Nat.sub_lt_sub_left inside (source.lt_next i)
 
-def arguments (source : String) := scanArgs #[] "" 0 source.toList
+/-- The head ends just before the opening angle. Both delimiters occupy
+    one byte, even when the argument spellings use non-ASCII characters. -/
+def applicationArgs (source head : String) : Result (List String) := do
+  unless source.back == '>' do throw s!"expected '>' in type '{source}'"
+  arguments source ⟨head.utf8ByteSize + 1⟩ ⟨source.utf8ByteSize - 1⟩
 
 end TypeExpr
 
-def typeApplication (source : String) : Result (String × List String) := do
-  let s := source.trim
-  if s.startsWith "slice." then return ("slice", [s.drop 6])
-  let head := s.takeWhile (· != '<')
-  let name ← SourceSlots.identifier head.trim
-  if head == s then return (name, [])
-  unless s.endsWith ">" do throw s!"expected '>' in type '{s}'"
-  return (name, ← TypeExpr.arguments ((s.drop (head.length + 1)).dropRight 1))
+/-- A bare identifier needs no trimming or delimiter scan. Testing the
+    final character first avoids scanning an applied name twice. -/
+def typeApplication (source : String) : Result (String × List String) :=
+  if source.back != '>' && Vive.Identifier.valid source (allowHyphen := true) then .ok (source, [])
+  else read source
+where
+  read (source : String) : Result (String × List String) := do
+    let s := source.trim
+    if s.front == 's' && s.startsWith "slice." then return ("slice", [s.drop 6])
+    let head := s.takeWhile (· != '<')
+    let name ← SourceSlots.identifier head.trim
+    if head == s then return (name, [])
+    return (name, ← TypeExpr.applicationArgs s head)
 
 def TypeExpr.parse : Nat → String → Result TypeExpr
   | 0, _ => throw "invalid type expression"
@@ -108,7 +128,7 @@ def declaredProc (source : String) : Result ProcedureName := do
   let (name, args) ← typeApplication source
   let binds ← args.mapM ProcedureName.parameter
   let params := binds.map Prod.fst
-  unless params.Nodup do throw s!"duplicate type parameter in '{name}'"
+  Identifier.distinct "type parameter" params (fun n => s!"{name}.{n}")
   let floatFamily := binds.any (·.2 == "float")
   if floatFamily && params.length != 1 then throw "a float parameter must be the only type parameter"
   return ⟨name, params, (binds.filter (·.2 == "key")).map Prod.fst,

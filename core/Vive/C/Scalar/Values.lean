@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Integer
+import Vive.C.Scalar.Types
 
 /-!
 # Scalar integer values of the native C target
@@ -15,41 +15,19 @@ at division, shift, or arithmetic records undefined behavior.
 
 namespace Vive.C.Scalar
 
-inductive CType where
-  | fixed (rep : Core.IntRep)
-  | wide | uwide | boolean
-  deriving DecidableEq, Repr
+attribute [local csimp] Core.shiftPowers_eq
 
 namespace CType
 
-abbrev int : CType := .fixed ⟨true,.u32⟩
-abbrev i64 : CType := .fixed ⟨true,.u64⟩
-abbrev u64 : CType := .fixed ⟨false,.u64⟩
-
-/-- Value width for integer conversion and promotion. -/
-def bits : CType → Nat
-  | .fixed r => r.bits
-  | .wide | .uwide => 128
-  | .boolean => 1
-
-def signed : CType → Bool
-  | .fixed r => r.signed
-  | .wide => true
-  | .uwide | .boolean => false
-
-def lower (t : CType) : Int := if t.signed then -(2 ^ (t.bits - 1)) else 0
-def upper (t : CType) : Int := 2 ^ (if t.signed then t.bits - 1 else t.bits) - 1
-abbrev Fits (t : CType) (n : Int) := t.lower ≤ n ∧ n ≤ t.upper
-
-def pattern (t : CType) (n : Int) := (n % 2 ^ t.bits).toNat
+def pattern (t : CType) (n : Int) := (n % pow2 t.bits).toNat
 
 /-- C11 6.3.1.2 normalizes zero and nonzero values when storing
     to a boolean object. Other integer types select their low bits. -/
 def convert (t : CType) (n : Int) : Int :=
   if t = .boolean then if n = 0 then 0 else 1
   else
-    let low := n % 2 ^ t.bits
-    if t.signed ∧ 2 ^ (t.bits - 1) ≤ low then low - 2 ^ t.bits else low
+    let low := n % pow2 t.bits
+    if t.signed ∧ pow2 (t.bits - 1) ≤ low then low - pow2 t.bits else low
 
 def promote (t : CType) : CType := if t.bits < 32 then int else t
 
@@ -102,7 +80,7 @@ def shift (left : Bool) (x y : Number) : Option Number :=
   let t := x.ty.promote
   if 0 ≤ y.val ∧ y.val < t.bits then
     if left then
-      if t.signed ∧ x.val < 0 then none else arithmetic t (x.val * 2 ^ y.val.toNat)
+      if t.signed ∧ x.val < 0 then none else arithmetic t (x.val * CType.pow2 y.val.toNat)
     else some ⟨t,x.val >>> y.val.toNat⟩
   else none
 

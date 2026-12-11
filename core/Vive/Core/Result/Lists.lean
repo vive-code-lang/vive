@@ -3,33 +3,76 @@ import Vive.Core.Result
 
 namespace Vive.Core.Result
 
-theorem mapM_produced {xs : List α} {f : α → Result β} {ys : List β}
-    (done : xs.mapM f = .ok ys) (hit : y ∈ ys) : ∃ x ∈ xs, f x = .ok y := by
+/-- Success means the individual results occur in the same order. -/
+theorem mapM_ok_iff {xs : List α} {f : α → Result β} {ys : List β} :
+    xs.mapM f = .ok ys ↔ xs.map f = ys.map Except.ok := by
   induction xs generalizing ys with
-  | nil => cases Except.ok.inj done; contradiction
+  | nil => cases ys <;> simp [pure,Except.pure]
   | cons x xs ih =>
-    rw [List.mapM_cons] at done
-    obtain ⟨v,h,done⟩ := bind_ok done
-    obtain ⟨vs,t,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    rcases List.mem_cons.mp hit with rfl | hit
-    · exact ⟨x,List.mem_cons_self,h⟩
-    obtain ⟨a,ha,k⟩ := ih t hit
-    exact ⟨a,List.mem_cons_of_mem _ ha,k⟩
+    cases ys <;> simp only [List.mapM_cons,List.map_cons,List.map_nil,List.cons.injEq,←ih]
+    all_goals cases f x <;> cases xs.mapM f <;> simp [bind,Except.bind,pure,Except.pure]
 
-theorem forIn_inv {xs : List α} {step : α → σ → Result (ForInStep σ)}
-    (done : forIn xs initial step = .ok result) (P : σ → Prop) (start : P initial)
-    (moved : ∀ x ∈ xs, ∀ a b, P a → step x a = .ok b → match b with | .done c | .yield c => P c) :
+theorem mapM_length {xs : List α} {f : α → Result β} (run : xs.mapM f = .ok ys) :
+    ys.length = xs.length := by
+  simpa using congrArg List.length (mapM_ok_iff.mp run).symm
+
+theorem mapM_source {xs : List α} {f : α → Result β} {i : Nat}
+    (run : xs.mapM f = .ok ys) (hit : ys[i]? = some y) : ∃ x, xs[i]? = some x ∧ f x = .ok y := by
+  have eq := congrArg (fun us => us[i]?) (mapM_ok_iff.mp run)
+  cases found : xs[i]? <;> simp [found,hit] at eq
+  exact ⟨_,rfl,eq⟩
+
+theorem mapM_target {xs : List α} {f : α → Result β} {i : Nat}
+    (run : xs.mapM f = .ok ys) (hit : xs[i]? = some x) : ∃ y, ys[i]? = some y ∧ f x = .ok y := by
+  have eq := congrArg (fun us => us[i]?) (mapM_ok_iff.mp run)
+  cases found : ys[i]? <;> simp [found,hit] at eq
+  exact ⟨_,rfl,eq⟩
+
+theorem mapM_mem_iff {xs : List α} {f : α → Result β} (run : xs.mapM f = .ok ys) :
+    y ∈ ys ↔ ∃ x ∈ xs, f x = .ok y := by
+  simpa using congrArg (fun us => Except.ok y ∈ us) (mapM_ok_iff.mp run).symm
+
+theorem mapM_produced {xs : List α} {f : α → Result β} {ys : List β}
+    (done : xs.mapM f = .ok ys) (hit : y ∈ ys) : ∃ x ∈ xs, f x = .ok y :=
+  (mapM_mem_iff done).mp hit
+
+theorem mapM_keeps {xs : List α} {f : α → Result β} {ys : List β}
+    (done : xs.mapM f = .ok ys) (hit : x ∈ xs) : ∃ y ∈ ys, f x = .ok y := by
+  obtain ⟨_,key⟩ := List.getElem?_of_mem hit
+  obtain ⟨y,dst,read⟩ := mapM_target done key
+  exact ⟨y,List.mem_of_getElem? dst,read⟩
+
+theorem mapM_list {xs : Array α} {f : α → Result β} {ys : Array β} (ok : xs.mapM f = .ok ys) :
+    xs.toList.mapM f = .ok ys.toList := by
+  rw [←Array.toList_mapM,ok]
+  rfl
+
+theorem mapM_size {xs : Array α} {f : α → Result β} {ys : Array β} (ok : xs.mapM f = .ok ys) :
+    ys.size = xs.size := mapM_length (mapM_list ok)
+
+theorem mapM_array_source {xs : Array α} {f : α → Result β} {i : Nat}
+    (run : xs.mapM f = .ok ys) (hit : ys[i]? = some y) : ∃ x, xs[i]? = some x ∧ f x = .ok y := by
+  simpa using mapM_source (mapM_list run) (i := i) (by simpa using hit)
+
+theorem forIn'_inv {xs : List α} {step : (a : α) → a ∈ xs → σ → Result (ForInStep σ)}
+    (done : forIn' xs initial step = .ok result) (P : σ → Prop) (start : P initial)
+    (moved : ∀ x mem a b, P a → step x mem a = .ok b → match b with | .done c | .yield c => P c) :
     P result := by
   induction xs generalizing initial with
   | nil => cases done; exact start
   | cons x xs ih =>
-    rw [List.forIn_cons] at done
+    rw [List.forIn'_cons] at done
     obtain ⟨next, first, last⟩ := bind_ok done
     have valid := moved _ List.mem_cons_self _ _ start first
     cases next
     · cases last; exact valid
     · exact ih last valid (fun a h => moved a (List.mem_cons_of_mem _ h))
+
+theorem forIn_inv {xs : List α} {step : α → σ → Result (ForInStep σ)}
+    (done : forIn xs initial step = .ok result) (P : σ → Prop) (start : P initial)
+    (moved : ∀ x ∈ xs, ∀ a b, P a → step x a = .ok b → match b with | .done c | .yield c => P c) :
+    P result :=
+  forIn'_inv done P start moved
 
 theorem each {step : α → β → Result (ForInStep β)} {xs : List α} {p : α → Prop}
     (done : forIn xs initial step = .ok out)
@@ -42,20 +85,6 @@ theorem each {step : α → β → Result (ForInStep β)} {xs : List α} {p : α
     obtain ⟨ack,h,done⟩ := bind_ok done
     obtain ⟨⟨_,rfl⟩,req⟩ := checked x _ _ h
     exact List.forall_mem_cons.mpr ⟨req,ih done⟩
-
-theorem mapM_keeps {xs : List α} {f : α → Result β} {ys : List β}
-    (done : xs.mapM f = .ok ys) (hit : x ∈ xs) : ∃ y ∈ ys, f x = .ok y := by
-  induction xs generalizing ys with
-  | nil => contradiction
-  | cons a xs ih =>
-    rw [List.mapM_cons] at done
-    obtain ⟨b,made,done⟩ := bind_ok done
-    obtain ⟨bs,rest,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    rcases List.mem_cons.mp hit with rfl | mem
-    · exact ⟨b,List.mem_cons_self,made⟩
-    obtain ⟨y,here,ok⟩ := ih rest mem
-    exact ⟨y,List.mem_cons_of_mem _ here,ok⟩
 
 theorem forIn_keeps {xs : List α} {step : α → σ → Result (ForInStep σ)}
     (done : forIn xs initial step = .ok result) (P : σ → Prop) (from_ : P initial ∨ d ∈ xs)

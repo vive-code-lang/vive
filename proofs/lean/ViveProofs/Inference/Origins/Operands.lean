@@ -19,7 +19,7 @@ open Unification
   unfold matchResultAnchor
   keeps_origins
 
-@[lexical_origin_steps] theorem projected_ok (e v) : Checks r bs (projected e v) := by
+@[lexical_origin_steps] theorem projected_ok (e expected v) : Checks r bs (projected e expected v) := by
   unfold projected
   keeps_origins
 

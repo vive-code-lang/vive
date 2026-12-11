@@ -124,6 +124,13 @@ plan. A client with explicit structural, alias and fault contracts can use
    `certified_minimal` shows that every such assignment with the same plan
    includes the inferred faults, permissions and shared inputs.
 
+In the [shared call example](../spec/examples/shared-call-owner.vive),
+`consume` drops `item` on success and returns it on refusal. At `joined`
+the checker reports that `item` is live on one path and vacant on another.
+The caller promises exactly the same exits as `consume`. Replace its body
+with `call consume item gate ?` followed by `return ok`. Now refusal
+returns `item` to the caller and success has nothing left to drop.
+
 ## Starting without admission masks
 
 In the [`changedMask` regression](../tests/unit/CoreTyping.lean), a procedure
@@ -152,12 +159,23 @@ of the unwind list in the order emitted by `Check.flow`. The agreement covers
 both arbitrary-precision masks and the compiler's indexed words for wide frames.
 
 [Frame admission](../Vive/Core/Check/Flow.lean) processes a transient
-frame while its predecessor is still current. For states it keeps at joins,
-it starts with each instruction’s position in reverse postorder.
+frame while its predecessor is still current. If a refusal loops back, it
+can queue a newer success before the older one arrives. To keep both inputs
+at that join, the [predecessor pass](../Vive/Core/Check/Flow/Targets.lean)
+counts the success target twice whenever the refusal can continue.
+
+The priority of a retained input starts with the instruction’s position
+in reverse postorder.
 A loop header gets a priority just after the last instruction with a
 backedge to it. This lets pending arrivals at a join inside the loop
 merge before another pass around the loop. If two paths are invalid,
 the first diagnostic follows this visit order.
+
+[The merge](../Vive/Core/Check/Join.lean) stops immediately when both
+paths share one immutable frame. For distinct frames it starts merging
+at the first slot whose incoming state the earlier visit cannot absorb.
+[The proof](../Vive/Core/Check/JoinProof.lean) shows that skipping this
+prefix preserves the result and the first error of a full scan.
 
 The [priority queue](../Vive/Analysis/OrderedWorklist.lean) merges sorted
 runs of pending edges. For any priority function its proof relates the
@@ -187,9 +205,35 @@ exit exactly when some closed plan justifies it. The solver considers all
 syntactic paths to the exit. A property that depends on a particular runtime
 value or an opaque implementation may therefore be unavailable.
 
-The ordinary compiler uses the proven [type formation](../Vive/Core/Typing/Type.lean)
-and [loan origin](../Vive/Core/Loans.lean) decisions. The typing reader
-starts at the resolved graph, assuming its layouts, primitive semantics,
+The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
+before resolving procedure bodies. Procedure arguments and record declarations
+use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
+reports a repeated name. `NameIndex.checked_iff` proves that it accepts
+exactly the lists with distinct names and finds the same declaration as a
+search in source order.
+
+A declared slot, a
+[temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
+and a type used in a layout query pass the same
+[slot type check](../Vive/Core/Check/SlotType.lean). A typed view requires
+a storable element type and a C object layout for that element.
+[`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
+the recursive type check with `Typing.Formed` for a supplied record lookup
+and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
+tracks the backing place separately.
+
+When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
+remembers the field types it has already checked for each permission.
+`Box<word>` and `Box<owner>` are distinct specializations.
+[`Derivations.add_correct`](../Vive/Core/Check/DerivationsProof.lean)
+equates each decision with a fresh structural check and shows why the
+updated set is safe to reuse in the same record scope. On refusal, the
+diagnostic names the first type that lacks the permission. For example,
+if `Box<T>` stores a `T` and derives `copy`, a record containing a
+`Box<owner>` cannot derive `copy`. The diagnostic identifies `owner`.
+Remove `copy` from the outer record and move or borrow that record.
+
+The typing reader starts at the resolved graph, assuming its layouts, primitive semantics,
 host and imported contracts, and concrete body selection. Open type
 parameters retain their structural requirements. An overridable method's
 default body cannot justify omitting a refusal edge for every implementation.

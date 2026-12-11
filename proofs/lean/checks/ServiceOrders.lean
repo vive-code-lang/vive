@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.C.RuntimeHeader
 import Vive.Compiler.Service.Worker.Schedules
 import Vive.C.Service.Runtime
 import ViveProofs.Concurrency.Communication.Service
@@ -124,7 +125,7 @@ run_cmd
   let publication ← IO.FS.readFile "../../core/runtime/publication.h"
   let header ← IO.FS.readFile "../../core/runtime/runtime.h"
   let body ← IO.FS.readFile "../../core/runtime/runtime.c"
-  let owners ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let owners ← Vive.C.RuntimeHeader.read "../../core/runtime"
   discard <| IO.ofExcept (Vive.C.Service.Runtime.Receipts.certify ⟨⟨header,body⟩,owners⟩)
   for mode in [false,true] do
     discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)
@@ -162,9 +163,12 @@ run_cmd
   let read := fun path (choose : Starting.Decisions) => do
     let p ← IO.ofExcept (Vive.Compiler.fromFiles (← Vive.Source.load path))
     let c ← IO.ofExcept (Vive.Compiler.Service.product p)
-    let cert ← IO.ofExcept (Vive.Compiler.Service.Worker.Threads.certify c)
+    let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
     let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
-    let some run := Threads.read defs {} cert.body.input choose 120 | throwError "missing pthread trace"
+    let texts := (Vive.C.Service.Body.Parser.select c.unit {}).definitions
+    unless (Vive.Compiler.Service.Worker.Threads.collect defs main.body texts).isSome do
+      throwError "missing pthread lifecycle certificate"
+    let some run := Threads.read defs {} main.body.input choose 120 | throwError "missing pthread trace"
     return run
   let all := fun i => (i,true)
   -- The caller refuses and the child succeeds. Their common scope
@@ -190,10 +194,12 @@ run_cmd
   let pub ← IO.FS.readFile "../../core/runtime/publication.h"
   let p ← IO.ofExcept (Vive.Compiler.fromSource race)
   let c ← IO.ofExcept (Vive.Compiler.Service.product p)
-  let proof ← IO.ofExcept (Vive.Compiler.Service.Worker.Channel.certify c)
+  let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
   let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
+  unless (Vive.Compiler.Service.Worker.Channel.collect defs main.body).isSome do
+    throwError "missing FIFO history certificate"
   for (lane,values) in [(0,[7]),(1,[])] do
-    let some s := Starting.run defs {} proof.body (fun _ => (lane,true)) 20 | throwError "channel race failed"
+    let some s := Starting.run defs {} main.body (fun _ => (lane,true)) 20 | throwError "channel race failed"
     let r := Vive.C.Service.Runtime.Format.channel ⟨ch,pub⟩ (Messages.view s.2)
     unless r == some ⟨values,[],values⟩ do throwError "unexpected raw FIFO receipt"
 
@@ -203,9 +209,12 @@ run_cmd
   let src ← Vive.Source.load "../../core/examples/defradb/transaction-pending-cancel.vive"
   let p ← IO.ofExcept (Vive.Compiler.fromFiles src)
   let c ← IO.ofExcept (Vive.Compiler.Service.product p)
-  let proof ← IO.ofExcept (Vive.Compiler.Service.Worker.Transaction.certify c)
-  let drive := Vive.Compiler.Service.Worker.orderAt .effect id (Vive.Compiler.Service.Worker.backend c.unit).defs
-  let response ← IO.ofExcept (Vive.Compiler.Service.Worker.target drive proof.body {ack := false,cancel := true} 40)
+  let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
+  let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
+  unless (Vive.Compiler.Service.Worker.Transaction.collect defs main.body).isSome do
+    throwError "missing transaction history certificate"
+  let drive := Vive.Compiler.Service.Worker.orderAt .effect id defs
+  let response ← IO.ofExcept (Vive.Compiler.Service.Worker.target drive main.body {ack := false,cancel := true} 40)
   let some r := response.bind (·.report) | throwError "missing transaction report"
   unless !r.ok && r.transaction == some ⟨1,[(17,"finish")]⟩ do
     throwError "lost acknowledgement erased a delivered application"

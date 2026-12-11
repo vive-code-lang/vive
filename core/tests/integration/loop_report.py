@@ -42,6 +42,21 @@ def main():
     assert all(aliases[w["instance"]] == "pcm_16_ll" for w in workers)
     assert any(o["disposition"] == "selected" for w in workers for o in w["offers"])
 
+    with TemporaryDirectory() as tmp:
+        for name, offset in (("alpha", 11), ("beta", 15)):
+            (Path(tmp) / f"{name}.vive").write_text(
+                f"module {name}; pub domain W = 0..99; pub compute(x:W) -> W => {offset} + x;")
+        source = Path(tmp) / "caller.vive"
+        source.write_text("import alpha as a\nimport beta as b\nfn caller(x:word) -> word\n"
+                          "  first := a.compute(x)?\n  return first +% b.compute(x)?\n")
+        status, shared = report(binary, source, "caller", "compute", "c")
+        assert status == 0 and {p["source"] for p in shared["profiles"]} == {"compute"}, shared
+        workers = [s["symbol"] for s in shared["sourceInstances"] if s["source"] == "compute"]
+        assert len(set(workers)) == 2
+        for worker in workers:
+            status, exact = report(binary, source, "caller", worker, "c")
+            assert status == 0 and {p["plan"]["instance"] for p in exact["profiles"]} == {worker}
+
     studies = CORE.parent / "benchmarks/studies"
     for path, proc, kind in [
         (studies / "surface/crc32/bit_steps.vive", "update_bits", "linearFold"),
@@ -73,6 +88,19 @@ def main():
     assert any(o.get("tiling", {}).get("shuffleTile") for o in selected(binary, rgba, "transpose_rgba"))
 
     with TemporaryDirectory() as tmp:
+        maps = Path(tmp) / "maps.vive"
+        maps.write_text("""private proc mix in sample:word bias:word ok = err =
+  xor sample sample bias
+  return ok
+end
+map widen u8 u16be mix with word
+map swap u16le u16be mix with word
+""")
+        for root, identity in [("widen", False), ("swap", True)]:
+            offer, = selected(binary, maps, root)
+            assert ("identity arm" in offer["recipe"]) == identity
+            assert ("identity arm requires context = 0" in offer["guards"]) == identity
+
         rows = Path(tmp) / "rows.vive"
         # All rows are edge strips. A single rectangle preflight still wins.
         rows.write_text("""defaults word wrapping

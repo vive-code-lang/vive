@@ -19,6 +19,8 @@ def Available (p : Checked) :=
 
 instance (p : Checked) : Decidable (Available p) := by
   unfold Available Typed.Monomorphic Typed.MethodArity RecordForms Typed.WordTags
+  letI (leaf : Option NativeLeaf) : Decidable (leaf = none) :=
+    decidable_of_iff leaf.isNone Option.isNone_iff_eq_none
   infer_instance
 
 theorem Available.noFinish (available : Available p) (typed : Typing.WellTyped p name notes) :

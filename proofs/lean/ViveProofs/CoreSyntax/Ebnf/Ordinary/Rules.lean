@@ -30,7 +30,12 @@ def exits := literal "-" ∥ inherited ∥ results
 def label := name ⋅ literal ":"
 def line := Rule.optional label ⋅ Rule.optional (ref "instruction") ⋅ token "NL"
 def block := token "NL" ⋅ many (ref "line") ⋅ literal "end" ⋅ token "NL"
-def args := literal "in" ⋅ ref "signature-list" ⋅ literal "ok" ⋅ ref "exit-list" ⋅ literal "err" ⋅ ref "exit-list" ⋅ block
+def prefixName := name ⋅ Rule.optional (literal "?")
+def typedName := name ⋅ Rule.optional (literal "?") ⋅ literal ":" ⋅ token "TYPE" ⋅ Rule.optional (literal ",")
+def groupMode := Rule.optional (literal "val" ∥ literal "read")
+def slotGroup := groupMode ⋅ many prefixName ⋅ typedName
+def entryClause := literal "in" ⋅ ref "signature-list" ∥ literal "(" ⋅ many (ref "typed-slot-group") ⋅ literal ")"
+def args := entryClause ⋅ literal "ok" ⋅ ref "exit-list" ⋅ literal "err" ⋅ ref "exit-list" ⋅ block
 def flags := Rule.optional (literal "cold") ⋅ Rule.optional (literal "deadlock_free") ⋅ args
 def procedure := Rule.optional (literal "private") ⋅ literal "proc" ⋅ name ⋅ flags
 
@@ -43,6 +48,7 @@ structure OrdinaryRules (g : Rules) : Prop where
   exitItem : g.lookup "exit-item" = some Ordinary.exitItem
   exits : g.lookup "exit-list" = some Ordinary.exits
   line : g.lookup "line" = some Ordinary.line
+  slotGroup : g.lookup "typed-slot-group" = some Ordinary.slotGroup
   procedure : g.lookup "procedure" = some Ordinary.procedure
 
 instance : Decidable (OrdinaryRules g) := decidable_of_iff
@@ -52,8 +58,9 @@ instance : Decidable (OrdinaryRules g) := decidable_of_iff
     g.lookup "exit-item" = some Ordinary.exitItem ∧
     g.lookup "exit-list" = some Ordinary.exits ∧
     g.lookup "line" = some Ordinary.line ∧
+    g.lookup "typed-slot-group" = some Ordinary.slotGroup ∧
     g.lookup "procedure" = some Ordinary.procedure)
-  ⟨fun ⟨a,b,c,d,e,f,h⟩ => ⟨a,b,c,d,e,f,h⟩,
-    fun h => ⟨h.formal,h.entryItem,h.signature,h.exitItem,h.exits,h.line,h.procedure⟩⟩
+  ⟨fun ⟨a,b,c,d,e,f,g,h⟩ => ⟨a,b,c,d,e,f,g,h⟩,
+    fun h => ⟨h.formal,h.entryItem,h.signature,h.exitItem,h.exits,h.line,h.slotGroup,h.procedure⟩⟩
 
 end ViveProofs.CoreSyntax.Ebnf

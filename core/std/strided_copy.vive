@@ -1,8 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import byte_copy.vive
-import byte_plane.vive
-import byte_ranges.vive
-import strided_disjoint.vive
+imports byte_copy byte_plane byte_ranges strided_disjoint
 
 places: word
 
@@ -17,13 +14,13 @@ fn rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   let fits relation
   guard width != 0, rows != 0 else done
   if suffix_len == 0
-    invoke byte_rows_within first prefix_len width rows pitch fits ?
+    byte_rows_within first prefix_len width rows pitch fits ?
     guard fits == 1
     return
   guard prefix_len <= suffix_at
   extent = suffix_at + suffix_len
   guard suffix_at <= extent
-  invoke byte_rows_within first extent width rows pitch fits ?
+  byte_rows_within first extent width rows pitch fits ?
   guard fits == 1
   low, step = first, pitch
   if pitch >= i64.msb_mask
@@ -44,7 +41,7 @@ fn rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   check_row:
   if suffix_at > low
     guard low + active_width <= prefix_len
-  active_rows -= 1
+  active_rows--
   guard active_rows != 0 else done
   low += step
   goto check_row
@@ -115,8 +112,8 @@ fn blit_rows src:bytes edit dst, source sstride target dstride width rows
   using output := plane_mut(edit dst, target, dstride, ..)?
   y = 0
   repeat
-    invoke byte_plane_row src input y read ?
-    invoke byte_plane_row_mut dst output y write ?
+    byte_plane_row src input y read ?
+    byte_plane_row_mut dst output y write ?
     invoke byte_copy_bulk read write _ ?
     y +%= 1
   until y == rows
@@ -131,7 +128,7 @@ fn fill_rows pattern:bytes edit dst, start stride width rows
   step = pattern.len
   guard 0 < step
   size = dst.len
-  invoke byte_rows_within start size width rows stride fits ?
+  byte_rows_within start size width rows stride fits ?
   guard fits == 1
   if rows > 1
     pitch = stride
@@ -145,7 +142,7 @@ fn fill_rows pattern:bytes edit dst, start stride width rows
   invoke repeat_prefix dst[start,width] first ?
   left, pos = rows, start
   row:
-  left -= 1
+  left--
   guard left != 0 else done
   pos += stride
   byte_move(edit dst, start, pos, width)?

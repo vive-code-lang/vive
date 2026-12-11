@@ -92,7 +92,7 @@ structure Valid (schema : Schema) (w : Context) (t : Table) : Prop where
 
 def validate (schema : Schema) (w : Context) (t : Table) : Result (PLift (Valid schema w t)) := do
   if ready : Initial w t then
-    let all ← ScalarC.Workers.each (pair schema w t) w.labels
+    let all ← Certification.all (pair schema w t) w.labels
     return ⟨ready,fun pc valid => all.down pc (Context.considered valid)⟩
   else throw s!"{w.proc.decl.name}: unsupported C owner entry"
 

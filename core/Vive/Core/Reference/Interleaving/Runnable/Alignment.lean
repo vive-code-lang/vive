@@ -36,7 +36,7 @@ private theorem launch (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]! =
     obtain ⟨⟨_,_⟩,_,ran⟩ := Result.bind_ok ran
     cases ran
     refine ⟨⟨(moveArgs_size _ _).trans ok.1,ok.2⟩,⟨?_,.nil⟩,⟨?_,.nil⟩⟩ <;>
-      simp [Machine.frame,entrySlots,Scheduler.privateBanks,Scheduler.gather_size]
+      simp [Machine.frame,entrySlots,Scheduler.privateBanks]
 
 private theorem ret (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]? = some (.ret b))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
@@ -51,7 +51,7 @@ private theorem ret (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]? = so
         simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,ks,saved,pure_bind] at ran
         obtain ⟨_,_,ran⟩ := Result.bind_ok ran
         cases ran
-        exact ⟨by simpa only [restoreArgs_size,Scheduler.restore_size] using width,tail⟩
+        exact ⟨by simpa only [restoreArgs_size] using width,tail⟩
 
 private theorem call (ok : Aligned a)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
@@ -74,7 +74,7 @@ private theorem call (ok : Aligned a)
     obtain ⟨⟨_,_⟩,_,ran⟩ := Result.bind_ok ran
     cases ran
     refine ⟨?_,.cons ((moveArgs_size _ _).trans ok.1) ok.2⟩
-    simp [Machine.frame,entrySlots,Scheduler.privateBanks,Scheduler.gather_size,prepare_size prep]
+    simp [Machine.frame,entrySlots,Scheduler.privateBanks,prepare_size prep]
 
 private theorem primitive (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (raw : runOp policy a.frame.slots w.memory op = .ok out)
@@ -93,25 +93,20 @@ private theorem primitive (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]
       | split at ran
 
 private theorem frame (ok : Aligned a) (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
-  have initial := ran
-  unfold Scheduler.advanceFrame at ran
-  dsimp only at ran
-  cases allocated : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! <;> simp only [allocated] at ran
-  case' some pair =>
-    obtain ⟨i,n,issue⟩ := pair
-    split at ran
-    · cases ran; exact ok
-  all_goals
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨_,step,done⟩ := Result.bind_ok ran
-    cases InstructionStep.observed step with
-    | fault => cases done; trivial
-    | ret site => exact ret ok site initial
-    | refused site _ | call site _ _ _ => exact call ok site initial
+  cases v
+  cases Scheduler.frame_step ran with
+  | denied _ => exact ok
+  | stop _ => trivial
+  | next move =>
+    generalize eq : Machine.Next.next _ _ _ = result at move
+    cases InstructionStep.observed move with
+    | fault => cases eq
+    | ret site => exact ret ok site ran
+    | refused site _ | call site _ _ _ => exact call ok site ran
     | jump site =>
-      simp only [hit site,Scheduler.allocation?] at allocated done
-      first | contradiction | (cases done; exact ok)
-    | op site raw => exact primitive ok site raw initial
+      simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
+      cases ran; exact ok
+    | op site raw => exact primitive ok site raw ran
 
 private theorem active (ok : Aligned a) (ran : Scheduler.active p cfg policy a w = .ok (t,v)) : Widths t := by
   have initial := ran
@@ -165,7 +160,7 @@ theorem Widths.step (width : Widths t) (ran : Hosted.step driver p cfg policy ti
     · cases ran; trivial
     · obtain ⟨_,_,done⟩ := Result.bind_ok ran
       cases done
-      exact ⟨by simpa only [restoreArgs_size,Scheduler.restore_size] using ok.1,ok.2⟩
+      exact ⟨by simpa only [restoreArgs_size] using ok.1,ok.2⟩
     · split at ran
       all_goals try split at ran
       all_goals

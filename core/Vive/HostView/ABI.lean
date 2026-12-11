@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Slot
+import Vive.HostView.C
 import Vive.HostView.Projection
 
 /-! Resolve host operations against one representation per translation unit. -/
@@ -34,10 +36,11 @@ def declarations (abi : ABI) (namePrefix : String) (schema : List Core.Record) :
   | .direct binding => C.declarations namePrefix schema binding ++ C.projectionChecks namePrefix schema binding
   | .callbacks => Projection.declarations schema
 
-def readField (abi : ABI) (schema : List Core.Record) (src record member : String) (ty : Core.Ty) : String :=
+def readField (abi : ABI) (schema : List Core.Record) (src record member : String)
+    (index : Nat) (ty : Core.Ty) : String :=
   match abi with
   | .direct binding => C.readField src record member ty binding
-  | .callbacks => Projection.readField schema src record member ty
+  | .callbacks => Projection.readField schema src record index ty
 
 def element (abi : ABI) (namePrefix : String) (schema : List Core.Record) (src index : String) (elem : Element) : String :=
   match abi with

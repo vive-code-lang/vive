@@ -12,7 +12,7 @@ import Vive.Core.Native.ViewC.Group.Product
 import Vive.Core.Native.ViewC.Group.Table
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.C.Scalar.Header.WordHelper
-import Vive.Core.Native.ScalarC.Workers
+import Vive.Certification.Traversal
 import Vive.Core.Native.ViewC.Motion.Source
 
 /-! Read the ordinary workers reachable from the actual public call
@@ -95,7 +95,9 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
     match src : WordProducts.followedBy? f.proc op dst x y next with
     | none => .error "missing product pair"
     | some p => if h : Produces f.worker x y p t then .ok ⟨.product src h⟩ else .error "different product bindings"
-  | ins,b =>
+  | ins,b => localRule ins b
+where
+  localRule (ins : Instr) (b : Block) : Result (PLift (Rule root all f pc loc ins b)) :=
     if let some h := checkPrimitive false f plan pc loc ins b then .ok ⟨.primitive plan h.down⟩
     else if let some h := Iteration.check? f pc loc ins b then .ok ⟨.iteration h.down⟩
     else if let some h := cached all f plan pc loc ins b then .ok h
@@ -224,7 +226,7 @@ private def procedure (read : ProviderReader rule) (cfg : Fields p root) (all : 
     return ⟨fun row mem => by
       obtain ⟨i,hit,_⟩ := cert.rows row mem
       exact ⟨i,hit,.inl (.projected cert)⟩⟩
-  ScalarC.Workers.each (point read cfg all f plan) (locations f)
+  Certification.all (point read cfg all f plan) (locations f)
 
 structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) (cfg : Fields p name := .entire)
     (rule : ExternalRule p unit.definitions := disabled) where
@@ -246,10 +248,10 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
   | none => throw "missing root worker"
   | some top =>
     have key : top.version = ((name,symbol),[]) := by simpa using List.find?_some found
-    let choices ← ScalarC.Workers.each (dispatches all) all
+    let choices ← Certification.all (dispatches all) all
     let words := incoming p name
     let ctx := Thunk.mk fun _ => extents p name
-    let rules ← ScalarC.Workers.each (fun f =>
+    let rules ← Certification.all (fun f =>
       let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc) (words f.proc)
       procedure read cfg all f plan) all
     if links : C.Views.Wide top.worker.params ∧ (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧

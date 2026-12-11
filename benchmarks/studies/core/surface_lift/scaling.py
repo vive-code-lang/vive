@@ -116,7 +116,7 @@ def check(compiler, file, count):
 def joins(area, shape, n, rounds, compiler):
     # Each procedure XORs the integers from 1 through min(key, n).
     lines = ['proc fold in key:word total?:word ok = total err =']
-    locals_count = {'diamonds': n, 'ladder': 0, 'dispatch': n + 1}[shape]
+    locals_count = {'diamonds': n, 'ladder': 0, 'dispatch': n + 1, 'guards': n}[shape]
     if locals_count:
         lines.append('  locals ' + ' '.join(f'x{i}:word' for i in range(locals_count)))
     lines.append('  set total 0')
@@ -124,6 +124,11 @@ def joins(area, shape, n, rounds, compiler):
         for i in range(n):
             lines += [f'  lt {i} key else next{i}',
                       f'  set x{i} {i+1}', f'  xor total total x{i}', f'next{i}:']
+    elif shape == 'guards':
+        lines.extend(f'  set x{i} {i+1}' for i in range(n))
+        for i in range(n):
+            lines += [f'  lt {i} key else done', f'  xor total total x{i}']
+        lines.append('done:')
     elif shape == 'dispatch':
         lines += ['  set x0 0', 'loop:', '  lt x0 key else done']
         for i in range(1, n + 1):
@@ -145,6 +150,27 @@ def joins(area, shape, n, rounds, compiler):
                 check=[measure(action) for _ in range(rounds)])
 
 
+def loans(area, width, rounds, compiler):
+    area.mkdir(parents=True, exist_ok=True)
+    words = [f'x{i}:word' for i in range(width - 1)]
+    lender = 'view:ref<Box>'
+    read = '  ref.field held view item\n  ref.word x held\n  xor total total x\n  drop held\n'
+    body = '  locals x:word\n  set total 0\n' + read * width + '  ref.field held view item\n  return ok\nend\n'
+    files = {}
+    for position, args in [('first', [lender, *words]), ('last', [*words, lender])]:
+        path = area / f'loan-{position}.vive'
+        path.write_text('record Box item:word\n'
+                        f"proc fold in {' '.join(args)} held?:ref<word>@view total?:word ok = held total err =\n"
+                        + body)
+        check(compiler, path, 1)
+        files[position] = path
+    times = {position: [] for position in files}
+    for i in range(rounds):
+        for position in reversed(files) if i % 2 else files:
+            times[position].append(measure(lambda: check(compiler, files[position], 1)))
+    return dict(inputs=width, projections=width + 1, check=times)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--work', required=True, type=Path)
@@ -155,8 +181,9 @@ def main():
     cases = p.add_mutually_exclusive_group()
     cases.add_argument('--records', action='store_true', help='visit every field of a plain and generic product')
     cases.add_argument('--body-only',action='store_true',help='vary operations inside one procedure')
-    cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch'],
+    cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch', 'guards'],
                        help='check a procedure with many branch joins')
+    cases.add_argument('--loans', action='store_true', help='compare lender lookup at either end of a wide signature')
     a = p.parse_args()
     compiler = a.compiler.resolve()
     native = compiler.with_name('nativeC')
@@ -166,8 +193,11 @@ def main():
         a.output.write_text(json.dumps(dict(host=platform.platform(), rows=rows), indent=2)+'\n')
         return
     a.sizes = a.sizes or [16, 32, 64, 128, 256, 512, 1024]
-    if a.records:
-        rows = [records(a.work/str(n), n, a.rounds, compiler, native) for n in a.sizes]
+    if a.records or a.loans:
+        if a.loans:
+            rows = [loans(a.work/str(n), n, a.rounds, compiler) for n in a.sizes]
+        else:
+            rows = [records(a.work/str(n), n, a.rounds, compiler, native) for n in a.sizes]
         a.output.write_text(json.dumps(dict(host=platform.platform(), rows=rows), indent=2)+'\n')
         return
     if a.body_only:

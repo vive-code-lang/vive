@@ -137,9 +137,9 @@ Use a disposable copy of the repository for the full sequence below. The scripts
 ./vive experiment generic-sharing
 .venv/bin/python scripts/verify_size.py
 .venv/bin/python scripts/build_size_report.py
-./vive build examples/prototype/kernel.vive --target native --profile size
+./vive numeric build examples/prototype/kernel.vive --target native --profile size
 # Explicitly narrower ABI and metadata policy; a separate deployment contract:
-./vive build examples/prototype/kernel.vive --export kernel --unwind-tables omit
+./vive numeric build examples/prototype/kernel.vive --export kernel --unwind-tables omit
 ```
 
 `./vive experiment all-research` includes both follow-ups; `all` retains the original arithmetic/resource/scheduler suite. Native measurements require Linux x86-64, Clang, Rust and an ELF linker; generic proofs additionally require the pinned research dependency. Other targets are not inferred from the host result.

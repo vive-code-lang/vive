@@ -36,4 +36,26 @@ def Worker.address (w : Worker B) : Address := (w.vars.map Variable.place).idxOf
 def Worker.storage (w : Worker B) (xs : List Int) : Store :=
   fun i => (w.vars[i]?).map fun v => ⟨v.ty, xs[i]?, true⟩
 
+inductive Status where
+  | running (state : Exit)
+  | returned (ok : Bool) (store : Store)
+  | undefined
+
+def Worker.step (w : Worker) (addr : Address) (state : Exit) (helpers : Helpers := .specified) : Status :=
+  match w.fetch state.label with
+  | none | some (.call _) => .undefined
+  | some (.ret ok) => .returned ok state.store
+  | some (.transfer b) =>
+    match b.exec addr state.store helpers with
+    | none => .undefined
+    | some out => .running out
+
+def Worker.run (w : Worker) (addr : Address) (fuel : Nat) (state : Exit) (helpers : Helpers := .specified) : Status :=
+  match fuel with
+  | 0 => .running state
+  | n+1 =>
+    match w.step addr state helpers with
+    | .running out => w.run addr n out helpers
+    | other => other
+
 end Vive.C.Scalar

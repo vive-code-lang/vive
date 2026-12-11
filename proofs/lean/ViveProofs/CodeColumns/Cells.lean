@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CodeColumns
+import Vive.Surface.Frame.CodeColumns.Cells
 import ViveProofs.Codes.Header
 import ViveProofs.Grammar.ByteCells
 import ViveProofs.Text.Hex
@@ -10,8 +10,30 @@ open Vive.Surface.Frame
 open Vive.Surface.Frame.CodeColumns
 open Vive.Core.Result (bind_ok)
 
-/-- A numeric attribute is a visible ordinal, a checked bit selected
-    from a visible family, its empty mask, or a physical word literal. -/
+/-- A scalar cell selects one integer-valued property of a built-in type. -/
+def ScalarValue (raw : String) (n : Int) : Prop :=
+  ∃ ty key member, raw.splitOn "." = [ty,key] ∧ Vive.Surface.NumericMember.named? key.trim = some member ∧
+    scalarMember? Vive.Core.TypeExpr.builtinAtom ty.trim member = some (.integer n)
+
+theorem integerMember_iff : integerMember? raw = some n ↔ ScalarValue raw n := by
+  constructor
+  · unfold integerMember?
+    split
+    · rename_i ty key names
+      intro h
+      obtain ⟨member,found,h⟩ := Option.bind_eq_some.mp h
+      obtain ⟨v,value,h⟩ := Option.bind_eq_some.mp h
+      cases v with
+      | floating => cases h
+      | integer =>
+        cases h
+        exact ⟨ty,key,member,names,found,value⟩
+    · simp
+  · rintro ⟨ty,key,member,names,found,value⟩
+    simp [integerMember?,names,found,value]
+
+/-- A numeric attribute is a visible ordinal, a checked family bit or
+    empty mask, a word literal, or a nonnegative scalar member. -/
 def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
   match CodeLabel.joined? raw with
   | some key =>
@@ -19,13 +41,15 @@ def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
       ∃ i, Codes.lookup codes key.family key.member = some i ∧ i < 64 ∧ n = 1 <<< i
     else Codes.lookup codes key.family key.member = some n
   | none => if raw.endsWith "::[]" then (codes.group? (raw.dropRight 4)).isSome ∧ n = 0
-    else ∃ w, Vive.Core.wordLiteral? raw = .ok (some w) ∧ w.toNat = n
+    else (∃ w, Vive.Core.wordLiteral? raw = .ok (some w) ∧ w.toNat = n) ∨
+      (Vive.Core.wordLiteral? raw = .ok none ∧ ScalarValue raw (.ofNat n))
 
 private theorem lookup_eq : Codes.lookup codes family member =
     (codes.group? family).bind (·.byName[member]?) := rfl
 
 private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes raw n := by
   unfold resolveNumber Value
+  simp only [← integerMember_iff]
   cases CodeLabel.joined? raw with
   | some key =>
     simp only [lookup_eq]
@@ -44,7 +68,15 @@ private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes ra
     · cases h : codes.group? (raw.dropRight 4) <;> simp [h,empty,bind,Except.bind,pure,Except.pure,eq_comm,throw]
     · cases read : Vive.Core.wordLiteral? raw with
       | error err => simp [empty,read,bind,Except.bind,pure,Except.pure]
-      | ok value => cases value <;> simp [empty,read,bind,Except.bind,pure,Except.pure]
+      | ok value =>
+        cases value with
+        | some w => simp [empty,read,bind,Except.bind,pure,Except.pure]
+        | none =>
+          cases prop : integerMember? raw with
+          | none => simp [empty,read,prop,bind,Except.bind,pure,Except.pure,throw]
+          | some v =>
+            cases v <;> simp [empty,read,prop,bind,Except.bind,pure,Except.pure,throw]
+            omega
 
 theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w : Vive.Core.IR.WordWidth) :
     cell codes site ⟨name,.unsigned w⟩ raw = .ok text ↔
@@ -70,7 +102,7 @@ theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
       have pass := (Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr h
       rw [read] at pass; contradiction
   | ok bytes =>
-    simp only [Except.mapError,bind,Except.bind,pure,Except.pure,Text.Hex.encoded,Except.ok.injEq]
+    simp only [Except.mapError,bind,Except.bind,pure,Except.pure,Text.Hex.appended,String.empty_append,Except.ok.injEq]
     constructor
     · intro eq
       exact ⟨_,Grammar.ByteCells.decode_iff.mp read,eq.symm⟩

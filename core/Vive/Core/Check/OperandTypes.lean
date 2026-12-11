@@ -3,11 +3,45 @@ import Vive.Core.Typing.Operands
 import Vive.Core.IR.Traversal
 import Vive.Core.Result
 
-/-! Operand tests give the index bound and the type at the
-    eventual physical position of each lexical slot. -/
-namespace Vive.Core.Check.OperandScope
+/-! Resolution uses a single index over the lexical slots. A resolved
+    name identifies its first declaration. Operand tests give the
+    index bound and the type at its eventual physical position. -/
+namespace Vive.Core.Check
 
+namespace SlotNames
+
+/-- An evolving frame resolves the first slot with the requested name. -/
+theorem position_eq (names : SlotNames slots) (name : String) :
+    names.val[name]? = slots.toList.findIdx? (·.name == name) := by
+  rw [names.property,position]
+
+private theorem firstSlot (xs : List Slot) (p : Slot → Bool) :
+    (xs.findIdx? p).map (xs[·]!) = xs.find? p := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.findIdx?_cons,List.find?_cons]
+    cases p x <;> simp [Option.map_map,Function.comp_def,←ih]
+
+theorem found_eq (t : SlotNames slots) (name : String) :
+    (t.val[name]?).map (slots[·]!) = slots.find? (·.name == name) := by
+  rw [position_eq,←Array.find?_toList,←firstSlot]
+  simp [getElem!_def]
+
+end SlotNames
+
+namespace OperandScope
 open Result
+
+theorem contains_eq (d : Proc) (name : String) :
+    (ofProc d).contains name = d.slots.any (·.name == name) := by
+  change (SlotNames.build d.slots.toArray).contains name = _
+  rw [Std.HashMap.contains_eq_isSome_getElem?]
+  change ((SlotNames.ofSlots d.slots.toArray).val[name]?).isSome = _
+  have eq := congrArg Option.isSome (SlotNames.found_eq (SlotNames.ofSlots d.slots.toArray) name)
+  simp only [Option.isSome_map,←Array.find?_toList,List.toList_toArray] at eq
+  rw [Bool.eq_iff_iff] at eq ⊢
+  simpa using eq
 
 /-- The public context may expose private copies under new names,
     while preserving the indexed types and declared origins. -/
@@ -130,4 +164,5 @@ theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (
   simp only [Check.refElem,m.ty]
   split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
 
-end Vive.Core.Check.OperandScope
+end OperandScope
+end Vive.Core.Check

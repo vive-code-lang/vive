@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Elision.Rule
+import Vive.Core.Optimize.Elision.RuleProof
+import Vive.Core.IR.Comparison.Proof
 import Vive.Core.CopyBytes.Fields
 import Vive.Core.Optimize.Loops.IncomingProof
 
@@ -139,15 +140,14 @@ private theorem compare_ok (f : Cmp) (ra : readArg s x = .ok a) (rb : readArg s 
     simp [order,valid]; omega
   have left := operand ra
   have right := operand rb
-  generalize h : f.eval a b = ok
-  cases f <;> cases ok <;> simp only [compare] <;>
-    simp [IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] at h
-  case eq.false =>
-    have differ : a.toNat ≠ b.toNat := by intro eq; exact h (UInt64.toNat_inj.mp eq)
+  have relation := f.edge_sound a b
+  unfold compare
+  generalize f.edge (f.eval a b) = edge at relation ⊢
+  cases edge <;> simp only [IR.WordRelation.holds] at relation
+  case different =>
     rw [List.forall_mem_cons,List.forall_mem_singleton]
     constructor <;> simp only [strict,order,valid,Form.eval_plus,Form.eval_literal,left,right] <;> omega
-  case eq.true =>
-    subst b
+  case equal =>
     rw [List.forall_mem_cons,List.forall_mem_singleton]
     exact ⟨used _ _ _ (by omega),used _ _ _ (by omega)⟩
   all_goals simp only [List.forall_mem_singleton]; apply used; omega

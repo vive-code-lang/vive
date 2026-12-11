@@ -1,15 +1,12 @@
-import iter_steps.vive
-import slice_cut.vive
+imports iter_steps slice_cut
 
-private record ChunkGroups<T> anchored slice<T> first:word end:word
-private record GroupScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
-private record GroupProbe<T> anchored slice<T> first:word end:word cut:word back:word
+private record ChunkGroups<T> anchored slice<T> first end:word
+private record GroupScan<T> anchored slice<T> first end cut back stopped:word
+private record GroupProbe<T> anchored slice<T> first end cut back:word
 
 places: word
 
-places groups:ChunkGroups<T>@data
-places scan:GroupScan<T>@data
-places data:slice<T>
+places groups:ChunkGroups<T>@data scan:GroupScan<T>@data data:slice<T>
 
 fn slice_chunk_by<T> edit data -> groups
   first = 0

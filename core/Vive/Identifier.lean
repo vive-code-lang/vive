@@ -1,21 +1,38 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashSet
 
-/-- Check declaration names and slot indices once each, in source order. -/
-@[specialize] def Vive.allDistinct [BEq α] [Hashable α] : List α → Bool
-  | [] | [_] => true
-  | xs => Id.run do
-    let mut seen : Std.HashSet α := {}
-    for x in xs do
-      if seen.contains x then return false
-      seen := seen.insert x
-    return true
+/-- Find a repeated name. Compare short lists directly. Larger scopes
+    need only one hash-table operation per name. -/
+@[specialize] def Vive.duplicate? [BEq α] [Hashable α] (xs : List α) : Option α :=
+  let n := xs.length
+  if n ≤ 16 then direct xs else scan (.emptyWithCapacity n) xs
+where
+  @[specialize] direct : List α → Option α
+    | [] => none
+    | x :: xs => if xs.contains x then some x else direct xs
+  @[specialize] scan (seen : Std.HashSet α) : List α → Option α
+    | [] => none
+    | x :: xs =>
+      let next := seen.containsThenInsert x
+      if next.1 then some x else scan next.2 xs
+
+@[inline] def Vive.allDistinct [BEq α] [Hashable α] (xs : List α) : Bool :=
+  (duplicate? xs).isNone
 
 namespace Vive.Identifier
+
+/-- Resolve a slot index to its source name only when reporting a duplicate. -/
+@[inline] def distinct [BEq α] [Hashable α] [ToString α] (kind : String) (xs : List α)
+    (name : α → String := toString) : Except String Unit :=
+  match duplicate? xs with
+  | none => .ok ()
+  | some x => .error s!"duplicate {kind} '{name x}'"
 
 /-- A fragment's marked local names cannot be written as lexical tokens. -/
 def privatePrefix := "#`local_"
 
-def privateName (text : String) := text.startsWith privatePrefix
+def privateName (text : String) :=
+  text.front == privatePrefix.front && text.startsWith privatePrefix
 
 /-- ASCII identifier spelling. Vive source also permits hyphens after the first character. -/
 @[inline] def valid (name : String) (allowHyphen : Bool := false) : Bool :=
@@ -23,13 +40,23 @@ def privateName (text : String) := text.startsWith privatePrefix
   !name.isEmpty && (first.isAlpha || first == '_') && (name.toSubstring.drop 1).all (fun c =>
     c.isAlphanum || c == '_' || (allowHyphen && c == '-'))
 
+private def escape (n : Nat) := "_" ++ String.mk (Nat.toDigits 16 n) ++ "_"
+
+/-- Share the spellings of punctuation in paths, types and generated names. -/
+private def asciiEscapes := Array.ofFn fun n : Fin 128 => escape n
+
+private def cachedEscape (n : Nat) := (asciiEscapes[n]?).getD (escape n)
+
+@[csimp] private theorem escape_eq : escape = cachedEscape := by
+  funext n
+  simp only [cachedEscape, asciiEscapes, Array.getElem?_ofFn]
+  split <;> rfl
+
 /-- Injective C identifier component for package, type and instance names. -/
-def component (s : String) : String := Id.run do
-  let mut out := ""
-  for c in s.toList do
-    if c.isAlphanum && c.toNat < 128 then out := out.push c
-    else out := out ++ "_" ++ String.mk (Nat.toDigits 16 c.toNat) ++ "_"
-  return s!"{out.length}_{out}"
+def component (s : String) : String :=
+  let out := s.foldl (fun out c =>
+    if c.isAlphanum && c.toNat < 128 then out.push c else out ++ escape c.toNat) ""
+  s!"{out.length}_{out}"
 
 /-- Length-delimited C components in their native order. -/
 abbrev sequence (xs : List String) := String.join (xs.map component)

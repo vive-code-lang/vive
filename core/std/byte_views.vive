@@ -33,7 +33,7 @@ fragment ByteRowsMut prefix data first:word width:word pitch:word count local {t
       step := if width then pitch else 0
       {tail}{i} := edit data[origin..]
     static if {i} + 1 < count
-      static let next = {i} + 1
+      static next := {i} + 1
       {head}{i} {tail}{next} := byte_split_mut(edit {tail}{i}, step)?
       {prefix}{i} := edit {head}{i}[..width]
     static else

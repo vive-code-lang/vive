@@ -1,8 +1,8 @@
 # Build and export Surface programs
 
-Use `./surface/vive build` to turn a call with known inputs into a standalone executable. To supply arguments at runtime, build a package or export a callable function. The examples below follow [the same sum function](spec/examples/sum.vive) through all three representations, from Surface source to checked Core to native code.
+Use `./vive build` to turn a call with known inputs into a standalone executable. To supply arguments at runtime, build a package or export a callable function. The examples below follow [the same sum function](spec/examples/sum.vive) through all three representations, from Surface source to checked Core to native code.
 
-Run the [Surface quick start](README.md#start-here) first. All commands here start at the repository root after `./dev build`. Native builds need a C compiler and linker. For a prebuilt compiler, see the [Python wheel](../python/README.md). For deployment, see the [CPU target matrix](../docs/spec/CPU.md#supported-targets).
+Run the [Surface quick start](README.md#start-here) first. All commands here start at the repository root after `./dev build`. Native builds need a C compiler and linker. Run `./vive build-lib --help`, `./vive core-api --help` or `./vive emit-core-exports --help` for the checkout commands’ options. For a prebuilt compiler, see the [Python wheel](../python/README.md). For deployment, see the [CPU target matrix](../docs/spec/CPU.md#supported-targets).
 
 Use the generated owner when a host method
 [takes](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method)
@@ -19,22 +19,125 @@ under `[[exports]]` to specify the symbol prefix and placement once.
 
 ## Choose the entry point
 
-| What you have | What to run | What it checks |
-| --- | --- | --- |
-| A Surface value module | `./surface/vive check FILE` | The module and its imported signatures and bodies. Read `core_admission` in the result to see whether the check included Core. |
-| A file with logical `fn`, physical `proc` or an embedded Surface body | `core/.lake/build/bin/vive check FILE` | The lowered procedure graph, including the places available at each exit. |
-| A project with a `vive.toml` | `./vive check DIRECTORY` | The package and its resolved dependencies. Use `./vive package --help` for project commands. |
+After `./dev build`, start with `./vive check` on a file or project. The installed compiler uses `vive` in place of `./vive`.
 
-The checkout's root `./vive check FILE` selects the [numeric research frontend](../docs/vive/18-domain-frontend.md) for a standalone file. Use the Surface launcher above for the sum example. [Surface and Core entry paths](CORE_INTERFACE.md#boundary-and-entry-paths)
+| What you want to check | Command | Result |
+| --- | --- | --- |
+| Surface or Core source | `./vive check FILE` | Core checks the linked procedures and their exits. |
+| A Surface module and its imports | `./vive surface check FILE` | JSON gives the source profile and `core_admission`. A value module can pass before lowering. |
+| A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
+| A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
+
+Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same value format on a public package function. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
+
+`run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
+
+For example, the input 21 exceeds the [sum function’s domain](../docs/first-program.md#trace-the-loop). The typed call traps. Here is the same input at the Core boundary.
+
+<!-- vive:run -->
+```sh
+./vive run surface/spec/examples/sum.vive sum_to 21
+```
+
+```json
+{"status":"err","result":null}
+```
+
+Use `./vive surface` or `./vive core` before a file command to select the driver explicitly. The dedicated `./surface/vive` launcher runs the same Surface driver. The checkout’s [arithmetic research control](../docs/numeric-control.md) requires `./vive numeric`.
+
+## Pass inputs to an entry
+
+For a value function, pass decimal integers and `true` or `false`. Type large integers directly. The JSON result uses a decimal string when its magnitude exceeds 2⁵³ − 1.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/numeric/signed/source.vive --entry add --inputs -9223372036854775808 1
+```
+
+```json
+{"status":"ok","value":"-9223372036854775807"}
+```
+
+Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. If the prefix is wrong, the diagnostic names the parameter and expected prefix. A value function can borrow these inputs and return a scalar, record or alternative. This [word-span function](std/words.vive) returns their sum.
+
+<!-- vive:run -->
+```sh
+./vive run surface/std/words.vive --entry total --inputs span:2,3,5
+```
+
+```json
+{"status":"ok","value":10}
+```
+
+For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. Fixed-input `build` and `emit-core` accept only scalars.
+
+The same input forms work for framed procedures. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
+
+<!-- vive:run -->
+```sh
+./vive run core/spec/examples/borrowed-fields.vive --entry field_pair --inputs hex:000100000000 0
+```
+
+```json
+{"status":"ok","result":[4294967296,256],"value":[4294967296,256]}
+```
+
+For a framed procedure, `value` repeats the physical `result`. Check `status` even when the command exits 0. For example, `--inputs hex:00 0` is too short for the read. It returns `{"status":"err","result":null,"value":null}`.
+
+Typed file and package calls also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
+
+If an argument cannot be parsed, `S_INPUT` identifies its position after `--inputs`. If the count is wrong, the diagnostic lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
+
+## Read a record or tagged result
+
+A typed file call returns a copyable record as an object with named fields. For a `Result` or named sum, `tag` gives the constructor and `payload` lists its active values. An alternative without arguments has an empty payload.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/records/outcomes/public/packets.vive --entry make_result --inputs 7 true
+```
+
+```json
+{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
+```
+
+With `--inputs 7 false`, the same function returns `{"status":"ok","value":{"tag":"Err","payload":[0]}}`. With `--inputs 18 true`, the conversion to `Count` exceeds its upper bound of 17. The command reports `{"status":"trap"}` and exits 1.
+
+To pass a copyable record or alternative as an argument, give `--inputs` the same JSON object you would read from `value`. Use the declared field names in any order. A `payload` array follows the constructor’s argument order. Quote large integers inside these objects as you would in a JSON input array.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/records/outcomes/public/packets.vive --entry copy_result \
+  --inputs '{"tag":"Ok","payload":[{"ready":true,"left":7}]}'
+```
+
+```json
+{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
+```
+
+## Call a package function by its declared types
+
+Use `signature` to find the qualified name. This [package policy](../core/tests/integration/packages/mixed/policy.vive) returns a `Bool` after reading a word.
+
+<!-- vive:run -->
+```sh
+./vive surface run core/tests/integration/packages/mixed --entry packet.valid --inputs hex:01000000 0
+```
+
+```json
+{"status":"ok","value":true}
+```
+
+Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. A malformed value produces an `S_INPUT` diagnostic on stderr and exits 2. A packed header retains the implementation’s source location. Use `run PROJECT` for a physical frame or to inspect the raw carriers.
 
 ## Build a fixed-input executable
 
-`run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The input array becomes part of the program. Calling the binary again repeats the same calculation.
+`run` executes a checked call in Core Reference without creating temporary files. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Its parent directory must exist. The compiler stages the build there and replaces the destination only on success. Calling the binary again repeats the same calculation. File imports keep their original targets even if the project directory contains spaces.
 
 <!-- vive:run -->
 ```sh
 out=$(mktemp -d)
-./surface/vive build surface/spec/examples/sum.vive --entry sum_to --inputs '[20]' --output "$out/sum" >/dev/null
+./vive build surface/spec/examples/sum.vive --entry sum_to --inputs 20 -o "$out/sum" >/dev/null
 "$out/sum"
 ```
 
@@ -50,7 +153,7 @@ The binary prints Core's observation. Its first row holds the result word, 210. 
 
 ```sh
 out=$(mktemp -d)
-./surface/vive build-lib surface/spec/examples/sum.vive --entry sum_to \
+./vive build-lib surface/spec/examples/sum.vive --entry sum_to \
   --export-name vive_sum_to --output "$out/lib"
 cat > "$out/client.c" <<'C'
 #include <inttypes.h>
@@ -73,28 +176,35 @@ cc -std=c11 -I"$out/lib" "$out/client.c" -L"$out/lib" -lvive \
 
 The client prints `55` and `210` on separate lines. Read payload fields only when `ok` is true. For a function returning a Surface `Result`, a successful call can carry the tagged `Err` alternative. A trap sets `ok` to false.
 
-The output directory must be new, with an existing parent. It contains `libvive.so`, the C header, `api.json`, `manifest.json` and license notices. A single entry defaults to the C symbol `vive_entry`. With `--export-name`, use an ASCII C identifier beginning with `vive_`.
+The output directory must be new, with an existing parent. It contains `libvive.so`, the C header, `api.json` and license notices. Wait for `manifest.json` before reading the bundle. The builder publishes it last, after rechecking the source and any provider. A single entry defaults to the C symbol `vive_entry`. With `--export-name`, use an ASCII C identifier beginning with `vive_`.
 
-To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest.
+To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. For either form, `nativeC export-many` checks the entire generated Core module before emitting the selected entries.
 
 ```sh
 out=$(mktemp -d)
-./surface/vive build-lib surface/tests/build/library-group/plain.vive \
-  --entries increase flip choose at --output "$out/lib"
+./vive build-lib surface/tests/build/library-group/plain.vive \
+  --entries increase flip choose at -o "$out/lib"
 ```
 
-Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md), [provider](tests/build/library-provider/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
+Bundled value modules select their Core providers automatically. The builder stages all selected providers together. A project copy of a module takes precedence over the bundled file and does not select a provider. Pass `--core-library FILE` to replace the whole selection with your own provider. Try the [two bundled providers](tests/build/library-provider-group/README.md#build-with-bundled-providers) or [explicit provider](tests/build/library-provider/README.md) examples.
+
+The running Surface compiler checks and reloads the providers by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode.
+
+Staging preserves the directory prefixes used by dotted imports, even when the provider and its dependencies all share one folder. A provider can also import bundled modules. The builder copies those sources into a private installation for checking and native emission. You can point the tools at a different trusted checkout by setting `VIVE_LIBRARY_ROOT` to the directory containing `surface/std` and `core/std`. Local imports still take precedence.
+
+Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
 
 ## Export runtime inputs
 
-Use `emit-core-export` when you want to inspect or compile the lowered procedure yourself. Omitting `--inputs` leaves the count as a runtime parameter. `--map` records the originating Surface locations.
+Use `emit-core-export` to inspect or compile a procedure with runtime inputs. Its `--map` file records the exported name in `core_entry` and the originating Surface locations in `mappings`. Use `core_entry` when passing generated files to Core tools.
 
 ```sh
 out=$(mktemp -d)
-./surface/vive emit-core-export surface/spec/examples/sum.vive --entry sum_to \
+./vive emit-core-export surface/spec/examples/sum.vive --entry sum_to \
   --output "$out/sum.vive" --map "$out/sum.map.json"
-core/.lake/build/bin/vive check "$out/sum.vive"
-core/.lake/build/bin/nativeC export "$out/sum.vive" surface_export vive_sum_to > "$out/sum.c"
+./vive check "$out/sum.vive"
+entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])' < "$out/sum.map.json")
+./vive export "$out/sum.vive" "$entry" vive_sum_to > "$out/sum.c"
 ```
 
 `sum_to` is the Surface name, `surface_export` the emitted Core name, and `vive_sum_to` the symbol selected for C. Here `nativeC export` emits `bool vive_sum_to(uint64_t x0, uint64_t *result)`. On success it writes the result and returns true. A trap returns false and leaves the output untouched. A successful Boolean false writes zero and returns true. The [direct export contract](CORE_INTERFACE.md#direct-runtime-scalar-export) covers structured results, and the [native manual](../core/tools/native.md) covers C and Rust bindings.
@@ -105,18 +215,72 @@ For several public procedures, use `emit-core-exports` with a repeated `--entry`
 
 With the [installed compiler](../python/README.md#look-up-a-call), run
 `vive signature FILE --entry NAME` to see the inputs, outcomes and
-call forms. In a checkout, use `./surface/vive signature` with the
-same arguments.
+call forms. Use `./vive signature` in a checkout.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
-Omit `--entry` to see the procedures in `signatures` and any visible
+For value functions, the file query uses local type names and the shortest
+visible qualifier for imported types. In [the module fixture](tests/modules/fixtures/entry.vive),
+`again.bump` takes `u.N` and returns `Result[u.N,u.E]`. Both imports name the
+same module. The value API and structured context retain qualified nominal
+identities. If the caller has no visible spelling for a type, the signature
+also keeps that identity.
+
+A [mixed module](../core/tests/integration/typed_modules/mixed.vive) can call
+value functions and logical procedures in the same file. Run
+`./vive signature core/tests/integration/typed_modules/mixed.vive` to see
+`round(x)` with its checked `Temp` input and result, and `y = next(x)` with
+its logical `word` places. Use the visible qualifier for an imported name.
+For example, in [the reader](../core/tests/integration/typed_modules/reader.vive),
+query `--entry db.round_trip`. Internal linker symbols are omitted.
+A query for `db.read_hit` shows `ref<db.Index<T>>` and `db.Hit<T>@map`.
+For place procedures, `signature`, `context` and the editor use the
+shortest visible type alias and keep the declared lender, here `map`.
+
+An optional input has a `default` field with its exact decimal value as a
+string. The positional call example omits optional trailing inputs. Run
+`./vive signature core/std/leb128_read.vive --entry uleb64_prefix` to see
+why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
+A [result default](SYNTAX.md#give-success-results-a-default) shortens a
+`return` inside the body. The caller still receives every success role.
+
+For a physical module, `api` includes the entry slots and both exit clauses
+of each public procedure and method. Equivalent grouped and individually
+typed slots contribute the same frame to the fingerprint.
+
+To inspect a library directly, use the spelling from the import. A
+local `std/search.vive` in the working directory takes precedence.
+With the bundled libraries, these commands select the value function
+over `Words` and the Core procedure over a `span`, respectively.
+
+<!-- vive:run -->
+```sh
+./vive signature std.search --entry lower
+./vive signature std/search.vive --entry lower_bound
+```
+
+`check`, `core-api`, `run` and the export commands use the same lookup.
+For example, `./vive build-lib std.search --entry lower -o search-lib`
+builds a Linux library. To emit a source group, use
+`./vive emit-core-exports std.words --entry total --entry count --bundle --output-dir word-exports`.
+Both commands require a new destination and recheck which source the name
+selects before publishing the manifest.
+
+For a quick execution example, the
+bundled `bits_expand_msb8` returns `1` when only the high bit is set.
+
+<!-- vive:run -->
+```sh
+./vive run std/bit_unpack.vive bits_expand_msb8 128
+```
+
+Omit `--entry` from `signature` to see the procedures in `signatures` and any visible
 published input groups, declaration families and fragments in `templates`. You can
 query a library before instantiating anything.
 
 ```sh
-./surface/vive signature core/std/fold.vive --entry ViewFold
-./surface/vive signature core/std/insertion_sort.vive --entry SortBy
+./vive signature core/std/fold.vive --entry ViewFold
+./vive signature core/std/insertion_sort.vive --entry SortBy
 ```
 
 The suggested calls use only required arguments. `ViewFold` takes
@@ -125,7 +289,7 @@ The suggested calls use only required arguments. `ViewFold` takes
 Query the file that imports the library to see which names are in scope.
 
 To look up a shared input group, run
-`./surface/vive signature core/std/owned_hash_map.vive --entry ReadMap`.
+`./vive signature core/std/owned_hash_map.vive --entry ReadMap`.
 The `splice` form shows what to put in the header. Each parameter gives
 its mode, resolved type and any literal default. A parameter with
 `opens` names the fields it brings into the body. An empty list opens
@@ -141,32 +305,32 @@ Core slots for debugging.
 For a generic frame procedure, quote a specialization such as `'take_payload<word>'` to inspect the concrete places. In the [frame example](../core/tests/integration/source_forms/frame_places.vive), `split` publishes two words on success and just `low` on refusal. Its caller branches with `invoke split(out, low, high) -> accepted, missing;`. [Physical frame reference](spec/SPEC.md#physical-frame-procedures)
 
 ```sh
-core/.lake/build/bin/vive check core/tests/integration/source_forms/frame_places.vive
-core/.lake/build/bin/vive run core/tests/integration/source_forms/frame_places.vive tagged 32
+./vive check core/tests/integration/source_forms/frame_places.vive
+./vive run core/tests/integration/source_forms/frame_places.vive tagged 32
 ```
 
 The reference call returns `{"status":"ok","result":2}`. A package query accepts the source directory or the root `.vpkg` archive and describes its public logical calls and [published templates](../core/design/packages.md#publish-source-templates).
 
 ```sh
-./vive package signature surface/tests/inference/package-numeric-schemes/library --entry extrema.maximum
+./vive signature surface/tests/inference/package-numeric-schemes/library --entry extrema.maximum
 ```
 
 The report suggests `import scheme_library.extrema as extrema;` and `extrema.maximum(a, b)`, with the same type parameter `T` for both arguments and the result. [Mix Surface and Core in a package](../core/design/packages.md#mix-surface-and-core-procedures)
 
 ## Check a Core provider
 
-A Surface declaration can bind an operation implemented by a Core library. Pass the provider explicitly. First check the source bindings, then emit the callable procedure and check its graph in Core.
+A Surface declaration can bind an operation implemented by a Core library. A [bundled value module](std/README.md#choose-a-module-and-provider) selects its provider automatically. For your own provider, pass `--core-library FILE` to replace that selection. First check the source bindings, then emit the callable procedure and check its graph in Core.
 
 ```sh
 dir=surface/tests/libraries/multi-output
 out=$(mktemp -d)
-./surface/vive check "$dir/program.vive" --core-library "$dir/provider.vive"
-./surface/vive emit-core-export "$dir/program.vive" --core-library "$dir/provider.vive" \
+./vive check "$dir/program.vive" --core-library "$dir/provider.vive"
+./vive emit-core-export "$dir/program.vive" --core-library "$dir/provider.vive" \
   --entry direct --output "$out/direct.vive"
-core/.lake/build/bin/vive check "$out/direct.vive"
+./vive check "$out/direct.vive"
 ```
 
-The first command checks `triple` against the provider declaration. The final command checks the emitted client and its calls. Keep the output in place while checking it because its provider imports are relative to the destination. To exercise the result in a host, follow the [multi-output example](tests/libraries/multi-output/admission/CANDIDATE.md) and [test guide](TESTING.md).
+The first command checks `triple` against the provider declaration. The final command checks the emitted client and its calls. Keep the output in place while checking it because its provider imports are relative to the destination. The compiler quotes paths containing spaces or comment markers, as in `import "my files/provider.vive"`. To exercise the result in a host, follow the [multi-output example](tests/libraries/multi-output/admission/CANDIDATE.md) and [test guide](TESTING.md).
 
 ## Compose resource and value modules
 
@@ -175,10 +339,10 @@ The [composition example](tests/modules/composition/entry.vive) imports a [box l
 ```sh
 dir=surface/tests/modules/composition
 out=$(mktemp -d)
-./surface/vive run "$dir/entry.vive" --core-library "$dir/provider.vive" --entry consume --inputs '[12]'
-./surface/vive emit-core-export "$dir/entry.vive" --core-library "$dir/provider.vive" \
+./vive run "$dir/entry.vive" --core-library "$dir/provider.vive" --entry consume --inputs 12
+./vive emit-core-export "$dir/entry.vive" --core-library "$dir/provider.vive" \
   --entry compute --output "$out/compute.vive"
-core/.lake/build/bin/vive check "$out/compute.vive"
+./vive check "$out/compute.vive"
 ```
 
 The scalar call returns 12. Read `compute` alongside `boxes.add` to trace how a `view` permits a read, an `edit` permits a write, and a `take` transfers ownership. `using keep` and `using replace` determine which error survives cleanup when an operation fails. The caller closes its boxes explicitly on success. [Ownership rules](spec/SPEC.md#ownership-and-finalization) · [Resource protocols](RESOURCES.md)
@@ -187,11 +351,26 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 
 ## Call the frontend from a tool
 
-`./surface/vive request` reads one JSON object from stdin. `./surface/vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
+The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
+
+For `run`, `build` or `emit-core`, pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. A different JSON type, including `null`, returns `S_INPUT`.
 
 ```sh
-printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./surface/vive request
+printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request
 ```
+
+For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.
+
+<!-- vive:run -->
+```sh
+printf '%s\n' '{"operation":"run","path":"surface/spec/examples/sum.vive","entry":"sum_to","inputs":[11],"observationOnly":true}' | ./vive request
+```
+
+```json
+{"result":{"observation":{"status":"ok","value":66}}}
+```
+
+For a value-module `measure` request, `lowerNs` includes rendering the callable export and its source map. `coreBytes` gives the UTF-8 size of that export for each round.
 
 In repository tools the Python client reuses a `serve` process and returns the unwrapped result. A rejected source raises `Diagnostic` with its code and location. A failed tool request raises `RuntimeError`. [Protocol](../core/Vive/Surface/Driver/Protocol.lean) · [Tool client](tools/native_frontend.py) · [Checked edits](EDITING.md)
 

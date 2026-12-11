@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.Check.CallTyping.Positions
 import Vive.Core.Check.Declared
 
@@ -23,11 +24,11 @@ private theorem shared {t a : Ty} (perm : t.acceptsCallArg a) (copy : t.requires
 private theorem disjoint (a : Ty) (byte : a.isByteView) (scalar : a.isScalar) : False := by
   cases a <;> contradiction
 
-private theorem allowed (ok : checkCallType d i t = .ok ()) : t.acceptsCallArg (slotAt d i).ty := by
+private theorem allowed (ok : checkCallType (.ofProc d) i t = .ok ()) : t.acceptsCallArg (slotAt d i).ty := by
   simp only [checkCallType] at ok
   split at ok <;> first | assumption | contradiction
 
-theorem windowed (ok : checkWindowArgs d xs = .ok ()) : Permissions d xs := by
+theorem windowed (ok : checkWindowArgs (.ofProc d) xs = .ok ()) : Permissions d xs := by
   refine ⟨?_,checkWindowArgs_pairs ok⟩
   intro a hit
   simp only [checkWindowArgs,pure_bind] at ok
@@ -37,14 +38,14 @@ theorem windowed (ok : checkWindowArgs d xs = .ok ()) : Permissions d xs := by
 
 private def whole (a : Nat × Ty) : WindowActual := ⟨a.1,a.2,none⟩
 
-private theorem use_ (ok : checkCallArg d slots i t = .ok ()) :
+private theorem use_ (ok : checkCallArg (.ofProc d) slots i t = .ok ()) :
     t.acceptsCallArg (slotAt d i).ty ∧ (1 < slots.count i → t.requiresUniqueActual = false) := by
   unfold checkCallArg at ok
   split at ok <;> try contradiction
   rename_i yes
   exact ⟨allowed ok,fun lt => by simpa [lt] using yes⟩
 
-private theorem whole_pairs (all : xs.map Prod.fst = slots) (ok : checkCallArgs d slots xs = .ok ()) :
+private theorem whole_pairs (all : xs.map Prod.fst = slots) (ok : checkCallArgs (.ofProc d) slots xs = .ok ()) :
     xs.Pairwise (fun a b => (whole a).compatible (whole b) = true) := by
   apply List.pairwise_iff_forall_sublist.mpr
   intro a b pair
@@ -83,7 +84,7 @@ private theorem slots (seq : Sequence i xs fs) :
   | cons _ _ ih => exact congrArg (List.cons _) ih
 
 theorem unwindowed (seq : Sequence i xs fs) (plain : projections xs = [])
-    (ok : checkCallArgs d (indices xs) (callArguments (indices xs) fs bs) = .ok ()) :
+    (ok : checkCallArgs (.ofProc d) (indices xs) (callArguments (indices xs) fs bs) = .ok ()) :
     Permissions d (rows bs xs fs) := by
   rw [const seq plain]
   refine ⟨?_,List.pairwise_map.mpr (whole_pairs (slots seq) ok)⟩

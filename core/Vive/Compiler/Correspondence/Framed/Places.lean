@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.Forwarding
 
 /-! S-FRAME-001. Place forwarding is shared by physical calls, logical
     expression calls, record packing and field patterns. The forwarded

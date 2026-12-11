@@ -142,7 +142,7 @@ theorem resolves (r : ProcInstance) (i : ProcInstance) :
   rw [(h.tuple r.name r.types).candidate,(h.receiver r.name r.types).candidate,(h.family r.name r.types).candidate]
   simp only [h.declared,h.fallback,when_,prefer]
   rw [←succeeds]
-  unfold MethodTable.select get
+  unfold MethodTable.select ProcedureBindings.choose get
   cases e : linked.lookup r.name with
   | none => simp [Prefer,pure,Except.pure,Except.toOption,eq_comm]
   | some b =>

@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Resolution
+import Std.Data.TreeSet.AdditionalOperations
 
 namespace Vive.Core.SSA
 
 /-- Wake the parameters using a merged value and keep a source-order leader
     for each equal, edge-labelled incoming column. -/
 def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked initial ps := Id.run do
+  let seeded := !initial.isEmpty
   let mut aliases := Tracked.start initial ps
   let mut users : Std.HashMap Value (List (Fin ps.size)) := {}
   let mut leaders : Std.HashMap Parameter.Column (Fin ps.size) := {}
@@ -22,8 +24,12 @@ def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked
     let p := ps[i.val]
     if aliases.val.contains p.value then continue
     let .param .. := p.value | continue
-    let norm := aliases.val.resolve
-    have prior : ∀ k, Derives initial ps k (norm k) := aliases.property.resolve
+    let norm := fun v : Value => if seeded then aliases.val.resolve v else aliases.val.resolveParameter v
+    have prior (v) : Derives initial ps v (norm v) := by
+      dsimp only [norm]
+      split
+      · exact aliases.property.resolve v
+      exact aliases.property.resolveParameter v
     have here : p ∈ ps := Array.getElem_mem i.isLt
     let change : Edit initial ps ← match hit : p.uniform? norm with
       | some v => pure (⟨(p.value,v),.uniform here norm prior hit⟩ : Edit initial ps)
@@ -60,43 +66,6 @@ def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked
   return aliases
 
 def Substitution.simplify (initial : Substitution) (parameters : Array Parameter) : Substitution :=
-  if parameters.isEmpty then initial else
-    let aliases := (initial.sweep parameters).val
-    aliases.map fun _ v => aliases.resolve v
-
-private def retainBinding (aliases : Substitution) (arg : Option Binding) : Substitution := Id.run do
-  let some (.value _ (some input) yes no) := arg | return aliases
-  let mut aliases := aliases
-  for result in [yes,no] do
-    if let some v@(.result ..) := result then
-      if v != input then aliases := aliases.insert v input
-  return aliases
-
-private abbrev retainActuals (aliases : Substitution) (args : List Binding) (kept : List Nat) :=
-  kept.foldl (fun m i => retainBinding m args[i]?) aliases
-
-private def indexedActuals (aliases : Substitution) (args : List Binding) (kept : List Nat) :=
-  match kept with
-  | [] => aliases
-  | [i] => retainBinding aliases args[i]?
-  | _::_::_ =>
-    let slots := args.toArray
-    kept.foldl (fun m i => retainBinding m slots[i]?) aliases
-
-@[csimp] private theorem retainActuals_eq : retainActuals = indexedActuals := by
-  funext aliases args kept
-  match kept with
-  | [] | [_] => rfl
-  | _::_::_ => simp [retainActuals,indexedActuals]
-
-/-- A retained formal returns its incoming value on either ordinary edge.
-    Rename those results and any resulting trivial block parameters without
-    rebuilding predecessors, definitions or the executable frame. -/
-def Graph.retainedValues (g : Graph) (retained : String → List Nat) : Substitution := Id.run do
-  let mut aliases : Substitution := {}
-  for site in g.sites do
-    let .step (.call callee _ args _) .. := site.instruction | continue
-    aliases := retainActuals aliases args (retained callee)
-  return if aliases.isEmpty then aliases else aliases.simplify g.parameters
+  if parameters.isEmpty then initial else (initial.sweep parameters).compress.val
 
 end Vive.Core.SSA

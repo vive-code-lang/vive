@@ -1,17 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow
-import Vive.Core.Check.JoinProof
-import Vive.Core.Check.Width
-import Vive.Core.Result
+import Vive.Core.Check.Flow.Walk
+import Vive.Core.Check.Flow.Merged
+import Vive.Core.Result.Lists
 
 /-! Exact worklist obligations sent by a successful operation. The
     receiver sees the promoted state, while the input at the join
     remains stored before promotion. -/
 namespace Vive.Core.Check.Flow
-
-theorem located {d : Proc} {r : Result α} (h : d.atInstruction pc r = .ok x) : r = .ok x := by
-  unfold Proc.atInstruction at h
-  cases r <;> simp_all [Except.mapError]
 
 theorem entered (ok : enter c pc old incoming = .ok (some joined)) :
     (old = none ∧ joined = incoming) ∨
@@ -121,52 +116,6 @@ theorem Sent.targets (sent : Sent c pc input ins additions)
   rw [sent.enabled]
   exact enabled_targets c pc ins safe
 
-/-- The outgoing refusal combines the callee's reported state
-    with the preflight state when the call lends a window. -/
-def Refusal (slots : Array Slot) (op : Op) (initial ordinary output : Live) : Prop :=
-  match op with
-  | .call _ _ _ (_ :: _) => ∃ merged, joinLive slots initial ordinary = .ok merged ∧ output = merged.getD initial
-  | _ => output = ordinary
-
-/-- Recover the exact ordinary transfer from the admission reader.
-    The success state is used directly. -/
-theorem transferred (ok : outcomes c pc state loans op = .ok (yes,no)) :
-    ∃ ordinary,
-      transfer c.scope pc (if c.loanStates then loans.roots.contains else fun _ => false) state op =
-        .ok (yes,ordinary) ∧ Refusal c.slots op state ordinary no := by
-  unfold outcomes at ok
-  obtain ⟨_,_,next⟩ := Result.bind_ok ok
-  obtain ⟨⟨a,b⟩,trans,rest⟩ := Result.bind_ok next
-  have applied := located trans
-  dsimp only at rest
-  split at rest
-  · obtain ⟨joined,hit,returned⟩ := Result.bind_ok rest
-    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj returned)
-    have join := located hit
-    cases merged : joinLive c.slots state b <;> simp [merged,Except.mapError] at join
-    subst joined
-    exact ⟨b,applied,_,merged,rfl⟩
-  · rename_i excluded
-    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj rest)
-    refine ⟨b,applied,?_⟩
-    unfold Refusal
-    split
-    · exact (excluded _ _ _ _ _ rfl).elim
-    · rfl
-
-theorem outcomes_width (width : state.size = c.slots.size) (ok : outcomes c pc state loans op = .ok (yes,no)) :
-    yes.size = c.slots.size ∧ no.size = c.slots.size := by
-  obtain ⟨ordinary,local_,refusal⟩ := transferred ok
-  obtain ⟨success,failed⟩ := transfer_width local_
-  refine ⟨success.trans width,?_⟩
-  unfold Refusal at refusal
-  split at refusal
-  · obtain ⟨merged,joined,rfl⟩ := refusal
-    cases merged with
-    | none => exact width
-    | some s => exact (joinLive_strict width joined).1
-  · rw [refusal,failed,width]
-
 theorem Sent.width (sent : Sent c pc input ins additions) (width : input.live.size = c.slots.size) :
     ∀ x ∈ additions, x.2.live.size = c.slots.size := by
   cases sent with
@@ -176,17 +125,6 @@ theorem Sent.width (sent : Sent c pc input ins additions) (width : input.live.si
     obtain ⟨left,right⟩ := outcomes_width width h
     by_cases possible : c.possible pc op <;> simp [branches,child,possible,left,right]
 
-private theorem length_map {xs : List α} {f : α → Result β} (ok : xs.mapM f = .ok ys) :
-    ys.length = xs.length := by
-  induction xs generalizing ys with
-  | nil => cases ok; rfl
-  | cons x xs ih =>
-    rw [List.mapM_cons] at ok
-    obtain ⟨_,_,rest⟩ := Result.bind_ok ok
-    obtain ⟨_,tail,eq⟩ := Result.bind_ok rest
-    cases Except.ok.inj eq
-    simp [ih tail]
-
 theorem entry_width (d : Proc) (ok : d.slots.toArray.mapM (entrySlot d) = .ok live) :
     live.size = d.slots.length := by
   rw [Array.mapM_eq_mapM_toList,List.toList_toArray] at ok
@@ -195,6 +133,6 @@ theorem entry_width (d : Proc) (ok : d.slots.toArray.mapM (entrySlot d) = .ok li
   | ok xs =>
     rw [h] at ok
     cases Except.ok.inj ok
-    simpa using length_map h
+    simpa using Result.mapM_length h
 
 end Vive.Core.Check.Flow

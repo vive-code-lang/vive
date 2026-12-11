@@ -30,10 +30,13 @@ of ordering pending arrivals even when their slot states agree.
 In `dispatch`, each loop iteration selects one arm, writes a local
 unique to that arm, and rejoins before advancing the cursor. This
 exposes repeated traversal of the loop as slot states change.
+In `guards`, every local is initialized before the first branch. Each
+branch can jump to the same return. Updating the XOR result leaves the slot
+states unchanged, so these arrivals share one wide frame.
 
 ```sh
 work=$(mktemp -d)
-for shape in diamonds ladder dispatch; do
+for shape in diamonds ladder dispatch guards; do
   python3 benchmarks/studies/core/surface_lift/scaling.py --flow "$shape" \
     --work "$work" --output "$work/$shape.json"
 done
@@ -45,6 +48,24 @@ and slots and the elapsed milliseconds for fresh `vive check`
 processes after one warmup, including startup and parsing. Use `--sizes`
 to vary the branch count, for instance `--sizes 1024 2048 4096` for the
 ladder. Compare each shape across builds because their frame widths differ.
+
+## Measure lender lookup
+
+A record reference lends a field to the named result `held`. The procedure
+reads and drops that loan repeatedly, then returns a final loan. The two
+files differ only in whether the lender is the first or last input.
+The [transfer scope](../../../../core/Vive/Core/Check/Positions.lean)
+shares a name index when resolving declared origins.
+
+```sh
+work=$(mktemp -d)
+python3 benchmarks/studies/core/surface_lift/scaling.py --loans \
+  --sizes 64 256 1024 --work "$work" --output "$work/loans.json"
+```
+
+Each row reports the input and projection counts. `check.first` and
+`check.last` are elapsed milliseconds for fresh `vive check` processes.
+After one warmup of each file, the runner alternates their order.
 
 ## Pick a source pair
 

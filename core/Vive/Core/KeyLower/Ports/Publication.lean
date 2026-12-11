@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower.Ports.Inputs
+import Vive.Core.KeyLower.Ports.Canonical
 import Vive.Core.Check.Declared
 import Vive.Core.Check.CallableOrder
 import Vive.Core.Check.ProcedureNames

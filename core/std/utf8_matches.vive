@@ -2,7 +2,7 @@ import utf8_search.vive
 
 # The iterator retains the two exact input loans. Each yielded view belongs
 # only to the haystack and can outlive the iterator and its pattern.
-private record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word pos:word direction:word
+private record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str width key pos direction:word
 
 places: word
 
@@ -11,9 +11,9 @@ signature edit: text pat:ref<Utf8String> view:Utf8Str@text needle:Utf8Str@pat
 
 private fn open_matches text view pat needle val reverse -> iter
   let size width key, hay:Utf8Str@text, pattern:Utf8Str@pat
-  invoke utf8_str_len text view size ?
-  invoke utf8_str_pattern_key pat needle width key ?
-  invoke utf8_str_get text view 0 size hay ?
+  utf8_str_len .. ?
+  utf8_str_pattern_key pat needle width key ?
+  utf8_str_get text view 0 size hay ?
   if try invoke utf8_str_get(pat, needle, 0, width, pattern)
     select.nz pos reverse size 0
     direction = reverse
@@ -29,7 +29,7 @@ static for (kind, value) in [(match, 0), (rmatch, 1)]
 
 static for (kind, variant) in [(matches, match), (rmatches, rmatch)]
   fn utf8_str_{kind}: str_signature
-    invoke utf8_str_{variant}_indices(text, view, pat, needle, iter) ?
+    utf8_str_{variant}_indices(text, view, pat, needle, iter)?
 
 # Nonempty matches advance past the whole match. Empty matches visit every
 # scalar boundary once, including the final boundary of an empty string.
@@ -41,7 +41,7 @@ fn match_indices_next text pat edit iter -> index, item:Utf8Str@text
     guard direction != 2 else exhausted
     if width != 0
       if width == 1
-        invoke utf8_str_take_ascii_match text hay key direction relative item -> position, exhausted
+        utf8_str_take_ascii_match text hay key direction relative item -> position, exhausted
       guard width >= 3, width <= 8 else literal
       str_short_edge text hay .. direction relative -> matched, literal
       literal:
@@ -50,7 +50,7 @@ fn match_indices_next text pat edit iter -> index, item:Utf8Str@text
       utf8_str_rfind text hay pat pattern relative -> matched, exhausted
       matched:
       stop = relative +% width
-      invoke utf8_str_take_range text hay relative stop direction item else exhausted
+      utf8_str_take_range text hay relative stop direction item else exhausted
       position:
       select.nz base direction 0 pos
       start = base +% relative
@@ -58,13 +58,13 @@ fn match_indices_next text pat edit iter -> index, item:Utf8Str@text
       select.nz pos direction pos base
       goto ready
     stop = start = pos
-    invoke utf8_str_step_boundary text hay pos direction boundary else final
+    utf8_str_step_boundary text hay pos direction boundary else final
     pos = boundary
     goto emit
     final:
     direction = 2
     emit:
-    invoke utf8_str_get text hay start stop item else exhausted
+    utf8_str_get text hay start stop item else exhausted
     ready:
     index = start
     return

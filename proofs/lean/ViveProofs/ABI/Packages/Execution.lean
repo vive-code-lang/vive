@@ -30,7 +30,7 @@ structure Call (p : Emitted c header) (input : Checked) where
 Reconstruction and lowering supply a candidate for the comparison. -/
 def Emitted.attach (p : Emitted c header) (input : Checked) : Result (Call p input) := do
   let name := request.name
-  let ⟨(source,names),selected⟩ ← Inputs.get (input.prepareRoots name)
+  let ⟨(source,names),selected⟩ ← Result.attach (input.prepareRoots name)
   let args := c.schema.shape.width
   let slots := p.output.width
   if let .ok body := inspectBody p.image.adapter args slots source name p.unit then

@@ -1,0 +1,48 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.TypeSyntax
+
+/-! A place annotation pairs a type application with an optional loan origin.
+    Specialization changes the type, forwarding changes the origin. -/
+namespace Vive.Surface.Frame
+
+def unanchored (ty : String) := ty.takeWhile (· != '@')
+
+/-- A method or interface name may be qualified by a package alias. Only
+    the type arguments follow Core's nominal application grammar. -/
+def qualifiedApplication (target : String) : Except String (String × List String) := do
+  let name := target.takeWhile (· != '<')
+  if name == target then return (name, [])
+  return (name, ← Core.TypeExpr.applicationArgs target.trimRight name)
+
+partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
+  if (Core.decimalInt? ty).isSome then return ty
+  if let some actual := bindings.lookup ty then return actual
+  let (name,args) ← Core.typeApplication ty
+  if args.isEmpty then return ty
+  return name ++ "<" ++ String.intercalate "," (← args.mapM (specializeType bindings)) ++ ">"
+
+def specializeAnnotation (bindings : List (String × String)) (ty : String) : Except String String := do
+  let value := unanchored ty
+  return (← specializeType bindings value) ++ ty.drop value.length
+
+/-- Rename sources without changing alternatives or simultaneous loans. -/
+def mapAnchors (spelling : String) (root : String → String) : String := Id.run do
+  let [head,roots] := spelling.splitOn "@" | return spelling
+  let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
+  return head ++ "@" ++ String.intercalate "&" mapped
+
+/-- A forwarded place can be a field of the borrowing root. -/
+def reanchor (spelling : String) (actual : String → String) : String :=
+  mapAnchors spelling fun n => (actual n).takeWhile (· != '.')
+
+def typeArityError (name : String) (params : List String) (count : Nat) :=
+  let decl := (Core.Ty.named name (params.map Core.Ty.var)).spelling
+  let noun := if params.length == 1 then "argument" else "arguments"
+  s!"'{decl}' expects {params.length} type {noun}, found {count}"
+
+/-- Bind the complete argument list in declaration order. -/
+def bindTypeArguments (name : String) (params args : List String) : Except String (List (String × String)) := do
+  unless args.length == params.length do throw (typeArityError name params args.length)
+  return params.zip args
+
+end Vive.Surface.Frame

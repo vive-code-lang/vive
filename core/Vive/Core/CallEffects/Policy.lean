@@ -24,6 +24,7 @@ private theorem when_none (P : Prop) [Decidable P] (a : α) (rest : Option α) :
 theorem declarationIssue_none (policy : CallPolicy) (d : Proc) :
     policy.declarationIssue? native d = none ↔ Header d policy (fun t => nativeInput native t) := by
   unfold declarationIssue? Header Proc.nativeFault Proc.lendsStore
+  simp only [Proc.slots,List.forall_mem_append]
   cases h : d.nativeLeaf with
   | none => simp [Id.run,Id,pure,bind,when_none,not_and,not_exists]
   | some leaf =>
@@ -75,7 +76,7 @@ theorem satisfies_iff {q : CheckedProc} (read : q.violation? policy native = .ok
     cases read
     simp
   | none =>
-    simp only [sig,pure_bind] at read
+    simp only [sig,pure_bind,CheckedProc.firstReachable?_eq] at read
     simp only [true_and]
     obtain ⟨rows,sites,done⟩ := Result.bind_ok read
     cases done
@@ -108,6 +109,27 @@ theorem allows_site {q : CheckedProc} (local_ : q.LocalBody) (prior : ProcFlow.V
     (site : q.code[pc]? = some ins) (valid : q.violation? policy types = .ok none) : allowed q policy ins :=
   (((satisfies_iff valid).mpr rfl).2 pc ins local_ prior site).1
 
+/-- A feasible fault in an admitted body must come from an excluded
+    callee, provided the explicit fault instruction was not discharged. -/
+theorem faulting_callee {q : CheckedProc} {blocked : String → List Ty → Bool}
+    (valid : q.violation? policy native = .ok none) (local_ : q.LocalBody)
+    (seen : ProcFlow.Visited q.code pc) (read : q.code[pc]? = some ins)
+    (actual : ins = .fault → q.excludesExplicitFault = false)
+    (fault : (ins.faultArgsWith blocked).isSome) :
+    ∃ n ts, q.Invokes n ts ∧ blocked n ts := by
+  have law := allows_site local_ seen read valid
+  unfold Instr.faultArgsWith at fault
+  split at fault
+  · exact (Bool.false_ne_true ((actual rfl).symm.trans law)).elim
+  · contradiction
+  · simp [allowed,Instr.faultArgs,Instr.faultArgsWith] at law fault
+    contradiction
+  · simp [allowed,Instr.faultArgs,Instr.faultArgsWith] at law fault
+    contradiction
+  · split at fault <;> try contradiction
+    exact ⟨_,_,.inl ⟨local_,pc,_,_,_,_,seen,read⟩,by assumption⟩
+  · contradiction
+
 private theorem declaration_pc (hit : declarationIssue? policy native d = some issue) : issue.pc = none := by
   simp only [declarationIssue?,Id.run,Id,pure,bind] at hit
   repeat' first | (cases Option.some.inj hit; rfl) | contradiction | split at hit
@@ -133,7 +155,7 @@ theorem issue_at {q : CheckedProc} (read : q.violation? policy native = .ok (som
     cases read
     exact .header sig (declaration_pc sig)
   | none =>
-    simp only [sig,pure_bind] at read
+    simp only [sig,pure_bind,CheckedProc.firstReachable?_eq] at read
     obtain ⟨rows,sites,done⟩ := Result.bind_ok read
     cases rows with
     | nil => cases done

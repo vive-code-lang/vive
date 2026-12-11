@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Frames
 import ViveProofs.Parser.Layout.Origin
 
 /-! A retained helper is selected from the ordered declarations

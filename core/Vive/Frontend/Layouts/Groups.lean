@@ -49,12 +49,6 @@ def resultField (frames : List Frame) (caller : FrameCalls.Proc) (names : Member
 def result (frames : List Frame) (caller : FrameCalls.Proc) (names : MemberNames) (e : Exit) : Except String Exit := do
   return {e with fields := ←e.fields.flatMapM (resultField frames caller names)}
 
-def readOnly (s : Signature) (expanded : List Formal) : List Nat :=
-  s.requiredReadOnly.map fun i =>
-    match s.formals[i]? with
-    | none => expanded.length
-    | some old => (expanded.findIdx? (fun f : Formal => f.name == old.name)).getD expanded.length
-
 def grouped (s : Signature) :=
   s.entry.any (· matches .group _) || (s.ok.fields.any (·.startsWith "%") || s.err.fields.any (·.startsWith "%"))
 
@@ -64,8 +58,7 @@ def groups (frames : List Frame) (origin : String) (p : Procedure) : Except Stri
   let symbol : FrameCalls.Proc := ⟨p.name,origin,false,layout.slots⟩
   let names := groupNames frames symbol
   let entry ← p.frame.entry.flatMapM (entryField frames names)
-  let requiredReadOnly := readOnly p.frame {p.frame with entry}.formals
-  return ({p with frame := {p.frame with entry,requiredReadOnly,
+  return ({p with frame := {p.frame with entry,
                                          ok := ←result frames symbol names p.frame.ok,
                                          err := ←result frames symbol names p.frame.err}},names)
 

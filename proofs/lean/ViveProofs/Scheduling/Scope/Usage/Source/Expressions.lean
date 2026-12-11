@@ -26,7 +26,7 @@ private theorem operand {e : Expression p x y} : ofExpr (.awaitTask t x) = ofExp
 theorem expressions (pair : Expression p x y) : ofExpr x = ofExpr y := by
   cases pair with
   | literal | boolean | name => rfl
-  | unary h | field _ h => simp [ofExpr,expressions h]
+  | unary h | field h => simp [ofExpr,expressions h]
   | binary a b | index a b => simp [ofExpr,expressions a,expressions b]
   | window a b c => simp [ofExpr,expressions a,expressions b,expressions c]
   | propagate a => simp [ofExpr,expressions a]

@@ -3,19 +3,28 @@ import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operands
 
-/-! Expand a written member list before the ordinary typed statement
+/-! Normalize field and unit updates before the typed statement
     reader and its independent correspondence reader. Each operand keeps
     its source tokens so name resolution happens at the individual write. -/
 namespace Vive.Surface.Frame.Logical.Updates
+
+/-- Projected names and numeric updates share the indexed place writer. -/
+def writesPlace (cursor : Cursor) (name next : String) : Bool :=
+  if next == "=" then cursor.fieldNames[name]?.any (·.projected)
+  else cursor.tokens[cursor.pos+2]?.any (·.text == "=") && (IntegerOp.parse? next).isSome
 
 /-- Generated writes can prefix their right side with this single token.
     The source spelling `checked field` lexes as two identifiers. -/
 def checkedField := "checked field"
 
-def initializer : Parse Expr := do
+private def initializer : Parse Expr := do
   let marker ← Surface.peek
   if ← Surface.accept checkedField then return .unary marker (← valueExpression)
   valueExpression
+
+def writeValue (allowUpdate : Bool) : Parse (Option Token × Expr) := do
+  let op ← if allowUpdate then Surface.Parser.assignmentOp false else Surface.expect "=" *> pure none
+  return (op,← initializer)
 
 structure Span where
   start : Nat
@@ -157,10 +166,9 @@ def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token)
         let acc := if ts[args]!.text == ")" then acc else acc.push (ts[i]!.toSite.token ",")
         scan path ts (max (i+1) c.pos) c.pos (acc ++ ts.extract args c.pos)
     else if unitUpdate ts i then
-      let start := statementStart ts i
       let token := ts[i]!.toSite.token
-      let step := Layout.Line.update (ts.extract start (i+1) ++ #[token "=",token "1"])
-      scan path ts (i+2) (i+2) (out ++ ts.extract copied start ++ step)
+      let acc := ((out ++ ts.extract copied (i+1)).push (token "=")).push (token "1")
+      scan path ts (i+2) (i+2) acc
     else if Calls.recordUpdate ts i ts.size && atHead ts i then
       match read {path,tokens:=ts,pos:=i,logicalFrame:=true} with
       | .error e _ => .error e
