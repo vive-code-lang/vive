@@ -57,7 +57,7 @@ private def payload (arg : Input) (ty : String) (checked : Bool) : Read String :
 private def fieldHints (ctx : Context) (s : Environment) : Surface.Frame.FieldHints Read Input :=
   let shapes := ctx.source.environment.shapes
   let lookup := fun n => shapes.placeType? s.types (s.scope.names.place n)
-  ⟨ctx.calls,fun arg => shapes.placeEvidence lookup arg.term,(·.typeHint true)⟩
+  ⟨ctx.calls,Input.term,shapes.placeEvidence lookup,(·.typeHint true)⟩
 
 def arrayType (args : List Input) : Read String := do
   (fieldHints (← read) (← get)).arrayType args

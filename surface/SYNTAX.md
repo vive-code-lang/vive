@@ -819,10 +819,10 @@ multiple overrides in declaration order.
 When a result, field or argument already declares the record type,
 write `.(…)` to use that type. To bind a fresh local, keep the name.
 With `low` and `high` both declared `u16`, `row := Sample(17, .., 2)`
-creates a `Sample<u16>`. A typed place can also determine a literal's
-type in another field. If the places leave a parameter open, Vive uses
-the ordinary types of the remaining expressions. Specify the type
-arguments when they conflict or a parameter has no field.
+creates a `Sample<u16>`. If no place determines a type argument, a
+computed field can supply it. For example, `Sample(17, 0, u16(n), 2)`
+uses `u16` for both `low` and `high`. Give the type arguments when
+the inferred types conflict or a parameter has no field.
 
 Add `?` to check integer fields against their declared ranges.
 
@@ -837,7 +837,8 @@ before the result is converted. A refusal skips the remaining fields.
 
 For a fixed array, put one value per element in brackets. A fresh
 `ids := [1 2 3]` creates a `word[3]`. With `n:u16`, `row := [7 n]`
-creates a `u16[2]`. If the element types differ, specify the array type.
+creates a `u16[2]`. In `[f32(2), 1.5]` the second element takes the
+first element's precision. Specify the array type if typed elements disagree.
 A local, field, parameter or result can also supply it. With
 `struct Sample values:u16[2]`, write `let sample:Sample = .([7 9])`.
 To replace the pair together, write `sample.values = [left right]?`.

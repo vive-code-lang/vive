@@ -53,7 +53,7 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
 
 private def fieldHints (ctx : State) (hint : Expr → Compile String) : FieldHints Compile Expr :=
   let lookup := fun n => ctx.shapes.placeType? ctx.types (ctx.path n)
-  ⟨ctx.calls,ctx.shapes.placeEvidence lookup,hint⟩
+  ⟨ctx.calls,id,ctx.shapes.placeEvidence lookup,hint⟩
 
 private def fieldLift (t : Token) : MonadLiftT (Except String) Compile :=
   ⟨fun r => match r with | .ok x => pure x | .error why => problem t why⟩

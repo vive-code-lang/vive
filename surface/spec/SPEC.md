@@ -1468,9 +1468,11 @@ present. Otherwise a declared destination can determine the type,
 including through a transparent alias. Without that context, Vive
 expands field names, ranges and defaults, then matches declared places
 to their field types by the same structural rule as a generic call.
-For parameters still undetermined, it uses the ordinary types of the
-remaining field expressions. For example, `Pair(7, 8)` infers
-`Pair<word>`. Repeated bindings must agree. If a parameter is absent
+For each remaining parameter, computed fields supply their ordinary
+types. Bare numeric literals take the resulting type or supply their
+ordinary types if the parameter is still unknown. `Pair(7, 8)`
+infers `Pair<word>`, and `Pair(7, u16(8))` infers `Pair<u16>`.
+Bindings at each step must agree. If a parameter is absent
 from all fields or the types conflict, supply the full type list or
 declare the destination type. Inference evaluates no field and leaves
 transfers and refusals unchanged.
@@ -1481,8 +1483,9 @@ take exactly `n` positional expressions, in increasing index order. A
 nested field, parameter, result or concrete alias can supply the
 element type and length. Without an expected type, a nonempty bracket
 list infers its length from the number of elements. Declared places
-supply a common element type. When none is present, the ordinary
-expression types must agree. With `n:u16`, `row := [7 n]` creates
+supply a common element type. Without a declared place, computed
+elements supply that type before bare numeric literals, as for
+generic fields. With `n:u16`, `row := [7 n]` creates
 a `u16[2]`, and `grid := [row, [1 2]]` creates a `u16[2][2]`.
 Specify an array type to resolve conflicting types.
 In brackets, a comma may follow each expression.

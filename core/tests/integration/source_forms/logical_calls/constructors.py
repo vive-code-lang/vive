@@ -179,6 +179,30 @@ fn caller(stop:word) -> seen a b:word
             bad.write_text(source.replace(old, new))
             self.assert_rejected([VIVE, "check", bad], reason)
 
+    def test_computed_field_context(self):
+        source = """struct Pair<T> left right:T
+private fn next(edit seen:word, n:word) -> item:u16
+  seen++
+  return u16(n)?
+fn caller(n:word) -> seen total fraction:word
+  seen = 0
+  on fail return seen 11 12
+  p := Pair(7, next(edit seen, n)?)
+  row := [next(edit seen, n + 1)?, 1]
+  ratio := Pair(f32(2), 1.5)
+  return seen, word(p.left +% p.right) + word(row[0] +% row[1]), ratio.right.bits
+"""
+        fn = self.export(source, [WORD])
+        # Both additions wrap in u16. The first refusal skips the second edit.
+        assert observe(fn, 65534) == (2, 5, 0x3fc00000)
+        assert observe(fn, 65535) == (2, 11, 12)
+        assert observe(fn, 65536) == (1, 11, 12)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        bad.write_text(source.replace("Pair(7,", "Pair(u8(7),"))
+        self.assert_rejected([VIVE, "check", bad], "matches both 'u8' and 'u16'")
+
     def test_static_elements(self):
         fn = self.export("""places: word
 private fn step edit seen, index stop -> x

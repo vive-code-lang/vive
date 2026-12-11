@@ -1225,9 +1225,11 @@ present. Otherwise a declared destination can determine the type,
 including through a transparent alias. Without that context, Vive
 expands field names, ranges and defaults, then matches declared places
 to their field types by the same structural rule as a generic call.
-For parameters still undetermined, it uses the ordinary types of the
-remaining field expressions. For example, <code>Pair(7, 8)</code> infers
-<code>Pair&lt;word&gt;</code>. Repeated bindings must agree. If a parameter is absent
+For each remaining parameter, computed fields supply their ordinary
+types. Bare numeric literals take the resulting type or supply their
+ordinary types if the parameter is still unknown. <code>Pair(7, 8)</code>
+infers <code>Pair&lt;word&gt;</code>, and <code>Pair(7, u16(8))</code> infers <code>Pair&lt;u16&gt;</code>.
+Bindings at each step must agree. If a parameter is absent
 from all fields or the types conflict, supply the full type list or
 declare the destination type. Inference evaluates no field and leaves
 transfers and refusals unchanged.
@@ -1237,8 +1239,9 @@ take exactly <code>n</code> positional expressions, in increasing index order. A
 nested field, parameter, result or concrete alias can supply the
 element type and length. Without an expected type, a nonempty bracket
 list infers its length from the number of elements. Declared places
-supply a common element type. When none is present, the ordinary
-expression types must agree. With <code>n:u16</code>, <code>row := [7 n]</code> creates
+supply a common element type. Without a declared place, computed
+elements supply that type before bare numeric literals, as for
+generic fields. With <code>n:u16</code>, <code>row := [7 n]</code> creates
 a <code>u16[2]</code>, and <code>grid := [row, [1 2]]</code> creates a <code>u16[2][2]</code>.
 Specify an array type to resolve conflicting types.
 In brackets, a comma may follow each expression.

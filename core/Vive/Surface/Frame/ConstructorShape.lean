@@ -76,15 +76,23 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (calls : Callab
     supply their ordinary expression type if no place fixes the context. -/
 structure FieldHints (m : Type → Type) (α : Type) where
   calls : Callables
-  declared : α → Option String
+  term : α → Expr
+  declared : Expr → Option String
   ordinary : α → m String
+
+private def FieldHints.literal (h : FieldHints m α) (value : α) : Bool :=
+  let e := h.term value
+  integerAtom e || (decimalAtom? e).isSome
 
 /-- Every position in a fixed array has the same type. A known place
     supplies that type to literals and nested constructors. -/
 def FieldHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     (h : FieldHints m α) (values : List α) : m String := do
-  let known := values.filterMap h.declared
-  let types ← if known.isEmpty then values.mapM h.ordinary else pure known
+  let known := values.filterMap (h.declared ∘ h.term)
+  let types ← if known.isEmpty then do
+    let peers := values.filter fun v => !h.literal v
+    (if peers.isEmpty then values else peers).mapM h.ordinary
+    else pure known
   let resolve : Except String String := do
     let first :: rest := types | throw "a fixed array needs at least one element"
     let scope ← h.calls.aliasScope.elim (pure {}) (·.get)
@@ -109,17 +117,20 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
   let bind := fun bindings formal ty => do
     let actual ← scope.resolve calls.parameters (unanchored ty)
     Core.Check.inferCallBinding c.name bindings formal actual
-  let mut known := []
-  let mut pending := #[]
+  let mut bindings := []
+  let mut computed := #[]
+  let mut literals := #[]
   for ((_,f),value) in fields.zip values do
     let formal ← liftM <| scope.resolve c.shape.parameters (unanchored f)
-    if let some ty := h.declared value then
-      known ← liftM <| bind known formal ty
-    else pending := pending.push (formal,value)
-  let mut bindings := known
-  for (formal,value) in pending do
-    if (Core.TypeGrowth.variables formal).any (fun (p,_) => (known.lookup p).isNone) then
-      bindings ← liftM <| bind bindings formal (← h.ordinary value)
+    if let some ty := h.declared (h.term value) then
+      bindings ← liftM <| bind bindings formal ty
+    else if h.literal value then literals := literals.push (formal,value)
+    else computed := computed.push (formal,value)
+  for peers in [computed, literals] do
+    let known := bindings
+    for (formal,value) in peers do
+      if (Core.TypeGrowth.variables formal).any (fun (p,_) => (known.lookup p).isNone) then
+        bindings ← liftM <| bind bindings formal (← h.ordinary value)
   liftM <| c.shape.parameters.mapM (m := Except String) fun p => do
     let some t := bindings.lookup p
       | throw s!"cannot infer '{p}' for '{c.name}'. Declare the result type or supply type arguments"

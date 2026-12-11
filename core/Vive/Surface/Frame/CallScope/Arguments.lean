@@ -84,20 +84,6 @@ def computedInput : Expr → Bool
   | .field root _ | .propagate _ root => computedInput root
   | _ => false
 
-/-- Only a source literal itself receives the precision of a float context.
-    Arithmetic on integer operands stays in its original domain. -/
-def decimalAtom? : Expr → Option Token
-  | .name t | .literal t _
-  | .unary { text := "-", .. } (.name t) | .unary { text := "-", .. } (.literal t _) =>
-    if t.isBase10 then some t else none
-  | _ => none
-
-/-- A bare integer literal can use a domain fixed by another
-    operand or the destination. An expression keeps its own domain. -/
-def integerAtom : Expr → Bool
-  | .literal .. | .unary { text := "-", .. } (.literal ..) => true
-  | _ => false
-
 def RecordShapes.inputType (shapes : RecordShapes) (e : Expr) (f : Source.Formal) (hint : Option String) : String :=
   let contextual := integerAtom e || (e matches .call {text := "if word", ..} _)
   ((if contextual then hint.filter shapes.fixedInteger else none) <|> f.type).getD "word"
