@@ -56,12 +56,14 @@ def singles := "{}[](),.?:;~!+-*/%<>=^|&".toList
 
 def symbol (x : Char) (tail : List Char) : Option (Token × List Char) := do
   if let y::rest := tail then
-    let pair := String.mk [x,y]
-    if outside.contains pair then none
-    if pairTokens.contains pair then
-      if (pair == "<<" || pair == ">>") then
-        if let '=' :: more := rest then return (.symbol (pair ++ "="),more)
-      return (.symbol pair,rest)
+    -- A separator or the start of a name or number ends a single punctuator.
+    unless spaces y || continuesName y do
+      let pair := String.mk [x,y]
+      if outside.contains pair then none
+      if pairTokens.contains pair then
+        if (pair == "<<" || pair == ">>") then
+          if let '=' :: more := rest then return (.symbol (pair ++ "="),more)
+        return (.symbol pair,rest)
   guard (singles.contains x)
   return (.symbol (String.singleton x),tail)
 
