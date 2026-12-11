@@ -48,13 +48,13 @@ private def localVariable : Parse (Variable × Option (Array UInt8)) := fun ts =
   let (data,rest) ← byteInitializer ts
   return ((v,some data),rest)
 
-def locals : Nat → Tokens → Vars × List (Nat × Array UInt8) × Tokens
-  | 0,ts => ([],[],ts)
-  | fuel+1,ts =>
+def locals : Fuel → Tokens → Vars × List (Nat × Array UInt8) × Tokens
+  | .done,ts => ([],[],ts)
+  | .more next,ts =>
     match localVariable ts with
     | none => ([],[],ts)
     | some ((v,init),tail) =>
-      let (vs,literals,rest) := locals fuel tail
+      let (vs,literals,rest) := locals (next ()) tail
       let data := init.elim literals fun xs => (v.slot,xs)::literals
       (v::vs,data,rest)
 

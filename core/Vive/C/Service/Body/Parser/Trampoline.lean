@@ -31,11 +31,11 @@ private def field (index : Nat) : Parse Variable := fun ts => do
   guard (v.name == "s" ++ toString index)
   return ({v with slot := index},tail)
 
-private def fields : Nat → Nat → Parse (List Variable)
-  | 0,_,ts => some ([],ts)
-  | fuel+1,i,ts => do
+private def fields : Fuel → Nat → Parse (List Variable)
+  | .done,_,ts => some ([],ts)
+  | .more next,i,ts => do
     let some (v,ts) := field i ts | return ([],ts)
-    let (vs,rest) ← fields fuel (i+1) ts
+    let (vs,rest) ← fields (next ()) (i+1) ts
     return (v::vs,rest)
 
 /-- Read the callee and the range claim before its regular arguments.
@@ -64,7 +64,7 @@ def childCode (t : Trampoline) :=
 def trampoline : Parse Trampoline := fun ts => do
   let ts ← consume "typedef struct {" ts
   let (banked,ts) := optionalText "struct vive_row *const *banks;" ts
-  let (fields,ts) ← fields ts.length 0 ts
+  let (fields,ts) ← fields (.length ts) 0 ts
   let (channel,ts) := optionalText "struct vive_channel_observation channel;" ts
   let (pair,ts) := optionalText "struct vive_bank_pair pair;" ts
   let .name frame :: .symbol ";" :: ts ← consume "bool ok; }" ts | none
@@ -81,12 +81,14 @@ def trampoline : Parse Trampoline := fun ts => do
   let rest ← consume "return NULL; }" ts
   return (t,rest)
 
-def trampolines : Nat → Parse (List Trampoline)
-  | 0,ts => some ([],ts)
-  | fuel+1,ts => do
+private def children : Fuel → Parse (List Trampoline)
+  | .done,ts => some ([],ts)
+  | .more next,ts => do
     unless ts.head? == some (.name "typedef") do return ([],ts)
     let (child,ts) ← trampoline ts
-    let (others,rest) ← trampolines fuel ts
+    let (others,rest) ← children (next ()) ts
     return (child::others,rest)
+
+def trampolines : Parse (List Trampoline) := fun ts => children (.length ts) ts
 
 end Vive.C.Service.Body.Parser
