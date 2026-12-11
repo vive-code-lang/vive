@@ -146,6 +146,14 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
 
 During an edit, run `./dev build --changed` from the checkout root to build the edited Core and specification modules together. To exercise one reader, select its client in [`checks/`](checks/). For example, in `proofs/lean/` run `lake lean checks/ModuleGraph.lean -- --error=hasSorry`. Lake builds the client’s imports before it checks replay of a shared file, a cycle and a missing document.
 
+To replay a few modules through the kernel, name them from the checkout root.
+
+```sh
+python3 scripts/check_lean.py --module Vive.Core.Result.Attach ViveProofs.Except
+```
+
+Each named library contributes the selected modules and their imports within that library. The kernel also checks the declarations they depend on. This command skips the file clients and the whole-library import check. Add `--report /tmp/vive-proofs.json` to record the selected roots and the declarations checked.
+
 Choose a clause and profile. State its observable behavior and hypotheses over the compiler’s syntax or machine states, and prove the property for the artifact the compiler selects. For a source example, add a file in `checks/` that loads the maintained source and exercises the reader. Make the proof reachable from its family’s entry module. If that import would create a cycle, import the proof from the [library entry point](ViveProofs.lean). Link the declaration here and run `make proof`, which checks that the kernel audit reaches every source module.
 
 The library also checks the [interval model](ViveProofs/Domains.lean) and [simulation of binary Turing machines by an unbounded two-stack machine](ViveProofs/Turing.lean). The [Lean 4.35 checkpoint](../../docs/vive/19-lean-core.md) records their original verification.
@@ -153,6 +161,7 @@ The library also checks the [interval model](ViveProofs/Domains.lean) and [simul
 ### Reuse a proof across judgments
 
 - To keep a successful value and the equality that justifies it, use [`Vive.Core.Result.attach`](../../core/Vive/Core/Result/Attach.lean). Write `let ⟨v,ok⟩ ← Result.attach step` in a reader. Errors propagate, and `ok` proves `step = .ok v`. Rewrite with `Result.attach_ok` when replaying the same successful step.
+- To check a worker plan against captured files, pass the graph checker to [`Concurrency.certifyEntry`](ViveProofs/Concurrency/Entry.lean). Its `ForEntry` proof connects the plan to the admitted program and the exact graph and dependencies selected by `prepareRoots`.
 - Given a successful provider binding, [`ProviderSource.binding`](../../core/Vive/Compiler/Coverage/Binding.lean) recovers the admitted client, the compiler check with the provider’s configuration and the catalog retained for that program. Use `link.checked` to apply a compiler theorem and `link.admitted` to reason about the client’s source.
 - To recover a callee’s argument count at a specific instruction, apply [`Reference.arity_at_call`](../../core/Vive/Core/ReferenceHistory.lean) to the incoming arity check, the caller’s membership in the graph, the instruction and the callee name. Use `prepare_size` to obtain the same count for the prepared argument array.
 - To relate a scheduled run to a serial run, start with [`Engine.classify`](ViveProofs/Scheduling/Admission/Dynamic/Engine/Alignment.lean#L47). It relates each scheduler pulse to a serial step or identifies the site of an accepted fork. [`Launch.workers`](ViveProofs/Scheduling/Admission/Dynamic/Engine/Alignment.lean#L68) gives the two workers in that fork.

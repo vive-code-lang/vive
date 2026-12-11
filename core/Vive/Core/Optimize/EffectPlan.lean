@@ -180,14 +180,21 @@ def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List N
 def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
   (plan.summaries.get[name]?).elim (plan.ctx.lookup name arity) (·.get)
 
-/-- A checked boundary separates input storage. Forward fields only
-    while their root, descriptor and backing allocation remain stable. -/
+-- Pass the thunk to the predicate. Otherwise arity expansion can
+-- repeat the summary lookup at every projection.
+private def unchangedField (changes : Thunk (Option BitMask)) (i : Nat) :=
+  changes.get.any (!·.contains i)
+
+/-- A checked boundary can query field stability. Resolve the worker's
+    effects on the first projection. Allocation, release and external
+    effects rule out reuse for every root. -/
 def EffectPlan.stableFields? (plan : EffectPlan) (name : String) : Option (Nat → Bool) := do
   guard plan.ctx.admittedFields
-  let effects := (plan.summary name).during
-  guard (!(effects.external || effects.allocation || effects.release))
-  let changes : BitMask := effects.writes ||| effects.descriptors
-  return fun i => !changes.contains i
+  let changes : Thunk (Option BitMask) := Thunk.mk fun _ => do
+    let effects := (plan.summary name).during
+    guard (!(effects.external || effects.allocation || effects.release))
+    return effects.writes ||| effects.descriptors
+  return unchangedField changes
 
 def EffectPlan.returned (plan : EffectPlan) (name : String) (ok : Bool) : ReturnBounds.Row :=
   plan.indices.get.lookup name ok

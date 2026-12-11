@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Concurrency.External
 import Vive.Core.Reference.Interleaving.WorkerService.Locks
 
 /-! The recursive lock analysis used by the compiler's service reader. -/

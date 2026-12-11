@@ -12,11 +12,11 @@ private theorem header_slot (s : Slots) (i : Nat) : header s i = tag s[i]?.join 
   cases s[i]?.join <;> rfl
 
 private theorem header_get (s : Slots) (i : Nat) : header s i = tag s[i]! := by
-  rw [slot_eq_join,header_slot]
+  rw [CallInventory.value_eq_join,header_slot]
 
 private theorem assigned {s : Slots} {d : Nat} {value : Option Value} (present : header (s.set! d value) d = some h) :
     tag value = some h := by
-  rw [header_get,slot_eq_join] at present
+  rw [header_get,CallInventory.value_eq_join] at present
   by_cases inside : d < s.size
   · simpa [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside] using present
   · simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside,tag] at present
@@ -43,7 +43,7 @@ theorem entry_slot {i j : Nat} {s : Slots} {callee : CheckedProc} {args : List N
   have inside := (List.getElem?_eq_some_iff.mp atArg).1
   unfold entrySlots
   rw [Array.getElem?_append_left (by simpa using inside),List.getElem?_toArray,List.getElem?_map]
-  simp [atArg,slot_eq_join]
+  simp [atArg,CallInventory.value_eq_join]
 
 theorem entry_word {args : List Nat} (pair : (i,j) ∈ args.zipIdx) (seen : readArg s (.reg i) = .ok n) :
     Range.word (entrySlots callee (args.map (fun i => s[i]!)).toArray) j = n.toNat := by
@@ -57,8 +57,8 @@ theorem entry_word {args : List Nat} (pair : (i,j) ∈ args.zipIdx) (seen : read
 
 private theorem entry_header {args : List Nat} (pair : (i,j) ∈ args.zipIdx) :
     header (entrySlots callee (args.map (fun i => s[i]!)).toArray) j = header s i := by
-  rw [header_get,header_get,slot_eq_join (entrySlots callee _) j,entry_slot pair]
-  exact congrArg tag (slot_eq_join s i).symm
+  rw [header_get,header_get,CallInventory.value_eq_join (entrySlots callee _) j,entry_slot pair]
+  exact congrArg tag (CallInventory.value_eq_join s i).symm
 
 theorem entry_extent {args : List Nat} (pair : (i,j) ∈ args.zipIdx) :
     Range.extent (entrySlots callee (args.map (fun i => s[i]!)).toArray) j = Range.extent s i := by

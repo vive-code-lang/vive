@@ -2,9 +2,9 @@
 from graphlib import TopologicalSorter, CycleError
 import json
 
-from compiler import write
-from manifest import closure, encode, exported_member
-import distribution
+from . import distribution
+from .compiler import write
+from .manifest import closure, encode, exported_member
 
 
 class Regions:
@@ -34,14 +34,14 @@ class Regions:
         if len(payload) != size:
             raise ValueError(f"data.{name}: expected {size} bytes, got {len(payload)}")
         changed = payload != self.store.get("data", name)
-        if changed or (declarations and key != self.store.json("data-inputs", name)):
+        inputs_changed = self.store.save_if_changed("data-inputs", name, encode(key))
+        if changed or (declarations and inputs_changed):
             source = definition(name, payload)
             if declarations:
                 source += declarations()
             if changed or source != self.store.get("data-c", name):
                 self.store.save("data", name, payload)
                 self.store.save("data-c", name, source)
-        self.store.save("data-inputs", name, encode(key))
 
     def archive(self, pkg):
         key = {"archive": [pkg.key, self.store.expected("header", pkg.key)]}

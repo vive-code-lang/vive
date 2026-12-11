@@ -74,6 +74,8 @@ structure Record where
   emptyValue? : Option (List (String × Int)) := none
   deriving Repr, Inhabited
 
+def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
+
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
   let bindings := r.params.zip args
   r.fields.map fun f => { f with ty := f.ty.subst bindings }

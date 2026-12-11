@@ -3981,7 +3981,9 @@ the driver tracks the response files, including nested `@file` arguments.
 Changing a linker response file, `LIBRARY_PATH` or `LD_RUN_PATH` relinks an
 executable or shared library and reuses its objects.
 Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
-include can select a different header.
+include can select a different header. If the compiler or linker reports
+a relative file path, each build checks it against the current working
+directory.
 
 Pass `--provider-object FILE` to link a specific object or archive. When
 linking an executable or shared library with custom linker options on Linux
@@ -3992,13 +3994,20 @@ new library could appear earlier in an unchanged search path. If a linker
 option such as `--verbose` mixes diagnostics into the input trace, Vive
 writes the product and relinks on subsequent builds.
 
+Each build reads a SQLite snapshot. If another builder commits first, Vive
+checks the revisions it consumed before committing its own edits. A changed
+revision forces a retry even if the plan used only that revision number.
+Builders whose inputs are unchanged can commit their edits independently.
+
 | Report fields | What caused work |
 | --- | --- |
 | `seed_status` and `seed_seconds` | With either option, `copied` means the target started from a snapshot, `read` means the trial opened a snapshot, `local` means the target used its own cache, and `missing` means no committed seed was available. The time covers opening the cache and any copy and is included in `check_seconds`. |
 | `checked` and `reused` | [Admission](../Vive/Compiler/Package/Admission.lean) compares the resolved procedure, nominal origins and callee frame facts with the [saved inputs](../Vive/Compiler/Package/Memo.lean). New declarations or changed lookups can affect callers. Unaffected occupancy and unwind results survive an edit. [Scoped import tests](../tests/integration/packages/scoped_imports.py) |
 | `planned` and `imported_bodies` | Planning groups workers into native units. A private helper can share an object with its callers when they all belong to that object. In host-only builds, a sole C caller can own the worker and its private helpers in one object. Shared state handles, saved banks and archive references retain separate workers. Header-inline exports keep their own placement rules. A caller in another object or an additional export can require a separate symbol. The planner records the decisions described below. |
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
-| `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. Concurrent builds publish through SQLite snapshots and retry if a consumed entry changes. |
+| `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. |
+
+The driver starts the `seconds` and `check_seconds` timers just before it resolves the manifest. To include Python startup and imports in a comparison, time the whole command. Queries such as `check`, `interface` and `run --entry` skip loading the native build planner.
 
 Release builds can import a loop helper when it and its hot callees
 fit within the caller's original instruction count. Local word

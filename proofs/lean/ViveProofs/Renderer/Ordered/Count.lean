@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.IterationProof
 import Vive.C.Scalar.Ordered.Count
 
 /-! The guard establishes both the strict bound on admitted laps and

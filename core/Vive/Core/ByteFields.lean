@@ -1,5 +1,6 @@
 import Vive.SourceSlots
 import Vive.Source.Call
+import Vive.Core.IR.ByteFields
 import Vive.Core.ByteLayout
 import Vive.Core.IR.Declarations
 import Vive.Core.WordLiteral
@@ -7,18 +8,6 @@ import Vive.Core.SourceScope
 
 /-! Named offsets and endian widths for existing reads and writes through byte views. -/
 namespace Vive.Core
-
-structure ByteField where
-  name : String
-  offset : UInt64
-  layout : ByteLayout
-  deriving Repr
-
-structure ByteFields where
-  name : String
-  extent : UInt64
-  fields : List ByteField
-  deriving Repr
 
 namespace ByteFields
 

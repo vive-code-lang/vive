@@ -13,11 +13,13 @@ theorem tuple_fold (patterns actuals : List Ty) (seed) :
     collectMany seed patterns actuals =
       (patterns.zip actuals).foldlM (fun bs (p,a) => collect bs p a) seed := by
   induction patterns generalizing actuals seed with
-  | nil => simp [collectMany]
+  | nil => rfl
   | cons p ps ih =>
     cases actuals with
-    | nil => simp [collectMany]
-    | cons a as_ => simp only [List.zip_cons_cons,List.foldlM_cons,collectMany,ih]
+    | nil => rfl
+    | cons a as_ =>
+      dsimp only [collectMany]
+      simp only [List.zip_cons_cons, List.foldlM_cons, ih]
 
 def Extends (base extra : Env) := ∀ n x, base.lookup n = some x → extra.lookup n = some x
 
@@ -74,7 +76,6 @@ private def Many (sol : Env) (ts : List Ty) :=
 
 private theorem empty_types : Many sol [] := by
   intro seed ok
-  simp only [collectMany,substTuple,List.map_nil]
   exact ⟨seed,rfl,.refl _,ok,fun _ _ => rfl⟩
 
 private theorem cons_types (h : All sol t) (rest : Many sol ts) : Many sol (t :: ts) := by
@@ -82,7 +83,8 @@ private theorem cons_types (h : All sol t) (rest : Many sol ts) : Many sol (t ::
   obtain ⟨s,head,ext,ok,fix_⟩ := h seed agree
   obtain ⟨bs,tail,more,same,last⟩ := rest s ok
   refine ⟨bs,?_,ext.trans more,same,fun v extra => ?_⟩
-  · simp only [substTuple,List.map_cons,collectMany,head,bind,Except.bind]
+  · change (collect seed t (t.subst sol)).bind _ = _
+    rw [head]
     exact tail
   change t.subst v :: substTuple ts v = t.subst sol :: substTuple ts sol
   rw [fix_ v (more.trans extra),last v extra]
@@ -93,13 +95,16 @@ private theorem all_types (t : Ty) : All sol t := by
   case cons t ts h more => exact cons_types h more
   case var n =>
     intro seed agree
-    rw [collect]
     exact variable_ agree
-  case named h | array h | arrayPrefix h | view h | cell h | buf h | slots h | compact h |
-      ref h | slice h | destinations h | destination h =>
+  case' view writable _ _ => cases writable
+  case named h | array h | arrayPrefix h | view.false h | view.true h | cell h | buf h |
+      slots h | compact h | ref h | slice h | destinations h | destination h =>
     intro seed agree
     obtain ⟨bs,hit,ext,ok,keep⟩ := h seed agree
-    refine ⟨bs,by simpa [Ty.subst,collect,substTuple] using hit,ext,ok,?_⟩
+    refine ⟨bs,?_,ext,ok,?_⟩
+    · simp only [Ty.subst]
+      dsimp only [collect, Ty.sliceElement?]
+      simpa [substTuple] using hit
     intro more covered
     simp only [Ty.subst]
     congr 1
@@ -107,7 +112,7 @@ private theorem all_types (t : Ty) : All sol t := by
   all_goals
     intro seed agree
     refine ⟨seed,?_,.refl _,agree,?_⟩
-    · simp only [Ty.subst,collect]; rfl
+    · simp only [Ty.subst]; rfl
     · intro more _; simp only [Ty.subst]
 
 private theorem all_many (ts : List Ty) : Many sol ts := by

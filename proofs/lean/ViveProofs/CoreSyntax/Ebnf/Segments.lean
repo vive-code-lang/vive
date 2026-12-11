@@ -2,8 +2,8 @@
 import ViveProofs.CoreSyntax.Ebnf.Clauses
 import ViveProofs.CoreSyntax.Ebnf.MethodRules
 
-/-! The physical reader ends its entry at the first standalone ok,
-    and its success clause at the first subsequent err. -/
+/-! The entry ends at ok, or at the closing parenthesis before ok.
+    The success clause ends at the first subsequent err. -/
 namespace ViveProofs.CoreSyntax.Ebnf
 open Vive.Source (Signature)
 open Grammar.Rule (ref)
@@ -12,30 +12,46 @@ structure Segments where
   entry : List String
   yes : List String
   no : List String
+  grouped : Bool
 
 namespace Segments
 
-def words (s : Segments) := "in" :: (s.entry ++ "ok" :: (s.yes ++ "err" :: s.no))
-def groups (s : Segments) := [["in"], s.entry, ["ok"], s.yes, ["err"], s.no, ["\n"]]
+def inputs (s : Segments) := if s.grouped then "(" :: s.entry ++ [")"] else "in" :: s.entry
+def words (s : Segments) := s.inputs ++ "ok" :: (s.yes ++ "err" :: s.no)
+def groups (s : Segments) :=
+  (if s.grouped then [["("],s.entry,[")"]] else [["in"],s.entry]) ++
+    [["ok"],s.yes,["err"],s.no,["\n"]]
 
-def canonical (s : Segments) := "ok" ∉ s.entry ∧ "err" ∉ s.yes
+def canonical (s : Segments) := (if s.grouped then ")" else "ok") ∉ s.entry ∧ "err" ∉ s.yes
+
+def Entry (s : Segments) (fields : List Vive.Source.Field) :=
+  if s.grouped then ∃ fs, Header.TypedEntry none s.entry fs ∧ fields = fs.map Vive.Source.Field.slot
+  else Slots s.entry fields
 
 def Forms (s : Segments) (f : Signature) :=
-  ∃ entry yes no, Slots s.entry entry ∧ Header.ExitClause s.yes yes ∧ Header.ExitClause s.no no ∧
+  ∃ entry yes no, s.Entry entry ∧ Header.ExitClause s.yes yes ∧ Header.ExitClause s.no no ∧
     f = {entry, ok := yes, err := no}
 
-theorem flatten (s : Segments) : s.groups.flatten = s.words ++ ["\n"] := by simp [groups,words]
+theorem flatten (s : Segments) : s.groups.flatten = s.words ++ ["\n"] := by
+  cases g : s.grouped <;> simp [groups,words,inputs,g]
 
 theorem frame (ok : s.canonical) (h : Forms s f) : Header.Frame s.words f := by
-  obtain ⟨_,_,_,⟨_,names,slots⟩,yes,no,rfl⟩ := h
-  exact .frame ok.1 ok.2 names slots yes no
+  obtain ⟨_,_,_,entry,yes,no,rfl⟩ := h
+  cases g : s.grouped <;> simp only [canonical,Entry,words,inputs,g,Bool.false_eq_true,↓reduceIte] at *
+  · obtain ⟨_,names,slots⟩ := entry
+    exact .frame ok.1 ok.2 names slots yes no
+  · obtain ⟨_,slots,rfl⟩ := entry
+    simp only [List.append_assoc,List.cons_append,List.nil_append]
+    exact .grouped ok.1 ok.2 slots yes no
 
 theorem frame_iff : Header.Frame ws f ↔ ∃ s : Segments, s.canonical ∧ Forms s f ∧ ws = s.words := by
   constructor
   · intro h
     cases h with
     | frame noOk noErr names slots yes no =>
-      exact ⟨⟨_,_,_⟩,⟨noOk,noErr⟩,⟨_,_,_,⟨_,names,slots⟩,yes,no,rfl⟩,rfl⟩
+      exact ⟨⟨_,_,_,false⟩,⟨noOk,noErr⟩,⟨_,_,_,⟨_,names,slots⟩,yes,no,rfl⟩,rfl⟩
+    | grouped noClose noErr slots yes no =>
+      exact ⟨⟨_,_,_,true⟩,⟨noClose,noErr⟩,⟨_,_,_,⟨_,slots,rfl⟩,yes,no,rfl⟩,by simp [words,inputs]⟩
   · rintro ⟨_,ok,forms,rfl⟩
     exact frame ok forms
 
@@ -45,11 +61,17 @@ namespace MethodRules
 
 theorem form (link : MethodRules g) (s : Segments) :
     Grouped g (ref "storage-signature") s.groups ↔ ∃ f, Segments.Forms s f := by
-  rw [Grouped.reference link.signature_]
-  simp only [signature,Segments.groups,Grouped.word,Grouped.next,Grouped.newline,
-    Grouped.slots,Grouped.live,true_and,and_true]
-  exact ⟨fun ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩ => ⟨_,_,_,_,x,y,z,rfl⟩,
-    fun ⟨_,_,_,_,x,y,z,_⟩ => ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩⟩
+  have form : (∃ f, s.Forms f) ↔ (∃ a, s.Entry a) ∧
+      (∃ y, Header.ExitClause s.yes y) ∧ ∃ n, Header.ExitClause s.no n :=
+    ⟨fun ⟨_,_,_,_,x,y,z,_⟩ => ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩,
+     fun ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩ => ⟨_,_,_,_,x,y,z,rfl⟩⟩
+  have typed : (∃ fields fs, Header.TypedEntry none s.entry fs ∧ fields = fs.map Vive.Source.Field.slot) ↔
+      ∃ fs, Header.TypedEntry none s.entry fs :=
+    ⟨fun ⟨_,_,h,_⟩ => ⟨_,h⟩,fun ⟨_,h⟩ => ⟨_,_,h,rfl⟩⟩
+  rw [Grouped.reference link.signature_,form]
+  cases kind : s.grouped <;>
+    simp [signature,Segments.groups,kind,Grouped.choice,Grouped.reassoc,Grouped.word,Grouped.next,
+          Grouped.newline,Grouped.slots,Grouped.typed,Grouped.live,Segments.Entry,typed]
 
 theorem signature_iff (link : MethodRules g) : (∃ f, Signature.parse words = .ok f) ↔
     ∃ s : Segments, s.words = words ∧ s.canonical ∧ Grouped g (ref "storage-signature") s.groups := by

@@ -1,10 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Arithmetic
-import Vive.Core.Optimize.Loops.FieldRanges
+import Vive.Core.Optimize.Loops.Ordered.Body
+import Vive.Core.Optimize.Elision.Stream.Certificate
 import Vive.Core.Optimize.Loops.Elements.Plan
-import Vive.Core.Optimize.Loops.Bulk
 import Vive.Core.Optimize.Loops.Objects
-import Vive.Core.Optimize.Loops.Motion
 
 /-! Ordered schedules carry the entry facts and recurrences needed by each access. -/
 namespace Vive.Core.Loops.Ordered
@@ -53,8 +51,7 @@ def Window.margin (w : Window) (t : Trip) (s : Span) : Form :=
   (left.plus (.term (.word t.counter)) s.step).plus (.arg s.base) (-s.scale)
 
 def Window.eligible (w : Window) (t : Trip) (s : Span) :=
-  decide (t.postTest = false ∧ t.phase = 0 ∧ t.step = 1 ∧ t.relation = .less ∧
-    w.view = s.view ∧ 0 ≤ s.scale ∧ 0 ≤ s.step ∧ 0 ≤ s.offset)
+  decide (t.UnitAscent ∧ w.view = s.view ∧ 0 ≤ s.scale ∧ 0 ≤ s.step ∧ 0 ≤ s.offset)
 
 abbrev members (r : Region) := Std.HashSet.ofList r.members.toList
 

@@ -6,7 +6,7 @@ namespace Vive.C.Views
 open Scalar (Place Tokens)
 
 private def member (field : String) (ts : Tokens) : Option (Place × Tokens) := do
-  let (.load (.outer (.field p key)),rest) ← Scalar.Parser.head (2 * ts.length + 1) {} ts | none
+  let (.load (.outer (.field p key)),rest) ← Scalar.Parser.operand {} ts | none
   guard (key == field)
   return (p,rest)
 

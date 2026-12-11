@@ -7,10 +7,10 @@ import shutil
 import subprocess
 import sys
 
-from cache import file_stamps, stamp
-from compiler import execute
-from manifest import SDK_ROOT, STDLIB, encode
-from native_build_inputs import LinkerInputs, compiler_environment, linker_environment, read_dependencies, response_inputs
+from ..native_build_inputs import LinkerInputs, compiler_environment, linker_environment, read_dependencies, response_inputs
+from .cache import file_stamps, metadata_key, stamp
+from .compiler import execute
+from .manifest import SDK_ROOT, STDLIB, encode
 
 RUNTIME = SDK_ROOT / "runtime"
 # A worker can occupy different positions in different archives. Do not embed
@@ -78,7 +78,9 @@ def compiler_settings(args, sdk_headers, wheel):
     if any(f.partition("+")[0] in ("-march=native", "-mcpu=native", "-mtune=native")
            for f in (*args.cflag, *args.ldflag)):
         native_config.append(boot_session() or os.urandom(16).hex())
-    return cc, native_flags, native_config
+    # Each object and receipt needs the same options and runtime file stamps.
+    # Encode that identity once instead of repeating it in every SQLite key.
+    return cc, native_flags, metadata_key(native_config)
 
 
 def runtime_sources(root, program, exports, indices):
@@ -137,7 +139,8 @@ class Toolchain:
         with obj.with_suffix(".c").open("rb") as source:
             execute([self.cc, *self.flags, *includes, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
         if includes:
-            return file_stamps(p.absolute() for p in read_dependencies(depfile))
+            # Relative -I and CPATH entries are resolved from the caller's directory.
+            return file_stamps(read_dependencies(depfile))
 
     def runtime_objects(self, session, sources, header):
         if not sources:
@@ -188,7 +191,8 @@ class Toolchain:
                 with self.link_inputs.stdout(dest) as trace:
                     execute(command, stdout=trace, env={**os.environ, "TMPDIR": work})
                 try:
-                    inputs = file_stamps(self.link_inputs.files(dest, Path.cwd()))
+                    # Preserve relative -L and LIBRARY_PATH entries for the next invocation.
+                    inputs = file_stamps(self.link_inputs.files(dest, Path(".")))
                 except ValueError as error:
                     # --verbose and --print-memory-usage mix diagnostics into the trace.
                     print(f"vive package: cannot reuse this link ({error})", file=sys.stderr)

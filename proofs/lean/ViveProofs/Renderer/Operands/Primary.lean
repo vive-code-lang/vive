@@ -19,10 +19,10 @@ theorem nonType (s : String) : NoCast (.symbol s :: ts) := by simp [NoCast]
 structure Primary (ts : Tokens) (term : Expr) (scope : Scope := {}) : Prop where
   nonempty : ts ≠ []
   notCast : NoCast ts
-  take : ∀ {n rest}, 2*ts.length ≤ n → NoPostfix rest → head n scope (ts++rest) = some (term,rest)
+  take : ∀ {n rest}, 2*ts.length ≤ n → NoPostfix rest → head (.count n) scope (ts++rest) = some (term,rest)
 
 def Receives (ts : Tokens) (term : Expr) (scope : Scope := {}) :=
-  ∀ {n rest}, 2*ts.length ≤ n → Standalone rest → head n scope (ts++rest) = fields term rest
+  ∀ {n rest}, 2*ts.length ≤ n → Standalone rest → head (.count n) scope (ts++rest) = fields term rest
 
 variable {scope : Scope}
 
@@ -30,7 +30,7 @@ theorem Receives.primary (h : Receives ts x scope) (live : ts ≠ []) (start : N
   ⟨live,start,fun n tail => (h n tail.1).trans (fields_end tail.2)⟩
 
 theorem Primary.read (h : Primary ts x scope) (room : 2*ts.length < n) (after : NoPostfix tail) (end_ : Stop p tail) :
-    Vive.C.Scalar.Parser.read n scope p (ts++tail) = some (x,tail) := by
+    Vive.C.Scalar.Parser.read (.count n) scope p (ts++tail) = some (x,tail) := by
   have positive := List.length_pos_iff.mpr h.nonempty
   obtain ⟨k,rfl⟩ : ∃ k, n=k+2 := ⟨n-2,by omega⟩
   rw [read_head (h.take (n := k+1) (by omega) after),suffixed end_]
@@ -43,7 +43,7 @@ theorem Primary.complete (h : Primary ts x scope) : Vive.C.Scalar.Parser.express
   simpa using h.expression (tail := []) (by simp [NoPostfix,Standalone,Closed]) rfl
 
 def Nested (ts : Tokens) (x : Expr) (scope : Scope := {}) :=
-  ∀ {n rest}, 2*ts.length < n → Vive.C.Scalar.Parser.read n scope 1 (ts ++ .symbol ")" :: rest) = some (x,.symbol ")" :: rest)
+  ∀ {n rest}, 2*ts.length < n → Vive.C.Scalar.Parser.read (.count n) scope 1 (ts ++ .symbol ")" :: rest) = some (x,.symbol ")" :: rest)
 
 theorem inside (nonempty : ts ≠ []) (start : NoCast ts) (body : Nested ts x scope) :
     Receives (.symbol "(" :: ts ++ [.symbol ")"]) x scope := by

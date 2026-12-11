@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow
 import Vive.Core.RangeReference
 import Vive.Core.ReferenceHistory
 import Vive.Analysis.DifferenceSound
 import Vive.Core.Difference.Plan
 import Vive.Core.Range.Observations
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.GapPlan
 open Vive.Analysis.Difference (Action Facts Valid transfer_sound covered_valid bound_sound)

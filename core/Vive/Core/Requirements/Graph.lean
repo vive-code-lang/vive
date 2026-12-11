@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Reachable.Fold
+import Vive.Analysis.Reachable.Memo
 import Vive.Core.Requirements.Predicate
+import Vive.Core.Requirements.Uses
 import Vive.Core.Check.BankEffects
 import Vive.Core.Effects.Policy
 
@@ -8,56 +9,8 @@ import Vive.Core.Effects.Policy
     An explanation names the direct operation or forwarding call in that procedure. -/
 namespace Vive.Core.Requirements
 
-inductive Origin where
-  | direct (operation : String)
-  | call (procedure : String)
-  deriving DecidableEq, Inhabited, Repr
-
-def Origin.describe : Origin → String
-  | .direct op => op
-  | .call name => s!"call '{name}'"
-
-structure Use where
-  goal : Predicate
-  location : String
-  origin : Origin
-  selectedBody : Option Application := none
-  deriving DecidableEq, Inhabited, Repr
-
-def Use.reported (u : Use) : Sum Predicate Application :=
-  u.selectedBody.elim (.inl u.goal) .inr
-
-def Use.insertReported (row : List Use) (u : Use) : List Use :=
-  if row.any (·.reported == u.reported) then row else u :: row
-
-def Use.rename (u : Use) (name : String → String) : Use := {u with
-  goal := match u.goal with
-    | .binding n ts => .binding (name n) ts
-    | .isolated a => .isolated {a with name := name a.name}
-    | .restricted a policy => .restricted {a with name := name a.name} policy
-    | .sharedBank a i => .sharedBank {a with name := name a.name} i
-    | .workerSafe a => .workerSafe {a with name := name a.name}
-    | .disposeOnFault a t => .disposeOnFault {a with name := name a.name} t
-    | other => other
-  origin := match u.origin with | .call n => .call (name n) | other => other
-  selectedBody := u.selectedBody.map fun app => {app with name := name app.name}}
-
-structure Call where
-  caller : String
-  location : String
-  bindings : List (String × Ty)
-
-structure Fact where
-  procedure : String
-  use : Use
-  deriving DecidableEq, Inhabited
-
-private abbrev Semantic := String × Predicate × Option Application
+private abbrev Semantic := String × Predicate × Option ProcInstance
 private def Fact.semantic (f : Fact) : Semantic := (f.procedure,f.use.goal,f.use.selectedBody)
-
-instance : Hashable Fact := ⟨fun f => hash (f.procedure,f.use.goal,f.use.selectedBody,f.use.location)⟩
-
-abbrev Table := Std.HashMap String (List Use)
 
 structure Graph where
   roots : List Fact := []
@@ -115,20 +68,20 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     return []
   | .sharedBank app i =>
     let pending := if ctx.isConcrete procedure then fun _ => false else BankEffects.conditional program.methods
-    let reached ← (BankEffects.shared program.methods ctx.banks.get (⟨app.name,app.types⟩,i) pending).mapError
+    let reached ← (BankEffects.shared program.methods ctx.banks.get (app,i) pending).mapError
       fun why => s!"{use.location}: {use.origin.describe} shares its auxiliary bank with {why}"
     return reached.filterMap fun key =>
-      if pending key then some (fact (.sharedBank ⟨key.1.name,key.1.types⟩ key.2)) else none
+      if pending key then some (fact (.sharedBank key.1 key.2)) else none
   | .restricted app policy =>
     if !ctx.isConcrete procedure && !app.types.isEmpty then return [fact use.goal]
     let some workers := ctx.workers | throw "missing worker effects"
     let name := if policy == .deadlockFree then "deadlock_free" else "restricted call"
     let explain := fun reason => s!"{use.location}: {name} '{app.name}': {reason}"
     unless workers.callEffect app.name app.types == .safe && !workers.external app.types do
-      let detail ← workers.explain program .concurrent ⟨app.name,app.types⟩
+      let detail ← workers.explain program .concurrent app
       throw (explain ("requires a worker-safe target" ++ detail))
     let analysis : Effects.Context := ⟨program,ctx.procs,← ctx.isolation.get⟩
-    (Effects.check analysis ⟨app.name,app.types⟩ policy).mapError explain
+    (Effects.check analysis app policy).mapError explain
     return []
   | .isolated app | .workerSafe app =>
     let isolated := use.goal matches .isolated _
@@ -150,7 +103,7 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
       let reason := if isolated then "can fault, communicate or use a native provider"
         else "can fault or reach a foreign provider without the threadsafe contract"
       let policy := if isolated then CallPolicy.isolated else .concurrent
-      let detail ← effects.explain program policy ⟨app.name,app.types⟩
+      let detail ← effects.explain program policy app
       throw s!"{use.location}: {kind} '{app.name}' {reason}{detail}"
   | .disposeOnFault app ty =>
     match ctx.faults.callEffect app.name app.types with
@@ -189,7 +142,7 @@ def Call.actuals (c : Call) : Predicate → List Predicate
     c.bindings.filterMap fun (param,t) => if param == n then some (.property k t) else none
   | g => [g.subst c.bindings]
 
-private def selection (p : Checked) (c : Call) (f : Fact) : Option Application :=
+private def selection (p : Checked) (c : Call) (f : Fact) : Option ProcInstance :=
   if (p.methods.lookup f.procedure).any (·.hasDefault) then
     let declared : Bool := match f.use.goal with
       | .property k (.var n) => (p.findProc? f.procedure).any (fun q => (bounds q.decl).contains (k,n))
@@ -213,60 +166,12 @@ private theorem sameConsequences (g : Graph) (p : Context) {a b : Fact}
   obtain ⟨rfl,rfl,rfl⟩ := same
   rfl
 
-private structure Seen (facts : List Fact) where
-  set : Std.HashSet Fact
-  exact : ∀ f, set.contains f = facts.contains f
-
-private def Seen.add (seen : Seen fs) (f : Fact) : Seen (f :: fs) :=
-  ⟨seen.set.insert f, fun x => by
-    by_cases same : f = x <;> simp [Std.HashSet.contains_insert,List.contains_cons,seen.exact,same,Ne.symm]⟩
-
-private abbrev Expanded (g : Graph) (p : Context) (key : Semantic) :=
-  { children : List Fact // ∀ f : Fact, f.semantic = key → g.consequences p f = .ok children }
-
-private abbrev Traversal (g : Graph) (p : Context) (pending visited : List Fact) :=
-  { out : Result (List Fact) // ∀ fs, out = .ok fs →
-    Analysis.Reachable.Scan (g.consequences p) pending visited fs }
-
-private def expand (g : Graph) (p : Context) (f : Fact)
-    (cache : Std.DHashMap Semantic (Expanded g p)) :
-    Result (Expanded g p f.semantic × Std.DHashMap Semantic (Expanded g p)) := do
-  if let some saved := cache.get? f.semantic then return (saved,cache)
-  match h : g.consequences p f with
-  | .error err => throw err
-  | .ok children =>
-    let item : Expanded g p f.semantic := ⟨children,fun _ same => (sameConsequences g p same).trans h⟩
-    return (item,cache.insert f.semantic item)
-
-/-- Two source witnesses can establish the same obligation. Preserve both in
-    discovery order and expand their shared semantic consequences once. -/
-private def traverse (g : Graph) (p : Context) (pending visited : List Fact) (seen : Seen visited)
-    (cache : Std.DHashMap Semantic (Expanded g p)) : Option (Traversal g p pending visited) := do
-  match pending with
-  | [] => return ⟨.ok visited.reverse,fun _ h => by cases h; exact .finish⟩
-  | f :: rest =>
-    if known : seen.set.contains f then
-      let tail ← traverse g p rest visited seen cache
-      return ⟨tail.val,fun fs ok => .skip ((seen.exact f) ▸ known) (tail.property fs ok)⟩
-    else
-      match expand g p f cache with
-      | .error err => return ⟨.error err,fun _ impossible => by cases impossible⟩
-      | .ok (value,cache) =>
-        let tail ← traverse g p (value.val ++ rest) (f :: visited) (seen.add f) cache
-        return ⟨tail.val,fun fs ok => .visit ((seen.exact f) ▸ Bool.eq_false_iff.mpr known)
-          (value.property f rfl) (tail.property fs ok)⟩
-partial_fixpoint
-
+/-- Keep all source witnesses in discovery order while expanding their
+    common obligations only once. -/
 def Graph.facts (g : Graph) (p : Context) : Result (List Fact) :=
-  ((traverse g p g.roots [] ⟨{},fun _ => by simp⟩ {}).getD
-    ⟨.error "",fun _ h => by cases h⟩).val
+  Analysis.Reachable.memoFromRoots g.roots Fact.semantic (g.consequences p) (@sameConsequences g p)
 
-theorem Graph.facts_scan (g : Graph) (p : Context) (ok : g.facts p = .ok fs) :
-    Analysis.Reachable.Scan (g.consequences p) g.roots [] fs :=
-  ((traverse g p g.roots [] ⟨{},fun _ => by simp⟩ {}).getD
-    ⟨.error "",fun _ h => by cases h⟩).property _ ok
-
-private instance : Hashable (Sum Predicate Application) where
+private instance : Hashable (Sum Predicate ProcInstance) where
   hash
     | .inl p => mixHash 0 (hash p)
     | .inr a => mixHash 1 (hash a)
@@ -274,7 +179,7 @@ private instance : Hashable (Sum Predicate Application) where
 def Table.ofFacts (facts : List Fact) : Table :=
   Id.run do
     let mut rows : Table := {}
-    let mut seen : Std.HashSet (String × Sum Predicate Application) := {}
+    let mut seen : Std.HashSet (String × Sum Predicate ProcInstance) := {}
     for f in facts do
       let key := (f.procedure,f.use.reported)
       unless seen.contains key do
@@ -284,89 +189,5 @@ def Table.ofFacts (facts : List Fact) : Table :=
 
 def Graph.solve (g : Graph) (p : Context) : Result Table := do
   return Table.ofFacts (← g.facts p)
-
-private theorem expansion (g : Graph) (p : Context) (f : Fact) (cache) :
-    (expand g p f cache).map (·.1.val) = g.consequences p f := by
-  cases h : cache.get? f.semantic with
-  | some item =>
-    simp only [expand,h]
-    exact (item.property f rfl).symm
-  | none =>
-    simp only [expand,h,pure_bind]
-    split <;> rename_i _ h <;> exact h.symm
-
-private theorem fresh_expansion (ok : Graph.consequences g p f = .ok xs) (cache) :
-    ∃ item memo, expand g p f cache = .ok (item,memo) ∧ item.val = xs := by
-  have valid := (expansion g p f cache).trans ok
-  cases h : expand g p f cache <;> rw [h] at valid
-  · contradiction
-  rename_i x
-  exact ⟨x.1,x.2,rfl,Except.ok.inj valid⟩
-
-private theorem refused_expansion (bad : Graph.consequences g p f = .error msg) (cache) :
-    expand g p f cache = .error msg := by
-  have valid := (expansion g p f cache).trans bad
-  cases h : expand g p f cache <;> rw [h] at valid
-  · exact congrArg Except.error (Except.error.inj valid)
-  · contradiction
-
-private theorem scan_exec {g : Graph} (run : Analysis.Reachable.Scan (g.consequences p) pending seen fs)
-    (marks : Seen seen) (cache) :
-    ∃ ret, traverse g p pending seen marks cache = some ret ∧ ret.val = .ok fs := by
-  induction run generalizing cache with
-  | finish => rw [traverse.eq_def]; exact ⟨_,rfl,rfl⟩
-  | skip known _ ih =>
-    obtain ⟨v,run,ok⟩ := ih marks cache
-    rw [traverse.eq_def]
-    dsimp only
-    rw [dif_pos ((marks.exact _).trans known),run]
-    exact ⟨_,rfl,ok⟩
-  | @visit f _ children tail _ fresh called rest ih =>
-    obtain ⟨item,new_,hit,rfl⟩ := fresh_expansion called cache
-    obtain ⟨v,ran,ok⟩ := ih (marks.add f) new_
-    rw [traverse.eq_def]
-    dsimp only
-    rw [dif_neg (by simp only [marks.exact,fresh]; decide),hit]
-    simp only [ran]
-    exact ⟨_,rfl,ok⟩
-
-private theorem refusal_exec {g : Graph} (fail : Analysis.Reachable.Refusal (g.consequences p) pending seen tried culprit msg)
-    (marks : Seen seen) (cache) :
-    ∃ ret, traverse g p pending seen marks cache = some ret ∧ ret.val = .error msg := by
-  induction fail generalizing cache with
-  | stop fresh bad =>
-    rw [traverse.eq_def]
-    dsimp only
-    rw [dif_neg (by simp only [marks.exact,fresh]; decide),refused_expansion bad]
-    exact ⟨_,rfl,rfl⟩
-  | skip known _ ih =>
-    obtain ⟨v,run,ok⟩ := ih marks cache
-    rw [traverse.eq_def]
-    dsimp only
-    rw [dif_pos ((marks.exact _).trans known),run]
-    exact ⟨_,rfl,ok⟩
-  | @visit f _ children tail _ _ _ fresh called rest ih =>
-    obtain ⟨item,new_,hit,rfl⟩ := fresh_expansion called cache
-    obtain ⟨v,ran,ok⟩ := ih (marks.add f) new_
-    rw [traverse.eq_def]
-    dsimp only
-    rw [dif_neg (by simp only [marks.exact,fresh]; decide),hit]
-    simp only [ran]
-    exact ⟨_,rfl,ok⟩
-
-/-- Semantic memoization preserves the exact ordered sequence of source
-    witnesses of the uncached worklist. -/
-theorem Graph.facts_iff (g : Graph) (p : Context) :
-    g.facts p = .ok fs ↔ Analysis.Reachable.Scan (g.consequences p) g.roots [] fs := by
-  constructor
-  · exact g.facts_scan p
-  intro run
-  obtain ⟨v,ran,ok⟩ := scan_exec run ⟨{},by simp⟩ {}
-  simpa [Graph.facts,ran] using ok
-
-theorem Graph.facts_error {g : Graph}
-    (fail : Analysis.Reachable.Refusal (g.consequences p) g.roots [] tried culprit msg) : g.facts p = .error msg := by
-  obtain ⟨v,ran,ok⟩ := refusal_exec fail ⟨{},by simp⟩ {}
-  simpa [Graph.facts,ran] using ok
 
 end Vive.Core.Requirements

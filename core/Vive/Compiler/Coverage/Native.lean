@@ -14,6 +14,7 @@ import Vive.Compiler.Coverage.RenderedCallbacks
 import Vive.Compiler.Coverage.RenderedSync
 import Vive.Compiler.Coverage.RenderedObjects
 import Vive.Compiler.Coverage.Values
+import Vive.Core.Declarations.Encoding
 import Vive.Core.Foreign.Grants
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds

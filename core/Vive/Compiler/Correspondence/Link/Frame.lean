@@ -41,4 +41,9 @@ abbrev SameBoundary (rename : Renaming) (a b : Proc) : Prop :=
   cABI a = cABI b ∧ (a.providerEffect = b.providerEffect ∧ a.deadlockFree = b.deadlockFree) ∧
   b.callback = a.callback.map (fun (n,ts) => (rename n,ts))
 
+/-- Callee identity of a checked frame instruction. -/
+def target : Instr → Option String
+  | .step (.call n ..) .. => some n
+  | _ => none
+
 end Vive.Compiler.Correspondence.Link

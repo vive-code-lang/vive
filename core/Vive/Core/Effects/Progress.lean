@@ -1,17 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Effects.Progress.Network
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.QueryProof
 
 namespace Vive.Core.Effects.Progress
+open Analysis.Reachable
 
 variable {C : Type} [DecidableEq C] [Hashable C]
 
+theorem frontier_order {m : Network C} (success : frontier m at_ = .ok xs) :
+    ∃ bs, reachableFromRoots [at_] (quiet m) = .ok bs ∧
+      xs = bs.flatMap fun b => (boundary m b).toList :=
+  collectFromRoots_ok.mp success
+
 theorem frontier_exact (m : Network C) (success : frontier m at_ = .ok xs) :
-    c ∈ xs ↔ ∃ b, Analysis.Reachable.Reach [at_] (quiet m) b ∧ boundary m b = some c := by
-  obtain ⟨reached,walk,result⟩ := Result.bind_ok success
-  cases Except.ok.inj result
-  have exact_ := (Analysis.Reachable.reachableFromRoots_exact walk).2.1
-  simp only [List.mem_filterMap,exact_]
+    c ∈ xs ↔ ∃ b, Reach [at_] (quiet m) b ∧ boundary m b = some c := by
+  obtain ⟨reached,ran,rfl⟩ := frontier_order success
+  have exact_ := (reachableFromRoots_exact ran).2.1
+  simp only [List.mem_flatMap,Option.mem_toList,Option.mem_def,exact_]
 
 variable {code : Network C}
 
@@ -30,10 +35,10 @@ private theorem progressing_ok (ok : progressing code w = .ok xs) :
       subst xs
       exact ⟨taken,.inr (by simp)⟩
 
-private theorem visited (found : Analysis.Reachable.reachableFromRoots [code.initial] (progressing code) = .ok worlds)
-    (history : Analysis.Reachable.Reach [code.initial] (successors code) w) :
+private theorem visited (found : reachableFromRoots [code.initial] (progressing code) = .ok worlds)
+    (history : Reach [code.initial] (successors code) w) :
     w ∈ worlds := by
-  obtain ⟨_,exactly,closed⟩ := Analysis.Reachable.reachableFromRoots_exact found
+  obtain ⟨_,exactly,closed⟩ := reachableFromRoots_exact found
   induction history with
   | root entry => exact (exactly _).2 (.root entry)
   | step _ taken selected prior =>
@@ -45,10 +50,10 @@ private theorem visited (found : Analysis.Reachable.reachableFromRoots [code.ini
 /-- The compressed state space of a certified network can be enumerated
     from its successors, including cycles. -/
 theorem certified_states (admitted : certify code = .ok ()) :
-    ∃ worlds, Analysis.Reachable.reachableFromRoots [code.initial] (successors code) = .ok worlds := by
+    ∃ worlds, reachableFromRoots [code.initial] (successors code) = .ok worlds := by
   obtain ⟨_,found,_⟩ := Result.bind_ok admitted
-  obtain ⟨states,roots,closed⟩ := Analysis.Reachable.admits_iff_finite_solution.mp ⟨_,found⟩
-  apply Analysis.Reachable.admits_iff_finite_solution.mpr
+  obtain ⟨states,roots,closed⟩ := admits_iff_finite_solution.mp ⟨_,found⟩
+  apply admits_iff_finite_solution.mpr
   refine ⟨states,roots,fun w member => ?_⟩
   obtain ⟨xs,ok,next⟩ := closed w member
   exact ⟨xs,(progressing_ok ok).1,next⟩
@@ -56,16 +61,16 @@ theorem certified_states (admitted : certify code = .ok ()) :
 /-- A finite history of enabled transitions in the projected resource
     machine ends either in completion or with a further enabled transition. -/
 theorem progress (admitted : certify code = .ok ())
-    (history : Analysis.Reachable.Reach [code.initial] (successors code) w) :
+    (history : Reach [code.initial] (successors code) w) :
     ∃ xs, successors code w = .ok xs ∧ (complete w = true ∨ xs ≠ []) := by
   obtain ⟨worlds,found,_⟩ := Result.bind_ok admitted
-  obtain ⟨xs,checked,_⟩ := (Analysis.Reachable.reachableFromRoots_exact found).2.2 w (visited found history)
+  obtain ⟨xs,checked,_⟩ := (reachableFromRoots_exact found).2.2 w (visited found history)
   exact ⟨xs,progressing_ok checked⟩
 
 /-- The same order covers all branches and all observed interleavings. -/
 theorem lock_order (admitted : certify code = .ok ()) :
     ∃ rank : Identity → Nat, ∀ w,
-      Analysis.Reachable.Reach [code.initial] (successors code) w →
+      Reach [code.initial] (successors code) w →
       ∀ edge ∈ orderEdges code w, rank edge.1 < rank edge.2 := by
   obtain ⟨worlds,found,checked⟩ := Result.bind_ok admitted
   unfold checkOrders at checked
@@ -82,7 +87,7 @@ theorem lock_order (admitted : certify code = .ok ()) :
     one natural number, independently of which worker was scheduled. -/
 theorem channel_order (admitted : certify code = .ok ()) :
     ∃ rank : World C → Nat, ∀ w next v,
-      Analysis.Reachable.Reach [code.initial] (successors code) w →
+      Reach [code.initial] (successors code) w →
       successors code w = .ok next → v ∈ next →
       blockedChannel code w = true → blockedChannel code v = true → rank v < rank w := by
   obtain ⟨worlds,found,checked⟩ := Result.bind_ok admitted

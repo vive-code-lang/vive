@@ -48,16 +48,11 @@ private def failure (r : Request) (status diagnostic : String) (details : List (
   else IO.eprintln diagnostic
   return 1
 
-def runChecked (program : Checked) (r : Request) (options : Optimizer.Options := {})
+def runChecked (program : Checked) (r : Request) (policy : PolicyFile) (options : Optimizer.Options := {})
     (write : String → IO Unit := IO.println) : IO UInt32 := do
-  let trusted ← try r.trusted.mapM fun (file : String) => do
-      if file.startsWith "asm:" || file.startsWith "region:" then return file
-      System.FilePath.toString <$> IO.FS.realPath file
-    catch e => return ← failure r "input-error" (toString e)
-  let policy ← try loopPolicy catch e => return ← failure r "input-error" (toString e)
   let preparation : Result _ := do
     let (graph,renamed) ← program.reachableNamed r.root
-    return (← views program graph {r with trusted} policy options, renamed)
+    return (← views program graph r policy options, renamed)
   match preparation with
   | .error msg => failure r "export-error" msg
   | .ok (all,renamed) =>
@@ -92,7 +87,12 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
 
 def run (path : String) (r : Request) : IO UInt32 := do
   let program ← try load path catch e => return ← failure r "input-error" (toString e)
-  runChecked program r
+  let trusted ← try r.trusted.mapM fun (file : String) => do
+      if file.startsWith "asm:" || file.startsWith "region:" then return file
+      System.FilePath.toString <$> IO.FS.realPath file
+    catch e => return ← failure r "input-error" (toString e)
+  let policy ← try loopPolicy catch e => return ← failure r "input-error" (toString e)
+  runChecked program {r with trusted} policy
 
 def command (args : List String) : IO UInt32 := do
   let path :: root :: options := args | IO.eprintln usage; return 2

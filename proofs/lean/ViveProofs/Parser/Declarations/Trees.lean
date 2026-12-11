@@ -83,7 +83,7 @@ theorem Call.unframed (c : Call a pub i role s f t) : Unframed (.function f) := 
 
 theorem Nominal.unframed (h : Nominal k s v t) : Unframed v := by
   cases h with
-  | domain r | record r | sum r | resource r => cases r; trivial
+  | domain r | record r | sum r | resource r => cases r <;> trivial
 
 /-- To interpret a module tree, supply the meaning of a framed
     declaration and the class of supported declaration results. -/

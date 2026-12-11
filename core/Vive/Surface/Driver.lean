@@ -79,15 +79,14 @@ def run (args : List String) : IO UInt32 := do
   | ["request"] => return ← protocol request false
   | ["serve"] => return ← protocol request true
   | [] | ["--help"] | ["-h"] => IO.println usage; return 0
-  | "edit" :: _ | "context" :: _ => return ← host args
+  | "edit" :: _ | "context" :: _ | "core-api" :: _ | "emit-core-exports" :: _ | "build-lib" :: _ =>
+    return ← host args
   | _ =>
     unless args.head?.any commands.contains do
       (← IO.getStderr).putStrLn usage
       return 2
     try
-      let opts ← IO.ofExcept <| options args
-      if ["core-api","emit-core-exports","build-lib"].contains opts.operation then return ← host args
-      return ← dispatch opts
+      return ← dispatch (← IO.ofExcept <| options args)
     catch e =>
       let (code,record) := failure e
       (← IO.getStderr).putStrLn record.compress

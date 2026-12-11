@@ -1,9 +1,12 @@
 # Migrate a Vive program from draft 490
 
-Start with the source and build commands that work on draft 490. For older
-releases, check the [edition changes](spec/CHANGES.md) for your starting point.
+Check the affected headers and expressions before rebuilding. A program can
+still compile after an output changes name or a shift changes direction.
+For earlier releases, review the [edition changes](spec/CHANGES.md).
 
-## Preserve named procedure results
+## Source changes to check
+
+### Preserve named procedure results
 
 Check logical `fn` and `signature` headers with **one bare name after `->`**.
 A built-in type or capitalized name now denotes an unnamed result of that type,
@@ -41,6 +44,31 @@ for outcome in ("success", "failure"):
 success [('bytes', 'word')]
 failure [('writer', 'LEBitWriter')]
 ```
+
+### Put a jump label on a separate line
+
+In a logical procedure, `retry: x := n + 1` now declares a local named
+`retry` of type `x`. To keep `retry` as a jump target, indent the next
+statement at the same level.
+
+```vive
+fn next(n:word): word
+  goto retry
+  retry:
+  x := n + 1
+  return x
+```
+
+### Review masked shifts in value functions
+
+`x <<% k` shifts left. Draft 490 could shift right instead. For
+`x = 16` and `k = 65` the result changes from 8 to 32. If you want 8,
+use `x >>% k`. Both operators use the low six bits of the count.
+
+The data operand must cover the full unsigned 64-bit range. If `Word`
+has that range and `Small` is narrower, widen before shifting.
+`Small(Word(x) <<% k)` checks the narrowed result. Keep `<<` or `>>`
+to reject counts outside 0–63.
 
 ## Keep the same driver and result format
 
@@ -89,7 +117,40 @@ For input 10 the typed call returns `"value":55` and the positional call
 returns `"result":55`. See [driver selection](../surface/BUILDING.md#choose-the-entry-point)
 and the [numeric control](numeric-control.md) for build options.
 
+### Read the status and the value
+
+A typed call can return a record or a tagged value. A returned `Err`
+is a value on a successful call. A trap exits 1 without a value.
+For edited byte inputs, inspect `mutableBytes` even after a trap.
+
+### Use bundled value modules
+
+An import such as `import std.search as s;` now finds the installed module
+and its Core provider. A local `std/search.vive` still wins. To use the
+installed version, remove an unmodified local copy and its redundant
+`--core-library` flag. An explicit provider replaces the entire inferred
+selection. Keep customized modules and providers together.
+
+### Ship the runtime headers together
+
+Generated C and C++ declarations include the host layouts they need.
+If your caller also uses worker helpers directly, include `vive_core.h`.
+Ship `core/runtime/*.h` together or use [Python staging](../python/README.md).
+See [runtime headers](../core/runtime/README.md#include-the-host-or-worker-header).
+
 ## Optional shorter forms
+
+The following forms preserve the meaning of the examples on the left.
+
+| Task | Existing form | Alternative |
+| --- | --- | --- |
+| Declare a fresh local | `let count:u32 = 3` | `count:u32 := 3` |
+| Scope a fresh owner | `using row:T = acquire()?` | `using row:T := acquire()?` |
+| Load two files | `import bounds.vive` and `import std/ascii.vive` | `imports bounds std/ascii` |
+| Group value parameters | `f(x:N, y:N)` | `f(x y:N)`. Calls still use commas. |
+
+`imports channel` loads a file. Keep `import channel` for the protocol.
+Keep singular `import` for a module alias.
 
 In a value module, `sum Choice { Empty, Item(N) }` still declares a type.
 You can use `sum` as a function, local or field name.

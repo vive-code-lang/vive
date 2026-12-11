@@ -57,7 +57,7 @@ structure HeaderProof (g : Rules) (ws : List String) (proc : Procedure) where
   delimiters : shape.args.canonical
   fields : shape.frame proc
   storage : Grouped g (ref "storage-header") ([shape.name] :: MethodRules.before shape)
-  inputs : Written g (ref "signature-list") shape.args.entry
+  inputs : Written g entryClause shape.args.inputs
   success : Written g (ref "exit-list") shape.args.yes
   failure : Written g (ref "exit-list") shape.args.no
   checked : Admissible proc.frame
@@ -77,7 +77,7 @@ theorem Syntax.checked (r : Syntax g) (methods : MethodRules g) (w : AuthoredWor
   obtain ⟨items,yes,no,a,b,c,eq⟩ := frame.2.2
   have ok := valid
   rw [eq] at ok
-  exact ⟨⟨x,src,canon,frame,stored,r.inputs a ok.1,r.outputs b ok.2.1,r.outputs c ok.2.2,valid⟩⟩
+  exact ⟨⟨x,src,canon,frame,stored,r.entry a ok.1,r.outputs b ok.2.1,r.outputs c ok.2.2,valid⟩⟩
 
 theorem HeaderProof.derives (h : HeaderProof g ws proc) (r : Syntax g) (name_ : Header.Name proc.name)
     (body : ∀ row ∈ rows, BodyRow g row) : Written g (ref "procedure") (ws ++ FrameRules.block rows) := by
