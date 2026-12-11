@@ -1,52 +1,40 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Values
-import Vive.Compiler.Correspondence.Control
-import Vive.Compiler.Correspondence.Tables.Source
-import Vive.Compiler.Correspondence.Definitions
-import Vive.Compiler.Correspondence.Framed.Phrases
+import Vive.Compiler.Correspondence.Sources.Frames
+import Vive.Compiler.Correspondence.Values.Lowering
 import Vive.Compiler.Package.Load
-import Vive.Source.Comments
+import Vive.Core.Requirements.Structural
 
+/-! Restore source catalogs from file closures, bound providers and
+    package units. Recovered names keep their defining file and layout. -/
 namespace Vive.Compiler.Correspondence
 open Core
 
-inductive Authored where
-  | value (c : Expression.Source)
-  | framed (s : Frame.Source)
+open Catalog (missing)
 
-abbrev Sources := String → Result Authored
+/-- Keep foreign leaves as external boundaries. Recover their worker
+    identities and callback specializations from the defining source. -/
+def Definitions.providers (names : Definitions) (modules : List Source.Module) :
+    Result (Std.HashMap String Proc) := do
+  unless modules.any (fun m => m.declarations.any (·.words.head? == some "foreign")) do return {}
+  let declared := modules.map fun m =>
+    let declarations := m.declarations.filter fun d => ["foreign","import"].contains (d.words.headD "")
+    {m with declarations}
+  let (source,_) ← Frontend.packageDeclarations declared modules
+  let mut table := {}
+  for d in source.program.procs do
+    if let some key := names.resolve d.origin d.name then
+      table := table.insert key {d with name := key}
+  return table
 
-/-- `none` denotes a supplied Core definition or archive boundary.
-    An error interpreting a retained definition never becomes a Core body. -/
-structure Catalog where
-  bodies : Std.HashMap String (Thunk (Result (Option Authored)))
-  tables : Tables.Pool := {}
-
-/-- Reinterpret each reached declaration once across roots and specializations.
-    An unreached or unrelated body requires no elaboration. -/
-def Catalog.ofProgram (p : Checked) (read : CheckedProc → Result (Option Authored)) (tables : Tables.Pool := {}) : Catalog :=
-  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (Thunk.mk fun _ => read q)) {},tables⟩
-
-def Catalog.lookup (catalog : Catalog) (name : String) : Result (Option Authored) :=
-  match catalog.bodies[name]? with
-  | some body => body.get
-  | none => .error s!"missing source classification for '{name}'"
-
-instance : CoeFun Catalog (fun _ => String → Result (Option Authored)) := ⟨Catalog.lookup⟩
-
-private def missing : Result α := .error "no retained, unambiguous Surface definition for this procedure"
-
-def Catalog.retained (catalog : Catalog) : Sources := fun name => do
-  (← catalog name).elim missing pure
-
-structure Layouts where
-  schemas : List Source.Module
-  literals : Std.HashMap String Source.Declaration
-  bindings : Std.HashMap (String × String) Source.Signature
-  fields : List ByteFields
-  types : Option (Thunk (Result TypeScope))
-  privateVariants : Std.HashMap String (List (List String))
-  providers : Thunk (Result (Std.HashMap String Proc))
+def Definitions.callback (names : Definitions) (p : Checked) (d : Proc) : Result (Option (String × List Ty)) := do
+  let some (n,ts) := d.callback | return none
+  let some key := names.resolve d.origin n | throw s!"unknown lexical callback '{n}'"
+  let target := (← p.procedure key).decl
+  let ts ← if !ts.isEmpty || target.params.isEmpty then pure ts else do
+    let some actual := d.args.head? | throw "missing callback context"
+    let some formal := target.args.head? | throw "missing callback receiver"
+    Check.inferredCallTypes key target.params (← Check.inferCallBinding key [] formal.ty actual.ty)
+  return some <| (p.methods.target? key ts).elim (key,ts) (fun target => (target,[]))
 
 /-- Group members with no advertised type collect evidence across the
     source call graph. Keep the schemas to expand explicit argument cuts. -/
@@ -75,167 +63,16 @@ private def frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
     TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts)
   return ⟨schemas,tables.declarations,bindings,fields,types,variants,Thunk.mk fun _ => tables.names.providers modules⟩
 
-def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
-    (s : Frame.Source) : Result Frame.Source := do
-  let layouts ← schemas.get
-  let calls := {s.environment.calls with aliasScope := layouts.types <|> s.environment.calls.aliasScope}
-  let s := {s with literals := layouts.literals,byteFields := layouts.fields,environment := {s.environment with calls}}
-  unless s.signature.entry.any (· matches .group _) ||
-      (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
-  let s := {s with layouts := layouts.schemas}
-  let decl ← s.expand file #[]
-  let some p := decl.procedure | throw "missing framed declaration"
-  let facts := (layouts.bindings[(file,p.name)]?).map (·.formals) |>.getD []
-  let entry := p.frame.entry.map fun
-    | .slot f =>
-      let inferred := (facts.find? (·.name == f.name)).bind (·.type)
-      Source.Field.slot {f with type := f.type <|> inferred}
-    | other => other
-  return {s with signature := {p.frame with entry}}
-
-/-- Restrict resident-worker replay to the parent encoded by its
-    generated name. Package linkage may qualify the lexical spelling. -/
-def exchangeOwner (target : Proc) (parent : Source.Procedure) : Bool :=
-  let stem := Surface.Frame.workerPrefix .exchange (parent.name.takeWhile (· != '<'))
-  target.name.startsWith stem || (target.sourceName.splitOn stem).length > 1
-
-def mayLift (target : Proc) (source : Frame.Source) :=
-  source.body.tokens.any (·.text == "fn") || source.declaration.procedure.any (exchangeOwner target)
-
-/-- A helper reuses its parent's retained lexical body. Its declaration
-    and frame belong to the helper returned by elaborating that body. -/
-def lifted (file : String) (target : Proc) (s : Frame.Source) : Result (Option Authored) := do
-  unless mayLift target s do return none
-  (← s.elaborate file).helpers.findSomeM? (select target.name s)
-where
-  select (proc : String) (s : Frame.Source) (helper : Source.Declaration) : Result (Option Authored) := do
-    let some callee := helper.procedure | return none
-    let sig ← declaredProc callee.name
-    if s.resolve sig.name != some proc then return none
-    let child := {s with enclosing := some (s.declaration,s.signature)
-                         declaration := helper, signature := callee.frame, params := sig.params}
-    return some (.framed child)
-
-/-- Prefer a directly named frame to its generated workers. Rebuild
-    enclosing frames only when the direct scan has no match. -/
-def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (target : Proc) (entries : Array α)
-    (read : α → Result (Option (String × Frame.Source))) : Result (Option Authored) := do
-  let mut scopes := []
-  for item in entries do
-    let some (name,source) ← read item | continue
-    if source.resolve name == some target.name then return some (.framed (← bindLayouts layouts file source))
-    if mayLift target source then scopes := source :: scopes
-  scopes.findSomeM? fun s => do lifted file target (← bindLayouts layouts file s)
-
-def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (unit : Surface.Frame.Pending)
-    (file : String) (target : Proc) (types : Surface.Frame.TypeNames) (resolve : String → Option String) :
-    Result (Option Authored) :=
-  chooseFrame layouts file target unit.unit.declarations fun d => do
-    let some f := d.procedure | return none
-    let sig ← declaredProc f.name
-    let some body := unit.bodies[(d.header.number,d.header.column)]? | return none
-    return some (sig.name,{signature := f.frame,body,types,resolve,params := sig.params,declaration := d,environment})
-
-namespace LogicalSource
-
-abbrev Header := Surface.Frame.Logical.Header
-
-/-- Declarations and defaults visible just before a logical header. -/
-structure Scope where
-  arithmetic : Source.ArithmeticMode
-  imports : List Vive.Std.Library
-  shapes : Surface.Frame.RecordShapes
-  defaults : Surface.Frame.PlaceTypes
-  qualifier : String
-
-def visible (hidden : Std.HashSet Nat) (row : Source.Rows.Row) :=
-  !hidden.contains row.number && Source.Rows.topLevel row.slice
-
-/-- Read the same directives as the forward loader. The header
-    inventory exposes public shapes, and prior private records are
-    also visible inside their defining file. -/
-def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden : Std.HashSet Nat)
-    (s : Scope) (row : Source.Rows.Row) : Result Scope := do
-  unless visible hidden row do return s
-  let decl := if Source.Headers.productHead row.slice then
-    let stop := Source.Rows.endIndented row.slice.str row.after
-    let text := row.slice.str.extract row.slice.startPos ⟨stop.byte⟩
-    Source.Headers.indentedProduct (some file) text row.number s.defaults.defaultType environment.codes
-  else
-    pure {header := ⟨row.number,Source.lineTokens row.slice,some file,1⟩}
-  let d := environment.calls.nominals.declaration (← decl)
-  let library := match d.words with
-    | ["import",name] => (Vive.Std.Library.resolve name).toOption
-    | _ => none
-  let places := if Source.Bodies.isPlaceDeclaration row.slice then
-    Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
-  let namespace_ := if Source.Bodies.isNamespace row.slice then
-    Source.Bodies.namespacePrefix file row.number row.slice else .ok s.qualifier
-  return {
-    arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic
-    imports := library.toList ++ s.imports
-    shapes := s.shapes.declare d
-    defaults := ← places
-    qualifier := ← namespace_}
-
-def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
-    (file : String) (hidden : Std.HashSet Nat) (prior : Array Source.Rows.Row) : Result Scope := do
-  let variants := (← schemas.get).privateVariants.getD file []
-  let shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
-  prior.foldlM (Scope.observe environment file hidden) ⟨.checked,[],shapes,{},""⟩
-
-/-- The retained inventory is keyed by one-based physical line numbers. -/
-def row? (rows : Array Source.Rows.Row) : Nat → Option Source.Rows.Row
-  | 0 => none
-  | n+1 => rows[n]?
-
-def candidate (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
-    (file : String) (target : Proc) (captured : Surface.Package.FramedText) (resolve : String → Option String)
-    (rows : Array Source.Rows.Row) (hidden : Std.HashSet Nat) (own : Bool) (item : Nat × Header) : Result (Option Authored) := do
-  let (line,h) := item
-  let some d := h.declaration.procedure | return none
-  let sig ← declaredProc d.name
-  if h.declaration.isTypedAssembly || h.declaration.words.head? == some "foreign" then return none
-  let some row := row? rows line | return none
-  let body := (Source.Rows.indented row).1
-  if !own && (body.splitOn "fn").length ≤ 1 && !exchangeOwner target d then return none
-  let types := captured.names.types
-  let localScope := {environment with codes := Surface.Frame.Logical.CodeScope.withTypes environment.codes types,
-                                      calls.nominals := environment.calls.nominals.insertMany types}
-  let scope ← preceding schemas localScope file hidden (rows.extract 0 (line-1))
-  let codes := Surface.Frame.Logical.CodeScope.forHeader environment.codes types h
-  let environment := {environment with codes}
-  let body ← h.body file body (row.number+1) (h.collections environment.codes scope.shapes types) captured.sites
-  let logical ← h.exits scope.arithmetic scope.qualifier
-  let source : Frame.Source := {
-    signature := d.frame,body := ⟨body,logical⟩,types := captured.names.types,resolve,params := sig.params
-    expansion := captured.expansion
-    declaration := h.declaration,environment := {environment with shapes := scope.shapes}
-    defaults := scope.defaults,imports := scope.imports}
-  let source ← bindLayouts schemas file source
-  if own then return some (.framed source)
-  lifted file target source
-
-def targets (resolve : String → Option String) (proc : String) (item : Nat × Header) :=
-  item.2.declaration.procedure.any fun d => resolve (Source.Targets.name d.name) == some proc
-
-/-- Prefer the named header. Otherwise search the enclosing bodies
-    for the helper whose resolved name matches the requested worker. -/
-def find (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
-    (file : String) (target : Proc) (captured : Surface.Package.FramedText)
-    (resolve : String → Option String) : Result (Option Authored) :=
-  let environment := {environment with tables := captured.tables}
-  let headers := captured.headers.toList
-  let hidden := Source.Comments.hidden captured.text
-  let read := candidate schemas environment file target captured resolve (Source.Rows.all captured.text) hidden
-  match headers.find? (targets resolve target.name) with
-  | some item => read true item
-  | none => headers.findSomeM? (read false)
-
-end LogicalSource
-
 private abbrev ValueTable := Std.HashMap String Expression.Source
-private abbrev ValueSources := String → Option Expression.Source
+
+/-- A function-valued lookup lets Lean rebuild both tables for each
+    worker. Keep the tables in the per-module thunk instead. -/
+private structure ValueSources where
+  declarations : ValueTable
+  adapters : Thunk ValueTable
+
+private def ValueSources.lookup (sources : ValueSources) (name : String) :=
+  sources.declarations[name]?.orElse fun _ => sources.adapters.get[name]?
 
 /-- Derive generated span and task adapters from their owning source, only
     when a queried worker is absent from the authored declaration table. -/
@@ -270,8 +107,7 @@ def valueDeclarations (front : Surface.Pipeline) (layouts : Std.HashMap String S
 private def valueSources (front : Surface.Pipeline) (layouts : Std.HashMap String Surface.ProcedureLayout)
     (resolve : String → Option String) : ValueSources :=
   let result := valueDeclarations front layouts resolve
-  let extra := Thunk.mk fun _ => adapters result
-  fun n => result[n]?.orElse fun _ => extra.get[n]?
+  ⟨result, deferredIndex fun _ => adapters result⟩
 
 /-- A physical declaration can enclose either Surface language. Ask
     the source loader for the block before it emits any instructions. -/
@@ -298,7 +134,8 @@ def directSource (schemas : Thunk (Result Layouts)) (environment : Source.FrameI
     fun _ types fn _ layouts => pure (types,fn,layouts)
   let some (types,_,layouts) := bodies[0]? | return none
   let checked : Surface.CheckedModule := {types,functions := bodies.map (·.2.1)}
-  return (valueSources ⟨#[],checked,{},{}⟩ layouts resolve target.name).map fun s =>
+  let values := valueSources ⟨#[],checked,{},{}⟩ layouts resolve
+  return (values.lookup target.name).map fun s =>
     Authored.value {s with expansion := captured.expansion}
 
 private def moduleSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
@@ -352,7 +189,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
   let names := tables.names
   let modules := tables.modules
   let layouts := Thunk.mk fun _ => modules.get.bind (frameLayouts p tables)
-  let children := Thunk.mk fun _ => do
+  let children := deferredIndex fun _ => do
     if !p.procs.any (fun q => !q.decl.childWindows.isEmpty) then return {}
     Slices.index (← Frontend.declarations (← modules.get)).program
   let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files names file
@@ -365,14 +202,14 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     withProjection names (← children.get) proc fun target lookup => do
       let resolve := lookup ∘ scope.symbol
       if let some module := values[origin]? then
-        let some c := (← module.get) target.name | missing
+        let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let imports := files.frameImports.getD origin {}
       if let some unit := files.frames[origin]? then
         let env := imports.includeProvider (← Source.FrameInterface.ofModule unit.unit)
         if let some source ← frameSource layouts env unit origin target scope.types resolve then return some source
         let some module := mixed[origin]? | missing
-        let some c := (← module.get) target.name | missing
+        let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let some src := files.texts.lookup origin | return none
       let prepared := files.preparedFrames.getD origin {}
@@ -395,7 +232,7 @@ def clientCatalog (files : Source.Files) (front : Surface.Frontend) (p : Checked
       let d ← Frame.operation u origin
       return some (.framed {signature := d.procedure.get!.frame,body := {tokens := #[]},
                             declaration := d,operation? := some u,resolve})
-    let some c := values q.decl.name | missing
+    let some c := values.lookup q.decl.name | missing
     return some (.value c)
 
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
@@ -414,7 +251,7 @@ def packageSource (layouts : Thunk (Result Layouts))
   let some index := a.sources.index? | return none
   let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
   let values := valueSources ⟨#[],checked,index.providers,index.ownership⟩ index.layouts resolve
-  if let some c := values target.name then return some (.value c)
+  if let some c := values.lookup target.name then return some (.value c)
   for file in index.units do
     let some unit := file.framed | continue
     let some info := a.sources.infos.find? (·.disk == file.disk) | continue
@@ -450,77 +287,5 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
 def packageSources (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Sources :=
   (packageCatalog sources p units).retained
-
-private def word := Surface.Ty.named "(unsigned word)"
-private def surfaceType : Ty → Option Surface.Ty
-  | .word => some word | .bytes => some (.view .bytes)
-  | .mutbytes => some (.view .mutableBytes) | _ => none
-
-/-- Read straight-line logical assignments and returns in the framed
-    place scope. Each assignment introduces its place for subsequent
-    expressions, including names reserved in the brace grammar. -/
-private def expressionRows (places : List String) (tokens : Array Surface.Token) :
-    Option (Array Surface.Stmt) := do
-  let mut ctx : Framed.SyntaxContext := {path := "<frame>", logical := true, places := .ofList places}
-  let mut body := #[]
-  for row in ← Framed.block tokens do
-    let .statement words _ := row | none
-    match ← (Framed.Statement.parse ctx words).toOption with
-    | .assign token fresh e =>
-      let stmt := if fresh || !ctx.places.contains token.text then Surface.Stmt.bind token none e
-        else .assign token e
-      body := body.push stmt
-      ctx := {ctx with places := ctx.places.insert token.text}
-    | .returnValues true [e] =>
-      let head ← words.head?
-      body := body.push (.ret head.val.toSite (some e))
-    | _ => none
-  return body
-
-/-- Interpret word-valued logical returns with the arithmetic mode at the
-    defining site, including a local override of the enclosing file. -/
-def Frame.Source.expression (s : Frame.Source) (input : Checked) : Result Expression.Source := do
-  if s.enclosing.isSome then throw "lifted commands must be read in their enclosing scope"
-  let some logical := s.body.logical | throw "requires a logical expression"
-  let ps ← s.ports
-  let some result := ps.getLast? | throw "requires one word result"
-  unless result.ty == Ty.word && !result.entry && result.yes && !result.no &&
-        logical.success == [result.name] && logical.failure.isEmpty do throw "requires one fresh success word"
-  let params ← ps.dropLast.mapM fun a => do
-    let some ty := surfaceType a.ty | throw "unsupported framed input"
-    unless a.entry && a.yes && a.no && a.roots.isNone do throw "requires retained inputs"
-    pure (a.name,ty)
-  let parser := do
-    let stmts ← Surface.block
-    Surface.expect "<eof>"
-    pure stmts
-  let stmts ← match Surface.Pass.finish parser {path := "<frame>", tokens := s.body.tokens} with
-    | .ok (stmts, _) => pure stmts
-    | .error err =>
-      let some body := expressionRows (ps.map (·.name)) s.body.tokens | throw err
-      pure body
-  let f : Surface.CheckedFunction := {
-    path := "", params := params.toArray, result := word
-    decl := {name := default,isPublic := true,value := .function {body := .statements stmts}}}
-  let mut types : Surface.TypeEnv := {domains := Std.HashMap.ofList [(word.spelling,⟨0,2^64-1⟩)]}
-  let mut names := {}
-  for token in s.body.tokens do
-    let some target := s.resolve token.text | continue
-    let some q := input.findProc? target | continue
-    let some out := q.decl.args.getLast? | continue
-    if out.ty != Ty.word || out.live then continue
-    let args := q.decl.args.dropLast
-    let some params := args.mapM (fun a => (surfaceType a.ty).map (a.name,·)) | continue
-    types := {types with signatures := types.signatures.insert token.text {result := word,params := params.toArray}}
-    names := names.insert token.text target
-  return {types,fn := f,names,frame? := some s.signature,wrapping := logical.arithmetic.word == .wrapping}
-
-def Expression.Source.concrete (c : Expression.Source) (named : Selection.Names) : Expression.Source :=
-  if named.isEmpty then c else
-    let names := c.names.fold (fun m key n =>
-      match Selection.symbolOf named ⟨n,[]⟩ with
-      | some symbol => m.insert key symbol
-      | none => m) {}
-    {c with names}
 
 end Vive.Compiler.Correspondence
