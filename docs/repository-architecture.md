@@ -76,6 +76,8 @@ The Core driver uses [Coverage.Checks](../core/Vive/Compiler/Coverage/Checks.lea
 
 The commands `vive`, `nativeC`, `nativeOwn`, `packageCore`, `surfaceCompiler`, `declarations` and the `byteFrames` test client use Lean's runtime initializer, as does the [Python wheel](../python/backend.py). Lean 4.19 otherwise starts its own compiler even for JSON imports. The [Lake options](../core/lakefile.toml) change startup only for those executable roots. All imported modules still initialize. If a tool starts using Lean's elaborator or kernel, remove its `moreLeancArgs` override.
 
+A broad `import Std` also initializes time, networking and SAT support. Import the collections a module uses, such as `Std.Data.HashSet.Basic` for a set or `Std.Data.HashSet.Lemmas` for its membership laws. Lean supplies `Init` implicitly.
+
 ## Put a test where its failure can be diagnosed
 
 Start with the smallest client that observes the behavior you changed. For a parser diagnostic, compare the location and message on one malformed source. For a lowering change, execute the emitted Core against an independently specified result. For an ABI change, call the generated worker from the affected host language and inspect the return status and caller-owned storage. For an application change, exercise the registered upstream callback or database operation with the same inputs on both builds.
