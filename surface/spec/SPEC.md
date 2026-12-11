@@ -3167,6 +3167,27 @@ Construction carries the `alloc` effect and traps on allocation failure.
 Use a fallible constructor to recover. Availability of each library type
 depends on the [selected target](../../docs/spec/CPU.md).
 
+#### Built-in value types
+
+In a value function, `word` spans 0 through 2⁶⁴ − 1. For widths
+`w` of 8, 16, 32 and 64 bits, `u8` through `u64` span 0 through
+2ʷ − 1. Their signed counterparts `i8` through `i64` span −2ʷ⁻¹
+through 2ʷ⁻¹ − 1. Each is a distinct domain, including `word`
+and `u64`. The [value ABI](#s-numeric-005) carries each in a word.
+As with a declared domain, check every arithmetic intermediate.
+To subtract two `u8` values and retain a negative result, write
+[`i16(a) - i16(b)`](examples/value-widths.vive).
+
+The prelude accepts `word` or `Word`, `bool` or `Bool`, `bytes`
+or `Bytes`, and `words` or `Words`. Byte inputs require `view` or
+`edit`. Word spans require `view`. A lexical type parameter or
+nominal declaration shadows its exact spelling. The module reserves
+`Bool`, which remains available as a lexical type parameter. With
+`domain Word = 0..7;`, `Word(n)` checks that interval and `word`
+still spans the full unsigned range. A helper named `u8` takes
+precedence over the intrinsic conversion in its own module. Imported
+conversions and numeric type parameters keep their original meaning.
+
 #### Nominal integer domains
 
 `domain Name = lo..hi;` declares a distinct integer type. Both endpoints
@@ -4076,7 +4097,7 @@ Only the original eligible parameter can receive that inferred resource type. It
 [Earlier infer rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-infer-003)
 
 <a id="s-infer-007"></a>
-**S-INFER-007 - Numeric predicates with intrinsic Bool results.** A private template, public Surface scheme or required self-contained package definition MAY return intrinsic Bool. Each route retains its parameter and closure restrictions. A lexical binder named `Bool` denotes the numeric binder. A separately declared type named `Bool` shadows the intrinsic type. This predicate rule excludes other fixed numeric results, Results, records, owners, views and additional effects or custody.
+**S-INFER-007 - Numeric predicates with intrinsic Bool results.** A private template, public Surface scheme or required self-contained package definition MAY return intrinsic Bool. Each route retains its parameter and closure restrictions. In `less[Bool](a b:Bool) -> bool`, the inputs share the numeric binder and the result is intrinsic Bool. A declared type named `bool` shadows the lowercase spelling. This predicate rule excludes other fixed numeric results, Results, records, owners, views and additional effects or custody.
 
 The call in `run` below requests `earlier` with `T = N` because both arguments have type `N`. The expression has type Bool.
 
@@ -4096,7 +4117,7 @@ In [std.order](../std/order.vive), `min` and `max` return the caller's exact nom
 #### Shipping a numeric definition in a package
 
 <a id="s-infer-005"></a>
-**S-INFER-005 - Required numeric definitions in package artifacts.** A package interface MAY carry a public scheme as a required source definition when the function is pure and self-contained, with one explicit numeric binder. Every parameter is a value of that binder or an intrinsic Bool under S-INFER-006. The result is the binder or an intrinsic Bool under S-INFER-007. A zero-parameter definition needs an exact caller or result context. This package profile excludes helper, import, provider and effect dependencies, other fixed types, record, outcome, owner or view contracts, and bodyless schemes. Private and source-only schemes have their own profiles.
+**S-INFER-005 - Required numeric definitions in package artifacts.** A package interface MAY carry a public scheme as a required source definition when the function is pure and self-contained, with one explicit numeric binder. Every parameter is a value of that binder or an intrinsic Bool under S-INFER-006. The result is the binder or an intrinsic Bool under S-INFER-007. A zero-parameter definition needs an exact caller or result context. Free type names in the header and body must still denote intrinsics in the completed module. A nominal declaration that would capture one is rejected before packing or restoring the definition. This package profile excludes helper, import, provider and effect dependencies, other fixed parameter and result types, and bodyless schemes. Private and source-only schemes have their own profiles.
 
 1. **Pack.** Each required row MUST contain exactly one authored definition and its canonical package and module origin. Unicode source coordinates MUST select the original declaration bytes. Several schemes and ordinary members can share an interface. Serialization sorts the rows deterministically and preserves the wire format of scheme-free interfaces. Required definitions MUST survive packing without optional summaries or concrete bodies.
 2. **Load.** Before any request, reload MUST use the ordinary parser and check the row name, origin, module, unique declaration and supported form. Malformed payloads, duplicate or conflicting names and lexical failures reject even with zero requests. Dependent typing waits for a concrete domain.
@@ -4104,7 +4125,7 @@ In [std.order](../std/order.vive), `min` and `max` return the caller's exact nom
 4. **Rebuild.** The logical `module/*` dependencies MUST include the required definition bytes. A body edit invalidates requested instances and dependent cache output even if the header is identical. Optional summaries cannot authorize stale reuse. [Package design](../design/package-numeric-schemes.md) · [Frozen cases](../../surface/tests/inference/package-numeric-schemes/README.md) · [Qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md)
 
 <a id="s-infer-006"></a>
-**S-INFER-006 - Intrinsic Bool package auxiliaries.** A required numeric definition MAY interleave fixed intrinsic Bool parameters with its numeric binder parameters. Every parameter MUST have an explicit value type. A binder named `Bool` takes precedence over intrinsic Bool. A fixed Bool argument is evaluated as an ordinary value and must match its parameter type. Its value has no part in the specialization key. Numeric arguments require the exact nominal binder type. The result MUST be the binder unless S-INFER-007 applies. The package follows the same packing, preflight, routing and freshness rules. The six manual histories use two-input wrappers that compute Bool in Surface. Their coverage is limited to that call form. [Frozen cases](../../surface/tests/inference/package-bool-auxiliaries/README.md) · [Manual expectations](../../surface/tests/inference/package-bool-auxiliaries/EXPECTED.json) · [Adopted case](../../surface/tests/inference/package-bool-auxiliaries/ADOPTION.json) · [Qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md)
+**S-INFER-006 - Intrinsic Bool package auxiliaries.** A required numeric definition MAY interleave fixed intrinsic Bool parameters with its numeric binder parameters. Every parameter MUST have an explicit value type. A binder named `Bool` or `bool` takes precedence for that spelling only. A fixed Bool argument is evaluated as an ordinary value and must match its parameter type. Its value has no part in the specialization key. Numeric arguments require the exact nominal binder type. The result MUST be the binder unless S-INFER-007 applies. The package follows the same packing, preflight, routing and freshness rules. The six manual histories use two-input wrappers that compute Bool in Surface. Their coverage is limited to that call form. [Frozen cases](../../surface/tests/inference/package-bool-auxiliaries/README.md) · [Manual expectations](../../surface/tests/inference/package-bool-auxiliaries/EXPECTED.json) · [Adopted case](../../surface/tests/inference/package-bool-auxiliaries/ADOPTION.json) · [Qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md)
 
 For the original inference cohorts, refusal histories and implementation notes, consult the [archived outcomes chapter](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#functions-outcomes-and-failure).
 

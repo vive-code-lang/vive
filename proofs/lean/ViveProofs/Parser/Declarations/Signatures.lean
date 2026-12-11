@@ -42,7 +42,7 @@ inductive ResultContract (pub : Bool) (role : ModuleRole) (bs : Array Token) (ps
 
 def TemplateOK (bs : Array Token) (ps : Array ParamDecl) (res : Option TypeRef) (s : Cursor) : Prop :=
   ∀ b, bs[0]? = some b → (∀ p ∈ ps, p.mode = .value ∧ p.type ≠ none) ∧
-    (∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool")) ∧ (token s).text = "{"
+    (∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool" ∨ v.text = "bool")) ∧ (token s).text = "{"
 
 inductive PackageExits (role : ModuleRole) (s : Cursor) : Array ExitDecl → Cursor → Prop
   | source (src : role ≠ .interface) : PackageExits role s #[] s
@@ -83,11 +83,11 @@ theorem result_iff : Reads (resultContract pub role bs ps) s res t ↔ ResultCon
     | explicit arrow ty => exact .inr ⟨arrow,_,ty,rfl⟩
 
 private theorem result_name {res : Option TypeRef} {b : Token} :
-    (match res with | some (.named v) => (v.text == b.text || v.text == "Bool") | _ => false) = true ↔
-      ∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool") := by
+    (match res with | some (.named v) => (v.text == b.text || Vive.Surface.Intrinsic.boolean v.text) | _ => false) = true ↔
+      ∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool" ∨ v.text = "bool") := by
   cases res with
   | none => simp
-  | some ty => cases ty <;> simp
+  | some ty => cases ty <;> simp [Vive.Surface.Intrinsic.boolean]
 
 theorem checkTemplate_iff {v : Unit} : Reads (checkTemplate bs ps res) s v t ↔ TemplateOK bs ps res s ∧ s = t := by
   cases v

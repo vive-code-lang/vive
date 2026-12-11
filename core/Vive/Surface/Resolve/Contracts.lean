@@ -50,7 +50,7 @@ private def ownerLeaves (ds : Declarations) (ty : TypeRef) : Array Token := Id.r
 
 private def closedLeaf (ds : Declarations) (owner : Scope) (at_ ref : Token) : Except String Unit := do
   if let some d := ds[ref.text]? then
-    unless d.decl.isPublic do
+    if isType d.decl.value && !d.decl.isPublic then
       let category := if d.decl.value matches .resource _ then "resource" else "type"
       owner.problem at_ "S_VISIBILITY" s!"public signature exposes private {category} {ref.text}"
 

@@ -31,13 +31,20 @@ private theorem alias_table (u : UnitSource) : Directory.aliases u = table (alia
 
 theorem UnitChange.aliases (m : UnitChange u v) : Directory.aliases u = Directory.aliases v := by rw [alias_table,alias_table,m.imports]
 
+theorem UnitChange.kinds (m : UnitChange u v) : Directory.kind u = Directory.kind v := by
+  have typed (d : Decl) : Resolve.isType d.value = (Environment.Declarations.value d).isSome := by
+    unfold Environment.Declarations.value
+    cases d.value <;> rfl
+  have keep : u.parsed.declarations.map Directory.labels = v.parsed.declarations.map Directory.labels := by
+    apply m.decls.map_eq
+    intro _ _ eq
+    simp only [Directory.labels,eq.members,typed,eq.value]
+  unfold Directory.kind
+  rw [keep]
+
 theorem UnitChange.names (m : UnitChange u v) : Directory.declares u = Directory.declares v := by
-  funext n
   unfold Directory.declares
-  apply exists_ m.decls
-  intro a b eq
-  have keep := congrArg (fun xs : Array String => xs.any (· == n)) eq.members
-  simpa only [Array.any_map,Function.comp_def] using keep
+  rw [m.kinds]
 
 theorem UnitChange.locate (m : UnitChange u v) : Directory.locate u = Directory.locate v := by
   unfold Directory.locate
@@ -48,8 +55,8 @@ theorem Edit.address (e : Edit g h) (m : UnitChange u v) : Directory.address g u
   rw [e.canonical,m.locate]
 
 theorem Edit.nominal (e : Edit g h) (m : UnitChange u v) : Directory.nominal g u = Directory.nominal h v := by
-  unfold Directory.nominal
-  rw [m.names,e.address m]
+  unfold Directory.nominal Directory.declaresType
+  rw [m.kinds,e.address m]
 
 theorem Edit.inside (e : Edit g h) (m : UnitChange u v) : Directory.localType g u = Directory.localType h v := by
   unfold Directory.localType

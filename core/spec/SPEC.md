@@ -188,6 +188,11 @@ With a column schema, each tag identifies a dense row. A family annotation such 
 
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
 
+[Built-in integer domains](../../surface/spec/SPEC.md#built-in-value-types)
+in Surface value functions use the same word transport and range checks as
+declared domains. A logical procedure with a fixed-width place uses the
+object layout of that width.
+
 The [word product module](../std/word_product.vive) also supplies `wide_divmod hi lo divisor`. It divides `hi * 2^64 + lo` by an unsigned word. It returns a word quotient and remainder when `hi < divisor` and refuses when the divisor is zero or the quotient exceeds a word.
 
 In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and writes the upper word of their mathematical product to `dst`. The result is `floor((a * b) / 2^64)` and is defined for every pair of words. The ordinary `mul` instruction supplies the lower word. The standard library's `product` procedure returns both. For example, squaring `0xffffffffffffffff` gives `0xfffffffffffffffe` in the high word and `1` in the low word. [Word product library](../std/word_product.vive) · [Executable example](examples/storage-word-product.vive)

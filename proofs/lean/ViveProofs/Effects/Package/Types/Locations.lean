@@ -16,8 +16,9 @@ theorem Vocabulary.flat (r : Vocabulary m) : Flat m :=
 theorem Vocabulary.read (r : Vocabulary m) {k : String} (hit : m.types[k]? = some d) :
     Symbols.Simple k ∧ m.builtin k = false := by
   have occupied : k ∈ m.types := by simp [HashMap.mem_iff_contains,HashMap.contains_eq_isSome_getElem?,hit]
-  obtain ⟨shape,label⟩ := r k occupied
-  exact ⟨shape,by simp [Interface.builtin,label,HashMap.mem_iff_contains.mp occupied]⟩
+  refine ⟨(r k occupied).1, Bool.eq_false_iff.mpr ?_⟩
+  intro yes
+  exact ((standard_iff _).mp yes).1 occupied
 
 structure RegisteredType (s : Scope) (m : Interface) (d : Decl) : Prop where
   known : Known s m

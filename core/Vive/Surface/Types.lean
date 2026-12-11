@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Types.Basic
+import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax.Declarations
 
 namespace Vive.Surface
@@ -76,6 +76,7 @@ structure TypeEnv where
   residentInputs : Std.HashMap String (Array ResidentInput) := {}
   contextualPositions : Bool := true
   hosts : Std.HashMap String (Array (String × Ty)) := {}
+  procedures : Std.HashSet String := {}
   signatures : Std.HashMap String FunctionType := {}
   deriving Inhabited
 
@@ -84,9 +85,25 @@ def TypeEnv.hasResident (env : TypeEnv) : Ty -> Bool
   | .result a b => env.hasResident a || env.hasResident b
   | _ => false
 
+def TypeEnv.declared (e : TypeEnv) (n : String) :=
+  e.domains.contains n || e.records.contains n || e.sums.contains n || e.resources.contains n
+
+def TypeEnv.asType (e : TypeEnv) (name : String) : Ty :=
+  match Intrinsic.lookup? name e.declared with
+  | some binding => binding.type name
+  | none => .named name
+
 def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
-  | .named n => e.domains[n]?
+  | .named n => do
+    if let some d := e.domains[n]? then return d
+    let some (.integer d) := Intrinsic.lookup? n e.declared | none
+    return ⟨d.lo,d.hi⟩
   | _ => none
+
+/-- A resolved type keeps its meaning across module boundaries. In a
+    local body a helper wins even while its signature awaits inference. -/
+def TypeEnv.converts (e : TypeEnv) (t : Token) :=
+  (t.role == .numeric || !e.procedures.contains t.text) && (e.domain (e.asType t.text)).isSome
 
 def TypeEnv.fields (e : TypeEnv) : Ty → Array (String × Ty)
   | .named n => e.records.getD n #[]
@@ -112,12 +129,7 @@ def TypeEnv.isResource (e : TypeEnv) : Ty → Bool
 
 def TypeEnv.isScalar (e : TypeEnv) (ty : Ty) := ty == .named "Bool" || (e.domain ty).isSome
 
-def TypeEnv.declared (e : TypeEnv) (n : String) :=
-  e.domains.contains n || e.records.contains n || e.sums.contains n || e.resources.contains n
-
-def TypeEnv.asType (e : TypeEnv) (name : String) : Ty :=
-  if e.declared name then .named name
-  else match name with | "Bytes" => .view .bytes | "Words" => .view .words | _ => .named name
+def TypeEnv.known (e : TypeEnv) (n : String) := e.declared n || e.isScalar (.named n)
 
 def TypeEnv.annotation (e : TypeEnv) (n : String) : Ty :=
   if n.startsWith "Result[" && n.endsWith "]" then

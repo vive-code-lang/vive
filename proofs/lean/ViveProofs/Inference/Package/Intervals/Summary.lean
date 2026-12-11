@@ -109,7 +109,7 @@ theorem checkScheme_implies_iff (ok : checkScheme path src d = .ok r) (new : Num
 theorem check_iff_domain (c : Contract decl fn b) (one : src.declarations = #[decl]) (path : String)
     (r : NumericRequirements) :
     checkScheme path src decl = .ok r ↔ SelfContained path decl fn b ∧
-      (∃ w a f, Opened path src (Templates.plan path decl fn b) w a ∧ Solved w a f r) ∧
+      (∃ w a f, Opened path src (Templates.plan {} path decl fn b) w a ∧ Solved w a f r) ∧
       (∃ d, Legal d ∧ r.accepts d) := by
   rw [c.check_iff one]
   constructor

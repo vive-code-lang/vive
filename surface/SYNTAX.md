@@ -53,6 +53,24 @@ order. The [signed example](spec/SPEC.md#s-numeric-005) gives −2 for
 `adjust(-5, 3)`. A comma starts a new group, so `value, delta:Balance`
 leaves `value` untyped.
 
+Use `word`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`
+and `bool` directly. Integer widths set the checked range. For a
+[signed difference of two bytes](spec/examples/value-widths.vive),
+convert both inputs to `i16` before subtracting.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/value-widths.vive --entry difference --inputs '[4,254]'
+```
+
+```json
+{"status":"ok","value":-250}
+```
+
+`i16(a - b)` would trap when `a < b` because the subtraction uses
+`u8`. Use `domain` for a distinct named interval. For borrowed inputs,
+write `view src:bytes`, `edit dst:bytes` or `view values:words`.
+
 The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
 
 ```vive

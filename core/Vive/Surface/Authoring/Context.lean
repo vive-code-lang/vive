@@ -114,7 +114,7 @@ private def Selection.use (x : Selection) (env : TypeEnv) (work : List Ty) : Sel
     | .result a b => pending := a::b::pending
     | .hostSlice elem => pending := elem::pending
     | .named name =>
-      if let some d := env.domains[name]? then
+      if let some d := env.domain (.named name) then
         out := {out with domains := (name,Json.arr #[Driver.integerJson d.lower, Driver.integerJson d.upper])::out.domains}
       else if let some fields := env.records[name]? then
         out := {out with records := (name, toJson (fields.map fun (n,ty) => Json.arr #[toJson n, toJson ty.spelling]))::out.records}

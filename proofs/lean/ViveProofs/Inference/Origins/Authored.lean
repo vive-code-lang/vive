@@ -44,13 +44,13 @@ theorem instance_site (spec : Inference.Templates.Instance t arg key d) : d.name
   obtain ⟨_,_,_,_,_,_,_,_,_,_,rfl⟩ := spec
   rfl
 
-private theorem scheme {key : String} (hit : (Inference.Templates.schemes units)[key]? = some t) :
+private theorem scheme {key : String} (hit : (Inference.Templates.schemes env units)[key]? = some t) :
     ∃ u ∈ units, t.decl ∈ u.2.declarations ∧ t.path = u.1 := by
   obtain ⟨u,mem,d,src,_,get⟩ := Inference.Templates.source_of_scheme hit
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some.mp get
   exact ⟨u,mem,src,rfl⟩
 
-private theorem author {w : Work} (reg : Registration (workList units) (Inference.Templates.schemes units) w ps)
+private theorem author {w : Work} (reg : Registration (workList units) (Inference.Templates.schemes env units) w ps)
     (shape : fn.decl.value = .function w.function) (decl : fn.decl = w.decl) (path : fn.path = w.path)
     (edges : accounted (Source (written w.function) w.function) fn.origins) : Authored units fn := by
   cases reg with
@@ -64,7 +64,7 @@ private theorem author {w : Work} (reg : Registration (workList units) (Inferenc
     exact ⟨u,member,_,src,f,(path.trans file).trans origin,val,instance_site spec,.inr ⟨_,_,rfl,spec⟩,via.edges edges⟩
 
 theorem Worker.authored (w : Worker units f) (unique : Headers.UniqueNames (workList units)) : Authored units f := by
-  obtain ⟨g,reg⟩ := w
+  obtain ⟨g,_,reg⟩ := w
   have edges := g.edges
   rw [reg.own unique] at edges
   exact author reg g.shape g.decl g.path edges
