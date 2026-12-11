@@ -28,18 +28,18 @@ structure ProviderIndex where
   heads : Std.HashMap UInt64 (List (Nat × ProviderAlias)) := {}
   anyType : List (Nat × ProviderAlias) := []
 
-structure MethodGroup where
-  names : List ProviderAlias := []
-  index? : Option (Thunk ProviderIndex) := none
-
 structure MemberNames where
   protocols : Std.HashMap String (List InterfaceAlias) := {}
-  providers : Std.HashMap String MethodGroup := {}
-  deriving Inhabited
+  /-- All protocols that declare each spelling, including later members. -/
+  declaring : Std.HashMap String (Std.HashSet String) := {}
+  providers : Std.HashMap String (List ProviderAlias) := {}
+  indexes : Thunk (Std.HashMap String (Thunk ProviderIndex)) := Thunk.pure {}
+
+instance : Inhabited MemberNames := ⟨{}⟩
 
 def MemberNames.addProvider (ns : MemberNames) (method name origin : String) : MemberNames :=
-  let names := (ns.providers.getD method {}).names
-  {ns with providers := ns.providers.insert method {names := ⟨name,origin⟩ :: names}}
+  let names := ns.providers.getD method []
+  {ns with providers := ns.providers.insert method (⟨name,origin⟩ :: names), indexes := Thunk.pure {}}
 
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
   if let some method := c.frame.providerMethod? then
@@ -48,15 +48,17 @@ def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNa
   if id.siblings.head? != some id.name then return ns
   let qualifier := name.dropRight (id.name.length + 1)
   let names := ns.protocols.getD id.protocol []
-  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names)}
+  let declaring := id.siblings.foldl (fun m method =>
+    m.insert method ((m.getD method {}).insert id.protocol)) ns.declaring
+  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names), declaring}
 
 /-- Local declarations precede imports. Index the combined method groups
     only after the lexical scope is complete. -/
 def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
   let protocols := own.protocols.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.protocols
-  let providers := own.providers.fold (fun m k group =>
-    m.insert k {names := group.names ++ (m.getD k {}).names}) shared.providers
-  {protocols,providers}
+  let providers := own.providers.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.providers
+  let declaring := own.declaring.fold (fun m k names => m.insert k ((m.getD k {}).union names)) shared.declaring
+  {protocols,declaring,providers}
 
 /-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
