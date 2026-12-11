@@ -309,6 +309,9 @@ def foreignPrototype (symbol : String) (provider : Provider) : String :=
   let key := providerKey symbol provider
   recordDefinitions symbol provider.params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol provider}\n#endif"
 
+def foreignPrototypes (providers : List (String × Provider)) : List String :=
+  providers.map fun (name, shape) => foreignPrototype name shape
+
 def foreignTypeCheck (symbol : String) (provider : Provider) : String :=
   match provider.signature symbol with
   | none => prototype symbol provider
@@ -332,7 +335,7 @@ def providerDeclarations (providers : List (String × Provider)) : String :=
   let buffers := providers.any fun (_,provider) => provider.params.any fun p => p == .bufferIn || p == .bufferOut
   let includes := if buffers then HostABI.hostInclude ++ "\n" else ""
   if providers.isEmpty then "" else
-    includes ++ HostABI.cLinkage (String.intercalate "\n" (providers.map fun (name,params) => foreignPrototype name params))
+    includes ++ HostABI.cLinkage (String.intercalate "\n" (foreignPrototypes providers))
 
 def providerHeader? (symbol : String) (providers : List (String × Provider))
     (objects : List String := []) : Option String := do

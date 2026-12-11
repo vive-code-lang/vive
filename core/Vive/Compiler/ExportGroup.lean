@@ -68,15 +68,23 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
 /-- Retain just the interface after a translation unit reaches its provisional file. -/
 structure ExportNames where
   symbol : String
-  providers : List (String × Core.Native.Provider)
-  usesIeeeRuntime : Bool
-  metadata : Option Lean.Json
+  providers : List (String × Core.Native.Provider) := []
+  frameRuntime : Bool := false
+  usesIeeeRuntime : Bool := false
+  metadata : Option Lean.Json := none
   providerObjects : List String := []
+
+def ExportNames.ofExport (u : C.Export) : ExportNames where
+  symbol := u.symbol
+  providers := u.providers
+  frameRuntime := u.runtime
+  usesIeeeRuntime := u.usesIeeeRuntime
+  providerObjects := u.providerObjects
 
 open Lean (Json toJson) in
 def ExportGroup.describe (group : ExportGroup) (proc : String) (u : C.Export)
     (placement : C.Placement) (files : List String := []) : ExportNames := Id.run do
-  let names : ExportNames := ⟨u.symbol, u.providers, u.usesIeeeRuntime, none, u.providerObjects⟩
+  let names := ExportNames.ofExport u
   if !group.withInterface then return names
   let (mode, requested) := match placement with
     | .external => ("external", false)

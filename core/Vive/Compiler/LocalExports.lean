@@ -40,11 +40,17 @@ private def localGroup (dir : System.FilePath) (inlineRoots : List String) (with
 
 private def sharedProviders (units : List ExportNames) (checkName : String → Result Unit) :
     Result (List (String × Core.Native.Provider)) := do
+  let frame := units.any (·.frameRuntime)
   let mut known : Std.HashMap String Core.Native.Provider := {}
   let mut ordered := #[]
   for unit in units do
+    -- Another unit can introduce runtime.h or link its function definitions.
+    let inherited := frame && !unit.frameRuntime
+    if inherited then Core.Native.HostABI.checkSymbol unit.symbol true
     for (name,params) in unit.providers do
       checkName name
+      if inherited && params != .header && Core.Native.HostABI.runtimeSymbol name true then
+        throw s!"foreign C symbol '{name}' is reserved by the native runtime"
       if let some prior := known[name]? then
         unless prior == params do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
       else
@@ -55,7 +61,7 @@ private def sharedProviders (units : List ExportNames) (checkName : String → R
 /-- The external roots and all their providers share the library's C
     symbol namespace even when emitted into separate translation units. -/
 def checkExternalProviders (units : List ExportNames) : Result Unit := do
-  if units.length < 2 || !units.any (fun u => !u.providers.isEmpty) then return
+  if units.length < 2 || !units.any (fun u => u.frameRuntime || !u.providers.isEmpty) then return
   let names := units.foldl (fun (seen : Std.HashSet String) u => seen.insert u.symbol) {}
   discard <| sharedProviders units fun name => do
     if names.contains name then throw s!"foreign C symbol '{name}' conflicts with a public export in this batch"
@@ -64,11 +70,12 @@ def checkExternalProviders (units : List ExportNames) : Result Unit := do
     provider declarations that share file scope in the host translation unit. -/
 def localHeader (units : List ExportNames) (hostPrototypes : Bool) : Result String := do
   let symbols := units.map (·.symbol)
-  unless (Std.HashSet.ofList symbols).size == symbols.length do throw "local export symbols must be distinct"
+  let names := Std.HashSet.ofList symbols
+  unless names.size == symbols.length do throw "local export symbols must be distinct"
   let stems := symbols.map embeddedPrefix
   let ieee := units.any (·.usesIeeeRuntime)
   let providers ← sharedProviders units fun name => do
-    if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
+    if names.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
       throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
     if ieee && Core.Native.fpRuntimeSymbol name then
       throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
