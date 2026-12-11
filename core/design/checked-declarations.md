@@ -869,6 +869,10 @@ checks the layout after substituting the caller's type arguments.
   array means the source declares the method without a concrete binding.
   In the [ordering example](../bench/static-methods/order.vive), `compare_by`
   publishes two policy types and the implementing `rank` procedures stay private.
+  If an implementation is missing when a generic caller is instantiated, the
+  diagnostic points to the call and names both concrete instances. In the
+  [missing-policy example](../spec/examples/static-missing-policy.vive),
+  `helper<Unbound>` needs a binding for `mix<Unbound>` at line 4.
 
 An `anchor` names the referent type that a scoped record needs. In the
 [position example](../bench/scoped-records/host-boundary.vive), `HostPosition`

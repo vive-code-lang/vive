@@ -6,17 +6,12 @@ import Vive.Core.Instantiation.ReachProof
     the selected diagnostic path need an instruction search. -/
 namespace Vive.Core.CallRestrictions.Hop
 
-private def pick (h : Hop) (ins : Instr) (pc : Nat) : Option Nat :=
-  match ins with
-  | .step (.call name types _ _) .. =>
-    if ProcInstance.ofCall name types (h.worker.decl.params.zip h.caller.types) == h.child then some pc else none
-  | _ => none
+private abbrev pick (h : Hop) := Instr.callPC? (h.worker.decl.params.zip h.caller.types) (· == h.child)
 
-def pc (h : Hop) : Option Nat :=
-  (h.worker.firstReachable? h.pick).toOption.join
+def pc (h : Hop) : Option Nat := h.worker.callPC? h.caller.types (· == h.child)
 
 private theorem pc_eq (h : Hop) : h.pc = (h.worker.filterMapReachable h.pick).toOption.bind List.head? := by
-  rw [pc,CheckedProc.firstReachable?_eq]
+  rw [pc,CheckedProc.callPC?,CheckedProc.firstReachable?_eq]
   cases h.worker.filterMapReachable h.pick <;> rfl
 
 def Call (h : Hop) (i : Nat) :=
@@ -36,7 +31,7 @@ private theorem points {h : Hop} (flow : ProcFlow.ofCode h.worker.code = .ok f) 
   rw [ProcFlow.selectLive_iff flow]
   constructor
   · rintro ⟨k,_,live,read,sel⟩
-    unfold pick at sel
+    unfold pick Instr.callPC? at sel
     split at sel
     · split at sel
       · rename_i hit
@@ -45,7 +40,7 @@ private theorem points {h : Hop} (flow : ProcFlow.ofCode h.worker.code = .ok f) 
       cases sel
     cases sel
   · rintro ⟨n,ts,x,y,a,b,live,op,dest⟩
-    exact ⟨i,_,live,op,by simp [pick,dest]⟩
+    exact ⟨i,_,live,op,by simp [pick,Instr.callPC?,dest]⟩
 
 theorem located (h : Hop) (ok : h.worker.violation? policy native = .ok none)
     (called : h.worker.Invokes n ts) (dst : h.child = ProcInstance.ofCall n ts (h.worker.decl.params.zip h.caller.types)) :

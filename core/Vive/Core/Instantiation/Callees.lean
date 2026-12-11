@@ -23,6 +23,17 @@ def Checked.selectCallees (p : Checked) (sites : List ProcInstance) : Result (Li
 def CheckedProc.calleesAt (proc : CheckedProc) (types : List Ty) : Result (List ProcInstance) := do
   return ProcInstance.atSites (← proc.callSites) (proc.decl.params.zip types)
 
+def Instr.callPC? (bindings : List (String × Ty)) (test : ProcInstance → Bool)
+    (ins : Instr) (pc : Nat) : Option Nat :=
+  match ins with
+  | .step (.call name types _ _) .. =>
+    if test (ProcInstance.ofCall name types bindings) then some pc else none
+  | _ => none
+
+/-- A callback declared by a foreign driver has no instruction PC. -/
+def CheckedProc.callPC? (q : CheckedProc) (types : List Ty) (test : ProcInstance → Bool) : Option Nat :=
+  (q.firstReachable? (Instr.callPC? (q.decl.params.zip types) test)).toOption.join
+
 /-- Use a single procedure index throughout a concrete traversal. -/
 def Checked.indexedCallees (p : Checked) (index : Std.HashMap String CheckedProc) (inst : ProcInstance) :
     Result (List ProcInstance) := do

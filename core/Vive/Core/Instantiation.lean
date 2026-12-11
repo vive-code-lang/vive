@@ -41,11 +41,20 @@ abbrev Checked.instanceReader (p : Checked) : InstanceReader :=
   simp only [Checked.instanceReader,indexedReader,Checked.proceduresByName_eq]
   rfl
 
+/-- On refusal, visit calls in the same PC order as `callSites`. Successful
+    instantiations need only the cached requests. -/
+def Checked.methodError (p : Checked) (q : CheckedProc) (types : List Ty) (why : String) : String :=
+  let pc := q.callPC? types fun request => !(p.selectMethod request).isOk
+  let row := pc.bind (q.decl.body[·]?)
+  let location := (row.map (·.location)).getD q.decl.location
+  let caller := ProcInstance.mk q.decl.sourceName types
+  s!"{location}: {why} in '{caller.spelling}'"
+
 /-- The selected direct callees of one concrete method instance. -/
 def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findProc?) : Result (List ProcInstance) := do
   let some d := find inst.name | throw s!"unknown procedure '{inst.name}'"
   let callees ← d.calleesAt inst.types
-  (p.selectCallees callees).mapError fun msg => s!"{d.decl.location}: {msg}"
+  (p.selectCallees callees).mapError (p.methodError d inst.types)
 
 /-- An abstract readonly parameter can become scalar at a concrete instance. -/
 def Checked.needsLogicalInstances (p : Checked) : Bool :=
