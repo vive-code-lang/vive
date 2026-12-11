@@ -53,7 +53,7 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSour
   | "else" =>
     (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Directive.rows (whenEnabled b) none = d
   | "for" =>
-    ∃ head t codes f last, Delimited (Head true) "in" start head t ∧ Supply books env ts[t.pos]!.text codes ∧
+    ∃ head t codes f last, Delimited (Head true) "in" start head t ∧ Supply books env (selectionTokens env ts t.pos)[t.pos]!.text codes ∧
       Delimited (Header (some (Frame.Family.Scope.inRows codes env))) "<eof>"
         {path,tokens:=selectionTokens env ts t.pos} f last ∧ Directive.rows f none = d
   | _ => False

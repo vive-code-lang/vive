@@ -102,6 +102,8 @@ pub fn payload<T>(row:ref<Row<T>>) -> item:ref<T>@row {
 
 A local module owns its exact declared name even when another local module has the same generated package-qualified spelling. For a package `owner` containing both `owner.a` and `a`, `import owner.a as q` selects the authored `owner.a` in either manifest order. A forward to `q.id()` retains that member’s callable grant and result. [Local scope proof](../../proofs/lean/ViveProofs/Effects/Package/Scope.lean)
 
+In a mixed package, a physical file and a braced module both resolve a declared package module before looking for a file. A qualifier MUST name one imported file or module path in its scope. For example, `import low as m` and `import high as m` reject in either order. Use `import low as l` and `import high as h` to distinguish `l.read()` from `h.read()`. [Core package contracts](../../core/spec/SPEC.md#package-contracts)
+
 An explicit import alias resolves a qualified name before the enclosing module’s name. In `module relay` with `import lib as relay`, `relay.id` selects `lib`’s public `id`, and an unqualified `id` selects the local declaration. Public forwarding uses the same lookup. [Qualifier resolution](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
 
 In a forward with named arguments, the shared header gives each label its position. The implementation can rename its formals, including by swapping two names. The bound expression and its loan origin still occupy the corresponding header position. For `leaf(first:N,last:N)` implemented as `leaf(last,first) { return last; }`, a forward binding `first:3` returns 3 for any accepted second argument. [Forwarded labels](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Labels.lean)
@@ -295,6 +297,12 @@ name denotes one failure place. In `-> low high:u8 count:word ! count code:u8 li
 `low` and `high` are bytes. On refusal `count` keeps its declared type
 because only `code` has the `:u8` annotation. A comma can separate groups
 on success and individual places on refusal.
+
+Parenthesized inputs can omit the comma after a type, default, field
+selection or signature splice. In `fn mix(x:u8 y z:word=1)`, `x` is
+a required byte and both words default to one. Use a comma to end a
+group of untyped names or before a borrowed role such as `&row`.
+Commas inside type arguments keep their usual meaning.
 
 `places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
@@ -816,6 +824,13 @@ For example, `if try invoke byte_limits(.., code: status)` binds the
 callee's refusal output `code` to `status`. Only live positions without
 an override need a matching name in scope.
 
+In a logical procedure, an expanded frame call without a range can name
+its trailing operands. Supply every input and destination, even if a
+logical input has a default. The names must be unique and in declaration
+order. For `fn read(x:word) -> value:word ! code:word`,
+`if try read(x, value: n, code: reason)` binds the same frame as
+`if try read(x, n, reason)`. [Both exits](../../core/tests/integration/source_forms/frame_places.py)
+
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. `select.nz tag mode hot cold` expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
 
 In a logical call or constructor, spaces can separate a group of names, literals and paths such as `rows[i].value`. For example, `Point(x y)` initializes two fields, `max(p.x p.y)` reads the larger one and `if try ordered(a b)` tests a call with two operands. Commas separate these groups from other arguments, as in `update(edit dst, x y, count + 1)?`. An operator keeps its expression together, so `max(x -y, 0)` compares the difference with zero. The reader uses the static row syntax after substituting values, so a template can supply an argument mode. The callee’s signature then checks the operand count. [Call examples](../../core/tests/integration/source_forms/logical_calls.py)
@@ -947,7 +962,7 @@ An advancing field write also captures the cursor before it evaluates the value.
 
 Assignment to a fresh name introduces a procedure-local place. A word expression gives it type `word`. A call result gives it the type from the resolved signature. An explicit `let` introduces a lexical binding. Its initializer sees the surrounding names. For example, in a nested scope, `let x:word = tick(edit x)?` edits the outer `x` before binding the returned value to the inner `x`.
 
-A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained word assignment, such as `left = right = step(x)?`, evaluates its expression once. On success it assigns the same word to each place from right to left. On refusal it performs no chained writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as `first, second = pair(x)?` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use `or return value` to recover locally.
+A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained assignment, such as `left = right = step(x)?`, evaluates its expression once. On success it copies the same value to each place from right to left. The rightmost typed destination supplies the type for new places. If all names are new, the expression supplies the type. On refusal the chain performs no writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as `first, second = pair(x)?` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use `or return value` to recover locally.
 
 A comma-separated assignment can mix local names and nested record fields.
 In `limits.low, limits.high = ..source`, the last field names select
@@ -1007,7 +1022,7 @@ fn decode tag -> kind, width flags=0
   return 7 32 1
 ```
 
-Separate the required prefix and the initialized group with a comma. A type annotation also ends a group, so `kind:word width flags=0` has the same boundary. Supply all of `width flags` together when either needs an explicit value. Use `..0` at the site when it initializes a typed aggregate. A constructor can group related fields into a nominal result when the caller works with that type.
+Separate the required prefix and the initialized group with a comma. A type annotation also ends a group, so `kind:word width flags=0` has the same boundary. Use `..0` at the site when it initializes a typed aggregate. A constructor can group related fields into a nominal result when the caller works with that type.
 
 For one destination, `count := ..row` infers the type of `row.count`.
 `count = ..row` uses the destination type, or `word` for a fresh name,
@@ -1035,6 +1050,12 @@ the same type and lexical scope as `let x:T = expression`. The
 initializer can read an outer `x`. End a label's line at the colon
 before a fresh binding. On one line, `label: x := value` binds a
 local named `label` with type `x`.
+
+For several locals, `a b:T := expression` and `let a b:T = expression`
+evaluate one initializer in the enclosing scope and bind `a` to its
+value. Each remaining name receives a copy of `a`. The initializer
+must supply one value, and its type must permit copying. An explicit
+`let` can declare additional groups after a comma.
 
 In a logical procedure, `a b := p(x)?` binds both results in the
 current lexical scope. In `a b := u16(x), u32(y)`, the expressions
@@ -1169,13 +1190,16 @@ native grant still belongs to the module that emits the ambient operation.
 In a logical expression, write a floating decimal with a fractional part or exponent, such as `0.98` or `5.89e-3`. A floating destination, operand or parameter selects the precision. An unannotated floating decimal local defaults to `f64`. A whole base-ten literal also takes a concrete `f32` or `f64` precision from its target, peer operand, known parameter or typed column. Hexadecimal words and arithmetic with only integer operands follow the integer rules. An ambient formula uses its declared precision even for a whole base-ten literal. The compiler rounds the exact decimal once at that precision to nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The native caller’s rounding mode applies to subsequent ambient operations. [Floating literals](../../core/design/ieee/README.md) · [Literal cases](../../core/tests/integration/ieee_bits/check.py)
 
 Use `static(expr)` in a logical procedure to evaluate a floating
-expression at compile time. It accepts whole or fractional decimal literals, parentheses,
-unary minus and binary `+`, `-`, `*` and `/`. Each literal and operation
-rounds to the context's precision, nearest with ties to even.
-For example, `static(7 / 2)` yields 3.5. The expression
-`static((16777216 + 1) - 16777216)` yields zero
-in `f32` and one in `f64`. A variable or call inside the expression
-is an error. A declaration named `static` in scope takes precedence.
+expression at compile time. Use whole or fractional decimal literals,
+parentheses, unary minus, binary `+`, `-`, `*` and `/`, `sqrt(x)` and
+`fma(a, b, c)`. Each literal or operation rounds to the context's
+precision, nearest with ties to even. A fused multiply-add rounds once.
+For example, `static(7 / 2)` yields 3.5 and `static(sqrt(2))` yields
+the nearest value to the square root of two. The expression
+`static((16777216 + 1) - 16777216)` yields zero in `f32` and one in
+`f64`. The expression cannot read a variable or invoke a declared
+procedure or constructor. A visible declaration named `static`, `sqrt`
+or `fma` takes precedence.
 The result has the same native behavior as a literal. It raises no
 host floating-point exceptions and adds no rounding-mode requirement.
 Ordinary and ambient operations around it retain their own policies.
@@ -1649,7 +1673,7 @@ end
 fn blue() -> tag:word = Color::Blue
 ```
 
-In the block form, the header and the closing `end` each occupy a line at the left margin. Give one or more names on each member line. Indentation is optional. Even at the left margin, a member line such as `pub signature Blue` declares three names. Blank lines and `#` comments contribute no names. Family and member names use ASCII letters or underscore initially and ASCII letters, digits or underscore afterward. Members must be distinct within their family. Family names and requested C macro names must be distinct across the linked declarations.
+In the block form, the header and the closing `end` each occupy a line at the left margin. Give one or more names on each member line. Indentation is optional. Even at the left margin, `pub signature Blue` declares three names. At file scope, template keywords are also literal member names. Use `static codes` to generate members. Blank lines and `#` comments contribute no names. Family and member names use ASCII letters or underscore initially and ASCII letters, digits or underscore afterward. Members must be distinct within their family. Family names and requested C macro names must be distinct across the linked declarations.
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.
 
@@ -1851,7 +1875,9 @@ A named member supplies its index to a declared column of its own family.
 The same rule applies to floating-point and byte columns. Relative
 `::Begin.cost` selects its family under `codes:`, and `Begin.cost`
 works for an opened member. Resolve the member by name before selecting
-the column. A local binding takes precedence over an opened name.
+the column. A local binding takes precedence over an opened member name.
+Once the member resolves, its column belongs to that family even if a
+local place or a different family has the same generated table name.
 If the member name is ambiguous, qualify it with its family. The
 `Family::Member.mask` form denotes the member's bit mask. Use `Family.mask[index]`
 for a column called `mask`.
@@ -2013,11 +2039,13 @@ An indexed place such as `rows[cursor].value` is resolved at each use in
 the selected statements. Nested static tables can forward that cell. A
 change to `cursor` between two uses changes which row the second selects.
 
-A static range such as `static for i in ..4` binds one name to the
-decimal ordinals 0 through 3 in ascending order. The exclusive upper
-bound must be a nonnegative integer literal after enclosing parameters
-are substituted. A bound of zero produces no instances. The same range
-works in declaration loops and in a procedure's `static expand`.
+A static range such as `static for i in 1..4` binds one name to
+the decimal integers 1, 2 and 3 in order. As in an ordinary count loop,
+the lower bound defaults to zero and the upper bound is exclusive.
+Both bounds must be nonnegative integer literals after substitution.
+A start at or above the limit produces no rows. In
+`static for pos, i in 1..4`, the row position `pos` still starts at zero.
+The same selection works in declaration loops and `static expand`.
 
 In a logical procedure, `.(static for i in ..4 => base + i)` supplies
 the four operands of a positional constructor. A fixed array can use
@@ -2111,7 +2139,7 @@ All parameters and locals must be distinct after removing braces.
 
 With `local ..`, add the distinct bare names introduced in the
 fragment's own rows. This includes a simple group of names before
-`=` or `:=`, a typed `name:T := value` binding, a chain of
+`=` or `:=`, a typed group such as `a b:T := value`, a chain of
 assignments, the first group in a `let`,
 an initialized `using`, `place name = path`, `static let` and named
 loop binders. An inline conditional can introduce such a statement.
@@ -2690,9 +2718,11 @@ template-argument = ".." | family-constant | fragment-input | "[", [ static-fami
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line.
    With one bare binder, every unparenthesized cell is a separate row. *)
-family-rows = "..", INT | "..", IDENT | "[", [ family-lines ], "]"
+family-bound = INT | IDENT | family-name ;
+family-range = [ family-bound ], "..", family-bound ;
+family-rows = family-range | "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
-family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
+family-body-rows = family-range | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]"
                  | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
@@ -2811,6 +2841,8 @@ frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
                 | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
+(* In a logical procedure, name the trailing places of a complete frame
+   or override positions immediately after a forwarded range. *)
 frame-argument = [ CORE-NAME, ":" ], ( frame-operand | logical-value ) | ".." | "group", frame-arguments ;
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
@@ -2868,12 +2900,14 @@ region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", ( CORE-NAME, [ CORE-NAME ] | ( "edit" | "initialize" ), "via", frame-word ) ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
-logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
+(* A complete type, selection, splice or default ends an input group.
+   Inside parentheses, use a comma before &role or to end an untyped group. *)
+logical-signature = ( "(", [ logical-input, { [ "," ], logical-input } ], ")"
                     | logical-input, { [ "," ], logical-input } ), [ logical-exits ]
                     | logical-exits ;
-input-defaults = default-group, { ",", default-group } ;
+input-defaults = default-group, { [ "," ], default-group } ;
 default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", signed-integer ;
-parenthesized-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-defaults ] ] | input-defaults ), ")" ;
+parenthesized-inputs = "(", ( [ named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] ] | input-defaults ), ")" ;
 procedure-inputs = parenthesized-inputs | named-input, { [ "," ], named-input } ;
 grouped-signature = procedure-inputs, [ logical-exits ]
                   | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
@@ -2979,7 +3013,7 @@ tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
    or every element of a fixed array or byte table, on one physical line. *)
 static-elements = "static", "for", family-parameters, "in",
-                  ( family-rows | code-name | family-name | "..", family-name ), "=>", logical-value ;
+                  ( family-rows | code-name | family-name ), "=>", logical-value ;
 frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
@@ -2995,21 +3029,23 @@ direct-fragment-call = IDENT, "(", [ template-argument, { ",", template-argument
                      | IDENT, (fragment-start | "[", [ family-lines ], "]", [ "," ], (fragment-start | frame-value-argument)), { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
 fragment-start = family-constant | "&", family-symbol | argument-range ;
 logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call | logical-place-call ) ;
-logical-binding = CORE-NAME, ":", plain-frame-word, ":=", logical-value ;
+logical-binding = destination-names, ":", plain-frame-word, ":=", logical-value ;
+logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
 logical-using = "using", [ "on", "fail" ], CORE-NAME, [ [ ":", plain-frame-word ], ( ":=" | "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
-(* Each initialized local binds one destination. *)
-logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
+(* One initializer supplies the same value to every name in its group. *)
+logical-local = ( CORE-NAME | family-name ), [ "?" ], { CORE-NAME }, [ ":", frame-word ], [ "=", logical-value ] ;
+logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) ;
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
-logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
+logical-line = ( conditional-rule | logical-locals | parallel-call, [ frame-successors | "either" ] | logical-place-call, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call | direct-fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | ( frame-assignment | destination-names, "=", logical-results ), [ "or", "return", [ logical-results ] ]
-                 | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
+                 | logical-chain
                  | logical-binding | ( CORE-NAME | opened-place ), ":=", logical-values
                  | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
                  | destination-names, ":=", logical-results
@@ -3052,11 +3088,11 @@ region-edit = "edit", "region", "<", plain-frame-word, ">", "[", logical-value, 
               ( CORE-NAME | opened-place ), [ "->", ( ".." | named-outputs ) ], ( "?" | "else", CORE-NAME ) ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
-logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
-                                       | { CORE-NAME, "," }, "..", { ",", CORE-NAME } ], ")", "?" ;
+case-fields = CORE-NAME, { ",", CORE-NAME } | { CORE-NAME, "," }, "..", { ",", CORE-NAME } ;
+logical-case-bindings = CORE-NAME, "(", [ case-fields ], ")", "?" ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
-place-bindings = "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
+place-bindings = "(", case-fields, ")" ;
 logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
@@ -3164,7 +3200,7 @@ lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
 lexical-expression = lexical-binding, ( braced-signature, "=", logical-body-results
                      | [ procedure-inputs ], "=>", logical-value ) ;
-logical-statement = braced-assignment | conditional-rule, ";" | logical-binding, ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
+logical-statement = braced-assignment | conditional-rule, ";" | ( logical-binding | logical-chain | logical-locals ), ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"
                   | ( "break" | "continue" ), ";"
@@ -4797,6 +4833,10 @@ before the bounds or later arguments run. The shared window uses the
 ordinary fit and refusal rules for `row[..n]`. Reading its length or
 indexing a byte checks the window first.
 
+A quoted byte literal has the same read-only properties and window bounds
+as a `bytes` place. Its `.len` counts decoded bytes and its `.stride` is 1.
+For example, `"é.\0".len` is 4 and `"é.\0"[2..]` selects the last two bytes.
+
 A conditional can provide the shared receiver of a window. In
 `(if use then data[start..] else rows[i])[..n]`, only the selected
 arm runs. It must succeed before `n` is evaluated. Both arms supply
@@ -4987,6 +5027,12 @@ match event {
 ```
 
 A match must cover every case exactly once. Matching through a shared reference lends the selected fields. An anchored field inherits the variant's view. Only the defining module can construct an anchored alternative or open an anchored record's private representation. Callers can inspect a public variant's cases. The store's `search` procedure returns `Search<T>@map`, so the `Found` payload depends on the same map view as the search result. [Anchored search and lookup](../../core/tests/integration/typed_modules/store.vive)
+
+In a typed procedure, `Tag(..)` binds the case's fields by their declared
+names. One `..` can also fill the positions between explicit names, as
+in `Tag(first, .., last)`. These bindings are local to the arm and follow
+the same transfer or loan rules as an explicit list. A case with no
+fields uses the bare tag.
 
 In an indented logical procedure, `static for` can produce match
 arms. Written and generated arms form one ordered list. Each arm

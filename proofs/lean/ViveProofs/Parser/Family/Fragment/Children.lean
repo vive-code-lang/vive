@@ -6,7 +6,6 @@ import ViveProofs.Parser.Family.Assembly.Stage
     Each child inherits its caller's active path. A rendering failure
     points to the greatest failing template index. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
 open Vive.Surface.Frame.DeclarationFamily (Use application)
 open Vive.Surface.Frame.FamilyFragment
 open Vive.Surface.Frame

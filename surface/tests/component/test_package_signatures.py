@@ -381,12 +381,17 @@ class PackageSignatures(unittest.TestCase):
             result = subprocess.run([ROOT / 'surface/vive', 'signature', path],
                 capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            rows = {x['name']: x for x in json.loads(result.stdout)['signatures']}
-            for name, expected in cases['rows'].items():
-                if 'effects' in expected:
-                    self.assertEqual(rows[name]['effects'], expected['effects'])
-                else:
-                    self.assertNotIn('effects', rows[name])
+            signatures = {x['name']: x for x in json.loads(result.stdout)['signatures']}
+            context = subprocess.run([ROOT / 'surface/vive', 'context', path, '--entry', 'run',
+                                      '--expand', 'leaf', '--expand', 'pure', '--expand', 'empty'],
+                                     capture_output=True, text=True, timeout=60)
+            self.assertEqual(context.returncode, 0, context.stderr)
+            for rows in (signatures, json.loads(context.stdout)['functions']):
+                for name, expected in cases['rows'].items():
+                    if 'effects' in expected:
+                        self.assertEqual(rows[name]['effects'], expected['effects'])
+                    else:
+                        self.assertNotIn('effects', rows[name])
             for name in ('pure', 'empty'):
                 api = subprocess.run([ROOT / 'surface/vive', 'api', path, '--entry', name],
                     capture_output=True, text=True, timeout=60)

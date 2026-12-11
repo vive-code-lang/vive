@@ -70,6 +70,6 @@ extern c noescape message_length address -> size = strlen(const char*) value
 fn system_message(code) -> result:buffer<u8>
   address = message_address(code)?
   using text := SystemMessage(address, message_length(address)?)
-  using on fail copy:buffer<u8> = ..0
+  using on fail copy:buffer<u8> := ..0
   copy.extend_bytes(system_bytes(&text)?)?
   return move copy
