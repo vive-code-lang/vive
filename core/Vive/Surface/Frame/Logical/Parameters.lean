@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Normalize
-import Vive.Surface.Declarations.Headers
+import Vive.Surface.Syntax.Lists
 
 /-! Place names, parameter groups and named frame states of logical
     signatures. The default table supplies omitted type annotations. -/
