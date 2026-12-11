@@ -7,7 +7,7 @@ import Vive.Surface.Package.Interface
 
 namespace ViveProofs.Inference.Package.Archive
 
-open Vive.Surface Vive.Surface.Elaboration
+open Vive.Surface
 
 open Vive.Surface.Package (Interface SourceScheme)
 

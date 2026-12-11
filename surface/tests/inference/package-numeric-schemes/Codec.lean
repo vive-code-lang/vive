@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 -- Required-definition codec, compatibility and zero-demand controls.
-import Vive.Surface.Package.Interface
+import Vive.Surface.Package.Archive
 
 open Lean Vive.Surface Vive.Surface.Package
 
