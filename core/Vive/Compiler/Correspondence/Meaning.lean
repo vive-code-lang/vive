@@ -85,7 +85,7 @@ theorem Original.instructions (original : Original c i raw q) : Instructions q.c
   obtain ⟨ins,_,rfl⟩ := Option.map_eq_some.mp hit
   cases h : c.expansion i raw pc ins with
   | some a => exact action_resolved h
-  | none => exact ⟨by simp [placeholder],True.intro⟩
+  | none => exact ⟨by simp [omittedAction],True.intro⟩
 
 theorem Validation.instructions (cert : Validation src linked graph names root)
     (helpers : ∀ q ∈ cert.keys.library.procs, Instructions q.code) (member : a ∈ cert.meaning.procs) :
