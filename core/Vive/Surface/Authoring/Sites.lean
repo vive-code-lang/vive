@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Authoring.Graph
-import Vive.Surface.Driver.Interface
+import Vive.Surface.Driver.Wire
 import Vive.Surface.Ownership.Model
 
 namespace Vive.Surface.Authoring
@@ -164,14 +163,14 @@ def callScopes (checked : CheckedFunction) (targets : Std.HashSet String) :
 
 /-- The source index uses the declarations before name qualification and the checked ownership plan.
     It exposes no independently mutable compiler object or generated cleanup-node identity. -/
-def sites (unit : UnitSource) (checked : CheckedModule) (plans : Array Ownership.Plan)
+def sites (unit : ParsedModule) (checked : CheckedModule) (plans : Array Ownership.Plan)
     (names : Std.HashMap String String) (entry : Option String) (sourceName : String) : Json := Id.run do
   let mut functions := #[]
   let mut bindings := #[]
   let mut statements := #[]
   let model := Ownership.Model.infer checked.types
   let byName := Std.HashMap.ofList (checked.functions.toList.map fun f => (f.decl.name.text,f))
-  for d in unit.parsed.declarations do
+  for d in unit.declarations do
     let .function decl := d.value | continue
     let ref := Json.mkObj [("file",toJson sourceName),("ordinal",toJson functions.size),
                            ("name_span",headSpan d.name),("name",toJson d.name.text)]
@@ -183,7 +182,7 @@ def sites (unit : UnitSource) (checked : CheckedModule) (plans : Array Ownership
     let name := names.getD d.name.text d.name.text
     let some f := byName[name]? | continue
     let plan := plans.findSome? (fun p => p.functions[name]?)
-    let state := indexFunction {fn := ref, checked := f, heads := unit.parsed.statementHeads, plan, model} decl (body.getD #[])
+    let state := indexFunction {fn := ref, checked := f, heads := unit.statementHeads, plan, model} decl (body.getD #[])
     bindings := bindings ++ state.bindings
     statements := statements ++ state.statements
   return Json.mkObj [("functions",toJson functions),("bindings",toJson bindings),("statements",toJson statements)]

@@ -149,7 +149,7 @@ The reply in `applied.json` has `status: applied` and proof coverage for both pr
 
 | Operation | Replacement |
 | --- | --- |
-| `body` | One body in the form shown by `expect.body`. Keep the braces, indentation, leading `=` or closing `end` required by that source form. |
+| `body` | One body in the form shown by `expect.body`. Keep the braces, indentation, leading `=` or `=>`, or closing `end` shown there. Parameter and result defaults belong to the header. |
 | `header` | A header including its separator from the body. May accompany `body`. Include the terminating `;` for a package signature. |
 | `declaration` | The whole named definition. For a new definition, use `expect: null` and select a loaded destination file. |
 | `move_to` | A different loaded file. May accompany `body`. The editor makes inherited logical arithmetic explicit when moving the definition. |
@@ -250,7 +250,9 @@ python3 surface/tools/context.py surface/tests/parameters/program.vive --entry c
 | `--format auto` | Choose the shorter of the structured and source responses by serialized UTF-8 byte length, preferring structured on ties. |
 | `--core-library FILE` | Check provider declarations for a resource module. Resource context includes declared access modes and trap finalizers. |
 
-The context query can select a private helper or a concrete template instance. It reports module visibility separately from root exports. Its revision covers Surface source even when a provider supplies checked declarations. Use [provider-bound inspection](#explicit-provider-bound-command) to obtain a revision covering both sources. Read provider implementations and caller bodies separately when behavior depends on them. For resource protocols, consult the [resource guide](RESOURCES.md) for duties across control-flow paths.
+The context query uses the same source snapshot for the selected bodies and the revision. If it reports `S_STALE`, a file or an import changed during the query. Inspect again to read the new source.
+
+You can select a private helper or a concrete template instance. The query reports module visibility separately from root exports. Its revision covers Surface source even when a provider supplies checked declarations. Use [provider-bound inspection](#explicit-provider-bound-command) to obtain a revision covering both sources. Read provider implementations and caller bodies separately when behavior depends on them. For resource protocols, consult the [resource guide](RESOURCES.md) for duties across control-flow paths.
 
 ## Checked callable requirements
 
