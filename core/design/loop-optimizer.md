@@ -46,9 +46,13 @@ establish that an index fits a view on one exit. The
 [return bounds certificate](../Vive/Core/Optimize/ReturnBounds/Certificate.lean)
 tracks that relation through later instructions in the caller.
 
-A promise must hold at every return of the same kind. Without a promise from
-a call or byte search, [inference](../Vive/Core/Optimize/ReturnBounds.lean)
-tries two fixed frames. One has empty views. In the other, argument indices
+A promise must hold at every return of the same kind. With only carried
+promises, [inference](../Vive/Core/Optimize/ReturnBounds.lean) can take the
+candidate view and index pairs from the first return of each kind. It
+checks every proposed width at all returns of that kind.
+
+Without a promise from a call or byte search, inference tries two fixed
+frames. One has empty views. In the other, argument indices
 equal the view extent. A path to a return of each kind under these frames
 [rules out a positive local bound](../Vive/Core/Optimize/ReturnBoundsProof.lean),
 so the compiler stops before pairing view arguments with words and

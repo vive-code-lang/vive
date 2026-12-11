@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeSet.Basic
 import Vive.Core.DeferredIndex
 import Vive.Core.Difference.Plan
 import Vive.Core.Optimize.ReturnBounds.Certificate
@@ -74,6 +75,13 @@ private def candidates (d : Proc) : List Fact :=
   let indices := positions (· == .word)
   (positions viewType).flatMap fun view => indices.map fun i => ⟨view,i,1⟩
 
+/-- Every carried promise occurs at the first return of its kind.
+    Enumerate those keys in formal order, once per view and index. -/
+def Certificate.carriedPairs (c : Certificate p calls inputs) (yes no : List Nat) : List Fact :=
+  let first := fun (pcs : List Nat) => pcs.head?.elim [] c.atPC
+  let keys := (first yes ++ first no).map fun f => (f.view,f.index)
+  (Std.TreeSet.ofList keys).toList.map fun (v,i) => ⟨v,i,1⟩
+
 /-- The discovery pass proposes a width from the available gaps. Acceptance
     replays the exact demand at each return on the checked body. -/
 def Proofs.returned (proof : Proofs p calls inputs) (ok : Bool) (pairs : List Fact) : Row :=
@@ -116,8 +124,7 @@ def infer (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option Summar
   let yes := exits p true
   let no := exits p false
   guard (incoming.isSome || !noLocalBounds p yes no)
-  -- Form the product only for workers that can still publish a promise.
-  let pairs := candidates p.decl
+  let pairs := if measured then candidates p.decl else incoming.elim [] (·.carriedPairs yes no)
   let uses := if !measured then #[] else
     ((yes ++ no).flatMap fun pc => pairs.map (·.demand pc)).toArray
   let proof := Proofs.mk (GapPlan.forSites p uses) incoming
