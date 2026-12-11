@@ -117,10 +117,14 @@ def Interface.qualifiedName (m : Interface) := m.package.takeWhile (· != '@') +
     Ties stay ambiguous. Entries under a key are either all qualified
     or all short, so the first supplier determines their priority. -/
 def Scope.dependencyChoices (s : Scope) (name origin : String) (qualified : Bool) : List String :=
-  let choices := s.names.getD name []
-  let priorQualified := (choices.head?.bind (s.modules[·]?)).any (·.qualifiedName == name)
-  if priorQualified == qualified then choices.insert origin
-  else if qualified then [origin] else choices
+  match s.names.getD name [] with
+  | [] => [origin]
+  | choices@(first :: _) =>
+    let priorQualified := s.modules[first]?.any (·.qualifiedName == name)
+    if priorQualified == qualified then
+      -- An origin absent from the registry cannot occur in a provider list.
+      if s.modules.contains origin then choices.insert origin else origin :: choices
+    else if qualified then [origin] else choices
 
 /-- An authored local module owns its exact name, including a dotted
     name that is also another module's generated package qualifier. -/
