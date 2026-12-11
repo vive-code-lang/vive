@@ -26,7 +26,7 @@ def library := Rule.alt (literal "channel") (.alt (literal "publication") (liter
 def qualifier := literal "as" ⋅ token "NAME"
 def filename := token "PATH" ⋅ Rule.optional qualifier
 def parameter := literal "proc" ⋅ token "NAME"
-def qualified := token "MODULE" ⋅ literal "as" ⋅ token "NAME"
+def qualified := token "MODULE" ⋅ Rule.optional qualifier
 def target := Rule.alt (ref "library") (.alt filename (.alt parameter qualified))
 def file := Rule.alt (token "NAME") (token "PATH")
 def grouped := literal "imports" ⋅ file ⋅ .many file
@@ -56,22 +56,29 @@ theorem target_iff (r : Ruleset g) : Accepts g target ws ↔ Import.Line ("impor
   simp only [target,choice,library_iff r,filename,parameter,qualified,qualifier,
     sequence (a := token "PATH"),sequence (a := token "MODULE"),path_iff,module_iff,optional,following]
   constructor
-  · rintro (⟨l,rfl⟩ | ⟨_,_,rfl,⟨n,rfl,path⟩,rest⟩ | ⟨n,rfl,named⟩ | ⟨_,_,rfl,⟨n,rfl,dotted⟩,a,rfl,alias⟩)
+  · rintro (⟨l,rfl⟩ | ⟨_,_,rfl,⟨n,rfl,path⟩,rest⟩ | ⟨n,rfl,named⟩ | ⟨_,_,rfl,⟨n,rfl,dotted⟩,rest⟩)
     · exact .lib l
     · rcases rest with rfl | ⟨a,rfl,named⟩
       · exact .file path
       · exact .qualified (.inl path) named
     · exact .parameter named
-    · exact .qualified (.inr dotted) alias
+    · rcases rest with rfl | ⟨a,rfl,alias⟩
+      · by_cases path : Import.Path n
+        · exact .file path
+        by_cases lib : ∃ l : Library, n = l.name
+        · obtain ⟨l,rfl⟩ := lib; exact .lib l
+        exact .named ⟨path,lib,dotted⟩
+      · exact .qualified (.inr dotted) alias
   · intro h
     cases h with
     | lib l => exact .inl ⟨l,rfl⟩
+    | named ok => exact .inr (.inr (.inr ⟨[_],[],rfl,⟨_,rfl,ok.2.2⟩,.inl rfl⟩))
     | file p => exact .inr (.inl ⟨[_],[],rfl,⟨_,rfl,p⟩,.inl rfl⟩)
     | parameter n => exact .inr (.inr (.inl ⟨_,rfl,n⟩))
     | qualified name alias =>
       rcases name with path|dotted
       · exact .inr (.inl ⟨[_],_,rfl,⟨_,rfl,path⟩,.inr ⟨_,rfl,alias⟩⟩)
-      · exact .inr (.inr (.inr ⟨[_],_,rfl,⟨_,rfl,dotted⟩,_,rfl,alias⟩))
+      · exact .inr (.inr (.inr ⟨[_],_,rfl,⟨_,rfl,dotted⟩,.inr ⟨_,rfl,alias⟩⟩))
 
 private theorem file_iff : Accepts g file ws ↔ ∃ w, ws = [w] ∧ (Header.Name w ∨ Import.Path w) := by
   simp only [file,choice,name_iff,path_iff,and_or_left,exists_or]
@@ -132,7 +139,7 @@ theorem singular_iff (r : Ruleset g) :
 
 theorem bare_iff (r : Ruleset g) :
     (Accepts g (ref "import-line") ["import",n,"\n"] ∧ (Import.Path n → Import.Relative n)) ↔
-      ∃ item, Vive.Frontend.Inputs.importItem loc n = .ok item := by
+      Import.Named n ∨ ∃ item, Vive.Frontend.Inputs.importItem loc n = .ok item := by
   rw [←Import.bare_iff]
   exact and_congr (singular_iff (ws := [n]) r) Iff.rfl
 
