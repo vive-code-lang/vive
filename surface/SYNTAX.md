@@ -547,6 +547,10 @@ argument list or a typed result can supply the type too. Calls still
 evaluate their inputs from left to right. If a later expression refuses,
 the caller disposes of a fresh owner that has yet to transfer.
 
+When you specify type arguments, give the complete list in declaration
+order. For example, `map_init<word,word>(n)?` supplies both `K` and `V`.
+If the count is wrong, the diagnostic shows the expected parameter list.
+
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
 it. Use `move row` to transfer an existing local.
