@@ -185,7 +185,7 @@ fn retained(dx dy:word) -> x y:word
 
     def value(name, entry, inputs, expected, *args):
         output = run(VIVE, "run", name + ".vive", "--entry", entry,
-                     "--inputs", json.dumps(inputs), *args, status=int(expected is None))
+                     "--inputs", *map(json.dumps, inputs), *args, status=int(expected is None))
         result = {"status": "trap"} if expected is None else {"status": "ok", "value": expected}
         expect((name, inputs), json.loads(output), result)
 
@@ -201,13 +201,13 @@ fn retained(dx dy:word) -> x y:word
     for n, abort, keep, replace in [(0, True, 1, 1), (1, False, 0, 0), (2, False, 2, 2), (2, True, 3, 2)]:
         for file, result in [("client", keep), ("replace", replace)]:
             value("permit/" + file, "report", [n, abort], result, "--core-library", "permit/provider.vive")
-    run(VIVE, "emit-core-export", "wire.vive", "--entry", "pair", "--output", "pair_core.vive")
+    run(VIVE, "emit-core-export", "wire.vive", "--entry", "pair", "-o", "pair_core.vive")
     run(VIVE, "check", "pair_core.vive")
 
     run(VIVE, "package", "pack", "data", "-o", "data.vpkg")
     (directory / "data").rename(directory / "unavailable")
     for index, value in [(0, [U, 1]), (1, [U, 0]), (2, None)]:
-        output = run(VIVE, "package", "run", "cache", "--entry", "visit", "--inputs", index)
+        output = run(VIVE, "run", "cache", "--entry", "visit", "--inputs", index)
         expect(("cache.visit", index), json.loads(output),
                {"status": "err" if value is None else "ok", "result": value})
 
@@ -215,7 +215,7 @@ fn retained(dx dy:word) -> x y:word
     run(VIVE, "run", "demo", "--bin", "scores", status=16)
     run(VIVE, "test", "foreign")
     for divisor, value in [(0, 9), (1, 9), (4, 4)]:
-        output = run(VIVE, "package", "run", "ratio", "--entry", "rate.bounded",
+        output = run(VIVE, "run", "ratio", "--entry", "rate.bounded",
                      "--inputs", 17, divisor, 9)
         expect(("rate.bounded", divisor), json.loads(output), {"status": "ok", "result": value})
     data = bytes(range(256)) * 9
