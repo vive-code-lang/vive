@@ -75,7 +75,7 @@ def Physical (result : Lean.Json) :=
   ∃ root rows, Json.field? result "root" = some root ∧ Json.field? root "functions" = some (.arr rows) ∧
     ∀ row ∈ rows, Json.field? row "body" = some .null
 
-private theorem physical (reply : Returned (Driver.FrameRequest.handle path src "authoring-graph" obj) start result stop) :
+private theorem physical (reply : Returned (Driver.FrameRequest.handle path src "authoring-graph" obj mapped) start result stop) :
     Physical result := by
   obtain ⟨input,_,_,reply⟩ := then_.mp reply
   obtain ⟨libraries,_,_,reply⟩ := then_.mp reply
@@ -98,8 +98,9 @@ private theorem options (loaded : Returned (Driver.loadOptions obj) start opts s
       · exact (Diagnostics.Editor.Returned.impossible loaded).elim
     · exact (Diagnostics.Editor.Returned.lifted.mp loaded).1
   unfold Driver.moduleOptions at ok
-  split at ok <;> obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok <;>
-    obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok <;> cases ok <;> rfl
+  obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok
+  obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok
+  cases ok; rfl
 
 /-- Every successful outline for supplied text either reports only uneditable
     physical rows or preserves the lexical body spans in that text. -/

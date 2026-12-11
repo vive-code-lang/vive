@@ -196,6 +196,51 @@ end
     subprocess.run([BIN / 'vive', 'check', app], check=True)
 
 
+def selected_providers(work):
+    surface = CORE.parent / 'surface/vive'
+    mixed = HERE / 'selected.vive'
+    value = work / 'value.vive'
+    value.write_text(mixed.read_text().split('pub fn')[0])
+    provider = work / 'refusal #1.vive'
+    provider.write_bytes((HERE / 'refuse.vive').read_bytes())
+    for client in (value, mixed):
+        run = [surface, 'run', client, '--entry', 'valid', '--inputs', '["hex:c3a9"]']
+        assert json.loads(subprocess.check_output(run))['value'] is True
+        override = subprocess.check_output([*run, '--core-library', provider])
+        assert json.loads(override)['value'] is False
+
+    moved = work / 'moved' / 'explicit.vive'
+    subprocess.run([surface, 'emit-core-export', mixed, '--entry', 'present',
+                    '--export-name', 'selected', '--output', moved,
+                    '--core-library', provider], check=True)
+    run_native_and_reference(work, moved, 'selected', [(4, 4)])
+    capture = work / 'selected.vir'
+    subprocess.run([BIN / 'vive', 'opt', 'repro', moved, 'selected', '--out', capture], check=True)
+    provider.unlink()
+    replay = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
+                                      'selected', '--emit', 'reference', '--', '4'])
+    assert json.loads(replay) == {'status':'ok','result':4}
+
+
+def shared_providers(work):
+    shared = work / 'shared'
+    shared.mkdir()
+    for name in ['selected', 'refuse']:
+        (shared / f'{name}.vive').write_bytes((HERE / f'{name}.vive').read_bytes())
+    (shared / 'bridge.vive').write_text('import selected.vive\nfn pass(x:word) -> n:word = present(x)?\n')
+    body = 'import bridge.vive\nfn {}(x:word) -> n:word = pass(x)?\n'
+    (shared / 'left.vive').write_text('providers refuse\n' + body.format('left'))
+    right, app = shared / 'right.vive', shared / 'app.vive'
+    for order in ['left right', 'right left']:
+        app.write_text(f'imports {order}\nfn test(x:word) -> n:word = right(x)?\n')
+        right.write_text(body.format('right'))
+        bad = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert bad.returncode and 'conflicting providers' in bad.stderr and 'selected.vive' in bad.stderr, bad.stderr
+        right.write_text('providers ./refuse.vive\n' + body.format('right'))
+        got = json.loads(subprocess.check_output([BIN / 'vive', 'run', app, 'test', '4']))
+        assert got == {'status':'ok','result':4}
+
+
 def run_native_and_reference(work, source, entry, cases):
     c = work / (entry + '.c')
     c.write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', source, entry, 'vive_probe']))
@@ -292,6 +337,8 @@ if __name__ == '__main__':
         work = Path(directory).resolve()
         lexical_imports(work)
         value_imports(work)
+        selected_providers(work)
+        shared_providers(work)
         typed_path_scopes(work)
         imported_marker_names(work)
         ordinary(work)
