@@ -12,7 +12,6 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 open DiscoveryRules (Plain early late Accepts)
 open Setup (Computes)
 open Headers (Schema specification LegalHeaders)
-open Checking (Scalars)
 open Replacements (AnnotatedViews)
 
 variable {xs ys : Array Work} {s : Schema}
@@ -53,7 +52,7 @@ theorem accepted (ok : Accepts s xs ext) : Accepts s ys ext := by
   refine ⟨names,?_,(valid_same h).mp ok.2.2⟩
   simpa only [Checking.Policies,early_same h,mem perm] using ok.2.1
 
-theorem reorders (p : Plain (specification xs env ts) xs) (scalar : Scalars env) (views : AnnotatedViews xs)
+theorem reorders (p : Plain (specification xs env ts) xs) (views : AnnotatedViews xs)
     (ok : Computes xs env ext ts rows z) :
     ∃ rows' out, Computes ys env ext ts rows' out ∧ Headers.readPosition z = Headers.readPosition out := by
   have plan := Headers.specification_same (env := env) (ts := ts) p.1.distinct.unique (mem perm)
@@ -61,18 +60,18 @@ theorem reorders (p : Plain (specification xs env ts) xs) (scalar : Scalars env)
   have vs : AnnotatedViews ys := fun a hit => views a ((mem perm a).mpr hit)
   have source := accepted perm (DiscoveryRules.sound p ok)
   rw [plan] at source
-  obtain ⟨next,q,h,eq⟩ := DiscoveryRules.complete other scalar vs source
+  obtain ⟨next,q,h,eq⟩ := DiscoveryRules.complete other vs source
   refine ⟨next,q,h,Headers.read_eq ?_⟩
   intro a t
   change Setup.Known z a t ↔ Setup.Known q a t
   rw [DiscoveryRules.shared_position p ok,eq,late_same (members perm),plan]
 
-theorem decision (p : Plain (specification xs env ts) xs) (scalar : Scalars env) (views : AnnotatedViews xs) :
+theorem decision (p : Plain (specification xs env ts) xs) (views : AnnotatedViews xs) :
     (∃ rows z, Computes xs env ext ts rows z) ↔ (∃ rows z, Computes ys env ext ts rows z) := by
   have eq := Headers.specification_same (env := env) (ts := ts) p.1.distinct.unique (mem perm)
   have other : Plain (specification ys env ts) ys := eq ▸ plain perm p
   have vs : AnnotatedViews ys := fun a hit => views a ((mem perm a).mpr hit)
-  rw [DiscoveryRules.decision p scalar views,DiscoveryRules.decision other scalar vs,←eq]
+  rw [DiscoveryRules.decision p views,DiscoveryRules.decision other vs,←eq]
   exact ⟨accepted perm,accepted perm.symm⟩
 
 end ViveProofs.Inference.Bodies.Conversions.Permutation

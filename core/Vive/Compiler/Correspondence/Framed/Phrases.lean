@@ -283,6 +283,16 @@ private def sequence (reading : Bool) : Parse Statement := do
     if (← peek).text == "<eof>" then break
   return .fields base start fields.toList
 
+private def placeWrite (logical : Bool) : Parse Statement := do
+  let target ← Frame.valueExpression 12
+  let op ← if logical && Frame.Logical.Layout.Line.updates.contains (← peek).text
+    then some <$> take else pure none
+  expect "="
+  let rhs ← Frame.Logical.Updates.initializer
+  if let .name key := target then
+    return .assign key false (op.map (Expr.binary · target rhs) |>.getD rhs)
+  return .write target rhs op
+
 private def statement (ctx : SyntaxContext) : Parse Statement := do
   let logical := ctx.logical
   let first := (← peek).text
@@ -303,10 +313,8 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
       discard <| Frame.Logical.placeBinding Surface.expression
       return (start,(← get).pos - start)
     return .aliases (← commaList span)
-  if logical && next == "=" && (← get).fieldNames[first]?.any (·.projected) then
-    let dst ← Frame.valueExpression 12
-    expect "="
-    return .write dst (← Frame.valueExpression) none
+  if logical && Frame.Logical.Updates.writesPlace (← get) first next then
+    return ← placeWrite logical
   if logical then
     if let some (root,fields) ← Frame.Logical.openingBefore? ":=" then
       expect ":="
@@ -322,11 +330,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
       return .chain names.toList (← Frame.valueExpression)
     return .assign dst (next == ":=") (← Frame.valueExpression)
   if (next == "[" || next == ".") && (← get).tokens.any (·.text == "=") then
-    let target ← Frame.valueExpression 12
-    let op ← if logical && Frame.Logical.Layout.Line.updates.contains (← peek).text
-      then some <$> take else pure none
-    expect "="
-    return .write target (← Frame.Logical.Updates.initializer) op
+    return ← placeWrite logical
   if logical && first == "using" && next != "(" then
     discard take
     let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"

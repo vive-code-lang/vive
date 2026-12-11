@@ -1,8 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Numeric
 
 /-! Resolve constructor and destination types for lowering and source correspondence. -/
 namespace Vive.Surface.Frame
+
+/-- Resolve the written type through the same file scope as an annotation.
+    Keep its lexical name available for value receiver lookup. -/
+def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
+    (target : String) : Option (String × String × Core.Ty) := do
+  if target == "literal f32" then return (target,"f32",.fp .binary32)
+  if target == "literal f64" then return (target,"f64",.fp .binary64)
+  guard (target.endsWith ".from_bits")
+  let [spelling,_] := target.splitOn "." | none
+  guard (!calls.parameters.contains spelling)
+  let name := calls.nominals.resolve spelling
+  let ty ← shapes.bitType? name
+  if let .integer domain := ty then guard domain.unrestricted
+  return (spelling,name,ty)
 
 /-- A variant tag gets its family from the expected type. A named record
     constructor can supply its own type when binding a fresh local. -/

@@ -10,7 +10,7 @@ def packedWords (values : Array Nat) (width := 8) : String := Id.run do
   let mut out := "\""
   for n in values do
     for i in [:width] do
-      out := out ++ "\\x" ++ (n >>> (8*i)).toUInt8.toBitVec.toHex
+      out := CodeColumns.appendHexByte (out ++ "\\x") (n >>> (8*i)).toUInt8
   return out.push '"'
 
 private def bytePool (rows : Array Source.Line) (cell : Source.Line → Except String String) :

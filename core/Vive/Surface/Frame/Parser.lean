@@ -129,20 +129,6 @@ def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables) :=
   scalarMember? fun ty =>
     if calls.parameters.contains ty then none else shapes.scalar? (calls.nominals.resolve ty)
 
-/-- Resolve the written type through the same file scope as an annotation.
-    Keep its lexical name available for value receiver lookup. -/
-def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
-    (target : String) : Option (String × String × Core.Ty) := do
-  if target == "literal f32" then return (target,"f32",.fp .binary32)
-  if target == "literal f64" then return (target,"f64",.fp .binary64)
-  guard (target.endsWith ".from_bits")
-  let [spelling,_] := target.splitOn "." | none
-  guard (!calls.parameters.contains spelling)
-  let name := calls.nominals.resolve spelling
-  let ty ← shapes.bitType? name
-  if let .integer domain := ty then guard domain.unrestricted
-  return (spelling,name,ty)
-
 def wordsUntil (stops : List String) : Compile String := syntaxP <| parseWord stops
 
 def name : Compile Token := syntaxP parseName

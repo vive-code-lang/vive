@@ -16,9 +16,10 @@ private def modeName : CallMode → String
 
 private abbrev Paths := Std.HashMap String (List String)
 
-private def arguments (c : Callable) (paths : Paths) : List String := Id.run do
+private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) : List String := Id.run do
   let mut args : Array String := #[]
   for f in c.inputs do
+    if defaults.contains f.name then break
     if let some (root :: _) := paths[f.name]? then
       let group := ".." ++ root
       if args.back? != some group then args := args.push group
@@ -46,7 +47,8 @@ private def entryText : Source.Field → String
       (if f.live then "" else "?") ++ (f.type.map (":" ++ ·) |>.getD "")
   | .group n | .capability n => n
 
-private def templates (target : String) (c : Callable) (paths : Paths) : List (String × String) := Id.run do
+private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) :
+    List (String × String) := Id.run do
   let name := if c.typeParams.isEmpty then target
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
   let call := fun args => name ++ "(" ++ String.intercalate ", " args ++ ")"
@@ -62,7 +64,7 @@ private def templates (target : String) (c : Callable) (paths : Paths) : List (S
     | .group _ => none
   let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
   unless c.frame.entry.all (· matches .slot _) do return [explicit]
-  let expr := call (arguments c paths)
+  let expr := call (arguments c paths defaults)
   let outputs := c.successResults.map destination
   if outputs.isEmpty then return [("statement",expr),explicit]
   return [("binding",String.intercalate ", " outputs ++ " = " ++ expr),explicit]
@@ -87,6 +89,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
   let words := if private_ then orig.words.drop 1 else orig.words
   let c := if c.frame.openReceiver?.isSome || words.head? == some "proc" then shownOrigins scope target c else c
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
+  let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
   { name := target
     kind := if words.head? == some "foreign" then "foreign" else if c.logical then "logical" else "physical"
     scope := if scope.own.contains (Source.Targets.name target) then "local" else "imported"
@@ -96,10 +99,10 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
     typeParams := c.typeParams
     parameters := c.inputs.map fun f =>
       let (name,ty) := slot paths f
-      (name,ty,modeName (c.mode f))
+      ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩
     success := c.successResults.map (slot paths)
     failure := c.failureResults.map (slot paths)
-    calls := templates target c paths
+    calls := templates target c paths defaults
     frame := some ⟨c.frame.entry.map entryText,(c.frame.exitFields c.frame.ok).map displayPlace,c.frame.exitFields c.frame.err⟩ }
 
 private def templateParameter (f : TemplateFormal) : Json :=
@@ -113,11 +116,10 @@ private def groupParameters (inputs : PublishedInputs) : Array Json :=
   let paths : Paths := .ofList ((Logical.Schema.inputPaths? inputs.val).getD [])
   inputs.val.toArray.map fun p =>
     let (name,ty) := display paths p.name (schema.annotation p)
-    let opened := match p.opening?.map (·.names) with
-      | some (.fields xs) => [("opens",toJson xs)]
-      | _ => []
-    Json.mkObj <| [("name",toJson name), ("type",toJson ty), ("mode",toJson (if p.mode == "" then "read" else p.mode))] ++
-      opened ++ p.defaultValue?.toList.map (fun d => ("default",toJson (toString d)))
+    let param : SignatureParameter := ⟨name,ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
+    match p.opening?.map PlaceBinding.names with
+    | some (.fields xs) => param.report.setObjVal! "opens" (toJson xs)
+    | _ => param.report
 
 private def templateReport (scope name : String) (f : DeclarationFamily) : Json :=
   let (file,line,column) := f.declarationSite

@@ -146,6 +146,21 @@ Checked left shift also rejects overflow. [Shift rules](spec/SPEC.md#s-numeric-0
 
 See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.
 
+### Infer private parameter and result types
+
+In the [pair example](spec/examples/private-value-returns.vive), `pair(a,b) { return Pair(a,b); }` needs no type annotations. The constructor names the record and its two fields have type `Digit`. The public caller supplies `Result[Digit,Digit]` when it returns `choose(pair(a,b))`. That tells `choose` which outcome its `Ok` and `Err` belong to.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/private-value-returns.vive --entry digit --inputs '[3,0]'
+```
+
+```json
+{"value":3,"status":"ok"}
+```
+
+With inputs `[3,8]`, the result is 8. An annotation is useful if the result has no typed caller and its body only returns a tag or a number. Keep explicit types and modes when ownership crosses the call. See [private value inference](spec/SPEC.md#s-infer-004).
+
 ## Read both exits of a procedure
 
 A *place* is a typed location that can hold a value or be vacant. The signature describes its state at entry and on each exit. Consider `pair` in the [logical call examples](../core/tests/integration/source_forms/logical_calls.vive). The file sets the default place type to `word`.
@@ -388,6 +403,10 @@ if try invoke advance(..)
 a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
 itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
+
+Use `count += step` to add to a writable place. In a braced procedure,
+end the update with a semicolon. For example, [`bump`](../core/tests/integration/typed_modules/store.vive)
+uses `revision +%= 1;` to wrap an unsigned increment.
 
 Use `count++` to add one or `count--` to subtract one. Both are statements.
 For example, `slots[next(edit cursor)?].count++` calls `next` once and
@@ -879,6 +898,14 @@ To share an existing reference, borrow it again. In the
 second worker a reference to the same destination arena. The first
 worker keeps `view`. Their caller waits for both workers to finish.
 
+A variant can share a type within a case. The
+[binary tree](../examples/benchmarks-game/binary-trees.vive) declares
+`private variant Node = Leaf | Branch left right:Box<Node>`.
+`Branch(move left, move right)` takes both boxes in that order.
+In a braced module, write `Branch(left right:Box<Node>)`. A comma
+ends a group, so `Shift(first last:word, word)` has two named fields
+and a third, anonymous word.
+
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
 `Payload::Mark` is zero and `Payload.len` is two.
@@ -886,6 +913,18 @@ A variant gives each case a zero-based ordinal. In the
 `array<word,Bin.len*Payload.len>` reserves one counter per bin and case.
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
+
+The destination type selects the variant. As with a record, append `?` to
+check each integer field before evaluating the next one.
+
+```vive
+variant Token = End | Letter byte:u8
+
+fn letter(n:word): Token
+  return Letter(n)?
+```
+
+`letter(255)` produces `Letter(255)`. `letter(256)` refuses.
 
 ### Borrow or copy record fields
 
@@ -3042,6 +3081,18 @@ or `row[first..]` to continue to the end. For example,
 `for sample in data[4..].u24be` skips four bytes and visits each
 complete three-byte cell. In `data.u24be[4..]`, the cut skips four cells.
 
+Return several shared windows together. Here both borrow `src`.
+
+```vive
+fn split(src:bytes, cut:word) -> front back:bytes
+  return src[..cut], src[cut..]
+```
+
+If a later return operand refuses, implicit propagation releases the
+earlier loans opened by that return unless the failure exit keeps them.
+An explicit `on fail` handler owns the cleanup. You can also name the
+windows first and `return before, after` to reborrow them.
+
 Use `let rows:bytes[] = [header payload[..n]]` to select among borrowed
 regions. This captures the descriptors from left to right into a table
 local to the call. The original regions stay borrowed through the last
@@ -3312,7 +3363,8 @@ a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
 `static let`. An assembly fragment can select its `..body` at most once.
 
-The wildcard picks up bare `=` and `:=` targets, `let` names, initialized
+The wildcard picks up bare `=` and `:=` targets, typed `name:T :=`
+bindings, `let` names, initialized
 `using` names, explicit `place name = root` aliases, loop binders and
 `static let` names. To keep an output available by its usual name, add
 a parameter such as `out=out`. A place only written by a call needs an
@@ -3332,10 +3384,13 @@ private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
 when passed to another fragment.
 You can make a local function private too. Declare `local read` and
-define `let read = fn => value` in the fragment. Call `read()?` there
+define `read := fn => value` in the fragment. Call `read()?` there
 or from another local function. To handle refusal, use `if try read(result)`.
 The caller's own `read` stays in scope in the caller's block.
 `isolated` and `permit` check the same local function and its captured inputs.
+A stored closure can use `task:Read := fn` followed by an indented body.
+It can capture a private local even if the caller has a place with the
+same name. [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.
 For more examples, see the [binary search](../core/std/partition_point.vive)

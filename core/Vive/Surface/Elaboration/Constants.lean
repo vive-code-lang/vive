@@ -47,16 +47,17 @@ def finish (e : Expr) (value : Option Int) (checkRange := false) : Fold (Option 
   return value
 
 def literal (e : Expr) (n : Int) : Fold (Option Int) := do
-  let c ← get
-  let some info := c.exprs[e.site.key]? | return none
-  if info.type == .named "Bool" then liftM <| failAt c.path e.site "S_TYPE" "integer is not Bool"
-  let symbolic := c.binder? == some info.type
+  -- Release the old site map before recording the constant.
+  let {path,types,binder?,exprs,..} ← get
+  let some info := exprs[e.site.key]? | return none
+  if info.type == .named "Bool" then liftM <| failAt path e.site "S_TYPE" "integer is not Bool"
+  let symbolic := binder? == some info.type
   if symbolic then modify fun st => {st with needs := st.needs.carrier n}
-  let signed := (symbolic && n < 0) || (c.types.domain info.type).any (·.lower < 0)
+  let signed := (symbolic && n < 0) || (types.domain info.type).any (·.lower < 0)
   let lo := if signed then -(2^63 : Int) else 0
   let hi := if signed then (2^63 : Int)-1 else (2^64 : Int)-1
   if n < lo || n > hi then
-    liftM <| failAt c.path e.site (if signed then "S_CONSTANT" else "S_UNSUPPORTED") "operation literal exceeds its numeric carrier"
+    liftM <| failAt path e.site (if signed then "S_CONSTANT" else "S_UNSUPPORTED") "operation literal exceeds its numeric carrier"
   finish e (some n)
 
 mutual
@@ -66,7 +67,6 @@ mutual
     | .boolean _ b => finish e (some (if b then 1 else 0))
     | .name _ => return none
     | .unary op a =>
-      let c ← get
       if op.text == "-" then
         if let .literal _ magnitude := a then
           -- The negative endpoint fits in a signed word even though its unsigned
@@ -74,20 +74,20 @@ mutual
           discard <| finish a (some (Int.ofNat magnitude))
           return ← literal e (-Int.ofNat magnitude)
       if let some v ← foldExpr a then
+        let c ← get
         return ← finish e (unaryValue c.types (c.exprs[a.site.key]?.map (·.type)) op v) true
       return none
     | .binary op a b =>
-      let c ← get
       let x ← foldExpr a; let y ← foldExpr b
       if let (some l,some r) := (x,y) then
+        let c ← get
         let ty := c.exprs[a.site.key]?.map (·.type)
         let n ← liftM <| binaryValue c.path c.types c.binder? ty op l r
         return ← finish e (some n) true
       return none
     | .call _ args =>
-      let c ← get
       let values ← args.mapM foldExpr
-      if let some (.convert _) := c.exprs[e.site.key]?.bind (·.call) then
+      if let some (.convert _) := (← get).exprs[e.site.key]?.bind (·.call) then
         return ← finish e (values[0]?.join) true
       return none
     | .field r _ | .propagate _ r | .awaitTask _ r => discard <| foldExpr r; return none

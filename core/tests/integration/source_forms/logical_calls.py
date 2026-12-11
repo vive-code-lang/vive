@@ -1947,6 +1947,25 @@ fn caller(value) -> first last accepted
     check_framed(work)
 
 
+def check_variant_payload(work):
+    fn = export(work, """variant Token = End | Letter byte:u8 rest:word derive copy forget
+private fn next(edit n:word): word
+  before := n
+  n++
+  return before
+private fn read(edit n:word): Token
+  return Letter(next(edit n)?, next(edit n)?)?
+fn caller(val n:word) -> at value rest:word
+  if !try read(edit n, token) return n 0 0
+  match token
+    End => fail
+    Letter(b, r) => return n, word(b), r
+""", [WORD])
+    assert observe(fn, 255) == (257, 255, 256)
+    assert observe(fn, 256) == (257, 0, 0)
+    check_framed(work)
+
+
 def check_checked_constructor_move(work):
     fn = export(work, """places: word
 record Packet input fresh:owner code:u8
@@ -4069,6 +4088,25 @@ fn caller n -> a b d
     check_framed(work)
 
 
+def check_returned_windows(work):
+    fn = export(work, """private fn split(src:bytes, cut past:word) -> front back:bytes
+  return src[..cut], src[cut..past]
+private fn relay(src:bytes, cut past:word) -> left right:bytes
+  before after := split(src, cut, past)?
+  return before, after
+fn caller(src:bytes, cut past:word) -> first second byte:word
+  a b := relay(src, cut, past)?
+  return a.len, b.len, b[0]
+""", [BYTE, c.c_size_t, WORD, WORD])
+    data = (c.c_uint8 * 4)(4, 8, 12, 16)
+    assert observe(fn, data, 4, 2, 4) == (2, 2, 12)
+    # Only the second grant is out of bounds.
+    outputs = [WORD(n) for n in (7, 8, 9)]
+    assert not fn(data, 4, 2, 5, *(c.byref(out) for out in outputs))
+    assert [out.value for out in outputs] == [7, 8, 9]
+    check_framed(work)
+
+
 def check_partial_window(work):
     fn = export(work, """places: word
 private fn first edit calls, rows:word[] -> total ! total
@@ -5172,7 +5210,7 @@ def main():
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_static_elements, check_static_table, check_array_constructor, check_owned_array, check_checked_constructor,
-        check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
+        check_constructor_replacement, check_variant_payload, check_checked_constructor_move, check_checked_update, check_unit_update,
         check_indexed_methods, check_tested_method, check_signed_coordinates,
         check_indexed_places, check_mutable_child_place, check_computed_places, check_indexed_header,
         check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
@@ -5180,7 +5218,7 @@ def main():
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
         check_word_conditions, check_type_policy, check_fragment_locals, check_repeated_fragments, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
-        check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_partial_window, check_window_expressions,
+        check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_returned_windows, check_partial_window, check_window_expressions,
         check_buffer_inputs, check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,

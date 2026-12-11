@@ -158,13 +158,19 @@ private def stageValues (destinations : List String) (values : List Expr)
 private def stageReturn (destinations : List String) (values : List Expr) :
     Compile (Array (String × String)) := Observe.group do
   let single := destinations.length == 1
-  let sources ← stageValues destinations values fun dst e later => do
+  let prepare := stageValues destinations values fun dst e later => do
     if let .name src := e then
       if (← resolve src.text) == dst then return ← hold e dst later
     let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
     let place ← if single || slot.direct then pure dst else freshSlot slot.ty
     expressionTo place e
+    -- Loans open in the result slot. On implicit refusal, undo a new
+    -- grant unless the failure exit keeps it. A handler owns its cleanup.
+    if !single && slot.direct && (← get).recoveryLabel.isNone &&
+        !(← get).logical.any (·.failure.contains dst) then
+      closeOnExit e.site ["drop",dst] false
     return place
+  let sources ← if single then prepare else Expressions.stageOperands prepare
   return destinations.toArray.zip sources
 
 private def resultOperands (site : Token) (first : Expr) (names : List String) : Compile (Array Expr) := do

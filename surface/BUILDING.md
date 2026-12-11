@@ -198,6 +198,13 @@ call forms. Use `./vive signature` in a checkout.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
+An optional input has a `default` field with its exact decimal value as a
+string. The positional call example omits optional trailing inputs. Run
+`./vive signature core/std/leb128_read.vive --entry uleb64_prefix` to see
+why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
+A [result default](SYNTAX.md#give-success-results-a-default) shortens a
+`return` inside the body. The caller still receives every success role.
+
 To inspect a library directly, use the spelling from the import. A
 local `std/search.vive` in the working directory takes precedence.
 With the bundled libraries, these commands select the value function

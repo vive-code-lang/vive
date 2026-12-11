@@ -172,7 +172,7 @@ def localSlot (resolve : Resolve) (params : List String) (loc token : String) : 
 
 def declare (resolve : Resolve) (r : Reader) (loc : String) (words : List String) : Result Reader := do
   let extra ← problemAt loc do
-    (Source.localTypes (← Source.Signature.items words)).mapM (localSlot resolve r.proc.params loc)
+    (Source.sharedTypes (← Source.Signature.items words)).mapM (localSlot resolve r.proc.params loc)
   let mut names := r.names
   let mut locals := r.locals
   for s in extra do

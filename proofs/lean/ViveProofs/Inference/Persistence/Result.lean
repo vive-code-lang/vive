@@ -155,9 +155,9 @@ theorem PublishedPolicy.resource (h : PublishedPolicy env f) (shape : f.decl.val
   have eq : ty = value := Option.some.inj hit
   exact eq.symm ▸ keep
 
-theorem PublishedPolicy.scalars (h : PublishedPolicy env f) (shape : f.decl.value = .function fn)
+theorem PublishedPolicy.values (h : PublishedPolicy env f) (shape : f.decl.value = .function fn)
     (missing : InferredResult env f.decl fn) :
-    env.isScalar f.result = true ∧ ∀ p ∈ f.params, env.isScalar p.2 = true := by
+    ValueResult env f.decl f.result ∧ ∀ p ∈ f.params, Discovery.Copyable env p.2 := by
   obtain ⟨g, declared, _, input⟩ := h
   cases DeclValue.function.inj (declared.symm.trans shape)
   obtain ⟨result, params⟩ := input missing

@@ -2,11 +2,18 @@
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.TypePolicy
 
 /-! Normalize bindings and field updates before the typed statement
     reader and its independent correspondence reader. Each operand keeps
     its source tokens so name resolution happens at the individual write. -/
 namespace Vive.Surface.Frame.Logical.Updates
+
+/-- A plain assignment can introduce a local. A compound update or a
+    projected name writes an existing place. -/
+def writesPlace (cursor : Cursor) (name next : String) : Bool :=
+  if next == "=" then cursor.fieldNames[name]?.any (·.projected)
+  else cursor.tokens[cursor.pos+2]?.any (·.text == "=") && Layout.Line.updates.contains next
 
 /-- Generated writes can prefix their right side with this single token.
     The source spelling `checked field` lexes as two identifiers. -/
@@ -145,20 +152,29 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
-/-- A colon at the end of a source line is still a label. An annotation
-    followed by `:=` uses the same initializer as a typed `let` or `using`. -/
-private def typedBinding? (ts : Array Token) (i : Nat) : Option Nat := do
+/-- A name or call spelled `fn` is still an expression. A lexical
+    function supplies a block or an expression body after its header. -/
+private def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
+  unless Layout.Line.functionHead ts start do return false
+  let mut depth := 0
+  for i in [start+1:ts.size] do
+    let word := ts[i]!.text
+    if depth == 0 then
+      if [";", "}"].contains word then return false
+      if ["{", "=", "=>"].contains word then return true
+    if word == "(" || word == "[" then depth := depth + 1
+    if word == ")" || word == "]" then depth := depth - 1
+  return false
+
+private def freshBinding? (ts : Array Token) (i : Nat) : Option Nat := do
+  guard (atHead ts i)
+  if Layout.Line.word ts (i+1) ":=" && functionBody ts (i+2) then return i+1
   let name := if ts[i]!.text == "using" then Layout.Line.usingName ts i else i
-  guard (Layout.Line.word ts (name+1) ":" && atHead ts i)
-  guard ((← ts[name+2]?).line == ts[name+1]!.line)
-  let .ok _ c := parseWord [":=",",","=",":",";","{","}"] {path := "", tokens := ts, pos := name+2}
-    | none
-  guard (Layout.Line.word ts c.pos ":=")
-  return c.pos
+  typedInitializer? ts name
 
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
-    if let some eq := typedBinding? ts i then
+    if let some eq := freshBinding? ts i then
       let acc := out ++ ts.extract copied i
       let acc := if ts[i]!.text == "using" then acc else acc.push (ts[i]!.toSite.token "let")
       let acc := (acc ++ ts.extract i eq).push (ts[eq]!.toSite.token "=")

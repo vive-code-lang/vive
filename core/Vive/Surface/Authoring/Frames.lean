@@ -64,7 +64,7 @@ private def frameRow (s : FrameSources) (m : Member) (name : String) (selected :
   let source := s.labels.getD sig.file sig.file
   row := row.mergeObj (Json.mkObj [("kind",toJson sig.kind),("source",toJson source),("line",toJson sig.line)])
   if c.logical then
-    let params := sig.parameters.map fun (n,t,mode) => [n,t,mode]
+    let params := sig.parameters.map fun p => [p.name,p.type,p.mode] ++ p.default?.toList.map toString
     row := row.mergeObj <| Json.mkObj [("parameters",toJson params),("success",toJson sig.success),
                                       ("failure",toJson sig.failure)]
   else row := row.setObjVal! "frame" (toJson sig.frame)
