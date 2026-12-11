@@ -81,7 +81,7 @@ Use `--jobs N` to set build parallelism. [Preparation](build.py) exports kernels
 ./benchmarks/bench replay opt-byte-range-sum --built "$bench_dir/seed-101" --arm after --calls 1 --seed 101
 ```
 
-- `report` ranks cases by their paired ratio to the named baseline, largest first. In `results.json`, inspect `failures` along with the successful cases. The runner saves each completed case under `samples/` and exits with an error if a case fails.
+- `report` ranks cases by their paired ratio to the named baseline, largest first. The runner saves each completed case under `samples/` and exits with an error if a case fails. Look for `failures` in `verification.json` after `check` or `results.json` after `run`. If a driver fails during shutdown, every case it handled fails even if it already reported matching checksums.
 - `diagnose` reads `build.json`, prints the source and compile-command paths, and writes disassembly under `diagnostics/`. For a two-revision build or pass comparison, inspect `generated-c.diff` and `assembly.diff` there. To repeat the build, start with the commands in `native/runtime-commands.json`. They build the runtime for each Vive arm and the shared driver object for each C++ standard. Each kernel's `commands.json` links its workload with the driver and builds its libraries. Keep the original prepared and native directories in place.
 - The example `replay` makes a single call and prints its elapsed time and checksum. To reproduce a timed block's inputs, read `calls_per_sample` and that block's `samples[i].seed` from `samples/opt-byte-range-sum.json`, then pass those values as `--calls` and `--seed`. The top-level seed chooses the sequence of block seeds.
 
