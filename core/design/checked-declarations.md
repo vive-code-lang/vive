@@ -115,8 +115,10 @@ proves that either path returns the same first error as individual checks in
 declaration order. The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
 exclusive views a shared formal may borrow. For projected arguments, the
-[window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
-successful sweep admits only pairwise compatible operands in source order.
+[window proof](../Vive/Core/Check/CallTyping/Windows.lean) establishes
+`conflict_none_iff`. The sweep succeeds exactly when the operands are
+pairwise compatible in source order. `checkWindowArgs_iff` additionally
+requires each actual slot to satisfy its formal type.
 `conflict_sorted` shows that skipping the sort when starts are already in
 order preserves the result of the full, stable sort and sweep.
 
