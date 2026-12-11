@@ -155,7 +155,7 @@ The report suggests `import scheme_library.extrema as extrema;` and `extrema.max
 
 ## Check a Core provider
 
-A Surface declaration can bind an operation implemented by a Core library. Pass the provider explicitly. First check the source bindings, then emit the callable procedure and check its graph in Core.
+A Surface declaration can bind an operation implemented by a Core library. A [bundled value module](std/README.md#choose-a-module-and-provider) selects its provider automatically. For your own provider, pass `--core-library FILE` to replace that selection. First check the source bindings, then emit the callable procedure and check its graph in Core.
 
 ```sh
 dir=surface/tests/libraries/multi-output

@@ -11,7 +11,8 @@ sys.path.insert(0, str(ROOT))
 from surface.tools import core_interface
 from surface.tools.native_frontend import Diagnostic, request
 from surface.tools.json_wire import encode
-from surface.tools.edit import EditError, read_source, source_graph, source_revision, revision_scope
+from surface.tools.edit import EditError, read_source, source_revision, revision_scope
+from surface.tools.authored_source import checked_context
 
 
 def describe(checked, entry, expand=(), dependencies=False):
@@ -36,10 +37,9 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     if output_format not in ('structured', 'source', 'auto'):
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
     data, _ = read_source(path)
-    graph, root = source_graph(path, data, experimental_lexical=experimental_lexical,
-                               experimental_failure_scopes=experimental_failure_scopes)
-    selected = graph.selection(entry, library, expand=expand, dependencies=dependencies,
-                               include_context=True, full_source=output_format != 'structured')
+    graph, root, selected = checked_context(
+        path, data, entry, library, expand, dependencies, output_format != 'structured',
+        experimental_lexical=experimental_lexical, experimental_failure_scopes=experimental_failure_scopes)
     details = description(selected)
     result = dict(profile=selected['profile'], revision=source_revision(graph, root),
                   validation='surface-check-passed', **revision_scope(root), **details,

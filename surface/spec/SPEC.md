@@ -5260,7 +5260,7 @@ A caller must be able to check a call using the declaration that the defining mo
 <a id="s-module-003"></a>
 <a id="s-module-004"></a>
 <a id="s-module-005"></a>
-**S-MODULE-001 through S-MODULE-005 - Qualified modules and forwarding.** In the standalone value driver, the resolved directory containing the entry file is the project root. An import selects a file under that root, checks its declared module path and binds a qualifier in the importing module. Nested named imports use the same root. The entry filename itself may differ from its module path.
+**S-MODULE-001 through S-MODULE-005 - Qualified modules and forwarding.** In the standalone value driver, the resolved directory containing the entry file is the project root. An import looks under that root, checks the selected file’s declared module path and binds a qualifier in the importing module. Nested named imports use the same root. The entry filename itself may differ from its module path.
 
 | Declaration | File under the entry directory | Local qualifier |
 | --- | --- | --- |
@@ -5269,7 +5269,11 @@ A caller must be able to check a call using the declaration that the defining mo
 | `import std.files;` | `std/files.vive` | `files` |
 | `import std.files as f;` | `std/files.vive` | `f` |
 
-Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named `core` follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Source imports resolve local files. Native grants belong to the host contract.
+If a `std.` import has no project file or editor overlay, the loader searches the installed [value modules](../std/README.md) and then the Core library. A project file with the wrong module name is an error. An indented file import such as `import std/vector.vive` still selects the Core library when the local file is absent.
+
+In the Surface driver, a bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. An explicit `--core-library` replaces the whole selection. A project copy of a module can declare the same name without selecting that provider. Emitted Core files import the selected roots.
+
+Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named `core` follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Native grants belong to the host contract.
 
 A nominal type is identified by its declaring module and member. Through aliases, a diamond of imports or a relocated source tree, every path to that declaration yields the same type. Two domains with equal numeric bounds but different declarations have distinct identities. Header inference expands local and imported aliases using the same substitutions as final type checking. A public alias such as `Index<T>` can name a map of records while preserving the identity and loan origins of its contents. Physical and logical procedures use the same defining identities for local types and explicit specializations.
 
