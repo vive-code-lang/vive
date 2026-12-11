@@ -1,14 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Progress.Inputs
 import Vive.Core.Reference.Provider.Determinism
-import ViveProofs.Divergence
-import ViveProofs.Divergence.Stuck
+import ViveProofs.Divergence.Serial
 
 /-! Under a functional provider, a serial invocation has exactly
     one behavior. An infinite run rules out a finite result and
     every blocked prefix. Their joint absence yields a run. -/
 namespace ViveProofs.Expressions.Progress
-open Vive.Core Reference Vive.Compiler.Correspondence
+open Vive.Core Reference
 open ViveProofs.Divergence (Diverges Configuration CanBlock)
 
 def Complete (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (x : Configuration σ) :=

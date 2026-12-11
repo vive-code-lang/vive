@@ -30,9 +30,7 @@ def Statement.scalar : Scalar.Fragment → Option Statement
 
 def Statement.bytes (ts : Tokens) : Option (Statement × Tokens) := do
   if let some (p,tail) := Packed.parse ts then return (.packed p,tail)
-  let (t,tail) ← Transfer.parse ts
-  let (guard_,_) ← Transfer.preamble ts
-  return (.byte (guard_.map Prod.fst) t,tail)
+  Transfer.parseWith Statement.byte ts
 
 def Statement.parse (ts : Tokens) : Option (Statement × Tokens) := do
   if let some (b,rest) := Statement.bytes ts then return (b,rest)

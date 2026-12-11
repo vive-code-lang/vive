@@ -182,7 +182,15 @@ def split_frames(work):
     (cuts/"vive.toml").write_text('[package]\nname="cuts"\nversion="1"\n')
     (cuts/"lib.vive").write_text("proc visit in left:mutslice<word> right:mutslice<word> out?:word ok = out err =\n  slice.len out right\n  return ok\nend\n")
     (user/"vive.toml").write_text('[package]\nname="lend"\nversion="1"\n[dependencies]\ncuts={artifact="../cuts.vpkg"}\n')
-    (user/"lib.vive").write_text("proc split_reader in data:buffer<word> cut:word out?:word ok = out err =\n  split.call visit data cut out ?\n  return ok\nend\n")
+    (user/"lib.vive").write_text("""proc split_reader in data:buffer<word> cut:word out?:word ok = out err =
+  split.call visit data cut out ?
+  return ok
+end
+proc range_reader in part:mutslice<word> out?:word ok = out err =
+  ranges.call visit part 0 1 2 3 out ?
+  return ok
+end
+""")
     cache = work/"cuts-cache"
     invoke(cuts,cache,"pack","-o",work/"cuts.vpkg")
     shutil.rmtree(cuts)

@@ -15,6 +15,7 @@ def comma (present : Bool) := if present then [","] else []
 inductive Marker : String → SlotMode → Prop
   | val : Marker "val" .value
   | read : Marker "read" .read
+  | edit : Marker "edit" .edit
 
 theorem marker_iff : SlotMode.marker? w = some m ↔ Marker w m := by
   constructor
@@ -23,16 +24,18 @@ theorem marker_iff : SlotMode.marker? w = some m ↔ Marker w m := by
     · rename_i key; cases beq_iff_eq.mp key; rintro ⟨⟩; exact .val
     split
     · rename_i key; cases beq_iff_eq.mp key; rintro ⟨⟩; exact .read
+    split
+    · rename_i key; cases beq_iff_eq.mp key; rintro ⟨⟩; exact .edit
     · simp
   · intro h; cases h <;> rfl
 
-theorem plain_iff : SlotMode.marker? w = none ↔ w ≠ "val" ∧ w ≠ "read" := by
-  by_cases val : w = "val" <;> by_cases read : w = "read" <;> simp [SlotMode.marker?,val,read]
+theorem plain_iff : SlotMode.marker? w = none ↔ w ≠ "val" ∧ w ≠ "read" ∧ w ≠ "edit" := by
+  by_cases v : w = "val" <;> by_cases r : w = "read" <;> by_cases e : w = "edit" <;> simp [SlotMode.marker?,v,r,e]
 
 inductive TypedEntry : Option SlotMode → List String → List Formal → Prop
   | done : TypedEntry none [] []
   | marked (key : Marker w m) (next : TypedEntry (some m) ws fs) : TypedEntry none (w :: ws) fs
-  | share (plain : w ≠ "val" ∧ w ≠ "read") (name : SlotName w n vacant)
+  | share (plain : w ≠ "val" ∧ w ≠ "read" ∧ w ≠ "edit") (name : SlotName w n vacant)
       (next : TypedEntry (some (mode.getD .place)) ws (f :: fs)) :
       TypedEntry mode (w :: ws) (earlier n vacant f :: f :: fs)
   | typed (colon : ':' ∈ w.toList) (slot : EntryItem w (mode.getD .place) (.slot f))
@@ -83,7 +86,8 @@ theorem TypedEntry.read (h : TypedEntry mode ws fs) : Signature.typedFields mode
     simp [ih,List.head!,earlier,bind,Except.bind,pure,Except.pure]
   | @typed w _ _ _ _ colon slot sep rest ih =>
     have marked := (Text.contains_iff _ _).mpr colon
-    have plain : w ≠ "val" ∧ w ≠ "read" := by constructor <;> rintro rfl <;> contradiction
+    have plain : w ≠ "val" ∧ w ≠ "read" ∧ w ≠ "edit" := by
+      refine ⟨?_,?_,?_⟩ <;> rintro rfl <;> contradiction
     rw [List.cons_append,Signature.typedFields,plain_iff.mpr plain]
     simp only [pure_bind,if_pos marked,field_iff.mpr slot]
     cases sep <;> simp [comma,ih,bind,Except.bind,pure,Except.pure]

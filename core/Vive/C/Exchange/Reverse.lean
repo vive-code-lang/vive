@@ -45,6 +45,7 @@ theorem turns (xs : Array α) (inside : first+width ≤ xs.size) :
     rw [List.append_assoc,List.take_append_drop,List.take_append_drop]
   have full := segment (k := 0) (first := first) (width := width) pre mid post (by simp [start]) (by simp [count])
   rw [init,Array.toArray_toList,count] at full
-  simpa [Core.IndexedBuffer.reverseRange,inside,pre,mid,post] using full
+  rw [Core.IndexedBuffer.reverseRange_ok inside]
+  exact full
 
 end Vive.C.Exchange

@@ -164,9 +164,9 @@ theorem Reserved.excludes {arm : Parallel.Arm} (safe : Reserved rs parent slots 
     ¬offers rs child (gather slots arm) v.region pos := by
   rintro ⟨i,u,mutable,received,hit⟩
   have bound := Ownership.inFrame received
-  simp only [gather,List.size_toArray,List.length_map] at bound
+  simp only [gather,gatherArgs_size] at bound
   obtain ⟨grant,equal⟩ := via (arm.slots[i],i) (List.mem_zipIdx_iff_getElem?.mpr (getElem?_pos arm.slots i bound)) mutable
-  have original : slots[arm.slots[i]]! = some (.byteView u) := by simpa [gather,bound] using received
+  have original : slots[arm.slots[i]]! = some (.byteView u) := by simpa [gather,gatherArgs,bound] using received
   apply safe _ (List.getElem_mem bound) _ grant original pos inside
   dsimp only at equal
   rw [equal]; exact hit

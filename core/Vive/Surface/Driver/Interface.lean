@@ -74,10 +74,10 @@ private def sumJson (alts : Array (String × Array Ty)) :=
   Json.arr (alts.map fun (n,ts) => .arr #[toJson n,.arr (ts.map typeJson)])
 
 def Interface.lookup (i : Interface) (name : String) : Except String CheckedFunction := do
-  let canonical := i.publicNames.getD name name
-  let some fn := i.checked.functions.find? (fun f => f.decl.name.text == canonical) |
-    failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" "entry must name a public function"
-  unless i.publicNames.contains name do failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" "entry must name a public function"
+  let found := i.publicNames[name]?.bind fun canonical =>
+    i.checked.functions.find? (fun f => f.decl.name.text == canonical)
+  let some fn := found |
+    failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" s!"no public function named '{name}'. Use vive signature FILE to see the callable names."
   return fn
 
 def hasRecordBoundary (env : TypeEnv) (fn : CheckedFunction) : Bool :=

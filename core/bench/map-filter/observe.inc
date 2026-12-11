@@ -38,7 +38,11 @@ static uint64_t inspect(const vv_slots *slots,bool first) {
         unsigned id=key_id(&b->f1);
         uint64_t bit=UINT64_C(1)<<id;
         assert(!(mask&bit));mask|=bit;
+#ifdef OWNED
         size_t home=b->f0&(slots->cap-1);
+#else
+        size_t home=((__uint128_t)b->f0*slots->cap)>>64;
+#endif
         if(first && home>pos) ++wrapped;
         for(size_t p=home;p!=pos;p=(p+1)&(slots->cap-1)) assert(slots->used[p]);
         if(first) {

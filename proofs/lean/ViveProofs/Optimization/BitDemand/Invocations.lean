@@ -29,7 +29,7 @@ private theorem prepare (h : Aligned (required t name (.step (.call child types 
   cases wins with
   | nil =>
     rw [prepare_empty,prepare_empty]
-    exact .ok (.start h.gather h.caller.park)
+    exact .ok (.start h.gather h.caller)
   | cons w ws =>
     have same : s = v := h.equal
     cases same

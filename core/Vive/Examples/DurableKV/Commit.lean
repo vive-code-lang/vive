@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallTargets
 import Vive.Examples.DurableKV.Stream
 
 namespace Vive.Examples.DurableKV
@@ -27,10 +28,7 @@ structure Journal (p : Checked) (name : String) (writer sync : NativeLeaf) where
 
 private def target? (p : Checked) (name : String) (which : Nat := 0) : Option String := do
   let proc ← p.findProc? name
-  let calls := proc.code.toList.filterMap fun ins => match ins with
-    | .step (.call target ..) .. => some target
-    | _ => none
-  calls[which]?
+  proc.callTargets[which]?
 
 def journal? [DecidableEq Instr] (p : Checked) (name writer sync : String) :
     Option (Journal p name (.external writer) (.external sync)) := do

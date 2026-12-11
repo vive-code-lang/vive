@@ -42,7 +42,7 @@ def Frames.prepare (lookup : CallFrame.Bodies) (inputs : InputPlan) (p : Checked
 def unprotectedActuals (plan : CallFrame.Plan) (name : String) (args : List Nat)
     (windows : List CallWindow) (ok : Bool) : Std.HashSet Nat :=
   let ranged := Std.HashSet.ofList (windows.map (·.position))
-  .ofList <| args.zipIdx.filterMap fun (actual,formal) =>
+  .ofList <| Analysis.Indexed.filterMap args fun formal actual =>
     if plan.contains (name,formal,ok) && !ranged.contains formal then none else some actual
 
 def Frames.callWrites (inputs : Frames) (name : String) (args : List Nat)

@@ -149,6 +149,20 @@ def emitted_method(work):
     assert subprocess.check_output([BIN/'vive', 'run', physical, 'run', '2']) == expected
 
 
+def emitted_edit(work):
+    physical = work/'edited.vive'
+    for source, entry in [(SOURCE.with_name('logical_calls.vive'), 'bump'), (CORE/'std/bit_reader_le.vive', 'bits_ones_le')]:
+        subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', entry,
+                        '--output', physical], check=True)
+        direct, exported = (subprocess.run([BIN/'nativeC', 'export', p, entry, 'vive_edit'],
+                                          capture_output=True) for p in (source, physical))
+        if entry == 'bump':
+            assert direct.returncode == exported.returncode == 0 and direct.stdout == exported.stdout
+        else:
+            for result in (direct, exported):
+                assert result.returncode and b"passes edit input 'pos' by value" in result.stderr
+
+
 def imported_split(work):
     bridge = work/'bridge.vive'
     bridge.write_text("""import frame_places.vive
@@ -601,6 +615,7 @@ def main():
         qualified_inputs(work)
         typed_inputs(work)
         emitted_method(work)
+        emitted_edit(work)
         refusal_groups(work)
         input_defaults(work)
         named_families(work)

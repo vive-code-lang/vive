@@ -1,14 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallFrame.Model
+import Vive.Core.CallSlots
 import Vive.Core.Effects.Identity
-import Vive.Core.Effects.Progress
+import Vive.Core.Effects.Progress.Network
 import Vive.Core.Parallel.Site
+import Vive.Core.ScalarInputs.Forwarding
 
 /-! The interaction semantics uses physical Core slots, return addresses
     and the scheduler's own fork sites. It never consumes an inferred
     procedure summary for an available body. -/
 namespace Vive.Core.Effects.Control
 open Progress (Action Network)
+open CallSlots (gather restore)
 
 /-- Only identity is relevant to a wait. A product can carry independently
     known handles in several fields. All other values are opaque. -/
@@ -35,12 +37,10 @@ abbrev Slots := Array Name
 def erase (slots : Slots) (indices : List Nat) : Slots :=
   indices.foldl (fun s i => s.set! i .opaque) slots
 
-def gather (slots : Slots) (args : List Nat) : Slots := args.toArray.map (fun i => slots[i]!)
-def restore (slots : Slots) (args : List Nat) (out : Slots) : Slots :=
-  args.zipIdx.foldl (fun s (i,j) => s.set! i out[j]!) slots
-
 def keep (slots : Slots) (op : Op) (ok : Bool) : Slots :=
-  slots.mapIdx fun i name => if CallFrame.keeps {} i ok op then name else .opaque
+  match ScalarInputs.clobbers ok op with
+  | some changed => erase slots changed
+  | none => Array.replicate slots.size .opaque
 
 /-- Identity-preserving primitives cannot take their refusal edge. The
     other primitives contribute both exits and their distinct write sets. -/

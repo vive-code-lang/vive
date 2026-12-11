@@ -36,9 +36,7 @@ def nativeGraph (p : Checked) := p.nativeEdges.toOption.getD []
 theorem extracted (ok : finiteNativeInstantiations p = .ok ()) :
     p.nativeEdges = .ok (nativeGraph p) ∧ check (nativeGraph p) = .ok () := by
   obtain ⟨edges,read_,ran⟩ := Result.bind_ok ok
-  simpa [nativeGraph,read_,Except.toOption] using ran
-
-def recipes (p : Checked) (c : Call) := c :: alternatives (routes p) c
+  simpa [nativeGraph,read_,Except.toOption] using checked ran
 
 def Covered (p : Checked) (q : CheckedProc) (raw : Call) (es : List Edge) :=
   ∀ c ∈ recipes p raw, BoundCall p q c es

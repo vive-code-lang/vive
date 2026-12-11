@@ -2,22 +2,21 @@
 import argparse
 import ctypes as C
 import json
-import os
 from pathlib import Path
 import random
-import shutil
 import subprocess
 
 
 here = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--core", type=Path, default=here.parents[2])
-parser.add_argument("--lean", default=shutil.which("lean"))
+parser.add_argument("--lean", default="lean")
 parser.add_argument("--out", type=Path, required=True)
 args = parser.parse_args()
 core = args.core.resolve()
+args.out = args.out.resolve()
 args.out.mkdir(parents=True, exist_ok=True)
-env = dict(os.environ, LEAN_PATH=str(core / ".lake/build/lib/lean"))
+lean = ["lake", "env", args.lean]
 mask = (1 << 64) - 1
 
 
@@ -63,7 +62,7 @@ records = []
 
 def run(label, command, text=None):
     argv = list(map(str, command))
-    proc = subprocess.Popen(argv, cwd=core, env=env, text=True, stdin=subprocess.PIPE,
+    proc = subprocess.Popen(argv, cwd=core, text=True, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     stdout, stderr = proc.communicate(text)
     records.append(dict(label=label, argv=argv, pid=proc.pid, exit=proc.returncode, stdout=stdout, stderr=stderr))
@@ -78,8 +77,9 @@ probe = core / "design/ieee/MachineProbe.lean"
 source = here / "bits.vive"
 run("source", ["git", "rev-parse", "HEAD"])
 run("check", [core / ".lake/build/bin/vive", "check", source])
+run("witness", [*lean, here / "Signed.lean"])
 calls = "".join(f"signed_bits {v}\n" for v in values)
-reference = list(map(int, run("reference", [args.lean, "--run", probe, source], calls).splitlines()))
+reference = list(map(int, run("reference", [*lean, "--run", probe, source], calls).splitlines()))
 assert reference == expected
 cfile = args.out / "export.c"
 cfile.write_text(run("export", [core / ".lake/build/bin/nativeC", "export", source, "signed_bits",

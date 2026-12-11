@@ -3,7 +3,7 @@ import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.C.Word
 import Vive.Core.Native.SignedLanes.Widths
 import Vive.Core.WordNarrow.Shift
-import Vive.Core.LowWordPlan
+import Vive.Core.LowWord.Rules
 
 namespace Vive.Core.Native.SignedLanes
 

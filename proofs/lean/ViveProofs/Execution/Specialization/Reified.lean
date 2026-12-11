@@ -10,14 +10,6 @@ open Diagnostics.Specialization (raw ResultRows)
 open Vive.Source (Instruction)
 variable {w : String → Prop}
 
-theorem Ground.suffix (h : Ground w ws) (tail : rest.headD "" ∉ heads) : Ground w (ws ++ rest) := by
-  cases ws
-  · exact Ground.plain tail
-  intro known
-  obtain ⟨dst,a,b,xs,eq,part⟩ := h known
-  rw [eq]
-  exact ⟨_,_,_,_,rfl,part⟩
-
 def Ordered (w : String → Prop) (d : Proc) (bs : List (String × Ty)) (ins : Instr) :=
   ∀ {i left right y n}, ins = .step (.compareKeys i left right) y n → (slotAt d left).ty.subst bs = .word → w (slotAt d left).name
 

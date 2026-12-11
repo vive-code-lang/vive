@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.CommandSource
+import Vive.Compiler.Coverage.Command
 import Vive.Compiler.Inspect
 import Vive.Compiler.LoopReport
+import Vive.Compiler.Opt.Command
 import Vive.Compiler.Reference
 import Vive.Core.SSA.Print
 
@@ -17,6 +19,9 @@ def usage (extra : List String := []) : IO UInt32 := do
 def run (other : List String → IO UInt32) : List String → IO UInt32
   | "inspect" :: args => Inspect.command args
   | "loops" :: args => LoopReport.command args
+  | "opt" :: args => Opt.run args
+  | "coverage" :: path :: flags => Coverage.launch (path :: flags)
+  | ["coverage"] => usage [Coverage.usage]
   | ["check", path] => CommandSource.query path fun p => pure s!"checked {p.procs.length} procedures"
   | ["check-exe", path] => CommandSource.query path fun p => do
     checkExecutable p

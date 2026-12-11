@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.ByteRegion
+import Vive.Core.ReferenceFacts
 
 namespace Vive.Core.Reference.Interleaving
 
@@ -20,9 +21,8 @@ theorem valid.fresh (fit : valid m v) : .stored m.regions.size ≠ v.region := b
   rw [←eq] at bound
   exact Nat.lt_irrefl _ bound
 
-theorem covers.inside (region : x.region = v.region) (lo : v.start ≤ x.start)
-    (hi : x.start + x.length ≤ v.start + v.length) (addr : covers x r i) : covers v r i :=
-  ⟨region.symm.trans addr.1, Nat.le_trans lo addr.2.1, Nat.lt_of_lt_of_le addr.2.2 hi⟩
+theorem covers.inside (part : ByteOrigin.Within v x) (addr : covers x r i) : covers v r i :=
+  ⟨part.region.symm.trans addr.1, Nat.le_trans part.lower addr.2.1, Nat.lt_of_lt_of_le addr.2.2 part.upper⟩
 
 /-- A step can change existing bytes, without moving their backing or
     changing allocator, disposal or external-handle state. -/
@@ -138,3 +138,12 @@ theorem store (view : readByteView s dst = .ok v) (fit : valid m v)
   · exact ⟨false,m,RepeatedStores.refused_field view index read good,.refl⟩
 
 end Vive.Core.Reference.Interleaving
+
+namespace Vive.Core.Reference.ByteOrigin
+
+theorem Within.backed (part : Within v w) (prior : Interleaving.valid m v) : Interleaving.valid m w := by
+  unfold Interleaving.valid at *
+  rw [part.region]
+  exact ⟨prior.1,Nat.le_trans part.upper prior.2.1,prior.2.2⟩
+
+end Vive.Core.Reference.ByteOrigin
