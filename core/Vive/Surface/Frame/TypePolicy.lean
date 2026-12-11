@@ -16,6 +16,16 @@ namespace Logical
 def typeWord (stop : List String) : Parse String :=
   TypeNames.expandNotation <$> parseWord stop
 
+/-- Locate the initializer of a typed local before expanding a fragment
+    or reading a procedure body. A line ending in a colon is a label. -/
+def typedInitializer? (ts : Array Token) (name : Nat) : Option Nat := do
+  let colon ← ts[name+1]?
+  guard (colon.text == ":" && (← ts[name+2]?).line == colon.line)
+  let .ok _ c := parseWord [":=",",","=",":",";","{","}"] {path := "", tokens := ts, pos := name+2}
+    | none
+  guard ((← ts[c.pos]?).text == ":=")
+  return c.pos
+
 def arithmeticPolicy : Parse Source.ArithmeticMode := do
   let token ← Surface.take
   let ambient ← Surface.accept "ambient"

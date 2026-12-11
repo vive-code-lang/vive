@@ -61,9 +61,9 @@ def run(dest):
     names = ('text_equal','prefix_exit','observed','read_fields','read_six','alternate',
              'alternate_observed','counter_exits','records_fit','last_field',
              'published_rows','last_record','record_swap','retained_read','final_worker_words')
-    for name in names:
-        with (dest/(name+'.rs')).open('wb') as out:
-            subprocess.run([CORE/'tools/rust_host.py','export',source,name],cwd=CORE,stdout=out,check=True)
+    rust = CORE / 'tools/rust_host.py'
+    entries = [arg for name in names for arg in (source, name, dest / f'{name}.rs')]
+    subprocess.run([rust, 'export-many', '--lib-dir', dest, *entries], cwd=CORE, check=True)
     rows = list(cases())
     a,b=bytes.fromhex('0080ff010203'),bytes.fromhex('00223344ff')
     for i,n in ((0,0),(1,1),(3,0),(4,0),(0,2),(2**64-1,0),(0,2**64-1)):
@@ -113,7 +113,7 @@ fn main() {
 }
 '''
     (dest/'main.rs').write_text(driver)
-    subprocess.run([CORE / "tools/rust_host.py", "rustc", '--edition=2021','-Copt-level=3',dest/'main.rs','-o',dest/'run'],check=True)
+    subprocess.run([rust, "rustc", "-L", dest, '--edition=2021','-Copt-level=3',dest/'main.rs','-o',dest/'run'],check=True)
     subprocess.run([dest/'run',frames],check=True)
     print(len(rows),'borrowed Rust frames',flush=True)
     subprocess.run(['lake','env','lean','--run',HERE/'Reference.lean',source,frames],cwd=CORE,check=True)

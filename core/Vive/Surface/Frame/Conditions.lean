@@ -35,7 +35,7 @@ private def contextualInteger : Expr → Bool
 
 /-- Literals have no source domain and predicates already choose their
     representation from the receiving field. Other integer fields of a
-    checked record receive a converted value after evaluation. -/
+    checked constructor receive a converted value after evaluation. -/
 def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr) : Bool :=
   shapes.isInteger ty && !contextualInteger e &&
   !(predicateSyntax e && (shapes.predicateForm? ty).isSome)

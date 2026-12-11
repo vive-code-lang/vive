@@ -3,6 +3,7 @@ import Vive.Core.Result
 import Vive.IEEE.Formula
 import Vive.Surface.Syntax
 import Vive.IEEE.Decimal
+import Vive.Source.Float
 
 /-! Parse positional floating formulas and convert supported
     expressions to the IEEE expression language. -/
@@ -46,19 +47,15 @@ def choose (condition yes no : IEEE.Expression) :=
   | _ => .conditional condition yes no
 
 def bitConstant (p : IEEE.Precision) (n : Nat) : Result IEEE.Expression := do
-  let width := if p == .binary32 then 32 else 64
-  unless n < 2^width do throw s!"floating constant exceeds {p.spelling} representation"
+  unless n < 2^p.width do throw s!"floating constant exceeds {p.spelling} representation"
   return .bits n.toUInt64
 
 def binary? (word : String) : Option (IEEE.Expression → IEEE.Expression → IEEE.Expression) :=
   if let some op := IEEE.Comparison.ofSymbol? word then some (IEEE.Expression.compare op)
+  else if let some op := IEEE.Binary.ofSymbol? word then some (IEEE.Expression.binary op)
   else match word with
   | "&&" => some (IEEE.Expression.logical .conjunction)
   | "||" => some (IEEE.Expression.logical .disjunction)
-  | "+" => some (IEEE.Expression.binary .add)
-  | "-" => some (IEEE.Expression.binary .sub)
-  | "*" => some (IEEE.Expression.binary .mul)
-  | "/" => some (IEEE.Expression.binary .div)
   | _ => none
 
 def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE.Expression
@@ -82,7 +79,12 @@ def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE.Express
   | .binary t l r => do
     let some op := binary? t.text | throw "expected floating addition, subtraction, multiplication or division"
     return op (← ambientExpr p l) (← ambientExpr p r)
+  | .literal t _ => do
+    unless t.isBase10 do throw "use bits(integer) for a hexadecimal floating representation"
+    return .bits (IEEE.ofDecimal p t.text).toNat.toUInt64
   | _ => throw "expected an arithmetic expression over positional floating inputs"
+-- The size measure keeps the grammar proofs from unfolding Expr.below for nested argument lists.
+termination_by e => sizeOf e
 
 def moreTerms : Surface.Parse (List Surface.Expr) := do
   if ← Surface.accept "," then return (← Surface.Parser.commaList Surface.expression).toList

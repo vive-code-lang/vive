@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.Frame.Data
 import Vive.Surface.Frame.Logical.Parameters
+import Vive.Source.TypeGroups
 
 /-! Braced nominal declarations enter the Core nominal table with
     their representation, storage, disposal and mobility annotations. -/
@@ -58,8 +59,19 @@ def derives : Parse (List String) := do
   if ← Surface.accept "derive" then return "derive" :: (← manyWhile (·.text != "{") deriveName).toList
   return []
 
+def adjacentNames (t next : Token) : Bool :=
+  Identifier.valid t.text true && Identifier.valid next.text true
+
+/-- A comma ends a field group. A type on its own denotes an anonymous field. -/
+def payloadGroup : Parse (List String) := do
+  let names ← Parser.takePrefix adjacentNames
+  let field ← parseWord [",",")"]
+  unless names.isEmpty || field.contains ':' do
+    syntaxError (← Surface.peek) "expected a shared payload type after ':' or a comma between types"
+  return Source.sharedTypes (names.toList.map (·.text) ++ [field])
+
 def payloads : Parse (List String) := do
-  if (← Surface.peek).text == "(" then return ← parseArguments
+  if (← Surface.peek).text == "(" then return (← Parser.parens payloadGroup).toList.flatten
   return []
 
 def fields (xs : List String) : List String :=
@@ -81,7 +93,7 @@ def selectedPrefix : Parse (List String) := do
 def member : Parse (List String) := do
   let leading ← Parser.takePrefix fun t next =>
     (Source.RecordMembers.isMarker t.text && next.text != ":" && next.text != "(") ||
-    (Identifier.valid t.text true && Identifier.valid next.text true)
+    adjacentNames t next
   let selectors ← selectedPrefix
   let field ← parseWord [";","}"]
   unless field.contains ':' do syntaxError (← Surface.peek) "expected a type before the field terminator"

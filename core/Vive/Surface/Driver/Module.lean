@@ -8,8 +8,11 @@ open Lean _root_.System
 
 /-- Decode the same source and provider overlays for admission and authoring. -/
 def moduleOptions (obj : Json) : Except String Program.LoadOptions := do
+  let providers ← match field? obj "providerFiles" with
+    | some files => fromJson? files
+    | none => pure (string? obj "provider").toList
   return {
-    provider := (string? obj "provider").map FilePath.mk
+    providers := providers.map FilePath.mk
     providerInterface := field? obj "providerInterface"
     source := string? obj "source"
     files := ← Authoring.fileOverrides obj

@@ -47,6 +47,8 @@ def Slot.exactRoot? (s : Slot) := s.origins.bind LoanOrigin.exact?
 
 def Slot.productRoots? (s : Slot) := s.origins.bind LoanOrigin.product?
 
+def Slot.typeAt? (slots : Array Slot) (i : Nat) := slots[i]?.map (·.ty)
+
 /-- Parents precede their fields, so all physical addresses need a single forward walk. -/
 def Slot.addresses (slots : Array Slot) : Array (Nat × List Nat) := Id.run do
   let mut addresses : Array (Nat × List Nat) := #[]

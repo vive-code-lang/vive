@@ -386,6 +386,21 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
 
 abbrev OpenTables := List String → IO (List Member)
 
+/-- Spawn permissions depend on the published ABI. Only hand-written Core
+    needs to reconstruct SSA to prove its entry and return ranges. -/
+private def checkModuleContracts (image : Unit) (deps : List Unit)
+    (surface : Std.HashSet String) (contracts : Refinement.Contracts) : Result _root_.Unit := do
+  let sigs := Thunk.mk fun _ =>
+    SSA.signatures ((image.members ++ deps.flatMap (·.members)).map (·.signature))
+  for m in image.members do
+    let some body := m.body | continue
+    let d := body.decl
+    if m.abi.parallel then
+      if let some c := contracts[d.name]? then
+        unless c.spawn do throw s!"{d.location}: {c.site} requires a spawn effect"
+    unless surface.contains d.name do
+      checkRefinements (body.open sigs.get) contracts
+
 /-- The package builder and editor admit the same units and check the same
     refinements. Only an editor supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
@@ -412,12 +427,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
         IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[]⟩]))
       IO.ofExcept (check dep source headers)
   unless rules.isEmpty do
-    let members := result.image.members ++ deps.flatMap (·.members)
-    let sigs := SSA.signatures (members.map (·.signature))
-    for m in result.image.members do
-      if let some body := m.body then
-        let p := body.open sigs
-        IO.ofExcept (checkRefinements p contracts (!surface.contains p.decl.name) m.abi.parallel)
+    IO.ofExcept (checkModuleContracts result.image deps surface contracts)
   if let some contract := r.contract then
     let path := System.FilePath.mk r.directory / contract
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))

@@ -1,0 +1,5 @@
+module concise;
+domain N = 0..10;
+
+twice(n) => n+n;
+pub run(n:N) -> N => twice(n);

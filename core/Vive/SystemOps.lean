@@ -1,6 +1,6 @@
 import Vive.System.Rules
 import Vive.SystemView
-import Vive.Language
+import Vive.Language.Runtime
 import Vive.BitCount
 
 namespace Vive.System
@@ -108,16 +108,5 @@ structure Rep (d : List Nat) (t : Ctx) (x : State) : Prop where
   bankPerm : (banks x).Perm d
   unique : d.Nodup
   accounted : ∀ r ∈ x, Accounted r
-
-/-- Territories consist of bank names. Fresh allocations in either child use
-epochs in its own banks. Splitting does not duplicate the issuer of any identity. -/
-def Family (_ : Cut) (d left right : List Nat) : Prop := d.Perm (left ++ right) ∧ d.Nodup
-
-def model : Language.Model (List Nat) Ctx State Cut Unit where
-  rep d t x _ := Rep d t x
-  world _ := True
-  family := Family
-  acts _ _ _ := True
-  tolerates _ _ _ := True
 
 end Vive.System

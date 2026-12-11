@@ -36,22 +36,20 @@ private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := 
   nameLocal n dst false
 
 private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := do
-  if (← peek).text == "[" then
-    let s ← get
-    let some ty := (ty <|> s.placeTypes.lookup n.text).filter (s.calls.storageType? · == some (.slice .bytes))
-      | problem n "a byte descriptor table needs a bytes[] declaration"
-    let rows ← (← syntaxP listLiteral).mapM byteTableRow
+  let input ← syntaxP localInitializer
+  let s ← get
+  let annotation := ty <|> s.placeTypes.lookup n.text
+  if let some (ty,items) := s.calls.descriptorTable? annotation input then
+    let rows ← items.mapM byteTableRow
     let home ← freshWord
     emit n.toSite ["set",home,toString rows.length]
     let dst ← localStorage n ty
     emit n.toSite (["slice.table",dst,home] ++ rows)
     nameLocal n dst false
     return
-  let e ← prepareSelection (← syntaxP valueExpression)
-  let s ← get
+  let e ← prepareSelection input
   if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
     if ← bindCall? #[n] e true then return
-  let annotation := ty <|> s.placeTypes.lookup n.text
   let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
   initialValue n ty e
 
@@ -160,13 +158,19 @@ private def stageValues (destinations : List String) (values : List Expr)
 private def stageReturn (destinations : List String) (values : List Expr) :
     Compile (Array (String × String)) := Observe.group do
   let single := destinations.length == 1
-  let sources ← stageValues destinations values fun dst e later => do
+  let prepare := stageValues destinations values fun dst e later => do
     if let .name src := e then
       if (← resolve src.text) == dst then return ← hold e dst later
     let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
     let place ← if single || slot.direct then pure dst else freshSlot slot.ty
     expressionTo place e
+    -- Loans open in the result slot. On implicit refusal, undo a new
+    -- grant unless the failure exit keeps it. A handler owns its cleanup.
+    if !single && slot.direct && (← get).recoveryLabel.isNone &&
+        !(← get).logical.any (·.failure.contains dst) then
+      closeOnExit e.site ["drop",dst] false
     return place
+  let sources ← if single then prepare else Expressions.stageOperands prepare
   return destinations.toArray.zip sources
 
 private def resultOperands (site : Token) (first : Expr) (names : List String) : Compile (Array Expr) := do

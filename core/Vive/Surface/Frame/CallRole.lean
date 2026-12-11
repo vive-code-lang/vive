@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.ConstructorShape
 import Vive.Surface.Frame.Logical.Terminal
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.State
+import Vive.Surface.Frame.Operands
 
 /-! Select an expression, a physical call or a forwarded result tuple.
     Direct tuple publication requires vacant destinations. -/

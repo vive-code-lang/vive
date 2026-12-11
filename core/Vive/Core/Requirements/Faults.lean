@@ -38,20 +38,9 @@ theorem issued_policy {p : Checked} (read_ : p.callRestrictions [] .noFault = .o
   obtain ⟨ok,calls,got,free⟩ := closed q h outside
   have local_ : q.LocalBody := by simpa [body,CheckedProc.LocalBody] using declared
   have atPC := visit q h pc local_ active (Array.getElem?_eq_some_iff.mp read).choose
-  have allowed := CallPolicy.allows_site local_ atPC read ok
-  cases ins with
-  | fault => exact Bool.false_ne_true ((explicit_ q h pc active read).symm.trans allowed)
-  | ret _ | jump _ => contradiction
-  | step op y n =>
-    cases op with
-    | call name ts args ws =>
-      have used : q.Invokes name ts := .inl ⟨local_,pc,args,ws,y,n,atPC,read⟩
-      have no := free _ ((CheckedProc.callSites_iff got).mpr used)
-      simp [Instr.faultArgsWith,←Std.HashSet.mem_iff_contains,no] at fault
-    | _ =>
-      try contradiction
-      all_goals simp [CallPolicy.allowed,Instr.faultArgs,Instr.faultArgsWith] at allowed fault
-      all_goals contradiction
+  have actual (isFault : ins = .fault) := explicit_ q h pc active (isFault ▸ read)
+  obtain ⟨_,_,invoked,excluded⟩ := CallPolicy.faulting_callee ok local_ atPC read actual fault
+  exact free _ ((CheckedProc.callSites_iff got).mpr invoked) (Std.HashSet.mem_iff_contains.mpr excluded)
 
 theorem named_policy {p : Checked} (reported : p.faultingProcs = .ok names)
     (visit : Visits p n) (cb : Callbacks p) (explicit_ : VisibleFaults p n) :

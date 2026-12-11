@@ -102,11 +102,6 @@ private theorem output (h : boundTo args i j = true) (inside : i < (saved : Slot
   rw [parts] at last
   simpa [List.length_take,Nat.min_eq_left (Nat.le_of_lt bound),formal,getElem!_pos returned j formal] using last
 
-private theorem unmodified (raw : runOp policy s mem op = .ok out)
-    (kept : Range.preservesSlot i op = true) : out.slots[i]? = s[i]? := by
-  obtain ⟨_,known,miss⟩ := Range.preservesSlot_on_edge kept out.ok
-  exact Range.reference_writes raw known _ miss
-
 /-- The whole-call frame used by the Reference interpreter. -/
 abbrev enter (f : Cursor) (q : CheckedProc) (r : Registers) (args : List Nat) : Cursor :=
   ⟨Machine.frame q ((args.map fun i => f.frame.slots[i]!).toArray),r⟩
@@ -143,7 +138,7 @@ theorem Transport.carries (step : Transport f g) (h : Valid id f) (edge : g.held
   | jump _ => rfl
   | op _ _ kept ran =>
     obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp kept
-    first | exact unmodified ran a | exact unmodified ran b
+    first | exact Range.preservesSlot_sound ran a | exact Range.preservesSlot_sound ran b
   | call _ kept _ _ =>
     simp [Registers.kept, List.contains_iff_mem] at kept
     first | exact Range.call_other _ _ _ _ kept.1 | exact Range.call_other _ _ _ _ kept.2
@@ -182,6 +177,6 @@ theorem Valid.step (h : Valid id f) (present : (m : Memory).arenas[id]? = some c
   have origin : liveAt f.frame.slots f.regs.view = .ok (.reference (.opaque "destinations" id)) := by
     simp [liveAt,h.view]
   obtain ⟨_,_,_,next,_⟩ := projects site origin present ran
-  exact ⟨site,origin, (unmodified ran kept).trans h.view,edge.symm ▸ next⟩
+  exact ⟨site,origin, (Range.preservesSlot_sound ran kept).trans h.view,edge.symm ▸ next⟩
 
 end Vive.Core.Destination.Worker

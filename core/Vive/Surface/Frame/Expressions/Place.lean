@@ -3,7 +3,6 @@ import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.InputEdits
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.PackedLayout
-import Vive.Surface.Frame.InputEdits
 
 /-! Resolve addressable places and views. Index callbacks run in source order. -/
 

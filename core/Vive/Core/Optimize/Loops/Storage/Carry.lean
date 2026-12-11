@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Storage.Cursor
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.Fold
 
 namespace Vive.Core.Loops.Storage.Cursor
 open Analysis.Reachable

@@ -169,7 +169,7 @@ def check_html_links(root, pages):
     @cache
     def resolve(base, path):
         target = (base / path).resolve()
-        if target.is_relative_to(root) and target.exists():
+        if target.is_relative_to(root) and (target in pages or target.exists()):
             return target
 
     ids = {path: page.ids for path, page in pages.items()}

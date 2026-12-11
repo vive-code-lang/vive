@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.State
 import Vive.Surface.Frame.Range
 
 /-! Align written operands and forwarded names with a declaration.
