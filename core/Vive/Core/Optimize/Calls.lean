@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Entries
-import Vive.Core.SSA.Build
-import Vive.Core.Optimize.Access
+import Vive.Core.Optimize.CallPlan
+import Vive.Core.Optimize.Constants
 import Vive.Core.Instantiation
 import Vive.Core.Parallel.Site
 import Vive.Analysis.SavedSlots
@@ -102,11 +102,6 @@ def Calls.refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Bool)
           changed := true
     | _ => pure ()
   if changed then return some (← prune (q.withCode code)) else return none
-
-structure CallPlan where
-  graph : Checked
-  saved : Std.HashMap String (List Nat)
-  silent : Std.HashMap String Bool
 
 def Calls.sweep (root : String) (fresh : Bool) (graph : Checked) (fuel : Nat) : Result CallPlan := do
   let ids := Std.HashMap.ofList ((graph.procs.map (·.decl.name)).zipIdx)

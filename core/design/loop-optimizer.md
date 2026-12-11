@@ -196,7 +196,7 @@ with live cursor, byte offset, raw field and masked value.
 
 ### When a check can disappear
 
-An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposed removal after call specialization. The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A byte store may also need a value check.
+An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposal after call specialization and records its reason in the [bounds table](../Vive/Core/Optimize/Elision/Table.lean). The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A byte store may also need a value check.
 
 [Bit demand](../Vive/Core/Optimize/BitDemand.lean) can keep just the
 part of a field the caller uses. It chooses a smaller one-, two- or
@@ -1166,12 +1166,12 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 
 | Report names | Why the alternatives differ |
 | --- | --- |
-| `structured`, `short`, `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. Peeling and fitted accesses also require a unit advance and stable limit. |
+| `structured`, `short`, `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. Peeling and [fitted accesses](../Vive/Core/Optimize/CountedAccess/Plan.lean) also require a unit advance and stable limit. |
 | `ordered`, `span` | An [ordered copy](../Vive/Core/Optimize/Loops/Ordered.lean) can move invariant work or replace a whole transfer. A shared body uses an entry flag at the original accesses. |
 | `predicate`, `byteRun`, `equalFields` | [Scan a prefix](../Vive/Core/Optimize/ByteScan.lean) while preserving the rejection edge and cursor position. Paired-field equality also reads a second view. |
 | `copy`, `move`, `repeatStore` | Preserve a bounded copy's partial prefix, prove the direction of an overlapping move, or prove a repeated value fits its layout. |
 | `lanes`, `channels`, `finiteFma` | Group independent operations, carry state between samples of each channel, or use a guarded FMA worker. |
-| `version`, `strip`, `affine` | Clone under stronger bounds, fit an inclusive strided read, or reorder a nest after checking its dependencies. |
+| `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
 For a packed-byte map, the [identity arm](../Vive/Core/Optimize/Loops/Elements/Plan.lean)

@@ -8,6 +8,7 @@ import Vive.Core.Native.SignedLanes.Widths
 import Vive.Core.CallEnvironment
 import Vive.Core.CallEffects
 import Vive.Core.Optimize.CallPlacement
+import Vive.Core.Optimize.ContextCalls.Index
 
 namespace Vive.Core.Native
 

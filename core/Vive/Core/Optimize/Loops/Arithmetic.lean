@@ -198,37 +198,42 @@ def select (defs : Definitions p) (r : Region) (spans : Array Span) : Plan := Id
       out := {out with tests := out.tests.insert pc, maxLaps := min out.maxLaps laps}
   return out
 
+private def translatedBase? (p : CheckedProc) (r : Region) (counter : SSA.Value) (i b : SSA.Word) :
+    Option (Arg × Int × Int) := do
+  let .use cursor := i | none
+  let (index,step) := factor p r cursor
+  guard (index == counter)
+  let .use start := b | none
+  let (base,scale) := factor p r start
+  match base with
+  | .param pc _ | .result pc .. => guard (!r.contains pc)
+  | .input _ => pure ()
+  | _ => none
+  return (← headerArg? p r base,scale,step)
+
+private def unscaled (s : Span) := s.scale == 1 && s.step == 1
+
+private def translatedAt? (p : CheckedProc) (r : Region) (counter : SSA.Value) (pc : Nat)
+    (a : Optimizer.Access) : Option Span := do
+  let (sum,unit) ← index? p r pc a
+  let .result defPC _ true := sum | none
+  let .step (.bin .add _ x y) .. := p.graph.sites[defPC]!.instruction | none
+  let (base,scale,step) ← translatedBase? p r counter x y <|> translatedBase? p r counter y x
+  guard (unit > 0 && scale > 0 && step > 0)
+  let s : Span := ⟨pc,a.owner,a.width,base,scale*unit,0,step*unit⟩
+  guard (s.scale < (UInt64.size : Int) && (unscaled s || s.step == (a.width : Int)))
+  return s
+
 /-- Recover `(base * scale + lap * step) * unit` for a zero-based cursor. -/
 def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
     Array Span := Id.run do
   unless !t.postTest && t.phase == 0 && t.step == 1 && t.relation == .less do return #[]
   let some recu := f.recurrences.find? (·.home == t.counter) | return #[]
   unless recu.initial.all (·.2 == .literal 0) do return #[]
-  let base? : SSA.Word → SSA.Word → Option (Arg × Int × Int) := fun i b => do
-    let .use cursor := i | none
-    let (index,step) := factor p r cursor
-    guard (index == recu.value)
-    let .use start := b | none
-    let (base,scale) := factor p r start
-    match base with
-    | .param pc _ | .result pc .. => guard (!r.contains pc)
-    | .input _ => pure ()
-    | _ => none
-    return (← headerArg? p r base,scale,step)
-  let unscaled := fun (s : Span) => s.scale == 1 && s.step == 1
-  let address? := fun pc (a : Optimizer.Access) => do
-    let (sum,unit) ← index? p r pc a
-    let .result defPC _ true := sum | none
-    let .step (.bin .add _ x y) .. := p.graph.sites[defPC]!.instruction | none
-    let (base,scale,step) ← base? x y <|> base? y x
-    guard (unit > 0 && scale > 0 && step > 0)
-    let s : Span := ⟨pc,a.owner,a.width,base,scale*unit,0,step*unit⟩
-    guard (s.scale < (UInt64.size : Int) && (unscaled s || s.step == (a.width : Int)))
-    return s
   -- Version scaled streams together. A remaining indexed refusal in the
   -- hot lap can prevent native vectorization of the longer version.
   let (out,complete) := f.foldAccesses ((#[] : Array Span), true) fun (out,complete) pc a known =>
-    if known then (out,complete) else match address? pc a with
+    if known then (out,complete) else match translatedAt? p r recu.value pc a with
     | some hit => (out.push hit,complete)
     | none => (out,false)
   if complete then return out
