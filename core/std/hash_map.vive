@@ -63,10 +63,10 @@ private fn seek: map_signature
   load ctrl data pos ?
   # Test eight fingerprints together. Subtraction can flag a neighbor; the full
   # encoded key below disambiguates every candidate before returning a value.
-  tmp = tag *% 72340172838076673
+  tmp = tag *% 0x0101010101010101
   bits = ctrl ^ tmp
-  tmp = bits -% 72340172838076673
-  bits = (bits ^ 18446744073709551615) & tmp & 9259542123273814144
+  tmp = bits -% 0x0101010101010101
+  bits = ~bits & tmp & 0x8080808080808080
   while bits
     ctz shift bits
     shift &= 56
@@ -95,7 +95,7 @@ private fn place: map_signature
   probe:
   pos = group *% 2
   load ctrl data pos ?
-  bits = (ctrl ^ 18446744073709551615) & 9259542123273814144
+  bits = ~ctrl & 0x8080808080808080
   if !bits
     pos +%= 1
     load tmp data pos ?
@@ -127,7 +127,7 @@ private fn grow cold(%Map)
   if scan <= tmp
     pos = scan *% 2
     load lanes old pos else discard
-    lanes &= 9259542123273814144
+    lanes &= 0x8080808080808080
     while lanes
       ctz shift lanes
       shift &= 56

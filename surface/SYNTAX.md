@@ -120,6 +120,8 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 ```
 
 Use explicit bounds for a restricted domain, as in `domain Count = 0..20;`.
+For a single value, write `domain Done = 0;` or `domain Missing = -1;`.
+The [set API](std/hashset.vive) uses distinct singletons for `Done` and `Refused`.
 For a whole integer range, write [`domain Tick = word;`](spec/examples/full-word-domain.vive)
 or name a fixed width, as in `domain Delta = i16;`. Each declaration gives
 the integers a distinct type. Even if two domains have the same bounds, use
