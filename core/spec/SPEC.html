@@ -809,6 +809,11 @@ views</a></p>
 <h3 id="quoted-byte-arguments">Quoted byte arguments</h3>
 <p>In typed storage, an ordinary synchronous <code>call</code> can pass a double-quoted argument to a <code>bytes</code> parameter. The callee receives an immutable view over exactly the decoded bytes. The view adds no terminator. <code>""</code> supplies a view of length zero. Spaces, <code>#</code> and angle brackets inside the quotes are data. Unescaped characters use UTF-8. The escapes <code>\"</code>, <code>\\</code>, <code>\n</code>, <code>\r</code>, <code>\t</code> and <code>\0</code> denote a double quote, a backslash, LF, CR, tab and NUL. <code>\xHH</code> supplies one byte from two hexadecimal digits and can represent a value outside UTF-8.</p>
 <p>For example, <code>call ascii_prefix text 0 "&lt;window" 1 matched ?</code> supplies the seven bytes of the pattern without adding a parameter to the enclosing procedure. The callee may pass the view to further synchronous reads. A <code>mutbytes</code> formal rejects the literal. The existing backing rules also apply when a callee validates its input locally. A literal cannot stand in for the incoming descriptor of a position rooted in another view. <a href="../bench/byte-inputs/aliases.vive">Checked byte-input example</a></p>
+<p>For a read-only window, attach <code>[offset,count]</code> to the closing quote.
+In <code>call write_read dst "[é\0"[offset,2] result ?</code>, the first bracket
+is a data byte. At offset 2 the callee sees the bytes <code>0xA9, 0</code>. At
+offset 3 the window exceeds the literal and the call refuses before
+the callee can write to <code>dst</code>.</p>
 <h3 id="immutable-package-data">Immutable package data</h3>
 <p><code>locals table:bytes=palette</code> binds a live immutable view to the
 <a href="../design/packages.md#compute-a-shared-byte-array-at-build-time">package data symbol</a>
@@ -1441,7 +1446,8 @@ storage-target = GENERIC-NAME | NAME, &quot;.&quot;, storage-target
 storage-index = NAME | WORD-LITERAL ;
 storage-window = NAME, &quot;[&quot;, storage-index, &quot;,&quot;, storage-index, &quot;]&quot; ;
 storage-projection = NAME, &quot;.&quot;, NAME, { &quot;.&quot;, NAME } ;
-storage-operand = storage-projection | storage-index | storage-window | QUOTED-BYTES | frame-ref | CUT-CAPABILITY ;
+storage-operand = storage-projection | storage-index | storage-window | frame-ref | CUT-CAPABILITY
+                | QUOTED-BYTES, [ &quot;[&quot;, storage-index, &quot;,&quot;, storage-index, &quot;]&quot; ] ;
 storage-argument = storage-operand | storage-index, &quot;=&gt;&quot;, NAME ;
 storage-cut = &quot;-&quot; | storage-argument, { storage-argument } ;
 storage-direct = ( &quot;call&quot; | &quot;call.isolated&quot; | &quot;call.permit[&quot;, [ permit, { &quot;,&quot;, permit } ], &quot;]&quot; ),

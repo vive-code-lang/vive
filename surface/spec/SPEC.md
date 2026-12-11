@@ -4722,6 +4722,9 @@ indexing a byte checks the window first.
 A quoted byte literal has the same read-only properties and window bounds
 as a `bytes` place. Its `.len` counts decoded bytes and its `.stride` is 1.
 For example, `"é.\0".len` is 4 and `"é.\0"[2..]` selects the last two bytes.
+A direct call can pass such a window to a `bytes` parameter. If the
+evaluated offset and count exceed the literal’s extent, the call takes
+its refusal edge without entering the callee.
 
 A conditional can provide the shared receiver of a window. In
 `(if use then data[start..] else rows[i])[..n]`, only the selected
