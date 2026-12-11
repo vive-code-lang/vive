@@ -87,6 +87,19 @@ fn scalar(src:&Pair, value:&i16): i16 = ??field
     assert not query(path, loan="&src", field="src.value")
     assert not query(path, loan="&src", field="value")
 
+    (path.parent / "pair.vive").write_text("""private record Pair<T> read key:T read data:slots<T> hidden:owner
+record Row<T> item:Pair<T>
+""")
+    path.write_text("""import pair.vive
+fn borrow<T>(a b:&Row<T>) -> key:&T@a = ??key
+fn size<T>(src:&Row<T>) -> n:word = ??size
+""")
+    loan, size = query(path)
+    assert "&a.item.key" in options(loan) and "&b.item.key" not in options(loan)
+    assert {"src.item.data.capacity", "src.item.data.len"} <= options(size).keys()
+    assert "src.item.hidden.len" not in options(size)
+    assert not query(path, key="&a.item.key", size="src.item.data.capacity")
+
     path.write_text("""fn pass<T>(take x:T, flag:word) -> y:T ! x
   if flag fail x
   return move x
@@ -180,11 +193,16 @@ fn count(edit row:Row) -> n:word
   with edit row
     with edit row.box
       return ??field
+fn change(edit row:Row) -> n:word
+  with edit row as ..
+    box.count +%= 1
+    return ??updated
 """)
-    nested, = query(path)
+    nested, updated = query(path)
     assert "row.box.data" in nested["places"]
     assert {"row.box.count", "row.box.data.len"} <= options(nested).keys()
-    assert not query(path, field="row.box.data.len")
+    assert {"box.count", "box.data.len"} <= options(updated).keys()
+    assert not query(path, field="row.box.data.len", updated="box.count")
 
     pair = "private record Pair x y:i16\n"
     (path.parent / "pair.vive").write_text(pair)

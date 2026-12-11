@@ -37,6 +37,14 @@ def Frame.transfer (f : Frame) (op : Op) : Result (Check.Live × Check.Live) := 
   if let some ps := f.places then Check.checkPlaceAccess scope f.pc ps f.live f.loans op
   Check.transfer scope f.pc (SlotState.hasLoan f.live) f.live op
 
+private def Frame.withTemps (f : Frame) (slots : Array Slot) : Frame :=
+  let body := {f.body with locals := f.body.locals ++ slots.toList}
+  {f with body, slots := f.slots ++ slots, live := f.live ++ Array.replicate slots.size SlotState.vacant}
+
+private def Frame.apply (f : Frame) (op : Op) : Result Frame := do
+  let (live,_) ← f.transfer op
+  return {f with live, loans := f.loans.after f.places f.slots f.live live op}
+
 def Frame.finish (f : Frame) (live : Check.Live) (exit? : Option Bool) : Result Unit := do
   let some ok := exit? | return ()
   let expected := if ok then f.body.capabilities.yes else f.body.capabilities.no
@@ -44,11 +52,8 @@ def Frame.finish (f : Frame) (live : Check.Live) (exit? : Option Bool) : Result 
   let actions := if ok then f.closing.yes else f.closing.no
   let mut live := live
   unless actions.isEmpty do
-    let mut loans := Check.PlaceLoans.ofState f.places f.slots live
-    for op in actions do
-      let (next,_) ← ({f with live,loans} : Frame).transfer op
-      loans := loans.after f.places f.slots live next op
-      live := next
+    let frame := {f with live, loans := Check.PlaceLoans.ofState f.places f.slots live}
+    live := (← actions.foldlM Frame.apply frame).live
   Check.checkReturn f.body live ok f.src.records
 
 /-- The first literal supplies the default for a tuple component. -/
@@ -142,13 +147,8 @@ private def Frame.construct? (f : Frame) (dst : Nat)
       operands := operands.push i
       written := written.push ("move " ++ name)
       forward := 0
-  let mut frame := f
-  unless copies.isEmpty do
-    let body := {f.body with locals := f.body.locals ++ copies.toList}
-    frame := {f with body, slots := f.slots ++ copies, live := f.live ++ Array.replicate copies.size SlotState.vacant}
-    for read in reads do
-      let (live,_) ← (frame.transfer read).toOption
-      frame := {frame with live}
+  let frame ← if copies.isEmpty then some f
+    else (reads.foldlM Frame.apply (f.withTemps copies)).toOption
   let op := match tag with
     | none => Op.pack dst operands.toList
     | some (_,i) => Op.inject dst i operands.toList
@@ -170,11 +170,64 @@ private def Frame.constructors (f : Frame) (dst : Nat) (ty : Ty) : Array String 
       results := results.push text
   return results
 
+private structure Member where
+  name : String
+  ty : Ty
+  path : PlacePath
+
+/-- Enumerate readable fields in layout order, keeping their ordinals. -/
+private def Frame.children (f : Frame) (target : Ty) (parent : Member)
+    (found : Array Member) : Array Member × List Member := Id.run do
+  let .named name args := parent.ty | return (found,[])
+  let some record := f.src.records.find? (·.name == name) | return (found,[])
+  unless record.cases.isEmpty && !record.isHostOwned do return (found,[])
+  let mut nested := []
+  let mut found := found
+  let fields := if args.isEmpty then record.fields else record.fieldsAt args
+  for field in fields, k in [:fields.length] do
+    if field.ty.isScalar && field.ty != target then continue
+    unless record.canReadFieldAt f.body.layoutSite field.name do continue
+    let path := {parent.path with fieldsRev := k :: parent.path.fieldsRev}
+    let child : Member := ⟨parent.name ++ "." ++ field.name,field.ty,path⟩
+    found := found.push child
+    if field.ty matches .named .. then nested := child :: nested
+  return (found,nested)
+
+/-- Inline products are acyclic. Follow a unique nested record, as in
+    an iterator wrapping its state. -/
+private def Frame.members (f : Frame) (target : Ty) (parent : Member)
+    (found : Array Member := #[]) : Array Member :=
+  match f.children target parent found with
+  | (all,[child]) => f.members target child all
+  | (all,_) => all
+partial_fixpoint
+
+/-- Borrow the field to read a property, then end the temporary loan
+    before lexical cleanup. -/
+private def Frame.fieldProperties (f : Frame) (dst src : Nat) (field : Member) : Array String := Id.run do
+  if field.ty.isScalar then return #[]
+  let loan : Slot := {name := "#property",ty := .ref field.ty}
+  let properties : PropertyScope := ⟨f.src.records,f.body.origin⟩
+  let names := properties.names loan.ty
+  if names.isEmpty then return #[]
+  let temp := f.slots.size
+  let frame := f.withTemps #[loan]
+  let .ok frame := frame.apply (.borrow temp src field.path) | return #[]
+  let operands := Check.OperandScope.ofProc frame.body
+  let mut results := #[]
+  for name in names do
+    let .ok op := Check.resolveReferenceOp f.src operands ["read.place",f.slots[dst]!.name,loan.name,name] | continue
+    let some live := frame.write? dst op | continue
+    let .ok (live,_) := ({frame with live} : Frame).transfer (.endLoans [temp]) | continue
+    if (f.finish live.pop f.exits).isOk then results := results.push (field.name ++ "." ++ name)
+  return results
+
 def Frame.simple (f : Frame) : Array String := Id.run do
   let [dst] := f.destinations | return (literalTuple? f).toArray
   let target := f.slots[dst]!
   let mut options := #[]
   let mut members := #[]
+  let mut propertiesOfFields := #[]
   let project (name : String) (i : Nat) (path : PlacePath) : String × Option Op :=
     if target.ty.isScalar then (name,some (Op.readPlace dst i target.ty path))
     else ("&" ++ name,some (.borrow dst i path))
@@ -194,19 +247,19 @@ def Frame.simple (f : Frame) : Array String := Id.run do
           members := members.push (n ++ "." ++ property,some op)
     let .named name args := s.ty.referent | continue
     let some record := f.src.records.find? (·.name == name) | continue
-    unless projects || (record.fields matches [_]) do continue
-    let fields := record.fieldsAt args
-    if let [field] := fields then
-      if field.ty == target.ty && !s.ty.isBorrowed && record.cases.isEmpty &&
+    if let [field] := record.fields then
+      let ty := field.ty.subst (record.params.zip args)
+      if ty == target.ty && !s.ty.isBorrowed && record.cases.isEmpty &&
           record.canOpenAt f.body.layoutSite && !f.worker.decl.requiredReadOnly.contains i then
         members := members.push ("move " ++ n ++ "." ++ field.name,some (.unpack i [dst]))
     if projects then
-      for field in fields do
-        if field.ty != target.ty.referent then continue
-        let .ok (path,_) := FieldProjection.resolve f.src.records f.body.layoutSite s.ty [field.name] | continue
-        members := members.push (project (n ++ "." ++ field.name) i path)
+      let root : Member := ⟨n,s.ty.referent,{indirect := s.ty matches .ref _}⟩
+      for field in f.members target.ty.referent root do
+        if field.ty == target.ty.referent then
+          members := members.push (project field.name i field.path)
+        if target.ty == .word then propertiesOfFields := propertiesOfFields ++ f.fieldProperties dst i field
   for (text,op) in scalarLiterals dst target.ty do
     options := options.push (text,some op)
-  return f.accept dst (options ++ members) ++ f.constructors dst target.ty
+  return f.accept dst (options ++ members) ++ propertiesOfFields ++ f.constructors dst target.ty
 
 end Vive.Editor.Holes
