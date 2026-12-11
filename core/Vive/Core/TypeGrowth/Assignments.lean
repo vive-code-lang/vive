@@ -93,13 +93,9 @@ theorem represent (ok : ∀ n ∈ names ts, (Ty.var n).subst env ∈ values n) :
   have known := hit k (name_iff.mpr ⟨_,h,_,here⟩)
   rw [Ty.subst,known]; rfl
 
-private theorem no_subst (t : Ty) : t.subst [] = t := by
-  induction t using Ty.rec (motive_2 := fun ts => ts.map (·.subst []) = ts)
-  all_goals simp_all [Ty.subst]
-
 theorem ground (ok : isGround t) : t.subst env = t := by
   have empty : parameters t = [] := by simp [parameters,List.isEmpty_iff.mp ok]
-  exact (subst_eq (b := []) (by simp [empty])).trans (no_subst t)
+  exact (subst_eq (b := []) (by simp [empty])).trans (Ty.subst_empty t)
 
 def unique [BEq α] [Hashable α] (xs : List α) := (Std.HashSet.ofList xs).toList
 
