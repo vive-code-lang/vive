@@ -58,7 +58,7 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
       · rename_i done
         obtain ⟨yes,make⟩ := Bool.and_eq_true_iff.mp done
         change slots[s.parent]? = initial[s.parent]? at known
-        simpa [Holds,slot_eq_join,known] using issued yes make
+        simpa [Holds,CallInventory.value_eq_join,known] using issued yes make
       · split
         · exact (kept _ ‹_›).trans known
         · trivial
@@ -67,7 +67,7 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
       split
       · rename_i keep
         obtain ⟨l,r'⟩ := Bool.and_eq_true_iff.mp keep
-        simpa [Holds,slot_eq_join,kept _ l,kept _ r'] using known
+        simpa [Holds,CallInventory.value_eq_join,kept _ l,kept _ r'] using known
       · trivial
   have at_ : reached q start pc returned := by
     clear test exit
@@ -153,7 +153,7 @@ private theorem published (result : output? xs ws j = some dst)
   · contradiction
   · rename_i plain
     have outside : ∀ w ∈ ws, w.position ≠ j := by simpa using plain
-    rw [slot_eq_join] at held ⊢
+    rw [CallInventory.value_eq_join] at held ⊢
     have restored := ReturnBounds.actual_slot result _ _ held
     rwa [restoreParents_other _ _ (prepare_plain done outside).2] at restored
 
@@ -166,14 +166,14 @@ private theorem returned (ok : lent q xs ws i dst)
   obtain ⟨hit,valid⟩ := Bool.and_eq_true_iff.mp ok
   have bound : i < args.size := by rw [prepare_size done]; exact pos
   have law : Descends (entrySlots q args)[i]! values[j]! := succeeds _ (lens i j) valid run exit
-  rw [slot_eq_join,entrySlots,Array.getElem?_append_left bound,←slot_eq_join] at law
+  rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left bound,←CallInventory.value_eq_join] at law
   exact fun v held => law v (published (beq_iff_eq.mp hit) done held)
 
 private theorem narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (some (actual,parents)))
     (arg : xs[i]? = some parent) : Descends s[parent]! actual[i]! := by
   intro child live
   have at_ : actual[i]? = some (some (.byteView child)) := by
-    cases found : actual[i]? <;> simp [slot_eq_join,found] at live
+    cases found : actual[i]? <;> simp [CallInventory.value_eq_join,found] at live
     simp [live]
   exact prepare_byte_view prep arg at_
 
@@ -260,7 +260,7 @@ theorem actual_sound {s t : LoanSplit} (mapped : s.actual? xs ws = some t)
   simp only [actual?,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at mapped
   obtain ⟨a,ha,b,hb,c,hc,rfl⟩ := mapped
   have bound : s.parent < args.size := by rw [prepare_size done]; exact (List.getElem?_eq_some_iff.mp ha).1
-  rw [slot_eq_join,entrySlots,Array.getElem?_append_left bound,←slot_eq_join] at law
+  rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left bound,←CallInventory.value_eq_join] at law
   have src := narrowed done ha
   exact ⟨fun _ h => src.trans law.1 _ (published hb done h),
     fun _ h => src.trans law.2.1 _ (published hc done h),

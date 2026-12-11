@@ -1,4 +1,4 @@
-import Vive.Protocol.Rules
+import Vive.Protocol.Runtime
 import Vive.Language
 import Vive.Publish
 
@@ -8,28 +8,6 @@ import Vive.Publish
 namespace Vive.AtomicLibrary
 
 open Publish (Raw Reader Ticket)
-
-structure Local where
-  cursor : Reader := {}
-  value : Nat := 0
-  deriving Repr
-
-/-- An unavailable or incoherent reads-from choice stutters. Observing an
-    older, coherent store updates the cursor and takes the negative edge.
-    A payload access still executes the independent raw race check. -/
-def runtime (ticket : Ticket bits) : Language.Runtime Local Op Unit Nat (Raw bits) where
-  prim op x g rf := match op with
-    | .publish v => match Publish.publish? g v with
-      | none => some (.next false x g)
-      | some (_, h) => some (.next true x h)
-    | .poll => match Publish.poll g x.cursor ticket rf with
-      | none => some .wait
-      | some (r, loan) => some (.next loan.isSome {x with cursor := r} g)
-    | .read => match g.plainRead x.cursor ticket.slot with
-      | .error _ => none
-      | .ok v => some (.next true {x with value := v} g)
-  split _ _ := some ({}, {})
-  join _ _ y := some y
 
 private def Preserves (xs ys : Array α) : Prop := ∀ (i : Nat) x, xs[i]? = some x → ys[i]? = some x
 

@@ -8,6 +8,7 @@ import Vive.Core.Optimize.ResultTables
 import Vive.Core.Native.Arguments
 import Vive.Core.Native.Module
 import Vive.Core.Native.ByteTable
+import Vive.Core.Optimize.FixedScalars
 import Vive.Core.Optimize.Workers
 
 /-! Inputs used to render a specialized C worker. -/

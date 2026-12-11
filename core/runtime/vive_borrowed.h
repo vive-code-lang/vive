@@ -2,14 +2,13 @@
 #ifndef VIVE_BORROWED_H
 #define VIVE_BORROWED_H
 
-#include "vive_abi.h"
+#include "vive_spans.h"
 #include "vive_callbacks.h"
 #include "vive_shared.h"
 #include <array>
 #include <bit>
 #include <concepts>
 #include <memory>
-#include <optional>
 #include <ranges>
 #include <span>
 #include <stdint.h>
@@ -17,44 +16,7 @@
 #include <type_traits>
 #include <utility>
 
-#if __has_cpp_attribute(gnu::always_inline)
-#define VV_BORROWED_INLINE [[gnu::always_inline]] static inline
-#else
-#define VV_BORROWED_INLINE static inline
-#endif
-
-namespace vive::borrowed::detail {
-
-struct handle_access;
-template<class T> class lender;
-
-// The C element type determines write access. To edit another element
-// type's representation, the caller must expose a writable byte span.
-template<class Octet>
-class bytes {
-  std::span<Octet> view_;
-
-public:
-  bytes() = default;
-  bytes(Octet* data, std::size_t count) : view_(data, count) {}
-  template<class R> requires std::is_constructible_v<std::span<Octet>, R&&>
-  bytes(R&& r) : view_(std::forward<R>(r)) {}
-
-  template<class B, std::size_t N>
-    requires (std::is_same_v<B, std::byte> ||
-              (std::is_same_v<B, const std::byte> && std::is_const_v<Octet>))
-  bytes(std::span<B, N> s) noexcept
-    : view_(reinterpret_cast<Octet*>(s.data()), s.size()) {}
-
-  template<class R> requires (std::is_const_v<Octet> &&
-                              std::is_constructible_v<std::span<const char>, const R&>)
-  bytes(const R& r) : bytes(std::as_bytes(std::span<const char>(r))) {}
-
-  auto data() const noexcept { return view_.data(); }
-  auto size() const noexcept { return view_.size(); }
-};
-
-}
+namespace vive::borrowed::detail { struct handle_access; }
 
 namespace vive {
 template<auto Entry> class bound_call;
@@ -145,19 +107,6 @@ public:
 }
 
 namespace vive::borrowed {
-// Expose the full object representation with the element's mutability.
-template<std::ranges::contiguous_range R>
-  requires (std::ranges::borrowed_range<R> && std::ranges::sized_range<R> &&
-            std::is_trivially_copyable_v<std::ranges::range_value_t<R>> &&
-            !std::is_volatile_v<std::remove_reference_t<std::ranges::range_reference_t<R>>>)
-auto bytes(R&& storage) {
-  const auto view = std::span{storage};
-  if constexpr (std::is_const_v<typename decltype(view)::element_type>)
-    return std::as_bytes(view);
-  else
-    return std::as_writable_bytes(view);
-}
-
 namespace detail {
 // A result borrows the original storage. Keep its lender live and stationary
 // and end every incompatible access while using it. Length counts elements.
@@ -350,84 +299,17 @@ template<class T, class Saved> bool changed(watched<T> arg, const Saved& saved) 
 template<class Interface, class... Args>
 auto first_interface(bool (*)(const Interface*, Args...)) -> Interface;
 
-template<class... Params>
-auto last_parameter(bool (*)(Params...)) -> decltype((std::type_identity<Params>{}, ...));
-
-template<class T> auto reference_result(std::type_identity<const T**>) -> const T*;
-template<class T> auto reference_result(std::type_identity<lender<slice<T>>>) -> slice<T>;
-template<class T, class D>
-auto reference_result(std::type_identity<lender<result_range<T,D>>>) -> result_range<T,D>;
-template<class S, class R>
-auto reference_result(std::type_identity<lender<value_ref<S,R>>>) -> value_ref<S,R>;
-
-template<bool Typed = false, class T> decltype(auto) result_address(T& x) noexcept {
-  if constexpr (Typed && wrapped<T&>) return (x);
-  else if constexpr (wrapped<T&>) return handle_access::address(x);
-  else return std::addressof(x);
-}
-
-template<class T>
-using abi_value = std::conditional_t<std::same_as<T, float>, uint32_t,
-                  std::conditional_t<std::same_as<T, double>, uint64_t, T>>;
-
-// Each export specifies its fresh result types. Instantiate tuple construction
-// only when a caller collects the results of that export.
-template<class T, class... More> struct fresh_values {
-  // Default-initialize all fresh places. Constructing a tuple
-  // before the call would zero scalars that the worker overwrites on success.
-  template<class U> struct output {
-    abi_value<U> value;
-    output() {}
-    decltype(auto) get() {
-      if constexpr (std::same_as<U, abi_value<U>>) return (value);
-      else return std::bit_cast<U>(value);
-    }
-  };
-
-  template<bool Typed = false, class Read, class... Args>
-  VV_BORROWED_INLINE auto collect(Read read, Args&&... args) {
-    auto receive = [&](output<T>&& first, output<More>&&... rest) {
-      bool ok = read(std::forward<Args>(args)..., result_address<Typed>(first.value), result_address<Typed>(rest.value)...);
-      if constexpr (sizeof...(More) != 0) {
-        using Result = std::optional<std::tuple<T, More...>>;
-        return ok ? Result(std::in_place, first.get(), rest.get()...) : std::nullopt;
-      } else if constexpr (std::is_pointer_v<T>)
-        return ok ? first.value : nullptr;
-      else
-        return ok ? std::optional{first.get()} : std::nullopt;
-    };
-    return receive(output<T>{}, output<More>{}...);
+// Linked readers take typed loans. Inline workers take their ABI addresses.
+template<class T> requires wrapped<T&>
+struct output<T> {
+  T value;
+  output() {}
+  template<bool Typed> decltype(auto) address() noexcept {
+    if constexpr (Typed) return (value);
+    else return handle_access::address(value);
   }
+  T& get() noexcept { return value; }
 };
-
-template<bool FP, class... T>
-struct result_values : fresh_values<std::conditional_t<FP, T, abi_value<T>>...> {};
-
-// Only the declaration knows which trailing arguments are fresh results.
-// Inline readers own their input checks and take physical result addresses.
-template<bool FP, class... Slots>
-using slot_values = result_values<FP, std::remove_pointer_t<Slots>...>;
-
-// Linked readers reuse the entry's typed input conversions and loan checks.
-// Instantiate a reader only when its public address is selected.
-template<auto Read> struct linked { using results = void; };
-template<auto Read, class Outputs, class Signature = decltype(Read)> struct linked_reader {};
-template<auto Read, class... T, class... A>
-struct linked_reader<Read, void(T*...), bool(*)(A...)> : linked<Read> {
-  // A named callable preserves array-to-span conversions at the boundary.
-  struct call {
-    bool operator()(A... xs) const { return Read(std::forward<A>(xs)...); }
-  };
-  template<bool FP = false, class... Args>
-    requires requires (Args&&... args, abi_value<T>&... outputs) {
-      call{}(std::forward<Args>(args)..., result_address<true>(outputs)...);
-    }
-  VV_BORROWED_INLINE auto get(Args&&... args) {
-    return result_values<FP, T...>::template collect<true>(call{}, std::forward<Args>(args)...);
-  }
-};
-
-template<auto Read> struct projection : linked_reader<Read, typename linked<Read>::results> {};
 
 // A generated logical range T(&)[] occupies two C arguments. Only a
 // reborrow of the same element, including constness, can omit its count.
@@ -571,33 +453,7 @@ template<auto Request, class Interface = decltype(detail::first_interface(Reques
 }
 #endif
 
-// One public reference is nullable. Other projections return an optional
-// value, or a tuple in declaration order. None extends a lender's lifetime.
-template<auto Get, class... Args>
-[[nodiscard]] static auto get_if(Args&&... args) {
-  using Project = detail::projection<::vive::entry<Get>>;
-  if constexpr (requires { Project::get(std::forward<Args>(args)...); }) {
-    return Project::get(std::forward<Args>(args)...);
-  } else {
-    // The caller can still supply earlier outputs and request the last loan.
-    using Ref = decltype(detail::reference_result(detail::last_parameter(Get)));
-    if constexpr (std::is_pointer_v<Ref>) {
-      Ref result;
-      return ::vive::entry<Get>(std::forward<Args>(args)..., &result) ? result : nullptr;
-    } else {
-      std::optional<Ref> result(std::in_place);
-      if (!::vive::entry<Get>(std::forward<Args>(args)..., *result)) result.reset();
-      return result;
-    }
-  }
-}
-
-// Only public records with direct floating fields have a native value type.
-template<class T> struct native;
-
 namespace detail {
-template<class T> struct record_projection;
-
 // Read just this member's representation. A positional C record can have
 // either of its two union aliases active. Neither has to be read as a value.
 template<class To, class From, class Record>
@@ -612,57 +468,6 @@ To record_field(const Record& src, size_t offset) noexcept {
 
 #define VV_RECORD_FIELD(field) \
   .field = record_field<decltype(To::field), decltype(From::field)>(src, offsetof(From, field))
-
-template<class T> requires requires { sizeof(native<T>); }
-[[nodiscard]] T bits(const native<T>& value) noexcept {
-  return detail::record_projection<T>::template convert<T>(value);
-}
-
-namespace detail {
-struct native_values {
-  template<class T> requires requires { sizeof(native<T>); }
-  [[nodiscard]] native<T> operator()(const T& record) const noexcept {
-    return record_projection<T>::template convert<native<T>>(record);
-  }
-};
-template<class P, size_t I>
-constexpr unsigned float_width() {
-  if constexpr (requires { P::floats; })
-    if (I < std::size(P::floats)) return P::floats[I];
-  return 0;
-}
-
-template<unsigned Width, class T>
-  requires (Width ? std::same_as<std::remove_cvref_t<T>, std::conditional_t<Width == 64, double, float>>
-                  : !std::is_floating_point_v<std::remove_cvref_t<T>>)
-constexpr decltype(auto) numeric_input(T&& value) noexcept {
-  if constexpr (Width == 0) return std::forward<T>(value);
-  else return std::bit_cast<abi_value<std::remove_cvref_t<T>>>(value);
-}
-
-template<class P, size_t... I, class... Args>
-  requires requires(Args&&... xs) { P::template get<true>(numeric_input<float_width<P, I>()>(std::forward<Args>(xs))...); }
-VV_BORROWED_INLINE auto numeric_get(std::index_sequence<I...>, Args&&... args) {
-  return P::template get<true>(numeric_input<float_width<P, I>()>(std::forward<Args>(args))...);
-}
-} // namespace detail
-
-inline constexpr detail::native_values values{};
-// A mismatch must never select the raw ABI overload.
-template<auto Get, class... Args>
-void get_if(detail::native_values, Args&&...) = delete;
-
-// Collect every fresh result with native scalar f32 and f64 values. The
-// signature determines their positions. Ranges, records and loans stay typed.
-template<auto Get, class... Args>
-  requires requires(Args&&... xs) {
-    detail::numeric_get<detail::projection<::vive::entry<Get>>>(
-        std::index_sequence_for<Args...>{}, std::forward<Args>(xs)...);
-  }
-[[nodiscard]] static auto get_if(detail::native_values, Args&&... args) {
-  return detail::numeric_get<detail::projection<::vive::entry<Get>>>(
-      std::index_sequence_for<Args...>{}, std::forward<Args>(args)...);
-}
 
 // A temporary reader can lend both addresses by value.
 template<class State, class Read>

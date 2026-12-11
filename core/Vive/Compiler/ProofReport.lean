@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.Interleaving.Unwind
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Check
 import Vive.Core.Typing
+import Vive.JsonOutput
 
 namespace Vive.Compiler.ProofReport
 open Core JsonOutput
@@ -45,25 +46,25 @@ abbrev TypeProof (graph : Checked) (root : String) :=
 
 abbrev FrameProof (graph : Checked) (root : String) (hosted := false) :=
   Certification.Result
-    (Reference.FrameOccupancy.Composition.Certificate (Inspect.declarations graph) graph root hosted)
+    (Reference.FrameOccupancy.Composition.Certificate graph.declarations graph root hosted)
 
 open Reference.Interleaving in
 inductive Workers (graph : Checked) (root : String)
-  | ordinary (cert : Hosted.Certificate (Inspect.declarations graph) graph root)
-  | unwind (cert : Hosted.Unwind (Inspect.declarations graph) graph root)
+  | ordinary (cert : Hosted.Certificate graph.declarations graph root)
+  | unwind (cert : Hosted.Unwind graph.declarations graph root)
 
 abbrev TreeProof (graph : Checked) (root : String) :=
   Certification.Result (Workers graph root)
 
 open Reference.Interleaving in
 def workers (frame : Reference.FrameOccupancy.Composition.Certificate
-    (Inspect.declarations graph) graph root true) : TreeProof graph root :=
+    graph.declarations graph root true) : TreeProof graph root :=
   if graph.procs.any (fun q => q.code.any (· matches .fault)) then
     Workers.unwind <$> Hosted.unwind frame
   else Workers.ordinary <$> Hosted.check frame
 
 structure ArenaProof (graph : Checked) (root : String) where
-  arena : Reference.Ownership.Arena.Certificate (Inspect.declarations graph) graph root
+  arena : Reference.Ownership.Arena.Certificate graph.declarations graph root
   control : Reference.Interleaving.Hosted.Control graph arena.names
   linear : Result (Reference.Ownership.Arena.Linear.Certificate arena)
   «scoped» : Result (Reference.Ownership.Arena.Scoped.Certificate arena)
@@ -72,7 +73,7 @@ def usesArena (graph : Checked) :=
   graph.procs.any fun q => q.code.any (· matches .step (.destination _) ..)
 
 def checkArena (graph : Checked) (root : String) : Result (ArenaProof graph root) := do
-  let c ← Reference.Ownership.Arena.certify (Inspect.declarations graph) graph root
+  let c ← Reference.Ownership.Arena.certify graph.declarations graph root
   if h : Reference.Interleaving.Hosted.Control graph c.names then
     return ⟨c,h,Reference.Ownership.Arena.Linear.certify c,Reference.Ownership.Arena.Scoped.certify c⟩
   throw "unresolved destination worker or unsupported scheduler exit"
@@ -100,10 +101,10 @@ def ArenaProof.report (a : ArenaProof graph root) : Report := fun proofs facts g
 /-- The source and execution reports consume the same checked witnesses. -/
 structure EntryChecks (graph : Checked) (root : String) where
   types : TypeProof graph root := Typing.certify graph root
-  frame : FrameProof graph root := Reference.FrameOccupancy.Composition.certify (Inspect.declarations graph) graph root
+  frame : FrameProof graph root := Reference.FrameOccupancy.Composition.certify graph.declarations graph root
   hosted : Option (FrameProof graph root true) :=
     if frame.isOk || !graph.procs.any (·.decl.nativeLeaf.isSome) then none
-    else some (Reference.FrameOccupancy.Composition.certifySupplied (Inspect.declarations graph) graph root)
+    else some (Reference.FrameOccupancy.Composition.certifySupplied graph.declarations graph root)
 
   arena : Option (Result (ArenaProof graph root)) :=
     if usesArena graph then some (checkArena graph root) else none

@@ -1,9 +1,27 @@
+import Vive.Analysis.Flow
 import Vive.Core.WindowBounds
 import Vive.Core.ReferenceFacts
 import Vive.Core.ReferenceHistory
 
 namespace Vive.Core.Window
 open Reference
+
+theorem Plan.in_bounds {plan : Plan proc} (visit : Analysis.Visit (Step (plan.config.graph proc)) start pc x)
+    (admitted : plan.admits pc owner idx = true) : (x.arg idx).toNat < x.length := by
+  obtain ⟨f,found,b,n,fit⟩ := Analysis.FlowGraph.onVisit plan.closed (empty_sound (x := start))
+    join_right (fun valid permitted => by
+      split
+      · exact plan.config.rebase_sound (Action.apply_sound valid permitted)
+      · exact Action.apply_sound valid permitted) visit
+  have evidence := (Bool.and_eq_true_iff.mp admitted).2
+  simp only [found,Option.any_some] at evidence
+  obtain ⟨positive,tag⟩ := Bool.and_eq_true_iff.mp evidence
+  have index := role_sound fit idx
+  rw [beq_iff_eq.mp tag] at index
+  change (x.arg idx).toNat ≤ b + n / 2 at index
+  have nonempty := fit.2.1 positive
+  have total := fit.1
+  omega
 
 /-- Observe a word frame and one span through the same reads as reference execution.
     Values without the corresponding representation carry no initial facts. -/

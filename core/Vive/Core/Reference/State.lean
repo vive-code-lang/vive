@@ -2,7 +2,7 @@
 import Vive.Core.Destination
 import Vive.Core.Compaction.Cursor
 import Vive.Core.Result
-import Vive.IEEE
+import Vive.IEEE.Bits
 
 /-! Values, memory and resource accounting for the reference machine. -/
 namespace Vive.Core

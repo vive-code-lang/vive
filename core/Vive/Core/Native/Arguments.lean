@@ -7,6 +7,10 @@ import Vive.Core.IR.Program
     use the same argument modes for retained values and borrowed places. -/
 namespace Vive.Core.Native
 
+/-- Argument positions supplied by each bound frame, keyed by worker symbol. -/
+abbrev BoundWorker.Positions := List Nat
+abbrev BoundWorker.Frames := Std.HashMap String BoundWorker.Positions
+
 def rawValue (retained : Bool) (s : Slot) :=
   retained && (s.ty.isScalar || (s.ty matches .ref _))
 

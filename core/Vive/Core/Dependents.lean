@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.Fold
 import Vive.Core.Result
 
 /-! Reverse reachability over a finite list of dependency edges. -/

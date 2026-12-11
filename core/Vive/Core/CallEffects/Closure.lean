@@ -15,6 +15,15 @@ def CallRestrictions.Closed (r : CallRestrictions) (policy : CallPolicy)
 private def Allowed (r : CallRestrictions) (direct : List String) (edges : List (String × String)) :=
   ∀ n, n ∉ r.blocked → n ∉ direct ∧ ∀ m, (n,m) ∈ edges → m ∉ r.blocked
 
+theorem CallPolicy.collectBodies_cons (policy : CallPolicy) (native : Std.HashSet String) :
+    policy.collectBodies native (q :: qs) direct edges = (do
+      let reason ← q.violation? policy native
+      let calls ← q.callSites
+      policy.collectBodies native qs (if reason.isSome then q.decl.name :: direct else direct)
+        (calls.map (fun c => (q.decl.name,c.1)) ++ edges)) := by
+  rw [collectBodies,collect]
+  simp only [bind_assoc,pure_bind]
+
 private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
     (built : CallPolicy.collectBodies policy r.nativeTypes qs seeds edges = .ok (direct,graph))
     (accepted : Allowed r direct graph) : Allowed r seeds edges ∧ r.Closed policy qs := by
@@ -23,7 +32,7 @@ private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
     cases Except.ok.inj built
     exact ⟨accepted,by simp [CallRestrictions.Closed]⟩
   | cons q rest ih =>
-    rw [CallPolicy.collectBodies] at built
+    rw [CallPolicy.collectBodies_cons] at built
     obtain ⟨reason, localCheck, next⟩ := Result.bind_ok built
     obtain ⟨sites, callCheck, next⟩ := Result.bind_ok next
     obtain ⟨previous, facts⟩ := ih next
@@ -52,7 +61,7 @@ theorem Checked.restrictions_graph {p : Checked} (issued : p.callRestrictions in
       dependents edges (methods.1 ++ seeds) = .ok r.names ∧
       CallPolicy.decisions p insts seeds = .ok r.instances ∧ r.selected = .ofList r.instances ∧
       CallPolicy.openEffects p seeds edges r.blocked = .ok r.openEffects := by
-  unfold Checked.callRestrictions at issued
+  unfold Checked.callRestrictions CallPolicy.propagate at issued
   obtain ⟨_,native,issued⟩ := Result.bind_ok issued
   obtain ⟨⟨seeds,edges⟩,collected,issued⟩ := Result.bind_ok issued
   obtain ⟨_,walk,issued⟩ := Result.bind_ok issued
@@ -104,7 +113,7 @@ theorem CallPolicy.Storage.total (rs : List Record) : ∃ ys, resolve rs = .ok y
     apply bind_total (dependents_total _ _)
     exact fun _ => ⟨_,rfl⟩
 
-private theorem violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
+theorem CheckedProc.violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
     ∃ v, q.violation? policy native = .ok v := by
   unfold CheckedProc.callSites at sites
   cases flow : q.bodyFlow
@@ -116,20 +125,20 @@ private theorem violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
 private theorem bodies_ok (qs : List CheckedProc) :
     (∃ out, CallPolicy.collectBodies policy native qs direct edges = .ok out) ↔ ∀ q ∈ qs, q.callSites.isOk := by
   induction qs generalizing direct edges with
-  | nil => simp [CallPolicy.collectBodies]
+  | nil => simp [CallPolicy.collectBodies,CallPolicy.collect]
   | cons q rest ih =>
     rw [List.forall_mem_cons]
     constructor
     · rintro ⟨_,hit⟩
-      rw [CallPolicy.collectBodies] at hit
+      rw [CallPolicy.collectBodies_cons] at hit
       obtain ⟨_,_,more⟩ := Result.bind_ok hit
       obtain ⟨_,sites,more⟩ := Result.bind_ok more
       exact ⟨by rw [sites]; rfl,ih.mp ⟨_,more⟩⟩
     · rintro ⟨yes,all⟩
-      obtain ⟨v,ok⟩ := violation_ok (policy := policy) (native := native) q yes
+      obtain ⟨v,ok⟩ := CheckedProc.violation_ok (policy := policy) (native := native) q yes
       cases e : q.callSites
       · rw [e] at yes; cases yes
-      rw [CallPolicy.collectBodies,ok,e]
+      rw [CallPolicy.collectBodies_cons,ok,e]
       exact ih.mpr all
 
 /-- When inspecting all checked bodies for a policy, restriction
@@ -141,7 +150,7 @@ theorem Checked.callRestrictions_iff (p : Checked) (policy : CallPolicy) :
     obtain ⟨_,_,_,_,collected,_⟩ := Checked.restrictions_graph ran
     exact (bodies_ok _).mp ⟨_,collected⟩
   intro all
-  unfold Checked.callRestrictions
+  unfold Checked.callRestrictions CallPolicy.propagate
   apply bind_total
   · unfold CallPolicy.native
     split

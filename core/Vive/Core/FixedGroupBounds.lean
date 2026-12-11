@@ -1,3 +1,5 @@
+import Vive.Core.Range.Observations
+import Vive.Core.ReferenceHistory
 import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.FixedGroups
 import Vive.Core.WordUpdateBounds
@@ -30,17 +32,6 @@ theorem quotient_extent (count stride len : Nat) (fits : count ≤ len / stride)
     count * stride ≤ len :=
   Nat.le_trans (Nat.mul_le_mul_right stride fits) (Nat.div_mul_le_self len stride)
 
-private theorem word_index_present {s : Slots} (read : readArg s (.reg i) = .ok w) : i < s.size := by
-  by_cases inside : i < s.size
-  · exact inside
-  have absent : s[i]? = none := by simp [getElem?_eq_none_iff, Nat.le_of_not_gt inside]
-  simp [readArg,liveAt,absent,bind,Except.bind,pure,Except.pure] at read
-
-private theorem word_after_set {s : Slots} (inside : i < s.size) :
-    readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
-  simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,
-    bind,Except.bind,pure,Except.pure]
-
 /-- The selected delta is exactly what the actual Reference operation does,
     including operations that leave this slot alone on their refusal edge. -/
 theorem Change.run_word (effect : Change i op out.ok delta)
@@ -52,7 +43,7 @@ theorem Change.run_word (effect : Change i op out.ok delta)
     have literal : readArg s (.lit delta) = .ok delta := rfl
     simp [runOp,read,literal,IR.Bin.eval,bind,Except.bind,pure,Except.pure] at raw
     cases raw
-    exact word_after_set (word_index_present read)
+    exact readArg_set_word_self (readArg_reg_inside read) _
   | unchanged known apart =>
     have same := Range.reference_writes raw known i apart
     simpa [readArg_reg_congr same] using read

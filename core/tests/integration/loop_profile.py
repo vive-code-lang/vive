@@ -31,6 +31,12 @@ def main(directory):
     priced = next(o for o in plans(SOURCE, 'sum_range', measured) if o['cost']['observedWork'] is not None)
     assert priced['disposition'] == 'cost' and priced['cost']['score'] < 0
 
+    saved = directory/'sum.vir'
+    emit([BIN/'vive', 'opt', 'repro', SOURCE, 'sum_range', '--out', saved], measured)
+    replay = json.loads(emit([BIN/'vive', 'opt', 'replay', saved, '--through', 'loops', '--json'], plain))
+    offers = replay['profiles'][0]['plan']['offers']
+    assert any(o['disposition'] == 'cost' and o['cost'] == priced['cost'] for o in offers)
+
     rust = emit([CORE / "tools/rust_host.py",'export',SOURCE,'sum_range'],measured)
     driver = '''
 fn main() {

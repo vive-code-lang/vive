@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Inputs
-import Vive.Core.CallFrame
+import Vive.Core.CallFrame.Model
 
 /-! Track changes to the words and extents used by indexed accesses. -/
 namespace Vive.Core.Optimizer.Elision

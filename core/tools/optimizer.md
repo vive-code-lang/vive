@@ -131,7 +131,12 @@ If a protocol in the original graph would prevent a host call,
 [Reference admission](../Vive/Core/Reference/Callable.lean) checks whether
 that protocol is still reachable after the default rewrite. Reference
 executes the original workers. [Native planning](../Vive/Core/Optimize/Pipeline.lean)
-computes bounds and loop schedules for the retained workers.
+computes bounds and loop schedules for the retained workers. Each
+[procedure plan](../Vive/Core/Optimize/Program.lean) records the decisions
+the emitter will use. For a successful optimizer run, [`run_planned`](../Vive/Core/Optimize/PipelineProof.lean)
+relates the worker’s bounds table to the final graph and its inputs.
+[`frames_routed`](../Vive/Core/Optimize/WorkersProof.lean) traces the direct
+calls in its native frame to targets in the same graph.
 
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
@@ -256,7 +261,7 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 ./dev opt probe "$out/short.vir"
 ```
 
-`--save-case` captures the admitted program and inputs before execution, then adds the first difference on failure. It records the expectation, disabled passes and active loop profile, as does `opt repro`. Supply `-- INPUTS...` to try new inputs or `--expect null` to clear a saved expectation. `VIVE_LOOP_PROFILE` overrides a saved profile. Replay uses the current runtime and `CC`.
+`--save-case` captures the admitted program and inputs before execution, then adds the first difference on failure. It records the expectation, disabled passes and active loop profile, as does `opt repro`. Supply `-- INPUTS...` to try new inputs or `--expect null` to clear a saved expectation. `opt replay FILE.vir --through loops --json` shows the offers selected under the same profile as `--emit c`. Set `VIVE_LOOP_PROFILE` to override the saved profile for either command. Replay uses the current runtime and `CC`.
 
 ### Interpret the timing fields
 

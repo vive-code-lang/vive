@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.ReturnInventory
 import Vive.Core.Reference.Typing.Application
 
 /-! Restoration of a typed caller, including repeated actuals and

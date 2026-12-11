@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Query
-import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
+import Vive.Certification.Traversal
 import ViveProofs.Concurrency.Communication.Turn
 
 /-! A service instruction consults a finite part of its launch
@@ -70,7 +70,7 @@ def branch (h : Assumptions) (q : Query)
   else match hit : h q with
     | some x => cont x h (fun _ ok => same (ok q x hit))
     | none => do
-      let items ← Ownership.Arena.each (P := fun x => Applicable (set h q x) P) (fun x =>
+      let items ← Vive.Certification.all (P := fun x => Applicable (set h q x) P) (fun x =>
         cont x (set h q x) (fun _ fits => same (fits q x (by simp [set])))) (samples q)
       return ⟨fun c fits => items.down _ (sampled q c) c (fits.set q)⟩
 
