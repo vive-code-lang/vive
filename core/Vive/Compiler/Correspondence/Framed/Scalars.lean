@@ -21,8 +21,8 @@ def floatPlace? (x : String) : Read (Option String) := do
   floatName? ty
 
 private def floatOp : String → Option (String × IEEE.Binary)
-  | "+" => some ("fp.add",.add) | "-" => some ("fp.sub",.sub)
-  | "*" => some ("fp.mul",.mul) | "/" => some ("fp.div",.div)
+  | "+" => some ("add",.add) | "-" => some ("sub",.sub)
+  | "*" => some ("mul",.mul) | "/" => some ("div",.div)
   | _ => none
 
 /-- A closed expression rounds each literal and each operation at the
@@ -73,6 +73,10 @@ def ambient (site : Site) (ty op : String) (args : List String) (out : String) (
   publishValue site tmp dest
   return dest
 
+def floatArithmetic (site : Site) (ty op : String) (args : List String) (dst : Option String) : Read String := do
+  if (← get).scope.ambient then return ← ambient site ty op args ty dst
+  typed site dst ty ("fp." ++ op) args
+
 def integerOperands (site : Site) (a b : String) : Read (String × String) := do
   let shapes := (← read).source.environment.shapes
   shapes.integerOperands a b (← typeOf a) (← typeOf b) fun src ty domain => do
@@ -85,8 +89,7 @@ def calculate (t : Token) (a b : String) (dst : Option String) (test := false)
   let (b,a) ← if Surface.Frame.commonArithmetic t.text then integerOperands t.toSite b a else pure (b,a)
   if let some ty ← floatPlace? a then
     let some (op,_) := floatOp t.text | throw s!"unknown floating operator '{t.text}'"
-    if (← get).scope.ambient then return ← ambient t.toSite ty (op.drop 3) [a,b] ty dst
-    return ← typed t.toSite dst ty op [a, b]
+    return ← floatArithmetic t.toSite ty op [a,b] dst
   if let some ty := (← fixedPlace? a) <|> (← fixedPlace? b) <|> (← fixedDestination? dst) then
     let wrapping := (← read).source.body.logical.any (·.arithmetic == .wrapping)
     let some op := intOp wrapping t.text | throw s!"unknown integer operator '{t.text}'"

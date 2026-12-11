@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Framed.CodeNames
 import Vive.Compiler.Correspondence.Framed.Selections
 import Vive.Surface.Frame.InputEdits
 import Vive.Surface.Frame.PackedLayout
+import Vive.Source.Float
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
@@ -122,14 +123,24 @@ def hostStorage? (e : Expr) : Read (Option String) :=
 def staticFloat (ctx : Context) (name : String) : Bool :=
   name == "static" && resolveTarget ctx name == name && reflectionAvailable ctx name
 
-def decimals (ctx : Context) : Expr → Bool
+def floatIntrinsic? (ctx : Context) (target : String) : Option Nat := do
+  let arity ← Source.floatIntrinsicArity? target
+  guard (reflectionAvailable ctx target)
+  return arity
+
+def contextualFloat (ctx : Context) : Expr → Bool
   | .name t => t.isDecimal
-  | .call t _ => staticFloat ctx t.text
-  | .unary _ x => decimals ctx x
+  | .call t ⟨args⟩ => staticFloat ctx t.text ||
+    ((floatIntrinsic? ctx (resolveTarget ctx t.text)).isSome && all args)
+  | .unary _ x => contextualFloat ctx x
   | .binary _ x y =>
-    if decimals ctx x then (Surface.Frame.decimalAtom? y).isSome || decimals ctx y
-    else (Surface.Frame.decimalAtom? x).isSome && decimals ctx y
+    if contextualFloat ctx x then (Surface.Frame.decimalAtom? y).isSome || contextualFloat ctx y
+    else (Surface.Frame.decimalAtom? x).isSome && contextualFloat ctx y
   | _ => false
+where
+  all : List Expr → Bool
+    | [] => true
+    | a :: args => ((Surface.Frame.decimalAtom? a).isSome || contextualFloat ctx a) && all args
 
 def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read String := do
   if (Surface.comparison? op.text).isSome then return "word"
@@ -189,6 +200,7 @@ def typeFor : Expr → Read String
     if let some ty ← heldDescriptor? e then return ty.spelling
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
+    if (floatIntrinsic? (← read) target).isSome then return ← floatFor args
     if intrinsicName (← read) target then return "bytes"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
     if Surface.Frame.extremum target && !(← read).calls.contains target then
@@ -201,6 +213,12 @@ def typeFor : Expr → Read String
     return ((← constructorType? t.text none).map Prod.fst).getD "word"
   | _ => pure "word"
 where
+  floatFor : List Expr → Read String
+    | [] => pure "f64"
+    | a :: args => do
+      unless contextualFloat (← read) a do
+        if let some ty ← floatName? (← typeFor a) then return ty
+      floatFor args
   extremumFor (t : Surface.Token) (a : Expr) (lhs : String) : List Expr → Read String
     | [] => pure lhs
     | b :: bs => do

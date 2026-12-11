@@ -2858,6 +2858,12 @@ precision at compile time in either mode. For `f32(7 / 2)` the integer division
 yields 3 before the conversion. A transparent alias such as `type Sample = f32`
 also works as `Sample(x)`. A visible procedure of the same name takes precedence.
 
+In a logical procedure, use `sqrt(x)` for a square root. Use `fma(a, b, c)`
+to round the product plus the addend once. For example,
+`fn magnitude(x y:f32) -> value:f32 = sqrt(fma(x, x, y * y))` rounds
+`y * y` first. Both calls follow the enclosing floating-point policy.
+A visible procedure or constructor of the same name takes precedence.
+
 A floating parameter can take a computed constant such as
 `static(7 / 2)`. Each whole or fractional decimal literal takes the
 parameter’s floating precision. The compiler rounds each step and passes

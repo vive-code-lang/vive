@@ -298,6 +298,10 @@ private def wordArithmetic (t : Token) (op x y : String) (dest : Option String)
   | _ => problem t "unknown word operator"
   return out
 
+def floatArithmetic (site : Site) (ty op : String) (args : List String) (dest : Option String) : Compile String := do
+  if (← get).ambientArithmetic then return ← ambient site ty op args ty dest
+  floatResult site ty dest ("fp." ++ op) args
+
 def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     (expected : Option String := none) (wordOnly := false) (test := false) : Compile String := do
   let s := t.toSite
@@ -305,9 +309,7 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     unless (← get).ambientArithmetic && (comparison? t.text).isSome do
       let some op := IEEE.Binary.ofSymbol? t.text
         | problem t "expected a floating arithmetic operator"
-      if (← get).ambientArithmetic then
-        return ← ambient s ty op.spelling [x,y] ty dest
-      return ← floatResult s ty dest ("fp." ++ op.spelling) [x,y]
+      return ← floatArithmetic s ty op.spelling [x,y] dest
   let op := if (← get).logical.any (·.arithmetic.word == .wrapping) &&
       ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
   if !wordOnly && (comparison? op).isNone then

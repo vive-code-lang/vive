@@ -14,3 +14,12 @@ def spelling : Binary → String
   | .add => "add" | .sub => "sub" | .mul => "mul" | .div => "div"
 
 end Vive.IEEE.Binary
+
+namespace Vive.Source
+
+def floatIntrinsicArity? : String → Option Nat
+  | "sqrt" => some 1
+  | "fma" => some 3
+  | _ => none
+
+end Vive.Source

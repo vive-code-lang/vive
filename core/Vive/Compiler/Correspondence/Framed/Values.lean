@@ -12,6 +12,12 @@ private def intrinsic (ctx : Context) (n : String) :=
   ctx.source.body.logical.isSome && !(ctx.calls.contains n) &&
     (["min", "max", "clz", "ctz", "sext", "sar", "mulhi"].contains n || (Core.IR.LaneOp.parse? n).isSome)
 
+private def floatInputType (args : List Input) : Read String := do
+  for arg in args do
+    unless contextualFloat (← read) arg.term do
+      if let some ty ← floatName? (← arg.typeHint true) then return ty
+  return "f64"
+
 private def extremumType? (target : String) (args : List Input) : Read (Option String) := do
   unless Surface.Frame.extremum target do return none
   let [a,b] := args | return none
@@ -134,7 +140,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
         if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-      let v ← if decimals (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
+      let v ← if contextualFloat (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
       minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
 
@@ -196,6 +202,12 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         let out ← result dst
         effect token.toSite query.op [out,ty]
         return out
+  if let some arity := floatIntrinsic? ctx target then
+    unless args.length == arity do throw "incorrect floating operand count"
+    let context := (← dst.mapM floatPlace?).join <|> (← expected.mapM floatName?).join
+    let ty ← context.elim (floatInputType args) pure
+    let inputs ← inputValues args fun arg => arg.pass ty (some ty)
+    return ← floatArithmetic token.toSite ty target inputs dst
   if target == "maskof" && reflectionAvailable ctx target then return ← flagMask token terms dst
   if intrinsicName ctx target then
     match args with
@@ -263,7 +275,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         let out ← result dst ty
         castInto token.toSite out word
         return out
-    return ← builtin token.toSite target (← inputWords args) dst
+    return ← builtin token.toSite target (← inputValues args) dst
   let some callee ← callee? token (terms.head?.map (·.term)) | construct token.toSite target args expected dst checked
   match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
   | [out] => return out
@@ -318,6 +330,7 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     from the same written and inferred inputs as the call reader. -/
 private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Bool) : Read String := do
   let target := resolveTarget (← read) t.text
+  if (floatIntrinsic? (← read) target).isSome then return ← floatInputType args
   if Surface.Frame.extremum target && intrinsic (← read) target then
     return (← extremumType? target args).getD "word"
   unless producing do return ← typeFor e

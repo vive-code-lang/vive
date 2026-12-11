@@ -48,6 +48,11 @@ The input word is `0x80000000`, the binary32 encoding of negative zero. The proc
 | Compute a square root | `fp.sqrt` preserves signed zero and positive infinity. Negative nonzero inputs yield a quiet NaN. The reference brackets a finite root with adjacent representable values and compares the squared midpoint. |
 | Inspect an arithmetic NaN | Each NaN-producing instruction may select any quiet representation. Subsequent reads see that stored representation. For a stable serialized NaN, normalize it explicitly. |
 
+In a logical procedure, write `sqrt(x)` or `fma(a, b, c)`. In a
+`with ambient` block these calls use the host environment and require
+the file’s native grant. Otherwise they lower to `fp.sqrt` and `fp.fma`.
+An ordinary expression `a * b + c` still rounds the product before adding.
+
 For example, the binary32 inputs `0x3f800400`, `0x3f7ff800` and `0xbf800000` produce `0xb2800000` with `fp.fma`. Separate multiply and add operations produce `0x00000000` because the intermediate product rounds before the addition. The retained probe includes this witness. [Scalar results](results-x86.json)
 
 [Native lowering](../../Vive/Core/Native/Module.lean) records who calls a
