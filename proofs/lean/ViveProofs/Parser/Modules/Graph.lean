@@ -10,7 +10,7 @@ namespace ViveProofs.Parser.Modules
 open Vive.Surface (Token Cursor Site ParsedModule ModuleRole ModuleParts lexFrame readGraphUnit readModuleParts)
 open Vive.Surface.Frame (Pending explicitModule typedHeads)
 open Vive.Surface.Parser (valueTokens parseParts)
-open Grammar.Lexer (ParserInput Fallback valueTokens_iff hasPlaceHead_iff)
+open Grammar.Lexer (ParserInput valueTokens_iff hasPlaceHead_iff)
 open Frames (MixedInput)
 open CoreSyntax.Preamble (Declared explicit_iff)
 open Declarations (start except_bind_ok)
@@ -59,7 +59,7 @@ theorem readModuleParts_iff : readModuleParts path text file role = .ok m ↔ Pa
 def companion (enabled : Bool) (m : ModuleParts) :=
   if enabled then some {m.places with sourceModule := some m.values.name.text} else none
 
-def Typed (ts : Array Token) (enabled : Bool) := enabled = true ↔ Fallback ts true
+def Typed (ts : Array Token) (enabled : Bool) := enabled = true ↔ Grammar.Lexer.Fallback ts true
 
 theorem typed_iff : Typed ts enabled ↔ typedHeads ts = enabled := by
   simp only [Typed,←hasPlaceHead_iff,typedHeads]
