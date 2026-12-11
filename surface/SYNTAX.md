@@ -3139,7 +3139,12 @@ regions. This captures the descriptors from left to right into a table
 local to the call. The original regions stay borrowed through the last
 derived read. A helper taking `bytes[]` can receive `rows` directly.
 
-For `rows:bytes[]`, bind `part := rows[i][..count]` or pass
+You can include quoted bytes directly, as in
+`rows:bytes[] := ["OK", payload]`. Read `rows[i].len`, `rows[i][j]`
+or `rows[i].u32le[0]` without naming the row. Each expression looks
+up the row once. If `i` is out of range, `j` is never evaluated.
+
+To take a window, bind `part := rows[i][..count]` or pass
 `scan(rows[i][..count])?` directly. The row lookup runs once before
 the bounds. The bytes stay in their original storage and the view
 is read-only. Use `rows[i][..count].len` or `rows[i][..count][j]`

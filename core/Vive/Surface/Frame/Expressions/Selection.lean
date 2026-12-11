@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.CodeNames
 import Vive.Surface.Frame.Expressions.Evaluator
 
@@ -22,6 +23,12 @@ def endianAccess (site : Site) (width endian : String)
   mark site other
   access big
   mark site done_
+
+private def Evaluator.rowReceiver? (eval : Evaluator) : Expr → Compile (Option Expr) :=
+  ByteTable.selectRow? fun row => do
+    let some step := (← indexedPath? row).bind (·.steps.back?) | return none
+    unless (← get).calls.elementKind step.kind step.elem == .descriptor do return none
+    return some (← eval.value row)
 
 /-- Borrow an octet sequence once for a packed access. A selected
     window must fit before the relative offset is evaluated. -/
@@ -117,7 +124,7 @@ def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
       problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
   let base ← match base with
     | .window parent site first n => pure (.window (← eval.cutSource parent ty.isExclusiveView) site first n)
-    | _ => pure base
+    | _ => pure ((← eval.rowReceiver? base).getD base)
   let dst ← dest.elim (freshSlot ty.spelling) pure
   -- The written range keeps its parent's units. Its destination
   -- can carry the selected layout without a second reborrow.
@@ -182,6 +189,7 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
       let x ← eval.value base
       let some src ← encodingType? ((← placeType x).getD inferred) | problem field "expected a numeric encoding"
       return ← scalarProjection field part src x dest
+  if let some row ← eval.rowReceiver? base then return ← eval.value (.field row field) dest
   if descriptorField field.text && (← indexedPath? base).isSome then
     let src ← eval.value (.unary {field with text := "&"} base)
     let out ← resultPlace dest
@@ -251,6 +259,7 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
       emit s (["fp.from_bits",out,r] ++ if p == .binary32 then ["?"] else [])
       return ← assignSlot s dest out
     return r
+  if let some row ← eval.rowReceiver? base then return ← eval.value (.index row s idx) dest
   if let some (src,.bytes) ← byteExtent? base then
     let r ← resultPlace dest
     eval.withPackedRead src idx fun root op => do

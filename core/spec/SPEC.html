@@ -1554,7 +1554,10 @@ of <code>a</code> and <code>b</code>. The list can have any fixed length, includ
 the table storage and must be free of outstanding loans at construction.
 The numeric value of <code>home</code> is immaterial. The result retains <code>home</code>
 and the input slots. <code>slice.get</code> reads the original descriptor at a
-valid index and takes its refusal edge past the end. The
+valid index and takes its refusal edge past the end. Surface captures
+quoted rows in local byte descriptors before <code>slice.table</code>. A direct
+row selection such as <code>rows[i][j]</code> runs <code>slice.get</code> before evaluating
+<code>j</code> and loading the byte. The
 <a href="../Vive/Core/Reference/HostTable.lean">construction and lookup theorems</a>
 give these outcomes in the reference machine.</p>
 <p><a id="scalar-buffer-copy-from"></a></p>

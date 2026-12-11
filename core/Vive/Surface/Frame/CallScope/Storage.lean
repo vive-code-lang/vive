@@ -79,6 +79,11 @@ def typeScope (s : Callables) : Core.TypeScope :=
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   (s.typeScope.resolve s.parameters (unanchored ty)).toOption
 
+def elementKind (s : Callables) (kind elem : String) : ElementKind :=
+  if kind == "view" then .view
+  else if kind == "slice" && (Core.TypeExpr.builtinAtom elem <|> s.storageType? elem) == some .bytes then .descriptor
+  else .resident
+
 def zeroFactory (name : String) := "__vive_empty_" ++ name
 
 /-- Resolve aliases through the same nominal inventory used by method lookup. -/

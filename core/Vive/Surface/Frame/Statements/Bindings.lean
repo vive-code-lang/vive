@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.Expressions.Lower
 import Vive.Surface.Frame.Logical.Parameters
@@ -39,7 +40,7 @@ private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := 
   let input ← syntaxP localInitializer
   let s ← get
   let annotation := ty <|> s.placeTypes.lookup n.text
-  if let some (ty,items) := s.calls.descriptorTable? annotation input then
+  if let some (ty,items) := ByteTable.initializer? s.calls annotation input then
     let rows ← items.mapM byteTableRow
     let home ← freshWord
     emit n.toSite ["set",home,toString rows.length]

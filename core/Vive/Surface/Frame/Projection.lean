@@ -6,6 +6,14 @@ import Vive.Surface.Syntax.Scope
     and comparison. -/
 namespace Vive.Surface.Frame
 
+/-- A subscript can address a resident, borrow a byte descriptor or
+    read a value through a typed view. -/
+inductive ElementKind where
+  | resident
+  | descriptor
+  | view
+  deriving DecidableEq
+
 def residentStore (kind : String) : Bool :=
   kind == "buffer" || kind == "slots" || kind == "cell" || kind == "mutslice"
 
