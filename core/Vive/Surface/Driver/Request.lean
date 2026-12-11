@@ -63,7 +63,7 @@ private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let to := (← outputDir r).getD (← IO.currentDir)
   let imports ← p.providerFiles.mapM fun file => do
     let abs ← if ← file.pathExists then IO.FS.realPath file else pure file
-    return "import " ++ Program.relativeImport abs to
+    return "import " ++ Source.PathLiteral.render (Program.relativeImport abs to)
   let (body,rows) ← IO.ofExcept <| match p.operations with
     | some ops => Operations.Unit.emit <$> ops.member entry
     | none => do
@@ -135,6 +135,10 @@ def handle (r : Json) (authoring : String → Json → IO Json)
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
   let path ← stringField r "path"
+  if op == "entry-path" then
+    let dir := FilePath.mk (← stringField r "directory")
+    let selected ← ModuleGraph.entryPath (FilePath.mk path) (project := some dir)
+    return toJson (dir / selected).toString
   if op == "provider-interface" then
     let file := FilePath.mk path
     let within := (r.getObjValAs? Bool "within").toOption.getD false

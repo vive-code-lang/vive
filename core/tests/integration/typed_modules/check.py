@@ -40,17 +40,17 @@ hidden(x:Word) -> Word {{ return x; }}
     (work / 'bridge.vive').write_text('imports alpha\n')
     app = work / 'caller.vive'
     app.write_text("""imports bridge
-import alpha as left
+import alpha
 import beta as right
-fn mixed(x:word) -> answer:word = value(x)? +% left.value(x)? *% 10 +% right.value(x)?
+fn mixed(x:word) -> answer:word = value(x)? +% alpha.value(x)? *% 10 +% right.value(x)?
 """)
     output = work / 'moved' / 'caller.vive'
     output.parent.mkdir()
     subprocess.run([CORE.parent / 'surface/vive', 'emit-core-export', app,
                     '--entry', 'mixed', '--output', output], check=True)
     run_native_and_reference(work, output, 'mixed', [(3, 65)])
-    app.write_text('import std.utf8 as u\n'
-                   'fn valid(x:word) -> result:word = u.valid("é")? +% x\n')
+    app.write_text('import std.utf8\n'
+                   'fn valid(x:word) -> result:word = utf8.valid("é")? +% x\n')
     run_native_and_reference(work, app, 'valid', [(4, 5)])
 
     for alias, provider in [('left', 'alpha'), ('right', 'beta')]:

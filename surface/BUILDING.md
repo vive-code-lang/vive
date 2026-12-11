@@ -230,7 +230,14 @@ over `Words` and the Core procedure over a `span`, respectively.
 ./vive signature std/search.vive --entry lower_bound
 ```
 
-`check`, `run` and `export` use the same lookup. For example, the
+`check`, `core-api`, `run` and the export commands use the same lookup.
+For example, `./vive build-lib std.search --entry lower -o search-lib`
+builds a Linux library. To emit a source group, use
+`./vive emit-core-exports std.words --entry total --entry count --bundle --output-dir word-exports`.
+Both commands require a new destination and recheck which source the name
+selects before publishing the manifest.
+
+For a quick execution example, the
 bundled `bits_expand_msb8` returns `1` when only the high bit is set.
 
 <!-- vive:run -->
@@ -294,7 +301,7 @@ out=$(mktemp -d)
 ./vive check "$out/direct.vive"
 ```
 
-The first command checks `triple` against the provider declaration. The final command checks the emitted client and its calls. Keep the output in place while checking it because its provider imports are relative to the destination. To exercise the result in a host, follow the [multi-output example](tests/libraries/multi-output/admission/CANDIDATE.md) and [test guide](TESTING.md).
+The first command checks `triple` against the provider declaration. The final command checks the emitted client and its calls. Keep the output in place while checking it because its provider imports are relative to the destination. The compiler quotes paths containing spaces or comment markers, as in `import "my files/provider.vive"`. To exercise the result in a host, follow the [multi-output example](tests/libraries/multi-output/admission/CANDIDATE.md) and [test guide](TESTING.md).
 
 ## Compose resource and value modules
 

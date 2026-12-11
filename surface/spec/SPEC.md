@@ -449,13 +449,21 @@ file. A group accepts sibling names and relative paths, each with an
 optional `.vive` suffix. It has the same visibility and order as the
 individual file imports. `imports channel` loads `channel.vive`.
 Use `import` for a protocol or module alias. Write file groups outside
-templates.
+templates. A physical file path can use double quotes and JSON string
+escapes in line-based or braced source. For example, write
+`import "my files/rows.vive"` on its own line, or end the same import
+with a semicolon inside a brace module.
 
-A line-based caller can use `import alpha as left` and `import beta as right`
+A line-based caller can use `import alpha` and `import beta as right`
 when both modules export a value function named `value`. The
-calls `left.value(x)?` and `right.value(x)?` select their respective
+calls `alpha.value(x)?` and `right.value(x)?` select their respective
 providers using the lowered signatures. With `import alpha.vive`,
 the caller and files that import it can use `value(x)?` directly.
+
+Without `as`, a module name supplies its last component as the qualifier.
+In line-based source, the three bare names `channel`, `publication` and
+`transaction` select protocols. Use an explicit alias to select a module
+with one of those names.
 
 In a standalone file, `import std.utf8 as u` looks for a local module,
 then the bundled value module and its checked provider. A dotted name
@@ -5845,7 +5853,7 @@ A stored `f:Transform<word> := fn { ... };` or `let f:Transform<word> = fn { ...
 
 #### Inspecting a checked declaration
 
-`./surface/vive core-api FILE` uses the running Surface compiler to obtain Core’s public [checked declaration query](../../core/spec/SPEC.md#declaration-queries). Add `--within` for the entry file’s lexical view. Repeat `--select NAME` to return only the named procedures and the types they depend on. Selection preserves declaration order and happens after Core checks the entire graph. [Query examples and toolchain options](../tests/interfaces/README.md#query-adapter)
+`./surface/vive core-api FILE` uses the running Surface compiler to obtain Core’s public [checked declaration query](../../core/spec/SPEC.md#declaration-queries). Standard names and paths follow the same project and bundled library lookup as `signature`. Use `./std/` to require a local file. Add `--within` for the entry file’s lexical view. Repeat `--select NAME` to return only the named procedures and the types they depend on. Selection preserves declaration order and happens after Core checks the entire graph. [Query examples and toolchain options](../tests/interfaces/README.md#query-adapter)
 
 Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` to inspect proofs and assumptions for one entry. For a resolved graph and selected input-preservation plan, Core's typing decision succeeds exactly when its rules admit a derivation. The Surface decision covers resolved value annotations. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. For an unfinished expression, the editor can report its type and exit duties using a typed hole. Executable builds require the completed body. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage) · [Core typing decision](../../core/design/explicit-typing.md) · [Surface decision](../../surface/design/inference-proof.md) · [Typed holes](../../editors/vive/README.md#typed-holes)
 
@@ -7273,7 +7281,7 @@ A Core client can import these files and call `left_entry` and `right_entry`. Ex
 For a frame module, the default export name is the original procedure name. An explicit alias adds a forwarding tail call with the same frame and must avoid other procedure names in the module. Relocated file imports resolve to their original targets. At native export, `nativeC export FILE NAME C_SYMBOL` selects the Core entry and the C symbol separately. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
 
 <a id="s-export-002"></a>
-**S-EXPORT-002 - Callable export groups.** Repeat `--entry NAME` in `emit-core-exports FILE --entry NAME ... --output-dir DIR` to select a nonempty ordered list of distinct public entries. The command checks the source graph and writes an indexed Core file and source map for each selection. The manifest records each public API, Core entry, call strategy and the source revision. For value entries, `--calls` accepts `inline`, `shared` and `auto`. Each selected signature must satisfy its host ABI, including the declared access for builtin `Bytes` or `Words`. A nominal domain with either spelling stays scalar. [Group planner](../tools/export_groups.py) · [Value export driver](../../core/Vive/Surface/Driver/Request.lean)
+**S-EXPORT-002 - Callable export groups.** Repeat `--entry NAME` in `emit-core-exports FILE --entry NAME ... --output-dir DIR` to select a nonempty ordered list of distinct public entries. You can name a bundled module, such as `std.words`, in place of `FILE`. A new project override invalidates the selection before publication. The command checks the source graph and writes an indexed Core file and source map for each selection. The manifest records each public API, Core entry, call strategy and the source revision. For value entries, `--calls` accepts `inline`, `shared` and `auto`. Each selected signature must satisfy its host ABI, including the declared access for builtin `Bytes` or `Words`. A nominal domain with either spelling stays scalar. [Group planner](../tools/export_groups.py) · [Value export driver](../../core/Vive/Surface/Driver/Request.lean)
 
 | Input profile | Default entry in each product | Manifest and admission |
 | --- | --- | --- |
@@ -7613,7 +7621,7 @@ Each target advertises supported numeric families, layouts, foreign capabilities
 #### Package callable entries for Linux
 
 <a id="s-build-002"></a>
-**S-BUILD-002 - Single entry.** `./surface/vive build-lib FILE --entry NAME --output DIR` builds a shared library with a closed public entry. The default entry is `main`. Supply arguments at runtime through the generated C header. The builder rejects nonempty `--inputs` and `--map`. It checks the source graph, selects an entry admitted by its export ABI, checks the generated Core module and calls `nativeC export-many --value-root`. The selected ABI governs scalar, Bool, copyable outcome, readonly `Bytes` and `Words` inputs, and [record transport](#s-record-006). The generated C MUST compile against the generated header, and unresolved required providers MUST fail at link time. Native rendering, the C compiler and the platform ABI are trusted.
+**S-BUILD-002 - Single entry.** `./surface/vive build-lib FILE --entry NAME --output DIR` builds a shared library with a closed public entry. The source can be a standard module name such as `std.search`. The builder checks for local overrides again before publishing the manifest. The default entry is `main`. Supply arguments at runtime through the generated C header. The builder rejects nonempty `--inputs` and `--map`. It checks the source graph, selects an entry admitted by its export ABI, checks the generated Core module and calls `nativeC export-many --value-root`. The selected ABI governs scalar, Bool, copyable outcome, readonly `Bytes` and `Words` inputs, and [record transport](#s-record-006). The generated C MUST compile against the generated header, and unresolved required providers MUST fail at link time. Native rendering, the C compiler and the platform ABI are trusted.
 
 The C symbol defaults to `vive_entry`. Use `--export-name` to choose an ASCII C identifier beginning with `vive_`. Callers MUST inspect the result's `ok` flag before reading payload words. A true flag means the function returned normally, including an ordinary tagged `Err`. A false flag indicates a trap. [Independent C consumers](../tests/build/library/CONTRACT.md)
 
