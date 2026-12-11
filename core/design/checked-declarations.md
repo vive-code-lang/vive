@@ -346,6 +346,12 @@ The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store
 that uses the destination of the move for both the index and the value.
 
+The [SSA builder](../Vive/Core/SSA/Builder.lean) preserves the identity
+of each size, alignment and view-stride query when it specializes a
+procedure. For instance, `sizeof<T>()` and `alignof<T>()` both yield
+2 for `u16`. `selectedLink` can still match a comparison of those
+two results to the comparison in the generic body.
+
 A private `product<T:float>` can appear twice in the selected graph.
 `sourceProgram` binds its original signature to each requested precision,
 whether the call spells `product<f32>(x, y)?` or infers the precision

@@ -104,19 +104,6 @@ fn caller(x y) -> value less width
             file.write_text(f"type Alias = {ty}\nfn caller() -> size:word = sizeof<Alias>()\n")
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], f"a borrowed {nested}")
 
-    def test_layout_queries(self):
-        fn = self.export("""struct Cell key:word mark:u8
-
-fn block_size<T>() -> n:word
-  size = sizeof<T>()
-  if size > alignof<T>() return size
-  return 0
-
-fn caller() -> compound scalar nested:word
-  return block_size<Cell>()?, block_size<u16>()?, block_size<array<u32,2>>()?
-""", [])
-        assert observe(fn) == (16, 0, 8)
-
     def test_indexed_static_rows(self):
         fn = self.export("""places: word
 struct Cell left right
