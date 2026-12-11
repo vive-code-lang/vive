@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Step
+import ViveProofs.Concurrency.Communication.Turn
 import ViveProofs.Concurrency.Communication.Service.Options
 import ViveProofs.Concurrency.Decisions.Frame
 
@@ -10,6 +12,7 @@ open Scheduler (Activation Task World)
 open Vive.Runtime.Service (RunOptions)
 
 open Vive.Std (Operation)
+open Vive.Compiler.Service.Launch (Query Test Flag)
 open Authority (action resolve)
 open Waiting (blocks)
 
@@ -20,16 +23,17 @@ export Vive.Compiler.Service.Launch (policy protocol preflight question active)
 variable {c d : RunOptions} {a : Activation} {w : World}
 
 private theorem blocked {op : Operation} (site : a.frame.proc.code[a.frame.pc]? = some (.step (.protocol op) y n))
-    (h : restrict (protocol op) c = restrict (protocol op) d) :
+    (h : (protocol op).read c = (protocol op).read d) :
     blocks g (action c a) = blocks g (action d a) := by
   simp only [action,site]
-  cases op <;> cases c <;> cases d <;> simp only [protocol,restrict,RunOptions.mk.injEq,true_and,and_true] at h
+  cases op <;> cases c <;> cases d <;>
+    simp only [protocol,Query.read,Query.tests,List.map_cons,List.map_nil,Test.read,Flag.read,List.cons.injEq,and_true] at h
   all_goals try {rcases h with ⟨rfl,rfl,rfl⟩; rfl}
   all_goals subst_vars; try rfl
   cases read : readArg a.frame.slots (.reg ‹Nat›) <;>
     simp only [resolve,read,bind,Except.bind,pure,Except.pure,Except.toOption,Option.map] <;> rfl
 
-private theorem availability (h : restrict (question a m) c = restrict (question a m) d) :
+private theorem availability (h : (question a m).read c = (question a m).read d) :
     blocks g (action c a) = blocks g (action d a) := by
   unfold action
   split
@@ -38,7 +42,7 @@ private theorem availability (h : restrict (question a m) c = restrict (question
     simpa [action,site] using blocked (g := g) site h
   · rfl
 
-theorem agrees (h : restrict (question a w.memory) c = restrict (question a w.memory) d) :
+theorem agrees (h : (question a w.memory).read c = (question a w.memory).read d) :
     productive p c (policy c admitted) a w = productive p d (policy d admitted) a w := by
   simp only [productive,availability h,active h]
 

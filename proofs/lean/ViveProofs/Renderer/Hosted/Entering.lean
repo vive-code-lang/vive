@@ -10,7 +10,7 @@ open Vive.Core Native Reference
 open Vive.C.Scalar
 open ScalarC.Hosted
 open ScalarC.Workers (binding)
-open Renderer.Groups (Stored actuals)
+open Renderer.Groups (Stored)
 variable {registry : Catalog} {p : Checked} {texts : List String} {b : Bridge registry p texts}
 variable {ds : Option (List String)} {n : Typing.Notes} {s : Slots} {store : Store} {i j : Nat}
 
@@ -78,7 +78,7 @@ theorem cell_eq (live : Stored b.caller store s) (pre : Before b n s) (r : Route
   rw [privateFrame,if_pos (List.getElem?_eq_some_iff.mp r.dst).1,transfer live pre r]
 
 theorem matches_inputs (valid : b.Enter n) (live : Stored b.caller store s) (pre : Before b n s) :
-    Incoming b.profile (actuals s b.args) (privateFrame b store) := by
+    Incoming b.profile (gatherArgs s b.args) (privateFrame b store) := by
   intro j port decl
   obtain ⟨i,pos,⟨r⟩⟩ := routeAt valid (valid.2.1.symm ▸ (List.getElem?_eq_some_iff.mp decl).1)
   cases Option.some.inj (decl.symm.trans r.mode)
@@ -94,7 +94,7 @@ theorem matches_inputs (valid : b.Enter n) (live : Stored b.caller store s) (pre
 
 def query (b : Bridge registry p texts) (s : Slots) (store : Store) (stack : List Program.Saved) :
     Vive.C.Scalar.Foreign.Query :=
-  ⟨b.handler.symbol, arguments b.profile (actuals s b.args),
+  ⟨b.handler.symbol, arguments b.profile (gatherArgs s b.args),
     fun r => Vive.C.Scalar.Foreign.commit b.caller.worker b.site store stack (b.handler.finish (privateFrame b store) r) r.ok⟩
 
 theorem ask (valid : b.Valid ds n) (live : Stored b.caller store s) (pre : Before b n s)

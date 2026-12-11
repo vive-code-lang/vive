@@ -26,13 +26,29 @@ def evaluated (c : Capture) : Lifetime := ⟨c.value,c.held,c.readAt,c.commitAt�
 def published (c : Capture) (last : Nat) : Lifetime := ⟨c.held,.reg c.storage,c.commitAt,last-c.offset⟩
 def outward (c : Capture) (last : Nat) : Lifetime := ⟨.reg c.storage,.reg c.destination,last-c.offset,last⟩
 
-def resolve (s : Frame.Script) (x : ReturnedPlace) : Result Capture := do
-  let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)
-  let staged := s.frame.stagedResults
+private def bind (scope actual : Check.OperandScope) (staged : List String)
+    (pc : String → Result Nat) (x : ReturnedPlace) : Result Capture := do
   let offset := (staged.findIdx? (· == x.destination)).elim 0 (staged.length - ·)
-  let actual := Check.OperandScope.ofProc s.frame
-  return ⟨← operand s x.place,← operand s x.saved,← actual.index x.destination,← scope.index x.destination,offset,
-          ← lookup s x.readAt,← lookup s x.commitAt⟩
+  return ⟨← readOperand scope x.place,← readOperand scope x.saved,← actual.index x.destination,
+          ← scope.index x.destination,offset,← pc x.readAt,← pc x.commitAt⟩
+
+def resolve (s : Frame.Script) (x : ReturnedPlace) : Result Capture :=
+  bind (Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)) (Check.OperandScope.ofProc s.frame)
+    s.frame.stagedResults (lookup s) x
+
+/-- All return sites use the same source labels and the two layouts of
+    a staged result, inside the body and at the public boundary. -/
+structure Checks (p : Frame.Order.Program) (q : CheckedProc) extends Lifetime.Checks p q where
+  pc : {f // f = lookup p.script}
+  capture : {f // f = resolve p.script}
+
+def Checks.prepare (p : Frame.Order.Program) (q : CheckedProc) : Checks p q :=
+  let d := p.script.frame
+  let labels := deferredIndex fun _ => Analysis.Associations.ofList d.labels
+  let pc := fun key => marker key (labels.get.lookup key)
+  let capture := bind (Check.OperandScope.ofProc (ValueInputs.bodyScope d)) (Check.OperandScope.ofProc d)
+    d.stagedResults pc
+  ⟨.prepare p q,⟨pc,rfl⟩,⟨capture,rfl⟩⟩
 
 theorem resolve_source {s : Frame.Script} (got : resolve s x = .ok c) :
     operand s x.place = .ok c.value ∧ lookup s x.readAt = .ok c.readAt ∧ lookup s x.commitAt = .ok c.commitAt := by
@@ -60,15 +76,15 @@ def Checked (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat)
   ∃ c, resolve s.script x = .ok c ∧ named q ok x.destination c.destination ∧ c.Valid s q last
 
 def certify (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat) (x : ReturnedPlace)
-    (checks : Lifetime.Checks s q := .prepare s q) : Result (PLift (Checked s q ok last x)) := do
+    (checks : Checks s q := .prepare s q) : Result (PLift (Checked s q ok last x)) := do
   letI (r : Lifetime) : Decidable (r.Available s q) := checks.available r
-  match found : resolve s.script x with
+  match found : checks.capture.val x with
   | .error e => throw e
   | .ok c =>
     if h : named q ok x.destination c.destination then
       if a : c.evaluated.Available s q then
         if b : (c.published last).Available s q ∧ (c.outward last).Available s q then
-          return ⟨⟨c,found,h,a,b⟩⟩
+          return ⟨⟨c,by rwa [checks.capture.property] at found,h,a,b⟩⟩
         else throw s!"publication of '{x.destination}' is not preserved to return"
       else throw s!"operand of '{x.destination}' may change before publication"
     else throw s!"'{x.destination}' is not a named output"

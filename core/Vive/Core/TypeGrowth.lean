@@ -1,3 +1,4 @@
+import Vive.Analysis.Indexed
 import Vive.ControlFlow
 import Vive.Core.TypeGrowth.Variables
 
@@ -10,6 +11,7 @@ structure Edge where
   src : Vertex
   dst : Vertex
   grows : Bool
+  deriving BEq
 
 def link (caller callee : String) (param : String) (v : String × Bool) : Edge :=
   ⟨(caller,v.1),(callee,param),v.2⟩
@@ -26,15 +28,16 @@ def add (edges : List Edge) (caller callee : String) (params : List String) (arg
 abbrev IDs := Std.HashMap Vertex Nat
 abbrev Network := Vive.ControlFlow.Forest.Graph
 
-def intern (ids : IDs) (v : Vertex) := if ids.contains v then ids else ids.insert v ids.size
+def intern (ids : IDs) (v : Vertex) := ids.insertIfNew v ids.size
 def endpoints (ids : IDs) (e : Edge) := intern (intern ids e.src) e.dst
-def index (es : List Edge) := es.foldl endpoints {}
+def index (es : List Edge) := es.foldl endpoints (Std.HashMap.emptyWithCapacity es.length)
 
 def connect (ids : IDs) (graph : Network) (e : Edge) := graph.modify ids[e.src]! (ids[e.dst]! :: ·)
 def graph (ids : IDs) (es : List Edge) := es.foldl (connect ids) (Array.replicate ids.size [])
 
-def record (xs : Array Nat) (item : List Nat × Nat) := item.1.foldl (fun out v => out.set! v item.2) xs
-def labels (n : Nat) (trees : List (List Nat)) := trees.zipIdx.foldl record (Array.replicate n 0)
+@[inline] def record (xs : Array Nat) (item : List Nat × Nat) := item.1.foldl (fun out v => out.set! v item.2) xs
+def labels (n : Nat) (trees : List (List Nat)) :=
+  Analysis.Indexed.foldl trees (Array.replicate n 0) fun out i vertices => record out (vertices,i)
 
 def bad (ids : IDs) (out : Array Nat) (e : Edge) := e.grows && out[ids[e.src]!]! == out[ids[e.dst]!]!
 
@@ -49,8 +52,9 @@ def first? (es : List Edge) : Option Edge :=
 
 def why (e : Edge) := s!"unbounded type specialization: {e.src.1}.{e.src.2} grows through {e.dst.1}.{e.dst.2}"
 
-def verdict (selected : Option Edge) : Result Unit := selected.elim (.ok ()) (fun e => .error (why e))
-
-def check (es : List Edge) : Result Unit := verdict (first? es)
+@[inline] def check (es : List Edge) (report : Edge → String := why) : Result Unit :=
+  match first? es with
+  | none => .ok ()
+  | some edge => .error (report edge)
 
 end Vive.Core.TypeGrowth

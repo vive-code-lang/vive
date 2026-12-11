@@ -7,9 +7,10 @@ import Vive.Core.IR.Interface
 namespace Vive.Source
 
 /-- A place is passed in its declared state. A read requests checked
-    readonly access. A value requests an independent copy. -/
+    readonly access. An edit binds the caller's place for updates.
+    A value requests an independent copy. -/
 inductive SlotMode where
-  | place | read | value
+  | place | read | value | edit
   deriving DecidableEq, Repr, Inhabited
 
 /-- A formal binds one location for the duration of a call. A type on a vacant
@@ -60,7 +61,6 @@ def InputGroups.ofPaths (paths : List (String × List String)) : InputGroups := 
     cannot express. Package headers carry the same declaration as source. -/
 structure LogicalCall where
   inputPaths? : Option (List (String × List String)) := none
-  edits : List String := []
   consumed : List String := []
   success : List String := []
   failure : List String := []

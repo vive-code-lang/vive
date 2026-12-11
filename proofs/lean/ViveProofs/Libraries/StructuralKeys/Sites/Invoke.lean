@@ -38,33 +38,33 @@ private theorem pack (s : Slots) : packed s.size (s[·]!) = s := by
   rw [Keys.packed_index]
   exact getElem!_pos s i b
 
-theorem restore (s : Slots) (args : List Nat) : SlotTransfer.restored s args (gather s args) = s := by
+theorem restore (s : Slots) (args : List Nat) : SlotTransfer.restored s args (gatherArgs s args) = s := by
   rw [←pack s]
   exact restore_keep rfl
 
 theorem write (s : Slots) (args : List Nat) (member : dst ∈ args) (x : UInt64) :
-    SlotTransfer.restored s args (gather (put s dst x) args) = put s dst x := by
+    SlotTransfer.restored s args (gatherArgs (put s dst x) args) = put s dst x := by
   rw [←pack s,put,Keys.packed_set]
   exact restore_set member rfl
 
 theorem single (s : Slots) (src : Holds s i x) (room : dst < s.size) (diff : dst ≠ i) (r : UInt64) :
-    gather (put s dst r) [i,dst] = Owned.operand x r := by
+    gatherArgs (put s dst r) [i,dst] = Owned.operand x r := by
   have a : Holds (put s dst r) i x := src.other diff
   have b : Holds (put s dst r) dst (.word r) := holds_put room
-  simp only [gather,SlotTransfer.actuals,List.map_cons,List.map_nil,a.take,b.take]
+  simp only [gatherArgs,List.map_cons,List.map_nil,a.take,b.take]
   rfl
 
 theorem triple (s : Slots) (left : Holds s i x) (right : Holds s j y) (room : dst < s.size)
     (a : dst ≠ i) (b : dst ≠ j) (r : UInt64) :
-    gather (put s dst r) [i,j,dst] = Owned.triple x y r := by
+    gatherArgs (put s dst r) [i,j,dst] = Owned.triple x y r := by
   have first : Holds (put s dst r) i x := left.other a
   have second : Holds (put s dst r) j y := right.other b
   have third : Holds (put s dst r) dst (.word r) := holds_put room
-  simp only [gather,SlotTransfer.actuals,List.map_cons,List.map_nil,first.take,second.take,third.take]
+  simp only [gatherArgs,List.map_cons,List.map_nil,first.take,second.take,third.take]
   rfl
 
-theorem both (left : Holds s i x) (right : Holds s j y) : gather s [i,j] = Owned.both x y := by
-  simp only [gather,SlotTransfer.actuals,List.map_cons,List.map_nil,left.take,right.take]
+theorem both (left : Holds s i x) (right : Holds s j y) : gatherArgs s [i,j] = Owned.both x y := by
+  simp only [gatherArgs,List.map_cons,List.map_nil,left.take,right.take]
   rfl
 
 theorem assign (fetch : q.code[pc]? = some (.step (.set dst from_) y z)) (value : readArg s from_ = .ok w) :
@@ -80,14 +80,14 @@ variable {input_ : UInt64 → Slots}
 theorem assigned
     (shape : Sequence q.code pc (.step (.call name [] args []) y z) [.set dst (.lit init)])
     (hit : p.findProc? name = some b) (local_ : b.decl.nativeLeaf = none)
-    (inputs : ∀ tag, gather (put s dst tag) args = input_ tag) (received : dst ∈ args)
+    (inputs : ∀ tag, gatherArgs (put s dst tag) args = input_ tag) (received : dst ∈ args)
     (run_ : Returns p pol fuel (frame b (input_ init)) m true (input_ tag) m) :
     Segment p pol ⟨q,pc,s⟩ [] m ⟨q,y,put s dst tag⟩ [] m := by
   obtain ⟨pos,pre,call_⟩ := shape.cons
   have first : Segment p pol ⟨q,pc,s⟩ [] m ⟨q,pos,put s dst init⟩ [] m := assign pre rfl
   apply first.append
   rw [←inputs,←inputs] at run_
-  have finish := invoke call_ hit local_ run_ (by simp [gather]) []
+  have finish := invoke call_ hit local_ run_ (by simp) []
   have out_ := write (put s dst init) args received tag
   rw [put_put] at out_
   change Segment p pol ⟨q,pos,put s dst init⟩ [] m ⟨q,y,SlotTransfer.restored _ _ _⟩ [] m at finish
@@ -101,7 +101,7 @@ theorem test
     (worker : Returns p pol fuel (frame b (Owned.both x v)) m ok (Owned.both x v) m) :
     Segment p pol ⟨q,pc,s⟩ [] m ⟨q,if ok then y else z,s⟩ [] m := by
   rw [←both a c] at worker
-  have result := invoke shape hit local_ worker (by simp [gather]) []
+  have result := invoke shape hit local_ worker (by simp) []
   change Segment p pol ⟨q,pc,s⟩ [] m ⟨q,_,SlotTransfer.restored _ _ _⟩ [] m at result
   rw [restore] at result
   exact result

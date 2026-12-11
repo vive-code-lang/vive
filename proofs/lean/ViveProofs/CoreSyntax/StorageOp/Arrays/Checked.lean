@@ -30,7 +30,7 @@ private theorem prefixCell_iff : Check.prefixCell s a = .ok (i,n,t) ↔ SystemOp
 
 theorem checked_iff (h : Active arrayOps key) :
     resolveOp p s (key::args) = .ok op ↔ Meaning p.records s (key::args) op := by
-  inline_cases Meaning via Meaning.match_1 with h on key
+  inline_cases h on key
   all_goals try simp only [←open_iff,←project_iff (p := p),←length_iff (p := p),
     ←read_iff (p := p),←write_iff (p := p),←fill_iff (p := p),←get_iff (p := p),←exchange_iff (p := p),
     ←array_length_iff (p := p),←slice_open_iff (p := p),←slice_length_iff (p := p),←slice_get_iff (p := p),
@@ -42,6 +42,6 @@ theorem checked_iff (h : Active arrayOps key) :
   all_goals rfl
 
 theorem tagged (h : Meaning rs s ws op) : Tagged arrayOps ws := by
-  prove_tagged Meaning via Meaning.match_1 with h on ws
+  prove_tagged Meaning with h on ws
 
 end ViveProofs.CoreSyntax.StorageOp.Arrays

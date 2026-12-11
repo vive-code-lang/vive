@@ -21,7 +21,7 @@ variable {s : Scenario} {old : Value} {j : Shared.External} {w : World} {cfg : O
 def Result (s : Scenario) (x : Sample) (h : Host) (count : Nat) (table : Shared.Heap Value)
     (stop : Machine.Stop) (w : World) (last : Host) :=
   ∃ slots_,
-    stop = .returned s.decision.ok slots_ ∧ frame slots_ (slots x s.role s.decision.ok) ∧
+    stop = .returned s.decision.ok slots_ ∧ Prefix (slots x s.role s.decision.ok) slots_ ∧
       w.memory = finalMem x.policy x.mem s.role s.decision ∧ last.heap = table ∧ last.words = h.words ∧
       journal last = journal h ++ (s.role.calls s.decision (s.count count)).filterMap (note x)
 

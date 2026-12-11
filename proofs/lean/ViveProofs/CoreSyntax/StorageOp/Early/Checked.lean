@@ -27,15 +27,4 @@ theorem required (kind : Kind) : Check.resolveOp p s (kind.verb :: args) ≠ .ok
     rw [Arrays.checked_iff (by decide)] at h
     exact h
 
-def verbs := [Kind.fill,Kind.view,Kind.exchange,Kind.swap,Kind.reverse].map Kind.verb
-
-def Inert (ln : Line) := ln.words.headD "" ∉ calls ∧ ln.words.headD "" ∉ verbs
-
-theorem idle (h : Inert ln) : lowerLine records scope ids edits n d [] ln = .ok ln := by
-  rw [lower_iff h.1]
-  have no := h.2
-  unfold Effect
-  generalize ln.words = ws at *
-  split <;> first | rfl | exact .inr ⟨by simp,rfl⟩ | simp [verbs,Kind.verb] at no
-
 end ViveProofs.CoreSyntax.StorageOp.Early

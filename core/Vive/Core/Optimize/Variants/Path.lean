@@ -16,14 +16,6 @@ private theorem routed (here : q.code[pc]? = some (.step op yes no)) (possible :
   cases ok <;> simp_all [edges]
   split <;> simp
 
-private theorem returns (kept : CallFrame.keeps {} i ok (.call name types args ws)) :
-    (restoreArgs (moveArgs s args) args values)[i]? = s[i]? := by
-  apply Range.call_other
-  intro member
-  obtain ⟨pos,at_⟩ := List.mem_iff_getElem?.mp member
-  have test := List.all_eq_true.mp kept (i,pos) (List.mem_zipIdx_iff_getElem?.mpr at_)
-  simp at test
-
 theorem next (h : Holds i tags s) (step : RawStep q policy pc s j t) (valid : Holds i all t) :
     ∃ mask, (j,mask) ∈ edges q i all pc tags ∧ Holds i mask t := by
   cases step with
@@ -37,7 +29,7 @@ theorem next (h : Holds i tags s) (step : RawStep q policy pc s j t) (valid : Ho
   | denied at_ why =>
     exact routed (ok := false) at_ (by cases why <;> exact .inr rfl) h valid (by cases why <;> trivial) (fun _ => rfl)
   | windowRefused at_ => exact routed (ok := false) at_ (.inr rfl) h valid trivial (fun _ => rfl)
-  | call at_ ok returned => exact routed (ok := ok) at_ (.inr rfl) h valid trivial returns
+  | call at_ ok returned => exact routed (ok := ok) at_ (.inr rfl) h valid trivial CallFrame.unpassed
 
 def typed (i all : Nat) (q : CheckedProc) (policy : RunPolicy) (pc : Nat) (s : Slots) (j : Nat) (t : Slots) :=
   RawStep q policy pc s j t ∧ Holds i all t

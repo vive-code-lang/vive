@@ -134,7 +134,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let mut orderedCount := 0
   let mut spanCount := 0
   let retained := Thunk.mk fun _ => StoredWord.retainedBounds effects.writtenActuals p
-  let selectors := Thunk.mk fun _ => Lanes.selectorIndex effects p
+  let selectors := Thunk.mk fun _ => Lanes.selectorIndex effects defs.slotTable.get
   let mut laneCount := 0
   let mut views := #[]
   let mut offers := recipes.offers
@@ -157,7 +157,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       -- A caller can supply different literal selectors at different calls.
       -- When no common input enabled a map, try the local words for this lap.
       let choose := fun helperSelected constants =>
-        Lanes.choice? effects p r f admitRows constants stored retained helperSelected
+        Lanes.choice? effects defs.slotTable.get r f admitRows constants stored retained helperSelected
       let common := inputWords r
       let (values,candidate) :=
         if let some found := choose false common then (common,some found)

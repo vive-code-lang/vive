@@ -248,6 +248,8 @@ A `.vir` contains editable JSON with the linked declarations, module choices, ty
 | Preserve a failure | `--keep mismatch` follows the first differing stage, field and kind, including a mutable byte offset, exit direction or native process exit code. |
 | Preserve an application-specific symptom | `--oracle /path/to/executable` passes the candidate, root and input arguments to an external test. Exit 0 keeps the candidate, exit 1 discards it, and any other code reports an oracle failure. |
 
+An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-and-permitted-effects). For example, `call.permit[read@fd] read_fd with fd` allows a read on input 0. The `with` marker is optional here. Use `call.isolated` to require an isolated callee. The [frame reader](../Vive/Compiler/Opt/Frame.lean) preserves these policies when translating block edges back into Core.
+
 When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
 
 ## Compare behavior and measure performance

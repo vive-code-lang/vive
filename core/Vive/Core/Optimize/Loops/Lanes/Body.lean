@@ -117,12 +117,13 @@ private def Plan.withCommits (plan : Plan p) (tests := plan.body.tests)
 
 /-- Try header bounds only when a constant upper limit could discharge every
     remaining test. Keep the existing widths and original plan on failure. -/
-def Plan.fitInputs (plan : Plan p) (stored : StoredWord.Plan p) (retained : HeaderBounds) : Plan p := Id.run do
+def Plan.fitInputs (plan : Plan p) (table : SlotTable p)
+    (stored : StoredWord.Plan p) (retained : HeaderBounds) : Plan p := Id.run do
   if plan.fittedMap || plan.body.tests.isEmpty || plan.body.readsAfterStore then return plan
   let pending := plan.pendingTests
   if !pending.all (·.acceptsUpper 0) then return plan
   let some cap := plan.headerBounds stored retained | return plan
-  let upper := plan.lapUpper p.decl.slots.toArray cap
+  let upper := plan.lapUpper table.val cap
   let bounds := plan.body.upperWith upper
   if !pending.all (fun t => t.acceptsUpper (t.left.boundWith bounds upper)) then return plan
   return plan.withCommits (tests := #[])
@@ -264,7 +265,7 @@ private abbrev ArmPlanner (p : CheckedProc) := Option Arm → Bool → Option (P
 /-- Resolve each arm against the same loop header. Reads and guards depend on
     the ordinal and stable inputs. A carried update needs a reduction or
     a recognized stored prefix. -/
-private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
+private def compileLap (effects : EffectPlan) (table : SlotTable p) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (cmp : Cmp) (left right : Arg) (yes no : Nat)
     (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) (helperSelected : Bool) : Option (ArmPlanner p) := do
   let inside := fun pc => members.binSearchContains pc (· < ·)
@@ -274,7 +275,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let relation := cmp.edge taken
   let (counter,limit) ← prefixCursor? unitCursors relation left right <|>
     prefixCursor? unitCursors relation.flip right left
-  let slots := p.decl.slots.toArray
+  let slots := table.val
   let ty := fun (i : Nat) => slots[i]!.ty
   let start := Lap.enter p head slots unitCursors known members.size
   let initial := start.frame
@@ -332,15 +333,15 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     if scan.isSome then guard tables.isEmpty
     return (plan,decision)
 
-private def prepareArms? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
+private def prepareArms? (effects : EffectPlan) (table : SlotTable p) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (helperSelected := false) : Option (ArmPlanner p) :=
   match h : p.code[head]? with
-  | some (.step (.cmp cmp left right) yes no) => compileLap effects p head members unitCursors known cmp left right yes no h helperSelected
+  | some (.step (.cmp cmp left right) yes no) => compileLap effects table head members unitCursors known cmp left right yes no h helperSelected
   | _ => none
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) := do
-  let plan ← prepareArms? effects p head members unitCursors known
+  let plan ← prepareArms? effects p.slotTable head members unitCursors known
   ((plan none false).map Prod.fst).filter Plan.validChoices
 
 structure Split (p : CheckedProc) where
@@ -566,13 +567,13 @@ private def pairedStores (p : CheckedProc) (members : Array Nat) : Bool := Id.ru
 
 /-- Fit each arm with the entry bounds before testing whether its stores
     and floating-point effects can commit as a group. -/
-def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
+def compileChoice? (effects : EffectPlan) (table : SlotTable p) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
     (retained : HeaderBounds) (admit : RowAdmission) (helperSelected := false) : Option (Choice p) := do
-  let prepare ← prepareArms? effects p head members unitCursors known helperSelected
+  let prepare ← prepareArms? effects table head members unitCursors known helperSelected
   let make := fun selected joinStore => do
     let (plan,condition) ← prepare selected joinStore
-    let plan := plan.fitInputs stored retained
+    let plan := plan.fitInputs table stored retained
     guard plan.validChoices
     plan.accept
     return ({plan with mapExtent := plan.chooseExtent stored admit},condition)
@@ -592,7 +593,7 @@ def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (member
     guard (fallback.fittedMap || fallback.storedPrefix.isSome)
     let many := tests.cases.size > 1
     if many then guard (uniform.isNone && fallback.pointMap)
-    let budget := Lap.allowance (members.size + p.decl.slots.length)
+    let budget := Lap.allowance (members.size + table.val.size)
     let mut work := tests.work
     guard (!many || work ≤ budget)
     let mut branches := #[]
@@ -629,11 +630,9 @@ def Plan.backingViews (plan : Plan p) (views : Array Nat) (branch := false) : Ar
 def Plan.withBacking (plan : Plan p) (backing : Backings p) (branch := false) : Plan p := Id.run do
   let views := plan.backingViews #[] branch
   if views.isEmpty then return plan
-  let slots := p.decl.slots.toArray
   let mut origins : Std.HashMap Nat Backing := {}
   for view in views do
-    if slots[view]!.ty.isByteView then
-      if let some b := backing.at? plan.header view then origins := origins.insert view b
+    if let some b := backing.byteViewAt? plan.header view then origins := origins.insert view b
   return {plan with origins}
 
 def Split.withBacking (s : Split p) (backing : Backings p) : Split p :=

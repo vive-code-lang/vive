@@ -9,18 +9,6 @@ open Vive.Core Check Result
 open KeyLower
 open ViveProofs.Typing.Producer
 
-def Fresh (line : Line) := line.words.headD "" ∉ heads
-
-theorem Grounded.lift (h : Grounded d) (names : layout d ⊆ layout next)
-    (rows : ∀ x ∈ next.body, x ∈ d.body ∨ Fresh x) : Grounded next := by
-  intro row mem
-  obtain old|new := rows _ mem
-  · exact (h _ old).mono (fun _ word => visible_iff.mpr (names (visible_iff.mp word)))
-  exact Ground.plain new
-
-theorem Grounded.same (h : Grounded d) (names : layout d = layout next) (body : d.body = next.body) : Grounded next :=
-  h.lift (fun _ m => names ▸ m) (fun _ m => .inl (body.symm ▸ m))
-
 private theorem hidden (h : Draft d) : Draft {d with isPrivate := false} := by
   rcases h with h|h|h
   · exact .inl h

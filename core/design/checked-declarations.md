@@ -152,6 +152,17 @@ establishes `firstConflict_eq`, which equates this result with searching
 each operand's successors in source order. `firstConflict_none_iff`
 shows that every refused sweep has a witness.
 
+For a byte window retained on a prepared call,
+[`Choice.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Arguments/Index.lean)
+recovers the resolved operand at the same position with the same start
+and count. A loan can change the slot that supplies the bytes.
+For a direct invocation followed through admission,
+[`Route.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Route.lean)
+traces each allocated window to that source operand. The worker's
+[read map](../Vive/Core/IR/ReadTypes.lean) can rename word registers
+while preserving their types. Literal bounds and formal positions stay
+unchanged.
+
 A scoped position also needs its original descriptor. For multiple windows,
 the checker indexes projected formal names only if the callee has a
 position holder. `Proc.projectsPosition_eq` proves this finds exactly the
@@ -599,6 +610,13 @@ and [parsed C](../Vive/Compiler/Service/Worker/Waiting.lean) readers can finish
 a profile early when every selectable worker is waiting and all options those
 waits observe are fixed. Each reader proves that every remaining tick
 preserves its entire state.
+
+The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
+and both readers share the same [launch domains](../Vive/Compiler/Service/Scope.lean).
+The allocation flag and the optional `--deny BANK EPOCH` pair stay fixed
+across all workers. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
+show how this rules out a FIFO race that would require two distinct
+denials after a successful allocation.
 
 For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
 covers both success and refusal. When the reader rules out a fork on the
@@ -1052,6 +1070,12 @@ checks the layout after substituting the caller's type arguments.
   `helper<Unbound>` needs a binding for `mix<Unbound>` at line 4.
   If a generated split or range adapter needs the binding, the diagnostic
   names the source method and points to its declaration.
+
+A recursive specialization is unbounded if it can repeatedly wrap a type
+parameter in another constructor. The diagnostic identifies the growing
+parameter and the call or record field that introduces the wrapper.
+In the [receiver example](../bench/static-methods/unbounded-receiver.vive),
+`score` dispatches back to `step` with `buffer<V>` in place of `V`.
 
 An `anchor` names the referent type that a scoped record needs. In the
 [position example](../bench/scoped-records/host-boundary.vive), `HostPosition`

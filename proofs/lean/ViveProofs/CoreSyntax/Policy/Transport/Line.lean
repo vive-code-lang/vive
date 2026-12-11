@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Elaboration
 import ViveProofs.CoreSyntax.Policy.Transport.Invocation
 
 /-! Successful line preparation extends the existing stream. A
@@ -49,13 +50,12 @@ theorem line {frames : Frames visible} (ok : prepareLine p scope methods d visib
     refine ⟨?_,fun call_ => (call_.active read).elim⟩
     simp only [pure_bind] at ok
     obtain ⟨⟨builder,src⟩,entries,ok⟩ := Result.bind_ok ok
-    have same := Diagnostics.SourceRows.loop (fun v => stream v.1 = stream b) entries rfl (by
-      rintro i _ ⟨prior,l⟩ base
-      unfold Result.Ensures
-      intro next got
+    have same : stream builder = stream b := by
+      apply Result.forIn_inv entries (fun v => stream v.1 = stream b) rfl
+      rintro i _ ⟨prior,l⟩ next base got
       obtain ⟨⟨filled,t⟩,used,got⟩ := Result.bind_ok got
       cases Except.ok.inj got
-      exact (literal used).trans base)
+      exact (literal used).trans base
     obtain ⟨⟨places,row⟩,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
     rw [←same]

@@ -2,7 +2,7 @@
 import Vive.Core.IR.ResourceEffect
 import Vive.Core.Result
 import Vive.Analysis.Reachable.Fold
-import Vive.ControlFlow
+import Vive.ControlFlow.Rank
 
 namespace Vive.Core.Effects.Progress
 
@@ -72,14 +72,19 @@ private def orderClass : Identity → Identity
 
 private def blocking (e : Event) := e.mode != .literal 0
 
+@[inline] def Network.event? (code : Network C) : Cursor C → Option Event
+  | .run pc => match code.head pc with
+    | .act e .. => some e
+    | _ => none
+  | _ => none
+
 def orderEdges (code : Network C) (w : World C) : List (Identity × Identity) :=
-  w.actors.flatMap fun (who,cursor) => match cursor with
-    | .run pc => match code.head pc with
-      | .act e .. => if e.wait == .lock && blocking e then
-          (heldBy w.resources who).map fun id => (orderClass id,orderClass e.resource)
-        else []
-      | _ => []
-    | _ => []
+  if w.resources.held.isEmpty then [] else
+  w.actors.flatMap fun (who,cursor) => match code.event? cursor with
+    | some e => if e.wait == .lock && blocking e then
+        (heldBy w.resources who).map fun id => (orderClass id,orderClass e.resource)
+      else []
+    | none => []
 
 def event (w : Resources) (who : Actor) (e : Event) : Result (List (Bool × Resources)) := do
   let id := e.resource
@@ -187,14 +192,19 @@ def collect (f : α → Result (List β)) : List α → Result (List β)
   | [] => .ok []
   | a::as => do return (← f a) ++ (← collect f as)
 
+private def sharedEndpoint (code : Network C) : Actors C → Bool
+  | [] | [_] => false
+  | actors =>
+    let endpoints := actors.filterMap fun (_,cursor) => do
+      let e ← code.event? cursor
+      match e.wait with
+      | .send | .closeSend => some (e.resource,true)
+      | .receive | .closeReceive => some (e.resource,false)
+      | _ => none
+    (Std.HashSet.ofList endpoints).size != endpoints.length
+
 def successors (code : Network C) (w : World C) : Result (List (World C)) := do
-  let endpoints := w.actors.filterMap fun (_,cursor) => do
-    let .run pc := cursor | none
-    let .act e .. := code.head pc | none
-    guard (e.wait matches .send | .receive | .closeSend | .closeReceive)
-    return (e.resource, e.wait == .send || e.wait == .closeSend)
-  if (Std.HashSet.ofList endpoints).size != endpoints.length then
-    throw "concurrent uses of the same channel endpoint"
+  if sharedEndpoint code w.actors then throw "concurrent uses of the same channel endpoint"
   collect (fun (who,c) => advance code w who c) w.actors
 
 def progressing (code : Network C) (w : World C) : Result (List (World C)) := do
@@ -202,45 +212,38 @@ def progressing (code : Network C) (w : World C) : Result (List (World C)) := do
   if complete w || !next.isEmpty then .ok next
   else .error "circular wait or unmatched channel operation"
 
-/-- A topological order is accepted only if every dependency goes forward. -/
-def ordered {α : Type} (edges : List (α × α)) (rank : α → Nat) : Bool :=
-  edges.all fun (a,b) => rank a < rank b
-
-def rank? {α : Type} [BEq α] [Hashable α] (edges : List (α × α)) : Option {rank : α → Nat // ordered edges rank} := do
-  let mut ids : Std.HashMap α Nat := {}
-  for (a,b) in edges do
-    if !ids.contains a then ids := ids.insert a (ids.size+1)
-    if !ids.contains b then ids := ids.insert b (ids.size+1)
-  let mut graph := Array.replicate (ids.size+1) []
-  graph := graph.set! 0 (List.range ids.size |>.map (·+1))
-  for (a,b) in edges do graph := graph.modify (ids.get! a) (ids.get! b :: ·)
-  let layout ← ControlFlow.reversePostorder? graph
-  let rank := fun a => layout.position (ids.getD a 0)
-  if valid : ordered edges rank then return ⟨rank,valid⟩
-  none
-
 def blockedChannel (code : Network C) (w : World C) : Bool :=
-  w.actors.any fun (id,cursor) => match cursor with
-  | .run pc => match code.head pc with
-    | .act e .. => (e.wait == .send || e.wait == .receive) && ((event w.resources id e).toOption.any List.isEmpty)
-    | _ => false
-  | _ => false
+  !w.resources.channels.isEmpty && w.actors.any fun (id,cursor) =>
+    (code.event? cursor).any fun e =>
+      (e.wait == .send || e.wait == .receive) && (event w.resources id e).toOption.any List.isEmpty
 
-/-- A third runnable worker cannot hide a channel deadlock. Reverse each
-    blocked edge so a topological rank bounds the remaining waiting steps. -/
-def waitingEdges (code : Network C) (worlds : List (World C)) : List (World C × World C) :=
-  (worlds.filter (blockedChannel code)).flatMap fun w =>
-    let next := (successors code w).toOption.getD []
-    (next.filter (blockedChannel code)).map (·,w)
+structure Visit (C : Type) where
+  world : World C
+  channelSteps : List (World C)
 
-def checkOrders (code : Network C) (worlds : List (World C)) : Result Unit := do
-  let orders := Std.HashSet.ofList (worlds.flatMap (orderEdges code))
-  let some _ := rank? orders.toList | throw "cyclic lock order or locks that may alias"
-  let some _ := rank? (waitingEdges code worlds) | throw "a channel wait can persist through a cycle"
+/-- Only held locks and open channels can contribute order constraints.
+    Keep the explored successors for channels so ranking needs no replay. -/
+def visits (row : World C × Result (List (World C))) : List (Visit C) :=
+  let w := row.1
+  if w.resources.held.isEmpty && w.resources.channels.isEmpty then []
+  else [⟨w,if w.resources.channels.isEmpty then [] else row.2.toOption.getD []⟩]
+
+/-- Reverse each blocked edge so a rank bounds the remaining waiting steps,
+    even when a third worker can still run. -/
+def Visit.waits (code : Network C) (v : Visit C) : List (World C × World C) :=
+  if blockedChannel code v.world then (v.channelSteps.filter (blockedChannel code)).map (·,v.world) else []
+
+def lockEdges (code : Network C) (rows : List (Visit C)) :=
+  (Std.HashSet.ofList (rows.flatMap fun v => orderEdges code v.world)).toList
+
+def checkOrders (code : Network C) (rows : List (Visit C)) : Result Unit := do
+  let some _ := ControlFlow.rank? (lockEdges code rows) | throw "cyclic lock order or locks that may alias"
+  let some _ := ControlFlow.rank? (rows.flatMap (Visit.waits code)) | throw "a channel wait can persist through a cycle"
 
 def certify (code : Network C) : Result Unit := do
-  let worlds ← Analysis.Reachable.reachableFromRoots [code.initial] (progressing code)
-  checkOrders code worlds
+  let rows ← Analysis.Reachable.collectFromRoots [code.initial]
+    (fun w => (w,progressing code w)) Prod.snd visits
+  checkOrders code rows
 
 structure Location where
   pc : Nat

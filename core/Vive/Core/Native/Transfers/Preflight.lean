@@ -80,7 +80,7 @@ private theorem Layout.selected {j : Nat} (shape : Layout xs ws plan) (unique : 
     obtain ⟨_,view,_,_,readView,_⟩ := ready w hit
     obtain ⟨v,child,parent,got,i,n,start,count,narrow⟩ := children w hit
     have same : v = view := by
-      have eq := parent.symm.trans (view_slot readView)
+      have eq := parent.symm.trans (readByteView_iff.mp readView)
       cases eq; rfl
     subst v
     have src : xs[w.position]! = a.slot := by simp [List.getElem!_eq_getElem?_getD,slot]

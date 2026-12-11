@@ -85,7 +85,7 @@ private theorem output (h : boundTo args i j = true) (inside : i < (saved : Slot
 
 /-- The whole-call frame used by the Reference interpreter. -/
 abbrev enter (f : Cursor) (q : CheckedProc) (r : Registers) (args : List Nat) : Cursor :=
-  ⟨Machine.frame q ((args.map fun i => f.frame.slots[i]!).toArray),r⟩
+  ⟨Machine.frame q (gatherArgs f.frame.slots args),r⟩
 
 abbrev resume (f : Cursor) (args : List Nat) (s : Slots) (pc : Nat) :=
   f.next pc (restoreArgs (moveArgs f.frame.slots args) args s)
