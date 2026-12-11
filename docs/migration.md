@@ -520,7 +520,8 @@ dependency such as `"utf8"` selects the physical library.
 ### Refresh a saved optimizer case
 
 If replay of an old `.vir` reports “frame disagrees with its linked
-declaration”, keep the original. Run
+declaration”, “unknown instruction template” or “template source line
+differs”, keep the original. Run
 `./dev opt refresh OLD.vir --out NEW.vir` to regenerate the frames
 from the embedded sources. Reapply any intended block edits to
 `NEW.vir`, run `./dev opt replay NEW.vir --json` and check that
