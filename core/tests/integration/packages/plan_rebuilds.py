@@ -79,7 +79,8 @@ def toolchain_edits(work):
     manifest.write_text(manifest.read_text().partition("headers=")[0])
     nested.write_text(f'-DBASE=2 -include "{work / "level.h"}"')
     linker.write_text(f'"{extra}" -DEXTRA=20')
-    compile_package()
+    # Keep the install name fixed while giving the loader distinct paths.
+    name = Path(compile_package()["output"]).name
     provider = work / "extra.h"
     provider.write_text("#define BONUS 1\n")
     edits = [
@@ -89,7 +90,7 @@ def toolchain_edits(work):
     ]
     for path, text, score, recompile in edits:
         path.write_text(text)
-        linked = compile_package(0, "-o", work / f"{score}.so")
+        linked = compile_package(0, "-o", work / str(score) / name)
         assert linked["linked"] and bool(linked["objects"]) == recompile
         assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, score)
     assert compile_package()["cache_hit"]
