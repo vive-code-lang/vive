@@ -52,6 +52,12 @@ fn adjusted(val x:word) -> err:word
     run_cases(physical, 'adjusted', work, [(0, 17), (2**64 - 1, 16)])
 
 
+def check_framed(path, name):
+    report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
+    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+    assert proof['status'] == 'proved', proof['firstUnsupported']
+
+
 def named_exits(work):
     path = work / 'named.vive'
     path.write_text("""defaults word wrapping
@@ -80,9 +86,27 @@ fn measured n -> out
 """)
     for name, success in [('named', 28), ('measured', 82)]:
         run_cases(path, name, work, [(0, 9), (4, success)])
-        report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
-        proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-        assert proof['status'] == 'proved', proof['firstUnsupported']
+        check_framed(path, name)
+
+
+def typed_inputs(work):
+    path = work / 'literals.vive'
+    source = """defaults word wrapping
+type Tag = u8
+private fn decode(x, tag:Tag, unit:f32, ready:bool) -> value
+  guard x, ready, unit.bits == 0x40200000
+  return x + word(tag)
+fn literal seed -> out
+  if try decode(seed, 0xff, 2.5, true, result)
+    return result
+  return 9
+"""
+    path.write_text(source)
+    run_cases(path, 'literal', work, [(0, 9), (4, 259)])
+    check_framed(path, 'literal')
+    path.write_text(source.replace('0xff', '256'))
+    rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert rejected.returncode == 1 and b'outside u8' in rejected.stderr, rejected.stderr
 
 
 def imported_split(work):
@@ -481,15 +505,14 @@ def main():
             ('positions', [(0, 141), (7, 841)]),
         ]:
             run_cases(live, name, work, cases)
-            report = subprocess.check_output([BIN/'vive', 'coverage', live, name])
-            proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-            assert proof['status'] == 'proved', proof['firstUnsupported']
+            check_framed(live, name)
         edit_origins(work)
         forwarded_values(work)
         converted_calls(work)
         declared_properties(work)
         emitted_result(work)
         named_exits(work)
+        typed_inputs(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

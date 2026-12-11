@@ -99,17 +99,44 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) : 
 def State.bufferWindows (s : State) :=
   s.calls.bufferWindows s.shapes (fun n => s.shapes.placeType? s.types (s.path n))
 
-def hasBufferInputs (windows : Callables.BufferWindows) (c : Callable) :=
-  c.frame.entry.any fun | .slot f => f.live && f.type.any windows.slice | _ => false
+private def contextualInputs (windows : Callables.BufferWindows) (args : List FrameActual) (c : Callable) : Bool := Id.run do
+  let mut typed := false
+  let mut expanded := true
+  for field in c.frame.entry do
+    match field with
+    | .slot f =>
+      unless f.live do continue
+      let some ty := f.type | continue
+      if windows.slice ty then return true
+      typed := typed || ty != "word"
+    | _ => expanded := false
+  return expanded && args.any fun arg => match arg.value with
+    | .place name => name == "true" || name == "false" || (typed && name.front.isDigit)
+    | _ => false
 
-/-- A bare range can introduce computed operands when a logical input
-    has a default. Buffer inputs can require a whole-view loan. -/
+/-- A bare range can supply defaults. Scalar literals and buffer
+    places can also need the type of the receiving input. -/
 def bindsFrameInputs (windows : Callables.BufferWindows) (args : List FrameActual) (c : Callable) :=
-  hasBufferInputs windows c || ((c.frame.logical.bind (·.defaults?)).isSome && args.any FrameActual.range)
+  contextualInputs windows args c || ((c.frame.logical.bind (·.defaults?)).isSome && args.any FrameActual.range)
 
-def FrameActual.lendBuffer (arg : FrameActual) (site : Site) (windows : Callables.BufferWindows)
-    (f : Source.Formal) : FrameActual := Id.run do
+/-- Use the expression reader for typed literals. A named place is
+    still read at dispatch, including a binding called true or false. -/
+private def inputAtom? (cursor : Cursor) (site : Site) (ty name : String) : Option Expr := do
+  guard cursor.logicalFrame
+  if name == "true" || name == "false" then
+    guard (!cursor.hasPlace name)
+    return .boolean site (name == "true")
+  guard (ty != "word" && name.front.isDigit && (cursor.scalarEndpoint? ty .width).isSome)
+  let t := site.token name
+  if t.isDecimal then return .name t
+  return .literal t (← number.value? name)
+
+private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site : Site)
+    (windows : Callables.BufferWindows) (f : Source.Formal) : FrameActual := Id.run do
   unless f.live do return arg
+  if let .place src := arg.value then
+    if let some e := f.type.bind (fun ty => inputAtom? cursor site ty src) then
+      return {arg with value := .resident e}
   let e ← match arg.value with
     | .window .. => return arg
     | .resident e => pure e
@@ -125,9 +152,9 @@ def FrameActual.lendBuffer (arg : FrameActual) (site : Site) (windows : Callable
 def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
     (buffers : Callables.BufferWindows := {}) : Compile (List FrameActual) := do
   let args ← bindFrame site args c
-  let args := if hasBufferInputs buffers c && args.length == c.frame.formals.length then
-      args.zipWith (fun a f => a.lendBuffer site.toSite buffers f) c.frame.formals else args
   let cursor := (← get).cursor
+  let args := if contextualInputs buffers args c && args.length == c.frame.formals.length then
+      args.zipWith (fun a f => a.contextual cursor site.toSite buffers f) c.frame.formals else args
   if cursor.fieldNames.isEmpty then return args
   return args.map fun arg => Id.run do
     let .place name := arg.value | return arg

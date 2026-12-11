@@ -459,6 +459,10 @@ success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)
 a visible `scale` takes precedence over 2. The same defaults and labels
 work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
 
+Pass scalar literals directly to typed inputs. For a procedure that
+takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
+value, write `if try decode(0xff, 2.5, true, result)`.
+
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
 return on refusal. On success, execution continues on the next line.

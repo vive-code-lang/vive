@@ -1355,6 +1355,12 @@ edits to a parent and its child.
 
 In a logical procedure, a complete frame accepts an expression for
 a read-only scalar input or an explicit shared loan such as `&rows[i]`.
+A bare numeric literal takes the parameter's scalar type, including
+transparent aliases. An integer must fit the parameter's domain.
+A decimal rounds at the declared floating-point precision. For a
+Boolean input use `true` or `false`. An existing place of either name
+keeps its meaning. [Literal inputs](../../core/tests/integration/source_forms/frame_places.py)
+
 For example, `if try vector_swap(edit values,
 i, i + 7)` computes the second index before invoking the swap. Expressions
 and bounds evaluate in their written order. A bare name supplies its place
