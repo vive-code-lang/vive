@@ -106,7 +106,7 @@ def step (s : State) (r : Rows.Row) : State :=
     else {s with region := p.region}
 
 def inspect (source : String) : State :=
-  if Surface.Lexer.mayOpenBlock source 0 source.utf8ByteSize then (Rows.all source).foldl step {} else {}
+  if Surface.Lexer.mayOpenBlock source 0 source.utf8ByteSize then Rows.foldl source step {} {} else {}
 
 /-- One-based line numbers beginning inside a multiline Surface comment. -/
 def hidden (source : String) := (inspect source).hidden
@@ -182,6 +182,17 @@ def codeGroup (row : Substring) : Bool := Id.run do
 /-- At the left margin, a member of a code family may look like an import. -/
 @[inline] def codeRegion (inside : Bool) (row : Substring) (masked := false) : Bool :=
   if inside then !codeEnd row else codeGroup row && !masked
+
+@[inline] def Rows.visibleStep (hidden : Std.HashSet Nat) (step : α → Row → α)
+    (state : Bool × α) (row : Row) : Bool × α :=
+  let (codes,acc) := state
+  let masked := hidden.contains row.number
+  (codeRegion codes row.slice masked, if codes || masked then acc else step acc row)
+
+/-- Discover directives in source order. Multiline comment continuations
+    and code-family members through their closing `end` are invisible. -/
+@[inline] def Rows.foldVisible (source : String) (step : α → Row → α) (init : α) : α :=
+  (foldl source (visibleStep (Comments.hidden source) step) {} (false,init)).2
 
 private def startsWord (row : Substring) (word : String) : Bool :=
   (row.dropPrefix? word.toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)

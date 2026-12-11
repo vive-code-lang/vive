@@ -69,11 +69,11 @@ theorem inventory_iff : (Vive.Source.Comments.inspect text).blocks.toList = span
   have has := opener_iff text
   unfold Vive.Source.Comments.inspect Inventory
   by_cases h : Opener text.toList
-  · rw [if_pos (has.mpr h),←Array.foldl_toList]
+  · rw [if_pos (has.mpr h)]
     obtain ⟨rows,stop,doc⟩ := Document.exists text
     have all := Stream.authored doc (Suffix.start text)
     obtain ⟨xs,trace,eq⟩ := collect rows all {}
-    rw [doc.all,eq]
+    rw [doc.trace.foldl_eq,eq]
     constructor
     · rintro rfl; exact .inr ⟨h,_,_,doc,trace⟩
     · rintro (⟨no,_⟩ | ⟨_,_,_,other,seen⟩)

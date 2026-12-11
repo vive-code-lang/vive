@@ -86,18 +86,21 @@ decreasing_by
   simp only [row,Cursor.row,Row.after,Cursor.advance]
   omega
 
-/-- Collect selected rows from the original stream in order. -/
-@[specialize] def collectWith (source : String) (pick : Row → Option α) (c : Cursor) (out : Array α) : Array α :=
+/-- Fold physical rows in source order without retaining the row array. -/
+@[specialize] def foldl (source : String) (step : α → Row → α) (c : Cursor) (acc : α) : α :=
   if _h : c.byte < source.utf8ByteSize then
     let row := c.row source
-    let next := match pick row with | some x => out.push x | none => out
-    collectWith source pick row.after next
-  else out
+    foldl source step row.after (step acc row)
+  else acc
 termination_by source.utf8ByteSize - c.byte
 decreasing_by
   have := lineEnd_ge source c.byte
   simp only [row,Cursor.row,Row.after]
   omega
+
+/-- Collect selected rows from the original stream in order. -/
+@[inline] def collectWith (source : String) (pick : Row → Option α) (c : Cursor) (out : Array α) : Array α :=
+  foldl source (fun a row => match pick row with | some x => a.push x | none => a) c out
 
 @[inline] def collect (source : String) (c : Cursor) (out : Array Row) := collectWith source some c out
 
