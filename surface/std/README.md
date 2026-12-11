@@ -45,7 +45,7 @@ The same pattern works with owning collections. If a factory imports `std.vector
 
 Some modules declare procedures implemented by a Core source file called a *provider*. A bundled value module selects the provider in the last column. If you import several modules, the compiler checks their providers together. Use `vive check FILE` to check the linked program, or `vive api FILE` to inspect the public Surface contract. A dash means the module supplies all its own definitions.
 
-A project copy of a value module does not select a provider by name. Use `--core-library FILE` to choose a provider explicitly. This replaces the entire inferred selection. The file and its imports must supply every required procedure, even if your entry calls just one. In a line-based file, write `providers local/utf8` before the declarations to select `local/utf8.vive`. An export that still imports a value module uses this directive to preserve your explicit choice.
+A project copy of a value module does not select a provider by name. Use `--core-library FILE` to choose a provider explicitly. This replaces the entire inferred selection. The file and its imports must supply every required procedure, even if your entry calls just one. In a line-based file, write `providers local/utf8` before the declarations to select `local/utf8.vive`. An export that still imports a value module uses this directive to preserve your explicit choice. If two import paths share a value module, use the same providers on both paths or select them once in the common caller.
 
 | Task | Surface module | Core provider |
 | --- | --- | --- |
