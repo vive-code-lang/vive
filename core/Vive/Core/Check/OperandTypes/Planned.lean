@@ -13,9 +13,8 @@ theorem generated {plan : Plan} {i : Nat} {pack : Bool} (mem : op ∈ parts plan
   split at mem
   · contradiction
   rename_i p found
-  have selected := List.find?_some found
-  have same : p.parent = i := eq_of_beq selected
-  have member := List.mem_of_find?_eq_some found
+  obtain ⟨same,present⟩ := Plan.located found
+  have member : p ∈ plan.products := by simpa using present
   have nested (h : op ∈ p.fields.attach.flatMap (fun child => parts plan child.val pack)) : Planned plan op := by
     obtain ⟨child,_,slot⟩ := List.mem_flatMap.mp h
     exact generated slot

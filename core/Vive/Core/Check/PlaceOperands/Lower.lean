@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.PlaceOperands.Plan
+import Vive.Core.IR.ExitMasks
 import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
 import Vive.Core.ValueInputs
@@ -15,15 +16,16 @@ private structure Transfer where
   no : Bool
 
 private def transfers (plan : Plan) (scope : ProcedureScope) (d : Proc) : Instr → List Transfer
-  | .ret ok => d.args.zipIdx.filterMap fun (s,i) =>
-    if plan.products.any (·.parent == i) && d.liveOnExit ok s then some ⟨i,true,false,false⟩ else none
+  | .ret ok => d.withExitMask ok plan.products.size fun kept =>
+    Analysis.Indexed.filterMap d.args fun i s =>
+      if plan.contains i && kept s.name then some ⟨i,true,false,false⟩ else none
   | .step (.call name _ args _) .. => Id.run do
     let some target := findDecl? scope.procs Proc.name name | return []
-    return (args.zip target.args).filterMap fun (i,s) =>
-      if plan.products.any (·.parent == i) then some ⟨i,s.live,target.liveOnExit true s,target.liveOnExit false s⟩
-      else none
+    return target.withExitMasks (min plan.products.size args.length) fun yes no =>
+      (args.zip target.args).filterMap fun (i,s) =>
+        if plan.contains i then some ⟨i,s.live,yes s.name,no s.name⟩ else none
   | .step op .. => op.foldOperands [] (fun ts role i =>
-    if !plan.products.any (·.parent == i) || ts.any (fun (e : Transfer) => e.parent == i) then ts else
+    if !plan.contains i || ts.any (fun (e : Transfer) => e.parent == i) then ts else
     let input := role matches .read | .take | .update | .address
     let output := role matches .read | .write | .update | .address
     ⟨i,input,output,input⟩ :: ts) (fun ts _ => ts)

@@ -82,9 +82,9 @@ private theorem Appends.opened {children : List Slot} {n : String} {args : List 
     Appends records origin (frame slots) (frame (slots ++ children.toArray)) plan
       (plan.append ⟨root,List.range' slots.size (r.fieldsAt args).length⟩ fresh) := by
   refine ⟨base.pref,base.keeps,fun compatible valid p mem => ?_⟩
-  obtain prior | now := List.mem_append.mp mem
+  obtain prior | now := Array.mem_push.mp mem
   · exact valid _ prior
-  cases List.mem_singleton.mp now
+  cases now
   simp only [frame,Array.toList_append,List.map_append,List.toList_toArray] at compatible
   have item : (frame slots)[root]?.map Cell.ty = some (.named n args) := by
     simpa [frame,List.getElem?_map,Function.comp_def] using parent

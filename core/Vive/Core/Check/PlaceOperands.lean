@@ -62,7 +62,7 @@ def Builder.index (b : Builder) (name : String) : Result Nat :=
 /-- Bind the child slots of an opened product, reusing prior exposures. -/
 def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat) :
     Result (Builder × List Nat) := do
-  if let some part := b.plan.products.find? (·.parent == root) then return (b,part.fields)
+  if let some part := b.plan.product? root then return (b,part.fields)
   let parent := b.slots[root]!
   match named : parent.ty with
   | .named n args =>

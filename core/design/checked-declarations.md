@@ -112,7 +112,12 @@ per pass. Lean proves that the index preserves the direct search result.
 
 When [field resolution](../Vive/Core/Check/PlaceOperands.lean) opens a
 product, the [plan](../Vive/Core/Check/PlaceOperands/Plan.lean) records
-its parent and child slots. [Lowering](../Vive/Core/Check/PlaceOperands/Lower.lean)
+its parent slot and ordered field slots. Products stay in the order
+in which they were opened. The resolver, lowering pass and lexical
+reader share a parent index. `Plan.product?_eq` and
+`Plan.contains_eq` show that each lookup agrees with searching the
+ordered products, including which field list is first.
+[Lowering](../Vive/Core/Check/PlaceOperands/Lower.lean)
 packs nested children before their parents for a whole-value operation.
 Each exit that keeps the product live unpacks parents before children.
 The [transfer proof](../Vive/Core/Check/OperandTypes/Planned.lean)
