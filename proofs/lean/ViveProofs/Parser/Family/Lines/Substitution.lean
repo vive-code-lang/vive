@@ -11,17 +11,6 @@ namespace Lines
 open Diagnostics.Substitution (Segment plan emit originals binding fold_text)
 open Assembly (spaces mark initial)
 
-def Inserted (ps : List Segment) := ∀ p ∈ ps, ∀ v, p.value? = some v → Single v
-
-theorem Inserted.output (h : Inserted ps) (src : '\n' ∉ ps.flatMap Segment.original) :
-    '\n' ∉ ps.flatMap Segment.output := by
-  intro found
-  obtain ⟨seg,hit,where_⟩ := List.mem_flatMap.mp found
-  unfold Segment.output at where_
-  cases state : seg.value? <;> rw [state] at where_
-  · exact src (List.mem_flatMap.mpr ⟨seg,hit,where_⟩)
-  · exact h _ hit _ state where_
-
 theorem ordinary (row_ : Single row) (pad_ : Single pad) (bindings : Environment env) :
     '\n' ∉ (plan row indent env pad).flatMap Segment.output := by
   have inserted : Inserted (plan row indent env pad) := by

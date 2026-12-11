@@ -1,38 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Frames
 import Vive.Compiler.Package.Normalized
 import Vive.Compiler.Package.ABI
 import Vive.Core.Check.Admission
 import Vive.Core.Check.Declarations
 import Vive.Core.ByteLiterals
-import Vive.Core.Methods.Rows
+import Vive.Compiler.Package.Methods
 
 /-! Merge dependency images, validate the shared record catalog and open its
     workers against the combined signature table. -/
 namespace Vive.Compiler.Package
 open Core
-
-def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
-    Result (List (α × β)) := do
-  let mut targets := old
-  for (key, target) in incoming do
-    if let some existing := targets.lookup key then
-      unless existing == target do throw s!"conflicting providers for '{name}'"
-    else targets := (key, target) :: targets
-  return targets
-
-/-- Only a binding contributed by this unit is published. Repeated method
-    declarations in a diamond keep one row for each selected receiver. -/
-def mergeMethods (units : List Unit) : Result MethodTable := do
-  let mut result := Methods.Rows.of []
-  for u in units do
-    for (n, row) in u.methods do
-      let old := (result.lookup n).getD {hasDefault := row.hasDefault}
-      unless old.hasDefault == row.hasDefault do throw s!"conflicting defaults for '{n}'"
-      let targets ← mergeTargets n old.targets row.targets
-      let receivers ← mergeTargets n old.receivers row.receivers
-      let families ← mergeTargets n old.families row.families
-      result := result.insert n {old with targets, receivers, families}
-  return result.table
 
 /-- Combine two copies of one member from separate dependency paths. -/
 def Member.merge (old m : Member) : Result Member := do

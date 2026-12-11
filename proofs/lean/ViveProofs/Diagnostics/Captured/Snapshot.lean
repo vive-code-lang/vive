@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Module
 import ViveProofs.Diagnostics.Captured.Binding
 import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Linked.LibraryOrigin
@@ -36,7 +37,7 @@ private theorem restored_paths (all : standalone texts) (done : (snapshot texts 
   rw [same] at done
   simp only [←Array.forIn_toList,Array.toList_empty,List.forIn_nil,pure_bind] at done
   have load : (snapshot texts deps).bindFrameImports = .ok out := done
-  obtain ⟨linked,named,scope,eq⟩ := bound_scope load
+  obtain ⟨linked,named,scope,eq,_⟩ := bound_scope load
   change Except.ok (snapshot texts deps) = Except.ok linked at named
   cases Except.ok.inj named
   change out.texts = texts at eq

@@ -16,7 +16,7 @@ private theorem projections_checked (done : checkRecord p find r = .ok ()) : che
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,ok,_⟩ := bind_ok done
-  exact ok
+  exact atSource_ok ok
 
 theorem projection_anchors (checked : checkProjections p r = .ok ()) : Typing.Anchors r := by
   unfold checkProjections at checked
@@ -45,15 +45,15 @@ private theorem projection_roles (checked : checkProjections p r = .ok ()) (pair
   repeat' first | contradiction | split at checked
 
 theorem declaration_roles (done : checkDeclarations p locals concrete = .ok rs) : Typing.PairRoles rs := by
-  obtain ⟨_,checked⟩ := records_checked done
+  have scope := records_checked done
   intro r mem pair
-  have origin := (declaration_records done).mem_iff.mp mem
+  have origin := scope.perm.mem_iff.mp mem
   rw [←(declaration_lookup done).pair]
-  exact projection_roles (projections_checked (record_checked checked origin)) pair
+  exact projection_roles (projections_checked (scope.record origin)) pair
 
 theorem declaration_anchors (done : checkDeclarations p locals concrete = .ok rs) (member : r ∈ rs) : Typing.Anchors r := by
-  obtain ⟨_,checked⟩ := records_checked done
-  exact projection_anchors (projections_checked (record_checked checked ((declaration_records done).mem_iff.mp member)))
+  have scope := records_checked done
+  exact projection_anchors (projections_checked (scope.record (scope.perm.mem_iff.mp member)))
 
 end Vive.Core.Check
 

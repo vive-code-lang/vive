@@ -11,7 +11,8 @@ open Grammar (Rule Rules Supplies)
 open Grammar.Rule (ref literal)
 open Commands
 
-private theorem alternative (c : Children g p) : Produces g otherwise (Alternative p) := by
+private theorem alternative (c : Children g p) (forms : Supplies g statementShapes) :
+    Produces g otherwise (Alternative p) := by
   intro s xs t plain h
   cases h with
   | none _ => exact ⟨.refl,.absent⟩
@@ -19,16 +20,16 @@ private theorem alternative (c : Children g p) : Produces g otherwise (Alternati
     obtain ⟨a,tree⟩ := c.cmd plain.advance read
     simp [Tagged,production,cond] at tree
     exact ⟨Span.advance.trans a,((Syntax.literal kw).seq tree.right).present⟩
-  | braced kw _ read =>
-    obtain ⟨a,tree⟩ := c.body plain.advance read
+  | branch kw _ read =>
+    obtain ⟨a,tree⟩ := c.branch forms plain.advance read
     exact ⟨Span.advance.trans a,((Syntax.literal kw).seq tree.left).present⟩
 
 private theorem branch (c : Children g p) (forms : Supplies g statementShapes) (plain : PlainNames s)
     (kw : (token s).text = "if") (h : Conditional p s x t) : Span s t ∧ Syntax g (ref "conditional") s t := by
   obtain ⟨_,_,cond,_,_,first,_,second,_⟩ := h
   obtain ⟨a,test⟩ := c.expr plain.advance cond
-  obtain ⟨b,yes⟩ := c.body (plain.advance.span a) first
-  obtain ⟨d,no⟩ := alternative c ((plain.advance.span a).span b) second
+  obtain ⟨b,yes⟩ := c.branch forms (plain.advance.span a) first
+  obtain ⟨d,no⟩ := alternative c forms ((plain.advance.span a).span b) second
   have form := (Syntax.literal kw).seq (test.seq (yes.seq no))
   exact ⟨((Span.advance.trans a).trans b).trans d,form.grant (forms _ conditional (by simp [statementShapes]))⟩
 

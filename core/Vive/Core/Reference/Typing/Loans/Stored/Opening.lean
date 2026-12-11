@@ -38,7 +38,7 @@ theorem Opens.payload (opening : Opens op owner ids) (run : runOp policy s m op 
     exact ⟨_,fields,source,fun _ h => .tail _ h,rfl⟩
 
 private theorem inherited (x : (s.set! owner none)[i]! = some v) : i ≠ owner ∧ s[i]! = some v := by
-  have eq := Ownership.move_at s [owner] i
+  have eq := moveArgs_value s [owner] i
   change (s.set! owner none)[i]! = _ at eq
   rw [eq] at x
   split at x <;> try contradiction

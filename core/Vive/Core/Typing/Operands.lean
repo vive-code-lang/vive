@@ -1,10 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Distinct
+import Vive.Core.DeferredIndex
 import Vive.Core.Typing.Objects
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
+import Vive.Core.Check.CallTyping.Windows
 import Vive.Core.Typing.Type
 import Vive.Core.Check.Refusals
-import Vive.Core.CallFrame
+import Vive.Core.CallFrame.Model
 import Vive.Core.IR.Operands
 import Vive.SystemViewCheck
 
@@ -12,6 +15,8 @@ import Vive.SystemViewCheck
     field paths and branch targets are the ones consumed by Reference and native
     lowering. No rule parses an opcode string or invokes the source resolver. -/
 namespace Vive.Core.Typing
+
+attribute [local instance] decideDistinct
 
 /-- Require a particular entry to exist, without comparing whole procedure bodies. -/
 def Found (o : Option α) (P : α → Prop) : Prop := ∃ a, o = some a ∧ P a
@@ -29,11 +34,24 @@ structure Env where
   slots : Array Slot
   plan : CallFrame.Plan
 
-def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
-  let quiet := fun n => (p.findProc? n).any (fun q => q.decl.fixedExit q.code)
-  ⟨p.records,fun n => (p.findProc? n).map (·.decl),
+abbrev Env.ofLookup (p : Checked) (plan : CallFrame.Plan)
+    (find : String → Option CheckedProc) (d : Proc) : Env :=
+  let quiet := fun n => (find n).any (fun q => q.decl.fixedExit q.code)
+  ⟨p.records,fun n => (find n).map (·.decl),
     fun n => quiet n && (p.methods.lookup n).all (·.fixedExits quiet),
     d,d.slots.toArray,plan⟩
+
+def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
+  Env.ofLookup p plan p.findProc? d
+
+/-- Share a first-match procedure index over a batch of workers. -/
+def environments (p : Checked) (plan : CallFrame.Plan) :
+    {get : Proc → Env // get = (env p · plan)} :=
+  let procs := deferredIndex fun _ => p.proceduresByName
+  let find := fun name => procs.get[name]?
+  ⟨Env.ofLookup p plan find, by
+    have same : find = p.findProc? := funext p.proceduresByName_eq
+    rw [same]; rfl⟩
 
 def Env.slot (g : Env) (i : Nat) := g.slots[i]?.getD default
 def Env.ty (g : Env) (i : Nat) := (g.slot i).ty
@@ -238,7 +256,13 @@ def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows :
     (a.window.isSome → a.formal.isByteView)) ∧
   (actuals q ts args windows).Pairwise (fun a b => a.compatible b)
 
-instance : Decidable (Application g q ts args ws) := by unfold Application; infer_instance
+instance : Decidable (Application g q ts args ws) := by
+  unfold Application
+  generalize actuals q ts args ws = xs
+  letI : Decidable (xs.Pairwise (fun a b => a.compatible b)) :=
+    decidable_of_iff (WindowSeparation.conflict xs).isNone (by
+      rw [Option.isNone_iff_eq_none,WindowSeparation.conflict_none_iff])
+  infer_instance
 
 /-- Each constructor states the equations its operand and result types
     must satisfy. The common word and address operands are checked below. -/

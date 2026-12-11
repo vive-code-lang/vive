@@ -30,7 +30,7 @@ private theorem put (b : Builder) (site : Line) (same : metadata site = metadata
   simpa only [stream,Stream.add,Stream.append,Array.size_append,Builder.addLine] using
     added (stream b) b.before op payload
 
-theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
+theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
     ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) original c.op := by
   unfold prepareCall at ok
   obtain ⟨spec,src,edge⟩ := inv
@@ -39,12 +39,12 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
   obtain ⟨callee,lookup,rest⟩ := Result.bind_ok rest
   obtain ⟨inputs,bound,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨start,names⟩,args,rest⟩ := Result.bind_ok rest
-  simp only [bindNames,bind_pure] at args
+  simp only [bindNames,DeclaredSlots.eq_direct frames.declared,Vive.Analysis.Indexed.foldPairsM_unindexed] at args
   obtain ⟨first,staged⟩ := Arguments.gathered (fun v => stream v.1) (fun v => v.2)
     (Arguments.Input p.records d ln callee) args rfl (by
       rintro ⟨token,formal⟩ ⟨prior,bound_⟩ next read
       dsimp only at read
-      split at read
+      split at read <;> simp only [bind_assoc,pure_bind] at read
       · rename_i skip
         have n := eq_of_beq (Bool.and_eq_true_iff.mp skip).1
         subst token
@@ -60,24 +60,27 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at types
   obtain ⟨filled,places,rest⟩ := Result.bind_ok rest
-  simp only [materializeArgs,bind_pure] at places
+  simp only [materializeArgs,Vive.Analysis.Indexed.foldPairsM,bind_assoc,pure_bind] at places
   obtain ⟨sameRows,issued⟩ := Arguments.gathered (fun v => stream v.builder) CallArgs.actuals
     Arguments.Projected places rfl (by
       rintro ⟨⟨operand,formal⟩,pos⟩ args next read
-      dsimp only [CallArgs.push] at read
-      repeat' first
-        | cases Except.ok.inj read
-          refine ⟨_,_,rfl,rfl,rfl,?_⟩
-          first | exact .whole | exact .carry
-        | obtain ⟨_,_,read⟩ := Result.bind_ok read
-        | split at read
-        | contradiction)
+      obtain ⟨mode,_,read⟩ := Result.bind_ok read
+      cases Except.ok.inj read
+      cases operand
+      case' place => cases mode
+      all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
+      case discard | shadow | range => exact ⟨_,_,rfl,rfl,rfl,.whole⟩
+      case direct => exact ⟨_,_,rfl,rfl,rfl,.carry⟩
+      case loan =>
+        split
+        · exact ⟨_,_,rfl,rfl,rfl,.carry⟩
+        split <;> exact ⟨_,_,rfl,rfl,rfl,.carry⟩)
   obtain ⟨final,links,rest⟩ := Result.bind_ok rest
   have last := rebindResults_keeps links (fun v => stream v = stream b) (sameRows.trans first) (fun _ _ _ h => h)
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at chosen
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
-  refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,lookup,bound,
+  refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,Result.of_mapError lookup,bound,
     ⟨_,_,_,staged,Arguments.indices read,types,issued⟩,selected,_,chosen⟩,?_⟩
   change Issued (stream b) (stream out) original (operation target tys filled.actuals.toList)
   rw [←last]
@@ -86,7 +89,7 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
 
 /-- A caller can supply its invocation separately from the source
     row used for diagnostics. The prepared row represents that input. -/
-theorem invocation {frames : Frames visible} (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
+theorem invocation {frames : Frames visible d} (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
     ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) {ln with content := .invoke inv} c.op :=
   invocation_as (original:={ln with content := .invoke inv}) rfl rfl ok
 

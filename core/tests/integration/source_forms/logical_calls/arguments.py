@@ -30,6 +30,25 @@ fn caller(val n:word) -> saved key result:word
         assert observe(fn, 2) == (17, 2, 19)
         self.check_framed()
 
+    def test_return_taken_owner(self):
+        fn = self.export("""resource Packet id:word
+private fn process(take msg:Packet) -> msg ! msg
+  msg.id +%= 1
+  if msg.id == 1 fail move msg
+  return move msg
+fn caller(n:word) -> sent accepted result:word
+  current:Packet := Packet(n)
+  if try process(move current)
+    accepted = 1
+  else
+    accepted = 0
+  unpack current result
+  return n, accepted, result
+""", [WORD])
+        assert observe(fn, 0) == (0, 0, 1)
+        assert observe(fn, 17) == (17, 1, 18)
+        self.check_framed()
+
     def test_widened_frame(self):
         fn = self.export("""places: word
 struct Row tag:u8
@@ -228,6 +247,75 @@ fn caller(flag:word) -> result current changed:word
 """, [WORD])
         assert observe(fn, 1) == (9, 8, 0)
         assert observe(fn, 0) == (0, 8, 1)
+        self.check_framed()
+
+    def test_computed_literal_context(self):
+        source = """type Id<T> = T
+private fn first<T>(a b:Id<T>) -> value:T = a
+private fn last<T>(a b:Id<T>) -> value:T = b
+private fn next(edit seen:word, n:word) -> item:u16
+  seen++
+  return u16(n)?
+fn caller(n:word) -> seen total fraction:word
+  seen = 0
+  on fail return seen 11 12
+  item := last(a: 9, b: next(edit seen, n)?)?
+  row := [first(1.5, f32(2))?, 2.5]
+  return seen, word(item +% 1), row[0].bits
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 65535) == (1, 0, 0x3fc00000)
+        assert observe(fn, 65536) == (1, 11, 12)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        bad.write_text(source.replace("a: 9,", "a: 65536,"))
+        self.assert_rejected([VIVE, "check", bad], "outside u16")
+
+    def test_generic_result_width(self):
+        fn = self.export("""private fn second<T>(a b:T) -> value:T = b
+fn caller(n:word) -> narrow wide original:word
+  item := u16(n)?
+  u := second(9, item)? +% 1
+  w:word := second(9, item)? +% 1
+  return word(u +% 1), w +% 1, word(item)
+""", [WORD])
+        assert observe(fn, 65534) == (0, 65536, 65534)
+        assert observe(fn, 65535) == (1, 1, 65535)
+
+    def test_indexed_receiver_arguments(self):
+        fn = self.export("""struct Pair<A,B> left:A right:B
+private fn first<A,B>(left:A, right:B):A = left
+fn caller(word:word):word
+  row:u16[2] := .(13,word)?
+  item:u16[2] := row.first<u16[2],word>(word)?
+  return sizeof<Pair<word[2],u8>>() +% word(item[1])
+""", [WORD])
+        assert observe(fn, 17)[0] == 41
+        self.check_framed()
+
+    def test_generic_dimensions(self):
+        fn = self.export("""codes Width = First Last
+table cutoff word
+  9
+end
+struct Sample value:word
+private fn keep<T>(value:T) -> out:T = value
+private fn choose(a b:bool):word
+  if a && b return 42
+  return 0
+fn caller(n:word) -> size second both:word
+  cells:u16[2] := .(9,2)
+  copy := keep<u16[Width.len]>(cells)?
+  row := Sample(n)
+  score := choose(n < cells[0], n > (1))?
+  guard choose(Width.len < cutoff[0], word.max > (1))? == 42
+  guard choose(word.min < 9.bits[0], Width.len > (1))? == 42
+  return sizeof<u16[Width.len+1][2]>(), word(copy[1]), score +% choose(row.value < cutoff[0], 4 > (1))?
+""", [WORD])
+        assert observe(fn, 1) == (12, 2, 42)
+        assert observe(fn, 2) == (12, 2, 84)
+        assert observe(fn, 9) == (12, 2, 0)
         self.check_framed()
 
     def test_generic_order(self):
@@ -536,6 +624,27 @@ fn caller(n:word) -> a b c:word
 """, [WORD])
         assert observe(fn, 0) == (0, 0, 0)
         assert observe(fn, 7) == (14, 8, 7)
+        self.check_framed()
+
+    def test_read_returned_integer_reference(self):
+        fn = self.export("""record Box<T> value:T
+private fn get<T>(box:&Box<T>) -> out:&T@box = &box.value
+private fn wide(n:i16): i32
+  using box := Box<i16>(n)
+  return get(&box)?
+fn caller(n:i16) -> a b c:word
+  widened := wide(n)?
+  using box := Box<i16>(n)
+  using saved := Box<i32>(0)
+  saved.value = get(&box)?
+  x:i32 := get(&saved)?
+  box.value += 1
+  on fail return widened.bits x.bits 0
+  y := word(get(&box)?)?
+  return widened.bits x.bits y
+""", [c.c_int16])
+        assert observe(fn, 17) == (17, 17, 18)
+        assert observe(fn, -300) == (WORD(-300).value, WORD(-300).value, 0)
         self.check_framed()
 
     def test_borrowed_role(self):

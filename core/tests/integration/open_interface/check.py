@@ -67,6 +67,16 @@ def main(work):
     subprocess.run([*table, "Scale", "vive_scale", work], check=True)
     reject([*table, "word", "vive_other", work], "no implementation")
 
+    # A provider called by one method shares the table aliases and all bridges.
+    (work / "decoder.vive").write_bytes(VIEW.read_bytes())
+    source = work / "provider.vive"
+    for name in ("vive_scale_type", "vive_scale_impl0_bridge"):
+        raw = f"private foreign trusted nounwind proc raw c {name} in x:word y?:word ok x y err x"
+        source.write_text(PLUGIN.read_text().replace("private fn multiply", raw + "\nprivate fn multiply")
+                          .replace("= s.factor * n", "= raw(n)?"))
+        reject([NATIVE, "export-vtable", source, "Decoder", "Scale", "vive_scale", work / "bad",
+                "--trust-foreign-module", source], f"'{name}' conflicts with a local export")
+
     plugin = work / "scale.so"
     client = work / "runner"
     subprocess.run([*cc, "-shared", "-fPIC", work / "vive_scale.c", "-o", plugin], check=True)

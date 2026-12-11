@@ -94,6 +94,29 @@ pub run(x y:u8)->i16 => width(Edge(x, y, true));
                 result = request('run', path=str(root/'app.vive'), entry='run', inputs=[255])
                 self.assertEqual(result['observation']['value'], 255)
 
+    def test_mixed_file_keeps_independent_value_and_place_records(self):
+        path = HERE.parents[2] / 'spec/examples/mixed-records.vive'
+        sample = {'point': {'x': 255, 'y': 1}, 'valid': True}
+        toggled = request('run', path=str(path), entry='toggle', inputs=[sample])
+        self.assertEqual(toggled['observation']['value'], dict(sample, valid=False))
+        count = request('run', path=str(path), entry='count', inputs=[513])
+        self.assertEqual(count['observation']['value'], 513)
+
+    def test_nominal_field_in_a_data_only_import(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'data.vive').write_text("""module data;
+pub domain Channel = u8;
+pub record Sample { channel:Channel; reading:u16; }
+""")
+            path = root/'app.vive'
+            path.write_text("""module app;
+import data as d;
+pub sample(n:u16) -> d.Sample => d.Sample(3, n);
+""")
+            result = request('run', path=str(path), entry='sample', inputs=[513])
+            self.assertEqual(result['observation']['value'], {'channel':3, 'reading':513})
+
     def test_unrelated_helpers_preserve_a_physical_record_import(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -104,12 +127,27 @@ pub fn read(n:word) -> out:word {
     unpack(c, out);
 }
 """)
-            for helper in ('', 'pub ready() -> Bool { return true; }',
-                           'pub sum Mode { Count(Bool), Idle } pub mode()->Mode { return Count(true); }',
-                           'domain N = 0..1; record Mark { flag:N; } '
-                           'pub ready() -> Bool { m := Mark(1); return m.flag == 1; }'):
-                (root/'types.vive').write_text('module types; pub record Count { value:word; } ' + helper)
+            mode = 'pub sum Mode { Count(Bool), Idle } '
+            (root/'modes.vive').write_text('module modes; ' + mode + 'pub current() -> Mode { return Idle(); }')
+            record = 'pub record Count { value:word; } '
+            imported = 'import modes as m; ' + record
+            for body in (record, record + 'pub ready() -> Bool { return true; }',
+                         record + mode + 'pub mode()->Mode { return Count(true); }',
+                         imported + 'pub mode()->m.Mode { return Count(true); }',
+                         imported + 'pub mode()->m.Mode { x:m.Mode := Count(true); return x; }',
+                         record + 'pub domain word = 0..3;',
+                         record + 'pub domain mark = 0..9; pub record Page { mark(value):Count; n:word; }',
+                         record + 'domain N = 0..1; record Mark { flag:N; } '
+                         'pub ready() -> Bool { m := Mark(1); return m.flag == 1; }'):
+                (root/'types.vive').write_text('module types; ' + body)
                 result = request('run', path=str(root/'app.vive'), entry='read', inputs=[9])
+                self.assertEqual(result['observation']['value'], 9)
+
+            # A fresh binding needs the value record even when a tag shares its name.
+            for body in (record + mode, imported):
+                (root/'types.vive').write_text('module types; ' + body +
+                    'pub read(n:word)->word { c := Count(n); return c.value; }')
+                result = request('run', path=str(root/'types.vive'), entry='read', inputs=[9])
                 self.assertEqual(result['observation']['value'], 9)
 
     def test_dependency_scalar_names_remain_lexical(self):

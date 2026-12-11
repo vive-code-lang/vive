@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.CallStep
 import Vive.Core.Reference.BankLifetime.Code
 
 namespace Vive.Core.Reference.BankLifetime
@@ -11,29 +12,31 @@ variable {a : Activation} {rule : Classifier}
 theorem Active.ret (h : Active p need a rule) (site : a.frame.proc.code[a.frame.pc]? = some (.ret tag))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
     Admitted p need t rule ∧ Transition (.active a) w t z := by
+  simp only [Scheduler.active,hit site] at ran
   have chain := h.stack
-  cases stack : a.stack <;> cases saves : a.saved <;> rw [stack,saves] at chain
-  all_goals
-    simp only [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,stack,saves,pure_bind] at ran
-    cases chain
-  case root room =>
-    cases ran
-    refine ⟨.returned room,?_⟩
-    simp only [Transition,positions,current,stack,saves,savedBanks]
-    exact Flow.unpad
-  case saved k ks s ss body edge unique enough size matched rest =>
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    cases ran
-    constructor
-    · apply Tree.live
-      refine ⟨body,?_,fun _ => edge.within tag,?_⟩
-      · simpa only [restoreArgs_size] using size
-      · simpa only [restoreArgs_size] using rest
-    · have shift := receive (n := w.nextBank) (ss := k.caller.slots) (rs := s.banks) (skip := [])
-        (child := a.banks) unique enough (parents k.parents a.frame.slots)
-      simp only [List.nil_append] at shift
-      simp only [Transition,positions,current,stack,saves,savedBanks,matched]
-      exact Flow.unassoc.trans (shift.left (savedBanks ks ss))
+  cases Interleaving.frame_return site ran with
+  | returned stack =>
+    rw [stack] at chain
+    generalize saves : a.saved = saved at chain
+    cases chain with
+    | root room =>
+      refine ⟨.returned room,?_⟩
+      simp only [Transition,positions,current,stack,saves,savedBanks]
+      exact Flow.unpad
+  | @resumed k ks s ss _ stack saves _ =>
+    rw [stack,saves] at chain
+    cases chain with
+    | saved body size edge unique matched enough rest =>
+      constructor
+      · apply Tree.live
+        refine ⟨body,?_,fun _ => edge.within tag,?_⟩
+        · simpa only [restoreArgs_size] using size
+        · simpa only [restoreArgs_size] using rest
+      · have shift := receive (n := w.nextBank) (ss := k.caller.slots) (rs := s.banks) (skip := [])
+          (child := a.banks) unique enough (parents k.parents a.frame.slots)
+        simp only [List.nil_append] at shift
+        simp only [Transition,positions,current,stack,saves,savedBanks,matched]
+        exact Flow.unassoc.trans (shift.left (savedBanks ks ss))
 
 theorem Active.stop (_h : Active p need a rule) (site : a.frame.proc.code[a.frame.pc]? = some .fault)
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :

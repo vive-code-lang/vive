@@ -74,7 +74,7 @@ theorem same_serial (c : Certificate p q root) (allowed : serial q c.methods c.a
       (exec q policy fuel (frame c.after args) [] mem).toOption := by
   rw [finished]
   obtain ⟨valid,links⟩ := c.ready allowed
-  let start := privateBanks {protocols := grants.shared,memory := mem} (System.initial args.size).toArray c.after.decl.locals.length
+  let start := Scheduler.rootBanks c.after args grants mem
   exact runs (w := start.2) (rs := start.1) (i := 0) (s := entrySlots c.after args)
     links (.root valid ⟨grants,rfl⟩) .entry fuel
 

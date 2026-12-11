@@ -65,15 +65,4 @@ theorem high (w : UInt64) (h : i < 8) (past : w.toNat < 256^i) : octet w i = 0 :
   rw [octet_nat w h,Nat.div_eq_of_lt past]
   rfl
 
-private theorem low (word : UInt64) : (word &&& 255) = word.toUInt8.toUInt64 := by
-  apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_and,UInt8.toNat_toUInt64,UInt64.toNat_toUInt8]
-  exact Nat.and_two_pow_sub_one_eq_mod word.toNat 8
-
-theorem needed (mask : UInt64) (i : Nat) :
-    ((mask >>> (i*8).toUInt64) &&& 255 != 0) = true ↔ octet mask i ≠ 0 := by
-  rw [Nat.mul_comm i,low,bne_iff_ne]
-  change (octet mask i).toUInt64 ≠ (0 : UInt8).toUInt64 ↔ _
-  simp only [ne_eq,UInt8.toUInt64_inj]
-
 end ViveProofs.Renderer.ByteAccess.Demand

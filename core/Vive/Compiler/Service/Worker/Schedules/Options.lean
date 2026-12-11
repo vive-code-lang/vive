@@ -15,9 +15,9 @@ namespace Vive.Compiler.Service.Worker.Schedules
 open Launch
 open Domain (Refines)
 open Runtime.Service (RunOptions)
-open C.Service (Wrapper Response)
+open C.Service (Wrapper)
 open C.Service.Body (Definitions Effect)
-open C.Service.Body.Scheduling (Profile Granularity Starts examine Goal State Node layer breadth unique search cost bootAt)
+open C.Service.Body.Scheduling (Granularity Starts examine Goal State Node Frontier layer breadth unique search bootAt)
 
 private def questionsAt (node : Node) := node.turns.flatMap Worker.questions
 
@@ -81,11 +81,20 @@ private def loop (how : Starts) (defs : Definitions) (probe : Goal)
           simp only [valid cfg (smaller cfg ok) probe (Goal.Relaxes.refl probe),Cursor.run,search]
           rw [same_layer ready ok,shift]
           rfl, fun cfg ok => valid cfg (smaller cfg ok)⟩
-      | some ys => loop how defs probe finish (spent+breadth (s::rest)) (unique ys) n part smaller'
-          (fun cfg ok want accepts => by
-            simp only [valid cfg (smaller cfg ok) want accepts,Cursor.run,search]
-            rw [same_layer ready ok,accepts.layer shift]
-            cases out : search defs cfg how want n (unique ys) <;> simp [out,Nat.add_assoc])
+      | some ys =>
+        match Frontier.build (s::rest) ys with
+        | .persistent repeated =>
+          have exhausted : Prefix how defs f probe part ⟨spent,s::rest,0⟩ := fun cfg ok want accepts => by
+            have same := (same_layer (want := want) ready ok).trans (accepts.layer shift)
+            rw [valid cfg (smaller cfg ok) want accepts,Cursor.run,C.Service.Body.Scheduling.persistent same repeated]
+            rfl
+          finish part smaller' ⟨⟨spent,s::rest,0⟩,none,fun cfg ok => exhausted cfg ok probe (.refl probe),exhausted⟩
+        | .next next exact_ =>
+          loop how defs probe finish (spent+breadth (s::rest)) next n part smaller'
+            (fun cfg ok want accepts => by
+              simp only [exact_,valid cfg (smaller cfg ok) want accepts,Cursor.run,search]
+              rw [same_layer ready ok,accepts.layer shift]
+              cases out : search defs cfg how want n (unique ys) <;> simp [out,Nat.add_assoc])
 
 def examineWith (how : Starts) (defs : Definitions) (main : C.Service.Wrapper) (want : Goal) (fuel : Nat) (g : Granularity)
     (scope : Domain) (finish : Continue scope (fun cfg => examine defs cfg main want fuel g how) goal) : Build scope goal :=
@@ -100,51 +109,34 @@ def examineAt (defs : Definitions) (main : C.Service.Wrapper) (want : Goal) (fue
     (scope : Domain) (finish : Continue scope (fun cfg => examine defs cfg main want fuel g) goal) : Build scope goal :=
   examineWith true defs main want fuel g scope finish
 
-/-- Continue a partially searched native schedule once its expected
-    observation is known in a refined launch domain. -/
+/-- Any weaker goal resumes at the first layer the probe rejected.
+    Option discovery can refine the launch domain before resuming. -/
 abbrev Resume (how : Starts) (defs : Definitions) (main : Wrapper) (fuel : Nat)
-    (profile : Profile) (scope : Domain) (goal : RunOptions → α) :=
-  ∀ part, Refines part scope → ∀ out : Option Response,
-    Continue part (fun cfg => cost defs cfg main out fuel profile how) goal → Build part goal
+    (g : Granularity) (probe : Goal) (scope : Domain) (goal : RunOptions → α) :=
+  ∀ part, Refines part scope → ∀ want : Goal, want.Relaxes probe →
+    Continue part (fun cfg => examine defs cfg main want fuel g how) goal → Build part goal
 
-private def prefixGoal (how : Starts) (defs : Definitions) (profile : Profile) :=
-  profile.observing defs (fun _ => false) how
-
-private theorem accepts (profile : Profile) (how : Starts) :
-    (profile.goal defs main out how).Relaxes (prefixGoal how defs profile) := by
-  constructor
-  · cases how <;> exact fun _ h => h
-  · intro s done
-    cases how
-    · contradiction
-    · simp [prefixGoal,Profile.observing] at done
-      simp [Profile.goal,Profile.observing,done]
-
-private def Checkpoint.resume {profile : Profile}
-    (saved : Checkpoint how defs (fun want cfg => examine defs cfg main want fuel profile.granularity how)
-      (prefixGoal how defs profile) scope) : Resume how defs main fuel profile scope goal :=
-  fun part sub out finish =>
-    let want := profile.goal defs main out how
+private def Checkpoint.resume
+    (saved : Checkpoint how defs (fun want cfg => examine defs cfg main want fuel g how) probe scope) :
+    Resume how defs main fuel g probe scope goal :=
+  fun part sub want accepts finish =>
     let pos := saved.cursor
     loop (f := pos.run how defs) how defs want (fun last smaller seen =>
       finish last seen.budget smaller (fun cfg ok =>
-        (saved.reached cfg (sub cfg (smaller cfg ok)) want (accepts profile how)).trans (seen.fixed cfg ok)))
+        (saved.reached cfg (sub cfg (smaller cfg ok)) want accepts).trans (seen.fixed cfg ok)))
       pos.spent pos.states pos.fuel part (fun _ x => x) (by intro cfg _ _ _; rfl)
 
-/-- Search the shared native prefix before any source option partitions
-    the launch domain. Refused mandatory starts need no source response.
-    Resume at the first layer where an ordinary quiet outcome matters. -/
-def beforeResponse (how : Starts) (defs : Definitions) (main : Wrapper) (fuel : Nat)
-    (profile : Profile) (scope : Domain) (done : ∀ part, Resume how defs main fuel profile part goal → Build part goal) :
-    Build scope goal :=
+/-- Search a shared prefix before determining each final observation. -/
+def sharedPrefix (how : Starts) (defs : Definitions) (main : Wrapper) (fuel : Nat)
+    (g : Granularity) (probe : Goal) (scope : Domain)
+    (done : ∀ part, Resume how defs main fuel g probe part goal → Build part goal) : Build scope goal :=
   match start : defs.start main.input with
-  | none => done scope (fun part _ _ finish => finish part none (fun _ x => x)
-      (by intro cfg _; simp [cost,examine,start]))
+  | none => done scope (fun part _ _ _ finish => finish part none (fun _ x => x)
+      (by intro cfg _; simp [examine,start]))
   | some a =>
-    loop (f := fun want cfg => examine defs cfg main want fuel profile.granularity how)
-      how defs (prefixGoal how defs profile)
-      (fun part _ seen => done part seen.resume)
-      0 [bootAt profile.granularity a] fuel scope (fun _ x => x)
+    loop (f := fun want cfg => examine defs cfg main want fuel g how)
+      how defs probe (fun part _ seen => done part seen.resume)
+      0 [bootAt g a] fuel scope (fun _ x => x)
       (by intro cfg _ _ _; simp [Cursor.run,examine,start])
 
 end Vive.Compiler.Service.Worker.Schedules

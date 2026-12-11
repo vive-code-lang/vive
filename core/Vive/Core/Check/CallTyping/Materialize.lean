@@ -24,7 +24,6 @@ private theorem holds (ok : Ready p scope methods d visible before)
   rw [bound,slots,base]
   exact ⟨ok.1,ok.2.put call⟩
 
-set_option maxHeartbeats 1000000 in
 theorem materialize (ok : Ready p scope ms d visible b)
     (run : prepareCall p scope ms d visible b site pc inv names = .ok out) : Ready p scope ms d visible out := by
   unfold prepareCall at run
@@ -44,54 +43,44 @@ theorem materialize (ok : Ready p scope ms d visible b)
   rw [current.1.frame] at pending
   obtain ⟨ts,_,rest⟩ := bind_ok rest
   obtain ⟨filled,loop,rest⟩ := bind_ok rest
-  simp only [materializeArgs,bind_pure] at loop
+  simp only [materializeArgs,Vive.Analysis.Indexed.foldPairsM,bind_assoc,pure_bind] at loop
   let start : CallArgs := {builder := firstB}
   have init : Working firstB start := ⟨rfl,rfl,.initial _⟩
   have done := fill (Working firstB) (fun st => st.builder.slots.size) CallArgs.actuals init pending loop (by
     rintro op s pos args step ⟨g,t,u⟩ valid h
-    dsimp only [CallArgs.push] at h g t u
-    cases op with
-    | discard =>
-      try simp only at h
-      split at h <;> try contradiction
-      cases h
+    obtain ⟨mode,_,h⟩ := bind_ok h
+    cases Except.ok.inj h
+    cases op
+    case' place => cases mode
+    all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
+    case discard | shadow =>
       exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp [Builder.push,PlaceOperands.Builder.push],rfl,plain (by simp [Builder.push,PlaceOperands.Builder.push])⟩
-    | place n i w =>
+    case direct =>
+      have original := valid.1.1
+      simp only [Homes.frame,List.length_map,Array.length_toList] at original
+      have index := Nat.lt_of_lt_of_le original u.temps.size
+      exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry index valid.1 valid.2⟩
+    case range =>
+      refine ⟨_,_,rfl,⟨g,t,?_⟩,?_,rfl,plain ?_⟩
+      · apply Suffix.push _ _ rfl
+        split <;> first | exact u | exact u.push _ rfl
+      · dsimp only
+        rw [Array.size_push]
+        split <;> simp [PlaceOperands.Builder.lend,PlaceOperands.Builder.push] <;> omega
+      · simp
+    case loan =>
       have available := valid.1
       have located := valid.2
-      have original : i < firstB.slots.size := by simpa [Homes.frame] using available.1
-      have index : i < args.builder.slots.size := Nat.lt_of_lt_of_le original u.temps.size
-      try simp only at h
-      split at h
-      · cases h
-        exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp [Builder.push,PlaceOperands.Builder.push],rfl,plain (by simp [Builder.push,PlaceOperands.Builder.push])⟩
-      split at h
-      · split at h
-        · contradiction
-        cases h
-        refine ⟨_,_,rfl,⟨g,t,?_⟩,?_,rfl,plain ?_⟩
-        · apply Suffix.push _ _ rfl
-          split <;> first | exact u | exact u.push _ rfl
-        · dsimp only
-          rw [Array.size_push]
-          split <;> simp [PlaceOperands.Builder.lend,PlaceOperands.Builder.push] <;> omega
-        · simp
-      split at h
-      · split at h
-        · contradiction
-        split at h
-        · rename_i fresh
-          cases h
-          have lt := Nat.lt_succ_of_le (Nat.le_of_eq (eq_of_beq fresh))
-          exact ⟨_,_,rfl,⟨g,t,(u.push _ rfl).record _ (u.temps.indices _ _ u.temps.size) (by simpa using lt)⟩,
-            by simp [Builder.modify,PlaceOperands.Builder.lend,PlaceOperands.Builder.push],rfl,carry (by simpa [Builder.modify,PlaceOperands.Builder.lend,PlaceOperands.Builder.push] using lt) available located⟩
-        · rename_i diff
-          have lt := reused u diff
-          split at h <;> cases h
-          · exact ⟨_,_,rfl,⟨g,t,u.upgrade _⟩,by simp [Builder.modify,PlaceOperands.Builder.lend,PlaceOperands.Builder.push],rfl,carry (by simpa [Builder.modify,PlaceOperands.Builder.lend,PlaceOperands.Builder.push] using lt) available located⟩
-          · exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry lt available located⟩
-      · cases h
-        exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry index available located⟩)
+      split
+      · rename_i fresh
+        have lt := Nat.lt_succ_of_le (Nat.le_of_eq (eq_of_beq fresh))
+        exact ⟨_,_,rfl,⟨g,t,(u.push _ rfl).record _ (u.temps.indices _ _ u.temps.size) (by simpa using lt)⟩,
+          by simp [PlaceOperands.Builder.lend,PlaceOperands.Builder.push],rfl,carry (by simpa [PlaceOperands.Builder.lend,PlaceOperands.Builder.push] using lt) available located⟩
+      · rename_i diff
+        have lt := reused u diff
+        split
+        · exact ⟨_,_,rfl,⟨g,t,u.upgrade _⟩,by simp [Builder.modify],rfl,carry (by simpa [Builder.modify] using lt) available located⟩
+        · exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry lt available located⟩)
   obtain ⟨st,_,args,eq,seq,in_⟩ := done
   change filled.actuals.toList = args at eq
   subst args
@@ -112,7 +101,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
     exact (in_ a m).bounds st.preserves.1.2 (by simp [Homes.frame])
   obtain ⟨origin,params⟩ := last.frame_header visible
   have issued : Issued p scope ms d visible (Homes.frame last.slots) op :=
-    .mk read seq limits origin params (by simp [cells]) checked
+    .mk (of_mapError read) seq limits origin params (by simp [cells]) checked
   have good := current.move grown
   cases Except.ok.inj final_
   exact holds good issued rfl rfl rfl

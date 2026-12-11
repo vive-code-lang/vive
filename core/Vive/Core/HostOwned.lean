@@ -23,18 +23,25 @@ def Grant.check (g : Grant) (declaration : Option Record) : Result Unit := do
 /-- Check unique grants in request order, then attach them in declaration
     order. Only the opaque type's declaring module can receive drop authority. -/
 def bind (p : Program) (grants : List Grant) : Result Program := do
-  unless allDistinct (grants.map Grant.declaration) do throw "duplicate opaque host grant"
-  let lookup := if grants.tail.isEmpty then fun name => p.records.find? (·.name == name)
-    else (Analysis.NameIndex.first Record.name p.records).get
-  grants.forM fun g => g.check (lookup g.declaration)
-  let records := match grants with
-    | [] => p.records
-    | [g] => p.records.map fun r =>
+  match grants with
+  | [] => return p
+  | [g] =>
+    g.check (p.records.find? (·.name == g.declaration))
+    let records := p.records.map fun r =>
       if g.declaration == r.name then { r with hostBinding := some g.binding } else r
-    | _ :: _ :: _ =>
-      let bindings := Analysis.NameIndex.first Grant.declaration grants
-      p.records.map fun r => (bindings.get r.name).elim r fun g => { r with hostBinding := some g.binding }
-  return { p with records }
+    return { p with records }
+  | _ :: _ :: _ =>
+    let .ok bindings := Analysis.NameIndex.checked "opaque host grant" Grant.declaration grants
+      | throw "duplicate opaque host grant"
+    let check := fun (lookup : String → Option Record) =>
+      grants.forM fun g => g.check (lookup g.declaration)
+    -- Branch outside the traversal so compiled lookups share one index.
+    let validation := if grants.length ≤ 4 then check (fun name => p.records.find? (·.name == name))
+      else check (Analysis.NameIndex.first Record.name p.records).get
+    validation
+    let records := p.records.map fun r =>
+      (bindings.get r.name).elim r fun g => { r with hostBinding := some g.binding }
+    return { p with records }
 
 def bindMetadata (source : String) (p : Program) : Result Program := do
   let mut result : Array Grant := #[]

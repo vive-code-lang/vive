@@ -6,13 +6,24 @@ import Vive.Surface.Driver.Interface
 namespace Vive.Surface.Driver
 open Lean _root_.System
 
-/-- Decode the same source and provider overlays for admission and authoring. -/
-def moduleOptions (obj : Json) : Except String Program.LoadOptions := do
+/-- Only an omitted selector defaults to the program's main entry. -/
+def callEntry (r : Json) : IO String :=
+  match field? r "entry" with
+  | none => pure "main"
+  | some (.str name) => pure name
+  | some _ => IO.ofExcept <| failAt "<source>" (Site.atPosition 1 1) "S_ENTRY"
+      "entry must be a string. Omit it to select main."
+
+def providerFiles (obj : Json) : Except String (List FilePath) := do
   let providers ← match field? obj "providerFiles" with
     | some files => fromJson? files
     | none => pure (string? obj "provider").toList
+  return providers.map FilePath.mk
+
+/-- Decode the same source and provider overlays for admission and authoring. -/
+def moduleOptions (obj : Json) : Except String Program.LoadOptions := do
   return {
-    providers := providers.map FilePath.mk
+    providers := ← providerFiles obj
     providerInterface := field? obj "providerInterface"
     source := string? obj "source"
     files := ← Authoring.fileOverrides obj

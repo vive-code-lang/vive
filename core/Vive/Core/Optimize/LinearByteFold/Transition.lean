@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.ControlFlow
+import Vive.ControlFlow.Joins
 import Vive.Core.Optimize.LinearByteFold.Formula
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.EffectPlan
@@ -79,9 +79,9 @@ private def readCall (effects : EffectPlan) (view : Nat) (frame : Frame)
   guard (src == view)
   return dst
 
-private structure Context where
+private structure Context (p : CheckedProc) where
   effects : EffectPlan
-  proc : CheckedProc
+  table : SlotTable p
   region : Loops.Region
   view : Nat
   joins : Array Nat
@@ -96,13 +96,13 @@ private def lift? (x : Option α) : Walk α := StateT.lift x
 /-- Single-lap symbolic execution. Unknown words propagate through pure
     assignments, but may never decide an edge. Dynamic affine diamonds are
     followed independently; both arms must reach the latch. -/
-private partial def walk (c : Context) (pc stop : Nat) (s : Frame) : Walk Frame := do
+private partial def walk (c : Context p) (pc stop : Nat) (s : Frame) : Walk Frame := do
   if pc == stop then return s
   let work ← get
   guard (work.fuel > 0 && c.region.contains pc)
   set {work with fuel := work.fuel-1}
   let next := fun target frame => walk c target stop frame
-  match c.proc.code[pc]! with
+  match p.code[pc]! with
   | .jump dst => next dst s
   | .step op yes no =>
     let assign := fun dst val => next yes (s.set! dst val)
@@ -133,7 +133,7 @@ private partial def walk (c : Context) (pc stop : Nat) (s : Frame) : Walk Frame 
       let dst ← lift? (readCall c.effects c.view s name args windows)
       assign dst (some (.bits (Formula.input 32 8)))
     | .drop dst | .clear dst =>
-      guard ((c.proc.decl.slots[dst]?).any (·.ty == .word))
+      guard ((c.table.val[dst]?).any (·.ty == .word))
       assign dst none
     | _ => failure
   | _ => failure
@@ -142,16 +142,13 @@ private partial def walk (c : Context) (pc stop : Nat) (s : Frame) : Walk Frame 
     outgoing edges here only proposes joins: execution must still prove that
     each actual path reaches its proposed join using admissible operations. -/
 private def joins? (p : CheckedProc) (inner : Loops.Region) := do
-  guard (!inner.contains 0)
   let mut edges := Array.replicate p.code.size []
-  edges := edges.set! 0 [inner.header]
   for pc in inner.members do
     let successors := Instr.successors p.code[pc]!
     edges := edges.set! pc (successors.filter fun dst => dst != inner.header && inner.contains dst)
-  ControlFlow.acyclicJoins? edges
+  ControlFlow.acyclicJoins? edges inner.header
 
-private def writes? (p : CheckedProc) (region : Loops.Region) (effects : EffectPlan) : Option (BitMask × Nat) := do
-  let slots := p.decl.slots.toArray
+private def writes? (table : SlotTable p) (region : Loops.Region) (effects : EffectPlan) : Option (BitMask × Nat) := do
   let mut written : BitMask := 0
   let mut view := none
   for pc in region.members do
@@ -169,7 +166,7 @@ private def writes? (p : CheckedProc) (region : Loops.Region) (effects : EffectP
       guard (view.all (· == v))
       view := some v
     if let some i := dst then
-      guard ((slots[i]?).any fun slot => slot.ty == .word && slot.placeHome.isNone)
+      guard ((table.val[i]?).any fun slot => slot.ty == .word && slot.placeHome.isNone)
       written := written ||| BitMask.bit i
   -- An addressable word can be observed through another live place.
   for ins in p.code do
@@ -186,14 +183,18 @@ def find? (effects : EffectPlan) (p : CheckedProc) (outer inner : Loops.Region) 
   let exit := if body == yes then no else yes
   guard (outer.contains body && !outer.contains exit)
   guard (inner.members.any fun pc => p.code[pc]! matches .step (.bin .xor ..) ..)
-  let (written,view) ← writes? p outer effects
-  guard ((p.decl.slots[view]?).any (·.ty.isByteView))
+  let table := p.slotTable
+  let (written,view) ← writes? table outer effects
+  guard ((table.val[view]?).any (·.ty.isByteView))
   if let .reg i := bound then guard (!written.contains i)
   let visible := BitMask.without (live.get[outer.header]! &&& written) (BitMask.bit index)
-  let [state] := visible.select (List.range p.decl.slots.length) | none
+  -- Each written destination has a checked home. Only the state can
+  -- be observable alongside the index.
+  let state := visible.log2
+  guard (visible == BitMask.bit state)
   let joins ← joins? p inner
-  let context := {effects, proc := p, region := outer, view, joins : Context}
-  let slots := Array.replicate p.decl.slots.length none
+  let context : Context p := {effects,table,region := outer,view,joins}
+  let slots := Array.replicate table.val.size none
   let frame := (slots.set! state (some (.bits (Formula.input 0 32)))).set! index (some (.index 0))
   let (done,work) ← (walk context body outer.header frame).run {fuel := outer.members.size * 16}
   guard (done[index]! == some (.index 1))

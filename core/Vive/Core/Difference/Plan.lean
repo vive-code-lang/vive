@@ -16,13 +16,19 @@ def access (pc : Nat) (ins : Instr) : Option Demand := do
 private structure Projection extends Slice where
   complete : Bool
 
+private def Demand.needsSlice (u : Demand) (deps : SSA.Dependencies) : Bool :=
+  match u.high, u.low with
+  | .extent i, .extent j => deps.observes i || deps.observes j
+  | .extent i, _ => deps.observes i
+  | _, _ => true
+
 /-- Trace queried indices, extents, guards and join arguments through the
     checked SSA body. The certificate is stated over its frame allocation. -/
 private def slice (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Array Demand) : Option Projection := Id.run do
+  unless uses.any (·.needsSlice dependencies) do return none
   let mut extents : Std.HashSet Nat := {}
   let mut words : Std.HashSet Nat := {}
   let mut roots := []
-  let mut scalarGoal := false
   for u in uses do
     for v in [u.low,u.high] do
       match v with
@@ -31,8 +37,6 @@ private def slice (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Ar
         if let some root := SSA.dependencyAt p.graph u.pc i then roots := root :: roots
       | .extent i => extents := extents.insert i
       | _ => pure ()
-    unless u.high matches .extent _ do scalarGoal := true
-  unless scalarGoal || dependencies.observes extents do return none
   let (tracked,complete) := dependencies.slice extents roots words (Analysis.factLimit - extents.size)
   return some ⟨⟨tracked,extents,p.graph.values⟩,complete⟩
 
@@ -46,11 +50,15 @@ private def States.ofArray (table : Array (Option Facts)) : States := Id.run do
       previous := value
   return ⟨table.size,changes⟩
 
-private def solve (p : CheckedProc) (uses : Array Demand) (basis : Slice) : Plan p := Id.run do
+private structure DemandSlice where
+  basis : Slice
+  widths : List Nat
+
+private def solve (p : CheckedProc) (batch : DemandSlice) : Plan p := Id.run do
+  let {basis,widths} := batch
   let graph := basis.project p
   let edges := graph.foldl (fun n row => n+row.length) 0
   let transfer := propagate graph
-  let widths := uses.foldl (fun ws u => ws.insert u.width) ([] : List Nat)
   let merge := fun pc dst => if dst ≤ pc then widen widths else meet
   let (visits,solution) := Analysis.iterateInSourceOrder p.code.size {} merge transfer
   let some table := solution | return {projectedEdges := edges, visits}
@@ -89,15 +97,12 @@ private def Answers.remember (s : Answers p) (c : Certificate p) (u : Demand) : 
         exact ⟨c,bound⟩
       · exact s.certified _ _ _ _ found⟩
 
-private structure DemandSlice where
-  uses : Array Demand
-  basis : Slice
-
-private def demandSlices (p : CheckedProc) (uses : Array Demand) : Array DemandSlice := Id.run do
+private def demandSlices (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Array Demand) :
+    Array DemandSlice := Id.run do
   if uses.isEmpty then return #[]
-  let dependencies := SSA.Dependencies.build p.graph
   let mut pending := [uses]
   let mut slices := #[]
+  let mut seen : Std.HashSet (Array Nat × Array Nat × List Nat) := {}
   while true do
     let batch :: rest := pending | break
     pending := rest
@@ -106,12 +111,21 @@ private def demandSlices (p : CheckedProc) (uses : Array Demand) : Array DemandS
       if let some (a,b) := splitDemands batch then
         pending := a :: b :: pending
         continue
-    slices := slices.push (⟨batch,basis.toSlice⟩ : DemandSlice)
+    let widths := batch.foldl (fun ws u => ws.insert u.width) ([] : List Nat)
+    let part : DemandSlice := ⟨basis.toSlice,widths⟩
+    if slices.isEmpty && pending.isEmpty then return #[part]
+    -- All slices share the procedure's SSA names. Only tracked homes,
+    -- extents and width thresholds on backedges affect the solve.
+    let ordered := fun (xs : Std.HashSet Nat) => xs.toArray.qsort (· < ·)
+    let key := (ordered basis.words,ordered basis.extents,widths)
+    let (duplicate,next) := seen.containsThenInsert key
+    seen := next
+    unless duplicate do slices := slices.push part
   return slices
 
 private def replaySlices (p : CheckedProc) (slices : Array DemandSlice) (hi lo : Value) :=
   slices.toList.reverse.flatMap fun batch =>
-    if batch.basis.tracks hi && batch.basis.tracks lo then (solve p batch.uses batch.basis).certificates else []
+    if batch.basis.tracks hi && batch.basis.tracks lo then (solve p batch).certificates else []
 
 private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) (noExtentBound : Std.HashSet Nat) : Replay p where
   noExtentBound
@@ -121,7 +135,7 @@ private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) (noExt
     for batch in slices.get do
       let relevant := uses.filter (fun u => batch.basis.tracks u.high && batch.basis.tracks u.low)
       if !relevant.isEmpty then
-        for c in (solve p batch.uses batch.basis).certificates do
+        for c in (solve p batch).certificates do
           result := relevant.foldl (fun a u => a.remember c u) result
     return result
 
@@ -140,10 +154,11 @@ private def Certificate.observeExtents (c : Certificate p) (unseen : Std.HashSet
 /-- For a fixed set of query sites, remember the strongest answer from
     every slice tracking each pair. A missing or narrower answer then
     needs no replay. The dense certificate is discarded after each slice. -/
-private def relational (p : CheckedProc) (uses : Array Demand) (closedDemands : Bool := false) : Plan p := Id.run do
-  let slices := demandSlices p uses
+private def relational (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Array Demand)
+    (closedDemands : Bool) : Plan p := Id.run do
+  let slices := demandSlices p dependencies uses
   if slices.isEmpty then return {}
-  if let [single] := slices.toList then return solve p single.uses single.basis
+  if h : slices.size = 1 then return solve p slices[0]
   let mut unobserved : Std.HashSet Nat := {}
   unless closedDemands do
     for u in uses do
@@ -152,7 +167,7 @@ private def relational (p : CheckedProc) (uses : Array Demand) (closedDemands : 
   let mut edges := 0
   let mut visits := 0
   for batch in slices do
-    let part := solve p batch.uses batch.basis
+    let part := solve p batch
     edges := edges+part.projectedEdges
     visits := visits+part.visits
     for c in part.certificates do
@@ -209,22 +224,31 @@ private def localFacts (p : CheckedProc) (uses : Array Demand) : Plan p := Id.ru
     return {certificates := [⟨basis,compact,closed⟩],projectedEdges := edges, visits := graph.size}
   return {}
 
+/-- Small batches already fit the endpoint budget. Dependencies added
+    later can still cause a split. -/
+private def endpointsFit (uses : Array Demand) : Bool := Id.run do
+  if 2 * uses.size ≤ Analysis.factLimit then return true
+  let mut endpoints : Std.HashSet Value := {}
+  for u in uses do
+    endpoints := endpoints.insert u.high |>.insert u.low
+    if endpoints.size > Analysis.factLimit then return false
+  return true
+
 private def analyzeDemands (p : CheckedProc) (uses : Array Demand) (closedDemands : Bool) : Plan p := Id.run do
   if uses.isEmpty then return {}
-  let endpoints := uses.foldl (fun (set : Std.HashSet Value) u => set.insert u.high |>.insert u.low) {}
-  if endpoints.size ≤ Analysis.factLimit then return relational p uses closedDemands
-  let direct := localFacts p uses
-  if direct.certificates.isEmpty then return relational p uses closedDemands
-  let missing := uses.filter fun u => !direct.proves u
-  if missing.size == uses.size then return relational p uses closedDemands
   let dependencies := SSA.Dependencies.build p.graph
+  if endpointsFit uses then return relational p dependencies uses closedDemands
+  let direct := localFacts p uses
+  if direct.certificates.isEmpty then return relational p dependencies uses closedDemands
+  let missing := uses.filter fun u => !direct.proves u
+  if missing.size == uses.size then return relational p dependencies uses closedDemands
   let unobserved := missing.foldl (fun (set : Std.HashSet Nat) u => match u.high with
-    | .extent i => if !dependencies.observes (({} : Std.HashSet Nat).insert i) then set.insert i else set
+    | .extent i => if !dependencies.observes i then set.insert i else set
     | _ => set) {}
   let remaining := missing.filter fun u => match u.high with
     | .extent i => !unobserved.contains i | _ => true
-  let rest := relational p remaining (closedDemands := true)
-  let original := Thunk.mk fun _ => demandSlices p uses
+  let rest := relational p dependencies remaining (closedDemands := true)
+  let original := Thunk.mk fun _ => demandSlices p dependencies uses
   return {
     certificates := direct.certificates ++ rest.certificates
     projectedEdges := direct.projectedEdges + rest.projectedEdges

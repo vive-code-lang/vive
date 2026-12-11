@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
-import Std.Data.HashMap.Lemmas
+import Vive.Analysis.Indexed.Tables
 
 /-! Read a slot by ordinal or look up the first declaration of its name.
     The operand table preserves earlier positions as the frame grows. -/
@@ -87,7 +87,7 @@ namespace SlotNames
 abbrev Table := Std.HashMap String Nat
 
 def add (xs : List (String × Nat)) (t : Table) :=
-  xs.foldl (fun (t : Table) (x : String × Nat) => t.insertIfNew x.1 x.2) t
+  Analysis.Associations.extend t xs
 
 @[inline] private def insertName (s : Table × Nat) (slot : Slot) :=
   (s.1.insertIfNew slot.name s.2, s.2 + 1)
@@ -112,31 +112,13 @@ def build (slots : Array Slot) : Table := addSlots slots 0 {}
 
 theorem first (xs : List (String × Nat)) (t : Table) (key : String) :
     (add xs t)[key]? = (t[key]? <|> xs.lookup key) := by
-  induction xs generalizing t with
-  | nil => simp [add]
-  | cons x xs ih =>
-    obtain ⟨k,i⟩ := x
-    change (add xs (t.insertIfNew k i))[key]? = _
-    rw [ih,Std.HashMap.getElem?_insertIfNew,List.lookup]
-    by_cases h : k = key
-    · subst k
-      cases hit : t[key]? <;> simp [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,hit]
-    · simp [h, beq_eq_false_iff_ne.mpr (Ne.symm h)]
-
-private theorem lookup (xs : List String) (i : Nat) (w : String) :
-    (xs.zipIdx i).lookup w = (xs.findIdx? (· == w)).map (i + ·) := by
-  induction xs generalizing i with
-  | nil => simp
-  | cons x xs ih =>
-    rw [List.zipIdx_cons,List.lookup,ih,List.findIdx?_cons]
-    by_cases h : x = w
-    · simp [h]
-    · cases xs.findIdx? (· == w) <;> simp [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr (Ne.symm h)] <;> omega
+  rw [add,Analysis.Associations.lookup_extend]
+  cases t[key]? <;> rfl
 
 /-- The table selects the first matching slot, including in a growing frame. -/
 theorem position (slots : Array Slot) (name : String) :
     (build slots)[name]? = slots.toList.findIdx? (·.name == name) := by
-  rw [build,addSlots_eq,first,lookup,List.findIdx?_map]
+  rw [build,addSlots_eq,first,Analysis.Indexed.lookup_zipIdx,List.findIdx?_map]
   simp [Function.comp_def]
 
 theorem index_eq (d : Proc) (name : String) :
@@ -154,11 +136,11 @@ def ofSlots (slots : Array Slot) : SlotNames slots := ⟨build slots, rfl⟩
 
 @[inline] def push (t : SlotNames slots) (s : Slot) : SlotNames (slots.push s) :=
   ⟨t.val.insertIfNew s.name slots.size, by
-    simp [t.property,build,addSlots_eq,add,List.zipIdx_append]⟩
+    simp [t.property,build,addSlots_eq,add,Analysis.Associations.extend,Analysis.Associations.indexBy,List.zipIdx_append]⟩
 
 @[inline] def append (t : SlotNames slots) (rest : Array Slot) : SlotNames (slots ++ rest) :=
   ⟨addSlots rest slots.size t.val, by
-    simp [t.property,build,addSlots_eq,add,List.zipIdx_append]⟩
+    simp [t.property,build,addSlots_eq,add,Analysis.Associations.extend,Analysis.Associations.indexBy,List.zipIdx_append]⟩
 
 theorem projected_modify (xs : Array Slot) (i : Nat) (f : Slot → Slot) (proj : Slot → α)
     (keep : ∀ s, proj (f s) = proj s) :
@@ -172,6 +154,24 @@ theorem projected_modify (xs : Array Slot) (i : Nat) (f : Slot → Slot) (proj :
 def update (t : SlotNames slots) (i : Nat) (f : Slot → Slot) (keep : ∀ s, (f s).name = s.name) :
     SlotNames (slots.modify i f) :=
   ⟨t.val, by simp only [t.property,build,addSlots_eq,projected_modify slots i f (·.name) keep]⟩
+
+/-- An evolving frame resolves the first slot with the requested name. -/
+theorem position_eq (names : SlotNames slots) (name : String) :
+    names.val[name]? = slots.toList.findIdx? (·.name == name) := by
+  rw [names.property,position]
+
+private theorem firstSlot (xs : List Slot) (p : Slot → Bool) :
+    (xs.findIdx? p).map (xs[·]!) = xs.find? p := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.findIdx?_cons,List.find?_cons]
+    cases p x <;> simp [Option.map_map,Function.comp_def,←ih]
+
+theorem found_eq (t : SlotNames slots) (name : String) :
+    (t.val[name]?).map (slots[·]!) = slots.find? (·.name == name) := by
+  rw [position_eq,←Array.find?_toList,←firstSlot]
+  simp [getElem!_def]
 
 end SlotNames
 end Vive.Core.Check

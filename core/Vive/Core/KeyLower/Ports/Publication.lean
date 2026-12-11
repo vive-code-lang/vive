@@ -43,31 +43,12 @@ private theorem parallel_keeps (run : parallelProviders p headers = .ok q) (h : 
   rw [Array.toList_append]
   exact ⟨v,List.mem_append.mpr (.inl mem),eq⟩
 
-private theorem plain_group (h : lowerProc records scope ids edits n pairs bound d = .ok group)
-    (plain : (children d).isEmpty) : Kept d group.members := by
-  simp only [lowerProc,plain,↓reduceIte,pure_bind] at h
-  split at h <;> try contradiction
-  obtain ⟨_,_,h⟩ := bind_ok h
-  obtain ⟨_,_,h⟩ := bind_ok h
-  cases h
-  exact ⟨_,List.mem_cons_self,rfl⟩
-
 private theorem slice_keeps (run : ExclusiveSlices.lower p [] [] "" = .ok (g,ws,a,rs)) (h : d ∈ p.procs)
     (plain : (children d).isEmpty) : Kept d g.procs := by
-  simp only [ExclusiveSlices.lower,pure_bind] at run
-  split at run
-  · obtain ⟨_,_,run⟩ := bind_ok run
-    obtain ⟨_,_,run⟩ := bind_ok run
-    obtain ⟨_,_,run⟩ := bind_ok run
-    obtain ⟨⟨_,_⟩,_,run⟩ := bind_ok run
-    obtain ⟨_,_,run⟩ := bind_ok run
-    obtain ⟨_,groups,run⟩ := bind_ok run
-    obtain ⟨w,mem,made⟩ := mapM_keeps groups h
-    obtain ⟨out,hit,ok⟩ := plain_group made plain
-    cases run
-    exact ⟨out,List.mem_append_right _ (List.mem_flatMap.mpr ⟨w,mem,hit⟩),ok⟩
-  cases run
-  exact ⟨d,h,rfl⟩
+  refine (emission run).primary h (fun _ => rfl) ?_
+  exact fun made => by
+    obtain ⟨_,_,rfl⟩ := ordinary_group made plain
+    rfl
 
 private theorem PublicAt.kept (ok : PublicAt name want d) (kept : Kept d qs) :
     ∃ q ∈ qs, PublicAt name want q := by

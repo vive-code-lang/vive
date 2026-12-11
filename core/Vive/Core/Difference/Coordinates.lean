@@ -43,7 +43,7 @@ def EdgeTransfer.renameWord (t : EdgeTransfer) (i : Nat) (v : Value) : Option Va
   let dst := key t.after i
   if v == src then some dst else if v == dst || v == .result i then none else some v
 
-def EdgeTransfer.rename (t : EdgeTransfer) : Value → Option Value
+@[inline] def EdgeTransfer.rename (t : EdgeTransfer) : Value → Option Value
   | v@(.word i) | v@(.version i _) | v@(.result i) => t.renameWord i v
   | v => some v
 
@@ -53,6 +53,18 @@ def EdgeTransfer.source (t : EdgeTransfer) : Value → Value
     if v == key t.after i then (if t.wrote i then .result i else key t.before i) else v
   | v => v
 
-def EdgeTransfer.apply (t : EdgeTransfer) (f : Facts) := (t.effect.apply f).rename t.rename
+/-- After applying the operation, an unwritten home with the same SSA
+    definition keeps all its names. Fresh results still need publication. -/
+@[inline] def EdgeTransfer.stable (t : EdgeTransfer) : Value → Bool
+  | .zero | .extent _ => true
+  | .result _ => false
+  | .word i | .version i _ =>
+    !t.wrote i && t.before.sites == t.after.sites && t.before.row[i]? == t.after.row[i]?
+
+def EdgeTransfer.apply (t : EdgeTransfer) (f : Facts) :=
+  let result := t.effect.apply f
+  if result.gaps.all (fun e => t.stable e.low && t.stable e.high) &&
+      result.definitions.all (fun d => t.stable d.result && t.stable d.low && t.stable d.high)
+  then result else result.rename t.rename
 
 end Vive.Core.GapPlan

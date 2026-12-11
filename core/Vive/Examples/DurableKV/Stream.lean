@@ -77,9 +77,9 @@ private theorem pending (loop : Body p name (writeLoop raw) 5) (provider : Bindi
     cases status
     · trivial
     obtain ⟨root,bytes,rfl,fd,read,actual⟩ := before
-    have full := Loop.complete provider loop found call good (by simp [gather])
-      ((gather_at s [4,5,1,3] rfl).trans actual) ((gather_at s [4,5,1,3] rfl).trans bytes) fits
-    exact ⟨(putBack_other s slots [4,5,1,3] (i := 0) (by decide)).trans root,fd,read,full⟩
+    have full := Loop.complete provider loop found call good (by simp)
+      ((gatherArgs_value s [4,5,1,3] rfl).trans actual) ((gatherArgs_value s [4,5,1,3] rfl).trans bytes) fits
+    exact ⟨(SlotTransfer.restored_other s slots [4,5,1,3] (i := 0) (by decide)).trans root,fd,read,full⟩
   · intro _ _ _ _ h run
     rw [ite_self]
     exact ⟨(untouched run rfl).trans h.1,h.2⟩
@@ -91,7 +91,7 @@ theorem written (b : Body p name (writePending full) 2) (loop : Body p full (wri
     slots[0]! = args[0]! ∧ WrittenAll w args[0]! view log := by
   have initial : writing w args[0]! view 0 (entrySlots b.proc args) [] := by
     have space := b.space
-    exact ⟨by simp [entrySlots,size]; omega,entry_at _ _ (by omega),(entry_at _ _ (by omega)).trans packet,rfl⟩
+    exact ⟨by simp [entrySlots,size]; omega,entrySlots_value (by omega),(entrySlots_value (by omega)).trans packet,rfl⟩
   exact b.apply site call good (pending loop provider fits) initial (pc := 4) rfl
 
 def syncing (sync : NativeLeaf) (fd : Value) : Assertion := fun pc s log =>
@@ -117,7 +117,7 @@ private theorem synchronize (provider : Binding p raw sy) :
     · trivial
     obtain ⟨rfl,_⟩ := provider.reply found call
     obtain ⟨actual,rfl⟩ := h
-    exact ⟨_,rfl,rfl,rfl,(gather_at s [4,3] rfl).trans actual⟩
+    exact ⟨_,rfl,rfl,rfl,(gatherArgs_value s [4,3] rfl).trans actual⟩
   · intro _ _ _ _ h _
     rw [ite_self]
     exact h
@@ -127,7 +127,7 @@ theorem synced (b : Body p name (syncWritten raw) 1) (provider : Binding p raw s
     (size : args.size = 4) (read : field args[0]! = .ok fd) : Synced sy fd log := by
   have initial : syncing sy fd 0 (entrySlots b.proc args) [] := by
     have space := b.space
-    exact ⟨by simp [entrySlots,size]; omega,by rw [entry_at _ _ (by omega)]; exact read,rfl⟩
+    exact ⟨by simp [entrySlots,size]; omega,by rw [entrySlots_value (by omega)]; exact read,rfl⟩
   exact b.apply site call (condition := fun _ => True) (by simp) (synchronize provider) initial (pc := 4) rfl
 
 end Stream

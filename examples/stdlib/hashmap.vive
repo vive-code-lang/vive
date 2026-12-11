@@ -9,56 +9,38 @@ pub sum Report {
   Unexpected
 }
 
-exercise(edit map:h.Map)->Report {
-  // Insert two residents.
-  match h.insert(map,12,10) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match h.insert(map,17,20) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  // Upsert replaces in place.
-  match h.upsert(map,12,15) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  // Entry removal returns the stored pair.
-  match h.remove_entry(map,17) {
-    Err(_) => { return Unexpected(); }
-    Ok(stored,value) => { if stored!=17 || value!=20 { return Unexpected(); } }
-  }
-  // Membership and lookup.
-  match h.contains(map,12) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } } }
-  match h.get(map,12) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=15 { return Unexpected(); } } }
-  match h.len(map) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=1 { return Unexpected(); } } }
-  return Ok(17,15,1);
+exercise(edit map:h.Map) -> Report {
+  Ok(first) := h.insert(map,12,10) else return Unexpected();
+  if first != 1 return Unexpected();
+  Ok(second) := h.insert(map,17,20) else return Unexpected();
+  if second != 1 return Unexpected();
+  Ok(_) := h.upsert(map,12,15) else return Unexpected();
+
+  Ok(key,removed) := h.remove_entry(map,17) else return Unexpected();
+  if key != 17 || removed != 20 return Unexpected();
+  Ok(found) := h.contains(map,12) else return Unexpected();
+  if !found return Unexpected();
+  Ok(value) := h.get(map,12) else return Unexpected();
+  if value != 15 return Unexpected();
+  Ok(size) := h.len(map) else return Unexpected();
+  if size != 1 return Unexpected();
+  return Ok(key,value,size);
 }
 
-pub run()->Report {
-  match h.init(6) {
-    Err(_) => { return InitRefused(); }
-    Ok(map) => {
-      report:=exercise(map);
-      // The into-iterator family consumes the map on success.
-      match h.into_iter(map) {
-        Err(rejected) => {
-          match report {
-            Ok(k,v,c) => {
-              back:=h.release(rejected);
-              return Ok(k,v,c);
-            }
-            InitRefused => { settled:=h.release(rejected); return Unexpected(); }
-            Unexpected => { settled:=h.release(rejected); return Unexpected(); }
-          }
-        }
-        Ok(into) => {
-          match h.into_len(into) {
-            Err(_) => { dropped:=h.release_into(into); return Unexpected(); }
-            Ok(c) => {
-              if c!=1 { dropped:=h.release_into(into); return Unexpected(); }
-              dropped:=h.release_into(into);
-              match report {
-                Ok(k,v,c2) => { return Ok(k,v,c2); }
-                InitRefused => { return Unexpected(); }
-                Unexpected => { return Unexpected(); }
-              }
-            }
-          }
-        }
-      }
+pub run() -> Report {
+  Ok(map) := h.init(6) else return InitRefused();
+  report := exercise(map);
+  // Each arm receives the owner it must release.
+  match h.into_iter(map) {
+    Err(rejected) => {
+      _ := h.release(rejected);
+    }
+    Ok(into) => {
+      length := h.into_len(into);
+      _ := h.release_into(into);
+      Ok(size) := length else return Unexpected();
+      if size != 1 return Unexpected();
     }
   }
+  return report;
 }

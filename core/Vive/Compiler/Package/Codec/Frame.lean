@@ -9,7 +9,7 @@ import Vive.Std.Manifest
 /-! Capabilities, physical slots and literals shared by package declarations and instructions. -/
 namespace Vive
 open Lean
-open scoped Compiler.Package.WordCodec
+open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
 deriving instance ToJson, FromJson for Protocol.Kind
 deriving instance ToJson, FromJson for Protocol.Value

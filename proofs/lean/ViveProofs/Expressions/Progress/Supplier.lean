@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Progress.Interruption
+import Vive.Core.Reference.Provider.Determinism
+import Vive.Compiler.Correspondence.Lexical.SmallStep.Source
 
 /-! A functional native oracle supplies at most one response to a
     request or launch decision. It may leave some requests unanswered. -/

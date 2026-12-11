@@ -43,9 +43,20 @@ theorem Profiles.sampled (cases : Profiles {} f []) (mem : x ∈ cases.values) :
 theorem Profiles.complete (cases : Profiles {} f []) (cfg : RunOptions) : ∃ x ∈ cases.values, f cfg = x.2 :=
   cases.covers cfg (Domain.initially cfg)
 
+/-- Project a joint observation without changing its representative launches. -/
+def Profiles.map (runs : Profiles {} f []) (g : α → β) : Profiles {} (fun cfg => g (f cfg)) [] where
+  values := runs.values.map (Prod.map id g)
+  kept _ h := (List.not_mem_nil h).elim
+  actual _ h := by
+    obtain ⟨row,mem,rfl⟩ := List.mem_map.mp h
+    exact .inr (congrArg g (runs.sampled mem))
+  covers cfg _ := by
+    obtain ⟨row,mem,eq⟩ := runs.complete cfg
+    exact ⟨_,List.mem_map.mpr ⟨row,mem,rfl⟩,congrArg g eq⟩
+
 private theorem picked (unset : s.fixedAt k = false) : Refines (s.pick k b) s ∧ (s.pick k b).uniform k := by
   have transfer (c) := (Domain.choice s (c := c) unset b).mp
-  exact ⟨fun c h => (transfer c h).1,fun c h => ((transfer c h).2).trans ((transfer _ (s.pick k b).contains).2).symm⟩
+  exact ⟨fun c h => (transfer c h).1,fun c d h g _ => (transfer c h).2.trans (transfer d g).2.symm⟩
 
 private def combine (unset : s.fixedAt k = false) (yes : Profiles (s.pick k true) f prior)
     (no : Profiles (s.pick k false) f yes.values) : Profiles s f prior where

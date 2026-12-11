@@ -3,6 +3,7 @@ import Vive.Surface.Driver.Request
 import ViveProofs.Diagnostics.Editor.Lexical.Loaded
 import ViveProofs.Effects.Api.Edits.Outline.Cut
 import ViveProofs.Effects.Api.Edits.Outline.Listed
+import ViveProofs.Parser.Modules.Graph
 
 /-! The native authoring requests return the precise interval in the
     text supplied for their entry. Graph requests may read imports
@@ -74,7 +75,7 @@ def Physical (result : Lean.Json) :=
   ∃ root rows, Json.field? result "root" = some root ∧ Json.field? root "functions" = some (.arr rows) ∧
     ∀ row ∈ rows, Json.field? row "body" = some .null
 
-private theorem physical (reply : Returned (Driver.FrameRequest.handle path src "authoring-graph" obj) start result stop) :
+private theorem physical (reply : Returned (Driver.FrameRequest.handle path src "authoring-graph" obj mapped) start result stop) :
     Physical result := by
   obtain ⟨input,_,_,reply⟩ := then_.mp reply
   obtain ⟨libraries,_,_,reply⟩ := then_.mp reply

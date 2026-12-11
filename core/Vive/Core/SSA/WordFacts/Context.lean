@@ -6,29 +6,55 @@ import Vive.Core.SSA.WordFacts.Domain
     from SSA definitions. Each query shares the worker's join index. -/
 namespace Vive.Core.SSA.WordFacts
 
+/-- An incoming comparison supplies a predicate only while it is the
+    block's unique incoming edge. -/
+inductive Arrival where
+  | unseen
+  | unguarded
+  | comparison (edge : Edge)
+  deriving Inhabited
+
+@[inline] def Arrival.edge? : Arrival → Option Edge
+  | .comparison edge => some edge
+  | _ => none
+
 structure Context where
   p : CheckedProc
   formals : Array (Option UInt64)
-  params : Std.HashMap SSA.Value SSA.Parameter
-  incoming : Thunk (Array (Option Edge))
+  incoming : Thunk (Array Arrival)
+  mayCycle : Thunk Bool
+
+@[inline] def Context.params (c : Context) := c.p.graph.joins.get.byValue
 
 abbrev Cache := Std.HashMap SSA.Value Known
 
-private def incomingGuards (p : CheckedProc) : Array (Option Edge) := Id.run do
-  let mut seen := Array.replicate p.code.size false
-  let mut edges := Array.replicate p.code.size none
-  if !seen.isEmpty then seen := seen.set! 0 true
+private def incomingGuards (p : CheckedProc) : Array Arrival := Id.run do
+  let mut edges := Array.replicate p.code.size Arrival.unseen
+  if !edges.isEmpty then edges := edges.set! 0 .unguarded
   for h : pc in [:p.code.size] do
-    for (dst,exit) in SSA.successors p.code[pc] do
+    let ins := p.code[pc]
+    -- A window preflight reaches the ordinary refusal target of a call,
+    -- which already rules out a unique comparison at that block.
+    for dst in ins.successors do
       if p.graph.heads[dst]! != dst then continue
-      if seen[dst]! then edges := edges.set! dst none
-      else
-        seen := seen.set! dst true
-        if p.code[pc] matches .step (.cmp ..) .. then edges := edges.set! dst (some (.from pc exit))
+      match edges[dst]!,ins with
+      | .unguarded,_ => pure ()
+      | .unseen,.step (.cmp ..) yes _ =>
+        edges := edges.set! dst (.comparison (.from pc (if dst == yes then .success else .refusal)))
+      | _,_ => edges := edges.set! dst .unguarded
   return edges
 
+private def hasBackwardEdge (p : CheckedProc) : Bool := Id.run do
+  for h : pc in [:p.code.size] do
+    match p.code[pc] with
+    | .jump dst => if dst ≤ pc then return true
+    | .step _ yes no => if yes ≤ pc || no ≤ pc then return true
+    | _ => pure ()
+  return false
+
 def contextOf (p : CheckedProc) (formals : Array (Option UInt64)) : Context :=
-  ⟨p,formals,p.graph.joins.get.byValue,Thunk.mk (fun _ => incomingGuards p)⟩
+  ⟨p,formals,Thunk.mk (fun _ => incomingGuards p),
+    Thunk.mk (fun _ => !p.graph.parameters.isEmpty && hasBackwardEdge p)⟩
 
 abbrev Predicate := IR.WordRelation × UInt64
 
@@ -61,7 +87,7 @@ def onEdge (p : CheckedProc) (edge : Edge) (value : Value) (base : Known) : Know
   match v with
   | .param defPC _ | .result defPC .. => if c.p.graph.heads[defPC]! == head then none else pure ()
   | _ => pure ()
-  c.incoming.get[head]!
+  if head == 0 then none else c.incoming.get[head]!.edge?
 
 @[inline] def sitePredicate (c : Context) (pc : Nat) (v : Value) : Option Predicate := do
   edgePredicate c.p (← siteEdge? c pc v) v

@@ -3,10 +3,8 @@ pub domain Count = word;
 pub domain Step = 0..3;
 pub sum Validation { Ok(Count), Err(Count,Step) }
 utf8_validate(view src:Bytes)->Validation;
-pub validate(view input:Bytes)->Validation {return utf8_validate(input);}
-pub valid(view input:Bytes)->Bool {
-  match utf8_validate(input) {
-    Ok(size)=>{return true;}
-    Err(prefix,step)=>{return false;}
-  }
-}
+pub validate(view input:Bytes)->Validation => utf8_validate(input);
+pub valid(view input:Bytes)->Bool => match utf8_validate(input) {
+  Ok(size) => true;
+  Err(prefix,step) => false;
+};

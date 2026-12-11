@@ -4,16 +4,6 @@ import Vive.Core.Reference.ObjectCodec.Encode
 namespace Vive.Core.Reference.ObjectCodec
 variable {s : ObjectShape} {data : ByteArray}
 
-/-- The unsigned carrier at the byte boundary. Interpretation of
-    signed integers and floating bits belongs to the declared type. -/
-def raw? : Value → Option UInt64
-  | .word w => some w
-  | .octet b => some b.toUInt64
-  | .fp _ bits => some bits.toNat.toUInt64
-  | _ => none
-
-theorem Carrier.raw (c : Carrier v bits) : raw? v = some bits := by cases c <;> rfl
-
 /-- Interpret the emitted low bits against the declared domains.
     The result depends on the shape and the supplied value. -/
 def normalize : ObjectShape → Value → Option Value

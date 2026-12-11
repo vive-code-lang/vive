@@ -69,6 +69,8 @@ theorem CheckedStatement.subblock (ok : CheckedStatement st) (has : body ∈ sub
     subst body
     apply Classical.byContradiction; intro missing
     simp [nested,reads_ite,absent missing] at ran
+    obtain ⟨_,_,_,_,_,_,_,_,test⟩ := ran
+    split at test <;> simp [reads_ite,absent missing] at test
   case matchValue tag value arms =>
     simp [and_assoc,-Bool.exists_bool] at ran
     obtain ⟨_,_,_,_,_,_,_,_,read,_⟩ := ran

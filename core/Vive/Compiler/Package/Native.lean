@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Frames
 import Vive.Compiler.Package.Plan
 import Vive.Core.Native
 
@@ -250,11 +251,12 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let cleanup := recipe.host && symbol.startsWith StorageProvider.cleanupPrefix
   let cleanupFP := cleanup && (l.entryFP || (recipe.flags.testBit 4 && !symbol.startsWith StorageProvider.effectPrefix))
   if protect || cleanupFP then decls := decls ++ ["#include \"ieee_control.h\""]
-  if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
+  let runtime := l.frames.runtime || recipe.runtime
+  if runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := Native.Mask.required graph
   if concurrent || !options.masked.isEmpty then decls := "#include <pthread.h>" :: decls
-  let providers ← Native.checkForeignSymbols l symbol
-  let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
+  let providers ← Native.checkForeignSymbols l symbol runtime
+  let prototypes := Native.foreignPrototypes providers
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
     let q := if cleanup then {q with decl := {q.decl with isPrivate := false}} else q

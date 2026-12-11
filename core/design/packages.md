@@ -348,7 +348,7 @@ possible method implementations before specialization. Omit `--entry`
 to start at every procedure in the root package. The query uses the
 checked package headers and skips native planning and compilation.
 
-Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/mixed_check.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
+Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/interop_policies.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
 
 If either implementation can run workers in parallel, put `!{spawn}` after
 the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
@@ -401,7 +401,9 @@ publish the definitions it re-exports from `fields.vive`.
 Source and archive consumers see the same definitions. Reaching one
 file through several roots publishes it once. Both lookup and import reject conflicting
 definitions. An input group can share its name with a family or fragment.
-`vive signature archive.vpkg --entry Name` shows both call forms. Use a private import for implementation details.
+`vive signature archive.vpkg --entry Name` shows both call forms. If a public
+procedure shares the name, the query also includes its frame in `signatures`.
+Use a private import for implementation details.
 A template-only library can omit `sources`.
 
 ```toml
@@ -496,7 +498,7 @@ static for group sizes in Groups
 This defines `offset_prefix_1`, `offset_prefix_2`, `offset_suffix_4`
 and `offset_suffix_8`. A `static codes` declaration or a procedure
 can use the same two loops to build an index or call the generated
-functions. The [package example](../tests/integration/packages/mixed_check.py)
+functions. The [package example](../tests/integration/packages/interop_templates.py)
 reorders an imported table and exercises the rebuilt index.
 
 A row can supply a standalone infix operator. After substitution,
@@ -1798,7 +1800,7 @@ so an edit rebuilds affected objects. Only the final package supplies
 these names and grants. For checked bodies from a package archive, use
 the original declaration’s module. An existing native object keeps the
 provider it was compiled with.
-[Inline and linked client](../tests/integration/packages/mixed_check.py)
+[Inline and linked client](../tests/integration/packages/interop_exports.py)
 
 Each reachable assembly leaf requires the declaring module's `asm:` grant.
 The header uses the caller's target and compiler flags. CPU checks still
@@ -4246,15 +4248,20 @@ Refreshing an interface from an archive can reconstruct this graph from
 the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
 shows that both routes select the same procedures.
 
-Checked bodies record which slots are occupied at each instruction. The
-checker builds each group of 64 bits once and skips empty groups in a
+Each checked procedure supplies one [saved frame](../Vive/Compiler/Package/Unit.lean)
+to both its archived body and the editor memo. It records cleanup actions,
+occupied slots at each instruction and implicit discards. The
+[publication proof](../Vive/Compiler/Package/Admission.lean) shows that
+sharing these facts gives the same two outputs as capturing them separately.
+
+The checker builds each group of 64 occupancy bits once and skips empty groups in a
 wide frame. Later changes update just the relevant group. The
 [occupancy proof](../Vive/Core/Check/Flow/Presence.lean)
 relates both operations to the state of each slot. When
 a mask needs more than 64 bits, the [image writer](../Vive/Compiler/Package/Image.lean)
-stores just the words that changed since the preceding instruction. [The decoder restores every
-mask](../Vive/Compiler/Package/MaskDeltas.lean). Existing archives with
-full masks remain readable. To share a checked body with an older
+encodes the changes in one pass over the mask array. An empty row
+reuses the previous mask. [The decoder restores every mask](../Vive/Compiler/Package/MaskDeltas.lean).
+Existing archives with full masks remain readable. To share a checked body with an older
 compiler that cannot read `xor64`, pack it with that compiler. Native
 objects, headers and the calling convention are unaffected.
 

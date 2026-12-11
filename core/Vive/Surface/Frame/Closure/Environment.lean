@@ -55,25 +55,50 @@ def resolve (site : Source.Line) (spec stem : String) (params : List String) : C
 def retains (e : Environment) (exit_ : Source.Exit) :=
   exit_.inheritEntry || exit_.fields.contains e.call.inputs.head!.name
 
-/-- A contextual closure inherits all inputs and exits except the receiver.
-    It sees that place through the captured fields instead. -/
-def header (e : Environment) (site : Source.Line) (name : String) : Logical.Header :=
+private def outputs (e : Environment) :=
+  let self := e.call.inputs.head!.name
+  e.call.successResults.filter (·.name != self)
+
+/-- The adapter passes inputs in declaration order. Bind their types and
+    the result's lenders under the worker's own parameter names. -/
+def expressionScope (e : Environment) (scope : HeaderScope) (names : List String) : HeaderScope := Id.run do
+  let [out] := e.outputs | return scope
+  if out.live then return scope
+  let inputs := e.call.inputs.tail!.zip names
+  let aliases := Std.HashMap.ofList (inputs.map fun (input,n) => (input.name,n))
+  let bind := fun ty => mapAnchors ty (fun n => aliases.getD n n)
+  let mut named := scope.defaults.named.insert anonymousResult (bind out.type.get!)
+  for (input,n) in inputs do named := named.insertIfNew n (bind input.type.get!)
+  return {scope with defaults := {scope.defaults with named}}
+
+/-- A contextual closure inherits the method's inputs and exits except for
+    the receiver. With `=>`, a single fresh result is anonymous, so its
+    method name cannot hide a capture. A returned input keeps its name. -/
+def header (e : Environment) (site : Source.Line) (name : String)
+    (expression? : Option (Array Token) := none) : Logical.Header :=
   let f := e.call.frame
   let self := e.call.inputs.head!.name
-  let rest := fun (xs : List String) => xs.filter (· != self)
+  let outputs := e.outputs
+  let key := match outputs with
+    | [out] => if expression?.isSome && !out.live then
+        fun n => if n == out.name then anonymousResult else n
+      else id
+    | _ => id
+  let rest := fun (xs : List String) => xs.filterMap fun n => if n == self then none else some (key n)
   let m := f.logical.get!
   let logical := {m with consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
   let formals := f.formals.filter (·.name != self)
   let frame : Source.Signature := {
-    entry := formals.map Source.Field.slot, logical := some logical
+    entry := formals.map fun a => .slot {a with name := key a.name}
+    logical := some logical
     ok := {f.ok with fields := rest f.ok.fields}
     err := {f.err with fields := rest f.err.fields}}
   let param := fun (a : Source.Formal) =>
-    ({name := a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
+    ({name := key a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
   {declaration := Source.Declaration.worker site name frame #[]
    inputs := e.call.inputs.tail!.map param
-   outputs := ((e.call.successResults.filter (·.name != self)).map param)
-   failure := logical.failure, expression := #[]}
+   outputs := outputs.map param
+   failure := logical.failure, expression := expression?.getD #[]}
 
 /-- The adapter lends fields for a reusable call and opens a consuming
     environment exactly once. Refusal may restore it if the method says so. -/

@@ -5,6 +5,7 @@ import Vive.Source.Syntax
 /-! Package transport for lexical declarations and source modules. -/
 namespace Vive.Source
 open Lean
+open scoped Compiler.Package.TreeCodec
 
 deriving instance ToJson, FromJson for SlotMode
 deriving instance ToJson, FromJson for Formal

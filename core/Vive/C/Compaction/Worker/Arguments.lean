@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Compaction.Worker.State
 import Vive.C.Objects.Worker
-import Vive.C.Scalar.Invocation
+import Vive.C.Scalar.Syntax
 
 /-! Pass scalar values, mutable objects and shared references. For a
 chain of single-member cursor wrappers, depth identifies the actual

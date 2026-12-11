@@ -30,7 +30,6 @@ def Products.providerUnit (units : Products) : Result (Native.Module × C.Transl
   let l ← units.lowering.get
   let u ← l.render
   let ps ← Native.checkForeignSymbols l units.request.symbol
-  let headers := ps.map fun (sym,ty) => Native.foreignPrototype sym ty
-  return (l.toModule,{u with declarations := u.declarations ++ headers},false)
+  return (l.toModule,{u with declarations := u.declarations ++ Native.foreignPrototypes ps},false)
 
 end Vive.Compiler.Coverage

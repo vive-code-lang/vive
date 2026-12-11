@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Transfer.Cursor
 import Vive.Core.Reference.Library.Adapter.Landing
 
 /-! Inspect a library worker that hands one request to a provider,
@@ -48,7 +47,7 @@ abbrev Next (e : World I W V) (p : Checked) (q : CheckedProc) (cells : Template 
 
 structure Body (e : World I W V) (p : Checked) (q : CheckedProc) (spec : Spec W V) where
   pc : Nat
-  start : Cursor e p q (entry e q spec.inputs) spec.initial pc
+  start : Segment e p q (entry e q spec.inputs) spec.initial pc
   name : String
   callee : CheckedProc
   types : List Ty
@@ -88,7 +87,7 @@ def inspect? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) 
     Option (Body e p q spec) := do
   guard (q.decl.args.length == spec.inputs.size)
   let pc ← q.code.toList.findIdx? (target? p spec.symbol)
-  let start ← Cursor.seek? r q spec.inputs pc spec.initial
+  let start ← r.prelude? q pc spec.inputs spec.initial
   match here : q.code[pc]? with
   | some (.step (.call name types args []) yes no) =>
     match found : Machine.findProc p name with

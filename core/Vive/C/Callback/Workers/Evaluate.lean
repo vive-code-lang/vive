@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Callback.Workers.Parser
 import Vive.C.Callback.Workers.Frame
 
 /-! Execute the complete parsed worker graph. Calls transfer their bound cells into fresh frames and restore the suspended frame before taking the actual selected label. An unparsed leaf needs a supplied interpretation with the observed signature. The independent call journal includes each such request and reply. -/
@@ -49,8 +48,5 @@ def run (p : Program) (h : Host W V) (a : Algebra W V) : Nat → Step W V
 def exec (p : Program) (h : Host W V) (a : Algebra W V) (fuel : Nat) (sym : String)
     (modes_ : List Mode) (args : Slots W V) := do
   start (run p h a fuel) (←find p sym) modes_ args
-
-def invoke (u : TranslationUnit) (h : Host UInt64 Views.Descriptor) (n : Nat) (name : String) (params : List Mode)
-    (xs : Slots UInt64 Views.Descriptor) := exec (program u) h concrete n name params xs
 
 end Vive.C.Callback.Workers

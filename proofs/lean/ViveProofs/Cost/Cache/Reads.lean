@@ -141,15 +141,21 @@ theorem uses (h : Compatible p q code) (mem : ins ∈ code) :
       let x := (index p).get! key
       let z := (index q).get! key
       have args_ : x.args.map formal = z.args.map formal := by rw [←normalized x,←normalized z,same]
-      have found (name : String) : x.args.findIdx? (·.name == name) = z.args.findIdx? (·.name == name) := by
-        have e := congrArg (List.findIdx? (fun s : Slot => s.name == name)) args_
-        rw [List.findIdx?_map,List.findIdx?_map] at e
-        exact e
+      have lookup (slots : List Slot) (name : String) :
+          (((slots.map formal).zip args).find? (·.1.name == name)).map Prod.snd =
+            ((slots.zip args).find? (·.1.name == name)).map Prod.snd := by
+        rw [List.zip_map_left,List.find?_map,Option.map_map]
+        rfl
+      have found (name : String) :
+          ((x.args.zip args).find? (·.1.name == name)).map Prod.snd =
+            ((z.args.zip args).find? (·.1.name == name)).map Prod.snd := by
+        rw [←lookup x.args,←lookup z.args,args_]
       unfold x z at found args_
       have yes_ := congrArg Proc.yes same
       have no_ := congrArg Proc.no same
       simp only [frame_yes,frame_no] at yes_ no_
-      simp only [Check.LoanLiveness.uses,Proc.liveOnExit,yes_,no_,found,Id.run,bind_pure]
+      simp only [Check.LoanLiveness.uses,Proc.withExitMasks,Proc.withExitMask,Vive.Analysis.withMembers,
+        Proc.boundLenders_get,yes_,no_,found,Id.run,bind_pure]
       apply zipped args_
       intro ⟨arg,i⟩ z
       rfl
@@ -216,7 +222,7 @@ theorem walk_eq (ok : Compatible p q code) :
   have compatible : Compatible c.scope.program q c.code := ok
   have emitted : visit c observe = visit (move c q) observe := visit_eq compatible
   unfold c at emitted
-  simp only [walkStates,dispatch_eq,configure ok,emitted]
+  simp only [walkStates_run,configure ok,emitted]
   rfl
 
 /-- The entire result, including diagnostic strings, agrees. The
@@ -231,6 +237,6 @@ theorem refusal_eq {left right : Std.HashSet String} (same : left.contains = rig
   have config (d code slots flag) : setup p d code slots left plan flag = setup p d code slots right plan flag := by
     unfold setup
     rw [same]
-  simp only [Check.flow,walkStates,config]
+  simp only [Check.flow,walkStates_run,config]
 
 end ViveProofs.Cost.Cache.Reads

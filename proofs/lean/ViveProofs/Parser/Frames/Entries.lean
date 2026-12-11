@@ -34,7 +34,7 @@ def Tail (path : String) (h : Frame.Logical.Header) (s : Cursor) (body : Array T
     ∃ tokens, Body s tokens t ∧ ∃ assigned, Frame.Logical.AssignmentRules.braced path tokens = .ok assigned ∧
       ∃ ordered, Layout.ResultRules.Expansion assigned true ordered ∧
       ∃ bound, Frame.Logical.InputGroup.bind path h ordered true = .ok bound ∧
-      Frame.Logical.normalizeBody path bound = .ok body
+      Frame.Logical.normalizeBody path (Frame.Logical.markedInputs bound) = .ok body
   else
     (token s).text = ";" ∧ (∃ prepared, Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray prepared h ∧
       prepared.tokens = body) ∧ advance s = t

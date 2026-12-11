@@ -31,7 +31,7 @@ def copies : ObjectProfiles.Relation := fun {_ l root} unit c =>
   ∃ hot, Machine.parse (unit true) (l.toModule.symbol root) = some hot ∧
     ∃ pair : Bulk.Transfer hot c.link.image.worker, Layout c pair.cycle
 
-private def read : ObjectProfiles.Reader copies := fun {_ l root} unit c => do
+def read : ObjectProfiles.Reader copies := fun {_ l root} unit c => do
   match parsed : Machine.parse (unit true) (l.toModule.symbol root) with
   | none => throw "missing conditional range worker"
   | some hot =>

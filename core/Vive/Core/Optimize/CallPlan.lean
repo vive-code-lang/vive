@@ -1,7 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Core.IR.Program
 
 namespace Vive.Core.Optimizer
+
+/-- Worker numbers are positions in the current graph. -/
+def workerIds (graph : Checked) : Std.HashMap String Nat :=
+  Analysis.Indexed.positions graph.procs (·.decl.name)
 
 /-- Facts shared by every worker in the reachable graph. -/
 structure CallPlan where

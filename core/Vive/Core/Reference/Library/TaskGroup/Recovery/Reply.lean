@@ -76,12 +76,12 @@ theorem Linked.closed (ty : l.element = s.element) (before : s.ready load jobs f
   obtain ⟨count,tokens⟩ := port.count .close _ (.word 0) _ _ _ _ sent.1
   rw [← l.close.binding.body.arity ok] at tag
   cases ok
-  · exact ⟨false,sent,SharedCell.reveal tag,Store.ext change_ count tokens,mem⟩
+  · exact ⟨false,sent,Dialogue.reveal tag,Store.ext change_ count tokens,mem⟩
   · obtain ⟨start,final⟩ := change_
     rw [ready] at start
     have eq := payload_eq (Provider.Shared.Cell.ready.inj start).2
     subst item
     simp only [before,Scope.state,install_twice] at final count tokens
-    exact ⟨true,sent,SharedCell.reveal tag,Store.ext final count tokens,mem⟩
+    exact ⟨true,sent,Dialogue.reveal tag,Store.ext final count tokens,mem⟩
 
 end Vive.Core.Reference.Library.TaskGroup.Recovery

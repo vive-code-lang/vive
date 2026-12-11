@@ -1,20 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
+import Vive.Surface.Driver.ValueEntry
 import Vive.Surface.Layout
 import Vive.Compiler.HostCall
 
 namespace Vive.Surface.Driver
 open Lean
-
-/-- A public call can use a checked function or an admitted package header. -/
-structure ValueEntry where
-  path : String
-  name : Token
-  params : Array (String × Ty)
-  result : Ty
-
-def ValueEntry.ofFunction (fn : CheckedFunction) : ValueEntry :=
-  ⟨fn.path,fn.decl.name,fn.params,fn.result⟩
 
 /-- Value exports transport scalars as words. Borrowed arguments keep their
     source names for diagnostics and use the ordinary Core view reader. -/

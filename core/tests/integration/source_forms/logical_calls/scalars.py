@@ -6,6 +6,31 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_preserve_word_conversion(self):
+        source = """private fn checked(n:i16): i32 = i32(word(n)?)?
+fn caller(n:i16) -> input value accepted:word
+  on fail return n.bits 0 0
+  x := checked(n)?
+  return n.bits x.bits 1
+"""
+        fn = self.export(source, [c.c_int16])
+        assert observe(fn, -1) == (WORD(-1).value, 0, 0)
+        assert observe(fn, 32767) == (32767, 32767, 1)
+        self.check_framed()
+        self.source.write_text(source.replace("i32(word(n)?)?", "word(n)?"))
+        self.assert_rejected([VIVE, "check", self.source], "expects i32", "i32(word(n)?)")
+
+    def test_typed_word_literals(self):
+        fn = self.export("""type Word = i16
+fn caller(n:i32, v:u8) -> total byte wide:word
+  sum := Word(1) +% n
+  low := 1 +% v
+  high := word(1) +% v
+  return sum.bits low.bits high
+""", [c.c_int32, c.c_uint8])
+        assert observe(fn, 65535, 255) == (65536, 0, 256)
+        self.check_framed()
+
     def test_integer_choices(self):
         fn = self.export("""private fn first<T>(value cue:T) -> r:T = value
 fn caller(flag:word) -> wide small ok:word
@@ -279,6 +304,23 @@ fn caller n other, data:bytes -> ordinal priority payload
         self.check_framed()
         assert observe(fn, 1) == (2, 12, 11)
         assert not fn(0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+
+    def test_word_conversion_and_shadow(self):
+        fn = self.export("""frame module conversions;
+proc extend(x:word, out?:word) ok(=,out) err(=) {
+  a b:u8 := u8(x)?;
+  return ok(out = word(a) +% word(b));
+}
+fn caller(x:word) -> ok:word, wide:word, shifted:word {
+  word := fn(v:word) -> n:word { return v +% 1; };
+  shifted = 100 +% word(x)?;
+  if try extend(x,wide) { ok = 1; }
+  else { ok = 0; wide = 0; }
+}
+""", [WORD])
+        assert observe(fn, 255) == (1, 510, 356)
+        assert observe(fn, 256) == (0, 0, 357)
+        self.check_framed()
 
     def test_integer_complement(self):
         fn = self.export("""places: word

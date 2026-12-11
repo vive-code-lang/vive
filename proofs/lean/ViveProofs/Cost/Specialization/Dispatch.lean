@@ -125,7 +125,7 @@ private theorem retained {p : Checked} (used : (bindingsFor p.methods n).receive
 private theorem exact_tuple {t : MethodTable} (hit : (bindingsFor t n).targets.lookup ts = some dest) :
     t.select ⟨n,ts⟩ = .ok ⟨dest,[]⟩ := by
   cases row : t.lookup n <;> simp [bindingsFor,row] at hit
-  simp only [MethodTable.select,ProcedureBindings.choose,row,hit]
+  simp only [MethodTable.select,MethodTable.choice,ProcedureBindings.choose,row,hit]
   rfl
 
 def exacts (p : Checked) : List ProcInstance :=

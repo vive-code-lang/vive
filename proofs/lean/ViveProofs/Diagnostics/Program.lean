@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Files
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Scheduler
 import ViveProofs.Diagnostics.Source
@@ -35,17 +35,15 @@ def Report.graph (c : Report files root) := c.specialized.declineAssembly
     instructions. The original, instantiated and expanded bodies are
     read from the same snapshot. -/
 def certify (files : Vive.Source.Files) (root : String) : Result (Report files root) := do
-  match loaded : Vive.Compiler.fromFiles files with
-  | .error e => throw e
-  | .ok input =>
-    match resolved : lowerKeysNamed input root with
-    | .error e => throw e
-    | .ok (specialized,named) =>
-      let sel ← Selection.validate (Selection.standalone input) input specialized.declineAssembly named root
-      let translation ← Whole.certify (fileCatalog files input) sel
-      let locations ← check translation
-      let original ← checkOrigins files sel
-      return ⟨input,loaded,specialized,named,resolved,_,rfl,sel,translation,locations.down,original.down⟩
+  let src := FileSource.of files
+  let ⟨input,loaded⟩ ← Result.attach src.check
+  let ⟨(specialized,named),resolved⟩ ← Result.attach (lowerKeysNamed input root)
+  let sel ← Selection.validate (Selection.standalone input) input specialized.declineAssembly named root
+  let catalog := src.catalog input
+  let translation ← Whole.certify catalog sel
+  let locations ← check translation
+  let original ← inspectOrigins files sel (← Result.attach src.parsed.get)
+  return ⟨input,loaded,specialized,named,resolved,catalog,rfl,sel,translation,locations.down,original.down⟩
 
 theorem Report.host (c : Report files root) : lowerKeys c.input root = .ok c.specialized := by
   obtain ⟨_,instances,made⟩ := Result.bind_ok c.resolved

@@ -6,7 +6,7 @@ import Vive.C.Views.Lanes.Window
     may have different fixed or variable offsets from the cursor. -/
 namespace Vive.C.Views.SpanCopy
 open Scalar (Place Expr Tokens)
-open Lanes (Limit word number Window difference)
+open Lanes (Limit word Window)
 
 open Scalar.Header (consume)
 open Scalar.Parser (expression)
@@ -30,31 +30,6 @@ abbrev Area.atIndex (a : Area) (cursor : Place) (e : Expr) :=
   (a.base = .fixed 0 ∧ e = word cursor) ∨
   e = shift a.base.expr (word cursor) ∨ e = shift (word cursor) a.base.expr
 
-def length (view : Place) := Expr.cast .u64 (word (.field view "len"))
-
-/-- Both variable and constant offsets are subtracted before
-    subtracting the cursor. Each subtraction has its own guard. -/
-def reduced (view : Place) (x y : Expr) :=
-  let n := length view
-  let gap := Expr.binary .sub n x
-  Expr.cond (.andAlso (.binary .lt x n) (.binary .lt y gap)) (.binary .sub gap y) (.literal .int 0)
-
-private def area : Expr → Option Area
-  | .cast .u64 (.load (.outer (.field v "len"))) => some ⟨v,.fixed 0⟩
-  | t@(.cond (.andAlso (.binary .lt x (.cast .u64 (.load (.outer (.field v "len"))))) (.binary .lt y _)) ..) => do
-    guard (t == reduced v x y)
-    if y == number 0 then return ⟨v,← Limit.read x⟩
-    guard (x == number 0)
-    return ⟨v,← Limit.read y⟩
-  | _ => none
-
-private def check (c : Place) (ts : Tokens) : Option (Area × Tokens) := do
-  let (e,ts) ← expression {} (← consume "{ const uint64_t capacity =" ts)
-  let v ← area e
-  let ts ← consume "; const uint64_t available =" ts
-  let next ← Lanes.expected (Lanes.remaining (word c) (word (.name "capacity"))) ts
-  return (v,← consume "; if (lane_count > available) lane_count = available; }" next)
-
 private def pointer (a : Area) (i : Place) (ts : Tokens) : Option Tokens := do
   let (.binary .add v idx,rest) ← expression {} ts | none
   guard (v == word (.field a.view "data") && decide (a.atIndex i idx))
@@ -76,13 +51,12 @@ private def valid : Limit → Bool
   | .fixed _ => true
   | .arg p => named p
 
-def read (ts : Tokens) : Option (Plan × Tokens) := do
-  let (threshold,i,bound,ts) ← Lanes.opening ts
-  let (src,ts) ← check i (← consume ";" ts)
-  let (dst,ts) ← check i ts
-  guard ([i,src.view,dst.view].all named && [bound,src.base,dst.base].all valid)
-  let w := Window.mk threshold i bound src.view
-  let rest ← w.after (← invoke src dst i ts)
+def read (w : Window) (offset : Option Limit) (ts : Tokens) : Option (Plan × Tokens) := do
+  let (target,start,ts) ← Lanes.capacity w.cursor ts
+  let src := Area.mk w.source (offset.getD (.fixed 0))
+  let dst := Area.mk target (start.getD (.fixed 0))
+  guard ([w.cursor,src.view,dst.view].all named && [w.limit,src.base,dst.base].all valid)
+  let rest ← w.after (← invoke src dst w.cursor ts)
   let .name fallback :: .symbol ":" :: _ := rest | none
   return (⟨w,src.base,dst,fallback⟩,rest)
 

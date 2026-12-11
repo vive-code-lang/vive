@@ -58,10 +58,10 @@ private theorem aliases (app : Application g d [] xs ws) :
   · exact .inl diff
 
 private theorem gathered_view (app : Application g d [] xs ws) (h : Realizes g f s) (a : Asset)
-    (member : j ∈ ws.map (·.position)) : a.slot ((xs.map fun i => s[i]!).toArray)[j]! = 0 := by
+    (member : j ∈ ws.map (·.position)) : a.slot (gatherArgs s xs)[j]! = 0 := by
   obtain ⟨i,_,hit,_,_,_,byte⟩ := window_type app member
   have inert := h.unowned (inert_byteView byte) a
-  rw [CallInventory.value_eq_join,List.getElem?_toArray,List.getElem?_map,hit]
+  rw [gatherArgs_value s xs hit]
   exact inert
 
 private theorem returned_view (app : Application g d [] xs ws) (h : Parameters g.records d live s) (a : Asset)

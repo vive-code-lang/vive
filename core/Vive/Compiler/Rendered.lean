@@ -35,7 +35,8 @@ def composeWith (source optimized : Checked) (root symbol : String) (unit : C.Tr
   match h : source.findProc? root with
   | none => throw s!"missing source worker '{root}'"
   | some original =>
-    let graph := Literals.candidate optimized root symbol unit
+    let workers := Literals.scalarWorkers unit
+    let graph := Literals.candidate optimized root symbol unit workers
     let attempt (g : Checked) (recovered : Decisions.Derived optimized root symbol unit g)
         (params : List Optimization.Worker) : Result (Chain source optimized root symbol unit ImageOf mode) := do
       let target ← (Typing.reconstruct g root (CallFrame.infer g)).mapError (·.reason)
@@ -46,7 +47,7 @@ def composeWith (source optimized : Checked) (root symbol : String) (unit : C.Tr
     match initial with
     | .ok _ => initial
     | .error _ =>
-      match eq : Decisions.propose graph root symbol unit with
+      match eq : Decisions.propose graph root symbol unit workers with
       | some folded => attempt folded (.inr eq) (Decisions.arguments optimized root choices)
       | none => initial
 

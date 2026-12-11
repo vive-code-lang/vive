@@ -59,7 +59,7 @@ theorem agreement (entry : Vive.Compiler.Service.entry p.declineAssembly = .ok (
   obtain ⟨out,ran,tag,slots,ok,_⟩ := completion.stock cfg (policy cfg) (args q) (memory p.declineAssembly) fuel typed enough
   let answer := text q out tag slots
   have pub : Vive.Compiler.Service.run p cfg = .ok answer := by
-    simp only [Vive.Compiler.Service.run,entry,ran,ok,bind,Except.bind]
+    simp only [Vive.Compiler.Service.run,Vive.Compiler.Service.runWith,entry,ran,ok,bind,Except.bind]
     rfl
   have value : val = .ok answer := by
     obtain ⟨_,_,_,_,path,observe⟩ := Schedule.executed_iff.mp ran

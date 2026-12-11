@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Execution
+import Vive.C.Scalar.Syntax
 
 /-! The unsigned word-product helper converts both arguments to
 uint64_t before forming the full 128-bit product. The two fields

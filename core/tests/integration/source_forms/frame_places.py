@@ -98,24 +98,31 @@ fn measured n -> out
 def qualified_inputs(work):
     path = work / 'groups.vive'
     source = """defaults word wrapping
-signature Point x y
+signature Point x view
 private fn score ..left:Point ..right:Point -> total ! code
   if !left.x fail 9
-  return 1000 * left.x + 100 * left.y + 10 * right.x + right.y
+  return 1000 * left.x + 100 * left.view + 10 * right.x + right.view
 private fn adjusted ..left:Point ..right:Point =>
   if left.x == 2 return score(..left, ..right, right.x: 7)?
   return score(.., right.x: 3)?
+private fn handled ..a:Point ..b:Point =>
+  if try score(..a, ..b, right.x: 7, total: n, code: why)
+    return n
+  return why
+fn routed seed => handled(seed, 2, 3, 4)?
 fn labels seed -> out
-  if !try score(seed, left.y: 2, right.x: 3, right.y: 4, total: n, code: reason)
+  if !try score(seed, left.view: 2, right.x: 3, right.view: 4, total: n, code: reason)
     return reason
-  return n + adjusted(left.x: seed left.y: 2 right.x: 9 right.y: 4)?
+  return n + adjusted(left.x: seed left.view: 2 right.x: 9 right.view: 4)?
 """
     path.write_text(source)
     run_cases(path, 'labels', work, [(0, 9), (1, 2468), (2, 4508)])
     check_framed(path, 'labels')
+    run_cases(path, 'routed', work, [(0, 9), (1, 1274), (2, 2274)])
+    check_framed(path, 'routed')
     for text, diagnostic in [
         (source.replace('adjusted(left.x:', 'adjusted(x:'), b"missing required input 'left.x'"),
-        (source.replace('score(seed, left.y:', 'score(.., left.y:'), b"no visible place 'left.x'"),
+        (source.replace('score(seed, left.view:', 'score(.., left.view:'), b"no visible place 'left.x'"),
     ]:
         path.write_text(text)
         rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
@@ -161,6 +168,21 @@ def emitted_edit(work):
         else:
             for result in (direct, exported):
                 assert result.returncode and b"passes edit input 'pos' by value" in result.stderr
+
+
+def shared_inputs(work):
+    path = work / 'shared.vive'
+    source = """signature edit: item:word
+private fn add(view item, view:word) -> total:word
+  return item +% view
+fn shared(seed:word) -> result:word = add(seed, 2)?
+"""
+    path.write_text(source)
+    run_cases(path, 'shared', work, [(41, 43)])
+    check_framed(path, 'shared')
+    path.write_text(source.replace('return item +% view', 'item +%= view\n  return item'))
+    rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert rejected.returncode == 1 and b'read-only' in rejected.stderr, rejected.stderr
 
 
 def imported_split(work):
@@ -224,6 +246,34 @@ fn observe_limits n:word -> word
     source.write_text(source.read_text().replace('! count:word', '! count:u8'))
     refused = subprocess.run([BIN/'vive', 'check', source], capture_output=True)
     assert refused.returncode and b"conflicting failure type for 'count'" in refused.stderr
+
+
+def returned_group_members(work):
+    source = work / 'offers.vive'
+    source.write_text("""signature Offer(take box:buffer<word>)
+signature Pair(..left:Offer, ..right:Offer)
+private fn choose(..pair:Pair, n:word) -> pair.left.box ! pair.right.box
+  if !n
+    drop(pair.left.box)
+    fail
+  drop(pair.right.box)
+fn pick(n:word) -> size:word
+  let first second:buffer<word>
+  buffer.init first 7 ?
+  if !try buffer.init(second,11)
+    drop first
+    fail
+  if try choose(move first,move second,n)
+    size = first.capacity
+    drop first
+  else
+    size = second.capacity
+    drop second
+""")
+    run_cases(source, 'pick', work, [(1, 7), (0, 11)])
+    source.write_text(source.read_text().replace('take box', 'edit box'))
+    rejected = subprocess.run([BIN/'vive', 'check', source], capture_output=True)
+    assert rejected.returncode and b"success result 'pair.left.box'" in rejected.stderr
 
 
 def input_defaults(work):
@@ -616,7 +666,9 @@ def main():
         typed_inputs(work)
         emitted_method(work)
         emitted_edit(work)
+        shared_inputs(work)
         refusal_groups(work)
+        returned_group_members(work)
         input_defaults(work)
         named_families(work)
         imported_split(work)
@@ -626,6 +678,10 @@ def main():
         selector_shadowing(work)
         packed_words(work)
         package_calls(work)
+        # The second return argument still names the second place after a named first.
+        frame.write_text(SOURCE.read_text().replace('low = x & 15, high = x >> 4', 'high = x & 15, x >> 4'))
+        rejected = subprocess.run([BIN/'vive', 'check', frame], capture_output=True, text=True)
+        assert rejected.returncode == 1 and "duplicate return destination 'high'" in rejected.stderr, rejected
         # Consuming an affine input on both paths invalidates a later release.
         frame.write_text(SOURCE.read_text().replace('ref.local(key, item);',
                                                      'drop(box);\n  ref.local(key, item);'))

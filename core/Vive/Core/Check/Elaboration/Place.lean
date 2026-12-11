@@ -4,6 +4,22 @@ import Vive.Core.Result
 
 namespace Vive.Core.Check.PlaceOperands
 
+/-- A property preserved by opening one product holds after a
+    successful traversal of any field path. -/
+theorem Builder.place_preserves {b : Builder} (ok : b.place rs d root path = .ok pair)
+    (p : Builder → Prop) (start : p b)
+    (step : ∀ {prior i next slots}, p prior → prior.expose rs d i = .ok (next,slots) → p next) :
+    p pair.1 := by
+  induction path generalizing b root with
+  | nil => cases Except.ok.inj ok; exact start
+  | cons key rest ih =>
+    rw [Builder.place,List.foldlM_cons] at ok
+    obtain ⟨_,one,more⟩ := Result.bind_ok ok
+    obtain ⟨_,_,one⟩ := Result.bind_ok one
+    obtain ⟨⟨_,_⟩,opened,done⟩ := Result.bind_ok one
+    cases Except.ok.inj done
+    exact ih more (step start opened)
+
 /-- A field operand can reuse a place, expose its leaves, or add a
     temporary read or loan at the referring line. -/
 inductive Actual (rs : List Record) (d : Proc) (line : Line) (b : Builder) (key : String) : Builder × String → Prop

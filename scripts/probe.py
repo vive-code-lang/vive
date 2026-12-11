@@ -40,6 +40,8 @@ def core_command(binary, args, source, entry, snapshot, c_file=None):
     command = [binary, 'opt', 'probe', source]
     if entry:
         command.append(entry)
+    if args.line is not None:
+        command.extend(['--through', 'guards'])
     for name in args.without:
         command.extend(['--without', name])
     # Omission inherits the saved expectation. JSON null explicitly clears it.
@@ -124,8 +126,7 @@ def surface_probe(root, binary, args, env):
         if args.line is not None:
             # PCs identify operations in the admitted worker, while the source map
             # identifies lines in the generated file. Join by the original location.
-            inspected = run('guard-inspection', [binary, 'opt', 'replay', snapshot, '--through', 'guards', '--json'])
-            facts = json.loads(inspected.stdout)['solver']
+            facts = report.pop('solver')
             by_location = {row['location']: row for row in facts['guards']}
             report['boundsAvailableInProduction'] = facts['boundsAvailableInProduction']
             for row in report['mappedInstructions']:

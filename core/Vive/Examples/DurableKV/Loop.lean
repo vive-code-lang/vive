@@ -91,23 +91,23 @@ private theorem write (provider : Binding p raw w) :
   obtain ⟨k,h,done,view,_⟩ := current
   obtain ⟨rfl,same⟩ := provider.reply found returned
   let xs := [0,1,6,8,3]
-  let actual := gather s xs
+  let actual := gatherArgs s xs
   let reply : Reply := ⟨w,actual,true,slots⟩
-  have descriptor : actual[0]! = some fd := (gather_at s xs rfl).trans h.descriptor
-  have window : actual[2]! = some (.byteView (suffix v k)) := (gather_at s xs rfl).trans view
+  have descriptor : actual[0]! = some fd := (gatherArgs_value s xs rfl).trans h.descriptor
+  have window : actual[2]! = some (.byteView (suffix v k)) := (gatherArgs_value s xs rfl).trans view
   obtain ⟨n,result,fits⟩ := good reply (by simp [reply,actual,xs]) rfl rfl _ window
   have bounds := done.fits
   have total : k+n.toNat ≤ v.length := by unfold suffix at fits; simp only at fits; omega
   have size := h.size
-  let frame := putBack s xs slots
+  let frame := SlotTransfer.restored s xs slots
   have saved : Cursor fd v frame k := by
-    refine ⟨⟨by simpa only [frame,putBack,restoreArgs_size,moveArgs_size] using size,?_,?_⟩,?_,?_⟩
-    · exact (putBack_at s slots xs (i := 0) (j := 0) rfl (by simp [xs]) (by omega)).trans (same.trans descriptor)
-    · exact (putBack_other s slots xs (i := 2) (by simp [xs])).trans h.input
-    · exact (putBack_other s slots xs (i := 4) (by simp [xs])).trans h.total
-    · exact (putBack_other s slots xs (i := 5) (by simp [xs])).trans h.copied
+    refine ⟨⟨by simpa only [frame,SlotTransfer.restored_size] using size,?_,?_⟩,?_,?_⟩
+    · exact (SlotTransfer.restored_value s slots xs (i := 0) (j := 0) ⟨rfl,by simp [xs]⟩ (by omega)).trans (same.trans descriptor)
+    · exact (SlotTransfer.restored_other s slots xs (i := 2) (by simp [xs])).trans h.input
+    · exact (SlotTransfer.restored_other s slots xs (i := 4) (by simp [xs])).trans h.total
+    · exact (SlotTransfer.restored_other s slots xs (i := 5) (by simp [xs])).trans h.copied
   have nval : frame[8]! = some (.word n) :=
-    (putBack_at s slots xs (i := 8) (j := 3) rfl (by simp [xs]) size).trans result
+    (SlotTransfer.restored_value s slots xs (i := 8) (j := 3) ⟨rfl,by simp [xs]⟩ size).trans result
   exact ⟨k,n,saved,nval,total,by simp,fun positive => .next done rfl rfl descriptor window result positive total⟩
 
 private theorem testCount : LoopRule p policy w fd v 7 (.step (.cmp .eq (.reg 8) (.lit 0)) 8 10) := by
@@ -163,8 +163,8 @@ theorem complete (provider : Binding p raw w) (loop : Body p name (writeLoop raw
     Chunks w fd view view.length log := by
   have initial : invariant w fd view 0 (entrySlots loop.proc args) [] := by
     have space := loop.space
-    exact ⟨⟨by simp [entrySlots,size]; omega,(entry_at _ _ (by omega)).trans file,
-      (entry_at _ _ (by omega)).trans bytes⟩,rfl⟩
+    exact ⟨⟨by simp [entrySlots,size]; omega,(entrySlots_value (by omega)).trans file,
+      (entrySlots_value (by omega)).trans bytes⟩,rfl⟩
   exact loop.apply found call reports (rules provider fits) initial (pc := 12) rfl
 
 end Vive.Examples.DurableKV.Loop

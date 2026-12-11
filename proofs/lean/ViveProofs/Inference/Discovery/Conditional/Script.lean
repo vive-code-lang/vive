@@ -61,7 +61,7 @@ theorem Body.processes (h : Body lang out vars xs cs) : Processes lang vars out 
   | static h => exact plain h
   | ret h _ ih =>
     intro n old q ins slot
-    have read := h.produces q ins (by simpa [Allocated] using slot) false
+    have read := h.produces q ins (by simpa [Allocated] using slot) true
     exact read.toStep.then (ih _ (read.after ins) slot)
   | alias src _ ih => exact aliased src ih
   | capture src _ ih =>

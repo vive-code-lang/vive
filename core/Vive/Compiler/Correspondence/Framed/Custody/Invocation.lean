@@ -38,6 +38,8 @@ theorem Timeline.custody {plan : InvocationPlan} {inv : Invocation}
   obtain ⟨r,known,origin,kind⟩ := Arguments.observed arg hit (PlaceScope.reference loan)
   obtain ⟨src,mode,grant,typed,at_,past,pref,_,received,plain⟩ := first r known
   rw [kind,origin] at typed grant
+  rw [kind] at received
+  change liveAt s slot = mode.load _ src at received
   obtain ⟨owner,base,path,root,idx,all⟩ := grant
   obtain ⟨_,_,_,same,other,rfl,rfl⟩ := Framed.Invocation.input.selected typed
   cases Except.ok.inj (same.symm.trans root)

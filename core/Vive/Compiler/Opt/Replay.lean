@@ -44,13 +44,32 @@ structure Snapshot.Linked where
   entry : Root
   frames : Array Frame
 
+private def Root.link (entry : Root) : Result Snapshot.Linked := do
+  let (graph,_) ← entry.concrete.get
+  return ⟨entry,graph.procs.toArray.map Frame.ofProc⟩
+
 def Snapshot.link (s : Snapshot) : Result Snapshot.Linked := do
-  let program ← s.source
-  let concrete ← program.reachableNamed s.root
-  let entry : Root := {program, name := s.root, concrete := Thunk.pure (.ok concrete)}
-  return ⟨entry,concrete.1.procs.toArray.map Frame.ofProc⟩
+  let entry : Root := {program := ← s.source, name := s.root}
+  entry.link
 
 deriving instance DecidableEq for ResidentCall
+
+/-- An untouched worker keeps its source labels unless the checker has
+    inserted copies or loan ends. Bind calls to their checked symbols:
+    two modules may have used the same spelling for private callees. -/
+private def Frame.originalDeclaration (frame : Frame) (p : CheckedProc) : Result Proc := do
+  if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty then
+    return ← frame.declaration frame p
+  let mut d := p.decl
+  for h : pc in [:p.code.size] do
+    match p.code[pc] with
+    | .step (.endLoans _) .. => return ← frame.declaration frame p
+    | .step (.call name ..) .. =>
+      let line := d.body[pc]!
+      unless line.words[1]? == some name do
+        d := {d with body := d.body.set! pc (Check.retargetWorker name line)}
+    | _ => pure ()
+  return d
 
 def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Result Root := do
   let (graph,_) ← linked.entry.concrete.get
@@ -63,15 +82,14 @@ def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Re
   if edits.isEmpty then return linked.entry
   let procs ← (graph.procs.zip linked.frames.toList).mapM fun (p,frame) => do
     if let some changed := edits[p.decl.name]? then return changed
-    if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty then
-      return ← frame.declaration frame p
-    return p.decl
+    frame.originalDeclaration p
   let result ← Core.check {records := graph.records,procs}
   unless graph.residentEdits = result.residentEdits do
     throw "resident call admission depends on linked declarations; edit the module and use opt refresh"
+  let reader := result.instanceReader
   for p in graph.procs do
     unless edits.contains p.decl.name do
-      let other ← result.procedure p.decl.name
+      let other ← reader.procedure p.decl.name
       unless p.code = other.code do
         throw s!"{p.decl.name}: readmission changed an untouched worker; edit the linked declaration"
   return {program := result, name := linked.entry.name}
@@ -96,24 +114,30 @@ def ProgramInput.admit (input : ProgramInput) (r : Request) : Result (Request ×
     let linked ← s.link
     return (← linked.resolveWorker r, ← linked.admit s.frames)
 
-private def captureFiles (files : Source.Files) (source : Checked) (root : String) : Result Snapshot := do
-  let frames := (← source.reachable root).procs.toArray.map Frame.ofProc
+private def Snapshot.Linked.capture (linked : Snapshot.Linked) (files : Source.Files) : Snapshot :=
   let modules := files.texts.toArray.map fun (name,text) =>
     {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray,
      surface := files.surfaceCaptures[name]? : ModuleImage}
   let lexicalSources := (files.sourceTexts.drop files.texts.length).toArray
-  return {root, modules, frames, lexicalSources}
+  {root := linked.entry.name, frames := linked.frames, modules, lexicalSources}
 
-def ProgramInput.capture (input : ProgramInput) (r : Request) (checked : Option Checked := none) : Result Snapshot := do
-  let s ← match input with
-    | .snapshot s => pure s
+/-- Save the exact input of an admitted probe, including any graph edits. -/
+def ProgramInput.capture (input : ProgramInput) (entry : Root) : Result Snapshot := do
+  match input with
+  | .files images => return (← entry.link).capture images
+  | .snapshot s => return s
+
+/-- Fresh source issues its frames during capture. A saved graph is linked
+    against its embedded declarations before inspecting or applying edits. -/
+def ProgramInput.link (input : ProgramInput) (r : Request) : Result (Snapshot × Snapshot.Linked) := do
+  let (s,linked) ← match input with
     | .files images => do
-      let p ← match checked with
-        | some p => pure p
-        | none => Compiler.fromFiles images
-      captureFiles images p r.root
-  if (s.probe?.map (·.toProbeInput)).getD {} == r.toProbeInput then return s
-  return s.withProbe r.toProbeInput
+      let (_,entry) ← input.admit r
+      let linked ← entry.link
+      pure (linked.capture images, linked)
+    | .snapshot s => pure (s, ← s.link)
+  let saved := (s.probe?.map (·.toProbeInput)).getD {}
+  return (if saved == r.toProbeInput then s else s.withProbe r.toProbeInput, linked)
 
 def Snapshot.edit (s : Snapshot) (linked : Snapshot.Linked) (r : Request) (replacement : String) : Result Snapshot := do
   let chosen ← linked.entry.select r.worker

@@ -1,6 +1,7 @@
 import Vive.Core.ReferenceFacts
-import Vive.Core.Reference.CallCustody
-import Vive.Core.Reference.Operations
+import Vive.Analysis.ListCounts
+import Vive.Core.Reference.Machine
+import Vive.Core.Reference.Preparation
 import Vive.Core.Reference.Destruction.Inventory
 
 /-! Where the owning inventory of each caller slot goes when a procedure is entered. -/
@@ -34,12 +35,12 @@ private theorem entered_iff {v : Value} {j : Nat} (prepared : prepareCall s args
   constructor
   · intro live
     by_cases formal : j < actual.size
-    · rw [entrySlots, Array.getElem?_append_left formal] at live
+    · rw [entrySlots_arg formal] at live
       exact prepare_whole_source prepared whole live
     · obtain ⟨view, same⟩ := entry_local_byte callee actual j (Nat.le_of_not_gt formal) live
       exact False.elim (whole view same)
   · rintro ⟨i, index, source⟩
-    exact (CallCustody.entered_slot prepared (List.mem_zipIdx_iff_getElem?.mpr index) source whole).1
+    exact (prepare_whole prepared index source whole).1
 
 /-- A real successful call partitions the complete current frame, leaves older
     callers in place, and changes no memory. Initial byte literals and projected
@@ -68,7 +69,7 @@ theorem step (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
     · intro k
       change Carries select (moveArgs f.slots args) k ↔ _
       unfold Carries
-      rw [CallCustody.saved_slot]
+      rw [moveArgs_join]
       by_cases passed : k ∈ args <;> simp [passed]
 
 /-- An inventory selected in exactly one caller slot has exactly one callee
@@ -81,7 +82,7 @@ theorem Partition.moved (parts : Partition select before entered saved args)
     rw [parts.callee]
     constructor
     · rintro ⟨n, arg, carrying⟩
-      exact CallCustody.unique_position once ((single n).mp carrying ▸ arg) position
+      exact Analysis.ListCounts.unique_position once ((single n).mp carrying ▸ arg) position
     · rintro rfl
       exact ⟨i, position, (single i).mpr rfl⟩
   · intro k carrying

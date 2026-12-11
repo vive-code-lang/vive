@@ -90,10 +90,8 @@ theorem apart (entry rest : String) : freshPrefix entry ++ rest ≠ entry := by
   rw [eq] at conflict
   exact fresh entry conflict
 
-def instanceName (entry : String) (i : Nat) := freshPrefix entry ++ "proc_" ++ toString i
-
-theorem instance_apart (entry : String) (i : Nat) : instanceName entry i ≠ entry := by
-  dsimp only [instanceName]
+theorem instance_apart (entry : String) (i : Nat) : instanceSymbol entry i ≠ entry := by
+  dsimp only [instanceSymbol]
   rw [String.append_assoc]
   exact apart entry ("proc_" ++ toString i)
 
@@ -106,20 +104,18 @@ private theorem cancel (a b c : String) (h : a ++ b = a ++ c) : b = c := by
   have lists : a.toList ++ b.toList = a.toList ++ c.toList := congrArg String.toList h
   exact String.ext (List.append_cancel_left lists)
 
-theorem instance_inj (eq : instanceName entry i = instanceName entry j) : i = j :=
+theorem instance_inj (eq : instanceSymbol entry i = instanceSymbol entry j) : i = j :=
   decimal (cancel (freshPrefix entry ++ "proc_") (toString i) (toString j) eq)
 
-private def assign (entry : String) (k : Nat) (i : ProcInstance) :=
-  (i, if i == ⟨entry,[]⟩ then entry else instanceName entry k)
-
 private theorem distinct (entry : String) (xs : List ProcInstance) (h : xs.Nodup) :
-    ((xs.mapIdx (assign entry)).map Prod.snd).Nodup := by
+    ((workerNames entry xs).map Prod.snd).Nodup := by
+  unfold workerNames
   apply List.pairwise_iff_getElem.mpr
   intro i j hi hj lt
   have li : i < xs.length := by simpa using hi
   have lj : j < xs.length := by simpa using hj
   have ne : xs[i] ≠ xs[j] := List.pairwise_iff_getElem.mp h i j li lj lt
-  simp only [List.getElem_map,List.getElem_mapIdx,assign,beq_iff_eq]
+  simp only [List.getElem_map,List.getElem_mapIdx,beq_iff_eq]
   split <;> split
   · rename_i left right
     exact False.elim (ne (left.trans right.symm))
@@ -129,9 +125,7 @@ private theorem distinct (entry : String) (xs : List ProcInstance) (h : xs.Nodup
 
 theorem numbered (h : ConcreteImage.build p entry xs requests = .ok image) (nodup : xs.Nodup) :
     (image.named.map Prod.snd).Nodup := by
-  obtain ⟨_,_,rest⟩ := Result.bind_ok h
-  obtain ⟨_,_,done⟩ := Result.bind_ok rest
-  cases done
+  rw [ConcreteImage.build_names h]
   exact distinct entry xs nodup
 
 end ViveProofs.Packages.Naming

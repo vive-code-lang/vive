@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import Vive.Analysis.Membership
 import Vive.Core.Check.CallAccess
 import Vive.Core.IR.Operands
 import Vive.Core.IR.Program
+import Vive.Core.IR.SlotCounts
 
 /-! Decide what crosses a worker boundary. Package planning and C emission
     use the same argument modes for retained values and borrowed places. -/
@@ -43,6 +45,28 @@ structure Argument where
   deriving Inhabited
 
 def Argument.writes (a : Argument) : Bool := a.passing matches .address
+
+/-- Address-mode scalars need to know whether any other formal shares their slot. -/
+abbrev withRepeatedSlots (_values : Nat) (args : List Nat) (visit : (Nat → Bool) → α) : α :=
+  visit (repeatedSlots args)
+
+@[noinline] private def delayedCounts (xs : List Nat) := Thunk.mk fun _ => slotCounts xs
+
+/-- Count directly for a few address arguments. On a wide call, defer the
+    shared table until a whole scalar needs it. Projected windows never do. -/
+@[inline] private def indexedRepeats (values : Nat) (args : List Nat) (visit : (Nat → Bool) → α) :=
+  if args.length - values ≤ 64 then visit (repeatedSlots args) else
+    let counts := delayedCounts args
+    visit fun i => counts.get.getD i 0 > 1
+
+@[csimp] private theorem withRepeatedSlots_eq : @withRepeatedSlots = @indexedRepeats := by
+  funext α values args visit
+  unfold indexedRepeats
+  split
+  · rfl
+  · apply congrArg visit
+    funext i
+    simp [repeatedSlots,delayedCounts,Thunk.get,slotCounts_eq]
 
 @[inline] def wholeArgument (views : Thunk (Std.HashSet Nat)) (value : Bool) (repeated : Nat → Bool)
     (i : Nat) (formal : Slot) (actual : Ty) : Argument :=
@@ -104,21 +128,12 @@ def prepare (args : List Nat) (ws : List CallWindow) : CallWindows :=
 
 end CallWindows
 
-/-- Pair the slots at their formal ordinals without building two intermediate lists. -/
-@[inline] def pairArguments (xs : List Nat) (formals : List Slot)
-    (f : Nat → Nat → Slot → Result Argument) : Result (List Argument) :=
-  go xs formals #[]
-where
-  @[specialize] go : List Nat → List Slot → Array Argument → Result (List Argument)
-    | i :: more, slot :: rest, plan => do go more rest (plan.push (← f plan.size i slot))
-    | _, _, plan => pure plan.toList
-
 def arguments (typeAt : Nat → Result Ty) (views : Thunk (Std.HashSet Nat)) (values : List Nat)
     (formals : List Slot) (args : List Nat) (windows : List CallWindow) : Result (List Argument) :=
-  let repeated := repeatedSlots args
   let ranges := CallWindows.prepare args windows
-  Analysis.withMembers values.length values fun byValue =>
-    pairArguments args formals fun pos i formal => do
+  let kept := values.length
+  Analysis.withMembers kept values fun byValue => withRepeatedSlots kept args fun repeated =>
+    Analysis.Indexed.mapPairsM args formals fun pos i formal => do
       let value := byValue pos
       if let some (w,guard) := ranges.get? pos then
         return ⟨i,formal.ty,.window w value guard⟩

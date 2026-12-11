@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Compiler.Correspondence.Lexical.Correctness
 import Vive.Compiler.Correspondence.Values.Lowering
 import Vive.Core.Result.Lists
@@ -45,7 +46,7 @@ def hints (src : Expression.Source) (q : CheckedProc) : Result Hints := do
   let table := positions q body.lines
   let starts := Std.HashMap.ofList usage.starts.toList
   let homes := Std.HashMap.ofList usage.homes.toList
-  let indices := Std.HashMap.ofList (q.decl.slots.zipIdx.map fun (slot,i) => (slot.name,i))
+  let indices := Analysis.Indexed.positions q.decl.slots (·.name)
   let refuse := q.code.findIdx? (· matches .ret false)
   let pc := fun (s : Surface.Site) => do
     match (starts[s.key]?).bind (fun k => table.lines[k]?.join) <|> refuse with

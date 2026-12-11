@@ -39,15 +39,17 @@ rejects reachable floating arithmetic and conversions that require checking
 the caller's floating-point environment. An environment failure would require
 returning all input owners, which the method's ordinary exits may be unable
 to express. Transport of floating-point bits is admitted. These restrictions
-apply to the selected method and its callees. [Admission](../../Vive/Core/HostOwnedExport.lean) ·
-[Worker emission](../../Vive/Core/Native.lean)
+apply to the selected method and its callees. [Admission](../../Vive/Core/Native/HostOwning/Admission.lean) ·
+[Worker emission](../../Vive/Core/Native/HostOwning/Worker.lean)
 
 ## Allocation and disposal
 
 Export the following C functions from the provider. Replace
 `TYPE_SPECIFIC_DROP` with the drop symbol from the metadata row for each type.
 The exporter reports a conflict if the symbol collides with a generated raw
-method, typed method or control disposer.
+method, typed method, control disposer or C entry point `main`. If any method needs the
+[frame runtime](../../runtime/runtime.h), its declarations also reserve
+their names across the owning bundle.
 
 ```c
 void *vive_host_allocate(size_t bytes, size_t alignment);

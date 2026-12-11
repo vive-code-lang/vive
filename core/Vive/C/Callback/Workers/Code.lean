@@ -1,8 +1,64 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Callback.Workers.Storage
+import Vive.C.Callback.Syntax
+import Vive.C.Scalar.Syntax
 
-/-! Statements for a generated callback worker or enclosing client. Word expressions have uint64_t operands, including the 64-bit size_t length of a byte descriptor. An exceptional call carries its actual third continuation. -/
+/-! Physical cells and control flow of a parsed callback worker or
+enclosing client. The evaluator acts on this program independently
+of the C grammar. An exceptional call has a third continuation. -/
 namespace Vive.C.Callback.Workers
+
+inductive Part where
+  | word | buffer | whole (name : String)
+  deriving Repr, DecidableEq
+
+def Part.width : Part → Nat | .buffer => 3 | _ => 1
+
+/-- Supported referent observations. For a record, only its first
+    uint64_t member is read. A separate opaque item is passed but
+    never dereferenced. -/
+inductive Target where
+  | word
+  | record (name : String)
+  | opaque (name : String)
+  deriving Repr, DecidableEq
+
+inductive Shape where
+  | word
+  | bytes
+  | record (alias : String) (members : Nat)
+  | buffer
+  | aggregate (alias : String) (parts : List Part)
+  | whole (alias : String)
+  | tagged (alias payload : String)
+  | box (alias inner : String)
+  | ref (alias : String) (target : Target)
+  | slice
+  | unused
+  deriving Repr, DecidableEq
+
+def Shape.width : Shape → Nat
+  | .buffer => 3
+  | .aggregate _ fields => (fields.map Part.width).sum
+  | .slice | .tagged .. => 2
+  | .record _ n => max 1 n
+  | _ => 1
+
+structure Mode where
+  shape : Shape
+  pointer : Bool
+  deriving Repr, DecidableEq
+
+structure Actual where
+  mode : Mode
+  start : Nat
+  deriving Repr, DecidableEq
+
+/-- The enclosing value provides the initial cell of each field.
+    A restricted actual reserves its entire range. -/
+def Actual.cells (v : Actual) := (List.range v.mode.shape.width).map (fun i => (v.mode.pointer,v.start+i))
+def width (args : List Mode) := (args.map (·.shape.width)).sum
+def addresses (args : List Actual) := args.flatMap Actual.cells
+def separate (args : List Actual) := decide (((addresses args).filter Prod.fst).map Prod.snd).Nodup
 
 inductive Term where
   | word (n : UInt64)
@@ -71,61 +127,9 @@ structure Code where
   exceptional : Bool
   deriving Repr, DecidableEq
 
-namespace Parser
+abbrev Program := List Code
 
-def read (vars : Frame) (p : Scalar.Place) : Option Term := do
-  if let .field base "len" := p then
-    let view ← object vars base
-    guard (view.shape == .bytes)
-    return .length view.start
-  let src ← object vars p
-  guard (src.shape == .word)
-  return .cell src.start
-
-def term (vars : Frame) : Scalar.Expr → Option Term
-  | .literal ty (.ofNat n) => do
-    guard (ty == .u64 && n < 2^64)
-    return .word n.toUInt64
-  | .load (.outer p) => read vars p
-  | .binary .add a b => do return .plus (← term vars a) (←term vars b)
-  | .binary .mul a b => do return .times (← term vars a) (←term vars b)
-  | _ => none
-
-def assignment (vars : Frame) (action : Scalar.Action) : Option Assignment := do
-  let .assign (.outer dst) rhs := action | none
-  let out ← object vars dst
-  guard out.mutable_
-  if out.shape == .unused && rhs == .literal .int 0 then return (out.start,.word 0)
-  if let .record alias 1 := out.shape then
-    let .load (.outer address) := rhs | none
-    let src ← object vars address
-    guard (src.shape == .record alias 1)
-    return (out.start,.cell src.start)
-  guard (out.shape == .word)
-  return (out.start,←term vars rhs)
-
-def copies (dst src : Nat) (shape : Shape) := (List.range shape.width).map fun i => (dst+i,Term.cell (src+i))
-
-private def assignments (vars : Frame) (action : Scalar.Action) : Option (List Assignment) := do
-  if let some single := assignment vars action then return [single]
-  let .assign (.outer p) (.load (.outer q)) := action | none
-  let dst ← object vars p
-  let src ← object vars q
-  guard (dst.mutable_ && dst.shape == src.shape && (dst.shape matches .buffer | .aggregate .. | .whole ..))
-  return copies dst.start src.start dst.shape
-
-def fragment (vars : Frame) (f : Scalar.Fragment) : Option Block := do
-  guard f.declarations.isEmpty
-  if let [.branch (.binary op a b) yes] := f.body then
-    let p ← match op with | .lt => some Predicate.lt | .le => some Predicate.le | .eq => some Predicate.eq | _ => none
-    return .branch p (←term vars a) (←term vars b) yes f.next
-  return .set (← f.body.mapM (assignments vars)).flatten f.next
-
-def call (vars : Frame) (s : Scalar.Invocation) (fault : Option String) : Option Block := do
-  let slots ← s.args.mapM (actual vars)
-  guard (separate slots)
-  return .call ⟨⟨s.symbol,slots,s.yes,s.no⟩,fault,none⟩
-
-end Parser
+def find (p : Program) (name : String) := p.find? (·.syntax_.name == name)
+def budget (p : Program) := (p.map (·.syntax_.blocks.length)).sum
 
 end Vive.C.Callback.Workers

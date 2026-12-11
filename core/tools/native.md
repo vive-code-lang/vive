@@ -35,9 +35,20 @@ clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime \
 
 Both JSON observations should have `status` equal to `"ok"`, `channel.received` equal to `[713]` and `transaction.applied` equal to `1`. Reconciliation finds the applied transaction and finishes it. The [native harness](../bench/native/check.py) checks the full observations, including receipts.
 
+For a service that calls a C provider, pass `--trust-foreign-module FILE`
+for its declaring module. The generated C includes the
+[checked provider declarations](../../proofs/lean/ViveProofs/Renderer/Objects/Providers/Published.lean).
+Link the provider’s implementation alongside `runtime/runtime.c`.
+
 `nativeC` checks the linked program and emits the procedures reachable from `main`. The generated service uses the [runtime adapters](../runtime/README.md) for thread launch, publication and transaction settlement. A call transfers a prefix of the caller's rows and machine words. A fork splits both arrays at the same index and joins the children. Self tail calls use a jump, and mutually recursive tails use Clang’s `musttail`.
 
 ## Calling a Core procedure from C or Rust
+
+Choose an ASCII C name beginning with `vive_`, such as `vive_ordering`.
+A raw provider cannot use the C program entry name `main`.
+If any selected root needs the [frame runtime](../runtime/runtime.h), names
+such as `vive_init` and `vive_pair_first` are reserved throughout the batch.
+Choose another export name or rename a conflicting C provider and its binding.
 
 This example calls the [index ordering procedure](../bench/defradb-ordering/ordering.vive) with one sort field and one matching index field. The two directions differ, so the procedure returns `2` for a reverse scan. The C return value indicates whether the procedure completed successfully. The output word carries its decision.
 

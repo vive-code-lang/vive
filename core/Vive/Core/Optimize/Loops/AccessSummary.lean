@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.ControlFlow
+import Vive.Analysis.Indexed
+import Vive.ControlFlow.Layout
 import Vive.Core.IR.Comparison
 import Vive.Core.Optimize.EffectPlan
 import Vive.Core.Optimize.Loops.AccessControl
@@ -117,9 +118,79 @@ private def access? (views : Array (Option View)) (slot : Nat) (address : Word)
   guard (v.length.all fun size => address.maximum + width ≤ size)
   return ⟨v.root,(← address.index).shift v.offset,width,write⟩
 
-private def enter (dst : Nat) (frame : Array Word) (seen : Array (Option (Array Word))) :=
-  let incoming := (seen[dst]!).elim frame fun old => old.zipWith Word.join frame
-  seen.set! dst (some incoming)
+private structure Walk where
+  frames : Array (Option (Array Word))
+  choices : Array (Option Choice)
+  remaining : Nat
+  result : Option (Array Word) := none
+  accesses : Array Access := #[]
+
+private def Walk.enter (state : Walk) (dst : Nat) (frame : Array Word) :=
+  let incoming := (state.frames[dst]!).elim frame fun old => old.zipWith Word.join frame
+  {state with frames := state.frames.set! dst (some incoming)}
+
+private def Walk.record (state : Walk) (access : Access) :=
+  {state with accesses := state.accesses.push access}
+
+/-- Apply a non-branching primitive, recording its demands on the caller. -/
+private def Walk.advance (state : Walk) (slots : Array Slot) (views : Array (Option View))
+    (frame : Array Word) (op : Op) (target : Nat) : Option Walk := do
+  let read := word frame
+  let mut next := frame
+  let mut state := state
+  match op with
+  | .set dst a => next := frame.set! dst (read a)
+  | .bin f dst a b => next := frame.set! dst ((read a).binary f (read b))
+  | .lookup i table => next := frame.set! i (← frame[i]!.lookup? table)
+  | .select cmp dst a b yes no => next := frame.set! dst (Word.select read cmp a b yes no)
+  | .countZeros side dst a =>
+    next := frame.set! dst (((read a).constant?.map fun n => .literal (side.count n)).getD ⟨none,64⟩)
+  | .divmod q r a b =>
+    let divisor := (← (read b).constant?).toNat
+    guard (divisor > 0)
+    next := (frame.set! q ⟨none,(read a).maximum/divisor⟩).set! r ⟨none,divisor-1⟩
+  | .clear dst | .drop dst =>
+    guard slots[dst]!.ty.isScalar
+    next := frame.set! dst {}
+  | .move src dst =>
+    guard slots[src]!.ty.isScalar
+    next := (frame.set! src {}).set! dst frame[src]!
+  | .scalar dst (.copy src) | .scalar dst (.wordOfOctet src) | .scalar dst (.wordOfBool src) =>
+    next := frame.set! dst frame[src]!
+  | .scalar dst (.octetOfWord a) =>
+    guard ((read a).maximum ≤ 255)
+    next := frame.set! dst (read a)
+  | .scalar dst (.boolSet b) => next := frame.set! dst (.literal (if b then 1 else 0))
+  | .byteLoad dst view index layout =>
+    state := state.record (← access? views view (read index) layout.bytes false)
+    next := frame.set! dst ⟨none,layout.maxValue.toNat⟩
+  | .load dst view index =>
+    state := state.record (← access? views view (read index) 1 false)
+    next := frame.set! dst {}
+  | .byteStore view index a layout =>
+    guard ((read a).maximum ≤ layout.maxValue.toNat)
+    state := state.record (← access? views view (read index) layout.bytes true)
+  | .store view index _ =>
+    state := state.record (← access? views view (read index) 1 true)
+  | .len dst view =>
+    let v ← views[view]!
+    state := state.record ⟨v.root,⟨none,v.offset⟩,0,false⟩
+    next := frame.set! dst ((v.length.map fun n => .literal n.toUInt64).getD {})
+  | _ => none
+  return state.enter target next
+
+/-- Narrow the actual views and retain each parent range obligation. -/
+private def lend (frame : Array Word) (views : Array (Option View)) (accesses : Array Access) :
+    List CallWindow → Option (Array (Option View) × Array Access)
+  | [] => some (views,accesses)
+  | w::rest => do
+    let v ← views[w.position]!
+    let start := (← (word frame w.start).constant?).toNat
+    let count := (← (word frame w.count).constant?).toNat
+    guard (v.length.all fun n => start + count ≤ n)
+    let offset := v.offset + start
+    let view := views.set! w.position (some ⟨v.root,offset,some count⟩)
+    lend frame view (accesses.push ⟨v.root,⟨none,offset⟩,count,false⟩) rest
 
 private def permitted (ty : Ty) :=
   ty.byteCarrier matches .word | .boolean | .octet | .owner | .span | .bytes | .mutbytes
@@ -132,94 +203,51 @@ private partial def interpret (effects : EffectPlan) (p : CheckedProc) (inputs :
     (supplied : Array (Option View)) (stack : List String) (fuel : Nat) : Option (Invocation p × Nat) := do
   guard (p.decl.nativeLeaf.isNone && !p.code.isEmpty && !stack.contains p.decl.name &&
     p.code.size ≤ fuel && p.decl.args.all (permitted ·.ty))
-  let mut remaining := fuel - p.code.size
   let order ← ControlFlow.reversePostorder? (p.code.map Instr.successors)
   let slots := p.decl.slots.toArray
-  let initial := inputs ++ Array.replicate p.decl.locals.length {}
+  let initial := inputs ++ Array.replicate p.decl.locals.length ({} : Word)
   let views := supplied ++ p.decl.locals.toArray.map (fun s => match s.byteSource with
     | some (.input i) => supplied[i]! | _ => none)
-  let mut seen : Array (Option (Array Word)) := (Array.replicate p.code.size none).set! 0 (some initial)
-  let mut choices : Array (Option Choice) := Array.replicate p.code.size none
-  let mut result : Option (Array Word) := none
-  let mut accesses := #[]
-  for pc in order.order do
-    let some frame := seen[pc]! | continue
-    choices := choices.set! pc (some .yes)
+  let start : Walk := {
+    frames := (Array.replicate p.code.size none).set! 0 (some initial)
+    choices := Array.replicate p.code.size none
+    remaining := fuel - p.code.size }
+  let state ← order.order.foldlM (step slots views) start
+  let out ← state.result
+  let control ← Control.certify? p order state.choices
+  return (⟨⟨out,state.accesses.toList.eraseDups.toArray⟩,⟨control⟩⟩,state.remaining)
+where
+  step (slots : Array Slot) (views : Array (Option View)) (state : Walk) (pc : Nat) : Option Walk := do
+    let some frame := state.frames[pc]! | return state
+    -- A certified choice goes forward. Consume the input so that
+    -- straight-line transfers can update the word array in place.
+    let state := {state with frames := state.frames.set! pc none, choices := state.choices.set! pc (some .yes)}
     match p.code[pc]! with
-    | .fault | .ret false => return ← none
+    | .fault | .ret false => none
     | .ret true =>
       let out := frame.extract 0 p.decl.args.length
-      result := some (result.elim out fun old => old.zipWith Word.join out)
-    | .jump dst => seen := enter dst frame seen
-    | .step op yes no =>
-      let read := word frame
-      let mut next := frame
-      match op with
-      | .cmp cmp a b =>
-        let take := Word.compare? cmp (read a) (read b)
-        if take != some true then
-          choices := choices.set! pc (some (if take == some false then .no else .both))
-          seen := enter no (onComparison frame cmp a b false) seen
-        if take == some false then continue
-        next := onComparison frame cmp a b true
-      | .set dst a => next := frame.set! dst (read a)
-      | .bin f dst a b => next := frame.set! dst ((read a).binary f (read b))
-      | .lookup i table => next := frame.set! i (← frame[i]!.lookup? table)
-      | .select cmp dst a b yes no => next := frame.set! dst (Word.select read cmp a b yes no)
-      | .countZeros side dst a =>
-        next := frame.set! dst (((read a).constant?.map fun n => .literal (side.count n)).getD ⟨none,64⟩)
-      | .divmod q r a b =>
-        let divisor := (← (read b).constant?).toNat
-        guard (divisor > 0)
-        next := (frame.set! q ⟨none,(read a).maximum/divisor⟩).set! r ⟨none,divisor-1⟩
-      | .clear dst | .drop dst =>
-        guard slots[dst]!.ty.isScalar
-        next := frame.set! dst {}
-      | .move src dst =>
-        guard slots[src]!.ty.isScalar
-        next := (frame.set! src {}).set! dst frame[src]!
-      | .scalar dst (.copy src) | .scalar dst (.wordOfOctet src) | .scalar dst (.wordOfBool src) =>
-        next := frame.set! dst frame[src]!
-      | .scalar dst (.octetOfWord a) =>
-        guard ((read a).maximum ≤ 255)
-        next := frame.set! dst (read a)
-      | .scalar dst (.boolSet b) => next := frame.set! dst (.literal (if b then 1 else 0))
-      | .byteLoad dst view index layout =>
-        accesses := accesses.push (← access? views view (read index) layout.bytes false)
-        next := frame.set! dst ⟨none,layout.maxValue.toNat⟩
-      | .load dst view index =>
-        accesses := accesses.push (← access? views view (read index) 1 false)
-        next := frame.set! dst {}
-      | .byteStore view index a layout =>
-        guard ((read a).maximum ≤ layout.maxValue.toNat)
-        accesses := accesses.push (← access? views view (read index) layout.bytes true)
-      | .store view index _ =>
-        accesses := accesses.push (← access? views view (read index) 1 true)
-      | .len dst view =>
-        let v ← views[view]!
-        accesses := accesses.push ⟨v.root,⟨none,v.offset⟩,0,false⟩
-        next := frame.set! dst ((v.length.map fun n => .literal n.toUInt64).getD {})
-      | .call name _ args windows =>
-        let callee ← effects.procedure? name
-        let actuals := args.toArray
-        let mut lent := actuals.map fun i => views[i]!
-        for w in windows do
-          let v ← lent[w.position]!
-          let start := (← (read w.start).constant?).toNat
-          let count := (← (read w.count).constant?).toNat
-          guard (v.length.all fun n => start + count ≤ n)
-          accesses := accesses.push ⟨v.root,⟨none,v.offset+start⟩,count,false⟩
-          lent := lent.set! w.position (some ⟨v.root,v.offset+start,some count⟩)
-        let (s,left) ← interpret effects callee (actuals.map fun i => frame[i]!) lent (p.decl.name :: stack) remaining
-        remaining := left
-        accesses := accesses ++ s.accesses
-        for (i,j) in args.zipIdx do
-          if slots[i]!.ty.isScalar then next := next.set! i s.outputs[j]!
-      | _ => return ← none
-      seen := enter yes next seen
-  let out ← result
-  let control ← Control.certify? p order choices
-  return (⟨⟨out,accesses.toList.eraseDups.toArray⟩,⟨control⟩⟩,remaining)
+      return {state with result := some (state.result.elim out fun old => old.zipWith Word.join out)}
+    | .jump dst => return state.enter dst frame
+    | .step (.cmp cmp a b) yes no =>
+      let refined := onComparison frame cmp a b
+      match Word.compare? cmp (word frame a) (word frame b) with
+      | some true => return state.enter yes (refined true)
+      | some false =>
+        let refused := {state with choices := state.choices.set! pc (some .no)}
+        return refused.enter no (refined false)
+      | none =>
+        let both := {state with choices := state.choices.set! pc (some .both)}
+        return (both.enter no (refined false)).enter yes (refined true)
+    | .step (.call name _ args windows) yes _ =>
+      let callee ← effects.procedure? name
+      let actuals := args.toArray
+      let (lent,accesses) ← lend frame (actuals.map (views[·]!)) state.accesses windows
+      let (s,left) ← interpret effects callee (actuals.map (frame[·]!)) lent (p.decl.name :: stack) state.remaining
+      let next := Vive.Analysis.Indexed.foldl args frame fun out j i =>
+        if slots[i]!.ty.isScalar then out.set! i s.outputs[j]! else out
+      let state := {state with remaining := left, accesses := accesses ++ s.accesses}
+      return state.enter yes next
+    | .step op yes _ => state.advance slots views frame op yes
 
 def issue? (effects : EffectPlan) (p : CheckedProc) (inputs : Array Input) (budget := 512) :
     Option (Invocation p) := do
@@ -235,7 +263,7 @@ def issue? (effects : EffectPlan) (p : CheckedProc) (inputs : Array Input) (budg
       some ⟨i,(w.map Prod.fst).getD 0,w.map Prod.snd⟩
     else none
   let summary := (← interpret effects p words views [] budget).1
-  let guards := inputs.toList.zipIdx.filterMap fun (arg,i) => arg.window.map fun (start,count) =>
+  let guards := Vive.Analysis.Indexed.filterMap inputs.toList fun i arg => arg.window.map fun (start,count) =>
     (⟨i,⟨none,start⟩,count,false⟩ : Access)
   return {summary with accesses := guards.toArray ++ summary.accesses}
 

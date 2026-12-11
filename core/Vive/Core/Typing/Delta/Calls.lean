@@ -5,9 +5,6 @@ import Vive.Core.Typing.Delta
     A retained borrowed parameter keeps the state of its actual. -/
 namespace Vive.Core.Typing
 
-def callWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :=
-  (args.zip d.args).filterMap fun (i,s) => (capture g d args i s ok).map (i,·)
-
 def callFrame (g : Env) (s : Frame) (d : Proc) (args : List Nat) (ok : Bool) :=
   applyChanges s (callWrites g d args ok)
 

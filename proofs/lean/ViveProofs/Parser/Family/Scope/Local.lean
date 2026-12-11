@@ -6,13 +6,16 @@ import ViveProofs.Parser.Family.Collection.Origin
     the masked file contains no named definition. Every local
     entry would itself have triggered that prepass. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (TemplateScope DeclarationFamilies declarationFamilies)
+open Vive.Surface.Frame (PublishedTemplates TemplateScope DeclarationFamilies declarationFamilies)
 open Vive.Surface.Frame.FamilyDirective (defines)
 open Vive.Source.Comments (templateRows templateMask)
 open CoreSyntax.Comments (Input rows_iff)
 open Collection (Origin Collected)
 
 namespace Scope
+
+@[simp] theorem empty_lookup : ({} : TemplateScope).lookup? n = none := by
+  simp [TemplateScope.lookup?,PublishedTemplates.lookup?,PublishedTemplates.providers,Thunk.pure,Thunk.get]
 
 def Own (src : String) := ∃ lines row, Input src lines ∧ row ∈ lines ∧ Directive.Defines row
 

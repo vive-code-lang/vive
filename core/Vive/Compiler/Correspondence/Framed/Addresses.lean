@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Invocations
+import Vive.Core.Reference.SlotTransfer
 
 /-! Edit and move operands identify storage in the caller's frame.
     Their value is the one in that place at the moment of invocation.
@@ -39,8 +40,18 @@ def direct (script : Frame.Script) (scope : PlaceScope) : Surface.Expr → Optio
 
 def key (path : String × List String) := ".".intercalate (path.1 :: path.2)
 
+/-- A forwarded child names the backing slot at dispatch. Indexed
+    reads open the corresponding view and use its own bounds. -/
+def ownerSlot (s : Frame.Script) (n : String) : Result Arg :=
+  match Capture.operand s n with
+  | .ok a => .ok a
+  | .error e => if (s.childBounds? s.frame n).isSome then .ok (.reg 0) else .error e
+
+theorem ownerSlot_of_operand (hit : Capture.operand s n = .ok a) :
+    ownerSlot s n = .ok a := by simp [ownerSlot,hit]
+
 abbrev Stored (p : Frame.Order.Program) (source : String × List String) (owner slot : Nat) :=
-  Capture.operand p.script source.1 = .ok (.reg owner) ∧ FieldLoan.locate p owner source.2 = .ok (slot,{})
+  ownerSlot p.script source.1 = .ok (.reg owner) ∧ FieldLoan.locate p owner source.2 = .ok (slot,{})
 
 theorem Stored.follows {state : Slots} (h : Stored p source owner slot) :
     FieldLoan.Follows p state owner source.2 value ↔ state[slot]? = some (some value) := by
@@ -57,7 +68,7 @@ abbrev At (inv : Invocation) (program : Frame.Order.Program) (sig : Source.Signa
 
 def denotes (inv : Invocation) (program : Frame.Order.Program) (sig : Source.Signature) (width : Nat)
     (source : String × List String) (formal : String) : Bool :=
-  match inv.argument sig formal,Capture.operand program.script source.1 with
+  match inv.argument sig formal,ownerSlot program.script source.1 with
   | .ok (j,k),.ok (.reg owner) =>
     match FieldLoan.locate program owner source.2 with
     | .ok (slot,⟨false,[]⟩) => decide (slot = k ∧ k < width ∧ ∀ w ∈ inv.windows, w.position ≠ j)
@@ -104,7 +115,7 @@ def borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig
   throw "unexpected window on a reference"
 
 def named (p : Frame.Order.Program) (place : String × List String) :=
-  match Capture.operand p.script place.1 with
+  match ownerSlot p.script place.1 with
   | .ok (.reg i) => match FieldLoan.locate p i place.2 with
     | .ok (_,⟨false,[]⟩) => true
     | _ => false
@@ -169,28 +180,7 @@ theorem Valid.loan {plan : InvocationPlan} {place : String × List String} (vali
   | ok loan => exact loan.down
   | error _ => simp [h,Except.isOk,Except.toBool] at check
 
-abbrev Last (args : List Nat) (slot pos : Nat) := args[pos]? = some slot ∧ slot ∉ args.drop (pos+1)
-
-theorem Last.exists_of_mem {args : List Nat} (used : slot ∈ args) : ∃ j, Last args slot j := by
-  induction args with
-  | nil => contradiction
-  | cons x xs ih =>
-    by_cases tail_ : slot ∈ xs
-    · obtain ⟨j,hit,last⟩ := ih tail_
-      exact ⟨j+1,by simpa using hit,by simpa using last⟩
-    · have eq : slot = x := (List.mem_cons.mp used).resolve_right tail_
-      exact ⟨0,by simp [eq],by simpa using tail_⟩
-
-theorem Last.max {i : Nat} (last : Last args slot j) (use_ : args[i]? = some slot) : i ≤ j := by
-  by_cases h : i ≤ j
-  · exact h
-  have at_ : (args.drop (j+1))[i-(j+1)]? = some slot := by
-    rw [List.getElem?_drop,show j+1+(i-(j+1)) = i by omega]
-    exact use_
-  exact (last.2 (List.mem_of_getElem? at_)).elim
-
-theorem Last.unique (a : Last args slot i) (b : Last args slot j) : i = j :=
-  Nat.le_antisymm (b.max a.1) (a.max b.1)
+open Analysis.ListCounts (Last)
 
 def Restored (inv : Invocation) (worker caller : Slots) (slot : Nat) :=
   ∃ k, Last inv.args slot k ∧ caller[slot]? = some worker[k]!
@@ -218,12 +208,9 @@ theorem At.exchange {inv : Invocation} {current actual returned : Slots} {name :
     (entrySlots callee actual)[j]? = current[slot]? ∧
       Restored inv returned (restoreArgs (moveArgs current inv.args) inv.args returned) slot := by
   obtain ⟨⟨_,_,_,_,hit⟩,_,bound,plain⟩ := h
-  obtain ⟨start,_⟩ := prepare_plain ready plain
-  have inside : j < actual.size := by rw [prepare_size ready]; exact (List.getElem?_eq_some_iff.mp hit).1
   constructor
-  · rw [entrySlots,Array.getElem?_append_left inside,start,List.getElem?_toArray,List.getElem?_map,hit]
-    simp [bound,getElem!_pos current slot bound]
+  · rw [prepare_entry ready plain hit,getElem!_pos current slot bound,getElem?_pos current slot bound]
   · obtain ⟨k,last⟩ := Last.exists_of_mem (List.mem_of_getElem? hit)
-    exact ⟨_,last,inv.restored last.1 bound last.2 returned⟩
+    exact ⟨_,last,SlotTransfer.restored_at last bound⟩
 
 end Vive.Compiler.Correspondence.Framed.Address

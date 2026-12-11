@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.FrameInterface
+import Vive.Source.FrameSource
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
-import Vive.Source.Bodies.Dispatch
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
 import Vive.Surface.Frame.CallScope.Methods
@@ -15,18 +14,6 @@ import Vive.Surface.Frame.VariantCodes
 /-! Bind a module's declarations in source order before elaborating
     bodies. The lexical scope changes at each header. The body pass
     uses two caches keyed by the original header line number. -/
-namespace Vive.Source
-
-/-- Lexical names available before a file's first header. -/
-structure HeaderBindings where
-  types : Surface.Frame.TypeNames := {}
-  inputs? : Option InputTemplates := none
-  deriving Inhabited
-
-instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
-
-end Vive.Source
-
 namespace Vive.Source.Headers
 open Bodies (logicalHead isPlaceDeclaration isNamespace namespacePrefix)
 open Surface hiding Cursor
@@ -265,8 +252,17 @@ def assemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String
 def assemblyPrefix (ts : Array Token) :=
   ts[0]?.any (·.text == "private") && ts[1]?.any (·.text == "asm")
 
+/-- Braced modules consume the opening delimiter before reading a signature.
+    Braces after the inline body marker can enclose a static expression. -/
+def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit := do
+  let some i := tokens.findIdx? (·.text == "{") | return ()
+  if (Frame.Logical.bodyMarker? tokens true).any (· < i) then return ()
+  failAt path tokens[i]!.toSite "S_SYNTAX"
+    "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
+
 def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) := do
   let tokens ← ctx.tokens r
+  checkLineHeader ctx.path tokens
   let assembly := assemblyPrefix tokens
   let input := if assembly then tokens.eraseIdx! 1 else tokens
   let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures

@@ -14,7 +14,15 @@ theorem Term.operand (v : Term ts e) : ∀ x ∈ operands e, Term ts x := by
 
 theorem expression (h : Expression bs e k tok) (all : Term ts e) (env : Held ts bs) : Pair ts k tok := by
   induction h with
-  | name visible => cases all with | reference src => exact env.lookup src visible
+  | name visible =>
+    cases all with
+    | reference src => exact env.lookup src visible
+    | qualified _ _ notName =>
+      have binder := env _ (List.mem_of_find?_eq_some visible)
+      have hit := List.find?_some visible
+      have same := eq_of_beq hit
+      dsimp only at same
+      exact (notName (same ▸ binder.2)).elim
   | operand m _ ih => exact ih (all.operand _ m) env
   | declaration m t _ =>
     cases all with

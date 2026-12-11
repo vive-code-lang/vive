@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.CallStep
+import Vive.Core.Reference.Interleaving.DataStep
 import Vive.Core.Reference.Interleaving.HostStep
 
 /-! Each physical slot has a bank. The arrays follow the same call and
@@ -21,76 +23,34 @@ def Widths : Task → Prop
 
 variable {a : Activation} {w : World}
 
-private theorem launch (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]! = .step .joinStart y n)
-    (ran : Scheduler.active p cfg policy a w = .ok (t,v)) : Widths t := by
-  simp only [Scheduler.active,site] at ran
-  split at ran
-  · cases ran; exact ok
-  · obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨gate,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨_,l,ran⟩ := Result.bind_ok ran
-    obtain ⟨_,r,ran⟩ := Result.bind_ok ran
-    obtain ⟨_,_,lt⟩ := Result.bind_ok l
-    obtain ⟨_,_,rt⟩ := Result.bind_ok r
-    cases lt; cases rt
-    obtain ⟨⟨_,_⟩,_,ran⟩ := Result.bind_ok ran
-    cases ran
-    refine ⟨⟨(moveArgs_size _ _).trans ok.1,ok.2⟩,⟨?_,.nil⟩,⟨?_,.nil⟩⟩ <;>
-      simp [Machine.frame,entrySlots,Scheduler.privateBanks]
-
 private theorem ret (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]? = some (.ret b))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
-  have stack := ok.2
-  cases ks : a.stack <;> rw [ks] at stack
-  · simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,ks,pure_bind] at ran
-    cases ran; trivial
-  · cases saved : a.saved <;> rw [saved] at stack
-    · cases stack
-    · cases stack with
-      | cons width tail =>
-        simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,ks,saved,pure_bind] at ran
-        obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-        cases ran
-        exact ⟨by simpa only [restoreArgs_size] using width,tail⟩
+  cases frame_return site ran with
+  | returned _ => trivial
+  | resumed ks saved _ =>
+    have stack := ok.2
+    rw [ks,saved] at stack
+    cases stack with
+    | cons width tail => exact ⟨by simpa only [restoreArgs_size] using width,tail⟩
 
 private theorem call (ok : Aligned a)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
-  simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
-  obtain ⟨_,enter,ran⟩ := Result.bind_ok ran
-  obtain ⟨choice,prep,more⟩ := Result.bind_ok enter
-  cases choice with
-  | none =>
-    cases more
-    have ws : ws.isEmpty = false := by simpa using refusedWindow prep
-    simp [ws,pure,Except.pure] at ran
-    cases ran.1; exact ok
-  | some pair =>
-    obtain ⟨_,parents⟩ := pair
-    obtain ⟨_,_,more⟩ := Result.bind_ok more
-    split at more <;> try contradiction
-    cases more
-    simp only [List.length_cons,Nat.add_one_ne_self,beq_iff_eq,Bool.and_eq_true,and_false,if_false,pure_bind] at ran
-    obtain ⟨⟨_,_⟩,_,ran⟩ := Result.bind_ok ran
-    cases ran
+  cases frame_call site ran with
+  | refused _ => exact ok
+  | entered prep _ _ _ =>
     refine ⟨?_,.cons ((moveArgs_size _ _).trans ok.1) ok.2⟩
     simp [Machine.frame,entrySlots,Scheduler.privateBanks,prepare_size prep]
 
 private theorem primitive (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (raw : runOp policy a.frame.slots w.memory op = .ok out)
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
-  have size := (run_size raw).trans ok.1
-  cases op <;> try contradiction
-  all_goals
-    simp [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,raw,
-      bind,Except.bind,pure,Except.pure] at ran
-    repeat' first
-      | obtain ⟨rfl,_⟩ := ran
-        exact ⟨by simpa only [Array.set!_eq_setIfInBounds,Array.size_setIfInBounds] using size,ok.2⟩
-      | cases ran
-        exact ⟨by simpa only [Array.set!_eq_setIfInBounds,Array.size_setIfInBounds] using size,ok.2⟩
-      | cases ran; exact ok
-      | split at ran
+  have ordinary : ∀ name ts args ws, op ≠ .call name ts args ws := by
+    rintro _ _ _ _ rfl
+    contradiction
+  cases frame_data site ordinary ran with
+  | denied _ _ => exact ok
+  | applied effect width => exact ⟨(run_size effect).trans (ok.1.trans width.symm),ok.2⟩
 
 private theorem frame (ok : Aligned a) (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
   cases v
@@ -109,18 +69,22 @@ private theorem frame (ok : Aligned a) (ran : Scheduler.advanceFrame p cfg polic
     | op site raw => exact primitive ok site raw ran
 
 private theorem active (ok : Aligned a) (ran : Scheduler.active p cfg policy a w = .ok (t,v)) : Widths t := by
-  have initial := ran
-  unfold Scheduler.active at ran
-  dsimp only at ran
-  split at ran
-  · cases Hosted.bank_step ran with
+  cases active_step ran with
+  | bank _ step =>
+    cases Hosted.bank_step step with
     | advance obs _ _ width => exact ⟨obs.size.trans (ok.1.trans width.symm),ok.2⟩
-  · cases Hosted.protocol_step ran with
+  | protocol _ step =>
+    cases Hosted.protocol_step step with
     | wait => exact ok
     | advance obs => exact ⟨obs.size.trans ok.1,ok.2⟩
-  · cases ran; exact ok
-  · exact launch ok (by assumption) initial
-  · exact frame ok ran
+  | choice _ => exact ok
+  | fork _ launch =>
+    cases launch with
+    | denied _ => exact ok
+    | started =>
+      refine ⟨⟨(moveArgs_size _ _).trans ok.1,ok.2⟩,⟨?_,.nil⟩,⟨?_,.nil⟩⟩ <;>
+        simp [Machine.frame,entrySlots,Scheduler.privateBanks,gather]
+  | frame step => exact frame ok step
 
 private theorem select (ok : Aligned a) (ran : Hosted.select driver p cfg policy admit a (w,h) = .ok (t,v,n)) :
     Widths t := by

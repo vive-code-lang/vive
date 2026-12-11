@@ -19,7 +19,7 @@ theorem Builder.frame_header (b : Builder) (d : Proc) :
   unfold Builder.frame
   split <;> exact ⟨rfl,rfl⟩
 
-theorem Frames.read_eq (f : Frames visible) (b : Builder) :
+theorem Frames.read_eq (f : Frames visible d) (b : Builder) :
     f.read b = Caller.ofProc (b.frame visible) := by
   unfold Frames.read
   split
@@ -29,7 +29,7 @@ theorem Frames.read_eq (f : Frames visible) (b : Builder) :
     rw [←Caller.indexed_eq]
     simp [Caller.indexed,Builder.frame,more,Proc.slots]
 
-theorem Frames.actual_eq (f : Frames visible) (b : Builder) :
+theorem Frames.actual_eq (f : Frames visible d) (b : Builder) :
     f.actual b = (OperandScope.ofProc (b.frame visible)).callActual := by
   unfold Frames.actual
   split
@@ -40,22 +40,35 @@ theorem Frames.actual_eq (f : Frames visible) (b : Builder) :
     rw [←OperandScope.fromNames_eq b.positions slots]
     rfl
 
-theorem bindNames_keeps (hit : bindNames rs d visible callee site b tokens = .ok (last,names))
+theorem bindNames_keeps {frames : Frames visible d} (hit : bindNames rs frames callee site b tokens = .ok (last,names))
     (inv : Builder → Prop) (initial : inv b)
     (step : ∀ {before lit : Builder} {token root formal copy placed name},
       inv before → before.literal d site token = .ok (lit,root) →
       PlaceOperands.actual rs d site lit.toBuilder root (some formal) copy = .ok (placed,name) →
       inv {lit with toBuilder := placed}) : inv last := by
-  simp only [bindNames,bind_pure] at hit
+  simp only [bindNames,DeclaredSlots.eq_direct frames.declared,Vive.Analysis.Indexed.foldPairsM_unindexed] at hit
   apply forIn_inv hit (fun st => inv st.1) initial
   rintro ⟨token,formal⟩ _ st _ prior ok
   dsimp only at ok
-  split at ok
+  split at ok <;> simp only [bind_assoc,pure_bind] at ok
   · cases Except.ok.inj ok; exact prior
   · obtain ⟨⟨lit,value⟩,used,ok⟩ := bind_ok ok
     obtain ⟨⟨places,n⟩,place,ok⟩ := bind_ok ok
     cases Except.ok.inj ok
     exact step prior used place
+
+/-- The successful decisions for the ordered operands all use the same
+    storage operation. Frame invariants only need its typed cases. -/
+theorem materialize_keeps (ok : materializeArgs rs callee name ts site pc edge b operands = .ok filled)
+    (inv : CallArgs → Prop) (start : inv {builder := b})
+    (issue : ∀ (args : CallArgs) pos (op : Operand) (how : op.Storage),
+      inv args → inv (args.issue site pc edge pos op how)) : inv filled := by
+  simp only [materializeArgs,Vive.Analysis.Indexed.foldPairsM,bind_assoc,pure_bind] at ok
+  apply forIn_inv ok inv start
+  rintro ⟨⟨op,formal⟩,pos⟩ _ st _ prior run
+  obtain ⟨how,_,done⟩ := bind_ok run
+  cases Except.ok.inj done
+  exact issue _ _ op how prior
 
 theorem rebindResults_keeps {args : CallArgs}
     (hit : args.rebindResults tokens matches_ = .ok last)

@@ -30,11 +30,22 @@ fn sum(src:span) -> result:word = words.total(src)?
 
 The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search` to call Core procedures directly. The suffix `.vive` is optional on paths containing a slash.
 
+A braced module can use the same import in a value function and call it from a place procedure. The qualifier selects the public member even when a private Core provider uses the same name. Here `count` adds one for valid UTF-8.
+
+```vive
+module checked;
+import std.utf8;
+valid(view text:Bytes) -> Bool => utf8.valid(text);
+pub fn count(n:word) -> total:word { total = n +% valid("é")?; }
+```
+
+The same pattern works with owning collections. If a factory imports `std.vector as v` and returns `Result[v.Vector,v.Refused]`, the value caller can match the result directly or store it for a later match. On success, it owns the vector and must release it or transfer it to another owner.
+
 ## Choose a module and provider
 
 Some modules declare procedures implemented by a Core source file called a *provider*. A bundled value module selects the provider in the last column. If you import several modules, the compiler checks their providers together. Use `vive check FILE` to check the linked program, or `vive api FILE` to inspect the public Surface contract. A dash means the module supplies all its own definitions.
 
-A project copy of a value module does not select a provider by name. Use `--core-library FILE` to choose a provider explicitly. This replaces the entire inferred selection. The file and its imports must supply every required procedure, even if your entry calls just one.
+A project copy of a value module does not select a provider by name. Use `--core-library FILE` to choose a provider explicitly. This replaces the entire inferred selection. The file and its imports must supply every required procedure, even if your entry calls just one. In a line-based file, write `providers local/utf8` before the declarations to select `local/utf8.vive`. An export that still imports a value module uses this directive to preserve your explicit choice.
 
 | Task | Surface module | Core provider |
 | --- | --- | --- |
@@ -85,7 +96,7 @@ Windows are half-open. `input[first..last]` starts at `first` and ends just befo
 
 ## Manage an owned collection
 
-Match the result of `init`. Its `Ok` arm gives you the owner. A `view` lets a procedure read it, an `edit` lets the procedure change it, and a `take` transfers it. Each branch that owns a collection must pass it on or consume it with `release`. Check the payload on each arm when transferring ownership. For example, `deque.drain` returns a drain on success and the original deque on refusal. [Composing resource calls](../BUILDING.md#compose-resource-and-value-modules)
+Receive the owner with an explicit `match` or a binding such as `Ok(vec) := v.init(4) else return InitRefused();`. The [vector client](../../examples/stdlib/vector.vive) releases the owner after running its checks. A `view` lets a procedure read it, an `edit` lets the procedure change it, and a `take` transfers it. Each branch that owns a collection must pass it on or consume it with `release`. Check the payload on each arm when transferring ownership. For example, `deque.drain` returns a drain on success and the original deque on refusal. [Composing resource calls](../BUILDING.md#compose-resource-and-value-modules)
 
 ### Owned word vectors
 

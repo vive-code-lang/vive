@@ -39,6 +39,11 @@ decreasing_by
   · have less := consumed h
     exact Prod.Lex.left _ _ (by omega)
 
+/-- Reverse postorder of the vertices reachable from one root. The walk
+    rejects an absent root or a dangling edge from a reached vertex. -/
+def order? (edges : Graph) (root : Nat) : Option (List Nat) :=
+  (walk edges (Array.replicate edges.size false) [(root,false)] []).map (·.2)
+
 def gather (edges : Graph) (roots : List Nat) (seen : Array Bool) (trees : List (List Nat)) : Option (List (List Nat)) := do
   match roots with
   | [] => return trees

@@ -1,14 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.CallFrame
+import Vive.Analysis.ListCounts
 
 /-! Frame effects of transferring actuals and restoring returned slots in order. -/
 namespace Vive.Core.Range
-open Reference
-
-/-- A gathered formal reads its corresponding caller slot. -/
-theorem gather_actual [Inhabited α] {s : Array α} {ids : List Nat} {i j : Nat}
-    (actual : ids[j]? = some i) : (gatherArgs s ids)[j]? = some s[i]! := by
-  simp [gatherArgs,actual]
+open Reference Analysis
 
 theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
     ∀ j, j ∉ [d] → (s.set! d v)[j]? = s[j]? := by
@@ -18,13 +14,7 @@ theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
 
 theorem moved_other (slots : Slots) (args : List Nat) (j : Nat) (outside : j ∉ args) :
     (moveArgs slots args)[j]? = slots[j]? := by
-  induction args generalizing slots with
-  | nil => rfl
-  | cons a rest ih =>
-    simp only [List.mem_cons,not_or] at outside
-    change (moveArgs (slots.set! a none) rest)[j]? = slots[j]?
-    rw [ih _ outside.2]
-    simp [Array.set!_eq_setIfInBounds, Ne.symm outside.1]
+  simp [moveArgs_slot,outside]
 
 theorem assigned_other (slots : Array β) (pairs : List (Nat × α)) (value : α → β)
     (outside : ∀ p ∈ pairs, p.1 ≠ j) :
@@ -68,16 +58,68 @@ theorem restore_last_actual [Inhabited α] (saved returned : Array α) (front la
   · intro pair member same
     exact last (same ▸ List.fst_mem_of_mem_zipIdx member)
 
-/-- When actuals are distinct, each one gets its corresponding formal back. -/
-theorem restore_unique [Inhabited α] {positions : List Nat} {i j : Nat} {caller returned : Array α} (unique : positions.Nodup)
-    (formal : positions[j]? = some i) (inside : i < caller.size) :
+/-- An indexed formal writes the actual if no later formal replaces it. -/
+theorem restore_at [Inhabited α] {positions : List Nat} {caller returned : Array α}
+    (last : ListCounts.Last positions i j) (inside : i < caller.size) :
     (restoreArgs caller positions returned)[i]? = some returned[j]! := by
-  obtain ⟨valid,atIndex⟩ := List.getElem?_eq_some_iff.mp formal
-  have layout : positions = positions.take j ++ i :: positions.drop (j+1) := by
-    conv => lhs; rw [← List.take_append_drop j positions,List.drop_eq_getElem_cons valid,atIndex]
-  rw [layout] at unique ⊢
-  have last := (List.pairwise_append.mp unique).2.1
-  have alone : i ∉ positions.drop (j+1) := (List.nodup_cons.mp last).1
-  rw [restore_last_actual _ _ _ _ _ inside alone,List.length_take_of_le (Nat.le_of_lt valid)]
+  have seen := restore_last_actual caller returned (positions.take j) (positions.drop (j+1)) i inside last.2
+  rw [ListCounts.split_at last.1,List.length_take_of_le (Nat.le_of_lt (List.getElem?_eq_some_iff.mp last.1).1)] at seen
+  exact seen
+
+/-- A unique argument gets its corresponding formal back. -/
+theorem restore_unique [Inhabited α] {positions : List Nat} {i j : Nat} {caller returned : Array α}
+    (unique : positions.Nodup) (formal : positions[j]? = some i) (inside : i < caller.size) :
+    (restoreArgs caller positions returned)[i]? = some returned[j]! :=
+  restore_at (ListCounts.Last.of_nodup unique formal) inside
+
+/-- Unpassed slots and the last corresponding formals determine the entire return frame. -/
+theorem restore_eq [Inhabited α] {saved returned target : Array α} {ids : List Nat}
+    (same : saved.size = target.size)
+    (outside : ∀ i, i < target.size → i ∉ ids → saved[i]? = target[i]?)
+    (written : ∀ i j : Nat, i < target.size → ListCounts.Last ids i j →
+      some returned[j]! = target[i]?) :
+    restoreArgs saved ids returned = target := by
+  apply Array.ext (by simpa only [restoreArgs_size] using same)
+  intro i hi ht
+  suffices eq : (restoreArgs saved ids returned)[i]? = target[i]? by simpa [hi,ht] using eq
+  by_cases used : i ∈ ids
+  · obtain ⟨j,last⟩ := ListCounts.Last.exists_of_mem used
+    rw [restore_at last (same.symm ▸ ht),written _ _ ht last]
+  · rw [restore_unpassed _ _ _ _ used,outside _ ht used]
+
+/-- Projecting a restored frame only requires agreement on the passed positions. -/
+theorem restore_map [Inhabited α] [Inhabited β] (f : α → β) (s : Array α) (args : List Nat) (out : Array α)
+    {returned : Array β} (values : ∀ k < args.length, returned[k]! = f out[k]!) :
+    (restoreArgs s args out).map f = restoreArgs (s.map f) args returned := by
+  symm
+  apply restore_eq (by simp [restoreArgs_size])
+  · intro i _ outside
+    rw [Array.getElem?_map,Array.getElem?_map,restore_unpassed _ _ _ _ outside]
+  · intro i j inside last
+    rw [Array.getElem?_map,restore_at last (by simpa [restoreArgs_size] using inside),
+      values j (List.getElem?_eq_some_iff.mp last.1).1]
+    rfl
+
+/-- All slots vacated on entry receive a write on return. -/
+theorem restore_moved (s values : Slots) (xs : List Nat) :
+    restoreArgs (moveArgs s xs) xs values = restoreArgs s xs values := by
+  apply restore_eq (by rw [moveArgs_size,restoreArgs_size])
+  · intro i _ away
+    rw [moved_other _ _ _ away,restore_unpassed _ _ _ _ away]
+  · intro i j inside last
+    rw [restore_at last (by rwa [restoreArgs_size] at inside)]
+
+/-- Returning the target's passed slots recovers the target when all other slots are unchanged. -/
+theorem restore_gathered [Inhabited α] {saved target : Array α} {ids : List Nat}
+    (same : saved.size = target.size)
+    (outside : ∀ i, i < target.size → i ∉ ids → saved[i]? = target[i]?) :
+    restoreArgs saved ids (gatherArgs target ids) = target := by
+  apply restore_eq same outside
+  intro i j inside last
+  rw [gatherArgs_value target _ last.1,getElem!_pos target i inside,getElem?_pos target i inside]
+
+theorem restore_gather [Inhabited α] (saved : Array α) (ids : List Nat) :
+    restoreArgs saved ids (gatherArgs saved ids) = saved :=
+  restore_gathered rfl (fun _ _ _ => rfl)
 
 end Vive.Core.Range
