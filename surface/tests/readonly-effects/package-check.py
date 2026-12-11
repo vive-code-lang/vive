@@ -238,8 +238,8 @@ def main():
                 bodies=[r['value'] for r in captured if r['kind']=='body' and r['value']['decl']['name']==relay[0]['signature']['name']]
                 require(len(bodies)==1 and bodies[0]['decl']['requiredReadOnly']==[0],'checked body lost request')
             if label=='pack-provider':
-                sys.path.insert(0,str(CORE/'tools/packages'))
-                import distribution
+                sys.path.insert(0, str(ROOT))
+                from core.tools.packages import distribution
                 metadata,image=distribution.read(archive)
                 (out/'archive-interface.json').write_text(json.dumps(image,indent=2)+'\n')
                 (out/'archive-package.json').write_text(json.dumps(metadata,indent=2)+'\n')

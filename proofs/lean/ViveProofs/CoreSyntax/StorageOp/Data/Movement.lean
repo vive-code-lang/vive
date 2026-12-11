@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.SystemOp.Meaning
     Dropping an input is restricted for an unrooted loan. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Data
 open Vive.Core
-open Check (OperandScope expectTy resolveOrdinaryOp)
+open Check (OperandScope expectTy resolveDataOp)
 open Header (bind_iff)
 
 def Duplicate (rs : List Record) (s : OperandScope) (out src : String) (op : Op) :=
@@ -25,7 +25,7 @@ private theorem acceptable (src : Slot) (ty : Ty) (next : Result Op) :
   · simp only [beq_iff_eq,h,↓reduceIte,false_or,bind_iff]
     exact ⟨fun ⟨_,t,v⟩ => ⟨SystemOp.expected.mp t,v⟩,fun ⟨t,v⟩ => ⟨(),SystemOp.expected.mpr t,v⟩⟩
 
-theorem dup_iff : resolveOrdinaryOp p s ["dup",out,src] = .ok op ↔ Duplicate p.records s out src op := by
+theorem dup_iff : resolveDataOp p s ["dup",out,src] = .ok op ↔ Duplicate p.records s out src op := by
   constructor
   · intro ok
     obtain ⟨j,source,h⟩ := bind_iff.mp ok
@@ -45,7 +45,7 @@ private theorem permitted (s : OperandScope) (i : Nat) :
       ((s.slot i).ty.isBorrowed → Local s i) := by
   cases e : (s.slot i).origins <;> simp [Local,e]
 
-theorem drop_iff : resolveOrdinaryOp p s ["drop",name] = .ok op ↔ Drop s name op := by
+theorem drop_iff : resolveDataOp p s ["drop",name] = .ok op ↔ Drop s name op := by
   constructor
   · intro h
     obtain ⟨i,slot,h⟩ := bind_iff.mp h

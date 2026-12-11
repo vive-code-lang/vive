@@ -2,15 +2,15 @@
 import ViveProofs.Parser.Declarations.Ranges
 
 /-! The editable interval in an ordinary function declaration begins
-    at its statement block. The optional effect annotation precedes
-    that block, including when the annotation itself has braces. -/
+    at the opener of the body. The optional effect annotation precedes
+    that body, including when the annotation itself has braces. -/
 namespace ViveProofs.Parser.Declarations
 open Vive.Surface (Cursor Token Decl DeclValue FunctionDecl)
 open Grammar.Lexer (ParserInput Window)
 
 private def Peels (s : Cursor) (f : FunctionDecl) (t : Cursor) :=
   ∃ u v, Span s u ∧ Effects u f.effects v ∧ Span (advance v) t ∧
-    (token v).text = "{" ∧ Closes t ∧ f.bodySpan = some (token v,t.tokens[t.pos-1]!)
+    ∃ word, Delimited (token v).text word ∧ Closes t word ∧ f.bodySpan = some (token v,t.tokens[t.pos-1]!)
 
 private theorem Peels.left (p : Peels s f t) (before : Span x s) : Peels x f t := by
   obtain ⟨u,v,a,rest⟩ := p
@@ -30,24 +30,24 @@ private theorem peel_call (call : Call completeBodies pub idx .source s f t) (h 
     cases ending with
     | terminator _ => cases sig; simp [Statements] at h
     | provider => simp [Statements] at h
-    | statements _ _ block =>
-      have span := (Lifts.steps (lo := s) (hi := s) (Lifts.item (Lifts.id (p := Statement) StatementAt.framed)) block.2).span
+    | statements _ _ body =>
+      obtain ⟨word,span,markers,end_⟩ := delimiters body
       cases sig with
       | declared params result _ eff exits _ =>
         cases exits with
         | package pkg _ => cases pkg
         | source _ =>
-          exact ⟨_,_,(bind.span.trans (params.span (fun p => p.span))).trans result.span,
-            eff,span,block.1,block_closes block.2,rfl⟩
+          exact ⟨_,_,(bind.span.trans params.span).trans result.span,
+            eff,span,word,markers,end_,rfl⟩
 
 private theorem peel_body (body : Body completeBodies path .source pub idx s v t)
     (eq : v.2.1 = .function f) (stmt : Statements f) : Peels s f t := by
-  have h : Braced v.2.1 := ⟨f,eq,stmt⟩
+  have h : ValueDefinition v.2.1 := ⟨f,eq,stmt⟩
   cases body with
-  | nominal _ _ decl => cases decl <;> rename_i form <;> cases form <;> simp [Braced] at h
-  | implementation _ decl => cases decl; simp [Braced] at h
-  | projection _ decl => cases decl; simp [Braced] at h
-  | frame _ decl => cases decl; simp [Braced,Frames.project,Statements] at h
+  | nominal _ _ decl => cases decl <;> rename_i form <;> cases form <;> simp [ValueDefinition] at h
+  | implementation _ decl => cases decl; simp [ValueDefinition] at h
+  | projection _ decl => cases decl; simp [ValueDefinition] at h
+  | frame _ decl => cases decl; simp [ValueDefinition,Frames.project,Statements] at h
   | callable _ _ read =>
     cases DeclValue.function.inj eq
     exact (peel_call read stmt).left .advance
@@ -56,8 +56,7 @@ private theorem peel_body (body : Body completeBodies path .source pub idx s v t
     the same tokens. The endpoint pair is the one stored on the function. -/
 structure BodyRange (ts : Array Token) (f : FunctionDecl) (a b : Token) : Prop where
   saved : f.bodySpan = some (a,b)
-  first : a.text = "{"
-  last : b.text = "}"
+  delimiters : Delimited a.text b.text
   order : ∃ u v : Cursor, u.tokens = ts ∧ Effects u f.effects v ∧
     ∃ j : Nat, v.pos < j ∧ ts[v.pos]? = some a ∧ ts[j]? = some b
 
@@ -65,11 +64,11 @@ theorem Item.bodyRange (h : Item completeBodies path .source s d t)
     (term : Terminated s.tokens) (eq : d.value = .function f) (stmt : Statements f) :
     ∃ a b, BodyRange s.tokens f a b := by
   obtain ⟨vis,body⟩ := h
-  obtain ⟨u,v,span,eff,after,word,cl,saved⟩ := (peel_body body eq stmt).left vis.span
+  obtain ⟨u,v,span,eff,after,word,markers,cl,saved⟩ := (peel_body body eq stmt).left vis.span
   have before := span.trans eff.span
   have end_ := (before.trans .advance).trans after
-  obtain ⟨endHit,last⟩ := cl.endpoint (end_.tokens.symm ▸ term)
-  have beginHit := physical_token (before.tokens.symm ▸ term) (show (token v).text ≠ "<eof>" by simp [word])
+  obtain ⟨endHit,last⟩ := cl.endpoint (end_.tokens.symm ▸ term) markers.stop
+  have beginHit := physical_token (before.tokens.symm ▸ term) markers.start
   let a := token v
   let b := t.tokens[t.pos-1]!
   have first : s.tokens[v.pos]? = some a := by rw [←before.tokens]; exact beginHit
@@ -79,11 +78,11 @@ theorem Item.bodyRange (h : Item completeBodies path .source s d t)
     rw [same,final_] at first
     have different := congrArg Token.text (Option.some.inj first)
     change t.tokens[t.pos-1]!.text = (token v).text at different
-    simp [word,last] at different
+    exact markers.distinct (different.symm.trans last)
   have lt : v.pos < t.pos-1 := by
     have step : v.pos+1 ≤ t.pos := after.forward
     omega
-  exact ⟨a,b,saved,word,last,u,v,span.tokens,eff,t.pos-1,lt,first,final_⟩
+  exact ⟨a,b,saved,last.symm ▸ markers,u,v,span.tokens,eff,t.pos-1,lt,first,final_⟩
 
 private theorem all_bodies (seq : Items completeBodies path .source s ds t) (ctx : Parser.Ordinary s)
     (mark : Terminated s.tokens) (mem : d ∈ ds) (eq : d.value = .function f) (stmt : Statements f) :
@@ -111,7 +110,7 @@ theorem Document.bodyRange (h : Document path text .source m) (mem : d ∈ m.dec
   exact ⟨ts,a,b,input,ok⟩
 
 /-- With an authored annotation, its closing brace occupies the token
-    immediately before the block, and its grant, when present, is
+    immediately before the body, and its grant, when present, is
     the token before that brace. -/
 def Annotation (ts : Array Token) (xs : Array Token) (start : Nat) :=
   ∃ i : Nat, ∃ bang brace close : Token,
@@ -140,8 +139,7 @@ theorem BodyRange.annotated (h : BodyRange ts f a b) (term : Terminated ts) (mar
 
 structure Editable (text : String) (f : FunctionDecl) (a b : Token) : Prop where
   saved : f.bodySpan = some (a,b)
-  first : a.text = "{"
-  last : b.text = "}"
+  delimiters : Delimited a.text b.text
   window : Window (.atPosition 1 1) text.toList a b
   annotated : ∀ xs, f.effects = some xs → ∃ bang close : Token, bang.text = "!" ∧ close.text = "}" ∧
     Window (.atPosition 1 1) text.toList bang close ∧ Window (.atPosition 1 1) text.toList close a ∧
@@ -151,12 +149,12 @@ structure Editable (text : String) (f : FunctionDecl) (a b : Token) : Prop where
 theorem BodyRange.editable (h : BodyRange ts f a b) (input : ParserInput path text mode ts) :
     Editable text f a b := by
   obtain ⟨_,_,_,_,j,lt,x,y⟩ := h.order
-  refine ⟨h.saved,h.first,h.last,input.window lt x y (by simp [h.last]),?_⟩
+  refine ⟨h.saved,h.delimiters,input.window lt x y h.delimiters.stop,?_⟩
   intro xs eff
   obtain ⟨i,at_,k,bang,_,close,bhit,begin_,_,_,chit,end_,start,grant⟩ := h.annotated (terminated input) eff
   have real : close.text ≠ "<eof>" := by simp [end_]
   refine ⟨bang,close,begin_,end_,input.window (by omega) bhit chit real,
-    input.window (by omega) chit at_ (by simp [h.first]),?_⟩
+    input.window (by omega) chit at_ h.delimiters.start,?_⟩
   intro g mem
   rcases grant with rfl|⟨n,rfl,loc,word⟩
   · simp at mem

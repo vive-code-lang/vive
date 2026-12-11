@@ -116,6 +116,16 @@ theorem Ty.subst_empty (t : Ty) : t.subst [] = t := by
   induction t using Ty.rec (motive_2 := fun xs => xs.map (·.subst []) = xs)
   all_goals simp_all [Ty.subst]
 
+/-- Avoid walking a type when there are no parameters to replace. -/
+@[inline] private def Ty.substIfBound (t : Ty) (bindings : List (String × Ty)) : Ty :=
+  match bindings with
+  | [] => t
+  | _ => t.subst bindings
+
+@[csimp] private theorem Ty.subst_eq_ifBound : Ty.subst = Ty.substIfBound := by
+  funext t bindings
+  cases bindings <;> simp [Ty.substIfBound, Ty.subst_empty]
+
 /-- Atomic spellings can encode internal identities when the type is
     embedded in a native symbol. Diagnostics use the source vocabulary. -/
 structure Ty.Spellings where

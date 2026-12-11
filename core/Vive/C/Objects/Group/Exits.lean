@@ -8,7 +8,7 @@ open Scalar (Tokens)
 abbrev Invocation := Views.Call.Site
 abbrev Invocation.exit (s : Invocation) := s.toInvocation.exit
 
-def actions (c : Code) (ts : Tokens) := Machine.Cleanup.actions c.registry c.worker.vars ts.length ts
+def actions (c : Code) (ts : Tokens) := Machine.Cleanup.actions c.registry c.worker.vars ts
 
 private def quiet (c : Code) (ts : Tokens) (nonempty : Bool) : Option Tokens := do
   let row := actions c ts

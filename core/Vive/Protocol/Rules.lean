@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Interface.Spec
-import Vive.Language.Check
+import Vive.Language.Program
 
 /-! The permissions a channel, publication or settlement operation
 requires and returns on each reachable exit. -/

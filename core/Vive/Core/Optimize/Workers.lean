@@ -32,9 +32,8 @@ private def Frame.profileSelections (e : Frame) (offers : Array (Loops.Offer e.p
 
 /-- Frame-sensitive selection is performed once before prototypes, helper
     declarations, diagnostics and worker bodies consume the same choices. -/
-private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (read : TableReader)
-    (prepared : LinearByteFold.PreparedKernels) : WorkerPlan := Id.run do
-  let folds := Loops.Worker.folds graph effects e.proc e.loops.info read prepared (e.inBounds · .ordinary) e.deriveFolds
+private def Frame.select (e : Frame) (effects : EffectPlan) (tables : LinearByteFold.LocalTables) : WorkerPlan := Id.run do
+  let folds := Loops.Worker.folds effects e.proc e.loops.info tables (e.inBounds · .ordinary) e.deriveFolds
   let candidates := e.loops.candidates
   let mut bodies := []
   for variant in e.variants do
@@ -49,9 +48,8 @@ private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (r
   let finiteRow := e.finiteRow.filter fun r => bodies.any (·.uses .finiteFma r.head)
   return {toFrame := {e with finiteRow}, bodies := bodies.reverse}
 
-def select (graph : Checked) (effects : EffectPlan) (frames : List Frame) (read : TableReader)
-    (prepared : LinearByteFold.PreparedKernels) : List WorkerPlan :=
-  let workers := frames.map fun frame => frame.select graph effects read prepared
+def select (effects : EffectPlan) (frames : List Frame) (tables : LinearByteFold.LocalTables) : List WorkerPlan :=
+  let workers := frames.map fun frame => frame.select effects tables
   let finite := Std.HashSet.ofList (workers.filterMap fun w => w.finiteRow.map (·.name))
   workers.map fun w =>
     {w with finiteCaller := w.finiteCaller.bind (·.restrict finite.contains)}
@@ -61,7 +59,7 @@ theorem frames_member (member : w ∈ frames graph procedures inputs banked faul
   obtain ⟨_,origin,rfl⟩ := List.mem_map.mp member
   exact origin
 
-theorem select_member (member : w ∈ select graph summaries candidates reader_ prepared) :
+theorem select_member (member : w ∈ select summaries candidates tables) :
     ∃ frame ∈ candidates, w.toProcedure = frame.toProcedure := by
   obtain ⟨_,chosen,rfl⟩ := List.mem_map.mp member
   obtain ⟨frame,origin,rfl⟩ := List.mem_map.mp chosen

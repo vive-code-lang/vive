@@ -9,7 +9,7 @@ import ViveProofs.Effects.Package.Names
 
 namespace ViveProofs.Inference.Package.Workers
 
-open Vive.Surface Vive.Surface.Elaboration
+open Vive.Surface
 
 open Vive.Surface.Package (RequiredUnits memberName physicalName)
 open Vive.Surface.Package.RequiredUnits (instanceSymbol)

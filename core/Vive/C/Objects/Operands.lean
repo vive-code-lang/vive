@@ -5,7 +5,7 @@ namespace Vive.C.Objects
 namespace Parser
 open Scalar (Tokens Expr Place)
 
-abbrev Reader (α : Type) := Tokens → Option (α × Tokens)
+abbrev Reader := Scalar.TokenReader
 
 def operand (ts : Tokens) := Scalar.Parser.operand {} ts
 

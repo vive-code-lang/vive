@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Coverage.Products
+import Vive.Compiler.Coverage.Tuple
 import Vive.Compiler.Correspondence.Lexical.Link
 import Vive.Compiler.ValueABI
 import Vive.Compiler.ValueABI.Rendered
@@ -45,7 +46,7 @@ private def valueResults (graph : Checked) (name : String) (layout : Signature e
 
 /-- Share the nominal layout and result witness between graph and C transport checks. -/
 def valueReports (catalog : Correspondence.Catalog) (graph : Checked) (name : String)
-    (types : TypeProof graph name) (units : Products) (named : Correspondence.Selection.Names := [])
+    (types : Typing.CheckResult graph name) (units : Products) (named : Correspondence.Selection.Names := [])
     (packet := Correspondence.Lexical.packetCheck catalog graph named name) : List (String × Value) := Id.run do
   let some q := graph.findProc? name | return []
   if q.decl.isPrivate || !q.decl.args.all (fun a => a.ty == .word) then return []

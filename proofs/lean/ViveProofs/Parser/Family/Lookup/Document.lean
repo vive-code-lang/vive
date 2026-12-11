@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Lookup
-import ViveProofs.Codes.Lookup.Origin
+import ViveProofs.Codes.Lookup.Document
 import ViveProofs.CodeColumns.Scope.Members
 
 /-! Relate the source block consumed by the compiler to the retained
@@ -11,7 +10,6 @@ open Vive
 open Vive.Surface.Frame.CodeLookup
 open Vive.Surface.Frame (ColumnTypes)
 open Vive.Core.Result (bind_ok)
-open Grammar.Lexical (Name)
 namespace Lookup
 
 private def line? (path : String) (p : String × Nat) : Option Source.Line := do

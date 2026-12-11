@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only, source-bound function context for the development Surface profile."""
+"""Inspect checked signatures, selected source bodies, callees and callers."""
 import argparse
 import json
 from pathlib import Path
@@ -11,7 +11,8 @@ sys.path.insert(0, str(ROOT))
 from surface.tools import core_interface
 from surface.tools.native_frontend import Diagnostic, request
 from surface.tools.json_wire import encode
-from surface.tools.edit import EditError, read_source, source_graph, source_revision, revision_scope
+from surface.tools.edit import EditError, read_source, source_revision, revision_scope
+from surface.tools.authored_source import checked_context
 
 
 def describe(checked, entry, expand=(), dependencies=False):
@@ -36,10 +37,9 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     if output_format not in ('structured', 'source', 'auto'):
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
     data, _ = read_source(path)
-    graph, root = source_graph(path, data, experimental_lexical=experimental_lexical,
-                               experimental_failure_scopes=experimental_failure_scopes)
-    selected = graph.selection(entry, library, expand=expand, dependencies=dependencies,
-                               include_context=True, full_source=output_format != 'structured')
+    graph, root, selected = checked_context(
+        path, data, entry, library, expand, dependencies, output_format != 'structured',
+        experimental_lexical=experimental_lexical, experimental_failure_scopes=experimental_failure_scopes)
     details = description(selected)
     result = dict(profile=selected['profile'], revision=source_revision(graph, root),
                   validation='surface-check-passed', **revision_scope(root), **details,
@@ -57,7 +57,7 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog='vive context', description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', required=True)
     parser.add_argument('--expand', action='append', default=[], help='also include this function body')
@@ -67,7 +67,7 @@ def main(argv=None):
     parser.add_argument('--core-library', type=Path)
     parser.add_argument('--lake')
     parser.add_argument('--core-query', choices=('interpreted', 'compiled'),
-                        help='select the checked declaration engine; default: interpreted')
+                        help='use an external declaration query instead of the running compiler')
     args = parser.parse_args(argv)
     try:
         if args.lake and not args.core_library:
@@ -76,8 +76,10 @@ def main(argv=None):
             raise EditError('E_ARGUMENT', '--core-query requires --core-library')
         library = None
         if args.core_library:
-            library = core_interface.ProviderSource(args.core_library, core_interface.query(args.core_library, lake=args.lake,
-                                                          engine=args.core_query or 'interpreted'))
+            engine = core_interface.provider_engine(args.core_query, args.lake)
+            interface = None if engine == 'surface' else core_interface.query(
+                args.core_library, lake=args.lake, engine=engine)
+            library = core_interface.ProviderSource(args.core_library, interface)
         result = inspect(args.source, args.entry, args.expand, library, args.dependencies, args.format)
         print(serialized(result))
         return 0

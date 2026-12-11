@@ -39,6 +39,8 @@ theorem Preserves.pruned (ran : prune q = .ok out) : Preserves q out := by
   · cases ran; exact .self
   simp only [pure_bind] at ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  split at ran
+  · cases ran; exact .self
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   cases Except.ok.inj ran
   split <;> first | exact .self | exact .built _ _ _

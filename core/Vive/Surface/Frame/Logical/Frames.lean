@@ -2,7 +2,7 @@
 import Vive.Source.Signature
 import Vive.Source.Signature.Render
 import Vive.Surface.Frame.Logical.Schema
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Codes.Data
 
 /-! Assemble a logical procedure from its declared frame states or
     individually typed places. -/

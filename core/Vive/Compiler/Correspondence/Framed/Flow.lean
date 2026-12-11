@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Closures
 import Vive.Compiler.Correspondence.Framed.Cases
 import Vive.Compiler.Correspondence.Framed.Owners
+import Vive.Compiler.Correspondence.Framed.Script
 import Vive.Compiler.Correspondence.Framed.Statements
 import Vive.Compiler.Correspondence.Framed.Loops
 

@@ -153,7 +153,7 @@ class ResourceInspectionObservation(unittest.TestCase):
              patch.object(observation.graph, 'unchanged', return_value=False) as source:
             with self.assertRaises(edit.EditError) as caught:
                 resource_edit._finish_inspection(observation, lake='selected-lake',
-                                                recheck='sources', core_query='compiled')
+                                                mode='sources', engine='compiled')
         self.assertIs(caught.exception, failure)
         provider.assert_called_once_with(lake='selected-lake', mode='sources', engine='compiled')
         source.assert_not_called()
@@ -218,7 +218,7 @@ class ResourceInspectionObservation(unittest.TestCase):
 
         with patch.object(edit, 'read_source', side_effect=AssertionError('already read')), \
              patch.object(edit, 'source_graph', side_effect=AssertionError('already parsed')), \
-             patch.object(resource_edit, 'selected_span', side_effect=AssertionError('already selected')), \
+             patch.object(edit.BodySource, 'span', side_effect=AssertionError('already selected')), \
              patch.object(provider_snapshot, 'capture', side_effect=AssertionError('already owned')), \
              patch.object(provider_snapshot.ProviderSnapshot, 'require_current',
                           side_effect=AssertionError('finalization is separate')), \

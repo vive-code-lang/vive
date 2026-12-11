@@ -5,7 +5,7 @@ import Vive.Core.Check.Operands
 /-! Resolve byte windows, spans and word owners. -/
 namespace Vive.Core.Check
 
-def resolveByteOp (next : OpReader) (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+def resolveByteOp (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
   let dst := fun n => d.typed n .word
@@ -54,6 +54,6 @@ def resolveByteOp (next : OpReader) (p : Program) (d : OperandScope) (words : Li
   | ["slice.read", a, b, index, layout] =>
     return .octetLoad (← dst a) (← d.typed b (.slice .octet)) (← w index) (← ByteLayout.parse layout)
   | ["bytes.equal", out, a, b] => return .equalViews (← dst out) (← byteView a) (← byteView b)
-  | _ => next p d words
+  | _ => malformedInstruction words
 
 end Vive.Core.Check

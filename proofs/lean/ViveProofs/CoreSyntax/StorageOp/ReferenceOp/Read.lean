@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.StorageOp.ReferenceOp.Place
     product with a field named len or capacity. -/
 namespace ViveProofs.CoreSyntax.StorageOp.ReferenceOp
 open Vive.Core
-open Check (OperandScope resolveOrdinaryOp storageProperty)
+open Check (OperandScope resolveReferenceOp storageProperty)
 open Header (bind_iff)
 open SystemOp (typed_iff)
 
@@ -103,7 +103,7 @@ private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List St
       simp [Query,Stride,other,key,←measure_iff,found,no,bind_iff,typed_iff,Args.one,pure,Except.pure]
   · simp [Query,Stride,done]
 
-theorem read_iff : resolveOrdinaryOp p s ("read.place"::dst::src::keys) = .ok op ↔
+theorem read_iff : resolveReferenceOp p s ("read.place"::dst::src::keys) = .ok op ↔
     Read p.records s dst src keys op := by
   constructor
   · intro ok

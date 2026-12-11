@@ -1,127 +1,245 @@
 """Build the prerequisites of the selected Core checks together, then run their independent clients."""
-import os
+import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 CORE = Path(__file__).resolve().parents[1]
 ROOT = CORE.parent
 INTEGRATION = CORE / 'tests/integration'
-LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop*.lean'))]
-
-PROOFS = [
-    CORE / 'bench/declarations/Visibility.lean',
-    CORE / 'examples/check-service.lean',
-    CORE / 'examples/check-interleaving.lean',
-]
-
-# Build targets include compile-time unit checks. Every integration runs fresh.
-SUITES = {
-    'core-formal': (['Vive', 'viveLsp', 'vive', 'viveCoverage', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
-        (ROOT / 'scripts/check_lean.py', '--with-core'),
-        *PROOFS, CORE / 'std/tests/sync/Arena.lean', 'tooling/programs.py', 'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean',
-        'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'integers/Rendered.lean', 'foreign_callback/Ownership.lean',
-        'checked_optimizer/Elision.lean', (CORE / 'bench/concurrency/network-effects/replay.py', '--proof-only'),
-    ]),
-    'core-packages': (['packageCore', 'nativeC', 'surfaceCompiler', 'vive'], [
-        'packages/check.py', 'packages/scoped_imports.py', 'packages/returned_indices.py', 'packages/edit_plans.py',
-        'packages/mixed_check.py', 'packages/mixed_oracle.py',
-        ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packages/Effects.lean',
-    ]),
-    'core-differential': (['vive', 'nativeC', 'declarations'], [
-        'linked_calls.py', 'differential/check.py',
-        *((CORE / 'bench/foreign' / view / 'check.py', '--cc', os.getenv('CC', 'clang'))
-          for view in ('readonly-view', 'writable-view')),
-    ]),
-    'core-tooling': (['nativeC', 'packageCore', 'viveLsp', 'vive', 'viveCoverage', '+unit.CoreTyping', '+unit.ReferenceOwnership'], [
-        'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean', 'tooling/Linking.lean', 'tooling/NativeTransfers.lean',
-        'tooling/inspection.py', 'tooling/edits.py', 'tooling/holes.py',
-        'tooling/debug.py', 'tooling/package_debug.py', 'tooling/lsp.py', 'tooling/project_lsp.py',
-    ]),
-    'core-word-unit': (['+unit.WordSSA'], []),
-    'core-byte-unit': (['+unit.Difference'], []),
-    'core-loop-unit': (LOOP_UNITS, []),
-    'core-byte-integration': (['nativeC', 'declarations', 'Vive.Core.Optimize.ElisionProof'], [
-        'fixed_byte_reads.py', 'named_byte_fields.py', 'checked_optimizer/Elision.lean',
-    ]),
-    'core-source-forms': (['vive', 'viveCoverage', 'nativeC', 'surfaceCompiler', 'packageCore', '+unit.SurfaceInference'], [
-        'typed_modules/check.py', 'typed_modules/packages.py', 'callable/check.py', 'callable/packages.py',
-        'integers/check.py', 'objects/check.py', 'object_views/check.py', 'object_providers/check.py',
-        'foreign_callback/check.py', 'open_interface/check.py', 'allocators/check.py',
-        'source_forms/check.py', 'source_forms/frame_places.py', 'source_forms/logical_calls.py',
-        'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
-    ]),
-    'core-host-integration': (['nativeC', '+unit.HostTransport', 'Vive.Core.Reference.Provider.CallbackAssets', 'Vive.Core.Reference.Provider.Shared', 'Vive.Examples.DurableKV.Journal', 'Vive.Editor.Project'], [
-        'foreign_callback/Ownership.lean', 'host_views.py', 'host_storage/check.py',
-        'host_text/check.py', 'scan_views.py', 'initialization/check.py',
-    ]),
-    'core-linked-calls': (['vive', 'viveCoverage', 'nativeC', 'declarations', 'Vive.Core.Destination.Steps', 'Vive.Deadlock.Effects'], [
-        CORE / 'std/tests/sync/Projection.lean', (CORE / 'bench/concurrency/network-effects/replay.py', '--proof-only'),
-        'linked_calls.py', 'requirements/check.py', 'place_values/check.py', CORE / 'std/tests/sync/check.py',
-    ]),
-    'core-loop-integration': (['vive', 'nativeC', 'Vive.Core.Optimize.Loops.Lanes.Proof'], [
-        ('checked_optimizer/OrderedMaps.lean', 'tests/fixtures/media/pcm.vive'),
-        'ordered_loops/Guards.lean',
-        ('loop_plans/Reference.lean', '../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive'),
-        'loop_plans/AffineExits.lean', 'loop_plans/CallAccess.lean', 'loop_storage.lean',
-        ('loop_affine/Plans.lean', 'tests/integration/loop_affine/kernels.vive'),
-        'loop_affine/check.py', 'loop_affine/rank.py', 'loop_qualification/refusing_nest.py',
-        'loop_qualification/linear_fold.py', 'loop_qualification/packed_word.py',
-        'ambient_region/check.py', 'loop_qualification/overlap.py',
-        'loop_plans/motion.py', 'ordered_loops.py', 'loop_profile.py', 'typed_lanes/check.py',
-        'bfloat16/check.py', 'ieee_bits/check.py',
-        'channel_recurrences/check.py', 'loop_report.py',
-    ]),
-    'stdlib-storage': (['nativeC', 'vive'], [CORE / 'std/tests/storage/check.py', CORE / 'std/tests/byte_buffer/check.py']),
-    'stdlib-collections': (['nativeC'], [CORE / 'std/tests/collections/check.py']),
-}
+UNITS = CORE / 'tests/unit'
 
 
-def run_client(client):
-    path, args = (client[0], client[1:]) if isinstance(client, tuple) else (client, ())
+@dataclass(frozen=True)
+class Check:
+    path: Path
+    targets: tuple[str, ...]
+    command: tuple[str | Path, ...] = ()
+    cwd: Path = ROOT
+    replay: Path | None = None
+
+    @property
+    def files(self):
+        return (self.path, self.replay) if self.replay else (self.path,)
+
+
+def unit(name):
+    return Check(UNITS / (name + '.lean'), ('+unit.' + name,))
+
+
+def imports(path):
+    parts = (INTEGRATION / path).relative_to(CORE).with_suffix('').parts
+    module = '.'.join(p if p.isidentifier() else f'«{p}»' for p in parts)
+    return f'+{module}:deps'
+
+
+def lean(path, *args, run=True):
     path = INTEGRATION / path
-    if path.suffix == '.lean':
-        entry = [] if path in PROOFS else ['--run']
-        command = ['lake', 'env', 'lean', *entry, path.relative_to(CORE), *args]
-        cwd = CORE
-    else:
-        command = [sys.executable, path, *args]
-        cwd = ROOT
-    start = time.monotonic()
-    proc = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    return path.relative_to(ROOT), time.monotonic() - start, proc
+    entry = ('--run',) if run else ()
+    command = ('lake', 'env', 'lean', *entry, path.relative_to(CORE), *args)
+    return Check(path, (imports(path),), command, CORE)
 
 
-def main(names):
-    build = []
-    clients = []
-    for name in names:
-        suites = ('core-loop-unit', 'core-loop-integration') if name == 'core-loops' else (name,)
-        for suite in suites:
-            targets, cases = SUITES[suite]
-            build.extend(targets)
-            clients.extend(cases)
+def compiled(path, target):
+    return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target,), CORE)
+
+
+def python(path, *targets, args=(), replay=None):
+    path = INTEGRATION / path
+    return Check(path, targets, (sys.executable, path, *args), replay=replay)
+
+
+def package_clients(script, pattern):
+    replay = INTEGRATION / 'packages' / script
+    return [python(p, 'packageCore', replay=replay) for p in sorted(replay.parent.glob(pattern))]
+
+
+NETWORK = CORE / 'bench/concurrency/network-effects'
+NETWORK_CHECK = python(NETWORK / 'replay.py', 'vive', 'viveCoverage',
+                       imports(NETWORK / 'Cases.lean'), args=('--proof-only',))
+LINKED_CALLS = python('linked_calls.py', 'vive', 'nativeC', 'declarations')
+CORRESPONDENCE = [
+    unit('CoreTyping'), unit('ReferenceOwnership'),
+    lean('tooling/Correspondence.lean'), compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
+    lean('tooling/Linking.lean'), lean('tooling/NativeTransfers.lean'),
+]
+BYTE_FRAMES = imports('ByteFrames.lean')
+FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
+DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
+
+# Unit checks run during the build. Each client declares its executables and
+# Lean entry points so a focused run uses the same prerequisites as a suite.
+SUITES = {
+    'core-formal': [
+        python(ROOT / 'scripts/check_lean.py', 'Vive', args=('--with-core',)),
+        unit('SurfaceInference'), *CORRESPONDENCE,
+        lean(CORE / 'bench/declarations/Visibility.lean', run=False),
+        lean(CORE / 'examples/check-service.lean', run=False),
+        lean(CORE / 'examples/check-interleaving.lean', run=False),
+        lean(CORE / 'std/tests/sync/Arena.lean'),
+        python('tooling/programs.py', 'viveCoverage'),
+        compiled('integers/Rendered.lean', 'renderedIntegers'), lean('foreign_callback/Ownership.lean'),
+        lean('checked_optimizer/Elision.lean'), NETWORK_CHECK,
+    ],
+    'core-packages': [
+        *package_clients('check.py', 'native_*.py'),
+        *package_clients('edit_plans.py', 'plan_*.py'),
+        python('packages/scoped_imports.py', 'packageCore'),
+        python('packages/returned_indices.py', 'packageCore'),
+        python('packages/mixed_check.py', 'packageCore', 'nativeC', 'surfaceCompiler', 'vive'),
+        python('packages/mixed_oracle.py', 'packageCore'),
+        python(ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packageCore'),
+        lean('packages/Effects.lean'),
+    ],
+    'core-differential': [
+        LINKED_CALLS, python('differential/check.py', 'nativeC', imports('differential/Reference.lean')),
+        *(python(CORE / 'bench/foreign' / view / 'check.py', 'nativeC', args=('--cc', os.getenv('CC', 'clang')))
+          for view in ('readonly-view', 'writable-view')),
+    ],
+    'core-tooling': [
+        *CORRESPONDENCE,
+        python('tooling/inspection.py', 'vive', 'viveCoverage'),
+        python('tooling/edits.py', 'viveEdit', 'viveCoverage'),
+        python('tooling/holes.py', 'viveLsp', 'vive', 'nativeC'),
+        python('tooling/debug.py', 'nativeC'),
+        python('tooling/package_debug.py', 'packageCore'),
+        python('tooling/lsp.py', 'viveLsp'), python('tooling/project_lsp.py', 'viveLsp'),
+    ],
+    'core-word-unit': [unit('WordSSA')],
+    'core-byte-unit': [unit('Difference')],
+    'core-loop-unit': [unit(p.stem) for p in sorted(UNITS.glob('Loop*.lean'))],
+    'core-byte-integration': [
+        python('fixed_byte_reads.py', 'nativeC', FIXED_READS, *DECISIONS.targets),
+        python('named_byte_fields.py', 'nativeC', 'declarations', imports('named_byte_fields.lean')),
+        lean('checked_optimizer/Elision.lean'),
+    ],
+    'core-optimizer': [DECISIONS, python('optimizer_tools.py', 'vive', 'nativeC', 'surfaceCompiler')],
+    'core-source-forms': [
+        unit('SurfaceInference'),
+        python('typed_modules/check.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore'),
+        python('typed_modules/packages.py', 'vive', 'packageCore'),
+        python('callable/check.py', 'vive', 'nativeC'), python('callable/packages.py', 'packageCore'),
+        python('integers/check.py', 'vive', 'nativeC', 'viveCoverage'),
+        python('objects/check.py', 'vive', 'nativeC'),
+        python('object_views/check.py', 'vive', 'nativeC', 'viveCoverage'),
+        python('object_providers/check.py', 'vive', 'nativeC'),
+        python('foreign_callback/check.py', 'vive', 'nativeC', 'packageCore'),
+        python('open_interface/check.py', 'vive', 'nativeC', 'packageCore'),
+        python('allocators/check.py', 'vive', 'nativeC', 'packageCore'),
+        python('source_forms/check.py', 'vive'),
+        python('source_forms/frame_places.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'viveCoverage'),
+        python('source_forms/logical_calls.py', 'vive', 'nativeC', 'surfaceCompiler', 'viveCoverage'),
+        python('source_forms/hex.py', 'vive'),
+        python('source_forms/propagate.py', 'vive', 'nativeC'), python('source_forms/word_or.py', 'vive', 'nativeC'),
+    ],
+    'core-host-integration': [
+        unit('HostTransport'), lean('foreign_callback/Ownership.lean'),
+        python('host_views.py', 'nativeC', imports('checked_optimizer/HostViews.lean')),
+        python('host_storage/check.py', 'nativeC'), python('host_text/check.py', 'nativeC'),
+        python('scan_views.py', 'nativeC'), python('initialization/check.py', 'nativeC'),
+    ],
+    'core-linked-calls': [
+        lean(CORE / 'std/tests/sync/Projection.lean'), NETWORK_CHECK, LINKED_CALLS,
+        python('requirements/check.py', 'vive', 'nativeC', 'declarations'),
+        python('place_values/check.py', 'vive', 'nativeC', 'viveCoverage'),
+        python(CORE / 'std/tests/sync/check.py', 'vive', 'nativeC'),
+    ],
+    'core-loop-integration': [
+        lean('checked_optimizer/OrderedMaps.lean', 'tests/fixtures/media/pcm.vive'),
+        lean('ordered_loops/Guards.lean'),
+        lean('loop_plans/Reference.lean', '../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive'),
+        lean('loop_plans/AffineExits.lean'), lean('loop_plans/CallAccess.lean'), lean('loop_storage.lean'),
+        lean('loop_affine/Plans.lean', 'tests/integration/loop_affine/kernels.vive'),
+        python('loop_affine/check.py', 'nativeC'),
+        python('loop_affine/rank.py', 'vive', 'nativeC', BYTE_FRAMES),
+        python('loop_qualification/refusing_nest.py', 'nativeC', FIXED_READS),
+        python('loop_qualification/linear_fold.py', 'nativeC'),
+        python('loop_qualification/packed_word.py', 'nativeC'),
+        python('ambient_region/check.py', 'nativeC'),
+        python('loop_qualification/overlap.py', 'nativeC', FIXED_READS),
+        python('loop_plans/motion.py', 'nativeC', imports('loop_plans/MotionRows.lean')),
+        python('ordered_loops.py', 'nativeC', BYTE_FRAMES),
+        python('loop_profile.py', 'vive', 'nativeC'),
+        python('typed_lanes/check.py', 'nativeC', BYTE_FRAMES),
+        python('bfloat16/check.py', 'nativeC'),
+        python('ieee_bits/check.py', 'vive', 'nativeC', 'packageCore'),
+        python('channel_recurrences/check.py', 'vive', 'nativeC'), python('loop_report.py', 'vive'),
+    ],
+    'stdlib-storage': [
+        python(CORE / 'std/tests/storage/check.py', 'nativeC', BYTE_FRAMES),
+        python(CORE / 'std/tests/byte_buffer/check.py', 'nativeC', 'vive'),
+    ],
+    'stdlib-collections': [python(CORE / 'std/tests/collections/check.py', 'nativeC')],
+}
+SUITES['core-loops'] = SUITES['core-loop-unit'] + SUITES['core-loop-integration']
+
+
+def select(names, tests, match):
+    checks = list(dict.fromkeys(check for name in names for check in SUITES[name]))
+    if tests:
+        paths = {(ROOT / name).resolve() for name in tests}
+        if missing := paths - {p for c in checks for p in c.files}:
+            raise ValueError('not in the selected suites: ' + ', '.join(map(str, sorted(missing))))
+        checks = [c for c in checks if paths.intersection(c.files)]
+    if match:
+        pattern = match if '*' in match else f'*{match}*'
+        checks = [c for c in checks if any(fnmatchcase(p.relative_to(ROOT).as_posix(), pattern) for p in c.files)]
+    if not checks:
+        raise ValueError('no checks matched the selection')
+    return checks
+
+
+def run_client(check):
     start = time.monotonic()
-    code = subprocess.call(['lake', 'build', *dict.fromkeys(build)], cwd=CORE)
-    if code:
-        return code
-    built = time.monotonic()
-    print(f'Build and Lean unit checks in {built - start:.2f}s', flush=True)
-    # Resolve the host compiler before lake env prepends its own toolchain.
-    cc = os.environ.get('CC', 'cc')
-    os.environ['CC'] = shutil.which(cc) or cc
+    with tempfile.TemporaryDirectory(prefix='vive-check-') as scratch:
+        env = {'VIVE_RUST_LIB_DIR': scratch, **os.environ}
+        proc = subprocess.run(check.command, cwd=check.cwd, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return check.path.relative_to(ROOT), time.monotonic() - start, proc
+
+
+def run_clients(checks):
+    start = time.monotonic()
+    code = 0
     with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
-        jobs = [pool.submit(run_client, client) for client in dict.fromkeys(clients)]
+        jobs = [pool.submit(run_client, check) for check in checks if check.command]
         for job in as_completed(jobs):
             path, seconds, proc = job.result()
             print(f'{path} exited {proc.returncode} in {seconds:.2f}s\n{proc.stdout}', flush=True)
             code = code or proc.returncode
-    print(f'{len(jobs)} clients in {time.monotonic() - built:.2f}s')
+    noun = 'client' if len(jobs) == 1 else 'clients'
+    print(f'{len(jobs)} {noun} in {time.monotonic() - start:.2f}s')
     return code
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('names', nargs='+', choices=SUITES)
+    parser.add_argument('--test', nargs='+', action='extend', default=[])
+    parser.add_argument('--match')
+    args = parser.parse_args()
+    try:
+        checks = select(args.names, args.test, args.match)
+    except ValueError as error:
+        parser.error(str(error))
+    targets = dict.fromkeys(t for check in checks for t in check.targets)
+    start = time.monotonic()
+    code = subprocess.call(['lake', 'build', *targets], cwd=CORE)
+    if code:
+        return code
+    print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
+    # Resolve the host compiler before lake env prepends its own toolchain.
+    cc = os.environ.get('CC', 'cc')
+    os.environ['CC'] = shutil.which(cc) or cc
+    return run_clients(checks)
+
+
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

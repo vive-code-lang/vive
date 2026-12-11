@@ -74,6 +74,20 @@ name = "surfaceProofs"
 srcDir = "tests/integration"
 root = "tooling.SourceTyping"
 
+# Compile the large replay clients against the same objects as viveCoverage.
+# The work happens in imported modules. Skip optimizing the fixture drivers.
+[[lean_exe]]
+name = "renderedIntegers"
+srcDir = "tests/integration"
+root = "integers.Rendered"
+moreLeancArgs = ["-O0"]
+
+[[lean_exe]]
+name = "surfacePrograms"
+srcDir = "tests/integration"
+root = "tooling.SurfacePrograms"
+moreLeancArgs = ["-O0"]
+
 # Standalone proof-model controls used by their respective benchmark suites.
 [[lean_exe]]
 name = "kernelC"
@@ -98,6 +112,10 @@ root = "host.HostMain"
 [[lean_exe]]
 name = "vive"
 root = "FrontendMain"
+
+[[lean_exe]]
+name = "viveEdit"
+root = "EditMain"
 
 [[lean_exe]]
 name = "viveCoverage"
@@ -150,6 +168,20 @@ name = "CoreUnits"
 srcDir = "tests"
 roots = ["unit"]
 globs = ["unit.+"]
+
+# The runner builds +<client>:deps together, then executes each client afresh.
+[[lean_lib]]
+name = "CoreClients"
+globs = ["tests.integration.+", "std.tests.+"]
+
+[[lean_lib]]
+name = "CoreExampleChecks"
+roots = [
+  "bench.declarations.Visibility",
+  "bench.concurrency.«network-effects».Cases",
+  "bench.optimizer.«fixed-byte-bounds».Reference",
+  "examples.«check-service»", "examples.«check-interleaving»",
+]
 
 [[lean_exe]]
 name = "viveLsp"

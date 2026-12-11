@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Sources
 import Vive.Compiler.Correspondence.Whole
 
 /-! Keep the admitted input, its retained definitions and the selection

@@ -9,9 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs/agent-guide.md"
-CORE = ROOT / "core/.lake/build/bin/vive"
-SURFACE = ROOT / "surface/vive"
-PACKAGE = ROOT / "vive"
+VIVE = ROOT / "vive"
 U = 2**64 - 1
 
 # None means refusal. Calculate answers from the example's contract.
@@ -144,7 +142,7 @@ def observe(file, entry, inputs, value, native):
     if not native:
         args += ["--emit", "reference"]
     args += ["--", *map(str, inputs)]
-    output = subprocess.check_output([CORE, "opt", "probe" if native else "inspect", *args])
+    output = subprocess.check_output([VIVE, "opt", "probe" if native else "inspect", *args])
     result = json.loads(output)
     if native:
         if not result["match"]:
@@ -167,7 +165,7 @@ def check(directory, native):
             raise SystemExit(f"{case} returned {actual!r}, expected {expected!r}")
 
     for file in sorted(directory.glob("*.vive")):
-        run(CORE, "check", file.name)
+        run(VIVE, "check", file.name)
     for name, entry, inputs, value in CASES:
         observe(directory / (name + ".vive"), entry, inputs, value, native)
 
@@ -182,13 +180,16 @@ fn retained(dx dy:word) -> x y:word
     observe(client, "retained", [7, U], [1, 2], native)
 
     for index in (0, 1):
-        refused = run(CORE, "run", "mailbox.vive", "exchange", 2, 3, "--deny-allocation", index)
+        refused = run(VIVE, "run", "mailbox.vive", "exchange", 2, 3, "--deny-allocation", index)
         expect("mailbox allocation refusal", json.loads(refused), {"status": "err", "result": None})
 
-    def value(name, entry, inputs, expected, *args):
-        output = run(SURFACE, "run", name + ".vive", "--entry", entry,
-                     "--inputs", json.dumps(inputs), *args, status=int(expected is None))
+    def value(name, entry, inputs, expected, *args, edits=None):
+        values = [v if isinstance(v, str) else json.dumps(v) for v in inputs]
+        output = run(VIVE, "run", name + ".vive", "--entry", entry,
+                     "--inputs", *values, *args, status=int(expected is None))
         result = {"status": "trap"} if expected is None else {"status": "ok", "value": expected}
+        if edits is not None:
+            result["mutableBytes"] = edits
         expect((name, inputs), json.loads(output), result)
 
     value("squares", "squares", [10], 385)
@@ -197,34 +198,37 @@ fn retained(dx dy:word) -> x y:word
     value("fractions", "display", [20, 3], 7)
     value("choices", "distance", [9, 1], 0)
     value("choices", "distance", [1, 9], 8)
+    value("wire", "pair", ["hex:1234", 0], {"tag": "Ok", "payload": [4660]})
+    value("wire", "pair", ["hex:12", 0], {"tag": "Err", "payload": [1]})
+    value("wire", "flip", ["hex:01fe"], 2, edits=[[254, 1]])
     value("ledger/use", "adjusted", [7], 14)
     permit = directory / "permit/client.vive"
     permit.with_name("replace.vive").write_text(permit.read_text().replace("using keep", "using replace"))
     for n, abort, keep, replace in [(0, True, 1, 1), (1, False, 0, 0), (2, False, 2, 2), (2, True, 3, 2)]:
         for file, result in [("client", keep), ("replace", replace)]:
             value("permit/" + file, "report", [n, abort], result, "--core-library", "permit/provider.vive")
-    run(SURFACE, "emit-core-export", "wire.vive", "--entry", "pair", "--output", "pair_core.vive")
-    run(CORE, "check", "pair_core.vive")
+    run(VIVE, "emit-core-export", "wire.vive", "--entry", "pair", "-o", "pair_core.vive")
+    run(VIVE, "check", "pair_core.vive")
 
-    run(PACKAGE, "package", "pack", "data", "-o", "data.vpkg")
+    run(VIVE, "package", "pack", "data", "-o", "data.vpkg")
     (directory / "data").rename(directory / "unavailable")
     for index, value in [(0, [U, 1]), (1, [U, 0]), (2, None)]:
-        output = run(PACKAGE, "package", "run", "cache", "--entry", "visit", "--inputs", index)
+        output = run(VIVE, "run", "cache", "--entry", "visit", "--inputs", index)
         expect(("cache.visit", index), json.loads(output),
                {"status": "err" if value is None else "ok", "result": value})
 
-    run(PACKAGE, "test", "demo")
-    run(PACKAGE, "run", "demo", "--bin", "scores", status=16)
-    run(PACKAGE, "test", "foreign")
+    run(VIVE, "test", "demo")
+    run(VIVE, "run", "demo", "--bin", "scores", status=16)
+    run(VIVE, "test", "foreign")
     for divisor, value in [(0, 9), (1, 9), (4, 4)]:
-        output = run(PACKAGE, "package", "run", "ratio", "--entry", "rate.bounded",
+        output = run(VIVE, "run", "ratio", "--entry", "rate.bounded",
                      "--inputs", 17, divisor, 9)
         expect(("rate.bounded", divisor), json.loads(output), {"status": "ok", "result": value})
     data = bytes(range(256)) * 9
     (directory / "sample").write_bytes(data)
-    expect("show", run(PACKAGE, "run", "show", "--", "sample"), data)
+    expect("show", run(VIVE, "run", "show", "--", "sample"), data)
     run("show/.vive-build/show", "missing", status=1)
-    run(PACKAGE, "package", "build", "levels", "--kind", "static",
+    run(VIVE, "package", "build", "levels", "--kind", "static",
         "-o", "levels/liblevels.a", "--header", "levels/levels.h")
     callers = [(os.getenv("CC", "cc"), "c11", "check.c")]
     if native:
