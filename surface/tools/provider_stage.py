@@ -58,7 +58,13 @@ def stage_provider(provider_path, directory, *, additional=(), lake=None, engine
     staged = provider_snapshot.capture(*relocated, lake=lake, engine=engine, batch=batch,
                                       library_root=library_root)
     expected = tuple((str(mapping[name]), text) for name, text in original.sources)
+
+    def redirects(snapshot, base):
+        return [(Path(request).relative_to(base), Path(target).relative_to(base))
+                for request, target in snapshot.aliases]
+
     if (staged.roots != tuple(map(str, relocated)) or staged.sources != expected or
+            redirects(staged, directory) != redirects(original, common) or
             any(not Path(name).is_relative_to(directory) for name, _ in staged.sources)):
         raise ValueError('provider staging requires the exact relocated source closure')
     return StagedProvider(original, staged, mapping, library_root)

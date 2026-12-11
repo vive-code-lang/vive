@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import posixpath
 
-from surface.tools.core_declarations import validate_interface
+from surface.tools.core_declarations import source_aliases, validate_interface
 from surface.tools.source_file import open_regular
 
 MAX_FILES = 128
@@ -88,6 +88,7 @@ class SnapshotObservation:
     entry: str
     sources: tuple
     _interface_bytes: bytes
+    aliases: tuple = ()
 
     @property
     def interface(self):
@@ -120,7 +121,7 @@ class SnapshotObservation:
         self.check_bytes()
         current.check_bytes()
         if (self.requested != current.requested or self.entry != current.entry
-                or self.sources != current.sources
+                or self.sources != current.sources or self.aliases != current.aliases
                 or self._interface_bytes != current._interface_bytes):
             _fail('provider-changed')
 
@@ -128,7 +129,7 @@ class SnapshotObservation:
 def decode_snapshot(requested, envelope, *, max_files=MAX_FILES, max_bytes=MAX_BYTES):
     """Capture one complete envelope; failure returns no partial observation."""
     _limit(max_files, MAX_FILES); _limit(max_bytes, MAX_BYTES)
-    if (type(envelope) is not dict or set(envelope) != {'version','entry','sources','interface'}
+    if (type(envelope) is not dict or envelope.keys() - {'aliases'} != {'version','entry','sources','interface'}
             or type(envelope['version']) is not int or envelope['version'] != 1):
         _fail('snapshot-schema')
     rows = envelope['sources']
@@ -156,11 +157,12 @@ def decode_snapshot(requested, envelope, *, max_files=MAX_FILES, max_bytes=MAX_B
         _fail('snapshot-schema')
     interface = _interface(envelope['interface'])
     try:
+        aliases = source_aliases(envelope, seen)
         requested = str(Path(requested).absolute())
         if '\0' in requested:
             _fail('snapshot-schema')
     except (TypeError,ValueError) as error:
         raise SnapshotUnavailable('snapshot-schema') from error
-    observation = SnapshotObservation(requested,entry,tuple(sources),interface)
+    observation = SnapshotObservation(requested,entry,tuple(sources),interface,aliases)
     observation.check_bytes()
     return observation

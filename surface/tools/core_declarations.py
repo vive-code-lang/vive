@@ -1,5 +1,16 @@
 """Checked declaration metadata used by Surface inspection and authoring tools."""
 from copy import deepcopy
+from pathlib import Path
+
+
+def source_aliases(envelope, files):
+    """Retain Core's ordered import redirects, including shared destinations."""
+    rows = envelope.get('aliases', [])
+    if type(rows) is not list or any(
+            type(row) is not list or len(row) != 2 or any(type(path) is not str for path in row)
+            or not Path(row[0]).is_absolute() or '\0' in row[0] or row[1] not in files for row in rows):
+        raise ValueError('provider aliases must bind absolute requests to loaded sources')
+    return tuple((request, target) for request, target in rows)
 
 
 def validate_interface(interface):

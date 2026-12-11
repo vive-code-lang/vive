@@ -29,8 +29,10 @@ def sourceEnvelope (path : System.FilePath) (withInterface : Bool)
   let origin ← IO.FS.realPath path
   let roots := origin :: (← additional.mapM IO.FS.realPath)
   let input ← Vive.Source.loadRoots roots
-  let fields := [("version", encode (1 : Nat)), ("entry", encode origin.toString), ("sources", encode input.sourceTexts)]
+  let (sources,aliases) := input.sourceSnapshot
+  let fields := [("version", encode (1 : Nat)), ("entry", encode origin.toString), ("sources", encode sources)]
   let fields := if additional.isEmpty then fields else ("roots", encode (roots.map (·.toString))) :: fields
+  let fields := if aliases.isEmpty then fields else ("aliases", encode aliases) :: fields
   -- A private copy of sibling files needs no installation path override.
   let fields := if staging then
     ("siblingImports", encode (input.localImports && input.lexicalTexts.isEmpty)) :: fields else fields

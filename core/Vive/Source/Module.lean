@@ -20,7 +20,7 @@ def Snapshot.resolve (input : Snapshot) (choices : Implementations)
   let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested)) pure
   let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
   if requested == selected then return (input, selected)
-  return ({input with aliases := input.aliases.push requested.toString}, selected)
+  return ({input with aliases := input.aliases.push (requested.toString,selected.toString)}, selected)
 
 /-- The library label and requested path before any bundled fallback.
     Dotted names resolve from the module root, paths from beside the caller. -/

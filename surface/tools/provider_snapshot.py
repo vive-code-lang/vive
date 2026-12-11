@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from surface.tools.core_interface import read_projection
-from surface.tools.core_declarations import validate_interface
+from surface.tools.core_declarations import source_aliases, validate_interface
 from surface.tools.edit import EditError, revision
 from surface.tools.source_file import open_regular
 
@@ -18,6 +18,7 @@ class SourceClosure:
     roots: tuple[str, ...]
     sources: tuple[tuple[str, str], ...]
     revision: str
+    aliases: tuple[tuple[str, str], ...] = field(default=(), kw_only=True)
     sibling_imports: bool | None = field(default=None, kw_only=True, compare=False)
 
     @property
@@ -59,19 +60,21 @@ class ProviderSnapshot(SourceClosure):
             raise ValueError('provider recheck must be checked or sources')
         current = read(*self.requests, **query)
         if (current.revision != self.revision or current.roots != self.roots
-                or current.sources != self.sources):
+                or current.sources != self.sources or current.aliases != self.aliases):
             raise EditError('E_STALE', 'Core provider closure changed; inspect again')
         return current
 
 
-def identify_sources(requests, roots, sources, *, sibling_imports=None):
-    """Identify the ordered roots and texts without reopening the files."""
+def identify_sources(requests, roots, sources, *, aliases=(), sibling_imports=None):
+    """Identify the ordered sources and redirected imports without reopening files."""
     identity = dict(entry=roots[0], sources=sources)
     if len(roots) > 1:
         identity['roots'] = roots
+    if aliases:
+        identity['aliases'] = aliases
     manifest = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
     return SourceClosure(requests, roots, sources, revision(b'vive-core-provider-source-v1\0' + manifest),
-                         sibling_imports=sibling_imports)
+                         aliases=aliases, sibling_imports=sibling_imports)
 
 
 def decode_sources(requested, envelope, *, additional=()):
@@ -103,6 +106,7 @@ def decode_sources(requested, envelope, *, additional=()):
         raise ValueError('provider roots must name loaded sources starting with the entry')
     requests = tuple(Path(p).absolute() for p in (requested, *additional))
     result = identify_sources(requests, tuple(roots), tuple(files.items()),
+                              aliases=source_aliases(envelope, files),
                               sibling_imports=envelope.get('siblingImports'))
     result.check_bytes()
     return result

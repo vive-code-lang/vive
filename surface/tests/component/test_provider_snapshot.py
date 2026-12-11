@@ -79,6 +79,27 @@ class ProviderSnapshots(unittest.TestCase):
             value.require_current(mode='sources', engine='surface')
         self.assertEqual(error.exception.code, 'E_STALE')
 
+    def test_import_can_switch_between_already_loaded_providers(self):
+        self.path.write_text('import left.vive as left\nimport right.vive as right\n'
+                             'import selected.vive as selected\n'
+                             'proc run in val x:word answer?:word ok x answer err x\n'
+                             '  call selected.pick x answer ?\n  return ok\nend\n')
+        for i, name in enumerate(('left', 'right')):
+            (self.path.parent / f'{name}.vive').write_text(
+                f'module {name}; pub fn pick(val x:word)->answer:word {{ answer = {i}; }}')
+        alias = self.path.parent / 'selected.vive'
+        alias.symlink_to('left.vive')
+        before = snapshot.capture(self.path, engine='surface')
+        alias.unlink()
+        alias.symlink_to('right.vive')
+        after = snapshot.capture(self.path, engine='surface')
+        self.assertEqual(before.sources, after.sources)
+        self.assertEqual(before.interface, after.interface)
+        self.assertNotEqual(before.revision, after.revision)
+        with self.assertRaises(EditError) as stale:
+            before.require_current(engine='surface', mode='sources')
+        self.assertEqual(stale.exception.code, 'E_STALE')
+
     def test_current_check_recaptures_closure_not_only_old_file_bytes(self):
         before = self.decode()
         other = self.path.parent/'unused.vive'; other.write_text('private dependency')
