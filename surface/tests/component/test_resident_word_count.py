@@ -50,12 +50,7 @@ class ResidentWordCount(ProviderTestCase):
     def core_modes(self, files, label):
         with self.tree(files) as root:
             checked = load(root/'source.vive', self.library)
-            for mode in ('inline', 'shared'):
-                core, mapping = export(checked, 'run', calls=mode)
-                self.assertTrue(mapping)
-                target = self.directory/(label+'-'+mode+'.vive')
-                target.write_text(core)
-                self.core_admits(target)
+            self.check_exports(checked, self.directory, label)
 
     def test_count_pair_preserves_API_while_actor_bytes_and_actual_Core(self):
         expected = self.checked(self.files('control'))

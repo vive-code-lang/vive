@@ -30,14 +30,6 @@ class ResidentRecordReturns(ProviderTestCase):
         self.assertEqual(caught.exception.code, code)
         self.assertIn(message, caught.exception.message)
 
-    def core_modes(self, checked, label):
-        for mode in ('inline', 'shared'):
-            core, mapping = export(checked, 'run', calls=mode)
-            self.assertTrue(mapping)
-            target = self.directory/(label+'-'+mode+'.vive')
-            target.write_text(core)
-            self.core_admits(target)
-
     def test_direct_flat_nested_records_keep_exact_APIs_and_actual_Core(self):
         expected = None
         for treatment in ('control', 'candidate'):
@@ -60,7 +52,7 @@ class ResidentRecordReturns(ProviderTestCase):
                 checked = load(root/'application.vive', self.library)
                 if expected is None: expected = checked.api('run')
                 else: self.assertEqual(checked.api('run'), expected)
-                self.core_modes(checked, treatment)
+                self.check_exports(checked, self.directory, treatment)
         copied = load(PACKET/'control/std/vector.vive', self.library)
         candidate = load(PACKET/'candidate/std/vector.vive', self.library)
         self.assertEqual(candidate.api(), copied.api())

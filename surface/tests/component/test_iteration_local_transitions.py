@@ -3,11 +3,11 @@ from contextlib import contextmanager
 import importlib.util
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.native import Diagnostic, Provider, load
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/iteration-local-transitions'
@@ -26,7 +26,7 @@ producer = importlib.util.module_from_spec(producer_spec)
 producer_spec.loader.exec_module(producer)
 
 
-class IterationLocalTransitions(unittest.TestCase):
+class IterationLocalTransitions(CoreTestCase):
     @contextmanager
     def checked(self, text, *, legacy=False, provider_source=None):
         with tempfile.TemporaryDirectory() as directory:
@@ -35,25 +35,11 @@ class IterationLocalTransitions(unittest.TestCase):
             provider_path.write_text(provider_source if provider_source is not None else
                 ((ROOT/'surface/tests/resources/count-iteration/preserved/provider.vive').read_text()
                  if legacy else sources.native_provider(ROOT)))
-            snapshot = subprocess.run([
-                ROOT/'core/.lake/build/bin/declarations', '--snapshot', provider_path],
-                capture_output=True, text=True, timeout=120)
-            self.assertEqual(snapshot.returncode, 0, snapshot.stdout+snapshot.stderr)
-            provider = Provider.for_source(provider_path,
-                json.loads(snapshot.stdout)['interface'], output_directory=graph)
+            provider = Provider.for_source(provider_path, provider_interface(provider_path),
+                                           output_directory=graph)
             source_path = graph/'source.vive'
             source_path.write_text(text)
             yield load(source_path, provider, source=text), graph
-
-    def core_admits(self, checked, graph):
-        for mode in ('inline', 'shared'):
-            core, mappings = export(checked, 'run', calls=mode)
-            self.assertTrue(mappings)
-            path = graph/(mode+'.vive')
-            path.write_text(core)
-            result = subprocess.run([ROOT/'core/.lake/build/bin/vive', 'check', path],
-                                    capture_output=True, text=True, timeout=120)
-            self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     def test_count_while_and_unrolled_keep_exact_api_and_actual_core(self):
         apis = []
@@ -66,7 +52,7 @@ class IterationLocalTransitions(unittest.TestCase):
                 self.assertEqual(api['domains'], {'Count':[0,3], 'Mode':[0,3], 'Total':[0,255], 'Code':[0,63]})
                 self.assertNotIn('Step', api.get('sums', {}))
                 apis.append(api)
-                self.core_admits(checked, graph)
+                self.check_exports(checked, graph)
         self.assertEqual(apis[0], apis[1])
         self.assertEqual(apis[0], apis[2])
 
@@ -96,7 +82,7 @@ class IterationLocalTransitions(unittest.TestCase):
             source = source.replace('match step_reader(h,kind_for(i,mode)) {',
                                     'match relay_step(h,kind_for(i,mode)) {')
             with self.subTest(treatment=treatment), self.checked(source) as (checked, graph):
-                self.core_admits(checked, graph)
+                self.check_exports(checked, graph)
 
     def test_unused_historical_owner_sum_has_separate_source_core_admission(self):
         adoption = json.loads((PACKET/'ADOPTION.json').read_text())
@@ -106,7 +92,7 @@ class IterationLocalTransitions(unittest.TestCase):
         text, = row['files'].values()
         with self.checked(text, legacy=True) as (checked, graph):
             self.assertEqual(checked.api('run')['functions']['run']['result'], 'Report')
-            self.core_admits(checked, graph)
+            self.check_exports(checked, graph)
 
 
     def test_split_provider_has_separate_checked_transfer_adoption(self):
@@ -128,7 +114,7 @@ class IterationLocalTransitions(unittest.TestCase):
             self.assertEqual(checked.api('run')['functions']['run'], {
                 'parameters':[['limit','Count'],['mode','Mode']],
                 'result':{'Result':['Total','Code']}})
-            self.core_admits(checked, graph)
+            self.check_exports(checked, graph)
         adoption = json.loads((ROOT/'surface/tests/resources/iteration-local-phases/ADOPTION.json').read_text())
         historical = adoption['historical']['split']
         self.assertEqual(historical['revision'], '0833dc8d7b6faaa7dae359aa5129088c3744e7a7')
@@ -144,7 +130,7 @@ class IterationLocalTransitions(unittest.TestCase):
                 self.assertEqual(checked.api('run')['functions']['run'], {
                     'parameters':[['limit','Count'],['mode','Mode']],
                     'result':{'Result':['Total','Code']}})
-                self.core_admits(checked, graph)
+                self.check_exports(checked, graph)
 
 
     def test_active_split_adoption_does_not_derive_from_other_stored_provider(self):
@@ -166,7 +152,7 @@ class IterationLocalTransitions(unittest.TestCase):
             self.assertEqual(checked.api('run')['functions']['run'], {
                 'parameters':[['limit','Count'],['mode','Mode']],
                 'result':{'Result':['Total','Code']}})
-            self.core_admits(checked, graph)
+            self.check_exports(checked, graph)
         adoption = json.loads((ROOT/'surface/tests/resources/iteration-local-phases/ADOPTION.json').read_text())
         historical = adoption['historical']['producer']
         self.assertEqual(historical['revision'], 'cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd')
@@ -186,7 +172,7 @@ class IterationLocalTransitions(unittest.TestCase):
                 self.assertEqual(checked.api('run')['functions']['run'], {
                     'parameters':[['limit','Count'],['mode','Mode']],
                     'result':{'Result':['Total','Code']}})
-                self.core_admits(checked, graph)
+                self.check_exports(checked, graph)
 
 
 if __name__ == '__main__':
