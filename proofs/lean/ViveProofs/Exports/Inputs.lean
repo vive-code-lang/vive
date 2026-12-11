@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link.Typed
 import ViveProofs.Exports.Arguments
-import Vive.Compiler.Rendered.Export
+import Vive.Compiler.Rendered.Artifact
 
 /-! Establish the source input contract needed by the optimizer. Its
     correspondence preserves the root's physical parameter roles. -/

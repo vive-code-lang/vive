@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Descent
+import Vive.Core.Reference.Interleaving.Instructions
+import Vive.Core.Check.CallAccess
+import Vive.Core.Check.SlotNames
+import Vive.Core.Parallel.Site
 
 namespace Vive.Core.Reference.ByteOrigin
 open FrameOccupancy.Composition (layout)

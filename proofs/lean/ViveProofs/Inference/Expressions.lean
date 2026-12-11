@@ -37,12 +37,6 @@ class Steps (r : Problem → Problem → Prop) : Prop where
 
 variable {r : Problem → Problem → Prop}
 
-private theorem reject {f : α → Solve β} : Relates r (atSite site code msg >>= f) :=
-  ⟨fun bad => by cases bad⟩
-
-private theorem error : Relates r (atSite (α := α) site code msg) :=
-  ⟨fun bad => by cases bad⟩
-
 private theorem arm {arms : Array (Token × Array Token × Token × Expr)} (v : Var)
     (arm : {x // x ∈ arms})
     (ih : ∀ result tag names marker e, (tag,names,marker,e) ∈ arms →
@@ -51,21 +45,13 @@ private theorem arm {arms : Array (Token × Array Token × Token × Expr)} (v : 
   obtain ⟨⟨tag,names,marker,e⟩,mem⟩ := arm
   exact ih _ _ _ _ _ mem
 
-attribute [local effect_steps] Relates.lift Relates.pure Relates.get error
-
 attribute [local effect_steps] Steps.fresh Steps.typeOf Steps.known Steps.combine Steps.unify
   Steps.specify Steps.require Steps.lookup Steps.bind Steps.note Steps.noteConvert Steps.physical
   Steps.stored Steps.samePending Steps.settled Steps.awaitObservation
 
 variable [Std.Refl r] [Trans r r r]
 
-local macro "solve_step" : tactic => `(tactic|
-  first
-    | (intro)
-    | with_reducible apply reject
-    | with_reducible apply Relates.bind)
-
-local macro "expression_steps" : tactic => `(tactic| repeat' first | solve_step | flow_step Relates.bind)
+local macro "expression_steps" : tactic => `(tactic| repeat' flow_step Relates.bind)
 
 -- These queries depend only on type lookup and combination.
 theorem hostPath_relates (read : ∀ v, Relates r (typeOf v))
@@ -131,15 +117,15 @@ private theorem readers :
   all_goals try simp only [*, Bool.false_eq_true, ↓reduceIte]
   all_goals
     repeat' first
-      | solve_step
+      | flow_control Relates.bind
       | with_reducible apply Steps.generate
       | with_reducible apply indexValue_relates
       | with_reducible apply windowBound_relates
       | with_reducible apply Steps.branches
-      | flow_step Relates.bind
+      | exact arm _ _ (by assumption)
+      | flow_local
   all_goals first
     | apply Steps.defaultType (r := r)
-    | exact arm _ _ (by assumption)
     | solve_by_elim only [*]
 
 theorem expression (e ctx) : Relates r (Elaboration.expression e ctx) :=

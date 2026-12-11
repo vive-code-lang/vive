@@ -20,7 +20,7 @@ private theorem pool (g : CodeGroup) :
     let (text,ends) := labels rows.toList
     let layout := index.layout ends.back!
     g.spellings = (index,⟨rows.size,layout,BytePool.words ends layout.bytes,"\"" ++ text ++ "\""⟩) := by
-  unfold CodeGroup.spellings
+  rw [CodeGroup.spellings,g.namePool.get.property,NameIndex.pack]
   cases NameIndex.arrange g.members
   simp only [labels,Array.foldl_toList]
   rfl

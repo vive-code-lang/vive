@@ -64,13 +64,13 @@ def project (row : Row) (args : List Nat) : Row :=
 abbrev returned (s : Slots) (ids : List Nat) (parents : List (Nat × ByteView)) (out : Slots) :=
   restoreArgs (moveArgs s ids) ids (restoreParents parents out)
 
-theorem restore (q : CheckedProc) (f : Holds row out) : Holds (project row args) (returned s args parents out) := by
+theorem restore (f : Holds row out) : Holds (project row args) (returned s args parents out) := by
   intro p mem x hit
   obtain ⟨⟨i,r⟩,inside,loc⟩ := List.mem_filterMap.mp mem
   obtain ⟨j,binding,place⟩ := Option.bind_eq_some.mp loc
   split at place <;> try contradiction
   rename_i last
   cases place
-  exact f _ inside _ (received q binding (by simpa using last) hit)
+  exact f _ inside _ (received binding (by simpa using last) hit)
 
 end ViveProofs.Optimization.Intervals

@@ -21,17 +21,26 @@ private theorem addresses_discovered (graph : Checked) (roots : List CallFrame.F
   obtain ⟨q,at_,rfl⟩ := CallFrame.body_of found
   exact List.mem_map.mpr ⟨q,List.mem_of_find?_eq_some at_,rfl⟩
 
-/-- Other workers contribute roots to the same solver. Each requested claim
-    agrees with the one obtained by analyzing this worker alone. -/
-theorem AddressPlan.claim_eq (site : p ∈ graph.procs) (indexed : p.code.any (fun ins => (Access.atInstr ins).isSome))
-    (asked : CallFrame.formal k ∈ Frames.requests inputs p) :
-    (AddressPlan.indexed graph inputs).frames.payload.get.contains k =
-      (Frames.prepare (CallFrame.bodies graph) inputs p).payload.get.contains k := by
+/-- A grouped claim agrees with a single solve over any batch requesting the same formal. -/
+theorem Frames.claim_eq (asked : CallFrame.formal k ∈ request ()) (other : CallFrame.formal k ∈ roots) :
+    ((Frames.infer (CallFrame.bodies graph) inputs request).payload k.1).contains k =
+      (CallFrame.inferFrom (addressBodies (CallFrame.bodies graph)) roots).contains k := by
+  rw [Frames.payload_eq]
   apply Bool.eq_iff_iff.mpr
   simp only [← Std.HashSet.mem_iff_contains]
   apply CallFrame.inferFrom_agrees (addresses_discovered graph _) (addresses_discovered graph _)
-  · exact .root (List.mem_flatMap.mpr ⟨p,site,by simpa only [indexed,if_true] using asked⟩)
-  · exact .root asked
+  · exact .root (List.mem_filter.mpr ⟨asked,by simp [CallFrame.formal]⟩)
+  · exact .root other
+
+/-- Each requested claim agrees with the one obtained by analyzing this worker alone. -/
+theorem AddressPlan.claim_eq (site : p ∈ graph.procs) (indexed : p.code.any (fun ins => (Access.atInstr ins).isSome))
+    (asked : CallFrame.formal k ∈ Frames.requests inputs p) :
+    ((AddressPlan.indexed graph inputs).frames.payload k.1).contains k =
+      ((Frames.prepare (CallFrame.bodies graph) inputs p).payload k.1).contains k := by
+  simp only [AddressPlan.indexed,AddressPlan.prepare,Frames.prepare]
+  rw [Frames.claim_eq (request := fun _ => Frames.requests inputs p) asked asked]
+  apply Frames.claim_eq _ asked
+  exact List.mem_flatMap.mpr ⟨p,site,by simpa only [indexed,if_true] using asked⟩
 
 /-- Sharing the plan preserves the complete write list for either exit of
     a call in an indexed worker, including every aliased argument. -/
@@ -44,8 +53,8 @@ theorem AddressPlan.callWrites_eq (site : p ∈ graph.procs) (indexed : p.code.a
   intro slot member
   change slot ∈ inputs.writes name args at member
   have same (j) (pair : (slot,j) ∈ args.zipIdx) :
-      (AddressPlan.indexed graph inputs).frames.payload.get.contains (name,j,ok) =
-        (Frames.prepare (CallFrame.bodies graph) inputs p).payload.get.contains (name,j,ok) := by
+      ((AddressPlan.indexed graph inputs).frames.payload name).contains (name,j,ok) =
+        ((Frames.prepare (CallFrame.bodies graph) inputs p).payload name).contains (name,j,ok) := by
     apply AddressPlan.claim_eq site indexed
     change (name,j) ∈ Frames.requests inputs p
     exact CallFrame.forwardsWith_iff.mpr ⟨_,_,_,_,_,_,call,pair,by simp [member]⟩

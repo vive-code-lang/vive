@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Order
 import Vive.Core.Reference.Scheduler.Execution
 
@@ -199,16 +198,11 @@ private def body (p : Checked) (scope : Scope) (a b : CheckedProc) :
   else throw s!"{a.decl.name}: scheduler frames or native identities differ"
 
 abbrev Covered (p q : Checked) (scope : Scope) (name : String) :=
-  ∃ a b, p.findProc? name = some a ∧ q.findProc? name = some b ∧ Body p scope a b
+  Link.Paired p q name name (Body p scope)
 
 private def allBodies (p q : Checked) (scope : Scope) :
     Result (PLift (∀ n ∈ scope.names, Covered p q scope n)) :=
-  Certification.all (xs := scope.names) fun n => do
-    match before : p.findProc? n, after : q.findProc? n with
-    | some a,some b =>
-      let one ← body p scope a b
-      return ⟨a,b,before,after,one.down⟩
-    | _,_ => throw s!"missing scheduled procedure '{n}'"
+  Link.checkPairs p q scope.names (body p scope) fun n => s!"missing scheduled procedure '{n}'"
 
 structure Certificate (p q : Checked) (root : String) (pace : Pace := .clock) where
   names : List String

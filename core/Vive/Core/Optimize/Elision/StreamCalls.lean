@@ -56,7 +56,7 @@ private theorem otherArcs (other : ¬(some ins matches some (.step (.call ..) ..
   all_goals rfl
 
 private theorem subset (supported : claims.all plan.contains)
-    (accepted : addressKept (frame claims).payload.get i ok (.call name types args ws)) :
+    (accepted : addressKept ((frame claims).payload name) i ok (.call name types args ws)) :
     addressKept plan i ok (.call name types args ws) := by
   apply List.all_eq_true.mpr
   intro pair mem
@@ -65,7 +65,7 @@ private theorem subset (supported : claims.all plan.contains)
   rcases Bool.or_eq_true_iff.mp original with other|match_
   · exact Bool.or_eq_true_iff.mpr (.inl other)
   obtain ⟨key,away⟩ := Bool.and_eq_true_iff.mp match_
-  have known : (name,j,ok) ∈ claims := by simpa [frame,Thunk.get] using key
+  have known : (name,j,ok) ∈ claims := by simpa [frame,deferredIndex,Thunk.get] using key
   exact Bool.or_eq_true_iff.mpr (.inr (Bool.and_eq_true_iff.mpr ⟨List.all_eq_true.mp supported _ known,away⟩))
 
 theorem Event.project (edge : Event graph policy supply p pc s dst t)

@@ -197,6 +197,7 @@ def Files.bindFileNames (files : Files) : Except String Files := do
     for (decl,dep) in rows do
       if let some alias := decl.alias then
         let site := s!"{file}:{decl.line}"
+        if let some error := qualifierError? alias then throw s!"{site}: {error}"
         if names.imports.contains alias then throw s!"{site}: duplicate import qualifier '{alias}'"
         let some provider := providers[dep]? | throw s!"{site}: named import requires a Surface module"
         if !FileImport.isPath decl.name && provider.name != decl.name then

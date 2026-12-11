@@ -21,7 +21,7 @@ theorem enter (body : Body p q) (arity : args.size = q.decl.args.length) (width 
   by_cases room : i < rs.size
   · rw [Scheduler.privateBanks_left room] at at_
     have before : (entrySlots q args)[i]! = args[i]! := by
-      simp only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (width ▸ room)]
+      simp only [entrySlots_value (width ▸ room)]
     rw [before] at want ⊢
     exact .inl (follows kept want at_ (fun e => body.2.1 i e (arity ▸ width ▸ room)) (.same _))
   · have outside : rs.size ≤ i := by omega

@@ -8,15 +8,16 @@ import Vive.Core.Reference.Library.TaskGroup.TokenMethod
     while preserving every retained caller slot. -/
 namespace Vive.Core.Reference.Library.TaskGroup.Aggregate
 
-open Interleaving.CallTree (cut projectedOracle Waiting boundary)
+open Interleaving.CallTree (Boundary cut projectedOracle Waiting boundary)
 open Interleaving.Hosted (Driver)
 variable {c : Config} {x : Request c} {d : Driver σ} {load : σ → Store} {h k : Store}
 
 abbrev Visit (c : Config) (p : Checked) (q : CheckedProc) (phase : Phase) (pt : Point) (name : String) (inputs : Cells)
     (m := 0) := Transfer.Visit (env c phase) (boundary p) q pt name inputs m
 
-def visit? (c : Config) (p : Checked) (q : CheckedProc) (phase : Phase) (pt : Point) (name : String) (inputs : Cells)
-    (m := 0) : Option (Visit c p q phase pt name inputs m) := Transfer.visit? (reader (boundary p) c phase) q pt name inputs m
+def visit? (c : Config) (view : Boundary p) (q : CheckedProc) (phase : Phase) (pt : Point) (name : String) (inputs : Cells)
+    (m := 0) : Option (Visit c p q phase pt name inputs m) :=
+  view.read fun graph => Transfer.visit? (reader graph c phase) q pt name inputs m
 
 abbrev Exec (d : Driver σ) (load : σ → Store) (p : Checked) (q : CheckedProc) (pt : Point) (ctx : State c) :=
   Active p q (cut d load p ctx.x.policy) pt ctx
@@ -42,8 +43,9 @@ theorem Visit.receive {s : State c} (v : Visit c p q phase pt name inputs) (ok :
 abbrev Finish (c : Config) (p : Checked) (q : CheckedProc) (pt : Point) (tag : Bool) (vals : Cells) (m := 0) :=
   Transfer.Finish (env c .idle) (boundary p) q pt tag vals m
 
-def finish? (c : Config) (p : Checked) (q : CheckedProc) (pt : Point) (tag : Bool) (vals : Cells) (m := 0) :
-    Option (Finish c p q pt tag vals m) := Transfer.finish? (reader (boundary p) c .idle) q pt tag vals m
+def finish? (c : Config) (view : Boundary p) (q : CheckedProc) (pt : Point) (tag : Bool) (vals : Cells) (m := 0) :
+    Option (Finish c p q pt tag vals m) :=
+  view.read fun graph => Transfer.finish? (reader graph c .idle) q pt tag vals m
 
 def Exit (tag : Bool) := if tag then final_ else request
 def visible (s : State c) (tag : Bool) := if tag then output s.x.workers s.x.reject s.acc else s.x.args
@@ -54,10 +56,10 @@ structure Terminal (c : Config) (p : Checked) (q : CheckedProc) (pt : Point) (ph
   close : Visit c p q phase pt release live m
   done_ : Finish c p q (close.next true unused) tag (Exit tag) m
 
-def terminal? (c : Config) (p : Checked) (q : CheckedProc) (pt : Point) (phase : Phase) (release : String)
+def terminal? (c : Config) (view : Boundary p) (q : CheckedProc) (pt : Point) (phase : Phase) (release : String)
     (tag : Bool) (m : Nat) : Option (Terminal c p q pt phase release tag m) := do
-  let close ← visit? c p q phase pt release live m
-  return ⟨close,←finish? c p q (close.next true unused) tag (Exit tag) m⟩
+  let close ← visit? c view q phase pt release live m
+  return ⟨close,←finish? c view q (close.next true unused) tag (Exit tag) m⟩
 
 theorem Terminal.returned {s : State c} (f : TokenMethod p .release)
     (path : Terminal c p q pt phase f.method.name tag m) (ok : s.valid phase)

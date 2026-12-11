@@ -38,9 +38,10 @@ select the imported type of the same name.
 has lost the name `word`. Use `-> word:word` to retain the name, or `-> :T`
 to force a type when `T` also names a place.
 Check `success` and `failure` in `./vive signature FILE --entry NAME` before
-relying on named arguments or forwarding. The [bit writer](../core/std/bit_packer.vive)
-now says `-> bytes:word ! writer`. It returns a count on success and the
-writer on refusal.
+relying on named arguments or forwarding. With the old [bit writer](../core/std/bit_packer.vive)
+header, the checker reports an unnamed `bytes` result at `return next` and
+suggests `-> bytes:word`. Write `-> bytes:word ! writer` to return the count
+on success and the writer on refusal.
 
 <!-- vive:run -->
 ```sh
@@ -105,10 +106,14 @@ flips 64 bits before checking those bounds. To flip eight bits of an
 Suppose `Fresh` names both a function returning `N` and a tag
 of `sum Choice { Fresh(N), Empty }`. Without a typed caller,
 draft 490 could infer `N` for `relay(n:N) { return Fresh(n); }`.
-The unresolved choice now reports `S_INFERENCE`.
+The unresolved choice now reports `S_INFERENCE`. Even a tag in
+a private sum in a linked module can cause this ambiguity.
 
 Use `relay(n) -> N => Fresh(n);` to call the function.
-Use `-> Choice` to construct the tagged value.
+Use `-> Choice` or `relay(n) => Choice.Fresh(n);` to construct
+the tagged value. For a public sum imported under `r`, write
+`r.Choice.Fresh(n)`. If `r` also exports a function named `Fresh`,
+`r.Fresh(n)` selects it.
 
 ### Put a jump label on a separate line
 
@@ -430,8 +435,19 @@ The ordinary `./vive check` exit is unchanged.
 An import such as `import std.search as s;` now finds the installed module
 and its Core provider. A local `std/search.vive` still wins. To use the
 installed version, remove an unmodified local copy and its redundant
-`--core-library` flag. An explicit provider replaces the entire inferred
-selection. Keep customized modules and providers together.
+`--core-library` flag. Keep customized modules and providers together.
+
+An explicit selection replaces **all** bundled providers, including
+those for value modules reached through other imports. List every
+required provider. In Core or an indented module, write
+`providers local/utf8 detail/rows`. Each file resolves its own imports.
+
+In `emit-core-exports` and `build-lib`, `--core-library std/utf8`
+looks for `std/utf8.vive` in the current directory first, then the
+installed Core file. Use `./std/utf8.vive` to require the local copy.
+Generated Core refers to providers relative to its output directory.
+A bundle also refers to the original module. Keep those files available
+when compiling the exports.
 
 For a project with a public value function, use
 `./vive surface run PROJECT --entry module.name --inputs VALUE...`
@@ -446,6 +462,16 @@ In a Surface package, keep `import std.order;` and select
 `std = { modules = ["std.order"] }` under `[dependencies]` in
 `vive.toml`. The dotted name selects the value module. An undotted
 dependency such as `"utf8"` selects the physical library.
+
+### Refresh a saved optimizer case
+
+If replay of an old `.vir` reports “frame disagrees with its linked
+declaration”, keep the original. Run
+`./dev opt refresh OLD.vir --out NEW.vir` to regenerate the frames
+from the embedded sources. Reapply any intended block edits to
+`NEW.vir`, run `./dev opt replay NEW.vir --json` and check that
+the symptom still occurs.
+See [Capture, edit and replay](../core/tools/optimizer.md#capture-edit-and-replay).
 
 ### Read wait reports
 
@@ -524,6 +550,11 @@ When any linked method needs the [frame runtime](../core/runtime/runtime.h),
 its C declarations reserve names across the bundle. Rename a conflicting
 export such as `vive_init` to `vive_app_init` and update the caller.
 For a conflicting foreign function, rename the C provider and its binding.
+
+For a plugin table named `vive_scale`, rename any provider called
+`vive_scale_type`, `VV_PLUGIN_vive_scale` or `VV_HOST_TYPES`.
+See [generated plugin headers](../core/tests/integration/open_interface/README.md#inspect-the-generated-headers)
+for the other names the table reserves.
 
 ### Ship the runtime headers together
 

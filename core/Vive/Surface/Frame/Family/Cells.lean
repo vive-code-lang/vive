@@ -49,7 +49,7 @@ def qualified (symbol : String) (bare : Bool) : Parse String := do
     let member ← take
     unless member.text == "*" || Identifier.valid member.text do
       syntaxError member "expected a code member name or '*'"
-    return symbol ++ "::" ++ member.text
+    return ← referenceFields (symbol ++ "::" ++ member.text)
   indices symbol bare
 
 /-- When a nested table forwards a place, the outer row has already

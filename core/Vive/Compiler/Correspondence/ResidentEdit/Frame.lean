@@ -103,9 +103,9 @@ def Given.env (u : Given b) : Adapter.Env Word Atom where
 
 abbrev world (b : Case) : Adapter.World (Given b) Word Atom := Given.env
 
-def Kind.header (k : Kind) (owner : Atom) : List Cell := match k with
-  | .child => [.object owner,.word (.ref .first),.word (.ref .size),.word (.ref .index)]
-  | _ => [.object owner,.word (.ref .index)]
+def Kind.header (k : Kind) (backing : Atom) : List Cell := match k with
+  | .child => [.object backing,.word (.ref .first),.word (.ref .size),.word (.ref .index)]
+  | _ => [.object backing,.word (.ref .index)]
 
 def Kind.updated : Kind → Atom | .view _ => .owner | _ => .updated
 def Kind.final : Kind → Nat | .view _ => 3 | _ => 1

@@ -51,9 +51,8 @@ theorem CallOutputs.Delivered.worker {script : Frame.Script} {xs : CallOutputs} 
   obtain ⟨d,bound,got⟩ := values r member
   refine ⟨d,bound,?_⟩
   intro v plain ok
-  have same := restoreParents_other parents reply (prepare_plain prepared plain).2
   apply got v
-  simpa only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,same] using ok
+  rwa [restore_plain_value prepared plain]
 
 variable {src : Frame.Source} {ctx : Selection.Context} {graph : Checked} {q : CheckedProc} {start result : Slots}
   {b : Body src ctx graph q}

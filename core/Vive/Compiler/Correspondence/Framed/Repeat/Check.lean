@@ -75,9 +75,8 @@ def check (w : Plan) (p : Frame.Order.Program) (q : CheckedProc) (sites : Indexe
   let ok ← sites.each x.first _ (Indexed.approach p q sites x.first _ (selected q x sites) q.code.size)
   return ⟨x,h,ok.down⟩
 
-def all (p : Frame.Order.Program) (q : CheckedProc) (sites : Thunk (Result (Indexed.Sites p q))) :
+def all (sites : Indexed.Sites p q) :
     (ws : List Plan) → Result (PLift (∀ w ∈ ws, Valid w p q)) :=
-  Certification.all fun w => do
-    check w p q (← sites.get)
+  Certification.all fun w => check w p q sites
 
 end Vive.Compiler.Correspondence.Framed.Repeat

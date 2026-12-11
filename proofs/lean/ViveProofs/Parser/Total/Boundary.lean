@@ -34,8 +34,6 @@ structure Boundary (s : Cursor) : Prop where
   marker : (token s).text = "<eof>"
   notName : ¬Named s "<eof>"
 
-theorem marker_invalid : validName "<eof>" = false := by decide +kernel
-
 private theorem unquoted : "<eof>".startsWith "\"" = false := by
   apply Bool.eq_false_iff.mpr
   intro h

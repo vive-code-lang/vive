@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.Interleaving.Waiting.Turns
 
 /-! Checking whether every choice blocks takes one traversal of the
@@ -8,40 +9,18 @@ open Scheduler (Task)
 open Authority (Store)
 open Runtime.Service (RunOptions)
 
-inductive Branch where
-  | finish | left | right | both
-
-def branches (l r : Task) : Branch :=
-  match l,r with
-  | .returned (.fault _) .., _ | _, .returned (.fault _) ..
-  | .returned (.returned ..) .., .returned (.returned ..) .. => .finish
-  | _,_ => match l,r with
-    | .returned .., _ => .right
-    | _, .returned .. => .left
-    | _,_ => .both
-
 @[macro_inline] def Branch.stalled (l r : Bool) : Branch → Bool
   | .finish => false
   | .left => l
   | .right => r
   | .both => l && r
 
-private def Branch.pick (tick : Nat) (l r : Bool) : Branch → Bool
-  | .finish => false
-  | .left => l
-  | .right => r
-  | .both => if tick%2 == 0 then l else r
-
 private theorem picked : blocked cfg g (.joining a site cut l r) tick =
-    (branches l r).pick tick (blocked cfg g l (tick/2)) (blocked cfg g r (tick/2)) := by
-  cases l
-  case' returned stop held banks => cases stop
-  all_goals
-    cases r
-    case' returned s held banks => cases s
-  all_goals first
-    | rfl
-    | by_cases even : tick%2 == 0 <;> simp [blocked,Authority.selected,branches,Branch.pick,even]
+    (branches l r).pick tick false (blocked cfg g l (tick/2)) (blocked cfg g r (tick/2)) := by
+  unfold blocked
+  rw [Authority.selected_join]
+  cases branches l r <;> try rfl
+  by_cases even : tick%2 = 0 <;> simp [Branch.pick,even]
 
 /-- Every selectable turn reaches an activation satisfying the test.
     A propagating fault or ready join is a turn of its own. -/
@@ -61,16 +40,22 @@ theorem allSelectable_visit {advance : Scheduler.Activation → σ → Result (T
   | returned => contradiction
   | joining a site cut l r il ir =>
     rw [allSelectable] at wait
-    unfold branches at wait
-    rw [Scheduler.visit.eq_def]
-    dsimp only at wait ⊢
-    split at wait <;> try contradiction
-    split at wait
-    all_goals simp_all [Branch.stalled,bind,Except.bind,pure,Except.pure]
+    rcases (branches l r).atTick tick with finished | left | right
+    · rw [finished] at wait; contradiction
+    · have pending : allSelectable test l := by
+        rcases left with side | ⟨side,_⟩ <;> rw [side] at wait
+        · exact wait
+        · exact (Bool.and_eq_true_iff.mp wait).1
+      exact JoinStep.runs (.left left (il pending))
+    · have pending : allSelectable test r := by
+        rcases right with side | ⟨side,_⟩ <;> rw [side] at wait
+        · exact wait
+        · exact (Bool.and_eq_true_iff.mp wait).2
+      exact JoinStep.runs (.right right (ir pending))
 
 private theorem agreement {f h : Nat → Bool} (b : Branch) (left : l = true ↔ ∀ tick : Nat, f tick = true)
     (right : r = true ↔ ∀ tick : Nat, h tick = true) :
-    b.stalled l r = true ↔ ∀ tick, b.pick tick (f (tick/2)) (h (tick/2)) = true := by
+    b.stalled l r = true ↔ ∀ tick, b.pick tick false (f (tick/2)) (h (tick/2)) = true := by
   have even (tick : Nat) : (2*tick) % 2 = 0 ∧ 2*tick/2 = tick := by omega
   have odd (tick : Nat) : (2*tick+1) % 2 = 1 ∧ (2*tick+1)/2 = tick := by omega
   cases b <;> simp only [Branch.stalled,Branch.pick]

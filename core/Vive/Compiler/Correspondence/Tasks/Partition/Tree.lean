@@ -82,7 +82,7 @@ theorem Inputs.extract (h : Inputs (child :: jobs) front (n+2) base args (pivot 
   exact ⟨xs.toArray,by simpa using size,by simp [supplied]⟩
 
 theorem entered {i : Nat} (h : args[i]? = some v) : (entrySlots q args)[i]? = some v := by
-  rw [entrySlots,Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp h).1,h]
+  rw [entrySlots_arg (Array.getElem?_eq_some_iff.mp h).1,h]
 
 private theorem shifts {i : Nat} : (#[a,b] ++ rest)[2+i]? = rest[i]? := by
   rw [Array.getElem?_append_right (by simp)]

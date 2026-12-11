@@ -16,8 +16,8 @@ def AddressPlan.prepare (graph : Checked) (inputs : InputPlan) (request : Unit �
   let lookup := CallFrame.bodies graph
   ⟨⟨lookup,rfl⟩,Frames.infer lookup inputs request,request,rfl⟩
 
-/-- Workers with indexed accesses share the forwarding graph. The first
-    address query that needs a call summary discovers their requests. -/
+/-- Pool requests from indexed workers. Each callee's forwarding graph is
+    solved on the first address query that needs one of its positions. -/
 def AddressPlan.indexed (graph : Checked) (inputs : InputPlan) : AddressPlan graph inputs :=
   AddressPlan.prepare graph inputs fun _ => graph.procs.flatMap fun p =>
     if p.code.any (fun ins => (Access.atInstr ins).isSome) then Frames.requests inputs p else []

@@ -14,8 +14,13 @@ def Part.arg (x : Part Arg) := x.index?.getD (.lit 0)
 
 abbrev Fresh (xs : List (Part Arg)) (slot : Nat) := ∀ x ∈ xs, x.arg ≠ .reg slot
 
-abbrev Same (q : CheckedProc) (pc : Nat) (actual expected : Arg) :=
-  actual = expected ∨ Frame.Homes.sameWord (Frame.Homes.known q pc) actual expected = true
+def Same (q : CheckedProc) (pc : Nat) (actual expected : Arg) :=
+  Frame.Homes.sameWord (Frame.Homes.known q pc) actual expected = true
+
+def same (homes : Frame.Homes.Reader q) (pc : Nat) (x y : Arg) : Decidable (Same q pc x y) := by
+  unfold Same Frame.Homes.sameWord
+  rw [←homes.property]
+  infer_instance
 
 def kind (q : CheckedProc) (i : Nat) := (Check.slotAt q.decl i).ty
 
@@ -35,9 +40,11 @@ def element? (q : CheckedProc) (i : Nat) := match kind q i with
   | .view true elem => some elem
   | _ => none
 
-def checkCode (rs : List Record) (q : CheckedProc) (rhs : Nat) (leaf : Ty) (target : ObjectShape)
-    (ty : Ty) (shape : ObjectShape) (pc src : Nat) (idx : Arg) :
-    (xs : List (Part Arg)) → Result (PLift (Code rs q rhs leaf target ty shape xs pc src idx))
+def checkCode (rs : List Record) (q : CheckedProc) (homes : Frame.Homes.Reader q) (rhs : Nat) (leaf : Ty) (target : ObjectShape)
+    (ty : Ty) (shape : ObjectShape) (pc src : Nat) (idx : Arg) (xs : List (Part Arg)) :
+    Result (PLift (Code rs q rhs leaf target ty shape xs pc src idx)) :=
+  letI := same homes pc
+  match xs with
   | [] =>
     match h : q.code[pc]? with
     | some (.step (.object (.write origin i value fmt)) ..) =>
@@ -57,7 +64,7 @@ def checkCode (rs : List Record) (q : CheckedProc) (rhs : Nat) (leaf : Ty) (targ
           match made : ObjectShape.ofType rs child with
           | .error e => throw e
           | .ok s =>
-            let sub ← checkCode rs q rhs leaf target child s yes dst part.arg rest
+            let sub ← checkCode rs q homes rhs leaf target child s yes dst part.arg rest
             return ⟨by
               obtain ⟨_,_,declared⟩ := projected.down.resolved
               have layout := declared.resolution.destination

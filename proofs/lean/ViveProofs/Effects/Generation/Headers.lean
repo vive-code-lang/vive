@@ -13,27 +13,17 @@ open ViveProofs.Parser (Reads reads_bind)
 theorem contract_reads {R : Problem → Problem → Prop} [Std.Refl R] [Trans R R R]
     (read : ∀ site i msg, Relates R (known site i msg)) (w : Work) (sig : Signature) :
     Relates R (w.checkContract sig) := by
-  have reject (site code msg) : Relates R (atSite (α := Unit) site code msg) := by
-    constructor
-    intro _ _ _ bad
-    cases bad
   unfold Work.checkContract Contract.readResult Contract.checkViews Contract.checkValues
     Contract.visitInputs Contract.checkView Contract.checkValueInput Contract.readInput Contract.requireValue
   repeat' first
     | with_reducible exact read ..
-    | with_reducible exact reject ..
-    | with_reducible exact Relates.get
-    | with_reducible exact Relates.lift _
-    | with_reducible exact Relates.pure _
     | flow_step Relates.bind
 
 @[effect_steps] theorem checkContract_records (w : Work) (sig : Signature) : Records False (w.checkContract sig) :=
   contract_reads known_records w sig
 
 @[effect_steps] theorem formals_records (w) : Records False (formals w) := by
-  have inputs (env native) : Records False (w.function.params.foldlM (w.addParameter env native) (#[], {})) := by
-    apply Relates.array_fold
-    intro acc p
+  have input (env native acc p) : Records False (w.addParameter env native acc p) := by
     unfold Work.addParameter
     preserves_scopes
   unfold formals

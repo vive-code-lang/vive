@@ -18,10 +18,11 @@ run_cmd
   -- A branch chooses between shifts by 64 and 65, which have different
   -- effects after the shift count is reduced modulo the machine width.
   let main ← IO.ofExcept (p.procedure "main")
-  let c := SSA.WordFacts.contextOf main #[]
-  let altered := c.params.map fun _ param => param.rename fun v =>
+  let g := main.graph
+  let altered := g.parameters.map fun param => param.rename fun v =>
     if v == .literal 65 then .literal 64 else v
-  if (inspect (retention p .unrestricted) {c with params := altered}).isOk then
+  let damaged := {main with graph := SSA.Graph.ofSites g.sites g.heads altered g.values g.calls g.fixedInputs}
+  if (inspect (retention p .unrestricted) (SSA.WordFacts.contextOf damaged #[])).isOk then
     throwError "accepted an altered incoming shift count at the join"
 
   -- The nested coefficient worker transforms four different constants

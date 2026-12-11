@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.BankLifetime.Rules
 import Vive.Core.Reference.BankLifetime.Saved
 
 namespace Vive.Core.Reference.BankLifetime
@@ -6,18 +7,6 @@ open Scheduler (Activation physical_at)
 open System (Row)
 
 private abbrev Rows := MProd (Array Row) (MProd Memory Slots)
-
-private def kept (d : Proc) (xs : List (Slot × Nat)) (i : Nat) : Prop :=
-  i ∈ xs.map Prod.snd ∧ ValueInputs.retained d i
-
-private instance (d xs i) : Decidable (kept d xs i) := by unfold kept; infer_instance
-
-/-- Every slot inspected as an owner at this cleanup is either restored
-    from a retained bank or cleared. -/
-def Cleans (d : Proc) (width : Nat) :=
-  ∀ i : Fin width, kept d d.slots.zipIdx i.val ∨ i.val ∈ Provider.cleanup d
-
-instance (d width) : Decidable (Cleans d width) := by unfold Cleans; infer_instance
 
 private theorem sweep (d : Proc) (rs : Array Row) (xs : List (Slot × Nat))
     {update : Slot × Nat → Rows → Result (ForInStep Rows)} (same : before.fst.size = rs.size)

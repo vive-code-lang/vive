@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.TokenMethod
-import Vive.Core.Reference.Library.TaskGroup.Group.Provider
+import Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.Certificate
 
 /-! Select the methods common to group callers that use a
     temporary cancellation token. The caller-specific
@@ -9,7 +9,9 @@ namespace Vive.Core.Reference.Library.TaskGroup
 
 open Dialogue (Method Target)
 abbrev GroupKind := Program → Checked → CheckedProc → Type
-abbrev SelectGroup (κ : GroupKind) := (src : Program) → (p : Checked) → (q : CheckedProc) → Option (κ src p q)
+
+abbrev Caller (src : Program) (p : Checked) (q : CheckedProc) :=
+  Dialogue.Caller p q (Scheduled.Public.certify? src p)
 
 structure Client (κ : GroupKind) (src : Program) (p : Checked) where
   fresh : TokenMethod p .create
@@ -19,15 +21,15 @@ structure Client (κ : GroupKind) (src : Program) (p : Checked) where
   linked : κ src p submit.proc
   release : TokenMethod p .release
 
-def client? (select : SelectGroup κ) (source : Program) (p : Checked) (q : CheckedProc) : Option (Client κ source p) := do
-  let calls := Dialogue.callees p q
-  let find := fun name => (calls.find? (·.1 == name)).map Prod.snd
-  let dst ← find "task_group"
+def Caller.client? (c : Caller src p q)
+    (link : {g : CheckedProc} → Scheduled.Public.Certificate src p g → Option (κ src p g)) :
+    Option (Client κ src p) := do
+  let dst ← c.calls.named? "task_group"
   let submit ← Dialogue.method? p dst
-  let fresh ← tokenMethod? p (← find "cancel_new") .create
-  let release ← tokenMethod? p (← find "cancel_release") .release
+  let fresh ← tokenMethod? p (← c.calls.named? "cancel_new") .create
+  let release ← tokenMethod? p (← c.calls.named? "cancel_release") .release
   if plain : submit.proc.decl.nativeLeaf.isNone then
-    return ⟨fresh,dst,submit,by simpa using plain,←select source p submit.proc,release⟩
+    return ⟨fresh,dst,submit,by simpa using plain,←link (←c.resolve submit),release⟩
   none
 
 theorem Group.Supply.rebind {x y : Group.Input} (c : Group.Supply l x oracle_ load') (same : y.buffer = x.buffer) :

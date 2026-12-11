@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unique
 import Vive.Compiler.CommandSource
 import Vive.Compiler.Native
 import Vive.Compiler.Options
@@ -105,12 +106,7 @@ def ExportGroup.describe (group : ExportGroup) (proc : String) (u : C.Export)
 open Lean (Json toJson) in
 def writeInterface (path : Option String) (inputs : Array String) (units : List ExportNames) : IO Unit := do
   let some path := path | return
-  let mut seen : Std.HashSet String := {}
-  let mut sources := #[]
-  for input in inputs do
-    unless seen.contains input do
-      seen := seen.insert input
-      sources := sources.push input
+  let sources := Analysis.unique inputs.toList
   let metadata := Json.mkObj [
     ("sources", toJson sources), ("exports", toJson (units.filterMap (·.metadata)))]
   IO.FS.writeFile path (metadata.compress ++ "\n")

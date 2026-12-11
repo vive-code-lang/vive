@@ -2,7 +2,7 @@ import Vive.Core.TypeBindings
 import Vive.Source.Call
 import Vive.Core.ValueInputs
 import Vive.Core.Check.Operands
-import Vive.Core.Check.SlotType
+import Vive.Core.Check.Lookup
 import Vive.Core.Check.WindowSeparation
 import Vive.Core.IR.SlotCounts
 import Vive.Core.SourceScope
@@ -168,7 +168,7 @@ def Check.checkFrameArgs (d : Caller) (requested target : Proc) (bindings : List
 def Check.resolveCall (p : Program) (methods : MethodTable) (d : Caller) (requested : Proc) (types : List Ty)
     (actuals : List (Nat × Option CallWindow)) : Result Op := do
   unless requested.params.length == types.length do throw s!"'{requested.name}' expects {requested.params.length} type arguments"
-  types.forM (validTy p d.params false)
+  types.forM (validType (findDecl? p.records Record.name) d.params false)
   Requirements.checkArguments p.records requested (requested.params.zip types)
   let (callee,types) ← callTarget p methods requested types
   let bindings := callee.params.zip types

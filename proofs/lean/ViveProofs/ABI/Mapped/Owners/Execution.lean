@@ -60,7 +60,7 @@ theorem initial (g : Native.MappedC.Owners.Certificate u key) (empty : Paired {}
   obtain ⟨clear_,trace,_,label,start⟩ := g.checked.start
   change g.root.worker.entry = _ at label
   simp only [Body.start,(Inventory.contains g.selected).2,label]
-  exact .active ⟨start.1,Bodies.entry_size size,.enter (Bodies.entry_size size),entry.restrict start.2,
+  exact .active ⟨start.1,entrySlots_width size,.enter (entrySlots_width size),entry.restrict start.2,
     rfl,empty,.initial clear_,by rw [trace]; trivial⟩
 
 def compatibleCall (policy : RunPolicy) (alloc : Allocator) (space : Space) (texts : List String)

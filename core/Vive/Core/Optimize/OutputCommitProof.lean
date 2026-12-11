@@ -1,3 +1,4 @@
+import Vive.Core.IR.Operands.Laws
 import Vive.Core.Optimize.OutputCommit
 import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.Machine

@@ -8,6 +8,7 @@ namespace ViveProofs.Inference.Origins
 open Vive.Surface Vive.Surface.Elaboration
 open ViveProofs.Parser (Reads reads_bind)
 open ViveProofs.Effects.Generation (Relates)
+open scoped ViveProofs.Effects.Generation
 
 private theorem path_root {p : Host.Path} (h : Inside r bs p) : Checks r bs (lookup p.root) := lookup_at h.root
 
@@ -46,7 +47,9 @@ private theorem readers (r : Origin) :
   all_goals try simp only [*, Bool.false_eq_true, ↓reduceIte]
   all_goals
     repeat' first
+      -- The host path read supplies evidence needed by the continuation.
       | with_reducible apply inspect cover
+      | flow_control Relates.bind
       | with_reducible apply call_ok _ _ _ _ _ (arguments cover)
       | with_reducible apply index_ok
       | with_reducible apply window_ok
@@ -56,9 +59,9 @@ private theorem readers (r : Origin) :
     | exact arm_ok _ _ cover _ (by assumption)
     | exact lookup_at cover.name
     | (apply awaited; apply All.name; exact cover.operand (by simp [operands]))
-    | (solve | solve_by_elim only [*,lookup_at,Inside.root,path_index])
     | (apply_assumption <;> first | assumption | exact cover.operand (by simp [operands, *]))
     | (apply path_root; assumption)
+    | (apply path_index <;> assumption)
 
 theorem reads {r : Origin} (h : All r bs e) (ctx) : Checks r bs (expression e ctx) := (readers r).1 e ctx bs h
 

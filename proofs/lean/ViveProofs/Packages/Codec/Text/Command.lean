@@ -88,7 +88,9 @@ private theorem valueCall (given : Select.Supplies us) (r : ValueCall) :
   simp only [ValueCall.invoke, Select.reference]
   cases h : referenceProgram us bytes with
   | error => rfl
-  | ok p => simp only [Except.map, ok_bind, Select.host (Select.reference_ready given h)]
+  | ok p =>
+    have ready := Select.reference_ready given h
+    simp only [Except.map, ok_bind, Select.host ready, Select.abi, Select.prepared ready]
 
 theorem result (r : RunRequest) (inputs : Select.Supplies us) (checked : Batch archive us docs) :
     applyTo (RunRequest.reply bytes) r docs = r.reply bytes us := by

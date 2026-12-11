@@ -33,7 +33,8 @@ def Inputs.adapters (inputs : Inputs) (p : Pipeline) :=
     m.order.toList.map (memberName m.package m.name ·))
   p.checked.functions.filter fun f => localSymbols.contains f.decl.name.text && p.providers.contains f.decl.name.text
 
-private def sourceLabels (inputs : Inputs) (p : Pipeline) (symbol : CheckedFunction → String)
+/-- Source procedure names for package members, private locals and instances. -/
+def sourceLabels (inputs : Inputs) (p : Pipeline) (symbol : CheckedFunction → String)
     (privateNames : Std.HashMap String (Std.HashMap String String)) := Id.run do
   let mut sourceNames := Std.HashMap.ofList <| inputs.scope.modules.toList.flatMap fun (_,m) =>
     (m.order.toList ++ m.schemes.toList.map Prod.fst).map fun n =>

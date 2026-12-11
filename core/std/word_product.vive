@@ -49,7 +49,7 @@ fn length words =>
     n--
   return n
 
-fn remainder_u32 dividend, divisor:u32 -> :u32
+fn remainder_u32 dividend, divisor:u32 -> u32
   d = divisor.bits
   guard d
   r = 0

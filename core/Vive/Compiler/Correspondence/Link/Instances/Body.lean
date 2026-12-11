@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Link
+import Vive.Compiler.Correspondence.Link.Observation
+import Vive.Compiler.Correspondence.ProviderEquality
 
 /-! Multiple instances can have one named body. Compare calls by
 their positions and windows, recording both actual targets. Ordinary
@@ -33,11 +34,8 @@ def calls (a b : CheckedProc) : List Pair :=
     let y ← b.code[pc]?.bind Link.target
     return (x,y)
 
-theorem Body.entries (h : Body a b) (args : Slots) : entrySlots a args = entrySlots b args := by
-  let init := fun (source : Option ByteSource) => (source.bind (initialView args)).map Value.byteView
-  have same := congrArg (fun src : Array (Option ByteSource) => args ++ src.map init) h.2.2.1
-  simp only [Array.map_map] at same
-  exact same
+theorem Body.entries (h : Body a b) (args : Slots) : entrySlots a args = entrySlots b args :=
+  Link.entrySlots_sources h.2.2.1 args
 
 inductive Point (a b : CheckedProc) (pc : Nat) : Prop where
   | same (eq : a.code[pc]? = b.code[pc]?) (plain : a.code[pc]?.bind Link.target = none)

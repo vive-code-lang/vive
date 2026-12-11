@@ -35,6 +35,10 @@ def signatureModules (logical : Json) : Result (List Interface) := do
 def signatureScope (identity : String) (modules : List Interface) : Scope :=
   modules.foldl (fun scope m => scope.add m (m.package == identity)) {}
 
+/-- Core names also include workers implementing logical contracts. -/
+def Interface.frameOnly (m : Interface) (name : String) : Bool :=
+  !m.members.contains name && !m.schemes.contains name && !m.privateFinalizers.contains name
+
 def checkPhysical (m : Interface) (selected name : String) : Result Unit := do
   if selected == m.name ++ "." ++ name && !m.members.contains name && !m.schemes.contains name then
     failAt m.path (Site.atPosition 1 1) "S_UNSUPPORTED"

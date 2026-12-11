@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.BankLifetime.Birth.Calls
 
 namespace Vive.Core.Reference.BankLifetime
@@ -66,14 +67,9 @@ private theorem Tree.visit (before : Tree p need t) (handles : Selected p limit 
   | returned ok => cases ran; exact ⟨.returned ok,.same _ _⟩
   | fault => cases ran; exact ⟨.fault,.same _ _⟩
   | @fork _ v _ _ _ site parent resume reserve l r il ir =>
-    rw [Scheduler.visit.eq_def] at ran
-    dsimp only at ran
-    split at ran
-    · cases ran; exact ⟨.fault,.vacate _ _⟩
-    · cases ran; exact ⟨.fault,.vacate _ _⟩
-    · rename_i lt xs _ _ rt ys _ _
-      obtain ⟨_,_,done⟩ := Result.bind_ok ran
-      cases done
+    cases Interleaving.join_step ran with
+    | faultLeft | faultRight => exact ⟨.fault,.vacate _ _⟩
+    | @joined _ _ _ lt xs _ rt ys _ _ =>
       cases l with
       | returned left =>
         cases r with
@@ -81,16 +77,12 @@ private theorem Tree.visit (before : Tree p need t) (handles : Selected p limit 
           refine ⟨.live (parent.here rfl (resume _ _) (by simp [restoreArgs_size]) rfl rfl),?_⟩
           exact merged (s := v.frame.slots) (banks := v.banks) (tail := callers p v.stack v.saved)
             (xs := xs) (ys := ys) (n := limit w) site.separate (reserve.2.2 lt rt) left right
-    · split at ran
-      all_goals try split at ran
-      all_goals
-        obtain ⟨⟨t,z⟩,did,done⟩ := Result.bind_ok ran
-        cases done
-        first
-        | obtain ⟨next,flow⟩ := il did from_.1 check.1
-          exact ⟨.fork parent resume reserve next r,flow.left _⟩
-        | obtain ⟨next,flow⟩ := ir did from_.2 check.2
-          exact ⟨.fork parent resume reserve l next,(flow.left _).right _⟩
+    | left _ did =>
+      obtain ⟨next,flow⟩ := il did from_.1 check.1
+      exact ⟨.fork parent resume reserve next r,flow.left _⟩
+    | right _ did =>
+      obtain ⟨next,flow⟩ := ir did from_.2 check.2
+      exact ⟨.fork parent resume reserve l next,(flow.left _).right _⟩
 
 theorem Tree.step (before : Tree p need t) (plan : Covers p)
     (ran : Interleaving.Hosted.step driver p cfg policy tick (w,host) t admit = .ok (u,z,after))

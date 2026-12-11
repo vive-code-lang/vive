@@ -57,8 +57,10 @@ by name if both files keep their `maths/numbers/` prefix.
 All modes write one JSON object on success (exit 0). In checked modes, a
 parser or checker rejection anywhere in the linked program, even in an
 imported private body, exits 65. File or import I/O failure exits 1, and
-invalid usage exits 2. A failure produces a diagnostic on stderr. Use the
-exit status of the executable to decide whether a reply is available.
+invalid usage exits 2. A failure produces a diagnostic on stderr. Frame
+diagnostics use `file:line` for the defining source, including imported
+[layouts](protocol-obligations/README.md). Use the exit status of the
+executable to decide whether a reply is available.
 
 For one query from an empty build cache, the interpreted driver needs only
 the declaration module.
@@ -162,6 +164,12 @@ implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaborat
 show that name, window and ordinal lookup agree with rebuilding the
 declaration from the current frame.
 
+After body checking, the [literal index](../Vive/Core/ByteLiterals.lean)
+shares a region across equal decoded byte sequences.
+[`intern_eq`](../Vive/Core/ByteLiterals/Order.lean) proves that the
+region numbers follow first occurrence in procedure and local-slot order,
+even when unequal sequences have the same hash.
+
 The [storage decision](../Vive/Core/Check/Elaboration/Calls.lean) for
 an omitted output contains its scalar type. A supplied place can keep
 its slot, open a range or reuse a loan descriptor. If multiple
@@ -171,6 +179,12 @@ temporary slots. The last result remains visible.
 [`materialize_keeps`](../Vive/Core/Check/Elaboration/CallStages.lean)
 lets a proof establish a frame property for each kind of decision
 and carry it through the entire call.
+[`Materialization.layout`](../Vive/Core/Check/Elaboration/Materialization.lean)
+pairs each physical argument with its operand and formal. For a slot
+that existed when the operands were resolved, `Layout.original`
+recovers the same index and window at the same position. A discarded
+result uses a whole slot added for this call. A loan can share a new
+descriptor and retain the original window.
 The checker and [native argument emitter](../Vive/Core/Native/Arguments.lean)
 visit each actual and formal together. The [indexed traversal proofs](../Vive/Analysis/Indexed/Monadic.lean)
 equate these direct walks with pairing and numbering the inputs first.
@@ -499,7 +513,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
 | `selectedExecution` | Do the linked and prepared graphs agree on completed observations for typed arguments and common initial memory and policy? The report records the scheduler options, both call preflights and their diagnostics. When both preflights succeed, the callable comparison covers return or refusal and public argument slots, or a fault, with final memory. It abstracts instruction counts and fault location text. [Comparison theorem](../../proofs/lean/ViveProofs/Optimization/Selected.lean) · [Paired results](../../benchmarks/results/2026-12-03-proof-census/README.md#paired-results-on-4-december-2026) |
 | `valuePreflight` | For public value functions with a flat word ABI, do the selected and lowered workers check each domain, variant tag and unused payload word before writing any public slot? A malformed tuple returns refusal with unchanged memory. [Preflight proofs](../Vive/Compiler/ValueABI/Preflight.lean) |
-| `valueResults` | For every successful return in the selected Reference graph, do the words encode a value of the declared result type, with a valid tag, in-range active fields and zero padding? Checks the helper contracts and inductive loop assertions used along the return paths. When `renderedValue` proves correspondence, the public C stores deliver the same encoding. [Result reader](../Vive/Compiler/ValueABI/Results.lean), [C delivery](../../proofs/lean/ViveProofs/ABI/Tuple/Canonical.lean) |
+| `valueResults` | For every successful return in the selected Reference graph, do the words encode a value of the declared result type, with a valid tag, in-range active fields and zero padding? The reader checks helper contracts, branch conditions and loop assertions on return paths. For example, when `y <= x` holds it can prove that unsigned `x - y` is at most `x`. When `renderedValue` proves correspondence, the public C stores deliver the same encoding. [Result reader](../Vive/Compiler/ValueABI/Results.lean), [C delivery](../../proofs/lean/ViveProofs/ABI/Tuple/Canonical.lean) |
 | `renderedViews` | Does the emitted public C function agree with the selected byte worker on status, result words and in-place edits? The reader follows nested calls, whole operands and checked windows. A failed host preflight preserves all caller bytes. Worker refusal retains preceding edits and the caller's old result words. `lexicalWorkers` counts the workers linked to the retained lexical program. `established` records a preflight proof when the worker comparison has a gap. For a speed-dependent body, `profiles.sizeOrUnoptimized` and `profiles.speed` report the two macro settings when either validates. Both must validate for a complete claim across profiles. The worker proof follows loop copies and checks that every transfer into a body with omitted bounds establishes its required extents. It covers counted and tiled visits and fused product stores. [Worker proof](../../proofs/lean/ViveProofs/Renderer/Views.lean), [target selection](../../proofs/lean/ViveProofs/Renderer/Views/ABI/Profile.lean), [Public call](../../proofs/lean/ViveProofs/Renderer/Views/ABI.lean), [captured files](../../proofs/lean/ViveProofs/Renderer/Views/Document.lean) |
 | `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. With the vector `sourceLexical` witness this also establishes agreement with the retained lexical program for every finite reply. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean), [captured files](../../proofs/lean/ViveProofs/ABI/Document.lean) |
 | `renderedHost` | Does the complete default C export for immutable host records, typed slices or text agree with `runHostObserved`? Checks the public record declarations, range and alias guards, worker bodies, omitted bounds checks and ordered result stores. If removing a check leaves its failure block without a label, the reader still parses the block and verifies the live access. Both preprocessor profiles are checked for versioned loops, including their affine indices and guard failure paths. The private-owner proof checks initialization, forwarded loads and release order, with matching allocator decisions on reached requests. A direct comparison preserves the instruction budget. An optimized comparison preserves finite replies. The caller supplies initialized storage matching the nested `HostInput` values and a checked runtime header. `ViveProofs.ABI.Mapped.Host.certifyFiles` accepts an application mapping for `--c-host`. [Reader](../Vive/Compiler/Rendered/Host.lean), [host input and reply proof](../../proofs/lean/ViveProofs/ABI/Mapped/Host.lean), [optimizer link](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Optimization.lean), [linked header](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Runtime.lean), [versioned loops](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Profile.lean), [private owners](../../proofs/lean/ViveProofs/ABI/Mapped/Owners/Link.lean) |
@@ -747,6 +761,11 @@ unverified layer. The reader proves that resuming preserves
 the result and selector budget of a fresh search for each configuration.
 A rejected history therefore leaves the schedule verdict intact.
 
+A live pthread lease records its owner and the lifetime IDs of the cells
+it borrows. For a nested owner, [`Child.origin`](../Vive/C/Service/Body/Scheduling/Threads/Owners.lean)
+identifies the parallel scope whose right arm contains the child. That
+scope’s path is strictly shorter, so the ownership graph has no cycle.
+
 If every state in a nonempty frontier also appears among its productive successors, the
 [checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
 search depth can settle every order. A spinning worker remains active
@@ -859,9 +878,11 @@ a pairing. See the [store and reload examples](../tests/integration/checked_opti
 
 [Borrow projections](../Vive/Compiler/Optimization/Borrows.lean) use
 the original place and field path while both the loan and its base
-retain their values. A nested projection can then read the fields
-directly from that base. Removing a borrow requires a readable path
-in the source frame, and ending a reference releases no owner.
+retain their values. When a local copy or projected field is borrowed,
+the checker can prove a borrow of the original place yields the same
+Reference value. See [`adjacent` and `delegated`](../tests/integration/checked_optimizer/snapshots.vive).
+Removing a borrow requires a readable path in the source frame, and
+ending a reference releases no owner.
 
 The [call check](../Vive/Compiler/Optimization/Dispatch.lean) compares the
 values of window bounds before either graph moves its arguments. A proposed

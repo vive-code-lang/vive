@@ -8,7 +8,8 @@ contents. Changes to the owner, index or saved word invalidate it. -/
 
 namespace Vive.Compiler.Optimization.Cells
 open Core Reference Correspondence.Frame
-open Analysis.ForwardLoads (Cell keeps)
+open Analysis.ForwardLoads (Cell)
+open Core.IR.Arg (onRegister)
 
 def Snapshot (c : Cell) (s : Slots) :=
   ∃ cells i v, readWords s c.owner = .ok cells ∧ readArg s c.index = .ok i ∧
@@ -17,7 +18,7 @@ def Snapshot (c : Cell) (s : Slots) :=
 abbrev Facts := Analysis.ForwardLoads.Facts
 abbrev Holds := Flow.Holds Snapshot
 
-private theorem arg_same (test : keeps f a) (preserved : ∀ i, f i = true → t[i]? = s[i]?) :
+private theorem arg_same (test : onRegister f a) (preserved : ∀ i, f i = true → t[i]? = s[i]?) :
     readArg t a = readArg s a := by
   cases a <;> try rfl
   simp only [readArg,liveAt,preserved _ test]
@@ -32,11 +33,11 @@ private theorem view (xs : Array UInt64) (i : Nat) (hit : xs[i]? = some v) : xs.
   change some (xs.toSubarray.get ⟨_,bound⟩) = _
   simp [Subarray.get,Array.toSubarray]
 
-private theorem arg_write (preserved : keeps (d != ·) a) : readArg (s.set! d v) a = readArg s a :=
+private theorem arg_write (preserved : onRegister (d != ·) a) : readArg (s.set! d v) a = readArg s a :=
   arg_same preserved (fun i h => Range.set_other d v i (by simpa [ne_comm] using h))
 
 private theorem loaded (raw : runOp policy s m (.load d src k) = .ok out)
-    (ok : out.ok) (bound : d < s.size) (other : d ≠ src) (safe : keeps (d != ·) k) :
+    (ok : out.ok) (bound : d < s.size) (other : d ≠ src) (safe : onRegister (d != ·) k) :
     Snapshot ⟨src,k,.reg d⟩ out.slots := by
   obtain ⟨cells,read,h⟩ := Result.bind_ok raw
   obtain ⟨i,index,last⟩ := Result.bind_ok h
@@ -48,7 +49,7 @@ private theorem loaded (raw : runOp policy s m (.load d src k) = .ok out)
     simp only [readArg,liveAt_set_self bound,bind,Except.bind,pure,Except.pure]
 
 private theorem stored (raw : runOp policy s m (.store src k val) = .ok out)
-    (ok : out.ok) (bound : src < s.size) (index : keeps (src != ·) k) (saved : keeps (src != ·) val) :
+    (ok : out.ok) (bound : src < s.size) (index : onRegister (src != ·) k) (saved : onRegister (src != ·) val) :
     Snapshot ⟨src,k,val⟩ out.slots := by
   obtain ⟨v,at_,hit⟩ := Result.bind_ok raw
   cases v <;> try contradiction
@@ -66,8 +67,8 @@ private theorem stored (raw : runOp policy s m (.store src k val) = .ok out)
 
 private def capture (size : Nat) (op : Op) (ok : Bool) : Option Cell :=
   match op with
-  | .load d src i => if ok ∧ d < size ∧ d ≠ src ∧ keeps (d != ·) i then some ⟨src,i,.reg d⟩ else none
-  | .store src i v => if ok ∧ src < size ∧ keeps (src != ·) i ∧ keeps (src != ·) v then some ⟨src,i,v⟩ else none
+  | .load d src i => if ok ∧ d < size ∧ d ≠ src ∧ onRegister (d != ·) i then some ⟨src,i,.reg d⟩ else none
+  | .store src i v => if ok ∧ src < size ∧ onRegister (src != ·) i ∧ onRegister (src != ·) v then some ⟨src,i,v⟩ else none
   | _ => none
 
 private theorem capture_valid (raw : runOp policy s m op = .ok out)

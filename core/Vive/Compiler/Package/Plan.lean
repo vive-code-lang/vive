@@ -8,6 +8,7 @@ import Vive.Core.Native.Arguments
 /-! A link plan describes each native object and the inputs it reads.
     A recipe can be saved or rendered without reconstructing placement. -/
 namespace Vive.Compiler.Package
+open scoped TreeCodec
 open Core Lean
 
 deriving instance ToJson, FromJson for Native.TableShape, Native.RowImage

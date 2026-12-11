@@ -18,7 +18,7 @@ def PlainNames (s : Cursor) : Prop := ∀ n, Named s n → validName n
 
 theorem PlainNames.span (h : PlainNames s) (step : Span s t) : PlainNames t := by
   intro n named
-  exact h n (by rwa [Named,step.names] at named)
+  exact h n (step.named.mp named)
 
 theorem PlainNames.advance (h : PlainNames s) : PlainNames (advance s) := h.span .advance
 

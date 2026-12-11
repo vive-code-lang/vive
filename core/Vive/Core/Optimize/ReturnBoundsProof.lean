@@ -3,6 +3,7 @@ import Vive.Core.Reference.Primitive
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Difference.Reference
 import Vive.Core.Optimize.Elision.Provider
+import Vive.Core.ByteInputsProof
 import Std.Data.TreeMap.Lemmas
 
 namespace Vive.Core.ReturnBounds
@@ -45,6 +46,45 @@ theorem Proofs.returned_checked (d : Proofs p calls inputs) (member : f ∈ d.re
     cases width : [8,6,4,3,2].find? fits with
     | none => exact fit
     | some k => exact List.find?_some width
+
+/-- With no incoming promises, a successful refutation preserves the
+    result of every possible local search, including a more precise one. -/
+theorem noLocalBounds_empty (skip : noLocalBounds p (exits p true) (exits p false))
+    (plan : GapPlan.Plan p) (ok : Bool) (pairs : List Fact) :
+    (⟨plan,none⟩ : Proofs p calls inputs).returned ok pairs = [] := by
+  let reaches := fun (pcs : List Nat) (m : GapPlan.Model) => pcs.any (fun pc => (m.reached p)[pc]? == some true)
+  have excluded : (exits p ok).isEmpty || reaches (exits p ok) (emptyViews p) ||
+      reaches (exits p ok) (equalIndices p) := by
+    obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp skip
+    cases ok <;> assumption
+  unfold Proofs.returned
+  dsimp only
+  split
+  · rfl
+  · rename_i nonempty
+    apply List.filterMap_eq_nil_iff.mpr
+    intro f _
+    by_cases live : f.atExit p.decl ok = true
+    · have arg : f.index < p.decl.args.length := by
+        by_cases inside : f.index < p.decl.args.length
+        · exact inside
+        · simp [Fact.atExit,getElem?_neg p.decl.args f.index inside] at live
+      have miss : ¬(exits p ok).all (fun pc => (⟨plan,none⟩ : Proofs p calls inputs).atPC pc {f with width := 1}) := by
+        intro found
+        have impossible (m : GapPlan.Model) (reached : reaches (exits p ok) m) (large : m.extent f.view ≤ m.word f.index) :
+            False := by
+          obtain ⟨pc,member,at_⟩ := List.any_eq_true.mp reached
+          have hit := List.all_eq_true.mp found pc member
+          simp only [Proofs.atPC,Option.any_none,Bool.or_false,Fact.demand,GapPlan.Plan.proves,GapPlan.Demand.indexed] at hit
+          have fit : m.word f.index + 1 ≤ m.extent f.view := plan.gap_in_model m (beq_iff_eq.mp at_) hit
+          omega
+        rcases Bool.or_eq_true_iff.mp excluded with empty | equal
+        · rcases Bool.or_eq_true_iff.mp empty with no | reached
+          · contradiction
+          · exact impossible (emptyViews p) reached (Nat.zero_le _)
+        · exact impossible (equalIndices p) equal (by simp [equalIndices,GapPlan.Model.withLength,arg])
+      simp [guard,live,miss]
+    · simp [guard,live]
 
 theorem infer_checked (issued : infer p calls inputs = some row) :
     ∃ d : Proofs p calls inputs, ∀ b f, f ∈ row.atExit b → d.accepts b f = true := by
@@ -264,10 +304,10 @@ theorem retained_call (evidence : InputEvidence prog inputs)
     (child : History prog policy q (entrySlots q values) ret returned)
     (outside : i ∉ inputs.writes name args) :
     (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
-  apply ScalarInputs.restoreArgs_preserves_slot
+  apply Range.restore_preserves_slot
   intro j pair
   have kept := InputPlan.outside outside pair
-  exact ByteInputs.restores_formal prepared pair child (evidence.holds kept found child)
+  exact restore_formal prepared (List.mem_zipIdx_iff_getElem?.mp pair) (evidence.holds kept found child)
 
 def Includes (sup sub : Calls) : Prop := ∀ name b f, f ∈ sub name b → f ∈ sup name b
 

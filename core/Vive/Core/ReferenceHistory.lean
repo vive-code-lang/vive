@@ -197,7 +197,7 @@ theorem Reference.Reachable.frame_size (reach : Reachable p policy root args ini
     (arity : incomingArity p proc = true) : s.size = proc.decl.slots.length := by
   obtain ⟨_,_,reached⟩ := reach
   obtain ⟨_,saved,visit⟩ := reached.current
-  exact visit.frame_size.trans (saved.entrySize rootMember (by simp [entrySlots,Proc.slots,rootShape]) arity)
+  exact visit.frame_size.trans (saved.entrySize rootMember (entrySlots_width rootShape) arity)
 
 /-- A reachable frame starts with its actual call arguments followed by vacant
     locals. This exposes entry occupancy as well as the full execution history. -/
@@ -207,7 +207,7 @@ theorem Reference.Reachable.entry_history (reach : Reachable p policy root args 
     ∃ argv, argv.size = proc.decl.args.length ∧ History p policy proc (entrySlots proc argv) pc s := by
   obtain ⟨_,_,reached⟩ := reach
   obtain ⟨_,saved,visit⟩ := reached.current
-  have size := saved.entrySize rootMember (by simp [entrySlots,Proc.slots,rootShape]) arity
+  have size := saved.entrySize rootMember (entrySlots_width rootShape) arity
   cases saved with
   | root => exact ⟨args,rootShape,visit⟩
   | push => exact ⟨_,by simpa [entrySlots,Proc.slots] using size,visit⟩

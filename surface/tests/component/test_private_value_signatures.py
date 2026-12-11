@@ -104,6 +104,30 @@ class PrivateValueSignatures(unittest.TestCase):
                 self.assertEqual(actual['observation'],
                                  {'status': 'ok', 'value': {'tag': 'Fresh', 'payload': [3]}})
 
+    def test_qualified_sum_supplies_an_inferred_return_and_keeps_its_identity(self):
+        source = '''module choose; pub domain N=0..9;
+            sum Light { Hit(N) } sum Dark { Hit(N) }
+            Hit(n:N) -> N => 0;
+            pub run(n:N) -> N => match relay(n) { Hit(x) => x; };
+            relay(n) => Dark.Hit(n);
+        '''
+        model = check(source)
+        self.assertEqual(request('run', **model.fields, entry='run', inputs=[7])['observation'],
+                         {'status': 'ok', 'value': 7})
+        with self.assertRaises(Diagnostic) as caught:
+            check(source.replace('relay(n) => Dark', 'relay(n) -> Light => Dark'))
+        self.assertEqual(caught.exception.code, 'S_TYPE')
+
+    def test_imported_sum_constructor_needs_no_expected_result(self):
+        model = check('''module pick; import std.vector as v;
+            choose(n) => v.Search.Found(n);
+            pub run(n:v.Count) -> v.Count => match choose(n) {
+                Found(x) => x; Missing => 0; ReadRefused => 1;
+            };
+        ''')
+        self.assertEqual(request('run', **model.fields, entry='run', inputs=[5])['observation'],
+                         {'status': 'ok', 'value': 5})
+
     def test_identical_layouts_do_not_unify_at_call_sites(self):
         with self.assertRaises(Diagnostic) as caught:
             check('''module nominal; pub domain N=0..9;

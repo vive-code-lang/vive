@@ -10,6 +10,29 @@ open Table (Flow)
 open Interleaving (hit)
 variable {p : Checked} {a : Activation}
 
+theorem requested_eq (at_ : Machine.findProc p name = .ok q) : requested p name = vacancies q := by
+  unfold requested
+  rw [Interleaving.Hosted.found at_]; rfl
+
+theorem Fits.arity (h : Fits p q name ids) (selected : Machine.findProc p name = .ok callee) :
+    ids.length = callee.decl.args.length := by
+  have width := h.2
+  rw [Interleaving.Hosted.found selected] at width
+  exact Option.some.inj width.symm
+
+theorem Body.workers {pc : Nat} (ok : Body p q) (site : q.code[pc]? = some (.step .joinStart y n))
+    (found : Parallel.site q pc = .ok fork) :
+    Worker p q pc fork ∧ Fits p q fork.left.name fork.left.slots ∧ Fits p q fork.right.name fork.right.slots ∧
+      ∀ l r, fork.continuation l r < q.code.size := by
+  have chosen := ok.operation site
+  simp only [permitted,permits,found,Except.toOption,Option.any_some,decide_eq_true_eq] at chosen
+  obtain ⟨_,_,⟨_,l⟩,⟨_,a,b⟩⟩ := ParallelReturn.site_calls _ _ _ found
+  refine ⟨chosen,(ok.call l).1,(ok.call a).1,?_⟩
+  intro lt rt
+  cases lt
+  · exact (ok.within b).within rt
+  · exact (ok.within a).within rt
+
 theorem Active.call (all : Covers p) (h : Active p need a)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts ids ws) y n))
     (typed : Linked.Typed.shaped p a) (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Surface.Frame.Family.Arguments
 import Vive.Surface.Frame.Family.Block
 
@@ -96,10 +97,10 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
     let address := (active.address first).map toString
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
     let locals := (u.family.locals?.getD #[]).size
-    let (bindings,keys) := names.toList.zipIdx.foldl (fun (bindings,keys) (key,i) =>
+    let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
       let value := stem ++ toString i
       let entry := { marks := [(0,{width:=value.length})], declared := i < locals : LocalKey }
-      (bindings.insert key value, keys.insert key entry)) (u.bindings,u.keys)
+      (bindings.insert key value, keys.insert key entry)
     let parent := active.privateRoots
     let privateRoots := Thunk.mk fun _ =>
       names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get

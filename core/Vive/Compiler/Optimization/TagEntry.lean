@@ -63,7 +63,7 @@ private theorem seed_held (width : args.size = q.decl.args.length)
     rename_i public_
     obtain ⟨b,get_,rfl⟩ := Option.map_eq_some.mp hit
     obtain ⟨slot,found,tag⟩ := Option.bind_eq_some.mp get_
-    simpa [means,entrySlots,Array.getElem?_append_left (show i < args.size by omega)]
+    simpa [means,entrySlots_arg (show i < args.size by omega)]
       using formal_tag (inputs (by simpa using public_)) found tag
   · rename_i local_
     split at hit <;> try contradiction

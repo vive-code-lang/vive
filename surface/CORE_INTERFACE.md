@@ -123,7 +123,14 @@ including when one of its fields needs a missing record.
 An owner can have a different Surface name when exactly one Core input
 has the required type. If several inputs share that type, use the names
 listed by the diagnostic. An edit or a view must retain the corresponding
-Core input on both exits.
+Core input on both exits. If an exit returns a different carrier, compare
+the reported Core type with the type the resource's finalizer consumes.
+
+A stored variant can declare its constructors in a different order.
+Match their names and keep the payload fields in order. A misspelled
+constructor shows the unexpected and missing names. A payload mismatch
+shows the instantiated Core types and the types bound by Surface.
+For example, a Surface domain backed by a word appears as `word`.
 
 If two providers return the same owning sum as a stored Core variant,
 both must use the same variant. The diagnostic at the second prototype
@@ -158,6 +165,13 @@ The default name and generated helpers cannot overlap public procedures imported
 into the unit. A saved interface reserves each public name even if Surface
 cannot read its signature. You can still select another procedure.
 
+Frame aliases use Core name syntax, which allows a hyphen after the first
+character. They must avoid all local procedures and public imports. A private
+procedure in another file keeps its own meaning if you reuse its name.
+For `--entry 'pass<K:key>' --export-name keep`, the forwarding declaration
+and map name `keep<K:key>`. A caller can specialize it as `keep<word>`.
+[Examples](tests/component/test_named_exports.py)
+
 In a mixed source file, generated value helpers also avoid every local
 `fn` and `proc` name, including declarations the value entry never calls.
 
@@ -191,7 +205,7 @@ Choose a case where losing the source contract would change something the caller
 | Domains or aggregates | Follow a source argument to its physical words. Check the declared domain, active variant tag and payload, and what reaches the caller when a guard fails. | [Value meaning](spec/SPEC.md#vc-001) · [outcome inputs](spec/SPEC.md#s-outcome-006) |
 | Owners and finalizers | Record who owns each value before the call and on each exit. A source-level transfer can return the same physical slot on refusal. Follow that slot to the actual producer and the finalizer of its declared type. | [Custody](spec/SPEC.md#vc-004) · [composed resource calls](tests/modules/composition/entry.vive) |
 | Returned loans | Follow the result back to the actual input or field that supplies its storage. Trace the point where the last loan ends and the owner becomes available for editing or cleanup. | [Loan rule](spec/SPEC.md#vc-005) · [resident lookup](tests/modules/composition/resident.vive) |
-| Visibility, effects or host bindings | Surface reads the checked public declarations of the providers selected by bundled value modules or by an explicit `--core-library`. The linked client then needs Core admission and its final host must supply the required capabilities. | [Provider selection](std/README.md#choose-a-module-and-provider) · [declaration query cases](tests/interfaces/README.md) · [host admission](spec/SPEC.md#vc-013) |
+| Visibility, effects or host bindings | Surface reads the checked public declarations of the providers selected by bundled value modules. An explicit `--core-library FILE` replaces that selection and must supply all required bindings. The linked client then needs Core admission and its final host must supply the required capabilities. | [Provider selection](std/README.md#choose-a-module-and-provider) · [declaration query cases](tests/interfaces/README.md) · [host admission](spec/SPEC.md#vc-013) |
 | Diagnostics | Trace the reported site back to the originating source operation. If a resource selects a missing Core finalizer, look at the target in the declaring module. | [Binding sites](../core/Vive/Surface/Provider/Carriers.lean) · [Diagnostic contract](spec/SPEC.md#vc-018) · [lowering](../core/Vive/Surface/Body.lean) |
 
 For a signature or rule change, start with the paired specifications and identify the affected rule ID. Keep an independent expected result for each affected exit. Use the normal file or package loader to exercise the call, then inspect the generated worker if the change affects native behavior. `./dev check source` covers source forms, `./dev check packages` covers mixed packages, and `make test-surface-exports` follows scalar exports through Core Reference and a Rust caller. [Spec maintenance](../docs/spec/README.md) · [test selection and prerequisites](TESTING.md) · [independent package oracle](../core/tests/integration/packages/mixed_oracle.py)

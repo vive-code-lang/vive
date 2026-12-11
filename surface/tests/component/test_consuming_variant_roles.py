@@ -122,11 +122,21 @@ class ConsumingVariantRoles(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(Diagnostic):
                 bind(data)
 
-    def test_wrong_active_arm_nominal_refuses(self):
+    def test_stored_arm_compares_instantiated_carriers(self):
         data = interface()
-        data['nominals'][-1]['alternatives'][0]['payload'][0] = nominal('Dirty')
-        with self.assertRaisesRegex(Diagnostic, 'incompatible payload'):
+        variant = data['nominals'][-1]
+        variant['params'] = ['T']
+        variant['alternatives'][0]['payload'][0] = dict(kind='parameter', name='T')
+        output = data['procedures'][0]['formals'][2]['ty']
+        output['arguments'] = [nominal('Dirty')]
+        with self.assertRaisesRegex(Diagnostic, 'NoReceipt.*WriteState<Dirty>.*Dirty,word.*Uncertain,word'):
             bind(data)
+        output['arguments'] = [nominal('Uncertain')]
+        self.assertEqual(bind(data)['stored']['arms'][-1]['types'], ['Uncertain', 'word'])
+
+    def test_unmatched_constructor_identifies_both_names(self):
+        with self.assertRaisesRegex(Diagnostic, 'DirtyDone.*DirtyLeft'):
+            bind(interface(), outcome=OUTCOME.replace('DirtyLeft', 'DirtyDone'))
 
     def test_consuming_provider_can_return_a_scalar_variant(self):
         data = interface()

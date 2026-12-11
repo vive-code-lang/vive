@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IndexedBuffer.Equality
 import ViveProofs.ABI.Mapped.Bodies.Bounds
 import ViveProofs.Renderer.Words.Progress
 import ViveProofs.Renderer.Words.Narrow
@@ -132,7 +133,7 @@ private theorem textResult (left : liveAt s i = .ok (.byteView x)) (right : live
     runOp policy s mem (.host (.textEq i j)) = .ok ⟨a == b,s,mem⟩ := by
   obtain ⟨_,l,rfl⟩ := Option.map_eq_some'.mp xs
   obtain ⟨_,r,rfl⟩ := Option.map_eq_some'.mp ys
-  simp [runOp,bind,Except.bind,pure,Except.pure,hostOp,hostResult,readByteView,left,right,l,r]
+  simp [runOp,bind,Except.bind,pure,Except.pure,hostOp,hostResult,IndexedBuffer.equalBytes_eq,readByteView,left,right,l,r]
 
 theorem decides (current : Holds schema space mem r c s) (rule : Decides r op test) :
     ∃ flag, test.eval space c = some flag ∧ runOp policy s mem op = .ok ⟨flag,s,mem⟩ := by

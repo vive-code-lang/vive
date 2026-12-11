@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Library.TaskGroup.Checksum
 
 open Adapter (Payload Fields)
 open Provider (Oracle)
-open Interleaving.CallTree (boundary)
+open Interleaving.CallTree (Boundary boundary)
 variable {x : Request} {m : Memory}
 
 def Sample.update (s : Sample b) (mem : Memory) : Sample .idle :=
@@ -50,8 +50,9 @@ theorem Sample.retains (s : Sample b) (a : Cells) : (env (s.update m)).slots a =
 abbrev Visit (phase : Phase) (p : Checked) (q : CheckedProc) (pt : Point) (name : String) (args : Cells) (after : Nat) :=
   Transfer.Visit (env (b := phase)) (boundary p) q pt name args after
 
-def selectVisit? (phase : Phase) (p : Checked) (q : CheckedProc) (pt : Point) (name : String) (args : Cells) (after : Nat) :=
-  Transfer.visit? (reader (boundary p) phase) q pt name args after
+def selectVisit? (phase : Phase) (view : Boundary p) (q : CheckedProc) (pt : Point) (name : String) (args : Cells) (after : Nat) :
+    Option (Visit phase p q pt name args after) :=
+  view.read fun graph => Transfer.visit? (reader graph phase) q pt name args after
 
 theorem Visit.replies {oracle : Oracle σ} {s : Sample phase} (v : Visit phase p q pt name a n)
     (source_ : Runs (boundary p) q pt oracle s h stop mem k) :
@@ -71,9 +72,10 @@ structure Terminal (phase : Phase) (p : Checked) (q : CheckedProc) (pt : Point) 
   close : Visit phase p q pt release tokenArgs n
   done_ : Finish p q (close.next true unused) tag out
 
-def terminal? (phase : Phase) (p : Checked) (q : CheckedProc) (pt : Point) (release : String) (n : Nat)
+def terminal? (phase : Phase) (view : Boundary p) (q : CheckedProc) (pt : Point) (release : String) (n : Nat)
     (tag : Bool) (out : Cells) : Option (Terminal phase p q pt release n tag out) := do
-  let close ← selectVisit? phase p q pt release tokenArgs n
-  return ⟨close,←Transfer.finish? (reader (boundary p) .idle) q (close.next true unused) tag out⟩
+  let close ← selectVisit? phase view q pt release tokenArgs n
+  let done_ ← view.read fun graph => Transfer.finish? (reader graph .idle) q (close.next true unused) tag out
+  return ⟨close,done_⟩
 
 end Vive.Core.Reference.Library.TaskGroup.Checksum

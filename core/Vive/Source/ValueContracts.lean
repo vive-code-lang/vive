@@ -1,18 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.FileNames
+import Vive.Source.Module.FrameImports
 import Vive.Surface.Declarations
 import Vive.Surface.Frontend
 
 namespace Vive.Source
 
-open Vive.Surface (ModuleGraph ParsedModule)
-
-/-- A scalar-only unit has no pending bodies, but its imports still supply
-    physical procedures to this file. -/
-private def importHeaders (path : String) (u : ParsedModule) : Surface.Frame.Pending :=
-  let declarations := u.imports.map fun i =>
-    {header := ⟨i.path.line,["import",i.path.text,"as",i.alias.text],some path,i.path.column⟩ : Declaration}
-  {unit := {file := some path,declarations}, ordinary := true,sourceModule := some u.name.text}
+open Vive.Surface (ModuleGraph)
 
 /-- Project used word/view frames into the caller's value language. Types are
     qualified by the caller, while calls still target the provider's own body. -/
@@ -51,13 +45,6 @@ def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String 
     modules := modules.push {unit with parsed := {m with declarations := decls}}
   return ({graph with modules},targets)
 
-def frameRoot (graph : ModuleGraph) : Surface.Frame.Pending :=
-  let root := graph.modules[0]!
-  graph.frames.getD graph.root (importHeaders root.path root.parsed)
-
-def hasValueFunctions (graph : ModuleGraph) : Bool :=
-  graph.modules[0]!.parsed.declarations.any (·.value matches .function .. | .projection ..)
-
 /-- Keep a lexical implementation when its frame needs storage private
     to this compilation unit. Its caller can construct and open the
     owning value without gaining access to another file's private layout. -/
@@ -71,10 +58,11 @@ def sharedTargets (p : Surface.Frontend) (targets : Std.HashMap String String) :
 def frameGraph (graph : ModuleGraph) (provider : Option Surface.Provider.Catalog := none) :
     Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
   let places := frameRoot graph
-  unless hasValueFunctions graph do
+  unless graph.checksValues do
     return (graph.root,places,none)
-  let (graph,targets) := valueCalls graph
-  let p ← Surface.Frontend.admit graph provider
+  let (linked,targets) := valueCalls graph
+  let p ← Surface.Frontend.admit linked provider
+  unless graph.hasValueFunctions do return (graph.root,places,none)
   let values ← p.lowerLinked (sharedTargets p targets)
   let unit := {places.unit with declarations := places.unit.declarations ++ values.unit.declarations}
   return (graph.root,{places with unit},some p)
