@@ -175,6 +175,17 @@ fn take_data(take box:Box) -> out:owner ! box
     hole, = query(path)
     assert not options(hole)
 
+    wrapper = "private record Wrapped<T> item:T\n"
+    take = "fn unwrap<T>(take box:Wrapped<T>) -> out:T ! box = ??item\n"
+    path.write_text(wrapper + take + "fn read(box:Wrapped<word>) -> n:word = ??value\n")
+    item, value = query(path)
+    assert "move box.item" in options(item) and "move box.item" not in options(value)
+    assert not query(path, item="move box.item", value="box.item")
+    (path.parent / "wrapped.vive").write_text(wrapper)
+    path.write_text("import wrapped.vive\n" + take)
+    hidden, = query(path)
+    assert not options(hidden)
+
 
 def scoped_exits(path):
     path.write_text("""record Pair x y:word
