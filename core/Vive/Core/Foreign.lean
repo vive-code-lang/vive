@@ -2,7 +2,7 @@
 import Vive.Core.Foreign.Declaration
 import Vive.Core.IR.AmbientSignature
 import Vive.Core.Requirements.Structural
-import Vive.Core.Methods
+import Vive.Core.Methods.Frame
 
 /-! Native instruction and callback admission. Ordinary providers use
     `Foreign.Declaration`. Both use the slot rules in `Foreign.Profile`.
