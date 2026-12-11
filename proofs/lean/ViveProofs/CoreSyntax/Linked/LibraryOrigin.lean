@@ -23,7 +23,7 @@ private theorem tag {d : Declaration} (h : Reference names lib d.header.words) :
   generalize d.header.words = ws at h ⊢
   cases h with
   | direct => simp
-  | alias _ ref _ => rcases ref with rfl | rfl | rfl <;> simp
+  | alias _ ref | implicitAlias _ ref => rcases ref with rfl | rfl | rfl <;> simp
 
 private theorem literal (input : Textual files path text) (parse : Diagnostics.Captured.parseAt files path text = .ok m)
     (member : d ∈ m.declarations.toList) (kind : d.words.head? = some "import") : At text d.header.words := by
