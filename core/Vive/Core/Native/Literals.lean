@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.CSignatures
+import Vive.Core.Native.TableShape
 import Vive.Core.Native.Operands
 
 /-! Emit literal storage shared by checked instructions, loops and linked workers. -/
@@ -36,22 +37,6 @@ def tableDeclaration (words : Array UInt64) (width : WordWidth) (name : Option S
   let header := name.elim ("static " ++ spec ++ "table") (spec ++ ·)
   return header ++ "[] = {\n" ++
     String.intercalate ",\n" rows.toList ++ "\n  };"
-
-/-- A reader can survive edits to the entries. Its bounds check and address
-    calculation depend on the shape, which is part of the link name. -/
-structure TableShape where
-  width : WordWidth
-  count : Nat
-
-def TableShape.ofTable (t : WordTable) : TableShape := ⟨t.width, t.words.size⟩
-
-/-- Substitutions selected by the linker for this translation unit. -/
-structure TableReads where
-  literal? : String → Option TableShape := fun _ => none
-  image? : String → Option RowImage := fun _ => none
-
-def TableShape.symbol (t : TableShape) (name : String) :=
-  s!"vv_data_{t.width.bits}_{t.count}_{name}"
 
 def TableShape.declaration (t : TableShape) (name : String) :=
   HostABI.hidden s!"extern const uint{t.width.bits}_t {t.symbol name}[];"

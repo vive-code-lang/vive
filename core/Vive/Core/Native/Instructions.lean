@@ -396,12 +396,6 @@ inductive Instructions.Arithmetic
   | .divmod _ _ (.reg src) d => if reuseDivisor src d then .reciprocal else .scalar
   | _ => .scalar
 
-/-- Capacity zero creates only a descriptor. Even with a custom allocator
-    the runtime neither visits a resident nor requests storage. -/
-def Instructions.emptyStore? : Op → Option Nat
-  | .init dst (.lit 0) | .sinit dst (.lit 0) => some dst
-  | _ => none
-
 def byteTableName (pc : Nat) : String := "vv_rows" ++ toString pc
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
@@ -768,7 +762,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if ty == .owner then
       let gate := if e.banked then s!"vive_allocation_allowed({e.bank i}, {a n}) && " else ""
       return cond (gate ++ "vv_owner_grow" ++ args ++ ")") yes no
-    if (Instructions.emptyStore? op).isSome then
+    if (ZeroConstruction.emptyStore? op).isSome then
       return success s!"{r i} = VV_ZERO({e.layout.ctype ty});"
     let elem ← elemType e i
     let operation := match op, ty with
