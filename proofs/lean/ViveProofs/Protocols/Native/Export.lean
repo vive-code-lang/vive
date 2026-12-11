@@ -18,10 +18,10 @@ theorem child_issued {e : Emitter} (built : e.joinTrampoline s = .ok code) :
   exact ⟨_,_,rfl⟩
 
 theorem copied_issued
-    (built : HostABI.copiedBuffer layout d symbol target true fault ieee embedded value workspace frames = .ok w) :
-    Enclosed target w.code := by
+    (built : HostABI.copiedBuffer layout d symbol target options fault ieee frames = .ok w)
+    (masked : options.protectCancellation = true) : Enclosed target w.code := by
   unfold HostABI.copiedBuffer at built
-  cases value <;> simp only [Bool.false_eq_true,if_false,if_true,pure_bind] at built
+  cases mode : options.byValue <;> simp only [mode,masked,Bool.false_eq_true,if_false,if_true,pure_bind] at built
   · obtain ⟨_,_,built⟩ := Result.bind_ok built
     split at built <;> try contradiction
     split at built <;> try contradiction
@@ -37,7 +37,9 @@ def ProtectedRoute (symbol worker code : String) (split : Bool) : Prop :=
   Enclosed worker code ∨ split ∧ ∃ b : HostABI.BoundFrame, b.symbol = symbol ∧ Includes b.forward code
 
 theorem host_route
-    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks form reborrow sharedFrame storageDeclared cleanupFP = .ok w) :
+    (built : HostABI.exportWrapper m q symbol
+      {protectCancellation := true, embedded, byValue := value, workspace, invalidInputs := checks,
+       form, reborrow, sharedFrame, storageDeclared, cleanupFP} = .ok w) :
     ProtectedRoute symbol (m.symbol q.decl.name) w.code
       (if form.prepared then form == .bound .dispatch else sharedFrame) := by
   unfold HostABI.exportWrapper at built
@@ -48,7 +50,7 @@ theorem host_route
     · simp only [blocked,if_true,throw,bind,Except.bind] at built
       cases built
     · simp only [blocked,if_false,pure_bind,bind_pure] at built
-      exact .inl (copied_issued built)
+      exact .inl (copied_issued built rfl)
   · simp only [owner,if_false] at built
     cases workspace
     · simp only [Bool.false_eq_true,if_false,pure_bind] at built
@@ -65,7 +67,9 @@ theorem host_route
       cases built
 
 theorem host_issued
-    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks form reborrow false storageDeclared = .ok w)
+    (built : HostABI.exportWrapper m q symbol
+      {protectCancellation := true, embedded, byValue := value, workspace,
+       invalidInputs := checks, form, reborrow, storageDeclared} = .ok w)
     (direct : (form == .bound .dispatch) = false := by rfl) :
     Enclosed (m.symbol q.decl.name) w.code := by
   rcases host_route built with guarded|⟨split,_⟩

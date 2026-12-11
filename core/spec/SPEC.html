@@ -988,8 +988,10 @@ argument.</p>
 <ul>
 <li><code>(val x y:word, low? high?:word)</code> passes both inputs by value and
   reserves two results. The mode and type apply to the whole group.
-  The vacancy marker <code>?</code> belongs to one name. Groups are separated by
-  whitespace and may end in a comma. <code>()</code> is an empty entry.</li>
+  The vacancy marker <code>?</code> belongs to one name. Separate groups with
+  whitespace or a comma. In <code>(n:range&lt;1,99&gt;,out?:word)</code>, the first
+  comma belongs to the type and the second starts a new group.
+  A trailing comma is optional. <code>()</code> is an empty entry.</li>
 <li>With <code>in</code>, each annotation applies to one slot. <code>in x y:word</code>
   starts <code>x</code> vacant and <code>y</code> live. <code>(x y:word)</code> starts both live.
   Use <code>in</code> for untyped places, frame references and protocol grants.</li>

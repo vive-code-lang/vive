@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Scheduling.Publishing.Commands
-import Vive.C.Service.Body.Scheduling.Shield
 import Vive.C.Service.Body.Scheduling.Frontier
 
 /-!
@@ -49,26 +48,7 @@ def Follows (s : State) (e : Mark) (t : State) :=
     ∀ p ∈ readers t, Pending s e t p
 instance : Decidable (Follows s e t) := by unfold Follows; infer_instance
 
-private def permits (s : State) (e : Mark) : Option Turn → Bool
-  | some turn => decide (Follows s e (turn.apply s))
-  | none => true
-
-def inspect (defs : Definitions) (s : State) (started := true) : Bool :=
-  decide (Legal s) && s.1.selectors.all fun i => every (permits s (mark s i)) (visit defs i started s.2 s.1)
-
 def Checked (defs : Definitions) (s : State) (started := true) := Legal s ∧
   ∀ cfg i t, (step defs i started s).run cfg = some t → Follows s (mark s i) t
-
-theorem checked (ok : inspect defs s started) : Checked defs s started := by
-  obtain ⟨legal,steps⟩ := Bool.and_eq_true_iff.mp ok
-  refine ⟨of_decide_eq_true legal,fun cfg i t ran => ?_⟩
-  obtain ⟨j,mem,eq,recorded⟩ := marked (defs := defs) (started := started) s i
-  have hit := List.all_eq_true.mp steps j mem
-  simp only [recorded,eq] at hit
-  have holds := run_ok (cfg := cfg) hit
-  rw [step,Effect.run_map] at ran
-  obtain ⟨turn,took,rfl⟩ := Option.map_eq_some'.mp ran
-  rw [took] at holds
-  exact of_decide_eq_true holds
 
 end Vive.C.Service.Body.Scheduling.Publishing

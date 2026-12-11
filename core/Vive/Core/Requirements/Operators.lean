@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Obligations
 import Vive.Core.Instantiation.ReachProof
+import Vive.Core.Result.Lists
 
 /-! Every structural duty at a feasible ordinary instruction is
     validated by its source use or by a forwarded declared bound. -/
@@ -27,7 +28,7 @@ namespace Inference
 variable (r : Inference p instances seeds table)
 
 theorem sites (q_ : q ∈ p.procs) : ∃ b ∈ r.bodies, ∃ sites, prep r.ctx q = .ok b ∧ q.filterMapReachable (at_ r.ctx) = .ok sites := by
-  obtain ⟨b,h,prep_⟩ := mapM_member r.prepared q_
+  obtain ⟨b,h,prep_⟩ := Result.mapM_keeps r.prepared q_
   obtain ⟨_,scan,_⟩ := Result.bind_ok prep_
   exact ⟨b,h,_,prep_,scan⟩
 
@@ -87,7 +88,7 @@ theorem Inference.declared (r : Inference p instances seeds table) (proc : q ∈
   have direct : u ∈ initialUses r.ctx q := by
     unfold initialUses
     split <;> (try split) <;> simp_all
-  obtain ⟨b,hb,ok⟩ := mapM_member r.prepared proc
+  obtain ⟨b,hb,ok⟩ := Result.mapM_keeps r.prepared proc
   obtain ⟨fs,yes,mem⟩ := prepared_all (ctx := r.ctx) ok (u := u) (by simp [localUses,direct])
   obtain ⟨ps,some_,all⟩ := property_reduced (kind := k) (ty := .var x) rfl yes (fun f h => r.least.2.1.root _ hb f (mem h))
   rw [Property.parameter] at some_

@@ -43,7 +43,7 @@ def collect (i : Nat) : List Instr → List Edge → Option (List Edge)
 def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
   input s && (match proc.decl.nativeLeaf with
     | some (.linked w) => w.retained.contains i
-    | some (.region "edit" "-") => false
+    | some (.region .edit) => false
     | _ => true)
 
 def rules (proc : CheckedProc) : Rules :=

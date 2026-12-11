@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Instantiation.Selection
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
 import Vive.Core.TypeBindings
@@ -48,18 +49,18 @@ private partial def RequirementView.expand (v : RequirementView) (root : ProcIns
   | .binding name types =>
     let app := ProcInstance.mk name types
     if let some choices := v.methods.lookup name then
-      if (choices.targets.lookup types).isSome then return []
-      let receiver := (choices.fixedReceiver? types).map (·,types.tail)
-      if let some (target,args) := receiver <|> choices.familyTarget? types then
-        let inst := ProcInstance.mk target args
+      match choices.choose types ProcedureBindings.fixedReceiver? with
+      | .exact _ => return []
+      | .forward inst =>
         if (← get).contains inst then return []
-        if path.contains target then return deferred root
-        let some impl := v.procedures[target]? | return deferred app
+        if path.contains inst.name then return deferred root
+        let some impl := v.procedures[inst.name]? | return deferred app
         modify (·.insert inst)
         let bindings := impl.params.zip inst.types
-        let duties := (v.rows[target]?.getD []).reverse
-        return (← duties.mapM fun duty => v.expand root (target :: path) (forward u duty bindings)).flatten
-      if (choices.receiverTarget? types).isSome then return deferred app
+        let duties := (v.rows[inst.name]?.getD []).reverse
+        return (← duties.mapM fun duty => v.expand root (inst.name :: path) (forward u duty bindings)).flatten
+      | .missing => if (choices.receiverTarget? types).isSome then return deferred app
+      | .original => pure ()
     return [u]
 
 private def RequirementView.publish (v : RequirementView) (root : ProcInstance) (u : Use) : Use :=

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Storage
 import Vive.Core.Reference.FrameOccupancy.Dense
 import Vive.Core.Compaction
 
@@ -6,31 +7,6 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
 variable {resources : Resources}
-
-def compact (rs : List Record) (row : Facts) : Op → Option Edges
-  | .compactOpen d i start => do
-    let .data (.buffer t) := row[i]! | none
-    if i ≠ d ∧ disposable rs row[d]! then
-      return ⟨(row.set! i .vacant).set! d (.data (.cursor t)), if start = .lit 0 then none else some row⟩
-    none
-  | .compactClose d i => do
-    let .data (.cursor t) := row[i]! | none
-    if i ≠ d ∧ disposable rs row[d]! then
-      return ⟨(row.set! i .vacant).set! d (.data (.buffer t)),some row⟩
-    none
-  | .compactNext i d | .compactNextBack i d => do
-    let .data (.cursor t) := row[i]! | none
-    if i ≠ d ∧ disposable rs row[d]! then return ⟨row.set! d (Fact.store (layout rs t)),some row⟩
-    none
-  | .compactKeep i d => do
-    let .data (.cursor t) := row[i]! | none
-    if i ≠ d ∧ row[d]!.fits (layout rs t) then return ⟨row.set! d .vacant,some row⟩
-    none
-  | .compactLast d i => do
-    let .data (.cursor t) := row[i]! | none
-    if disposable rs row[d]! then return ⟨row.set! d (.data (.reference t)),some row⟩
-    none
-  | _ => none
 
 theorem compact_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : compact rs a op = some e) :
