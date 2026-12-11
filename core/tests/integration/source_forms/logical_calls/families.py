@@ -404,6 +404,20 @@ fn caller(active) -> errors enabled all
         file.write_text(source.replace("Fatal=63", "Fatal=64"))
         self.assert_rejected([VIVE, "check", file], "Signal::Fatal")
 
+    def test_scalar_member_cells(self):
+        source = """codes Mask columns high:word low:u8=u8.max
+  Narrow u16.max
+  Wide word.max
+places: word
+fn caller row -> high low size
+  return Mask.high[row], Mask.low[row], Mask.len
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 0) == (65535, 255, 2)
+        assert observe(fn, 1) == (2**64 - 1, 255, 2)
+        self.source.write_text(source.replace("u8.max", "i8.min"))
+        self.assert_rejected([VIVE, "check", self.source], "negative in an unsigned column")
+
     def test_member_columns(self):
         (self.work / "meter.vive").write_text("""codes Mode columns cost:word ratio:f32 label:bytes
   Idle 0x8000000000000007 1.5 "rest"

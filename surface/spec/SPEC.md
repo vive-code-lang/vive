@@ -1909,7 +1909,7 @@ In a `static codes` declaration, indent fields beneath a bare `columns` to
 group a wide schema across lines. The fields follow source order. Dedenting
 to the `columns` margin starts the entries or an `order by name` directive.
 
-Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in `event:u8<Event>`. Every cell in that column must be a bare member of `Event`. The usual import rules apply. Without the annotation, a cell accepts a word literal or a qualified member such as `Event::Start`. Both forms check the value against the declared `u8`, `u16`, `u32` or `u64` width and emit the same numeric attribute. `word` denotes `u64` in code and numeric table columns, including `word<Event>` and `word<Event.mask>`.
+Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in `event:u8<Event>`. Every cell in that column must be a bare member of `Event`. The usual import rules apply. Without a family annotation, a cell accepts a word literal, a qualified member such as `Event::Start`, or an integer-valued property of a built-in scalar type. For example, the [little-endian cell layouts](../../core/std/byte_layouts.vive) use `u16.max` for a 16-bit mask. Scalar properties also work in unsigned column defaults and in numeric tables with a column schema. The value must be nonnegative and fit the declared `u8`, `u16`, `u32` or `u64` width. `word` denotes `u64` in code and numeric table columns, including `word<Event>` and `word<Event.mask>`.
 
 With `event:u8<Event> = ..`, each omitted cell selects the member of
 `Event` with the same name as its row. A grouped row `(Start Resume)`
@@ -2667,11 +2667,12 @@ numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 (* A ratio occupies one floating data cell. Both operands are whole
    decimal numerals adjoining "/" and the denominator is positive. *)
 ratio-cell = [ "-" ], INT, "/", INT ;
-numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell ;
+scalar-member = code-name, ".", code-name ;
+numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell | scalar-member ;
 code-entries = code-entry, { code-entry } ;
 code-entry = ( code-member | code-group ), { [ code-name, ":" ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;
-code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | ratio-cell | BYTE-STRING ;
+code-attribute = code-number | code-name | scalar-member | "-", INT | [ "-" ], FLOAT | ratio-cell | BYTE-STRING ;
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;

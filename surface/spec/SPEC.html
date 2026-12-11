@@ -1583,7 +1583,7 @@ requires a distinct key for each expanded row.</p>
 <p>In a <code>static codes</code> declaration, indent fields beneath a bare <code>columns</code> to
 group a wide schema across lines. The fields follow source order. Dedenting
 to the <code>columns</code> margin starts the entries or an <code>order by name</code> directive.</p>
-<p>Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in <code>event:u8&lt;Event&gt;</code>. Every cell in that column must be a bare member of <code>Event</code>. The usual import rules apply. Without the annotation, a cell accepts a word literal or a qualified member such as <code>Event::Start</code>. Both forms check the value against the declared <code>u8</code>, <code>u16</code>, <code>u32</code> or <code>u64</code> width and emit the same numeric attribute. <code>word</code> denotes <code>u64</code> in code and numeric table columns, including <code>word&lt;Event&gt;</code> and <code>word&lt;Event.mask&gt;</code>.</p>
+<p>Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in <code>event:u8&lt;Event&gt;</code>. Every cell in that column must be a bare member of <code>Event</code>. The usual import rules apply. Without a family annotation, a cell accepts a word literal, a qualified member such as <code>Event::Start</code>, or an integer-valued property of a built-in scalar type. For example, the <a href="../../core/std/byte_layouts.vive">little-endian cell layouts</a> use <code>u16.max</code> for a 16-bit mask. Scalar properties also work in unsigned column defaults and in numeric tables with a column schema. The value must be nonnegative and fit the declared <code>u8</code>, <code>u16</code>, <code>u32</code> or <code>u64</code> width. <code>word</code> denotes <code>u64</code> in code and numeric table columns, including <code>word&lt;Event&gt;</code> and <code>word&lt;Event.mask&gt;</code>.</p>
 <p>With <code>event:u8&lt;Event&gt; = ..</code>, each omitted cell selects the member of
 <code>Event</code> with the same name as its row. A grouped row <code>(Start Resume)</code>
 selects <code>Event::Start</code> and <code>Event::Resume</code> separately. Both must exist
@@ -2272,11 +2272,12 @@ numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 (* A ratio occupies one floating data cell. Both operands are whole
    decimal numerals adjoining &quot;/&quot; and the denominator is positive. *)
 ratio-cell = [ &quot;-&quot; ], INT, &quot;/&quot;, INT ;
-numeric-cell = [ &quot;-&quot; ], ( INT | FLOAT ) | ratio-cell ;
+scalar-member = code-name, &quot;.&quot;, code-name ;
+numeric-cell = [ &quot;-&quot; ], ( INT | FLOAT ) | ratio-cell | scalar-member ;
 code-entries = code-entry, { code-entry } ;
 code-entry = ( code-member | code-group ), { [ code-name, &quot;:&quot; ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = &quot;(&quot;, code-member, { code-member }, &quot;)&quot; ;
-code-attribute = code-number | code-name | &quot;-&quot;, INT | [ &quot;-&quot; ], FLOAT | ratio-cell | BYTE-STRING ;
+code-attribute = code-number | code-name | scalar-member | &quot;-&quot;, INT | [ &quot;-&quot; ], FLOAT | ratio-cell | BYTE-STRING ;
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = &quot;(&quot;, byte-part, { byte-part }, &quot;)&quot; ;
 byte-part = BYTE-STRING | &quot;..&quot; ;
