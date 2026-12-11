@@ -186,10 +186,9 @@ def checkCalls (program : Checked) (sources : List Proc) (cache : Requests progr
   let tables := deferredIndex fun _ => BankEffects.index byName.get
   let mut shared : Std.HashSet BankEffects.Formal := {}
   let mut verified : Std.HashSet Formal := {}
-  let slotCount := fun (decl : Proc) => decl.args.length + decl.locals.length
   for (caller, source) in program.procs.zip sources do
-    let firstLiteral := slotCount source
-    let calls := candidateCalls caller (slotCount caller.decl) firstLiteral
+    let firstLiteral := source.slotCount
+    let calls := candidateCalls caller caller.decl.slotCount firstLiteral
     if calls.isEmpty then continue
     let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
     for (pc, inst, args) in calls do
