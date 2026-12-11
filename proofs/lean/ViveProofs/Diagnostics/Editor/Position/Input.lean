@@ -45,7 +45,7 @@ theorem offset_in (start : Boundary rows) (source : s.toList = rows ++ line ++ t
     Document.offset (Document.fileMap s) ⟨rows.count '\n',width16 line⟩ = ⟨width (rows ++ line)⟩ := by
   rw [List.append_assoc] at source
   have suf : Suffix s (width rows) (line ++ tail) := ⟨rows,String.ext source,rfl⟩
-  simp only [Document.offset,Document.lineStart,lineStart start source,Option.getD_some]
+  simp only [offset_eq,Document.lineStart,lineStart start source,Option.getD_some]
   exact (consumed_all line suf).trans (by simp)
 
 

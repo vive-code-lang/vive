@@ -46,7 +46,9 @@ def Document.advance (text : String) (pos : String.Pos) : Nat → String.Pos
     else Document.advance text next n
 
 def Document.offset (map : FileMap) (p : Position) : String.Pos :=
-  Document.advance map.source (Document.lineStart map p.line) p.character
+  let start := Document.lineStart map p.line
+  if map.source.length == map.source.utf8ByteSize then ⟨start.byteIdx + p.character⟩
+  else Document.advance map.source start p.character
 
 /-- Apply a client edit to the current file map. As in Lean's LSP
     server, each replacement normalizes its own CRLF line endings. -/
@@ -85,7 +87,10 @@ def Document.parse (path text : String) : Document := Id.run do
 
 def Document.pos (d : Document) (line column : Nat) : Position :=
   let i := line - 1
-  ⟨i,Document.count16 d.map.source (column-1) (Document.lineStart d.map i) 0⟩
+  let n := column - 1
+  let text := d.map.source
+  if text.length == text.utf8ByteSize then ⟨i,n⟩
+  else ⟨i,Document.count16 text n (Document.lineStart d.map i) 0⟩
 
 def Document.bytePos (d : Document) (offset : String.Pos) : Position :=
   let p := d.map.toPosition offset

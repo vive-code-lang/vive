@@ -62,7 +62,7 @@ theorem reached_at (s : String) (p : Lean.Lsp.Position) :
   let row := takeUnits lf s.toList p.line
   have h : Suffix s (width row.left) row.right := ⟨row.left,String.ext (takeUnits_join s.toList p.line),rfl⟩
   have got := reached row.right h p.character
-  rw [Document.offset,Document.lineStart,start_at]
+  rw [offset_eq,Document.lineStart,start_at]
   change Fits ((takeUnits units row.right p.character).prepend row.left) 0 (Document.advance s ⟨width row.left⟩ p.character)
   simpa [Fits,Cut.prepend] using got
 
