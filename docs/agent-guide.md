@@ -1884,10 +1884,10 @@ int main() {
 
 ### Package decisions
 
-- In `[package]` use `sources = ["a.vive", "b.vive"]` to replace `lib.vive`. Use relative `import helper.vive`. Mark helpers `private` to avoid public name collisions.
+- In `[package]`, `sources = ["a.vive", "b.vive"]` replaces `lib.vive`. Use relative `import helper.vive`. Mark helpers `private`.
 - `[dependencies]` accepts `codec = { path = "../codec", version = "1" }`. `./vive deps DIR` shows selections, `./vive lock DIR` records them, `./vive check DIR --locked` verifies them. Local source stays editable.
 - Under `[exports]` map entries to distinct ASCII C identifiers starting with `vive_`. For grouped `[[exports]]` set `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
-- `[[module]]` separates interface and implementations. Quote dotted member names in `[exports]` as below.
+- For typed calls, list braced files under `surface` in a named `[[module]]`. An `interface` is optional. Quote dotted `[exports]` names.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
 - For **braced values** `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. For a scalar read `r.out_v0` if `r.ok` in `struct vive_f_result r = vive_f(7);`.
 - For either form, `./vive emit-core-export FILE --entry f --export-name e -o low.vive` names the Core entry `e`. Print C with `./vive export low.vive e vive_f`.
@@ -1948,7 +1948,7 @@ implements bounded(n, d, cap) {
 }
 ```
 
-`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. Add `surface` before `run` for typed arguments and `value`. The interface maps exits to alternatives. Implementations inherit types. Export functions and types with `pub`. List filenames under `core` and `surface`. Narrow after inspection.
+`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. `./vive surface run` takes typed arguments and reports `value`. The interface maps exits to alternatives. Implementations inherit types. Export with `pub`.
 
 ### Call existing C code
 
