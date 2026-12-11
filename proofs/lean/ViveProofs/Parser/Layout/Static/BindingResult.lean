@@ -51,7 +51,8 @@ private theorem Plain.arguments (h : Plain ts) : Plain (Frame.StaticWord.argumen
 private theorem termResult (h : Plain ts) (site : Site) :
     Result path (Pass.finish (expression <* expect "<eof>") (input path ts site)) := by
   let s := input path ts site
-  have source : Total.Input s := ⟨h.arguments.terminal _,by simp [Named,Total.marker_invalid,s,input,Cursor.hasPlace]⟩
+  have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
+  have source : Total.Input s := ⟨h.arguments.terminal _,by simp [Named,invalid,s,input,Cursor.hasPlace]⟩
   have term := source.readers.value 1 (by decide)
   have read : After s (expression <* expect "<eof>") := by
     change After s (expression >>= fun e => expect "<eof>" >>= fun _ => pure e)
