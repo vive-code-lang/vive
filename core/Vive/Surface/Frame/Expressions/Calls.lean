@@ -396,7 +396,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   let freshTuple := !env.singleVisit && env.recoveryLabel.isNone && env.retryLabel.isNone &&
     dests.any (fun ds => ds.all (· matches .forwarded _)) &&
     freshScalarTuple success targets (env.locals.size - start) (fun f => env.isScalar (storage f).ty)
-  let reuse := if env.singleVisit then Callables.freshResults targets declared env.newlyDeclared
+  let reuse := if env.singleVisit then (Callables.freshResults targets declared env.newlyDeclared).get
     else fun _ => freshTuple
   for f in formals do
     if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))

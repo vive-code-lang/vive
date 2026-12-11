@@ -84,7 +84,7 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
   let freshTuple := !st.singleVisit && st.scope.rescue.target.isNone && st.scope.retry.isNone &&
     outs.any (fun ds => ds.all (· matches .forwarded _)) &&
     Surface.Frame.freshScalarTuple callee.successResults results (st.program.locals.size - start) (fun f => ctx.isScalar (storage f).ty)
-  let reuse := if st.singleVisit then Surface.Frame.Callables.freshResults results declared st.newlyDeclared
+  let reuse := if st.singleVisit then (Surface.Frame.Callables.freshResults results declared st.newlyDeclared).get
     else fun _ => freshTuple
   let fresh ← vacants.mapM fun f => do
     let place := storage f

@@ -289,7 +289,7 @@ def forPeer (s : Callables) (file : String) (deps : Source.Reachable.Imports) : 
   let visible := Source.importsFor deps file
   let mut peerCalls := {}
   for (name,c) in requests do
-    if s.shared.contains name || !c.modulePath.any visible then continue
+    if s.shared.contains name || !c.modulePath.any visible.contains then continue
     let candidate := if peerCalls.contains name then none else some c
     peerCalls := peerCalls.insert name candidate
   return {s with peerCalls}

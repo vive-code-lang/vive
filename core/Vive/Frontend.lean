@@ -106,7 +106,7 @@ private def callablePeers (files : List Inputs) : Result (Std.HashSet (String ×
   let deps := Std.HashMap.ofList (files.map fun f => (f.path,f.dependencies))
   return requests.fold (fun peers target batch =>
     let visible := Source.importsFor deps target
-    batch.foldl (fun peers request => if visible request.1 then peers.insert request else peers) peers) {}
+    batch.foldl (fun peers request => if visible.contains request.1 then peers.insert request else peers) peers) {}
 
 def Vocabulary.scoped (v : Vocabulary) (file : String) (raw : RawProc) : RawProc :=
   {raw with peer? := raw.peer?.filter fun peer => v.peers.contains (file,peer)}
