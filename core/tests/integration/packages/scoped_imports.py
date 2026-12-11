@@ -528,6 +528,23 @@ fn key(n:word) -> :word
     (app / "lib.vive").write_text("types Lane: Key\n" + local)
     assert invoke(app, "run", "--entry", "key", "--inputs", "9")["result"] == 9
 
+    constructor = "types Lane: *\ntypes Signal: *\nfn key(n:word) -> :word = Key(n)?\n"
+    (app / "lib.vive").write_text(constructor)
+    invoke(app, error="ambiguous short name 'Key'")
+    (app / "lib.vive").write_text(constructor + "fn Key(n:word) -> :word = n +% 1\n")
+    assert invoke(app, "run", "--entry", "key", "--inputs", "9")["result"] == 10
+
+    variant = """types Lane: *
+types Signal: *
+variant LaneMaybe<T> = Empty | Some value:T derive copy forget
+variant SignalMaybe<T> = Empty | Some value:T derive copy forget
+fn key(n:word) -> :word
+  item := Maybe.Some(n)
+  return item.tag
+"""
+    (app / "lib.vive").write_text(variant)
+    invoke(app, error="ambiguous short name 'Maybe'")
+
 
 def type_namespaces(work):
     root = work / "type-namespaces"
