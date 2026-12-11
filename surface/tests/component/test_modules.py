@@ -52,6 +52,26 @@ class Modules(unittest.TestCase):
             request('check', path=path, source=source.replace('then 1', 'then u.E(1)'))
         self.assertEqual(caught.exception.code, 'S_TYPE')
 
+    def test_mixed_signatures_preserve_value_contracts_and_logical_calls(self):
+        path = HERE.parents[2] / 'core/tests/integration/typed_modules/mixed.vive'
+        rows = {s['name']: s for s in request('signature', path=path)['signatures']}
+        self.assertEqual(rows['round']['parameters'][0]['type'], 'Temp')
+        self.assertEqual(rows['next']['kind'], 'logical')
+        call = rows['round']['calls'][0]['text']
+        source = path.read_text().replace('invoke round(x, answer)?;', f'answer = {call}?;')
+        result = request('run', path=path, source=source, entry='test', inputs=[2])
+        self.assertEqual(result['observation']['value'], 3)
+
+    def test_mixed_value_aliases_hide_generated_workers(self):
+        fields = dict(path='mixed.vive', files={
+            'a.vive': 'module a; pub maybe(x:Bool)->Bool !{spawn} { return x; }',
+        }, source=('module mixed; import a as h; pub run(x:Bool)->Bool !{spawn} { return h.maybe(x); }'
+                   'pub fn copy(x:word) -> y:word { y = x; }'))
+        rows = {s['name']: s for s in request('signature', **fields)['signatures']}
+        self.assertEqual(set(rows), {'run', 'h.maybe', 'copy'})
+        self.assertEqual(rows['h.maybe']['effects'], ['spawn'])
+        self.assertEqual(request('signature', **fields, entry='h.maybe')['signatures'], [rows['h.maybe']])
+
     def test_value_library_import_and_project_override(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

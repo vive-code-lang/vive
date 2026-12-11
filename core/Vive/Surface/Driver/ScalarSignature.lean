@@ -34,6 +34,8 @@ def scalarSignatureInfos (p : Program) (only : Option String := none) : Array Si
     if prefixes.isEmpty then continue
     for d in unit.declarations do
       let .function fn := d.value | continue
+      -- A frame projected for a value caller still has its own logical signature.
+      if !p.graph.frames.isEmpty && fn.body matches .framed .. then continue
       let origin := p.linked.origins.get! d.name.text
       unless isLocal || origin.public do continue
       for qualifier in prefixes do
