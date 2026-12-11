@@ -21,21 +21,27 @@ fn regex_redux(edit out:Stream, input:bytes)
   on fail drop(data)
   cleaned = data.len
 
-  report(edit out, data, "agggtaaa|tttaccct")?
-  report(edit out, data, "[cgt]gggtaaa|tttaccc[acg]")?
-  report(edit out, data, "a[act]ggtaaa|tttacc[agt]t")?
-  report(edit out, data, "ag[act]gtaaa|tttac[agt]ct")?
-  report(edit out, data, "agg[act]taaa|ttta[agt]cct")?
-  report(edit out, data, "aggg[acg]aaa|ttt[cgt]ccct")?
-  report(edit out, data, "agggt[cgt]aa|tt[acg]accct")?
-  report(edit out, data, "agggta[cgt]a|t[acg]taccct")?
-  report(edit out, data, "agggtaa[cgt]|[acg]ttaccct")?
+  static for pattern in [
+    "agggtaaa|tttaccct",
+    "[cgt]gggtaaa|tttaccc[acg]",
+    "a[act]ggtaaa|tttacc[agt]t",
+    "ag[act]gtaaa|tttac[agt]ct",
+    "agg[act]taaa|ttta[agt]cct",
+    "aggg[acg]aaa|ttt[cgt]ccct",
+    "agggt[cgt]aa|tt[acg]accct",
+    "agggta[cgt]a|t[acg]taccct",
+    "agggtaa[cgt]|[acg]ttaccct",
+  ]
+    report(edit out, data, pattern)?
 
-  replace(edit data, "tHa[Nt]", "<4>")?
-  replace(edit data, "aND|caN|Ha[DS]|WaS", "<3>")?
-  replace(edit data, "a[NSt]|BY", "<2>")?
-  replace(edit data, "<[^>]*>", "|")?
-  replace(edit data, "\\|[^|][^|]*\\|", "-")?
+  static for (pattern, value) in [
+    ("tHa[Nt]", "<4>"),
+    ("aND|caN|Ha[DS]|WaS", "<3>"),
+    ("a[NSt]|BY", "<2>"),
+    ("<[^>]*>", "|"),
+    ("\\|[^|][^|]*\\|", "-"),
+  ]
+    replace(edit data, pattern, value)?
   final = data.len
   write(edit out,"\n")?
   static for length in [original,cleaned,final]

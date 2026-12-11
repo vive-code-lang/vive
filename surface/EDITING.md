@@ -11,7 +11,7 @@ Start with the state of the program and the files you need to change.
 | Read signatures, callers or callee bodies before planning an edit | [Signature and context queries](#selected-function-context) | A read-only view of the selected source |
 | Complete an unfinished expression or branch | [Typed holes](../editors/vive/README.md#typed-holes) | Local suggestions and a joint check of proposed fills in memory |
 
-Run the examples from the repository root after the [Surface build](README.md#start-here). The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the editor executable with the pinned Lean toolchain on demand. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
+Run the examples from the repository root after the [Surface build](README.md#start-here). The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the proof reader (`viveCoverage`) with the pinned Lean toolchain on demand. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
 
 ## Try shorter spellings in a package
 
@@ -119,51 +119,43 @@ Here `step` inherits wrapping arithmetic from its file. Moving it to `main.vive`
 d=$(mktemp -d)
 printf 'arithmetic wrapping\nfn step(val x:word) -> y:word = x + 1\n' > "$d/helper.vive"
 printf 'import helper.vive\nfn go(val x:word) -> y:word = step(x)?\n' > "$d/main.vive"
-./dev edit inspect "$d/main.vive" step > "$d/plan.json"
-python3 - "$d/plan.json" <<'PY'
-import json, sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-plan = json.loads(path.read_text())
-plan["edits"]["helper.vive::step"]["move_to"] = "main.vive"
-plan["checks"] = [{"entry": "go", "inputs": ["18446744073709551615"],
-                   "expect": {"status": "ok", "result": 0}}]
-path.write_text(json.dumps(plan))
-PY
-./dev edit preview "$d/main.vive" "$d/plan.json" > "$d/preview.json"
-python3 - "$d/preview.json" <<'REPORT'
-import json, sys
-with open(sys.argv[1]) as stream:
-    report = json.load(stream)
-print(report["status"], report["moved"], report["tests"]["reference"])
-REPORT
+./dev edit inspect "$d/main.vive" step > "$d/before.json"
+cat > "$d/plan.json" <<'PLAN'
+{
+  "edits": {"helper.vive::step": {"move_to": "main.vive"}},
+  "checks": [{"entry": "go", "inputs": ["18446744073709551615"],
+              "expect": {"status": "ok", "result": 0}}]
+}
+PLAN
+./dev edit preview "$d/main.vive" "$d/before.json" "$d/plan.json" --no-coverage
 ```
 
-The summary prints `preview`, a move to `main.vive::step` and a passing Reference check with result 0. The full report, including proof coverage, is in `preview.json`. Preview reads and checks the files without writing them. Apply reruns the checks against the files on disk.
+The preview reports a move to `main.vive::step` and a passing Reference check with result 0. It leaves the files unchanged. Apply reruns the checks against the files on disk. Omit `--no-coverage` to include the full proof reports.
 
 ```sh
-./dev edit apply "$d/main.vive" "$d/plan.json" > "$d/applied.json"
+./dev edit apply "$d/main.vive" "$d/before.json" "$d/plan.json" > "$d/applied.json"
 cat "$d/main.vive"
 ```
 
-The reply in `applied.json` has `status: applied`. The moved definition has an explicit `[wrapping]` on its header. Review the [call and contract report](#read-the-result) when a move could change how other names resolve.
+The reply in `applied.json` has `status: applied` and proof coverage for both procedures. The moved definition has an explicit `[wrapping]` on its header. Review the [call and contract report](#read-the-result) when a move could change how other names resolve.
 
 ### Construct a plan
 
 1. Run `./dev edit inspect ROOT` to list loaded files and editable definitions. `ROOT` accepts a standalone `.vive` file, a package directory or a manifest. Repeat `--feature NAME` for selected package features on inspect, preview and apply.
 2. Run `./dev edit inspect ROOT SELECTOR …` to generate the `edits` object. A selector is `path::name` relative to the root directory. Inspection also accepts a unique unqualified name. Select a package interface and its implementation separately. For numeric instances, select the authored definition. Foreign bindings without bodies, generated instructions and archive contents have no editable source.
 3. Preserve each row's `expect`. It records the old header, body, resolved arithmetic, checked contract and direct callee contracts. A row containing only `expect` pins that definition. Include a callee this way if your change depends on its body. An unrelated private edit can coexist with the plan, and admission still checks any new callers.
-4. Add an operation to each row you want to change. Append optional `checks` to the plan as in the move example. Supply an independent expected observation for each input. Encode large integers as decimal strings to preserve precision across JSON clients.
-5. Run `./dev edit preview ROOT PLAN`, inspect the report, then run `./dev edit apply ROOT PLAN`. Both commands accept multiple plan files or `-` for standard input. Distinct edits for the same selector conflict.
+4. Write the operations in a second plan using the same selectors, or add them directly to the inspected rows. Include optional `checks` as in the move example. Supply an independent expected observation for each input. Encode large integers as decimal strings to preserve precision across JSON clients.
+5. Preview and apply with the same plan files. Use `-` for a plan on standard input. Across all plans, each selector needs one `expect` and can have one set of operations. Keep paired operations such as `header` and `body` in the same row. Different revisions or different sets of operations for one selector produce `E_CONFLICT`.
 
 | Operation | Replacement |
 | --- | --- |
-| `body` | One body in the form shown by `expect.body`. Keep the braces, indentation, leading `=` or closing `end` required by that source form. |
+| `body` | One body in the form shown by `expect.body`. Keep the braces, indentation, leading `=` or `=>`, or closing `end` shown there. Parameter and result defaults belong to the header. |
 | `header` | A header including its separator from the body. May accompany `body`. Include the terminating `;` for a package signature. |
 | `declaration` | The whole named definition. For a new definition, use `expect: null` and select a loaded destination file. |
 | `move_to` | A different loaded file. May accompany `body`. The editor makes inherited logical arithmetic explicit when moving the definition. |
 | `delete: true` | Remove the definition. The proposed program must still supply configured package targets. |
+
+To test the current program, preview a plan with an empty `edits` object and your `checks`. Include the saved inspection as a second file if the tests depend on specific revisions. When no files change, the editor runs the checks on the current admitted program.
 
 The plan addresses declarations in loaded files. Make import or manifest changes through ordinary source editing before inspecting the resulting program.
 
@@ -175,7 +167,7 @@ The plan addresses declarations in loaded files. Make import or manifest changes
 | `moved`, `arithmetic` | Destination selectors and resolved arithmetic modes |
 | `changed_contracts` | Before and after values for changed fields such as slot occupancy, loan origins, ordered exits, effects and permissions |
 | `changed_calls`, `affected_callers` | Changed call targets and transitive callers found across both graphs, including possible dispatch targets |
-| `proofs` | The `./dev coverage` reports for edited bodies and affected public procedures. Read the selected graph, assumptions and unsupported sites. Proof coverage is reported independently of admission. |
+| `proofs` | The `./dev coverage` reports for edited bodies and affected public procedures. Read the selected graph, assumptions and unsupported sites. With `--no-coverage` on preview or apply, this field is `null`. The editor still admits the program and runs every Reference check. |
 | `tests.reference` | Expected and actual observations through the public probe ABI. A mismatch or unsupported input rejects the plan. An empty list means the plan supplied no behavioral checks. |
 | `tests.native` | Affected manifest tests. Run them separately using the [package test workflow](../core/design/packages.md). |
 
@@ -185,9 +177,11 @@ The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 
 
 ## Strict single-file body edits
 
-Use `./surface/vive edit` to keep the declaration and replace one brace-delimited body. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
+Use `./surface/vive edit` to keep the declaration and replace one value function body. Supply a complete block or `=> expression;`. You can switch between these two forms. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
 
-This example repairs a module whose body refers to an unknown name. Inspection can recover the body and revision because the source parses. Pass the returned revision to `apply` with a UTF-8 file containing the complete replacement block, then run the repaired program.
+If inspection reports `E_ENTRY` for a framed `fn` or `proc`, use [`./dev edit inspect FILE NAME`](#edit-several-definitions-together). A binding declaration without a body has nothing to replace.
+
+This example repairs a module whose body refers to an unknown name. Inspection can recover the body and revision because the source parses. Pass the returned revision to `apply` with a UTF-8 file containing the complete replacement body, then run the repaired program.
 
 <!-- vive:run -->
 ```sh
@@ -199,7 +193,7 @@ pub echo(n: N) -> N { return missing; }
 VIVE
 ./surface/vive edit inspect "$d/echo.vive" --entry echo > "$d/inspection.json"
 revision=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["revision"])' < "$d/inspection.json")
-printf '{ return n; }' > "$d/body.txt"
+printf '=> n;' > "$d/body.txt"
 ./surface/vive edit apply "$d/echo.vive" --entry echo --expect "$revision" --body-file "$d/body.txt" > "$d/applied.json"
 ./surface/vive run "$d/echo.vive" --entry echo --inputs '[7]'
 ```
@@ -220,7 +214,7 @@ The response reports `core_admission: not-run`. Follow the edit with an [executi
 | --- | --- |
 | One file without imports | Git blob identity of the exact bytes |
 | Module with imports | Loaded relative paths and exact Surface texts, including private bodies and unused imports |
-| Explicit `--core-library` | Surface sources plus the ordered canonical paths and exact texts of the loaded Core provider files |
+| Explicit `--core-library` | Surface sources plus the ordered canonical paths and exact texts of all loaded provider files, including Surface imports linked into one Core module |
 
 A private helper can change behavior while its public signature stays the same. Inspect again when a covered source changes. The revision excludes the toolchain, foreign implementations and tests.
 
@@ -236,16 +230,16 @@ fixture=surface/tests/editing/provider-snapshot/fixtures
 
 Look for `context_status: checked-signatures` and `revision_scope: surface-source-graph-and-core-provider-closure`. If Surface validation fails, inspection returns a diagnostic with `context_status: unavailable-surface-check-failed`. Use `--context` only for inspection with a provider. To apply, use the combined `revision` with `--expect` and `--body-file` as above, keeping the provider argument.
 
-The default provider query is interpreted. Select `--lake PATH` for a specific pinned Lake executable or `--core-query compiled` for repeated queries through the declaration executable. Both engines refresh the provider before reporting context or replacing the root body. Provider inspection reads declarations without executing provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
+By default the Surface frontend reads the provider. Select `--core-query interpreted` or `--core-query compiled` to prepare a separate declaration reader with Lake. Setting `--lake PATH` or `LAKE` selects the interpreted reader unless you request the compiled one. The editor uses the same reader throughout the command. It loads the provider before checking the client and reloads it before returning the inspection or replacing the body. Neither read executes provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
 
 For either single-body mode, `./surface/vive edit` returns JSON on stdout with exit 0 for successful inspection or application. Read `validation` on inspection. A source or edit refusal exits 2 with `status: rejected` on stderr. A Core refusal carries `S_CORE_REJECTED` and the dependency path. A refresh, transport or I/O failure exits 3 with `status: tool-error`. Existing scripts invoking [`surface/tools/edit.py`](tools/edit.py) directly receive exit 2 for both refusals and tool errors.
 
 ## Selected function context
 
-Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax. Use `context.py` when understanding a body depends on its helpers. It checks the module and returns the selected body, parameter and result contracts, direct callee signatures, caller names and relevant nominal types. For example, `combine` calls the private helper `join` in the [parameter fixture](tests/parameters/program.vive).
+Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax. In a source checkout, use `./vive context` to read a function and its helpers. It checks the module and returns the selected body, parameter and result contracts, direct callee signatures, caller names and relevant nominal types. For example, `combine` calls the private helper `join` in the [parameter fixture](tests/parameters/program.vive).
 
 ```sh
-python3 surface/tools/context.py surface/tests/parameters/program.vive --entry combine --expand join
+./vive context surface/tests/parameters/program.vive --entry combine --expand join
 ```
 
 | Option | Information returned |
@@ -254,9 +248,24 @@ python3 surface/tools/context.py surface/tests/parameters/program.vive --entry c
 | `--dependencies` | Include all reachable Surface callee bodies, with each shared helper returned once. |
 | `--format source` | Return every loaded Surface file in a logical `files` map, including private bodies and unused imports. |
 | `--format auto` | Choose the shorter of the structured and source responses by serialized UTF-8 byte length, preferring structured on ties. |
-| `--core-library FILE` | Check provider declarations for a resource module. Resource context includes declared access modes and trap finalizers. |
+| `--core-library FILE` | Check provider declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
+| `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
 
-The context query can select a private helper or a concrete template instance. It reports module visibility separately from root exports. Its revision covers Surface source even when a provider supplies checked declarations. Use [provider-bound inspection](#explicit-provider-bound-command) to obtain a revision covering both sources. Read provider implementations and caller bodies separately when behavior depends on them. For resource protocols, consult the [resource guide](RESOURCES.md) for duties across control-flow paths.
+The context query uses the same source snapshot for the selected bodies and the revision. When a Core file imports a value module, the snapshot includes the Core providers selected by that module. If the query reports `S_STALE`, a file or an import changed during the query. For example, a new local library can take precedence over a bundled one. Inspect again to read the new source.
+
+You can select a private helper or a concrete template instance. The query reports module visibility separately from root exports. Its revision covers Surface source even when a provider supplies checked declarations. Use [provider-bound inspection](#explicit-provider-bound-command) to obtain a revision covering both sources. Read provider implementations and caller bodies separately when behavior depends on them. For resource protocols, consult the [resource guide](RESOURCES.md) for duties across control-flow paths.
+
+### Framed procedures
+
+For a logical `fn` or physical `proc`, the query checks the linked Core program before returning the selected declarations. For example, inspect the private helper that both parallel branches of [`outcomes`](../core/std/tests/sync/results.vive) call.
+
+```sh
+./vive context core/std/tests/sync/results.vive --entry outcomes --dependencies
+```
+
+Each logical parameter lists its name, type, passing mode and, when declared, its default as a decimal string. The `arm` entry takes a `Job`. Its `success` role is `ok:Accepted` and its `failure` role is `error:Rejected`. For a physical procedure, `frame` lists the declared entry and exit slots. `header` and `body` preserve the authored spelling when the procedure has its own definition. For a generated procedure, inspect the indicated source or use `--format source`.
+
+Use the names in `calls` with `--entry` or `--expand`. Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. It does not predict which implementation a dynamic call will choose.
 
 ## Checked callable requirements
 
@@ -281,10 +290,10 @@ The single-body writer requires a regular entry file with one hard link and refu
 
 After an editor change, run the affected example from inspection through application. Check the resulting source and its behavior. Keep the fields, exit codes and recovery advice here aligned with the [provider-bound specification](spec/SPEC.md#provider-bound-editor) and the [integration cases](../core/tests/integration/tooling/edits.py).
 
-For the batch editor, run the [integration cases](../core/tests/integration/tooling/edits.py) after building `viveLsp`. They exercise stale revisions, coordinated caller updates, cross-file moves, package interfaces and rollback.
+For the batch editor, run the [integration cases](../core/tests/integration/tooling/edits.py) after building `viveCoverage`. They exercise stale revisions, coordinated caller updates, cross-file moves, package interfaces and rollback.
 
 ```sh
-./dev build viveLsp
+./dev build viveCoverage
 python3 core/tests/integration/tooling/edits.py
 ```
 

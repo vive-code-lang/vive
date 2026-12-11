@@ -76,28 +76,21 @@ def annotation (s : Schema) (p : Parameter) : String :=
   if !p.ty.contains '@' || (p.inputPath.isEmpty && !p.ty.contains '.') then p.ty
   else mapAnchors p.ty fun n => s.anchor (n.splitOn ".") n p.inputPath.reverse.tail
 
-def words (s : Schema) :=
-  let retained := s.inputs.filter (·.mode != "take") |>.map Parameter.name
-  let formals := s.declared.flatMap fun p =>
-    (if p.mode == "val" then ["val"] else []) ++
-    [p.name ++ (if p.mode == "out" then "?:" else ":") ++ s.annotation p]
-  let args := formals ++ s.added.map (fun p => p.name ++ "?:" ++ s.annotation p)
-  let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
-  let exit := fun (xs : List String) =>
-    if retained.length == s.inputs.length then "=" :: xs else clause (retained ++ xs)
-  ["in"] ++ clause args ++ ["ok"] ++ exit (s.outputs.map Parameter.name) ++ ["err"] ++ exit s.failure
+/-- A named place can request flow typing with `:vacant`. An anonymous
+    result always carries the type from its declaration. -/
+def slot (s : Schema) (p : Parameter) (vacant : Bool) : Source.Field :=
+  let ty := s.annotation p
+  let inferred := ty == "vacant" && p.name != anonymousResult
+  .slot {name := p.name, type := if inferred then none else some ty,
+         live := !vacant && !inferred, byValue := p.mode == "val"}
 
-/-- Read the written frame first. Its anonymous result then occupies one
-    vacant slot after the declared parameters, live only on success. -/
-def frame (s : Schema) (words : List String) : Except String Source.Signature := do
-  if let p :: rest := s.added then
-    if p.name == anonymousResult then
-      let named := {s with added := rest, outputs := []}
-      let sig ← Source.Signature.parse named.words
-      let slot := Source.Field.slot {name := p.name, type := some (s.annotation p), live := false}
-      return {sig with entry := sig.entry.insertIdx s.declared.length slot,
-                       ok := {sig.ok with fields := sig.ok.fields ++ [p.name]}}
-  Source.Signature.parse words
+/-- Preserve the written formal order. Both exits inherit the live entry
+    places unless the caller transfers one of them. -/
+def frame (s : Schema) : Source.Signature :=
+  let entry := s.declared.map (fun p => s.slot p (p.mode == "out")) ++ s.added.map (s.slot · true)
+  let inherit := !s.inputs.any (·.mode == "take")
+  let kept := if inherit then [] else (s.inputs.filter (·.mode != "take")).map Parameter.name
+  {entry, ok := ⟨inherit, kept ++ s.outputs.map Parameter.name⟩, err := ⟨inherit, kept ++ s.failure⟩}
 
 def inputDefaults? (ps : List Parameter) : Option (List (String × Int)) :=
   let values := ps.filterMap fun p => p.defaultValue?.map (p.name,·)

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.RecordShapes
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Scope
 
 /-! Project one stored field or traverse a complete layout for construction
     and comparison. -/
@@ -16,13 +16,13 @@ def residentExchange (kind : String) (nested : Bool) : Bool :=
   if kind == "array" || kind == "buffer" then nested else residentStore kind
 
 /-- A host projection uses the nominal declaration even through a local type alias. -/
-def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=
-  (shapes.lookup? ty).bind (·.hostName)
+def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String := do
+  let .host name _ := (← shapes.lookup? ty).layout | none
+  return name
 
 def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option String := do
-  let shape ← shapes.lookup? ty
-  guard shape.hostName.isSome
-  shape.visible.lookup? field
+  let .host _ fields := (← shapes.lookup? ty).layout | none
+  fields.byName.get[field]?
 
 private def RecordShapes.applied (shapes : RecordShapes) (ty : String) (throughRef := false) :
     Except String (String × RecordShape × List (String × String)) := do
@@ -35,11 +35,9 @@ def RecordShapes.constructorFields (shapes : RecordShapes) (ty : String) (tag : 
     Except String (List (String × String) × List (String × Int)) := do
   let (name,shape,bindings) ← shapes.applied ty
   let fields ← match tag with
-    | some n => shape.alternatives[n]?.elim (throw s!"unknown {name} alternative '{n}'") pure
+    | some n => (shape.case? n).elim (throw s!"unknown {name} alternative '{n}'") pure
     | none => shape.product.elim (throw s!"'{name}' has no visible product fields") (pure ∘ ProductFields.ordered)
-  let fields ← if bindings.isEmpty then pure fields else
-    fields.mapM fun (field,t) => do return (field,← specializeType bindings t)
-  return (fields,shape.constructorDefaults)
+  return (← specializeFields bindings fields,shape.constructorDefaults)
 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   return (← shapes.constructorFields ty tag).1
@@ -93,10 +91,11 @@ def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String)
       if name == "buffer" || name == "slots" then return .store ty name
       if let some target ← factory? ty then return .factory ty target
       let some shape := shape | throw s!"provide an initial value for '{ty}'"
-      if let some (kind,elem) := shape.indexed then
+      if let .indexed kind elem := shape.layout then
         if kind == "array" then return ← array elem
         if kind == "buffer" || kind == "slots" then return .store ty kind
-      unless shape.plainProduct || (shape.forget && shape.hostName.isNone) do throw s!"..0 cannot create an owning field of type '{ty}'"
+      unless (shape.layout matches .product true _) || (shape.forget && !(shape.layout matches .host ..)) do
+        throw s!"..0 cannot create an owning field of type '{ty}'"
       let some fields := shape.product | throw s!"..0 needs visible product fields for '{ty}'"
       return .record ty (← fields.ordered.mapM fun f => inside f.2)
 
@@ -131,7 +130,7 @@ def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option 
     if let some child := layout? parent field then parent := child
     else
       let (_,shape,bindings) ← shapes.applied parent throughRef
-      let some child := shape.visible.lookup? field | throw s!"unknown field '{field}'"
+      let some child := shape.field? field | throw s!"unknown field '{field}'"
       parent ← if bindings.isEmpty then pure child else specializeType bindings child
     throughRef := false
   return parent
@@ -148,7 +147,7 @@ def RecordShapes.payload? (shapes : RecordShapes) (ty : String) (access : Member
   match access with
   | .field field =>
     guard (!descriptorField field)
-    guard ((← shapes.referent? elem).visible.lookup? field).isSome
+    guard ((← shapes.referent? elem).field? field).isSome
   | .window =>
     let (kind,_) ← shapes.indexed? elem
     guard (kind == "array" || kind == "buffer")
@@ -169,7 +168,7 @@ def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String
   let shared := app.1 == "ref"
   let value := if shared then app.2.head! else ty
   let shape ← shapes.lookup? (← (shapes.dereference app).toOption).1
-  guard (!shape.alternatives.isEmpty)
+  guard (shape.layout matches .variant _)
   return (value,shared)
 
 /-- An opened nested position retains the same root as its enclosing case.

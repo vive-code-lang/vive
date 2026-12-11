@@ -3,7 +3,7 @@ import ViveProofs.Inference.Bodies.Replacements.Family
 
 /-! For any covered call selection the private worklist
     preserves every raw typing. It reports precisely
-    the common scalar positions of a nonempty family. -/
+    the common copyable positions of a nonempty family. -/
 namespace ViveProofs.Inference.Bodies.Replacements
 open Vive.Surface Vive.Surface.Elaboration Unification
 
@@ -51,7 +51,7 @@ theorem reports (ref : Headers.reference checker.problem a = some i)
     Needs plan (specification work env ts) work a t :=
   (needed prep ref).mp (justified form.input rfl form.catalog ((Headers.prepared prep).catalog.slot_bound ref) seen)
 
-theorem scalar_with (compatible : ∃ w, Family plan (specification work env ts) work w) (scalar : env.isScalar t)
+theorem value_with (compatible : ∃ w, Family plan (specification work env ts) work w) (anchor : PrivateInputs.valueAnchor env t)
     (ref : Headers.reference checker.problem a = some i) :
     Report (discover checker.problem (declarations work)) i t ↔ Needs plan (specification work env ts) work a t := by
   refine ⟨reports prep form ref,?_⟩
@@ -59,7 +59,12 @@ theorem scalar_with (compatible : ∃ w, Family plan (specification work env ts)
   obtain ⟨w,model⟩ := compatible
   obtain ⟨σ,fit,_⟩ := (family prep).mp model
   have e : (PrivateInputs.context checker.problem).types = env := (Headers.prepared prep).env
-  exact scalar_report form.input rfl form.catalog ⟨σ,fit⟩ (e.symm ▸ scalar) ((needed prep ref).mpr req)
+  exact value_report form.input rfl form.catalog ⟨σ,fit⟩ (e.symm ▸ anchor) ((needed prep ref).mpr req)
+
+theorem scalar_with (compatible : ∃ w, Family plan (specification work env ts) work w) (scalar : env.isScalar t)
+    (ref : Headers.reference checker.problem a = some i) :
+    Report (discover checker.problem (declarations work)) i t ↔ Needs plan (specification work env ts) work a t :=
+  value_with prep form compatible (Bool.or_eq_true_iff.mpr (.inl scalar)) ref
 
 variable (read : privateInputs (declarations work) checker.problem = .ok () z)
 include read
@@ -82,16 +87,16 @@ theorem bounded : Bounds plan (specification work env ts) work (Known z) := by
 
 theorem supplied_with (compatible : ∃ w, Family plan (specification work env ts) work w)
     (prop : Proposed plan (specification work env ts) work a t)
-    (scalar : Headers.slot (specification work env ts).plans a = some none → env.isScalar t) : Known z a t := by
+    (anchor : Headers.slot (specification work env ts).plans a = some none → PrivateInputs.valueAnchor env t) : Known z a t := by
   have cat := (Headers.prepared prep).catalog
   have ins := Setup.installation cat read
   rcases prop with w|⟨v,p,h⟩
   · exact Setup.annotated prep ins w
-  have s := scalar v
+  have s := anchor v
   rw [←Headers.prepared_schema prep] at v p
   obtain ⟨i,ref,hole⟩ := (Headers.reference_iff ..).mp v
   have permit := (Headers.allowed_iff cat ref hole).mpr p
-  have report_ := (scalar_with prep form compatible s ref).mpr h
+  have report_ := (value_with prep form compatible s ref).mpr h
   have known_ := (cat.frame.obtains (cat.slot_bound ref)).mpr (.inr ⟨hole,permit,report_⟩)
   unfold Known Headers.readPosition
   rw [ins.ref,ref]
@@ -99,6 +104,6 @@ theorem supplied_with (compatible : ∃ w, Family plan (specification work env t
 
 theorem installed_with (compatible : ∃ w, Family plan (specification work env ts) work w) (s : env.isScalar t) :
     Known z a t ↔ Proposed plan (specification work env ts) work a t :=
-  ⟨(bounded prep form read).justified a t,fun p => supplied_with prep form read compatible p (fun _ => s)⟩
+  ⟨(bounded prep form read).justified a t,fun p => supplied_with prep form read compatible p (fun _ => Bool.or_eq_true_iff.mpr (.inl s))⟩
 
 end ViveProofs.Inference.Bodies.Replacements

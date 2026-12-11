@@ -8,7 +8,6 @@ import Vive.Core.Reference.ObjectCodec.Active
     position is fixed while physical transfers prepare its slots. -/
 namespace Vive.Compiler.Correspondence.Framed.Indexed
 open Core Reference FrameOccupancy
-open Interleaving.Bridge (declarations)
 open Region.Reference (Span)
 open Frame.Order (Projected)
 open Frame.Order.Serial (Entry Activation Stack)
@@ -23,7 +22,7 @@ theorem Current.width {f : Machine.Frame} (now : Current g f m) : f.slots.size =
 def Typed (g : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (root : Entry σ) :=
   ∀ f ks n h, Provider.Prefix g policy oracle root.proc root.args root.mem root.host f ks n h → Current g f n
 
-theorem typed {name : String} (objects : ObjectCodec.Plan g) (frames : Composition.Certificate (declarations g) g name hosted)
+theorem typed {name : String} (objects : ObjectCodec.Plan g) (frames : Composition.Certificate g.declarations g name hosted)
     (resolved : g.findProc? name = some root) (inputs : Composition.Inputs g.records root.decl args)
     (views : ByteOrigin.Backing g args mem (ByteOrigin.stride g root)) (packed : (OctetLifetime.store mem).Packed)
     (replies : ByteOrigin.Replies g oracle) : Typed g policy oracle ⟨root,args,mem,state⟩ := by

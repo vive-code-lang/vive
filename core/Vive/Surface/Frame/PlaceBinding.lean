@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.PackedLayout
 import Vive.Surface.Frame.InputEdits
+import Vive.Surface.Syntax.Cursor
 
 /-! Capture coordinates and resolve a named place through records,
     indexed storage and packed views. -/
@@ -14,6 +15,11 @@ abbrev PlaceIndices := Std.TreeMap String PlaceIndex
 def placeCoordinate (c : Cursor) : Expr → Expr
   | .name t => c.placeExpr t
   | e => e
+
+/-- Collection traversal has a stable counter even if the body edits
+    its named ordinal. Use that counter as the captured place index. -/
+def PlaceBinding.element (root : Token) (fields : List String) (item : Token) : PlaceBinding :=
+  {target := root, path := ".".intercalate (root.text :: fields), names := .alias item, items := [(.name item,[])]}
 
 /-- Sibling bindings share a snapshot of each named coordinate until
     another expression can edit the word. -/

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Selection
+import Vive.Source.Targets
+import Vive.Source.LayoutQuery
+import Vive.Compiler.Correspondence.Selection.Instances
 import Vive.Compiler.Correspondence.Slices.Requests
 
 /-! Recover each exclusive child's scalar window and its generated

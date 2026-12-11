@@ -1,8 +1,10 @@
-import Vive.SystemView
+import Vive.Memory.Check
 
 namespace Vive.System
 
 open Vive.Memory
+
+def rootView (n : Nat) : Loan := ⟨⟨0, 0, n⟩, .write⟩
 
 /-- A fork's cut fixes both child spans; errors inside those spans cannot be
 repaired by allocating a larger root. -/

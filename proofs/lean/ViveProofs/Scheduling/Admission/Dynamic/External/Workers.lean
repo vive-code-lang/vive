@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import ViveProofs.Scheduling.Admission.Dynamic.External.Profile
 import ViveProofs.Expressions.Progress.Inputs
 
@@ -31,7 +32,7 @@ theorem typed (inputs : aligned c.proc xs) : FrameOccupancy.Composition.Inputs p
 
 theorem visits (typed_ : aligned c.proc xs) (ans : Hosted.Respondent p c.names d)
     (reach : (c.session d cfg policy xs m h).Seen t s) :
-    Hosted.Visits (Vive.Compiler.Inspect.declarations p) p c.names policy c.scope.proc (c.args xs) t := by
+    Hosted.Visits p.declarations p c.names policy c.scope.proc (c.args xs) t := by
   obtain ⟨_,_,run⟩ := reach
   unfold session at run
   rw [←c.worker_eq] at run

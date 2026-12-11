@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification
+import Vive.Certification.Traversal
 import Vive.Compiler.Optimization.Execution
 import Vive.Compiler.Optimization.Borrows
-import Vive.Compiler.Inspect
 
 /-! Read the proposed workers, their parameters and the graph. Check the
 remaining uses, erased operands and feasible continuations at each call. -/
@@ -10,16 +11,7 @@ namespace Vive.Compiler.Optimization
 open Core Reference Visibility FrameOccupancy Correspondence
 open Analysis.Reachable
 
-abbrev Failure := Composition.Failure
-
-private def checkEach {P : α → Prop} (xs : List α)
-    (check : (x : α) → Except Failure (PLift (P x))) : Except Failure (PLift (∀ x ∈ xs, P x)) := do
-  match xs with
-  | [] => return ⟨by simp⟩
-  | x :: xs =>
-    let head ← check x
-    let rest ← checkEach xs check
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
+abbrev Failure := Certification.Failure
 
 private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph proc (views pc) i)
     (exit : Bool → Bool) (workers : List Worker) (mask : Hidden) (positions : Positions) (j : Instr) :
@@ -115,7 +107,7 @@ private def shared (p : Checked) (mode : Assumptions) : Shared :=
 private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
     (cache : Shared) (calculated : cache = shared p source.mode) (w : Worker) :
     Except Failure (PLift (Covered source p q workers w)) := do
-  let issue := Composition.Failure.mk w.source none
+  let issue := Certification.Failure.mk w.source none
   match left : p.findProc? w.source, right : q.findProc? w.name with
   | some a, some b =>
     if headers : Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf then
@@ -128,8 +120,8 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
       match found : reachableFromRoots [0] (edges cache.hints p a b) with
       | .error message => throw (issue message)
       | .ok pcs =>
-        let all ← checkEach pcs (P := Valid source p workers w.seed positions a b) fun pc => do
-          let bad := Composition.Failure.mk w.source (some pc)
+        let all ← Certification.all (xs := pcs) (P := Valid source p workers w.seed positions a b) fun pc => do
+          let bad := Certification.Failure.mk w.source (some pc)
           match l : a.code[pc]?, r : b.code[pc]? with
           | some i, some j =>
             have exit : cache.hints = Optimizer.silentReturns p := by rw [calculated]; rfl
@@ -149,7 +141,7 @@ def checkProjection (source : Scope) (p q : Checked) (root : String) (choices : 
     (choices.find? (·.name == proc.decl.name)).getD (.ordinary proc.decl.name)
   if ok : Worker.ordinary root ∈ workers ∧ (p.findProc? root).any (·.decl.nativeLeaf.isNone) then
     let cache := shared p source.mode
-    let all ← checkEach workers (checkBody p q workers source cache rfl)
+    let all ← Certification.all (checkBody p q workers source cache rfl) workers
     return ⟨workers,ok.1,ok.2,all.down⟩
   throw ⟨root,none,"a local entry must appear in both graphs"⟩
 

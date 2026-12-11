@@ -14,7 +14,7 @@ def checkedSourceProfile (p : Program) (requested : String) : String :=
   if p.failureScopes.marked && !p.failureScopes.usesCount then "control" else requested
 
 private def dutyJson (d : Duty) : Json :=
-  let policy := d.policy.map fun k => match k with | .keep => "keep" | .replace => "replace"
+  let policy := d.policy.map FailurePolicy.spelling
   Json.mkObj [("name",toJson d.source.text),("type",toJson d.ty.spelling),("line",toJson d.source.line),
     ("column",toJson d.source.column),("policy",toJson policy)]
 

@@ -95,7 +95,7 @@ def queries (codes : Codes) (groups : Families) (ts : Array Token)
     if let some label := Codes.codeAt? word ts i codes then
       seen := observe label.family seen
     else if ts[i-1]!.text == "as" ||
-        (ts[i+1]?.any (·.text == ".") && ts[i+2]?.any (·.text == "len")) ||
+        (ts[i+1]?.any (·.text == ".") && (ts[i+2]?.any (·.text == "len") || ts[i+3]?.any (·.text == "["))) ||
         (ts[i-1]!.text == "(" && ["nameof","maskof"].contains ts[i-2]!.text) then
       seen := observe word seen
   return seen

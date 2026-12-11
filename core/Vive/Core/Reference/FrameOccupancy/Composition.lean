@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification
+import Vive.Certification.Traversal
 import Vive.Core.Reference.FrameOccupancy.Operations
 import Vive.Core.Reference.FrameOccupancy.Guard
 import Vive.Core.Reference.FrameOccupancy.Moving
@@ -6,6 +8,8 @@ import Vive.Core.Reference.Provider.Execution
 import Vive.Core.Reference.ParallelReturn
 import Vive.Analysis.Reachable
 import Vive.Core.VacantSuffixProof
+import Vive.Core.Check.Flow
+import Vive.Core.Reference.FrameOccupancy.Entry
 
 /-! Reference values and physical slot facts across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -925,21 +929,6 @@ theorem returned (cert : Certificate source program name)
   obtain ⟨_,path,site⟩ := history_of_exec ran
   exact atReturn cert resolved inputs path site
 
-structure Failure where
-  procedure : String
-  pc : Option Nat
-  reason : String
-  deriving Repr
-
-private def checkEach {P : α → Prop} (xs : List α)
-    (check : (x : α) → Except Failure (PLift (P x))) : Except Failure (PLift (∀ x ∈ xs, P x)) := do
-  match xs with
-  | [] => return ⟨by simp⟩
-  | x :: rest =>
-    let head ← check x
-    let tail ← checkEach rest check
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,tail.down⟩⟩
-
 private def returns (proc : CheckedProc) (ok : Bool) :=
   proc.decl.nativeLeaf.isSome || proc.code.any fun | .ret b => b == ok | _ => false
 
@@ -995,8 +984,8 @@ def checkAt (program : Checked) (names : List String) (d : Proc)
 private def checkBody (source : Program) (program : Checked) (total : Std.HashSet String)
     (admitted : total = program.withoutErr) (plan : CallFrame.Plan)
     (frame : plan = CallFrame.infer program) (names : List String) (name : String) :
-    Except Failure (PLift (Covered source program names name)) := do
-  let fail := Failure.mk name none
+    Certification.Result (PLift (Covered source program names name)) := do
+  let fail := Certification.Failure.mk name none
   match found : program.findProc? name with
   | none => throw (fail "missing procedure")
   | some proc =>
@@ -1014,24 +1003,24 @@ private def checkBody (source : Program) (program : Checked) (total : Std.HashSe
     let facts := factsAt program.records proc.decl rows
     let vacancies := VacantSuffix.analyze proc.code plan
     if start : Refines (initial program.records proc.decl first) (facts 0) then
-      let sites ← checkEach (List.finRange proc.code.size)
+      let sites ← Certification.indices
         (P := fun pc : Fin proc.code.size => (state rows pc).size = (state rows 0).size →
           At program names proc.decl facts pc (edge vacancies pc proc.code[pc]) ∧ dispatchable program names proc (facts pc) pc proc.code[pc] ∧
             Ownership.safeAt program.records proc.decl (facts pc) proc.code[pc])
         fun pc => do
           if reachable : (state rows pc).size = (state rows 0).size then
-            let site ← (checkAt program names proc.decl facts pc (edge vacancies pc proc.code[pc])).mapError (Failure.mk name (some pc))
+            let site ← (checkAt program names proc.decl facts pc (edge vacancies pc proc.code[pc])).mapError (Certification.Failure.mk name (some pc))
             if arms : dispatchable program names proc (facts pc) pc proc.code[pc] then
               if safe : Ownership.safeAt program.records proc.decl (facts pc) proc.code[pc] then
                 return ⟨fun _ => ⟨site.down,arms,safe⟩⟩
-              throw (Failure.mk name (some pc) "unsupported ownership transfer")
-            throw (Failure.mk name (some pc) "joined inputs do not match the worker frames")
+              throw (Certification.Failure.mk name (some pc) "unsupported ownership transfer")
+            throw (Certification.Failure.mk name (some pc) "joined inputs do not match the worker frames")
           else return ⟨fun same => (reachable same).elim⟩
       return ⟨⟨proc,rows,found,frame ▸ admitted ▸ flow,declared,⟨first,init,start⟩,by
         intro pc instr atPC
         obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp atPC
         rw [← frame]
-        exact sites.down ⟨pc,inside⟩ (List.mem_ofFn.mpr ⟨_,rfl⟩)⟩⟩
+        exact sites.down ⟨pc,inside⟩⟩⟩
     throw (fail "entry requires an origin beyond argument occupancy")
 
 /-- Direct call targets, including the calls named by a dispatch site. -/
@@ -1042,13 +1031,13 @@ def callees (program : Checked) (name : String) : Result (List String) := do
 /-- Only the called bodies need to be in the fragment. Resolve direct calls
     as the Reference machine does, leaving other exports unexamined. -/
 def certify (source : Program) (program : Checked) (name : String) (hosted : Bool := false) :
-    Except Failure (Certificate source program name hosted) := do
+    Certification.Result (Certificate source program name hosted) := do
   match walk : Analysis.Reachable.reachableFromRoots [name] (callees program) with
   | .error e => throw ⟨name,none,e⟩
   | .ok names =>
     let total := program.withoutErr
     let plan := CallFrame.infer program
-    let all ← checkEach names (P := fun child => Covered source program names child ∨
+    let all ← Certification.all (xs := names) (P := fun child => Covered source program names child ∨
         (hosted = true ∧ child ≠ name ∧ Supplied program child = true)) fun child => do
       if leaf : hosted = true ∧ child ≠ name ∧ Supplied program child = true then return ⟨.inr leaf⟩
       let body ← checkBody source program total rfl plan rfl names child

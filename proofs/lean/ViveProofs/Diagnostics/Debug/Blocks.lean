@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.WorkerBody
+import Vive.Core.Native.WorkerBlocks
 import ViveProofs.Diagnostics.Debug.Rendering
 
 /-! VC-018. The normal block stream omits PCs inside a compiled

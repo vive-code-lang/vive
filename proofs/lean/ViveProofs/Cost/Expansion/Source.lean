@@ -54,7 +54,8 @@ theorem read_result (i : Input) (g : Graph) (mode : Mode) (sym : Option String)
     (graph : Surface.Export.buildGraph i = .ok g) (name : Export.Available i g sym) :
     produce i mode sym = (discover (plan i g mode) i.entry sym.isSome).map (Inlining.image i g mode sym) := by
   have output := (Export.allowed i g sym (Export.requested sym)).mpr ⟨name,rfl⟩
-  unfold produce Surface.Export.emitPlan
+  simp only [produce, Graph.callable, bind_assoc, pure_bind]
+  unfold Surface.Export.emitPlan
   simp only [graph,output,bind,Except.bind,pure,Except.pure]
   cases e : discover (plan i g mode) i.entry sym.isSome with
   | error msg => rfl

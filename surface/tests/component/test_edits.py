@@ -85,6 +85,19 @@ class CheckedEdits(unittest.TestCase):
         self.apply('{ return n + 1; }', context['revision'])
         self.assertEqual(self.path.read_text(), SOURCE)
 
+    def test_inspection_uses_root_file_when_reporting_syntax_errors(self):
+        self.path.write_text(SOURCE.rstrip()[:-1])
+        with self.assertRaises(Diagnostic) as caught:
+            edit.inspect(self.path, 'twice')
+        self.assertEqual(caught.exception.token.source, self.path.name)
+
+    def test_framed_entry_needs_a_definition_edit(self):
+        self.path.write_text('fn step(val x:word) -> y:word = x + 1\n')
+        with self.assertRaises(edit.EditError) as caught:
+            edit.inspect(self.path, 'step')
+        self.assertEqual(caught.exception.code, 'E_ENTRY')
+        self.assertIn('./dev edit inspect', str(caught.exception))
+
     def test_unrelated_error_prevents_publication(self):
         self.path.write_text(SOURCE.replace('inc(inc(n))', 'missing'))
         before = self.path.read_bytes()

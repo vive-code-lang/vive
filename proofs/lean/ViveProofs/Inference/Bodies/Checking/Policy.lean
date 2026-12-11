@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Bodies.Checking.Infer
-import ViveProofs.Inference.Bodies.Checking.Scalar
+import ViveProofs.Inference.Bodies.Checking.Eligibility
 
 /-! After a successful shared check, the final type at each
     signature position satisfies the header policy that held
@@ -30,8 +30,8 @@ theorem HeadersAt.policies {work : Array Work} (hs : HeadersAt q work.toList) : 
 theorem HeadersAt.names {work : Array Work} (hs : HeadersAt q work.toList) : Output.Named work q :=
   fun w mem => let ⟨sig,_,h⟩ := hs w (Array.mem_toList.mpr mem); ⟨sig,h.lookup,h.names⟩
 
-theorem Contracts.proposed (decls : Declarations.Program s work) (scalar : Scalars s.env)
+theorem Contracts.proposed (decls : Declarations.Program s work)
     (compatible : Declarations.Compatible s work) (policy : Contracts s work) : Policies s.env work (Declarations.Proposal s work) :=
-  fun w mem => let ⟨t,h⟩ := policy w mem; ⟨t,eligible mem (decls _ mem) scalar compatible h⟩
+  fun w mem => let ⟨t,h⟩ := policy w mem; ⟨t,eligible mem (decls _ mem) compatible h⟩
 
 end ViveProofs.Inference.Bodies.Checking

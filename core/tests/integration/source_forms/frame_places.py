@@ -30,6 +30,28 @@ def run_cases(path, name, work, cases=CASES):
         assert exported(x, ctypes.byref(value)) and value.value == expected, (name, x, value.value)
 
 
+def emitted_result(work):
+    source = work / 'anonymous.vive'
+    source.write_text("""static table Deltas
+  5
+  12
+private fn next(result:word) -> word
+  result_ := 0
+  static for step in Deltas
+    result_ +%= step
+  result +% result_
+private fn borrow<T>(src:&T) -> &T = &src
+fn adjusted(val x:word) -> err:word
+  r := borrow(&x)?
+  dup value r
+  return next(value)?
+""")
+    physical = work / 'physical.vive'
+    subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'adjusted',
+                    '--output', physical], check=True)
+    run_cases(physical, 'adjusted', work, [(0, 17), (2**64 - 1, 16)])
+
+
 def named_exits(work):
     path = work / 'named.vive'
     path.write_text("""defaults word wrapping
@@ -451,6 +473,7 @@ def main():
         forwarded_values(work)
         converted_calls(work)
         declared_properties(work)
+        emitted_result(work)
         named_exits(work)
         imported_split(work)
         embedded_markers(work)

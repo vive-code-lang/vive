@@ -1,18 +1,12 @@
 import Vive.Core.Instantiation.Callees
 import Vive.Core.TypeBindings
 import Vive.Core.TypeGrowth
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.Fold
 
 /-! Visit reachable concrete procedure instances and reject unbounded specialization. -/
 namespace Vive.Core
 
-namespace ProcInstance
-
-abbrev Scan := @Analysis.Reachable.Scan ProcInstance _
-abbrev reachableFromRoots := @Analysis.Reachable.reachableFromRoots ProcInstance _ _ _
-abbrev reachableFromRoots_scan := @Analysis.Reachable.reachableFromRoots_scan ProcInstance _ _ _
-
-end ProcInstance
+abbrev ProcInstance.reachableFromRoots := @Analysis.Reachable.reachableFromRoots ProcInstance _ _ _
 
 def ProcInstance.reachableFrom (root : ProcInstance) (callees : ProcInstance → Result (List ProcInstance)) :=
   ProcInstance.reachableFromRoots [root] callees

@@ -2,7 +2,7 @@ import slice_chunks_mut.vive
 
 method chunk_mut_together<P,T> in policy:P left:ref<T> right:ref<T> together?:word ok = together err =
 
-private record MutableGroupBounds first:word end:word
+private record MutableGroupBounds first end:word
 resource SliceChunkByMut<P,T> data:buffer<T> policy:P bounds:MutableGroupBounds
 
 places: word

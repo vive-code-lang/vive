@@ -2,44 +2,15 @@
 import Vive.Core.ByteLiterals.Decode
 import Vive.IEEE
 import Vive.IEEE.Decimal
+import Vive.Source.Float
 import Vive.Surface.Frame.Expressions.Emit
 import Vive.Surface.Frame.Observe
+import Vive.Surface.Frame.Conditions
+import Vive.Surface.IntegerOp
 
 /-! Scalar arithmetic, comparison and bit operations on evaluated operands. -/
 
 namespace Vive.Surface.Frame
-
-def predicateSyntax : Expr → Bool
-  | .unary op _ => op.text == "!"
-  | .binary op .. => op.text == "&&" || op.text == "||" || (comparison? op.text).isSome
-  | .call op _ => membership op.text
-  | _ => false
-
-inductive PredicateForm where
-  | bits | literals
-
-/-- Only unrestricted integer representations admit int.bits.
-    A range can receive both outcomes as literals if both fit. -/
-def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option PredicateForm := do
-  if shapes.boolean ty then return .literals
-  guard (shapes.fixedInteger ty)
-  let d ← shapes.integerDomain? ty
-  if d.unrestricted then return .bits
-  guard (d.contains 0 && d.contains 1)
-  return .literals
-
-private def contextualInteger : Expr → Bool
-  | .literal .. | .boolean .. => true
-  | .unary _ x => contextualInteger x
-  | .binary _ x y => contextualInteger x && contextualInteger y
-  | _ => false
-
-/-- Literals have no source domain and predicates already choose their
-    representation from the receiving field. Other integer fields of a
-    checked record receive a converted value after evaluation. -/
-def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr) : Bool :=
-  shapes.isInteger ty && !contextualInteger e &&
-  !(predicateSyntax e && (shapes.predicateForm? ty).isSome)
 
 namespace Expressions
 
@@ -108,24 +79,23 @@ def byteSet (site : Site) (x : String) (literal : Token) (yes : Option String) (
     if let some label := yes then jump site label
 
 /-- Evaluate only explicitly constant arithmetic, rounding at each node. -/
-private def constantBits (p : IEEE.Precision) (e : Expr) (atom := false) : Compile (IEEE.Raw p) := do
+private def constantBits (p : IEEE.Precision) (e : Expr) : Compile (IEEE.Raw p) := do
   match e with
   | .name t | .literal t _ =>
-    if t.isDecimal || (atom && t.isBase10) then return IEEE.ofDecimal p t.text
+    if t.isBase10 then return IEEE.ofDecimal p t.text
   | .unary t x =>
-    if t.text == "-" then return IEEE.negate p (← constantBits p x atom)
+    if t.text == "-" then return IEEE.negate p (← constantBits p x)
   | .binary t x y =>
-    let ops : List IEEE.Binary := [.add, .sub, .mul, .div]
-    if let some op := ops.find? (·.symbol == t.text) then
+    if let some op := IEEE.Binary.ofSymbol? t.text then
       return op.apply p (← constantBits p x) (← constantBits p y)
   | _ => pure ()
   problem (e.site.token "") "static expects decimal literals and arithmetic with +, -, * or /"
 
-def floatConstant (t : Token) (e : Expr) (dest : Option String) (atom := false) : Compile String := do
+def floatConstant (t : Token) (e : Expr) (dest : Option String) : Compile String := do
   let out ← match dest with | some x => pure x | none => freshSlot "f64"
   let some p := (← placeType out).bind (← get).shapes.floatPrecision?
     | problem t "decimal literal requires f32 or f64"
-  let bits ← constantBits p e atom
+  let bits ← constantBits p e
   emit t.toSite ["fp.from_bits",out,toString bits.toNat]
   return out
 
@@ -257,75 +227,57 @@ private def checkProduct (s : Site) (x y : String) : Compile Unit := do
   emit s ["mulhi",high,x,y]
   emit s ["eq",high,"0","?"]
 
-private def wordArithmetic (t : Token) (op x y : String) (dest : Option String)
+private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Option String)
     (test : Bool) : Compile String := do
-  let s := t.toSite
   -- Checked addition observes the sum before it can publish the assignment.
-  let out ← if test then conditionWord else resultPlace (if op == "+" then none else dest)
-  if let some cmp := comparison? op then
-    let (op,l,r) ← predicateOperands t.toSite cmp x y
-    Observe.choice t.text x y out 1 0
-    selectValue s op out l r (if cmp.reversed then "0" else "1") (if cmp.reversed then "1" else "0")
-    return out
+  let out ← if test then conditionWord else resultPlace (if op == .add then none else dest)
   match op with
-  | "+" | "+%" =>
-    emit s ["add",out,x,y]
-    if op == "+" then
-      emit s ["le",x,out,"?"]
-      return ← assignSlot s dest out
-  | "-" | "-%" =>
-    if op == "-" then emit s ["le",y,x,"?"]
-    emit s ["sub",out,x,y]
-  | "*" | "*%" =>
-    if op == "*" then checkProduct s x y
-    emit s ["mul",out,x,y]
-  | "/" | "%" =>
+  | .div | .rem =>
     let other ← freshWord
-    let (q,r) := if op == "/" then (out,other) else (other,out)
-    emit s ["divmod",q,r,x,y,"?"]
-  | "<<%" | ">>%" => emit s [if op == "<<%" then "shl" else "shr",out,x,y]
-  | "<<" | ">>" =>
-    if let some count := y.toNat? then
-      if count >= 64 then emit s ["le",y,"63","?"]
-    else emit s ["le",y,"63","?"]
-    if op == "<<" then
+    let (q,r) := if op == .div then (out,other) else (other,out)
+    emit s [op.wordOpcode,q,r,x,y,"?"]
+    return out
+  | .sub => emit s ["le",y,x,"?"]
+  | .mul => checkProduct s x y
+  | .shiftL | .shiftR =>
+    unless y.toNat?.any (· < 64) do emit s ["le",y,"63","?"]
+    if op == .shiftL then
       let limit ← freshWord
       emit s ["shr",limit,toString wordMax,y]
       emit s ["le",x,limit,"?"]
-    emit s [if op == "<<" then "shl" else "shr",out,x,y]
-  | "&" => emit s ["and",out,x,y]
-  | "^" => emit s ["xor",out,x,y]
-  | "|" => emit s ["or",out,x,y]
-  | _ => problem t "unknown word operator"
+  | _ => pure ()
+  emit s [op.wordOpcode,out,x,y]
+  if op == .add then
+    emit s ["le",x,out,"?"]
+    return ← assignSlot s dest out
   return out
+
+def floatArithmetic (site : Site) (ty op : String) (args : List String) (dest : Option String) : Compile String := do
+  if (← get).ambientArithmetic then return ← ambient site ty op args ty dest
+  floatResult site ty dest ("fp." ++ op) args
 
 def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     (expected : Option String := none) (wordOnly := false) (test := false) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
     unless (← get).ambientArithmetic && (comparison? t.text).isSome do
-      let operation ← match t.text with
-        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul" | "/" => pure "div"
-        | _ => problem t "expected a floating arithmetic operator"
-      if (← get).ambientArithmetic then
-        return ← ambient s ty operation [x,y] ty dest
-      return ← floatResult s ty dest ("fp." ++ operation) [x,y]
-  let op := if (← get).logical.any (·.arithmetic.word == .wrapping) &&
-      ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
-  if !wordOnly && (comparison? op).isNone then
+      let some op := IEEE.Binary.ofSymbol? t.text
+        | problem t "expected a floating arithmetic operator"
+      return ← floatArithmetic s ty op.spelling [x,y] dest
+  if let some cmp := comparison? t.text then
+    let out ← if test then conditionWord else resultPlace dest
+    let (op,l,r) ← predicateOperands s cmp x y
+    Observe.choice t.text x y out 1 0
+    selectValue s op out l r (if cmp.reversed then "0" else "1") (if cmp.reversed then "1" else "0")
+    return out
+  let some parsed := IntegerOp.parse? t.text | problem t "expected an integer operator"
+  let op := if (← get).logical.any (·.arithmetic.word == .wrapping) then parsed.wrapping else parsed
+  if !wordOnly then
     if let some ty := (← integerType? x) <|> (← integerType? y) <|> (← dest.mapM integerType?).join then
-      let fn ← match op with
-        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul"
-        | "/" => pure "div" | "%" => pure "rem"
-        | "+%" => pure "wrap_add" | "-%" => pure "wrap_sub" | "*%" => pure "wrap_mul"
-        | "&" => pure "and" | "^" => pure "xor" | "|" => pure "or"
-        | "<<" => pure "shift_left" | ">>" => pure "shift_right"
-        | "<<%" => pure "shl" | ">>%" => pure "shr"
-        | _ => problem t "expected an integer operator"
-      let opcode := "int." ++ fn
+      let opcode := op.fixedOpcode
       return ← scalarResult s ty dest expected fun dst =>
         emit s ([opcode,dst,x,y] ++ if (Core.IntFn.parse? opcode).any (·.checked) then ["?"] else [])
-  Observe.calculate t x y (wordArithmetic t op x y dest test)
+  Observe.calculate t x y (wordArithmetic s op x y dest test)
 
 /-- The byte operation checks the entire field. Its implicit offset must
     still be an exact product in a wrapping arithmetic scope. -/

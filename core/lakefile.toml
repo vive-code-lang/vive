@@ -1,6 +1,6 @@
 name = "vive"
 version = "0.1.0"
-defaultTargets = ["Vive", "vive", "nativeC", "nativeOwn", "packageCore", "surfaceCompiler"]
+defaultTargets = ["Vive", "vive", "viveCoverage", "nativeC", "nativeOwn", "packageCore", "surfaceCompiler"]
 
 [[require]]
 name = "viveSourceIO"
@@ -14,6 +14,11 @@ text = true
 [[input_file]]
 name = "structuralKeys"
 path = "std/structural_keys.vive"
+text = true
+
+[[input_file]]
+name = "splitmix64"
+path = "std/splitmix64.vive"
 text = true
 
 [[input_file]]
@@ -36,6 +41,11 @@ name = "ieeeBits"
 path = "std/ieee_bits.vive"
 text = true
 
+[[input_file]]
+name = "ieeeFormats"
+path = "std/ieee_formats.vive"
+text = true
+
 [[lean_lib]]
 name = "Vive"
 # Build every compiler module and its proof dependencies in the library.
@@ -47,11 +57,11 @@ needs = ["codeLookup"]
 
 [[lean_lib]]
 name = "ViveKeySource"
-needs = ["structuralKeys"]
+needs = ["structuralKeys", "splitmix64"]
 
 [[lean_lib]]
 name = "ViveScanSources"
-needs = ["byteScans", "byteSearch", "wordByteLanes", "ieeeBits"]
+needs = ["byteScans", "byteSearch", "wordByteLanes", "ieeeBits", "ieeeFormats"]
 
 [[lean_lib]]
 name = "ScannerControl"
@@ -88,6 +98,10 @@ root = "host.HostMain"
 [[lean_exe]]
 name = "vive"
 root = "FrontendMain"
+
+[[lean_exe]]
+name = "viveCoverage"
+root = "CoverageMain"
 
 [[lean_exe]]
 name = "nativeC"
@@ -136,6 +150,20 @@ name = "CoreUnits"
 srcDir = "tests"
 roots = ["unit"]
 globs = ["unit.+"]
+
+# The runner builds +<client>:deps together, then executes each client afresh.
+[[lean_lib]]
+name = "CoreClients"
+globs = ["tests.integration.+", "std.tests.+"]
+
+[[lean_lib]]
+name = "CoreExampleChecks"
+roots = [
+  "bench.declarations.Visibility",
+  "bench.concurrency.«network-effects».Cases",
+  "bench.optimizer.«fixed-byte-bounds».Reference",
+  "examples.«check-service»", "examples.«check-interleaving»",
+]
 
 [[lean_exe]]
 name = "viveLsp"

@@ -1,55 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Arguments
+import Vive.Surface.Frame.ConstructorShape
 import Vive.Surface.Frame.Expressions.Emit
 
-/-! Construct records and arrays, retaining earlier fields if a later field refuses. -/
+/-! Construct aggregates, retaining earlier fields if a later field refuses. -/
 
-namespace Vive.Surface.Frame
+namespace Vive.Surface.Frame.Expressions
 
-/-- A variant tag gets its family from the expected type. A named record
-    constructor can supply its own type when binding a fresh local. -/
-private def namedConstructor? (shapes : RecordShapes) (types : TypeNames) (name : String)
-    (expected : Option String) : Option (String × Option String) := do
-  if let some ty := expected then
-    if let .ok (record,_) := shapes.application ((ty.splitOn "@").head!) then
-      if let some shape := shapes.lookup? record then
-        if shape.alternatives.contains name then return (ty,some name)
-        if shape.alternatives.isEmpty && shape.hostName.isNone && shape.aliasAtom.isNone && shape.indexed.isNone && (name == "." || types.resolve name == record) then
-          return (ty,none)
-  let name := types.resolve name
-  let .ok (record,_) := shapes.application name | none
-  let shape ← shapes.lookup? record
-  guard (shape.alternatives.isEmpty && shape.hostName.isNone && shape.aliasAtom.isNone && shape.indexed.isNone)
-  return (name,none)
-
-inductive ConstructorFields where
-  | named (tag : Option String)
-  | elements (count : Nat) (ty : String)
-
-/-- A concrete array supplies the element type even through a local alias. -/
-def constructorType? (shapes : RecordShapes) (calls : Callables) (name : String)
-    (expected : Option String) : Option (String × ConstructorFields) := do
-  if let some (ty, tag) := namedConstructor? shapes calls.nominals name expected then
-    return (ty, .named tag)
-  guard (name == ".")
-  let ty ← expected
-  let .array n elem ← calls.storageType? ty | none
-  return (ty, .elements n elem.spelling)
-
-def movedField? : Expr → Option Token
-  | .unary op (.name src) => if op.text == "move" then some src else none
-  | _ => none
-
-/-- Fresh fields of an unscoped value have separate homes and hold no loans
-    on the destination. Publish them together after the last field succeeds. -/
-def constructorDestination? (ty : String) (expected dest : Option String) (moves : Bool) : Option String :=
-  if expected == some ty && !ty.contains '@' && !moves then dest else none
-
-namespace Expressions
-
-/-- A later operand can refuse while earlier unnamed fields are live.
-    Packing transfers them all and ends their temporary cleanup. -/
-private def stageFields (build : Compile (List String)) : Compile (List String) := do
+/-- Refusal during operand evaluation unwinds earlier acquisitions.
+    Publication takes custody and ends their temporary cleanup. -/
+def stageOperands (build : Compile α) : Compile α := do
   let enclosing := (← get).closing
   let operands ← build
   modify fun s => {s with closing := enclosing}
@@ -80,14 +40,13 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
     let again ← freshLabel
     emit s ["array.begin",cursor]
     mark s again
-    discard <| stageFields do
+    stageOperands do
       discard <| retainField s storage cursor
       let item ← retainField s child.ty (← zeroField s child)
       emit s ["prefix.put",cursor,item,"?"]
-      return []
     emit s ["array.close",out,cursor,"else",again]
   | .record _ members =>
-    let operands ← stageFields <| members.mapM fun child => do
+    let operands ← stageOperands <| members.mapM fun child => do
       retainField s child.ty (← zeroField s child)
     emit s (["pack",out] ++ operands)
   return out
@@ -100,6 +59,7 @@ def construct? (evalField : Expr → String → Bool → Compile String)
   let ctx ← get
   let some (ty,layout) := constructorType? ctx.shapes ctx.calls t.text expected | do
     if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
+    if t.text == "[]" then problem t "[...] needs a fixed array type or a local bytes[] declaration"
     return none
   let (tag,items) ← match layout with
     | .named tag =>
@@ -115,10 +75,10 @@ def construct? (evalField : Expr → String → Bool → Compile String)
     | .elements n elem =>
       unless args.size == n && !args.any rangeArgument do problem t s!"{ty} requires {n} positional elements"
       pure (none, args.toList.map (·, elem))
-  let operands ← stageFields <| items.mapM fun (arg,fieldType) => do
+  let operands ← stageOperands <| items.mapM fun (arg,fieldType) => do
     if let some src := movedField? arg then return ← resolve src.text
     let field ← freshSlot fieldType
-    discard <| evalField arg field (checked && tag.isNone)
+    discard <| evalField arg field checked
     retainField arg.site fieldType field
   let moves := items.any fun (arg,_) => (movedField? arg).isSome
   let target := constructorDestination? ty expected dest moves
@@ -131,6 +91,4 @@ def construct? (evalField : Expr → String → Bool → Compile String)
   if result != dst then emit t.toSite ["move",result,dst]
   return some dst
 
-end Expressions
-
-end Vive.Surface.Frame
+end Vive.Surface.Frame.Expressions

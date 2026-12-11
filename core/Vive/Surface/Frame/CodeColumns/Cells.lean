@@ -44,6 +44,10 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
   let some n ← Core.wordLiteral? raw | throw "expected a code or word literal"
   return n.toNat
 
+/-- A byte in a compiled header or a literal escape occupies two digits. -/
+def appendHexByte (out : String) (b : UInt8) : String :=
+  (out.push (b.toNat / 16).digitChar).push (b.toNat % 16).digitChar
+
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
   let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg
   if let .floating p := col.encoding then
@@ -53,7 +57,7 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
   let .unsigned width := col.encoding | do
     let data ← (readBytes raw).mapError atRow
     -- A compiled header carries exact bytes, independent of the host's string escapes.
-    return data.foldl (fun out b => out ++ b.toBitVec.toHex) ""
+    return data.foldl appendHexByte ""
   let value ← (resolveNumber codes raw).mapError atRow
   unless value < 2^width.bits do throw (atRow s!"'{raw}' does not fit u{width.bits}")
   return toString value

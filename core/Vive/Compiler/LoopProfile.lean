@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Select
+import Vive.Core.Optimize.Loops.Policy
+import Std.Data.HashSet
 
 namespace Vive.Compiler
 
@@ -9,11 +10,7 @@ private def number (s : String) : Except String Nat :=
   s.toNat?.elim (.error s!"expected a natural number, got '{s}'") .ok
 
 private def kind (s : String) : Except String Kind := do
-  let supported : List Kind := [.ordered,.span,.lanes,.affine,.channels,.structured,.short,.counted,.strip,
-    .version,.copy,.repeatStore,.move,.countShifts,.byteRun,.record,.finiteFma,.linearFold,.counterCycle,
-    .predicate,.equalFields]
-  let some k := supported.find? fun k => ((reprStr k).splitOn ".").getLast! == s
-    | throw s!"unknown loop offer '{s}'"
+  let some k := Kind.parse? s | throw s!"unknown loop offer '{s}'"
   return k
 
 private def update (p : Policy) : String → List String → Except String Policy
@@ -36,6 +33,11 @@ private def update (p : Policy) : String → List String → Except String Polic
     return {p with histories := p.histories.insert key h}
   | tag, _ => throw s!"invalid '{tag}' profile row"
 
+/-- Release the file's reference before updating the nested history table.
+    Inlining lets the compiler delay the erase until after the update. -/
+@[noinline] private def takePolicy (file : PolicyFile) (proc : String) :=
+  (file.getD proc {}, file.erase proc)
+
 /-- Each row supplies one procedure's prices, replay widths or observed
     group counts. Reading a profile requires only the normal compiler runtime. -/
 private def parseProfile (path text : String) : IO PolicyFile := do
@@ -53,8 +55,9 @@ private def parseProfile (path text : String) : IO PolicyFile := do
       if seen.contains key then throw <| IO.userError s!"{at_}: repeated {tag} for {proc}/{target}"
       seen := seen.insert key
     unless target == "c" do throw <| IO.userError s!"{at_}: unknown loop target '{target}'"
-    let priced ← IO.ofExcept ((update (file.getD proc {}) tag fields).mapError fun msg => s!"{at_}: {msg}")
-    file := file.insert proc priced
+    let (prior,rest) := takePolicy file proc
+    let priced ← IO.ofExcept ((update prior tag fields).mapError fun msg => s!"{at_}: {msg}")
+    file := rest.insert proc priced
   return file
 
 def loadLoopProfile (saved : Option String := none) : IO (PolicyFile × Option String) := do

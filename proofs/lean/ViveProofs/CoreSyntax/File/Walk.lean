@@ -57,10 +57,6 @@ theorem walk_iff (doc : Document text rows last) (local_ : Agreement text step e
     rw [dif_neg inside,Walk.end_ pos]
     simp [pure,Except.pure]
 termination_by text.utf8ByteSize-c.byte
-decreasing_by
-  all_goals
-    have := Vive.Source.Rows.lineEnd_ge text c.byte
-    simp only [r,Cursor.row,Row.after,Cursor.advance]
-    omega
+decreasing_by all_goals exact c.progress ‹_› _
 
 end ViveProofs.CoreSyntax.File
