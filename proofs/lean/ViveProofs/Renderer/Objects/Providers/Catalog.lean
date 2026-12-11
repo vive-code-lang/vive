@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import ViveProofs.Renderer.Objects.Providers
 import ViveProofs.Renderer.Objects.Names.Callable
 import Vive.Core.Native.ProviderSymbols
@@ -36,10 +37,6 @@ private instance : LawfulBEq Provider where
 abbrev Row := String × Provider
 def Coherent (rows : List Row) := ∀ x ∈ rows, ∀ y ∈ rows, x.1 = y.1 → x = y
 def Allowed (rule : String → Provider → Result Unit) (rows : List Row) := ∀ x ∈ rows, rule x.1 x.2 = .ok ()
-
-private theorem live {xs : List Row} (hit : xs.lookup n = some ty) : (n,ty) ∈ xs := by
-  obtain ⟨l,r,rfl,_⟩ := List.lookup_eq_some_iff.mp hit
-  simp
 
 private theorem fresh {xs : List Row} (hit : xs.lookup n = none) (ok : (xs.map Prod.fst).Nodup) :
     (((n,p)::xs).map Prod.fst).Nodup := by
@@ -95,7 +92,7 @@ private theorem scan {seen : List Row} (index : Indexed names seen)
         subst other
         apply (ih index valid unique ok).original
         intro x
-        have prior := live found
+        have prior := Lists.lookup_mem found
         simp only [List.mem_append,List.mem_cons]
         constructor
         · rintro (h|h)
@@ -146,7 +143,7 @@ private theorem complete {rows seen : List Row} (index : Indexed names seen)
       · exact hit
       · exact inseen h
     | some q =>
-      have eq : q = p := congrArg Prod.snd (same (n,q) (inseen (live found)) (n,p) hit rfl)
+      have eq : q = p := congrArg Prod.snd (same (n,q) (inseen (Lists.lookup_mem found)) (n,p) hit rfl)
       subst q
       simp only [beq_self_eq_true,↓reduceIte,pure_bind]
       exact ih index tail inseen
