@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Surface.Frame.Arguments
+import Vive.Surface.Frame.OperationSyntax
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Parameters
 import Vive.Surface.Frame.Logical.Terminal
@@ -21,14 +22,8 @@ inductive Suffix where
   | either
   | retry
 
-inductive Policy where
-  | infer
-  | invoke
-  | isolated
-  | permit (items : List String)
-
 structure Operation where
-  policy : Policy
+  policy : Frame.CallPrefix
   target : String
   operands : List String
   selections? : Option (List Frame.CallOperand)
@@ -240,18 +235,7 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
 
 private def operation (ctx : SyntaxContext) : Parse Operation := do
   let site ← peek
-  let policy ← if (← peek).text == "permit" && (← peekAt 1).text == "[" then do
-    discard take
-    expect "["
-    let items ← if (← peek).text == "]" then pure [] else (·.splitOn ",") <$> Frame.parseWord ["]"]
-    expect "]"
-    discard <| accept "invoke"
-    pure (Policy.permit items)
-  else if (← peek).text == "isolated" && Frame.placeName (← peekAt 1).text then do
-    discard take
-    discard <| accept "invoke"
-    pure Policy.isolated
-  else if ← accept "invoke" then pure Policy.invoke else pure Policy.infer
+  let policy ← Frame.CallPrefix.parse
   let target ← Frame.parseWord ["("]
   let (args, selections?) ← callArguments ctx site target
   return ⟨policy, target, args, selections?⟩
