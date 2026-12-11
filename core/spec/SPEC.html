@@ -170,7 +170,7 @@ entry-item = formal | frame-ref | capability ;
 signature-list = &quot;-&quot; | entry-item, { entry-item } ;
 exit-item = NAME, [ &quot;:&quot;, TYPE ] | frame-ref | capability ;
 exit-list = &quot;-&quot; | &quot;=&quot;, { exit-item } | exit-item, { exit-item } ;
-typed-slot-group = [ &quot;val&quot; ], { NAME, [ &quot;?&quot; ] }, NAME, [ &quot;?&quot; ], &quot;:&quot;, TYPE, [ &quot;,&quot; ] ;
+typed-slot-group = [ &quot;val&quot; | &quot;read&quot; ], { NAME, [ &quot;?&quot; ] }, NAME, [ &quot;?&quot; ], &quot;:&quot;, TYPE, [ &quot;,&quot; ] ;
 procedure = [ &quot;private&quot; ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ],
             ( &quot;in&quot;, signature-list | &quot;(&quot;, { typed-slot-group }, &quot;)&quot; ),
             &quot;ok&quot;, exit-list, &quot;err&quot;, exit-list, NL, { line }, &quot;end&quot;, NL ;
@@ -992,6 +992,12 @@ argument.</p>
   whitespace or a comma. In <code>(n:range&lt;1,99&gt;,out?:word)</code>, the first
   comma belongs to the type and the second starts a new group.
   A trailing comma is optional. <code>()</code> is an empty entry.</li>
+<li><code>(read x y:word, out?:word)</code> requires both live inputs to pass
+  the same readonly check as ordinary logical inputs. Core verifies
+  scalar effects on both exits, including calls. Non-scalar places
+  retain their resource and view rules. Omit <code>read</code> to allow an
+  in-place update, or use <code>val</code> for a private copy. If a live slot
+  itself is named <code>read</code> or <code>val</code>, attach its type as in <code>read:word</code>.</li>
 <li>With <code>in</code>, each annotation applies to one slot. <code>in x y:word</code>
   starts <code>x</code> vacant and <code>y</code> live. <code>(x y:word)</code> starts both live.
   Use <code>in</code> for untyped places, frame references and protocol grants.</li>

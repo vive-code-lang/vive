@@ -41,9 +41,10 @@ private def display (paths : Paths) (name ty : String) :=
 private def slot (paths : Paths) (f : Source.Formal) :=
   display paths f.name (f.type.getD "?")
 
-private def entryText : Source.Field → String
+private def entryText (physical : Bool) : Source.Field → String
   | .slot f =>
-    (if f.byValue then "val " else "") ++ displayPlace f.name ++
+    let mode := if f.byValue then "val " else if physical && f.mode == .read then "read " else ""
+    mode ++ displayPlace f.name ++
       (if f.live then "" else "?") ++ (f.type.map (":" ++ ·) |>.getD "")
   | .group n | .capability n => n
 
@@ -103,7 +104,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
     success := c.successResults.map (slot paths)
     failure := c.failureResults.map (slot paths)
     calls := templates target c paths defaults
-    frame := some ⟨c.frame.entry.map entryText,(c.frame.exitFields c.frame.ok).map displayPlace,c.frame.exitFields c.frame.err⟩ }
+    frame := some ⟨c.frame.entry.map (entryText (!c.logical)),(c.frame.exitFields c.frame.ok).map displayPlace,c.frame.exitFields c.frame.err⟩ }
 
 private def templateParameter (f : TemplateFormal) : Json :=
   Json.mkObj <| ("name", toJson f.key) :: match f.input with

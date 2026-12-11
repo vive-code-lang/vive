@@ -139,9 +139,9 @@ private def requestedInput {p : Checked} (ctx : Forwarding p) (cache : Requests 
     simp [Id.run,acceptsReadOnly,Option.isNone_iff_eq_none.mp leaf,yes]
   · exact yes
 
-/-- Ordinary logical scalar inputs retain their entry values on both exits.
-    Explicit Core procedures carry no requests. Non-scalars keep their existing
-    resource/view rules; abstract parameters are checked again in concrete views. -/
+/-- Ordinary logical inputs and explicit physical reads request the same
+    scalar effect check. Non-scalars retain their resource and view rules.
+    Abstract parameters are checked again in concrete views. -/
 def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,rfl⟩) : Result Unit := do
   let ctx := Forwarding.indexed program
   for proc in program.procs do
@@ -150,11 +150,11 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
     let share := deferredIndex fun _ => sharedCalls proc proc.decl.requiredReadOnly id
     for i in proc.decl.requiredReadOnly do
       let some input := args[i]? |
-        throw s!"{proc.decl.location}: invalid logical readonly input position {i}"
+        throw s!"{proc.decl.location}: invalid readonly input position {i}"
       unless input.live do
-        throw s!"{proc.decl.location}: logical readonly input '{input.name}' must be live"
+        throw s!"{proc.decl.location}: readonly input '{input.name}' must be live"
       if input.ty.isScalar && !requestedInput ctx cache proc args share writes i then
-        throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update it or 'val {input.name}' to work on a copy."
+        throw s!"{input.location.getD proc.decl.location}: input '{input.name}' requires edit. {writeOrigin ctx proc i} For an in-place update, declare 'edit {input.name}' in fn or omit 'read' in proc. Use 'val {input.name}' to work on a copy."
 
 def requireReadOnly {p : Checked} (ctx : Forwarding p) (cache : Requests p)
     (target : CheckedProc) (share : Bool) (position : Nat) (actual : String) : Result Unit :=

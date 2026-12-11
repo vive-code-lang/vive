@@ -130,7 +130,7 @@ theorem Entry.names (h : Entry tokens items) (member : Field.slot f ∈ items) :
 theorem TypedEntry.names (h : TypedEntry mode words slots) (member : f ∈ slots) : Name f.name := by
   induction h with
   | done => cases member
-  | value _ ih => exact ih member
+  | marked _ _ ih => exact ih member
   | share _ name _ ih =>
     rcases List.mem_cons.mp member with rfl | after
     · exact name.1

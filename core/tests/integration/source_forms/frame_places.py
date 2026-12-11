@@ -57,6 +57,15 @@ fn adjusted(val x:word) -> err:word
     run_cases(physical, 'adjusted', work, [(0, bits), (2**64 - 1, bits - 1)])
 
 
+def emitted_method(work):
+    source = CORE/'std/tests/sync/flight.vive'
+    physical = work/'flight.vive'
+    subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'run',
+                    '--output', physical], check=True)
+    expected = subprocess.check_output([BIN/'vive', 'run', source, 'run', '2'])
+    assert subprocess.check_output([BIN/'vive', 'run', physical, 'run', '2']) == expected
+
+
 def imported_split(work):
     bridge = work/'bridge.vive'
     bridge.write_text("""import frame_places.vive
@@ -479,6 +488,7 @@ def main():
         converted_calls(work)
         declared_properties(work)
         emitted_result(work)
+        emitted_method(work)
         refusal_groups(work)
         imported_split(work)
         embedded_markers(work)
