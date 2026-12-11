@@ -149,6 +149,14 @@ def session(work):
     ask(33, "hover", "cells", 2, len("  guard raw."))
     ask(34, "definition", "cells", 3, len("  return octets."))
     ask(35, "completion", "cells", 3, len("  return octets.LE"))
+    open_file("helper", "module helper; pub keep(x:Bool)->Bool !{spawn} {return x;}\n")
+    open_file("mixed", "module mixed; import helper as h;\n"
+              "pub run(x:Bool)->Bool !{spawn} {return h.keep(x);}\n"
+              "pub fn copy(x:word) -> y:word = x;\n")
+    call = len("pub run(x:Bool)->Bool !{spawn} {return ")
+    ask(37, "signatureHelp", "mixed", 1, call + len("h.keep("))
+    ask(38, "definition", "mixed", 1, call + 3)
+    ask(39, "completion", "mixed", 1, call)
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -156,6 +164,11 @@ def session(work):
     errors = {m["id"]: m["error"]["message"] for m in messages if "error" in m}
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
+    assert values[37]["signatures"][0]["label"] == "h.keep(x: Bool) -> Bool !{spawn}", values[37]
+    start = len("module helper; pub ")
+    assert values[38] == {**doc("helper"), "range": {"start": at(0, start), "end": at(0, start + 4)}}
+    helpers = [s["label"] for s in values[39] if "keep" in s["label"] or "surface_link" in s["label"]]
+    assert helpers == ["h.keep"], helpers
     assert {v["label"] for v in values[31]} == {"item.count", "item.held"}, values[31]
     assert [v["label"] for v in values[32]] == ["item.count"], values[32]
     assert "a.increment" in values[12]["signatures"][0]["label"], values[12]

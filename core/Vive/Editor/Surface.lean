@@ -25,7 +25,7 @@ def signatureText (s : Surface.Driver.SignatureInfo) : String := Id.run do
   if let some frame := s.frame then
     return s!"{name}({names frame.entry}) ok({names frame.ok}) err({names frame.err})"
   let args := argumentLabels s
-  let effects := if s.effects.isEmpty then "" else " uses " ++ names s.effects
+  let effects := if s.effects.isEmpty then "" else " !{" ++ names s.effects ++ "}"
   let outcome := fun arrow (slots : List (String × String)) =>
     if slots.isEmpty then "" else arrow ++ names (slots.map fun (n,ty) =>
       if s.kind == "logical" && !n.isEmpty then n ++ ": " ++ ty else ty)
