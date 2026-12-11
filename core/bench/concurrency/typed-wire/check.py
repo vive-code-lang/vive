@@ -48,7 +48,7 @@ def main():
         ('wrong-receive-layout', 'session_receive<Body,CursorPacket,SessionEnd>', 'session_receive<Body,word,SessionEnd>', 'expected'),
         ('retired-sender', 'session_send<Body,CursorPacket,SessionEnd> mid b', 'session_send<Body,CursorPacket,SessionEnd> tx b', 'expected'),
         ('early-finish', 'session_abort_receiver<Tail> peer', 'session_finish_receiver peer', 'expected'),
-        ('affine-body', 'record CursorPacket cursor:', 'resource CursorPacket cursor:', 'requires mobile type argument'),
+        ('affine-body', 'record CursorPacket cursor:', 'resource CursorPacket cursor:', "call 'session_send': 'CursorPacket' is not mobile"),
     ]
     for name, old, replacement, diagnostic in variants:
         assert old in base
