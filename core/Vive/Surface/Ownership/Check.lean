@@ -69,6 +69,95 @@ private def openValue (c : Walk) (ls : Locals) (live : Live) (e : Expr) (ty : Ty
   let entry ← eval c ls live e
   if c.types.isLinear ty && (e matches .name _) then takeNamed c ls entry e else pure entry
 
+/-- The new duty starts only on success. A failed acquisition
+    must settle the previous stack after its inputs transfer. -/
+private def acquire (c : Walk) (s : Site) (locals : Locals) (flow : Live)
+    (p n : Token) (e : Expr) : CheckM (Locals × Live) := do
+  let some policy := FailurePolicy.ofString? p.text
+    | problem c p.toSite "failure scope requires an explicit keep or replace policy" "S_SCOPE"
+  let .result ownerType errorType := exprTy c locals e
+    | problem c n.toSite "failure scope requires a direct owner acquisition" "S_SCOPE"
+  unless c.types.isResource ownerType && !c.types.isPending ownerType do
+    problem c n.toSite "failure scope requires a synchronous owner acquisition" "S_SCOPE"
+  let .result _ enclosingError := c.result | problem c s "failure scopes require a scalar Result return contract" "S_SCOPE"
+  unless errorType == enclosingError do problem c s "acquisition and enclosing error contracts must match exactly" "S_SCOPE"
+  if policy == .replace then
+    let finalizer := (c.types.finalizer? ownerType).bind (fun name => c.types.signatures[name]?)
+    if let some (.result _ cleanupError) := finalizer.map FunctionType.result then
+      unless cleanupError == enclosingError do
+        problem c s "finalizer and enclosing error contracts must match exactly" "S_SCOPE"
+  let after ← eval c locals flow e
+  propagateExit c s after
+  return extend c locals after n ownerType (some policy)
+
+private inductive MatchInput where
+  | value (ty : Ty) (fields : String → Array Ty)
+  | resident (checked : CheckedFunction) (producer role : String) (parent : Nat × Nat) (result : Ty)
+
+/-- Index named alternatives once across all arms. A Result has
+    only two tags and needs no table. -/
+private def valueInput (env : TypeEnv) (ty : Ty) : MatchInput :=
+  match ty with
+  | .result ok err => .value ty fun tag =>
+    if tag == "Ok" then #[ok] else if tag == "Err" then #[err] else #[]
+  | _ =>
+    let fields : Std.HashMap String (Array Ty) :=
+      (env.alternatives ty).foldl (fun table arm => table.insertIfNew arm.1 arm.2) {}
+    .value ty (fun tag => fields.getD tag #[])
+
+/-- A resident acquisition leaves its parent live. An ordinary match
+    consumes its operand if a named owner supplies the matched value. -/
+private def matchInput (c : Walk) (s : Site) (locals : Locals) (flow : Live) (e : Expr) :
+    CheckM (Live × MatchInput) := do
+  if let .call target args := e then
+    if let some role := c.types.residentProducers[target.text]? then
+      let registered := c.types.residents[role]!
+      let some checked := c.checked | problem c s "resident match requires checked Source metadata"
+      let some call := checked.exprs[e.site.key]? | problem c s "resident call metadata is absent"
+      let some sig := c.types.signatures[target.text]? | problem c s "resident signature is absent"
+      unless call.call == some (.procedure target.text) && call.type == sig.result &&
+          args.size == sig.params.size do problem c s "resident producer metadata differs"
+      let some (.name root) := args[registered.parentInput]? | problem c s "resident parent must name its exact duty"
+      let some binding := localAt? c locals root | problem c root.toSite "resident parent is unavailable"
+      let some parent := flow.named? binding.token.toSite.key
+        | problem c root.toSite "resident parent is unavailable"
+      unless parent.ty == registered.parent && c.types.isResource parent.ty &&
+          !c.types.isPending parent.ty do
+        problem c root.toSite "resident match requires its exact ordinary finalized parent"
+      let entry ← eval {c with residentAcquire := some e.site.key} locals flow e
+      unless Live.same entry flow do problem c s "resident acquisition changes Source parent custody"
+      return (entry,.resident checked target.text role binding.token.toSite.key sig.result)
+  let ty := exprTy c locals e
+  return (← openValue c locals flow e ty,valueInput c.types ty)
+
+/-- The successful resident arm pins its original parent for the whole
+    body. Every other arm binds the constructor's fields in order. -/
+private def armScope (c : Walk) (s : Site) (ls : Locals) (entry : Live) (e : Expr)
+    (input : MatchInput) (tag : Token) (names : Array Token) : CheckM (Walk × Locals × Live) := do
+  match input with
+  | .resident checked producer role parent result =>
+    unless tag.text == "Ok" do
+      let .result _ err := result | problem c s "resident result must be a Result"
+      return (c, ← extendPattern c ls entry names #[err])
+    let #[name] := names | problem c tag.toSite "resident success requires one named payload"
+    if name.text == "_" then problem c name.toSite "resident success requires a lexical binding"
+    unless checked.bindings[name.toSite.key]? == some (.named role) do
+      problem c name.toSite "resident binding type metadata differs"
+    let fact : ResidentSite := {producer,role,parent,binder := name.toSite.key}
+    modify fun p => {p with residents := p.residents.insert e.site.key fact}
+    let scope := {c with
+      residents := fact :: c.residents
+      residentAcquire := none
+      anchors := c.anchors.insert fact.binder parent}
+    return (scope,ls,entry)
+  | .value ty fields =>
+    let payload := fields tag.text
+    let vars ← extendPattern c ls entry names payload
+    let scope := if c.diagnosticProviders.isSome then
+      {c with refusal := RefusalEvidence.select c.diagnosticProviders c.types c.checked ty e tag}
+      else c
+    return (scope,vars)
+
 private partial def block (c : Walk) (ls : Locals) (live : Live) (stmts : Array Stmt) :
     CheckM (Option Live) := do
   let mut locals := ls
@@ -93,22 +182,7 @@ private partial def block (c : Walk) (ls : Locals) (live : Live) (stmts : Array 
         if c.types.isLinear dest.type then problem c n.toSite "owned product fields cannot be assigned"
       flow ← eval c locals flow e
     | .usingOwner p n e =>
-      let some policy := FailurePolicy.ofString? p.text
-        | problem c p.toSite "failure scope requires an explicit keep or replace policy" "S_SCOPE"
-      let .result ownerType errorType := exprTy c locals e
-        | problem c n.toSite "failure scope requires a direct owner acquisition" "S_SCOPE"
-      unless c.types.isResource ownerType && !c.types.isPending ownerType do
-        problem c n.toSite "failure scope requires a synchronous owner acquisition" "S_SCOPE"
-      let .result _ enclosingError := c.result | problem c s "failure scopes require a scalar Result return contract" "S_SCOPE"
-      unless errorType == enclosingError do problem c s "acquisition and enclosing error contracts must match exactly" "S_SCOPE"
-      if policy == .replace then
-        let finalizer := (c.types.finalizer? ownerType).bind (fun name => c.types.signatures[name]?)
-        if let some (.result _ cleanupError) := finalizer.map FunctionType.result then
-          unless cleanupError == enclosingError do
-            problem c s "finalizer and enclosing error contracts must match exactly" "S_SCOPE"
-      let after ← eval c locals flow e
-      propagateExit c s after
-      let (ls',next) := extend c locals after n ownerType (some policy)
+      let (ls',next) ← acquire c s locals flow p n e
       locals := ls'; flow := next
     | .branch cond yes no =>
       let entry ← eval c locals flow cond
@@ -142,59 +216,16 @@ private partial def block (c : Walk) (ls : Locals) (live : Live) (stmts : Array 
       let (ls',next) ← extendPattern c locals entry names payload
       locals := ls'; flow := next
     | .matchValue _ e arms =>
-      if let .call target args := e then
-        if let some role := c.types.residentProducers[target.text]? then
-          let registered := c.types.residents[role]!
-          let some checked := c.checked | problem c s "resident match requires checked Source metadata"
-          let some call := checked.exprs[e.site.key]? | problem c s "resident call metadata is absent"
-          let some sig := c.types.signatures[target.text]? | problem c s "resident signature is absent"
-          unless call.call == some (.procedure target.text) && call.type == sig.result &&
-              args.size == sig.params.size do problem c s "resident producer metadata differs"
-          let some (.name root) := args[registered.parentInput]? | problem c s "resident parent must name its exact duty"
-          let some binding := localAt? c locals root | problem c root.toSite "resident parent is unavailable"
-          let some parent := flow.named? binding.token.toSite.key
-            | problem c root.toSite "resident parent is unavailable"
-          unless parent.ty == registered.parent && c.types.isResource parent.ty &&
-              !c.types.isPending parent.ty do
-            problem c root.toSite "resident match requires its exact ordinary finalized parent"
-          let entry <- eval {c with residentAcquire := some e.site.key} locals flow e
-          unless Live.same entry flow do problem c s "resident acquisition changes Source parent custody"
-          let mut alternatives := #[]
-          for (tag,names,body) in arms do
-            if tag.text == "Ok" then
-              let #[name] := names | problem c tag.toSite "resident success requires one named payload"
-              if name.text == "_" then problem c name.toSite "resident success requires a lexical binding"
-              unless checked.bindings[name.toSite.key]? == some (.named role) do
-                problem c name.toSite "resident binding type metadata differs"
-              let fact : ResidentSite := {producer := target.text,role := role,parent := binding.token.toSite.key,binder := name.toSite.key}
-              modify fun p => {p with residents := p.residents.insert e.site.key fact}
-              let scope := {c with residents := fact :: c.residents, residentAcquire := none,
-                                   anchors := c.anchors.insert fact.binder fact.parent}
-              let exit ← block scope locals entry body
-              alternatives := alternatives.push exit
-            else
-              let .result _ err := sig.result | problem c s "resident result must be a Result"
-              let (armLocals,armLive) ← extendPattern c locals entry names #[err]
-              alternatives := alternatives.push (← block c armLocals armLive body)
-          let some next <- join c s alternatives | return none
-          flow := next
-          continue
-      let ty := exprTy c locals e
-      let entry ← openValue c locals flow e ty
-      let mut alternatives := #[]
-      let variants := c.types.alternatives ty
-      for (tag,ns,body) in arms do
-        let payload := (variants.find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]
-        let (armLocals,armLive) ← extendPattern c locals entry ns payload
-        let scope := if c.diagnosticProviders.isSome then
-          {c with refusal := RefusalEvidence.select c.diagnosticProviders c.types c.checked ty e tag}
-          else c
-        let exit ← block scope armLocals armLive body
+      let (entry,input) ← matchInput c s locals flow e
+      let mut exits := #[]
+      for (tag,names,body) in arms do
+        let (scope,vars,active) ← armScope c s locals entry e input tag names
+        let exit ← block scope vars active body
         if let some remaining := exit then
-          if ns.any (fun n => (remaining.named? n.toSite.key).isSome) then
+          if (input matches .value ..) && names.any (fun n => (remaining.named? n.toSite.key).isSome) then
             problem c tag.toSite "owner must be consumed before leaving its acquisition arm"
-        alternatives := alternatives.push exit
-      let some next ← join c s alternatives | return none
+        exits := exits.push exit
+      let some next ← join c s exits | return none
       flow := next
     | .capture _ e => flow ← eval c locals flow e
     | .store _ i e => flow ← eval c locals (← eval c locals flow i) e
