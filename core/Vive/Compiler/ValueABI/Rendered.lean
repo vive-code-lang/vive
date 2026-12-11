@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Rendered.Adapter
 import Vive.Compiler.ValueABI.Preflight
-import Vive.Compiler.Rendered.Export
-import Vive.Core.Native.ScalarC.Unit
+import Vive.Compiler.Rendered.Artifact
 import Vive.C.Export
 
 /-!

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Rendered.Export
 import Vive.Compiler.ValueABI.Rendered
 
 /-! A complete value export with a checked path from its selected
