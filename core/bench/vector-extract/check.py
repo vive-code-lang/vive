@@ -12,6 +12,7 @@ MASK = 2**64 - 1
 
 sys.path.insert(0, str(CORE.parent))
 from core.bench.host_oracle import observed_export
+from core.tests.integration.reference_cases import Call, check_calls, owner_trace
 
 
 def fold(h, x):
@@ -149,23 +150,22 @@ def run(out, issuer):
         rows = sp.check_output([out / arm / 'native'], text=True, input=tape(trials))
         (out / (arm + '.tsv')).write_text(rows)
         streams.append(rows.splitlines())
-    addresses, refusals, refs = 0, 0, []
-    for ix, ((*case, deny), plain, seen) in enumerate(zip(trials, *streams, strict=True)):
+    addresses = refusals = 0
+    calls = []
+    for trial, plain, seen in zip(trials, *streams, strict=True):
+        case, deny = trial[:-1], trial[-1]
         ok, h, attempts, visits, kept, drops = model(case, deny)
         read, survivors, physical = seen.split('|')
         assert plain == '|' + survivors + '|' + physical, (case, deny, plain, seen)
-        status, digest, count, *events = physical.split()
-        assert (int(status), int(digest), int(count)) == (ok, h, attempts), (case, deny, seen, h)
+        status, digest, count, events = owner_trace(physical)
+        assert (status, digest, count) == (ok, h, attempts), (case, deny, seen, h)
         assert tuples(read) == visits and list(map(int, survivors.split())) == kept, (case, deny, seen)
-        assert tuples(' '.join(events)) == drops, (case, deny, events, drops)
+        assert events == drops, (case, deny, events, drops)
         addresses += len(visits)
         refusals += not ok
-        if ix % 59 == 0 or deny >= 0 and case[0] == 9:
-            flags = [] if deny < 0 else ['--deny-allocation', str(deny)]
-            ref = json.loads(sp.check_output([bins / 'nativeC', 'reference', source, 'extract_range',
-                                              *map(str, case), *flags]))
-            assert ref == dict(status='ok' if ok else 'err', result=h if ok else None), (case, deny, ref)
-            refs.append(dict(case=[*case, deny], result=ref))
+        calls.append(Call("extract_range", case, h if ok else None, deny=deny))
+    answers = check_calls(source, calls, issuer)
+    refs = [dict(case=case, result=answer) for case, answer in zip(trials, answers, strict=True)]
     (out / 'reference.json').write_text(json.dumps(refs) + '\n')
     summary = dict(source=sp.check_output(['git', '-C', CORE, 'rev-parse', 'HEAD'], text=True).strip(),
                    issuer=sp.check_output(['git', '-C', issuer, 'rev-parse', 'HEAD'], text=True).strip(),

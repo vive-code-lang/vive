@@ -12,6 +12,7 @@ MASK = 2**64-1
 
 sys.path.insert(0, str(CORE.parent))
 from core.bench.host_oracle import observed_export
+from core.tests.integration.reference_cases import Call, check_calls, owner_trace
 
 
 def fold(h, v):
@@ -130,21 +131,22 @@ def run(out, issuer):
     for arm in ('pristine','observed'):
         rows=sp.check_output([out/arm/'native'],input=tape(trials),text=True)
         (out/(arm+'.tsv')).write_text(rows);streams.append(rows.splitlines())
-    addresses=denials=refills=0;refs=[]
-    for ix,((*case,d),plain,seen) in enumerate(zip(trials,*streams,strict=True)):
+    addresses=denials=refills=0
+    calls = []
+    for trial, plain, seen in zip(trials, *streams, strict=True):
+        case, d = trial[:-1], trial[-1]
         ok,h,attempts,visits,kept,events=model(case,d)
-        reads,survivors,physical=seen.split('|');status,value,count,*drops=physical.split()
+        reads,survivors,physical=seen.split('|')
+        status, value, count, drops = owner_trace(physical)
         assert plain=='|'+survivors+'|'+physical,(case,d,seen,plain)
-        assert (int(status),int(value),int(count))==(ok,h,attempts),(case,d,physical,h)
+        assert (status,value,count)==(ok,h,attempts),(case,d,physical,h)
         assert pairs(reads)==visits and list(map(int,survivors.split()))==kept,(case,d,seen)
-        assert pairs(' '.join(drops))==[(k,16,tag) for k,tag in events],(case,d,seen,events)
+        assert drops==[(k,16,tag) for k,tag in events],(case,d,seen,events)
         addresses+=len(visits);denials+=not ok
         refills+=int(case[1]==4 and d>case[0] and d<model(case,-1)[2])
-        if ix%71==0 or case[:3]==[2,4,5] and case[3]==1:
-            flags=[] if d<0 else ['--deny-allocation',str(d)]
-            ans=json.loads(sp.check_output([bins/'nativeC','reference',source,'pop_trace',*map(str,case),*flags]))
-            assert ans==dict(status='ok' if ok else 'err',result=h if ok else None),(case,d,ans)
-            refs.append(dict(case=[*case,d],result=ans))
+        calls.append(Call("pop_trace", case, h if ok else None, deny=d))
+    answers = check_calls(source, calls, issuer)
+    refs = [dict(case=case, result=answer) for case, answer in zip(trials, answers, strict=True)]
     (out/'reference.json').write_text(json.dumps(refs)+'\n')
     result=dict(source=sp.check_output(['git','-C',CORE,'rev-parse','HEAD'],text=True).strip(),rust=len(cases),
                 allocation_histories=len(trials),original_tail_visits=addresses,setup_refusals=denials,
