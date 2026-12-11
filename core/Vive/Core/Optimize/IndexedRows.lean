@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.Optimize.IndexedRows.Arithmetic
-import Vive.Core.Optimize.Loops.Lap
+import Vive.Core.Optimize.Loops.Invariants
 
 namespace Vive.Core.IndexedRows
 
@@ -16,7 +16,8 @@ structure Plan where
 /-- Follow the fallthrough path already checked by the counted loop. Each
     skipped comparison and byte read has a whole-row entry condition. A
     failed condition enters the original code with all its partial effects. -/
-def analyze (p : CheckedProc) (head control : Nat) (body : List Nat) : Option Plan := do
+def analyze (p : CheckedProc) (head control : Nat) (body : List Nat)
+    (stable : Loops.Invariants p head body := Loops.Invariants.ofLap p head body) : Option Plan := do
   let mut facts : Facts := (Array.replicate p.decl.slotCount none).set! control (some ⟨1,0,false⟩)
   let mut plan : Plan := {}
   for pc in body do
@@ -25,7 +26,6 @@ def analyze (p : CheckedProc) (head control : Nat) (body : List Nat) : Option Pl
     let .step op _ _ := ins | none
     match op with
     | .byteLoad dst view index layout =>
-      guard (Loops.keeps p view head body)
       let b ← facts.bound index
       let need ← b.cover layout.bytes (.bytes view)
       plan := { plan with
@@ -34,7 +34,6 @@ def analyze (p : CheckedProc) (head control : Nat) (body : List Nat) : Option Pl
         derivesIndex := plan.derivesIndex || b.lane }
       facts := facts.set! dst (some ⟨0,layout.maxValue.toNat,true⟩)
     | .cmp .lt index cap | .cmp .le index cap =>
-      guard (Loops.keepsArg p head body cap)
       let b ← facts.bound index
       let need ← b.cover 1 (.word cap)
       plan := {plan with needs := need :: plan.needs, tests := pc :: plan.tests}
@@ -48,7 +47,11 @@ def analyze (p : CheckedProc) (head control : Nat) (body : List Nat) : Option Pl
     | .select _ dst .. | .countZeros _ dst _ => facts := facts.set! dst none
     | _ => return ← none
   guard plan.derivesIndex
-  return {plan with needs := plan.needs.reverse.eraseDups}
+  let needs := plan.needs.reverse.eraseDups
+  guard <| needs.all fun need => match need.capacity with
+    | .bytes view => stable.keeps (.reg view)
+    | .word cap => stable.keeps cap
+  return {plan with needs}
 
 open Optimizer Optimizer.Elision
 
