@@ -68,7 +68,6 @@ def Labeled (inc : Bool) (row : OutputRow) := decode row.header.text = .ok (head
 
 instance : Decidable (Labeled inc row) :=
   letI : DecidableEq Json := Text.Json.equal
-  letI : DecidableEq Vive.Compiler.Package.SavedFrame := Memo.sameFrame
   Memo.accepted _ _
 
 theorem labeled (ok : Labeled inc row) : Memo.Decodes row.header.text row.entry := by

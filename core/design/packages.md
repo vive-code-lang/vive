@@ -4248,8 +4248,13 @@ Refreshing an interface from an archive can reconstruct this graph from
 the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
 shows that both routes select the same procedures.
 
-Checked bodies record which slots are occupied at each instruction. The
-checker builds each group of 64 bits once and skips empty groups in a
+Each checked procedure supplies one [saved frame](../Vive/Compiler/Package/Unit.lean)
+to both its archived body and the editor memo. It records cleanup actions,
+occupied slots at each instruction and implicit discards. The
+[publication proof](../Vive/Compiler/Package/Admission.lean) shows that
+sharing these facts gives the same two outputs as capturing them separately.
+
+The checker builds each group of 64 occupancy bits once and skips empty groups in a
 wide frame. Later changes update just the relevant group. The
 [occupancy proof](../Vive/Core/Check/Flow/Presence.lean)
 relates both operations to the state of each slot. When

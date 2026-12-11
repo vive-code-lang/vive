@@ -7,12 +7,6 @@ import Vive.Core.Check.Admission
 namespace Vive.Compiler.Package
 open Core Lean
 
-structure SavedFrame where
-  unwind : Array (List Nat)
-  occupied : FrameMasks
-  forgets : List (Nat × Ty)
-  deriving ToJson, FromJson, Inhabited
-
 /-- A fresh snapshot can be reused directly in memory or streamed to disk.
     Disk readers compare the same normalized data without decoding old trees. -/
 inductive InputKey where
@@ -64,10 +58,10 @@ def Saved.catalog (saved : Saved) (rows : List Admission.Row) : RecordTerms := I
     Frame facts come from the memo. Include locations erased below and the
     final privacy and fault refinements. Refresh can renumber byte literals. -/
 def Body.details? (b : Body) : Option Json := do
-  let ⟨d,_,_,_,_,excluded⟩ := b
+  let d := b.decl
   guard (!d.locals.any (·.byteLiteral.isSome))
   return Json.arr #[toJson d.location, toJson d.sourceSlots, toJson d.isPrivate,
-    toJson excluded, toJson (d.tabulate.map (·.location)),
+    toJson b.excludesExplicitFault, toJson (d.tabulate.map (·.location)),
     toJson ((d.args ++ d.locals).map (·.location)), toJson (d.body.map (·.location))]
 
 def InputKey.withoutLocations (d : Proc) : Proc :=
@@ -145,13 +139,14 @@ def packageMemo (identity : String) (saved : Saved)
   {package := identity, refine, restore := fun key calls => do
     let old ← saved.frames[key.decl.name]?
     guard (saved.matches old.key key.records && old.key.agrees key)
-    return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
+    return old.toSavedFrame.open key.decl key.code calls}
 
-def cacheEntry (saved : Saved) (row : Admission.Row) : String × Previous :=
+def cacheEntry (saved : Saved) (row : Admission.Row)
+    (frame := SavedFrame.capture row.member.checked) : String × Previous :=
   let q := row.member.checked
   let input := row.inputs
   let key := if row.reused then saved.frames[input.decl.name]!.key else
     .fresh input
-  (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
+  (q.decl.name, (⟨frame,key⟩ : Previous))
 
 end Vive.Compiler.Package

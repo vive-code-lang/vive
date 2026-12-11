@@ -12,22 +12,33 @@ open Core
 
 /-- One occupancy mask per instruction in the checked frame. -/
 def FrameMasks := Array Nat
-  deriving Inhabited
+  deriving Inhabited, DecidableEq
 
-structure Body where
-  decl : Proc
-  code : Array Instr
+/-- The cache and an archived body carry the same checked frame facts. -/
+structure SavedFrame where
   unwind : Array (List Nat)
   occupied : FrameMasks
   forgets : List (Nat × Ty)
+  deriving Inhabited, DecidableEq
+
+def SavedFrame.capture (p : CheckedProc) : SavedFrame :=
+  ⟨p.unwind, p.occupied, p.implicitForgets⟩
+
+def SavedFrame.open (f : SavedFrame) (decl : Proc) (code : Array Instr) (signatures : SSA.Signatures) : CheckedProc :=
+  {CheckedProc.ofCode decl code f.unwind f.occupied signatures with implicitForgets := f.forgets}
+
+structure Body extends SavedFrame where
+  decl : Proc
+  code : Array Instr
   excludesExplicitFault : Bool := false
 
-def Body.pack (p : CheckedProc) : Body :=
-  ⟨p.decl, p.code, p.unwind, p.occupied, p.implicitForgets, p.excludesExplicitFault⟩
+def SavedFrame.body (frame : SavedFrame) (p : CheckedProc) : Body :=
+  ⟨frame, p.decl, p.code, p.excludesExplicitFault⟩
+
+def Body.pack (p : CheckedProc) : Body := (SavedFrame.capture p).body p
 
 def Body.open (b : Body) (signatures : SSA.Signatures) : CheckedProc :=
-  {CheckedProc.ofCode b.decl b.code b.unwind b.occupied signatures with
-    implicitForgets := b.forgets, excludesExplicitFault := b.excludesExplicitFault}
+  {b.toSavedFrame.open b.decl b.code signatures with excludesExplicitFault := b.excludesExplicitFault}
 
 structure Member where
   signature : Proc
