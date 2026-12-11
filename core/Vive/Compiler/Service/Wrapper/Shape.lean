@@ -3,6 +3,7 @@ import Vive.C.Service.Parser
 import Vive.C.Service.Execution
 import Vive.C.TranslationUnit
 import Vive.Compiler.Service.Prepared
+import Vive.Core.HostEntry
 import Vive.Core.Native.Prepare
 
 /-! Match both parsed forms of the emitted service main to the
@@ -24,7 +25,8 @@ def libraries (g : Runtime.Service.Grants) : List Std.Library :=
   (if g.publication then [.publication] else []) ++
   (if g.transaction then [.transaction] else [])
 
-def mask (d : Proc) (ok : Bool) := if d.args.isEmpty then [false] else d.args.map (d.liveOnExit ok)
+def mask (d : Proc) (ok : Bool) :=
+  if d.args.isEmpty then [false] else d.withHostExit ok d.args.length fun live => d.args.map live
 
 def reveal (d : Proc) (grants : Runtime.Service.Grants) : Disclosure :=
   let copies := d.args.zipIdx.filterMap fun (s,i) => if s.ty == .word then some (i,i) else none
