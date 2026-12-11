@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Layout.Line
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.TypePolicy
 
 /-! Normalize bindings and field updates before the typed statement
     reader and its independent correspondence reader. Each operand keeps
@@ -145,16 +145,10 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
-/-- A colon at the end of a source line is still a label. An annotation
-    followed by `:=` uses the same initializer as a typed `let` or `using`. -/
 private def typedBinding? (ts : Array Token) (i : Nat) : Option Nat := do
+  guard (atHead ts i)
   let name := if ts[i]!.text == "using" then Layout.Line.usingName ts i else i
-  guard (Layout.Line.word ts (name+1) ":" && atHead ts i)
-  guard ((← ts[name+2]?).line == ts[name+1]!.line)
-  let .ok _ c := parseWord [":=",",","=",":",";","{","}"] {path := "", tokens := ts, pos := name+2}
-    | none
-  guard (Layout.Line.word ts c.pos ":=")
-  return c.pos
+  typedInitializer? ts name
 
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then

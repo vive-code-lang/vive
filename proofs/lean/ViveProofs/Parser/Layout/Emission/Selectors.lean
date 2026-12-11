@@ -72,7 +72,7 @@ theorem usingBlock_iff : usingBlock ts ↔ ScopedBinding ts := by
 def Open (ts : Array Token) (deep : Bool) :=
   Control ts ∨ Arrow ts (ts.size-1) ∨
   (deep = true ∧ ts[0]!.text = "edit" ∧ "as" ∈ ts.toList.map Token.text) ∨
-  (deep = true ∧ ts[0]!.text = "let" ∧ "fn" ∈ ts.toList.map Token.text) ∨
+  (deep = true ∧ (ts[0]!.text = "let" ∨ Has ts 1 ":") ∧ "fn" ∈ ts.toList.map Token.text) ∨
   (deep = true ∧ ts[0]!.text = "using" ∧ ScopedBinding ts) ∨
   (ts[0]!.text = "on" ∧ ts.size = 2 ∧ ts.back!.text = "fail")
 

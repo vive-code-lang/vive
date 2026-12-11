@@ -2068,7 +2068,8 @@ All parameters and locals must be distinct after removing braces.
 
 With `local ..`, add the distinct bare names introduced in the
 fragment's own rows. This includes a simple group of names before
-`=` or `:=`, a chain of assignments, the first group in a `let`,
+`=` or `:=`, a typed `name:T := value` binding, a chain of
+assignments, the first group in a `let`,
 an initialized `using`, `place name = path`, `static let` and named
 loop binders. An inline conditional can introduce such a statement.
 Both branches contribute names. A `set` traversal item reuses its
@@ -3106,7 +3107,7 @@ braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature
                   [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = ( lexical-head, frame-block | lexical-expression ), ";" ;
-lexical-binding = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn" ;
+lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, ":", place-type, ":=" ), [ "move" ], "fn" ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
 lexical-expression = lexical-binding, ( braced-signature, "=", logical-body-results
                      | [ procedure-inputs ], "=>", logical-value ) ;
@@ -5555,7 +5556,7 @@ An indented declaration can start with `dynamic Name = Interface<Type>` and opti
 
 A local `let f = fn(x:word) -> result:word { return x +% count; };` captures `count` at the function's declaration. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
 
-A stored `let f:Transform<word> = fn { ... };` constructs a private nominal environment implementing a single-method interface. It inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
+A stored `f:Transform<word> := fn { ... };` or `let f:Transform<word> = fn { ... };` constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A capture of a fragment's private local keeps its lexical identity and has a distinct environment field. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
 
 #### Inspecting a checked declaration
 
