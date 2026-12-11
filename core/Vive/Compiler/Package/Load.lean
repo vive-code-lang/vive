@@ -3,6 +3,7 @@ import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Refinements
 import Vive.Core.Declarations.Checked
+import Vive.Core.DeferredIndex
 import Vive.Surface.Package.Sources
 
 namespace Vive.Compiler.Package
@@ -394,7 +395,7 @@ abbrev OpenTables := List String → IO (List Member)
     needs to reconstruct SSA to prove its entry and return ranges. -/
 private def checkModuleContracts (image : Unit) (deps : List Unit)
     (surface : Std.HashSet String) (contracts : Refinement.Contracts) : Result _root_.Unit := do
-  let sigs := Thunk.mk fun _ =>
+  let sigs := deferredIndex fun _ =>
     SSA.signatures ((image.members ++ deps.flatMap (·.members)).map (·.signature))
   for m in image.members do
     let some body := m.body | continue
