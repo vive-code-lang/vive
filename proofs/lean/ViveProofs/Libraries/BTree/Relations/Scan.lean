@@ -49,7 +49,7 @@ theorem worker (t : Trees) (w : Bool) (g : Layout p q t.a.projection) :
     refine Produces.start g.body (n:=7) (s:=Merge.base t w 0 0 Bank.empty) ?_ rfl
     have bit : t.b.n.toUInt64 >>> 4 = (t.b.n/16).toUInt64 := shifted t.b.fit 4 (by decide)
     have smaller : t.b.n/16 < UInt64.size := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) t.b.fit
-    refine At.compute (g.body.site 0) 6 bit rfl ?_
+    refine At.bin (g.body.site 0) bit rfl ?_
     refine Resident.testLE (g.body.site 1) t.a.fit smaller rfl rfl ?_ ?_
     · intro alt
       obtain ⟨_,i,r,mem,ran,result,bill⟩ := Probe.worker (m:=m) (pol:=pol) t g.probeJob w

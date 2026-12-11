@@ -38,7 +38,7 @@ theorem worker (g : Layout p q last) (v : Arena) (valid : Valid v) :
   obtain ⟨_,ran⟩ := Edge.worker (pol:=pol) (m:=m) g.child v (flag last) valid
   apply Produces.returns
   refine Produces.start g.body (n:=3) (s:=Bank.empty.set 0 (ref v.object)) ?_ rfl
-  refine At.write (g.body.site 0) 2 (flag last) rfl ?_
+  refine At.set (g.body.site 0) (flag last) rfl ?_
   refine At.call g.target_ (g.body.site 1) (·.set 1 (item v last)) ran rfl (by exact Nat.le_refl 3)
     (restore_set (by simp) rfl) ?_
   unfold rank

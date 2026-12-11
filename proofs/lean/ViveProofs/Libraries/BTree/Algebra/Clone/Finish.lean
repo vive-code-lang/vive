@@ -22,9 +22,9 @@ theorem refused (g : Layout p q key) (h : Result t c k pol m none mem) (s : Bank
 theorem done_ (g : Layout p q key) (h : Result t c k pol m (some (cursor t c k x y)) mem) (s : Bank) :
     At p pol q 15 8 mem (filled t c (cursor t c k x y) s) (post t c k pol m) := by
   let d := cursor t c k x y
-  refine At.write (g.body.site 8) 12 c.mode.word rfl ?_
-  refine At.write (g.body.site 9) 13 c.a.n.toUInt64 rfl ?_
-  refine At.write (g.body.site 10) 14 c.b.n.toUInt64 rfl ?_
+  refine At.set (g.body.site 8) c.mode.word rfl ?_
+  refine At.set (g.body.site 9) c.a.n.toUInt64 rfl ?_
+  refine At.set (g.body.site 10) c.b.n.toUInt64 rfl ?_
   refine Records.pack (g.body.site 11) (fields t d) rfl ?_
   refine Records.pack (g.body.site 12) (fields t c) rfl ?_
   exact At.finish (g.body.site 13) (args t c (some d)) rfl ⟨_,rfl,rfl,h⟩

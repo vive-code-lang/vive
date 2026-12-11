@@ -4,6 +4,7 @@ import Vive.Compiler.ProofReport.Claims
 import Vive.Core.Typing
 import Vive.Compiler.Coverage.ViewNumeric
 import Vive.Compiler.Coverage.ViewCopies
+import Vive.Compiler.Rendered.Views
 import Vive.Compiler.Rendered.Views.Profile
 import Vive.Compiler.Correspondence.Lexical.Services.Verifier
 

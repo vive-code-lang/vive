@@ -45,7 +45,7 @@ theorem run (g : Worker rs p q ty) (live : a.Valid g.edge.key) (ok : b.Valid g.e
   let s := (Bank.empty.set 0 a.slot).set 1 b.slot
   let t := g.body
   refine Produces.start t (s := s) (n := 6) ?_ rfl
-  refine At.write (t.site 0) 5 0 rfl ?_
+  refine At.set (t.site 0) 0 rfl ?_
   refine length (t.site 1) (v := a) rfl ?_
   refine length (t.site 2) (v := b) rfl ?_
   refine Resident.testEq (t.site 3) rfl rfl a.sized b.sized ?_ ?_
@@ -56,7 +56,7 @@ theorem run (g : Worker rs p q ty) (live : a.Valid g.edge.key) (ok : b.Valid g.e
     refine At.finish (t.site 7) (Ends.args a b (word (StructuralKeys.bit answer))) rfl ⟨answer,rfl,rfl,rfl,?_⟩
     simpa only [same_iff,size,true_and] using matched
   · intro size
-    refine At.write (t.site 4) 2 0 rfl ?_
+    refine At.set (t.site 4) 0 rfl ?_
     refine At.finish (t.site 5) (Ends.args a b (word 0)) rfl ⟨false,rfl,rfl,rfl,?_⟩
     simp [Same,size]
 

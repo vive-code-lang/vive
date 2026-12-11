@@ -23,7 +23,7 @@ private theorem mixed (enough : w.n ≤ idx.size) (plan : Stable.Plan w.n idx.ma
   have release : Stable.Scratch.retire a m = (Plan.mixed idx).retire m := by
     unfold Plan.retire Plan.mixed Stable.Scratch.retire
     rw [same.size,same.id_]
-  refine At.write (g.body.site 6) 6 w.n.toUInt64 rfl ?_
+  refine At.set (g.body.site 6) w.n.toUInt64 rfl ?_
   refine At.call g.apply_ (g.body.site 7) (fun s => (s.set 0 (w.root ys)).set 5 a.slot) ran rfl
     (by exact Nat.le_refl 5) (restore_pair (by simp) (by simp) rfl) ?_
   refine Stable.Scratch.drop (g.body.site 8) a rfl ?_

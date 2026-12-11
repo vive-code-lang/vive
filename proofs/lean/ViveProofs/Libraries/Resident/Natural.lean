@@ -24,7 +24,7 @@ theorem keys (t : Target p) (body : Body q (keysCode t.name) 1)
   let s := (Bank.empty.set 0 (ref x)).set 1 (ref y)
   apply Produces.returns
   refine Produces.start body (n := 4) (s := s) ?_ rfl
-  refine At.write (body.site 0) 3 1 rfl ?_
+  refine At.set (body.site 0) 1 rfl ?_
   refine At.call t (body.site 1) (·.put 3 r) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
   refine At.advance (body.site 2) (t := s.set 2 (some (orderTag r))) (ok := true) (after := m) rfl ?_
   exact At.finish (body.site 3) (comparison x y (some r)) rfl ⟨rfl,rfl,rfl⟩

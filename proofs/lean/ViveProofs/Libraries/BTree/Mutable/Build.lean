@@ -65,8 +65,8 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
   obtain ⟨_,front,mid,get,low⟩ := Start.worker (m:=m) (pol:=pol) g.sideJob v 0 tree
   have proof : Produces p pol (Machine.frame q (args v none)) m (post v pol m (needed v z)) := by
     refine Produces.start g.body (n:=10) (s:=init) ?_ rfl
-    refine At.write (g.body.site 0) 8 0 rfl ?_
-    refine At.write (g.body.site 1) 9 1 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
+    refine At.set (g.body.site 1) 1 rfl ?_
     refine At.borrow (g.body.site 2) v.object rfl ?_
     refine At.call g.side (g.body.site 3) (fun u => (u.set 2 (front.map Tape.value)).set 4 (stored v 0 0 front)) get rfl
       (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_

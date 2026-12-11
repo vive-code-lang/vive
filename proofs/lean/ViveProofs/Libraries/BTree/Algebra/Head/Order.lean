@@ -84,7 +84,7 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) (l : Prepared t.a 0 a
   obtain ⟨_,right_⟩ := peek (pol:=pol) (m:=m) g.sideJob r
   have proof : Produces p pol (Machine.frame q (args t i j a b u)) m (post t i j a b u m) := by
     refine Produces.start g.body (n:=8) (s:=init t i j a b u) ?_ rfl
-    refine At.write (g.body.site 0) 7 0 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
     refine At.call g.side (g.body.site 1) (·.set 5 x) left_ rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
     by_cases hi : i < t.a.n
     · simp only [x,hi,decide_true,↓reduceIte]
@@ -92,7 +92,7 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) (l : Prepared t.a 0 a
       by_cases hj : j < t.b.n
       · simp only [y,hj,decide_true,↓reduceIte]
         obtain ⟨_,tag,cmp,rank⟩ := g.rankJob pol m (t.a.key i) (t.b.key j) (t.a.valid _ hi) (by rw [t.order];exact t.b.valid _ hj)
-        refine At.write (g.body.site 3) 4 1 rfl ?_
+        refine At.set (g.body.site 3) 1 rfl ?_
         refine At.call g.rank (g.body.site 4) (·.put 4 tag) cmp rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
         refine At.advance (g.body.site 13) (ok:=true) (t:=(init t i j a b tag).put 7 0) (after:=m) rfl ?_
         refine At.finish (g.body.site 5) (args t i j a b tag) rfl ?_
@@ -102,14 +102,14 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) (l : Prepared t.a 0 a
         · exact ⟨.more,rfl,rfl,rfl,hi,hj,rank⟩
       · simp only [y,hj,decide_false,Bool.false_eq_true,↓reduceIte]
         refine At.clear (g.body.site 12) 5 rfl ?_
-        refine At.write (g.body.site 6) 4 3 rfl ?_
+        refine At.set (g.body.site 6) 3 rfl ?_
         exact At.finish (g.body.site 7) (args t i j a b 3) rfl ⟨.left,rfl,rfl,rfl,hi,by omega⟩
     · simp only [x,hi,decide_false,Bool.false_eq_true,↓reduceIte]
       refine At.call g.side (g.body.site 8) (·.set 6 y) right_ rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
       by_cases hj : j < t.b.n
       · simp only [y,hj,decide_true,↓reduceIte]
         refine At.clear (g.body.site 14) 6 rfl ?_
-        refine At.write (g.body.site 9) 4 4 rfl ?_
+        refine At.set (g.body.site 9) 4 rfl ?_
         exact At.finish (g.body.site 10) (args t i j a b 4) rfl ⟨.right,rfl,rfl,rfl,by omega,hj⟩
       · simp only [y,hj,decide_false,Bool.false_eq_true,↓reduceIte]
         exact At.finish (g.body.site 11) (args t i j a b u) rfl ⟨.empty,rfl,rfl,rfl,by omega,by omega⟩

@@ -36,7 +36,7 @@ private theorem advance (t : Tape) (ready : (zone v b).Ready t (x.cut b)) (ch : 
     cases b <;> simp [h,i,zone,Region.past,past,Interval.next,Interval.cut,Interval.rank,active]
   rw [eq] at valid
   simp only [Advance.args,h,zone_arena,zone_dir] at ran
-  refine At.write (g.body.site 8) 14 0 rfl ?_
+  refine At.set (g.body.site 8) 0 rfl ?_
   refine At.call g.take (g.body.site 9) (fun a => ((a.set 6 out.path.slot).set 12 (reg out.used)).set 14 (reg (v.slot i)))
     ran rfl (by exact Nat.le_refl 5) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
   refine At.clear (g.body.site 20) 3 rfl ?_

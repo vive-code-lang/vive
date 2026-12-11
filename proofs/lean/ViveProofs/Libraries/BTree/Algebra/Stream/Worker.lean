@@ -26,7 +26,7 @@ theorem worker (t : Trees) (k : Kind) (g : Layout p q t.a.projection) (ca : Prep
       result t k (pending t k i j) a b l r u v out := by
   have proof : Produces p pol (Machine.frame q (args t k i j a b none)) m (post t k (pending t k i j) a b m) := by
     refine Produces.start g.body (n:=9) (s:=bank t k i j a b Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 8 0 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
     exact loop t k g i j a b ca cb 0 Bank.empty
   obtain ⟨cost,_,_,_,ran,l,r,u,v,out,rfl,rfl,rfl,h⟩ := proof
   exact ⟨cost,l,r,u,v,out,ran,h⟩

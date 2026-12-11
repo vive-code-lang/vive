@@ -108,7 +108,7 @@ theorem leaf (t : Node v a l h) (marker : t.child 0 = 0)
     (stop : ∀ i, i ≤ t.count → t.left i = t.right i) : Descend p pol q m x t := by
   intro i low match_ s
   have no := match_.empty (stop i low)
-  refine At.compute (g.body.site 26) 10 (add a 10) rfl ?_
+  refine At.bin (g.body.site 26) (add a 10) rfl ?_
   refine v.load (g.body.site 27) (t.links (i:=0) (Nat.zero_le _)) marker rfl rfl ?_
   refine At.zero (g.body.site 28) 0 rfl (fun _ => ?_) (by simp)
   exact At.rebase (missing g no) rfl
@@ -119,10 +119,10 @@ theorem follow (t : Node v a l h) (active : ∀ i, i ≤ t.count → t.child i �
   intro i low match_ s
   have first := Nat.zero_le t.count
   have fits (j : Nat) : t.child j < UInt64.size := v.nodes.sized _
-  refine At.compute (g.body.site 26) 10 (add a 10) rfl ?_
+  refine At.bin (g.body.site 26) (add a 10) rfl ?_
   refine v.load (g.body.site 27) (t.links first) (show v.cell (a+10) = t.child 0 from rfl) rfl rfl ?_
   refine testZero (g.body.site 28) (fits 0) rfl (fun h => (active 0 first h).elim) (fun _ => ?_)
-  refine At.compute (g.body.site 29) 10 (add (a+10) i) rfl ?_
+  refine At.bin (g.body.site 29) (add (a+10) i) rfl ?_
   refine v.load (g.body.site 30) (t.links low) (show v.cell _ = t.child i from rfl) rfl rfl ?_
   refine testZero (g.body.site 31) (fits i) rfl (fun h => (active i low h).elim) (fun _ => ?_)
   exact At.rebase (next _ low match_) rfl

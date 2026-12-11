@@ -58,7 +58,7 @@ theorem select (active : Active t w) (s : Bank) : PC p pol q t w m 9 (bank t w s
   | some b =>
     refine Merge.test (g.body.site 10) false (by cases b <;> rfl) ?_
     refine erase (g.body.site 27) rfl ?_
-    refine At.write (g.body.site 11) 3 (number b) rfl (At.jump (g.body.site 12) ?_)
+    refine At.set (g.body.site 11) (number b) rfl (At.jump (g.body.site 12) ?_)
     exact At.finish (g.body.site 21) (args t w (some b)) rfl
       ⟨_,rfl,rfl,Boundary.pick cut active.l active.r,[],.edge active cut,.done⟩
 

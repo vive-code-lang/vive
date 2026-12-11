@@ -34,14 +34,14 @@ private theorem histogram (i : Nat) (le : i ≤ r.n) (t : Indices) (hold : r.hol
         intro j _ other
         rw [count_step,if_neg (Ne.symm other),Nat.add_zero])
     refine g.keyAt.call r.key (g.body.site 31) (init:=s 2) lt rfl rfl ?_
-    refine At.compute (g.body.site 32) 14 (shifting val r.shift) rfl ?_
+    refine At.bin (g.body.site 32) (shifting val r.shift) rfl ?_
     refine At.drop (g.body.site 33) val rfl rfl ?_
-    refine At.compute (g.body.site 34) 14 (byte_reg r.shift val) rfl ?_
-    refine At.compute (g.body.site 35) 16 (add r.bins k) rfl ?_
+    refine At.bin (g.body.site 34) (byte_reg r.shift val) rfl ?_
+    refine At.bin (g.body.site 35) (add r.bins k) rfl ?_
     refine load (g.body.site 36) t rfl rfl room fits (bins k (r.bound i)) ?_
-    refine At.compute (g.body.site 37) 17 (inc h) rfl ?_
+    refine At.bin (g.body.site 37) (inc h) rfl ?_
     refine Indices.store (g.body.site 38) t (j:=h+1) rfl rfl rfl room fits ?_
-    refine At.compute (g.body.site 39) 8 (inc i) rfl (At.jump (g.body.site 40) ?_)
+    refine At.bin (g.body.site 39) (inc i) rfl (At.jump (g.body.site 40) ?_)
     exact At.rebase (histogram (i+1) lt out hold.bucket totals) rfl
   · intro no
     change ¬i < r.n at no
@@ -55,21 +55,21 @@ private theorem init (k : Nat) (lt : k < 256) (t : Indices) (hold : r.holds t)
   have room : r.bins+k < t.size := hold.room lt
   let next_ := t.write (r.bins+k) 0
   have written : Holds next_ r.bins (k+1) (count r.d 0) := bins.more room (show 0 < UInt64.size by decide)
-  refine At.compute (g.body.site 25) 16 (add r.bins k) rfl ?_
+  refine At.bin (g.body.site 25) (add r.bins k) rfl ?_
   refine Indices.store (g.body.site 26) t (j:=0) rfl rfl rfl room (hold.fit r.width room) ?_
-  refine At.compute (g.body.site 27) 14 (inc k) rfl ?_
+  refine At.bin (g.body.site 27) (inc k) rfl ?_
   refine testLE (g.body.site 28) (show 256 < UInt64.size by decide) (show k+1 < UInt64.size by unfold UInt64.size; omega)
     rfl rfl ?_ ?_
   · intro stop
     have eq : k+1 = 256 := by omega
-    refine At.write (g.body.site 29) 8 0 rfl ?_
+    refine At.set (g.body.site 29) 0 rfl ?_
     exact At.rebase (histogram g r after 0 (Nat.zero_le _) next_ hold.bucket (eq ▸ written)) rfl
   · intro more
     exact At.rebase (init (k+1) more next_ hold.bucket written) rfl
 termination_by 256-k
 
 theorem prepare (t : Indices) (hold : r.holds t) (s : Bank) : PC p pol q 24 m (r.here t s) P := by
-  refine At.write (g.body.site 24) 14 0 rfl ?_
+  refine At.set (g.body.site 24) 0 rfl ?_
   exact At.rebase (init g r after 0 (by decide) t hold Holds.empty) rfl
 
 end Worker

@@ -30,14 +30,14 @@ variable {xs : Array UInt64} {u : Nat}
 private theorem cycle (body : Body q code 3) (x : Value) (old current item : UInt64) (i : Nat) (s : Bank)
     (rest : ∀ t, At p pol q 5 4 m (state x current (i+1) t) P) :
     At p pol q 5 7 m (((state x old i s).put 3 item).put 1 current) P := by
-  refine At.compute (body.site 7) 4 (increment i) rfl ?_
+  refine At.bin (body.site 7) (increment i) rfl ?_
   refine At.jump (body.site 8) ?_
   exact At.rebase rest rfl
 
 private theorem start (body : Body q code 3) (x : Value) (old current count : UInt64)
     (rest : ∀ t, At p pol q 5 4 m (state x current 0 t) P) :
     At p pol q 5 3 m (((StructuralKeys.Fold.bank x old).put 2 count).put 1 current) P := by
-  refine At.write (body.site 3) 4 0 rfl ?_
+  refine At.set (body.site 3) 0 rfl ?_
   exact At.rebase rest rfl
 
 private theorem scan (body : Body q code 3) (pos : Position xs i as) (fits : xs.size < UInt64.size)

@@ -73,7 +73,7 @@ theorem worker (g : Layout p q pr) (h : Shape v z) (k : Bool) :
         (restore_set (by simp) rfl) ?_
       exact At.rebase (fun u => finish g false d u (Cursor.Empty.available v 0)) rfl
     · obtain ⟨_,a,mem,ran,got⟩ := Cursor.Open.start (m:=m) (pol:=pol) g.start_Job v 0 h
-      refine At.write (g.body.site 2) 5 0 rfl ?_
+      refine At.set (g.body.site 2) 0 rfl ?_
       refine At.call g.start_ (g.body.site 3) (·.set 3 (a.map (path v 0))) ran rfl (by exact Nat.le_refl 3)
         (restore_set (by simp) rfl) ?_
       cases a with

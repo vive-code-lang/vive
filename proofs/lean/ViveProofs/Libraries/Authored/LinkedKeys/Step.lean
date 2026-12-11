@@ -22,7 +22,7 @@ theorem rank (live : Collection.Linked.Resident a n) (u : z.cmp.key.Ready n.item
   refine At.advance (ok:=true) (after:=m) (t:=candidate.set 5 (IndexedSort.ref n.item)) (b.site 7) ?_ ?_
   · change runOp _ (packed 16 candidate) _ (.borrowCell 5 6 (.reg 15))=_
     rw [loan live (slots:=packed 16 candidate) rfl rfl,packed_set]
-  refine At.write (b.site 8) 3 1 rfl ?_
+  refine At.set (b.site 8) 1 rfl ?_
   refine z.cmp.invoke (b.site 9) u v rfl (fun _ => rfl) ?_
   intro r h
   refine Resident.dropRef (b.site 10) n.item rfl ?_
@@ -37,7 +37,7 @@ theorem continue_ (h : a.At l n k)
   let b := z.cmp.body
   have res : ([7,12,13,14].map (fun i => (packed 16 (slots.put 14 k))[i]!)).toArray=Neighbor.args a n.id k := rfl
   refine At.call z.link (b.site 12) (·.put 14 k) run rfl (by exact Nat.le_refl 4) (restore_set (by simp) res) ?_
-  refine At.write (b.site 13) 12 k rfl (At.jump (b.site 14) ?_)
+  refine At.set (b.site 13) k rfl (At.jump (b.site 14) ?_)
   exact At.rebase next rfl
 end Membership
 

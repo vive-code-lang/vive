@@ -120,8 +120,8 @@ theorem Access.cmp (a : Access p pol h v) (m i j) (valid : v.ready m) (left : i 
     exact ⟨fuel,r,ran,post⟩
   let w := v.window h
   refine Produces.start a.cmpBody (s := bank v i j) (n := 10) ?_ rfl
-  refine At.write (a.cmpBody.site 0) 8 (v.pos i).toUInt64 rfl ?_
-  refine At.write (a.cmpBody.site 1) 9 (v.pos j).toUInt64 rfl ?_
+  refine At.set (a.cmpBody.site 0) (v.pos i).toUInt64 rfl ?_
+  refine At.set (a.cmpBody.site 1) (v.pos j).toUInt64 rfl ?_
   refine At.load w (a.cmpBody.site 2) rfl rfl (fun _ => rfl) (a.index left) a.sized ?_ ?_
   rotate_left
   · intro bad
@@ -134,7 +134,7 @@ theorem Access.cmp (a : Access p pol h v) (m i j) (valid : v.ready m) (left : i 
   intro y hy
   refine At.borrow (a.cmpBody.site 4) x rfl ?_
   refine At.borrow (a.cmpBody.site 5) y rfl ?_
-  refine At.write (a.cmpBody.site 6) 3 1 rfl ?_
+  refine At.set (a.cmpBody.site 6) 1 rfl ?_
   obtain ⟨fuel,r,ran,ordered⟩ := a.compareKeys (i := i) (j := j) hx hy
   refine At.call h.reference (a.cmpBody.site 7) (·.put 3 r) ran rfl (by exact Nat.le_refl 3)
     (restore_set (by simp) rfl) ?_
@@ -151,8 +151,8 @@ theorem Access.swapAt (a : Access p pol h v) (m i j) (valid : v.ready m) (left :
     exact ⟨fuel,ok,after,ran,post⟩
   let w := v.window h
   refine Produces.start a.swapBody (s := bank v i j) (n := 7) ?_ rfl
-  refine At.write (a.swapBody.site 0) 5 (v.pos i).toUInt64 rfl ?_
-  refine At.write (a.swapBody.site 1) 6 (v.pos j).toUInt64 rfl ?_
+  refine At.set (a.swapBody.site 0) (v.pos i).toUInt64 rfl ?_
+  refine At.set (a.swapBody.site 1) (v.pos j).toUInt64 rfl ?_
   refine At.load w (a.swapBody.site 2) rfl rfl (fun _ => rfl) (a.index left) a.sized ?_ ?_
   rotate_left
   · intro bad
