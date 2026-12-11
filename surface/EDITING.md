@@ -261,6 +261,11 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 
 The context query uses the same source snapshot for the selected bodies and the revision. When a Core file imports a value module, the snapshot includes the Core providers selected by that module. If the query reports `S_STALE`, a file or an import changed during the query. For example, a new local library can take precedence over a bundled one. Inspect again to read the new source.
 
+Use the names in the report with `--entry` and `--expand`. The query also
+accepts visible import aliases. For example, after `import units as u`,
+`--entry u.inc` selects the imported `inc` definition. The returned `entry`
+is its key in `functions`, even when several aliases name the same function.
+
 You can select a private helper or a concrete template instance. The query reports module visibility separately from root exports. Its revision covers Surface source even when a provider supplies checked declarations. Use [provider-bound inspection](#explicit-provider-bound-command) to obtain a revision covering both sources. Read provider implementations and caller bodies separately when behavior depends on them. For resource protocols, consult the [resource guide](RESOURCES.md) for duties across control-flow paths.
 
 ### Framed procedures
@@ -273,7 +278,7 @@ For a logical `fn` or physical `proc`, the query checks the linked Core program 
 
 Each logical parameter lists its name, type, passing mode and, when declared, its default as a decimal string. The `arm` entry takes a `Job`. Its `success` role is `ok:Accepted` and its `failure` role is `error:Rejected`. For a physical procedure, `frame` lists the declared entry and exit slots. `header` and `body` preserve the authored spelling when the procedure has its own definition. For a generated procedure, inspect the indicated source or use `--format source`.
 
-Use the names in `calls` with `--entry` or `--expand`. Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. It does not predict which implementation a dynamic call will choose.
+Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. It does not predict which implementation a dynamic call will choose.
 
 ## Checked callable requirements
 
