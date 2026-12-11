@@ -200,6 +200,15 @@ def Range.directControl (r : Range) (s : Order.Program) (pc : Nat) (phase : Phas
   else if pc = r.advance+1 then phase = .ready ∧ s.read pc = some (.jump r.test)
   else True
 
+-- The default decision for an if-expression computes both branches.
+-- Inline it here so a PC compares only the instruction for its label.
+@[macro_inline] private def decideLabel {c t e : Prop} [d : Decidable c] [y : Decidable t] [n : Decidable e] :
+    Decidable (if c then t else e) :=
+  match d with
+  | isTrue _ => y
+  | isFalse _ => n
+
+attribute [local instance] decideLabel in
 instance : Decidable (Range.directControl r s pc phase) := by unfold Range.directControl; infer_instance
 
 def instructionOp : Instr → Option Op
