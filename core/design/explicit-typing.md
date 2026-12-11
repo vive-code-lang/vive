@@ -233,6 +233,9 @@ tracks the backing place separately. The [lender lookup](../Vive/Core/Check/Lend
 selects the first matching argument in declaration order. Loan checks
 read that argument's type and lifetime. Method comparisons use its
 position so the two procedures can name their arguments differently.
+[Linked frame comparisons](../Vive/Compiler/Correspondence/Link/Frame.lean)
+use the same lookup over the arguments followed by the locals, preserving
+the declared order of each loan’s roots.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.
