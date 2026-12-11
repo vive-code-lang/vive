@@ -15,6 +15,11 @@ inductive Delayed (m : Network C) : Cursor C → Cursor C → Prop
       (walk : Reach [a] (quiet m) b) (now : m.head b = .silent (j::rest)) :
       Delayed m (.run a) (.run b)
 
+theorem Delayed.same_event (h : Delayed m u v) : m.event? u = m.event? v := by
+  cases h with
+  | same => rfl
+  | path start _ now => simp [Network.event?,start,now]
+
 abbrev Matched (m : Network C) := Related (Delayed m)
 
 structure Tracks (m : Network C) (front actual : World C) : Prop where
@@ -342,13 +347,13 @@ theorem History.classified (accepted : certify m = .ok ()) (history : History m 
 omit [DecidableEq C] [Hashable C] in
 private theorem matched_orders (h : Matched m xs ys) (r : Resources) :
     orderEdges m ⟨xs,r⟩ = orderEdges m ⟨ys,r⟩ := by
+  by_cases empty : r.held.isEmpty
+  · simp [orderEdges,empty]
   induction h with
   | nil => rfl
   | cons delay rest ih =>
-    simp only [orderEdges,List.flatMap_cons] at *
-    cases delay with
-    | same => rw [ih]
-    | path start _ now => simp only [start,now,ih]
+    simp only [orderEdges,if_neg empty,List.flatMap_cons] at *
+    rw [delay.same_event,ih]
 
 /-- Silent scheduling cannot change the dependencies of actors waiting
     for a lock. One rank works across the entire small-step execution. -/

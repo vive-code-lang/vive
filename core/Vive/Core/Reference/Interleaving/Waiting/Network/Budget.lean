@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Waiting.Certificate
-import Vive.Core.Effects.Progress
+import Vive.ControlFlow.Rank
 
 /-! A decreasing budget for control graphs with acyclic nonwaiting
     transitions. Each edge is charged its source selector period, so
@@ -40,7 +40,7 @@ private def estimate (p : Checked) (order : List State) : Std.HashMap State Nat 
     order. Each accepted cost table includes the decreasing-edge proof. -/
 def Covered.budget? (c : Covered p q) : Option (Budget c) := do
   let edges := c.states.flatMap fun s => (moves p s.2 s.1).map fun t => (t,s)
-  let rank ← Effects.Progress.rank? edges
+  let rank ← ControlFlow.rank? edges
   let table := estimate p (c.states.mergeSort fun s t => rank.val s ≤ rank.val t)
   let cost := fun s => table.getD s 0
   if h : Decreases p c.states cost then return ⟨cost,h⟩
