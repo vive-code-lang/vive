@@ -33,7 +33,7 @@ private theorem read (names : NamesOn s ("read.place"::a::b::keys)) (fields : Fi
     exact ⟨(names.get _).typed dst,(names.get _).place src,Fields.Route.names fields route⟩
 
 theorem lexical_on (names : NamesOn s ws) (fields : FieldsNamed rs) : Meaning rs s ws op → Form ws := by
-  form_cases Meaning via Meaning.match_1 in referenceOps on ws as h
+  form_cases Meaning in referenceOps on ws as h
   all_goals first | exact read names fields h | exact borrow names fields h | skip
   all_goals simp only [Field,Value,Move,LocalRef,Cell,Buffer.transfer_iff,Args.one,Args.two,Args.three] at h
   all_goals repeat' rcases h with ⟨_,h⟩

@@ -8,10 +8,7 @@ namespace ViveProofs.CoreSyntax.StorageOp.Buffer
 theorem lexical_on (s : NamesOn scope ws) : Meaning scope ws op → bufferOps.accepts ws := by
   rcases ws with _ | ⟨key,t⟩
   · exact False.elim
-  delta Meaning
-  delta Meaning.match_1
-  dsimp only
-  repeat' (apply Cases.branch <;> intro c <;> try subst key)
+  opcode_cases Meaning on key
   all_goals rcases t with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_,_⟩⟩⟩⟩⟩
   all_goals try exact False.elim
   all_goals simp [Section.accepts,Section.families,bufferOps,family,Family.accepts,Family.verbs,

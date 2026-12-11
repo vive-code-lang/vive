@@ -29,7 +29,7 @@ private theorem window (names : NamesOn s ("bytes.window"::a::b::start::count::a
       (names.get _).word rows,(names.get _).word index,rfl⟩
 
 theorem lexical_on (names : NamesOn s ws) : Meaning s ws op → Form ws := by
-  form_cases Meaning via Meaning.match_1 in byteOps on ws as h
+  form_cases Meaning in byteOps on ws as h
   all_goals try exact window names h
   all_goals simp only [Args.two,Args.three,Args.four,Span] at h
   all_goals repeat' rcases h with ⟨_,h⟩

@@ -8,10 +8,7 @@ namespace ViveProofs.CoreSyntax.StorageOp.Floating
 
 private theorem expression (s : NamesOn scope args) (dst : Place out) :
     Expression scope p i key args op → floatOps.accepts (key::out::args) := by
-  delta Expression
-  delta Expression.match_1
-  dsimp only
-  repeat' (apply Cases.branch <;> intro c <;> try subst key)
+  opcode_cases Expression on key
   all_goals rcases args with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_,_⟩⟩⟩⟩
   all_goals try exact False.elim
   all_goals simp [Section.accepts,Section.families,floatOps,family,Family.accepts,Family.verbs,

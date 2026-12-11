@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Cases
-import ViveProofs.CoreSyntax.StorageOp.Matcher
 import ViveProofs.CoreSyntax.StorageOp.Early.Effect
 
 /-! Exact effects of the production slice pass on non-call
