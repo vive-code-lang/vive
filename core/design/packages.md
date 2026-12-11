@@ -3978,6 +3978,9 @@ Repeat a build with the same cache and inspect its JSON report. For a no-op
 build the driver can validate the output with a file stat and report `cache_hit`.
 For GNU-style options such as `--cflag=@compile.rsp` and `--ldflag=-Wl,@link.rsp`,
 the driver tracks the response files, including nested `@file` arguments.
+When you pass `-include` or `-imacros`, it asks the C preprocessor which
+headers those options read. Editing those headers recompiles the objects.
+Host-specific flags such as `-mtune=native` also apply inside a response file.
 Changing a linker response file, `LIBRARY_PATH` or `LD_RUN_PATH` relinks an
 executable or shared library and reuses its objects.
 Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
@@ -3990,9 +3993,15 @@ linking an executable or shared library with custom linker options on Linux
 or macOS, the driver also records the files selected by the linker. For
 example, if `--ldflag=-lfoo` selects `libfoo.a`, replacing that archive
 relinks the product and reuses the Vive objects. Use an explicit path if a
-new library could appear earlier in an unchanged search path. If a linker
-option such as `--verbose` mixes diagnostics into the input trace, Vive
-writes the product and relinks on subsequent builds.
+new library could appear earlier in an unchanged search path.
+
+If the compiler builds a C source during the link, Vive also tracks that
+source and its headers. Some compilers report only the last source when
+several are linked together. An incomplete report or a linker option such
+as `--verbose` that mixes diagnostics into the trace prevents reuse. Vive
+still writes the product and relinks on subsequent builds. For incremental
+links with several C sources, compile them separately and pass each object
+with `--provider-object`.
 
 Each build reads a SQLite snapshot. If another builder commits first, Vive
 checks the revisions it consumed before committing its own edits. A changed
@@ -4031,6 +4040,12 @@ success. When the adapter immediately returns on both exits and is that
 worker's sole caller, a speed build can inline the worker. The native
 compiler can then discard writes to the copy on refusal. Edits to the
 caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls.py)
+
+For an unchanged package graph, the driver can reuse admission without
+loading each declaration and its imported contracts. It compares the ordered
+package inputs, current source files and aliases, and each package's saved
+revision. If another checkout replaced a dependency in the shared cache,
+Vive checks that dependency before using it again.
 
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.

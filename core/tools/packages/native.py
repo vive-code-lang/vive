@@ -44,8 +44,8 @@ class NativeBuild:
         self.session, self.args, self.project, self.data = session, args, project, data
         self.root = root = project.packages[-1]
         self.exports, self.workers = select(args, project.packages, project.images, project.installed, data)
-        self.sources = toolchain.runtime_sources(root, args.program, self.exports, project.indices)
-        self.tools = toolchain.Toolchain(args, project.packages, session.wheel)
+        self.sources = toolchain.runtime_sources(project, args.program, self.exports)
+        self.tools = toolchain.Toolchain(args, project.packages, session)
         self.source_members = sorted({owner for pkg in project.packages for owner in pkg.source_members})
 
     def library_inputs(self):
@@ -121,8 +121,7 @@ class NativeBuild:
 
         if args.action == "build":
             output_key, inputs = self.library_inputs()
-            libraries = store.json("link-files", output_key) if self.tools.link_inputs else {}
-            relink = libraries is None or not files_current(libraries)
+            relink = not self.tools.link_current(store, output_key)
             if (not relink and reads.valid and not args.emit_dir
                     and store.json("selection", output_key) == [base, reads.versions, *inputs]
                     and (not self.root.headers or files_current(store.json("header-inputs", output_key, {})))):
