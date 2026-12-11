@@ -34,16 +34,21 @@ def adjacent (fn : CheckedFunction) (first root stop start : Token) : Except Str
   unless origin fn root == origin fn first do badPartition fn root.toSite
   unless (origin fn stop).isSome && origin fn stop == origin fn start do badPartition fn start.toSite
 
+/-- The conversion is recorded at the explicit call or at the contextual read. -/
+def extentInput? : Expr → Option Expr
+  | .call _ args => single? args
+  | e => some e
+
 def checkExtent (types : TypeEnv) (fn : CheckedFunction) (setup : Array Stmt) (p : Partition) : Except String Unit := do
   let some extentOrigin := origin fn p.extent | badPartition fn p.extent.toSite
   let some witness := setup.findSome? (fun stmt => match stmt with
     | .bind t _ e => if t.toSite.key == extentOrigin then some (t,e) else none
     | _ => none) | badPartition fn p.extent.toSite
-  let .call convert args := witness.2 | badPartition fn witness.1.toSite
-  let some (.field (.name root) field) := single? args | badPartition fn witness.1.toSite
+  let some (.field (.name root) field) := extentInput? witness.2 | badPartition fn witness.1.toSite
   unless field.text == "len" && incomingEdit fn root && origin fn root == origin fn p.root do
     badPartition fn root.toSite
-  let some (.convert ty) := (fn.exprs[convert.toSite.key]?).bind (·.call) | badPartition fn convert.toSite
+  let site : Site := witness.2.site
+  let some (.convert ty) := (fn.exprs[site.key]?).bind (·.call) | badPartition fn site
   unless (types.domain ty).isSome && !changesExtent fn witness.1 setup do badPartition fn witness.1.toSite
 
 def checkParent (types : TypeEnv) (fn : CheckedFunction) (site : Site) : Except String Unit := do

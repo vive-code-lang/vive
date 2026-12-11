@@ -45,6 +45,18 @@ private def residentFieldValue? (base : Expr) (field : Token) : Emit (Option Val
   emit field.toSite ["ref.word",result,binding.name]
   return some {operand := result}
 
+private def projection (eval : Expr → Emit Value) (e : Expr) : Emit Value := do
+  let c ← read
+  if c.hasHosts then
+    if let some v ← hostValue? eval e then return v
+  if let .field base field := e then
+    if let some v ← residentFieldValue? base field then return v
+    if c.hasOwners then
+      if let some v ← Ownership.metadataField? eval base field then return v
+    if let some v ← Aggregate.fieldValue? eval base field then return v
+  let some v ← viewRead? eval e | problem e.site "S_TYPE" "expected a field or view element"
+  return v
+
 private def invokeProcedure (value : Expr → Emit Value) (n : Token) (callee : String)
     (args : Array Expr) (dest : Option (Array String)) : Emit Value := do
   let c ← read
@@ -101,8 +113,6 @@ mutual
     let ty := info.map (·.type)
     if let some n := info.bind (·.constant) then
       return constant ((n % (2^64 : Int)).toNat) (if ty == some (.named "Bool") then .boolean else .word)
-    if c.hasHosts && (e matches .field .. | .index .. | .binary ..) then
-      if let some v ← hostValue? value e then return v
     match e with
     | .call n args =>
       if let some i := info then
@@ -127,12 +137,11 @@ mutual
         | some (.procedure name) => return ← invokeProcedure value n name args dest
         | none => pure ()
       invokeProcedure value n n.text args dest
-    | .field base field =>
-      if let some v ← residentFieldValue? base field then return v
-      if c.hasOwners then
-        if let some v ← Ownership.metadataField? value base field then return v
-      if let some v ← Aggregate.fieldValue? value base field then return v
-      problem e.site "S_TYPE" "a view projection requires an explicit result domain"
+    | .field .. | .index .. =>
+      let v ← projection value e
+      if let some (.convert target) := info.bind (·.call) then
+        return ← convertWord e.site .rawWord target v
+      return v
     | .propagate tok arg =>
       if c.hasOwners then
         if let some v ← Ownership.propagate? value publish tok arg then return v
@@ -163,6 +172,8 @@ mutual
       if let some n := x.literal then return constant (1-n) .boolean
       let r ← slot; emit op.toSite ["xor",r,x.operand,"1"]; return {operand := r, kind := .boolean, upper := 1}
     | .binary op a b =>
+      if c.hasHosts then
+        if let some v ← hostValue? value e then return v
       if op.text == "&&" || op.text == "||" then
         let r ← slot; let yes ← fresh; let no ← fresh; let done_ ← fresh
         discard <| condition e yes no
@@ -182,8 +193,7 @@ mutual
       let operandTy ← if (comparison? op.text).isSome then typeOf? a else pure ty
       let raw ← loweredArithmetic op operandTy left (← Observe.hold left (value b))
       constrain op.toSite ty raw
-    | .index .. | .window .. =>
-      problem e.site "S_TYPE" "a view projection requires an explicit result domain"
+    | .window .. => problem e.site "S_VIEW" "windows are call-local view arguments"
     | .awaitTask .. | .spawn .. => problem e.site "S_CONTROL" "expression requires its enclosing outcome or task scope"
 
   partial def condition (e : Expr) (yes no : String)
