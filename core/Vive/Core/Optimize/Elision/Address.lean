@@ -28,14 +28,12 @@ structure Frames where
 
 def Frames.opaque : Frames := ⟨{},Thunk.mk fun _ => {}⟩
 
+/-- Request every position of an actual whose whole input may change. -/
+def Frames.requests (inputs : InputPlan) (p : CheckedProc) : List CallFrame.Formal :=
+  CallFrame.forwardsWith p.code (fun name args => Std.HashSet.ofList (inputs.writes name args)) (·.contains ·)
+
 def Frames.prepare (lookup : CallFrame.Bodies) (inputs : InputPlan) (p : CheckedProc) : Frames :=
-  ⟨inputs,Thunk.mk fun _ =>
-    let missing := p.code.toList.flatMap fun
-      | .step (.call name _ args _) .. =>
-        let changed := Std.HashSet.ofList (inputs.writes name args)
-        Analysis.Indexed.filterMap args fun pos slot => if changed.contains slot then some (name,pos) else none
-      | _ => []
-    CallFrame.inferFrom (addressBodies lookup) missing⟩
+  ⟨inputs,Thunk.mk fun _ => CallFrame.inferFrom (addressBodies lookup) (Frames.requests inputs p)⟩
 
 /-- Index the actuals with at least one unprotected formal position.
     A retained alias cannot hide a replacement through another position. -/
