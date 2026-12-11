@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Named
+import Vive.Surface.Frame.Family.Declarations
+import Vive.Surface.Frame.Substitution
 import Vive.Surface.Frame.Family.Block
 import Vive.Surface.Frame.Family.Directive
 
@@ -8,6 +9,11 @@ import Vive.Surface.Frame.Family.Directive
     braced names, preserving surrounding instructions and registers. -/
 namespace Vive.Surface.Frame
 open Substitution (Bindings)
+
+/-- Look up a selector in the enclosing row before introducing the next row’s binders. -/
+def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.Scope :=
+  {codes, collection := fun k => env.getD k k}
+
 namespace Assembly
 
 def parameter? (source : String) (pos : String.Pos) : Option (String × String.Pos) :=

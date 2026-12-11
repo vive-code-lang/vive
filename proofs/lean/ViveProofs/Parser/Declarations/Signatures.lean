@@ -54,7 +54,7 @@ def EffectOK (role : ModuleRole) (effects : Option (Array Token)) (s : Cursor) :
 
 inductive Signature (pub : Bool) (role : ModuleRole) (bs : Array Token) (s : Cursor) :
     FunctionDecl → Cursor → Prop
-  | declared (params : Parens (Parameter pub) s ps.toList u)
+  | declared (params : Parameters pub s ps u)
       (result : ResultContract pub role bs ps u res v) (template_ : TemplateOK bs ps res v)
       (effects : Effects v eff w) (exits : PackageExits role w xs t) (valid : EffectOK role eff t) :
       Signature pub role bs s {typeParameters := bs, params := ps, result := res, effects := eff, exits := xs} t
@@ -133,7 +133,7 @@ theorem PackageExits.span (h : PackageExits role s xs t) : Span s t := by
 
 theorem Signature.span (h : Signature pub role bs s fn t) : Span s t := by
   obtain ⟨ps,res,_,eff,exits,_⟩ := h
-  exact (((ps.span (fun p => p.span)).trans res.span).trans eff.span).trans exits.span
+  exact ((ps.span.trans res.span).trans eff.span).trans exits.span
 
 theorem Signature.result_required (h : Signature pub role bs s fn t)
     (required : pub = true ∨ role = .interface ∨ bs ≠ #[]) : fn.result ≠ none := by
@@ -186,7 +186,7 @@ theorem Signature.syntax (h : Signature pub role bs s fn t) (noExits : role ≠ 
     (ok : Supplies g signatureShapes) (plain : PlainNames s) : Syntax g valueSignatureShape s t := by
   obtain ⟨_,params,types,results,effects,_⟩ := signature_rules ok
   obtain ⟨ps,res,_,eff,exits,_⟩ := h
-  have here := plain.span (ps.span (fun p => p.span))
+  have here := plain.span ps.span
   cases exits with
   | package => contradiction
   | source =>
@@ -197,7 +197,7 @@ theorem Signature.package (h : Signature pub .interface bs s fn t)
   obtain ⟨_,params,types,results,effects,exitRules⟩ := signature_rules ok
   have required := h.result_required (.inr (.inl rfl))
   obtain ⟨ps,res,_,eff,exits,_⟩ := h
-  have here := plain.span (ps.span (fun p => p.span))
+  have here := plain.span ps.span
   cases exits with
   | source => contradiction
   | package _ read =>

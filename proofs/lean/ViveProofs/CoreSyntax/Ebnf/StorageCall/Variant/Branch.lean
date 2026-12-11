@@ -6,7 +6,6 @@ import ViveProofs.CoreSyntax.Ebnf.FrameSequence
     payload destinations, and one named continuation. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Vive.Core (Proc Record Line Result)
-open Vive.Core.Syntax.Variants (alternatives matchValue)
 open Vive.Source (splitClause)
 open Header (Split splitClause_iff)
 open Physical.Nominal (Sections sections_iff)

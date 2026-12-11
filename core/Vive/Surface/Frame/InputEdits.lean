@@ -1,8 +1,33 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Operands.Paths
 
 namespace Vive.Surface.Frame
+
+/-- A conversion can only edit through its operand. Other calls and moves
+    stop the search without resolving any later names. -/
+@[specialize] private def writes {m} [Monad m] (conversion : String → m Bool) : Expr → m Bool
+  | .call t #[arg] => do
+    if ← conversion t.text then writes conversion arg else pure true
+  | .call .. => pure true
+  | .unary op e => if op.text == "move" then pure true else writes conversion e
+  | .propagate _ e | .field e _ => writes conversion e
+  | .index a _ b | .binary _ a b => writes conversion a <||> writes conversion b
+  | .window a _ b c => writes conversion a <||> writes conversion b <||> writes conversion c
+  | _ => pure false
+
+/-- Loan decisions keep every call, even a numeric conversion. -/
+def mayEdit (e : Expr) := Id.run (writes (fun _ => pure false) e)
+
+def RecordShapes.editsInput {m} [Monad m] (shapes : RecordShapes) (e : Expr)
+    (resolve : String → m String) (declared : String → m Bool) : m Bool :=
+  let bound := fun name => do
+    if (← resolve name) != name then return true
+    declared name
+  writes (fun name => do
+    if name.contains '.' then return false
+    return (← shapes.numericConstructor? bound name true).isSome) e
 
 def Callables.abstractInput (s : Callables) (ty : String) : Bool :=
   !s.parameters.isEmpty && (s.parameters.contains ty ||

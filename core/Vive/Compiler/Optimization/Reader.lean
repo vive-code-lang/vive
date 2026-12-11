@@ -10,7 +10,7 @@ namespace Vive.Compiler.Optimization
 open Core Reference Visibility FrameOccupancy Correspondence
 open Analysis.Reachable
 
-abbrev Failure := Composition.Failure
+abbrev Failure := Certification.Failure
 
 private def checkEach {P : α → Prop} (xs : List α)
     (check : (x : α) → Except Failure (PLift (P x))) : Except Failure (PLift (∀ x ∈ xs, P x)) := do
@@ -115,7 +115,7 @@ private def shared (p : Checked) (mode : Assumptions) : Shared :=
 private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
     (cache : Shared) (calculated : cache = shared p source.mode) (w : Worker) :
     Except Failure (PLift (Covered source p q workers w)) := do
-  let issue := Composition.Failure.mk w.source none
+  let issue := Certification.Failure.mk w.source none
   match left : p.findProc? w.source, right : q.findProc? w.name with
   | some a, some b =>
     if headers : Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf then
@@ -129,7 +129,7 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
       | .error message => throw (issue message)
       | .ok pcs =>
         let all ← checkEach pcs (P := Valid source p workers w.seed positions a b) fun pc => do
-          let bad := Composition.Failure.mk w.source (some pc)
+          let bad := Certification.Failure.mk w.source (some pc)
           match l : a.code[pc]?, r : b.code[pc]? with
           | some i, some j =>
             have exit : cache.hints = Optimizer.silentReturns p := by rw [calculated]; rfl

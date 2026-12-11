@@ -366,7 +366,7 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
   if info.regions.isEmpty then return ⟨info,{},#[],#[],{},entry,{}⟩
 
 
-  let defs := Definitions.build p decisions info effects stored
+  let defs := Definitions.build p effects info decisions stored
   let mut facts := #[]
   let mut ordinary := #[]
   let mut unchecked := #[]
@@ -391,7 +391,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let work := Thunk.mk fun _ => Work.regions p info.directOwners (info.regions.map fun r => (r.header,r.parent))
   let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
   let inputWords := fun (r : Region) => words.getD r.header []
-  let replay := Thunk.mk fun _ => Definitions.build p {} info effects
+  let replay := Thunk.mk fun _ => Definitions.build p effects info
   let mut orderedCount := 0
   let mut spanCount := 0
   let retained := Thunk.mk fun _ => StoredWord.retainedBounds effects.writtenActuals p

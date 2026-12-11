@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Elision.Stream

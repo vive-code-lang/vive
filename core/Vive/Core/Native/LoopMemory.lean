@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Instructions
+import Vive.Core.Native.Operands
+import Vive.Core.CByteIO
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.RepeatedStores
 import Vive.Core.Optimize.LoadRunPlan
 
 /-! Memory loop emission consumes admitted bounds, layouts and alias facts. -/
 namespace Vive.Core.Native
-open Vive.C (Statement)
-open Instructions
+open Vive.C (Statement label go)
 
 def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
     (fallback : Statement) : Result Statement := do

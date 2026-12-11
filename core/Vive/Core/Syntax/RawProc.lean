@@ -1,4 +1,4 @@
-import Vive.Source.Signature
+import Vive.Source.Signature.Types
 import Vive.Core.LayoutFamilies
 import Vive.Core.LiteralTable
 import Vive.Source.Ambient

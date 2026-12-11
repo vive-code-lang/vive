@@ -42,6 +42,14 @@ theorem scope (i : Index) (p : Position) (key : String) :
   exact names _ _
 
 
+/-- Cursor lookup and completion agree, including shadowed bindings. -/
+theorem visible_eq_scope (i : Index) (p : Position) : i.visible? p = ((i.scope p)[·]?) := by
+  funext key
+  rw [scope]
+  unfold Index.visible? latest applicable
+  rw [Array.findRev?_eq_find?_reverse,←Array.find?_toList,Array.toList_reverse]
+  simp only [Bool.and_comm]
+
 end Navigation
 
 end ViveProofs.Diagnostics.Editor

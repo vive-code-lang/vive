@@ -1,3 +1,4 @@
+import Vive.Core.Foreign.Origins
 import Vive.Core.Native.ProviderSymbols
 import Vive.Core.Native.Provenance
 import Vive.C.TranslationUnit

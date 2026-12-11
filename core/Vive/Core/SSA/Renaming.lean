@@ -23,7 +23,7 @@ private theorem Named.forward {cfg : CFG} (order : Follows cfg pc prev)
   refine .common [(.from prev y,v),(.from prev x,v)] (by simp [order]) ?_ ?_
   · simp only [List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq]
     rintro _ _ (⟨rfl,rfl⟩|⟨rfl,rfl⟩) <;> apply reached
-  · simp [Value.commonIncoming?,self,guard]
+  · simp [Value.commonBy?,self]
 
 private abbrev Writes := Std.HashMap Nat Nat
 
@@ -338,7 +338,7 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
             let before := (← r.parameterReads.get)[pc]!
             let incoming ← rows fromEdge (a::b::rest)
             have next : incoming.1.map Prod.fst = r.cfg.predecessors[pc]!.reverse := by rw [order]; exact incoming.2.1
-            let result := key.commonIncoming? (incoming.val.map Prod.snd)
+            let result := key.commonBy? Prod.snd incoming.val
             -- A recursive lookup can use the provisional name before this
             -- join resolves. Keep its substitution in that case. Counting
             -- reads per block also covers nested queries of other slots.

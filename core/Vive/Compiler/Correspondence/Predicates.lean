@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Observations
+import Vive.Core.IR.Comparison
 
 /-! Compare the relation known on each emitted edge with the original
     word predicate, allowing either operand order or branch polarity. -/

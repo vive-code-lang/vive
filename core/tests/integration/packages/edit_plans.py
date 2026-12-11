@@ -106,7 +106,7 @@ fn pigment i:word -> :word
 
     # Model two hosts with identical compiler paths, stamps and flags.
     args = ["build", str(work), "--cache", str(work/"cache"), "-o", str(work/"native.so")]
-    with patch.object(package_driver, "boot_session", side_effect=["one", "one", "two"]):
+    with patch.object(package_driver.toolchain, "boot_session", side_effect=["one", "one", "two"]):
         for rebuild in (True, False, True):
             with redirect_stdout(StringIO()) as result:
                 assert not package_driver.main([*args, "--cflag=-mtune=native"])

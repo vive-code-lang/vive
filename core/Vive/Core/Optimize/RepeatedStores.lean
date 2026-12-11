@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.PatternSteps
 import Vive.Core.Optimize.WordUpdate
 
 /-! Recognize a counted loop which stores one invariant word in consecutive fields. -/
@@ -25,22 +26,11 @@ structure Loop (p : CheckedProc) (head : Nat) where
     Updates p first second latch index count layout.bytes.toUInt64 ∧
     p.code[latch]? = some (.step (.cmp .eq (.reg count) (.lit 0)) finish head)
 
-private structure Step (p : CheckedProc) (pc : Nat) where
-  op : Op
-  yes : Nat
-  no : Nat
-  atPC : p.code[pc]? = some (.step op yes no)
-
-@[inline] private def step? (p : CheckedProc) (pc : Nat) : Option (Step p pc) :=
-  match h : p.code[pc]? with
-  | some (.step op yes no) => some ⟨op,yes,no,h⟩
-  | _ => none
-
 def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
-  let ⟨.byteStore view (.reg index) value layout, first, no, store⟩ ← step? p head | none
+  let ⟨.step (.byteStore view (.reg index) value layout) first no, store⟩ ← p.instruction? head | none
   let a ← WordUpdate.read? p first
   let b ← WordUpdate.read? p a.yes
-  let ⟨.cmp .eq (.reg count) (.lit 0), finish, back, test⟩ ← step? p b.yes | none
+  let ⟨.step (.cmp .eq (.reg count) (.lit 0)) finish back, test⟩ ← p.instruction? b.yes | none
   if independent : back = head ∧ [view,index,count].Nodup ∧ value ≠ .reg index ∧ value ≠ .reg count then
     let complete := fun (updates : Updates p first a.yes b.yes index count layout.bytes.toUInt64) =>
       (⟨view,index,count,value,layout,finish,independent.2.1,independent.2.2,
