@@ -204,7 +204,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
     (grantedViews p graph target units).toList.map ("grantedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
-    resourceReports graph name units ++
+    resourceReports name units ++
     (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++
     links ++ protocolReports graph name ++
     waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
