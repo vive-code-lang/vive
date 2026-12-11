@@ -804,9 +804,11 @@ type arguments on frame calls. For example, `sizeof<u8[4]>()` and
 unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
 count, declare a type alias.
 
-Square brackets on a value select an element or window. When a
-bracketed list between `<` and `>` contains a comma, a place or field
-before `<` or a place name in the list keeps it in the value grammar.
+Square brackets on a value select an element or window. In a list
+between `<` and `>` containing both brackets and a comma, the reader
+keeps the comparisons if `<` follows a place or one of its fields,
+if the list names a place, or if the brackets index a table, column
+or `.bits` selector.
 Thus `choose(n < cells[0], n > (1))` passes two predicates. Use a
 type alias if an explicit type list would be ambiguous.
 
