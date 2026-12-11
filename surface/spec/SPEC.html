@@ -3879,9 +3879,15 @@ arguments with commas.</p>
 <p>In a braced module without place declarations, a value record can
 use built-in integer and Boolean fields. Name the record in a value
 function, as a field of another value record or as a sum payload,
-as in <code>sum Range { Empty, Limits(Interval) }</code>. A constructor call
-also selects the value layout. If the same name is a local sum tag,
-<code>Ok</code> or <code>Err</code>, give the value an explicit record type.</p>
+as in <code>sum Range { Empty, Limits(Interval) }</code>. A fresh binding
+such as <code>r := Interval(lo, hi);</code> also selects the value layout.</p>
+<p>A return, argument or typed binding can supply an outcome type.
+For example, in <code>mode() -&gt; m.Mode { return Count(true); }</code>,
+<code>Count</code> can be a tag from the imported module. That call leaves
+a physical record named <code>Count</code> available to its clients. A call
+in such a position selects a value record on its own only when
+the module has no imports and the constructor name is neither
+a local sum tag nor one of the Result tags <code>Ok</code> and <code>Err</code>.</p>
 <p>Adjacent field names share the type after the colon. In the
 <a href="examples/value-record.vive">interval example</a>, <code>lo hi:u8;</code> declares
 <code>lo:u8; hi:u8;</code> in that order. All names must be distinct across

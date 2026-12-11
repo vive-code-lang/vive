@@ -87,9 +87,19 @@ def sumTags (ts : Array Token) (i depth := 0) (tags : Std.HashSet String := {"Ok
   else tags
 termination_by ts.size - i
 
+/-- Imports can supply contextual tags whose declarations are in
+    another source file. Only a closed module has a complete tag set. -/
+def knownTags? (ts : Array Token) : Option (Std.HashSet String) :=
+  if ts.any (·.text == "import") then none else some (sumTags ts)
+
+/-- A fresh, unannotated binding gives its constructor no outcome
+    context. A typed binding, return or argument can supply one. -/
+def inferredBinding (ts : Array Token) (i : Nat) : Bool :=
+  ts[i-1]!.text == ":=" && ["{",";","}"].contains ts[i-3]!.text
+
 /-- Scan one value declaration. In a sum, only the types inside a
     case's parentheses refer to records. Case labels are independent. -/
-def usesRecord (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (Std.HashSet String))
+def usesRecord (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (Option (Std.HashSet String)))
     (payload : Bool) (i depth : Nat) : Bool :=
   if h : i+1 < ts.size then
     let t := ts[i].text
@@ -100,14 +110,15 @@ def usesRecord (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (St
         (before == "[" && ts[i-2]!.text == "Result") || (before == "," && after == "]"))
     let next := if t == "{" || t == "(" then depth+1
       else if t == "}" || t == ")" then depth-1 else depth
-    (reference && names.contains t && (payload || after != "(" || !tags.get.contains t)) ||
+    (reference && names.contains t && (after != "(" || payload || inferredBinding ts i ||
+      tags.get.any (fun labels => !labels.contains t))) ||
       (!(next == 0 && (t == ";" || t == "}")) && usesRecord ts names tags payload (i+1) next)
   else false
 termination_by ts.size - i
 
 def hasValueRecord (ts : Array Token) : Bool :=
   let names := Thunk.mk fun _ => recordNames ts (hasValueTypes ts)
-  let tags := Thunk.mk fun _ => sumTags ts
+  let tags := Thunk.mk fun _ => knownTags? ts
   hasDeclarationHead ts fun start =>
     let i := headPosition ts start
     let head := ts[i]!.text

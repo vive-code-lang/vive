@@ -6,7 +6,7 @@ import ViveProofs.Grammar.Lexer.Place
     before the end of a value declaration. -/
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Token)
-open Vive.Surface.Frame (recordNames sumTags usesRecord recordHead hasValueTypes)
+open Vive.Surface.Frame (recordNames sumTags knownTags? inferredBinding usesRecord recordHead hasValueTypes)
 
 def CandidateRecord (ts : Array Token) (i : Nat) :=
   spelling ts i = "record" ∧ RecordHead ts i (hasValueTypes ts) CoreType
@@ -100,10 +100,29 @@ def OutcomeTag (ts : Array Token) (n : String) := n ∈ ["Ok","Err"] ∨ TagLabe
 theorem sumTags_iff : (sumTags ts).contains name ↔ OutcomeTag ts name := by
   simpa [OutcomeTag,tagDepth,Std.HashSet.contains_insert,eq_comm (b := name)] using tags ts 0 {"Ok","Err"} name
 
+def Imported (ts : Array Token) := ∃ j, ∃ h : j < ts.size, ts[j].text = "import"
+
+def PlainCall (ts : Array Token) (i : Nat) :=
+  (spelling ts (i-1) = ":=" ∧ spelling ts (i-3) ∈ ["{",";","}"]) ∨
+    (¬Imported ts ∧ ¬OutcomeTag ts (spelling ts i))
+
+private theorem knownTags_iff :
+    (knownTags? ts).any (fun labels => !labels.contains name) ↔
+      ¬Imported ts ∧ ¬OutcomeTag ts name := by
+  unfold knownTags?
+  have imports : ts.any (·.text == "import") ↔ Imported ts := by
+    simp only [Array.any_eq_true,beq_iff_eq,Imported]
+  split
+  · rename_i h
+    simp [imports.mp h]
+  · rename_i h
+    simp only [Option.any_some,Bool.not_eq_true',←Bool.not_eq_true,sumTags_iff,
+      mt imports.mpr h,not_false_eq_true,true_and]
+
 def TypeOrConstructor (ts : Array Token) (payload : Bool) (i depth : Nat) : Prop :=
   let prev := spelling ts (i-1)
   let next := spelling ts (i+1)
-  (payload = true ∨ next ≠ "(" ∨ ¬OutcomeTag ts (spelling ts i)) ∧
+  (next ≠ "(" ∨ payload = true ∨ PlainCall ts i) ∧
     prev ≠ "." ∧ next ≠ "." ∧ (if payload then depth > 1 else prev ∈ [":","->"] ∨ next = "(" ∨
     (prev = "[" ∧ spelling ts (i-2) = "Result") ∨ (prev = "," ∧ next = "]"))
 
@@ -130,15 +149,18 @@ private theorem use_step : RecordUse ts payload i depth ↔ i+1 < ts.size ∧
     · exact .later a b c
 
 theorem usesRecord_iff (ts : Array Token) (payload : Bool) (i depth : Nat) :
-    usesRecord ts (recordNames ts (hasValueTypes ts)) (Thunk.mk fun _ => sumTags ts) payload i depth ↔ RecordUse ts payload i depth := by
+    usesRecord ts (recordNames ts (hasValueTypes ts)) (Thunk.mk fun _ => knownTags? ts) payload i depth ↔
+      RecordUse ts payload i depth := by
   rw [usesRecord,use_step]
   split
   · rename_i inside
     have first : i < ts.size := by omega
     simp only [inside,true_and,←spelling_at first,←spelling_at inside,←spelling_bang,
       Bool.and_eq_true,Bool.or_eq_true,Bool.not_eq_true',←Bool.not_eq_true,bne_iff_ne,beq_iff_eq,
-      Thunk.get,sumTags_iff,recordNames_iff,usesRecord_iff ts payload (i+1)]
-    cases payload <;> simp [TypeOrConstructor,nextDepth,and_assoc,or_assoc] <;> simp only [and_comm,and_left_comm,and_assoc]
+      Thunk.get,knownTags_iff,recordNames_iff,usesRecord_iff ts payload (i+1)]
+    cases payload <;>
+      simp [TypeOrConstructor,PlainCall,inferredBinding,←spelling_bang,nextDepth,and_assoc,or_assoc] <;>
+      simp only [and_comm,and_left_comm,and_assoc]
   · simp [*]
 termination_by ts.size - i
 

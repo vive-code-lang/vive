@@ -79,6 +79,9 @@ Boolean types. Write `record Interval { lo hi:u8; }` to group
 fields with one type. The [interval example](spec/examples/value-record.vive)
 passes `Interval(lo, hi)` to a helper that reads the two fields. An
 interval can also be a field of a larger value record or a sum payload.
+If the module has imports or a sum with a tag named `Interval`,
+use `r := Interval(lo, hi);` or name `Interval` in a parameter or
+result type. Both forms select the value layout.
 
 <!-- vive:run -->
 ```sh
