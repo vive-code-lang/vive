@@ -27,22 +27,20 @@ namespace PositionViews
 
 @[noinline] private def indexed (d : Proc) (width : Nat) : PositionViews :=
   Analysis.withMembers width (d.args.map (·.name)) fun formal =>
-  Analysis.withMembers width ((d.args.filter (·.live)).map (·.name)) fun live =>
   d.withExitMasks width fun yes no =>
-    ⟨(Analysis.NameIndex.first (·.name) d.slots).get, formal, live, yes, no⟩
+    -- A wide ordinary signature still queries formals and exits.
+    -- Only slots with origins query the backing view and its entry state.
+    if d.args.any (·.origins.isSome) || d.locals.any (·.origins.isSome) then
+      Analysis.withMembers width ((d.args.filter (·.live)).map (·.name)) fun live =>
+        ⟨(Analysis.NameIndex.first (·.name) d.slots).get,formal,live,yes,no⟩
+    else {direct d with formal, yes, no}
 
 /-- Keep first-match lookup and the independent existence of a live argument.
     Even duplicate names before declaration admission preserve both answers. -/
 private theorem indexed_eq (d : Proc) (width : Nat) : indexed d width = direct d := by
-  unfold indexed
-  unfold direct Analysis.withMembers Proc.withExitMasks Proc.withExitMask
+  unfold indexed direct Analysis.withMembers Proc.withExitMasks Proc.withExitMask
   dsimp only [Analysis.withMembers,Analysis.NameIndex.first]
-  congr 1
-  · funext n
-    apply Bool.eq_iff_iff.mpr
-    simp [List.any_eq_true]
-  · funext n
-    apply Bool.eq_iff_iff.mpr
+  split <;> congr 1 <;> funext n <;> apply Bool.eq_iff_iff.mpr <;>
     simp [List.any_eq_true,and_left_comm,and_comm,and_assoc]
 
 /-- Share the frame and both exit masks across a batch of position checks. -/
