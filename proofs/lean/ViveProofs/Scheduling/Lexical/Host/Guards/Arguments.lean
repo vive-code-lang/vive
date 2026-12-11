@@ -6,11 +6,11 @@ import Vive.Compiler.Package.Reference
 namespace ViveProofs.Scheduling.Lexical.Host.Guards
 
 open Vive.Core
-open Vive.Compiler.Opt (ProbeArgument ProbeABI)
+open Vive.Compiler (HostCall)
 
-private theorem argument {s : Slot} (got : ProbeArgument.prepare s text = .ok arg) :
+private theorem argument {s : Slot} (got : HostCall.Argument.prepare s text = .ok arg) :
     arg.word?.isSome = s.ty.intDomain?.isSome := by
-  unfold ProbeArgument.prepare at got
+  unfold HostCall.Argument.prepare at got
   cases h : s.ty.intDomain? with
   | some d =>
     rw [h] at got
@@ -22,15 +22,15 @@ private theorem argument {s : Slot} (got : ProbeArgument.prepare s text = .ok ar
     all_goals repeat' first | split at got | cases got
     all_goals rfl
 
-def values (abi : ProbeABI) := abi.arguments.map ProbeArgument.word?
+def values (abi : HostCall) := abi.arguments.map HostCall.Argument.word?
 
 def types (q : CheckedProc) := (q.decl.args.filter Slot.live).map (fun a => a.ty.intDomain?.isSome)
 
 private def collect (slots : List Slot) (xs : List String) :=
-  (slots.zip xs).mapM fun (s,text) => ProbeArgument.prepare s text
+  (slots.zip xs).mapM fun (s,text) => HostCall.Argument.prepare s text
 
 private theorem kinds (slots : List Slot) (sz : slots.length = xs.length) (h : collect slots xs = .ok args) :
-    mask (args.map ProbeArgument.word?) = slots.map (fun a => a.ty.intDomain?.isSome) := by
+    mask (args.map HostCall.Argument.word?) = slots.map (fun a => a.ty.intDomain?.isSome) := by
   induction slots generalizing xs args with
   | nil => cases h; rfl
   | cons s ss ih =>
@@ -43,9 +43,9 @@ private theorem kinds (slots : List Slot) (sz : slots.length = xs.length) (h : c
       cases eq
       exact List.cons.injEq _ _ _ _ |>.mpr ⟨argument head,ih (Nat.succ.inj sz) tail⟩
 
-theorem prepared (found : p.entry root = .ok q) (h : ProbeABI.prepare p root args = .ok abi) :
+theorem prepared (found : p.entry root = .ok q) (h : HostCall.prepare p root args = .ok abi) :
     mask (values abi) = types q := by
-  unfold ProbeABI.prepare at h
+  unfold HostCall.prepare at h
   obtain ⟨q',hit,h⟩ := Result.bind_ok h
   cases Except.ok.inj (hit.symm.trans found)
   obtain ⟨os,_,h⟩ := Result.bind_ok h
@@ -57,14 +57,14 @@ theorem prepared (found : p.entry root = .ok q) (h : ProbeABI.prepare p root arg
   cases eq
   apply kinds _ (beq_iff_eq.mp size) known
 
-def inputs (abi : ProbeABI) := abi.arguments.map ProbeArgument.input
+def inputs (abi : HostCall) := abi.arguments.map HostCall.Argument.input
 
-theorem scalars (abi : ProbeABI) : (values abi).filterMap id = Host.words (inputs abi) := by
+theorem scalars (abi : HostCall) : (values abi).filterMap id = Host.words (inputs abi) := by
   unfold values Host.words inputs
   induction abi.arguments with
   | nil => rfl
   | cons x xs ih =>
-    cases h : x.value <;> simp_all [ProbeArgument.word?, ProbeArgument.input]
+    cases h : x.value <;> simp_all [HostCall.Argument.word?, HostCall.Argument.input]
     split <;> simp_all
 
 end ViveProofs.Scheduling.Lexical.Host.Guards

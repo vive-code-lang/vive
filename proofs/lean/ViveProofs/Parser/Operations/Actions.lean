@@ -8,7 +8,7 @@ namespace ViveProofs.Parser.Operations
 open Vive.Surface (Token Cursor validName)
 open Vive.Surface.Operations (Action)
 open Vive.Surface.Operations.Reader (named action)
-open Declarations (Name Claims Advancing)
+open Declarations (Claims)
 open Std (HashSet)
 
 inductive NamedAction (child : BodyRule) (lexical : Bool) (s : Cursor) : Action → Cursor → Prop
@@ -24,7 +24,7 @@ def Builtin (lexical : Bool) (mark : String) (s : Cursor) :=
 inductive ActionForm (child : BodyRule) (lexical : Bool) (s : Cursor) : Action → Cursor → Prop
   | returned (kw : (token s).text = "return") (val : Return lexical (token s) (advance s) a u)
       (semi : (token u).text = ";") : ActionForm child lexical s a (advance u)
-  | drop (start : Builtin lexical "drop" s) (name : Name (advance (advance s)) n u)
+  | drop (start : Builtin lexical "drop" s) (name : LocatedName (advance (advance s)) n u)
       (cl : (token u).text = ")") (semi : (token (advance u)).text = ";") :
       ActionForm child lexical s (.drop (token s) n) (advance (advance u))
   | exchange (start : Builtin lexical "exchange" s) (read : Exchange (token s) (advance s) a t) :
@@ -66,7 +66,7 @@ theorem named_iff : Reads (named lexical seen child) s (a,used) t ↔ NamedActio
 theorem action_iff : Reads (action lexical seen child) s (a,used) t ↔
     ActionForm (Reads child) lexical s a t ∧ Claims seen (localName a) used := by
   have after : token (advance s) = token s 1 := token_advance ..
-  simp [action,return_iff,exchange_iff,Declarations.name_iff,-reads_identifier,reads_ite,named_iff,
+  simp [action,return_iff,exchange_iff,locatedName_iff,-reads_identifier,reads_ite,named_iff,
     and_assoc,exists_and_left,after]
   constructor
   · rintro (⟨no,(⟨raw,kw,op,n,u,name,cl,semi,rfl,rfl,eq⟩ | ⟨nd,rest⟩)⟩ | ⟨kw,a,u,val,semi,rfl,rfl,eq⟩)
@@ -88,12 +88,12 @@ theorem action_iff : Reads (action lexical seen child) s (a,used) t ↔
     | named no nd ne read =>
       exact .inl ⟨no,.inr ⟨by simpa [Builtin] using nd,.inr ⟨by simpa [Builtin] using ne,read,claims⟩⟩⟩
 
-theorem NamedAction.span (h : NamedAction child lex s a t) (move : Advancing child) : Span s t := by
+theorem NamedAction.span (h : NamedAction child lex s a t) (move : Framed child) : Span s t := by
   cases h with
   | call _ target _ rest => exact target.span.1.trans (rest.span move)
   | local_ _ n _ _ _ v => exact ((n.span.1.trans .advance).trans v.span).trans .advance
 
-theorem ActionForm.span (h : ActionForm child lex s a t) (move : Advancing child) : Span s t := by
+theorem ActionForm.span (h : ActionForm child lex s a t) (move : Framed child) : Span s t := by
   cases h with
   | returned _ val _ => exact (Span.advance.trans val.span).trans .advance
   | drop _ name => exact (((Span.advance.trans .advance).trans name.span).trans .advance).trans .advance

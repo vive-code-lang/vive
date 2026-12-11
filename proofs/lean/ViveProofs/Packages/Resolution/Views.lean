@@ -4,6 +4,7 @@ import ViveProofs.Packages.Resolution.Types
 import ViveProofs.Typing.Allocation
 import Vive.Core.Disposal.Issued
 import Vive.Core.Requirements.Inference
+import Vive.Core.Result.Lists
 
 /-! Relate the generic worker in a deployed instance to the numbered
     procedure that the compiler checked in its admission graph. -/
@@ -21,12 +22,10 @@ structure InstanceView (q r : CheckedProc) (bs : List (String × Ty)) : Prop whe
   operation : ∀ {pc : Nat} {op y z}, q.code[pc]? = some (.step op y z) → Noncall op →
     ∃ f : ReadMap, f.Typed r.decl.slots.toArray ∧ r.code[pc]? = some (.step (f.operation op) y z)
 
-private theorem selected_edges (m : MethodTable) (ys : List (ProcInstance × String)) (bs) (ins : Instr) (sym) :
+private theorem selected_edges (m : MethodTable) (ys : Aliases) (bs) (ins : Instr) (sym) :
     Instr.successors (calls m ys bs ins sym) = Instr.successors ins := by
   unfold calls
-  split <;> try rfl
-  dsimp only
-  repeat' first | rfl | split
+  split <;> rfl
 
 private theorem unchanged (h : Noncall op) : calls m ys bs (.step op y z) sym = .step op y z := by
   cases op <;> try rfl
@@ -74,7 +73,7 @@ private theorem left {xs : List α} {ys : List β} (m : (a,b) ∈ xs.zip ys) : a
     exact List.mem_cons_of_mem _ (ih tail)
 
 private theorem emitted_view {p : Checked} (unique : (p.procs.map (·.decl.name)).Nodup)
-    (known : p.findProc? i.name = some q) (made : view d (p.procs.zip sources) (i,n) = .ok pair) :
+    (known : p.findProc? i.name = some q) (made : view d (bodyIndex p sources) (i,n) = .ok pair) :
     pair.1 = instantiate d q i n := by
   unfold view at made
   dsimp only at made
@@ -105,7 +104,7 @@ theorem prepared_view (unique : (p.procs.map (·.decl.name)).Nodup)
     rw [choices]
     exact List.mem_append_left _ (List.mem_map_of_mem (findDecl?_member known).1)
   refine ⟨Requirements.on_generic orig params,instantiate d q i n,?_,.specialized ..⟩
-  obtain ⟨pair,mem,hit⟩ := Requirements.mapM_member views key
+  obtain ⟨pair,mem,hit⟩ := Result.mapM_keeps views key
   rw [choices,List.unzip_fst]
   exact List.mem_append_right _ (List.mem_map.mpr ⟨_,mem,emitted_view unique known hit⟩)
 

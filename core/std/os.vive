@@ -5,9 +5,7 @@ imports byte_buffer path
 mobile resource Stream fd socket:word
 
 places: word
-places io:Stream
-places src path:bytes
-places dst:mutbytes
+places io:Stream src path:bytes dst:mutbytes
 
 namespace os
 

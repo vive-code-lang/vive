@@ -32,10 +32,10 @@ def toolchain_edits(work):
     nested.write_text("-DBASE=1")
     linker.write_text(f'"{extra}" -DEXTRA=10')
 
-    def compile_package(offset=0, *options):
+    def compile_package(offset=0, *options, cwd=None):
         return json.loads(subprocess.check_output([
             driver, "build", work, "--cache", work / "cache", f"--cflag=@{compiler}", f"--ldflag=@{linker}", *options
-        ], env={**os.environ, "CPATH": str(work / str(offset))}))
+        ], cwd=cwd, env={**os.environ, "CPATH": str(work / str(offset))}))
 
     compile_package()
     assert compile_package()["cache_hit"]
@@ -59,6 +59,41 @@ def toolchain_edits(work):
         assert linked["linked"] and not linked["objects"]
         assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, 9 + amount)
         assert compile_package(*args)["cache_hit"]
+        shutil.copyfile(work / "libextra.a", work / str(amount) / "libextra.a")
+
+    # Keep the options and package fixed while changing their working directory.
+    linker.write_text("-L. -lextra")
+    for amount in (30, 40):
+        cwd = work / str(amount)
+        linked = compile_package(4, "-o", cwd / "relative.so", cwd=cwd)
+        assert not linked["objects"]
+        assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, 9 + amount)
+    linker.write_text(f'-L"{work}" -lextra')
+    for offset in (0, 4):
+        cwd = work / str(offset)
+        linked = compile_package(4, "--cflag=-I.", "-o", cwd / "relative.so", cwd=cwd)
+        assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, 45 + offset)
+
+    # Supply the header through a compiler response and compile C while linking.
+    manifest = work / "vive.toml"
+    manifest.write_text(manifest.read_text().partition("headers=")[0])
+    nested.write_text(f'-DBASE=2 -include "{work / "level.h"}"')
+    linker.write_text(f'"{extra}" -DEXTRA=20')
+    # Keep the install name fixed while giving the loader distinct paths.
+    name = Path(compile_package()["output"]).name
+    provider = work / "extra.h"
+    provider.write_text("#define BONUS 1\n")
+    edits = [
+        (extra, '#include "extra.h"\nunsigned extra(void) { return EXTRA + BONUS; }\n', 26, False),
+        (provider, "#define BONUS 2\n", 27, False),
+        (work / "0/offset.h", "#define OFFSET 4\n", 31, True),
+    ]
+    for path, text, score, recompile in edits:
+        path.write_text(text)
+        linked = compile_package(0, "-o", work / str(score) / name)
+        assert linked["linked"] and bool(linked["objects"]) == recompile
+        assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, score)
+    assert compile_package()["cache_hit"]
 
 
 def image_ownership(work):
@@ -273,6 +308,49 @@ fn row""")
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 40 + 10 * size)
 
 
+def concurrent_generations(work):
+    """A plan can consume a body revision without fetching the body itself."""
+    import sys
+    from unittest.mock import patch
+    with patch.object(sys, "path", [str(driver.parent), *sys.path]):
+        from core.tools.packages.cache import CacheRace, Store
+
+    def snapshot():
+        return closing(Store(work, "demo", "compiler"))
+
+    with snapshot() as plan, snapshot() as edit, snapshot() as other:
+        plan.save("plan", "bump", plan.expected("body", "bump"))
+        edit.save("body", "bump", "new body")
+        other.save("body", "sum", "independent edit")
+        edit.commit()
+        other.commit()
+        try:
+            plan.commit()
+        except CacheRace:
+            pass
+        else:
+            raise AssertionError("published a plan for a stale body revision")
+
+
+def shared_graphs(work):
+    """Feature variants share a dependency slot despite using different source trees."""
+    for n in (3, 7):
+        project = work / str(n)
+        dep = project / "dep"
+        dep.mkdir(parents=True)
+        (dep / "vive.toml").write_text('[package]\nname="base"\nversion="1"\n')
+        (dep / "lib.vive").write_text(f"fn delta() -> :word = {n}\n")
+        (project / "vive.toml").write_text('[package]\nname="app"\nversion="1"\n'
+                                          '[features.other]\n[dependencies]\nbase="dep"\n')
+        (project / "lib.vive").write_text("fn read() -> :word = delta()?\n")
+    # Returning to the unchanged first tree must restore its dependency.
+    for n in (3, 7, 3):
+        flags = ["--feature", "other"] if n == 7 else []
+        result = subprocess.check_output([driver, "package", "run", work/str(n), "--entry", "read",
+                                          "--cache", work/"cache", "--cache-key", "shared", *flags])
+        assert json.loads(result)["result"] == n
+
+
 def checkouts(work):
     # Same public symbols, different implementation, one shared cache.
     other = work / "other"
@@ -441,5 +519,7 @@ if __name__ == "__main__":
     run(image_ownership)
     run(spelling_edits)
     run(toolchain_edits)
+    run(concurrent_generations)
+    run(shared_graphs)
     # checkouts starts from the final source and manifest written by loop.
     run(shared, loop, checkouts, report_sites, shared_targets)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.RuntimeHeader
 import Vive.Compiler.Load
 import Vive.Core.Destination.Steps
 import Vive.Core.KeyLower
@@ -62,7 +63,7 @@ private def synchronization : IO Unit := do
   let worker ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req lock "after_error")
   let some r := Lock.Typed.reference worker.program "after_error" | throw (IO.userError "missing shared edit caller")
   unless (Lock.Typed.select r.found Lock.delta).isSome do throw (IO.userError "expected the shared edit and recovery in the selected source graph")
-  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let header ← Vive.C.RuntimeHeader.read "runtime"
   unless (Lock.install header text).isSome && decide (Lock.Image worker.output.unit req.symbol (worker.module_.symbol "after_error") Lock.delta) do
     throw (IO.userError "the shared lock caller or its carrier is outside the proved edit and recovery path")
   IO.println "The atomic word and cancellation wrappers agree with their emitted C workers and parsed provider effects."

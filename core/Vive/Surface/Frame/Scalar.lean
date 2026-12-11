@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ValueType
+import Vive.Core.TypeSyntax
 import Vive.IEEE.Bits
 import Vive.Surface.Syntax.Scope
 
@@ -50,6 +50,14 @@ def scalarMember? (resolve : String → Option Core.Ty)
     return .integer (if raw then n % (UInt64.size : Int) else n)
   | .signed => return .integer (if d.rep.signed then 1 else 0)
   | _ => none
+
+/-- Declarations can select an integer-valued property of a built-in type
+    before there is a local scope or a typed expression. -/
+def integerMember? (raw : String) : Option Int := do
+  let [ty,key] := raw.splitOn "." | none
+  let member ← NumericMember.named? key.trim
+  let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty.trim member | none
+  return n
 
 /-- Offsets are relative to the stored representation, before sign extension
     to a word. A selection ending at bit 64 needs no mask. -/

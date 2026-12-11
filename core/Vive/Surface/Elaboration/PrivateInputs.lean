@@ -31,36 +31,34 @@ private theorem removeWatch (w : Watch) (has : w[k]? = some deps) :
   rw [Std.HashMap.size_erase,if_pos (watched w has)]
   omega
 
-structure Pending (old : Agenda) where
+/-- Each scan uses `Eq work` for `old`. Lean erases the predicate,
+    so the proof of progress need not retain the input watch map and schedule. -/
+structure Pending (old : Agenda → Prop) where
   queue : Agenda
-  progress : Earlier queue old
+  progress : ∀ w, old w → Earlier queue w
 
-def Pending.keep (p : Pending old) (watch : Watch) (h : watch.size ≤ p.queue.watch.size) :
+@[inline] def Pending.keep (p : Pending old) (watch : Watch) (h : watch.size ≤ p.queue.watch.size) :
     Pending old :=
   ⟨{p.queue with watch},by
-    have previous := p.progress
+    intro work start
+    have previous := p.progress work start
     unfold Earlier at *
     dsimp only
     omega⟩
 
 def Pending.subscribe (p : Pending old) (i : Var) : Pending old :=
-  let w := p.queue.watch
-  match has : w[i]? with
-  | none => p
-  | some deps =>
-    p.keep (w.insert i (deps.insert p.queue.current)) (by
-      rw [Std.HashMap.size_insert,if_pos (watched w has)]
-      exact Nat.le_refl _)
+  let current := p.queue.current
+  p.keep (p.queue.watch.modify i (·.insert current)) (Nat.le_of_eq Std.HashMap.size_modify)
 
 def Pending.join (p : Pending old) (root child : Var) : Pending old :=
   let w := p.queue.watch
   match has : w[child]? with
   | none => p
   | some deps =>
-    let union := deps.fold (fun s i => s.insert i) (w.getD root {})
-    p.keep ((w.erase child).insert root union) (by
+    let combined := (w.erase child).alter root (fun dst => some (dst.getD {} ∪ deps))
+    p.keep combined (by
       have dropped := removeWatch w has
-      exact Nat.le_trans Std.HashMap.size_insert_le dropped)
+      exact Nat.le_trans Std.HashMap.size_alter_le_size dropped)
 
 def Pending.wake (p : Pending old) (i : Var) : Pending old :=
   let w := p.queue.watch
@@ -70,9 +68,10 @@ def Pending.wake (p : Pending old) (i : Var) : Pending old :=
     let scheduled := deps.fold (init := (p.queue.todo,p.queue.scheduled)) fun (todo,seen) k =>
       if seen[k]! then (todo,seen) else (k::todo,seen.set! k true)
     ⟨{p.queue with watch := w.erase i, todo := scheduled.1, scheduled := scheduled.2}, by
+      intro work start
       apply Or.inl
       have dropped := removeWatch w has
-      have prior := p.progress
+      have prior := p.progress work start
       unfold Earlier w at *
       dsimp only
       omega⟩
@@ -86,10 +85,10 @@ structure Data where
   tags : Std.HashSet String
   deferred : Std.HashMap Nat (List (Var × Var)) := {}
 
-structure Snapshot (old : Agenda) extends Data where
+structure Snapshot (old : Agenda → Prop) extends Data where
   pending : Pending old
 
-abbrev Discover (old : Agenda) := StateM (Snapshot old)
+abbrev Discover (old : Agenda → Prop) := StateM (Snapshot old)
 
 def allocate (ty : Option Ty := none) : Discover old Var := modifyGet fun q =>
   (q.forest.nodes.size,{q with forest := q.forest.push ty})
@@ -376,12 +375,15 @@ def visit (decls : Array Decl) (n : Nat) : Discover old Unit := do
   parameters f
   scan body f.result
 
-def advance (decls : Array Decl) (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
-    (next : work.todo = n :: rest) : Snapshot work :=
+def startScan (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
+    (next : work.todo = n :: rest) : Snapshot (Eq work) :=
   let queue := {work with current := n,todo := rest,scheduled := work.scheduled.set! n false}
-  let start : Snapshot work := ⟨{ctx with locals := {}, deferred := ctx.deferred.erase n},
-    ⟨queue, .inr ⟨rfl, by simp [queue, next]⟩⟩⟩
-  finishScan (visit decls n start).2
+  ⟨{ctx with locals := {}, deferred := ctx.deferred.erase n},
+    ⟨queue, by rintro w rfl; exact .inr ⟨rfl, by simp [queue, next]⟩⟩⟩
+
+def advance (decls : Array Decl) (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
+    (next : work.todo = n :: rest) : Snapshot (Eq work) :=
+  finishScan (visit decls n (startScan ctx work n rest next)).2
 
 /-- A scan can schedule more bodies only after retiring an unresolved
     class. Lexical temporaries may grow without affecting this measure. -/
@@ -393,7 +395,7 @@ def run (decls : Array Decl) (ctx : Data) (work : Agenda) : Unification.Forest :
     run decls scanned.toData scanned.pending.queue
 termination_by (work.watch.size,work.todo.length)
 decreasing_by
-  obtain left | ⟨same,right⟩ := (advance decls ctx work n rest next).pending.progress
+  obtain left | ⟨same,right⟩ := (advance decls ctx work n rest next).pending.progress work rfl
   · exact Prod.Lex.left _ _ left
   · rw [same]
     exact Prod.Lex.right _ right

@@ -16,7 +16,14 @@ theorem allocate (req : Reference.request policy m n.toNat = (ok,after)) :
 theorem zero : runOp policy (active n v 0 {}) m (.cmp .eq (.reg 1) (.lit 0)) =
     .ok ⟨n == 0,active n v 0 {},m⟩ := rfl
 
-theorem seed : runOp policy (active n v 0 {}) m (.scalar 3 (.copy 2)) = .ok ⟨true,seeded n v,m⟩ := rfl
+def Seed (wordCopy : Bool) (v : Value) := wordCopy = true → ∃ w, v = .word w
+
+theorem seed (fit : Seed wordCopy v) :
+    runOp policy (active n v 0 {}) m (seedOp wordCopy) = .ok ⟨true,seeded n v,m⟩ := by
+  cases wordCopy
+  · rfl
+  · obtain ⟨_,rfl⟩ := fit rfl
+    rfl
 
 theorem place (positive : 0 < n.toNat) :
     runOp policy (seeded n v) m (.put 0 3) = .ok ⟨true,active n v 1 {},m⟩ := by

@@ -61,7 +61,7 @@ theorem Window.fitted (w : Window) (verified : w.protects p r t span)
     (counted : t.count? x.toNat z.toNat = some count) (inside : j < count) :
     0 ≤ span.index b.toNat j ∧ span.index b.toNat j + span.width ≤ (Incoming.length init span.view : Int) := by
   obtain ⟨eligible,entry⟩ := verified
-  obtain ⟨post,phase,step_,rel,view,scale,rate,offset⟩ := of_decide_eq_true eligible
+  obtain ⟨⟨post,phase,step_,rel⟩,view,scale,rate,offset⟩ := of_decide_eq_true eligible
   have slack := entry.holds shape start (w.margin t span) (by simp)
   simp only [margin,Form.eval_plus,Form.eval_term,Form.eval_literal,values,operand base,operand stop,
     Range.seen control,Int.neg_mul,Int.sub_mul] at slack
@@ -255,7 +255,7 @@ theorem Approved.distance (c : Approved p r) (member : s ∈ c.spans.toList)
   rcases c.coverage _ member with own | ⟨w,_,verified⟩
   · simp [Array.isEmpty] at merged
     simp [merged] at own
-  · obtain ⟨post,phase,step_,rel,_⟩ := of_decide_eq_true verified.1
+  · obtain ⟨⟨post,phase,step_,rel⟩,_⟩ := of_decide_eq_true verified.1
     exact c.trip.unit_count post phase step_ rel x.toNat_lt y.toNat_lt
 
 /-- The count may omit a last lap with a live scalar result. For a

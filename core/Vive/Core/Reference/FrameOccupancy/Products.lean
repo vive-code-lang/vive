@@ -1,15 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Facts
+import Vive.Core.Reference.FrameOccupancy.Transition.Values
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
 variable {resources : Resources}
-
-def CanPack (records : List Record) (a : Facts) (src : List Nat) (ts : List Ty) :=
-  src.length = ts.length ∧ ∀ p ∈ src.zip ts, a[p.1]!.fits (layout records p.2)
-
-instance (records a src ts) : Decidable (CanPack records a src ts) := by
-  unfold CanPack; infer_instance
 
 theorem Matches.packed (seen : Matches records args a s)
     (fits : CanPack records a src ts) (read : src.mapM (liveAt s) = .ok vs) :
@@ -38,9 +32,6 @@ theorem Matches.packed (seen : Matches records args a s)
       · cases first; exact item
       · exact others u x later
 
-private def storedBasis (rs : List Record) (f : Fact) :=
-  if f.kind.any (plain rs) then some [] else f.payload
-
 private theorem Fact.storedBasis {f : Fact} (seen : f.Holds rs args (some x))
     (known : storedBasis rs f = some deps) : Bound args deps x := by
   unfold Composition.storedBasis at known
@@ -51,9 +42,6 @@ private theorem Fact.storedBasis {f : Fact} (seen : f.Holds rs args (some x))
     cases same
     exact fun _ _ => typed.plain plain_
   · exact Fact.linked seen known
-
-private def sources (rs : List Record) (a : Facts) (fields : List Nat) :=
-  Basis.collect (fun i => storedBasis rs a[i]!) fields
 
 theorem gathered_value {ids : List Nat} (read : ids.mapM (liveAt s) = .ok vs) (hit : v ∈ vs) :
     ∃ i ∈ ids, s[i]! = some v := by
@@ -70,16 +58,12 @@ theorem gathered_value {ids : List Nat} (read : ids.mapM (liveAt s) = .ok vs) (h
       exact ⟨j,.tail _ h,same⟩
 
 private theorem Matches.attached {ids : List Nat} (seen : Matches rs args a s) (read : ids.mapM (liveAt s) = .ok vs)
-    (deps : sources rs a ids = some claims) (valid : Sources args base claims) :
+    (deps : fieldSources rs a ids = some claims) (valid : Sources args base claims) :
     ∀ x ∈ vs, Attached base x := by
   intro x hit
   obtain ⟨i,hi,same⟩ := gathered_value read hit
   obtain ⟨_,known,basis⟩ := Sources.collected deps valid hi
   exact Fact.storedBasis (same ▸ seen.slot i) known base basis
-
-def unpack (records : List Record) (a : Facts) (fields : List Nat) (ts : List Ty)
-    (basis : Option (List Basis)) :=
-  (fields.zip ts).foldl (fun row (i,t) => row.set! i (Fact.relate basis (layout records t))) a
 
 theorem Matches.unpack (seen : Matches records args a s) (dst : List Nat)
     (shape : Shaped records (.product ts) (.record vs))
@@ -98,27 +82,6 @@ theorem Matches.unpack (seen : Matches records args a s) (dst : List Nat)
         have head := each t v (.head _)
         exact ih (seen.put i (Fact.related head (fun _ h => bound _ h _ (.head _))))
           (.product size (fun t v h => each t v (.tail _ h))) (fun _ h x m => bound _ h x (.tail _ m))
-
-def aggregate (records : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
-  | .pack dst fields => do
-    let .product ts := typed dst | none
-    if CanPack records a fields ts then return {yes := (clear a fields).set! dst (Fact.relate (sources records a fields) (.product ts))}
-    none
-  | .unpack src fields => do
-    let some (.product ts) := a[src]!.kind | none
-    if fields.length = ts.length then return {yes := unpack records (a.set! src .vacant) fields ts a[src]!.payload}
-    none
-  | .inject dst tag fields => do
-    let .choice tags := typed dst | none
-    let ts ← tags[tag.toUInt64.toNat]?
-    if CanPack records a fields ts then return {yes := (clear a fields).set! dst (Fact.relate (sources records a fields) (.choice tags))}
-    none
-  | .caseOf src tag fields false => do
-    let some (.choice tags) := a[src]!.kind | none
-    let ts ← tags[tag]?
-    if fields.length = ts.length then return ⟨unpack records (a.set! src .vacant) fields ts a[src]!.payload,some a⟩
-    none
-  | _ => none
 
 private theorem at_value (held : s[i]! = some v) : liveAt s i = .ok v := by
   simp only [liveAt,← CallInventory.value_eq_join,held]

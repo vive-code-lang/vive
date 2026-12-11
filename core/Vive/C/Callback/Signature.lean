@@ -7,7 +7,7 @@ namespace Vive.C.Callback
 open Scalar (Tokens)
 namespace Parser
 
-abbrev Read := StateT Tokens Option
+abbrev Read := Scalar.TokenReader
 
 def expect (frag : String) : Read Unit := fun ts => do
   return ((),← Scalar.Header.consume frag ts)
@@ -27,8 +27,7 @@ def name : Read String := do
   return id
 
 /-- The closing parenthesis is consumed. -/
-def list (read : Read α) : Read (List α) := fun ts =>
-  Scalar.Parser.parametersWith read ts.length ts
+def list (read : Read α) : Read (List α) := Scalar.TokenReader.parameters read
 
 def complete (p : Read α) (ts : Tokens) : Option α := do
   let (v,[]) ← p.run ts | none

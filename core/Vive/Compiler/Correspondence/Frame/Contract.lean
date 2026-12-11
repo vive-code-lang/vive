@@ -35,6 +35,13 @@ structure Source where
   enclosing : Option (Vive.Source.Declaration × Vive.Source.Signature) := none
   /-- Private continuation syntax after role and exit elaboration. -/
   operation? : Option Surface.Operations.Unit := none
+  /-- Lexical signatures of private float families expanded before selection. -/
+  families : List Proc := []
+
+/-- Float families already carry their checked precision when the
+    closed graph supplies the remaining type arguments. -/
+def Source.specialize (s : Source) (args : List Ty) : Source :=
+  {s with inst := s.inst ++ args}
 
 def Source.typeArguments (s : Source) (ts : List String) : Result (List Ty) := do
   let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
@@ -44,7 +51,8 @@ def Source.typeArguments (s : Source) (ts : List String) : Result (List Ty) := d
 def Source.invocation (s : Source) (target : String) : Result (String × List Ty) := do
   let (n,ts) ← Surface.Frame.qualifiedApplication (s.types.call target)
   let some callee := s.resolve n | throw s!"unknown lexical callee '{n}'"
-  return (callee,← s.typeArguments ts)
+  let name := if s.families.isEmpty then callee else (floatInstance? callee).elim callee Prod.fst
+  return (name,← s.typeArguments ts)
 
 def Source.resolveCounts (s : Source) (counts : Array Surface.Frame.CountLoop) : Result (Array Surface.Frame.CountLoop) :=
   counts.mapM fun loop => do

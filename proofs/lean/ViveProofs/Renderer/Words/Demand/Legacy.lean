@@ -114,14 +114,10 @@ def certificate (bounds : StoredWord.Plan p) (nonempty : LowWord.select p ≠ []
   mask := mask p
   privateLocals := ⟨wide p,rfl⟩
   checked := by
-    apply List.all_eq_true.mpr
-    intro pc mem
-    have good := List.mem_range.mp mem
-    rw [getElem!_pos p.code pc good]
-    cases ins : p.code[pc] with
+    intro pc ins hit
+    cases ins with
     | ret | jump | fault => rfl
     | step op yes no =>
-      have hit : p.code[pc]? = some (.step op yes no) := by simp [good,ins]
       have use_ := LowWord.selected_at (List.head_mem nonempty) hit
       obtain ⟨uses,shape⟩ := Option.isSome_iff_exists.mp (supported use_)
       rw [valid,shape]

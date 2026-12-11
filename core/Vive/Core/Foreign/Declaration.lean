@@ -22,23 +22,23 @@ private def CInput.accepts (hint : CInput) (param : Param) : Bool :=
 
 /-- Length pointers and output cells each publish one staged result.
     An inout cell copies its seed before the call. -/
-inductive CArgument (α : Type) where
+inductive CArgument (α β : Type) where
   | input (hint : CInput) (value : α)
-  | length (base : String) (view result : α)
-  | cell (ty : CType) (seed : Option α) (result : α) (member : Option String := none)
+  | length (base : String) (view : α) (result : β)
+  | cell (ty : CType) (seed : Option α) (result : β) (member : Option String := none)
 
-def CArgument.input? : CArgument α → Option (CInput × α)
+def CArgument.input? : CArgument α β → Option (CInput × α)
   | .input hint value => some (hint,value)
   | .length base view _ => some (.lenptr base,view)
   | .cell .. => none
 
-structure CFrame (α : Type) where
-  result : Option α
-  arguments : Array (CArgument α)
+structure CFrame (α β : Type) where
+  result : Option β
+  arguments : Array (CArgument α β)
 
 /-- Bind the direct return first, then each pointer result in hint order.
     Trailing inputs without hints pass as ordinary values. -/
-def CCall.frame [Inhabited α] (abi : CCall) (inputs outputs : List α) : Result (CFrame α) := do
+def CCall.frame [Inhabited β] (abi : CCall) (inputs : List α) (outputs : List β) : Result (CFrame α β) := do
   let pointer := fun hint : CInput => hint matches .lenptr _ | .cell .. | .outMember ..
   let count := abi.inputs.countP pointer
   let slots := outputs.toArray

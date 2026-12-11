@@ -61,19 +61,19 @@ private def Files.nominalIndex (files : Files) (sources : List ExpandedSource) :
   return index
 
 private def nominalProvider? (seed : Surface.Frame.Callables)
-    (index : Thunk (Std.HashMap String (List String))) (paths : Option (Thunk (Std.HashSet String)))
+    (index : Thunk (Std.HashMap String (List String))) (paths : Option ImportPaths)
     (name : String) : Option String :=
   if seed.knowsType name || (index.get.getD name []).any (fun origin =>
-      paths.any (fun p => p.get.contains origin)) then some name else none
+      paths.any (·.contains origin)) then some name else none
 
 /-- Build the index once per package and share it across file readers.
     Keep the thunk outside the function that selects the current file. -/
 structure NominalScope where
   index : Thunk (Std.HashMap String (List String))
-  visible : Std.HashMap String (Thunk (Std.HashSet String))
+  visible : Std.HashMap String ImportPaths
 
 def Files.nominalScope (files : Files) (sources : List ExpandedSource)
-    (scopes : List (String × Thunk (Std.HashSet String))) : NominalScope :=
+    (scopes : List (String × ImportPaths)) : NominalScope :=
   ⟨Thunk.mk fun _ => files.nominalIndex sources, .ofList scopes⟩
 
 def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Frame.Callables)
@@ -92,8 +92,8 @@ structure HeaderPlan where
   codes : String → Surface.Frame.Codes
   sources : List ExpandedSource
   dimensions : Std.HashMap String Surface.Frame.TypeNames
-  scopes : List (String × Thunk Reachable.Paths)
-  visible : Std.HashMap String (Thunk Reachable.Paths)
+  scopes : List (String × ImportPaths)
+  visible : Std.HashMap String ImportPaths
   bindings : HeaderScopes
 
 def Files.planHeaders (files : Files) (available : FamilyMap) (callers : List String)
@@ -108,7 +108,7 @@ def Files.planHeaders (files : Files) (available : FamilyMap) (callers : List St
   let sources := files.expansions families imported
   let dimensions := files.dimensions sources codes
   let edges := files.dependencies
-  let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles edges file)
+  let scopes := callers.map fun file => (file, importsFor edges file)
   let scope := files.nominalScope sources scopes
   let nominalTypes := files.headerTypes scope seed types dimensions
   let bindings ← files.headerScopes sources nominalTypes templates publicImports
@@ -226,10 +226,8 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
   let rowOrigins := headers.fold RowOrigins.addProvider {}
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let deps := files.dependencies.getD file []
-    let available := providers.calls.forPeer file files.dependencies
-    let calls := {available with
-      directImports := (Std.HashSet.ofList deps).insert file,
-      fileScope := some ⟨paths,deps,plan.publicImports,!seed.own.isEmpty,seed.typeOrigins⟩}
+    let scope : Surface.Frame.FileScope := ⟨paths,deps,plan.publicImports,!seed.own.isEmpty,seed.typeOrigins⟩
+    let calls := providers.calls.forFile file scope
     let calls := (files.names[file]?).elim calls (·.calls calls)
     let calls := {calls with nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let env := FrameInterface.importProviders calls deps headers providers.codes paths

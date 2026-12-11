@@ -2,9 +2,9 @@
 import Vive.Core.Check.Flow.Touches
 import Vive.Core.Check.Flow.Pairs
 
-/-! A successful source transfer preserves the complete slot state
-    outside its potential writes. Only opening an in-place nominal
-    product introduces a partitioned owner. -/
+/-! A successful source transfer preserves the frame width and the state
+    of every slot outside its potential writes. Only opening an in-place
+    nominal product introduces a partitioned owner. -/
 namespace Vive.Core.Check.Flow
 
 open Result
@@ -21,11 +21,12 @@ theorem borrowed_ordinary (hit : borrowState d s dst src field more = .ok v) : o
 
 structure Edited (c : TransferScope) (op : Op) (first last : Live) : Prop where
   cell : ∀ i, last[i]! = first[i]! ∨ (touches op i ∧ (ordinary last[i]! ∨ Partitionable c i))
+  width : last.size = first.size
 
 theorem Edited.outside (edit : Edited c op a b) : Outside op a b :=
   fun i untouched => ((edit.cell i).resolve_right fun changed => untouched changed.1).symm
 
-theorem Edited.refl : Edited c op s s := ⟨fun _ => .inl rfl⟩
+theorem Edited.refl : Edited c op s s := ⟨fun _ => .inl rfl,rfl⟩
 
 theorem set_cell [Inhabited α] (t : Array α) (i j : Nat) (v : α) :
     (t.set! i v)[j]! = if i = j ∧ i < t.size then v else t[j]! := by
@@ -38,7 +39,7 @@ theorem set_cell [Inhabited α] (t : Array α) (i j : Nat) (v : α) :
 
 theorem Edited.update (prev : Edited c op s t) (touch : touches op i)
     (valid : ordinary v ∨ Partitionable c i) : Edited c op s (t.set! i v) := by
-  constructor
+  refine ⟨?_,by simpa [Array.set!] using prev.width⟩
   intro k
   rw [set_cell]
   split

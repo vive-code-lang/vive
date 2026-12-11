@@ -52,6 +52,8 @@ On success, length and capacity both equal `n`. Zero elements require no storage
 
 The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
 
+The `sourceFramed` certificate covers the generic seed copy and the assignment selected for a live `word` seed. The [worker proof](../Vive/Core/Reference/Library/BufferRepeat/Worker.lean) bounds both forms by 391 reference-machine steps, including allocation refusal. [Check the last word in a repeated buffer](../tests/integration/place_values/copy_elements.vive).
+
 Write `using rows := vector_filled(n, seed)?` to infer the element type
 from the seed. [vector_filled.vive](vector_filled.vive) supplies just this
 constructor. [owned_vector.vive](owned_vector.vive) also supplies the
@@ -212,7 +214,7 @@ call vector_push<Reading> readings entry -> pop drop_entry
 
 On `pop` the vector holds the record and `entry` is vacant. On `drop_entry` the caller still holds `entry` and the empty vector. That path drops the record and then the vector. A caller that wants to retry can reuse both. The procedure declaration expresses this as `edit vec take item ! item`. `edit` keeps the vector live across the call, `take` transfers the item on success and `! item` gives it back on refusal. In a Core `proc`, `item:T` denotes a live input and `item?:T` a vacant slot.
 
-The [reference runner](../Vive/Core/Reference/WordEntry.lean) counts nonempty allocations and growth requests from zero. Use `--deny-allocation 0` to refuse the sample itself. `--max-elements N` changes the reference memory budget, which defaults to 1,048,576 live owner words and storage slots. Exceeding it takes the program's allocation-refusal edge. `--fuel N` changes the instruction budget, which defaults to 100,000 across calls. Exhaustion there reports an interpreter error. Native executables use the host allocator.
+The [reference runner](../Vive/Compiler/HostCall/Command.lean) counts nonempty allocations and growth requests from zero. Use `--deny-allocation 0` to refuse the sample itself. `--max-elements N` changes the reference memory budget, which defaults to 1,048,576 live owner words and storage slots. Exceeding it takes the program's allocation-refusal edge. `--fuel N` changes the instruction budget, which defaults to 100,000 across calls. Exhaustion there reports an interpreter error. Native executables use the host allocator.
 
 ## Choose an edit
 

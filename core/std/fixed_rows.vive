@@ -19,8 +19,7 @@ fn width_one() -> width:FixedWidth<WidthOne>
   n = 1
   pack width n
 
-places width:ref<FixedWidth<W>>
-places table:ref<RowVector<W,T>>
+places width:ref<FixedWidth<W>> table:ref<RowVector<W,T>>
 
 fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   let field:ref<word>

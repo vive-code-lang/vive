@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.CallOperands
+import Vive.Core.Native.Arguments
 
 namespace Vive.Core.Native
 namespace Argument

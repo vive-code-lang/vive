@@ -54,10 +54,15 @@ def qualified (symbol : String) (bare : Bool) : Parse String := do
 
 /-- When a nested table forwards a place, the outer row has already
     joined its fields and indices into one cell. -/
-def indexedCell (s : String) :=
-  (Lexer.letter (Lexer.byteAt s 0) || privateName s) && s.contains '['
+def pathCell (s : String) (mark : Char) :=
+  (Lexer.letter (Lexer.byteAt s 0) || privateName s) && s.contains mark
 
-def placeCell (s : String) := placeName s || indexedCell s
+def placeCell (s : String) := placeName s || pathCell s '[' || pathCell s '.'
+
+/-- Forward a table or parenthesized expression as one cell. Authored
+    opening and closing delimiters are always separate tokens. -/
+def groupCell (s : String) :=
+  (s.front == '[' && s.back == ']') || (s.front == '(' && s.back == ')')
 
 def value (bare := false) : Parse String := do
   let t ← take
@@ -66,9 +71,7 @@ def value (bare := false) : Parse String := do
     return t.text
   if placeCell t.text then
     qualified (← referenceFields t.text) bare
-  else if t.text.front.isDigit || (Codes.qualified? t.text).isSome ||
-      (t.text.front == '[' && t.text.back == ']') then
-    -- A single substituted token can carry a complete provider list or qualified code.
+  else if t.text.front.isDigit || (Codes.qualified? t.text).isSome || groupCell t.text then
     return t.text
   else syntaxError t "expected a symbol, integer, or byte literal"
 

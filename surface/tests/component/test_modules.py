@@ -13,6 +13,18 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_imported_value_helpers_preserve_local_frame_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root.vive"
+            (root.parent / "helpers.vive").write_text(
+                "module helpers; pub identity(b:Bool)->Bool { return b; }")
+            root.write_text("module root; import helpers;\n"
+                            "pub fn surface_link_0(val n:word)->value:word { value = 42; }\n"
+                            "pub run(flag:Bool)->Bool { return helpers.identity(flag); }")
+            for entry, value in [("run", 1), ("surface_link_0", 42)]:
+                outcome = request("run", path=root, entry=entry, inputs=[1])["observation"]
+                self.assertEqual((outcome["status"], outcome["value"]), ("ok", value))
+
     def test_concise_body_returns_the_selected_imported_outcome(self):
         source = """module entry;
         import units as u;
@@ -64,11 +76,13 @@ class Modules(unittest.TestCase):
 
     def test_mixed_value_aliases_hide_generated_workers(self):
         fields = dict(path='mixed.vive', files={
+            'place.vive': 'module place; pub fn inc(n:word) -> r:word = n +% 1;',
             'a.vive': 'module a; pub maybe(x:Bool)->Bool !{spawn} { return x; }',
-        }, source=('module mixed; import a as h; pub run(x:Bool)->Bool !{spawn} { return h.maybe(x); }'
+        }, source=('module mixed; import a as h; import place as p; '
+                   'pub run(x:Bool)->Bool !{spawn} { return h.maybe(x); }'
                    'pub fn copy(x:word) -> y:word { y = x; }'))
         rows = {s['name']: s for s in request('signature', **fields)['signatures']}
-        self.assertEqual(set(rows), {'run', 'h.maybe', 'copy'})
+        self.assertEqual(set(rows), {'run', 'h.maybe', 'p.inc', 'copy'})
         self.assertEqual(rows['h.maybe']['effects'], ['spawn'])
         self.assertEqual(request('signature', **fields, entry='h.maybe')['signatures'], [rows['h.maybe']])
 
@@ -296,10 +310,15 @@ family Both
         self.assertNotIn('u.step', names)
         self.assertNotIn('units.bump', names)
         self.assertEqual(names['u.bump']['declaration'], names['again.bump']['declaration'])
-        self.assertEqual(names['again.bump']['success'][0]['type'], 'Result[units.N,units.E]')
-        expr = names['again.bump']['calls'][0]['text']
+        row = names['again.bump']
+        result = row['success'][0]['type']
+        self.assertEqual(result, 'Result[u.N,u.E]')
+        self.assertEqual(names['converted']['parameters'][0]['type'], 'Wide')
+        arg = row['parameters'][0]['type']
+        expr = row['calls'][0]['text']
         self.assertTrue(expr.startswith('again.'))
-        source = entry.read_text().replace('return u.bump(n);', f'return {expr};')
+        source = entry.read_text().replace('pub run(n:u.N) -> Result[u.N,u.E] { return u.bump(n); }',
+                                           f'pub run(n:{arg}) -> {result} {{ return {expr}; }}')
         self.assertEqual(load(entry, source=source).functions['run']['calls'], ['units.bump'])
 
     def test_signature_templates_publish_imported_results_on_both_edges(self):

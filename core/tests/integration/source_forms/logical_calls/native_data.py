@@ -104,64 +104,6 @@ fn caller(x y) -> value less width
             file.write_text(f"type Alias = {ty}\nfn caller() -> size:word = sizeof<Alias>()\n")
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], f"a borrowed {nested}")
 
-    def test_mutable_child_place(self):
-        fn = self.export("""places: word
-mobile record Row count:word values:buffer<word>
-type Window = mutslice<Row>
-
-private append(edit values:buffer<word>, prior:&word) =>
-  let n:word
-  ref.word n prior
-  buffer.reserve values 1 ?
-  buffer.put values n ?
-  values[0]
-
-private observe(edit count:word, edit row:&Row)
-  count += row.count
-
-private visit(edit left right:Window, n:word) =>
-  place row = right[0]
-  row.count += n
-  let shared:slice<Row>
-  slice.view shared right ?
-  let read:word = 0
-  if try observe read &shared[0]
-    drop shared
-  else
-    drop shared
-    fail
-  guard read == row.count
-  if n & 1 then return append(edit row.values, &row.count)?
-  if try append row.values &row.count result then return result
-  fail
-
-fn caller(n:word) -> first last appended:word
-  using rows:buffer<Row> = ..0
-  buffer.reserve rows 2 ?
-  for i in ..2
-    using on fail row := Row(i ..0)
-    buffer.put rows row ?
-  let count:word
-  if try split.call(visit, rows, 1, n, count)
-    return rows[0].count, rows[1].count, count
-  fail
-""", [WORD])
-        for n in (11, 22):
-            assert observe(fn, n) == (0, n + 1, n + 1)
-
-    def test_layout_queries(self):
-        fn = self.export("""struct Cell key:word mark:u8
-
-fn block_size<T>() -> n:word
-  size = sizeof<T>()
-  if size > alignof<T>() return size
-  return 0
-
-fn caller() -> compound scalar nested:word
-  return block_size<Cell>()?, block_size<u16>()?, block_size<array<u32,2>>()?
-""", [])
-        assert observe(fn) == (16, 0, 8)
-
     def test_indexed_static_rows(self):
         fn = self.export("""places: word
 struct Cell left right

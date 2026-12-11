@@ -44,6 +44,9 @@ fn decimal()
     src.write_text(src.read_text().replace('"42"', '"43"'))
     command("test", 1)
     command("run", 43)
+    src.write_text("import std/ascii.vive\n" + src.read_text())
+    error = invoke(app, work / "cache", "check", success=False)
+    assert 'Remove the file import' in error and '"ascii" in std.modules' in error, error
 
 
 def platform_programs(work):

@@ -49,6 +49,15 @@ private def observed (left right : UInt64) (replace recur : Option UInt64 := non
 #guard observed 8 8 (dispatch := true) == some 11
 #guard observed 7 8 (dispatch := true) == none
 
+-- A folded equality can refuse even when its exits share one continuation.
+#guard Id.run do
+  let p := CheckedProc.ofCode {(default : Proc) with args := [word "x"]} #[
+    .step (.cmp .eq (.reg 0) (.lit 5)) 1 1,
+    .step (.cmp .eq (.reg 0) (.lit 7)) 2 3, .ret true, .ret false]
+  let seed := ({} : SSA.Environment).insert (.input 0) 7
+  let some facts := Optimizer.WordPropagation.analyze p {} seed | return false
+  return facts.valueAt 1 (.reg 0) == .lit 7
+
 -- Call sites disagree on the input. A local assignment can still make
 -- the value constant in a loop that calls the worker.
 #guard observed 7 8 (recur := some 1) (localOnly := true) == none

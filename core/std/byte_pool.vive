@@ -95,7 +95,7 @@ fn finish<P> take table:ByteTable<P> -> pool:BytePool<P>
   unpack table index pool
   drop index
 
-method byte_table_edit_value<P,A> in value:P args:A ok = err =
+method byte_table_edit_value<P,A>(value:P args:A) ok = err =
 
 private edit_payload<P,A> edit value:P, edit args:A
   invoke byte_table_edit_value value args ?

@@ -293,7 +293,7 @@ def main():
                         help='replay selected Core fixtures from docs/spec/compatibility.json')
     parser.add_argument('--cpu-conformance', metavar='REPORT', type=Path,
                         help='run the current CPU clients and write their observations to REPORT')
-    parser.add_argument('--lake')
+    parser.add_argument('--lake', default='lake', help='Lake executable for conformance checks')
     parser.add_argument('--refresh-lock', action='store_true')
     parser.add_argument('--reason')
     args = parser.parse_args()
@@ -320,14 +320,16 @@ def main():
     if check_pair or not (args.refresh_lock or args.fixture or args.cpu_conformance):
         check(readers_only=args.readers, write=args.write)
     if args.conformance or args.fixture or args.cpu_conformance:
+        from lean_tools import lean_tools
         from spec_conformance import conformance, cpu_conformance, replay_fixtures
         manifest = read_json(SHARED / 'compatibility.json')
-        if args.fixture:
-            replay_fixtures(manifest, args.fixture, args.lake)
-        if args.conformance:
-            conformance(manifest, args.lake)
-        if args.cpu_conformance:
-            cpu_conformance(manifest, args.cpu_conformance, args.lake)
+        with lean_tools(args.lake) as (lake, env):
+            if args.fixture:
+                replay_fixtures(manifest, args.fixture, lake, env)
+            if args.conformance:
+                conformance(manifest, lake, env)
+            if args.cpu_conformance:
+                cpu_conformance(manifest, args.cpu_conformance, lake, env)
 
 
 if __name__ == '__main__':

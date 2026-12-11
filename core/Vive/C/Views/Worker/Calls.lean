@@ -38,7 +38,7 @@ def Site.refusal (s : Site) := s.preflight.elim s.no Prod.snd
 
 namespace Parser
 
-private def primary (ts : Tokens) := Scalar.Parser.head (2*ts.length+1) {} ts
+private def primary (ts : Tokens) := Scalar.Parser.operand {} ts
 
 private def readOnly (ts : Tokens) : Option (Place × Tokens) := do
   let (.load (.outer (.field parent "data")), .symbol "," :: ts) ← primary ts | none

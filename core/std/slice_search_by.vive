@@ -3,9 +3,7 @@ private record SearchProbe<T> anchored slice<T> base middle remaining:word
 
 places: word
 
-places pending:SearchProbe<T>@data
-places scan:SliceSearch<T>@data
-places data:slice<T>
+places pending:SearchProbe<T>@data scan:SliceSearch<T>@data data:slice<T>
 
 # The caller owns its comparison state. The empty slice is already finished.
 namespace slice

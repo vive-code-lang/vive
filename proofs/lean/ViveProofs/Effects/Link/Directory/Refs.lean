@@ -17,33 +17,29 @@ def reshape (key : String → String) : Ty → Ty
   | .result x y => .result (reshape key x) (reshape key y)
   | t => t
 
-theorem reference (binders : Matches s u) (read : typeRef (Names.collect g) s t = .ok r) :
-    syntaxType r = reshape (nominal g u) (syntaxType t) := by
+private theorem renamed {key : String → String} {rename : Token → Except String Token}
+    (named : ∀ {t n : Token}, rename t = .ok n → n.text = key t.text)
+    (read : TypeRef.mapNamesM rename t = .ok r) :
+    syntaxType r = reshape key (syntaxType t) := by
   cases t with
   | named name =>
     obtain ⟨_,next,last⟩ := bind_ok read
     cases Except.ok.inj last
-    exact congrArg Ty.named (type_name binders next)
+    exact congrArg Ty.named (named next)
   | host name => cases read; rfl
   | result ok err =>
     obtain ⟨_,good,last⟩ := bind_ok read
     obtain ⟨_,bad,last⟩ := bind_ok last
     cases Except.ok.inj last
-    simp [syntaxType,reshape,type_name binders good,type_name binders bad]
+    simp [syntaxType,reshape,named good,named bad]
+
+theorem reference (binders : Matches s u) (read : typeRef (Names.collect g) s t = .ok r) :
+    syntaxType r = reshape (nominal g u) (syntaxType t) :=
+  renamed (fun ok => type_name binders ok) read
 
 theorem local_ref (binders : Matches s u) (read : scopedTypeRef (Names.collect g) s ps t = .ok r) :
-    syntaxType r = reshape (localType g u (ps.toList.map Token.text)) (syntaxType t) := by
-  cases t with
-  | named name =>
-    obtain ⟨_,next,last⟩ := bind_ok read
-    cases Except.ok.inj last
-    exact congrArg Ty.named (binder binders next)
-  | host name => cases read; rfl
-  | result ok err =>
-    obtain ⟨_,good,last⟩ := bind_ok read
-    obtain ⟨_,bad,last⟩ := bind_ok last
-    cases Except.ok.inj last
-    simp [syntaxType,reshape,binder binders good,binder binders bad]
+    syntaxType r = reshape (localType g u (ps.toList.map Token.text)) (syntaxType t) :=
+  renamed (fun ok => binder binders ok) read
 
 theorem optional {f : α → Except String β} {extract : β → γ} {compute : α → γ}
     (each : ∀ x y, f x = .ok y → extract y = compute x) {x : Option α} (read : x.mapM f = .ok y) :

@@ -5,8 +5,8 @@ import Vive.Certification
 import Vive.Certification.Traversal
 
 /-! Validate every planned transfer against its actual function and
-label in each service profile. A function without conditional text
-shares its certificate across the entire profile family. -/
+label in each service profile. Identical selected worker text
+shares one certificate. -/
 namespace Vive.Compiler.Optimization.Exchange
 open Core Native
 open C.Service (Profile)
@@ -42,16 +42,8 @@ def inspectProfiles (ts : C.Resources.Types) (e : Emitter) (rows : List Row) (ra
   match raw with
   | none => throw ⟨e.proc.decl.name,none,"missing C definition of the exchange worker"⟩
   | some text =>
-    let test_ := fun p => inspectLabels ts e rows p (functionAt p text (signature e))
-    if plain_ : text.contains '#' = false then
-      let same ← test_ {}
-      return ⟨by
-        intro p
-        change Matches ts e rows (functionAt p text (signature e))
-        rw [C.WorkerSource.plain plain_ p {}]
-        exact same.down⟩
-    let all ← Certification.all test_ Profile.all
-    return ⟨fun p => all.down p (Profile.listed p)⟩
+    C.WorkerSource.checkProfiles text (signature e) (P := fun fn => Matches ts e rows (fn.map (·.labels)))
+      fun p fn => inspectLabels ts e rows p (fn.map (·.labels))
 
 def worker (ts : C.Resources.Types) (texts : List String) (e : Emitter) :=
   Profiles ts e (sites e.proc) (C.WorkerSource.definition texts (signature e))
