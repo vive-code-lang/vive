@@ -99,23 +99,6 @@ def moduleName (path source : String) : Except String String :=
   | some name => pure name
   | none => pure (((_root_.System.FilePath.mk path).fileStem).getD path)
 
-/-- Keep located procedure tokens until the loader has bound the file's imports.
-    Package admission may remove logical import declarations, so identify each
-    body by its declaration site. -/
-structure Pending where
-  unit : Source.Module
-  ordinary : Bool := false
-  sourceModule : Option String := none
-  bodies : Std.HashMap (Nat × Nat) Body := {}
-  deriving Inhabited
-
-def Pending.add (p : Pending) (d : Source.Declaration) (body : Option Body := none) : Pending :=
-  let bodies := body.elim p.bodies fun b => p.bodies.insert (d.header.number,d.header.column) b
-  {p with unit := {p.unit with declarations := p.unit.declarations.push d}, bodies}
-
-def Pending.addEntries (p : Pending) (xs : List Entry) : Pending :=
-  xs.foldl (fun a x => a.add x.declaration x.body) p
-
 def readDeclaration (p : Pending) (ordinary : Bool) : Parse Pending := do
   return p.addEntries (← readEntries p.unit.file ordinary)
 

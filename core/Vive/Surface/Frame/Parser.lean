@@ -7,6 +7,7 @@ import Vive.Surface.Frame.TypePolicy
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Frame.Tables
 import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Pending
 
 namespace Vive.Surface.Frame
 
@@ -20,22 +21,6 @@ structure MatchContext where
   arms : Nat := 0
   outsideArm : Option Token := none
   family : Option (String × CodeGroup) := none
-  deriving Inhabited
-
-structure LogicalExits where
-  qualifier : String := ""
-  floatParam : Option String := none
-  arithmetic : ArithmeticMode := .checked
-  success : List String
-  resultDefaults : List Int := []
-  failure : List String
-  clearSuccess : List String
-  clearFailure : List String
-  readOnly : Std.HashSet String
-  declaration : Source.Line
-  openings : List PlaceBinding := []
-  inputGroups : Source.InputGroups := {}
-  headers : HeaderScope := {}
   deriving Inhabited
 
 def LogicalExits.canComplete (x : LogicalExits) (ok : Bool) (count : Nat) :=
