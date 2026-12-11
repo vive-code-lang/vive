@@ -86,6 +86,14 @@ pub fn present(x:word) -> n:word { n = same("é","é")? +% x; }
                                         'present', '--emit', 'reference', '--', '4'])
     assert json.loads(restored) == {'status':'ok','result':5}
 
+    # The value and its private Core provider share a spelling.
+    (work / 'utfcheck.vive').write_text("""module utfcheck;
+import std.utf8;
+pub utf8_validate(view data:Bytes) -> Bool => utf8.valid(data);
+""")
+    app.write_text('import utfcheck\nfn checked(x:word) -> n:word = utfcheck.utf8_validate("é")? +% x\n')
+    run_native_and_reference(work, app, 'checked', [(4, 5)])
+
     for name in ('first', 'second'):
         (work / f'{name}.vive').write_text(f'module {name};\n' + """import std.vector as v;
 pub allocated() -> Bool {

@@ -18,6 +18,7 @@ private def importHeaders (path : String) (u : ParsedModule) : Surface.Frame.Pen
     qualified by the caller, while calls still target the provider's own body. -/
 def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String := Id.run do
   let names := Surface.Resolve.Names.collect graph
+  let direct := Std.HashMap.ofList (graph.modules[0]!.parsed.imports.toList.map fun i => (i.path.text,i.alias.text))
   let mut targets := {}
   let mut modules := #[]
   for unit in graph.modules do
@@ -25,11 +26,14 @@ def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String 
     let owner := m.name.text
     let id := fun n => names.canonical owner n false
     let mut decls := m.declarations
-    if owner != graph.root && graph.frames.contains owner then
-      -- A mixed provider emits its own value functions next to its place functions.
+    let mixed := graph.frames.contains owner
+    if owner != graph.root && (mixed || direct.contains owner) then
+      -- The imported file already emits these bodies. Use the ordinary
+      -- qualifier for a public value so file binding selects its worker.
+      let scope := (direct[owner]?).elim (FileNames.modulePrefix owner) (· ++ ".")
       for d in decls do
-        if d.value matches .function .. then
-          targets := targets.insert (id d.name.text) (FileNames.modulePrefix owner ++ d.name.text)
+        if (d.value matches .function ..) && (mixed || d.isPublic) then
+          targets := targets.insert (id d.name.text) (scope ++ d.name.text)
     let imports := names.modules[owner]!.imports
     for n in Std.HashSet.ofList m.calledValues do
       let (origin,member) := match n.splitOn "." with

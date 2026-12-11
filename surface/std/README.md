@@ -30,7 +30,7 @@ fn sum(src:span) -> result:word = words.total(src)?
 
 The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search` to call Core procedures directly. The suffix `.vive` is optional on paths containing a slash.
 
-A braced module can use the same import in a value function and call it from a place procedure. Here `count` adds one for valid UTF-8.
+A braced module can use the same import in a value function and call it from a place procedure. The qualifier selects the public member even when a private Core provider uses the same name. Here `count` adds one for valid UTF-8.
 
 ```vive
 module checked;
