@@ -59,20 +59,18 @@ private theorem erased (out_ : i ∉ next) : ¬needed next i (ss.set! i none)[i]
 theorem Body.drop (body : Body p a.frame.proc) (site : a.frame.proc.code[a.frame.pc]? = some (.step (.drop i) y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advanced p a w y n t z := by
   have out_ : i ∉ pending p a.frame.proc a.frame.pc := by simpa [permitted,permits,pending] using body.operation site
-  cases got : liveAt a.frame.slots i <;>
-    simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,runOp,got,bind,Except.bind,pure,Except.pure] at ran
-  split at ran <;> cases ran <;> refine body.advanced site true (by simp) rfl ?_
+  obtain ⟨cursor,rfl⟩ := dropped site ran
+  split <;> refine body.advanced site true (by simp) cursor ?_
   · apply writing (fun _ h => Ownership.set_other _ _ h)
     intro r _ yes
     exact (erased (fun h => out_ ((body.edges site true) i h).1) yes).elim
   · exact unchanged (fun _ _ => Retains.set (by simp [Grows]) _)
 
-private theorem install (others : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!) (defaultRow : Row) :
-    let row := rs[i]?.getD defaultRow
-    Writes ss rs us (rs.set! i {row with next := row.next+1,val := .owner row.next #[]}) next [i] := by
+private theorem install (others : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!) :
+    Writes ss rs us (rs.set! i (Scheduler.issuedRow rs[i]!)) next [i] := by
   apply writing others
   intro r at_ _
-  simp [at_]
+  simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_,Scheduler.issuedRow]
 
 private theorem noIssue (others : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!) : Writes ss rs us rs next [i] := by
   apply unchanged
@@ -82,26 +80,16 @@ private theorem noIssue (others : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!) : 
 
 theorem Body.issue (body : Body p a.frame.proc) (kind : Issuer i op) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advanced p a w y n t z := by
-  cases raw : runOp policy a.frame.slots w.memory op with
-  | error msg =>
-    cases kind <;> simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,raw,bind,Except.bind] at ran
-    all_goals split at ran <;> cases ran; exact body.denied site rfl
-  | ok out =>
+  cases kind.step site ran with
+  | denied => exact body.denied site rfl
+  | applied out _ raw =>
+    refine body.advanced site out.ok (by simp) rfl ?_
+    have dest : targets p a.frame.proc op = [i] := by cases kind <;> rfl
+    rw [dest]
     have rest := kind.others raw
-    let remaining := pending p a.frame.proc (if out.ok then y else n)
-    have made := install (rs := a.banks) (next := remaining) rest (Row.empty 0)
-    cases kind <;> simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,raw,
-      bind,Except.bind,pure,Except.pure] at ran
-    all_goals
-      split at ran
-      · cases ran; exact body.denied site rfl
-      · split at ran
-        · cases ran
-          refine body.advanced site out.ok (by simp) rfl ?_
-          simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
-          exact made
-        · cases ran
-          exact body.advanced site out.ok rfl rfl (noIssue rest)
+    rcases Scheduler.issueOwner_rows a.banks i w.allocations out.slots[i]! with made | ⟨same,_⟩
+    · rw [made]; exact install rest
+    · rw [same]; exact noIssue rest
 
 end Birth
 

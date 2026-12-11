@@ -20,7 +20,6 @@ theorem local_ (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) (ki
       .ok (.active {a with frame := {a.frame with pc := if b then y else n,slots},banks := bs},{w with memory := mem}) := by
   cases op <;> try contradiction
   all_goals simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,effect,bind,Except.bind,pure,Except.pure]
-  split <;> exact ⟨_,rfl⟩
 
 theorem simple_ordinary (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) (kind : simple op) : ordinary a := by
   unfold ordinary gate

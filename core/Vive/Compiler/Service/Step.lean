@@ -57,7 +57,7 @@ private theorem frame (h : (preflight a w.memory).read c = (preflight a w.memory
     obtain ⟨exact_,key⟩ := Query.bank_agrees h
     dsimp only [Scheduler.advanceFrame]
     rw [lookup]
-    dsimp only [policy]
+    dsimp only [Scheduler.allocationDenied,Scheduler.deniesAllocation,policy]
     rw [key,exact_]
 
 private theorem hasBranch (h : Query.branch.read c = Query.branch.read d) : c.branch = d.branch :=

@@ -33,11 +33,13 @@ inductive Task where
   | returned (stop : Machine.Stop) (held : Standard.Local) (banks : Array System.Row)
   | joining (caller : Activation) (site : Core.Parallel.Site) (cut : Standard.Cut) (left right : Task)
 
+abbrev AllocationLog := Std.HashMap Nat (Nat × Nat)
+
 structure World where
   memory : Memory := {}
   protocols : Standard.Shared 3
   nextBank : Nat := 2^63
-  allocations : Std.HashMap Nat (Nat × Nat) := {}
+  allocations : AllocationLog := {}
 
 /-- Argument banks are numbered by position. Private banks are
     allocated separately from the world counter. -/
@@ -185,32 +187,49 @@ def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world 
   | .step (.reserve i _) _ no => if d.slots[i]!.ty == Core.Ty.owner then some (i,no,false) else none
   | _ => none
 
+/-- The scheduler can disable allocation, deny a specific bank receipt
+    or refuse to issue a new receipt from an exhausted bank. -/
+abbrev deniesAllocation (cfg : Vive.Runtime.Service.RunOptions) (bank epoch : Nat) (issue : Bool) :=
+  !cfg.allocation || cfg.deny == some (bank,epoch) || (issue && epoch ≥ 2^64-1)
+
+abbrev allocationDenied (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (i : Nat) (issue : Bool) :=
+  let b := a.banks[i]!
+  deniesAllocation cfg b.bank b.next issue
+
+/-- An installed owner receives the current epoch and advances its bank. -/
+@[inline] def issuedRow (row : System.Row) :=
+  {row with next := row.next+1, val := .owner row.next #[]}
+
+def issueOwner (banks : Array System.Row) (i : Nat) (log : AllocationLog) :
+    Option Value → Array System.Row × AllocationLog
+  | some (.owner id _) =>
+    let b := banks[i]!
+    (banks.set! i (issuedRow b), log.insert id (b.bank,b.next))
+  | _ => (banks,log)
+
 @[noinline] def advanceFrame (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
     Frontend.Result (Task × World) := do
   let f := a.frame
   let ins := f.proc.code[f.pc]!
   let allocation := allocation? f.proc.decl ins
   if let some (i,no,issue) := allocation then
-    let b := a.banks[i]!
-    if !cfg.allocation || cfg.deny == some (b.bank,b.next) || (issue && b.next ≥ 2^64-1) then
+    if allocationDenied cfg a i issue then
       return (.active {a with frame := {f with pc := no}},world)
   match ← Core.Reference.Machine.advance graph policy f a.stack world.memory with
   | .stop stop mem => return (.returned stop a.held a.banks, {world with memory := mem})
   | .next frame stack mem =>
-    let mut world := {world with memory := mem}
-    let mut banks := a.banks
-    if let some (i,_,true) := allocation then
-      if let some (.owner id _) := frame.slots[i]! then
-        let b := banks[i]!
-        world := {world with allocations := world.allocations.insert id (b.bank,b.next)}
-        banks := banks.set! i {b with next := b.next+1, val := .owner b.next #[]}
-    match ins with
-    | .step (.move src dst) .. => banks := (banks.set! src a.banks[dst]!).set! dst a.banks[src]!
-    | .step (.drop i) .. =>
-      if f.proc.decl.slots[i]!.ty == Core.Ty.owner then
-        let b := banks[i]!
-        banks := banks.set! i (b.close?.getD b)
-    | _ => pure ()
+    let (banks,allocations) := match allocation with
+      | some (i,_,true) => issueOwner a.banks i world.allocations frame.slots[i]!
+      | _ => (a.banks,world.allocations)
+    let world := {world with memory := mem, allocations}
+    let banks := match ins with
+      | .step (.move src dst) .. => (banks.set! src a.banks[dst]!).set! dst a.banks[src]!
+      | .step (.drop i) .. =>
+        if f.proc.decl.slots[i]!.ty == Core.Ty.owner then
+          let b := banks[i]!
+          banks.set! i (b.close?.getD b)
+        else banks
+      | _ => banks
     let next := {a with frame, stack, banks}
     match ins with
     | .step (.call _ _ actuals windows) _ _ =>

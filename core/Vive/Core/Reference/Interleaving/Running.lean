@@ -16,7 +16,6 @@ theorem Rule.runs {a : Activation} (rule : Rule entry row op edges)
   have selected := hit atPC
   cases rule <;>
     simp [Scheduler.active,Scheduler.advanceFrame,selected,Machine.advance,atPC,ran,bind,Except.bind,pure,Except.pure]
-  case release => split <;> exact ⟨_,rfl⟩
 
 structure Arrived (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args slots : Slots) (ok : Bool) : Prop where
   finished : Finished p q args slots ok
