@@ -4,7 +4,7 @@ import io.vive
 # Byte regexes for regex-redux. Each position in a pattern is one bit.
 # mask[c] selects positions accepting byte c. An alternative ends in
 # a position with no outgoing byte edge, so matches never cross '|'.
-private record Regex masks:buffer<word> starts:word ends:word stars:word
+private record Regex masks:buffer<word> starts ends stars:word
 places: word
 
 # Consume a literal, escape, dot, or bracket class.
@@ -78,7 +78,7 @@ fn regex_count(text pattern:bytes) -> count
 # For substitution, keep the leftmost start and extend to the longest
 # accepting position. A starred class can consume another byte or advance
 # without consuming one. Each such class here has a distinct terminator.
-private fn match_end(regex:ref<Regex>, text:bytes, start) -> stop
+private fn match_end(regex:&Regex, text:bytes, start) -> stop
   i = end = start
   active = regex.starts
   while active && i < text.len
