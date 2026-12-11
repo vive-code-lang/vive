@@ -145,6 +145,7 @@ private def commaList (p : Parse α) : Parse (List α) := do
   return xs.toList
 
 private def locals (logical : Bool) : Parse Statement := do
+  let compact := Frame.Logical.Layout.insertedBefore (← take) (← peek)
   if logical && (← accept "..") then return .fieldLocals (← named)
   let group := do
     let mut places := #[← named]
@@ -152,8 +153,11 @@ private def locals (logical : Bool) : Parse Statement := do
     if logical then
       while ![":", ",", "<eof>", "="].contains (← peek).text do places := places.push (← named)
     let ty? ← if ← accept ":" then some <$> Frame.parseWord [",", "="] else pure none
-    let initial ← if places.size == 1 && (← accept "=") then some <$> Frame.localInitializer else pure none
-    return places.toList.map (fun n => Local.mk n ty? initial)
+    let initial ← if ← accept "=" then some <$> Frame.localInitializer else pure none
+    return places.toList.zipIdx.map fun (n,i) =>
+      let value := if i == 0 then initial else initial.map fun _ => .name places[0]!
+      Local.mk n ty? value
+  if compact then return .locals (← group)
   return .locals (← commaList group).flatten
 
 private def output : Parse Output := do
@@ -344,7 +348,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     let initial ← if op == ":=" || op == "="
       then take *> (some <$> Frame.valueExpression) else pure none
     return .usingPlace ⟨place,none,initial⟩ failureOnly (op == ":=")
-  if first == "let" && next != "(" then discard take; return ← locals logical
+  if first == "let" && next != "(" then return ← locals logical
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
   if logical && Frame.Logical.Terminal.exitHead first then
     let t ← Frame.Logical.Terminal.readExit (first == Frame.Logical.Terminal.contextual && (ctx.callable? next).isSome)

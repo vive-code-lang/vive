@@ -16,7 +16,7 @@ pub len(view deq:Deque)->Result[Count,Refused] = deque_len_ref[word];
 pub capacity(view deq:Deque)->Result[Count,Refused] = deque_capacity_ref[word];
 pub reserve(edit deq:Deque,additional:Count)->Result[Done,Refused] = deque_reserve[word];
 pub reserve_exact(edit deq:Deque,additional:Count)->Result[Done,Refused] = deque_reserve_exact[word];
-pub swap(edit deq:Deque,left:Count,right:Count)->Result[Done,Refused] = deque_swap[word];
+pub swap(edit deq:Deque,left right:Count)->Result[Done,Refused] = deque_swap[word];
 pub remove(edit deq:Deque,index:Count)->Result[Value,Empty] = deque_remove[word];
 pub insert(edit deq:Deque,index:Count,item:Value)->Result[Done,Refused] = deque_insert[word];
 pub swap_remove_front(edit deq:Deque,index:Count)->Result[Value,Empty] = deque_swap_remove_front[word];
@@ -29,7 +29,7 @@ pub clear(edit deq:Deque)->Result[Done,Refused] = deque_clear[word];
 pub resize(edit deq:Deque,target:Count,value:Value)->Result[Done,Refused] = deque_resize_words;
 
 pub resource Drain using release_drain;
-pub drain(take deq:Deque,first:Count,stop:Count)->Result[Drain,Deque] = deque_drain[word];
+pub drain(take deq:Deque,first stop:Count)->Result[Drain,Deque] = deque_drain[word];
 pub drain_len(view drain:Drain)->Result[Count,Refused] = deque_drain_len[word];
 pub drain_next(edit drain:Drain)->Result[Value,Empty] = deque_drain_next[word];
 pub drain_next_back(edit drain:Drain)->Result[Value,Empty] = deque_drain_next_back[word];
@@ -47,7 +47,7 @@ pub release(take deq:Deque)->Result[Done,Done] = deque_drop[word];
 pub resource Iter;
 
 pub iter(view deq:Deque)->Result[Iter,Refused] = deque_iter[word];
-pub range(view deq:Deque,start:Count,stop:Count)->Result[Iter,Refused] = deque_range[word];
+pub range(view deq:Deque,start stop:Count)->Result[Iter,Refused] = deque_range[word];
 
 pub iter_len(view deq:Deque,edit iter:Iter)->Result[Count,Refused] = deque_iter_len[word];
 pub iter_next(view deq:Deque,edit iter:Iter)->Result[Value,Empty] = deque_iter_next[word];

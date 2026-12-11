@@ -826,7 +826,7 @@ A synchronous C provider may borrow shared or exclusive byte views through a `no
 
 `bytes.read dst view offset layout` reads one unsigned packed element at a byte offset using any `byte-layout` listed in VC-007. The complete element must fit within the view; otherwise the failure edge preserves every slot and byte. Successful reads zero-extend into a word, except that a 64-bit layout fills the word. A six-byte `u48le` or `u48be` field occupies exactly six bytes at its offset. Its decoded word ranges from `0` through `0xffffffffffff`. Alignment is not required, and reading through a mutable view does not modify its bytes. `bytes.load` remains the one-byte form.
 
-A quoted byte literal can also supply the source view for `bytes.len`, `bytes.load`, `bytes.read`, or `bytes.window`. It has the same read-only backing and decoded length as a byte literal passed to a procedure.
+A quoted byte literal can also supply the source view for `bytes.len`, `bytes.load`, `bytes.read`, or `bytes.window`. It has the same read-only backing and decoded length as a byte literal passed to a procedure. In a logical frame, the compiler resolves `.len` and `.stride` on a quoted literal to word constants. The length counts decoded bytes and the stride is 1.
 
 A live immutable byte local obtains its entry value from its byte initializer. In a program supplied through the Core API, the slot must omit a separate loan-origin annotation. The initializer identifies either the literal or the live immutable byte parameter providing the capture. [Initial slot theorem](../Vive/Core/Check/SlotDeclarations.lean)
 
@@ -1418,7 +1418,7 @@ The continuation checker permits ordinary fallthrough for a binary32 import of a
 
 `fp.of_word dst word` converts an unsigned word; `fp.convert dst value` converts between different floating precisions. `fp.add`, `fp.sub`, `fp.mul` and `fp.div` take two floating operands of the destination precision; `fp.fma` takes three and rounds the exact product-plus-addition once. Arithmetic and conversions use round-to-nearest, ties-to-even with gradual underflow. A NaN-producing arithmetic instruction may choose any quiet NaN representation once; subsequent instructions observe its stored bits. No such choice applies to bit transport or sign changes. Division by zero and invalid floating arithmetic produce their IEEE values rather than an ordinary refusal. The reference interpreter uses exact integer intermediates and rounds the final result; it chooses a canonical arithmetic NaN.
 
-Logical `sqrt(x)` and `fma(a, b, c)` use `fp.sqrt` and `fp.fma` under ordinary arithmetic. Under ambient arithmetic they call the corresponding native leaves and require the same authority as ambient addition. [Logical arithmetic rules](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
+Logical `sqrt(x)` and `fma(a, b, c)` use `fp.sqrt` and `fp.fma` under ordinary arithmetic. Under ambient arithmetic they call the corresponding native leaves and require the same authority as ambient addition. Inside `static(expr)` they use the exact IEEE reference at compile time, even under an ambient policy. [Logical arithmetic rules](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
 
 `fp.sqrt dst src` takes one `f32` or `f64` value and writes a result of the same precision. Positive finite inputs round once to the nearest value, ties to even. Square root preserves both signs of zero and positive infinity. A negative nonzero input or a NaN yields a quiet NaN under the existing arithmetic observation rule. A precision mismatch fails source admission. [Signed-zero fixture](examples/sqrt-zero.vive) · [Mixed-precision rejection](examples/sqrt-mixed.vive)
 
@@ -2184,6 +2184,8 @@ In the capacity-one Lean model, erasing ghost phase tags commutes with each queu
 A public declaration tells a caller what to supply and which places it will recover. The defining module controls access to private fields, while the linked checker resolves the implementations used by the call. Read [package contracts](#package-contracts) to pin a public promise and [declaration queries](#declaration-queries) to inspect the resolved slots, origins and requirements.
 
 #### Package contracts
+
+In a mixed package, a physical file can import a local module by its short or package-qualified name. The loader resolves a declared package module before looking for a file. Within one scope, file and package imports that bind different paths to the same qualifier MUST be rejected. [Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
 
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 

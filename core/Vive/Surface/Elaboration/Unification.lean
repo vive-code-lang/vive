@@ -309,23 +309,25 @@ inductive Update where
   | typed (index : Var)
   | joined (root child : Var)
 
+/-- Union changes parents and ranks but preserves each cell's annotation.
+    Derive the event from the new forest so union can update its array in place. -/
+def Forest.event (f : Forest) (i j : Var) : Update :=
+  let left := (cell f.nodes i).type.isSome
+  let right := (cell f.nodes j).type.isSome
+  if i == j || (left && right) then .unchanged
+  else if left then .typed j
+  else if right then .typed i
+  else if parent f.nodes i == i then .joined i j
+  else .joined j i
+
 def Forest.learn (f : Forest) (a b : Var) : Forest × Update :=
   let x := f.find a
   let y := x.forest.find b
   let i := x.index
   let j := y.index
-  let left := (cell y.forest.nodes i).type.isSome
-  let right := (cell y.forest.nodes j).type.isSome
   match y.forest.union i j (y.trace.same (.root x.fixed)).fixed y.fixed with
   | .error clash => (clash.state,.unchanged)
-  | .ok next =>
-    let event :=
-      if i == j || (left && right) then .unchanged
-      else if left then .typed j
-      else if right then .typed i
-      else if parent next.nodes i == i then .joined i j
-      else .joined j i
-    (next,event)
+  | .ok next => (next,next.event i j)
 
 structure Store where
   forest : Forest := empty

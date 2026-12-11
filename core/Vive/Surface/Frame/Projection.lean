@@ -29,7 +29,7 @@ private def RecordShapes.applied (shapes : RecordShapes) (ty : String) (throughR
   let app ← shapes.application (unanchored ty)
   let (name,args) ← if throughRef then shapes.dereference app else pure app
   let some shape := shapes.lookup? name | throw s!"unknown record '{name}'"
-  return (name,shape,← shape.bindings name args)
+  return (name,shape,← bindTypeArguments name shape.parameters args)
 
 def RecordShapes.constructorFields (shapes : RecordShapes) (ty : String) (tag : Option String) :
     Except String (List (String × String) × List (String × Int)) := do
@@ -74,7 +74,7 @@ where
       if let some (_,arg) := env.lookup name then return ← arg.get
     let some shape := shapes.lookup? name | node ty name args none (visit · env parents)
     if parents.contains name then throw s!"recursive layout in {operation} for '{ty}'"
-    let bindings ← shape.bindings name args
+    let bindings ← bindTypeArguments name shape.parameters args
     let next ← bindings.mapM fun (p,a) => do
       return (p, (← concrete a, Thunk.mk fun _ => visit a env parents))
     node ty name args (some shape) (visit · next (name::parents))

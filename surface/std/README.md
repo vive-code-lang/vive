@@ -17,7 +17,7 @@ After [building the compiler](../README.md#start-here), run the client from the 
 {"value":8,"status":"ok"}
 ```
 
-To try a different module, change the import in your client. If you keep a local copy, it must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
+Run `vive signature std.order --entry max` to see the generic signature, or query the client with `--entry o.max` for its local spelling. To try a different module, change the import in your client. A local copy must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
 
 ## Choose a module and provider
 

@@ -158,6 +158,7 @@ private def variantArm (site : Site) (ty : String) (shared : Bool) (arm : Arm) (
   let (tag, bindings) ← liftM (arm.pattern.read (← syntaxContext) payload)
   let shapes := (← read).source.environment.shapes
   let fields ← liftM (shapes.fields ty (some tag))
+  let bindings ← liftM (forwarded bindings (fields.map Prod.fst) id)
   unless fields.length = bindings.length do throw "wrong variant payload length"
   let target ← label
   mark site target

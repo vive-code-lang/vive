@@ -85,6 +85,15 @@ def Interface.checkVisibility (m : Interface) (name caller : String) (site : Sit
     let atDecl := if decl.line == 0 then path else s!"{path}:{decl.line}:{decl.column}"
     failAt caller site "S_VISIBILITY" (Source.privateMemberMessage "procedure" (m.name ++ "." ++ name) atDecl)
 
+/-- Shared contracts and physical implementations resolve a qualifier
+    to the same import even when several source units repeat it. -/
+def bindImport (path : String) (site : Site) (imports : Std.HashMap String String)
+    (alias name : String) : Result (Std.HashMap String String) := do
+  if let some prior := imports[alias]? then
+    if prior != name then
+      failAt path site "S_IMPORT" s!"ambiguous import qualifier '{alias}' for '{prior}' and '{name}'. Give each a distinct alias."
+  return imports.insert alias name
+
 def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
   if m.members.contains f.name.text || m.forwards.contains f.name.text || m.schemes.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
   return {m with members := m.members.insert f.name.text f, order := m.order.push f.name.text}

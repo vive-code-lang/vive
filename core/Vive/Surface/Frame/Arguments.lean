@@ -77,6 +77,16 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compi
       requireRole site field.name field.live
       return FrameActual.place field.name
 
+/-- A physical call supplies every position unless it requests forwarding. -/
+private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
+  if args.any FrameActual.range then return ← forwardFrame site args c
+  unless args.any (·.label?.isSome) do return args
+  let fields := c.frame.formals
+  if fields.length != c.frame.entry.length then problem site "named places require an expanded frame"
+  match namedSuffix "frame place" fields (·.name) args FrameActual.named? (fun _ => none) with
+  | .ok bound => return bound
+  | .error why => problem site why
+
 def State.bufferWindows (s : State) :=
   s.calls.bufferWindows s.shapes (fun n => s.shapes.placeType? s.types (s.path n))
 
@@ -100,7 +110,7 @@ def FrameActual.lendBuffer (arg : FrameActual) (site : Site) (windows : Callable
     the same resident as its fully written path. -/
 def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
     (buffers : Callables.BufferWindows := {}) : Compile (List FrameActual) := do
-  let args ← forwardFrame site args c
+  let args ← bindFrame site args c
   let args := if hasBufferInputs buffers c && args.length == c.frame.formals.length then
       args.zipWith (fun a f => a.lendBuffer site.toSite buffers f) c.frame.formals else args
   let cursor := (← get).cursor
@@ -159,21 +169,10 @@ def declaredOperands (kind : String) (site : Site) (defaults : List (String × I
     (fields : List β) (key : β → String) (args : List α)
     (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :
     Except String (List α) := do
-  let (front, rest) := args.span fun a => (namedArgument? (expr a)).isNone
-  let labels ← rest.mapM fun a => do
-    let some (label, value) := namedArgument? (expr a)
-      | throw "a positional operand follows a named operand"
-    return (label, unlabel a value)
   let values := Std.HashMap.ofList defaults
-  let unordered := fun (name : String) => s!"'{name}': supply unique names in declaration order"
-  let supply := fun (_ : β) (name : String) => do
-    if let some n := values[name]? then return literal (defaultLiteral site n)
-    if labels.any (·.1.text == name) then throw (unordered name)
-    throw s!"missing required {kind} '{name}'"
-  let extra := fun (label : Token) =>
-    if fields.any (fun f => key f == label.text) then .error (unordered label.text)
-    else .error s!"unknown {kind} '{label.text}'"
-  return (← selectOverrides key supply extra (fields.drop front.length) labels front.toArray).toList
+  let named := fun a => (namedArgument? (expr a)).map fun (label,e) => (label, unlabel a e)
+  namedSuffix kind fields key args named fun name =>
+    values[name]?.map fun n => literal (defaultLiteral site n)
 
 def constructorOperands (site : Site) (defaults : List (String × Int))
     (fields : List (String × String)) (args : List α)

@@ -266,25 +266,39 @@ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
       | .error msg => syntaxError group msg
   literal arity
 
-def indicesTo (n : Nat) := (Array.range n).map fun i => #[toString i]
+def rangeRows (lo hi : Nat) :=
+  Array.ofFn fun (i : Fin (hi-lo)) => #[toString (lo+i.val)]
 
-def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
-  unless (← peek).text == ".." do return ← table scope tuple arity
-  let dots ← take
-  unless arity == 1 do syntaxError dots "a static range binds one name"
+/-- A following row can start with a splice after a named selection. -/
+def explicitRange (first next : Token) := next.text == ".." && first.line == next.line
+
+def rangeBound (scope : Option Scope) (part : String) : Parse Nat := do
   let value ← take
   let text := (scope.map fun s => if Identifier.valid value.text then s.collection value.text else value.text).getD value.text
-  let limit := {value with text}
-  unless limit.text.front.isDigit do syntaxError limit "expected a literal static range limit"
-  return indicesTo (← number limit)
+  let bound := {value with text}
+  unless text.front.isDigit do syntaxError bound s!"expected a literal static range {part}"
+  number bound
+
+def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
+  let first ← peek
+  unless first.text == ".." || explicitRange first (← peekAt 1) do return ← table scope tuple arity
+  let lo ← if first.text == ".." then pure 0 else rangeBound scope "start"
+  let dots ← take
+  unless arity == 1 do syntaxError dots "a static range binds one name"
+  return rangeRows lo (← rangeBound scope "limit")
+
+/-- Stop at the selector so outer bindings cannot replace a new binder. -/
+def loopHead (joined splice : Bool) : Parse Binders := do
+  expect "static"
+  expect (if splice then "expand" else "for")
+  let b ← binders joined
+  expect "in"
+  return b
 
 end Family
 
 def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
-  expect "static"
-  expect (if splice then "expand" else "for")
-  let b ← Family.binders scope.isSome
-  expect "in"
+  let b ← Family.loopHead scope.isSome splice
   let rows ← Family.selection scope b.tuple b.fields.size
   return b.family rows
 

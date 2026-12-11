@@ -10,15 +10,11 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 def annotation (f : Forest) (i : Var) := (cell f.nodes i).type
 
 theorem found (f : Forest) (i : Var) : annotation (f.find i).forest = annotation f := funext (f.find i).trace.types
-theorem raised (f : Forest) (i : Var) : annotation (f.raise i) = annotation f := funext (raise_types f i)
-theorem linked (f : Forest) (i j : Var) (h) : annotation (f.link i j h) = annotation f := funext (redirect_type f.nodes i j)
+theorem linked (f : Forest) (i j : Var) (h) : annotation (f.link i j h) = annotation f :=
+  funext (link_types f i j h)
 
-theorem joined (f : Forest) (i j : Var) (a b) : annotation (f.join i j a b).1 = annotation f := by
-  unfold Forest.join
-  dsimp only
-  split
-  · rw [linked,raised]
-  · split <;> simp only [linked]
+theorem joined (f : Forest) (i j : Var) (a b) : annotation (f.join i j a b).1 = annotation f :=
+  funext (join_types f i j a b)
 
 def returned : Except (Clash Forest) Forest → Forest
   | .ok next => next

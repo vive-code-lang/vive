@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
 import Vive.Core.Requirements.Structural
 import Vive.Surface.Frame.CallScope.Index
 import Vive.Surface.Frame.Family.Private
@@ -12,10 +13,20 @@ namespace Vive.Surface.Frame
 def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String String)
     (name : String) : Option String := do
   if let some ty := types[name]? then return ty
-  if name.front == '"' then return "bytes"
+  if name.front == '"' then
+    guard (name.back == '"')
+    return "bytes"
   guard (name.contains '.')
   let root :: fields := name.splitOn "." | none
   (shapes.project (← types[root]?) fields).toOption
+
+/-- A quoted operand has a constant extent, including when an open window
+    supplies an implicit length read. Its dots belong to the payload. -/
+def byteLiteralProperty? (base : Expr) (property : String) : Core.Result (Option Nat) := do
+  let .name t := base | return none
+  unless t.text.front == '"' && (property == "len" || property == "stride") do return none
+  let bytes ← Core.ByteLiterals.decode t.text
+  return some (if property == "len" then bytes.size else 1)
 
 /-- A lexical name for an indexed item carries the type of the item,
     while its stored root keeps the collection type. -/
@@ -60,7 +71,9 @@ def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) :
 
 namespace Callables
 
-private def typeScope (s : Callables) : Core.TypeScope :=
+/-- The prepared aliases are shared across callers and provider declarations.
+    Each query supplies the type parameters of its own declaration. -/
+def typeScope (s : Callables) : Core.TypeScope :=
   (s.aliasScope.bind fun f => f.get.toOption).getD {}
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
