@@ -3,11 +3,9 @@ import Vive.Compiler.Coverage.Input
 import Vive.Compiler.Coverage.Host
 import Vive.Compiler.Coverage.Releases
 import Vive.Compiler.Correspondence
-import Vive.Compiler.Coverage.Declarations
+import Vive.Compiler.Coverage.Checks
 import Vive.Core.Destination.Certificate
 import Vive.Compiler.Scheduler
-import Vive.Core.KeyLower
-import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
 import Vive.Compiler.Coverage.Service
@@ -45,27 +43,6 @@ private def projectedProgress (graph : Checked) (root : String) : Result Value :
        "No ambient held locks, valid input handles and private fresh resources",
        "Termination, fairness and progress by external participants are outside this model"]
 
-/-- Replay the checked instructions independently of the admission analysis.
-    Imported wait summaries may suffice for admission without proving a body. -/
-def interaction (graph : Checked) (root : String) : Value :=
-  match Core.Effects.Control.certify graph root with
-  | .error reason => unsupported graph root none reason
-  | .ok _ => proved
-      ["Vive.Core.Effects.Control.Execution.start","Vive.Core.Effects.Control.Execution.checkedStep",
-       "Vive.Core.Effects.Control.Execution.enter","Vive.Core.Effects.Control.Execution.denied",
-       "Vive.Core.Effects.Control.Execution.bank",
-       "Vive.Core.Effects.Control.Execution.dispatch","Vive.Core.Effects.Control.Execution.join",
-       "Vive.Core.Effects.Control.Execution.callback","Vive.Core.Effects.Control.Execution.reply",
-       "Vive.Core.Effects.Control.Execution.exit","Vive.Core.Effects.Control.identifies",
-       "Vive.Core.Effects.Control.Execution.no_deadlock","Vive.Core.Effects.Progress.lock_order_steps",
-       "Vive.Core.Effects.Progress.channel_order"]
-      ["No unfinished interleaving can consist entirely of disabled provider waits and pending joins",
-       "Handle identities and wait modes agree with the actual inputs. Every lock dependency increases in rank",
-       "Consecutive interaction states with a blocked channel decrease in rank. Local steps may stutter"]
-      ["Resolved procedures and typed inputs, including field counts at unpack",
-       "Distinct live identities denote distinct valid resources. No ambient held locks. Private fresh resources and providers honoring modeled identities, waits and staged exits",
-       "No guarantee of fairness, termination, or external service progress"]
-
 private def destinationWorker (graph : Checked) (q : CheckedProc) : Option Value := do
   guard <| q.code.any (· matches .step (.destination (.fill ..)) ..)
   for (n,_) in (← q.callSites.toOption) do
@@ -100,10 +77,6 @@ private def direct (graph : Checked) (name : String) : Result Checked := do
       return calls ++ bindings.targets.map Prod.snd
     return calls
   return {graph with procs := ← names.mapM graph.procedure}
-
-def waits (p : Checked) (name : String) : Result Value := do
-  let (graph,_) ← p.prepareRoots name
-  return interaction graph name
 
 def recorded : String → Bool
   | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" | "service" => true

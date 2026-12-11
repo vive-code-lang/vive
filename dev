@@ -179,11 +179,13 @@ def run_command(args, parser, resolved, env):
         run([prepare('viveLsp'), '--holes', *args.args], Path.cwd())
         return
     if args.command == 'coverage':
-        binary = prepare('viveCoverage')
+        from core.tools.proof_inventory import reader
+        target, *prefix = reader(args.args)
+        binary = prepare(target)
         if args.args[1:2] == ['--recursive']:
             command = [sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]]
         else:
-            command = [binary, *args.args]
+            command = [binary, *prefix, *args.args]
         run(command, Path.cwd())
         return
     if args.command == 'package':

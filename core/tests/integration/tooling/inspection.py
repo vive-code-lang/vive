@@ -339,9 +339,11 @@ def reexported_coverage():
         row, = query("coverage", facade)["exports"]
         assert row["procedure"] == "visible"
         assert query("coverage", facade, "visible")["exports"] == [row]
+        assert query("coverage", facade, "visible", "--waits") == query("coverage", root / "leaf.vive", "visible", "--waits")
         for hidden in ("secret", "internal"):
-            result = subprocess.run([VIVE, "coverage", facade, hidden], capture_output=True)
-            assert result.returncode == 1 and hidden.encode() in result.stderr, result
+            for flags in ([], ["--waits"]):
+                result = subprocess.run([VIVE, "coverage", facade, hidden, *flags], capture_output=True)
+                assert result.returncode == 1 and hidden.encode() in result.stderr, result
 
 
 if __name__ == "__main__":

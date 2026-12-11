@@ -209,13 +209,14 @@ whether the selected edits preserve the checked program.
 
 ## Check proof coverage
 
-Use `./dev coverage` to build and run the proof reader for the current checkout.
-If you call `core/.lake/build/bin/vive coverage` directly, build both tools with
-`./dev build vive viveCoverage` after changing the compiler. The separate reader
-keeps proof dependencies out of routine compiler and language server builds.
-It also runs project queries and checks proposed batch edits. For a project,
-pass its directory, manifest or archive. Repeat `--feature NAME` to select
-features when resolving its sources and dependencies.
+Use `./dev coverage` to build and run the selected reader. The ordinary Core
+compiler handles `FILE --typing` and `FILE PROCEDURE --waits` on its own.
+Projects, explicit providers, host metadata and full reports use `viveCoverage`.
+If you call `core/.lake/build/bin/vive coverage` directly for those queries,
+build both tools with `./dev build vive viveCoverage` after changing the compiler.
+
+For a project, pass its directory, manifest or archive. Repeat `--feature NAME`
+to select features when resolving its sources and dependencies.
 
 With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
 

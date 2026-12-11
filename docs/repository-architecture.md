@@ -69,7 +69,7 @@ The [Lean rebuild study](../benchmarks/studies/core/lean_rebuild.py) edits a dis
 
 Import the Lean module that defines the type or operation you need. Lake rebuilds downstream importers even if they use only a small part of the changed module. For example, the editor uses the [Surface preamble](../core/Vive/Surface/Preamble.lean) to recognize a module before the rest of its source parses. Path operations live in [Source.Paths](../core/Vive/Source/Paths.lean). Neither task needs the full file loader.
 
-Use the same distinction for executable code and proofs. [Coverage.Input](../core/Vive/Compiler/Coverage/Input.lean) admits source and selects entries. [Coverage.File](../core/Vive/Compiler/Coverage/File.lean) reads their certificates. The ordinary command invokes the separate [coverage executable](../core/CoverageMain.lean) so changing a certificate can leave all five daily tools up to date. Run `./dev coverage FILE NAME` to build that reader and query a procedure. Run `./dev check formal` to rebuild and audit the Lean declarations.
+The Core driver uses [Coverage.Checks](../core/Vive/Compiler/Coverage/Checks.lean) for typing and wait queries on standalone files. [Coverage.Input](../core/Vive/Compiler/Coverage/Input.lean) admits source with an optional provider. [Coverage.File](../core/Vive/Compiler/Coverage/File.lean) reads the full set of certificates in the separate [coverage executable](../core/CoverageMain.lean). Changing a source or C proof reader can leave all five daily tools up to date. Run `./dev coverage FILE NAME` to build the full reader and query a procedure. Run `./dev check formal` to rebuild and audit the Lean declarations.
 
 ## Put a test where its failure can be diagnosed
 
