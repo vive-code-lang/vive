@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ExclusiveSlices.Names
 import ViveProofs.Packages.Resolution.Local
 
 /-! Exclusive-slice lowering can replace an authored declaration by a

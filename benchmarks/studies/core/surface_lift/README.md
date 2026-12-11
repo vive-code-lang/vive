@@ -30,10 +30,13 @@ of ordering pending arrivals even when their slot states agree.
 In `dispatch`, each loop iteration selects one arm, writes a local
 unique to that arm, and rejoins before advancing the cursor. This
 exposes repeated traversal of the loop as slot states change.
+In `guards`, every local is initialized before the first branch. Each
+branch can jump to the same return. Updating the XOR result leaves the slot
+states unchanged, so these arrivals share one wide frame.
 
 ```sh
 work=$(mktemp -d)
-for shape in diamonds ladder dispatch; do
+for shape in diamonds ladder dispatch guards; do
   python3 benchmarks/studies/core/surface_lift/scaling.py --flow "$shape" \
     --work "$work" --output "$work/$shape.json"
 done

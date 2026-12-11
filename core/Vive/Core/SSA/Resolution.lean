@@ -68,5 +68,35 @@ abbrev Edit (initial : Substitution) (ps : Array Parameter) :=
       exact e.property
     exact s.property _ _ hit⟩
 
+private structure Path (initial : Substitution) (ps : Array Parameter) where
+  tip : Value
+  keys : List Value
+  reaches : ∀ k ∈ keys, Derives initial ps k tip
+
+private def Tracked.compressPath (s : Tracked initial ps) (start : Value) : Tracked initial ps := Id.run do
+  let mut path : Path initial ps := ⟨start,[],by simp⟩
+  repeat
+    let edge := path
+    match h : s.val[edge.tip]? with
+    | none => break
+    | some next =>
+      path := ⟨next,edge.tip :: edge.keys,by
+        intro k hit
+        have link := s.property _ _ h
+        rcases List.mem_cons.mp hit with rfl | earlier
+        · exact link
+        exact (edge.reaches k earlier).trans link⟩
+  let mut out := s
+  -- The last link already points to the terminal value.
+  for h : k in path.keys.tail do
+    out := out.apply ⟨(k,path.tip),path.reaches k (List.mem_of_mem_tail h)⟩
+  return out
+
+/-- Redirect each indirect alias once. Later walks end at the compressed
+    path instead of retracing the original chain. -/
+def Tracked.compress (s : Tracked initial ps) : Tracked initial ps :=
+  s.val.fold (init:=s) fun out k v =>
+    if out.val.contains v then out.compressPath k else out
+
 end Substitution
 end Vive.Core.SSA

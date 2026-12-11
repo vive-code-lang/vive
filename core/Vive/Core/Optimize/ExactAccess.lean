@@ -1,39 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.Optimize.CallSummary
 
 namespace Vive.Core
-
-inductive AccessPayload where
-  | read (result : Nat)
-  | write (value : Arg)
-  deriving BEq, Repr, Inhabited
-
-/-- A body equivalent on both exits to a single checked access. Byte fields
-    retain their layout. A word owner is indexed in whole cells. -/
-structure ExactAccess where
-  view : Nat
-  index : Arg
-  layout : Option ByteLayout
-  payload : AccessPayload
-  deriving BEq, Repr, Inhabited
-
-def ExactAccess.apply (a : ExactAccess) (slots : List Nat) : Option Op := do
-  let word : Arg → Option Arg
-    | .lit n => some (.lit n)
-    | .reg i => (slots[i]?).map (fun j => .reg j)
-  let view ← slots[a.view]?
-  let index ← word a.index
-  match a.payload with
-  | .read result =>
-    let dst ← slots[result]?
-    return match a.layout with
-      | some fmt => .byteLoad dst view index fmt
-      | none => .load dst view index
-  | .write value =>
-    let src ← word value
-    return match a.layout with
-      | some fmt => .byteStore view index src fmt
-      | none => .store view index src
 
 private def formalWord? : SSA.Word → Option Arg
   | .literal n | .use (.literal n) => some (.lit n)
@@ -68,7 +37,6 @@ private inductive AccessState where
     every incoming value has that meaning. Resolve demanded block arguments once. -/
 private def readResults (p : CheckedProc) (loads : Std.HashSet SSA.Value) (returns : List SSA.Value) : Bool := Id.run do
   if returns.all loads.contains then return true
-  let params := Std.HashMap.ofList (p.graph.parameters.toList.map fun phi => (phi.value,phi.inputs))
   let mut known := loads
   let mut active : Std.HashSet SSA.Value := {}
   let mut work := returns.map (·,false)
@@ -77,7 +45,8 @@ private def readResults (p : CheckedProc) (loads : Std.HashSet SSA.Value) (retur
     work := rest
     if leaving then known := known.insert value; active := active.erase value; continue
     if known.contains value then continue
-    let some incoming := params[value]? | return false
+    let some param := p.graph.parameter? value | return false
+    let incoming := param.inputs
     if incoming.isEmpty || active.contains value then return false
     active := active.insert value
     work := incoming.foldl (fun ws v => (v,false) :: ws) ((value,true) :: work)

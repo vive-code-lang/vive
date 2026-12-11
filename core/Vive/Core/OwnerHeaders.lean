@@ -1,3 +1,5 @@
+import Vive.Core.Range.Observations
+import Vive.Core.ReferenceHistory
 import Vive.Core.OwnerHeaders.Effects
 import Vive.Core.RangeReference
 

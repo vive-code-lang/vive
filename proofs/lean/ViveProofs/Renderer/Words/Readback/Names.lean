@@ -91,6 +91,7 @@ structure Named (id : String) : Prop where
   noProduct : id ≠ "vv_word_product"
   noBuiltin : Counter.builtin? id = none
   noCount : Counter.parse? id = none
+  noMacro : Vive.C.Scalar.Parser.macroType? id = none
   noType : CType.parse? id = none
 
 theorem named (ok : WordHelper.Kind.parse? id_ = some fn) : Named id_ := by
@@ -111,6 +112,8 @@ theorem named (ok : WordHelper.Kind.parse? id_ = some fn) : Named id_ := by
   · unfold Counter.builtin?
     split <;> first | rfl | contradiction
   · unfold Counter.parse?
+    split <;> first | rfl | contradiction
+  · unfold Vive.C.Scalar.Parser.macroType?
     split <;> first | rfl | contradiction
   · unfold CType.parse?
     split <;> first | rfl | contradiction

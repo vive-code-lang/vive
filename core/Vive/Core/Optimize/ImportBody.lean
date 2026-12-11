@@ -4,7 +4,7 @@ import Vive.Core.SSA.Build
 import Vive.Core.Difference.Plan
 import Vive.Core.Check.Flow
 import Vive.Core.ValueInputs
-import Vive.Core.StoredWordPlan
+import Vive.Core.StoredWord.Transfer
 import Vive.Core.Optimize.Loops.Work
 import Vive.Core.Optimize.TableScans.Lookup
 

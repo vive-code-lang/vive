@@ -3,7 +3,7 @@ import Vive.Core.Native.Transfers.Local
 import Vive.Core.CLayout.Inventory
 import Vive.Core.Check.Flow.AccessFacts
 import Vive.Core.Check.Flow.Presence
-import Vive.Core.Reference.FrameOccupancy
+import Vive.Core.Reference.FrameOccupancy.Entry
 import Vive.Core.Typing.Traversal
 
 /-! A private array and its construction prefix can occupy the same storage.

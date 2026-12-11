@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.State
 
 /-! A run policy is observed through dispatch admission and allocator
     requests. Recording each response permits symbolic execution

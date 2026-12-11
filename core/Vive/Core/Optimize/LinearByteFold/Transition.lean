@@ -2,7 +2,7 @@
 import Vive.ControlFlow
 import Vive.Core.Optimize.LinearByteFold.Formula
 import Vive.Core.Optimize.Loops.Info
-import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.EffectPlan
 import Vive.Core.Optimize.LinearByteFold.Loop
 import Vive.Core.IR.Comparison
 
@@ -150,11 +150,9 @@ private def joins? (p : CheckedProc) (inner : Loops.Region) := do
     edges := edges.set! pc (successors.filter fun dst => dst != inner.header && inner.contains dst)
   ControlFlow.acyclicJoins? edges
 
-private def bit (i : Nat) : Nat := 1 <<< i
-
-private def writes? (p : CheckedProc) (region : Loops.Region) (effects : EffectPlan) : Option (Nat × Nat) := do
+private def writes? (p : CheckedProc) (region : Loops.Region) (effects : EffectPlan) : Option (BitMask × Nat) := do
   let slots := p.decl.slots.toArray
-  let mut written := 0
+  let mut written : BitMask := 0
   let mut view := none
   for pc in region.members do
     let .step op .. := p.code[pc]! | continue
@@ -172,11 +170,11 @@ private def writes? (p : CheckedProc) (region : Loops.Region) (effects : EffectP
       view := some v
     if let some i := dst then
       guard ((slots[i]?).any fun slot => slot.ty == .word && slot.placeHome.isNone)
-      written := written ||| bit i
+      written := written ||| BitMask.bit i
   -- An addressable word can be observed through another live place.
   for ins in p.code do
     if let .step op .. := ins then
-      guard (op.foldOperands true (fun ok role i => ok && !(role == .address && written.testBit i)) (fun ok _ => ok))
+      guard (op.foldOperands true (fun ok role i => ok && !(role == .address && written.contains i)) (fun ok _ => ok))
   return (written,← view)
 
 structure Derived extends Loop where
@@ -190,10 +188,9 @@ def find? (effects : EffectPlan) (p : CheckedProc) (outer inner : Loops.Region) 
   guard (inner.members.any fun pc => p.code[pc]! matches .step (.bin .xor ..) ..)
   let (written,view) ← writes? p outer effects
   guard ((p.decl.slots[view]?).any (·.ty.isByteView))
-  if let .reg i := bound then guard (!written.testBit i)
-  let visible := live.get[outer.header]! &&& written
-  let states := (List.range p.decl.slots.length).filter fun i => i != index && visible.testBit i
-  let [state] := states | none
+  if let .reg i := bound then guard (!written.contains i)
+  let visible := BitMask.without (live.get[outer.header]! &&& written) (BitMask.bit index)
+  let [state] := visible.select (List.range p.decl.slots.length) | none
   let joins ← joins? p inner
   let context := {effects, proc := p, region := outer, view, joins : Context}
   let slots := Array.replicate p.decl.slots.length none

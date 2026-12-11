@@ -1,12 +1,10 @@
 import Vive.Core.Requirements.Structural
-import Vive.Core.Check.Effects
-import Vive.Core.Reference.Primitive
+import Vive.Core.Check.FrameBoundary
 import Vive.Core.Result.Lists
 
 /-! What successful return checking requires of formal arguments and ordinary locals. -/
 
 namespace Vive.Core.Check.ReturnAdmission
-open Reference
 
 /-- The formal checks advance one slot at a time. -/
 private theorem visit {items : List α} {start stop : Nat} {body : α → Nat → Result (ForInStep Nat)}

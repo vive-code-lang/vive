@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Lists
@@ -47,20 +48,36 @@ def valueFunction? (frame : Source.Signature) : Option FunctionType := do
     modes := modes.push mode
   return {params,modes,result := .named "Word"}
 
-/-- A by-value marker precedes one compound field. A field named
+def formalName (t : Token) := Identifier.valid (symbolText t) true
+
+def formalSlot : Parse String := do
+  let name := symbolText (← Surface.take)
+  return if ← Surface.accept "?" then name ++ "?" else name
+
+/-- A second name starts a typed group. Otherwise the whole operand
+    can be a single place, a frame reference or a capability. -/
+def formalSlots : Parse (List String) := do
+  let first ← Surface.peek
+  let next ← Surface.peekAt 1
+  let second ← if next.text == "?" then Surface.peekAt 2 else pure next
+  unless formalName first && formalName second do return [← parseWord [",",")"]]
+  let names ← Parser.manyWhile formalName formalSlot
+  Surface.expect ":"
+  let ty ← parseWord [",",")"]
+  return names.toList.map (fun name => name ++ ":" ++ ty)
+
+/-- A by-value marker applies to the whole group. A field named
     `val` keeps its own spelling before a type, vacancy, or delimiter. -/
 def formalWords : Parse (List String) := do
   let t ← Surface.peek
   let next ← Surface.peekAt 1
   if t.text == "val" && !(["?",":",",",")"].contains next.text) then
     discard Surface.take
-    return ["val",← parseWord [",",")"]]
-  return [← parseWord [",",")"]]
+    return (← formalSlots).flatMap fun field => ["val",field]
+  formalSlots
 
 def readFormals : Parse (List String) := do
   return (← Surface.Parser.parens formalWords).toList.flatten
-
-private def clause (words : List String) := if words.isEmpty then ["-"] else words
 
 open scoped Pass.Recursion in
 def bracedBody (name : String) : Parse (Array Token) := do
@@ -85,7 +102,7 @@ def parseDeclaration (path : String) (file : Option String) : Parse Declaration 
   let yes ← parseArguments
   Surface.expect "err"
   let no ← parseArguments
-  let words := ["in"] ++ clause args ++ ["ok"] ++ clause yes ++ ["err"] ++ clause no
+  let words := Source.Signature.words args yes no
   let words := words.map (TypeNames.mapSlot TypeNames.expandNotation)
   let frame ← liftM <| (Source.Signature.parse words).mapError fun e => s!"{path}:{site.line}:{site.column}: S_SIGNATURE: {name}: {e}"
   let body ← bracedBody name

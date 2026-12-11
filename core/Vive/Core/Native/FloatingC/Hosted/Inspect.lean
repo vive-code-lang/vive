@@ -48,7 +48,7 @@ def inspect (p : Checked) (name sym : String) (u : C.TranslationUnit) : Result (
   | some first =>
     let r ← Transfers.Retention.inspect p (Member.seeds ms)
     let read := lookup p u
-    let cs ← Group.all (fun f => Group.all (connect ms r.claims bodies read f) f.pcs) ms
+    let cs ← Certification.all (fun f => Certification.all (connect ms r.claims bodies read f) f.pcs) ms
     return ⟨ms,first,List.mem_of_find?_eq_some hit,by simpa using List.find?_some hit,r,cs.down⟩
 
 end Vive.Core.Native.FloatingC.Hosted

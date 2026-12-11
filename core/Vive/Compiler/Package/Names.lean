@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Imports
 import Vive.Core.Check.Decoration
-import Vive.Core.Check.MethodNames
+import Vive.Core.Methods.Names
 
 /-! The package linker installs one worker per advertised procedure. The
     first declaration sets its position. A later dependency path can supply

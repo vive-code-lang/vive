@@ -20,8 +20,8 @@ def octets (quoted : String) : Option (Array UInt8) := do
   let (bytes,[]) ← Octal.readBody text | none
   return bytes.toArray
 
-theorem octets_written (data : Array UInt8) :
-    octets ("\"" ++ String.mk (data.toList.flatMap Octal.escape) ++ "\"") = some data := by
+theorem octets_written (data : Array UInt8) : octets (Octal.literal data) = some data := by
+  rw [Octal.literal_eq]
   have decoded := Octal.readBody_iff.mpr (Octal.written (rest := []) data.toList)
   simp [octets,decoded]
 

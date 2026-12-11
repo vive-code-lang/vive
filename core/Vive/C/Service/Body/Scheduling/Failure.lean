@@ -14,18 +14,27 @@ namespace Vive.C.Service.Body.Scheduling
 
 namespace Failure
 
-private def required (g : Granularity) (b : Block) : Bool :=
-  (g == .label || b.before.isEmpty) && match b.last with
-    | .fork site => site.mode == .required
-    | _ => false
+def mandatory (task : Option Task) : Bool :=
+  (task.bind Task.creation?).any (·.mode == .required)
 
-def mandatory : Option Task → Bool
-  | some (.active t g) => t.fetch.any (required g)
-  | some (.part _ b) => required .effect b
-  | _ => false
+private theorem optional (task : Task) (no : task.mayStart = false) :
+    (task.locate path).bind Task.creation? = none := by
+  induction task generalizing path with
+  | joined scope l r left right =>
+    cases path with
+    | nil => rfl
+    | cons side tail =>
+      have both := Bool.or_eq_false_iff.mp no
+      cases side <;> first | exact left both.1 | exact right both.2
+  | active | part =>
+    cases path <;> first | rfl | (simpa [Task.mayStart,Task.locate] using no)
+  | queued | done | exit | blocked => cases path <;> rfl
 
 def refused (s : State) (decision : Nat × Bool) : Bool :=
   !decision.2 && mandatory (s.1.locate (s.1.route decision.1))
+
+theorem no_creation (no : s.1.mayStart = false) : refused s decision = false := by
+  simp only [refused,mandatory,optional _ no,Option.any,Bool.and_false]
 
 def halted (s : State) := s.1 matches .exit 70
 
@@ -54,7 +63,7 @@ theorem rule (ok : check defs s started) : Rule defs s started := by
 
 theorem never_stopped (h : s.1.stopped) : refused s choice = false := by
   rcases s with ⟨task,w⟩
-  cases task <;> simp_all [Task.stopped,refused,Task.route,Task.locate,mandatory]
+  cases task <;> simp_all [Task.stopped,refused,Task.route,Task.locate,mandatory,Task.creation?]
 
 theorem exit_iff : halted s ↔ s.1 = .exit 70 := by
   unfold halted

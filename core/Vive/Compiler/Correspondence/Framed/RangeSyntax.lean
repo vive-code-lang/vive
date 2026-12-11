@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Phrases
-import Vive.Compiler.Correspondence.Commands
 import Vive.Surface.Frame.Logical.Traversal
 
 /-! The binder, interval endpoints, view or table row are read from a

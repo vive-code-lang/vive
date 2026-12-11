@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
+import Vive.Core.Reference.FrameOccupancy.Inventory
 import ViveProofs.HostEntry.Typed
 
 /-! The public calling convention uses one argument per live formal, in declaration order.

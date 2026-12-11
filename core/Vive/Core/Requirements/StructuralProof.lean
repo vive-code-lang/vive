@@ -1,7 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.QueryProof
 import Vive.Core.Requirements.Structural
 
 namespace Vive.Core
+
+open Analysis.Reachable in
+theorem ParamStep.collected (step : Ty → Option ParamStep) (t : Ty) :
+    (collectFromRoots [t] step expand names).toOption.map List.eraseDups =
+      (reachableFromRoots [t] (children step)).toOption.map
+        fun nodes => (nodes.flatMap (parameters step)).eraseDups := by
+  rw [collectFromRoots_toOption, Option.map_map]
+  rfl
 
 private theorem keep_name {n : String} (xs seen : List String) (present : n ∈ xs ∨ n ∈ seen) :
     n ∈ List.eraseDups.loop xs seen := by
@@ -33,6 +42,7 @@ theorem Ty.collectParams_covers {step : Ty → Option ParamStep} {t u : Ty}
     (path : Analysis.Reachable.Reach [t] (ParamStep.children step) u) :
     (step u).isSome ∧ ∀ n ∈ ParamStep.parameters step u, n ∈ deps := by
   unfold Ty.collectParams at admitted
+  rw [ParamStep.collected] at admitted
   cases root : step t with
   | none => simp [root] at admitted
   | some x =>

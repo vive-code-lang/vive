@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Native.FloatingC.Group.Members
 
 /-!
@@ -36,14 +37,6 @@ private def connect (members : List (Member p u)) (claims : List Transfers.Forma
         exact ⟨g, mem, valid⟩⟩
     else throw s!"{f.key.1} PC {pc}: unsupported call route to {site.name}"
 
-def all {ok : α → Prop} (inspect : ∀ x, Result (PLift (ok x))) :
-    (xs : List α) → Result (PLift (∀ x ∈ xs, ok x))
-  | [] => .ok ⟨by simp⟩
-  | a :: rest => do
-    let h ← inspect a
-    let t ← all inspect rest
-    return ⟨List.forall_mem_cons.mpr ⟨h.down,t.down⟩⟩
-
 abbrev Links (p : Checked) (u : C.TranslationUnit) :=
   List (Member p u) → List Transfers.Formal → Member p u → Nat → Prop
 
@@ -63,7 +56,7 @@ def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Re
   | none => throw "missing root in the mixed C group"
   | some first =>
     let r ← Transfers.Retention.inspect p (Member.seeds ms)
-    let cs ← all (fun f => all (connect ms r.claims f) f.pcs) ms
+    let cs ← Certification.all (fun f => Certification.all (connect ms r.claims f) f.pcs) ms
     return ⟨ms, first, List.mem_of_find?_eq_some hit, by simpa using List.find?_some hit, r, cs.down⟩
 
 namespace Image

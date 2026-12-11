@@ -40,7 +40,7 @@ theorem step_same {w : World} (eq : restrict (selected w.memory i t) c = restric
         first | rfl | contradiction
 
 def Query.tests : Query → List Test
-  | .fixed => []
+  | .fixed | .publication => []
   | .branch => [.flag .branch]
   | .allocator => [.flag .allocation]
   | .bank key => [.flag .allocation,.deny key]
@@ -51,7 +51,7 @@ theorem Query.answer {s : Domain} {q : Query} (ok : Ready s q.tests) (seen : s.h
     restrict q cfg = restrict q s.value := by
   have bit (f) (ask : Test.flag f ∈ q.tests) : f.read cfg = f.read s.value := ok _ ask cfg seen
   cases q
-  · rfl
+  case fixed | publication => rfl
   · have h : cfg.branch = s.value.branch := bit .branch (.head _)
     simp only [restrict,h]
   · have h : cfg.allocation = s.value.allocation := bit .allocation (.head _)

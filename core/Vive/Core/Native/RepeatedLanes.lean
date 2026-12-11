@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions
-import Vive.Core.Native.LoopLanes
+import Vive.Core.Native.LaneWorker
+import Vive.Core.Native.LoopLanes.Group
+import Vive.Core.Native.PackedLanes
 import Vive.Core.Optimize.Loops.Lanes.Pitched
 
 namespace Vive.Core.Native.RepeatedLanes
@@ -22,11 +24,11 @@ private def steps (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.B
     The original row order permits later rows to observe earlier stores. -/
 def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     (cleanups : List (List Nat)) (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
-  let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
-  let place := LoopLanes.boundPlace e plan
+  let frame := e.laneFrame plan
+  let place := frame.place
   let schedule := LoopLanes.grouping plan e.slots
   unless plan.fittedMap && !schedule.effects.mayRefuse do return ""
-  let scalar := fun batch => LoopLanes.group? e plan writes batch (place := place) (paired := true) (wholeRows := true)
+  let scalar := fun batch => LoopLanes.group? frame batch (paired := true) (wholeRows := true)
   let rowPlan := if schedule.direct then {schedule with batch := .fitted "columns"} else schedule
   let some group := scalar rowPlan | return ""
   let row := e.place m.row
@@ -66,16 +68,15 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
   -- A fitted range consumes a whole row. A fixed batch repeats only
   -- when it divides the row. Otherwise the clipped inner loop handles
   -- full batches and its own tail with the same status observations.
-  let advance := fun (n : String) => plan.cursors.map fun i => s!"      {e.place i} += {n};"
   let groups := fun (width : String) (body : Array String) =>
-    #["      do {"] ++ body ++ advance width ++
+    #["      do {"] ++ frame.advance body width ++
       #["      } while (" ++ e.place plan.counter ++ " < columns);"]
   let width := rowPlan.batch.extent
   let mut exact := if rowPlan.direct then #[] else #[s!"  if (columns % {width} == 0)"]
-  let mut lines := if rowPlan.direct then group ++ advance width else groups width group
+  let mut lines := if rowPlan.direct then frame.advance group width else groups width group
   if plan.hasFloat then
     let some replay := if rowPlan.direct then scalar schedule.replay else some group | return ""
-    let some (target,packed) := PackedLanes.group? plan writes place e.arg (fun () => replay) | return ""
+    let some (target,packed) := PackedLanes.group? frame (fun () => replay) | return ""
     if rowPlan.direct then
       exact := #["#if " ++ target, "  if (columns % VV_IEEE_LANES == 0)", "#endif"]
     lines := #["#if " ++ target] ++ groups "VV_IEEE_LANES" packed ++ #["#else"] ++ lines ++ #["#endif"]
@@ -104,9 +105,9 @@ def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
   let some path := plan.returnPath? | return ""
   let dest := e.place dst.view
   let place := fun i => if i == dst.view then "tile" else e.place i
-  let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
-  let some scalar := LoopLanes.group? e plan writes (LoopLanes.grouping plan e.slots).replay none place | return ""
-  let some (target,packed) := PackedLanes.group? plan writes place e.arg (fun () => scalar) | return ""
+  let frame := {e.laneFrame plan with place}
+  let some scalar := LoopLanes.group? frame (LoopLanes.grouping plan e.slots).replay | return ""
+  let some (target,packed) := PackedLanes.group? frame (fun () => scalar) | return ""
   let whole := s!"{e.arg (.reg plan.counter)} == 0 && {e.arg plan.limit} == VV_IEEE_GROUP"
   let bytes := s!"VV_IEEE_GROUP * {dst.layout.bytes}"
   let controls := if e.admittedFP then "" else " && vv_ieee_admitted()"
@@ -120,7 +121,7 @@ def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
     lines := lines.push (span.cClipPrefix e.arg (e.place span.view ++ ".len"))
   lines := lines ++ #["    if (lane_count != VV_IEEE_GROUP) break;", "#if " ++ target] ++
     packed ++ #["#else"] ++ scalar ++ #["#endif", s!"    (memcpy)({dest}.data, carry, sizeof carry);"]
-  for c in plan.cursors do lines := lines.push s!"    {e.place c} += VV_IEEE_GROUP;"
+  lines := frame.advance lines "VV_IEEE_GROUP" "    "
   let body := Statement.text (String.intercalate "\n" lines.toList)
   return body ++ (← steps e cleanups mode plan.header path) ++ "\n  }\n}\n"
 

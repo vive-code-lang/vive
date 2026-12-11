@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
-import Vive.Core.Syntax.Variants
-import Vive.IEEE
+import Vive.Core.Syntax.Alternatives
+import Vive.IEEE.Bits
 import Vive.Source.Syntax
 import Vive.Surface.Syntax
 
@@ -496,7 +496,7 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
   let duplicate := permit "copy"
   if kind == "variant" then
     let mut cases := {}
-    for row in Core.Syntax.Variants.alternatives (if tokens.head? == some "=" then tokens.drop 1 else tokens) do
+    for row in Core.Syntax.Variants.declaredArms tokens do
       let tag :: payload := row | return shapes
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs

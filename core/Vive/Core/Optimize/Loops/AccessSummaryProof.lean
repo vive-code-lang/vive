@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.AccessSummary
-import Vive.Core.StoredWordBounds
+import Vive.Core.IR.Comparison.Proof
+import Vive.Core.StoredWord.Scalar.Proof
 import Vive.Core.CopyBytes.Access
+import Vive.Core.Reference.Machine
 
 namespace Vive.Core.Loops.AccessSummary
 open Reference

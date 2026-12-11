@@ -1,36 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Entries
-import Vive.Core.Optimize.ZeroConstruction
+import Vive.Core.Optimize.CallPlan
+import Vive.Core.Optimize.ContextCalls.Index
 import Vive.Core.SSA.Build
-import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.Optimize.Constants
 import Vive.Core.Optimize.Loops.Work
 import Vive.Core.Optimize.CallPlacement
 import Vive.Core.Optimize.Loops.Info
-import Vive.Core.Parallel.Site
 
 namespace Vive.Core.ContextCalls
-
-abbrev Arguments := List (Nat × UInt64)
-
-structure Choice where
-  source : String
-  arguments : Arguments
-  sites : Nat
-  originalWork : Nat
-  residualWork : Nat
-  deriving Inhabited, Repr
-
-structure Plan where
-  graph : Checked
-  choices : Std.HashMap String Choice := {}
-
-structure Site where
-  caller : CheckedProc
-  firstLocal : Nat
-  literals : Thunk (Std.HashMap Nat UInt64)
-  pc : Nat
-  args? : Option (List SSA.Binding)
 
 private structure Group where
   arguments : Arguments
@@ -113,28 +90,6 @@ where
     | none :: slots,_ :: args => collect literal? slots args
     | _,_ => []
 
-/-- Collect candidate sites before determining their literal contexts.
-    Later planning may exhaust its work allowance after the first target. -/
-structure CallIndex where
-  order : Array String := #[]
-  sites : Std.HashMap String (List Site) := {}
-
-def CallIndex.build (callers : List CheckedProc) (candidate : String → Bool) : CallIndex := Id.run do
-  let mut order := #[]
-  let mut sites : Std.HashMap String (List Site) := {}
-  for p in callers do
-    let arms := if Parallel.hasGate p then Parallel.workerCalls p else {}
-    let firstLocal := p.decl.args.length
-    let literals := Thunk.mk fun _ => ScalarInputs.literalActuals p
-    for h : pc in [:p.graph.sites.size] do
-      let .step (.call name types args _) .. := p.graph.sites[pc].instruction | continue
-      unless candidate name do continue
-      let site := Site.mk p firstLocal literals pc (if !arms.contains pc && types.isEmpty then some args else none)
-      let prior := sites.getD name []
-      if prior.isEmpty then order := order.push name
-      sites := sites.insert name (site :: prior)
-  return ⟨order,sites⟩
-
 /-- Resolve each site's eligible inputs once. Each tuple stores only
     slots with known values, in ascending formal order. -/
 private def CallIndex.rows (index : CallIndex) (q : CheckedProc) (requireKnown : Bool := false)
@@ -198,50 +153,6 @@ private def branchGroups (q : CheckedProc) (rows : List (Site × Arguments)) (sh
   return groups (rows.filterMap fun (site,args) =>
     let selected := args.filter (selectors.contains ·.1)
     if selected.length == count then none else some (site,selected))
-
-private def localIndex (g : Checked) (root : String) : CallIndex :=
-  let byName := g.proceduresByName
-  let pinned := g.procs.foldl (fun (names : Std.HashSet String) p =>
-    if Parallel.hasGate p then names.insert p.decl.name else names) (Std.HashSet.ofList (g.openEntries root))
-  -- A resident edit lends the row directly under the checked worker's
-  -- name. A renamed clone would lower the take and restore operations.
-  let pinned := g.residentEdits.foldl (fun names edit => names.insert edit.1) pinned
-  .build g.procs fun name => !pinned.contains name && byName[name]?.any fun q =>
-    !q.decl.isMethod && q.decl.nativeLeaf.isNone && !q.decl.cold
-
-abbrev ZeroInputs := Std.HashMap String (Std.HashSet Nat)
-
-/-- Intersect all incoming calls to closed workers. A forwarded operand
-    needs an already established value, so a cycle cannot prove itself. -/
-def zeroInputs (g : Checked) (root : String) : ZeroInputs := Id.run do
-  let mut zeros : ZeroInputs := {}
-  for q in g.procs do
-    let built := ZeroConstruction.sites q
-    if !built.isEmpty then zeros := zeros.insert q.decl.name built
-  if zeros.isEmpty then return {}
-  let calls := localIndex g root
-  let mut shared : ZeroInputs := {}
-  for name in calls.order do
-    let mut common : Option (Std.HashSet Nat) := none
-    for site in calls.sites.getD name [] do
-      let owner := site.caller.decl.name
-      let made := zeros.getD owner {}
-      let passed := shared.getD owner {}
-      let mut agree : Std.HashSet Nat := {}
-      for (a,i) in (site.args?.getD []).zipIdx do
-        if common.any (!·.contains i) then continue
-        let known : Bool := match a.input? with
-          | some (.result pc src true) => made.contains pc && match site.caller.code[pc]! with
-            | .step (.pack dst _) .. | .step (.object (.fill dst ..)) .. => src == dst
-            | _ => false
-          | some (.input j) => passed.contains j
-          | _ => false
-        if known then agree := agree.insert i
-      common := some agree
-      if agree.isEmpty then break
-    if let some set := common then
-      if !set.isEmpty then shared := shared.insert name set
-  return shared
 
 private def propagate (q : CheckedProc) (inputs : InputPlan) (args : Arguments) :=
   let seed : SSA.Environment := Std.HashMap.ofList (args.map fun (i,n) => (SSA.Value.input i,n))
@@ -373,7 +284,7 @@ private def refine (q : CheckedProc) (inputs : InputPlan) (entries : List Group)
     dynamic site, only expose fixed selectors that forward one checked call. -/
 def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
   if g.procs.length < 2 then return ⟨g,{}⟩
-  let classes := localIndex g root
+  let classes := CallIndex.forRoot g root
   let mut known : SharedInputs := {}
   let mut available := []
   let mut needed : Std.HashSet String := {}

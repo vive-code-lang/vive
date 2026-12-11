@@ -2,6 +2,7 @@
 import Vive.Core.Typing.Objects
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
+import Vive.Core.Check.SlotType
 import Vive.Core.Check.Refusals
 import Vive.Core.CallFrame
 import Vive.Core.IR.Operands
@@ -322,5 +323,8 @@ def HasOperands (g : Env) (op : Op) : Prop :=
     ∀ i ∈ (operands op).2, i < g.slots.size ∧ ((op matches .scalar _ (.integer ..)) ∨ g.ty i = .word)
 
 instance : Decidable (HasOperands g op) := by unfold HasOperands; infer_instance
+
+-- Generate the instruction equations once for all proofs that use them.
+attribute [local simp] Shape Scalar
 
 end Vive.Core.Typing

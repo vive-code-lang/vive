@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Closure
 import Vive.Compiler.Correspondence.Lexical.Execution
 
@@ -63,7 +64,7 @@ theorem Verifier.selected {graph : Checked} (found : Machine.findProc graph name
 def Verifier.group {M : String → Type} (check : (key : String) → Result (M key)) (root : String) (tail : List String) :
     Result {_m : M root // ∀ key ∈ root::tail, Nonempty (M key)} := do
   let m ← check root
-  let rest ← verifyAll (P := fun k => Nonempty (M k)) (fun k => do
+  let rest ← Certification.all (P := fun k => Nonempty (M k)) (fun k => do
     let v ← (check k).mapError (fun why => s!"{k}: {why}")
     return ⟨⟨v⟩⟩) tail
   return ⟨m,List.forall_mem_cons.mpr ⟨⟨m⟩,rest.down⟩⟩

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Imports
 import ViveProofs.Packages.Declarations.Order
 
 /-! The loader compares a repeat against the first serialized row

@@ -28,7 +28,7 @@ def parse (profile : Service.Profile) (raw signature : String) : Option Function
   let packet := fun ts => Objects.Parser.packet ts
   let (prologue,rest) ← packet body
   let blocks ← Scalar.Parser.labelledBlocks packet rest
-  guard (blocks.map Prod.fst).Nodup
+  guard (allDistinct (blocks.map Prod.fst))
   return ⟨prologue,blocks⟩
 
 def functionAt (profile : Service.Profile) (raw signature : String) := (parse profile raw signature).map Function.labels

@@ -1218,9 +1218,9 @@ signature Make(Plan): Plan ! reason:word
 private make: Make
   if !Plan fail 27
   .(Plan)
-private empty(): Plan = .(0)
-private named(value) -> Plan = value
-fn caller n -> count echoed why
+private empty() -> Plan = .(0)
+private named(value) -> Plan:word = value
+fn caller n -> count echoed err
   if try make(n, plan, reason)
     return plan.count, named(n)?, 0
   zero := empty()?
@@ -1231,7 +1231,9 @@ fn caller n -> count echoed why
     assert observe(fn, 8) == (8, 8, 0)
     assert observe(fn, 0) == (0, 0, 27)
     original = work / "original.vive"
-    original.write_text(source.replace("): Plan", ") -> :Plan"))
+    original.write_text(source.replace("): Plan", ") -> :Plan")
+                        .replace("empty() -> Plan", "empty(): Plan")
+                        .replace("named(value) -> Plan:word", "named(value, ?Plan) -> Plan"))
     unit = subprocess.check_output([CORE / ".lake/build/bin/nativeC", "export", original, "caller", "vive_caller"])
     assert unit == (work / "caller.c").read_bytes()
 
@@ -1239,7 +1241,7 @@ fn caller n -> count echoed why
 def check_anonymous_results(work):
     source = """places: u32
 signature Input result
-signature Classify ..Input -> :word ! code:word
+signature Classify ..Input -> word ! code:word
 private fn keep ..Input => result
 private fn echo result =>
   return keep(..)?
@@ -4605,7 +4607,7 @@ fn caller(left right:bytes, n index side) -> first last size
     returned = work / "returned"
     returned.mkdir()
     fn = export(returned, """places: word
-private fn pair(data:bytes, side) -> :bytes@data
+private fn pair(data:bytes, side) -> bytes@data
   if side then return data[1,2]
   return data[..2]
 private fn prefix(data:bytes, side) -> :bytes@data

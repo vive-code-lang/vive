@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Expression
-import Vive.IEEE
+import Vive.IEEE.Bits
+import Vive.Core.Optimize.Loops.Lanes.Terms
 
 namespace Vive.Core.Loops.Lanes
 
@@ -149,5 +149,47 @@ def PayloadOrigins.join : PayloadOrigins → PayloadOrigins → PayloadOrigins
 def PayloadOrigins.overwrite : PayloadOrigins → PayloadOrigins → PayloadOrigins
   | .one i, .one j => if i == j then .clean else .one i
   | current, _ => current
+
+/-- One unconditional test of a word's bits. Payload selection and
+    floating status ask different questions about the same test. -/
+structure MaskedChoice where
+  term : Nat
+  mask : UInt64
+  limit : UInt64
+  replacement : UInt64
+  other : Value
+
+def Body.maskedChoice? (body : Body) (t : Term) : Option MaskedChoice := do
+  let .select ⟨.lt, .literal limit, .term m, true⟩ (.literal replacement) other := t | none
+  let .binary .band (.term term) (.literal mask) ← body.terms[m]? | none
+  return { term, mask, limit, replacement, other }
+
+/-- Does the choice replace every possible quiet arithmetic NaN? -/
+private def Body.overwritesNaN? (body : Body) (precision : IEEE.Precision) (t : Term) : Option Nat := do
+  let r ← body.maskedChoice? t
+  guard (r.limit < (quietMask precision &&& r.mask) && (body.binaryInput? precision r.term).isSome)
+  return r.term
+
+/-- An arithmetic NaN can carry either operand's payload. Follow its
+    uses up to the stores and frame writebacks. In a direct binary chain
+    each new arithmetic result has its own possible quiet payload. -/
+def Body.normalizesPayloads (body : Body) (writes : Array (Nat × Value)) (live : Nat → Bool) : Bool := Id.run do
+  if !body.directBinary then return false
+  let precision := body.binaryPrecision
+  let mut payloads : Array PayloadOrigins := #[]
+  let origins (terms : Array PayloadOrigins) : Value → PayloadOrigins
+    | .term i => terms[i]!
+    | _ => .clean
+  for t in body.terms do
+    if t matches .scalar (.binary ..) then
+      payloads := payloads.push (.one payloads.size)
+    else
+      let mut inherited := t.operands.foldl (fun current v => current.join (origins payloads v)) PayloadOrigins.clean
+      if let some n := body.overwritesNaN? precision t then
+        inherited := inherited.overwrite payloads[n]!
+      payloads := payloads.push inherited
+  let exact := fun v => origins payloads v == .clean
+  return body.fields.all (exact ·.2) &&
+    writes.all (fun (slot,v) => !live slot || exact v)
 
 end Vive.Core.Loops.Lanes
