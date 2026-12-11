@@ -49,13 +49,27 @@ def checkPlaceOperands (scope : TransferScope) (ps : Places) (touched : List (IR
   | some (_,other) => .error s!"overlapping places '{(scope.slot i).name}' and '{(scope.slot other).name}'"
   | none => .ok ()
 
+/-- Distinct slots with distinct labels and no touched ancestors cannot
+    overlap. Preserve the original peer order if any pair needs inspection. -/
+def Places.peers (ps : Places) (touched : List (IR.Role × Nat)) : List (IR.Role × Nat) :=
+  -- A single changed operand needs only one scan.
+  let afterFirst := (touched.dropWhile fun a => !Flow.changed a.1).tail
+  if !afterFirst.any (fun a => Flow.changed a.1) then touched else
+    let labels := touched.foldl (init := Std.HashMap.emptyWithCapacity touched.length)
+      fun table (_,i) => table.insert (ps.label i) i
+    let isolated := touched.all fun operand =>
+      let path := ps.path operand.2
+      labels[path.head!]? == some operand.2 && !path.tail.any labels.contains
+    if isolated then [] else touched
+
 def checkPlaceAccess (scope : TransferScope) (pc : Nat) (ps : Places)
     (states : Array SlotState) (loans : PlaceLoans) (op : Op) : Result Unit := do
   if inPlace scope.slot op then return
   let touched := placeOperands op
+  let peers := ps.peers touched
   for (role,i) in touched do
     if !Flow.changed role then continue
     checkPlaceLoan scope pc ps states loans i
-    checkPlaceOperands scope ps touched i
+    checkPlaceOperands scope ps peers i
 
 end Vive.Core.Check
