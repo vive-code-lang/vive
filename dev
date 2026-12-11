@@ -126,6 +126,7 @@ CORE_SUITES = {
     'optimizer': ['core-optimizer'],
     'calls': ['core-linked-calls'],
     'source': ['core-source-forms'],
+    'build-inputs': ['core-build-inputs'],
     'host': ['core-host-integration'],
     'stdlib': ['stdlib-storage', 'stdlib-collections'],
 }

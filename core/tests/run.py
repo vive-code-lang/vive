@@ -147,6 +147,11 @@ DECISIONS = bounds_test('checked_optimizer/Decisions.lean', 'decisions',
 # Unit checks run during the build. Each client declares its executables and
 # Lean entry points so a focused run uses the same prerequisites as a suite.
 SUITES = {
+    'core-build-inputs': [
+        python(UNITS / 'native_object_inputs_check.py'),
+        python('native_artifacts_check.py', 'nativeC'),
+        python('embedded_sources.py'),
+    ],
     'core-formal': [
         python(ROOT / 'scripts/check_lean.py', 'Vive', args=('--with-core',)),
         unit('SurfaceInference'), *CORRESPONDENCE,
@@ -324,11 +329,12 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     targets = dict.fromkeys(t for check in checks for t in check.targets)
-    start = time.monotonic()
-    code = subprocess.call(['lake', 'build', *targets], cwd=CORE)
-    if code:
-        return code
-    print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
+    if targets:
+        start = time.monotonic()
+        code = subprocess.call(['lake', 'build', *targets], cwd=CORE)
+        if code:
+            return code
+        print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
     use_built_reader(targets, os.environ)
     # Resolve the host compiler before lake env prepends its own toolchain.
     cc = os.environ.get('CC', 'cc')
