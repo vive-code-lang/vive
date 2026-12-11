@@ -35,7 +35,7 @@ theorem repeat_ (old : Running q w policy loc pc s cs) (here : Attached w loc pc
     intro active
     obtain ⟨ms,cells⟩ := Option.isSome_iff_exists.mp active
     simp only [inside,cells,Bool.and_eq_true,beq_iff_eq] at stay
-    have back : nxt = r.head := r.belongs nxt (List.mem_range.mpr valid) (r.assigned.trans (stay.1.symm.trans there.marked))
+    have back : nxt = r.head := Ordinal.header_site r.numbered (r.assigned.trans (stay.1.symm.trans there.marked))
     obtain ⟨cs',go,_,saved⟩ := tick r.declared (by simpa [cells] using stay.2) (held active) width
     cases (Prod.mk.inj (Option.some.inj (go.symm.trans ran))).2
     simpa [Ordinal.progress,back] using saved
@@ -47,7 +47,7 @@ theorem activated {o : C.Views.Iteration.Opening} (here : Attached w loc pc) (si
     Running q w policy dst pc s cs := by
   intro r mem _ valid
   rcases Ordinal.fence_ r fetch edge mem with ⟨start,gate,taken⟩ | ⟨_,bad⟩
-  · have head := r.belongs pc (List.mem_range.mpr valid) (start ▸ here.marked)
+  · have head := Ordinal.header_site r.numbered (start ▸ here.marked)
     cases h : r.cells <;> rw [h] at gate
     · contradiction
     · have same := C.Views.Block.opening.inj gate

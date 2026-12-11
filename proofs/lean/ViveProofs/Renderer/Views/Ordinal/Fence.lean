@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Ordinal.Region
+import ViveProofs.Text.Prefix
+import ViveProofs.Wire.Decimal
 import ViveProofs.Renderer.Views.Ordinal.Access
 import ViveProofs.Renderer.Views.Iteration.Words
 import ViveProofs.Renderer.Views.Iteration.Slots
@@ -13,6 +15,17 @@ open Vive.C.Views (Worker Block)
 open Vive.C.Views.Control (Attached name)
 open Vive.Core.Native.ViewC.Ordinal
 variable {q : CheckedProc} {w : Worker} {b : Block}
+
+/-- Decoding a physical entry gives the unique PC with its source label. -/
+theorem header_site (read : headerPC? entry = some head) (marked : name entry = Vive.C.label pc) :
+    pc = head := by
+  have strip : (Vive.C.label pc).drop 1 = toString pc := by
+    apply String.ext
+    rw [ViveProofs.Text.drop_eq]
+    rfl
+  unfold headerPC? at read
+  rw [marked,strip,(ViveProofs.Wire.Numeral.rendered pc).parse] at read
+  exact Option.some.inj read
 
 theorem index (mark : name label = Vive.C.label pc) (mem : label ∈ labels) (valid : pc < q.code.size) :
     pc ∈ indices q labels := by
