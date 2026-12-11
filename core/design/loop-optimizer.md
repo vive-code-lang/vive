@@ -1862,6 +1862,14 @@ python3 tests/integration/loop_report.py
 python3 tests/integration/typed_lanes/check.py
 ```
 
+When adding an offer kind, give it a public spelling and register it in
+the [profile reader](../Vive/Core/Optimize/Loops/Policy.lean).
+For each offer, the [native backend](../Vive/Compiler/LoopReport/Recipes.lean)
+fills in a [report recipe](../Vive/Core/Optimize/Loops/Report/Recipe.lean)
+with the label, guards and lane outputs. The
+[text and JSON renderers](../Vive/Core/Optimize/Loops/Report.lean)
+combine that description with the selection and the region facts.
+
 For a new schedule, update its [report case](../tests/integration/loop_report.py) and add a [behavioral case](../tests/integration/typed_lanes/check.py) that would distinguish a wrong continuation from the source execution. Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 
 Measure the cost that matters to the change. The [range-planning harness](../../benchmarks/studies/core/range_planning/README.md) separates discovery, analysis, selection, rendering and complete Core export. Clang or rustc compilation has its own clock. The [native suite](../../benchmarks/README.md) measures execution of generated code. For original measurements and controls, see [loop unification](../../benchmarks/results/2026-11-03-unified-loops/README.md) and [typed maps and transfers](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md).
