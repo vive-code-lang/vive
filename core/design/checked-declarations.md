@@ -113,6 +113,12 @@ The [delimiter reader](../Vive/Source/Delimited.lean) compares individual
 Unicode scalars. Its proofs establish the same fields and leading markers
 as string splitting and prefix comparison, including empty fields.
 
+When displaying a bare exit name, `Signature.exitFields` takes the type
+from the first matching formal. A named return can read the destination
+names directly from the chosen exit. The
+[`exit_names` proof](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Signature.lean)
+shows that filling in the types leaves this list of names unchanged.
+
 When a call expands a field group, each argument still names one slot.
 The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.

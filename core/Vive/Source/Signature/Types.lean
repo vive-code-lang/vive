@@ -106,15 +106,6 @@ def Exit.tokens (e : Exit) (entry : List Field) : List String :=
     | f => some f.entryToken
    else []) ++ e.fields
 
-/-- A bare exit name inherits its formal's type. An explicit type describes
-    the result of a flow-typed location. Omitted locations are vacant. -/
-def Signature.exitFields (s : Signature) (e : Exit) : List String :=
-  (e.tokens s.entry).map fun token =>
-    if token.contains ':' || token.startsWith "@" || token.startsWith "%" then token
-    else match s.formals.find? (·.name == token) with
-      | some f => f.type.elim token (fun type => token ++ ":" ++ type)
-      | none => token
-
 def Signature.resultType (s : Signature) (name : String) : Option String :=
   (s.ok.fields ++ s.err.fields).findSome? fun token => match token.splitOn ":" with
     | [field, type] => if field == name && type != "vacant" then some type else none
