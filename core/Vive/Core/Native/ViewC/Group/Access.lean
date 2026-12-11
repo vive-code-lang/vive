@@ -2,7 +2,7 @@
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Intervals
 import Vive.Core.Native.ViewC.Group.Routing
-import Vive.Core.RangeBounds
+import Vive.Core.Range.Select
 import Vive.Core.Optimize.Elision
 import Vive.Core.Optimize.Elision.Retention
 
