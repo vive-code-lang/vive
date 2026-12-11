@@ -118,15 +118,6 @@ theorem checkCases_iff (r : Record) : checkCases r = .ok () ↔ CaseShape r := b
 theorem case_shape (ok : checkRecord find r = .ok ()) : CaseShape r :=
   (checkCases_iff r).mp (layout ok).1
 
-theorem variant_shapes (done : checkDeclarations p locals concrete = .ok rs) :
-    ∀ r ∈ p.records, CaseShape r := by
-  exact fun _ h => case_shape ((records_checked done).record h)
-
-theorem CheckedRecords.nominal (scope : CheckedRecords source rs) (h : r ∈ source) (shape : CaseShape r) :
-    Typing.Nominal source r := by
-  obtain ⟨params,names,fields⟩ := record_fields (scope.record h)
-  exact ⟨params,names,shape,fun f hf => field_type (fields f hf)⟩
-
 def SameLookup (rs ts : List Record) := findDecl? rs Record.name = findDecl? ts Record.name
 
 theorem SameLookup.slot (same : SameLookup rs ts) : Typing.SlotType rs ps t = Typing.SlotType ts ps t := by
@@ -155,18 +146,17 @@ theorem SameLookup.field (same : SameLookup rs ts) :
 theorem SameLookup.nominal (same : SameLookup rs ts) : Typing.Nominal rs r = Typing.Nominal ts r := by
   simp only [Typing.Nominal,same.field]
 
-theorem declaration_lookup (done : checkDeclarations p locals concrete = .ok rs) : SameLookup p.records rs := by
-  have scope := records_checked done
-  exact findDecl?_perm scope.perm.symm scope.distinct
+theorem CheckedRecords.lookup (scope : CheckedRecords source rs) : SameLookup source rs :=
+  findDecl?_perm scope.perm.symm scope.distinct
 
-theorem declaration_nominal_iff (done : checkDeclarations p locals concrete = .ok rs) :
-    (∀ r ∈ rs, Typing.Nominal rs r) ↔ ∀ r ∈ p.records, CaseShape r := by
-  have member := declaration_records done
-  constructor
-  · exact fun all r h => (all r (member.mem_iff.mpr h)).2.2.1
-  intro shape r h
-  rw [← (declaration_lookup done).nominal]
-  exact (records_checked done).nominal (member.mem_iff.mp h) (shape _ (member.mem_iff.mp h))
+/-- Ordering preserves nominal typing, including each variant's case table. -/
+theorem CheckedRecords.nominal (scope : CheckedRecords source rs) (h : r ∈ rs) : Typing.Nominal rs r := by
+  rw [← scope.lookup.nominal]
+  obtain ⟨cases_,params,names,fields⟩ := layout (scope.record (scope.perm.mem_iff.mp h))
+  exact ⟨params,names,(checkCases_iff r).mp cases_,fun f hf => field_type (fields f hf)⟩
+
+theorem declaration_lookup (done : checkDeclarations p locals concrete = .ok rs) : SameLookup p.records rs :=
+  (records_checked done).lookup
 
 end Check
 end Vive.Core
