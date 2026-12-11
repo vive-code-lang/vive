@@ -4,13 +4,15 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import struct
 import subprocess as sp
 import sys
 
 from client import fixture,here
 
 core=here.parents[1]
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_word_images
+
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 def run(args,data=None):
     proc=sp.run(args,input=data,text=True,capture_output=True)
@@ -53,25 +55,25 @@ for kind in ('word','owner'):
     normal=[(*c,-1) for c in cases];denied=[]
     native=run([d/'release'],tape(normal));(d/'normal.tsv').write_text(native)
     releases=order_differences=0
-    with (d/'reference.tsv').open('w') as refs:
-        for i,(c,line) in enumerate(zip(cases,native.splitlines(),strict=True)):
-            _,n,salt,limit,_,change=c
-            ok,seen,attempts,events,image=parse(line);assert ok and len(image)==2*n
-            visited=image[:seen];values=image[n:]
-            assert image[seen:n]==[missing]*(n-seen);verify(c,visited,values)
-            rust_order,rust_values=oracle[c]
-            if not seen or seen==n:assert values==rust_values
-            order_differences+=visited!=rust_order
-            if kind=='owner':
-                heads=[(j<<6)|salt for j in range(n)]+values+[j^256 for j in visited if change==2]
-                assert all(size==16 for _,size,_ in events)
-                assert Counter(value for _,_,value in events)==Counter(heads)
-            else:assert not events
-            assert len(events)==len({a for a,_,_ in events});releases+=len(events)
-            if i%127==0:
-                print(*c,seen,*b''.join(struct.pack('<Q',w) for w in image),file=refs)
-            if n in (1,8) and salt==11 and limit in (1,n) and c[0] in (0,64):
-                denied.extend((*c,deny) for deny in range(attempts))
+    refs = []
+    for i,(c,line) in enumerate(zip(cases,native.splitlines(),strict=True)):
+        _,n,salt,limit,_,change=c
+        ok,seen,attempts,events,image=parse(line);assert ok and len(image)==2*n
+        visited=image[:seen];values=image[n:]
+        assert image[seen:n]==[missing]*(n-seen);verify(c,visited,values)
+        rust_order,rust_values=oracle[c]
+        if not seen or seen==n:assert values==rust_values
+        order_differences+=visited!=rust_order
+        if kind=='owner':
+            heads=[(j<<6)|salt for j in range(n)]+values+[j^256 for j in visited if change==2]
+            assert all(size==16 for _,size,_ in events)
+            assert Counter(value for _,_,value in events)==Counter(heads)
+        else:assert not events
+        assert len(events)==len({a for a,_,_ in events});releases+=len(events)
+        if i%127==0:
+            refs.append((c, seen, image))
+        if n in (1,8) and salt==11 and limit in (1,n) and c[0] in (0,64):
+            denied.extend((*c,deny) for deny in range(attempts))
     full=run([d/'sanitized'],tape(normal+denied))
     original=full.splitlines()
     assert original[:len(normal)]==native.splitlines()
@@ -80,7 +82,8 @@ for kind in ('word','owner'):
         assert not ok and seen==missing and len(events)==len({a for a,_,_ in events})
         releases+=len(events)
     (d/'denied.tsv').write_text('\n'.join(original[len(normal):])+'\n')
-    ref=run(['lean','--run',here/'Reference.lean',source,d/'reference.tsv']).strip()
+    count = check_word_images(issuer, source, "edited", d, refs, fuel=1_000_000)
+    ref = f"{count} reference outcomes with exact visit order and final payloads"
     results[kind]=dict(checked=checked,normal=len(normal),denials=len(denied),releases=releases,
                        order_differences=order_differences,reference=ref)
 q=dict(source=run(['git','-C',core,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),

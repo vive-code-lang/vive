@@ -11,7 +11,7 @@ We timed the same mutation symbols on fresh maps. Construction, final draining a
 From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Compare each visit and the final contents against the Rust map.
 
 ```sh
-lake env python3 bench/map-mut/check.py "$PWD" "$(mktemp -d)/mutable-map"
+python3 bench/map-mut/check.py "$PWD" "$(mktemp -d)/mutable-map"
 ```
 
 The mandatory-value runner (`held.py`) and refusal runner (`refusals.py`) take the same arguments. Use a new output directory for each. The instruction runner (`cost.py`) also uses Valgrind, Clang 18 and Clang++ 18.

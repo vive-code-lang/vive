@@ -24,6 +24,8 @@ The summary reports stock Rust histories, native allocation and drop histories, 
 
 Some probes take two directories. The **issuer** is the `core/` checkout supplying the built compiler, Lean libraries and runtime. The **output** is a new directory the probe will create. For a same-revision comparison, run from `core/` with `"$PWD"` as the issuer. Use `lake env` for probes that invoke Lean so their imports include the project dependencies. Keep `CC` set to the absolute compiler path to select its sanitizer runtime. Each local guide shows the argument order.
 
+The [deque reserve](../deque-exact/README.md), [resize](../sequence-resize/README.md), [vector extension](../vector-extend-within/README.md), [mutable map](../map-mut/README.md) and [sparse move](../sparse-run/README.md) probes run `lake exe referenceCases` in the issuer. You can run them directly with Python. For each source they save a `reference.tsv` containing the scalar inputs, expected result and expected bytes in order. The [reader](../../tests/integration/ReferenceCases.lean) starts each call with a fresh view filled with `0xff` and checks owner release. The [Python client](../host_oracle.py) compares the result and all the bytes, including those the procedure left untouched.
+
 ## Measure a change
 
 From the repository root, list the maintained cases and run the two vector capacity policies on the same payloads. The [suite guide](../../../benchmarks/README.md) covers comparing two revisions, inspecting the generated C and replaying a saved observation.

@@ -1,5 +1,6 @@
 """Run an independent Rust oracle against generated C and replay saved inputs in Core."""
 import os
+import struct
 import subprocess
 
 
@@ -36,3 +37,17 @@ def run_lean(issuer, driver, *inputs):
     """Run the driver with the selected Core build on Lean's module path."""
     command = [os.environ.get("LAKE", "lake"), "-d", issuer, "env", "lean", "--run", driver, *inputs]
     return subprocess.check_output(command, text=True).strip()
+
+
+def check_word_images(issuer, source, entry, out, samples, *, fuel):
+    """Compare a scalar and the little-endian words written to an initially all-ones view."""
+    from core.tests.integration.reference_cases import Call, check_calls
+
+    calls = []
+    with (out / "reference.tsv").open("w") as tape:
+        for args, result, words in samples:
+            image = struct.pack(f"<{len(words)}Q", *words)
+            print(*args, result, *image, file=tape)
+            dst = "hex:" + "ff" * len(image)
+            calls.append(Call(entry, (dst, *args), result, after=image, fuel=fuel))
+    return len(check_calls(source.resolve(), calls, issuer))

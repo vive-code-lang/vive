@@ -13,10 +13,10 @@ From `core/`, with the [Core tools](../README.md) built, GCC with ASan/UBSan and
 ```sh
 work=$(mktemp -d)
 CC=gcc RUSTC="$(rustup which --toolchain 1.88.0 rustc)" \
-  lake env python3 bench/sparse-run/check.py "$PWD" "$work/moves"
+  python3 bench/sparse-run/check.py "$PWD" "$work/moves"
 ```
 
-The first argument selects the issuing compiler and runtime. The second is a new output directory. On success, inspect `$work/moves/qualification.json` for the number of accepted overlaps, refused moves and tracked releases. The [runner](check.py) checks both native builds against the Rust result and runs selected cases through Lean. For the operation that uses this move during growth, see [exact deque reservation](../deque-exact/README.md).
+The first argument selects the issuing compiler and runtime. The second is a new output directory. On success, inspect `$work/moves/qualification.json` for the number of accepted overlaps, refused moves and tracked releases. The [runner](check.py) checks both native builds against the Rust result and runs selected cases through the [compiled Reference reader](../collections/README.md#check-the-operation). For the operation that uses this move during growth, see [exact deque reservation](../deque-exact/README.md).
 
 ## Exact reservation cost
 
