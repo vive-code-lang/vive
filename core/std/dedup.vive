@@ -1,5 +1,4 @@
-import owned_vector.vive
-import compaction.vive
+imports owned_vector compaction
 
 places: word
 

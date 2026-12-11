@@ -12,19 +12,16 @@ open Vive.Surface.Frame.Logical.Calls
 theorem starts (h : Template.Hole ts i) : Symbol ts i ∧ Atom ts i :=
   ⟨.inr h,.inl (.inr h)⟩
 
-private theorem name_clean (w : String) (valid : Vive.Identifier.valid w) :
-    w ≠ "?" ∧ w ≠ "->" ∧ w ≠ ";" ∧ w ≠ "{" ∧ w ≠ "}" ∧ w ≠ "(" := by
-  have bad : ∀ n ∈ ["?","->",";","{","}","("], ¬Vive.Identifier.valid n = true := by decide +kernel
-  have outside : w ∉ ["?","->",";","{","}","("] := fun h => bad w h valid
-  simpa using outside
-
 theorem links (h : Template.Hole ts i) :
     selector ts (i+1) ∧ selector ts (i+2) ∧ attached ts (i+1) ∧ attached ts (i+2) := by
-  obtain ⟨a,b,c,d,e,f⟩ := name_clean _ h.named
+  let punctuation := ["?","->",";",":=","{","}","("]
+  have bad : ∀ n ∈ punctuation, ¬Vive.Identifier.valid n = true := by decide +kernel
+  have name : ts[i+1]!.text ∉ punctuation := fun hn => bad _ hn h.named
+  simp only [punctuation,List.mem_cons,List.not_mem_nil,or_false,not_or] at name
   have one : adjacent ts (i+1) := by simp [adjacent,h.a.column]
   have two : adjacent ts (i+2) := by simp [adjacent,h.b.column]
   have known := Template.hole_iff.mpr h
-  simp [selector,attached,one,two,a,b,c,d,e,f,h.right,known]
+  simp [selector,attached,one,two,name,h.right,known]
 
 private theorem keeps (r : Run limit p start_ stop_) (open_ : k < stop_) (fits : k+2 < limit)
     (a : p (k+1)) (b : p (k+2)) : k+3 ≤ stop_ := by

@@ -7,7 +7,7 @@ import ViveProofs.Grammar.Lexer.Place
     names are claimed together, beginning with the built-in Bool. -/
 namespace ViveProofs.Parser.Modules
 open Vive.Surface (Cursor Token Decl ModuleRole)
-open Vive.Surface.Frame (Entry Pending placeDeclaration)
+open Vive.Surface.Frame (Entry Pending placeDeclaration hasValueTypes)
 open Vive.Surface.Parser (itemStep readItems)
 open Frames.Entries (Batch)
 open Declarations (Series Updates Claims completeBodies item_iff item_complete namesOf)
@@ -105,24 +105,21 @@ private theorem itemInterpretation : Interpretation (fun s => (token s).text != 
 
 abbrev Items file path role mixed scalar := Series (fun s => (token s).text ≠ "<eof>") (Item file path role mixed scalar)
 
-def scalarRecords (ts : Array Token) := ts.any (fun t => ["domain","sum"].contains t.text)
-
 def Defined (file : Option String) (path : String) (role : ModuleRole) (mixed : Bool)
     (initial : Pending) (s : Cursor) (ds : Array Decl) (final : Pending) (t : Cursor) :=
-  ∃ events, Items file path role mixed (scalarRecords s.tokens) s events t ∧ values events = ds.toList ∧
+  ∃ events, Items file path role mixed (mixed && hasValueTypes s.tokens) s events t ∧ values events = ds.toList ∧
     initial.addEntries (places events) = final ∧ Distinct events
 
 theorem defined_iff (ok : Ready file p s) : Reads (readItems path role mixed p) s (ds,q) t ↔
     Defined file path role mixed p s ds q t := by
   have read := itemInterpretation (file := file) (path := path) (role := role) (mixed := mixed)
-    (scalar := scalarRecords s.tokens)
+    (scalar := mixed && hasValueTypes s.tokens)
   have trace (us) := trace_iff (a := (p,({"Bool"} : HashSet String))) (out := ds) (b := (q,us)) (s := s) (t := t)
     (more := (·.text != "<eof>")) read ok
   simp [readItems,Prod.exists,and_assoc,exists_and_left]
-  unfold scalarRecords at trace
   simp at trace
   simp only [trace,update_iff]
-  unfold Defined Items values scalarRecords
+  unfold Defined Items values
   simp
   constructor
   · rintro ⟨_,_,tree,values,out,claims⟩

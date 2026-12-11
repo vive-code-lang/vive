@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-from check_agent_guide import CORE, GUIDE, SURFACE, U, observe
+from check_agent_guide import GUIDE, U, VIVE, observe
 
 
 @dataclass(frozen=True)
@@ -191,15 +191,15 @@ fn observe(capacity v:word) -> accepted value:word
 def grade(name, source, native):
     task = TASKS[name]
     if name == "price":
-        subprocess.run([SURFACE, "check", source], check=True)
-    subprocess.run([CORE, "check", source], check=True)
+        subprocess.run([VIVE, "surface", "check", source], check=True)
+    subprocess.run([VIVE, "check", source], check=True)
     with tempfile.TemporaryDirectory(prefix="vive-response-") as tmp:
         file = Path(tmp) / "submission.vive"
         file.write_bytes(source.read_bytes())
         if task.caller:
             file = Path(tmp) / "client.vive"
             file.write_text("import submission.vive\n" + task.caller, encoding="utf-8")
-            subprocess.run([CORE, "check", file], check=True)
+            subprocess.run([VIVE, "check", file], check=True)
         for inputs, expected in task.cases:
             observe(file, task.entry, inputs, expected, native)
     print(f"{name} passed {len(task.cases)} cases")

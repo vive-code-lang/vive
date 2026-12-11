@@ -1,5 +1,6 @@
 """Bounded pure export groups through the normal Surface checker and emitters."""
 import argparse
+from contextlib import contextmanager, suppress
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from surface.tools.authored_source import Graph
+from surface.tools.provider_snapshot import ProviderSnapshot
 from surface.tools.native_frontend import Diagnostic, request
 from surface.tools.edit import source_revision, revision_scope
 
@@ -34,6 +36,11 @@ def validate_entries(entries):
         raise ExportGroupError('S_EXPORT_GROUP','select distinct public entry names')
 
 
+def read_graph(source):
+    path = Path(source).absolute()
+    return Graph(path, path.read_bytes())
+
+
 def prepare(source, entries, *, calls='inline', bundle=False, library=None,
             allow_provider=False, output_dir=None):
     validate_entries(entries)
@@ -43,9 +50,12 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
         raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
     if type(allow_provider) is not bool or (allow_provider and library is None):
         raise ExportGroupError('S_EXPORT_GROUP', 'provider admission requires an explicit checked library')
-    logical = Path(source).absolute()
-    graph = Graph(logical, logical.read_bytes())
-    provider = {} if library is None else dict(provider=str(library.entry), providerInterface=library.interface)
+    graph = source if isinstance(source, Graph) else read_graph(source)
+    logical = graph.requested_entry
+    provider = {}
+    if library is not None:
+        roots = library.roots if isinstance(library, ProviderSnapshot) else (str(library.entry),)
+        provider = dict(providerFiles=roots, providerInterface=library.interface)
     response = request('export-group', path=str(logical), files=graph.source_files(),
                        entries=entries, calls=calls, bundle=bundle, allowProvider=allow_provider,
                        **({'outputDir':str(output_dir)} if output_dir else {}), **provider)
@@ -70,44 +80,57 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
     return plan
 
 
-def publish(plan,destination):
-    destination=Path(destination).absolute();fresh(plan)
-    # Exclusive directory creation preserves existing files, empty directories
-    # and symlinks. All products have already passed source checking/emission.
+@contextmanager
+def publication(plan, destination, manifest, *, recheck=None):
+    """Create bundle members exclusively. Linking the manifest commits the bundle."""
+    fresh(plan)
     destination.mkdir()
-    owned=[]
+    owned = []
+
+    def create(name):
+        path = destination / name
+        stream = path.open('xb')
+        owned.append(path)
+        return stream
+
+    pending = destination / '.manifest.pending'
     try:
-        for name,text in plan['files'].items():
-            path=destination/name
-            with path.open('x',encoding='utf-8') as file:
-                owned.append(path);file.write(text)
-        pending=destination/'.manifest.pending'
-        with pending.open('x',encoding='utf-8') as file:
-            owned.append(pending);file.write(json.dumps(plan['manifest'],indent=2)+'\n')
+        yield create
+        with create(pending.name) as stream:
+            stream.write((json.dumps(manifest, indent=2) + '\n').encode('utf-8'))
+        if recheck:
+            recheck()
         fresh(plan)
-        manifest=destination/'manifest.json'
-        # Atomic no-replace completion marker. It cannot expose a partly
-        # written JSON manifest or replace another process's marker.
-        os.link(pending,manifest);owned.append(manifest)
+        os.link(pending, destination / 'manifest.json')
     except BaseException:
         for path in reversed(owned):
-            try:path.unlink(missing_ok=True)
-            except OSError:pass
-        try:destination.rmdir()
-        except OSError:pass
+            with suppress(OSError):
+                path.unlink()
+        with suppress(OSError):
+            destination.rmdir()
         raise
-    # Completion has committed. A leftover pending hard link is harmless; do
-    # not report a completed group as failed for this cosmetic cleanup.
-    try:pending.unlink()
-    except OSError:pass
-    return dict(status='emitted-core-exports',profile=plan['manifest']['profile'],output_dir=str(destination),
-        manifest='manifest.json',entries=[p['entry'] for p in plan['manifest']['entries']],
-        revision=plan['manifest']['revision'],core_admission=plan['manifest']['core_admission'],
-        **({'core_module':plan['manifest']['core_module']} if 'core_module' in plan['manifest'] else {}))
+    # Readers may already see the manifest. A leftover hard link is harmless.
+    with suppress(OSError):
+        pending.unlink()
+
+
+def publish(plan, destination):
+    destination = Path(destination).absolute()
+    manifest = plan['manifest']
+    with publication(plan, destination, manifest) as create:
+        for name, text in plan['files'].items():
+            with create(name) as stream:
+                stream.write(text.encode('utf-8'))
+    receipt = dict(status='emitted-core-exports', profile=manifest['profile'], output_dir=str(destination),
+                   manifest='manifest.json', entries=[p['entry'] for p in manifest['entries']],
+                   revision=manifest['revision'], core_admission=manifest['core_admission'])
+    if 'core_module' in manifest:
+        receipt['core_module'] = manifest['core_module']
+    return receipt
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description='Emit Surface callable exports')
+    parser=argparse.ArgumentParser(prog='vive emit-core-exports', description='Emit Surface callable exports')
     parser.add_argument('source',type=Path)
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)

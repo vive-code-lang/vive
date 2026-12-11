@@ -27,6 +27,26 @@ structure ReadUse where
   stop : Nat
   deriving Inhabited
 
+structure Lifetime where
+  source : Arg
+  saved : Arg
+  start : Nat
+  stop : Nat
+
+namespace Lifetime
+
+/-- Reading a projected value directly or issuing a reference to it. -/
+inductive Access where
+  | field
+  | loan
+  deriving DecidableEq, Repr
+
+inductive Mode where
+  | value
+  | selected (kind : Access) (path : Core.PlacePath)
+
+end Lifetime
+
 abbrev Route := Surface.Frame.BooleanContext Nat
 
 /-- Lexical short circuit. An unneeded operand is skipped. -/

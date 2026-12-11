@@ -1,6 +1,6 @@
 import slice_chunks_mut.vive
 
-private record ChunkRowShape width:word count:word
+private record ChunkRowShape width count:word
 private record SliceChunkRows<T> anchored slice<T> base:word shape:ChunkRowShape
 
 places: word

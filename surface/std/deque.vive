@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 module std.deque;
-pub domain Count = 0..18446744073709551615;
-pub domain Value = 0..18446744073709551615;
+pub domain Count = word;
+pub domain Value = word;
 pub domain Done = 0..0;
 pub domain Refused = 0..0;
 pub domain Empty = 0..0;

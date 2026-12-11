@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Types.Expression
     arrow and its sole destination after it. The physical arm
     groups are separated by standalone bars in source order. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
-open Vive.Core (Proc Record Line Result)
+open Vive.Core (Result)
 open Vive.Core.Syntax.Variants (alternatives)
 open Vive.Source (splitClause)
 open Header (Split splitClause_iff)

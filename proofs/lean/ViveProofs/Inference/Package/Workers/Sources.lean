@@ -8,7 +8,7 @@ import ViveProofs.Surface.Rewrite.Arrays
 
 namespace ViveProofs.Inference.Package.Workers
 
-open Vive.Surface Vive.Surface.Elaboration
+open Vive.Surface
 
 open Vive.Surface.Package (RequiredUnits Interface SourceScheme Scope memberName linked)
 open ViveProofs.Surface.Rewrite (bind_ok)

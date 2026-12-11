@@ -45,7 +45,7 @@ theorem supplied (compatible : Compatible (specification work env ts) work)
     (prop : Proposal (specification work env ts) work a t)
     (scalar : Headers.slot (specification work env ts).plans a = some none → env.isScalar t) : Known z a t := by
   rw [←proposed] at prop
-  exact supplied_with prep (covers prep form) read (compatible_iff.mpr compatible) prop scalar
+  exact supplied_with prep (covers prep form) read (compatible_iff.mpr compatible) prop (fun k => Bool.or_eq_true_iff.mpr (.inl (scalar k)))
 
 theorem installed_scalar (compatible : Compatible (specification work env ts) work) (s : env.isScalar t) :
     Known z a t ↔ Proposal (specification work env ts) work a t :=

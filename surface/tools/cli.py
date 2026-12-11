@@ -2,12 +2,13 @@
 import subprocess
 import sys
 
+from python.vive.commands import HOST_COMMANDS
 from surface.tools.native_frontend import BINARY
 
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0] in ('edit', 'core-api', 'emit-core-exports', 'build-lib'):
+    if args and args[0] in HOST_COMMANDS:
         from surface.tools.driver_host import main as host
         return host(args)
     completed = subprocess.run([str(BINARY), *args], capture_output=True, text=True)

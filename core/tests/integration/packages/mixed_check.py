@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
-import tempfile
+
+from check import run_groups
 
 ROOT = Path(__file__).resolve().parents[4]
 FIXTURE = Path(__file__).with_name('mixed')
@@ -259,8 +260,17 @@ instantiate Series(fixed)
     user = project/'user.vive'
     user.write_text("""import math as m
 calls m.lane_next: left_pair left
+codes Keyword
+import math
+implements
+end
 places: word
 fn score(x) -> out
+  /*
+implements score in x out?
+  */
+  implements := Keyword::implements
+  guard implements == 2
   a, b = left_pair(x)?
   first, second = m.lane_skip_left_pair(18446744073709551615)?
   guard left(x)? == b
@@ -666,7 +676,7 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
     n = 100 * n + kind_decode(label)?
   return n
 fn reported() -> value:word
-  gain := Calibration_value[1]
+  gain := Calibration.value[1]
   loss := adjustment[0]
   guard gain.bits == 0x3f800001 && loss.bits == 0x8000000000000000
   guard Calibration_group[1] == 65535 && Calibration_offset[1] == 32000
@@ -760,9 +770,9 @@ fn route name:bytes -> kind:word
   guard channel(Channel_label[id])? == id
   return Channel_kind[id]
 fn sample(id:word) -> gain:word, delay:word
-  note = Sample_note[id]
+  note = Sample.note[id]
   guard note.len == (id != 0)
-  x = Sample_gain[id]
+  x = Sample.gain[id]
   y = Sample_delay[id]
   return x.bits, y.bits
 """ + reporting.replace('reported', 'replay').replace('ReportedKey','ReplayKey'))
@@ -1321,8 +1331,7 @@ end
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix='vive-mixed-check-') as td:
-        tmp=Path(td)
+    def frames(tmp):
         framed_calls(tmp)
         renamed_edit(tmp)
         framed_call_graph(tmp)
@@ -1331,16 +1340,10 @@ def main():
         package_spawn_permission(tmp)
         package_framed_peer(tmp)
         package_generated_peer(tmp)
-        native_returns(tmp)
-        open_edits(tmp)
-        archived_lender(tmp)
-        package_codes(tmp)
-        filtered_catalog(tmp)
-        replacements(tmp)
-        record_templates(tmp)
-        literal_row_templates(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
+
+    def policies(tmp):
         p=tmp/'lib'
         shutil.copytree(FIXTURE,p)
         cache=tmp/'cache'
@@ -1413,7 +1416,13 @@ packets={path="../lib"}
         command('check',p,cache)
         s.write_text('module packet; implements read(input,index) { return Found(index+1); }')
         command('check',p,cache,error='can trap')
-        print('Both body languages, 12 Reference observations, 42 native observations, compiled imports, and refinement/trap diagnostics passed.')
+
+    run_groups(
+        (frames,), (policies,), (package_codes,),
+        (native_returns, open_edits, archived_lender),
+        (filtered_catalog, replacements, record_templates, literal_row_templates),
+    )
+    print('Both body languages, 12 Reference observations, 42 native observations, compiled imports, and refinement/trap diagnostics passed.')
 
 
 if __name__=='__main__':

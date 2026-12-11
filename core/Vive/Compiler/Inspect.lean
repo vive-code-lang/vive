@@ -5,7 +5,7 @@ import Vive.Core.CallEffects.Permissions
 import Vive.Compiler.Inspect.Difference
 import Vive.Compiler.Load
 import Vive.Core.DebugInfo
-import Vive.Core.Declarations.Projection
+import Vive.Core.Declarations.Encoding
 
 /-! Point queries use the same slot and grant transfers as admission. Candidate
     lines are checked in separate copies of the captured import closure. -/
