@@ -21,24 +21,27 @@ def Snapshot.resolve (input : Snapshot) (choices : Implementations)
   if requested == selected then return (input, selected)
   return ({input with aliases := input.aliases.push requested.toString}, selected)
 
-/-- File paths start beside the caller. Dotted names start at its module root.
-    Both use the same standard library search as the lexical reader. -/
-private def moduleFile (path : System.FilePath) (owner : Option String) (name : String)
-    (supplied : Std.HashMap String String) : IO String := do
+/-- The library label and requested path before any bundled fallback.
+    Dotted names resolve from the module root, paths from beside the caller. -/
+def importPath (path : System.FilePath) (owner : Option String) (name : String) :
+    String × System.FilePath := Id.run do
   let dir := path.parent.getD "."
-  if FileImport.isPath name then
-    if let some std ← Surface.ModuleGraph.bundledFile name (dir / name) supplied then
-      return relativeImport std dir
-    return name
+  if FileImport.isPath name then return (name,dir / name)
   let mut root := dir
   if let some mod := owner then
     for part in (mod.splitOn ".").reverse.drop 1 do
       if root.fileName != some part then break
       root := root.parent.getD "."
-  let file := (name.replace "." "/") ++ ".vive"
-  let target := root / file
-  let bundled ← Surface.ModuleGraph.bundledFile file target supplied
-  return relativeImport (bundled.getD target) dir
+  let label := name.replace "." "/" ++ ".vive"
+  return (label,root / label)
+
+private def moduleFile (path : System.FilePath) (owner : Option String) (name : String)
+    (supplied : Std.HashMap String String) : IO String := do
+  let (label,target) := importPath path owner name
+  let dir := path.parent.getD "."
+  if let some std ← Surface.ModuleGraph.bundledFile label target supplied then
+    return relativeImport std dir
+  return if FileImport.isPath name then name else relativeImport target dir
 
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with

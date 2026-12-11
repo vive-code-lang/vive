@@ -16,22 +16,24 @@ structure CapturedSources where
   capture : ModuleCapture
   texts : Std.HashMap String String
   imports : Json
+  /-- A lexical lookup stays within its module root. Physical imports
+      search only Core and can name a path above the caller's directory. -/
+  libraryLabels : Std.HashMap String (String × Option String) := {}
 
 def CapturedSources.ofGraph (g : ModuleGraph) : CapturedSources :=
-  ⟨g.capture, Std.HashMap.ofList (g.modules.toList.map fun u => (u.path,u.source)), importsJson g.modules[0]!.parsed⟩
+  ⟨g.capture, Std.HashMap.ofList (g.modules.toList.map fun u => (u.path,u.source)), importsJson g.modules[0]!.parsed, {}⟩
 
-def CapturedSources.filesJson (s : CapturedSources) (lib : Option ModuleGraph.Libraries := none) : Json :=
+def CapturedSources.filesJson (s : CapturedSources) (lib : ModuleGraph.Libraries) : Json :=
   .arr <| s.capture.logicalFiles.map fun (logical,path) =>
     let row := Json.mkObj [("logical",toJson logical),("path",toJson path),("source",toJson (s.texts.get! path))]
-    match lib with
-    | some roots =>
-      if ModuleGraph.standardLabel logical then
-        row.setObjVal! "fallbacks" (toJson ((roots.paths logical true).map System.FilePath.toString))
-      else row
-    | none => row
+    let (label,root) := s.libraryLabels.getD logical (logical,some ".")
+    if ModuleGraph.standardLabel label then
+      let paths := (lib.paths label root.isSome).map System.FilePath.toString
+      (row.setObjVal! "fallbacks" (toJson paths)).setObjVal! "moduleRoot" (toJson root)
+    else row
 
 def graphJson (g : ModuleGraph) (lib : ModuleGraph.Libraries) : Json :=
-  Json.mkObj [("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson (some lib)),
+  Json.mkObj [("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson lib),
               ("capture",toJson g.capture)]
 
 def parseRequest (op : String) (obj : Json) : IO Json := do
