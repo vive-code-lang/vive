@@ -36,6 +36,8 @@ inductive TokenRole where
   | groupInput (path : String)
   /-- A type visible at a dotted endpoint. A local value still takes precedence. -/
   | endpoint (owner : String)
+  /-- A qualified sum constructor. The token text names the resolved sum. -/
+  | sumTag (source : String)
   deriving Inhabited, Repr, DecidableEq
 
 structure Token extends Site where
@@ -59,10 +61,10 @@ def Token.endColumn (t : Token) := t.column + t.width
 /-- One rewritten word spans its first and last authored spellings. -/
 def Token.widthThrough (t last : Token) := last.endColumn - t.column
 
-/-- Original bare spelling after call qualification or place projection. -/
+/-- Authored spelling after call qualification or place projection. -/
 @[inline] def Token.constructorName (t : Token) : Option String :=
   match t.role with
-  | .spelling name => some name
+  | .spelling name | .sumTag name => some name
   | _ => none
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text

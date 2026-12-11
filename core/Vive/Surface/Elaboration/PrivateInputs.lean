@@ -165,7 +165,7 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
     | .alternative ty i =>
       let fields := (env.alternatives ty)[i]!.2
       for arg in args, field in fields do discard <| probe arg (some (← allocate (some field)))
-      return ← allocate (some ty)
+      return ← attach (← allocate (some ty)) expected
     | .record ty =>
       for a in args, (_,t) in env.fields ty do discard <| probe a (some (← allocate (some t)))
       return ← attach (← allocate (some ty)) expected

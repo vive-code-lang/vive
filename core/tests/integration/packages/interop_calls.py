@@ -38,6 +38,27 @@ end
     command('build', p, tmp/'cache', '-o', tmp/'cursor.so', error="edit input 'pos'")
 
 
+def qualified_sum(tmp):
+    p = tmp / 'choices'
+    p.mkdir()
+    (p/'vive.toml').write_text('[package]\nname="choices"\nversion="1"\n'
+        '[[module]]\nname="remote"\nsurface=["remote.vive"]\n'
+        '[[module]]\nname="client"\nsurface=["client.vive"]\n')
+    (p/'remote.vive').write_text('module remote; pub domain N=0..9; '
+        'pub sum Pick { Pick(N), Fresh(N) } pub Fresh(n:N) -> N => 1;')
+    client = p/'client.vive'
+    body = ('module client; import remote as r; '
+            'pub run(n:r.N) -> r.N => match r.Pick.Fresh(n) { '
+            'Pick(_) => 0; Fresh(x) => x + r.Fresh(x); };')
+    client.write_text(body)
+    cache = tmp/'choices-cache'
+    assert command('run', p, cache, '--entry', 'client.run', '--inputs', '7')['result'] == 8
+    for spelling, reason in [('remote.Pick.Fresh', 'not imported'), ('r.Pick', 'unknown function'),
+                             ('r.Pick.Missing', 'unknown alternative r.Pick.Missing')]:
+        client.write_text(body.replace('r.Pick.Fresh', spelling))
+        command('check', p, cache, error=reason)
+
+
 def package_recursion(tmp):
     project = tmp / 'recursive'
     project.mkdir()
@@ -170,4 +191,4 @@ implements score in x out?
 
 
 if __name__ == "__main__":
-    run(renamed_edit, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer)
+    run(renamed_edit, qualified_sum, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer)
