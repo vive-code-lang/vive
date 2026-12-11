@@ -240,11 +240,12 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
 
 def check_std_import(work):
     work.mkdir()
+    cli = [sys.executable, "-I", "-m", "vive"]
     draft = work / "translate.vive"
     draft.write_text("import std/byte_translate.vive\nfn convert(edit dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
 
     def signature(file, name, section="signatures"):
-        args = [sys.executable, "-I", "-m", "vive", "signature", file, "--entry", name]
+        args = [*cli, "signature", file, "--entry", name]
         info, = json.loads(subprocess.check_output(args, cwd=work))[section]
         return info
 
@@ -261,7 +262,19 @@ def check_std_import(work):
     values.write_text("module values; import std.order as o; import std.bytes as b; "
                       "pub greatest(view x:Bytes,view y:Bytes)->b.Count {return o.max(b.compare(x,y),b.Count(1));}")
     assert signature(values, "greatest")["success"][0]["type"] == "b.Count"
-    subprocess.run([sys.executable, "-I", "-m", "vive", "check", values], cwd=work, check=True)
+    subprocess.run([*cli, "check", values], cwd=work, check=True)
+    manifest = work / "vive.toml"
+    manifest.write_text('[package]\nname="client"\nversion="1"\n'
+                        '[dependencies]\nstd={modules="std.bytes std.order"}\n'
+                        '[[module]]\nname="values"\nsurface=["values.vive"]\n')
+    archive = work / "client.vpkg"
+    subprocess.check_output([*cli, "package", "pack", work, "--body", "*", "-o", archive,
+                             "--cache", work / "pack-cache"], cwd=work)
+    values.unlink()
+    manifest.unlink()
+    call = [*cli, "surface", "run", archive, "--entry", "values.greatest", "--inputs", "hex:ff", "hex:00"]
+    result = subprocess.check_output([*call, "--cache", work / "run-cache"], cwd=work)
+    assert json.loads(result) == {"status": "ok", "value": 2}
 
     draft.write_text("""import std/byte_translate.vive
 places: word
