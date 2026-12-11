@@ -52,8 +52,8 @@ private theorem budget {width d : Nat} (size : width < UInt64.size) (same : d + 
   · intro next
     rw [depth_halve next] at same
     have ok : d+2+depth (width/2) = depth v.n := by omega
-    refine At.compute (g.sort.site 26) 11 (half size) rfl ?_
-    refine At.compute (g.sort.site 27) 12 (add d 2) rfl (At.jump (g.sort.site 28) ?_)
+    refine At.bin (g.sort.site 26) (half size) rfl ?_
+    refine At.bin (g.sort.site 27) (add d 2) rfl (At.jump (g.sort.site 28) ?_)
     exact At.rebase (budget (by omega) ok) rfl
   · intro small
     rw [depth_small (by omega),Nat.add_zero] at same
@@ -72,7 +72,7 @@ decreasing_by omega
 include a whole large ready edits in
 private theorem start (b : Bank) : PC g pol 23 m (args v b) (ResultView v initial) := by
   refine At.compute (g.sort.site 23) 11 (congrArg Nat.toUInt64 (View.position whole v.n)) rfl ?_
-  refine At.write (g.sort.site 24) 12 0 rfl ?_
+  refine At.set (g.sort.site 24) 0 rfl ?_
   exact At.rebase (budget g a whole large ready edits v.sized (Nat.zero_add _)) rfl
 
 include a whole large ready in
@@ -156,8 +156,8 @@ include a whole ready in
     entire input and success gives nondecreasing keys. -/
 theorem Kernel.run : Produces p pol (Machine.frame q v.input) m (ResultView v m) := by
   refine Produces.start g.sort (n := 15) (s := Bank.empty.set 0 v.slot) ?_ rfl
-  refine At.write (g.sort.site 0) 13 0 rfl ?_
-  refine At.write (g.sort.site 1) 14 1 rfl ?_
+  refine At.set (g.sort.site 0) 0 rfl ?_
+  refine At.set (g.sort.site 1) 1 rfl ?_
   refine At.compute (g.sort.site 2) 1 (View.endpoint whole).symm rfl ?_
   refine At.compute (g.sort.site 3) 2 (View.zero whole).symm rfl ?_
   exact At.rebase (enter g a whole ready) rfl
