@@ -336,6 +336,29 @@ selects the value module and its physical provider. A local `std/search.vive`
 in the working directory takes precedence over either bundled source.
 For packaged imports use a project query. See [provider examples](../../surface/design/inference-proof.md).
 
+A direct forwarding declaration such as `std.deque.iter` has no
+separate client worker. To check its concrete use, save this client
+as `/tmp/iter_probe.vive`. It reads the iterator's length while the
+borrow from `deq` is live.
+
+```vive
+module iter_probe;
+import std.deque as lib;
+pub iter(view deq:lib.Deque) -> Result[lib.Count,lib.Refused] {
+  match lib.iter(deq) {
+    Err(e) => { return Err(e); }
+    Ok(it) => { return lib.iter_len(deq,it); }
+  }
+}
+```
+
+```sh
+./dev coverage /tmp/iter_probe.vive iter --core-library core/std/deque_into_iter.vive
+```
+
+The row describes this client's `iter` and its selected provider
+workers. Read `sourceProgram` and `librarySemantics` for that graph.
+
 Append `--host-types METADATA` to a file query to bind native layout facts
 for an opaque owner at its declaring module. Each line uses the `nativeOwn`
 format with the declaration name, absolute module path, Rust type, byte
