@@ -107,13 +107,13 @@ def workerDecl (change : String → String) (q : CheckedProc) : Proc :=
 private def renameSite (change : String → String) (s : SSA.Site) : SSA.Site :=
   {s with instruction := renameCall change s.instruction}
 
-/-- Workers already have allocated frames. Relabel call targets without
-    recomputing operand homes, block parameters or definitions. -/
+/-- A leaf keeps its allocated frame and cached flow. Inspect the physical
+    code because even an unreachable call must be relabeled. -/
 def renameWorker (change : String → String) (sigs : SSA.Signatures) (q : CheckedProc) : CheckedProc :=
   let g := q.graph
-  let sites := g.sites.map (renameSite change)
-  {q with decl := workerDecl change q,
-          graph := SSA.Graph.ofSites sites g.heads g.parameters g.values sigs g.fixedInputs}
+  let graph := if q.code.all (fun ins => !(ins matches .step (.call ..) ..)) then g.withCalls sigs else
+    SSA.Graph.ofSites (g.sites.map (renameSite change)) g.heads g.parameters g.values sigs g.fixedInputs
+  {q with decl := workerDecl change q, graph}
 
 private theorem lower_rename (f : String → String) (s : SSA.Site) :
     (renameSite f s).lower = renameCall f s.lower := by
@@ -125,10 +125,19 @@ private theorem lower_rename (f : String → String) (s : SSA.Site) :
 
 theorem renameWorker_code (f : String → String) (sigs : SSA.Signatures) (q : CheckedProc) :
     (renameWorker f sigs q).code = q.code.map (renameCall f) := by
-  change (q.graph.sites.map (renameSite f)).map SSA.Site.lower = q.graph.frame.map (renameCall f)
-  rw [q.graph.frame_eq,Array.map_map,Array.map_map]
-  congr 1
-  exact funext (lower_rename f)
+  unfold renameWorker
+  split
+  · rename_i keep
+    change q.code = q.code.map (renameCall f)
+    refine (Array.map_id q.code).symm.trans (Array.map_congr_left ?_)
+    intro ins hit
+    have same := Array.all_eq_true_iff_forall_mem.mp keep ins hit
+    unfold renameCall
+    split <;> simp_all
+  · change (q.graph.sites.map (renameSite f)).map SSA.Site.lower = q.graph.frame.map (renameCall f)
+    rw [q.graph.frame_eq,Array.map_map,Array.map_map]
+    congr 1
+    exact funext (lower_rename f)
 
 def WorkerIndex.signatures (index : WorkerIndex) (g : Checked) :=
   SSA.signatures <| g.procs.map fun q => {q.decl with name := index.change q.decl.name}

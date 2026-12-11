@@ -80,7 +80,7 @@ theorem variants {w : WorkerPlan} (done : w.emitWorker table prototype code site
   intro x acc next step
   obtain ⟨text,emit,step⟩ := Result.bind_ok step
   have known : Produces w table code sites plans x text := ⟨_,_,text,emit,Includes.refl _⟩
-  let part := if x.variant == .finite then "#if " ++ Native.Instructions.finiteFmaTarget ++ "\n" ++ text ++ "\n#endif" else text
+  let part := if x.variant == .finite then "#if " ++ Native.Target.finiteFma ++ "\n" ++ text ++ "\n#endif" else text
   have havePart : Produces w table code sites plans x part := by
     unfold part
     split

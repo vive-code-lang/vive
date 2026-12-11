@@ -98,15 +98,21 @@ def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
 
 private abbrev Edges := List (String × String)
 
-def CallPolicy.collectBodies (policy : CallPolicy) (native : Std.HashSet String) :
-    List CheckedProc → List String → Edges → Result (List String × Edges)
-  | [], direct, edges => .ok (direct,edges)
-  | q :: rest, direct, edges => do
-    let reason ← q.violation? policy native
+/-- Inspect each checked body and retain the same feasible edges for any
+    policy query. -/
+@[specialize] def CallPolicy.collect (inspect : CheckedProc → σ → Result σ) :
+    List CheckedProc → σ → Edges → Result (σ × Edges)
+  | [], seeds, edges => .ok (seeds,edges)
+  | q :: rest, seeds, edges => do
+    let seeds ← inspect q seeds
     let calls ← q.callSites
-    let name := q.decl.name
-    CallPolicy.collectBodies policy native rest (if reason.isSome then name :: direct else direct)
-      (calls.map (fun c => (name,c.1)) ++ edges)
+    CallPolicy.collect inspect rest seeds (calls.map (fun c => (q.decl.name,c.1)) ++ edges)
+
+def CallPolicy.collectBodies (policy : CallPolicy) (native : Std.HashSet String) :
+    List CheckedProc → List String → Edges → Result (List String × Edges) :=
+  CallPolicy.collect fun q direct => do
+    let issue ← q.violation? policy native
+    return if issue.isSome then q.decl.name :: direct else direct
 
 def CallPolicy.native (policy : CallPolicy) (p : Checked) :=
   if policy == .noFault then pure {} else CallPolicy.Storage.resolve p.records
@@ -167,16 +173,21 @@ def CallPolicy.openEffects (p : Checked) (direct : List String) (edges : Edges)
   let methods := p.methods.filter fun (n,_) => dependent.contains n
   return some ⟨.ofList methods,.ofList intrinsic,dependent⟩
 
+/-- Propagate local exclusions across selected instances and open methods. -/
+def CallPolicy.propagate (p : Checked) (instances : List ProcInstance) (native : Std.HashSet String)
+    (missing direct : List String) (edges : Edges) : Result CallRestrictions := do
+  let names ← dependents edges (missing ++ direct)
+  let decisions ← CallPolicy.decisions p instances direct
+  let blocked := Std.HashSet.ofList names
+  let openEffects ← CallPolicy.openEffects p direct edges blocked
+  return {names, blocked, nativeTypes := native, instances := decisions, openEffects}
+
 def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (policy : CallPolicy) :
     Result CallRestrictions := do
   let native ← policy.native p
-  let (openMethods,edges) := CallPolicy.Methods.collect p.methods
-  let (direct,allEdges) ← CallPolicy.collectBodies policy native p.procs [] edges
-  let names ← dependents allEdges (openMethods ++ direct)
-  let decisions ← CallPolicy.decisions p instances direct
-  let blocked := Std.HashSet.ofList names
-  let openEffects ← CallPolicy.openEffects p direct allEdges blocked
-  return {names, blocked, nativeTypes := native, instances := decisions, openEffects}
+  let (missing,edges) := CallPolicy.Methods.collect p.methods
+  let (direct,edges) ← CallPolicy.collectBodies policy native p.procs [] edges
+  CallPolicy.propagate p instances native missing direct edges
 
 def Checked.faultingProcs (p : Checked) : Result (List String) := do
   return (← p.callRestrictions [] .noFault).names

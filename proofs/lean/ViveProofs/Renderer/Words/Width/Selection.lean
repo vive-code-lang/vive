@@ -21,8 +21,8 @@ def cut (s : String) := "(uint32_t)(" ++ s ++ ")"
 def Form.spelling (v : Form) (e : Emitter) (op : Bin) (x y : Arg) : String :=
   let prefix_ := e.layout.namePrefix
   match v with
-  | .scalar => Instructions.binExpr prefix_ op (e.arg x) (e.arg y)
-  | .truncated => Instructions.binExpr prefix_ op (cut (raw e x)) (cut (raw e y))
+  | .scalar => Vive.C.binary op (e.arg x) (e.arg y) prefix_
+  | .truncated => Vive.C.binary op (cut (raw e x)) (cut (raw e y)) prefix_
   | .literal k =>
     let n := k.toNat % 64
     if n < 32 then cut (raw e x) ++ " >> " ++ toString n else "UINT64_C(0)"

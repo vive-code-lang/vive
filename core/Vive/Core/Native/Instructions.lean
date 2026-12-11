@@ -10,7 +10,7 @@ import Vive.Core.Native.CallOperands
 import Vive.Core.Check.Refusals
 import Vive.Core.CallEffects
 import Vive.Core.Parallel.Site
-import Vive.Core.Native.Operands
+import Vive.Core.Native.Literals
 import Vive.Core.Native.LoopStorage
 import Vive.Core.Native.Target
 import Vive.Core.Native.GuardedAccess
@@ -22,39 +22,11 @@ import Vive.Core.Optimize.RelativeIndices
 import Vive.Core.Optimize.Compaction.Close
 
 /-! Render individual checked instructions as C statements. -/
-open Vive.C (Statement)
+open Vive.C (Statement label go)
 
-namespace Vive.Core
-namespace Native
-
-
-
-/-- A C string has static storage duration. Three octal digits per byte
-    keep arbitrary data independent of source encoding and adjacent digits. -/
-private def byteString (data : Array UInt8) : String :=
-  "\"" ++ String.mk (data.toList.flatMap fun b =>
-    let n := b.toNat
-    ['\\', (n / 64).digitChar, (n / 8 % 8).digitChar, (n % 8).digitChar]) ++ "\""
-
-def Emitter.byteLiteralDecl (e : Emitter) (i : Nat) (literal : ByteLiteral) : String :=
-  match literal.linked with
-  | some (symbol,extent) =>
-    s!"  extern const uint8_t {symbol}[{extent}];\n" ++
-      "  vv_bytes " ++ e.place i ++ " = { " ++ symbol ++ ", sizeof " ++ symbol ++ " };"
-  | none =>
-    "  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ byteString literal.data ++
-      ", " ++ toString literal.data.size ++ " };"
-
-def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
-  return e.storagePlace i (← e.typeAt i)
-
-open Instructions
+namespace Vive.Core.Native
 
 private abbrev cond := C.branch
-
-def Instructions.finiteFmaTarget := Target.speed ++ " && VV_HAS_BUILTIN(__builtin_elementwise_fma) && VV_HAS_BUILTIN(__builtin_reduce_or)"
-
-def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.binary op x y namePrefix
 
 /-- C guarantees at least 65535 for SIZE_MAX. A larger literal offset
     can exceed the target's largest array. Convert it to size_t in the
@@ -63,6 +35,8 @@ def Instructions.wordIndex (offset : Arg) (spelling : String) :=
   match offset with
   | .lit n => if n.toNat < 65535 / 8 then spelling else s!"vv_word_index({spelling})"
   | .reg _ => spelling
+
+open Instructions
 
 def Instructions.defaultIndex (n : Nat) :=
   wordIndex (.lit n.toUInt64) s!"UINT64_C({n})"
@@ -121,22 +95,6 @@ def Emitter.faultExits (e : Emitter) (plans : List (List Nat)) : Result (List St
 def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat) (args : List Nat) :
     Result Statement := do
   return .jump ("F" ++ toString (plans.idxOf (← e.cleanup pc args)))
-
-/-- Group literals into lines. Only 64-bit entries need an unsigned suffix. -/
-def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) (name : Option String := none) : String := Id.run do
-  let mut rows := #[]
-  let mut row := #[]
-  let suffix := if width == .u64 then "ULL" else ""
-  for w in words do
-    row := row.push (toString w ++ suffix)
-    if row.size == 24 then
-      rows := rows.push ("    " ++ String.intercalate "," row.toList)
-      row := #[]
-  unless row.isEmpty do rows := rows.push ("    " ++ String.intercalate "," row.toList)
-  let spec := "const uint" ++ toString width.bits ++ "_t "
-  let header := name.elim ("static " ++ spec ++ "table") (spec ++ ·)
-  return header ++ "[] = {\n" ++
-    String.intercalate ",\n" rows.toList ++ "\n  };"
 
 private def progression? (words : Array UInt64) (index : String) : Option String := do
   let p ← Progression.infer? words
@@ -406,7 +364,7 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
     | .direct => return "return " ++ invocation ++ ";"
   if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !direct then
     let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
-    return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
+    return check ++ Statement.target Target.finiteFma (cond selected yes no) (cond invocation yes no)
   let no := refusalTarget callee.decl yes no
   let channel := callee.decl.capabilities.entry.ends
   let observe := !e.proc.decl.body[pc]!.tailCall && (channel.tx || channel.rx)
@@ -437,12 +395,6 @@ inductive Instructions.Arithmetic
   | .bin .mul .. => if zero next then .zeroHigh else .scalar
   | .divmod _ _ (.reg src) d => if reuseDivisor src d then .reciprocal else .scalar
   | _ => .scalar
-
-/-- Capacity zero creates only a descriptor. Even with a custom allocator
-    the runtime neither visits a resident nor requests storage. -/
-def Instructions.emptyStore? : Op → Option Nat
-  | .init dst (.lit 0) | .sinit dst (.lit 0) => some dst
-  | _ => none
 
 def byteTableName (pc : Nat) : String := "vv_rows" ++ toString pc
 
@@ -521,7 +473,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .bin f i x y =>
     let highZero := arithmetic == .zeroHigh
     if highZero && f matches .mulHi then return success (r i ++ " = " ++ a (.lit 0) ++ ";")
-    let scalar := fun () => success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+    let scalar := fun () => success (r i ++ " = " ++ C.binary f (a x) (a y) e.layout.namePrefix ++ ";")
     if e.debugInfo.any (·.stepping) then return scalar ()
     if let some pair := (if highZero then none else WordProducts.followedBy? e.proc f i x y yes) then
       return "{ const vv_product_words product = vv_word_product(" ++ a x ++ ", " ++ a y ++ "); " ++
@@ -530,7 +482,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     -- Keep the operands narrow when the destination already discards the
     -- upper bits or the operand bounds show they are zero.
     if e.narrowBinary pc i f x y then
-      return success (r i ++ " = " ++ binExpr e.layout.namePrefix f (low x) (low y) ++ ";")
+      return success (r i ++ " = " ++ C.binary f (low x) (low y) e.layout.namePrefix ++ ";")
     if let (.shr, .reg j, .lit k) := (f,x,y) then
       if let some rule := WordNarrow.shift? e.narrowWords j k then
         let expr := match rule with
@@ -810,7 +762,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if ty == .owner then
       let gate := if e.banked then s!"vive_allocation_allowed({e.bank i}, {a n}) && " else ""
       return cond (gate ++ "vv_owner_grow" ++ args ++ ")") yes no
-    if (Instructions.emptyStore? op).isSome then
+    if (ZeroConstruction.emptyStore? op).isSome then
       return success s!"{r i} = VV_ZERO({e.layout.ctype ty});"
     let elem ← elemType e i
     let operation := match op, ty with
@@ -951,5 +903,4 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let callee ← lookupProc e.graph name
     e.invoke plans pc yes no callee name args windows (← e.callActuals name callee.decl.args args windows)
 
-end Native
-end Vive.Core
+end Vive.Core.Native

@@ -16,7 +16,7 @@ def line (dest rhs : String) (yes : Nat) : Statement :=
   (Vive.C.Statement.text (dest ++ " = " ++ rhs ++ ";") ++ " ") ++ go yes
 
 def assignment (e : Emitter) (f : Bin) (dst : Nat) (x y : Arg) (yes : Nat) : Statement :=
-  line (e.place dst) (Instructions.binExpr e.layout.namePrefix f (e.arg x) (e.arg y)) yes
+  line (e.place dst) (Vive.C.binary f (e.arg x) (e.arg y) e.layout.namePrefix) yes
 
 def smallShift (e : Emitter) (pc : Nat) (x y : Arg) : Bool :=
   let cap := fun v => (e.storedWords.upper? pc v).getD StoredWord.wordMax

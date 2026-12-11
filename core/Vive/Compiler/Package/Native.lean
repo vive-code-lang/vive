@@ -1,18 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Recipes
+import Vive.Compiler.Package.Plan
+import Vive.Core.Native
 
 /-! Render a planned native object or host wrapper. -/
 namespace Vive.Compiler.Package
 open Core Lean
-
-/-- Name the providers actually compiled in this unit. A linked call
-    stops here, even if its worker has further foreign dependencies. -/
-def providerOrigins (bodies : List Body) (storage : List String := []) : List String := Id.run do
-  let mut found := Std.HashSet.ofList storage
-  for b in bodies do
-    if b.decl.nativeLeaf matches some (.external _) then
-      found := found.insert b.decl.origin
-  return found.toList.mergeSort
 
 /-- The final build names headers by the granted declaration's origin. -/
 abbrev ProviderHeaders := Std.HashMap String String
@@ -107,10 +99,6 @@ def Recipe.tables (recipe : Recipe) (graph : Checked) : PreparedTables :=
       let sigs := SSA.signatures (init.bodies.map (·.decl))
       {records := init.records, procs := init.bodies.map (·.open sigs)}
 
-/-- The linker assigns each computed array to one translation unit that
-    already contains its initializer. A sole reader can keep it private. -/
-abbrev RowOwners := Std.HashMap String (String × Bool)
-
 def Recipe.prepare (recipe : Recipe) (names := "vv_") (owners : RowOwners := {}) (coEntries : List String := []) : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
@@ -131,14 +119,6 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") (owners : RowOwners := {})
     (rowImage? := fun name => images[name]?)
   return (graph,l)
 
-/-- Keep a table provider reachable but stop before its initializer.
-    Recipes retain the full checked graph for evaluation and edits. -/
-def Recipe.runtimeMembers (r : Recipe) (done : String → Bool) (edges : String → List String) (coEntries : List String := []) :
-    Result (Std.HashSet String) := do
-  let live ← Analysis.Reachable.foldFromRoots (r.root :: coEntries) id
-    (fun n => .ok (if done n then [] else edges n)) (fun _ _ => ()) ()
-  return live.members
-
 private def Recipe.emitted (r : Recipe) (l : Native.Lowering) : Result Native.Lowering := do
   let done := fun n => (l.rowImage? n).any (·.complete)
   if !r.rowImages.any (fun row => done row.1) then return l
@@ -147,14 +127,15 @@ private def Recipe.emitted (r : Recipe) (l : Native.Lowering) : Result Native.Lo
   let live ← r.runtimeMembers done (fun n => edges procs[l.procedureIds[n]!]!) l.graph.coEntries
   return {l with workerFrames := l.workerFrames.filter (live.contains ·.proc.decl.name)}
 
-/-- Native emission choices within an already planned object. -/
-structure RenderPolicy where
-  protect : Std.HashSet String := {}
-  inlineWorkers : Std.HashMap String (Std.HashSet String) := {}
-  frames : Native.BoundWorker.Frames := {}
-  rows : RowOwners := {}
-  sourceMembers : Std.HashSet String := {}
-  masked : Std.HashSet String := {}
+/-- The host supplies raw words. Check the same interval and active constructor
+    that an admitted Core caller must establish statically. -/
+def WordContract.invalidInput (r : WordContract) : String :=
+  let word := s!"x{r.slot}"
+  let low := s!"{word} < UINT64_C({r.low})"
+  let high := s!"{word} > UINT64_C({r.high})"
+  let test := if r.low == 0 then high else if r.high == StoredWord.wordMax then low
+              else "(" ++ low ++ (if r.wraps then " && " else " || ") ++ high ++ ")"
+  String.intercalate " && " (r.guards.map (fun (i,tag) => s!"x{i} == UINT64_C({tag})") ++ [test])
 
 def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : RenderPolicy) :
     Result (Option InlineHost) := do
@@ -178,7 +159,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
     -- Only entry parameters and method transfers name visible buffer elements.
     let declared := graph.records.flatMap fun r => r.vtable.flatMap fun (_, slots) =>
       slots.filterMap Foreign.transferStore?
-    let elements := (storeTypes q.decl ++ declared).eraseDups.filterMap fun
+    let elements := (Native.HostABI.storeTypes q.decl ++ declared).eraseDups.filterMap fun
       | .buf elem => if ObjectShape.plainElement graph.records elem then some elem else none
       | _ => none
     let types ← Native.headerTypes graph (params ++ elements)

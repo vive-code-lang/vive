@@ -56,4 +56,10 @@ def WorkerControls.plan (g : Checked) (root : String) (entryFP inherited : Bool)
 
 def protectedSymbol (name : String) := "vv_protected_" ++ name
 
+def inheritedControls (w : LinkedWorker) := w.clobbersFP && !w.fp
+
+/-- The caller selects a worker statically. Its frame is identical in either context. -/
+def workerLink (w : LinkedWorker) (strict : Bool) : LinkedWorker :=
+  if strict && inheritedControls w then {w with symbol := protectedSymbol w.symbol} else w
+
 end Vive.Core.Native
