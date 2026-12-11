@@ -305,8 +305,7 @@ private def resolve? {κ : CheckedProc → Type} (bindings : List (Binding src p
     same ▸ read b
 
 private def taskClient? (bindings : List (Binding src p)) (order : bindings.map Binding.proc = p.procs)
-    (q : CheckedProc) : Option Details :=
-  let calls := Dialogue.callees p q
+    (q : CheckedProc) (calls : Dialogue.Callees) : Option Details :=
   let group : Caller src p q := ⟨calls, resolve? bindings order fun b =>
     complete? Scheduled.Public.Certificate.mk b.group.get⟩
   if let some s := Aggregate.select? src p q group then some (nativeTask p "aggregate" (aggregate s))
@@ -315,6 +314,15 @@ private def taskClient? (bindings : List (Binding src p)) (order : bindings.map 
     let pair : TaskPair.Client.Caller p q := ⟨calls, resolve? bindings order fun b =>
       complete? TaskPair.Cooperative.Certificate.mk b.pair.get⟩
     (TaskPair.Client.select? p q pair).map pairClient
+
+private def client? (bindings : List (Binding src p)) (order : bindings.map Binding.proc = p.procs)
+    (q : CheckedProc) : Option Details :=
+  let calls := Dialogue.callees p q
+  if let some s := Reference.Library.BorrowedCallback.select? .weigh src p q calls then some (borrowed s)
+  else if let some s := Reference.Library.BorrowedCallback.select? .read src p q calls then some (borrowed s)
+  else if let some s := Reference.Library.VisitLines.Cancel.select? src p q calls then some (lineCancel s)
+  else if let some s := Reference.Library.VisitLines.Score.select? src p q calls then some (lineScore s)
+  else taskClient? bindings order q calls
 
 private def taskGroup (p : Checked) (group : Option (CheckedGroup src p q)) : Result Details := do
   let some ⟨l,hosted⟩ := group
@@ -374,11 +382,7 @@ def libraryProtocolReports (p : Checked) : List (String × Value) :=
       let outcome := if (C.Sync.Atomic.Public.select op p q).isSome then .ok (atomic op)
         else .error "the atomic wrapper needs the declared raw symbol and matching public and provider slots on both exits"
       some (q,outcome)
-    else if let some s := Reference.Library.BorrowedCallback.select? .weigh src p q then some (q,.ok (borrowed s))
-    else if let some s := Reference.Library.BorrowedCallback.select? .read src p q then some (q,.ok (borrowed s))
-    else if let some s := Reference.Library.VisitLines.Cancel.select? src p q then some (q,.ok (lineCancel s))
-    else if let some s := Reference.Library.VisitLines.Score.select? src p q then some (q,.ok (lineScore s))
-    else if let some info := taskClient? bindings order q then some (q,.ok info)
+    else if let some info := client? bindings order q then some (q,.ok info)
     else if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)
     else if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)
     else (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))

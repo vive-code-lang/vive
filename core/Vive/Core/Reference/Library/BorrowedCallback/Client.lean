@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Dialogue.Callees
 import Vive.Core.Reference.Library.BorrowedCallback.Binding
 
 /-! Bind the driver and its concrete handler at the checked client’s own call site. Each successful or refusing dialogue has exactly the predicted provider transcript, preserves the incoming arguments and memory, and returns the provider’s final optional word. -/
@@ -11,10 +12,9 @@ structure Plan (k : Kind) (src : Program) (p : Checked) (q : CheckedProc) where
   root : Root k p q
   binding : Binding k src p root.visit.call.callee.decl
 
-def select? (k : Kind) (src : Program) (p : Checked) (q : CheckedProc) : Option (Plan k src p q) := do
-  guard (q.code.any (fun ins => match ins with
-    | .step (.call name ..) .. => (p.findProc? name).any (·.decl.foreignSymbol == some (symbol k))
-    | _ => false))
+def select? (k : Kind) (src : Program) (p : Checked) (q : CheckedProc)
+    (calls : Dialogue.Callees := Dialogue.callees p q) : Option (Plan k src p q) := do
+  guard (calls.foreign (symbol k))
   let root ← Transfer.exchange? (Probe.reader p k none) q (symbol k) (Probe.initial k) (Probe.request false) (Probe.request ·) id (Probe.initial k ·)
   return ⟨root,←bind? k src p root.visit.call.callee⟩
 

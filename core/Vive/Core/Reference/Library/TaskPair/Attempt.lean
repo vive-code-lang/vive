@@ -53,9 +53,9 @@ structure Attempt (p : Checked) (q : CheckedProc) where
   same : plan.route = .of (body callback cancel)
 
 def attempt? (p : Checked) (q : CheckedProc) : Option (Attempt p q) := do
-  let names := Dialogue.callees p q
-  let (_,callback) ← names.find? (·.1 != "cancel_request")
-  let (_,cancel) ← names.find? (·.1 == "cancel_request")
+  let calls := Dialogue.callees p q
+  let callback ← calls.first? fun name _ => name != "cancel_request"
+  let cancel ← calls.named? "cancel_request"
   let method ← Dialogue.method? p callback
   let issue ← atomic? p cancel .request
   let script := body callback cancel
