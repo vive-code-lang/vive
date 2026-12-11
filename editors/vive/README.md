@@ -57,7 +57,7 @@ The server checks open buffers together. Renaming a declaration in an unsaved im
 
 | Editor action | What the server uses |
 | --- | --- |
-| Definition and hover | Visible imported members, signatures and places. Surface variable uses resolve to their binding even under shadowing. Frame uses resolve to checked slot declarations. In `value(value)`, the first name selects the procedure and the second selects the slot. |
+| Definition and hover | Visible imported members, signatures and places. Surface variable uses resolve to their binding even under shadowing. Frame uses resolve to checked slot declarations. In both `fn value(value:word)` and `value(value)`, the first name selects the procedure and the second selects the slot. |
 | Completion and signature help | Logical calls show input modes and highlight the formal selected by a grouped argument or named override. `invoke` shows the physical frame, including destinations. During an incomplete edit the server can draw on the last successful check. |
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. On a standalone Surface module name, references include the qualifiers its importers chose. |
 | Diagnostics | The first compiler error for each checked root, reported at its source location. |
