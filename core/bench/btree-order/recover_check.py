@@ -87,7 +87,7 @@ def main():
             want,_=expected(*case)
             assert got==f'1 {want}' and int(rust)==want,(case,got,rust,want)
             if i%73==0:
-                refs.append(Call('recovered_entry', (*case, '--fuel', 5_000_000), want))
+                refs.append(Call('recovered_entry', case, want, fuel=5_000_000))
         trials=0;rescued=0;rejected=0
         for n in (0,4,5,9,16):
             for q,mode,shape in product(sorted({n//2,n+2}),(0,1,3),(0,3)):
@@ -112,7 +112,7 @@ def main():
                         assert ok=='0' and digest=='0';rejected+=1
                     if deny in (0,attempts-1) and n in (0,4,9):
                         result = int(digest) if ok == '1' else None
-                        refs.append(Call('recovered_entry', (*case, '--deny-allocation', deny), result))
+                        refs.append(Call('recovered_entry', case, result, deny=deny))
                 trials+=len(rows)
         assert rescued and rejected
         check_calls(SOURCE, refs, CORE)

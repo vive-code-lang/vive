@@ -57,7 +57,7 @@ def check(tmp, sanitize):
         lower, upper, count = word >> 42, (word >> 21) & 0x1fffff, word & 0x1fffff
         assert lower <= count <= upper and count == suffix, (case, lower, upper, count, suffix)
         if i % 547 == 0:
-            calls.append(Call('hint_probe', (*case, '--fuel', 12_000_000), word))
+            calls.append(Call('hint_probe', case, word, fuel=12_000_000))
     check_calls(source, calls, CORE)
     print(f'{len(fixtures)} size-hint histories matched Rust and the true suffix, {len(calls)} Reference')
 

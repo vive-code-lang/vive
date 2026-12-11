@@ -35,7 +35,7 @@ def check(tmp,sanitize):
         for key in seq[prefix:]:h=fold(h,key,False)
         assert out==f'1 {h}' and stock==f'ok {h}',(c,out,stock,h)
         if i%547==0:
-            calls.append(Call('direction_clone', (*c, '--fuel', 8_000_000), h))
+            calls.append(Call('direction_clone', c, h, fuel=8_000_000))
     check_calls(src, calls, CORE)
     print(f'{len(cases)} independent map cursor histories, {len(calls)} Reference')
 

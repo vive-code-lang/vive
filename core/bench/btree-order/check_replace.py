@@ -76,7 +76,7 @@ def resource_values(tmp, cc, flags):
                 assert all(a<denied for a,_,_ in released)
             total+=1
         if i%5==0:
-            refs.append(Call('replace_resource_map', (*case, '--fuel', 1_500_000), want))
+            refs.append(Call('replace_resource_map', case, want, fuel=1_500_000))
     print(f'{len(cases)} stock resource-key/value map histories, {len(refs)} Reference, {total} allocator histories')
     return refs
 
@@ -99,7 +99,7 @@ def check(tmp, sanitize):
         h, tags = history(*case)
         assert row == f'1 {h}' and list(map(int, stock.split())) == [h, *tags], (case, row, stock)
         if i % 39 == 0:
-            refs.append(Call('scheduled_replace', (*case, '--fuel', 5_000_000), h))
+            refs.append(Call('scheduled_replace', case, h, fuel=5_000_000))
     trials = rescues = 0
     for n in (0,1,4,5,8,9,16):
         for q, rounds, reverse in product(sorted({n//2,n,n+1}), (1,2,4), range(4)):

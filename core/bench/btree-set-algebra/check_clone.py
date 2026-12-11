@@ -84,7 +84,7 @@ def check(tmp,sanitize):
         want=expected(case)
         assert got==f'1 {want}' and int(stock)==want,(case,got,stock,want)
         if i%179==0:
-            calls.append(Call('algebra_clone', (*case, '--fuel', 8_000_000), want))
+            calls.append(Call('algebra_clone', case, want, fuel=8_000_000))
     check_calls(SRC, calls, CORE)
 
     trials=rescued=refused=0

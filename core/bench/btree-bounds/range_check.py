@@ -126,14 +126,14 @@ def check(sanitize,directional,set_range):
             if not keys(c[0],c[2]) and c[5]&3==3 and (c[3]>c[4] or (c[3]==c[4] and c[5]&12==12)):
                 empty_invalid += 1
             if i%113==0:
-                args = (*c, '--fuel', 2_000_000)
+                call = Call(entry, c, h if kind == 'ok' else None, fuel=2_000_000)
                 if kind == 'fault':
-                    ref = subprocess.run([NATIVE, 'reference', HERE/'bounds.vive', entry, *map(str, args)],
+                    ref = subprocess.run([NATIVE, 'reference', HERE/'bounds.vive', entry, *map(str, call.run_args())],
                                          text=True, capture_output=True)
                     assert ref.returncode and 'fault in procedure' in ref.stderr, (c, ref.stderr)
                     faults += 1
                 else:
-                    calls.append(Call(entry, args, h if kind == 'ok' else None))
+                    calls.append(call)
         check_calls(HERE / 'bounds.vive', calls, CORE)
         traces=trace_histories(tmp,sanitize,directional,entry,set_range)
         kind='BTreeSet' if set_range else 'BTreeMap'
