@@ -135,7 +135,7 @@ def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
     closed before any Surface continuation. -/
 private def materialized? (p : Provider.CallPlan) (formal : Provider.Formal) (index : Nat)
     (success : Bool) : Bool :=
-  (!formal.entry && formal.ty == .word && (if success then formal.ok else formal.err)) ||
+  (Provider.outputOn formal success && formal.ty == .word) ||
     (success && p.copiedWord == some index)
 
 /-- A split provider may supply a scalar singleton without a Core slot.

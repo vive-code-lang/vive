@@ -168,7 +168,7 @@ private def dottedStore : Compile StoreForm := do
     if (← peekAt i).text == "(" && (PackedLayout.parse? field.text true).isSome then
       return .indexed
   match (← peekAt i).text with
-  | "=" => return .field
+  | "=" | ":=" => return .field
   | "[" => return .indexed
   | op => return if (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "=" then .field else .other
 

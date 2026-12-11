@@ -10,7 +10,7 @@ open KeyLower (concreteInstances)
 
 /-- A selected graph and its source instances paired with concrete symbols
     in discovery order. A reused graph keeps its source names and has no pairs. -/
-abbrev NamedGraph := Checked × List (ProcInstance × String)
+abbrev NamedGraph := Checked × InstanceNames.Rows
 
 /-- Keep the workers reached after deriving key operations. Restore the
     lexical visibility of their source declarations. -/

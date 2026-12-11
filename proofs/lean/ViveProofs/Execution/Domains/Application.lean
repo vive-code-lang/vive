@@ -15,7 +15,7 @@ private theorem nonwindow (h : relevant rs ty) : ty.isWindow = false := by
 private theorem actual (app : Application g d [] xs ws) (arg : xs[j]? = some i)
     (formal : d.args[j]? = some dst) (kind : relevant g.records dst.ty ∨ relevant g.records (g.ty i)) : g.ty i = dst.ty := by
   have rel := (Typed.actual_type app arg formal).1
-  simp only [List.zip_nil_right, Disposal.subst_empty] at rel
+  simp only [List.zip_nil_right, Ty.subst_empty] at rel
   rcases rel with eq | shared
   · exact eq
   rcases Ty.sharedView_cases shared with ⟨_ | _,a,b⟩ | ⟨_,a,b⟩ <;> simp [Ty.bytesOf,a,b,relevant,refined,structured,FrameOccupancy.Composition.layout] at kind

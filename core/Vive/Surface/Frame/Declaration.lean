@@ -61,10 +61,10 @@ def formalSlots : Parse (List String) := do
   let first ← Surface.peek
   let next ← Surface.peekAt 1
   let second ← if next.text == "?" then Surface.peekAt 2 else pure next
-  unless formalName first && formalName second do return [← parseWord [",",")"]]
+  unless formalName first && formalName second do return [← typeOperand (parseWord [",",")"])]
   let names ← Parser.manyWhile formalName formalSlot
   Surface.expect ":"
-  let ty ← parseWord [",",")"]
+  let ty ← typeOperand (parseWord [",",")"])
   return names.toList.map (fun name => name ++ ":" ++ ty)
 
 /-- A field named after a marker keeps its own spelling when the

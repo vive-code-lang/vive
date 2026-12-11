@@ -54,7 +54,11 @@ The fixed-width types are `u8`, `i8`, `u16`, `i16`, `u32`, `i32`, `u64` and `i64
 | Division and remainder | Refuse a zero divisor. Signed division truncates toward zero. For the signed minimum and −1, division refuses and remainder gives zero. |
 | Checked shifts | Refuse a negative count, a count at least the bit width, or an out-of-domain result. Signed right shift extends the sign bit. |
 | `+%`, `-%`, `*%` | Compute modulo the width. Wrapping and bitwise operations require an unrestricted result type. |
-| `<<%`, `>>%` | Mask the shift count to the width. |
+| `<<%`, `>>%` | Reduce the shift count modulo the data width. |
+
+A logical shift accepts a count of any integer type. For example,
+`fn shift(x:u8, k:word) -> u8 = x >> k` refuses when `k` is 256.
+Using `>>%` instead returns `x` because 256 is a multiple of 8.
 
 ## Core instructions
 

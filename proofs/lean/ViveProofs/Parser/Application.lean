@@ -6,7 +6,7 @@ import ViveProofs.Parser.Cursor
     lead directly to an argument list before the cursor can advance. -/
 namespace ViveProofs.Parser.Applications
 open Vive.Surface
-open Vive.Surface.Parser (applicationName angleDepth angleEnd)
+open Vive.Surface.Parser (applicationName angleDepth angleEnd splitNumber? checkNumerals)
 
 def piece (w : String) : Prop := Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ [",",".","-","["]
 
@@ -173,7 +173,7 @@ def plainName (root : Token) (s : Cursor) :=
     keeps its slot identity and leaves any following infix operator unread. -/
 inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
   | same (absent : ¬∃ stop, Candidate s stop) : Applied root s (plainName root s) s
-  | typed (args : Candidate s stop) : Applied root s (nameAt root s stop) {s with pos := stop}
+  | typed (args : Candidate s stop) (whole : WholeNumbers s.tokens s.pos stop) : Applied root s (nameAt root s stop) {s with pos := stop}
 
 def find (s : Cursor) :=
   if s.logicalFrame && (token s).text == "<" then
@@ -191,11 +191,14 @@ private theorem comma (xs : List Token) :
   apply Bool.eq_iff_iff.mpr
   simp
 
-private theorem implementation :
+theorem application_step :
     applicationName root s =
       match find s with
       | none => .ok (plainName root s) s
-      | some stop => .ok (nameAt root s stop) {s with pos := stop} := by
+      | some stop =>
+        match splitNumber? s.tokens s.pos stop with
+        | none => .ok (nameAt root s stop) {s with pos := stop}
+        | some t => syntaxError t "write one integer or separate terms with an operator" s := by
   simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,find,plainName]
   cases flag : s.logicalFrame <;> by_cases first : (token s).text = "<"
   all_goals try { simp [first]; rfl }
@@ -207,11 +210,13 @@ private theorem implementation :
     simp only [nameAt,words,Array.toList_extract,List.extract,Option.filter,comma]
     let ws := words s.tokens s.pos pos
     cases hit : !s.tokens[pos+1]?.any (·.text == ")") && ws.contains "," && s.indexesValue pos <;>
-      unfold ws words at hit <;> simp only [hit] <;> rfl
+      unfold ws words at hit <;> simp only [hit]
+    · cases gap : splitNumber? s.tokens s.pos pos <;> simp [checkNumerals,gap] <;> rfl
+    · rfl
 
 theorem application_iff : Reads (applicationName root) s name t ↔ Applied root s name t := by
   unfold Reads
-  rw [implementation]
+  rw [application_step]
   constructor
   · cases hit : find s with
     | none =>
@@ -219,21 +224,25 @@ theorem application_iff : Reads (applicationName root) s name t ↔ Applied root
       cases eq
       exact .same (by rintro ⟨stop,h⟩; rw [find_iff.mpr h] at hit; contradiction)
     | some stop =>
-      intro eq
-      cases eq
-      exact .typed (find_iff.mp hit)
+      dsimp only
+      cases gap : splitNumber? s.tokens s.pos stop
+      · intro eq
+        cases eq
+        exact .typed (find_iff.mp hit) ((splitNumber_iff ..).mp gap)
+      · intro eq
+        contradiction
   · intro form
     cases form with
     | same no =>
       cases hit : find s with
       | none => rfl
       | some stop => exact (no ⟨stop,find_iff.mp hit⟩).elim
-    | typed h => rw [find_iff.mpr h]
+    | typed h whole => simp only [find_iff.mpr h,(splitNumber_iff ..).mpr whole]
 
 theorem Applied.span (h : Applied root s n t) : Span s t := by
   cases h with
   | same _ => exact .refl
-  | @typed stop args =>
+  | @typed stop args _ =>
     have pos := args.2.2.1.extent.1
     exact ⟨rfl,show s.pos ≤ stop by omega⟩
 

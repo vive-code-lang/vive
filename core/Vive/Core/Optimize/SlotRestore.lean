@@ -40,15 +40,8 @@ def next (width : Nat → Nat) (op : Op) (ok : Bool) (v : Option Vacancy) : Opti
     | _ => kept? op ok v
   else kept? op ok v
 
-def refuses (op : Op) := CallFrame.canRefuse op || op matches .call ..
-
-def edges (q : CheckedProc) (width : Nat → Nat) (pc : Nat) (v : Option Vacancy) : List (Nat × Option Vacancy) :=
-  match q.code[pc]? with
-  | some (.jump dst) => [(dst,v)]
-  | some (.step op y n) =>
-    let pass := (y,next width op true v)
-    if refuses op then [pass, (n,next width op false v)] else [pass]
-  | _ => []
+def edges (q : CheckedProc) (width : Nat → Nat) (pc : Nat) (v : Option Vacancy) :=
+  CallFrame.outcomes q.code[pc]? v fun op ok => next width op ok v
 
 def choose (ins : Instr) (before : Option Vacancy) : Option Vacancy :=
   match ins with

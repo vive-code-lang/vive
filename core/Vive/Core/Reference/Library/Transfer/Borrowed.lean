@@ -65,6 +65,7 @@ theorem Borrowed.disposed {r : Provider.Replay.Request p f} (s : Borrowed f.slot
     split
     · exact s
     · exact s.rest
+  rw [Provider.Synchronous.disposed,Destruction.unwind_active]
   apply retire
   intro v hit
   simp only [Destruction.unwindValues,List.map_nil,List.flatMap_singleton,List.mem_reverse] at hit

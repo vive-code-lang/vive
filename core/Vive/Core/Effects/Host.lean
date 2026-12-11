@@ -254,9 +254,7 @@ theorem provider_exit (picked : w.actors.lookup who = some (.run t))
     (h : Tracks env t f stack) (mem) :
     Represented (network p q contracts) w who t env (match stack with
       | [] => .stop (.returned ok f.slots) mem
-      | k::ks => .next {k.caller with pc := if ok then k.yes else k.no
-                                      slots := Reference.restoreArgs k.caller.slots k.args
-                                        (Reference.restoreParents k.parents f.slots)} ks mem) := by
+      | k::ks => .next (k.resume ok f.slots) ks mem) := by
   apply represented picked
   have same : (network p q contracts).head t = t.returned ok := by
     cases ok <;> simp [network,provider_head found native,provider,pc,contract,pure,Except.pure]

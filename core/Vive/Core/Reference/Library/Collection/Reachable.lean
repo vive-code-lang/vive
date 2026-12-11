@@ -9,14 +9,7 @@ namespace Vive.Core.Reference.Library.Collection
 namespace Reachable
 open Adapter (Diagram)
 def impossible := refuse []
-def consistent {c : Contract} (b : Branch c) := ∀ t ∈ b.val.tests, (t.1,!t.2) ∉ b.val.tests
-instance {c : Contract} (b : Branch c) : Decidable (consistent b) := by unfold consistent; infer_instance
-theorem coherent {c : Contract} (r : Input) : consistent (classify c r) := by
-  rintro ⟨q,b⟩ pos neg
-  have h : Question.test r q=b := Diagram.test (a:=classify c r) rfl pos
-  have h' : Question.test r q=(!b) := Diagram.test (a:=classify c r) rfl neg
-  cases b <;> simp_all
-def admitted (c : Contract) (b : Branch c) := b.out.fields.length=c.input.length ∧ consistent b
+def admitted (c : Contract) (b : Branch c) := b.out.fields.length=c.input.length ∧ b.val.consistent
 instance (c b) : Decidable (admitted c b) := by unfold admitted; infer_instance
 def choices (c : Contract) := c.result.leaves.attach.filter (fun b => decide (admitted c b))
 abbrev Choice (c : Contract) := {b : Branch c // b ∈ choices c}
@@ -36,7 +29,7 @@ def full (v : Adapter.Call) := v.out.size=v.args.size
 def point (c : Contract) (r : Input) (ok : full (c.spec r)) : Domain c := ⟨r,by
   simp only [full,Contract.spec,interpret,List.size_toArray,List.length_map] at ok
   simp [choices,admitted,classify,Diagram.outcome]
-  exact ⟨ok,coherent r⟩⟩
+  exact ⟨ok,c.result.trace_consistent (Question.test r)⟩⟩
 def certifyTrips? (trips : Nat) (c : Contract) (encode : I → Input) (spec : I → Adapter.Call)
     (h : ∀ x,c.spec (encode x)=spec x) (width : ∀ x, full (spec x)) (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation spec p q) := do

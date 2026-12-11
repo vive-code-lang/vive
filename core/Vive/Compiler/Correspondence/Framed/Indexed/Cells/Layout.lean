@@ -34,11 +34,13 @@ structure Prepared (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (l : 
   order : l.phases.Valid p
   fixed : x.snapshot → l.captured.Available p q
 
-def layout (x : Query) (p : Frame.Order.Program) (q : CheckedProc) : Result {l // Prepared x p q l} :=
+def layout (x : Query) (checks : Frame.Lifetime.Checks p q) : Result {l // Prepared x p q l} :=
   match a : Capture.lookup p.script x.first, b : Capture.operand p.script x.input,
       c : Capture.operand p.script x.output, d : x.coordinate.resolve p.script with
   | .ok start,.ok (.reg src),.ok (.reg dst),.ok index =>
     let l := Layout.mk start src dst index
+    letI := checks.phases
+    letI := checks.available
     if time : l.phases.Valid p then
       if held : x.snapshot → l.captured.Available p q then
         if written : x.direct?.all (· == x.input) ∧ x.coordinate.direct?.all (· == x.coordinate.value) then

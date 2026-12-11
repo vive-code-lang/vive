@@ -48,7 +48,8 @@ Check `success` and `failure` in `./vive signature FILE --entry NAME` before
 relying on named arguments or forwarding. With the old [bit writer](../core/std/bit_packer.vive)
 header, the checker reports an unnamed `bytes` result at `return next` and
 suggests `-> bytes:word`. Write `-> bytes:word ! writer` to return the count
-on success and the writer on refusal.
+on success and the writer on refusal. For a borrowed result, `-> bytes@src`
+requires the returned bytes to come from the input `src`.
 
 <!-- vive:run -->
 ```sh
@@ -425,6 +426,8 @@ and the [numeric control](numeric-control.md) for build options.
 
 `./vive run FILE NAME` accepts `hex:0123` for a byte view and `span:10,20`
 for a read-only word span. Pass live inputs in declaration order.
+You can use `main` as the name of a procedure with borrowed inputs
+or a floating result. A closed service `main` still reports `rows`.
 For Boolean inputs use `true` or `false`. Boolean procedure results
 are 1 or 0, just as in C. One result keeps its scalar format. Zero or several results form an
 array. On refusal `result` is null. Earlier byte edits are still visible

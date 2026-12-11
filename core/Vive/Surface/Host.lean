@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 import Vive.Analysis.Worklist
 import Vive.Surface.Provider.Model
 import Vive.Surface.Host.Path
@@ -48,5 +49,16 @@ def collect (catalog : Provider.Catalog) (known : Schemas) (name : String) : Exc
 
 def schemas (catalog : Provider.Catalog) (roots : Array String) : Except String Schemas :=
   Analysis.Worklist.run roots.toList {} (visit catalog)
+
+/-- Index a record on first use. A checked entry can expose nested schemas
+    that none of its value functions read. -/
+def indexFields (rows : Array (String × Ty)) : Schema where
+  ordered := rows
+  byName := Thunk.mk fun _ => Analysis.Associations.indexBy Prod.fst Prod.snd rows.toList
+  agrees _ := by
+    simp only [Thunk.get,Thunk.mk,Analysis.Associations.lookup_indexBy,Array.find?_toList]
+
+def Schemas.index (schemas : Schemas) : FieldIndex :=
+  Analysis.Associations.indexBy Prod.fst (fun pair => indexFields pair.2) schemas.toList
 
 end Vive.Surface.Host

@@ -9,7 +9,8 @@ variable {p : Checked} {q : CheckedProc} {i j pc : Nat} {s params : Slots} {v : 
 theorem Covers.body [Measure] (plan : Covers p) (found : p.findProc? name = some q) : Body p q :=
   plan q (List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ found))
 
-theorem Body.at [Measure] (plan : Body p q) (ins : q.code[pc]? = some op) : inspect p q (analyze p q) pc op := by
+theorem Body.at [Measure] (plan : Body p q) (ins : q.code[pc]? = some op) :
+    inspect p q (analyze p q) (selected p q) pc op := by
   obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp ins
   exact plan.2.2.2 ⟨pc,inside⟩
 

@@ -405,7 +405,7 @@ theorem LiteralExit.call_return (e : LiteralExit proc first) (h : SameFormals pr
       exec program policy ((e.steps+1)+fuel) ⟨proc,first,t⟩ (k::stack) m := by
   rw [Nat.add_assoc,e.exec_to_return s,e.exec_to_return t,Nat.add_comm 1 fuel]
   have restored := ((e.same_formals h).parents k.parents).restore k.caller.slots k.args arity
-  simp [exec,advance,e.ret_at,restored,bind,pure,Except.bind,Except.pure]
+  simp [exec,advance,Continuation.resume,e.ret_at,restored,bind,pure,Except.bind,Except.pure]
 
 private theorem compare_step
     (hit : proc.code[pc]? = some (.step (.cmp op (.reg x) (.reg y)) yes no))

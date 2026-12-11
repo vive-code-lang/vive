@@ -5,6 +5,7 @@ import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Frame.LocalSyntax
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Range
 import Vive.Surface.Elaboration.Problem
@@ -22,6 +23,8 @@ private def unmarked : List String → List String
   | "private" :: rest | "policy" :: rest | "pub" :: rest => rest
   | words => words
 
+local instance [Inhabited α] : Inhabited (Thunk α) := ⟨.pure default⟩
+
 private structure Header where
   name : Token
   line : Nat
@@ -32,6 +35,8 @@ private structure Header where
   holes : Array (Nat × Token)
   positions : Std.HashMap String Nat
   groups : InputGroups
+  places : Thunk (Std.HashSet String)
+  wordsOnly : Bool
   deriving Inhabited
 
 private inductive Evidence where
@@ -106,10 +111,12 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
     failAt path name.toSite "S_UNSUPPORTED" "inferred private helpers require a separate body"
   -- The frame keeps the source order, then appends fresh exit places.
   -- Provisional words locate the missing inputs but supply no evidence.
-  let mut types := #[]
-  let mut holes := #[]
-  let mut positions : Std.HashMap String Nat := {}
-  for f in checked.declaration.procedure.get!.frame.formals do
+  let slots := checked.declaration.procedure.get!.frame.formals
+  let count := slots.length
+  let mut types := Array.mkEmpty count
+  let mut holes := Array.mkEmpty unknown.size
+  let mut positions : Std.HashMap String Nat := .emptyWithCapacity count
+  for f in slots do
     let i := types.size
     positions := positions.insert f.name i
     if let some t := unknown[holes.size]? then
@@ -118,14 +125,21 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
         types := types.push none
         continue
     types := types.push f.type
-  let mut live := #[]
+  let mut live := Array.mkEmpty checked.inputs.length
   let mut required := 0
   for input in checked.inputs do
     let some i := positions[input.name]? |
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
     if input.defaultValue?.isNone then required := live.size
-  return some ⟨name,line,types,live,checked.inputs,required,holes,positions,checked.inputGroups⟩
+  let groups := checked.inputGroups
+  -- A relay can make many marked calls using the same lexical scope.
+  let places := Thunk.mk fun _ =>
+    let names : Std.HashSet String := .emptyWithCapacity (positions.size + groups.widths.size)
+    let names := positions.fold (fun acc name _ => acc.insert name) names
+    groups.widths.fold (fun acc name _ => acc.insert name) names
+  let wordsOnly := types.all (·.all (· == "word"))
+  return some {name,line,types,liveSlots := live,inputs := checked.inputs,required,holes,positions,groups,places,wordsOnly}
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
@@ -291,6 +305,51 @@ private def graph (path : String) (spans : Comments.Spans) (hs : Array Header)
         reachable := reachable.push next
   return ⟨active,calls⟩
 
+private abbrev Shadows := List (Nat × String)
+
+/-- A nested declaration can reuse a formal spelling. Keep its lexical
+    margin so leaving the block restores the formal for later calls. -/
+private def rememberLocals (path : String) (tokens : Array Token) (h : Header) (hidden : Shadows) :
+    Except String Shadows := do
+  let head := tokens[0]!
+  let explicit := head.text == "let" && !tokens[1]?.any (fun t => t.text == "(" || t.text == "..")
+  let index := head.text == "for" && tokens[2]?.any (·.text == "in")
+  unless index || explicit || tokens.any (·.text == ":=") do return hidden
+  let remember := fun (seen : Shadows) (t : Token) =>
+    let margin := if index then head.column + 1 else head.column
+    if h.positions.contains t.text || h.groups.widths.contains t.text then (margin,t.text) :: seen else seen
+  if index then return remember hidden tokens[1]!
+  if tokens[1]?.any (·.text == ":=") then return remember hidden head
+  let c : Cursor := {path,tokens,logicalFrame := true}
+  unless explicit do
+    let shape := Frame.localHead c
+    if shape matches .tuple || tokens[1]?.any (·.text == ",") then
+      let ((names,fresh),_) ← Pass.finish Frame.tupleHead c
+      return if fresh then names.foldl remember hidden else hidden
+    unless shape matches .typed _ do return hidden
+  let read : Parse Shadows := do
+    if explicit then discard take
+    let mut seen := hidden
+    repeat
+      let (first,rest) ← if !explicit && (Frame.Logical.viewInitializer? tokens (← get).pos).isSome then do
+          discard take
+          pure (← Frame.parseName,[])
+        else Frame.localNames Frame.parseName
+      seen := (first :: rest).foldl remember seen
+      discard Frame.localAnnotation
+      -- Only destinations can hide a formal. The initializer may use
+      -- other body locals and is read later in its complete scope.
+      let mut depth := 0
+      repeat
+        let t := (← peek).text
+        if t == "<eof>" || (depth == 0 && t == ",") then break
+        if t == "(" || t == "[" then depth := depth+1
+        else if t == ")" || t == "]" then depth := depth-1
+        discard take
+      unless ← accept "," do break
+    return seen
+  return (← Pass.finish read c).1
+
 private def formal? (groups : InputGroups) (arg : Expr) : Option Token := do
   if let .name t := arg then return t
   let (.name root,fields) := Frame.fieldPath arg | none
@@ -303,9 +362,7 @@ private def directCall (path : String) (tokens : Array Token) (caller : Header) 
     let e ← Surface.expression
     expect "<eof>"
     return e
-  let placeNames := if tokens.any (fun t => transferWord t.text) then
-      Std.HashSet.ofList (caller.positions.keys ++ caller.groups.widths.keys)
-    else {}
+  let placeNames := if tokens.any (fun t => transferWord t.text) then caller.places.get else {}
   let pos := if tokens[0]!.text == "return" then 1 else (Frame.Logical.Calls.testHead? tokens 0).getD 0
   let (expression,_) ← Pass.finish parse {path,pos,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true,placeNames}
   let expression := match expression with | .propagate _ e => e | e => e
@@ -321,18 +378,22 @@ private def namedInputs (h : Header) (args : Array Expr) : Except String (List (
     (fun p => p.defaultValue?.map fun _ => none)
 
 private def connect (path : String) (hs : Array Header) (byName : Std.HashMap String Nat)
-    (caller : Header) (from_ : Option Nat) (sites : CallSites) (out : Array Equality) : Except String (Array Equality) := do
+    (caller : Header) (from_ : Option Nat) (sites : CallSites) (out : Array Equality)
+    (hidden : Shadows := []) : Except String (Array Equality) := do
   let (target,args) ← directCall path sites.tokens caller
   let some which := byName[Frame.symbolText target]? |
     failAt path sites.targets[0]!.2.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
   let callee := hs[which]!
-  let wordsOnly := fun (h : Header) => h.types.all (·.all (· == "word"))
-  unless wordsOnly callee && (from_.isNone || wordsOnly caller) do
+  unless callee.wordsOnly && (from_.isNone || caller.wordsOnly) do
     failAt path target.toSite "S_UNSUPPORTED" "private graph calls require word formal contracts"
   let edge : Nat → Expr → Except String Equality := fun slot arg => do
     let arg := match arg with
       | .unary op e => if transferWord op.text || op.text == "&" then e else arg
       | _ => arg
+    if !hidden.isEmpty then
+      if let (.name root,_) := Frame.fieldPath arg then
+        if hidden.any (fun e => e.2 == root.text) then
+          failAt path root.toSite "S_INFERENCE" s!"local '{root.text}' hides a formal. Declare the input types of '{target.text}'"
     let some actual := formal? caller.groups arg |
       failAt path arg.site "S_UNSUPPORTED" "private graph arguments require direct formal places"
     let some parameter := caller.positions[actual.text]? |
@@ -367,6 +428,7 @@ private def constraints (path : String) (spans : Comments.Spans) (decls : Declar
   let hs := decls.helpers
   let mut family : Option Catalog := none
   let mut caller := Caller.none
+  let mut hidden : Shadows := []
   let mut out := #[]
   for (text,line) in spans do
     let row := text.toSubstring
@@ -382,12 +444,16 @@ private def constraints (path : String) (spans : Comments.Spans) (decls : Declar
         continue
     if let some index := byLine[line]? then
       caller := .helper index
+      hidden := []
       continue
     -- Retained helper calls have already been tokenized as body rows.
     if let .helper i := caller then
+      if !hidden.isEmpty && !row.trimLeft.isEmpty then
+        let column := (row.takeWhile Char.isWhitespace).bsize + 1
+        hidden := hidden.dropWhile (fun e => e.1 > column)
       if let some sites := component.calls[line]? then
         if component.active.contains i then
-          out ← connect path hs byName hs[i]! (some i) sites out
+          out ← connect path hs byName hs[i]! (some i) sites out hidden
         continue
     let words := Source.tokens text
     if words.isEmpty then continue
@@ -411,7 +477,10 @@ private def constraints (path : String) (spans : Comments.Spans) (decls : Declar
     if let .logical read none := caller then
       caller := .logical read (some (row.takeWhile Char.isWhitespace).bsize)
     if let .helper i := caller then
-      if component.active.contains i then callFree path (← lexFrame path text line) decls.names
+      if component.active.contains i then
+        let tokens ← lexFrame path text line
+        callFree path tokens decls.names
+        hidden ← rememberLocals path tokens hs[i]! hidden
       continue
     if let .physical known := caller then
       if words.head? == some "locals" then
@@ -470,8 +539,10 @@ def infer (path source : String) (groups : Frame.InputScope := {}) : Except Stri
   let equalities ← constraints path spans decls byName byLine component
   let solve : Elaboration.Solve (Std.HashMap Nat Frame.PlaceTypes) := do
     let mut cells : Array (Array Elaboration.Var) := #[]
-    for h in hs do
-      cells := cells.push (← h.types.mapM fun ty => Elaboration.fresh (ty.map physical))
+    for i in [:hs.size] do
+      let vars ← if active.contains i then hs[i]!.types.mapM fun ty => Elaboration.fresh (ty.map physical)
+        else pure #[]
+      cells := cells.push vars
     for eq in equalities do
       let evidence ← match eq.evidence with
         | .ground ty => Elaboration.fresh (some ty)

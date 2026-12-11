@@ -378,17 +378,20 @@ fn caller val n -> final used good
         (self.work / "flags.vive").write_text("codes Role = Busy=3 Ready=9 Last=63\n")
         fn = self.export("""import flags.vive
 static codes Summary =
+  static Busy := 1
   static bits := maskof(Role)
+  static low := maskof(Role, Busy: Busy)
   All=bits
+  Low=low
 fn caller -> whole selected total:word
-  static {Ready} := 0
-  static bits := maskof(Role Busy Ready: {Ready}, Busy: maskof(Role Ready), Last: 0 && maskof(Missing))
+  static Ready := 0
+  static bits := maskof(Role Busy Ready: Ready, Busy: maskof(Role Last), Last: 0 && maskof(Missing))
   sum := 0
   static for i in ..(maskof(Role Busy))
     sum +%= i
-  return Summary::All, bits, sum
+  return Summary::All, bits, sum + Summary::Low
 """, [])
-        assert observe(fn) == (2**63 + 520, 8, 28)
+        assert observe(fn) == (2**63 + 520, 8, 36)
         self.source.write_text("""codes Role = Wide=64
 fn caller -> :word
   static bits := maskof(Role, Wide: 0)

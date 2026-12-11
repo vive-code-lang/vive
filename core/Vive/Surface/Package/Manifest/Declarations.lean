@@ -40,7 +40,10 @@ def mixed (m : Interface) (filename text : String) (values : ParsedModule) (fram
 
 def surface (m : Interface) (filename path text : String) : Result Incoming := do
   let (unit,frame?) ← readModuleFile filename text path .implementation
-  if let some frame := frame? then return ← mixed m filename text unit frame
+  if let some frame := frame? then
+    return ← mixed m filename text unit (Frame.visibleProducts frame unit)
+  if let some frame := Frame.productFrame? path unit then
+    return ← mixed m filename text unit frame
   let updated ← m.collect unit filename true text
   return ⟨updated,⟨filename,m.name,text,unit,none,[]⟩,none⟩
 

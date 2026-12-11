@@ -79,7 +79,7 @@ inductive Projection : Operand → Actual → Prop
 
 def Projected (input : (Operand × Slot) × Nat) := Projection input.1.1
 
-def Wired (rs : List Record) (d : Proc) (ln : Line) (methods : MethodTable) (callee : Proc)
+def Wired (rs : List Record) (d : Proc) (ln : Line) (methods : MethodLookup) (callee : Proc)
     (xs : List String) (ts inferred : List Ty) (actuals : List Actual) :=
   ∃ names : List (Option String), ∃ frame operands,
     Each (Input rs d ln callee) (xs.zip callee.args) names ∧

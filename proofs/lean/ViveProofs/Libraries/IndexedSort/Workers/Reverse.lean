@@ -87,15 +87,15 @@ private theorem loop {m : Memory} {i : Nat} (fit : i < UInt64.size) (ready : v.r
     let j := v.n-1-i
     have left : i < v.n := by omega
     have right : j < v.n := by omega
-    refine At.write (g.sort.site 15) 7 i.toUInt64 rfl ?_
-    refine At.compute (g.sort.site 16) 9 (Library.word_sub (a := v.n-1) (b := i) (by omega)) rfl ?_
+    refine At.set (g.sort.site 15) i.toUInt64 rfl ?_
+    refine At.bin (g.sort.site 16) (Library.word_sub (a := v.n-1) (b := i) (by omega)) rfl ?_
     refine a.exchange (g.sort.site 17) ready left right ?_ ?_ ?_
     · rw [View.swapArgs,View.position whole,View.position whole]
       rfl
     · intro t valid same
       have changed : Moves v.n (v.read initial) (v.read t) := moves.trans (same ▸ .next left right .same)
       have mirrored : Progress (v.read initial) (v.read t) v.n (i+1) := same ▸ progress.step inside
-      refine At.compute (g.sort.site 18) 8 (inc i) rfl (At.jump (g.sort.site 19) ?_)
+      refine At.bin (g.sort.site 18) (inc i) rfl (At.jump (g.sort.site 19) ?_)
       exact At.rebase (loop (by omega) valid changed mirrored) rfl
     · intro deny
       exact At.finish (g.sort.site 31) v.input rfl ⟨rfl,ready,fun _ => deny,.refused large moves⟩
@@ -110,9 +110,9 @@ theorem run (ready : v.ready initial) (s : Bank) : PC g pol 11 initial (args v s
   have last : (v.pos v.n).toUInt64 - 1 = (v.n-1).toUInt64 := by
     rw [View.position whole]; exact Library.word_sub (b := 1) (by omega)
   have half_ : (v.pos v.n).toUInt64 >>> 1 = (v.n/2).toUInt64 := by rw [View.position whole]; exact half v.sized
-  refine At.compute (g.sort.site 11) 5 last rfl ?_
-  refine At.compute (g.sort.site 12) 6 half_ rfl ?_
-  refine At.write (g.sort.site 13) 8 0 rfl ?_
+  refine At.bin (g.sort.site 11) last rfl ?_
+  refine At.bin (g.sort.site 12) half_ rfl ?_
+  refine At.set (g.sort.site 13) 0 rfl ?_
   exact At.rebase (loop g a whole large down (i := 0) (by decide) ready .same .begin) rfl
 
 end Reverse

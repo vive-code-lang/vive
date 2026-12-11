@@ -261,6 +261,21 @@ def Cursor.indexesValue (c : Cursor) (stop : Nat) : Bool := Id.run do
     else if key.isColumn || c.isTable key none then return true
   return false
 
+/-- Joining a type's tokens must not turn separate words into one integer. -/
+def Parser.splitNumber? (ts : Array Token) (first stop : Nat) : Option Token :=
+  if first+1 < stop then
+    let next := ts[first+1]!
+    if ts[first]!.text.front.isDigit && (next.text.front.isAlphanum || next.text.front == '_') then
+      some next
+    else Parser.splitNumber? ts (first+1) stop
+  else none
+termination_by stop - first
+
+def Parser.checkNumerals (ts : Array Token) (first stop : Nat) : Parse Unit :=
+  match Parser.splitNumber? ts first stop with
+  | none => pure ()
+  | some t => syntaxError t "write one integer or separate terms with an operator"
+
 /-- Form a specialized callee from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
     operator for the expression reader. -/
@@ -275,6 +290,7 @@ def Parser.applicationName (root : Token) : Parse Token := do
   -- balanced angle pair. Only an indexed value competes with a type
   -- dimension. An empty () cannot be a comparison's right operand.
   if !c.tokens[pos+1]?.any (·.text == ")") && args.any (·.text == ",") && c.indexesValue pos then return root
+  Parser.checkNumerals c.tokens c.pos pos
   let words := args.map (·.callee.text)
   set {c with pos}
   let name := root.callee

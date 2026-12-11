@@ -44,6 +44,14 @@ private def structured : Bool := Id.run do
 #guard stripped
 #guard structured
 
+-- Refusal preserves the load destination. When both exits continue there,
+-- the loaded value prevents treating the destination as a stable cursor.
+#guard Id.run do
+  let p := row .lt (.reg 2)
+  let joined := CheckedProc.ofCode p.decl (p.code.set! 3 (.step (.byteLoad 4 0 (.reg 3) .u8) 2 2))
+  return (Loops.Advance.read? p 4 3 2).any (·.delta == 0) &&
+    (Loops.Advance.read? joined 4 3 2).isNone
+
 -- A post-tested field fill can decrement first; the two independent updates
 -- follow original PCs 5 and 2 before the comparison at 1.
 private def countFirst : Bool :=

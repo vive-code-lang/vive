@@ -28,7 +28,8 @@ private theorem effect {o : Observe α} (loc : q.code[pc]? = some (.step op y n)
   have h := eff.sound x
   exact Eval.after (f := Adapter.site e q pc cells x) (policy := (e x).policy) loc portable_ silent h run
 
-def scan [DecidableEq W] [DecidableEq V] (reader : Reader e p) (q : CheckedProc) :
+/-- Keep one instruction walk for all symbolic states and callback branches. -/
+@[nospecialize] def scan [DecidableEq W] [DecidableEq V] (reader : Reader e p) (q : CheckedProc) :
     Nat → (pc : Nat) → (slots : Template W V) → Probe e p q (Adapter.site e q pc slots)
   | 0, pc, slots => stop pc slots
   | fuel+1, pc, slots =>

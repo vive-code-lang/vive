@@ -25,13 +25,13 @@ theorem continues (s : Segment p pol f stack mem g tail after) :
 
 theorem under (run_ : exec p pol fuel f stack m = .ok (.returned ok slots,after))
     (saved : Continuation) (tail : List Continuation) :
-    Segment p pol f (stack ++ saved :: tail) m (resumeCaller saved ok slots) tail after := by
+    Segment p pol f (stack ++ saved :: tail) m (saved.resume ok slots) tail after := by
   induction fuel generalizing f stack m with
   | zero => contradiction
   | succ n ih =>
     obtain ⟨next,step,rest⟩ := Result.bind_ok run_
-    have wrapped : advance p pol f (stack ++ saved :: tail) m = .ok (withCaller saved tail next) := by
-      rw [advance_with_caller,step]
+    have wrapped : advance p pol f (stack ++ saved :: tail) m = .ok (Machine.stacked (saved :: tail) next) := by
+      rw [Machine.advance_stack,step]
       rfl
     cases next with
     | next g ks t => exact .cons wrapped (ih rest)
@@ -101,7 +101,7 @@ theorem append_stack (steps : Segment p pol f ks m g ls t) (extra : List Continu
   | cons x xs =>
     induction steps with
     | nil => exact .nil
-    | cons step _ ih => exact .cons (by rw [ParallelReturn.advance_with_caller,step]; rfl) ih
+    | cons step _ ih => exact .cons (by rw [Machine.advance_stack,step]; rfl) ih
 
 private theorem ordinary (step : Provider.Step p pol Provider.closed f ks m () next ()) :
     advance p pol f ks m = .ok next := by

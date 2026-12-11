@@ -9,10 +9,10 @@ namespace Vive.Core.Native
     source. Keep dependencies consumed by specialization or optimization,
     even when the resulting translation unit has no worker for them. -/
 def workerProvenance (originals : Std.HashMap String CheckedProc)
-    (named : List (ProcInstance × String)) (graph : Checked) (l : Lowering) : List C.Worker := Id.run do
-  let names := Std.HashMap.ofList (named.map Prod.swap)
+    (named : InstanceNames.Rows) (graph : Checked) (l : Lowering) : List C.Worker := Id.run do
+  let names := InstanceNames.originals named
   let row := fun (name : String) (decl : Proc) (symbol signature : Option String) =>
-    let inst := names.getD name ⟨name,[]⟩
+    let inst := names.get name
     let provider := match decl.nativeLeaf with
       | some (.external s) => some s
       | some (.linked w) => some w.symbol

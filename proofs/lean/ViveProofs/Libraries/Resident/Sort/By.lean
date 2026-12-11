@@ -69,8 +69,8 @@ theorem byOrder :
       Result w xs ys 0 w.n ok := by
   have h : Produces p pol (Machine.frame q (w.childArgs xs)) m (result w xs m) := by
     refine Produces.start g.body (n := 13) (s := w.child xs Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 12 1 rfl ?_
-    refine At.write (g.body.site 1) 8 w.n.toUInt64 rfl ?_
+    refine At.set (g.body.site 0) 1 rfl ?_
+    refine At.set (g.body.site 1) w.n.toUInt64 rfl ?_
     exact At.rebase (direction g a ready) rfl
   obtain ⟨fuel,ok,_,_,ran,ys,rfl,rfl,done⟩ := h
   exact ⟨fuel,ok,ys,ran,done⟩

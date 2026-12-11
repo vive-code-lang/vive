@@ -158,7 +158,7 @@ private theorem Pending.all (h : Pending g s t) : AngleSyntax g (optional spec) 
 private theorem applied (scope : Scope g body s) (h : Applied root s n t) : Pending g s t := by
   cases h with
   | same _ => exact .inl rfl
-  | typed candidate =>
+  | typed candidate _ =>
     obtain ⟨_,inside,op⟩ := candidate.call
     exact .inr ⟨scope.args .refl candidate,by simpa [token,inside] using op⟩
 

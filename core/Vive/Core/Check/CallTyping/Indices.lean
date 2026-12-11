@@ -77,7 +77,7 @@ theorem Scope.inherited (base : ∀ x ∈ xs, Bounds (Homes.cells d) x) (pref : 
 /-- The emitted target is named by the compiler's dispatch rule. The
     effective call satisfies the argument rule and the emitted operand
     indices all fall within the final frame. -/
-structure Origin (p : Program) (scope : ProcedureScope) (ms : MethodTable) (g : Env) (op : Op) : Prop where
+structure Origin (p : Program) (scope : ProcedureScope) (ms : MethodLookup) (g : Env) (op : Op) : Prop where
   signature : ∃ token req rs f ts args ws, scope.resolveCall g.caller.layoutSite token = .ok req ∧
     Destination p ms req rs f ts ∧ op = .call f.name ts args ws ∧ Application g f ts args ws ∧
     (∀ i ∈ args, i < g.slots.size)

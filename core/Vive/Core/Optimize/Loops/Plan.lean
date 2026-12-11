@@ -169,7 +169,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
           if literals.isEmpty then (common,none) else (literals,choose false literals)
       match candidate with
       | none =>
-        let some variants := Lanes.callChoices? selectors p r values choose | continue
+        let some variants := Lanes.callChoices? selectors r values choose | continue
         let some offer := Offer.callLanes? variants schedule r.members laneCount known (regionWork r) | continue
         offers := offers.push offer
         laneCount := laneCount + 1
@@ -200,7 +200,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     let some approved := affine[i].approve? slots.get | continue
     let o := Offer.affine approved i
     offers := offers.push ((Offer.transpose? affine[i] o).getD o)
-  let channels := Channels.select effects p info
+  let channels := Channels.select effects slots info
   for h : i in [:channels.size] do
     offers := offers.push (Offer.channels channels[i] i)
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)

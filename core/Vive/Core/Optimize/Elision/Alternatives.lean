@@ -71,4 +71,19 @@ private theorem foldUntil_flatMap (done : α → Bool) (visit : α → β → α
       simp only [keep,ite_true,ite_false,foldUntil_append,foldUntil,
         foldUntil_flatMap,foldUntil_filterMap,ite_self]
 
+/-- Return the first successful result when failed reductions carry no state. -/
+@[inline] def Edge.findSome? (e : Edge) (g : Form) (check : Row → Option α) : Option α :=
+  e.tryAlternatives g [] none Option.isSome fun _ => check
+
+theorem Edge.findSome?_eq (e : Edge) (g : Form) (check : Row → Option α) :
+    e.findSome? g check = (e.alternatives g []).findSome? check := by
+  unfold Edge.findSome? Edge.tryAlternatives
+  generalize e.alternatives g [] = xs
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    cases h : check x with
+    | none => simpa [foldUntil,h] using ih
+    | some a => simp [foldUntil,h,foldUntil_done]
+
 end Vive.Core.Optimizer.Elision

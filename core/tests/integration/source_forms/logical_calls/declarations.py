@@ -249,6 +249,8 @@ fn caller n -> a b c:word
         self.assert_rejected([VIVE, "check", self.source], "write '-> bytes:word'")
         self.source.write_text("fn count(n:word) -> bytes = n\n")
         self.assert_rejected([VIVE, "check", self.source], "borrowed result of type bytes needs an explicit origin")
+        self.source.write_text("fn get(src:bytes, peer:bytes) -> bytes@src = peer\n")
+        self.assert_rejected([VIVE, "check", self.source], "reference result of type bytes must derive from 'src'")
 
     def test_forwarded_scope(self):
         # A nested function can need a hidden capture when its argument shadows the root.
@@ -524,9 +526,15 @@ fn caller(n:word) -> observed original other:word
   drop(borrowed)
   return observed n m
 """
-        fn = self.export(source, [WORD])
-        assert observe(fn, 7) == (7, 7, 10)
-        self.check_framed()
+        groups = "signature Loan data:ref<word>\nsignature Pair ..left:Loan ..right:Loan\n"
+        block = source.replace("fn(x, y) => &x", "fn(..Pair) =>\n    return &left.data")
+        method = groups + source.replace("first second:ref<word>", "..Pair").replace("@first", "@left.data")
+        inline = method.replace("fn(x, y) => &x", "fn(..Pair) => &left.data")
+        inherited = method.replace("fn(x, y) => &x", "fn =>\n    return &left.data")
+        for variant in (source, groups + block, inline, inherited):
+            fn = self.export(variant, [WORD])
+            assert observe(fn, 7) == (7, 7, 10)
+            self.check_framed()
         self.source.write_text(source.replace("=> &x", "=> &y"))
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'x'")
 

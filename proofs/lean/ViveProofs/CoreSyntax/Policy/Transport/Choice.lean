@@ -48,7 +48,7 @@ theorem resolved (ok : resolveCall p methods (.ofProc frame) decl ts args = .ok 
     | split at ok
     | contradiction
 
-structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodTable)
+structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodLookup)
     (d : Proc) (ln : Line) (inv : Invocation) where
   key : String
   spelled : List Ty

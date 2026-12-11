@@ -13,16 +13,13 @@ structure Ready (p : Checked) (f : Frame) : Prop where
   width : f.slots.size = f.proc.decl.slots.length
   bindings : Holds f.proc f.slots (active f.proc f.pc)
 
-def resume (k : Continuation) (tag : Bool) (slots : Slots) : Frame :=
-  { k.caller with pc := if tag then k.yes else k.no, slots := restoreArgs k.caller.slots k.args (restoreParents k.parents slots) }
-
 /-- A suspended caller holds its own credits. When a callee returns
     the incoming descriptors it can reinstall its whole views, even
     when preflight gave the callee several distinct windows. -/
 def stack (p : Checked) (post : Slots → Prop) : List Continuation → Counts → Bool → Slots → Prop
   | [],reserved,_,slots => reserved = empty ∧ post slots
   | k :: tail,reserved,tag,slots =>
-    let f := resume k tag slots
+    let f := k.resume tag slots
     Ready p f ∧ ∃ hidden, reserved = add (resident f) hidden ∧
       ∀ tag slots, SameSlots f.proc f.slots slots → stack p post tail hidden tag slots
 
@@ -66,7 +63,7 @@ theorem State.leave (state : State p post f ks live) (site : f.proc.code[f.pc]? 
 theorem State.rejoin (state : State p post f ks live) (site : f.proc.code[f.pc]? = some (.step (.call name ts ids ws) y n))
     (found : Machine.findProc p name = .ok child) (preflight : prepareCall f.slots ids ws = .ok (some (actual,parents)))
     (returned : SameSlots child actual out) (tag : Bool) :
-    State p post (resume ⟨{f with slots := moveArgs f.slots ids},ids,parents,y,n⟩ tag out) ks live := by
+    State p post ((f.save ids parents y n).resume tag out) ks live := by
   obtain ⟨edge,keep⟩ := steady (op := .call name ts ids ws) rfl (state.1.body.edge site tag)
   exact state.keep (by simp [restoreArgs_size,moveArgs_size]) edge (receive keep found preflight returned)
 

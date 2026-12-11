@@ -27,7 +27,10 @@ def argBound (facts : Bounds) : Arg → Nat
 def binaryUpper (fn : Bin) (left right : Option UInt64) (x y : Nat) : Nat :=
   match fn with
   | .band => min x y
-  | .bor | .xor => 2^(width (max x y)) - 1
+  | .bor | .xor =>
+    -- Once the high bit is reachable the containing mask is the whole word.
+    let hi := max x y
+    if hi ≥ 2^63 then wordMax else (1 <<< width hi) - 1
   | .add => min wordMax (x + y)
   | .mul => min wordMax (x * y)
   | .mulHi => x * y / 2^64

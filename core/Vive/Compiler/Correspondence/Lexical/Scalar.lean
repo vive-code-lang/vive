@@ -262,7 +262,8 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     if op.text == "~" then
       let ty ← typeOf fn op.toSite
       let d ← Domain.read types ty
-      return .restrict d (.binary "^" value (.lit (types.complementMask ty)) d.signed)
+      let mask := Surface.wordMask (types.integerRep? ty)
+      return .restrict d (.binary "^" value (.lit mask) d.signed)
     if op.text == "-" then
       let d ← scalarDomain types fn op.toSite
       if d.signed then

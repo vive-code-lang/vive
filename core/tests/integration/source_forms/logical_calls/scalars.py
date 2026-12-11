@@ -6,6 +6,31 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_independently_typed_shift_count(self):
+        source = """fn caller(x:i8,k:word) -> masked wide accepted:word
+  on fail return 0 0 0
+  small := x >>% k
+  large := k <<% x
+  return small.bits large 1
+"""
+        fn = self.export(source, [c.c_int8, WORD])
+        assert observe(fn, -128, 9) == (WORD(-64).value, 9, 1)
+        assert observe(fn, 7, 256) == (7, 32768, 1)
+        self.check_framed()
+        fn = self.export(source.replace(">>%", ">>"), [c.c_int8, WORD])
+        assert observe(fn, -128, 1) == (WORD(-64).value, 1, 1)
+        assert observe(fn, 7, 256) == (0, 0, 0)
+
+        fn = self.export("""type Span = range<16,32,u8>
+fn caller(x:Span,k:word) -> result original accepted:word
+  on fail return 0 0 0
+  small := x >> k
+  return small.bits x.bits 1
+""", [c.c_uint8, WORD])
+        assert observe(fn, 32, 1) == (16, 32, 1)
+        assert observe(fn, 32, 2) == (0, 0, 0)
+        self.check_framed()
+
     def test_preserve_word_conversion(self):
         source = """private fn checked(n:i16): i32 = i32(word(n)?)?
 fn caller(n:i16) -> input value accepted:word

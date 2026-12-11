@@ -122,18 +122,19 @@ theorem copy_source (shape : Shape g op) (reads : Reads g f op)
   cases op <;> cases site
   all_goals
     operand_facts at refs
-    simp only [Shape] at shape
+    dsimp only [Shape] at shape
+    dsimp only [usedBy]
   case copyWithin | extendWithin =>
     split at shape <;> try contradiction
     rename_i t kind
-    exact ⟨t,by rw [refs,kind]; rfl,rfl,by simp [usedBy,kind]⟩
+    exact ⟨t,by rw [refs,kind]; rfl,rfl,by simp [kind]⟩
   all_goals
     obtain ⟨kind, fromSlice⟩ := shape
     split at kind <;> try contradiction
     rename_i t incoming
     rw [incoming] at fromSlice
     have slice_ := (Option.some.inj fromSlice).symm
-    refine ⟨t,by rw [refs.2,incoming]; rfl,?_,by simp [usedBy,incoming]⟩
+    refine ⟨t,by rw [refs.2,incoming]; rfl,?_,by simp [incoming]⟩
     simp only [Option.all_some, decide_eq_true_eq, refs.1, slice_]
     exact data_fits
 
