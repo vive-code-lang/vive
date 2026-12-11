@@ -849,6 +849,12 @@ sparse ordinal. A callback can expand the list several times with
 different row projections. Reserve `VIVE_CODE_TABLES` for the callback.
 A row macro with that name disables the catalog.
 
+The [catalog client](../tests/integration/packages/catalog-client.c)
+compares the projected names, ordinals and floating-point values with
+the results of compiled Vive calls. From the checkout root, run
+`./dev check packages --match interop_codes.py` to build and run it
+as both C and C++.
+
 ### Use source names in C++
 
 Define `VIVE_CPP_NAMES` before including the first package header. In
