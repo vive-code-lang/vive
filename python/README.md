@@ -652,6 +652,10 @@ to `python -m vive.stage`. The depfile targets `OUTPUT/sources.cmake` and
 belongs on the generator machine. Declare the generated C and headers as
 additional outputs and use `restat = 1`.
 
+Adding a local `std/` file can replace a bundled import. CMake watches
+for that file. A depfile watches its nearest existing directory until
+the file exists, so adding other entries there can also trigger staging.
+
 ## Build and test the wheel
 
 From the repository root in a clean checkout, install the
