@@ -49,8 +49,10 @@ def main(argv):
         opts, unused = parser.parse_known_args(rest)
         if unused:
             flag = unused[0]
-            if flag in ('--export-name', '--calls'):
-                raise ValueError(f'{flag} is supported only by emit-core-export or build-lib')
+            if flag == '--export-name':
+                raise ValueError('--export-name is supported only by emit-core-export or build-lib')
+            if flag == '--calls':
+                raise ValueError('use --calls with emit-core-export, emit-core-exports or build-lib')
             if flag in ('--entries', '--link-layout'):
                 raise ValueError(f'{flag} requires build-lib')
             if flag in ('--select', '--within'):
