@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.StorageOp.Inline
+import ViveProofs.CoreSyntax.StorageOp.Signature
 import ViveProofs.CoreSyntax.StorageOp.ReferenceOp.Meaning
 
 /-! Each key in a selected path has a declared field name
@@ -7,12 +7,12 @@ import ViveProofs.CoreSyntax.StorageOp.ReferenceOp.Meaning
 namespace ViveProofs.CoreSyntax.StorageOp.ReferenceOp
 
 private theorem borrow (names : NamesOn s ("borrow.place"::a::b::keys)) (fields : FieldsNamed rs) (h : Borrow rs s a b keys op) :
-    Operands "borrow.place" (a::b::keys) := by
+    Operands [referenceOps] "borrow.place" (a::b::keys) := by
   obtain ⟨_,_,_,src,route,_,dst,_⟩ := h
   exact ⟨(names.get _).ref dst,(names.get _).place src,Fields.Route.names fields route⟩
 
 private theorem read (names : NamesOn s ("read.place"::a::b::keys)) (fields : FieldsNamed rs) (h : Read rs s a b keys op) :
-    Operands "read.place" (a::b::keys) := by
+    Operands [referenceOps] "read.place" (a::b::keys) := by
   obtain ⟨i,src,q|stride|tag|copy⟩ := h
   · obtain ⟨key,_,rfl,measure,_,dst,_⟩ := q
     have name : ∀ n ∈ [key], Header.Name n := by simpa using measure.keyName
@@ -33,14 +33,12 @@ private theorem read (names : NamesOn s ("read.place"::a::b::keys)) (fields : Fi
     exact ⟨(names.get _).typed dst,(names.get _).place src,Fields.Route.names fields route⟩
 
 theorem lexical_on (names : NamesOn s ws) (fields : FieldsNamed rs) : Meaning rs s ws op → Form ws := by
-  form_cases Meaning via Meaning.match_1 on ws as h
+  form_cases Meaning in referenceOps on ws as h
   all_goals first | exact read names fields h | exact borrow names fields h | skip
   all_goals simp only [Field,Value,Move,LocalRef,Cell,Buffer.transfer_iff,Args.one,Args.two,Args.three] at h
   all_goals repeat' rcases h with ⟨_,h⟩
-  all_goals repeat' apply And.intro
-  all_goals try rfl
-  all_goals expose_names names
-  all_goals solve_by_elim [Named.typed,Named.ref,Named.word,Named.place,Fields.declared_name fields]
+  all_goals lexical_operands names
+  all_goals apply Fields.declared_name fields <;> assumption
 
 theorem lexical (names : Names s) (fields : FieldsNamed rs) : Meaning rs s ws op → Form ws :=
   lexical_on (names.on _) fields

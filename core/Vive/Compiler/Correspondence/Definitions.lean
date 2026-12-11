@@ -29,24 +29,31 @@ def Definitions.index (p : Checked) : Definitions :=
 def Definitions.resolve (names : Definitions) (origin n : String) :=
   names.locals[(origin,n)]? <|> names.publics[n]?
 
-private def Definitions.granted? (names : Definitions) (caller : Proc) (name : String) : Option String := do
+/-- Everything that can change a worker's lexical name resolution. -/
+structure Definitions.Caller where
+  origin : String
+  issuedIn : Option String
+  owner : Option String
+  self? : Option (String × String)
+  deriving DecidableEq, Hashable
+
+def Definitions.Caller.of (d : Proc) : Definitions.Caller :=
+  let self? := (floatInstance? d.name).map fun (family,_) => (lexicalName family,d.name)
+  ⟨d.origin,d.issuedIn,d.linkageOrigin,self?⟩
+
+private def Definitions.granted? (names : Definitions) (caller : Definitions.Caller) (name : String) : Option String := do
   let target ← (names.peers[(caller.origin,name)]?).join
-  guard (target.grants caller.layoutSite)
+  guard (target.grants ⟨caller.origin,caller.issuedIn⟩)
   return target.name
 
-/-- Private interface members can be implemented in separate files of
-    one logical module. Only the module's exact linked spelling crosses
-    that file boundary. Each float implementation retains its own
-    copy of the family's source declaration. -/
-def Definitions.member (names : Definitions) (d : Proc) : String → Option String :=
-  let lookup := fun key => names.resolve d.origin key <|> names.granted? d key <|> do
-    let owner ← d.linkageOrigin
+/-- A module can use its own linked members across files. A float
+    implementation resolves its own family to its concrete worker. -/
+def Definitions.member (names : Definitions) (caller : Definitions.Caller) (key : String) : Option String := do
+  if let some (self,worker) := caller.self? then
+    if key == self then return worker
+  names.resolve caller.origin key <|> names.granted? caller key <|> do
+    let owner ← caller.owner
     guard (names.members.contains (owner,key))
     return key
-  match floatInstance? d.name with
-  | none => lookup
-  | some (family,_) =>
-    let self := lexicalName family
-    fun key => if key == self then some d.name else lookup key
 
 end Vive.Compiler.Correspondence

@@ -1,5 +1,3 @@
-import Std
-
 /-! Finite fact transfer with proved preservation and implication rules. -/
 namespace Vive.Analysis.FactRules
 

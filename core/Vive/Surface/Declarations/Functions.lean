@@ -104,7 +104,7 @@ def resultContract (isPublic : Bool) (role : ModuleRole) (binders : Array Token)
     Parse (Option TypeRef) := do
   if ← accept "->" then return some (← typeRef)
   unless !isPublic && role != .interface && binders.isEmpty &&
-      params.all (fun p => p.mode == .value) && opensBody (← peek) do
+      params.all ParamDecl.permitsInferredReturn && opensBody (← peek) do
     parseError (← peek) "S_UNSUPPORTED" "an explicit return contract is required"
   return none
 

@@ -102,12 +102,12 @@ private def indexedWorker (q : CheckedProc) : Worker :=
   let code := q.code.toList
   let uses := index (code.flatMap calls)
   let rest := code.filter other
-  let slots := q.decl.args.toArray
-  { follow := fun i e todo => (uses.getD i []).foldl (addUse e) todo
-    valid := fun xs i => allowedSlots slots q i && ((uses.getD i []).all (allowed xs) && rest.all (permits xs i)) }
+  withAllowedSlots q.decl.args.toArray q fun permitsSlot =>
+    { follow := fun i e todo => (uses.getD i []).foldl (addUse e) todo
+      valid := fun xs i => permitsSlot i && ((uses.getD i []).all (allowed xs) && rest.all (permits xs i)) }
 
 private theorem worker_eq (q : CheckedProc) : indexedWorker q = worker q := by
-  simp only [indexedWorker,worker,index_eq,allowedSlots_eq,next_all,allows_all,Array.foldl_toList,Array.all_toList]
+  simp only [indexedWorker,worker,index_eq,withAllowedSlots_eq,next_all,allows_all,Array.foldl_toList,Array.all_toList]
 
 /-- Materialize only the procedures visited by the forwarding search. -/
 abbrev Index := Std.HashMap String (Thunk Worker)

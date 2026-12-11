@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.EraseDups
-import Std
+import Std.Data.HashMap.Lemmas
 import Vive.Core.Result.Lists
 
 /-! Package inventories enumerate successful lookups, retaining one copy

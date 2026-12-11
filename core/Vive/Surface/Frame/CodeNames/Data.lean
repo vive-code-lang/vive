@@ -100,7 +100,9 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
   let some group := codes.group? root.text | do
     -- Positional tables export each column as a numeric worker.
     let target := {root with text := root.text ++ "_" ++ field}
-    let some kind := known target.text | return none
+    let some kind := known target.text | do
+      if let some reason := codes.ambiguity? root.text then throw reason
+      return none
     if kind matches .bytes _ then return none
     return some {target,kind}
   let col : ColumnName := ⟨group.family,field⟩

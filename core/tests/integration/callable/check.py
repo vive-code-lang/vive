@@ -43,7 +43,7 @@ def reject(work, source, reason):
 
 
 def closures(work):
-    compare(work, HERE / "private.vive", "capture", [((12,), 42)])
+    compare(work, HERE / "private.vive", "capture", [((12,), 42), ((0,), None)])
     compare(work, HERE / "private.vive", "ordinary", [((23,), 47)])
     fixture = HERE / "closure.vive"
     compare(work, fixture, "sum", [((1, 2), 45), ((2**64 - 1, 3), 37)])
@@ -58,9 +58,12 @@ def closures(work):
 
 
 def implementations(work):
-    for worker, promised in [("payload", True), ("special", True), ("helper", False)]:
-        report = subprocess.check_output([BIN / "vive", "inspect", HERE / "promises.vive", worker, "0"])
+    promises = HERE / "promises.vive"
+    for worker, promised in [("current", True), ("locked", True), ("helper", False)]:
+        report = subprocess.check_output([BIN / "vive", "inspect", promises, worker, "0"])
         assert json.loads(report)["effects"]["deadlockFree"] is promised, worker
+    reject(work, promises.read_text().replace("  invoke release(id) either\n", ""),
+           "deadlock_free 'locked': worker returns while holding a lock")
     generic = HERE / "generic.vive"
     compare(work, generic, "exercise", [((0,), 0), ((42,), 42)])
     reject(work, generic.read_text().replace("type Item = T;", "type Item = word;"),

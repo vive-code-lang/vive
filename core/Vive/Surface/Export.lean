@@ -66,16 +66,24 @@ private def renderWords (result? : Option String) (words : List String) : String
       (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString)
   String.intercalate " " words
 
+private def renderHeader (name : Option String) (d : Declaration) : String := Id.run do
+  let words := match d.header.words with
+    | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
+    | other => other
+  let some proc := d.procedure | return renderWords name words
+  let (pre,rest) := words.span (· != "(")
+  let "(" :: rest := rest | return renderWords name words
+  let (args,tail) := rest.span (· != ")")
+  let left := if pre.getLast? == some proc.name then "(" else " ("
+  return renderWords name pre ++ left ++ renderWords name args ++ ") " ++ renderWords name tail.tail
+
 private def document (declarations : Array Declaration) (sourceFiles : Bool) :
     String × Array Lean.Json := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
   for d in declarations do
     let name := resultName? d
-    let header := match d.header.words with
-      | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
-      | other => other
-    text := text.push (renderWords name header)
+    text := text.push (renderHeader name d)
     for ln in d.body do
       let (mark,op) := Source.statement ln.words
       let indent := if mark.isSome then "" else "  "

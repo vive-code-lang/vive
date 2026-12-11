@@ -33,10 +33,19 @@ def actual (s callee : String) (pc : Nat) := s!"field '{s}' for '{callee}' (inst
 
 def isActual (name : String) := name.startsWith "field '"
 
+def acceptsReceiver (ty : Ty) := ty matches .named .. | .ref (.named ..)
+
+/-- Inspect the original declarations before opening any projected slots. -/
+def declaredSlot? (d : Proc) (name : String) :=
+  let named := fun (s : Slot) => s.name == name
+  d.args.find? named <|> d.locals.find? named
+
+theorem declaredSlot?_eq (d : Proc) (name : String) :
+    declaredSlot? d name = d.slots.find? (·.name == name) := by
+  rw [declaredSlot?,Proc.slots,List.find?_append]
+  cases d.args.find? (fun s => s.name == name) <;> rfl
+
 def recordReceiver (p : Proc) (name : String) : Bool :=
-  (p.slots.find? (·.name == name)).any fun slot =>
-    match slot.ty with
-    | .named .. | .ref (.named ..) => true
-    | _ => false
+  (declaredSlot? p name).any fun slot => acceptsReceiver slot.ty
 
 end Vive.Core.FieldProjection

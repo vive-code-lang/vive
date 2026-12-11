@@ -172,7 +172,10 @@ class NativeBuild:
             if not unit.spec["host"] and not unit.spec["states"]:
                 artifacts[unit.symbol] = (self.session.store.get("object", unit.key), unit.spec)
         header = self.project.images.header(self.root)
-        requested = {requested_member(self.root, header, name): name for name in self.args.body}
+        # A private worker ID can end in a source filename, even in a mixed package.
+        private = self.project.call_index.private
+        requested = {(name if name in private else requested_member(self.root, header, name)): name
+                     for name in self.args.body}
         return distribution.assemble(self.project, artifacts, requested, summaries=not self.args.no_summaries,
                                      target=self.tools.target, sources=lock(self.project.packages), data=self.data,
                                      source_members=self.source_members)

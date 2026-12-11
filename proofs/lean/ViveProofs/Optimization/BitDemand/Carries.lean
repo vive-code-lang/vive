@@ -7,38 +7,7 @@ open Vive.Core
 
 open SSA.WordFacts (through)
 
-private def Spread (seed mask : UInt64) (count : Nat) :=
-  ∀ i, bit mask i ↔ ∃ j, bit seed j ∧ i ≤ j ∧ j < i + count
-
-private theorem start (m : UInt64) : Spread m m 1 := by
-  intro i
-  constructor
-  · exact fun h => ⟨i,h,by omega,by omega⟩
-  · rintro ⟨j,h,low,high⟩
-    have : i = j := by omega
-    simpa [this]
-
-private theorem Spread.double (s : Spread seed mask n) (small : n < 64) :
-    Spread seed (mask ||| (mask >>> n.toUInt64)) (n*2) := by
-  have count : n.toUInt64.toNat % 64 = n := by simp; omega
-  intro i
-  simp only [bor,shr,count,Bool.or_eq_true,s i,s (n+i)]
-  constructor
-  · rintro (⟨j,h,a,b⟩ | ⟨j,h,a,b⟩) <;> exact ⟨j,h,by omega,by omega⟩
-  · rintro ⟨j,h,a,b⟩
-    by_cases early : j < i+n
-    · exact .inl ⟨j,h,a,early⟩
-    · exact .inr ⟨j,h,by omega,by omega⟩
-
-private theorem filled (m : UInt64) : Spread m (through m) 64 := by
-  have p := start m
-  repeat' first | exact p | replace p := p.double (by decide)
-
-theorem through_iff : bit (through m) i ↔ ∃ j, bit m j ∧ i ≤ j := by
-  rw [filled m i]
-  constructor
-  · rintro ⟨j,h,p,_⟩; exact ⟨j,h,p⟩
-  · rintro ⟨j,h,p⟩; exact ⟨j,h,p,by have := inside h; omega⟩
+export SSA.WordFacts (through_iff)
 
 private def low (k : Nat) (x : UInt64) := BitVec.setWidth k x.toBitVec
 

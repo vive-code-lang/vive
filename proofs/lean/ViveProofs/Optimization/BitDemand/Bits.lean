@@ -1,27 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.BitDemand
+import Vive.Core.Optimize.BitDemand.Masks
+import Vive.Core.SSA.WordFacts.Meaning
 
 /-! Agreement on the observed bits of a pair of logical and physical words. -/
 namespace ViveProofs.Optimization.BitDemand
 open Vive.Core
 
-open SSA.WordFacts (Known)
-abbrev all : UInt64 := 0xffffffffffffffff
-def bit (x : UInt64) (i : Nat) := x.toBitVec.getLsbD i
+export SSA.WordFacts (all bit)
 
 theorem past (x : UInt64) (hi : 64 ≤ i) : bit x i = false := BitVec.getLsbD_ge _ _ hi
 
-theorem inside (hit : bit x i) : i < 64 := by
-  by_cases fits : i < 64
-  · exact fits
-  · simp [past x (Nat.le_of_not_gt fits)] at hit
+theorem inside (hit : bit x i) : i < 64 := SSA.WordFacts.bit_in hit
 
 @[simp] theorem zero (i : Nat) : bit 0 i = false := by simp [bit]
 @[simp] theorem full (i : Nat) : bit all i = decide (i < 64) := BitVec.getLsbD_allOnes
-@[simp] theorem band (a b : UInt64) : bit (a &&& b) i = (bit a i && bit b i) := by simp [bit]
-@[simp] theorem bor (a b : UInt64) : bit (a ||| b) i = (bit a i || bit b i) := by simp [bit]
-@[simp] theorem xor (a b : UInt64) : bit (a ^^^ b) i = (bit a i ^^ bit b i) := by simp [bit]
-@[simp] theorem bnot (a : UInt64) : bit (~~~a) i = (decide (i < 64) && !bit a i) := by simp [bit]
+@[simp] theorem band (a b : UInt64) : bit (a &&& b) i = (bit a i && bit b i) := SSA.WordFacts.bit_and ..
+@[simp] theorem bor (a b : UInt64) : bit (a ||| b) i = (bit a i || bit b i) := SSA.WordFacts.bit_or ..
+@[simp] theorem xor (a b : UInt64) : bit (a ^^^ b) i = (bit a i ^^ bit b i) := SSA.WordFacts.bit_xor ..
+@[simp] theorem bnot (a : UInt64) : bit (~~~a) i = (decide (i < 64) && !bit a i) := SSA.WordFacts.bit_not ..
 
 theorem shr (a b : UInt64) : bit (a >>> b) i = bit a (b.toNat%64+i) := by
   change (a.toBitVec >>> (b.toNat % 64)).getLsbD i = _
@@ -81,14 +77,5 @@ theorem Within.zero : Within 0 m := by simp [Within]
 
 theorem Agrees.restrict (h : Agrees mask x y) (subset : Within need mask) : Agrees need x y :=
   agrees (fun _ hit => h.at (subset.at hit))
-
-structure KnownAt (k : Known) (v : UInt64) : Prop where
-  lower : k.low ≤ v
-  upper : v ≤ k.high
-  missing : ∀ {i}, bit k.zeros i → bit v i = false
-  present : ∀ {i}, bit k.ones i → bit v i
-
-theorem KnownAt.exact (h : KnownAt k x) (one : k.low = k.high) : x = k.low :=
-  UInt64.le_antisymm (one.symm ▸ h.upper) h.lower
 
 end ViveProofs.Optimization.BitDemand

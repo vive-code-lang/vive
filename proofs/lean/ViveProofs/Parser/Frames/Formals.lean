@@ -1,46 +1,67 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Frames.Slots
+import ViveProofs.CoreSyntax.Header.Typed
 
-/-! The by-value marker is contextual. A field named val is recorded
-    as one word when a vacancy, type, or separator follows it. -/
+/-! A slot mode is contextual. A type, vacancy or separator keeps a
+    place named val, read or edit from being interpreted as a mode. -/
 namespace ViveProofs.Parser.Frames
+open Vive.Source (SlotMode)
 open Vive.Surface (Cursor)
-open Vive.Surface.Frame (formalWords readFormals formalSlots)
+open Vive.Surface.Frame (formalWords readFormals formalSlots formalMode?)
 
-def Valued (s : Cursor) := (token s).text = "val" ∧ (token s 1).text ∉ ["?",":",",",")"]
+def Marked (s : Cursor) (mode : SlotMode) :=
+  CoreSyntax.Header.Marker (token s).text mode ∧ (token s 1).text ∉ ["?",":",",",")"]
 
-inductive Formal (s : Cursor) : List String → Cursor → Prop
-  | plain (no : ¬Valued s) (fields : Slots s names t) : Formal s names t
-  | valued (mode : Valued s) (fields : Slots (advance s) names t) :
-      Formal s (names.flatMap (fun n => ["val",n])) t
+private def marker (s : Cursor) := formalMode? (token s).text (token s 1).text
 
-theorem Valued.live (h : Valued s) (live : Live s) : Live (advance s) := live.take (by simp [h.1])
+private theorem some_iff : marker s = some mode ↔ Marked s mode := by
+  unfold marker formalMode? Marked
+  split <;> simp_all [CoreSyntax.Header.marker_iff]
 
-private theorem raw : Reads formalWords s xs t ↔
-    (¬Valued s ∧ Reads formalSlots s xs t) ∨
-    (Valued s ∧ ∃ ns, Reads formalSlots (advance s) ns t ∧ ns.flatMap (fun n => ["val",n]) = xs) := by
-  simp [formalWords,reads_ite,Valued,and_assoc,exists_and_left]
-  exact or_comm
+private theorem none_iff : marker s = none ↔ ¬∃ mode, Marked s mode := by
+  simp only [←some_iff]
+  cases marker s <;> simp
+
+inductive Formal (s : Cursor) : List (SlotMode × String) → Cursor → Prop
+  | plain (no : ¬∃ mode, Marked s mode) (fields : Slots s names t) :
+      Formal s (names.map (.place, ·)) t
+  | marked (key : Marked s mode) (fields : Slots (advance s) names t) :
+      Formal s (names.map (mode, ·)) t
+
+theorem Marked.live (h : Marked s mode) (live : Live s) : Live (advance s) := by
+  apply live.take
+  have key := h.1
+  generalize e : (token s).text = w at key
+  cases key <;> simp [e]
+
+private theorem raw (lead : marker s = opt) :
+    Reads formalWords s xs t ↔ ∃ ns, Reads formalSlots (if opt.isSome then advance s else s) ns t ∧
+      ns.map (opt.getD .place, ·) = xs := by
+  unfold marker at lead
+  cases opt <;> simp [formalWords,reads_ite,lead,and_assoc,exists_and_left]
 
 theorem Formal.read (h : Formal s xs t) : Reads formalWords s xs t := by
   cases h with
-  | plain no fields => exact raw.mpr (.inl ⟨no,fields.read⟩)
-  | valued yes fields => exact raw.mpr (.inr ⟨yes,_,fields.read,rfl⟩)
+  | plain no fields => exact (raw (none_iff.mpr no)).mpr ⟨_,fields.read,rfl⟩
+  | marked key fields => exact (raw (some_iff.mpr key)).mpr ⟨_,fields.read,rfl⟩
 
 theorem Formal.span (h : Formal s xs t) : Span s t := by
   cases h with
   | plain _ fields => exact fields.span
-  | valued _ fields => exact Span.advance.trans fields.span
+  | marked _ fields => exact Span.advance.trans fields.span
 
 theorem formal_transfer : Transfer (Reads formalWords) Formal := by
   intro s xs t live read
-  rcases raw.mp read with ⟨no,slots⟩ | ⟨yes,_,slots,rfl⟩
-  · obtain ⟨fields,after⟩ := slots_transfer live slots
-    exact ⟨.plain no fields,after⟩
-  · obtain ⟨fields,after⟩ := slots_transfer (yes.live live) slots
-    exact ⟨.valued yes fields,after⟩
+  cases m : marker s
+  · obtain ⟨_,slots,rfl⟩ := (raw m).mp read
+    obtain ⟨fields,after⟩ := slots_transfer live slots
+    exact ⟨.plain (none_iff.mp m) fields,after⟩
+  · obtain ⟨_,slots,rfl⟩ := (raw m).mp read
+    have key := some_iff.mp m
+    obtain ⟨fields,after⟩ := slots_transfer (key.live live) slots
+    exact ⟨.marked key fields,after⟩
 
-def Formals (s : Cursor) (words : List String) (t : Cursor) :=
+def Formals (s : Cursor) (words : List (SlotMode × String)) (t : Cursor) :=
   ∃ xs, Parens Formal s xs t ∧ xs.flatten = words
 
 theorem Formals.read (h : Formals s args t) : Reads readFormals s args t := by

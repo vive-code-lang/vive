@@ -48,7 +48,7 @@ theorem allows_return (lookup : p.findProc? name = some q) (ret : exits p q ok) 
 
 theorem allows_preflight (pre : prepareCall s args ws = .ok none) : allows p name ws false := by
   cases ws
-  · rw [Transport.prepared] at pre
+  · rw [prepare_empty] at pre
     cases pre
   · rfl
 

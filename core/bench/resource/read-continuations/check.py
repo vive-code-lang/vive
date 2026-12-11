@@ -2,7 +2,6 @@
 import argparse
 import itertools
 import json
-import os
 from pathlib import Path
 import subprocess
 
@@ -42,10 +41,10 @@ def live_inputs(gen, target, ack):
 
 
 def check_reference(core, out, rows, lean):
-    env = {**os.environ, "LEAN_PATH": str(core / ".lake/build/lib/lean")}
-    proofs = run([lean, "--run", HERE / "Custody.lean", out / "entry.vive"], env=env)
+    command = ["lake", "-d", core, "env", lean, "--run"]
+    proofs = run([*command, HERE / "Custody.lean", out / "entry.vive"])
     (out / "custody.txt").write_text(proofs)
-    result = run([lean, "--run", HERE / "Trace.lean", out / "entry.vive"], env=env)
+    result = run([*command, HERE / "Trace.lean", out / "entry.vive"])
     (out / "reference.tsv").write_text(result)
     for inputs, line in zip(rows, result.splitlines(), strict=True):
         gen, target, ack, deny = inputs
@@ -60,7 +59,7 @@ def check_refusals(vive, out):
     changes = {
         "missing_ack": (" ack:Receipt<Ack>@slot", " ack?:Receipt<Ack>@slot", "'ack'"),
         "joined_before_settlement": ("call on_late slot data late kind payload identity receipt -> observed refused",
-                                     "jump reusable", "'next'"),
+                                     "jump reusable", "different ownership states for 'late' at join"),
         "reuse_before_ack": ("call on_late slot data late kind payload identity receipt -> observed refused",
                              "call recycle slot late next -> reusable retired", "Settled"),
     }

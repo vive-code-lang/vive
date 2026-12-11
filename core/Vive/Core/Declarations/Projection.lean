@@ -9,11 +9,53 @@ namespace Vive.Core.Declarations
 
 open JsonOutput (Value encode object)
 
-/-- Distinguish a checked source refusal from failure to read its files. -/
-def queryFile (path : System.FilePath) (within : Bool) : IO (Result Interface) := do
-  let origin ← if within then some <$> IO.FS.realPath path else pure none
-  let input ← Vive.Source.load (origin.getD path)
-  return ofFiles input (origin.map (·.toString))
+private structure Input where
+  roots : List System.FilePath
+  sources : Source.Texts
+  redirects : Array (String × String)
+  imports : List (String × List String)
+  deriving BEq
+
+/-- One server can reuse the public projection of its last source capture.
+    The deferred check also serves requests that need only source texts. -/
+structure Session where
+  private mk ::
+  private previous : IO.Ref (Option (Input × Thunk (Result Interface)))
+
+def Session.create : IO Session := do
+  return ⟨← IO.mkRef none⟩
+
+private def project (files : Source.Files) : IO (Thunk (Result Interface)) := do
+  let bound ← IO.ofExcept files.bindFrameImports
+  return Thunk.mk fun _ => ofFiles bound
+
+/-- Resolve every import and read the current files on every request. Identical
+    texts can still select different bodies after an import is redirected. -/
+private def readPublic (roots : List System.FilePath) (session? : Option Session) :
+    IO (Source.Files × Thunk (Result Interface)) := do
+  let files ← Source.captureRoots roots [] {}
+  let some session := session? | return (files, ← project files)
+  let (sources,redirects) := files.sourceSnapshot
+  let input : Input := {roots, sources, redirects, imports := files.dependencies.toList}
+  if let some (old,public) ← session.previous.get then
+    if old == input then return (files,public)
+  let public ← project files
+  session.previous.set (some (input,public))
+  return (files,public)
+
+/-- Check the public interface of one or more linked roots. -/
+def queryRoots (roots : List System.FilePath) (session? : Option Session := none) :
+    IO (Result Interface) := do
+  let (_,public) ← readPublic roots session?
+  return public.get
+
+/-- Compute a file's internal view independently of the public session. -/
+def queryFile (path : System.FilePath) (within : Bool) (session? : Option Session := none) :
+    IO (Result Interface) := do
+  if !within then return ← queryRoots [path] session?
+  let origin ← IO.FS.realPath path
+  let input ← Source.load origin
+  return ofFiles input (some origin.toString)
 
 /-- The public interface of a library and its imports, as seen from outside. -/
 def fromFile (path : System.FilePath) : IO Interface := do
@@ -26,10 +68,10 @@ def withinFile (path : System.FilePath) : IO Interface := do
 /-- Return the texts loaded by Core. A checked snapshot derives its public
     interface from precisely those texts. -/
 def sourceEnvelope (path : System.FilePath) (withInterface : Bool)
-    (additional : List System.FilePath := []) : IO (Result Value) := do
+    (additional : List System.FilePath := []) (session? : Option Session := none) : IO (Result Value) := do
   let origin ← IO.FS.realPath path
   let roots := origin :: (← additional.mapM IO.FS.realPath)
-  let input ← Vive.Source.loadRoots roots
+  let (input,public) ← readPublic roots session?
   let (sources,aliases) := input.sourceSnapshot
   let fields := [("version", encode (1 : Nat)), ("entry", encode origin.toString), ("sources", encode sources)]
   let fields := if additional.isEmpty then fields else ("roots", encode (roots.map (·.toString))) :: fields
@@ -38,7 +80,7 @@ def sourceEnvelope (path : System.FilePath) (withInterface : Bool)
   let fields := if dirs.isEmpty then fields else ("moduleRoots", encode dirs) :: fields
   return do
     let fields ← if withInterface then do
-      let interface ← ofFiles input
+      let interface ← public.get
       pure (("interface", encode interface) :: fields)
     else pure fields
     return object fields

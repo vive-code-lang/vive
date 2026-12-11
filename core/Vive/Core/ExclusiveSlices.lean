@@ -74,9 +74,9 @@ def editName (stem spelling : String) (callee : Proc) (kind : EditOwner) : Strin
   let key := if callee.isPrivate then [callee.origin, spelling] else [spelling]
   stem ++ "edit_" ++ store ++ "_" ++ Vive.Identifier.sequence key
 
-def editRequest (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
+@[inline] def editRequest (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
     (d : Proc) (seen : Editors) (line : Line) : Result Editors := do
-  let "edit.call" :: target :: parent :: _ := line.words | return seen
+  let .text ("edit.call" :: target :: parent :: _) := line.content | return seen
   let (sourceName, _) ← nameArg target
   let callee ← scope.resolveCall d.layoutSite sourceName
   let kind := editOwner records d parent
@@ -93,21 +93,21 @@ def editTargets (records : List Record) (scope : ProcedureScope) (n : Names) (st
 
 /-- The pair adapters requested for each lowered worker. -/
 structure PairTargets where
-  nestedSplits : List String := []
-  ranges : List String := []
+  nestedSplits : Std.HashSet String := {}
+  ranges : Std.HashSet String := {}
 
-def pairRequest (scope : ProcedureScope) (d : Proc) (cs : List Slot)
+def PairTargets.includePublic (pairs : PairTargets) (names : List String) : PairTargets :=
+  ⟨pairs.nestedSplits.insertMany names, pairs.ranges.insertMany names⟩
+
+@[inline] def pairRequest (scope : ProcedureScope) (d : Proc) (cs : List Slot)
     (targets : PairTargets) (line : Line) : Result PairTargets := do
-  let command :: target :: parent :: _ := line.words | return targets
+  let .text (command :: target :: parent :: _) := line.content | return targets
   let nested := command == "split.call" && cs.any (·.name == parent)
   unless nested || command == "ranges.call" do return targets
   let (name,_) ← nameArg target
   let callee ← scope.resolveCall d.layoutSite name
-  if nested then
-    if targets.nestedSplits.contains callee.name then return targets
-    return {targets with nestedSplits := callee.name :: targets.nestedSplits}
-  if targets.ranges.contains callee.name then return targets
-  return {targets with ranges := callee.name :: targets.ranges}
+  if nested then return {targets with nestedSplits := targets.nestedSplits.insert callee.name}
+  return {targets with ranges := targets.ranges.insert callee.name}
 
 def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result PairTargets :=
   discover procs {} fun d => pairRequest scope d (children d)
@@ -117,9 +117,9 @@ def boundTargets (scope : ProcedureScope) (b : MethodBinding) : Result (List Str
   if (children generic).isEmpty then return []
   return [generic.name, (← scope.resolve b.origin b.target).name]
 
-private def PairTargets.forms (pairs : PairTargets) (name : String) : List PairForm :=
-  let ranges := if pairs.ranges.contains name then [.ranges,.rangesChild] else []
-  .split :: (if pairs.nestedSplits.contains name then .splitChild :: ranges else ranges)
+private def pairForms (nestedSplits ranges : Bool) : List PairForm :=
+  let rest := if ranges then [PairForm.owner .ranges,.child .ranges] else []
+  .owner .split :: (if nestedSplits then .child .split :: rest else rest)
 
 /-- A source declaration emits its callable worker first, followed by
     any wrappers needed to adapt split or range arguments. -/
@@ -133,8 +133,8 @@ def Group.targets (sources : List Proc) (groups : List Group) :=
   Std.HashMap.ofList (sources.zipWith (fun d g => (d.name, (g.worker.origin, g.worker.name))) groups)
 
 /-- Lower one source procedure and assemble its required pair adapters. -/
-def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
-    (pairs : PairTargets) (bound : List String) (d : Proc) :
+def lowerProc (records : List Record) (scope : ProcedureScope) (ids : ChildTargets) (edits : EditTargets) (n : Names)
+    (pairs : PairTargets) (bound : Std.HashSet String) (d : Proc) :
     Result Group := do
   let header := fun reason : String => s!"{d.location}: {reason}"
   let cs := children d
@@ -155,7 +155,7 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
       pure [⟨left.name,n.first,n.count,t⟩,⟨right.name,n.cut,n.right,t⟩]
     | _ => throw (header "a scoped callee takes one child or one pair of children"))
   let linked ← Check.atSource d.location (scope.resolve d.origin d.name)
-  let some name := ids.lookup linked.name | throw (header "missing scoped callee")
+  let some name := ids[linked.name]? | throw (header "missing scoped callee")
   let frame : ChildFrame := ⟨name,t,spans⟩
   let worker := frame.worker d n (← rewrite spans)
   let worker ← (if d.isMethod || bound.contains linked.name then
@@ -167,7 +167,8 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
     let some count := body.findIdx? (·.name == c.count) | throw (header "missing child count")
     pure (⟨first,count⟩ : ChildWindow)
   let worker := {worker with childWindows := windows}
-  let forms := if cs.length == 1 then [] else pairs.forms linked.name
+  let forms := if cs.length == 1 then [] else
+    pairForms (pairs.nestedSplits.contains linked.name) (pairs.ranges.contains linked.name)
   return ⟨worker, forms.map fun k => (frame.wrapper d n k).install d⟩
 
 /-- Policy bindings are checked against authored signatures. Only afterwards do
@@ -186,7 +187,8 @@ def Authored.interfaces (a : Authored) (scope : ProcedureScope) : List SliceInte
   a.scope.procs.filterMap fun d => do
     guard (!d.isPrivate && !(children d).isEmpty)
     let (origin, base) ← a.targets[d.name]?
-    let entries := ["","_split","_split_child","_ranges","_ranges_child"].filterMap fun suffix => do
+    let forms := pairForms (nestedSplits := true) (ranges := true)
+    let entries := ("" :: forms.map PairForm.suffix).filterMap fun suffix => do
       let entry ← scope.locals[(origin,base ++ suffix)]?
       return (suffix,entry.name)
     return ⟨{d with body := #[], labels := [], locals := []},entries⟩
@@ -207,12 +209,19 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
     let families ← bindings.families.mapM fun (n,f) => do return (n,{f with target := ← linked f.target})
     return (← linked name, {bindings with targets, receivers, families})
 
+/-- Adapter requests are literal operations. Ordinary structured calls
+    keep their operands and exits separate throughout discovery. -/
+@[inline] private def requests (ps : List Proc) (select : String → Bool) : Bool :=
+  ps.any fun d => d.body.any fun line =>
+    match line.content with
+    | .text (op :: _) => select op
+    | _ => false
+
 /-- Only freshly generated workers may link across their source modules. -/
 def lower (p : Program) (headers : List Proc := []) (external : List SliceInterface := [])
     (packageName := "") (retain := false) : Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
   let hasChild := p.procs.any fun d => d.args.any fun a => (element? a.ty).isSome
-  let usesWorker := p.procs.any fun d => d.body.any fun line =>
-    let op := line.words.headD ""
+  let usesWorker := requests p.procs fun op =>
     op == "buffer.repeat" || op == "edit.call" || (!external.isEmpty && ["split.call","ranges.call"].contains op)
   unless hasChild || usesWorker do return (p,[],none,[])
   let locals ← ProcedureScope.bind p.procs
@@ -222,23 +231,23 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let ids := locals.procs.zipIdx.filterMap fun (d,i) =>
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
   let imported := external.zipIdx.map fun (e,i) => (e,stem++"import_"++toString i)
-  let ids := ids ++ imported.map fun (e,name) => (e.source.name,name)
+  let ids := Std.HashMap.ofList (ids ++ imported.map fun (e,name) => (e.source.name,name))
   let aliases := imported.flatMap fun (e,name) => e.entries.map fun (suffix,target) => (name++suffix,target)
   let pairs ← pairTargets scope p.procs
   let publicPairs := if packageName.isEmpty then [] else
     (locals.procs.filter fun d => !d.isPrivate && (children d).length == 2).map (·.name)
-  let pairs := {nestedSplits := publicPairs ++ pairs.nestedSplits, ranges := publicPairs ++ pairs.ranges : PairTargets}
+  let pairs := pairs.includePublic publicPairs
   let (edits, editWorkers) ← editTargets p.records scope n stem p.procs
   let bound ← p.bindings.flatMapM fun b => Check.atSource b.location (boundTargets scope b)
-  let emit := lowerProc p.records scope ids edits n pairs bound
+  let emit := lowerProc p.records scope ids edits n pairs (Std.HashSet.ofList bound)
   let groups ← p.procs.mapM emit
   let workers := (p.procs.zip groups).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group.members
-  let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
+  let usesSwap := requests p.procs (· == "slice.swap")
   let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers.map Prod.fst)
   let operations := if packageName.isEmpty then operations else operations.map fun d =>
     if d.origin == "<mutslice>" then {d with origin := packageName ++ "/<mutslice>"} else d
-  let operations := if p.procs.any (fun d => d.body.any (fun l => l.words.head? == some "buffer.repeat")) then
+  let operations := if requests p.procs (· == "buffer.repeat") then
       BufferRepeat.worker (n.root ++ "_repeat") (packageName ++ "/<buffer.repeat>") :: operations
     else operations
   let targets := Group.targets locals.procs groups

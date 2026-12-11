@@ -17,8 +17,10 @@ open Operands (procedure_name_iff arguments_iff)
 def clause (fields : List String) := if fields.isEmpty then ["-"] else fields
 
 open Vive.Surface.Frame.TypeNames (expandNotation mapSlot) in
-def signatureWords (inputs success negative : List String) :=
-  (["in"] ++ clause inputs ++ ["ok"] ++ clause success ++ ["err"] ++ clause negative).map (mapSlot expandNotation)
+def signatureWords (args : List (Vive.Source.SlotMode × String)) (success negative : List String) :=
+  let inputs := args.flatMap fun (mode,slot) => mode.words slot
+  let entry := if args.any (·.1.explicitAccess) then "(" :: inputs ++ [")"] else ["in"] ++ clause inputs
+  (entry ++ ["ok"] ++ clause success ++ ["err"] ++ clause negative).map (mapSlot expandNotation)
 
 def assembly (file : Option String) (start : Token) (name : String) (cold : Bool)
     (words : List String) (f : Signature) (ts : Array Token) : Vive.Surface.Frame.Declaration :=

@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.Calls.Facts
 import Vive.Core.Optimize.CallPlan
 import Vive.Core.Optimize.Prune
-import Vive.Core.Instantiation
+import Vive.Core.Instantiation.Reader
 import Vive.Analysis.Flow.Solver
 
 namespace Vive.Core.Optimizer

@@ -16,7 +16,7 @@ structure Cell (σ : Type) where
   raw : Reference.Value
   index : UInt64
 
-def Cell.found (k : Cells.Kind) (rs : List Record) (ty : Ty) (c : Cell σ) (value : Reference.Value) : Prop :=
+def Cell.found (k : Surface.Frame.ElementKind) (rs : List Record) (ty : Ty) (c : Cell σ) (value : Reference.Value) : Prop :=
   match k with
   | .view => ∃ s v, ObjectShape.ofType rs ty = Except.ok s ∧ c.raw = Reference.Value.byteView v ∧
       ObjectCodec.ValueAt s c.at_.mem v c.index.toNat value

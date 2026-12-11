@@ -57,13 +57,10 @@ private theorem step {f : Machine.Frame} (site : f.proc.code[f.pc]? = some (.ste
     cases edge with
     | foreign call => cases call with | dispatch loc _ _ _ _ => rw [site] at loc; cases loc; exact (plain _ _ _ _ rfl).elim
     | ordinary raw =>
-      have advanced : Machine.advance p policy f stack m =
-          (runOp policy f.slots m op).map (fun out => .next ⟨f.proc,if out.ok then y else n,out.slots⟩ stack out.mem) := by
-        cases op <;> first | exact (plain _ _ _ _ rfl).elim | simp only [Machine.advance,site]; rfl
-      rw [advanced] at raw
-      cases effect : runOp policy f.slots m op <;> simp [effect,Except.map] at raw
-      cases raw
-      exact ⟨_,rfl,tail⟩
+      rw [Machine.advance_primitive site plain] at raw
+      obtain ⟨out,run,done⟩ := Result.bind_ok raw
+      cases done
+      exact ⟨out,run,tail⟩
   · rintro ⟨out,run,tail⟩
     exact .next (.ordinary (Library.advance_step site run)) tail
 

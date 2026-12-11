@@ -44,6 +44,6 @@ def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :
   | _ => False
 
 theorem tagged (h : Meaning rs s ws op) : ∃ key args, ws = key::args ∧ Tag key := by
-  prove_tagged Meaning via Meaning.match_1 with h on ws
+  prove_tagged Meaning with h on ws
 
 end ViveProofs.CoreSyntax.StorageOp.Generated

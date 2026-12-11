@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Operands
 import ViveProofs.CoreSyntax.StorageOp.Scope
 
 /-! Access to a referenced slot exposes its element type.

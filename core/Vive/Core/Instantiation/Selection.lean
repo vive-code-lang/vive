@@ -22,6 +22,9 @@ inductive MethodChoice where
   else if let some (target,args) := b.familyTarget? types then .forward ⟨target,args⟩
   else .missing
 
+def ProcInstance.unbound (inst : ProcInstance) : String :=
+  s!"no implementation for '{inst.spelling}'"
+
 /-- Unbound ordinary procedures and generic defaults keep their own body. -/
 def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance := do
   let some bindings := methods.lookup inst.name | return inst
@@ -29,6 +32,6 @@ def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result Pr
   | .exact n => return ⟨n,[]⟩
   | .forward target => return target
   | .original => return inst
-  | .missing => throw s!"no implementation for '{inst.name}<{String.intercalate "," (inst.types.map Ty.spelling)}>'"
+  | .missing => throw inst.unbound
 
 end Vive.Core

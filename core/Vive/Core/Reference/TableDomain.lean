@@ -223,7 +223,7 @@ private theorem Getter.exec (g : Getter p count name) (q : CheckedProc) (s : Slo
     have concrete : callee.decl.nativeLeaf = none := by simpa using native
     let k := Continuation.mk (here q pc (moveArgs s [i])) [i] [] yes no
     have call : advance p policy (here q pc s) [] mem = .ok (.next (here callee 0 child) [k] mem) := by
-      simp [advance,called,prepare_empty,present,looks,concrete,frame,k,child,bind,Except.bind,pure,Except.pure]
+      simp [advance,called,prepare_empty,gatherArgs,present,looks,concrete,frame,k,child,bind,Except.bind,pure,Except.pure]
     have refused : advance p policy (here callee 0 child) [k] mem =
         .ok (.next (here callee failure child) [k] mem) :=
       lookupStep callee child read entry (Nat.le_trans fits outside)

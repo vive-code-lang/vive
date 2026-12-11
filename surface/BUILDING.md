@@ -2,7 +2,7 @@
 
 Use `./vive build` to turn a call with known inputs into a standalone executable. To supply arguments at runtime, build a package or export a callable function. The examples below follow [the same sum function](spec/examples/sum.vive) through all three representations, from Surface source to checked Core to native code.
 
-Run the [Surface quick start](README.md#start-here) first. All commands here start at the repository root after `./dev build`. Native builds need a C compiler and linker. Run `./vive build-lib --help`, `./vive core-api --help` or `./vive emit-core-exports --help` for the checkout commands’ options. For a prebuilt compiler, see the [Python wheel](../python/README.md). For deployment, see the [CPU target matrix](../docs/spec/CPU.md#supported-targets).
+The examples use files from the repository. Run `./dev build` and follow the [Surface quick start](README.md#start-here), or install the [Python wheel](../python/README.md) and use `vive` in place of `./vive`. Native builds need a C compiler and linker. Run `vive build-lib --help`, `vive core-api --help` or `vive emit-core-exports --help` for their options. External Lake queries require a checkout. See the [CPU target matrix](../docs/spec/CPU.md#supported-targets) for deployment.
 
 Use the generated owner when a host method
 [takes](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method)
@@ -83,6 +83,17 @@ The same input forms work for framed procedures. This [procedure](../core/spec/e
 ```
 
 For a framed procedure, `value` repeats the physical `result`. Check `status` even when the command exits 0. For example, `--inputs hex:00 0` is too short for the read. It returns `{"status":"err","result":null,"value":null}`.
+
+In a [mixed file](../core/tests/integration/typed_modules/mixed.vive), the selected declaration determines the format. The value function `round` converts the next integer back to `Temp`, whose upper bound is 9. With input 9 it traps. The framed caller `test` propagates the refusal on its `err` exit.
+
+<!-- vive:run exit=1 -->
+```sh
+./vive run core/tests/integration/typed_modules/mixed.vive --entry round --inputs 9
+```
+
+```json
+{"status":"trap"}
+```
 
 Typed file and package calls also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
 
@@ -211,6 +222,22 @@ entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])'
 
 For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. Each export supports `--calls inline`, `shared` or `auto`. See [call sharing](CALL_SHARING.md) to interpret the selection.
 
+A bundled value module selects its Core providers automatically. Use `--core-library FILE` to select your own provider for the whole group. Keep the provider files in place after emission. The generated Core imports them by relative path, and the manifest records their `provider_revision` separately from the Surface source `revision`.
+
+This example exports both bounds of a sorted search. The second entry returns the index after the last 3.
+
+<!-- vive:run -->
+```sh
+d=$(mktemp -d)
+./vive emit-core-exports std.search --entry lower --entry upper --bundle \
+  --output-dir "$d/search" > /dev/null
+./vive run "$d/search/exports.vive" bundle_entry_1 span:1,3,3,6 3
+```
+
+```json
+{"status":"ok","result":3}
+```
+
 ## Inspect a call
 
 With the [installed compiler](../python/README.md#look-up-a-call), run
@@ -244,6 +271,10 @@ why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
 A [result default](SYNTAX.md#give-success-results-a-default) shortens a
 `return` inside the body. The caller still receives every success role.
 
+For a qualified signature splice such as `..right:Point`, the inputs and
+both exit lists use the member names you can write in a call, such as
+`right.x` and `right.y`.
+
 For a physical module, `api` includes the entry slots and both exit clauses
 of each public procedure and method. Equivalent grouped and individually
 typed slots contribute the same frame to the fingerprint.
@@ -256,7 +287,7 @@ over `Words` and the Core procedure over a `span`, respectively.
 <!-- vive:run -->
 ```sh
 ./vive signature std.search --entry lower
-./vive signature std/search.vive --entry lower_bound
+./vive signature std/search --entry lower_bound
 ```
 
 `check`, `core-api`, `run` and the export commands use the same lookup.
@@ -360,6 +391,8 @@ printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry
 ```
 
 For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.
+
+For a framed or mixed file, `run` invokes the checked procedure directly. Set `"observationOnly":false` to include its callable Core source and mappings. On the command line, `run FILE --entry NAME --inputs VALUE... --map PATH` saves the same map as `emit-core-export FILE --entry NAME --map PATH`.
 
 <!-- vive:run -->
 ```sh

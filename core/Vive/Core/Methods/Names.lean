@@ -20,18 +20,18 @@ theorem MethodTable.Unique.replace (ok : MethodTable.Unique table) (n : String) 
 namespace Methods
 
 private theorem signature_keys (ds : List Proc) (table : MethodTable) :
-    (localSignatures ds table).map Prod.fst =
+    (localSignatures ds (Rows.of table)).map Prod.fst =
       (ds.filter (fun d => d.isMethod && (table.lookup d.name).isNone)).map Proc.name := by
   induction ds with
   | nil => rfl
   | cons d ds ih =>
-    unfold localSignatures at *
+    simp only [localSignatures, Rows.lookup, Rows.table_of] at *
     cases same : d.isMethod && (table.lookup d.name).isNone <;>
       simp only [List.filterMap_cons, List.filter_cons, same, Bool.false_eq_true, if_true, if_false,
         List.map_cons, ih]
 
 private theorem initial_unique (src : (ds.map Proc.name).Nodup) (imports : MethodTable.Unique table) :
-    MethodTable.Unique (table ++ localSignatures ds table) := by
+    MethodTable.Unique (table ++ localSignatures ds (Rows.of table)) := by
   unfold MethodTable.Unique
   rw [List.map_append, signature_keys]
   refine List.pairwise_append.mpr ⟨imports, List.Nodup.sublist (List.Sublist.map _ List.filter_sublist) src, ?_⟩
@@ -44,14 +44,14 @@ private theorem initial_unique (src : (ds.map Proc.name).Nodup) (imports : Metho
   simp [same] at distinct
 
 private theorem link_invariant (done : link p scope imports = .ok methods)
-    (inv : MethodTable → Prop) (start : inv (imports ++ localSignatures scope.procs imports))
+    (inv : MethodTable → Prop) (start : inv (imports ++ localSignatures scope.procs (Rows.of imports)))
     (advance : ∀ table origin name q impls, inv table → scope.resolve origin name = .ok q →
       inv ((q.name,impls) :: table.filter (fun row => row.1 != q.name))) :
     inv methods := by
   unfold link at done
   obtain ⟨table,loop,last⟩ := bind_ok done
-  have yes : inv table := by
-    refine ProcedureScope.scan_prefix (prior := []) (fun _ s => inv s) ?_ start loop
+  have yes : inv table.table := by
+    refine ProcedureScope.scan_prefix (prior := []) (state := (Rows.of imports).append _) (fun _ s => inv s.table) ?_ start loop
     intro prior d before out ok step
     obtain ⟨⟨key,impls⟩,one,step⟩ := bind_ok step
     have unpack {α : Type} {r : Result α} {v : α} {loc} (h : problemAt loc r = .ok v) : r = .ok v := by

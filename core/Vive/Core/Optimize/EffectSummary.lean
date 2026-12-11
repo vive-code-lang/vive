@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.IR.AmbientSignature
 import Vive.Core.Check.PlaceState
 import Vive.Core.ScalarInputs
@@ -290,7 +291,7 @@ private def indexSummaries (keptScalar : String → Nat → Bool) (order : List 
           else summary)
         continue
     let members := component.members
-    let fixed := Thunk.mk fun _ => recursiveSummaries keptScalar members inputs access ctx
+    let fixed := deferredIndex fun _ => recursiveSummaries keptScalar members inputs access ctx
     for p in members do
       let name := p.decl.name
       known := known.insert name (Thunk.mk fun _ => fixed.get[name]!)

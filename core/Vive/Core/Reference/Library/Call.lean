@@ -22,12 +22,6 @@ theorem invoke (site : proc.code[pc]? = some (.step (.call name types args windo
   rw [restore slots pref] at resume
   exact (rest.extend (by omega)).before (resume fuel)
 
-theorem Prefix.size (p : Prefix out full) : out.size ≤ full.size := by
-  have same := congrArg List.length p
-  simp at same
-  omega
-
-
 /-- An ordinary checked worker selected at a call site. -/
 structure Worker (p : Checked) (proof : CheckedProc → Type) where
   name : String
@@ -45,7 +39,7 @@ def Worker.find? (p : Checked) (caller : CheckedProc) (pc : Nat) {proof : Checke
     if h : proc.decl.nativeLeaf.isSome = false then return ⟨name,proc,hit,h,← recognize proc⟩
     none
 
-theorem Prefix.restore (pref : Prefix out full) (enough : args.length ≤ out.size) :
+theorem Prefix.restore {out full : Slots} (pref : Prefix out full) (enough : args.length ≤ out.size) :
     restoreArgs start args full = restoreArgs start args out := by
   have slots (is : List Nat) (s : Slots) (k : Nat) (h : k+is.length ≤ out.size) :
       (is.zipIdx k).foldl (fun s (i,j) => s.set! i full[j]!) s =

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Iteration.Contents
 import Vive.Compiler.Correspondence.Catalog
 import Vive.Compiler.Correspondence.Values
@@ -35,16 +36,14 @@ def CheckedRange (s : Order.Program) (width : Nat) (loop : Surface.Frame.CountLo
   ∃ r, resolve s.script loop = .ok r ∧ Valid r s width
 
 private def all (s : Order.Program) (width : Nat) :
-    (xs : List Surface.Frame.CountLoop) → Result (PLift (∀ loop ∈ xs, CheckedRange s width loop))
-  | [] => .ok ⟨by simp⟩
-  | loop::xs => do
+    (xs : List Surface.Frame.CountLoop) → Result (PLift (∀ loop ∈ xs, CheckedRange s width loop)) :=
+  Certification.all fun loop => do
     let at_ := fun e => s!"line {loop.binder.line}, column {loop.binder.column}, '{loop.binder.text}': {e}"
     match h : resolve s.script loop with
     | .error e => throw (at_ e)
     | .ok r =>
       let valid ← (certify r s width).mapError at_
-      let more ← all s width xs
-      return ⟨List.forall_mem_cons.mpr ⟨⟨r,h,valid.down⟩,more.down⟩⟩
+      return ⟨r,h,valid.down⟩
 
 def CheckedBody (t : Expansion commands ctx graph q) (count : Nat) : Prop :=
   count = t.script.counts.length ∧ ∀ loop ∈ t.script.counts, CheckedRange t.source q.decl.slots.length loop

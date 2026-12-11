@@ -55,8 +55,9 @@ theorem result_iff : (sig : Signature).resultType name = some ty ↔ Result sig 
 
 def Evidence (sig : Signature) (f : Formal) (ty : String) := f.type = some ty ∨ f.type = none ∧ Result sig f.name ty
 
-private theorem evidence_iff : formalType? site sig f = some (key,ty) ↔ key = (site,f.name) ∧ Evidence sig f ty := by
-  cases t : f.type <;> cases r : sig.resultType f.name <;> simp [formalType?,Evidence,← result_iff,t,r,eq_comm]
+private theorem evidence_iff : formalType? site sig.declaredType f = some (key,ty) ↔ key = (site,f.name) ∧ Evidence sig f ty := by
+  cases t : f.type <;> cases r : sig.resultType f.name <;>
+    simp [formalType?,Signature.declaredType,Evidence,← result_iff,t,r,eq_comm]
 
 def Annotated (ms : List Module) (key : SlotId) (ty : String) :=
   ∃ m ∈ ms, ∃ d ∈ m.declarations.toList, ∃ p f, d.procedure = some p ∧

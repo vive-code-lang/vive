@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Resolve.Keys
 import ViveProofs.CoreSyntax.StorageOp.Key.Meaning
 import ViveProofs.CoreSyntax.StorageOp.Cases
 
@@ -31,11 +32,7 @@ private theorem order_iff : resolveKeyOp p s ["value.cmp",dst,a,b] = .ok op ↔
 theorem resolve_iff : resolveKeyOp p s ws = .ok op ↔ Meaning p.records s ws op := by
   rcases ws with _ | ⟨key,args⟩
   · exact iff_false_intro (by intro h; cases h)
-  delta resolveKeyOp Meaning
-  delta resolveKeyOp.match_1 Meaning.match_1
-  dsimp only
-  repeat' (apply Cases.tag <;> intro c <;> try subst key)
-  all_goals repeat' (apply Cases.args <;> try (intro hd rest))
+  select_cases key
   all_goals first | exact iff_false_intro (by intro h; cases h) | (rw [←order_iff (p := p)]; rfl) | skip
   all_goals try simp only [show ("ref.cmp" == "ref.eq") = false by decide,show ("ref.eq" == "ref.cmp") = false by decide,
     beq_self_eq_true,Bool.false_eq_true,↓reduceIte]

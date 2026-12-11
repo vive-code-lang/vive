@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Plan
 
 /-! A lookup either addresses a named place or consumes an
@@ -60,18 +61,10 @@ private def check (pool : List Producer) (p : Frame.Order.Program) (q : CheckedP
 def CheckedInputs (prog : Framed.Program) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∀ x ∈ producers prog, x.valid (producers prog) p q
 
-private def verify (pool : List Producer) (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
-    (xs : List Producer) → Result (PLift (∀ x ∈ xs, x.valid pool p q))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let valid ← (check pool p q table x).mapError fun e => s!"{x.output}: {e}"
-    let rest ← verify pool p q table xs
-    return ⟨List.forall_mem_cons.mpr ⟨valid.down,rest.down⟩⟩
-
 def all (prog : Framed.Program) (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
     Result (PLift (CheckedInputs prog p q)) :=
   let pool := producers prog
-  verify pool p q table pool
+  Certification.all (xs := pool) fun x => (check pool p q table x).mapError fun e => s!"{x.output}: {e}"
 
 theorem CheckedInputs.cell (h : CheckedInputs prog p q) (mem : x ∈ prog.lookups.toList) (input : Cells.Prepared x p q l) :
     Available (producers prog) p q x l :=

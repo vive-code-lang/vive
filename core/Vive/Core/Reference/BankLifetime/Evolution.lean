@@ -3,7 +3,7 @@ import Vive.Core.Reference.BankLifetime.Reuse
 
 namespace Vive.Core.Reference.BankLifetime
 open System (Row Word)
-open Scheduler (Activation)
+open Scheduler (Activation epoch)
 open References (View)
 
 variable {a b : Activation} {key : View} {v u : Option Value} {r t : Row}

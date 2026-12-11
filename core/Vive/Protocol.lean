@@ -1,5 +1,4 @@
 import Vive.Protocol.Types
-import Std
 
 /-!
 Finite, asynchronous binary sessions. Endpoint programs and FIFO queues are raw data.

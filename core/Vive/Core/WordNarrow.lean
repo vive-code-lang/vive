@@ -4,6 +4,7 @@ import Vive.Core.ReferenceHistory
 import Vive.Core.CopyBytes.Fields
 import Vive.Core.RangeReference
 import Vive.Core.Reference.SlotTransfer
+import Vive.Core.LowWord.Bitwise
 import Vive.Core.WordNarrow.Plan
 
 /-! Bounds for the private words and call arguments selected by the planner
@@ -213,7 +214,7 @@ private theorem history (trace : History p policy proc start pc s)
     cases windows with
     | cons hd tl => simp [writes,keeps,passed] at ok
     | nil =>
-      simp only [SlotTransfer.prepare,Except.ok.injEq,Option.some.injEq,Prod.mk.injEq] at prepared
+      simp only [prepare_empty,Except.ok.injEq,Option.some.injEq,Prod.mk.injEq] at prepared
       obtain ⟨rfl,rfl⟩ := prepared
       simp only [writes] at ok
       cases result : f name with
@@ -240,7 +241,7 @@ private theorem history (trace : History p policy proc start pc s)
           rw [body.frame_size]
           simp [entrySlots]
           omega
-        have initial : At (entrySlots q (SlotTransfer.actuals slots actual)) j := by
+        have initial : At (entrySlots q (gatherArgs slots actual)) j := by
           intro v seen
           rw [SlotTransfer.entered_slot pos inside] at seen
           exact priorH i mark _ seen
