@@ -169,27 +169,40 @@ private theorem routed : perform (route i) policy s m = perform i policy s m := 
 
 def normalized (facts : Point) (i : Instr) : Instr :=
   match i with
-  | .step op y n => route <| fold facts (substitute (Homes.original facts.copies.get) op) y n
+  | .step op y n =>
+    let aliases := facts.copies.get
+    let words := substitute (Homes.original aliases) op
+    route <| fold facts (Homes.mapScalars (Homes.register aliases) words) y n
   | _ => i
 
+/-- Ill-typed scalar reads can name a different slot in the error text.
+    Both frames must still take the same transition or both fail. -/
+def Equivalent (facts : Point) (i j : Instr) :=
+  ∀ {s policy m}, Holds facts s → (perform i policy s m).toOption = (perform j policy s m).toOption
+
 theorem normalize (h : Holds facts s) :
-    perform (normalized facts i) policy s m = perform i policy s m := by
+    (perform (normalized facts i) policy s m).toOption = (perform i policy s m).toOption := by
   obtain ⟨⟨_,seen⟩,aliases,_,_,bounds⟩ := h
   cases i <;> try rfl
   case step op y n =>
     dsimp only [normalized]
     rw [routed,folded seen bounds]
-    simp only [perform,substituted aliases]
-
-def Equivalent (facts : Point) (i j : Instr) :=
-  ∀ {s policy m}, Holds facts s → perform i policy s m = perform j policy s m
+    have map (result : Result Effect) (f : Effect → After) :
+        (result.map f).toOption = result.toOption.map f := by cases result <;> rfl
+    simp only [perform,map,Homes.run_mapScalars (fun _ => Homes.original_register aliases),substituted aliases]
 
 theorem Local.rewrite (h : Local m positions facts j k) (ord : ordinary i) (eq : Equivalent facts i j) :
     Local m positions facts i k := by
   refine ⟨ord,h.right,?_⟩
-  intro _ _ _ _ known slots
-  rw [eq known]
-  exact h.step known slots
+  intro s t mem policy known slots
+  have same := eq (policy := policy) (m := mem) known
+  have both := h.step (policy := policy) (mem := mem) known slots
+  generalize perform i policy s mem = lhs at same ⊢
+  generalize perform j policy s mem = mid at same both
+  generalize perform k policy t mem = rhs at both ⊢
+  cases both <;> cases lhs <;> cases same
+  · exact .error
+  · exact .done (by assumption)
 
 /-- First compare the instruction directly. This keeps the copy analysis
 lazy for bodies whose operations are already identical after projection. -/

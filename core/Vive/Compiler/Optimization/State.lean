@@ -44,7 +44,8 @@ inductive Saved (source : Scope) (p : Checked) (workers : List Worker) (n : Nat)
       (visible : ∀ i ∈ args, (body.positions pc).visible i = true)
       (targets : ∀ ok : Bool, permitted ok = true →
         (if ok then y else z) = (if ok then yes else no) ∧ Reached p a b (if ok then yes else no) ∧
-          (∀ {s t}, Agree (body.positions pc) s t → body.relation (if ok then yes else no) s t))
+          (∀ {a b}, Agree (body.positions pc) (restoreArgs s args a) (restoreArgs t args b) →
+            body.relation (if ok then yes else no) (restoreArgs s args a) (restoreArgs t args b)))
       (pass : Passing a.code[pc]? (shapes source p a pc params) seed)
       (tail : Saved source p workers n a.decl.args.length params (exits p a) ks ls) :
       Saved source p workers n args.length seed permitted
