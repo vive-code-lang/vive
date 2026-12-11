@@ -29,19 +29,14 @@ private def extent (names : List String) : Tokens → Option (Nat × Tokens)
     return (← names.idxOf? ptr,rest)
   | _ => none
 
-private def footprint (names : List String) : Tokens → Option (RangeTest × Tokens)
+private def footprint (names : List String) : TokenReader RangeTest
   | .symbol "!" :: .name "vv_byte_range_valid" :: .symbol "(" :: tail => do
-    let (i,rest) ← extent names tail
+    let (i,.symbol ")" :: rest) ← extent names tail | none
     return (.valid i,rest)
   | .name "vv_byte_ranges_overlap" :: .symbol "(" :: tail => do
-    let (i,.symbol "," :: tail) ← extent names tail | none
-    let (j,rest) ← extent names tail
+    let ((i,j),rest) ← TokenReader.argumentPair (extent names) tail
     return (.apart i j,rest)
   | _ => none
-
-private def ranges (names : List String) := refusals fun ts => do
-  let (test,.symbol ")" :: rest) ← footprint names ts | none
-  return (test,rest)
 
 structure Call where
   staged : List Variable
@@ -93,7 +88,7 @@ def body (decl : Option ResultType) (name : String) (params : List Variable) (ts
   let inputs := xs.map Variable.name
   let outputs := ys.map Variable.name
   let (tests,ts) := if decl.isNone then checks {names := inputs} ts else ([],ts)
-  let (regions,ts) := if decl.isNone then ranges outputs ts else ([],ts)
+  let (regions,ts) := if decl.isNone then refusals (footprint outputs) ts else ([],ts)
   let (call,ts) ← caller ts
   let vars := call.staged
   guard (vars.length == ys.length && (xs ++ ys ++ vars).all (·.ty == .u64))

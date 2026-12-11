@@ -34,8 +34,7 @@ private def atom (r : Reader) (cache : Cache) : Tokens → Option (List Nat × T
     let (ids,v,.symbol ")" :: tail) ← r.valid op false ts | none
     return (ids,⟨.valid v,false⟩,tail)
   | .name "vv_byte_ranges_overlap" :: .symbol "(" :: ts => do
-    let (a,.symbol "," :: ts) ← r.bytes ts | none
-    let (b,.symbol ")" :: tail) ← r.bytes ts | none
+    let ((a,b),tail) ← inline <| Scalar.TokenReader.argumentPair r.bytes ts
     return ([],⟨.apart a b,false⟩,tail)
   | .name "vv_addr_ranges_overlap" :: .symbol "(" :: .name i :: .symbol "," :: .name j :: .symbol ")" :: tail => do
     return ([],⟨.apart (← cache.lookup i) (← cache.lookup j),true⟩,tail)

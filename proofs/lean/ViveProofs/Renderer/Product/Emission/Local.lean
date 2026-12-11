@@ -6,7 +6,8 @@ import ViveProofs.Renderer.Product.Block
     and its two word projections. -/
 namespace ViveProofs.Renderer.Product.Emission
 open Vive.C.Scalar
-open Vive.C.Scalar.Parser (Scope constants head expression argumentPair)
+open Vive.C.Scalar.Parser (Scope constants head expression)
+open Vive.C.Scalar.TokenReader (argumentPair)
 open Vive.Core.Native.ScalarC.Product (captured)
 open Operands (Simple Primary Available Outer)
 
