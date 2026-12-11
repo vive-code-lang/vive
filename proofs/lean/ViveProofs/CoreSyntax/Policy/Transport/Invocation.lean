@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallTyping.Arguments
 import ViveProofs.CoreSyntax.Policy.Transport.Record
 import ViveProofs.CoreSyntax.Policy.Transport.Arguments.Index
 import ViveProofs.Diagnostics.SourceRows.Origin
@@ -87,7 +88,7 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
         obtain ⟨⟨places,n⟩,hit,read⟩ := Result.bind_ok read
         cases Except.ok.inj read
         simp only [Std.HashSet.contains_ofList] at hit
-        exact ⟨_,some (Arguments.restored t n),rfl,literal used,rfl,.place prior used hit⟩)
+        exact ⟨_,some (n ++ (splitActual token).2),rfl,literal used,rfl,.place prior used hit⟩)
   have width : names.size = inputs.length := by simpa [arity] using Arguments.width staged
   obtain ⟨operands,read,rest⟩ := Result.bind_ok rest
   simp only [Frames.scope_eq] at read

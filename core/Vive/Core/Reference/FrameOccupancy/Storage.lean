@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Storage
 import Vive.Core.Reference.FrameOccupancy.Products
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -42,31 +43,6 @@ theorem Matches.table (seen : Matches rs args a s) (src : a[i]! = .data (.indexe
   cases holds
   cases more
   exact ⟨by assumption,by assumption,source_slot hv⟩
-
-def storage (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
-  | .init dst _ => do
-    let .buffer t := typed dst | none
-    return ⟨a.set! dst (.data (.buffer t)),some a⟩
-  | .sinit dst _ => do
-    let .indexed t := typed dst | none
-    return ⟨a.set! dst (.data (.indexed t)),some a⟩
-  | .sput table _ item => do
-    let .data (.indexed t) := a[table]! | none
-    if a[item]!.fits (layout rs t) then
-      return ⟨(a.set! item .vacant).set! table a[table]!,some a⟩
-    none
-  | .stake table _ item => do
-    let .data (.indexed t) := a[table]! | none
-    return ⟨a.set! item (Fact.store (layout rs t)),some a⟩
-  | .put buf item => do
-    let .data (.buffer t) := a[buf]! | none
-    if a[item]!.fits (layout rs t) then
-      return ⟨(a.set! item .vacant).set! buf a[buf]!,some a⟩
-    none
-  | .take buf item => do
-    let .data (.buffer t) := a[buf]! | none
-    return ⟨a.set! item (Fact.store (layout rs t)),some a⟩
-  | _ => none
 
 theorem storage_sound (seen : Matches rs args a s)
     (ran : runOp policy s mem op = .ok out) (known : storage rs a typed op = some edges) :

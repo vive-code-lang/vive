@@ -25,7 +25,7 @@ def prefixCell (d : OperandScope) (name : String) : Result (Nat × Nat × Ty) :=
   let .arrayPrefix n elem := (d.slot index).ty | throw "expected an inline array prefix"
   return (index,n,elem)
 
-def resolveArrayOp (next : OpReader) (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+def resolveArrayOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
   let dst := fun n => d.typed n .word
@@ -121,6 +121,6 @@ def resolveArrayOp (next : OpReader) (p : Program) (d : OperandScope) (words : L
       if out < d.arguments then throw "a borrowed parameter cannot be rebound"
       return .host (.get out src (← w index))
     return .borrowCell (← d.ref a elem) src (← w index)
-  | _ => next p d words
+  | _ => malformedInstruction words
 
 end Vive.Core.Check

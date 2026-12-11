@@ -10,10 +10,6 @@ import Vive.Surface.Frame.Family.Directive
 namespace Vive.Surface.Frame
 open Substitution (Bindings)
 
-/-- Look up a selector in the enclosing row before introducing the next row’s binders. -/
-def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.Scope :=
-  {codes, collection := fun k => env.getD k k}
-
 namespace Assembly
 
 def parameter? (source : String) (pos : String.Pos) : Option (String × String.Pos) :=

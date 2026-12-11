@@ -119,13 +119,18 @@ def lexed (path source : String) : Except String Json := tokens <$> lex path sou
 
 /-- A stable scheme header describes required relationships, not checked body
     instances or optimizer summaries. Source graph identity governs body reuse. -/
-def numericScheme (decl : Decl) : Json := Id.run do
+def numericScheme (decl : Decl) (resolve : TypeRef → String := TypeRef.spelling) : Json := Id.run do
   let .function fn := decl.value | return .null
+  -- A semantic API can normalize fixed inputs. Under [Bool], the
+  -- spelling bool must still distinguish an intrinsic from the binder.
+  let spell := fun ref : TypeRef =>
+    let fixed := resolve ref
+    if fn.typeParameters.any (fun t => t.text == ref.spelling || t.text == fixed) then ref.spelling else fixed
   return Json.mkObj [("type_parameters",.arr <| fn.typeParameters.map fun t =>
       .arr #[toJson t.text,toJson "NumericDomain"]),
     ("parameters",.arr <| fn.params.map fun p =>
-      .arr #[toJson p.name.text,toJson (p.type.map TypeRef.spelling |>.getD "")]),
-    ("result",toJson (fn.result.map TypeRef.spelling |>.getD "")),
+      .arr #[toJson p.name.text,toJson (p.type.map spell |>.getD "")]),
+    ("result",toJson (fn.result.map spell |>.getD "")),
     ("checking",toJson "per-closed-instance"),("surface_only",toJson true)]
 
 end Vive.Surface.SyntaxJson

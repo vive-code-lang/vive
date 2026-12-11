@@ -15,8 +15,8 @@ theorem faultSite (im : Image p root sym u) (present : f ∈ im.all) (taken : Pr
   obtain ⟨_,found,match_⟩ := im.site present taken at_ (by intro h; cases h)
   cases match_ with
   | fault _ => exact C.Objects.Group.exits found
-  | atom _ h =>
-    cases h with | plain bad => unfold ObjectC.Machine.plain at bad; split at bad <;> contradiction
+  | @atom _ b _ h =>
+    cases h with | plain bad => cases b <;> exact False.elim bad
 
 /-- Every caller of a signed worker reaches a parsed negative
     handler, disposes its inert objects and returns -1. -/

@@ -11,10 +11,10 @@ PREFIX = 'module t; domain N=0..3; '
 
 class OutcomeParameters(unittest.TestCase):
     def test_groups_preserve_input_order_and_access(self):
-        grouped = PREFIX + '''pub fits(view left right:Bytes, lo hi:N) -> Bool {
+        grouped = PREFIX + '''pub fits(view left right:bytes, lo hi:N) -> Bool {
             return N(left.len) >= lo && N(right.len) <= hi;
         }'''
-        expanded = grouped.replace('left right:Bytes, lo hi:N', 'left:Bytes, view right:Bytes, lo:N, hi:N')
+        expanded = grouped.replace('left right:bytes, lo hi:N', 'left:Bytes, view right:Bytes, lo:N, hi:N')
         a, b = (check(src, source_profile='readonly-bytes') for src in (grouped, expanded))
         self.assertEqual(a.api('fits'), b.api('fits'))
         self.assertEqual(export(a, 'fits')[0], export(b, 'fits')[0])

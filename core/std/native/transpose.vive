@@ -31,20 +31,20 @@ asm fragment ExchangePair width unit left right low high
 # column bit at the selected stride, then add that bit for its partner.
 # Within an x86 lane, adjacent output registers hold the low and high.
 asm fragment ExchangeRows width vec count cell bank
-  static let pairs = count / 2
-  static let start = if width then 0 else 16
+  static pairs := count / 2
+  static start := if width then 0 else 16
   static for step input output in [1 start bank, 2 bank start, 4 start bank, 8 bank start]
     static if step < count
-      static let unit = step * cell
-      static let gap = if width && unit < 16 then 1 else step
+      static unit := step * cell
+      static gap := if width && unit < 16 then 1 else step
       # Sixteen rows share v24..31 between two windows of volatile
       # registers. Read that half first when moving the window up.
       static for pair in ..pairs
-        static let i = if count == 16 && input < output then (pair + 4) % 8 else pair
-        static let a = (input + i + (i / step) * step) % 32
-        static let b = (a + step) % 32
-        static let low = (output + i + (i / gap) * gap) % 32
-        static let high = (low + gap) % 32
+        static i := if count == 16 && input < output then (pair + 4) % 8 else pair
+        static a := (input + i + (i / step) * step) % 32
+        static b := (a + step) % 32
+        static low := (output + i + (i / gap) * gap) % 32
+        static high := (low + gap) % 32
         expand ExchangePair .. {vec}{a} {vec}{b} {vec}{low} {vec}{high}
 
 # Sixteen rows fit in eight registers using two stripes. Word
@@ -72,16 +72,16 @@ asm fragment ReadRows width vec move count height side offset span
     add %[sp], %r8
 
 asm fragment WriteRows vec move count first zero cell
-  static let pairs = count / 2
+  static pairs := count / 2
   static for i in ..pairs
     static if cell == 1
-      static let reg = first + i
+      static reg := first + i
       vpermq $0xd8, %ymm{reg}, %ymm{reg}
       vmovdqu %xmm{reg}, (%r9)
       vextracti128 $1, %ymm{reg}, (%r9,%[dp])
     static else
-      static let low = if zero then 0 else first + 2 * i
-      static let high = if zero then 0 else low + 1
+      static low := if zero then 0 else first + 2 * i
+      static high := if zero then 0 else low + 1
       {move} %{vec}{low}, (%r9)
       {move} %{vec}{high}, (%r9,%[dp])
     lea (%r9,%[dp],2), %r9
@@ -89,15 +89,15 @@ asm fragment WriteRows vec move count first zero cell
 asm fragment SquareMask item side cell
   # Exchange x and y within each square and keep the item's byte order.
   static for i in ..16
-    static let x = i / item % side
-    static let y = i / (item * side) % side
-    static let index = i / cell * cell + (x * side + y) * item + i % item
+    static x := i / item % side
+    static y := i / (item * side) % side
+    static index := i / cell * cell + (x * side + y) * item + i % item
     .byte {index}
 
 asm fragment MatrixPanel width item side panel vec move span cell step height
-  static let count = if height > 8 then 8 else height
-  static let tiles = 8 / count
-  static let first = if count == 4 then 0 else 8
+  static count := if height > 8 then 8 else height
+  static tiles := 8 / count
+  static first := if count == 4 then 0 else 8
   static if panel
     lea (%[dst],%[dp]), %r10
   1:
@@ -108,10 +108,10 @@ asm fragment MatrixPanel width item side panel vec move span cell step height
       vbroadcasti128 2f(%rip), %ymm15
   mov %[dst], %r9
   static for tile in ..tiles
-    static let offset = tile * width
+    static offset := tile * width
     expand ReadRows ..
     expand ExchangeRows .. 8
-    static let cols = if cell == 1 then span else count
+    static cols := if cell == 1 then span else count
     expand WriteRows .. cols first 0 cell
   .if {height} == 16
   lea (%[src],%[stride],2), %[src]
@@ -141,35 +141,35 @@ asm fragment MatrixPanel width item side panel vec move span cell step height
 # Each vector holds one row, or two short byte rows eight positions
 # apart. A wide column can occupy several vectors a tile side apart.
 asm fragment NeonTile item height side lane square
-  static let bytes = side * item
-  static let vectors = height * item / 16
-  static let count = if bytes == 16 then height else 8
-  static let output = if item == 4 || item == 16 || count == 16 then 16 else 24
+  static bytes := side * item
+  static vectors := height * item / 16
+  static count := if bytes == 16 then height else 8
+  static output := if item == 4 || item == 16 || count == 16 then 16 else 24
   static if bytes < 16
     add x13, x9, %[sp], lsl #3
   static for i in ..count
-    static let reg = 16 + i
+    static reg := 16 + i
     static if bytes == 4
       ldr s{reg}, [x9]
       add x9, x9, %[sp]
     static else
       ld1 {v{reg}.{bytes}b}, [x9], %[sp]
     static if bytes < 16
-      static let at = 8 / bytes
+      static at := 8 / bytes
       ld1 {v{reg}.{lane}}[{at}], [x13], %[sp]
     static if square > 1
       tbl v{reg}.16b, {v{reg}.16b}, v0.16b
   expand ExchangeRows 0 v count item 24
   static for col in ..side
     static for i in ..vectors
-      static let reg = output + col + i * side
+      static reg := output + col + i * side
       str q{reg}, [x10, #(16*{i})]
     add x10, x10, %[dp]
 
 asm fragment StripTargets width isa vec move item side panel span lane
-  static let cell = item * side * side
-  static let step = if cell == 1 then 16 else width
-  static let height = step / cell
+  static cell := item * side * side
+  static step := if cell == 1 then 16 else width
+  static height := step / cell
   target x86_64 cpu.{isa}
   operand scratch src dst rows
   clobber r8 r9 r10 {vec}[0..16]
@@ -180,15 +180,15 @@ asm fragment StripTargets width isa vec move item side panel span lane
     operand scratch src dst rows
     clobber x9 x10 x13 v[0..8] v[16..32]
     instructions
-      static let cols = if cell == 1 then span else 16 / cell
-      static let tiles = if cell == 1 then 1 else 8 / cols
+      static cols := if cell == 1 then span else 16 / cell
+      static tiles := if cell == 1 then 1 else 8 / cols
       static if side > 1
         ldr q0, 2f
       1: mov x10, %[dst]
       static for tile in ..tiles
         add x9, %[src], #(16*{tile})
         expand NeonTile cell height cols lane side
-      static let shift = if height == 16 then 1 else 0
+      static shift := if height == 16 then 1 else 0
       add %[src], %[src], %[stride], lsl #{shift}
       add %[dst], %[dst], #{step}
       subs %[rows], %[rows], #{height}
@@ -270,12 +270,12 @@ asm fragment SeparatePlanes stripe planes groups masks permute active packs
         vinserti128 $1, 48+{i}*16(%[src]), %ymm{i}, %ymm{i}
   static for i in ..packs
     static if stripe == 64
-      static let dstreg = if i + 1 == packs then 0 else 3
+      static dstreg := if i + 1 == packs then 0 else 3
       static if dstreg
         vmovdqa64 %zmm0, %zmm{dstreg}
       static for j in ..masks
-        static let key = 4 + masks * i + j
-        static let reg = j + 1
+        static key := 4 + masks * i + j
+        static reg := j + 1
         {permute} %zmm{reg}, %zmm{key}, %zmm{dstreg}
       static if planes == 1
         vmovdqu64 %zmm{dstreg}, (%r9)
@@ -290,8 +290,8 @@ asm fragment SeparatePlanes stripe planes groups masks permute active packs
         vextracti32x4 $3, %zmm{dstreg}, (%r9,%r11)
     static else
       static for j in ..3
-        static let mask = 6 + 3 * i + j
-        static let target = 3 + j
+        static mask := 6 + 3 * i + j
+        static target := 3 + j
         vpshufb %ymm{mask}, %ymm{j}, %ymm{target}
       vpor joined, left, joined
       vpor joined, right, joined
@@ -314,20 +314,20 @@ asm fragment SeparatePlanes stripe planes groups masks permute active packs
 
 # Shuffle each input separately, or permute a pair and fill from the third.
 asm fragment PlaneMasks stripe planes span masks parts item unit entry packs
-  static let width = item / unit
-  static let length = span / unit
+  static width := item / unit
+  static length := span / unit
   static for part in ..packs
     static for mask in ..masks
       static for plane in ..planes
-        static let column = part * planes + plane
+        static column := part * planes + plane
         static for i in ..length
-          static let source = (i / width * parts + column) * width + i % width
+          static source := (i / width * parts + column) * width + i % width
           static if masks == 3
-            static let shuffle = if source / stripe == mask then source % stripe else 128
+            static shuffle := if source / stripe == mask then source % stripe else 128
             .byte {shuffle}
           static else
-            static let third = if source >= 2 * stripe then source - stripe else plane * span + i
-            static let pair = if mask then third else source
+            static third := if source >= 2 * stripe then source - stripe else plane * span + i
+            static pair := if mask then third else source
             .{entry} {pair}
 
 # The two-source permute gathers pairs or quads in 128-byte groups.
@@ -337,22 +337,22 @@ static table PlaneWidths
   4 s vpermt2d avx512f long, 8 d vpermt2q avx512f quad
 
 asm fragment X86PlaneTarget parts item active permute feature entry
-  static let groups = if parts % 3 then 2 else 3
-  static let unit = if groups == 2 then item else 1
-  static let planes = parts / groups
-  static let packs = (active + planes - 1) / planes
-  static let wide = groups - 1
+  static groups := if parts % 3 then 2 else 3
+  static unit := if groups == 2 then item else 1
+  static planes := parts / groups
+  static packs := (active + planes - 1) / planes
+  static wide := groups - 1
   static for stripe vec load first masks end isa in [64 zmm vmovdqu64 4 wide 10 feature, 16 ymm vbroadcasti128 6 3 15 avx2]
     static if (stripe == 64 && (groups == 2 || parts == 12)) || (stripe == 16 && parts % 3 == 0)
       target x86_64 cpu.{isa}
       operand scratch src dst total
       clobber r9 r11 {vec}[0..{end}]
       instructions .. lo hi tail:%xmm[3..6] joined left right:%ymm[3..6]
-        static let span = stripe / planes
-        static let step = if span < 16 then 2 * span else span
-        static let keys = packs * masks
+        static span := stripe / planes
+        static step := if span < 16 then 2 * span else span
+        static keys := packs * masks
         static for i in ..keys
-          static let reg = first + i
+          static reg := first + i
           {load} 2f+{i}*{stripe}(%rip), %{vec}{reg}
         lea (%[dp],%[dp],2), %r11
         # Bias the count by one tile. After the last full step, a
@@ -396,9 +396,9 @@ asm fragment SplitFour first second third fourth cells cell
 # LD2, LD3 or LD4 separates the packed fields. For six or twelve
 # fields, split each LD3 result until a plane fills one vector.
 asm fragment ArmPlanes parts item cell active
-  static let cells = 16 / item
-  static let groups = if parts <= 4 then 1 else parts / 3
-  static let lanes = cells / groups
+  static cells := 16 / item
+  static groups := if parts <= 4 then 1 else parts / 3
+  static lanes := cells / groups
   # Handle a short prefix before the loop with paired stores.
   static if parts == 2
     tst %[total], #31
@@ -407,7 +407,7 @@ asm fragment ArmPlanes parts item cell active
   and x12, x12, #15
   add x12, x12, #1
   static if parts <= 4
-    static let last = 15 + parts
+    static last := 15 + parts
     static if active >= 3
       lsl x13, %[dp], #1
     static if active == 4
@@ -423,8 +423,8 @@ asm fragment ArmPlanes parts item cell active
   static else
     1: mov x13, %[src]
     static for i in ..groups
-      static let first = 16 + 3*i
-      static let last = first + 2
+      static first := 16 + 3*i
+      static last := first + 2
       static for width field _ _ _ in PlaneWidths
         static if width == item * groups
           ld3 {v{first}.{lanes}{field}-v{last}.{lanes}{field}}, [x13], #48
@@ -460,9 +460,9 @@ static table FieldCounts
 static for item cell permute feature entry in PlaneWidths
   static for parts largest in FieldCounts
     static if item <= largest
-      static let variants = if parts % 3 then parts else 1
+      static variants := if parts % 3 then parts else 1
       static for skip in ..variants
-        static let active = parts - skip
+        static active := parts - skip
         private asm fn planes_{parts}_{item}_{active} dst src dp total fields
           expand X86PlaneTarget ..
           target aarch64 __ARM_NEON __AARCH64EL__
@@ -482,9 +482,9 @@ private packed_columns dst src dp sp total columns size
             static if parts % 3
               if !try has_neon()
                 guard total >= 128 / parts
-            static let variants = if parts % 3 then parts else 1
+            static variants := if parts % 3 then parts else 1
             static for skip in ..variants
-              static let active = parts - skip
+              static active := parts - skip
               if columns == active
                 static if active < parts
                   guard total <= src.len / parts
@@ -504,7 +504,7 @@ static for item height shift in NeonBands
     operand scratch dst src columns step
     clobber x9 x10 v[16..32]
     instructions
-      static let side = 16 / item
+      static side := 16 / item
       1: mov x9, %[src]
       mov x10, %[dst]
       expand NeonTile .. q 1
@@ -607,7 +607,7 @@ fragment TryPackedPanel
       if item == item_bytes && side == tile_side
         static for variant width in [wide 64, small 32]
           if !((output_pitch | used) & (width - 1))
-            static let height = width / (item * side * side)
+            static height := width / (item * side * side)
             stride = if group_rows == 8 && height >= 8 then group_pitch else min(height, 8) * input_pitch
             if try panel_{variant}_{item}_{side}(dst, src[start..], output_pitch input_pitch rows stride) return
   expand CopyPanel

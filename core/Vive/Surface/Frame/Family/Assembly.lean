@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Render
-import Vive.Surface.Frame.Family.StaticWord
+import Vive.Surface.Frame.Family.Control
 import Vive.Analysis.ResultOrder
 
 /-! An assembly fragment can compute and select rows before rendering the
@@ -11,52 +11,6 @@ open scoped Vive.Analysis.ResultOrder
 open DeclarationFamily (Use)
 
 def header (text : String) := Source.RowHead.begins text.toSubstring.trimLeft ["static"]
-
-def bound (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
-  tokens.mapIdx fun i t =>
-    if i < start then t
-    else { t with text := if t.text.contains '{' then Substitution.text t.text env else env.getD t.text t.text }
-
-/-- Retain a collection name for the shared header reader. Values in
-    a local literal or range still use the current row's bindings. -/
-def selectionTokens (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
-  if Identifier.valid tokens[start]!.text then tokens else bound env tokens start
-
-def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
-    (name : String) : Except String Family.Scope := do
-  let codes ← if Identifier.valid name && (env.getD name name).front != '[' then books.get else pure {}
-  return Family.Scope.inRows codes env
-
-inductive Directive
-  | binding (name value : String)
-  | rows (selection : Family) (test : Option Bool)
-
-def whenEnabled (enabled : Bool) : Family := ⟨#[],if enabled then #[#[]] else #[]⟩
-
-def read (path line : String) (number : Nat) (env : Substitution.Bindings)
-    (books : DeclarationFamily.BookSource) (previous : Option Bool) : Except String Directive := do
-  let tokens := rowTemplate (← lexFrame path line number)
-  let c : Cursor := {path,tokens,pos := 2}
-  match FamilyDirective.operation tokens 0 with
-  | "let" =>
-    let (_,c) ← StaticWord.binder path tokens 0
-    let (key,n,_) ← StaticWord.read books path (bound env tokens c.pos) 0
-    return .binding key n
-  | "if" =>
-    let condition := (bound env tokens 2).extract 2 (tokens.size-1)
-    let n ← StaticWord.named books path condition tokens[0]!.toSite
-    return .rows (whenEnabled (n != 0)) (some (n != 0))
-  | "else" =>
-    let _ ← Pass.finish (expect "<eof>") c
-    let enabled ← StaticWord.otherwise path tokens[0]!.toSite previous
-    return .rows (whenEnabled enabled) none
-  | "for" =>
-    let (_,c) ← Pass.finish (Family.binders true <* expect "in") c
-    let ts := selectionTokens env tokens c.pos
-    let scope ← selectionScope books env tokens[c.pos]!.text
-    let (f,_) ← Pass.finish (familyHeader (some scope) <* expect "<eof>") {path,tokens := ts}
-    return .rows f none
-  | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"
 
 /-- Every output line selects one authored row under its local binding. -/
 structure Pick (u : Use) where
@@ -101,8 +55,8 @@ def leafUse (path : String) (lines : Array String) (i stop : Nat) (codes : Codes
                 indent, arithmetic := .checked, statements := true, assembly := true } }
 
 def request (block : Bool) (u : Use) (env : Substitution.Bindings) (i : Nat) (previous : Option Bool) :=
-  if block then .ok (.rows (whenEnabled true) none)
-  else read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous
+  if block then .ok (.rows (FamilyDirective.whenEnabled true) none)
+  else FamilyDirective.read u.family.file u.family.body[i]! (u.family.firstLine+i) env u.books previous
 
 /-- Traverse the declared intervals in source order. An inactive body
     contributes no picks and evaluates no nested directive. -/

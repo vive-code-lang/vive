@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.ABI.Inputs
 import ViveProofs.Renderer.Views.ABI.Separation
+import ViveProofs.Renderer.Views.Artifact
 
 /-! During execution every modified byte belongs to a mutable public
     operand. The preflight separates its coordinates from the result

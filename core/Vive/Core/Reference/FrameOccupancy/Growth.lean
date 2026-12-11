@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Storage
 import Vive.Core.Reference.FrameOccupancy.Storage
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -27,11 +28,6 @@ theorem reserve_step (ran : runOp policy s m (.reserve i cap) = .ok out) : Reser
     cases ok <;> simp only [issued,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,pure_bind] at done <;> cases done
     · exact .refused issued
     · exact .grown held store (by omega) issued
-
-def growth (a : Facts) : Op → Option Edges
-  | .reserve i _ =>
-    if a[i]! matches .data .owner | .data (.buffer _) | .data (.indexed _) then some ⟨a,some a⟩ else none
-  | _ => none
 
 theorem growth_sound (seen : Matches rs args a s)
     (ran : runOp policy s m op = .ok out) (known : growth a op = some edges) :

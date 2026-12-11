@@ -127,7 +127,7 @@ def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl)
   if !c.access.outcomes && sig.params.any (fun (_,t) => t matches .view _ | .host _) then
     throw "structured word outcomes require the internal provider option"
   if let [{ty := .named nominal _, ..}] := p.formals.filter (!·.entry) then
-    if (c.nominals[nominal]?).any (!·.alternatives.isEmpty) then
+    if (c.findNominal nominal).toOption.any (!·.alternatives.isEmpty) then
       let actualArms ← arms.mapM fun (k,ts) => do pure (k,← ts.mapM (physical env owners))
       if receivesOwner then
         return ← bindOwned callee p env owners sig explicit args (some (← storedVariant c p actualArms))

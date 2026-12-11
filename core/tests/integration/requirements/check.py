@@ -31,6 +31,12 @@ def check():
     assert {(u["procedure"], u["types"][0]["name"], u["position"]) for u in duties
             if u["kind"] == "sharedBank"} == {("deliver", "T", 1), ("deliver", "T", 2)}
 
+    # Worker visibility is independent of whether the module declares methods.
+    for within, hidden in [(False, ("selectedCall", "pair")), (True, ("workerSafe", "hidden"))]:
+        duties = declarations(HERE / "workers.vive", within=within)["pair"]["requirements"]
+        calls = {(u["kind"], u["procedure"]) for u in duties if "procedure" in u}
+        assert calls == {("workerSafe", "inspect"), hidden}
+
     # Only the stored parameter needs a C representation. Label is phantom.
     layout = declarations(HERE.parent / "objects/packets.vive", within=True)
     pattern, = layout["plain_rows"]["requirements"]

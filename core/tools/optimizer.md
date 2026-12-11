@@ -257,7 +257,9 @@ packet=hex:4f707573486561640102380180bb0000000000
 ./dev probe core/tests/fixtures/media/opus.vive opus_head "$packet" 0 18 --expect '{"status":"err","result":null}'
 ```
 
-For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares the reference interpreter with a public C entry compiled by `CC`. Inputs are decimal words, `hex:` byte pairs or `span:` comma-separated decimal words. Observations cover the exit, fresh success words and mutable bytes on either exit. Refusal also checks the caller's output sentinels. An application with external providers may need its own oracle.
+For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. Like `vive run FILE NAME`, it accepts decimal integers, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
+
+The probe compares the exit, integer results on success and byte edits on either exit. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result
 
@@ -290,7 +292,7 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 | `nativeCallNs` | One call inside the native process |
 | `nativeProcessNs` | Process launch through output collection, including the call |
 
-The [argument decoder](../Vive/Compiler/Opt/ProbeABI.lean) prepares one set of values for both executors. Only a native probe [renders them into a C caller](../Vive/Compiler/Opt/ProbeCaller.lean). The timers above exclude argument decoding and writing the caller.
+The [host call](../Vive/Compiler/HostCall.lean) binds the same arguments and result slots for the typed file runner, packages, the editor and probes. A native probe also [renders a C caller](../Vive/Compiler/Opt/ProbeCaller.lean) and [compares its outputs](../Vive/Compiler/Opt/ProbeResult.lean) with Reference. The timers above exclude argument decoding and writing the caller.
 
 A single native call can be shorter than the clock resolution. For a calibrated comparison, follow the [benchmark guide](../../benchmarks/README.md). Add `--benchmark CASE` to `./dev probe` to run a named workload with C++ and Rust controls. With `--without PASS`, the driver also builds a normal Vive arm from the same checkout. Compare each arm's emitted C and check the manifest for the disabled passes.
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Inventory
 import Vive.Core.Reference.FrameOccupancy.Composition.Frames
 import Vive.Core.Reference.FrameOccupancy.Entry
 
@@ -263,7 +264,7 @@ theorem Matches.typedSlot {i : Nat} {value : Value} (seen : Matches records args
   have room : i < s.size := by simpa [observed] using inside
   have here := seen.slot i
   rw [getElem!_pos (observed records d s) i inside,held] at here
-  simp only [observed,Array.getElem_ofFn,Fin.getElem_fin,Check.indexedSlot] at here
+  simp only [observed,Array.getElem_ofFn,Fin.getElem_fin,Ordinals.ofArray,indexedSlot] at here
   cases state : s[i].present <;> simp only [state] at here
   · split at here <;> first | contradiction | exact here _ rfl
   · rename_i b

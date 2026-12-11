@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits.Program
-import Vive.Compiler.Inspect
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.Inspect.Site
+import Vive.Compiler.HostCall
 
 namespace Vive.Editor.Edits
 
@@ -62,9 +62,8 @@ private def index (input : Program) : Except String Json := do
                      ("files",Json.mkObj docs),("paths",toJson input.paths)]
 
 private def observe (input : Program) (name : String) (args : List String) : Except String Json := do
-  let abi ← Compiler.Opt.ProbeABI.prepare input.checked name args
-  let words := abi.arguments.toArray.map fun a => match a.input with
-    | .word n => some n | _ => none
+  let abi ← Compiler.HostCall.prepare input.checked name args
+  let words := abi.arguments.toArray.map (·.word?)
   let bounds := input.authored.bounds.getD name []
   if bounds.any (fun r => r.when == "entry" && !r.accepts words) then return abi.refused
   abi.reference input.checked name

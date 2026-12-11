@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Authoring.Query
 import Vive.Surface.Document
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Driver.Interface
@@ -15,8 +16,8 @@ structure Origin where
 
 structure Sources where
   moduleName : String
-  documents : Std.HashMap String Document
-  origins : Std.HashMap String Origin
+  document? : String → Option Document
+  origin? : String → Option Origin
   multiple : Bool
 
 private def paramJson : Ty → Json
@@ -45,9 +46,10 @@ private def hasBody (f : CheckedFunction) := match functionBody f with
 
 private def row (s : Sources) (env : TypeEnv) (f : CheckedFunction) (selected : Bool) : Json := Id.run do
   let name := f.decl.name.text
-  let origin := s.origins.getD name ⟨f.path,f.decl.isPublic,f.decl⟩
+  let origin := (s.origin? name).getD ⟨f.path,f.decl.isPublic,f.decl⟩
   let mut fields := [("parameters",toJson <| parameters f),("result",toJson f.result.spelling),
                      ("public",toJson f.decl.isPublic)] ++ Driver.originFields env f
+  unless f.effects.isEmpty do fields := ("effects",toJson f.effects)::fields
   if s.multiple then fields := ("source",toJson origin.file)::("module_public",toJson origin.publicDecl)::fields
   if let some instantiation := f.templateOrigin then
     fields := ("template_instance",Driver.templateInstanceJson instantiation)::fields
@@ -68,7 +70,7 @@ private def row (s : Sources) (env : TypeEnv) (f : CheckedFunction) (selected : 
     if !selected then fields := ("body",toJson ("omitted; use --expand " ++ name))::fields
     else
       fields := ("calls",toJson f.calls.qsort)::fields
-      let doc := s.documents.get! origin.file
+      let doc := (s.document? origin.file).get!
       match body with
       | .forwarding _ bindings => fields := ("body","static forwarding declaration")::
           ("declaration",toJson (doc.slice origin.decl.span))::
@@ -82,7 +84,7 @@ private def templateRow (s : Sources) (origin : Origin) (instances : Array Strin
     (selected : Bool) : Except String Json := do
   let .function fn := origin.decl.value | throw "missing authored numeric template definition"
   unless !fn.typeParameters.isEmpty do throw "missing authored numeric template binder"
-  let some doc := s.documents[origin.file]? | throw "missing numeric template source document"
+  let some doc := s.document? origin.file | throw "missing numeric template source document"
   let some bodySpan := origin.decl.bodySpan | throw "missing authored numeric template body"
   let params ← fn.params.mapM fun p => do
     let some ty := p.type | throw "missing authored numeric template parameter type"
@@ -114,7 +116,7 @@ private def Selection.use (x : Selection) (env : TypeEnv) (work : List Ty) : Sel
     | .result a b => pending := a::b::pending
     | .hostSlice elem => pending := elem::pending
     | .named name =>
-      if let some d := env.domains[name]? then
+      if let some d := env.domain (.named name) then
         out := {out with domains := (name,Json.arr #[Driver.integerJson d.lower, Driver.integerJson d.upper])::out.domains}
       else if let some fields := env.records[name]? then
         out := {out with records := (name, toJson (fields.map fun (n,ty) => Json.arr #[toJson n, toJson ty.spelling]))::out.records}
@@ -134,37 +136,37 @@ private def Selection.use (x : Selection) (env : TypeEnv) (work : List Ty) : Sel
   return out
 
 /-- Close a function's checked calls and types; retain unselected signatures without their source bodies. -/
-def describe (s : Sources) (m : CheckedModule) (entry : String) (expand : Array String)
-    (dependencies : Bool) : Except String (Json × Array String) := do
+def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) :
+    Except String (Json × Array String) := do
   let byName := Std.HashMap.ofList (m.functions.toList.map fun f => (f.decl.name.text,f))
-  let mut bodies : Std.HashSet String := {}
-  let mut pending := entry :: expand.toList
-  let mut selection : Selection := {}
   let schemes := Std.HashMap.ofList (m.numericSchemes.toList.map fun scheme => (scheme.decl.name.text,scheme))
-  let mut selectedSchemes : Std.HashSet String := {}
-  while !pending.isEmpty do
-    let name := pending.head!
-    pending := pending.tail
-    if bodies.contains name || selectedSchemes.contains name then continue
+  let lookup := fun name => do
+    if let some scheme := schemes[name]? then return Sum.inl scheme
+    let some f := byName[name]? | throw s!"E_ENTRY: function does not exist: {name}"
+    unless hasBody f do throw s!"E_ENTRY: binding declaration has no Surface body: {name}"
+    return Sum.inr f
+  let bodies ← q.select lookup fun
+    | .inl scheme => scheme.calls.toList.filter (fun n => byName.contains n || schemes.contains n)
+    | .inr f => f.calls.toList.filter (fun n => (byName[n]?).any hasBody)
+  let boundaries : Driver.Object := [("signatures","not behavior summaries"),
+    ("custody","no flow-sensitive obligation map"),("core_admission","not-run")]
+  unless q.structured do return (q.description s.moduleName boundaries,#[])
+  let mut selection : Selection := {}
+  let mut templates : Std.HashMap String (Array String × Bool) := {}
+  for name in bodies do
     if let some scheme := schemes[name]? then
-      selectedSchemes := selectedSchemes.insert name
+      templates := templates.insert name (#[],true)
       if let .function fn := scheme.decl.value then
         let binders := fn.typeParameters.map (·.text)
         let closed := fn.params.filterMap fun p => do
           let ref ← p.type
           if binders.contains ref.spelling then none else some (m.types.resolve ref)
         selection := selection.use m.types closed.toList
-      if dependencies then pending := scheme.calls.toList.filter (fun n => byName.contains n || schemes.contains n) ++ pending
       continue
-    let some f := byName[name]? | throw s!"E_ENTRY: function does not exist: {name}"
-    unless hasBody f do throw s!"E_ENTRY: binding declaration has no Surface body: {name}"
-    bodies := bodies.insert name
+    let f := byName[name]!
     selection := {selection with functions := (selection.functions.insert name).insertMany f.calls}
     selection := selection.use m.types (f.exprs.toList.map (·.2.type) ++ f.bindings.toList.map (·.2))
-    if dependencies then pending := f.calls.toList.filter (fun n => (byName[n]?).any hasBody) ++ pending
   let mut rows := []
-  let mut templates : Std.HashMap String (Array String × Bool) := {}
-  for name in selectedSchemes do templates := templates.insert name (#[],true)
   let mut seen : Std.HashSet String := {}
   let mut queue := selection.functions.toList
   while !queue.isEmpty do
@@ -184,49 +186,50 @@ def describe (s : Sources) (m : CheckedModule) (entry : String) (expand : Array 
     rows := (name,row s m.types f (bodies.contains name))::rows
   let mut templateRows := []
   for (name,(instances,selected)) in templates do
-    let some origin := s.origins[name]? | throw s!"missing authored template origin for {name}"
+    let some origin := s.origin? name | throw s!"missing authored template origin for {name}"
     let row ← templateRow s origin instances selected
     let row := if schemes.contains name then row.setObjVal! "checking" (toJson "per-closed-instance") else row
     templateRows := (name,row)::templateRows
-  let boundary := Json.mkObj [("signatures","not behavior summaries"),("custody","no flow-sensitive obligation map"),
-    ("core_admission","not-run"),("revision","source bytes only; compiler and libraries unbound")]
-  let mut fields := [("module",toJson s.moduleName),("entry",toJson entry),("domains",Json.mkObj selection.domains),
-    ("sums",Json.mkObj selection.sums),("resources",Json.mkObj selection.resources),("functions",Json.mkObj rows),
-    ("callers",toJson ((m.functions.filter fun f => f.calls.contains entry).map (·.decl.name.text) |>.qsort)),
-    ("omitted_functions",toJson (m.functions.size-seen.size)),("boundaries",boundary)]
+  let mut fields := [("domains",Json.mkObj selection.domains),("sums",Json.mkObj selection.sums),
+    ("resources",Json.mkObj selection.resources),("functions",Json.mkObj rows),
+    ("callers",toJson ((m.functions.filter fun f => f.calls.contains q.entry).map (·.decl.name.text) |>.qsort)),
+    ("omitted_functions",toJson (m.functions.size-seen.size))]
   unless templateRows.isEmpty do fields := ("templates",Json.mkObj templateRows)::fields
   unless selection.records.isEmpty do fields := ("records",Json.mkObj selection.records)::fields
   let hostRoots := selection.types.toList.filterMap fun t => match t with | .host n => some n | _ => none
-  return (Json.mkObj fields,hostRoots.toArray)
+  return (q.description s.moduleName boundaries fields,hostRoots.toArray)
 
-end Vive.Surface.Authoring
-
-namespace Vive.Surface.Authoring
-open Lean
-
-/-- A source-only view of operation contracts, preserving the separately selected authority. -/
-def operationContext (s : Sources) (units : Operations.Units) (entry : String) (expand : Array String) :
-    Except String Json := do
-  let selected := (#[entry] ++ expand).foldl (fun (names : Std.HashSet String) n => names.insert n) {}
+/-- Render operation facts once, including every contract when source is requested. -/
+def operationContext (s : Sources) (units : Operations.Units) (q : ContextQuery) :
+    Except String (Json × Json) := do
+  let selected ← q.select (fun name => do
+    unless units.members.any (·.name.text == name) do
+      throw s!"E_ENTRY: operation unit does not exist: {name}") (fun _ => [])
   let mut rows := []
-  for name in selected do
-    let some u := units.members.find? (·.name.text == name) | throw s!"E_ENTRY: operation unit does not exist: {name}"
+  let mut all := []
+  for u in units.members do
+    let name := u.name.text
+    let picked := q.structured && selected.contains name
+    unless picked || q.fullSource do continue
     let mut r ← units.contract name
-    let origin := s.origins.get! name
+    let origin := (s.origin? name).get!
     let bodyDesc ← match origin.decl.value with
       | .function fn => match fn.body with
         | .operation _ => do
-          r := r.setObjVal! "declaration" (toJson ((s.documents.get! origin.file).slice origin.decl.span))
+          r := r.setObjVal! "declaration" (toJson ((s.document? origin.file).get!.slice origin.decl.span))
           pure (if u.locations.isSome then "private lexical operation continuations" else "private operation continuations")
         | _ => pure "static private Core forwarding"
       | _ => pure "static private Core forwarding"
     r := r.setObjVal! "body" (toJson bodyDesc)
     if let some locations := u.locations then r := r.setObjVal! "locations" locations
-    rows := (name,r)::rows
-  return Json.mkObj [("module",toJson s.moduleName),("entry",toJson entry),("functions",Json.mkObj rows),
-    ("callers",Json.arr #[]),("omitted_functions",toJson (units.members.size-selected.size)),
-    ("boundaries",Json.mkObj [("signatures","complete ordinary exit roles, not behavior summaries"),
-     ("custody","exact declared anchors and branch roles; no runtime event authentication"),
-     ("core_admission","not-run"),("revision","source bytes only; compiler and libraries unbound")])]
+    if picked then rows := (name,r)::rows
+    if q.fullSource then all := (name,r)::all
+  let boundaries : Driver.Object := [("signatures","complete ordinary exit roles, not behavior summaries"),
+    ("custody","exact declared anchors and branch roles; no runtime event authentication"),("core_admission","not-run")]
+  let fields := if q.structured then [("functions",Json.mkObj rows),("callers",Json.arr #[]),
+    ("omitted_functions",toJson (units.members.size-selected.size))] else []
+  let full := if q.fullSource then Json.mkObj [("operation_contracts",Json.mkObj all),
+    ("omitted_functions",toJson 0)] else Json.mkObj []
+  return (q.description s.moduleName boundaries fields,full)
 
 end Vive.Surface.Authoring

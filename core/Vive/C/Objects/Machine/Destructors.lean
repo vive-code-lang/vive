@@ -30,7 +30,7 @@ private def action (reg : Registry) (vs : Vars) (ts : Tokens) : Option (Key × T
   let (call,rest) ← Destructors.call ts
   return (← resolved reg vs call,rest)
 
-def actions (reg : Registry) (vs : Vars) := Destructors.actions (action reg vs)
+def actions (reg : Registry) (vs : Vars) := Scalar.TokenReader.many (action reg vs)
 
 def read (reg : Registry) (text : String) : Option Definition := do
   let d ← Destructors.read text

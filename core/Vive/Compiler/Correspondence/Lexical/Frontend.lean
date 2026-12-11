@@ -4,6 +4,7 @@ import Vive.Surface.Frontend
 import Vive.Compiler.Correspondence.Lexical.Module
 import Vive.Compiler.Correspondence.Lexical.Link
 import Vive.Source.Module.Values
+import Vive.Surface.ModuleGraph.Traversal
 
 /-! Connect an independently resolved lexical module to a selected
     graph. Physical name plans and suggested locations are inputs to

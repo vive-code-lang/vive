@@ -31,7 +31,7 @@ private fn open_split text view pat needle val backward policy limit -> iter
 signature str_signature text view pat needle -> iter
 static for kind backward in Utf8Splits
   fn utf8_str_{kind}: str_signature
-    open_split text view pat needle backward 0 18446744073709551615 iter?
+    open_split text view pat needle backward 0 word.max iter?
 
 signature str_signatures text view pat needle val limit -> iter
 static for kind backward in Utf8Splits
@@ -40,10 +40,10 @@ static for kind backward in Utf8Splits
 
 static for kind backward in Utf8Splits
   fn utf8_str_{kind}_terminator: str_signature
-    open_split text view pat needle backward 1 18446744073709551615 iter?
+    open_split text view pat needle backward 1 word.max iter?
 
 fn utf8_str_split_inclusive: str_signature
-  open_split .. 0 2 18446744073709551615 iter ?
+  open_split .. 0 2 word.max iter ?
 
 # A high bit identifies a separator in this exact eight-byte window. After
 # yielding it, shift the remaining hits to the beginning of the next view.

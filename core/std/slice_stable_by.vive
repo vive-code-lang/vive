@@ -2,12 +2,9 @@ imports swap slice_child_order stable_sort
 
 places: word
 
-places plan:CachedPlan
-places keys:Vector<KeyValue<word,CacheUnit>>
-places child:mutslice<T>
-places p:owner
-places policy:ref<P>
-places data:slice<T>
+places plan:CachedPlan keys:Vector<KeyValue<word,CacheUnit>>
+places child:mutslice<T> p:owner
+places policy:ref<P> data:slice<T>
 
 # Binary-search a sorted run relative to one pivot in the original child.
 # An upper bound retains earlier equal residents on the left of the merge.
@@ -275,8 +272,8 @@ private record CachedPlan direction:word permutation:owner
 
 # Compute each key at most once. Callers with a mandatory key can supply a
 # settlement method that consumes it on either ordinary exit.
-method cache_key<P,T,K:ord> in policy:ref<P> item:ref<T> key?:K ok = key err =
-method settle_cached_key<P,K:ord> in policy:ref<P> key:K ok policy err policy
+method cache_key<P,T,K:ord>(policy:ref<P> item:ref<T> key?:K) ok = key err =
+method settle_cached_key<P,K:ord>(policy:ref<P> key:K) ok policy err policy
 
 # A projection refusal leaves the collected prefix in keys. A refused insert
 # also returns the single new pair that was never placed in the buffer.

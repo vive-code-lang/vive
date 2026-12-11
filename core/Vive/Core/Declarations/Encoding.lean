@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Interface
-import Vive.Core.IR.Declarations
 import Vive.JsonOutput
 
 /-! JSON representation shared by declaration queries and saved provider interfaces. -/
@@ -8,30 +7,32 @@ namespace Vive.Core.Declarations
 
 open JsonOutput (Value Encode encode object)
 
-partial def typeJson (t : Ty) : Value := Id.run do
-  let unary (name : String) (arg : Ty) :=
-    object [("kind", encode name), ("element", typeJson arg)]
-  match t with
-  | .host (.record name) => return object [("kind", .string "host-record"), ("name", encode name)]
-  | .host (.slice elem) => return unary "host-slice" (.host elem.type)
-  | .host h => return object [("kind", encode h.spelling)]
-  | .var name => return object [("kind", .string "parameter"), ("name", encode name)]
-  | .named "mutslice" [e] => return unary "mutslice" e
-  | .named name args => return object [("kind", .string "nominal"), ("name", encode name),
+private def unary (kind : String) (element : Value) : Value :=
+  object [("kind", encode kind), ("element", element)]
+
+def typeJson (t : Ty) : Value := match t with
+  | .host (.record name) => object [("kind", .string "host-record"), ("name", encode name)]
+  | .host (.slice elem) => unary "host-slice" (typeJson (.host elem.type))
+  | .var name => object [("kind", .string "parameter"), ("name", encode name)]
+  | .named "mutslice" [e] => unary "mutslice" (typeJson e)
+  | .named name args => object [("kind", .string "nominal"), ("name", encode name),
       ("arguments", .array (args.map typeJson))]
-  | .view w e => return unary (if w then "mutview" else "view") e
-  | .array n e => return object [("kind", .string "array"), ("count", encode n), ("element", typeJson e)]
-  | .arrayPrefix n e => return object [("kind", .string "arrayPrefix"), ("count", encode n), ("element", typeJson e)]
-  | .buf e => return unary "buffer" e
-  | .slots e => return unary "slots" e
-  | .destinations e => return unary "destinations" e
-  | .destination e => return unary "destination" e
-  | .cell e => return unary "cell" e
-  | .compact e => return unary "compact" e
-  | .ref e => return unary "ref" e
-  | .slice e => return unary "slice" e
-  | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. =>
-    return object [("kind", encode t.spelling)]
+  | .view w e => unary (if w then "mutview" else "view") (typeJson e)
+  | .array n e => object [("kind", .string "array"), ("count", encode n), ("element", typeJson e)]
+  | .arrayPrefix n e => object [("kind", .string "arrayPrefix"), ("count", encode n), ("element", typeJson e)]
+  | .buf e => unary "buffer" (typeJson e)
+  | .slots e => unary "slots" (typeJson e)
+  | .destinations e => unary "destinations" (typeJson e)
+  | .destination e => unary "destination" (typeJson e)
+  | .cell e => unary "cell" (typeJson e)
+  | .compact e => unary "compact" (typeJson e)
+  | .ref e => unary "ref" (typeJson e)
+  | .slice e => unary "slice" (typeJson e)
+  | .host .text | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. =>
+    object [("kind", encode t.spelling)]
+decreasing_by
+  · cases elem <;> simp [HostView.Element.type]
+  all_goals decreasing_tactic
 
 private instance : Encode Ty := ⟨typeJson⟩
 

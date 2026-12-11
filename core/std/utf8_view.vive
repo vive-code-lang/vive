@@ -6,11 +6,8 @@ private record Utf8Str anchored Utf8String first stop:word
 
 places: word
 
-places chars:Utf8Chars@text
-places iter:Utf8Lines@text
-places scalar:Utf8Scalar
-places needle:Utf8Str@pattern
-places item part view:Utf8Str@text
+places chars:Utf8Chars@text iter:Utf8Lines@text scalar:Utf8Scalar
+places needle:Utf8Str@pattern item part view:Utf8Str@text
 places pattern source text:ref<Utf8String>
 
 signature Text edit text edit view
@@ -508,7 +505,7 @@ private fn ascii_space val octet -> yes
 private record AsciiLaneCache base mask:word
 
 private fn empty_ascii_cache() -> cache:AsciiLaneCache
-  base, mask = 0xffffffffffffffff, 0
+  base, mask = word.max, 0
   pack cache ..
 
 private fn ascii_cached_edge edit text val lo hi reverse spaces edit cache:AsciiLaneCache -> edge
@@ -552,7 +549,7 @@ private fn ascii_cached_edge edit text val lo hi reverse spaces edit cache:Ascii
     select.nz edge reverse stop first
     return
     empty_cache:
-    base, mask = 0xffffffffffffffff, 0
+    base, mask = word.max, 0
     held:
     fail
 

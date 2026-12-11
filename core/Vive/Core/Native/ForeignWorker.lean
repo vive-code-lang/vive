@@ -35,18 +35,13 @@ private def Emitter.constructAt (e : Emitter) : Result (Ty × List String) := do
   let release := if banked then ["  vive_dispose(&row, 1);"] else []
   return (item, setup ++ [s!"  int status = {call};"] ++ release ++ ["  if (status <= 0) return status;"])
 
-private def Emitter.initializeBody (e : Emitter) (prototype : String) : Result String := do
-  let (t,write) ← if e.proc.decl.callback.isSome then e.constructAt else do
-    let t ← e.typeAt 1
-    let ty := e.layout.ctype t
-    pure (t, [s!"  {ty} *base = ({ty} *)(uintptr_t){e.place 0};",
-              "  " ++ e.layout.transfer t "(*base)" (e.place 1)])
+private def Emitter.initializeBody (e : Emitter) (prototype : String) (t : Ty) (write : List String) : String :=
   let ty := e.layout.ctype t
   let drop := e.toModule.symbol e.proc.decl.name ++ "_dispose"
   let fn := C.function s!"static void {drop}(void *p)" [
     .text "  (void)p;", .text ("  " ++ e.layout.drop t s!"(*({ty} *)p)")]
   let body := [checkAddress ty (e.place 0)] ++ write ++ [s!"  {e.place 2} = (uintptr_t)&{drop}; return true;"]
-  return fn ++ C.function prototype (body.map (.text ·))
+  fn ++ C.function prototype (body.map (.text ·))
 
 private def Emitter.lendObject (e : Emitter) (prototype src : String) (result : Nat) (t : Ty) : String :=
   C.function prototype [
@@ -102,19 +97,7 @@ private def Emitter.editBody (e : Emitter) (prototype : String) : Result String 
   let body := setup ++ [s!"  int status = {call};"] ++ recover ++ dispose ++ ["  return status;"]
   return C.function prototype (body.map (.text ·))
 
-def Emitter.regionBody (e : Emitter) (prototype address extent : String) : Result String := do
-  if address == "edit" && extent == "-" then return ← e.editBody prototype
-  if (address == "initialize" || address == "construct") && extent == "-" then return ← e.initializeBody prototype
-  if address == "location" && extent == "-" then
-    if e.proc.decl.args.length == 3 then
-      return e.lendObject prototype (e.place 1) 2 (← e.typeAt 2).referent
-    let src := e.place 0 ++ if (← e.typeAt 0).isByteView then ".data" else ""
-    return C.function prototype [.text s!"  {e.place 1} = (uintptr_t){src}; return true;"]
-  if address == "layout" && extent == "-" then
-    let .ref (.buf t) ← e.typeAt 0 | throw "missing buffer in layout declaration"
-    let ty := e.layout.ctype t
-    return C.function prototype [
-      .text s!"  {e.place 1} = sizeof({ty}); {e.place 2} = alignof({ty}); return true;"]
+private def Emitter.lendBody (e : Emitter) (prototype address extent : String) : Result String := do
   let (base,size) ← Foreign.regionFields e.proc.decl e.graph.records address extent
   let owner := e.place 0 ++ if (← e.typeAt 0) matches .ref _ then "->" else "."
   let view ← e.typeAt 1
@@ -130,6 +113,29 @@ def Emitter.regionBody (e : Emitter) (prototype address extent : String) : Resul
     .text s!"  size_t size = {owner}{(e.labels 0).field size};",
     .text s!"  if ({invalid}) return false;",
     .text s!"  {e.place 1}.data = {data}; {e.place 1}.len = size; return true;"]
+
+def Emitter.regionBody (e : Emitter) (prototype : String) : RegionOp → Result String
+  | .lend address extent => e.lendBody prototype address extent
+  | .edit => e.editBody prototype
+  | .construct => do
+    let (t,write) ← e.constructAt
+    return e.initializeBody prototype t write
+  | .initialize => do
+    let t ← e.typeAt 1
+    let ty := e.layout.ctype t
+    return e.initializeBody prototype t [
+      s!"  {ty} *base = ({ty} *)(uintptr_t){e.place 0};",
+      "  " ++ e.layout.transfer t "(*base)" (e.place 1)]
+  | .location => do
+    if e.proc.decl.args.length == 3 then
+      return e.lendObject prototype (e.place 1) 2 (← e.typeAt 2).referent
+    let src := e.place 0 ++ if (← e.typeAt 0).isByteView then ".data" else ""
+    return C.function prototype [.text s!"  {e.place 1} = (uintptr_t){src}; return true;"]
+  | .layout => do
+    let .ref (.buf t) ← e.typeAt 0 | throw "missing buffer in layout declaration"
+    let ty := e.layout.ctype t
+    return C.function prototype [
+      .text s!"  {e.place 1} = sizeof({ty}); {e.place 2} = alignof({ty}); return true;"]
 
 private def Emitter.callbackPointer (e : Emitter) (prototype base out : String) : String := Id.run do
   let target := e.proc.decl.callback.get!.1
