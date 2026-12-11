@@ -68,7 +68,7 @@
     },
     "procedure": {
       "name": "meta.procedure.vive",
-      "begin": "^\\s*(?:(private|policy)\\s+)?(?:(asm)\\s+)?(proc)\\s+([A-Za-z_][\\w-]*)(?=(?:<[^>]+>)?(?:\\s+cold)?(?:\\s+deadlock_free)?\\s+in\\b)",
+      "begin": "^\\s*(?:(private|policy)\\s+)?(?:(asm)\\s+)?(proc)\\s+([A-Za-z_][\\w-]*)(?=(?:<[^>]+>)?(?:\\s+cold)?(?:\\s+deadlock_free)?(?:\\s+in\\b|\\s*\\([^)]*\\)\\s*ok\\s+[=\\w@%-]))",
       "beginCaptures": {
         "1": { "name": "storage.modifier.vive" },
         "2": { "name": "storage.modifier.vive" },

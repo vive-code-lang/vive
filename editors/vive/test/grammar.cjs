@@ -105,7 +105,12 @@ test("Provider paths preserve quoted comment markers", () => {
   contains(tokens, "# implementations", "comment.line.number-sign.vive");
 });
 
-test("Braced frames end without a Core end marker", () => {
+test("The exit clause distinguishes grouped Core entries from braced frames", () => {
+  const grouped = tokenize(example("core/spec/examples/borrowed-fields.vive"));
+  contains(grouped, "bytes.read", "support.function.vive");
+  contains(grouped, "err", "keyword.control.vive");
+  const spaced = tokenize("proc count(n:word) ok  (=) err (=) { return ok; }\nfn after():word = 3;");
+  contains(spaced, "after", "entity.name.function.vive");
   const tokens = tokenize(example("core/tests/integration/source_forms/frame_places.vive"));
   contains(tokens, "invoke", "keyword.control.vive");
   contains(tokens, "rotate", "entity.name.function.vive");
