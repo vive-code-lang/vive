@@ -96,6 +96,8 @@ name a local domain such as `Channel` alongside built-in widths.
 A [mixed module](spec/examples/mixed-records.vive) can use both layouts.
 Here `toggle` receives a `Sample` with a nested `Point`. The place
 function `count` packs and unpacks a separate `Counter`.
+You can import the value types from a module that only declares
+domains, records or sums.
 
 <!-- vive:run -->
 ```sh

@@ -27,6 +27,14 @@ structure ModuleGraph where
 
 namespace ModuleGraph
 
+def hasValueFunctions (graph : ModuleGraph) : Bool :=
+  graph.modules[0]!.parsed.declarations.any (·.value matches .function .. | .projection ..)
+
+/-- A namespace that reaches place declarations still owns its lexical
+    types. Only a place unit without value functions uses the frame alone. -/
+def checksValues (graph : ModuleGraph) : Bool :=
+  !graph.frames.contains graph.root || graph.hasValueFunctions
+
 def capture (g : ModuleGraph) : ModuleCapture := ⟨g.modules[0]!.label,g.logicalFiles⟩
 
 def single (file text : String) (parsed : ParsedModule) : ModuleGraph :=

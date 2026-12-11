@@ -67,7 +67,7 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
       input := {input with frames := input.frames.insert path.toString (frameRoot graph)}
     if graph.frames.isEmpty || graph.modules.size > 1 then
       input := input.withImports path.toString graph
-    if graph.frames.isEmpty || hasValueFunctions graph then
+    if graph.checksValues then
       let roots := (← Surface.ModuleGraph.libraries).providers graph
       let imports := graphImports graph ++ roots.toArray.map fun file => (⟨file.toString,none,1,false⟩ : FileImport)
       let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)

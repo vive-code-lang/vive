@@ -5833,6 +5833,16 @@ Imports precede declarations. A qualified name selects a public member of the bo
 
 A nominal type is identified by its declaring module and member. Through aliases, a diamond of imports or a relocated source tree, every path to that declaration yields the same type. Two domains with equal numeric bounds but different declarations have distinct identities. Header inference expands local and imported aliases using the same substitutions as final type checking. A public alias such as `Index<T>` can name a map of records while preserving the identity and loan origins of its contents. Physical and logical procedures use the same defining identities for local types and explicit specializations.
 
+A value function in a mixed module can import a library that declares only
+domains, records or sums. If `modes` declares `pub sum Mode { Idle, Busy }`,
+its client can write `import modes as m;` and `start() -> m.Mode => Idle();`.
+The compiler checks these declarations with the value functions that
+import them. The capture retains their source for replay. An import
+chain that supplies a place declaration also keeps its physical file
+edges. The compiler checks the types in an intermediate value namespace
+even when the client declares only place functions.
+[Import selection proof](../../proofs/lean/ViveProofs/Imports/Typed.lean)
+
 The loader reads each canonical file once, checks every incoming module name and retains the authored paths for edit freshness. It distinguishes files currently being loaded from completed imports. A lexical import cycle, conflicting identity, missing file, mismatched module declaration or symlink escape refuses admission. The checker visits every loaded declaration. Calls may be mutually recursive when the signatures close the inference region.
 
 **Forwarding.** With `import math.units as u;`, the declaration `pub limited = u.check(limit:10);` binds the scalar formal `limit` to a typed literal. The new public function inherits the target's remaining inputs, result and effects. A repeated formal, unknown name or out-of-range literal refuses admission. With the first import in a standalone file, expose domains used in public contracts with `pub` and expect module-qualified nominal IDs in API metadata. Import-free files use their original unqualified API names.
