@@ -121,13 +121,8 @@ private theorem opens (lookup : SameLookup rs g.records) (dst : g.ty i = t)
   rfl
 
 macro "operandsOf" m:ident fields:readRule* : tactic => `(tactic| (
-  try simp only [bind_assoc,pure_bind]
-  repeat' readStep
-    (OperandScope.index => apply through (Matched.checkedIndex $m); rintro _ ⟨_,_⟩)
+  typedReads $m
     (OperandScope.typed => apply through (Matched.visible $m); rintro _ ⟨_,_,_⟩)
-    (OperandScope.loan => apply through (Matched.checkedLoan $m); rintro _ ⟨_,_⟩)
-    (OperandScope.ref => apply through (Matched.checkedRef $m); rintro _ ⟨_,_⟩)
-    (OperandScope.word => apply through (Matched.checkedWord $m); intro _ _)
     (expectTy => apply through (Matched.checksType $m); intro _ _)
     (Check.bufferSlot => apply through (Matched.bufferSlot $m); rintro _ ⟨_,_,_⟩)
     (Check.bufferElem => apply through (Matched.bufferElem $m); intro _ _)

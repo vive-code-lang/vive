@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.OperandTypes.Dispatch
+import Vive.Core.Check.OperandTypes.Floating
 import Vive.Core.Check.Resolve.Opcode
 import Vive.Core.KeyLower.SourceGraph
 
@@ -62,16 +62,7 @@ theorem lane : Ensures LocalOp (resolveLane d dst op ws) := by
 private theorem pair : Ensures (fun _ => True) (OperandScope.float d name) := by unfold Ensures; intros; trivial
 
 theorem float : Ensures LocalOp (resolveScalar d name dst ws) := by
-  unfold resolveScalar
-  split
-  case' isTrue =>
-    split <;> try exact ensures_throw _
-    apply through pair
-    rintro ⟨i,p⟩ _
-  case' isFalse =>
-    apply through pair
-    rintro ⟨i,p⟩ _
-    tokenCases
+  scalarCases (apply through pair; rintro ⟨i,p⟩ _)
   all_goals
     try dsimp only []
     repeat' readStep (OperandScope.float => apply through pair; rintro ⟨_,_⟩ _)

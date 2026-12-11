@@ -18,8 +18,7 @@ theorem Matched.storage (m : Matched d g) (tickets : RootNames d g) (origin : d.
 
 theorem Matched.wordOp (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveWordOp d words) := by
   opcodeCases resolveWordOp
-  all_goals repeat' first | exact ensures_throw _ | split
-  all_goals repeat' first | resolvedTerm m | apply (ensures_pure _).mpr
+  all_goals typedReads m
   all_goals apply operands
   all_goals repeat' first | assumption | rfl | constructor
 

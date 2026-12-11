@@ -25,16 +25,7 @@ private theorem lane_ : Ensures (Immediate g) (resolveLane d dst op inputs) := b
   sources
 
 private theorem scalar_ (m : Matched d g) : Ensures (Immediate g) (resolveScalar d name dst inputs) := by
-  unfold resolveScalar
-  split
-  case' isTrue =>
-    split <;> try exact ensures_throw _
-    apply through m.floating
-    rintro ⟨i,p⟩ _
-  case' isFalse =>
-    apply through m.floating
-    rintro ⟨i,p⟩ _
-    tokenCases
+  scalarCases (apply through m.floating; rintro ⟨i,p⟩ _)
   all_goals sources
 
 set_option maxHeartbeats 0 in
