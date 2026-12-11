@@ -22,7 +22,7 @@ theorem Received.display (h : Received s m f logical owner entry) : Signatures.o
     simp only [←Array.toList_map]
     exact congrArg Array.toList h.copied.header.effects
   unfold Signatures.ordinary Transfer.display callableInfo
-  simp only [Id.run,pure,bind,Interface.origin,h.module_,h.package,h.copied.name,h.copied.params,h.copied.result,
+  simp only [Id.run,pure,bind,Interface.origin,Interface.qualifiedName,h.module_,h.package,h.copied.name,h.copied.params,h.copied.result,
     spelling,effects,Array.toList_map,List.map_map,Function.comp_def,copy,decoded,token_text]
   simp [Driver.SignatureParameter.declared,token_text,spelling,Function.comp_def,textToken,Site.token]
 
