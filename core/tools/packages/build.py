@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import subprocess
 import sys
@@ -258,6 +259,8 @@ def compile_project(args, packages, binary, compiler, outputs):
 
 def parse_args(args):
     p = argparse.ArgumentParser(prog="vive package")
+    # argparse mistakes -1e3 for an option. Let Vive parse negative inputs verbatim.
+    p._negative_number_matcher = re.compile(r"^-\.?\d")
     p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "calls", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
