@@ -354,9 +354,12 @@ At a call, a slot can appear in more than one argument position. The
 [call index proof](../Vive/Core/Optimize/CallIndexProof.lean) shows that
 the write list keeps each occurrence in a position the callee may replace.
 Workers with ordinary indexed accesses share an
-[address plan](../Vive/Core/Optimize/Elision.lean). On first use it follows
-every forwarded position of an actual that may change and checks address
-preservation separately on success and refusal.
+[address plan](../Vive/Core/Optimize/Elision.lean). It groups positions
+[by callee](../Vive/Analysis/NameIndex/Group.lean). When an actual may
+change, the first query follows that callee's forwarding edges and checks
+address preservation on success and refusal. Later queries reuse the
+result. `Frames.claim_eq` shows that each requested claim agrees with a
+single solve over all requests.
 [`AddressPlan.callWrites_eq`](../Vive/Core/Optimize/ElisionProof.lean)
 proves that each call in an indexed worker has the same ordered write
 list under the shared plan as under that worker's individual plan.
