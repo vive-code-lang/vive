@@ -404,6 +404,8 @@ For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `m
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request
 ```
 
+For a bundled frame export, set `outputDir` to the directory where you will write the generated Core. The bundle imports the source relative to that directory. If you omit `outputDir`, the base is the compiler’s working directory.
+
 The `emit-core`, `emit-core-export`, `emit-core-unit` and `export-group` requests return `mappings` by default. Set `"includeMap":false` to skip collecting them and omit that field. The Core text and selected entry stay the same.
 
 For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.

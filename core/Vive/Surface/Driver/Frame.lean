@@ -182,7 +182,7 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
       let p ← IO.ofExcept <| if let some target := alias then do
         let physical := i.physical.get
         let d ← entryDecl physical.root n
-        let relative := if (field? r "outputDir").isSome then Program.relativeImport (FilePath.mk i.root.file.get!) out else i.root.file.get!
+        let relative := Program.relativeImport (FilePath.mk i.root.file.get!) out
         let dep : Source.Declaration := {header := {d.header with content := ["import",relative]}}
         let worker ← physical.forward d target
         pure (Export.render worker.procedure.get!.name (selectedProviders i out ++ #[dep,worker]))

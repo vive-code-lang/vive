@@ -91,6 +91,18 @@ class NamedExports(unittest.TestCase):
             result = request('run', entry='dep-only', inputs=[7], source=emit('dep-only')['core'], **scope)
             self.assertEqual(result['observation']['result'], 7)
 
+    def test_frame_groups_replay_in_the_working_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'steps #1.vive'
+            path.write_text('fn plus(edit x:word) -> :word = x +% 1\n'
+                            'fn twice(x:word) -> :word = x *% 2\n')
+            for bundle in (True, False):
+                rows = request('export-group', path=path, entries=['twice', 'plus'], bundle=bundle)['entries']
+                for row, expected in zip(rows, (14, 8), strict=True):
+                    self.assertEqual(row['api'], request('api', path=path, entry=row['entry']))
+                    run = request('run', path='entry.vive', source=row['core'], entry=row['core_entry'], inputs=[7])
+                    self.assertEqual(run['observation']['result'], expected)
+
     def test_generic_alias_keeps_bounds_on_the_header_only(self):
         source = 'proc pass<K:key> in val x:word r?:word ok r err -\n  move x r\n  return ok\nend\n'
         entry = dict(path='app.vive', source=source, entry='pass<K:key>')
