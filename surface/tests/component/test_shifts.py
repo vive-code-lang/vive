@@ -66,6 +66,16 @@ class Shifts(unittest.TestCase):
             check('module narrow; pub domain N=0..255; pub f(x:N)->N { return x <<% 1; }')
         self.assertEqual(caught.exception.code, 'S_TYPE')
 
+    def test_mask_keeps_the_count_domain_check_before_shifting(self):
+        program = check("""module mask_range;
+            pub domain W = 0..18446744073709551615;
+            pub domain K = 1..127;
+            pub shifted(x:W,b:K)->W { return x >> (b & 63); }
+        """)
+        for count, expected in [(64, {'status': 'trap'}), (65, {'status': 'ok', 'value': 4})]:
+            result = request('run', **program.fields, entry='shifted', inputs=[8, count])
+            self.assertEqual(result['observation'], expected)
+
     def test_frozen_count_inference_constant_and_nominal_refusals(self):
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):

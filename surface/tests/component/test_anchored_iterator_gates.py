@@ -342,6 +342,14 @@ class AnchoredIteratorGates(unittest.TestCase):
                      'S_RESOURCE',
                      "iterator argument belongs to a different parent")
 
+    def test_missing_finalizer_points_to_imported_target(self):
+        text = FACADE.read_text().replace('deque_drop[word]', 'missing_drop[word]')
+        caught = self.refused('missing-finalizer', INNOCENT_CLIENT, 'S_LIBRARY',
+                              'missing_drop', directory=self.variant('missing', text))
+        token = caught.token
+        self.assertEqual(token.source, 'std/deque.vive')
+        self.assertTrue(text.splitlines()[token.line - 1][token.column - 1:].startswith('missing_drop'))
+
     def test_admission_controls(self):
         # Gate 12: the whole composition — acquisition, iter_len, two steps,
         # lexical close, then a parent edit after the close.

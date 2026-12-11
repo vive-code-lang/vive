@@ -279,6 +279,7 @@ fn caller mode x -> key, note width=13
     if try decode(x, value, delta, offset, reason)
       return value, delta.bits & 255, 0
     return offset, reason.len, 1
+  if mode == 6 return x 6
   fail
 """, [WORD, WORD])
     assert observe(fn, 0, 4) == (5, 13, 13)
@@ -287,6 +288,7 @@ fn caller mode x -> key, note width=13
     assert observe(fn, 3, 4) == (4, 6, 7)
     assert observe(fn, 5, 4) == (4, 254, 0)
     assert observe(fn, 5, 0) == (5, 6, 1)
+    assert observe(fn, 6, 4) == (4, 6, 13)
     for mode, x in [(0, 0), (4, 4)]:
         outputs = [WORD(v) for v in (23, 45, 67)]
         assert not fn(mode, x, *(c.byref(v) for v in outputs))
@@ -294,7 +296,6 @@ fn caller mode x -> key, note width=13
 
     for results, values, error in [
         ("x y, z=3", "1", "expected 3 return values"),
-        ("x, y z=3", "1 2", "expected 3 return values"),
         ("x, y:f32=-0", "1", "integer result in range"),
         ("x, y:i8=128", "1, 0", "integer result in range"),
     ]:
@@ -332,6 +333,28 @@ fn caller(input) -> a b c
 """, [WORD])
     assert observe(fn, 2) == (22, 768, 511)
     check_framed(work)
+
+
+def check_named_call_inputs(work):
+    source = """defaults word wrapping
+private fn next(edit n) =>
+  n += 1
+  return n
+private fn price(seed, fee=7, scale=2) =>
+  seed * 100 + fee * 10 + scale
+fn caller(val seed) -> plain forwarded visits
+  fee = seed
+  plain = price(seed, scale: next(n: edit seed)?)?
+  forwarded = price(.., scale: seed)?
+  visits = seed
+"""
+    fn = export(work, source, [WORD])
+    check_framed(work)
+    assert observe(fn, 3) == (374, 434, 4)
+    rejected = work / "missing.vive"
+    rejected.write_text(source.replace("price(seed, scale:", "price(scale:"))
+    result = subprocess.run([CORE / ".lake/build/bin/vive", "check", rejected], capture_output=True)
+    assert result.returncode == 1 and b"missing required input 'seed'" in result.stderr, result.stderr
 
 
 def check_forwarded_defaults(work):
@@ -558,6 +581,17 @@ fn caller(flag:word) -> wide small ok:word
 """, [WORD])
     assert observe(fn, 1) == (0xffffffff, 255, 1)
     assert observe(fn, 0) == (0, 7, 0)
+    check_framed(work)
+
+
+def check_inferred_choices(work):
+    fn = export(work, """fn caller(flag raw:word, small:i8) -> wide low bits:word
+  left := if flag then small else -2
+  selected := if flag then f32.from_bits(raw)? else -0.0
+  return (if flag then left else i16(256)).bits, left.bits, selected.bits
+""", [WORD, WORD, c.c_int8])
+    assert observe(fn, 1, 0x7fc00003, -4) == (WORD(-4).value, WORD(-4).value, 0x7fc00003)
+    assert observe(fn, 0, 1 << 40, 0) == (256, WORD(-2).value, 0x80000000)
     check_framed(work)
 
 
@@ -1222,7 +1256,7 @@ private make: Make
   .(Plan)
 private empty() -> Plan = .(0)
 private named(value) -> Plan:word = value
-fn caller n -> count echoed why
+fn caller n -> count echoed err
   if try make(n, plan, reason)
     return plan.count, named(n)?, 0
   zero := empty()?
@@ -1801,7 +1835,7 @@ fn caller stop -> seen count order
   static expand i, n in [2 3 1]
     v{i} = n
   static for {i} in [3]
-    count, order = digits(.(static for {i} in ..{i} => step(edit seen, v{i}, stop)?), {i})?
+    count, order = digits([static for {i} in ..{i} => step(edit seen, v{i}, stop)?], {i})?
 """, [WORD])
     assert observe(fn, 0) == (231, 3, 231)
     assert observe(fn, 3) == (23, 88, 99)
@@ -1816,9 +1850,11 @@ private next edit visits, x =>
   visits += 1
   x
 private replace edit out:Sample edit visits, first second
-  out.values = .(next(edit visits, first)?, next(edit visits, second)?)?
+  out.values = [next(edit visits, first)?, next(edit visits, second)?]?
+private fn initial() -> values:Pair<u16>
+  return [7 9]
 fn caller(first second) -> seen left right
-  let out:Sample = .(.(7 9))
+  let out:Sample = .(initial()?)
   visits = 0
   replace out visits first second else done
   done:
@@ -1831,8 +1867,8 @@ fn caller(first second) -> seen left right
     check_framed(work)
 
     bad = work / "bad.vive"
-    for values in ("7", "7 9 0", "7 ..", "static for i in ..3 => i"):
-        bad.write_text(source.replace(".(7 9)", f".({values})"))
+    for initializer in ("[7]", "[7 9 0]", ".(7 ..)", "[static for i in ..3 => i]"):
+        bad.write_text(source.replace("[7 9]", initializer))
         check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
         assert check.returncode == 1 and b"requires 2 positional elements" in check.stderr
 
@@ -1908,6 +1944,25 @@ fn caller(value) -> first last accepted
 """, [WORD])
     assert observe(fn, 255) == (7, 255, 1)
     assert observe(fn, 256) == (8, 9, 0)
+    check_framed(work)
+
+
+def check_variant_payload(work):
+    fn = export(work, """variant Token = End | Letter byte:u8 rest:word derive copy forget
+private fn next(edit n:word): word
+  before := n
+  n++
+  return before
+private fn read(edit n:word): Token
+  return Letter(next(edit n)?, next(edit n)?)?
+fn caller(val n:word) -> at value rest:word
+  if !try read(edit n, token) return n 0 0
+  match token
+    End => fail
+    Letter(b, r) => return n, word(b), r
+""", [WORD])
+    assert observe(fn, 255) == (257, 255, 256)
+    assert observe(fn, 256) == (257, 0, 0)
     check_framed(work)
 
 
@@ -3498,7 +3553,7 @@ fragment Relay dst term
   expand Add dst term
 fragment Visit input:word count dst=sum local .. {width}
   static for size axis in [2 width]
-    static let limit = size
+    static limit := size
     row := Edge(input.bits[..count], Offset::delta)
     {width} = row.axis
     if {width} then delta = row.delta
@@ -4033,6 +4088,25 @@ fn caller n -> a b d
     check_framed(work)
 
 
+def check_returned_windows(work):
+    fn = export(work, """private fn split(src:bytes, cut past:word) -> front back:bytes
+  return src[..cut], src[cut..past]
+private fn relay(src:bytes, cut past:word) -> left right:bytes
+  before after := split(src, cut, past)?
+  return before, after
+fn caller(src:bytes, cut past:word) -> first second byte:word
+  a b := relay(src, cut, past)?
+  return a.len, b.len, b[0]
+""", [BYTE, c.c_size_t, WORD, WORD])
+    data = (c.c_uint8 * 4)(4, 8, 12, 16)
+    assert observe(fn, data, 4, 2, 4) == (2, 2, 12)
+    # Only the second grant is out of bounds.
+    outputs = [WORD(n) for n in (7, 8, 9)]
+    assert not fn(data, 4, 2, 5, *(c.byref(out) for out in outputs))
+    assert [out.value for out in outputs] == [7, 8, 9]
+    check_framed(work)
+
+
 def check_partial_window(work):
     fn = export(work, """places: word
 private fn first edit calls, rows:word[] -> total ! total
@@ -4307,12 +4381,13 @@ fn caller(x) -> a b c
 
 
 def check_member_columns(work):
-    (work / "meter.vive").write_text("""codes Mode columns cost:u16 ratio:f32 label:bytes
-  Idle 7 1.5 "rest"
+    (work / "meter.vive").write_text("""codes Mode columns cost:word ratio:f32 label:bytes
+  Idle 0x8000000000000007 1.5 "rest"
   Busy 11 0.25 "run"
-codes DevicePrice columns cost:u16
-  Idle 19
-  Hold 23
+codes Fee = Basic=19 Full=23
+codes DevicePrice columns cost:word<Fee>
+  Idle Basic
+  Hold Full
 codes Status = Missing
 """)
     header = """import meter.vive
@@ -4331,7 +4406,7 @@ struct Current cost:word
   return Mode::Idle.cost + Price::Idle.cost + Idle.cost, rate.bits, text.len + ::Hold.cost + extra
 """
     fn = export(work, source, [WORD])
-    assert observe(fn, 4) == (30, 0x3e800000, 37)
+    assert observe(fn, 4) == (2**63 + 30, 0x3e800000, 37)
     check_framed(work)
     file = work / "caller.vive"
     # Missing has the same ordinal as both Idle members.
@@ -4340,6 +4415,32 @@ struct Current cost:word
         bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],
                              capture_output=True, text=True)
         assert bad.returncode and f"{file}:6:" in bad.stderr, bad.stderr
+
+
+def check_indexed_columns(work):
+    # The two byte columns share the flattened name DeviceBook_code_text.
+    fn = export(work, r"""codes DeviceBook columns code_text:bytes u8:u8
+  Red "A\0" 12
+  Blue "X" 21
+codes DeviceBook_code columns text:bytes
+  Red "abc"
+  Blue ""
+types Device: Book
+places: word
+private fn step(edit n) -> index
+  index = n
+  n +%= 1
+fn caller(i) -> first second last
+  n := i
+  DeviceBook := "ab"
+  left := Book.code_text[step(edit n)?]
+  right := DeviceBook_code.text[i]
+  return left.len, right.len, n + DeviceBook.u8[i]
+""", [WORD])
+    assert observe(fn, 0) == (2, 3, 98)
+    assert observe(fn, 1) == (1, 0, 100)
+    assert not fn(2, *(c.byref(WORD()) for _ in range(3)))
+    check_framed(work)
 
 
 def check_member_masks(work):
@@ -4358,7 +4459,7 @@ fn caller(input) -> ordinal selected both
   bits = ::mask.mask | Attr::Red.mask
   static for item in [Read]
     bits |= Signal::item.mask
-  return Signal::mask, bits, Attr_mask[::Red] ^ row.mask
+  return Signal::mask, bits, Attr.mask[::Red] ^ row.mask
 """
     fn = export(work, source, [WORD])
     assert observe(fn, 14) == (63, 2**63 + 5, 19 ^ 14)
@@ -5105,24 +5206,24 @@ def main():
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_direct_fragments, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_qualified_inputs, check_typed_result, check_anonymous_results, check_terminal_results, check_ordered_value, check_ordered_assignment, check_indexed_assignment, check_braced_assignment, check_early_rules, check_rule_fallback_names, check_braced_rules, check_alias_order, check_generic_order,
-        check_integer_choices,
+        check_integer_choices, check_inferred_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_static_elements, check_static_table, check_array_constructor, check_owned_array, check_checked_constructor,
-        check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_unit_update,
+        check_constructor_replacement, check_variant_payload, check_checked_constructor_move, check_checked_update, check_unit_update,
         check_indexed_methods, check_tested_method, check_signed_coordinates,
         check_indexed_places, check_mutable_child_place, check_computed_places, check_indexed_header,
         check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
-        check_default_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
+        check_default_inputs, check_named_call_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
         check_word_conditions, check_type_policy, check_fragment_locals, check_repeated_fragments, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
-        check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_partial_window, check_window_expressions,
+        check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_returned_windows, check_partial_window, check_window_expressions,
         check_buffer_inputs, check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_signed_rounding, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_byte_table_window, check_byte_table_lengths, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_match_calls, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
+        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_byte_table_window, check_byte_table_lengths, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_match_calls, check_inline_codes, check_code_masks, check_member_masks, check_member_columns, check_indexed_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

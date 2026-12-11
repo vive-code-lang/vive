@@ -3,9 +3,9 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from functools import cached_property
 
-import c_abi
-from images import code_rows
-from manifest import exported_member
+from . import c_abi
+from .images import code_rows
+from .manifest import exported_member
 
 
 @dataclass
@@ -209,7 +209,7 @@ def resolve_workers(root, images, local, inline, packages):
 
 def archive_relocations(packages, images, installed):
     """Select checked adapters referenced but deliberately left out of native archives."""
-    missing = {n for _, _, obj in installed.values() for n in obj["calls"]} - installed.keys()
+    missing = {n for worker in installed.values() for n in worker.calls} - installed.keys()
     if not missing:
         return []
     return [worker_entry(m) for pkg in packages for m in images.header(pkg)["members"]

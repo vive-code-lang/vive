@@ -56,12 +56,14 @@ def singles := "{}[](),.?:;~!+-*/%<>=^|&".toList
 
 def symbol (x : Char) (tail : List Char) : Option (Token × List Char) := do
   if let y::rest := tail then
-    let pair := String.mk [x,y]
-    if outside.contains pair then none
-    if pairTokens.contains pair then
-      if (pair == "<<" || pair == ">>") then
-        if let '=' :: more := rest then return (.symbol (pair ++ "="),more)
-      return (.symbol pair,rest)
+    -- A separator or the start of a name or number ends a single punctuator.
+    unless spaces y || continuesName y do
+      let pair := String.mk [x,y]
+      if outside.contains pair then none
+      if pairTokens.contains pair then
+        if (pair == "<<" || pair == ">>") then
+          if let '=' :: more := rest then return (.symbol (pair ++ "="),more)
+        return (.symbol pair,rest)
   guard (singles.contains x)
   return (.symbol (String.singleton x),tail)
 
@@ -74,11 +76,12 @@ def scan (fuel : Nat) (chars : List Char) (acc : Tokens)
   | k+1, x::xs => do
     if spaces x then scan k xs acc numberEnd
     else if startsName x then
-      let name := String.mk (x :: xs.takeWhile continuesName)
-      scan k (xs.dropWhile continuesName) (.name name :: acc) numberEnd
+      let (name,rest) := xs.span continuesName
+      scan k rest (.name (String.mk (x :: name)) :: acc) numberEnd
     else if x.isDigit then
-      let n ← decimal (x :: xs.takeWhile Char.isDigit)
-      let (t,rest) ← numberEnd n (xs.dropWhile Char.isDigit)
+      let (digits,tail) := xs.span Char.isDigit
+      let n ← decimal (x :: digits)
+      let (t,rest) ← numberEnd n tail
       scan k rest (t :: acc) numberEnd
     else
       let (t,rest) ← symbol x xs

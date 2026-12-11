@@ -6,51 +6,43 @@ places dst work u v:buffer<f64>
 private fn vector(n) -> dst
   buffer.init dst n ?
   on fail drop(dst)
-  let one:f64
   for i in 0..n
-    fp.of_word one 1
+    one := 1.0
     buffer.put dst one ?
 
 # The matrix is indexed by diagonals. Never materialize it.
 private fn element(i, j) -> a:f64
   diagonal = i + j
   index = diagonal * (diagonal + 1) / 2 + i + 1
-  let one denominator:f64
-  fp.of_word one 1
-  fp.of_word denominator index
-  a = one / denominator
+  a = 1.0 / f64(index)
 
 static for (multiply, row, col) in [(forward, i, j), (transpose, j, i)]
-  private fn multiply(src:ref<buffer<f64>>, edit dst)
+  private fn multiply(src:&buffer<f64>, edit dst)
     n = src.len
     let sum a:f64
     for i in 0..n
-      fp.of_word sum 0
+      sum = 0
       for j in 0..n
         a = element(row, col)?
         x = src[j]
         sum = sum + a * x
       dst[i] = sum
 
-private fn normal(src:ref<buffer<f64>>, edit work, edit dst)
+private fn normal(src:&buffer<f64>, edit work, edit dst)
   forward(src, edit work)?
   transpose(&work, edit dst)?
 
 fn spectral_norm(edit out:Stream, n)
   guard n > 0
-  invoke vector n u ?
-  on fail drop(u)
-  invoke vector n v ?
-  on fail drop(v)
-  invoke vector n work ?
-  on fail drop(work)
+  static expand dest in [u, v, work]
+    invoke vector n dest ?
+    on fail drop(dest)
   for k in 0..10
     normal(&u, edit work, edit v)?
     normal(&v, edit work, edit u)?
 
   let uv vv norm:f64
-  fp.of_word uv 0
-  fp.of_word vv 0
+  uv vv = ..0
   for i in 0..n
     x = u[i]
     y = v[i]

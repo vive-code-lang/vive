@@ -130,7 +130,7 @@ def publish(plan, destination):
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description='Emit Surface callable exports')
+    parser=argparse.ArgumentParser(prog='vive emit-core-exports', description='Emit Surface callable exports')
     parser.add_argument('source',type=Path)
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)

@@ -1,22 +1,23 @@
 # Read bytes directly
 
-Use explicit numeric domains to read a byte or the byte count without a provider
-wrapper:
+The return domain can check a selected byte or the byte count.
 
 ```vive
 module bytes;
 pub domain Index=0..18446744073709551615;
 pub domain Byte=0..255;
-pub read(view input:Bytes,index:Index)->Byte {return Byte(input[index]);}
-pub length(view input:Bytes)->Index {return Index(input.len);}
+pub read(view input:Bytes,index:Index)->Byte {return input[index];}
+pub length(view input:Bytes)->Index {return input.len;}
 ```
 
-Both normal `view` and `edit` builtin Bytes roots are eligible. The selected byte
-or count receives its actual domain guard; unselected bytes are not scanned.
-Positions have independently determined numeric domains, or unsigned-word literal
-syntax. Raw projections, implicit domains, arbitrary host carriers, nominal Bytes
-and raw/internal byte experiments receive no new permission. Existing scalar or
-record fields named len remain ordinary.
+In the normal profile, both `view` and `edit` built-in Bytes roots support
+these reads. Only the selected byte or count receives the domain check.
+The index needs its own numeric domain or an unsigned word literal.
+`Byte(input[index])` and `Index(input.len)` spell out the checks when the
+destination leaves the domain open. The original F01 and F02 cases now succeed
+because each return declares a numeric domain. The remaining
+refusals and the permissions of internal profiles are unchanged.
+[Checked reads](../../../spec/SPEC.md#s-library-018)
 
 A read of an edit root is a scalar snapshot. Later writes do not change it;
 later reads see current bytes. Readonly roots cannot fill edit formals. Existing

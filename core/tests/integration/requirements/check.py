@@ -73,6 +73,16 @@ def check():
         failure = subprocess.run([BIN / "vive", "check", bad], text=True, capture_output=True)
         assert failure.returncode == 1 and "call 'even': 'Ticket' does not satisfy the key bound" in failure.stderr
 
+        # A mutable child lowers to an adapter. Name the operation the caller can edit.
+        bad.write_text("""places child:mutslice<T>
+private fn visit<T,K> edit child
+  return
+fn caller<T> edit child
+  visit(..)?
+""")
+        failure = subprocess.run([BIN / "vive", "check", bad], text=True, capture_output=True)
+        assert failure.returncode == 1 and "'visit'" in failure.stderr and "'K'" in failure.stderr
+
         # A fixed signature bound also applies to the concrete fallback body when
         # a different tuple has an override and the call went through an open wrapper.
         bad.write_text("""resource Ticket id:word

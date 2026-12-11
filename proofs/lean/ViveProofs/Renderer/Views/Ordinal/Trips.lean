@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.IterationProof
 import ViveProofs.Renderer.Views.Ordinal.Updates
 
 /-! Once the preheader succeeds, the modular induction value at

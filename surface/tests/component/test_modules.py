@@ -13,6 +13,31 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_concise_body_returns_the_selected_imported_outcome(self):
+        source = """module entry;
+        import units as u;
+        twice(x) => x+x;
+        pub run(n:u.N) -> u.N => match u.bump(n) {
+            Ok(next) => twice(next);
+            Err(_) => 0;
+        };"""
+        for n, expected in [(2, {'status': 'ok', 'value': 6}), (3, {'status': 'trap'}),
+                            (7, {'status': 'ok', 'value': 0})]:
+            with self.subTest(n=n):
+                result = request('run', path=HERE/'fixtures/entry.vive', source=source, entry='run', inputs=[n])
+                self.assertEqual(result['observation'], expected)
+
+    def test_logical_signature_suggests_a_call_with_an_exact_default(self):
+        fields = dict(path='defaults.vive',
+                      source='private fn step(x:word, n:word=0x123456789abcdef) -> y:word = x ^ n\n')
+        sig = request('signature', **fields, entry='step')['signatures'][0]
+        mask = 0x123456789abcdef
+        self.assertEqual(sig['parameters'][1]['default'], str(mask))
+        call = sig['calls'][0]['text']
+        fields['source'] += f'fn go(x:word) -> y:word\n  {call}\n'
+        result = request('run', **fields, entry='go', inputs=[1])
+        self.assertEqual(result['observation']['value'], mask ^ 1)
+
     def test_value_library_import_and_project_override(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -198,8 +223,7 @@ family Both
             self.assertEqual(pair['parameters'][-1]['default'], '2')
             files['entry.vive'] += f"fn count_rows {pair['calls'][0]['text']} -> n:u32 = count\n"
             fn, = request('signature', **user, entry='count_rows')['signatures']
-            self.assertEqual(fn['parameters'], [{k: p[k] for k in ('name', 'type', 'mode')}
-                                                for p in pair['parameters']])
+            self.assertEqual(fn['parameters'], pair['parameters'])
 
     def test_check_and_signature_share_logical_imports(self):
         with tempfile.TemporaryDirectory() as directory:

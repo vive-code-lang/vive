@@ -22,6 +22,7 @@ def braced := literal "{" ⋅ many (ref "statement") ⋅ literal "}"
 def rhs := value ⋅ semi
 def init := literal ":=" ⋅ rhs
 def assign := ref "place" ⋅ literal "=" ⋅ rhs
+def compound := ident ⋅ optional ValueShapes.field ⋅ ref "numeric-op" ⋅ literal "=" ⋅ rhs
 def bind := ident ⋅ optional (literal ":" ⋅ ref "type") ⋅ init
 def pattern := ref "path" ⋅ optional ValueShapes.binders
 def outcome := ValueShapes.header ⋅ literal ":=" ⋅ value ⋅ literal "else" ⋅ block
@@ -31,7 +32,9 @@ def unpack := literal "(" ⋅ names ⋅ literal ")" ⋅ init
 def capture := literal "view" ⋅ ident ⋅ init
 def failure := literal "using" ⋅ alt (literal "keep") (literal "replace") ⋅ ident ⋅ init
 def ret := literal "return" ⋅ optional value ⋅ semi
-def returned := literal "return" ⋅ literal "match" ⋅ value ⋅ ValueShapes.arms "returned-arm" ⋅ semi
+def matchedResult := literal "match" ⋅ value ⋅ ValueShapes.arms "returned-arm" ⋅ semi
+def returned := literal "return" ⋅ ref "matched-result"
+def expressionBody := literal "=>" ⋅ alt rhs (ref "matched-result")
 def armHead := ref "pattern" ⋅ literal "=>"
 def arm := armHead ⋅ alt block (ref "return")
 def returnedArm := armHead ⋅ rhs
@@ -49,9 +52,10 @@ end StatementShapes
 open StatementShapes in
 def statementShapes : Rules := expressionShapes ++ kinds.map (fun k => ("statement",ref k)) ++ [
   ("block",braced), ("place",ident), ("place",ident ⋅ ValueShapes.field), ("place",ident ⋅ ValueShapes.index),
-  ("assignment",assign), ("binding",StatementShapes.bind), ("outcome-binding",outcome), ("record-binding",unpack),
+  ("assignment",assign), ("assignment",compound), ("binding",StatementShapes.bind), ("outcome-binding",outcome), ("record-binding",unpack),
   ("host-capture",capture), ("failure-binding",failure), ("return",ret), ("return",ref "returned-match"),
-  ("returned-match",returned), ("match",matched), ("path",ident), ("pattern",pattern), ("arm",arm),
+  ("returned-match",returned), ("matched-result",matchedResult), ("expression-body",expressionBody),
+  ("match",matched), ("path",ident), ("pattern",pattern), ("arm",arm),
   ("returned-arm",returnedArm), ("conditional",conditional), ("loop",loop), ("count-iteration",count),
   ("scope",scope), ("statement",literal "break" ⋅ semi), ("statement",literal "continue" ⋅ semi)]
 

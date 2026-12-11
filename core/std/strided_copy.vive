@@ -1,8 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import byte_copy.vive
-import byte_plane.vive
-import byte_ranges.vive
-import strided_disjoint.vive
+imports byte_copy byte_plane byte_ranges strided_disjoint
 
 places: word
 

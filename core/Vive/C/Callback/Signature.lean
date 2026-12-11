@@ -27,8 +27,7 @@ def name : Read String := do
   return id
 
 /-- The closing parenthesis is consumed. -/
-def list (read : Read α) : Read (List α) := fun ts =>
-  Scalar.Parser.parametersWith read ts.length ts
+def list (read : Read α) : Read (List α) := Scalar.Parser.parametersWith read
 
 def complete (p : Read α) (ts : Tokens) : Option α := do
   let (v,[]) ← p.run ts | none

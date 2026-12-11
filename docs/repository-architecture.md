@@ -42,7 +42,7 @@ The Surface implementation is under `core/Vive/Surface/`. The top-level `surface
 | Change | Implementation | What crosses the boundary |
 | --- | --- | --- |
 | Parse syntax or report a source location | [Surface syntax](../core/Vive/Surface/Syntax.lean), [declarations](../core/Vive/Surface/Declarations.lean) | Located syntax enters the resolver. |
-| Resolve a name, infer a type or check a source obligation | [Frontend](../core/Vive/Surface/Frontend.lean), [pipeline](../core/Vive/Surface/Pipeline.lean) | Checked functions, ownership plans and provider declarations feed lowering and authoring queries. |
+| Resolve a name, infer a type or check a source obligation | [Frontend](../core/Vive/Surface/Frontend.lean), [unit checks](../core/Vive/Surface/Pipeline.lean) | [Checked functions and plans](../core/Vive/Surface/Pipeline/Model.lean) feed [lowering](../core/Vive/Surface/Pipeline/Lower.lean) and authoring queries. |
 | Lower a body or adapt a signature | [Value bodies](../core/Vive/Surface/Body.lean), [framed declarations](../core/Vive/Surface/Framed.lean), [frame expressions](../core/Vive/Surface/Frame/Expressions/Lower.lean), [exports](../core/Vive/Surface/Export.lean) | Value and call emitters lower each framed expression into the caller’s places. An explicit export renders the selected entry and its helpers with a source map. |
 | Change the representation of an instruction | [Source declarations](../core/Vive/Core/IR/Declarations.lean), [resolved operations](../core/Vive/Core/IR/Operation.lean), [checked program](../core/Vive/Core/IR/Program.lean) | Each checked procedure retains the source declaration alongside instructions that refer to slot indices. Reference and native planning share this representation. |
 | Check loans, grants or the state on return | [Core frontend](../core/Vive/Frontend.lean), [checker](../core/Vive/Core/Check.lean), [loader](../core/Vive/Compiler/Load.lean) | The checker admits a graph with actual slots for each call and obligations on success and refusal. |
@@ -63,7 +63,7 @@ From the checkout root, `./dev build --changed` builds modified, staged and new 
 
 Select an executable with `./dev build nativeC` or `./dev build surfaceCompiler`. Use `./dev build` for the [default tools](../dev), or go straight to `./dev check` with the suites that exercise the change. The driver builds their prerequisites in the same Lake cache. Pass `./dev --lake /path/to/lake` before the subcommand to select a toolchain explicitly.
 
-For a rebuild-time investigation, the [Lean rebuild study](../benchmarks/studies/core/lean_rebuild.py) edits a disposable copy of a selected Git revision. It measures elapsed time through the edited module and through its downstream tools. With the pinned Lake on `PATH`, run `python3 benchmarks/studies/core/lean_rebuild.py HEAD --cases call ssa`.
+The [Lean rebuild study](../benchmarks/studies/core/lean_rebuild.py) edits a disposable copy of a Git revision. With the pinned Lake on `PATH`, run `python3 benchmarks/studies/core/lean_rebuild.py HEAD --cases call ssa`. Each row reports elapsed time until the edited module and the selected tools are ready, total CPU seconds used by Lake and its children, and the number of jobs and native objects rebuilt. The first row lists the selected targets. To measure a single tool, add `--tools nativeC`. To measure the Core driver with its optional proof reader, use `--tools vive viveCoverage`.
 
 ### Keep a compiler edit local
 
@@ -80,6 +80,8 @@ Name the observation in the report. A retained-corpus check exercises its valida
 ## Test locations and entry points
 
 Run the commands in this table from the checkout root. `./dev check calls source host` builds the combined prerequisites once and runs the independent clients concurrently. Choose any combination of Core and standard-library suites listed by `./dev check --help`. The [suite runner](../core/tests/run.py) lists the precise build targets and clients. Use `lake build CoreUnits` in `core/` for all compile-time unit assertions.
+
+The suite compiles the [integer statement reader](../core/tests/integration/integers/Rendered.lean) and [Surface program reader](../core/tests/integration/tooling/SurfacePrograms.lean) once. Lake checks the declarations when it builds them. Each invocation runs the fixture programs again. To replay either client directly from `core/`, run `lake exe renderedIntegers` or `lake exe surfacePrograms`.
 
 To narrow a run, pass one or more test paths after `--test` or filter the paths with `--match` and a substring or quoted glob. The runner builds only the selected checks’ prerequisites and supplies each client’s arguments. This example compares the C loop guards with Lean’s trip counts and span checks.
 

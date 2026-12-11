@@ -1,11 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Commands
 import Vive.Compiler.Correspondence.Framed.Programs
 
-/-! Table qualification can rename the offset and payload workers.
-    Every other traversal component survives this binding, in order. -/
+/-! Bind the independently read commands as a typed script. Table qualification
+    may rename the offset and payload workers. All other traversal components
+    survive this binding in order. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface.Frame (CountLoop)
 open Core (Result)
+
+/-- Core resolves the primitive operands, indexed fields, call grants
+    and frame layouts of the interpreted actions in the ordinary way. -/
+def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) : Result Frame.Script := do
+  let s := {s with signature := p.origin.signature s.signature}
+  let counts ← s.resolveCounts (p.ranges.map RangeSite.count)
+  let script ← Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
+    p.calculations {} p.reads p.predicates counts
+  return {script with loans := ← outstanding script p.calls}
 
 def shapeOf (l : CountLoop) : CountLoop := {l with tables := none}
 

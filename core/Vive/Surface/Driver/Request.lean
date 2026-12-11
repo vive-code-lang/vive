@@ -34,10 +34,6 @@ private def mode (r : Json) : Except String CallPlan.Mode := do
   let some m := CallPlan.Mode.parse value | throw s!"unknown call strategy {value}"
   return m
 
-private def productJson (prod : Export.Product) : Json := json <|
-  [("core",toJson prod.text),("mappings",.arr prod.mapping),("core_entry",toJson prod.entry)] ++
-  prod.selection.toList.map (fun x => ("call_selection",x))
-
 private def exported (p : Program) (api : Interface) (entry : String) (r : Json) (symbol : Option String) : IO Export.Product := do
   let fn ← IO.ofExcept <| api.hostEntry entry
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
@@ -45,25 +41,21 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
 
 /-- Call a typed export directly when a bound scalar main cannot carry
     the inputs or the result. -/
-private def runCallable (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
+private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
   let types := p.checked.types
   let site := fn.decl.name.toSite
   let inputs ← IO.ofExcept <| bindInputs types fn args
-  IO.FS.withTempDir fun dir => do
-    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.FS.realPath dir))
-    let prod ← IO.ofExcept <| Export.produce input
-    let graph ← checkProduct dir prod
-    let abi ← IO.ofExcept do
-      match Compiler.Opt.ProbeABI.prepare graph prod.entry inputs with
-      | .ok abi => return abi
-      | .error reason => failAt fn.path site "S_INPUT" reason
-    let out ← IO.ofExcept <| abi.observeReference graph prod.entry
-    let result ← if out.ok then do
-      let value ← IO.ofExcept <| observeValue types fn.result out.words
-      pure (json [("status","ok"),("value",value)])
-    else pure (json [("status","trap")])
-    let result := if out.regions.isEmpty then result else result.setObjVal! "mutableBytes" (toJson out.regions)
-    return (productJson prod).setObjVal! "observation" result
+  let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.currentDir))
+  let prod ← IO.ofExcept <| Export.produce input
+  let graph ← checkProduct prod
+  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.Opt.ProbeABI.prepare graph prod.entry inputs)
+  let out ← IO.ofExcept <| abi.observeReference graph prod.entry
+  let result ← if out.ok then do
+    let value ← IO.ofExcept <| observeValue types fn.result out.words
+    pure (json [("status","ok"),("value",value)])
+  else pure (json [("status","trap")])
+  let result := if out.regions.isEmpty then result else result.setObjVal! "mutableBytes" (toJson out.regions)
+  return executionJson r prod result
 
 private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let root := p.graph.modules[0]!
@@ -111,6 +103,7 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
   let mut parses := #[]
   let mut checks := #[]
   let mut lowers := #[]
+  let mut coreBytes := #[]
   let mut instructions := #[]
   let mut roots := #[]
   let mut declarations := #[]
@@ -121,7 +114,9 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
     let p ← Program.loadWith path opts
     let checked ← IO.monoNanosNow
     let out ← exported p (interface p opts) entry r (string? r "exportName")
+    let bytes := out.text.utf8ByteSize
     let emitted ← IO.monoNanosNow
+    coreBytes := coreBytes.push bytes
     parses := parses.push (parsed-start)
     checks := checks.push (checked-parsed)
     lowers := lowers.push (emitted-checked)
@@ -129,7 +124,7 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
     instructions := instructions.push (out.declarations.foldl (fun n d => n + d.body.size) 0)
     roots := roots.push p.graph.modules.size
   return json [("parseNs",toJson parses),("loadCheckNs",toJson checks),("lowerNs",toJson lowers),
-    ("instructions",toJson instructions),("roots",toJson roots),("declarations",toJson declarations)]
+    ("coreBytes",toJson coreBytes),("instructions",toJson instructions),("roots",toJson roots),("declarations",toJson declarations)]
 
 private def providerReply [ToJson α] (file : FilePath) : Except String α → IO Json
   | .ok value => pure (toJson value)
@@ -147,7 +142,8 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   if op == "provider-snapshot" || op == "provider-sources" then
     let file := FilePath.mk path
     let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
-    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
+    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot")
+      (roots.map FilePath.mk) (staging := true))
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text
@@ -215,22 +211,18 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t
     if !scalar then
       if op == "run" && fn.params.all (fun (_,t) => Ownership.copyableMatchField types t || (t matches .view _)) then
-        return ← runCallable p fn args
+        return ← runCallable r p fn args
       if fn.params.any fun (_,t) => t matches .view _ | .host _ then
         throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: use emit-core-export for this entry"
       throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: fixed-input execution requires a scalar entry; use emit-core-export"
     let words ← IO.ofExcept <| boundWords types fn args
-    let bind := fun (dir : FilePath) => IO.ofExcept do
-      let input ← p.exportInput fn.decl.name.text (some dir)
-      Export.bindWords input words
-    if op == "emit-core" then
-      let dir := (← outputDir r).getD (← IO.currentDir)
-      return productJson (← bind dir)
-    IO.FS.withTempDir fun dir => do
-      let prod ← bind (← IO.FS.realPath dir)
-      let result ← if op == "run" then runCoreIn dir prod types fn.result
-        else buildCoreIn dir prod (← stringField r "output") ((string? r "opt").getD "2")
-      return (productJson prod).setObjVal! "observation" result
+    let dir ← if op == "emit-core" then outputDir r else pure none
+    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (dir.getD (← IO.currentDir)))
+    let prod ← IO.ofExcept <| Export.bindWords input words
+    if op == "emit-core" then return productJson prod
+    let result ← if op == "run" then runCore prod types fn.result
+      else buildCore prod (← stringField r "output") ((string? r "opt").getD "2")
+    return executionJson r prod result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 
 end Vive.Surface.Driver

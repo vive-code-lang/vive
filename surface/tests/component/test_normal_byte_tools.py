@@ -54,6 +54,13 @@ class NormalByteTools(unittest.TestCase):
         self.assertTrue(source[opening:closing].endswith('}'))
         self.assertIn('input[first..last]', source[opening:closing])
 
+    def test_bad_framed_inputs_are_located_at_the_selected_entry(self):
+        source = 'fn start() -> x:word = 0\nfn size src:bytes -> n:word = src.len\n'
+        for inputs in ([], ['hex:0']):
+            with self.subTest(inputs=inputs), self.assertRaises(Diagnostic) as error:
+                request('run', path='frame.vive', source=source, entry='size', inputs=inputs)
+            self.assertEqual((error.exception.code, error.exception.token.line), ('S_INPUT', 2))
+
     def test_typed_run_reports_stores_on_both_exits(self):
         source = """module edits;
 domain Byte = 0..255;

@@ -16,14 +16,6 @@ BIN = CORE / '.lake/build/bin'
 RUST_HOST = CORE / 'tools/rust_host.py'
 
 
-def tool_environment(lake):
-    env = os.environ.copy()
-    if lake:
-        lake = str(Path(lake).resolve())
-        env['PATH'] = str(Path(lake).parent) + os.pathsep + env.get('PATH', '')
-    return lake or 'lake', env
-
-
 def version(env, *args):
     return subprocess.check_output([*args, '--version'], cwd=CORE, env=env, text=True).splitlines()[0]
 
@@ -220,8 +212,7 @@ def native_storage(fixtures):
     return [f for f in fixtures if f['profile'] == 'storage' and f['check'] == 'check-exe' and f.get('run')]
 
 
-def build_core(lake, targets):
-    lake, env = tool_environment(lake)
+def build_core(lake, env, targets):
     lean = version(env, lake, 'env', 'lean')
     expected = (CORE / 'lean-toolchain').read_text().strip().split(':v')[-1]
     assert f'version {expected},' in lean, 'Core conformance must use its pinned Lean toolchain'
@@ -233,10 +224,10 @@ def build_core(lake, targets):
     compiler = env.get('CC') or shutil.which('cc') or shutil.which('clang')
     if compiler:
         env['CC'] = compiler
-    return lake, env, lean
+    return lean
 
 
-def replay_fixtures(manifest, names, lake):
+def replay_fixtures(manifest, names, lake, env):
     """Replay just the named fixtures, without publishing a conformance report."""
     by_id = {fixture['id']: fixture for fixture in manifest['fixtures']}
     try:
@@ -248,7 +239,7 @@ def replay_fixtures(manifest, names, lake):
     targets = {exports.get(f['profile'], 'vive') for f in fixtures}
     if storage:
         targets.add('nativeC')
-    _, env, _ = build_core(lake, sorted(targets))
+    build_core(lake, env, sorted(targets))
     with tempfile.TemporaryDirectory(prefix='vive-fixtures-') as work, ThreadPoolExecutor() as pool:
         clients = CoreChecks(env, Path(work))
         native, checked = clients.submit_fixtures(pool, storage, fixtures)
@@ -258,8 +249,8 @@ def replay_fixtures(manifest, names, lake):
             print(f"{case['id']} passed ({case['expected']}{extra})")
 
 
-def conformance(manifest, lake):
-    lake, env, lean_version = build_core(lake, ['vive', 'nativeC', 'nativeOwn', 'declarations'])
+def conformance(manifest, lake, env):
+    lean_version = build_core(lake, env, ['vive', 'nativeC', 'nativeOwn', 'declarations'])
     compiler = env.get('CC')
     rustc = shutil.which('rustc')
     assert compiler and rustc, 'native conformance needs a C compiler and rustc; no skipped pass'
@@ -302,10 +293,9 @@ def conformance(manifest, lake):
     return report
 
 
-def cpu_conformance(manifest, destination, lake):
+def cpu_conformance(manifest, destination, lake, env):
     """Run the maintained CPU clients at this revision and retain their actual exit codes."""
     tools = ['vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'declarations', 'viveLsp', 'viveCoverage']
-    lake, env = tool_environment(lake)
     subprocess.run([lake, 'build', *tools], cwd=CORE, env=env, check=True)
     report = {**revision(manifest), 'platform': platform.platform()}
     report['toolchains'] = {

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow
-import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Compiler.Correspondence.Framed.Indexed.Prepare
+import Vive.Core.Check.Flow
+import Vive.Core.Reference.FrameOccupancy.Composition.Frames
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 import Vive.Core.Declarations.Linked
 
@@ -51,18 +51,5 @@ abbrev Usable (a : Assignment) (graph : Checked) (q : CheckedProc) (rows : Rows)
 def Supplied (a : Assignment) (slots : Slots) (root : Nat) :=
   (∃ v, readByteView slots root = .ok v) ∧ (∃ item, liveAt slots a.item = .ok item) ∧
     ∀ i ∈ a.indices, ∃ n, readArg slots i.value.saved = .ok n
-
-open FrameOccupancy
-
-theorem Usable.operands {g : Checked} {q : CheckedProc} {pc : Nat} {slots : Slots}
-    (h : Usable a g q (states g q) pc receiver) (size : slots.size = q.decl.slots.length)
-    (cert : Composition.Certificate g.declarations g name hosted) (resolved : g.findProc? name = some top)
-    (ok : Composition.Inputs g.records top.decl args)
-    (path : Provider.Current g policy (Composition.Supply g.records) top (entrySlots top args) ⟨q,pc,slots⟩ ks) :
-    Supplied a slots receiver := by
-  obtain ⟨rows,found,realizes,_,held⟩ := Composition.suppliedCurrent cert resolved ok path
-  rw [states,found] at h
-  obtain ⟨v,x,indices⟩ := h (realizes.size_eq.trans size)
-  exact ⟨held.byteView v,held.live x,fun i mem => held.word (indices i mem)⟩
 
 end Vive.Compiler.Correspondence.Framed.Indexed

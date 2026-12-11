@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Interface
 import Vive.Surface.Document
-import Vive.Surface.Elaboration
+import Vive.Surface.Elaboration.Scheme
 
 /-! Collect shared declarations from a parsed module. Check each numeric
     scheme and retain its authored definition for downstream callers. -/

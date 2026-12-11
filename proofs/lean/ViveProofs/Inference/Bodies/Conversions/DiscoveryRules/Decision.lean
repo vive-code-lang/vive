@@ -11,7 +11,7 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 open Groups (Report)
 open Setup (Declared Computes Known)
 open Headers (declarations specification Schema LegalHeaders)
-open Checking (Policies Scalars)
+open Checking (Policies)
 open Replacements (AnnotatedViews)
 
 def Accepts (s : Schema) (ws : Array Work) (ext : Std.HashSet String) :=
@@ -37,8 +37,8 @@ theorem disagreement (conflict : Conflict (possible (Setup.Environments (specifi
     (Groups.script (specification ws env ts) ws)) i j t u) : ¬Computes ws env ext ts rows out :=
   fun ok => conflict.impossible (produces p ok).admissible
 
-variable (scalar : Scalars env) (views : AnnotatedViews ws)
-include scalar views
+variable (views : AnnotatedViews ws)
+include views
 
 theorem complete (a : Accepts (specification ws env ts) ws ext) :
     ∃ rows out, Computes ws env ext ts rows out ∧ Known out = late (specification ws env ts) ws := by
@@ -46,7 +46,7 @@ theorem complete (a : Accepts (specification ws env ts) ws ext) :
   obtain ⟨legal,policy,checked⟩ := a
   obtain ⟨checker,z,prep,load⟩ := (Headers.setup_iff ws env ext ts).mpr legal
   have use := installed prep p load
-  have ready := policies prep p load scalar views (compatible checked) policy
+  have ready := policies prep p load views (compatible checked) policy
   have ins := Setup.installation (Headers.prepared prep).catalog load
   have made := Groups.built prep ins rfl use ready
   have admit : Groups.valid s ws (Known z) := (conservative prep p load).valid.symm ▸ checked
@@ -58,7 +58,7 @@ theorem decision : (∃ rows out, Computes ws env ext ts rows out) ↔ Accepts (
   constructor
   · rintro ⟨_,_,h⟩;exact sound p h
   · intro a
-    obtain ⟨rows,out,ok,_⟩ := complete p scalar views a
+    obtain ⟨rows,out,ok,_⟩ := complete p views a
     exact ⟨rows,out,ok⟩
 
 end ViveProofs.Inference.Bodies.Conversions.DiscoveryRules

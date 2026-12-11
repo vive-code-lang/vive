@@ -13,6 +13,8 @@ open Vive.Source.Ambient (ambientExpr builtin choose binary?)
 inductive Formula (p : Precision) : Expr → Expression → Prop
   | decimal (lit : t.isDecimal = true) :
       Formula p (.name t) (.bits (ofDecimal p t.text).toNat.toUInt64)
+  | whole (lit : t.isBase10 = true) :
+      Formula p (.literal t n) (.bits (ofDecimal p t.text).toNat.toUInt64)
   | input (lit : t.isDecimal = false) (pos : t.text = "x" ++ toString k) :
       Formula p (.name t) (.input k)
   | convert (head : spelling (.convert kind) = some t.text) (pos : n.text = "x" ++ toString k) :
@@ -78,6 +80,7 @@ theorem formula (h : ambientExpr p s = .ok x) : Formula p s x := by
   case case13 hd ih1 ih2 =>
     obtain ⟨_,a,_,b,rfl⟩ := h
     exact .binary (operator_iff.mp hd) (ih1 a) (ih2 b)
+  case case15 lit => subst x; exact .whole lit
 
 theorem formula_iff : ambientExpr p s = .ok x ↔ Formula p s x := ⟨formula, Formula.read⟩
 

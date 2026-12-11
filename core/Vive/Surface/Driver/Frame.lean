@@ -31,9 +31,6 @@ private def api (i : Input) (name : Option String) : Except String Json := do
     ("functions",.arr (ds.map fun d => json [("name",d.procedure.get!.name),("frame",toJson d.frameWords)]))]
   return contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 
-private def emitted (p : Export.Product) := json [
-  ("core",p.text),("core_entry",p.entry),("mappings",.arr p.mapping)]
-
 private def inputText (val : Json) : String := val.getStr?.toOption.getD val.compress
 
 private def forward (target : Source.Declaration) (alias : String) : Source.Declaration :=
@@ -58,6 +55,7 @@ private def relocated (i : Input) (out : FilePath) : Array Source.Declaration :=
     relocated output, imports continue to resolve to the same physical files. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
     (bound : Option (Array UInt64) := none) : Except String Export.Product := do
+  let i := {i with root := i.physical.get}
   let root ← entryDecl i name
   let alias := alias.getD name
   if alias != name && i.root.declarations.any (·.procedure.any (·.name == alias)) then
@@ -109,32 +107,34 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
     let rows ← entries.mapIdxM fun idx n => do
       let alias := if bundled then some s!"bundle_entry_{idx}" else none
       let p ← IO.ofExcept <| if let some target := alias then do
-        let d ← entryDecl i n
+        let d ← entryDecl {i with root := i.physical.get} n
         let relative := if (field? r "outputDir").isSome then Program.relativeImport (FilePath.mk i.root.file.get!) out else i.root.file.get!
         let dep : Source.Declaration := {header := {d.header with content := ["import",relative]}}
         if i.root.declarations.any (·.procedure.any (·.name == target)) then
           failAt path (Site.atPosition d.header.number 1) "S_DUPLICATE" s!"bundle symbol {target} already exists"
         pure (Export.render target #[dep,forward d target])
       else product i out n none
-      return (emitted p).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
+      return (productJson p).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
     return json [("entries",.arr rows),("bindings",json []),("profile","frame"),("core_admission","checked")]
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
-    discard <| IO.ofExcept <| entryDecl i entry
-    let abi ← IO.ofExcept <| Compiler.Opt.ProbeABI.prepare i.checked entry (args.toList.map inputText)
+    let decl ← IO.ofExcept <| entryDecl i entry
+    let site := Site.atPosition decl.header.number decl.header.column
+    let abi ← IO.ofExcept <| inputResult (decl.header.file.getD path) site
+      (Compiler.Opt.ProbeABI.prepare i.checked entry (args.toList.map inputText))
     let result ← IO.ofExcept <| abi.reference i.checked entry
     return json [("observation",result.setObjVal! "value" ((field? result "result").getD .null))]
   | "emit-core-export" | "emit-core-unit" =>
-    return emitted (← IO.ofExcept <| product i (← directory r) entry (string? r "exportName"))
+    return productJson (← IO.ofExcept <| product i (← directory r) entry (string? r "exportName"))
   | "emit-core" | "build" =>
     let words ← IO.ofExcept <| args.mapM fun a => Core.Reference.parseWordInput (inputText a)
-    if op == "emit-core" then return emitted (← IO.ofExcept <| product i (← directory r) entry none (some words))
-    return ← IO.FS.withTempDir fun tmp => do
-      let p ← IO.ofExcept <| product i tmp entry none (some words)
-      let out ← buildCoreIn tmp p (← stringField r "output") ((string? r "opt").getD "2")
-      return (emitted p).setObjVal! "observation" out
+    let dir ← if op == "emit-core" then directory r else IO.currentDir
+    let p ← IO.ofExcept <| product i dir entry none (some words)
+    if op == "emit-core" then return productJson p
+    let out ← buildCore p (← stringField r "output") ((string? r "opt").getD "2")
+    return executionJson r p out
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 
 end Vive.Surface.Driver.FrameRequest

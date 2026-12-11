@@ -124,8 +124,7 @@ set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.records) :
     Ensures (Immediate g) (resolveOrdinaryOp p d words) := by
-  opcodeCases resolveOrdinaryOp
-  case fallback => exact key_or_word m lookup
+  sectionCases resolveOrdinaryOp using key_or_word m lookup
   case pack | unpack => unfold resolveProduct; sources
   case inject | «case» => unfold resolveVariant; sources
   case view_open | view_int_bytes => unfold openView; sources
@@ -154,6 +153,7 @@ theorem Matched.immediate (m : Matched d g) (lookup : SameLookup p.records g.rec
   repeat' first
     | simp only [pure_bind,bind_pure,integer_,lane_,scalar_ m,normal_ m lookup]
     | split
+    | exact ensures_throw _
   all_goals sources
 
 end Vive.Core.Check.OperandScope

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ascii.vive
-import utf8.vive
+imports ascii utf8
 
 places: word
 places src:bytes

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Distinct
 import Vive.C.Scalar.Worker.Labels
 import Vive.C.Scalar.Worker.Statements
 
@@ -64,7 +65,11 @@ private def declared (ts : Tokens) (row : Worker B V × P) :=
 def readWith (pre : Prologue V P) (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
     (text : String) (expand : Tokens → Tokens) (lex : String → Option Tokens) : Option (Worker B V × P) :=
   let w := (lex text).bind fun ts => (definition? decls entries pre (expand ts)).map (declared ts)
-  w.filter fun (worker,_) => decide ((worker.vars.map decls.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
+  w.filter fun (worker,_) => allDistinct (worker.vars.map decls.name) && allDistinct (worker.blocks.map Prod.fst)
+
+theorem uniqueWith (h : readWith pre decls entries text expand lex = some row) :
+    (row.1.vars.map decls.name).Nodup ∧ (row.1.blocks.map Prod.fst).Nodup := by
+  simpa [allDistinct_iff] using (Option.filter_eq_some.mp h).2
 
 def readFunction (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
     (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
@@ -111,7 +116,7 @@ theorem uniqueExpanded (h : parseWorkerExpanded text expand = some w) : (w.vars.
   obtain ⟨p,hit,rfl⟩ := Option.map_eq_some'.mp h
   rw [Worker.vars,← (Control.valid p).params, ← (Control.valid p).locals]
   obtain ⟨_,read,rfl⟩ := Option.map_eq_some'.mp hit
-  exact (of_decide_eq_true (Option.filter_eq_some.mp read).2).1
+  exact (uniqueWith read).1
 
 theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodup :=
   uniqueExpanded (expand := id) h

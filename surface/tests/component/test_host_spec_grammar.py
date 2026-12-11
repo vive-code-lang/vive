@@ -52,6 +52,8 @@ record Group order left order right:word
 record Mark order order:word
 private record Pos anchored bytes offset:word
 private record PairPos paired left right left:Pos right:Pos
+fn combine(a b:bytes, take x:Pos@a, take y:Pos@b) -> PairPos@a&b
+  return PairPos(move x, move y)
 resource Frame read owner:word
 sealed variant Choice = Empty | Present value:word derive copy forget
 places: word
@@ -72,6 +74,21 @@ fn convert(x) -> y
     return x
   consume x>>1 ?
   return get()?
+""")
+
+    def test_multiline_tables_with_multiple_and_indexed_binders(self):
+        self.grammar.accepts("""static for name amount in [
+  small 1,
+  same 0,
+]
+  fn {name}() -> y:word
+    y = amount
+    static expand i, field factor in [
+      lo 2,
+      hi 4,
+    ]
+      y +%= factor
+    return y
 """)
 
     def test_long_sequence_of_declarations(self):

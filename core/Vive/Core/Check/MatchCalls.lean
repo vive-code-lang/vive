@@ -49,7 +49,7 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
           else if token.front.isDigit then pure Ty.word else do
             let (j,_) ← frame.callActual token 0
             pure (frame.slot j).ty
-          bindings ← inferCallBinding callee.name bindings f.ty ty
+          bindings ← inferCallBinding callee.sourceName bindings f.ty ty
         let .named nominal ts := result.ty | throw "expected a nominal result"
         let some r := records.find? (·.name == nominal) | throw s!"unknown variant '{nominal}'"
         for arm in Syntax.Variants.alternatives arms do
@@ -58,8 +58,8 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
           let some index := r.cases.findIdx? (·.1 == tag) | throw s!"unknown case '{tag}'"
           for ((field,_),target) in (r.caseFields ts index).zip names do
             if let .ok j := frame.index target then
-              bindings ← inferCallBinding callee.name bindings field.ty (frame.slot j).ty
-        discard <| inferredCallTypes callee.name callee.params bindings
+              bindings ← inferCallBinding callee.sourceName bindings field.ty (frame.slot j).ty
+        discard <| inferredCallTypes callee.sourceName callee.params bindings
       let actuals := callee.args.map fun s => if s.name == result.name then held else args[formals.findIdx (·.name == s.name)]!
       let actualOf := fun n => (formals.zip args).findSome? fun (s,a) => if s.name == n then some a else none
       let slot : Slot := {

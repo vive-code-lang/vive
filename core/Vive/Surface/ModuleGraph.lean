@@ -24,9 +24,12 @@ structure Libraries where
   core : FilePath
   surface : FilePath
 
-/-- Checkout binaries live in core/.lake/build/bin. An installed compiler
-    lives in libexec/vive/bin with both libraries in the same distribution. -/
+/-- An interpreter or a private build can supply a checkout-style library tree.
+    Otherwise find the bundled sources beside the compiler installation. -/
 def libraries : IO Libraries := do
+  if let some dir ← IO.getEnv "VIVE_LIBRARY_ROOT" then
+    let root ← IO.FS.realPath dir
+    return ⟨root / "core",root / "surface"⟩
   let build := ((← IO.appDir).parent.getD ".").parent.getD "."
   let core := build.parent.getD "."
   let root := if build.fileName == some ".lake" then core.parent.getD "." else core

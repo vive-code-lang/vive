@@ -15,12 +15,12 @@ from surface.tools import edit, resource_edit
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog='vive edit', description=__doc__)
     parser.add_argument('command', choices=('inspect', 'apply'))
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', required=True)
     parser.add_argument('--expect', help='exact source-scope revision returned by inspection')
-    parser.add_argument('--body-file', type=Path, help='one UTF-8 brace-delimited replacement body')
+    parser.add_argument('--body-file', type=Path, help='UTF-8 file containing one block or => expression;')
     parser.add_argument('--core-library', type=Path, help='explicit checked Core provider')
     parser.add_argument('--lake', help="path to Core's pinned Lake")
     parser.add_argument('--core-query', choices=('interpreted', 'compiled'))

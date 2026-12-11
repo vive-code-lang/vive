@@ -35,7 +35,7 @@ structure AccessRemark where
 
 structure InlineHost where
   symbol : String
-  fpEnvironment : Bool
+  preamble : String
   wrapper : Native.HostABI.Wrapper
   unit : C.TranslationUnit
   typeExtents : List Native.TypeExtent
@@ -48,11 +48,6 @@ private def importTable (layout : Native.Layout) (b : Native.HeaderImports) :=
   let drops := b.stores.map layout.dropName
   b.declaration layout ++ String.intercalate "\n" declarations ++ "\nconst struct " ++ b.symbol ++ " " ++
     b.symbol ++ " = { " ++ String.intercalate ", " (drops ++ b.workers.map Prod.fst) ++ " };"
-
-/-- Redirect direct calls only. Taking the address still names the external ABI. -/
-private def InlineHost.preamble (h : InlineHost) :=
-  Native.exportHeader h.fpEnvironment ++ "\n" ++
-    s!"#define {h.symbol}(...) VIVE_INLINE_FN({h.symbol})(__VA_ARGS__)\n"
 
 def InlineHost.extentsAt (h : InlineHost) (start : Nat) :=
   let offset := start + h.preamble.utf8ByteSize
@@ -177,7 +172,10 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
   let declarations := unit.declarations ++ foreigns
-  return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},extents,layout.linkedImports?⟩
+  -- Redirect direct calls only. Taking the address still names the external ABI.
+  let preamble := layout.exportHeader l.fpEnvironment ++ "\n" ++
+    s!"#define {symbol}(...) VIVE_INLINE_FN({symbol})(__VA_ARGS__)\n"
+  return some ⟨symbol,preamble,wrapper,{unit with declarations},extents,layout.linkedImports?⟩
 
 /-- Constructors and projections publish a package disposer. Their bound wrapper must
     run in the group that owns that address, even when the body is separate. -/

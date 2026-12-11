@@ -46,8 +46,11 @@ def updates := ["+","-","*","/","%","+%","-%","*%","&","|","^","<<",">>","<<%","
 
 def word (line : Array Token) (i : Nat) (text : String) := line[i]?.any (·.text == text)
 
+def functionHead (line : Array Token) (i : Nat) :=
+  word line i "fn" || (word line i "move" && word line (i+1) "fn")
+
 def functionBinding (line : Array Token) (eq : Nat) :=
-  word line eq "=" && (word line (eq+1) "fn" || (word line (eq+1) "move" && word line (eq+2) "fn"))
+  word line eq "=" && functionHead line (eq+1)
 
 def arrow (line : Array Token) : Option Nat :=
   if word line 1 "=>" then some 1
@@ -68,7 +71,7 @@ def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
   (!assigned && controls.contains first && !(first == "match" && word line 1 "(") && line.back!.text != ":") ||
     arm == some (line.size-1) ||
     (indented && first == "edit" && line.any (·.text == "as")) ||
-    (indented && first == "let" && line.any (·.text == "fn")) ||
+    (indented && (first == "let" || word line 1 ":" || word line 1 ":=") && line.any (·.text == "fn")) ||
     (indented && first == "using" && usingBlock line) ||
     (first == "on" && line.size == 2 && line.back!.text == "fail")
 

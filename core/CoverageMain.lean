@@ -41,7 +41,7 @@ private def Options.query (opts : Options) (project : Bool) : Option Coverage.Qu
 
 private def loadProject (path : String) (features : Array String) : IO Coverage.FileInput := do
   let project ← Editor.Project.load (#[path] ++ features)
-  let input ← Editor.Edits.load ⟨path,project.packages,[]⟩
+  let input ← IO.ofExcept (← project.refresh {} none).link
   return ⟨input.checked,(project.packages.back?.map (·.request.identity)).getD "",input.evidence⟩
 
 private def usage : IO UInt32 := do

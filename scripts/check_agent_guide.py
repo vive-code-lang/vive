@@ -183,10 +183,13 @@ fn retained(dx dy:word) -> x y:word
         refused = run(VIVE, "run", "mailbox.vive", "exchange", 2, 3, "--deny-allocation", index)
         expect("mailbox allocation refusal", json.loads(refused), {"status": "err", "result": None})
 
-    def value(name, entry, inputs, expected, *args):
+    def value(name, entry, inputs, expected, *args, edits=None):
+        values = [v if isinstance(v, str) else json.dumps(v) for v in inputs]
         output = run(VIVE, "run", name + ".vive", "--entry", entry,
-                     "--inputs", *map(json.dumps, inputs), *args, status=int(expected is None))
+                     "--inputs", *values, *args, status=int(expected is None))
         result = {"status": "trap"} if expected is None else {"status": "ok", "value": expected}
+        if edits is not None:
+            result["mutableBytes"] = edits
         expect((name, inputs), json.loads(output), result)
 
     value("squares", "squares", [10], 385)
@@ -195,6 +198,9 @@ fn retained(dx dy:word) -> x y:word
     value("fractions", "display", [20, 3], 7)
     value("choices", "distance", [9, 1], 0)
     value("choices", "distance", [1, 9], 8)
+    value("wire", "pair", ["hex:1234", 0], {"tag": "Ok", "payload": [4660]})
+    value("wire", "pair", ["hex:12", 0], {"tag": "Err", "payload": [1]})
+    value("wire", "flip", ["hex:01fe"], 2, edits=[[254, 1]])
     value("ledger/use", "adjusted", [7], 14)
     permit = directory / "permit/client.vive"
     permit.with_name("replace.vive").write_text(permit.read_text().replace("using keep", "using replace"))
