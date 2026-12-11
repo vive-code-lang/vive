@@ -65,3 +65,13 @@ with tempfile.TemporaryDirectory() as temp:
     run = subprocess.run([compiler, source, api, metadata, refused], capture_output=True, text=True)
     assert run.returncode == 1 and 'returned loan requires a shared receiver' in run.stderr, run.stderr
     assert not refused.exists()
+
+    # A generic relay causes specialization to rename its concrete callees.
+    source = Path(temp)/'foreign.vive'
+    source.write_text('private foreign trusted nounwind proc provider c foreign_word in n:word ok = err =\n'
+                      'private proc relay<T> in x:T n:word ok = err =\n  call provider n ?\n  return ok\nend\n'
+                      'proc act in box:owner n:word ok = err =\n  call relay<owner> box n ?\n  return ok\nend\n')
+    api.write_text('type Box act box\nmethod Box act act box\n')
+    metadata.write_text('')
+    run = subprocess.run([compiler, source, api, metadata, refused], capture_output=True, text=True)
+    assert run.returncode == 1 and "foreign leaf 'provider'" in run.stderr, run.stderr

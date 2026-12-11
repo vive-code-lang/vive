@@ -90,7 +90,9 @@ method Queue push queue_push queue
 `Value` aliases the provider's Rust type. `Queue` is a generated owner of the
 Core deque. The [procedure declarations](../../examples/host_owned/owners.vive)
 determine how the renderer passes the receiver and which values appear in each
-result tuple.
+result tuple. Several methods may select the same procedure. Each selects
+its own receiver, so a method returning a loan must still select the receiver
+that backs it.
 
 | Receiver in the selected procedure | Rust method |
 | --- | --- |
@@ -108,6 +110,10 @@ occupied, the worker has already inserted the first value. This is why the
 caller checks the returned tuple before deciding what to retry. See
 [entry outcomes](PROVIDER.md#entry-outcomes) for the raw ABI and the
 [slot API](PROVIDER.md#call-with-reusable-slots) for caller-owned storage.
+
+A `reachable foreign leaf` refusal names the source procedure, even when
+a generic helper calls it. For C providers, see the
+[ordinary native export and its trust grants](../native.md).
 
 ## Bind a provider
 
