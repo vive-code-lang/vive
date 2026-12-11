@@ -25,19 +25,14 @@ def Emitter.byteLiteralDecl (e : Emitter) (i : Nat) (literal : ByteLiteral) : St
 
 /-- Group literals into lines. Only 64-bit entries need an unsigned suffix. -/
 def tableDeclaration (words : Array UInt64) (width : WordWidth) (name : Option String := none) : String := Id.run do
-  let mut rows := #[]
-  let mut row := #[]
-  let suffix := if width == .u64 then "ULL" else ""
-  for w in words do
-    row := row.push (toString w ++ suffix)
-    if row.size == 24 then
-      rows := rows.push ("    " ++ String.intercalate "," row.toList)
-      row := #[]
-  unless row.isEmpty do rows := rows.push ("    " ++ String.intercalate "," row.toList)
   let spec := "const uint" ++ toString width.bits ++ "_t "
   let header := name.elim ("static " ++ spec ++ "table") (spec ++ ·)
-  return header ++ "[] = {\n" ++
-    String.intercalate ",\n" rows.toList ++ "\n  };"
+  let suffix := if width == .u64 then "ULL" else ""
+  let mut text := header ++ "[] = {\n"
+  for w in words, i in [:words.size] do
+    let sep := if i == 0 then "    " else if i % 24 == 0 then ",\n    " else ","
+    text := text ++ sep ++ toString w ++ suffix
+  return text ++ "\n  };"
 
 def TableShape.declaration (t : TableShape) (name : String) :=
   HostABI.hidden s!"extern const uint{t.width.bits}_t {t.symbol name}[];"

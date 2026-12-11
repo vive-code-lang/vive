@@ -1,5 +1,5 @@
 import Vive.Analysis.Flow
-import Vive.Std.Model
+import Vive.Std.Rules
 
 namespace Vive.Model.Optimization.Reach
 

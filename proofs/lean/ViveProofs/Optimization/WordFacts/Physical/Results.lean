@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.StoredWordBounds
+import Vive.Core.StoredWord.Transfer.Proof
 import ViveProofs.Optimization.WordFacts.Physical.Octets
 
 namespace ViveProofs.Optimization.WordFacts.Physical

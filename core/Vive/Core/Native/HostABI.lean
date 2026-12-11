@@ -164,7 +164,7 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
   let api : Prototype := ⟨symbol, "bool", if workspace then .pointer "vv_word_workspace *" "workspace" :: base else base⟩
   let signature := api.declare embedded
   let typedHeader := if workspace then
-    some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
+    some (hostHeaderStart symbol ++ hostInclude ++ "\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
   return {code := definition entry embedded signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n" ++ finish ++ "\n}",
           signature, prototype? := some api, typedHeader, emitHeader := !embedded}
 

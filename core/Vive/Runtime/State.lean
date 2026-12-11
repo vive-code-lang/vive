@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Runtime.Grants
-import Vive.Std.Model
+import Vive.Std.Runtime
 
 /-! Build the initial local, shared and proof state for the supplied grants. -/
 

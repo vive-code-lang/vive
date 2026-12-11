@@ -4,7 +4,7 @@ Generated workers call the runtime for storage, host services and platform opera
 
 ## Include the host or worker header
 
-A generated C or C++ declaration that uses host state includes [vive_abi.h](vive_abi.h). This supplies the view and storage layouts, typed loans and disposers. A host that also calls worker helpers directly should include [vive_core.h](vive_core.h) itself. When shipping generated C, keep the runtime headers together. The [Python staging command](../../python/README.md) copies the full set.
+A generated C or C++ declaration that uses host state includes [vive_abi.h](vive_abi.h). It supplies view and storage layouts, typed loans, reusable word workspaces and disposers. A host that also calls worker helpers directly should include [vive_core.h](vive_core.h) itself. When shipping generated C, keep the runtime headers together. The [Python staging command](../../python/README.md) copies the full set.
 
 With C++20, define `VIVE_CPP_SPANS` before including a generated header to use [`get_if` for fresh results](vive_results.h). Entries that adapt ranges, loans or callbacks also include [vive_borrowed.h](vive_borrowed.h). Include that header directly when you need its adapters independently of an exported signature.
 
