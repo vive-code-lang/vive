@@ -92,7 +92,7 @@ SUITES = {
     'core-tooling': [
         *CORRESPONDENCE,
         python('tooling/inspection.py', 'vive', 'viveCoverage'),
-        python('tooling/edits.py', 'viveCoverage'),
+        python('tooling/edits.py', 'viveEdit', 'viveCoverage'),
         python('tooling/holes.py', 'viveLsp', 'vive', 'nativeC'),
         python('tooling/debug.py', 'nativeC'),
         python('tooling/package_debug.py', 'packageCore'),

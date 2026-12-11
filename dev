@@ -107,7 +107,7 @@ def main():
         lean = resolved.with_name('lean')
         if lean.is_file():
             (tools / 'lean').symlink_to(lean)
-        run_command(args, parser, resolved, tools)
+        return run_command(args, parser, resolved, tools)
 
 
 def parse_probe(prog, args, argv):
@@ -188,6 +188,10 @@ def run_command(args, parser, resolved, tools):
     def run(argv, cwd=ROOT, *, stdout=None):
         subprocess.run(argv, cwd=cwd, env=env, check=True, stdout=stdout)
 
+    def prepare(target):
+        run([resolved, '--quiet', '--log-level=error', 'build', target], CORE, stdout=sys.stderr)
+        return CORE/'.lake/build/bin'/target
+
     if args.command == 'build':
         targets = args.targets + (edited_modules() if args.changed else [])
         if not targets and args.changed:
@@ -195,15 +199,17 @@ def run_command(args, parser, resolved, tools):
             return
         run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
         return
-    if args.command in ('coverage', 'edit', 'holes'):
-        target = 'viveLsp' if args.command == 'holes' else 'viveCoverage'
-        run([resolved, '--quiet', '--log-level=error', 'build', target], CORE, stdout=sys.stderr)
-        binary = CORE/'.lake/build/bin'/target
-        if args.command == 'edit':
-            command = [sys.executable, '-m', 'surface.tools.batch_edit', *args.args]
-        elif args.command == 'holes':
-            command = [binary, '--holes', *args.args]
-        elif args.args[1:2] == ['--recursive']:
+    if args.command == 'edit':
+        from surface.tools import batch_edit
+        request = batch_edit.options(args.args)
+        prepare(batch_edit.reader(request.coverage))
+        return batch_edit.execute(request)
+    if args.command == 'holes':
+        run([prepare('viveLsp'), '--holes', *args.args], Path.cwd())
+        return
+    if args.command == 'coverage':
+        binary = prepare('viveCoverage')
+        if args.args[1:2] == ['--recursive']:
             command = [sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]]
         else:
             command = [binary, *args.args]

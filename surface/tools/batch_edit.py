@@ -14,7 +14,8 @@ from surface.tools import edit
 from surface.tools.json_wire import encode
 
 
-BINARY = edit.ROOT / 'core/.lake/build/bin/viveCoverage'
+def reader(coverage):
+    return 'viveCoverage' if coverage else 'viveEdit'
 
 
 class Rejected(edit.EditError):
@@ -111,7 +112,10 @@ class Program:
 
 
 class Project:
-    def __init__(self, path, features):
+    def __init__(self, path, features, coverage):
+        self.command = [edit.ROOT / 'core/.lake/build/bin' / reader(coverage)]
+        if coverage:
+            self.command.append('--edit-index')
         self.path = path.resolve(strict=True)
         self.directory = self.path if self.path.is_dir() else self.path.parent
         self.packages = [] if self.path.suffix == '.vive' else editor.resolve(self.path, features)
@@ -122,7 +126,7 @@ class Project:
     def check(self, texts=None):
         overlay = [(str((self.directory / name).resolve()), text) for name, text in (texts or {}).items()]
         request = dict(file=str(self.path), packages=self.inputs, texts=overlay)
-        with subprocess.Popen([BINARY, '--edit-index'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        with subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True, encoding='utf-8') as proc:
             try:
                 report = exchange(proc, request)
@@ -168,7 +172,7 @@ class Project:
 
 def inspect(path, selectors=(), features=()):
     with edit.edit_lock():
-        project = Project(path, features)
+        project = Project(path, features, coverage=False)
         with project.check() as (current, _):
             project.verify(current)
             if not selectors:
@@ -358,7 +362,7 @@ def evidence(project, before, after, targets, moves, checks, proc, *, coverage):
 def apply(path, *plans, preview=False, features=(), coverage=True):
     edits, checks = combine(plans)
     with edit.edit_lock():
-        project = Project(path, features)
+        project = Project(path, features, coverage=coverage)
         files = {}
         with ExitStack() as compiler:
             before, proc = compiler.enter_context(project.check())
@@ -388,7 +392,7 @@ def apply(path, *plans, preview=False, features=(), coverage=True):
         return dict(status='preview' if preview else 'applied', files=sorted(updated), **result)
 
 
-def main(argv=None):
+def options(argv):
     parser = argparse.ArgumentParser(prog='./dev edit', description=__doc__)
     parser.add_argument('action', choices=('inspect', 'preview', 'apply'))
     parser.add_argument('root', type=Path, help='entry .vive file, package directory or vive.toml')
@@ -397,12 +401,18 @@ def main(argv=None):
     parser.add_argument('--no-coverage', action='store_false', dest='coverage',
                         help='omit per-procedure proof reports during preview or apply')
     args = parser.parse_intermixed_args(argv)
+    if args.action == 'inspect':
+        args.coverage = False
+    elif not args.args:
+        parser.error('provide one or more plans, or - for stdin')
+    return args
+
+
+def execute(args):
     try:
         if args.action == 'inspect':
             result = inspect(args.root, args.args, args.feature)
         else:
-            if not args.args:
-                parser.error('provide one or more plans, or - for stdin')
             plans = [json.loads(sys.stdin.read() if arg == '-' else Path(arg).read_text()) for arg in args.args]
             result = apply(args.root, *plans, preview=args.action == 'preview',
                            features=args.feature, coverage=args.coverage)
@@ -418,6 +428,10 @@ def main(argv=None):
         return 3
     print(json.dumps(result, ensure_ascii=False), file=sys.stderr)
     return 2
+
+
+def main(argv=None):
+    return execute(options(argv))
 
 
 if __name__ == '__main__':
