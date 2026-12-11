@@ -44,6 +44,10 @@ imports Next echo
 pub signature Phantom
 end
 pub signature Input x:word
+static codes Copy =
+  static for member in Width
+    member
+fn size() -> n:word = Copy.len
 fn same x:array<word,Width.len> -> y:array<word,1> = x
 family Aliases(K)
   codes K
@@ -62,6 +66,7 @@ end
     source = "fn next(x:word) -> y:word = x +% 1\n"
     provider.write_text(source)
     expected = invoke(pkg)["checked"]
+    assert invoke(pkg, "run", "--entry", "size")["result"] == 1
     client = pkg / "lib.vive"
     client.write_text("# Local providers\nimports channel next-row # order matters\n" + body)
     assert invoke(pkg, cache="cold")["checked"] == expected
