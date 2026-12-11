@@ -1887,9 +1887,10 @@ before the suffix, even when the suffix begins with a digit. Passing
 such a name to another fragment preserves that boundary.
 All parameters and locals must be distinct after removing braces.</p>
 <p>With <code>local ..</code>, add the distinct bare names introduced in the
-fragment's own rows. This includes a simple group of names before
+fragment's logical rows. A parenthesized initializer can continue on
+the next physical line. This includes a simple group of names before
 <code>=</code> or <code>:=</code>, a typed group such as <code>a b:T := value</code>, a chain of
-assignments, the first group in a <code>let</code>,
+assignments, every comma-separated group in a <code>let</code>,
 an initialized <code>using</code>, <code>place name = path</code>, <code>static let</code> and named
 loop binders. An inline conditional can introduce such a statement.
 Both branches contribute names. A <code>set</code> traversal item reuses its

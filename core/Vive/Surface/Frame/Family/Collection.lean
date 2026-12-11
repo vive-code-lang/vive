@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Family.Arithmetic
 import Vive.Surface.Frame.Family.Named
 import Vive.Surface.Frame.Logical.Traversal
+import Vive.Surface.Frame.LocalSyntax
 import Vive.Analysis.ResultOrder
 
 /-! Discover the named templates available throughout a file and
@@ -26,11 +27,48 @@ def traversal : Parse (Array String) := do
   return ordinal.toList.toArray ++ ((#[first] ++ rest).filterMap fun b =>
     if b.mode == .assign then none else some b.item.text)
 
-/-- Inspect the binding head of an authored row. Calls and projections
+/-- A fragment has the ordinary lexical groups, but its initializers can
+    still contain unsubstituted operators. Skip them as template arguments.
+    A local function owns the rest of its signature and result list. -/
+private def letGroup : Parse (List String) := do
+  let (first,rest) ← localNames Surface.take
+  discard localAnnotation
+  if ← Surface.accept "=" then
+    let c ← get
+    unless Logical.Layout.Line.functionBody c.tokens c.pos (bodyFollows := true) do
+      DeclarationFamily.valueSpan false
+  return (first :: rest).map Token.text
+
+private def letNames (c : Cursor) : Array String := Id.run do
+  if c.tokens[c.pos]?.any (·.text == "..") then return #[]
+  -- A composed name can stand for a type argument. It cannot name an
+  -- inferred local. The discard symbol has both properties.
+  let tokens := c.tokens.map fun t =>
+    if t.text.contains '{' && t.text.contains '}' then {t with text := "_"} else t
+  let parser := Family.series letGroup (Surface.accept ",")
+  let .ok (groups,_) := Pass.finish parser {c with tokens} | return #[]
+  return groups.flatMap List.toArray
+
+/-- Parentheses keep an initializer open across physical rows. A closing
+    row can introduce more groups in the same declaration. -/
+def logicalRows (body : Array String) : Array (Array Token) := Id.run do
+  let mut rows := #[]
+  let mut pending := #[]
+  let mut depth := 0
+  for i in [:body.size] do
+    let .ok tokens := lexFrame "" body[i]! (i+1) | continue
+    for t in tokens do depth := Logical.Rows.depthAfter t.text depth
+    let row := if pending.isEmpty then tokens else pending ++ tokens
+    if depth == 0 then
+      rows := rows.push row
+      pending := #[]
+    else pending := row.pop
+  return rows
+
+/-- Inspect the binding heads of a logical row. Calls and projections
     have no implicit declarations here. The ordinary reader checks the
     selected statements after argument substitution. -/
-def targets (row : String) : Array String := Id.run do
-  let .ok tokens := lexFrame "" row 1 | return #[]
+def targets (tokens : Array Token) : Array String := Id.run do
   let ts := rowTemplate tokens
   let start := Logical.Calls.inlineStart ts 0 (ts.size-1)
   let word := fun i => (ts[i]?.map Token.text).getD ""
@@ -51,15 +89,13 @@ def targets (row : String) : Array String := Id.run do
     return if ["=",":=",":"].contains (word (pos+1)) then #[word pos] else #[]
   if (Logical.typedInitializer? ts start).isSome then return #[head]
   if head == "place" then return if word (start+2) == "=" then #[second] else #[]
-  if head != "let" && Logical.Calls.reserved.contains head then return #[]
-  let first := if head == "let" then start+1 else start
+  if head == "let" then return letNames c
+  if Logical.Calls.reserved.contains head then return #[]
   let stop := Logical.Calls.through ts.size (fun i =>
-    Identifier.valid (word i) || Family.joinedName (word i) || word i == ",") first
-  unless ["=",":="].contains (word stop) || (head == "let" && [":","?",";","<eof>"].contains (word stop)) ||
-      (Logical.typedInitializer? ts (stop-1)).isSome do
-    return #[]
-  let mut names := (ts.extract first stop).map Token.text
-  if word stop == "=" && head != "let" then
+    Identifier.valid (word i) || Family.joinedName (word i) || word i == ",") start
+  unless ["=",":="].contains (word stop) || (Logical.typedInitializer? ts (stop-1)).isSome do return #[]
+  let mut names := (ts.extract start stop).map Token.text
+  if word stop == "=" then
     for i in [stop+1:ts.size:2] do
       if word (i+1) != "=" then break
       names := names.push (word i)
@@ -79,7 +115,7 @@ def resolve (params : Array TemplateFormal) (rows : Array String)
   if !ks.contains ".." then ks else
     let keys := ks.filter (· != "..")
     let reserved := Std.HashSet.ofList (((params.map (·.key)) ++ keys).toList.map Family.unbraced)
-    keys ++ (infer reserved (rows.flatMap targets).toList).toArray
+    keys ++ (infer reserved ((logicalRows rows).flatMap targets).toList).toArray
 
 end FragmentLocals
 

@@ -3557,11 +3557,13 @@ a caller's `..body` block also keep their original meaning. Inside
 `static let`. An assembly fragment can select its `..body` at most once.
 
 The wildcard picks up bare `=` and `:=` targets, every name in a
-typed binding such as `a b:T := value`, the first group in a `let`, initialized
+typed binding such as `a b:T := value`, all groups in a `let`, initialized
 `using` names, explicit `place name = root` aliases, loop binders and
 `static let` names. To keep an output available by its usual name, add
 a parameter such as `out=out`. A place only written by a call needs an
 explicit name, as in `local .. high` for `mulhi high a b`.
+For example, `let a b:word = src, saved = a +% b` makes `a`, `b`
+and `saved` private. To publish `saved`, assign it to an output parameter.
 
 You can also list every private name, as in `local hi mid`.
 Each call inside `static expand` gets its own locals and typed inputs,

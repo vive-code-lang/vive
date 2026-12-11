@@ -2269,9 +2269,10 @@ such a name to another fragment preserves that boundary.
 All parameters and locals must be distinct after removing braces.
 
 With `local ..`, add the distinct bare names introduced in the
-fragment's own rows. This includes a simple group of names before
+fragment's logical rows. A parenthesized initializer can continue on
+the next physical line. This includes a simple group of names before
 `=` or `:=`, a typed group such as `a b:T := value`, a chain of
-assignments, the first group in a `let`,
+assignments, every comma-separated group in a `let`,
 an initialized `using`, `place name = path`, `static let` and named
 loop binders. An inline conditional can introduce such a statement.
 Both branches contribute names. A `set` traversal item reuses its
