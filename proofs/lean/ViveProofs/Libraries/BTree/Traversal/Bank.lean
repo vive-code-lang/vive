@@ -15,9 +15,9 @@ theorem initialSlots (xs : Slots) (s : Bank) (pre : xs = packed n s)
   apply Array.ext
   · simp
   intro i a b
-  rw [Keys.packed_index]
+  rw [packed_index]
   by_cases low : i < n
-  · rw [Array.getElem_append_left (show i < (packed n s).size by simpa using low),Keys.packed_index]
+  · rw [Array.getElem_append_left (show i < (packed n s).size by simpa using low),packed_index]
   · rw [Array.getElem_append_right (show (packed n s).size ≤ i by simpa using Nat.le_of_not_gt low)]
     simp [vacant i (by omega)]
 

@@ -26,7 +26,7 @@ theorem take (v : Arena) (live : i<v.n)
     At p pol q n pc m u P := by
   refine At.advance site (ok:=true) ?_ next_
   simp [runOp,held,index,UInt64.toNat_ofNat_of_lt' (v.slot_fit live),v.resident i live,hole,removed,Store.pair,
-    bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem patched (v : Arena) (live : i<v.n) (val : Value) :
     (removed v i).set! (v.slot i) (some (.record [v.key i,val])) = (tree v i live val).cells := by
@@ -44,7 +44,7 @@ theorem put (v : Arena) (live : i<v.n) (val : Value)
   have e : (tree v i live val).entries = .indexed v.n (tree v i live val).cells := rfl
   refine At.advance site (ok:=true) ?_ next_
   simp [runOp,held,index,item,UInt64.toNat_ofNat_of_lt' (v.slot_fit live),loc,patched v live val,n_,e,
-    bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 end Replace
 

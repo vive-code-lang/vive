@@ -59,7 +59,7 @@ private theorem inputs : d.params none ++ Array.replicate 14 none = packed 20 (d
   apply Array.ext
   · simp [Data.params,args]
   intro i hi hj
-  rw [Keys.packed_index]
+  rw [packed_index]
   by_cases low : i < 6
   · rw [Array.getElem_append_left (show i < (d.params none).size from low)]
     rcases show i=0 ∨ i=1 ∨ i=2 ∨ i=3 ∨ i=4 ∨ i=5 by omega with rfl|rfl|rfl|rfl|rfl|rfl <;> rfl

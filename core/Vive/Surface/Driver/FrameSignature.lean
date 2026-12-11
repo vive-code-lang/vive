@@ -122,9 +122,9 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
       ⟨name,ty,modeName (c.mode f),defaults[f.name]?⟩
     success := c.successResults.map (slot paths)
     failure := c.failureResults.map (slot paths)
-    calls := templates target c paths defaults
-    frame := some ⟨c.frame.entry.map (entryText paths (!c.logical)),
-      (c.frame.exitFields c.frame.ok).map (exitText paths),(c.frame.exitFields c.frame.err).map (exitText paths)⟩ }
+    callTemplates := templates target c paths defaults
+    physical? := some (Thunk.mk fun _ => ⟨c.frame.entry.map (entryText paths (!c.logical)),
+      (c.frame.exitFields c.frame.ok).map (exitText paths),(c.frame.exitFields c.frame.err).map (exitText paths)⟩) }
 
 private def templateParameter (f : TemplateFormal) : Json :=
   Json.mkObj <| ("name", toJson f.key) :: match f.input with

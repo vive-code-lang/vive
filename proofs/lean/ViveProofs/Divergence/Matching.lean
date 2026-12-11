@@ -73,10 +73,8 @@ theorem alignedEntry (forward : Alignment.Certificate p q root) (backward : Alig
     (before : p.findProc? root = some a) (after : q.findProc? root = some b) (args : Slots) :
     Site p q forward.names a b 0 0 ∧ Site q p backward.names b a 0 0 ∧
       entrySlots a args = entrySlots b args := by
-  have left : Alignment.Body p q forward.names a b := by
-    simpa [Covered, -Checked.findProc?_eq, before, after] using forward.lookup root forward.rootMem
-  have right : Alignment.Body q p backward.names b a := by
-    simpa [Covered, -Checked.findProc?_eq, before, after] using backward.lookup root backward.rootMem
+  have left := forward.rootBody before after
+  have right := backward.rootBody after before
   have entered : b.decl.nativeLeaf = none := by
     simpa only [after, Option.any_some, Option.isNone_iff_eq_none] using local_
   exact ⟨left.enter (left.header.2.1.trans entered), right.enter entered, Link.entrySlots_eq left.header.1 args⟩

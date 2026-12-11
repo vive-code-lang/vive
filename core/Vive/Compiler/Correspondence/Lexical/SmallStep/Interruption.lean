@@ -76,7 +76,7 @@ theorem prepared (c : Borrowed.Certificate p g name target denials enabled nomin
     (∃ next, Machine.advance g policy f ks mem = .ok next) ∨ raisedAt (native g (fun _ _ _ => True)) (.next f [] mem,h) := by
   by_cases ok : ∃ n, Machine.advance g policy f [] mem = .ok n
   · obtain ⟨n,ran⟩ := ok
-    have move := Region.Reference.advance_stack (ks := []) (tail := ks) (p := g) (f := f) (policy := policy) (m := mem)
+    have move := Machine.advance_stack (ks := []) (tail := ks) (p := g) (f := f) (policy := policy) (m := mem)
     rw [ran] at move
     exact .inl ⟨_,move⟩
   · right

@@ -20,7 +20,7 @@ fn slice_chunk_by_size_hint<T> data edit groups -> low high
     high = end - first
     select.nz low high 1 0
 
-private fn group_start<T> data take groups take back -> scan ! groups back
+private fn group_start<T> data take groups back -> scan ! groups back
   with move groups as ..
     if first != end
       front_cut = first + 1

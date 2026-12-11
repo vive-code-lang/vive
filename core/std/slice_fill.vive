@@ -36,7 +36,7 @@ fn put<T> take visit:SliceFillVisit<T> take item -> scan ! visit item
     pack scan ..
 
 # The producer supplies the replacement before the old element leaves its slot.
-fn replace<T> edit scan edit item
+fn replace<T> edit scan item
   let visit:SliceFillVisit<T>, old:T
   visit .. old ?
   put:

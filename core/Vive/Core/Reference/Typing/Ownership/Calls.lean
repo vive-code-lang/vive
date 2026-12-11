@@ -43,7 +43,7 @@ private theorem aliases (app : Application g d [] xs ws) :
   have fj : j < d.args.length := args ▸ lj
   have split_ := List.pairwise_iff_getElem.mp app.2.2.2.2.2.2.2 i j (length.symm ▸ fi) (length.symm ▸ fj) lt
   simp only [actuals,List.getElem_zipIdx,List.getElem_map,List.getElem_zip,
-    List.zip_nil_right,Disposal.subst_empty,WindowActual.compatible,Bool.or_eq_true,Bool.and_eq_true] at split_
+    List.zip_nil_right,Ty.subst_empty,WindowActual.compatible,Bool.or_eq_true,Bool.and_eq_true] at split_
   simp only [List.getElem_zipIdx,Nat.zero_add]
   by_cases diff : xs[i] = xs[j]
   · right
@@ -67,7 +67,7 @@ private theorem gathered_view (app : Application g d [] xs ws) (h : Realizes g f
 private theorem returned_view (app : Application g d [] xs ws) (h : Parameters g.records d live s) (a : Asset)
     (member : j ∈ ws.map (·.position)) : a.slot s[j]! = 0 := by
   obtain ⟨_,slot,_,hit,_,byte,_⟩ := window_type app member
-  simp only [List.zip_nil_right,Disposal.subst_empty] at byte
+  simp only [List.zip_nil_right,Ty.subst_empty] at byte
   exact (h j slot hit).unowned (inert_byteView byte) a
 
 structure Custody (rs : List Record) (d : Proc) (s : Slots) (xs : List Nat)

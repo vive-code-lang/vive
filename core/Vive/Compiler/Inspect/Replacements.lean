@@ -256,7 +256,8 @@ private def difference (before after : Array Source.Declaration) : String × Str
   return ("declaration", "The lowered declaration or its bindings changed.")
 
 private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : Source.Bodies.State)
-    (row : Source.Rows.Row) (original : Array Source.Declaration) (plans : Plan) (parser : Option HeaderReader)
+    (row : Source.Rows.Row) (authored : Surface.Frame.Logical.Header) (original : Array Source.Declaration)
+    (plans : Plan) (parser : Option HeaderReader)
     (allowLocalRenaming explain : Bool) : Reads := Id.run do
   if original.isEmpty then return reads
   let (body,_) := Source.Rows.indented row
@@ -265,7 +266,6 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
   let shape := declaration allowLocalRenaming
   let before := original.map shape
   let mut reads := reads
-  let authored := ctx.headers[row.number]!
   let reject := fun kind reason =>
     if explain then Verdict.diagnosed kind reason (authored.declaration.procedure.map (·.name)) else .changed
   -- A parser position here indexes the expanded text. Report the proposal's authored site.
@@ -295,7 +295,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
         let some src := src |
           return reject "mapping" "Cannot locate the original span in this expansion. Try smaller spans."
         let row' := ({number := row.number-1} : Source.Rows.Cursor).row src
-        let mut headers := ctx.headers
+        let mut header := authored
         if i == 0 then
           let some parse := parser | return reject "header" "No reader for this header."
           let changed ← match parse row' with
@@ -303,7 +303,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
             | .error msg => return refused msg
           if !sameHeader authored changed then
             return if explain then reject "header" (headerDifference authored changed) else .changed
-          headers := Std.HashMap.ofList [(row.number,changed)]
+          header := changed
         if (Source.Rows.endIndented src row'.after).byte < src.utf8ByteSize then
           return reject "scope" "Keep the replacement inside one logical function."
         let first := pos-1
@@ -316,7 +316,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
           ctx.sites.set! first {site with changes := delta :: site.changes}
         else if ctx.sites.isEmpty || removed == added then ctx.sites else
           ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size
-        let current ← match ({ctx with headers,sites}).logical row' state with
+        let current ← match ({ctx with sites}).logical row' state header with
           | .error msg => return refused msg
           | .ok (s,_) => pure s.blocks.result.declarations
         let after := current.map shape
@@ -339,8 +339,9 @@ private def readFile (path source : String) (imports : Source.FrameInterface) (p
   let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := ctx.initialShapes imports prepared}}
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
     let (after,skip) ← ctx.step row state
-    let reads := if prepared.headers.contains row.number then
-      reads.trial ctx state row after.blocks.result.declarations plans parsers[row.number]? allowLocalRenaming explain else reads
+    let reads := match prepared.headers[row.number]? with
+      | some h => reads.trial ctx state row h after.blocks.result.declarations plans parsers[row.number]? allowLocalRenaming explain
+      | none => reads
     -- Each trial consumes one group. Retain the lexical scope and helper
     -- names without copying earlier declarations into every candidate.
     let scope := {after with blocks.result.declarations := #[], embedded := {}}

@@ -250,6 +250,12 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) : Compile
   exchangePath t.toSite root target steps indices value
   emit t.toSite ["clear",value]
 
+private def writableProjection (lhs : Expr) : Compile Unit := do
+  unless lhs matches .field .. | .index .. do return
+  if let some path ← hostPath? lhs then
+    syntaxP <| Surface.parseError path.root "S_EFFECT"
+      s!"'{path.root.text}' borrows read-only host data. Use a host callback to change the original."
+
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
 def store (field : Bool) : Compile Unit := do
@@ -273,6 +279,7 @@ def store (field : Bool) : Compile Unit := do
   if let some path := selected? then
     t := {t with text := ".".intercalate (("#" ++ path.root) :: path.fields)}
   else if field && !((fieldPath base).1 matches .index ..) && (← fixedPacket? base).isNone then
+    writableProjection base
     let (op,rhs) ← assignment
     let value := Surface.Parser.updated op base rhs
     let dst ← if op.isSome then assignmentPlace t value else resolve t.text
@@ -296,6 +303,7 @@ def store (field : Bool) : Compile Unit := do
     invokeExpression lhs
     expect ";"
     return
+  writableProjection lhs
   -- A real indexed record field takes precedence over a layout name.
   if layout.isNone || selected?.isSome then
     if let some path ← indexedPath? lhs then return ← storeIndexed t lhs path

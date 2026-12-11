@@ -39,10 +39,9 @@ private theorem decision (p : World I A V) (t : Tree A R) (l : t.Leaf) (x : Inpu
   exact k
 
 def compare [DecidableEq A] (p : World I A V) (t : Tree A R) (l : t.Leaf) (op : IR.Cmp) (a b : Number (Formula A)) :
-    Option (Comparison (world p t l) op a b) :=
-  let test := Test.mk op (get a) (get b)
-  if h : (test,true) ∈ l.val.tests then some ⟨true,fun x => decision p t l x h⟩
-  else if h : (test,false) ∈ l.val.tests then some ⟨false,fun x => decision p t l x h⟩ else none
+    Option (Comparison (world p t l) op a b) := do
+  let reply ← l.val.answer? (Test.mk op (get a) (get b))
+  return ⟨reply.val,fun x => decision p t l x reply.property⟩
 
 def reader [DecidableEq A] (p : Checked) (v : World I A V) (t : Tree A R) (l : t.Leaf) : Reader (world v t l) p where
   compare := compare v t l

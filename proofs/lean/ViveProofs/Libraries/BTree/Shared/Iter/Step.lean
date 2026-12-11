@@ -39,7 +39,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
   let val := pair v x b
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m (useful x) (args v y out b val) m := by
     let init := ((Bank.empty.set 0 (ref v.object)).set 1 (some (Iter.image v x s))).put 2 (dir b)
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=7) (s:=init) ?_ rfl
     refine Records.unpack (g.body.site 0) [Range.image v x s,.word x.length.toUInt64] rfl ?_
     refine At.write (g.body.site 1) 4 (dir b) rfl ?_

@@ -48,7 +48,7 @@ fn slice_chunk_rows_len<T> data edit rows -> n
     if try chunk_row_count(meta, n) return
     fail
 
-fn slice_chunk_row<T> edit data edit rows val index -> row:slice<T>
+fn slice_chunk_row<T> edit data rows val index -> row:slice<T>
   let width
   unpack rows first shape
   meta = &shape

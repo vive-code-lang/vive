@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.Sources.Files
 import Vive.Compiler.Coverage.FileScope
 import Vive.Compiler.Coverage.Provider
 import Vive.Compiler.Package.Admitted
-import Vive.Core.Typing.Rules
+import Vive.Core.Typing.Signature
 
 /-! Admit the source and select its entries independently of the proof
     readers. A provider client retains the catalog built at admission. -/

@@ -14,6 +14,8 @@ def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO
 structure ImportContext where
   site : Option String := none
   providers : List System.FilePath := []
+  /-- An earlier import can need a later provider group before its own row is visited. -/
+  origins : List (String × String) := []
 
 structure Snapshot extends Files where
   /-- Only explicit selections and paths reached with distinct selections need tracking. -/
@@ -62,19 +64,28 @@ def Snapshot.withImports (s : Snapshot) (path : String) (graph : Surface.ModuleG
 structure Dependencies where
   imports : Array FileImport
   values : Option Surface.ModuleGraph
-  providers : List System.FilePath
+  scope : ImportContext
 
 private def providerImports (paths : List System.FilePath) : Array FileImport :=
   paths.toArray.map fun file => ⟨file.toString,none,1,.provider⟩
 
 private def ImportContext.physical (context : ImportContext) (path : System.FilePath) (input : Snapshot)
-    (source : String) (supplied : Std.HashMap String String) : IO (Array FileImport × List System.FilePath) := do
+    (source : String) (supplied : Std.HashMap String String) : IO (Array FileImport × ImportContext) := do
   let imports := fileImports source (input.frames[path.toString]?.map (·.unit))
-  let group := imports.filterMap fun dep => if dep.kind == .provider then some (System.FilePath.mk dep.name) else none
-  let roots ← Surface.ModuleGraph.providerPaths group.toList supplied (path.parent.getD ".")
-  let providers := context.providers ++ roots
+  let group := (imports.filter (·.kind == .provider)).toList
   let imports := if context.site.isNone then imports ++ providerImports context.providers else imports
-  return (imports,providers)
+  if group.isEmpty then return (imports,context)
+  let names := group.map fun dep => System.FilePath.mk dep.name
+  let roots ← Surface.ModuleGraph.providerPaths names supplied (path.parent.getD ".")
+  let origins := roots.zipWith (fun root dep => (root.toString,s!"{path}:{dep.line}")) group
+  return (imports,{context with providers := context.providers ++ roots, origins := origins ++ context.origins})
+
+/-- An implementation resolves its own imports. Preserve the group site if
+    a client first loads the implementation on behalf of an ancestor. -/
+private def ImportContext.child (scope : ImportContext) (path : System.FilePath) (dep : FileImport) : ImportContext :=
+  let site := some s!"{path}:{dep.line}"
+  if dep.kind == .provider then {site := scope.origins.lookup dep.name <|> site}
+  else {scope with site}
 
 /-- A brace module has already visited its lexical imports. Visit the
     providers they selected before lowering that graph. -/
@@ -98,10 +109,10 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
       let roots ← graph.selectProviders context.providers
       let imports := graphImports graph ++ providerImports roots
       let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)
-      return ({input with localImports},⟨imports,some graph,context.providers⟩)
-  let (imports,providers) ← context.physical path input source supplied
+      return ({input with localImports},⟨imports,some graph,context⟩)
+  let (imports,scope) ← context.physical path input source supplied
   let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)
-  return ({input with localImports},⟨imports,none,providers⟩)
+  return ({input with localImports},⟨imports,none,scope⟩)
 
 open scoped Vive.Analysis.IOOrder in
 def Snapshot.collect (path : System.FilePath) (prior : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
@@ -112,19 +123,17 @@ def Snapshot.collect (path : System.FilePath) (prior : Snapshot) (supplied : Std
     return {prior with revisits}
   let source ← Snapshot.fetch path supplied context.site
   let base := {prior with seen := prior.seen.insert path.toString, texts := (path.toString, source) :: prior.texts}
-  let (initial,⟨imports,values,providers⟩) ← Snapshot.parseImports path base source supplied context
+  let (initial,⟨imports,values,scope⟩) ← Snapshot.parseImports path base source supplied context
   let frame := initial.frames[path.toString]?
   let mut input := {initial with inherited :=
     if context.providers.isEmpty then initial.inherited else initial.inherited.insert path.toString context.providers}
   for dep in imports do
     let request := importPath path (frame.bind (·.sourceModule)) dep.name
     let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied (!FileImport.isPath dep.name)
-    let atLine := some s!"{path}:{dep.line}"
-    let (resolved,child) ← input.resolve choices request.2 atLine bundled
+    let inherited := scope.child path dep
+    let (resolved,child) ← input.resolve choices request.2 inherited.site bundled
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
-    -- An implementation checks its own imports independently of its clients.
-    let inherited := if dep.kind == .provider then [] else providers
-    input ← Snapshot.collect child {resolved with dependencies := deps} supplied choices ⟨atLine,inherited⟩
+    input ← Snapshot.collect child {resolved with dependencies := deps} supplied choices inherited
   if let some graph := values then
     let files := if imports.isEmpty then input.toFiles else {input.toFiles with texts := input.texts.reverse}
     if graph.frames.isEmpty then

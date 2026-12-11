@@ -17,7 +17,7 @@ namespace ViveProofs.Renderer.Views.Region
 open Vive Core Reference
 open Native.ViewC.Group (Member Image)
 open Native.ViewC.Region (CheckedBody)
-open Compiler.Correspondence.Region.Reference (stacked)
+open Vive.Core.Reference.Machine (stacked)
 open Group (Current Stack Related)
 open IEEE.Ambient (wordBits)
 open C.Views.Region (inputs Call)

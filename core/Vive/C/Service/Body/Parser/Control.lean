@@ -27,9 +27,9 @@ def readControl (name : String) (params vars : Vars) (ts : Tokens) (read : Parse
   let tree ← Storage.Parser.control read ts
   let (n,lines) ← Storage.Control.lower tree
   let fixed := (params++vars).map Variable.name
-  guard (decide fixed.Nodup && lines.all (fun l => l.visible.all (fun v => !fixed.contains v.name)))
+  guard (allDistinct fixed && lines.all (fun l => l.visible.all (fun v => !fixed.contains v.name)))
   let body := blocks n lines
-  guard (decide (body.map Prod.fst).Nodup)
+  guard (allDistinct (body.map Prod.fst))
   let first ← body.head?
   return (⟨name,params,vars,first.1,body,Scalar.WordHelper.references ts⟩,n)
 

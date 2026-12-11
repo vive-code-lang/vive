@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Domain
-import Vive.Core.Typing.Rules
+import Vive.Core.Typing.Frame
 
 /-! A weakening that combines different reads uses slot order for the
     possible parents. Equal inputs retain their exact projection. A strictly

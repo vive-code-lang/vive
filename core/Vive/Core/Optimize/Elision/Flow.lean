@@ -140,7 +140,7 @@ private partial def derive (c : Search) (active : ActiveHeaders) (rows : Rows)
   let save? := m.key? pc goal
   let m := if pc < m.first then {m with first := pc} else m
   if let some k := save? then
-    if (m.saved[k]?).any (fun missed => goal.offset ≤ missed.offset && goal.terms == missed.terms) then
+    if (m.saved[k]?).any goal.subsumes then
       return Attempt.result {m with seen := m.seen.insert key goal.offset} pc
   let extra : Option Int := if pc == c.scope.start || goal.terms.isEmpty then some 0 else none
   -- Only cycles can use the target row while checking predecessors.
@@ -228,7 +228,7 @@ private def entryRows (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) 
   for (src,e) in c.incoming[head]! do
     if inside.contains src then continue
     for g in facts do
-      rows ← e.get.tryAlternatives g [] none Option.isSome fun _ needs =>
+      rows ← e.get.findSome? g fun needs =>
         needs.foldlM (fun found h => (derive c [] found src h {}).rows?) rows
   return rows
 

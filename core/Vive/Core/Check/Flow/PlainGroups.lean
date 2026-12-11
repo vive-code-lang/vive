@@ -37,7 +37,8 @@ private theorem collect {purpose : α → β → Result (ForInStep β)} {apply_ 
   exact h _ ran
 
 local macro "outputs" : tactic => `(tactic|
-  simp [run,Typing.restoresOctets,creates,Typing.loanSource,Id.run,pure,bind,Typing.apply_tail,Typing.group_apply])
+  (dsimp only [run,Typing.restoresOctets,creates,Typing.loanSource];
+   simp [Id.run,pure,bind,Typing.apply_tail,Typing.group_apply]))
 
 theorem Unbound.ending :
     Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.endLoans ids),s)) (Check.transfer c pc held s (.endLoans ids)) := by
@@ -95,15 +96,17 @@ theorem Unbound.produces (h : Unbound c) (link : Products c g) (apart : Apart op
   by_cases fixed : Edits.repeated op = false
   · rw [Typing.takeState_vacant (fun a ids eq => by subst op; contradiction)]
     exact simple h fixed apart
-  unfold Edits.repeated at fixed
-  split at fixed <;> try contradiction
-  · exact Unbound.ending
-  · exact h.inject
-  · rename_i a n ids loan
-    cases loan
-    · exact h.consume apart
-    exact h.inspect
-  · exact h.pack
-  · exact h.unpack link apart
+  case neg =>
+    cases op
+    case' bank b => cases b
+    all_goals try contradiction
+    case endLoans => exact Unbound.ending
+    case inject => exact h.inject
+    case caseOf a n ids loan =>
+      cases loan
+      · exact h.consume apart
+      · exact h.inspect
+    case pack => exact h.pack
+    case unpack => exact h.unpack link apart
 
 end Vive.Core.Check.Flow.Plain

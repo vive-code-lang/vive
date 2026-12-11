@@ -27,7 +27,7 @@ private theorem inputs (v : Rows) : args v none ++ Array.replicate 19 none = pac
   apply Array.ext
   · simp [args]
   intro i hi hj
-  rw [Keys.packed_index]
+  rw [packed_index]
   by_cases low : i < 2
   · rw [Array.getElem_append_left (show i < (args v none).size from low)]
     rcases show i = 0 ∨ i = 1 by omega with rfl | rfl <;> rfl

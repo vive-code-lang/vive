@@ -10,7 +10,6 @@ namespace Vive.Core.Reference.Provider.Synchronous
 
 open Machine
 open Replay (Request)
-open ParallelReturn (unwind)
 variable {s : Service σ}
 
 def Origin (s : Service σ) (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args : Slots)
@@ -41,13 +40,13 @@ theorem Raised.iff_origin :
     exact extends_ pref (.here req sent)
 
 theorem disposed_append (r : Request p f) (more : List Continuation) :
-    disposed r (stack ++ more) m = unwind more (disposed r stack m) := by
-  simp [disposed,unwind,Destruction.unwindValues,List.flatMap_append,List.foldl_append]
+    disposed r (stack ++ more) m = unwindStack more (disposed r stack m) := by
+  simp [disposed,unwindStack]
 
 theorem Raised.under (r : Raised s p policy f stack m h stop mem k) (saved : Continuation) (tail : List Continuation) :
-    Raised s p policy f (stack ++ saved :: tail) m h stop (unwind (saved::tail) mem) k := by
+    Raised s p policy f (stack ++ saved :: tail) m h stop (unwindStack (saved::tail) mem) k := by
   induction r with
   | here req sent => rw [←disposed_append]; exact .here req sent
-  | before step _ ih => exact .before (step.under saved tail) ih
+  | before step _ ih => exact .before (step.under (saved :: tail)) ih
 
 end Vive.Core.Reference.Provider.Synchronous

@@ -38,7 +38,7 @@ private theorem entry (valid : Valid v) (s : Bank) : PC p pol q m x 6 (start x v
 
 theorem worker (x : Lookup v) (valid : Valid v) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v x.needle none)) m x.rank.isSome (args v x.needle (binding v.toStore x.rank)) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=13) (s:=slots x none Bank.empty) ?_ rfl
   refine At.borrow (g.body.site 0) v.table rfl ?_
   refine At.borrow (g.body.site 1) v.entries rfl ?_

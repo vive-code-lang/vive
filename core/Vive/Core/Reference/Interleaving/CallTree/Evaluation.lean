@@ -27,7 +27,7 @@ def next (f : Frame) (y n : Nat) (ok : Bool) (slots : Slots) : Frame :=
   ⟨f.proc,if ok then y else n,slots⟩
 
 def resume (f : Frame) (args : List Nat) (parents : List (Nat × ByteView)) (y n : Nat) (ok : Bool) (slots : Slots) : Frame :=
-  ParallelReturn.resumeCaller (Provider.save f args parents y n) ok slots
+  (f.save args parents y n).resume ok slots
 
 def merge (f : Frame) (fork : Parallel.Site) (l : Bool) (xs : Slots) (r : Bool) (ys : Slots) : Frame :=
   ⟨f.proc,fork.continuation l r,restoreArgs (restoreArgs f.slots fork.left.slots xs) fork.right.slots ys⟩

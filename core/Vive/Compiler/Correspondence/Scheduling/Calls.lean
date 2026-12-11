@@ -12,11 +12,8 @@ theorem jump {a : Activation} (op : a.frame.proc.code[a.frame.pc]? = some (.jump
     Scheduler.active p cfg policy a w = .ok (.active {a with frame := {a.frame with pc := i}}, w) := by
   simp [Scheduler.active,Scheduler.advanceFrame,hit op,Machine.advance,op,pure,Except.pure,bind,Except.bind]
 
-private def unwind (m : Memory) (k : Machine.Continuation) :=
-  k.caller.slots.foldr (fun slot m => slot.elim m (fun v => release v m)) m
-
 private theorem Stack.unwind_eq (s : Stack p scope a b ks ls) (m : Memory) :
-    ks.foldl unwind m = ls.foldl unwind m := by
+    Machine.unwindStack ks m = Machine.unwindStack ls m := by
   induction s generalizing m with
   | nil => rfl
   | push _ _ _ ih => exact ih _
@@ -31,9 +28,8 @@ theorem fault (s : Activations p scope a b)
     simp only [Scheduler.active,Scheduler.advanceFrame,hit left,hit right,
       Scheduler.allocation?,Machine.advance,left,right,pure,Except.pure,bind,Except.bind]
     refine ⟨.fault,?_⟩
-    change {w with memory := ks.foldl unwind _} = {w with memory := ls.foldl unwind _}
+    change {w with memory := Machine.unwindStack ks _} = {w with memory := Machine.unwindStack ls _}
     rw [saved.unwind_eq]
-    rfl
 
 theorem ret (s : Activations p scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some (.ret ok))

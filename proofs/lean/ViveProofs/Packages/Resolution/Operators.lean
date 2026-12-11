@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Resolution.Authorizations
 import Vive.Core.Typing.Anchors
-import Vive.Core.Disposal.Specialization
 
 /-! Structural permissions of a feasible primitive in a selected instance
     follow from checked source operands and the actual type arguments. -/
@@ -89,7 +88,7 @@ theorem Authorized.operation (h : Authorized p i q) (ok : Vive.Core.check raw = 
   have member := (findDecl?_member hit).1
   have sig := check_signatures ok _ member plan
   cases h.backing with
-  | concrete empty => simpa [empty,Disposal.subst_empty] using local_ empty
+  | concrete empty => simpa [empty,Ty.subst_empty] using local_ empty
   | shared r fulfilled =>
     obtain ⟨kind,rep⟩ := formed sig no used
     rcases Requirements.emits (ctx:=r.ctx) used with ⟨_,_,_,_,eq⟩|claim

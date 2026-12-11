@@ -15,9 +15,7 @@ def Context.extend (k : Context) (a : Activation) : Activation :=
   {a with stack := a.stack ++ [k.caller], saved := a.saved ++ [⟨plainCut,noGrants,k.banks,k.caller.args,k.tail⟩]}
 
 def Context.resume (k : Context) (tag : Bool) (s : Slots) : Machine.Frame :=
-  {k.caller.caller with
-    pc := if tag then k.caller.yes else k.caller.no
-    slots := restoreArgs k.caller.caller.slots k.caller.args (restoreParents k.caller.parents s)}
+  k.caller.resume tag s
 
 def Context.enclose (k : Context) (banks : Array System.Row) : Task → Task
   | .active a => .active (k.extend a)

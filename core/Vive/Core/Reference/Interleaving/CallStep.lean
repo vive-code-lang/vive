@@ -18,7 +18,7 @@ inductive CallStep (p : Checked) (a : Activation) (w : World) (name : String)
       (grants : Scheduler.partition (Capabilities.callCut a.frame.proc a.frame.pc f.decl) a.held = .ok (pass,keep)) :
       CallStep p a w name xs ws yes no
         (let (banks,next) := Scheduler.privateBanks w (gatherArgs a.banks xs) f.decl.locals.length
-         let k := Machine.Continuation.mk {a.frame with slots := moveArgs a.frame.slots xs} xs parents yes no
+         let k := a.frame.save xs parents yes no
          let receipt := Scheduler.Saved.mk (Capabilities.callCut a.frame.proc a.frame.pc f.decl)
            keep a.banks xs a.frame.proc.decl.body[a.frame.pc]!.tailCall
          (.active ⟨Machine.frame f args,k :: a.stack,pass,banks,receipt :: a.saved⟩,next))
@@ -65,9 +65,8 @@ inductive ReturnStep (a : Activation) (w : World) (ok : Bool) : Task × World �
   | resumed (stack : a.stack = k :: ks) (saved : a.saved = s :: ss)
       (grants : Scheduler.rejoin s.cut a.held s.held = .ok joined) :
       ReturnStep a w ok
-        (let slots := restoreArgs k.caller.slots k.args (restoreParents k.parents a.frame.slots)
-         let held := if s.tail then ((joined.1.1,{a.held.1.2 with owned := joined.1.2.owned}),joined.2) else joined
-         (.active ⟨{k.caller with pc := if ok then k.yes else k.no,slots},ks,
+        (let held := if s.tail then ((joined.1.1,{a.held.1.2 with owned := joined.1.2.owned}),joined.2) else joined
+         (.active ⟨k.resume ok a.frame.slots,ks,
            held,restoreArgs s.banks s.actuals a.banks,ss⟩,w))
 
 theorem frame_return (site : a.frame.proc.code[a.frame.pc]? = some (.ret ok))

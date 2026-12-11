@@ -4,6 +4,7 @@ The compiler identifies source dependencies, lowered workers and C interfaces.
 Keep equal generated files in place so an ordinary depfile-based build sees
 the narrowest possible edit.
 """
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -72,11 +73,15 @@ def export_many(native, source, directory, arguments, *, destinations=None, cwd=
     """Build PROC SYMBOL pairs (or --public-prefix PREFIX) with nativeC flags.
 
     destinations maps compiler file names to optional consumer-relative paths.
-    The first symbol identifies the output group in directory/interfaces/.
+    The first symbol identifies an explicit group. A public group belongs
+    to the requested source path and prefix, even if its first export changes.
     """
     key = arguments[1]
     if arguments[0] == '--public-prefix':
-        key = key + Path(source).stem
+        # The group retires its old exports. Keep its identity through edits
+        # and link retargeting, without colliding with other sources or symbols.
+        request = os.path.join(os.path.abspath(cwd or '.'), source)
+        key = 'public.' + sha256(json.dumps([key, request]).encode()).hexdigest()
     return _export(native, directory, key, arguments, source=str(source),
                    destinations=destinations, cwd=cwd)
 

@@ -1,21 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link.Frame
-import Vive.Core.IR.ProcInstance
+import Vive.Core.Instantiation.Names
 
 /-! Decode a proposed worker symbol and specialize its declared slot
     types before interpreting any of its instructions. -/
 namespace Vive.Compiler.Correspondence.Selection
 open Core
 
-abbrev Names := List (ProcInstance × String)
-
-def instanceOf (named : Names) (symbol : String) : Option ProcInstance :=
-  if named.isEmpty then some ⟨symbol,[]⟩
-  else (findDecl? named Prod.snd symbol).map Prod.fst
-
-def symbolOf (named : Names) (i : ProcInstance) : Option String :=
-  if named.isEmpty then if i.types.isEmpty then some i.name else none
-  else named.lookup i
+abbrev Names := InstanceNames.Rows
+export InstanceNames (instanceOf symbolOf)
 
 def decl (d : Proc) (inst : ProcInstance) (symbol : String) : Proc :=
   let slot := fun (s : Slot) => {s with ty := s.ty.subst (d.params.zip inst.types)}

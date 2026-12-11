@@ -54,7 +54,7 @@ def args (v : KeySort.Rows) (i : Nat) (k : Option Value) := #[v.slot,reg i,k]
 
 theorem worker {v : KeySort.Rows} (b : Body q code 3) (h : IsWord v) (low : i < v.n) (init : Option Value) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v i init)) m true (args v i (word (words v i))) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let s := ((Bank.empty.set 0 v.slot).set 1 (reg i)).set 2 init
   refine Produces.start b (n:=6) (s:=s) ?_ rfl
   refine At.write (b.site 0) 5 i.toUInt64 rfl ?_

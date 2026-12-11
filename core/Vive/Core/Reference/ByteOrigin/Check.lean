@@ -13,17 +13,27 @@ private def reason [Measure] (p : Checked) (q : CheckedProc) (row : Row) : Instr
       | none => "unresolved transfer of byte descriptors through this instruction"
   | _ => "unresolved transfer of byte descriptors on this edge"
 
+private def checkBody [Measure] (p : Checked) (q : CheckedProc) : Certification.Result (PLift (Body p q)) := do
+  if provider : native p q then
+    if localOK : q.decl.locals.all (initialMatches p) then
+      let ids := selected p q
+      let t := propagate p q ids
+      if entry : Allows ids (inputs q) (roots (here t 0)) then
+        let sites ← Certification.indices (P := fun pc : Fin q.code.size => inspect p q t ids pc q.code[pc]) fun pc => do
+          let ins := q.code[pc]
+          if ok : inspect p q t ids pc ins then return ⟨ok⟩
+          throw ⟨q.decl.name,some pc,reason p q (here t pc) ins⟩
+        return ⟨provider,localOK,entry,sites.down⟩
+      throw ⟨"",none,"unresolved byte origins at frame entry"⟩
+    throw ⟨q.decl.name,none,"initial descriptor has an incompatible slot or literal extent"⟩
+  throw ⟨q.decl.name,none,"provider may stage a new byte descriptor"⟩
+
+def withLoans [Measure] (p : Checked) (loans : OctetLifetime.Covers p) : Certification.Result (PLift (Plan p)) := do
+  let origins ← Certification.all (checkBody p) p.procs
+  return ⟨origins.down,loans⟩
+
 def certify [Measure] (p : Checked) : Certification.Result (PLift (Plan p)) := do
-  let loans ← OctetLifetime.certify p
-  if proof : Covers p then return ⟨⟨proof,loans.down⟩⟩
-  for q in p.procs do
-    unless native p q do throw ⟨q.decl.name,none,"provider may stage a new byte descriptor"⟩
-    unless q.decl.locals.all (initialMatches p) do throw ⟨q.decl.name,none,"initial descriptor has an incompatible slot or literal extent"⟩
-    let t := analyze p q
-    for pc in [:q.code.size] do
-      let op := q.code[pc]!
-      unless inspect p q t pc op do throw ⟨q.decl.name,some pc,reason p q (here t pc) op⟩
-  throw ⟨"",none,"unresolved byte origins at frame entry"⟩
+  withLoans p (← OctetLifetime.certify p).down
 
 abbrev PhysicalPlan (p : Checked) := @Plan Measure.bytes p
 

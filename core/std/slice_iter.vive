@@ -21,7 +21,7 @@ fn len<T> data edit iter -> n
   with edit iter as first stop
     n = stop - first
 
-fn as_slice<T> edit data edit iter -> view:slice<T>
+fn as_slice<T> edit data iter -> view:slice<T>
   with edit iter as first stop
     left = stop - first
     slice.open view data first left ?
@@ -32,7 +32,7 @@ fn clone<T> data edit iter -> copy:SliceIter<T>@data
   pack iter first stop
   pack copy low high
 
-private fn take<T> edit data edit iter, skip reverse -> item
+private fn take<T> edit data iter, skip reverse -> item
   with edit iter as first stop
     guard skip < (stop - first) else exhausted
     if !reverse

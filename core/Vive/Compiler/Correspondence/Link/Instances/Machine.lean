@@ -20,10 +20,7 @@ inductive Effect (p : Checked) (keys : List Pair) : Result Next → Result Next 
   | done : Effect p keys (.ok (.stop out m)) (.ok (.stop out m))
   | next (head : Active keys a b) (tail : Stack keys xs ys) : Effect p keys (.ok (.next a xs m)) (.ok (.next b ys m))
 
-private def releaseSaved (m : Memory) (k : Continuation) :=
-  k.caller.slots.foldr (fun slot acc => slot.elim acc (fun v => release v acc)) m
-
-private theorem Stack.release (h : Stack keys ks ls) (m : Memory) : ks.foldl releaseSaved m = ls.foldl releaseSaved m := by
+private theorem Stack.release (h : Stack keys ks ls) (m : Memory) : Machine.unwindStack ks m = Machine.unwindStack ls m := by
   induction h generalizing m with
   | nil => rfl
   | cons cur _ ih => cases cur; exact ih _
@@ -65,8 +62,8 @@ theorem Valid.advance (v : Valid p q keys) (cur : Active keys x y) (stk : Stack 
           exact .next (.here h) stk
         | fault =>
           simp only [Machine.advance,first,second]
-          change Effect p keys (.ok (.stop (.fault (diagnostic a pc)) (ks.foldl releaseSaved _)))
-            (.ok (.stop (.fault (diagnostic b pc)) (ls.foldl releaseSaved _)))
+          change Effect p keys (.ok (.stop (.fault (diagnostic a pc)) (Machine.unwindStack ks _)))
+            (.ok (.stop (.fault (diagnostic b pc)) (Machine.unwindStack ls _)))
           rw [stk.release,location first]
           exact .done
         | step op y z => exact plain h stk first second (by rw [first] at noncall; exact noncall)

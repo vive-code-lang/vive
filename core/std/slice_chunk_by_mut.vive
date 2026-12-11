@@ -95,7 +95,7 @@ fn slice_chunk_by_mut_close<P,T> take iter -> data:buffer<T>, policy ! iter
   unpack iter ..
   drop(bounds)
 
-private fn visit_child_groups<P,T,V> edit child edit policy edit visitor edit back
+private fn visit_child_groups<P,T,V> edit child policy visitor back
   let view:slice<T>, size start
   first = 0
   end = child.len

@@ -59,7 +59,7 @@ def packet (ts : Tokens) (rev : Tokens := []) (open_ : List String := []) (bound
 
 def typedWorker (text : String) : Option (Bool × Worker) := do
   let tokens ← Views.Packed.tokens text
-  let w ← Scalar.Parser.parseWorkerAs declarations (fun ts => packet ts) text id (fun _ => some tokens)
+  let w ← Scalar.Parser.readTokens declarations (Scalar.Parser.labelled (fun _ ts => packet ts)) tokens
   return (tokens[2]? == some (.name "int"),w)
 
 def worker (text : String) := (typedWorker text).map Prod.snd

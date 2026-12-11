@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.SlotEffects
 import Vive.Core.Check.PlaceState
+import Vive.Core.IR.CaseFields
 import Vive.Editor.Properties
+import Vive.Identifier.Qualified
 import Vive.Model.Encoding
 import Vive.Source.Signature.Types
 
@@ -89,6 +91,79 @@ private def Frame.accept (f : Frame) (src : Program) (dst : Nat)
     chosen := chosen.push text
   return chosen
 
+/-- Try the named input first. Without a named match, a second
+    admissible input makes the selection ambiguous. -/
+@[specialize] def select (name : String) (choices : List (String × α))
+    (bind? : α → Option β) : Option (String × β) := do
+  if let some value := choices.findSome? (fun (key,a) => if key == name then bind? a else none) then
+    return (name,value)
+  let mut only := none
+  for (key,a) in choices do
+    if let some value := bind? a then
+      if only.isSome then failure
+      only := some (key,value)
+  only
+
+/-- Packing consumes every field. Stage scalar reads in fresh slots so
+    only explicit moves consume the original inputs. -/
+private def Frame.construct? (f : Frame) (src : Program) (dst : Nat)
+    (tag : Option (String × Nat)) (fields : List Field) : Option String := do
+  let mut copies : Array Slot := #[]
+  let mut reads : Array Op := #[]
+  let mut operands : Array Nat := #[]
+  let mut written := #[]
+  let mut forward := 0
+  for field in fields do
+    let label := Identifier.short field.name
+    let (name,i) ← select label f.available fun i => do
+      let slot := f.slots[i]!
+      if field.ty.isScalar then
+        guard (slot.ty.referent == field.ty)
+      else
+        guard (slot.ty == field.ty && !slot.ty.isBorrowed && i != dst && !operands.contains i &&
+          !f.worker.decl.requiredReadOnly.contains i)
+      return i
+    let slot := f.slots[i]!
+    if field.ty.isScalar then
+      let k := f.slots.size + copies.size
+      let copy : Slot := {name := s!"#copy{k}", ty := field.ty}
+      copies := copies.push copy
+      reads := reads.push (.readPlace k i field.ty {indirect := slot.ty matches .ref _})
+      operands := operands.push k
+      written := written.push name
+      forward := if name == label then forward + 1 else 0
+    else
+      operands := operands.push i
+      written := written.push ("move " ++ name)
+      forward := 0
+  let mut frame := f
+  unless copies.isEmpty do
+    let body := {f.body with locals := f.body.locals ++ copies.toList}
+    frame := {f with body, slots := f.slots ++ copies, live := f.live ++ Array.replicate copies.size SlotState.vacant}
+    for read in reads do
+      let (live,_) ← (frame.transfer src read).toOption
+      frame := {frame with live}
+  let op := match tag with
+    | none => Op.pack dst operands.toList
+    | some (_,i) => Op.inject dst i operands.toList
+  let live ← frame.write? src dst op
+  guard (f.finish live f.exits).isOk
+  if forward > 1 then written := (written.extract 0 (written.size - forward)).push ".."
+  return tag.elim "." Prod.fst ++ "(" ++ String.intercalate ", " written.toList ++ ")"
+
+private def Frame.constructors (f : Frame) (src : Program) (dst : Nat) (ty : Ty) : Array String := Id.run do
+  let .named name args := ty | return #[]
+  let some record := src.records.find? (·.name == name) | return #[]
+  unless record.canOpenAt f.body.layoutSite do return #[]
+  if record.cases.isEmpty then
+    return (f.construct? src dst none (record.fieldsAt args)).toArray
+  let mut results := #[]
+  for ((tag,arm),i) in (record.casesAt args).zipIdx do
+    let fields := arm.map Prod.fst
+    if let some text := f.construct? src dst (some (tag,i)) fields then
+      results := results.push text
+  return results
+
 def Frame.simple (f : Frame) (src : Program) : Array String := Id.run do
   let [dst] := f.destinations | return (literalTuple? src f).toArray
   let target := f.slots[dst]!
@@ -120,19 +195,6 @@ def Frame.simple (f : Frame) (src : Program) : Array String := Id.run do
         members := members.push (project (n ++ "." ++ field.name) i path)
   for (text,op) in scalarLiterals dst target.ty do
     options := options.push (text,some op)
-  return f.accept src dst (options ++ members)
-
-/-- Try the named input first. Without a named match, a second
-    admissible input makes the selection ambiguous. -/
-@[specialize] def select (name : String) (choices : List (String × α))
-    (bind? : α → Option β) : Option (String × β) := do
-  if let some value := choices.findSome? (fun (key,a) => if key == name then bind? a else none) then
-    return (name,value)
-  let mut only := none
-  for (key,a) in choices do
-    if let some value := bind? a then
-      if only.isSome then failure
-      only := some (key,value)
-  only
+  return f.accept src dst (options ++ members) ++ f.constructors src dst target.ty
 
 end Vive.Editor.Holes

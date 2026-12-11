@@ -50,28 +50,20 @@ def Hashed (p : Checked) (q : CheckedProc) (k : Plan) :=
   ∀ pol m x, k.Ready x → ∀ state, ∃ fuel,
     Returns p pol fuel (Machine.frame q (operand x state)) m true (operand x (k.hash x)) m
 
-def output (ok : Bool) (fields : Slots) (m : Memory) : Post := fun success values after =>
-  success = ok ∧ values = fields ∧ after = m
-
-theorem returns (run_ : Produces p pol f m (output ok fields after)) :
-    ∃ fuel, Returns p pol fuel f m ok fields after := by
-  obtain ⟨n,_,_,_,ran,rfl,rfl,rfl⟩ := run_
-  exact ⟨n,ran⟩
-
 private def bank (x y : Value) : Bank := (Bank.empty.set 0 (some x)).set 1 (some y)
 
 theorem ordered (t : Target p) (child : Related .order p t.proc k) (body : Body q (orderCode t.name) 2) :
     Ordered p q k := by
   intro pol m x y a b
   obtain ⟨fuel,r,run_,rank⟩ := child pol m x y a b
-  have out : Produces p pol (Machine.frame q (triple x y 1)) m (output true (triple x y r) m) := by
+  have out : Produces p pol (Machine.frame q (triple x y 1)) m (Post.exact true (triple x y r) m) := by
     refine Produces.start body (n := 5) (s := (bank x y).put 2 1) ?_ rfl
     refine At.borrow (body.site 0) x rfl ?_
     refine At.borrow (body.site 1) y rfl ?_
     refine At.call t (body.site 2) (·.put 2 r) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     refine At.endLoans (body.site 5) rfl ?_
     exact At.finish (body.site 3) (triple x y r) rfl ⟨rfl,rfl,rfl⟩
-  obtain ⟨n,ran⟩ := returns out
+  obtain ⟨n,ran⟩ := Produces.returns out
   exact ⟨n,r,ran,rank⟩
 
 theorem equalFrom (t : Target p) (child : RelatedFrom initial .equality p t.proc k)
@@ -79,7 +71,7 @@ theorem equalFrom (t : Target p) (child : RelatedFrom initial .equality p t.proc
     Equal p q k := by
   intro pol m x y a b
   obtain ⟨fuel,r,run_,answer⟩ := child pol m x y a b
-  apply returns
+  apply Produces.returns
   refine Produces.start body (n := 5) (s := bank x y) ?_ rfl
   refine At.borrow (body.site 0) x rfl ?_
   refine At.borrow (body.site 1) y rfl ?_
@@ -100,7 +92,7 @@ theorem hashed (t : Target p) (child : Hashing p t.proc k) (body : Body q (hashC
   intro pol m x a state
   obtain ⟨fuel,run_⟩ := child pol m x a state
   let h := k.hash x
-  apply returns
+  apply Produces.returns
   refine Produces.start body (n := 3) (s := (Bank.empty.set 0 (some x)).put 1 state) ?_ rfl
   refine At.borrow (body.site 0) x rfl ?_
   refine At.call t (body.site 1) (·.put 1 h) run_ rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_

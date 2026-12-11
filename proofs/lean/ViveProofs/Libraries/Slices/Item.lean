@@ -57,12 +57,12 @@ private theorem pick (site : q.code[pc]? = some (.step (.borrowCell d 0 a) y z))
 theorem get (body : Body q getBody 0) (i : Nat) (fits : i < UInt64.size) :
     Publishes p pol q m (indexed v i) (v.item? i) := by
   let b := (Bank.empty.set 0 v.slot).set 1 (reg i)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (s := b) (n := 3) ?_ rfl
   exact pick (v := v) (fields := indexed v i) (body.site 0) (body.site 1) (body.site 2) fits rfl rfl rfl fun _ => rfl
 
 theorem first (body : Body q firstBody 0) : Publishes p pol q m (args v) (v.item? 0) := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 2) ?_ rfl
   exact pick (i := 0) (v := v) (fields := args v) (body.site 0) (body.site 1) (body.site 2) (by decide) rfl rfl rfl fun _ => rfl
 
@@ -78,7 +78,7 @@ theorem last (body : Body q lastBody 1) : Publishes p pol q m (args v) (v.item? 
       rw [eq]
     · simp [View.item?,show v.n = 0 by omega]
   rw [same]
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 3) ?_ rfl
   refine length (body.site 0) (v := v) rfl ?_
   refine At.compute (body.site 1) 2 asWord rfl ?_

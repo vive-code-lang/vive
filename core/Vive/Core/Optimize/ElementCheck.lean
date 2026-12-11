@@ -115,12 +115,7 @@ def next (used : Demand) (op : Op) (ok : Bool) (facts : List Fact) :=
   remember saved (derive? used op ok saved)
 
 def edges (q : CheckedProc) (used : Demand) (pc : Nat) (facts : List Fact) :=
-  match q.code[pc]? with
-  | some (.jump dst) => [(dst,facts)]
-  | some (.step op y n) =>
-    let pass := (y,next used op true facts)
-    if SlotRestore.refuses op then [pass, (n,next used op false facts)] else [pass]
-  | _ => []
+  CallFrame.outcomes q.code[pc]? facts fun op ok => next used op ok facts
 
 def intersect (a b : List Fact) := a.filter b.contains
 

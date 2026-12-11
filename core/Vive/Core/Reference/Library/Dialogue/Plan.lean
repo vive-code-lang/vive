@@ -25,14 +25,14 @@ def Saved.receive (k : Saved) (out : Cells) := k.cells.restore k.args out
 abbrev site (q : CheckedProc) (pc : Nat) (s : Cells) := Adapter.site world q pc s
 
 def Saved.actual (e : Env) (k : Saved) : Machine.Continuation :=
-  Provider.save (site k.proc k.pc k.cells e) k.args [] k.yes k.no
+  (site k.proc k.pc k.cells e).save k.args [] k.yes k.no
 
 abbrev Env.stack (e : Env) (ks : List Saved) := ks.map (Saved.actual e)
 
 theorem Env.older (e : Env) : (e.bind out m).stack (ks.map Saved.prior) = e.stack ks := by
   have kept (k : Saved) : k.prior.actual (e.bind out m) = k.actual e := by
     unfold Saved.actual Saved.prior site Adapter.site
-    change Provider.save ⟨_,_,(e.bind out m).slots (Dialogue.shifted k.cells)⟩ _ _ _ _ = _
+    change Machine.Frame.save ⟨_,_,(e.bind out m).slots (Dialogue.shifted k.cells)⟩ _ _ _ _ = _
     rw [Env.shifted]
   simp only [stack,List.map_map,Function.comp_def,kept]
 
@@ -112,7 +112,7 @@ def resume (loc : q.code[pc]? = some (.ret ok))
   rest.before fun e => by
     have rep : e.slots (k.receive s) = restoreArgs (moveArgs (e.slots k.cells) k.args) k.args (e.slots s) :=
       (world e).restore_slots k.cells s k.args (fun _ _ => rfl)
-    simp [advance,site,Adapter.site,loc,Env.stack,Saved.actual,Saved.next,Provider.save,restoreParents,pure,Except.pure]
+    simp [advance,site,Adapter.site,loc,Env.stack,Saved.actual,Saved.next,Machine.Frame.save,restoreParents,pure,Except.pure]
     exact rep.symm
 
 end Plan
@@ -130,7 +130,7 @@ def Plan.enter (loc : q.code[pc]? = some (.step (.call name types args []) y n))
   rest.before fun e => by
     have pre := prepared e s args
     have slots := (world e).enter (s.gather args) vacant
-    simp [advance,site,Adapter.site,loc,Env.stack,Saved.actual,Provider.save,pre,found,ordinary,
+    simp [advance,site,Adapter.site,loc,Env.stack,Saved.actual,Machine.Frame.save,pre,found,ordinary,
       Machine.frame,slots,bind,Except.bind,pure,Except.pure]
 
 end Vive.Core.Reference.Library.Dialogue
