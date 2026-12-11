@@ -565,14 +565,13 @@ Ordinary `./vive run PROJECT` commands keep the package result format.
 
 ### Refresh a saved optimizer case
 
-Refresh draft 490 `.vir` cases that look up code names at run time,
-even if replay accepts them. For `nameof(Kind, i)`, an old block
-can still read eight bytes per offset from a table that now stores
-one byte per offset. A previously successful lookup can refuse.
+Refresh an old `.vir` if replay reports “frame disagrees with its
+linked declaration”, “unknown instruction template” or “template
+source line differs”. For example, with `codes Kind = A=2 B=4 C=6 D=8`,
+`nameof(Kind, i)` now computes the index from the fixed spacing
+between tags. A draft 490 capture can have too many slots.
 
-Also refresh if replay reports “frame disagrees with its linked
-declaration”, “unknown instruction template” or “template source
-line differs”. Keep the original. Run
+Keep the original. Run
 `./dev opt refresh OLD.vir --out NEW.vir` to regenerate the frames
 from the embedded sources. Reapply any intended block edits to
 `NEW.vir`, run `./dev opt replay NEW.vir --json` and check that
