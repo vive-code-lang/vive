@@ -20,6 +20,13 @@ inductive Instr (Op Cut : Type) where
 
 instance [Inhabited Op] : Inhabited (Instr Op Cut) := ⟨.step default 0 0⟩
 
+/-- Local destinations in success then refusal order. Tail transfers and
+    returns leave the current procedure. -/
+def Instr.destinations : Instr Op Cut → List Nat
+  | .step _ yes no | .branch yes no | .call _ _ yes no | .fork _ _ _ yes no => [yes, no]
+  | .jump dst => [dst]
+  | .ret _ | .tail _ => []
+
 def Instr.retarget (target : Nat → Nat) : Instr Op Cut → Instr Op Cut
   | .step op yes no => .step op (target yes) (target no)
   | .jump dst => .jump (target dst)

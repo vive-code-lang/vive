@@ -1,19 +1,33 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification
 import Vive.Model.Encoding
+import Vive.Elaborate
 import Vive.Core.Check.Capabilities
-import Vive.Model.Optimization.LiveBlocks
 
 namespace Vive.Frame.WordGraph
 
 abbrev Instruction := Language.Instr Standard.Op Standard.Cut
 
-/-- A scheduler-model certificate uses contiguous word and owner rows. -/
+/-- The model uses dense labels. `origins` maps each label back to the
+    instruction in the checked Core procedure. -/
 structure View where
-  proc : Core.CheckedProc
-  entry : Standard.Ctx
-  exits : Standard.Ctx × Standard.Ctx
-  code : Array (Option Instruction)
+  source : Elaborate.SourceProc Standard.Ctx Standard.Op Standard.Cut
+  origins : Array Nat
+
+private def compact (entry : Standard.Ctx) (exits : Standard.Ctx × Standard.Ctx)
+    (code : Array (Option Instruction)) : View := Id.run do
+  let mut blocks := #[]
+  let mut origins := #[]
+  for h : pc in [:code.size] do
+    if let some instr := code[pc] then
+      blocks := blocks.push instr
+      origins := origins.push pc
+  if blocks.size != code.size then
+    let mut targets := Array.replicate code.size 0
+    for h : i in [:origins.size] do
+      targets := targets.set! origins[i] i
+    blocks := blocks.map fun instr => instr.retarget (targets[·]!)
+  return ⟨⟨entry, exits, blocks.toList⟩, origins⟩
 
 open Core
 
@@ -98,8 +112,8 @@ partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : 
     if code[pc]!.isSome then continue
     let lowered ← (instruction p lookup pc).mapError (failed (some pc))
     code := code.set! pc (some lowered)
-    work := Model.Optimization.Reach.successors code pc ++ work
-  return ⟨p, entry, (yes,no), code⟩
+    work := lowered.destinations ++ work
+  return compact entry (yes,no) code
 
 def ofChecked (graph : Core.Checked) : Certification.Result (List View) :=
   let targets := Std.HashMap.ofList (graph.procs.zipIdx.map fun (q,id) => (q.decl.name,(id,q.decl)))
