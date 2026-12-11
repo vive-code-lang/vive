@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Pending
-import Vive.Surface.Frame.Scalar
+import Vive.Surface.Frame.Range
 import Vive.Surface.Frame.Operands
 
 /-! Complete the values of an explicit return from the procedure's

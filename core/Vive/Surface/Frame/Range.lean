@@ -1,8 +1,27 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Token
+import Vive.Surface.Syntax.Tree
 
 /-! Align positional operands, forwarded ranges and named overrides. -/
 namespace Vive.Surface.Frame
+
+/-- A positional prefix can omit any suffix covered by declared defaults. -/
+def defaultSuffix (missing : Nat) (defaults : List α) : List α :=
+  let n := defaults.length
+  if missing ≤ n then defaults.drop (n - missing) else []
+
+def defaultLiteral (site : Site) (n : Int) :=
+  let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
+  if n < 0 then Expr.unary (site.token "-") e else e
+
+inductive ForwardError where
+  | missing
+  | ambiguous (selected : String)
+
+/-- Explain a failed lookup with the authored name, even when the
+    receiving signature uses an internal slot for that group member. -/
+def ForwardError.message (key : String) : ForwardError → String
+  | .missing => s!"no visible place '{key}' to forward"
+  | .ambiguous selected => s!"ambiguous '{key}' between '{selected}' and local '{key}', supply a named operand"
 
 /-- One marker stands for the declared fields between two explicit ends. -/
 inductive ArgumentRange (α β : Type) where

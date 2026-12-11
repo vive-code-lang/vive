@@ -271,9 +271,20 @@ only. The label names the callee's member. Each component is a field
 name and can use a contextual word such as <code>view</code>. After a source group,
 <code>score(..first, ..second, right.x: c)?</code> and
 <code>score(..first, ..second, x: c)?</code> both replace the first member of
-the second group. After several source groups expand, any omitted
-trailing inputs or record fields must have declared defaults. A
-same-named local does not replace those defaults.
+the second group. After several source groups expand, the last
+fixed group can be followed by ordinary positional operands and
+an ordered named suffix. Labels immediately after the group
+override its members first. For a later input with the same short
+name, supply its value positionally. Any omitted trailing input
+or record field must have a declared default. A same-named local
+does not replace that default.</p>
+<p>A complete frame call expands each input group at its declared width,
+even when the call uses only one group. Given a logical procedure
+<code>combine(..point:Point, delta=7) -&gt; total ! code</code>, write
+<code>if try combine(..left, total: n, code: why)</code> to supply the two
+members of <code>left</code>, use the declared default and name both destinations.
+With <code>..left, .., total: n, code: why</code>, a visible <code>delta</code> takes precedence
+over the default. The callee’s entry and exit masks still apply.
 <a href="../../core/tests/integration/source_forms/frame_places.py">Qualified inputs</a></p>
 <p>In a borrow annotation,
 a source name resolves within the nearest enclosing group that declares
@@ -804,8 +815,8 @@ once and keep explicit modes such as <code>dst: edit row</code>. Only a declared
 default can fill an omitted position. For a procedure with inputs
 <code>(seed:word, fee:word=7, scale:word=2)</code>, <code>price(seed, scale: 5)?</code> supplies
 7 for <code>fee</code> even when the caller has a visible <code>fee</code>. A method receiver
-supplies the first input. <a href="../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean">Operand order</a></p>
-<p>Named operands immediately after a range override individual positions. In <code>request(.., count: limit)?</code>, the <code>count</code> input comes from <code>limit</code>. In <code>Row(1, ..bounds, middle: value, 2)</code>, the first and last positional operands select the ends of the record. The range fills the fields between them by name from <code>bounds</code>, using <code>value</code> for <code>middle</code>. Each named position must belong to the range and appear once, in declaration order. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in <code>Row(..0, count: width)</code>. <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Executable cases</a></p>
+supplies the first input. <a href="../../proofs/lean/ViveProofs/Parser/Arguments/Binding.lean">Named operands and defaults</a> · <a href="../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean">Forwarded places</a></p>
+<p>Named operands immediately after a range override individual positions. In <code>request(.., count: limit)?</code>, the <code>count</code> input comes from <code>limit</code>. In <code>Row(1, ..bounds, middle: value, 2)</code>, the first and last positional operands select the ends of the record. The range fills the fields between them by name from <code>bounds</code>, using <code>value</code> for <code>middle</code>. Each override names one position inside the range, in declaration order. After several fixed input groups, labels for trailing operands can follow the last group’s overrides. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in <code>Row(..0, count: width)</code>. <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Executable cases</a></p>
 <p>A logical call may repeat a scalar literal. In <code>port.read(1, ..0, count: n, 2)?</code>, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal <code>0</code> except <code>count</code>, which takes <code>n</code>. Each copy of the literal is typed as if written at that position. For a <code>val</code> or <code>take</code> input, <code>..0</code> may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Executable cases</a></p>
 <p>The projected range <code>..source ..</code> in a call or constructor permits a
 lexical fallback. <code>source</code> must have visible record fields. Each named
@@ -2696,7 +2707,8 @@ frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argume
 (* In a logical procedure, name trailing operands in declaration order
    or override positions immediately after a forwarded range.
    A skipped input needs a declared default or a forwarded place. *)
-frame-argument = [ place-path, &quot;:&quot; ], ( frame-operand | logical-value ) | &quot;..&quot; | &quot;group&quot;, frame-arguments ;
+frame-argument = [ place-path, &quot;:&quot; ], ( frame-operand | logical-value )
+               | &quot;..&quot;, [ place-path, [ &quot;..&quot; ] ] | &quot;group&quot;, frame-arguments ;
 frame-operand = [ &quot;edit&quot; | &quot;move&quot; | &quot;take&quot; | &quot;&amp;&quot; ], frame-word
               | [ &quot;edit&quot; ], frame-word, &quot;[&quot;, frame-window, &quot;]&quot;
               | [ &quot;edit&quot; | &quot;&amp;&quot; ], frame-word, &quot;[&quot;, logical-value, &quot;]&quot;, { &quot;.&quot;, CORE-NAME } ;

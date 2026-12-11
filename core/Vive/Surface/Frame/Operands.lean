@@ -176,8 +176,10 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
     and their existing selectors use the place grammar. -/
 def computedOperand? : Parse (Option Expr) := do
   unless (← get).logicalFrame && ![",",")"].contains (← Surface.peekAt 1).text do return none
-  let e ← Surface.expression
-  if [",",")"].contains (← Surface.peek).text && compoundOperand e then return some e
+  let group := (← Surface.peek).text == ".." && placeName (← Surface.peekAt 1).text
+  let e ← if group then Parser.argument true else Surface.expression
+  if [",",")"].contains (← Surface.peek).text &&
+      (compoundOperand e || (operandRange? e matches some (.fields ..))) then return some e
   return none
 
 def parseCallOperand (operand : List String → Parse String := parseWord) : Parse CallOperand := fun cursor =>

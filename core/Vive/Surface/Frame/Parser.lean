@@ -3,6 +3,7 @@ import Vive.Source.Selectors
 import Vive.Surface.Frame.Emit
 import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Logical.Exits
+import Vive.Surface.Frame.Scalar
 import Vive.Surface.Frame.TypePolicy
 
 /-! Resolve names, types and call targets in the current scope.
