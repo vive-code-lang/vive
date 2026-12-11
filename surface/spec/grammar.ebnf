@@ -304,7 +304,8 @@ frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 (* In a logical procedure, name trailing operands in declaration order
    or override positions immediately after a forwarded range.
    A skipped input needs a declared default or a forwarded place. *)
-frame-argument = [ place-path, ":" ], ( frame-operand | logical-value ) | ".." | "group", frame-arguments ;
+frame-argument = [ place-path, ":" ], ( frame-operand | logical-value )
+               | "..", [ place-path, [ ".." ] ] | "group", frame-arguments ;
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
               | [ "edit" | "&" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
