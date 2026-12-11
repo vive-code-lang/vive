@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Alignment
+import Vive.Compiler.Correspondence.Alignment.Graph
 import Vive.Core.SSA.Assembly
 
 /-! Replacing aligned assembly leaves by the reference refusal body

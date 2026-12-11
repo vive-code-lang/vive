@@ -1,9 +1,31 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification.Traversal
+import Vive.Compiler.Correspondence.Link.Frame
 import Vive.Core.IR.Program
 
 namespace Vive.Compiler.Correspondence.Link
 open Core
+
+/-- Direct calls in the checked frame stay inside the named subprogram. -/
+abbrev Closed (code : Array Instr) (names : List String) :=
+  ∀ n ∈ code.toList.filterMap target, n ∈ names
+
+@[inline] instance (code : Array Instr) (names : List String) [DecidablePred (· ∈ names)] :
+    Decidable (Closed code names) :=
+  decidable_of_iff (code.all fun ins => (target ins).all fun n => decide (n ∈ names)) (by
+    rw [Array.all_eq_true_iff_forall_mem]
+    constructor
+    · intro all n mem
+      obtain ⟨ins,inside,found⟩ := List.mem_filterMap.mp mem
+      simpa [found] using all ins (Array.mem_toList.mp inside)
+    · intro all ins inside
+      cases found : target ins with
+      | none => rfl
+      | some n => simpa using all n (List.mem_filterMap.mpr ⟨ins,Array.mem_toList.mpr inside,found⟩))
+
+theorem Closed.called {pc : Nat} (ok : Closed code names)
+    (found : code[pc]? = some (.step (.call n ts args windows) yes no)) : n ∈ names :=
+  ok n (List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? found),rfl⟩)
 
 abbrev Paired (p q : Checked) (n m : String) (body : CheckedProc → CheckedProc → Prop) :=
   ∃ a b, p.findProc? n = some a ∧ q.findProc? m = some b ∧ body a b

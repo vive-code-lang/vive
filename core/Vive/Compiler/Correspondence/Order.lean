@@ -2,7 +2,7 @@
 import Vive.Core.Dependents.Closure
 import Vive.Compiler.Correspondence.Schedule
 import Vive.Compiler.Correspondence.Homes
-import Vive.Compiler.Correspondence.Alignment
+import Vive.Compiler.Correspondence.Alignment.Graph
 
 /-! Interpret typed, labelled commands before placement and SSA. A trace
     records the exact call or primitive effect at each step. Repacking
