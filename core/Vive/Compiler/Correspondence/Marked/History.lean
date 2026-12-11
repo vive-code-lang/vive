@@ -280,7 +280,7 @@ theorem stepCall (fetch : q.code[pc]? = some (.step (.call name types args ws) y
     (pre : prepareCall s args ws = .ok (some (actual, parents)))
     (target : findProc p name = .ok child) (local_ : child.decl.nativeLeaf.isSome = false) :
     advance p policy ⟨q, pc, s⟩ stack m = .ok (.next (frame child actual)
-      (⟨⟨q, pc, moveArgs s args⟩, args, parents, yes, no⟩ :: stack) m) := by
+      (Machine.Frame.save ⟨q,pc,s⟩ args parents yes no :: stack) m) := by
   simp [advance, fetch, pre, target, local_, bind, Except.bind, pure, Except.pure]
 
 private theorem joinHistory (body : Observes p policy oracle q pc s m h trace point n k)

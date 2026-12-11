@@ -42,9 +42,9 @@ theorem implements {b : Bindings} (ok : checked p q b) : Implements p q inputs b
 
 def bindings? (p : Checked) (q : CheckedProc) : Option {b : Bindings // checked p q b} := do
   let calls := callees p q
-  let (_,lock) ← calls.find? (·.1 == "shared_lock")
-  let (_,unlock) ← calls.find? (·.1 == "shared_unlock")
-  let (_,edit) ← calls.find? (fun x => decide (x.2 ≠ lock ∧ x.2 ≠ unlock))
+  let lock ← calls.named? "shared_lock"
+  let unlock ← calls.named? "shared_unlock"
+  let edit ← calls.first? fun _ dst => decide (dst ≠ lock ∧ dst ≠ unlock)
   let b := {lock,edit,unlock}
   if h : checked p q b then some ⟨b,h⟩ else none
 

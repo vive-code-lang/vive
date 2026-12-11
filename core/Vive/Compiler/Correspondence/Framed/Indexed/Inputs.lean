@@ -24,8 +24,8 @@ structure Sites (p : Frame.Order.Program) (q : CheckedProc) where
 
 abbrev Sites.states (sites : Sites p q) := sites.rows.get
 
-def Sites.ofPositions (pcs : Frame.Order.Positions p q) : Sites p q :=
-  ⟨pcs,Frame.Lifetime.Checks.prepare p q,deferredIndex (fun _ => Indexed.states p.graph q),rfl⟩
+def Sites.ofPositions (pcs : Frame.Order.Positions p q) (checks : Frame.Lifetime.Checks p q) : Sites p q :=
+  ⟨pcs,checks,deferredIndex (fun _ => Indexed.states p.graph q),rfl⟩
 
 def Sites.homes (sites : Sites p q) := sites.pcs.homes.val
 

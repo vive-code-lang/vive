@@ -47,7 +47,7 @@ private theorem scan (i : Nat) (low : i ≤ t.count) (left : t.left i ≤ k) (u 
     let value := v.pair (t.rank i)
     refine At.bin (w.body.site 10) (add (a+1) i) rfl ?_
     refine At.call w.run_.probe (w.body.site 11) (fun b => (b.set 8 (ref value)).put 13 r) ran rfl
-      (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine Resident.dropRef (w.body.site 12) value rfl ?_
     exact At.rebase (compare w x cut links pos end_ down cmp more left (scan (i+1) more)) rfl
   · intro endRow

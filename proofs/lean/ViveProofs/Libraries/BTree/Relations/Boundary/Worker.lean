@@ -85,13 +85,13 @@ include g ha hb
 private theorem subset : At p pol q 7 3 m (start t true) (post t true m) := by
   obtain ⟨_,lo,first_,a⟩ := Extrema.worker (pol:=pol) (m:=m) t g.edgeJob ha hb false false
   obtain ⟨_,hi,second,b⟩ := Extrema.worker (pol:=pol) (m:=m) t g.edgeJob ha hb true true
-  refine At.call g.edge (g.body.site 3) (·.put 4 lo) first_ rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
+  refine At.call g.edge (g.body.site 3) (·.put 4 lo) first_ rfl (restore_set rfl) ?_
   refine At.eq (g.body.site 4) lo rfl ?_ ?_
   · intro yes
     exact settle g (some false) ⟨lo,hi,a,b,by simp [verdict,yes]⟩ rfl
   intro no
   refine forget (g.body.site 5) lo rfl ?_
-  refine At.call g.edge (g.body.site 6) (·.put 4 hi) second rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
+  refine At.call g.edge (g.body.site 6) (·.put 4 hi) second rfl (restore_set rfl) ?_
   refine At.eq (g.body.site 7) hi rfl ?_ ?_
   · intro yes
     exact settle g (some false) ⟨lo,hi,a,b,by simp [verdict,no,yes]⟩ rfl
@@ -102,7 +102,7 @@ private theorem disjoint : At p pol q 7 8 m (start t false) (post t false m) := 
   have right : Extrema.Layout p g.edge.proc t.b.projection := t.order ▸ g.edgeJob
   obtain ⟨_,lo,first_,a⟩ := Extrema.worker (pol:=pol) (m:=m) t g.edgeJob ha hb true false
   obtain ⟨_,hi,second,b⟩ := Extrema.worker (pol:=pol) (m:=m) t.flip right hb ha true false
-  refine At.call g.edge (g.body.site 8) (·.put 4 lo) first_ rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
+  refine At.call g.edge (g.body.site 8) (·.put 4 lo) first_ rfl (restore_set rfl) ?_
   refine At.eq (g.body.site 9) lo rfl ?_ ?_
   · intro lt
     exact settle g (some true) ⟨lo,hi,a,b,by simp [verdict,lt]⟩ rfl
@@ -112,7 +112,7 @@ private theorem disjoint : At p pol q 7 8 m (start t false) (post t false m) := 
     exact settle g (some false) ⟨lo,hi,a,b,by simp [verdict,eq]⟩ rfl
   intro ne
   refine forget (g.body.site 11) lo rfl ?_
-  refine At.call g.edge (g.body.site 12) (·.put 4 hi) second rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
+  refine At.call g.edge (g.body.site 12) (·.put 4 hi) second rfl (restore_set rfl) ?_
   refine At.eq (g.body.site 13) hi rfl ?_ ?_
   · intro lt
     exact settle g (some true) ⟨lo,hi,a,b,by simp [verdict,ge,ne,lt]⟩ rfl

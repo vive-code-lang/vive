@@ -18,20 +18,20 @@ def view (q : CheckedProc) : Site := ⟨q.decl.name,calls q,q.decl.origin,q.decl
 
 structure Layouts (xs ys : List Record) : Prop where
   members : ∀ r, r ∈ xs ↔ r ∈ ys
-  lookup : ∀ (n : String), (Storage.fields xs)[n]? = (Storage.fields ys)[n]?
+  lookup : ∀ (n : String), (Record.byName xs)[n]? = (Record.byName ys)[n]?
 
 private theorem by_name {xs : List Record} (distinct : (xs.map Record.name).Nodup) :
-    (Storage.fields xs)[n]? = some v ↔ v ∈ xs ∧ v.name = n := by
+    (Record.byName xs)[n]? = some v ↔ v ∈ xs ∧ v.name = n := by
   have unique : ((xs.map fun r => (r.name,r)).map Prod.fst).Nodup := by simpa [List.map_map,Function.comp_def] using distinct
-  rw [Storage.fields,table_iff unique]
+  rw [Record.byName,table_iff unique]
   simp [List.mem_map]
 
 theorem Layouts.perm (same : xs.Perm ys) (unique : (xs.map Record.name).Nodup) : Layouts xs ys := by
   refine ⟨fun _ => same.mem_iff,fun n => ?_⟩
   have other := (same.map Record.name).nodup_iff.mp unique
-  have hit (r) : (Storage.fields xs)[n]? = some r ↔ (Storage.fields ys)[n]? = some r := by
+  have hit (r) : (Record.byName xs)[n]? = some r ↔ (Record.byName ys)[n]? = some r := by
     rw [by_name unique,by_name other,same.mem_iff]
-  cases x : (Storage.fields xs)[n]? <;> cases y : (Storage.fields ys)[n]? <;> simp_all
+  cases x : (Record.byName xs)[n]? <;> cases y : (Record.byName ys)[n]? <;> simp_all
 
 theorem Layouts.symm (l : Layouts xs ys) : Layouts ys xs := ⟨fun r => (l.members r).symm,fun n => (l.lookup n).symm⟩
 

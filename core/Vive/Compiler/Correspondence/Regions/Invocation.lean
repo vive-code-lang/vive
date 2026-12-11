@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Compiler.Correspondence.Regions.Activation
 
 /-! A prepared call has two ways to obtain its answer. A local
@@ -18,9 +19,6 @@ inductive Invoked (p : Checked) (oracle : Provider.Oracle σ) (calls : Contract 
       (run : oracle leaf args m a e b) :
       Invoked p oracle calls name args (m,a) (.returned e.ok e.slots) (e.mem,b)
 
-def saved (f : Frame) (args : List Nat) (parents : List (Nat×ByteView)) (yes no : Nat) : Continuation :=
-  ⟨{f with slots := moveArgs f.slots args},args,parents,yes,no⟩
-
 def answerTo (k : Continuation) (answer : Stop) (out : World σ) : State σ :=
   (stacked [k] (.stop answer out.1),out.2)
 
@@ -29,11 +27,11 @@ variable {p : Checked} {policy : RunPolicy} {oracle : Provider.Oracle σ} {calls
 theorem Invoked.step (s : f.proc.code[f.pc]? = some (.step (.call n types args windows) yes no))
     (prep : prepareCall f.slots args windows = .ok (some (values,parents)))
     (ran : Invoked p oracle calls n values (m,a) ans out) :
-    Local p policy oracle calls (.next f [] m,a) [] (answerTo (saved f args parents yes no) ans out) := by
+    Local p policy oracle calls (.next f [] m,a) [] (answerTo (f.save args parents yes no) ans out) := by
   cases ran with
   | internal found loc result =>
-    apply Local.call (k := saved f args parents yes no) _ result
-    exact .ordinary (by simp [advance,s,prep,found,loc,bind,Except.bind,Pure.pure,Except.pure,saved])
+    apply Local.call (k := f.save args parents yes no) _ result
+    exact .ordinary (advance_call s prep found (by simp [loc]))
   | external found nat effect =>
     exact .direct (.foreign (.dispatch s prep found nat effect)) rfl
 
@@ -41,7 +39,7 @@ private theorem dispatched (s : f.proc.code[f.pc]? = some (.step (.call n types 
     (prep : prepareCall f.slots args windows = .ok (some (values,parents)))
     (ok : advance p policy f [] m = .ok next) :
     ∃ q, findProc p n = .ok q ∧ q.decl.nativeLeaf = none ∧
-      next = .next (frame q values) [saved f args parents yes no] m := by
+      next = .next (frame q values) [f.save args parents yes no] m := by
   simp [advance,s,prep,bind,Except.bind] at ok
   cases r : findProc p n with
   | error _ => simp [r] at ok
@@ -53,7 +51,7 @@ theorem invoked (s : f.proc.code[f.pc]? = some (.step (.call n types args window
     (prep : prepareCall f.slots args windows = .ok (some (values,parents)))
     (ran : Local p policy oracle calls (.next f [] m,a) ev y) :
     ev = [] ∧ ∃ ans out, Invoked p oracle calls n values (m,a) ans out ∧
-      y = answerTo (saved f args parents yes no) ans out := by
+      y = answerTo (f.save args parents yes no) ans out := by
   cases ran with
   | direct step low =>
     cases step with

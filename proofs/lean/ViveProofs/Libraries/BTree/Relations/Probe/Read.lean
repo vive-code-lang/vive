@@ -68,9 +68,9 @@ theorem read (g : Layout p q t.a.projection) (h : Prepared t.a 0 c i) (lt : i < 
   obtain ⟨_,found,needle,hit⟩ := Read.find (m:=m) (pol:=pol) t g.pickJob lt
   let val := path t.a (i+1) d
   refine At.call g.read_ (g.body.site 3) (fun b => (b.set 5 (some val)).set 6 (ref (t.a.key i))) step rfl
-    (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   refine At.call g.pick (g.body.site 4) (·.set 7 (binding t.b.toStore found)) needle rfl
-    (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    (restore_set rfl) ?_
   cases found with
   | none =>
     refine At.clear (g.body.site 19) 6 rfl ?_

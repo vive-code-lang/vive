@@ -38,29 +38,30 @@ theorem physical (i : Nat) (free : Avoids i op) (ran : runOp policy s m op = .ok
   case' scalar _ expr => cases expr
   case' openWindow w => obtain ⟨d,src,x,n,series⟩ := w; cases series
   all_goals
-    unfold Avoids at free
+    dsimp only [Avoids,mutates] at free
     operand_facts at free
-    try simp [mutates,Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at free
+    try simp [Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at free
     try solve
       | apply ScalarInputs.primitive_keeps ran
-        simp [ScalarInputs.primitiveKeeps,ScalarInputs.written,Range.writtenSlots,Range.destinationWrites,
+        dsimp only [ScalarInputs.primitiveKeeps,ScalarInputs.written,Range.writtenSlots,Range.destinationWrites,
           ObjectOp.slotWrites,ObjectOp.destination,HostView.Operation.destination]
+        simp
         all_goals
           first
-          | omega
+          | exact Ne.symm free
           | exact missing free
           | exact ⟨Ne.symm free.2,missing free.1⟩
           | exact ⟨Ne.symm free.1,missing free.2⟩
           | exact Ne.symm (free .write _ (.inr ⟨rfl,rfl⟩) rfl)
-          | simp [SlotUse.disjoint,Operation.foldOperands,Operation.traverse] <;> omega
+          | omega
+          | dsimp only [SlotUse.disjoint,Operation.foldOperands,Operation.traverse]; simp <;> omega
   all_goals
-    simp only [runOp,objectOp] at ran
+    dsimp only [runOp,objectOp] at ran
     repeat' first
       | obtain ⟨_,_,ran⟩ := Result.bind_ok ran
       | solve | cases ran <;> simp [Array.set!_eq_setIfInBounds,free]
       | split at ran
       | dsimp only at ran
-
 
 theorem assigned (xs : List (Nat × α)) (outside : ∀ p ∈ xs, p.1 ≠ i) (f : Array α) :
     (xs.foldl (fun a p => a.setIfInBounds p.1 p.2) f)[i]? = f[i]? := by

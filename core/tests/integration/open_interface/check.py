@@ -24,7 +24,8 @@ def package_host(work):
     provider, consumer = work / "contract", work / "client"
     provider.mkdir()
     consumer.mkdir()
-    (provider / "decoder.vive").write_text(VIEW.read_text())
+    view = provider / "decoder.vive"
+    source = VIEW.read_text()
     (provider / "vive.toml").write_text("""[package]
 name = "contract"
 version = "1"
@@ -32,8 +33,11 @@ version = "1"
 name = "decoder"
 surface = ["decoder.vive"]
 """)
-    subprocess.run([*cmd, "pack", provider, "--cache", work / "cache", "-o", work / "decoder.vpkg"],
-                   stdout=subprocess.DEVNULL, check=True)
+    pack = [*cmd, "pack", provider, "--cache", work / "cache", "-o", work / "decoder.vpkg"]
+    view.write_text(source.replace("{ value:word; }", "{ value:bool; }"))
+    reject(pack, "'contract@1/decoder.Decoder.accumulate' (contract@1/decoder.Counter): open edits require")
+    view.write_text(source)
+    subprocess.run(pack, stdout=subprocess.DEVNULL, check=True)
     src = HOST.read_text().replace('"decoder.vive"', "decoder as d").replace("Decoder", "d.Decoder")
     (consumer / "host.vive").write_text(src.replace("measure(", "d.measure("))
     (consumer / "vive.toml").write_text("""[package]

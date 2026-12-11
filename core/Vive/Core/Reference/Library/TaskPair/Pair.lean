@@ -71,9 +71,9 @@ structure Pair (p : Checked) (q : CheckedProc) where
   same : plan.route = pair b
 
 def pair? (p : Checked) (q : CheckedProc) : Option (Pair p q) := do
-  let names := Dialogue.callees p q
-  let (_,share) ← names.find? (·.1 == "cancel_clone")
-  let (_,retire) ← names.find? (·.1 == "cancel_release")
+  let calls := Dialogue.callees p q
+  let share ← calls.named? "cancel_clone"
+  let retire ← calls.named? "cancel_release"
   let pc ← (Parallel.gates q).head?
   let gate ← (Parallel.site q pc).toOption
   let b := Bindings.mk share retire (.procedure gate.left.name) (.procedure gate.right.name)

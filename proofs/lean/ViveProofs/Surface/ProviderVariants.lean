@@ -37,7 +37,7 @@ private theorem permutation (n : Nominal) (args : List Ty) (arms : List Arm) (di
     obtain ⟨rfl,shape⟩ := Prod.mk.inj eq
     exact ⟨fields,(Lists.lookup_iff unique).mpr member,shape⟩
 
-def vacant (p : Procedure) := p.formals.toArray.zipIdx.filter fun (f,_) => !f.entry
+def vacant (p : Procedure) := vacantSlots p.formals.toArray
 
 def Output (f : Formal) (n : Nominal) (args : List Ty) :=
   f.ok ∧ f.err = false ∧ hasLoan f = false ∧ n.alternatives ≠ [] ∧ n.params.length = args.length

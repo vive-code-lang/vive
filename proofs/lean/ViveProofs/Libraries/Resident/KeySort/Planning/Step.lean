@@ -29,7 +29,7 @@ private theorem combine (s : Bank) : Active p pol q v m 18 (cut v src dst width 
   obtain ⟨_,ys,ran,change,sorted⟩ := Merge.worker (pol := pol) (v := v) (m := acquired m v.n) (dst := dst) g.work
     ⟨Stable.Edge.upper,Nat.le_trans Stable.Edge.upper u,runs_⟩ (Nat.le_trans Stable.Edge.upper t)
   have updated := buffers.change (.refl src) change.toSame
-  refine At.call g.merge (g.body.site 18) (·.set 2 ys.slot) ran rfl (by exact Nat.le_refl 6) (restore_set (by simp) rfl) ?_
+  refine At.call g.merge (g.body.site 18) (·.set 2 ys.slot) ran rfl (restore_set rfl) ?_
   refine At.set (g.body.site 19) hi.toUInt64 rfl (At.jump (g.body.site 20) ?_)
   exact At.rebase (next src ys updated rest (written.extend active change sorted)) rfl
 

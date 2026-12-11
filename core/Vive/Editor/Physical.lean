@@ -37,13 +37,28 @@ private def Index.labelScope? (i : Index) (bounds : Range) (paren : Token) : Opt
     let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
     return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
 
+/-- A module qualifier and a record slot can share a name. Bind the
+    qualifier at a call and the stored field at a projection. -/
+private def Index.qualifiedSlot? (i : Index) (p : Core.Proc) (owner member : Token) : Option Binding := do
+  let name := owner.text ++ "." ++ member.text
+  let target ← i.globals[name]?
+  let slot ← p.slots.find? (·.name == owner.text)
+  let alias ← i.visible? (i.doc.start owner) owner.text
+  guard (alias.kind == .module)
+  if target.kind == .function && !i.doc.isCallee member then
+    let fields ← i.fields[recordName slot.ty]?
+    let field ← fields[member.text]?
+    let field := i.memberView (some slot.ty) field
+    return ⟨{field with name},i.doc.span (member,member)⟩
+  return ⟨alias,i.doc.span (owner,owner)⟩
+
 /-- Frames have procedure-local places. The line-oriented and braced
     frontends both retain the declaration site and spellings of slots. -/
 def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     (labelsAt : Token → Option LabelLookup) : Index := Id.run do
   let doc := index.doc
   let mut names : Spellings := {}
-  let mut arguments : Array Binding := #[]
+  let mut sites : Array Binding := #[]
   let mut parens : List (Thunk (Option LabelLookup)) := []
   let start := doc.map.site (Document.offset doc.map bounds.start)
   let stop := doc.map.site (Document.offset doc.map bounds.end)
@@ -58,12 +73,15 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
         unless line == start.line && t.column == start.column do
           parens := (Thunk.mk fun _ => labelsAt t) :: parens
       else if t.text == ")" then parens := parens.drop 1
+      else if t.text == "." && j > 0 && j + 1 < row.size then
+        if let some binding := index.qualifiedSlot? p row[j-1]! row[j+1]! then
+          sites := sites.push binding
       else if typed then
         if let some labels := parens.head?.bind (·.get) then
           let stop := doc.stop t
           let (name,start) := if j > 0 && row[j-1]!.text == "." then doc.before stop else (t.text,doc.start t)
           if let some (label,formal) := labels name then
-            arguments := arguments.push ⟨label,⟨start,stop⟩⟩
+            sites := sites.push ⟨label,⟨start,stop⟩⟩
             if let some actual := row[j+2]? then
               if !formal.live && p.locals.any (·.name == actual.text) then
                 names := remember names actual true
@@ -99,7 +117,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       guard (head.text == label && (row[1]?).any (·.text == ":"))
       return head
     idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
-  return {idx with locals := idx.locals ++ arguments}
+  return {idx with locals := idx.locals ++ sites}
 
 private def fieldTokens (doc : Document) (name : Token) : Std.HashMap String Token := Id.run do
   let mut targets := {}
@@ -178,10 +196,16 @@ private def presentType (symbols : Symbols) (name : String) (s : Symbol) : Symbo
   | none => symbols.insert name s
   | some old => if old.location == s.location then symbols.insert name {old with presentation := s.presentation} else symbols
 
+private def Index.declaredFields (i : Index) (doc : Document) (name : String) (members : Symbols) :=
+  let locals := if doc.path != i.doc.path then i.locals else
+    members.fold (fun bs key field =>
+      if (i.visible? field.range.start key).isSome then bs.push ⟨field,field.range⟩ else bs) i.locals
+  {i with fields := i.fields.insert name members,locals}
+
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
-  let records := Std.HashMap.ofList (types.map fun r => (r.name,r))
+  let records := Core.Record.byName types
   for unit in units do
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words
@@ -206,10 +230,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let label := String.intercalate " " ("packed" :: visible :: cells)
         let s := {doc.symbol t .struct label with typeName := id.val}
         if inScope then idx := {idx with globals := presentType idx.globals visible s}
-        let members := packetSymbols doc t entries
-        let locals := if doc.path != index.doc.path then idx.locals else
-          members.fold (fun bs _ field => bs.push ⟨field,field.range⟩) idx.locals
-        idx := {idx with fields := idx.fields.insert id.val members,locals}
+        idx := idx.declaredFields doc id.val (packetSymbols doc t entries)
         if let some (.layout (some (.packet selected))) := layout then
           if selected == id then idx := idx.addLayout visible s
         continue
@@ -225,7 +246,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let some t := tokens[f.name]? | continue
         let sym := doc.symbol t .field (f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling)
         fields := fields.insert f.name (sym.withPlace f.ty)
-      idx := {idx with fields := idx.fields.insert name fields}
+      idx := idx.declaredFields doc name fields
   -- Display one spelling in signatures while indexing every visible import.
   let globals := idx.calls.nominals.bindings.fold (init := idx.globals) fun globals alias key =>
     let preferred := idx.typeNames.getD key key

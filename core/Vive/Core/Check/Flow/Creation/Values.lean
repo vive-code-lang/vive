@@ -44,18 +44,23 @@ private theorem direct_parent {r : Roots} (h : some (.exact a none) = some r) : 
 
 private theorem no_projection (types : Shape g op) (write : (.write,i) ∈ (operands op).1) (win : (g.ty i).isWindow)
     (hit : loanSource op (g.ty i) = some r) : r = .choices r.first r.roots.tail none := by
-  unfold loanSource at hit
-  split at hit <;> first | contradiction | exact direct_parent hit | skip
-  · rename_i _ d home rows
+  cases op
+  case' object inner | host inner | destination inner => cases inner
+  case' caseOf _ _ _ loan => cases loan
+  case host.table _ _ rows =>
     cases Option.some.inj hit
     cases rows <;> rfl
-  · split at hit <;> first | contradiction | exact direct_parent hit
-  have dest := write_edit write
-  delta_facts at dest
-  subst i
-  obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp types
-  rw [←eq] at win
-  contradiction
+  case host.get =>
+    dsimp only [loanSource] at hit
+    split at hit <;> first | contradiction | exact direct_parent hit
+  case borrow =>
+    have dest := write_edit write
+    delta_facts at dest
+    subst i
+    obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp types
+    rw [←eq] at win
+    contradiction
+  all_goals first | exact direct_parent hit | cases hit
 
 theorem borrowed_eq (types : Shape g op) (write : (.write,i) ∈ (operands op).1) (origin : loanSource op (g.ty i) = some r) :
     borrowed g i r = issued g i r := by

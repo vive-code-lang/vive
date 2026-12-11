@@ -20,7 +20,7 @@ private theorem fromFrames (covers : ∀ q ∈ p.procs, Typing.Faults.Covers nam
     refine ⟨List.mem_of_find?_eq_some found,fun child => ih.2 ?_⟩
     have eq := List.find?_some found
     rw [beq_iff_eq.mp eq,Std.HashSet.mem_iff_contains] at child
-    exact (covers _ ih.1).events _ (Array.mem_toList.mpr (Array.mem_of_getElem? call)) (by simp [Instr.faultArgsWith,child])
+    exact (covers _ ih.1).events _ (Array.mem_toList.mpr (Array.mem_of_getElem? call)) (by dsimp only [Instr.faultArgsWith]; simp [child])
 
 theorem Execution.fault_covered (covers : ∀ q ∈ p.procs, Typing.Faults.Covers names q) (mem : root ∈ p.procs)
     (run : Execution p policy oracle (Machine.frame root args) [] m h (.fault why) n k) : root.decl.name ∈ names := by

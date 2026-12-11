@@ -89,7 +89,7 @@ theorem Capture.borrowed (c : Capture files root .borrowed w.shape ord) (backing
       (fun ok out t => out = input w ∧ Outcome w ord m ok t) := by
   obtain ⟨fuel,ok,_,t,ran,rfl,post⟩ := c.sorter.run (pol := pol) backing size
   refine Produces.start c.body (n := 1) (s := Bank.empty.set 0 (some (.byteView w.view))) ?_ rfl
-  refine At.call c.callee (c.body.site 0) id ran rfl (by exact Nat.le_refl 1) (restore_keep rfl) ?_
+  refine At.call c.callee (c.body.site 0) id ran rfl (restore_keep rfl) ?_
   cases ok with
   | true => exact At.finish (c.body.site 1) (input w) rfl ⟨rfl,post⟩
   | false => exact At.finish (c.body.site 2) (input w) rfl ⟨rfl,post⟩
@@ -175,7 +175,7 @@ theorem run (c : Capture files root .opened sh ord) (safe : Interleaving.valid m
   · rw [if_pos want] at step_
     refine At.advance (c.body.site 0) step_ ?_
     obtain ⟨fuel,ok,_,t,ran,rfl,post⟩ := c.sorter.run (pol := pol) (w:=⟨sh,view data n⟩) ⟨backed safe want,external⟩ size
-    refine At.call c.callee (c.body.site 1) id ran rfl (by exact Nat.le_refl 1) (restore_keep rfl) ?_
+    refine At.call c.callee (c.body.site 1) id ran rfl (restore_keep rfl) ?_
     have done : result sh ord data n m ok (args data n ok) t := ⟨rfl,by rwa [if_pos want]⟩
     cases ok with
     | true =>

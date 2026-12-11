@@ -3973,8 +3973,9 @@ library calls it internally. Application builds link only the workers
 they reach.
 
 When the compiler [merges imports](../Vive/Compiler/Package/Imports.lean),
-declarations shared by archives and source modules must agree, including
-where they were defined. For example, an older archive
+archives and source modules must agree on
+[shared declarations](../Vive/Compiler/Package/Union.lean) and where
+they were defined. For example, an older archive
 may define `Deque` in `owned_deque.vive`, while the installed library
 defines it in `deque_storage.vive`. Optional summaries supplied for the same
 worker must also agree. If a new compiler infers a fact the old archive lacks,

@@ -70,7 +70,7 @@ theorem worker (valid : Valid v) : ∃ fuel, Returns p pol fuel (Machine.frame q
   apply Produces.returns
   refine Produces.start g.body (n:=10) (s:=slots v last Bank.empty) ?_ rfl
   refine At.call g.nodes (g.body.site 0) (fun s => (s.set 3 (ref v.table)).set 7 (reg v.root)) nodes rfl
-    (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   rcases valid with nil_|⟨_,tree⟩
   · rw [show endpoint last 0 v.n = none by simp [endpoint,nil_.2.2]]
     refine v.eof (g.body.site 1) nil_.2.1 rfl (k:=v.root.toUInt64) rfl ?_

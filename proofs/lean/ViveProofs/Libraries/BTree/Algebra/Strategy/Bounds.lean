@@ -84,8 +84,8 @@ theorem extrema (s : Bank) (l : 0<t.a.n) (r : 0<t.b.n) : PC p q pol m t f.kind 8
   obtain ⟨_,hi,two,j⟩ := Extrema.worker (pol:=pol) (m:=m) t g.edgeJob l r true false
   refine At.borrow (g.body.site 8) t.a.object rfl ?_
   refine At.borrow (g.body.site 9) t.b.object rfl ?_
-  refine At.call g.edge (g.body.site 10) (·.put 6 lo) one rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
-  refine At.call g.edge (g.body.site 11) (·.put 7 hi) two rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
+  refine At.call g.edge (g.body.site 10) (·.put 6 lo) one rfl (restore_set rfl) ?_
+  refine At.call g.edge (g.body.site 11) (·.put 7 hi) two rfl (restore_set rfl) ?_
   refine Resident.dropRef (g.body.site 12) t.b.object rfl ?_
   refine Resident.dropRef (g.body.site 13) t.a.object rfl ?_
   exact At.rebase (fun v => select t g f v l r h j) rfl

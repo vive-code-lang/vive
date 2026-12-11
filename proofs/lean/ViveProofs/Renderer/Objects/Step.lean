@@ -2,7 +2,7 @@
 import ViveProofs.Renderer.Objects.Plain
 import ViveProofs.Renderer.Objects.Byte
 import ViveProofs.Renderer.Objects.Integer
-import ViveProofs.Renderer.Views.Group.Scalars
+import ViveProofs.Renderer.Views.Group.Expressions
 
 namespace ViveProofs.Renderer.Objects
 open Vive Core Reference Native ObjectC.Machine

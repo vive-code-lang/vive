@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.FactRules
 import Vive.Analysis.Flow.Solver
 import Vive.Core.Optimize.SlotRestore.Holder
 
@@ -127,10 +128,8 @@ def next (used : Demand) (op : Op) (ok : Bool) (facts : List Fact) :=
 def edges (q : CheckedProc) (used : Demand) (pc : Nat) (facts : List Fact) :=
   CallFrame.outcomes q.code[pc]? facts fun op ok => next used op ok facts
 
-def intersect (a b : List Fact) := a.filter b.contains
-
 def solve (p : CheckedProc) (used : Demand) :=
-  Analysis.forward p.code.size [] intersect (edges p used)
+  Analysis.forward p.code.size [] Analysis.FactRules.join (edges p used)
 
 def sites (p : CheckedProc) : Array (Option Claim) :=
   let used := demand p

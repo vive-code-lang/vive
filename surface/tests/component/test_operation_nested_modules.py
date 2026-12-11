@@ -87,9 +87,12 @@ class OperationNestedModules(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path,library=self.prepared(directory)
             path.rename(Path(directory)/'completion.vive')
-            path.write_text('module root; import completion as c; pub main()->Bool { return true; }')
-            with self.assertRaises(Diagnostic) as caught:load(path,library,experimental_nested=True)
-            self.assertEqual(caught.exception.code,'S_OPERATION')
+            for decl in ('pub main()->Bool { return true; }', 'pub fn id(x:i32) -> i32 => x;'):
+                with self.subTest(declaration=decl):
+                    path.write_text('module root; import completion as c; '+decl)
+                    with self.assertRaises(Diagnostic) as caught:
+                        load(path,library,experimental_nested=True)
+                    self.assertEqual(caught.exception.code,'S_OPERATION')
 
     def test_source_drift_and_new_provider_duties_cannot_reuse_prior_admission(self):
         with tempfile.TemporaryDirectory() as directory:

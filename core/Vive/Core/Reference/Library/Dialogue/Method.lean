@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Dialogue.Callees
 import Vive.Core.Reference.Library.Dialogue.Script
 
 /-! Resolve a dialogue target to its actual selected declaration. -/
@@ -24,17 +25,13 @@ def method? (p : Checked) (dst : Target) : Option (Method p dst) := do
   | .ok proc =>
     if h : target name proc = dst then some ⟨name,proc,found,h⟩ else none
 
-abbrev Callees := List (String × Target)
-
-/-- Source names and dispatch targets of the selected direct calls. -/
-def callees (p : Checked) (q : CheckedProc) : Callees :=
-  q.code.toList.filterMap fun
-    | .step (.call name ..) .. =>
-      (p.findProc? name).map fun callee => (callee.decl.sourceName,target name callee)
-    | _ => none
+@[inline] def Callees.first? (calls : Callees) (choose : String → Target → Bool) : Option Target :=
+  calls.findSome? fun q =>
+    let dst := target q.decl.name q
+    if choose q.decl.sourceName dst then some dst else none
 
 def Callees.named? (calls : Callees) (name : String) : Option Target :=
-  (calls.find? (·.1 == name)).map Prod.snd
+  calls.first? fun source _ => source == name
 
 /-- Select a candidate call from the body and check the actual method at that target.
     Graph readers can reuse an existing certificate for the same resolved procedure. -/

@@ -63,17 +63,31 @@ private def command (cmd : String) (args : Array String) : IO String := do
     throw <| IO.userError s!"tool failed ({output.exitCode}): {cmd}\n{output.stderr.trimRight}"
   return output.stdout
 
-def buildCore (graph : Core.Checked) (target : FilePath) (opt : String) : IO Json := do
-  let unit ← IO.ofExcept <| Compiler.executable graph true
+def debugInfo? (r : Json) : Option Core.DebugInfo :=
+  let stepping := field? r "debug" == some (.bool true)
+  if stepping || field? r "debugInfo" == some (.bool true) then some {stepping} else none
+
+def buildCore (graph : Core.Checked) (r : Json) : IO Json := do
+  let target : FilePath := ← stringField r "output"
+  let debug := debugInfo? r
+  let opt := if debug.any (·.stepping) then "0" else (string? r "opt").getD "2"
+  let options : Core.Optimizer.Options := {}
+  let options := debug.elim options options.withDebug
+  let unit ← IO.ofExcept <| Compiler.executable graph true (options := options)
   let runtime := (← IO.appDir) / "../../../runtime"
   let flags : Array String := if opt != "s" then #[] else if Platform.isOSX then #["-Wl,-dead_strip"]
     else #["-ffunction-sections","-fdata-sections","-Wl,--gc-sections"]
   let cc := (← IO.getEnv "CC").getD "cc"
   let parent := (← IO.currentDir) / target.parent.getD "."
+  let flags := if debug.isSome then flags ++ #["-g","-fno-omit-frame-pointer","-fno-optimize-sibling-calls"] else flags
+  -- Clang names the dSYM after the executable. Keep it beside the published image.
+  let dsym := debug.isSome && Platform.isOSX
+  let flags := if dsym then flags ++ #["-dsym-dir",parent.toString] else flags
   let stage : FilePath := (← command "mktemp" #["-d",(parent / ".vive-build-XXXXXXXX").toString]).trim
   try
-    let c := stage / "program.c"
-    let binary := stage / "program"
+    let name := if dsym then target.fileName.getD "program" else "program"
+    let c := stage / (name ++ ".c")
+    let binary := stage / name
     IO.FS.writeFile c unit.render
     discard <| command cc (#["-std=c11","-O" ++ opt] ++ flags ++ #["-DVIVE_OBSERVE=1","-pthread","-I",runtime.toString,
       c.toString,(runtime / "runtime.c").toString,"-o",binary.toString])

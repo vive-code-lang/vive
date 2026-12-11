@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Union
 import Vive.Compiler.Package.Frames
 import Vive.Compiler.Package.Normalized
 import Vive.Compiler.Package.ABI
@@ -25,20 +26,6 @@ def Member.merge (old m : Member) : Result Member := do
   if let some a := old.effects then
     if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
   return {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
-
-/-- Prebuilt libraries may carry the same dependency. Merge equal declarations
-    once and keep an available body. Distinct definitions never share a name. -/
-def unionBy [BEq β] (items : List α) (name : α → String) (value : α → β) : Result (List α) := do
-  let mut seen : Std.HashMap String α := {}
-  let mut out := #[]
-  for item in items do
-    let n := name item
-    if let some prev := seen[n]? then
-      unless value prev == value item do throw s!"conflicting package declaration '{n}'"
-    else
-      seen := seen.insert n item
-      out := out.push item
-  return out.toList
 
 /-- Receiver spellings are published by the individual imports. Compare
     their shared declaration with the lexical spelling removed. A derived

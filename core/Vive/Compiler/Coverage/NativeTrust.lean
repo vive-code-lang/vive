@@ -27,7 +27,7 @@ private def nativeLeaf (q : CheckedProc) : Option Value := do
     ("callback",encode (q.decl.callback.map Prod.fst))] ++ obligations
 
 def nativeTrust (graph : Checked) : Result Value := do
-  let records := Std.HashMap.ofList (graph.records.map fun r => (r.name,r))
+  let records := Record.byName graph.records
   let types ← Ty.storedTypes records (graph.procs.flatMap fun q => q.decl.slots.map (·.ty))
   let hosts := types.filterMap fun ty => match ty with
     | .host _ => some (object [("type",encode ty.spelling)])

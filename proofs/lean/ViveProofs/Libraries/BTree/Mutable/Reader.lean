@@ -36,10 +36,10 @@ theorem worker (g : Layout p q b) (ok : Ready v x s) :
     refine At.set (g.body.site 0) (dir b) rfl ?_
     by_cases h : x.live <;> simp only [useful,h,decide_true,decide_false,Mutable.Step.result,nextOut,if_true,if_false] at ran ⊢
     · refine At.call g.target (g.body.site 1) (fun z => ((z.set 0 none).set 1 (some item)).set 2 (some val)) ran rfl
-        (by exact Nat.le_refl 4) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+        (Resident.restore_three rfl) ?_
       exact At.finish (g.body.site 2) #[none,some item,some val] rfl ⟨rfl,rfl,rfl⟩
     · refine At.call g.target (g.body.site 1) (·.set 0 (some (iterator v x s))) ran rfl
-        (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+        (restore_set rfl) ?_
       exact At.finish (g.body.site 3) (args v x s) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨cost,done⟩ := result
   exact ⟨cost,out,done,pos,cp⟩

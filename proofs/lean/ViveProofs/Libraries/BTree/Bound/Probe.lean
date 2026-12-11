@@ -67,7 +67,7 @@ theorem probe (s : Bank) : PC p pol q m x k 11 (node x t i c s) := by
   obtain ⟨_,r,ran,cmp⟩ := Probe.worker (v:=v) (m:=m) (pol:=pol) g.pick x.valid (t.points low) (s 12)
   refine At.bin (g.body.site 11) (add (a+1) i) rfl ?_
   refine At.call g.probe (g.body.site 12) (fun s => (s.set 4 (ref (v.pair (t.rank i)))).put 12 r)
-    ran rfl (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+    ran rfl (restore_pair rfl) ?_
   exact At.rebase (test g cut down saved low lo again cmp) rfl
 
 end Bound

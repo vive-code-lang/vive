@@ -80,8 +80,8 @@ private theorem shift (ready : v.ready data) (pos : k+1 ≤ i) (budget : used < 
   refine At.bin (g.insertion_.site 14) (v.distance i) rfl ?_
   obtain ⟨fuel,ran⟩ := Credit.budget (m := m) (pol := pol) g.tuning width
   refine At.clear (g.insertion_.site 15) 14 rfl ?_
-  refine At.call g.tuning.credit (g.insertion_.site 16) (·.set 14 (reg (credit i))) ran rfl (by exact Nat.le_refl 2)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.tuning.credit (g.insertion_.site 16) (·.set 14 (reg (credit i))) ran rfl
+    (restore_set rfl) ?_
   refine At.lt (g.insertion_.site 17) budget bound rfl rfl ?_ ?_
   · intro can
     refine At.bin (g.insertion_.site 18) (inc used) rfl ?_

@@ -26,8 +26,8 @@ private theorem left (wide : 2 ≤ mid-lo) (s : Bank) :
     (show k < w.n by omega) cmp.search h.facing.right h.facing.upper
   refine At.bin (g.body.site 24) (shifted (show mid-lo < UInt64.size by omega) 1 (by decide)) rfl ?_
   refine At.bin (g.body.site 25) (add lo ((mid-lo)/2)) rfl ?_
-  refine At.call g.pivot (g.body.site 26) (·.set 14 (v.bind reg)) ran rfl (by exact Nat.le_refl 9)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.pivot (g.body.site 26) (·.set 14 (v.bind reg)) ran rfl
+    (restore_set rfl) ?_
   cases v with
   | none => exact reject g h.valid post rfl
   | some j =>
@@ -46,8 +46,8 @@ private theorem right (wide : 2 ≤ hi-mid) (s : Bank) :
     (show k < w.n by omega) cmp.search h.facing.left h.facing.lower
   refine At.bin (g.body.site 28) (shifted (show hi-mid < UInt64.size by omega) 1 (by decide)) rfl ?_
   refine At.bin (g.body.site 29) (add mid ((hi-mid)/2)) rfl ?_
-  refine At.call g.pivot (g.body.site 30) (·.set 13 (v.bind reg)) ran rfl (by exact Nat.le_refl 9)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.pivot (g.body.site 30) (·.set 13 (v.bind reg)) ran rfl
+    (restore_set rfl) ?_
   cases v with
   | none => exact reject g h.valid post rfl
   | some j =>

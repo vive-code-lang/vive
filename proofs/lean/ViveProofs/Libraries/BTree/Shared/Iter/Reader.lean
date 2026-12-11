@@ -27,7 +27,7 @@ theorem lift (g : Layout p q b job)
   refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (ref v)).set 1 (some s)) ?_ rfl
   refine At.set (g.body.site 0) (dir b) rfl ?_
   refine At.call g.target (g.body.site 1) (fun z => (z.set 1 (some t)).set 2 val) run_ rfl
-    (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   cases ok
   · exact At.finish (g.body.site 3) #[ref v,some t,val] rfl ⟨rfl,rfl,rfl⟩
   · exact At.finish (g.body.site 2) #[ref v,some t,val] rfl ⟨rfl,rfl,rfl⟩

@@ -53,13 +53,13 @@ theorem worker {set : Bool} (g : Layout p q set) (v : Arena) (fit : v.links.size
   cases set
   · refine Produces.start g.body (n:=3) (s:=init) ?_ rfl
     refine At.call g.target (g.body.site 0) (fun t => (t.set 0 none).set 2 (some val)) run_ rfl
-      (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine Records.pack (g.body.site 1) [val] rfl ?_
     exact At.finish (g.body.site 2) out rfl ⟨rfl,rfl,rfl⟩
   · refine Produces.start g.body (n:=4) (s:=init) ?_ rfl
     refine Records.unpack (g.body.site 0) [v.object] rfl ?_
     refine At.call g.target (g.body.site 1) (fun t => (t.set 3 none).set 2 (some val)) run_ rfl
-      (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine Records.pack (g.body.site 2) [val] rfl ?_
     exact At.finish (g.body.site 3) out rfl ⟨rfl,rfl,rfl⟩
 
@@ -84,7 +84,7 @@ theorem worker (g : Layout p q) (v : Arena) (s : Cursor) (x : Interval) :
   apply Produces.returns
   refine Produces.start g.body (n:=3) (s:=Bank.empty.set 0 (ref (wrap val))) ?_ rfl
   refine At.borrow (g.body.site 0) val rfl ?_
-  refine At.call g.target (g.body.site 1) (·.set 1 (reg x.length)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call g.target (g.body.site 1) (·.set 1 (reg x.length)) len rfl (restore_set rfl) ?_
   refine At.clear (g.body.site 3) 2 rfl ?_
   exact At.finish (g.body.site 2) #[ref (wrap val),reg x.length] rfl ⟨rfl,rfl,rfl⟩
 

@@ -113,8 +113,8 @@ private theorem permits {n : Notes} (checked : Vive.Core.check raw = .ok p) (off
 theorem Primitive.copies (nom : Typing.Nominals.Admitted g.records) (site : Primitive g op)
     (calls : ∀ name ts args ws, usedBy g (.call name ts args ws) = []) : NoScopedCopies g op := by
   rcases site with ⟨i,rfl⟩ | ⟨i,rfl⟩ | ⟨_,_,_,_,rfl⟩ | done
-  · simp [NoScopedCopies,usedBy]
-  · simp [NoScopedCopies,usedBy]
+  · dsimp only [NoScopedCopies,usedBy]; simp
+  · dsimp only [NoScopedCopies,usedBy]; simp
   · intro t h
     rw [calls] at h
     contradiction

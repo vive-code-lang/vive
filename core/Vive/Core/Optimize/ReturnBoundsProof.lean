@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Primitive
 import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.ReturnBounds.Frame
 import Vive.Core.Difference.Reference
 import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.ByteInputsProof
 import Std.Data.TreeMap.Lemmas
+import Std.Data.TreeSet.Lemmas
 
 namespace Vive.Core.ReturnBounds
 open Reference
@@ -30,22 +32,43 @@ theorem Proofs.returned_checked (d : Proofs p calls inputs) (member : f ∈ d.re
   · obtain ⟨g,_,found⟩ := List.mem_filterMap.mp member
     simp only [guard, bind, Option.bind, pure, Option.pure_def] at found
     split at found <;> try contradiction
-    rename_i live
-    split at found <;> try contradiction
-    rename_i one
+    rename_i checked
     cases found
     unfold accepts
     apply Bool.and_eq_true_iff.mpr
-    split at live <;> try contradiction
-    rename_i ok
-    split at one <;> try contradiction
-    rename_i fit
+    split at checked <;> try contradiction
+    rename_i passed
+    obtain ⟨fit,ok⟩ := Bool.and_eq_true_iff.mp passed
     refine ⟨ok,?_⟩
     let fits := fun width => (exits p b).all fun pc => d.atPC pc {g with width}
     change fits (([8,6,4,3,2].find? fits).getD 1) = true
     cases width : [8,6,4,3,2].find? fits with
     | none => exact fit
     | some k => exact List.find?_some width
+
+/-- Without a local gap search, the first rows cover every pair that
+    could pass all returns. Widths still come from the ordinary replay. -/
+theorem Certificate.carriedPairs_complete (c : Certificate p calls inputs)
+    (hit : f ∈ (Proofs.mk (GapPlan.forSites p #[]) (some c)).returned ok pairs) :
+    {f with width := 1} ∈ c.carriedPairs (exits p true) (exits p false) := by
+  have empty : GapPlan.forSites p #[] = {} := rfl
+  rw [empty] at hit
+  have all := (Bool.and_eq_true_iff.mp (Proofs.returned_checked _ hit)).2
+  cases pcs : exits p ok with
+  | nil => simp [Proofs.returned,pcs] at hit
+  | cons pc rest =>
+    have seen := List.all_eq_true.mp all pc (by simp [pcs])
+    simp [Proofs.atPC,GapPlan.Plan.proves,GapPlan.Plan.proveGap,proves] at seen
+    obtain ⟨g,mem,strong⟩ := seen
+    have first : g ∈ (exits p ok).head?.elim [] c.atPC := by simpa [pcs] using mem
+    simp only [Fact.stronger,Bool.and_eq_true,beq_iff_eq] at strong
+    unfold carriedPairs
+    apply List.mem_map.mpr
+    refine ⟨(f.view,f.index),?_,rfl⟩
+    rw [Std.TreeSet.mem_toList,Std.TreeSet.mem_ofList,List.contains_iff_mem]
+    apply List.mem_map.mpr
+    refine ⟨g,?_,by simp [strong.1.1,strong.1.2]⟩
+    cases ok <;> simp [first]
 
 /-- With no incoming promises, a successful refutation preserves the
     result of every possible local search, including a more precise one. -/
@@ -185,26 +208,6 @@ private theorem primitive (raw : runOp policy s m op = .ok out)
     | none => exact fun _ h => by cases h
     | some slots => exact retained_sound (Range.reference_writes raw known) valid
 
-theorem actual_slot (hit : actual? args j = some i) (saved returned : Slots)
-    (live : (restoreArgs saved args returned)[i]?.join = some v) : returned[j]?.join = some v := by
-  simp only [actual?,Option.bind_eq_bind,Option.pure_def,Option.bind_eq_some,Option.some.injEq] at hit
-  obtain ⟨a,found,_,last,rfl⟩ := hit
-  have outside : a ∉ args.drop (j+1) := by
-    intro h
-    simp [guard,List.contains_iff_mem,h] at last
-  obtain ⟨inside,eq⟩ := List.getElem?_eq_some_iff.mp found
-  have cut : args.take j ++ a :: args.drop (j+1) = args := by
-    rw [← eq,← List.drop_eq_getElem_cons inside,List.take_append_drop]
-  have bound : a < saved.size := by
-    by_cases h : a < saved.size
-    · exact h
-    have missing : (restoreArgs saved args returned).size ≤ a := by simpa [restoreArgs_size] using Nat.le_of_not_gt h
-    rw [Array.getElem?_eq_none missing] at live
-    contradiction
-  have assigned := Range.restore_last_actual saved returned (args.take j) (args.drop (j+1)) a bound outside
-  rw [cut,List.length_take,Nat.min_eq_left (Nat.le_of_lt inside),CallInventory.value_eq_join] at assigned
-  simpa [assigned] using live
-
 private theorem actual_live (hit : actual? args j = some i) (saved returned : Slots)
     (live : liveAt (restoreArgs saved args returned) i = .ok v) : liveAt returned j = .ok v := by
   unfold liveAt at live
@@ -282,12 +285,6 @@ private theorem local_inputs (p : Checked) (local_ : ∀ q ∈ p.procs, q.decl.n
   rw [boundary _ _ (fun _ h => h)]
   exact words _ _ (fun _ h => h) descriptors
 
-/-- An input certificate establishes retention at every visited instruction
-    of the selected body, including visits made before a refusal. -/
-structure InputEvidence (p : Checked) (inputs : InputPlan) : Prop where
-  holds : ∀ {policy name i proc start pc s}, i ∈ inputs.getD name [] →
-    p.procs.find? (·.decl.name == name) = some proc → History p policy proc start pc s → s[i]? = start[i]?
-
 theorem source_inputs (p : Checked) (local_ : ∀ q ∈ p.procs, q.decl.nativeLeaf = none ∧
     ∀ a ∈ q.decl.args, a.sharedReferenceInput = false) : InputEvidence p (InputPlan.analyze p) := by
   constructor
@@ -297,17 +294,6 @@ theorem source_inputs (p : Checked) (local_ : ∀ q ∈ p.procs, q.decl.nativeLe
     subst name
     exact ByteInputs.preserves_slot view found path
   · exact ScalarInputs.planFormal_slot found word path
-
-theorem retained_call (evidence : InputEvidence prog inputs)
-    (prepared : prepareCall s args ws = .ok (some (values,parents)))
-    (found : prog.procs.find? (·.decl.name == name) = some q)
-    (child : History prog policy q (entrySlots q values) ret returned)
-    (outside : i ∉ inputs.writes name args) :
-    (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
-  apply Range.restore_preserves_slot
-  intro j pair
-  have kept := InputPlan.outside outside pair
-  exact restore_formal prepared (List.mem_zipIdx_iff_getElem?.mp pair) (evidence.holds kept found child)
 
 def Includes (sup sub : Calls) : Prop := ∀ name b f, f ∈ sub name b → f ∈ sup name b
 

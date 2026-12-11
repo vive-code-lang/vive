@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.Compiler.Inspect.Difference
 import Vive.Source.Module
 import Vive.Surface.Document
@@ -324,7 +325,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
           unless explain do return Verdict.changed
           let (kind,reason) := difference before after
           return reject kind reason
-        unless (original.zip current).all (fun (x,y) => labelsPreserved x y) do
+        unless Analysis.Zipped.allArray original current labelsPreserved do
           return reject "labels" "Preserve the visible names and their places at authored labels."
         return Verdict.same
       reads := reads.insert edit.id verdict

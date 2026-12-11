@@ -82,7 +82,7 @@ theorem Source.call {v : KeySort.Rows} (g : Source p) (h : IsWord v)
       args v index_ (word (words v index_)))
     (more : At p pol q n y m (Bank.put s k (words v index_)) P) : At p pol q n pc m s P := by
   obtain ⟨_,run_⟩ := worker g.body h low init
-  exact At.call g.callee site (·.put k (words v index_)) run_ passed (by exact Nat.le_refl 3) (restore_set (by simp) received) more
+  exact At.call g.callee site (·.put k (words v index_)) run_ passed (restore_set received) more
 
 end Read
 

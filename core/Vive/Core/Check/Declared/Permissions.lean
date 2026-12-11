@@ -145,7 +145,7 @@ theorem Requirements.disabled_params (off : Requirements.needsInference p = fals
 theorem Requirements.disabled_call (off : Requirements.needsInference p = false)
     (signatures : ∀ q ∈ p.procs, Signature (env p q.decl plan)) :
     usedBy (env p d plan) (.call name ts xs ws) = [] := by
-  simp only [usedBy,env,Env.callee]
+  dsimp only [usedBy,env,Env.callee]
   cases hit : p.findProc? name with
   | none => rfl
   | some q =>

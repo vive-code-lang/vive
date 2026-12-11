@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification
+import Vive.Certification.Traversal
 import Vive.Core.IR.Display
 import Vive.Core.Reference.Interleaving.Instructions
 import Vive.Core.Reference.BankLifetime.Rules
@@ -16,15 +17,15 @@ def Invocation (p : Checked) (caller : CheckedProc) (name : String) (ids : List 
 instance (p caller name ids) : Decidable (Invocation p caller name ids) := by unfold Invocation; infer_instance
 
 abbrev Classifier := CheckedProc → Op → Bool
-def defaultRule : Classifier := fun q => direct q.decl q.decl.slots.length
+@[inline] def defaultRule : Classifier := fun q op => direct q.decl q.decl.slots.length op
 
-def accepts (p : Checked) (q : CheckedProc) (op : Op) (rule : Classifier := defaultRule) : Bool :=
+@[inline] def accepts (p : Checked) (q : CheckedProc) (op : Op) (rule : Classifier := defaultRule) : Bool :=
   match op with
   | .joinStart => true
   | .call name _ ids _ => decide (Invocation p q name ids)
   | op => rule q op
 
-def allows (p : Checked) (q : CheckedProc) (ins : Instr) (rule : Classifier := defaultRule) :=
+@[inline] def allows (p : Checked) (q : CheckedProc) (ins : Instr) (rule : Classifier := defaultRule) :=
   bounds q.code.size ins && match ins with
     | .step op .. => accepts p q op rule
     | _ => true
@@ -55,21 +56,25 @@ private def unsupported (q : CheckedProc) (ins : Instr) : String :=
     | .step op .. => s!"unresolved direct owner origin through {op.describe}"
     | _ => "unresolved bank transfer"
 
-private def firstGap (p : Checked) (name : String) (rule : Classifier) : Certification.Failure := Id.run do
-  for q in p.procs do
-    if q.code.isEmpty && q.decl.nativeLeaf.isNone then return ⟨q.decl.name,none,"empty procedure in bank schedule"⟩
-    for pc in [:q.code.size] do
-      if !allows p q q.code[pc]! rule then return ⟨q.decl.name,some pc,unsupported q q.code[pc]!⟩
-  return ⟨name,none,"unresolved bank positions"⟩
+@[inline] private def checkBody (p : Checked) (rule : Classifier) (q : CheckedProc) :
+    Certification.Result (PLift (Body p q rule)) := do
+  if entry : q.code.size > 0 ∨ q.decl.nativeLeaf.isSome then
+    match gap : q.code.findFinIdx? (fun ins => !allows p q ins rule) with
+    | some pc => throw ⟨q.decl.name, some pc.val, unsupported q q.code[pc.val]⟩
+    | none =>
+      return ⟨entry, fun pc => by
+        have valid := Array.findFinIdx?_eq_none_iff.mp gap _ (Array.getElem_mem pc.isLt)
+        simpa using valid⟩
+  throw ⟨q.decl.name, none, "empty procedure in bank schedule"⟩
 
 def certify (p : Checked) (name : String) (rule : Classifier := defaultRule) : Certification.Result (Certificate p name rule) := do
   match selected : p.findProc? name with
-  | none => throw ⟨name,none,"unknown bank entry"⟩
+  | none => throw ⟨name, none, "unknown bank entry"⟩
   | some q =>
     if size : q.decl.args.length ≤ 2^63 then
-      if valid : Covered p rule then return ⟨q,selected,valid,size⟩
-      throw (firstGap p name rule)
-    throw ⟨name,none,"argument names overlap the private bank namespace"⟩
+      let valid ← inline (Certification.all (checkBody p rule) p.procs)
+      return ⟨q, selected, valid.down, size⟩
+    throw ⟨name, none, "argument names overlap the private bank namespace"⟩
 
 namespace Typed
 

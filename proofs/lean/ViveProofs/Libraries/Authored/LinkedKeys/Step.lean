@@ -36,7 +36,7 @@ theorem continue_ (h : a.At l n k)
   let run := Neighbor.run (m:=m) (pol:=pol) z.reads a h prior
   let b := z.cmp.body
   have res : ([7,12,13,14].map (fun i => (packed 16 (slots.put 14 k))[i]!)).toArray=Neighbor.args a n.id k := rfl
-  refine At.call z.link (b.site 12) (·.put 14 k) run rfl (by exact Nat.le_refl 4) (restore_set (by simp) res) ?_
+  refine At.call z.link (b.site 12) (·.put 14 k) run rfl (restore_set res) ?_
   refine At.set (b.site 13) k rfl (At.jump (b.site 14) ?_)
   exact At.rebase next rfl
 end Membership

@@ -79,7 +79,7 @@ private theorem publish (t : Tape) (same : path.Same t.path) (ready : Current v 
   refine At.advance (g.body.site 4) (ok:=true) (t:=(frame v r).set 2 (some t.value)) (after:=mem) rfl ?_
   refine At.set (g.body.site 5) 0 rfl ?_
   refine At.call g.take (g.body.site 6) (fun u => (u.set 2 (some out.value)).set 3 (reg h)) ran rfl
-    (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   refine Resident.dropRef (g.body.site 7) v.table rfl ?_
   exact At.finish (g.body.site 8) (args v r out) rfl ⟨some out,rfl,rfl,.available granted (same.trans eq) pos⟩
 
@@ -90,7 +90,7 @@ theorem fill (tree : Shape v z) : PC p pol q m v r z 2 mem ((frame v r).set 6 pa
     (init_ready path bound) (init_room path granted.size)
   refine At.set (g.body.site 2) 0 rfl ?_
   refine At.call g.spine (g.body.site 3) (fun u => (u.set 6 out.path.slot).set 7 (reg out.used))
-    ran rfl (by exact Nat.le_refl 5) (restore_pair (by simp) (by simp) rfl) ?_
+    ran rfl (restore_pair rfl) ?_
   exact publish g granted out eq.toSame (Current.transfer ready eq.toSame)
 
 end Start

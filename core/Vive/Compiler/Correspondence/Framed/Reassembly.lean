@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.Certify
 import Vive.Compiler.Correspondence.Framed.Residence
 import Vive.Compiler.Correspondence.Continuations
 
@@ -80,13 +81,11 @@ theorem initial {pc : Nat} (call : h.proc.code[pc]? = some (.step (.call name ts
 def Valid (h : Track) := ∀ pc depth, h.Reaches pc depth →
   ∃ ns, h.Allows depth h.proc.code[pc]? ns ∧ ∀ x ∈ ns, h.Reaches x.1 x.2
 
-def check (h : Track) : Result (PLift h.Valid) :=
-  match scan : reachableFromRoots h.starts h.edges with
-  | .error e => .error e
-  | .ok all => .ok ⟨by
+def check (h : Track) : Result (PLift h.Valid) := do
+  let transitions ← certifyFromRoots h.starts h.edges
+  return ⟨by
     intro pc depth passed
-    obtain ⟨_,exactly,closed⟩ := reachableFromRoots_exact scan
-    obtain ⟨ns,step,_⟩ := closed _ ((exactly _).mpr passed)
+    obtain ⟨ns,step⟩ := transitions.down passed
     have successors : ∀ x ∈ ns, h.Reaches x.1 x.2 := fun _ member => .step passed step member
     obtain ⟨row,_,eq⟩ := Result.bind_ok step
     exact ⟨ns,Except.ok.inj eq ▸ row.property,successors⟩⟩

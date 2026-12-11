@@ -56,7 +56,7 @@ theorem worker (g : Layout p q pick) (fit : Fits v z) (ok : Consuming v s x) (b 
     refine Records.unpack (g.body.site 0) [start] rfl ?_
     refine At.set (g.body.site 1) (dir b) rfl ?_
     refine At.call g.target (g.body.site 2) (fun b_ => (b_.set 6 (some val)).set 3 (Step.output v x b))
-      read_ rfl (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
+      read_ rfl (restore_pair rfl) ?_
     by_cases live : x.live
     · simp only [Step.output,field,Interval.pick,live,decide_true,↓reduceIte,Option.map_some,mem,releaseOther]
       refine Records.unpack (g.body.site 3) [v.key i,v.value i] rfl ?_

@@ -37,7 +37,8 @@ theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a 
   unfold job refinement at accepted
   rw [info.2.1,info.2.2] at accepted
   rw [info.1] at same
-  refine Returned.before.mpr ⟨p,accepted,?_⟩
+  refine Returned.before.mpr ⟨p,?_,?_⟩
+  · exact congrArg (Except.mapError _) accepted
   dsimp only
   rw [same]
   repeat' first

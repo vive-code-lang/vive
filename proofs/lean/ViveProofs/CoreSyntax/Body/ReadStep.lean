@@ -99,9 +99,6 @@ private theorem declare_same (read : declare resolve r loc words = .ok next) :
   cases read
   exact ⟨rfl,rfl⟩
 
-private theorem stripLocation (h : problemAt loc x = .ok value) : x = .ok value := by
-  cases x <;> simp_all [problemAt,Except.mapError]
-
 private theorem from_locals (ln : Line) (p : Proc) (h : Progress {p with locals := xs} seen label q next ∧
     Writes ln p.body q.body) : Progress p seen label q next ∧ Writes ln p.body q.body :=
   ⟨h.1.from_locals,h.2⟩
@@ -122,7 +119,7 @@ theorem step_emits (read : step resolve records fields r line = .ok next) :
   all_goals
     obtain ⟨⟨proc,labels⟩,append,final⟩ := Result.bind_ok read
     cases final
-    have append_ := stripLocation append
+    have append_ := Result.of_mapError append
     split at append_
     · exact appendLine_emits append_
     · obtain ⟨_,expanded,read⟩ := Result.bind_ok append_

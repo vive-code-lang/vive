@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Transfers.Retention
 import Vive.Core.Native.Transfers.Prefix
@@ -163,11 +164,10 @@ theorem pushed (ready : ∀ w ∈ ws, WindowInputs f.slots xs w)
     (local_ : q.decl.nativeLeaf = none) (admit : Guards f.slots plan) :
     ∃ parents, prepareCall f.slots xs ws = .ok (some (enter f.slots plan,parents)) ∧
       Machine.advance l.graph policy f stack m = .ok (.next (Machine.frame q (enter f.slots plan))
-        (⟨{f with slots := moveArgs f.slots xs},xs,parents,y,z⟩ :: stack) m) := by
+        (f.save xs parents y z :: stack) m) := by
   obtain ⟨parents,entered⟩ := (site.entered ready).mp admit
   refine ⟨_,entered,?_⟩
-  simp only [Machine.advance,at_,entered,bind,Except.bind,Machine.findProc,site.resolved,local_]
-  rfl
+  exact Machine.advance_call at_ entered (by rw [Machine.findProc, site.resolved]) (by simp [local_])
 
 private theorem positions (prepared : prepareCall s xs ws = .ok (some (actual,parents))) :
     ∀ j ∈ Transfers.demands xs plan, j < actual.size ∧ (name,j) ∈ c.retention.claims := by
@@ -198,7 +198,7 @@ theorem published [DecidableEq α] {address : String → α} (live : Live e addr
 theorem popped {f : Machine.Frame} (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents)))
     (callee : Provider.History l.graph policy c.retention.supply q (entrySlots q actual) pc slots)
     (exit_ : q.code[pc]? = some (.ret ok)) :
-    Machine.advance l.graph policy ⟨q,pc,slots⟩ (⟨{f with slots := moveArgs f.slots xs},xs,parents,y,z⟩ :: stack) m =
+    Machine.advance l.graph policy ⟨q,pc,slots⟩ (f.save xs parents y z :: stack) m =
       .ok (.next {f with slots := leave f.slots slots plan, pc := if ok then y else z} stack m) := by
   rw [site.returned prepared callee]
   simp [Machine.advance,exit_,pure,Except.pure]

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Reference.Library.WordMap.Remove.Model
 import Vive.Core.Reference.Library.WordMap.Home
 
@@ -81,7 +82,7 @@ theorem Certificate.setup (d : Certificate p q b) (t : Table) (k : UInt64) :
       _ = _ := step (ok := true) (site d 2 (by simp [code])) rfl
 
 def continuation (q : CheckedProc) (t : Table) (k : UInt64) (b : Bool) : Continuation :=
-  ⟨⟨q,pc b,moveArgs (ready t k b) (slots b)⟩,slots b,[],if b then 4 else 3,if b then 7 else 9⟩
+  Frame.save ⟨q,pc b,ready t k b⟩ (slots b) [] (if b then 4 else 3) (if b then 7 else 9)
 
 theorem prepared (t : Table) (k : UInt64) (b : Bool) :
     prepareCall (ready t k b) (slots b) [] = .ok (some (values t b k,[])) := by
@@ -112,7 +113,7 @@ theorem Certificate.passes (d : Certificate p q b) (t : Table) (k : UInt64) :
       .ok (.next (frame d.target.proc (values t b k)) [saved] m) ∧
     saved.caller.slots[1]! = word k ∧ (b = true → saved.caller.slots[5]! = word k) := by
   refine ⟨?_,saved q t k b⟩
-  simp only [advance,d.call,prepared,d.target.found,d.target.ordinary,bind,Except.bind,pure,Except.pure]; rfl
+  exact advance_call d.call (prepared t k b) d.target.found d.target.ordinary
 
 end Binding
 

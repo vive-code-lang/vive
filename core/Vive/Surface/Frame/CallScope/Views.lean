@@ -245,6 +245,17 @@ def comparisonView? (op : String) (ty : Core.Ty) : Option (String × String) :=
     | .array _ .octet => some ("view.open", "array.len")
     | _ => none
 
+@[inline] private def windowResult (op : String) (ty : Core.Ty) := (op,ty.spelling)
+
+/-- A sequence lends a slice unless an edit, a typed view or a byte
+    view of octets requires an element view. -/
+private def sequenceWindow? (parent : Core.Ty) (target : Option Core.Ty) (edit writable : Bool) :
+    Option (String × String) := do
+  let elem ← parent.sliceElement?
+  if edit || target.any Core.Ty.isTypedView || (elem == .octet && target.any Core.Ty.isByteView) then
+    return windowResult "view.open" (.view writable elem)
+  return windowResult "slice.open" (.slice elem)
+
 /-- The parent determines the element and unit of the bounds. A fresh
     window is shared. Core checks any explicitly requested edit. -/
 def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option String := none) :
@@ -252,18 +263,14 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
   let target := dest.bind s.storageType?
   guard (!edit || target.all Core.Ty.isExclusiveView)
   let writable := edit || target.any Core.Ty.isExclusiveView
-  let view := fun elem => ("view.open",(Core.Ty.view writable elem).spelling)
   match ← s.storageType? parent with
-  | .bytes | .mutbytes => return ("bytes.window", if writable then "mutbytes" else "bytes")
-  | .packedBytes _ layout => return ("bytes.window",(Core.Ty.packedBytes writable layout).spelling)
-  | .view _ elem => return view elem
+  | .bytes | .mutbytes => return windowResult "bytes.window" (if writable then .mutbytes else .bytes)
+  | .packedBytes _ layout => return windowResult "bytes.window" (.packedBytes writable layout)
+  | .view _ elem => return windowResult "view.open" (.view writable elem)
   | .owner | .ref .owner | .span =>
     guard (!writable)
-    return ("span.open","span")
-  | t =>
-    let elem ← t.sliceElement?
-    if edit || target.any Core.Ty.isTypedView || (elem == .octet && target.any Core.Ty.isByteView) then return view elem
-    return ("slice.open",(Core.Ty.slice elem).spelling)
+    return windowResult "span.open" .span
+  | t => sequenceWindow? t target edit writable
 
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))

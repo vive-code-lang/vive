@@ -101,7 +101,7 @@ def ofProject (project : Project) : IO Snapshot := do
   let linked ← IO.ofExcept project.link
   let admitted := linked.images.filterMap (·.2.admitted)
   let rows := linked.images.flatMap (·.2.unit.members)
-  let requirements := Std.HashMap.ofList (rows.map fun m => (m.signature.name,m.requirements))
+  let requirements := Compiler.Package.Member.requirementsByName rows
   return ⟨.project linked,requirements,admitted.flatMap (·.modules),(admitted.flatMap (·.paths)).toArray⟩
 
 private def Syntax.ofProject (linked : Project.Linked) : IO Syntax := do

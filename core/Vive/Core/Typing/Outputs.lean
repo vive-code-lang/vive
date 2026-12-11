@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Operands
 import Vive.Core.Typing.Permissions
 
 /-! The types of scalar assignments and reads of host fields. They are

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Operands.Laws
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Environment
 
 /-! The operands of the same instruction are traversed by both
     source inspection and the Reference machine. -/

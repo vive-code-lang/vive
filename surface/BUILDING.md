@@ -175,6 +175,11 @@ out=$(mktemp -d)
 
 The binary prints Core's observation. Its first row holds the result word, 210. The Surface `run` command decodes that row into the `value` field. Use `emit-core` with the same `--entry` and `--inputs` to inspect the program before native compilation. For a command-line application with runtime arguments, use the [package driver](../core/design/packages.md#build-and-run-an-application). The [key-value server](../examples/durable-kv/README.md) includes a manifest, client and shutdown instructions.
 
+Add `--debug` to step through the original files and imported calls. It
+selects `-O0`. Use `--debug-info` to keep the selected `--opt` level
+and include source locations. The compiler may fold an entire call
+with constant inputs. See [native debugging](../core/design/debugging.md#step-through-an-imported-call).
+
 ## Build a callable Linux library
 
 `build-lib` compiles a public function with arguments supplied by its caller. This Linux example builds a library and links a C client against its generated header. The client calls the same function with two different inputs.
@@ -430,7 +435,7 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 
 The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
 
-Set `source` to the unsaved entry text. In `files`, map dependency paths to their unsaved text. For physical imports and provider files, use absolute paths or paths relative to the entry directory. Checking, `run` and `build` use those edits for the current request only. If you compile emitted Core separately, its imports still refer to files on disk.
+Set `source` to the unsaved entry text. In `files`, map dependency paths to their unsaved text. Include edits to indirect imports, such as a value module reached through a framed caller. For physical imports and provider files, use absolute paths or paths relative to the entry directory. Checking, `run` and `build` use those edits for the current request only. If you compile emitted Core separately, its imports still refer to files on disk.
 
 If Core refuses a captured frame, the Surface command exits 2 with `status` set to `rejected`. Read `diagnostic.message` and any `source`, `line` or `column` inside `diagnostic`. A Core refusal has code `S_CORE_REJECTED`. The phase is `core-admission` for a checked frame and `core-declarations` for a provider query. In `request` and `serve`, these fields are inside `error`.
 

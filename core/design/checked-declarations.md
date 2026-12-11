@@ -96,12 +96,13 @@ illustrate why a frontend needs both bits when generating cleanup.
 | `cursor_destroy` | live | vacant | vacant | The handle has been consumed. Retrying would reuse it. |
 | `cursor_try_destroy` | live | vacant | live | Keep the handle for retry, transfer or cleanup. |
 
-To build these bits, the checker indexes the names on each exit and
-visits the formals in declaration order. SSA uses the same lookup
-when building a call signature or finding the slots that an exit reads.
-This keeps a wide signature from searching both name lists per slot.
-The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
-with membership in the authored list.
+The checker visits the formals in declaration order and tests each name
+against both [exit masks](../Vive/Core/IR/ExitMasks.lean). For a few
+queries, it searches the lists directly. For many, it builds a set for
+each exit. The [membership proof](../Vive/Analysis/Membership.lean)
+shows that both lookups agree. [SSA](../Vive/Core/SSA/Signatures.lean)
+uses the same masks to build call signatures and select the slots an
+exit reads.
 
 For the physical slot's type, the
 [signature reader](../Vive/Source/Signature/ResultTypes.lean) gives an
@@ -242,9 +243,13 @@ while preserving their types. Literal bounds and formal positions stay
 unchanged.
 
 A scoped position also needs its original descriptor. For multiple windows,
-the checker indexes projected formal names only if the callee has a
-position holder. `Proc.projectsPosition_eq` proves this finds exactly the
-same conflict as checking each window against every formal.
+admission and [instruction typing](../Vive/Core/Typing/Operands.lean)
+index projected formal names only if the callee has a position holder.
+[`Proc.projectsPosition_eq`](../Vive/Core/IR/PositionWindows.lean)
+proves this finds the same conflict as checking each window against
+every formal. In the same module, `CallWindow.byPosition_eq` proves
+that the index used by typing and native call planning returns the
+first window at each argument position.
 
 A trap has its own unwind path. Error pairing, cleanup before an early
 return and the choice of finalizer belong to the frontend and library.
@@ -524,8 +529,8 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `renderedViews` | Does the emitted public C function agree with the selected byte worker on status, result words and in-place edits? The reader follows nested calls, whole operands and checked windows. A failed host preflight preserves all caller bytes. Worker refusal retains preceding edits and the caller's old result words. `lexicalWorkers` counts the workers linked to the retained lexical program. `established` records a preflight proof when the worker comparison has a gap. For a speed-dependent body, `profiles.sizeOrUnoptimized` and `profiles.speed` report the two macro settings when either validates. Both must validate for a complete claim across profiles. The worker proof follows loop copies and checks that every transfer into a body with omitted bounds establishes its required extents. It covers counted and tiled visits and fused product stores. [Worker proof](../../proofs/lean/ViveProofs/Renderer/Views.lean), [target selection](../../proofs/lean/ViveProofs/Renderer/Views/ABI/Profile.lean), [Public call](../../proofs/lean/ViveProofs/Renderer/Views/ABI.lean), [captured files](../../proofs/lean/ViveProofs/Renderer/Views/Document.lean) |
 | `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. With the vector `sourceLexical` witness this also establishes agreement with the retained lexical program for every finite reply. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean), [captured files](../../proofs/lean/ViveProofs/ABI/Document.lean) |
 | `renderedHost` | Does the complete default C export for immutable host records, typed slices or text agree with `runHostObserved`? Checks the public record declarations, range and alias guards, worker bodies, omitted bounds checks and ordered result stores. If removing a check leaves its failure block without a label, the reader still parses the block and verifies the live access. Both preprocessor profiles are checked for versioned loops, including their affine indices and guard failure paths. The private-owner proof checks initialization, forwarded loads and release order, with matching allocator decisions on reached requests. A direct comparison preserves the instruction budget. An optimized comparison preserves finite replies. The caller supplies initialized storage matching the nested `HostInput` values and a checked runtime header. `ViveProofs.ABI.Mapped.Host.certifyFiles` accepts an application mapping for `--c-host`. [Reader](../Vive/Compiler/Rendered/Host.lean), [host input and reply proof](../../proofs/lean/ViveProofs/ABI/Mapped/Host.lean), [optimizer link](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Optimization.lean), [linked header](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Runtime.lean), [versioned loops](../../proofs/lean/ViveProofs/ABI/Mapped/Host/Profile.lean), [private owners](../../proofs/lean/ViveProofs/ABI/Mapped/Owners/Link.lean) |
-| `renderedDestruction` | Does every named destructor selected by the default C export release its represented owners in reverse field or live index order? The reader covers nested records, tagged and pointer-encoded unions, boxed cells, arrays, buffers, compaction cursors and sparse stores with occupancy bytes. It proves the backing contents at each free, including untouched holes, and the exact receipt and capacity changes. For certified recursive stores it recovers the caller, allocation, index and continuation label from the threaded descriptor, including the encoded pointer and ticket of a boxed cell. Each helper has a source type, C type, symbol and zero-based declaration section and ordinal. An incomplete report identifies the first unresolved helper. | [selection](../Vive/Compiler/Rendered/Resources.lean), [release and declaration proofs](../../proofs/lean/ViveProofs/ABI/Resources/Public.lean), [recursive walker](../../proofs/lean/ViveProofs/ABI/Resources/Threaded/Public.lean) |
-| `renderedRelease` | Does every managed drop reached in a selected lowered worker call its typed destructor on the intended slot and jump to the success PC? The reader checks the entire labeled C statement, its receiver declaration and callee in all 18 service profiles. A proof of impossible incoming edges discharges a missing statement. The one-step theorem pairs the resulting ledger with the Reference release for any represented live receiver. Counts include all CFG-selected sites. | [site inventory](../Vive/Core/Native/Resources/Sites/Source.lean), [issued worker](../../proofs/lean/ViveProofs/ABI/Resources/Sites/Public.lean), [step](../../proofs/lean/ViveProofs/ABI/Resources/Sites/Step.lean) |
+| `renderedDestruction` | Does every named destructor selected by the default C export release its represented owners in reverse field or live index order? The reader covers nested records, tagged and pointer-encoded unions, boxed cells, arrays, buffers, compaction cursors and sparse stores with occupancy bytes. It proves the backing contents at each free, including untouched holes, and the exact receipt and capacity changes. For certified recursive stores it recovers the caller, allocation, index and continuation label from the threaded descriptor, including the encoded pointer and ticket of a boxed cell. Each helper has a source type, C type, symbol and zero-based declaration section and ordinal. An incomplete report identifies the first unresolved helper. [Selection](../Vive/Compiler/Rendered/Resources.lean), [release and declaration proofs](../../proofs/lean/ViveProofs/ABI/Resources/Public.lean), [recursive walker](../../proofs/lean/ViveProofs/ABI/Resources/Threaded/Public.lean) |
+| `renderedRelease` | Does every managed drop reached in a selected lowered worker call its typed destructor on the intended slot and jump to the success PC? The reader checks the entire labeled C statement, its receiver declaration and callee in all 18 service profiles. A proof of impossible incoming edges discharges a missing statement. The one-step theorem pairs the resulting ledger with the Reference release for any represented live receiver. Counts include all CFG-selected sites. [Site inventory](../Vive/Core/Native/Resources/Sites/Source.lean), [issued worker](../../proofs/lean/ViveProofs/ABI/Resources/Sites/Public.lean), [step](../../proofs/lean/ViveProofs/ABI/Resources/Sites/Step.lean) |
 | [`sourceProgram`](../../proofs/lean/ViveProofs/Specification/ProgramReport.lean) | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
@@ -770,6 +775,12 @@ changing the denial key creates no extra profiles. The [service tests](../../pro
 show how this rules out a FIFO race that would require two distinct
 denials after a successful allocation.
 
+At a join, the [selector](../Vive/C/Service/Body/Scheduling/Selectors.lean)
+uses one bit to choose a child. If a sibling has finished or the launch
+fell back to serial execution, both bit values can select the same side.
+The search enumerates that side once. Every selector still has a
+representative with the same effect, route and parked peers.
+
 For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
 covers both success and refusal. When the reader rules out a fork on the
 next turn, it proves that both choices give the same transition and
@@ -779,8 +790,12 @@ the same successor state.
 The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
 shares native turns across launches until a quiet worker needs a Reference
 response. At effect granularity, the [order and history checks](../Vive/Compiler/Service/Worker/Schedules/Verify.lean)
-also share the turns they both accept. The [monitors](../Vive/C/Service/Body/Scheduling/Edges.lean)
-compute each selected effect once. For example, a local arithmetic step
+also share the turns they both accept. Each [frontier node](../Vive/C/Service/Body/Scheduling/Choices.lean)
+records the selected lane and creation choice with its deferred effect.
+The [monitors](../Vive/C/Service/Body/Scheduling/Edges.lean) use those
+same effects before the search expands the node. The reader proves
+that the checks agree with enumerating the turns afresh.
+For example, a local arithmetic step
 must preserve the FIFO and transaction records without consulting a
 transport setting. Each check can resume independently at the first
 unverified layer. The reader proves that resuming preserves
@@ -915,10 +930,13 @@ ending a reference releases no owner.
 For private inline arrays, the [serial graph reader](../Vive/Compiler/Optimization/ScalarArray.lean)
 can check that a scalar slot holds the value of a particular array cell.
 It follows literal-index exchanges, loans and projections, keeping an
-equality at a join only if it holds on every incoming path. It also
-checks that omitted fills and writes leave fault cleanup unchanged.
+equality at a join only if it holds on every incoming path. A cell
+can keep its initial value or reuse a previously copied value. When a
+loop updates a cell, a visible copy can justify a later read of the
+private slot. Across a call, the checker retains these equalities only
+for slots the caller does not pass. Omitted writes must leave fault
+cleanup unchanged.
 Try `./dev coverage core/tests/integration/typed_lanes/maps.vive paired_taps`.
-This check covers ordinary steps within a worker.
 
 The [call check](../Vive/Compiler/Optimization/Dispatch.lean) compares the
 values of window bounds before either graph moves its arguments. A proposed

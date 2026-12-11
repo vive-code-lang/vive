@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.CallExecution
 import ViveProofs.CoreSyntax.Dispatch.Selection.Walk
 import Vive.Core.Reference.SlotTransfer
 
@@ -47,7 +47,7 @@ theorem returned (done : exec p policy fuel (frame worker (gatherArgs s f.args))
         exec p policy (unused+extra) ⟨q,if ok then f.ok else f.err,restored s f.args slots⟩ stack after := by
   obtain ⟨dest,⟨_,call⟩,way⟩ := l.selected (p := p) (policy := policy) (ks := stack) (m := m) value target
   obtain ⟨unused,smaller,resume⟩ :=
-    ParallelReturn.prepared_call_exec ⟨q,dest,s⟩ call (prepare_empty ..) known ordinary done stack
+    Machine.prepared_call_exec ⟨q,dest,s⟩ call (prepare_empty ..) known ordinary done stack
   refine ⟨unused,smaller,fun extra => ?_⟩
   rw [show fuel + v.toNat + 3 + extra = (fuel+1+extra) + (v.toNat+2) by omega,way.executes]
   exact resume extra
@@ -58,7 +58,7 @@ theorem faulted (done : exec p policy fuel (frame worker (gatherArgs s f.args)) 
       .ok (.fault why,unwind ⟨q,entry,s⟩ f.args stack after) := by
   obtain ⟨dest,⟨_,call⟩,way⟩ := l.selected (p := p) (policy := policy) (ks := stack) (m := m) value target
   rw [show fuel + v.toNat + 3 = (fuel+1) + (v.toNat+2) by omega,way.executes]
-  exact ParallelReturn.prepared_call_exec ⟨q,dest,s⟩ call (prepare_empty ..) known ordinary done stack
+  exact Machine.prepared_call_exec ⟨q,dest,s⟩ call (prepare_empty ..) known ordinary done stack
 
 theorem forwarded (tail : d.transfer = .tail miss)
     (done : exec p policy fuel (frame worker (gatherArgs s f.args)) [] m = .ok (.returned ok slots,after)) :

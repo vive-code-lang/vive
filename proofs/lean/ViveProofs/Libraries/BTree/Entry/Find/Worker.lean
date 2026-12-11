@@ -47,7 +47,7 @@ theorem fresh (no : v.root=0 ∧ v.nodes.size=0 ∧ v.n=0) (j : Nat) (old : UInt
     PC p q pol m x 0 j old 1 s := by
   obtain ⟨none_,pos⟩ := (Window.whole x).empty no.2.2.symm
   obtain ⟨_,ran⟩ := Scan.fresh (m:=m) (pol:=pol) (x:=x) g.scanJob no.2.1 j old
-  refine At.call g.scan (g.body.site 1) (·.put 5 0) ran rfl (by exact Nat.le_refl 6) (restore_set (by simp) rfl) ?_
+  refine At.call g.scan (g.body.site 1) (·.put 5 0) ran rfl (restore_set rfl) ?_
   refine At.write (g.body.site 2) 8 10 rfl ?_
   refine v.eof (g.body.site 3) no.2.1 rfl rfl ?_
   exact At.finish (g.body.site 5) (args x 0 0 old) rfl ⟨_,_,_,rfl,rfl,.absent none_ (.fresh no pos)⟩

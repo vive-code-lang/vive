@@ -77,7 +77,7 @@ private theorem ended (calls : ChildrenAt g q i s) (ready : ∀ {j t}, Turn g q 
     | call site pre lookup local_ =>
       have quiet := calls site pre policy oracle
       rename_i args windows y n actual parents callee
-      let saved : Machine.Continuation := ⟨⟨q,i,moveArgs s args⟩,args,parents,y,n⟩
+      let saved : Machine.Continuation := Machine.Frame.save ⟨q,i,s⟩ args parents y n
       let child : Configuration σ := ⟨Machine.frame callee actual,[],m,h⟩
       change Diverges g policy oracle (child.under saved []) at inf
       rcases Diverges.under_iff.mp inf with inner | ⟨bit,out,_,_,ret,later⟩

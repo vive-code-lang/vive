@@ -19,8 +19,8 @@ private theorem combine (s : Bank) : PC p pol q 9 m (atCall w data width k s) (r
   obtain ⟨pair,tail⟩ := Series.pair runs active
   obtain ⟨_,ok,ys,ran,post⟩ := Splice.worker (pol := pol) (m := m) g.splice cmp _ _ _ data ⟨valid,pair,Edge.upper⟩
   have motion := post.motion.extend (Nat.zero_le _) Edge.upper
-  refine At.call g.merge (g.body.site 9) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 7)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.merge (g.body.site 9) (·.set 0 (w.root ys)) ran rfl
+    (restore_set rfl) ?_
   cases ok with
   | false => exact At.finish (g.body.site 17) (args w ys) rfl ⟨ys,rfl,rfl,.no post.valid motion (post.refused rfl)⟩
   | true =>

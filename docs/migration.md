@@ -1,10 +1,15 @@
 # Migrate a Vive program from draft 490
 
+Before upgrading, save the procedure signatures your callers use with
+`./surface/vive signature FILE --entry NAME` in the draft 490 checkout.
+After upgrading, run `./vive signature FILE --entry NAME`.
+Compare the names and types in `parameters`, `success` and `failure`.
+A procedure can return the same numbers and still lose a result name.
+
 If your build uses compiled packages, [repack the dependencies](#rebuild-compiled-package-dependencies)
 first. For the arithmetic control, [update the command](#update-commands-and-dependencies).
-Run `./vive check FILE` or `./vive test DIR` with the new compiler.
-Compare the affected names, values and exits below even if the program
-still compiles.
+Run `./vive check FILE` or `./vive test DIR`. Exercise both exits even
+if the program still compiles.
 For earlier releases, review the [edition changes](spec/CHANGES.md).
 
 [Source changes](#source-changes-to-check) ·
@@ -35,17 +40,20 @@ select the imported type of the same name.
 
 | Intent under `places: word` | Draft 490 | Write now |
 | --- | --- | --- |
+| Keep an output called `word` | `-> word` | `-> word:word` |
 | Keep a word count called `bytes` | `-> bytes` | `-> bytes:word` |
 | Keep an output called `Plan` | `-> Plan` | `-> Plan:word` |
 | Name a count `size` | `-> size` | `-> size` |
 | Return one unnamed `Plan` | `-> :Plan` | `-> Plan` or `-> :Plan` |
 | Force a lowercase type alias | `-> :count` | `-> :count` |
 
-`fn count(n) -> word = n` can give the same answer even though its output
-has lost the name `word`. Use `-> word:word` to retain the name, or `-> :T`
-to force a type when `T` also names a place.
-Check `success` and `failure` in `./vive signature FILE --entry NAME` before
-relying on named arguments or forwarding. With the old [bit writer](../core/std/bit_packer.vive)
+For `fn count(n) -> word = n` under `places: word`, `success[0].name`
+changes from `"word"` to `""`. Use `-> word:word` to preserve that
+name for forwarding. Use the old result’s **actual type**. Under
+`places: u16`, write `-> word:u16`. To force a type when `T` also
+names a place, write `-> :T`.
+
+With the old [bit writer](../core/std/bit_packer.vive)
 header, the checker reports an unnamed `bytes` result at `return next` and
 suggests `-> bytes:word`. Write `-> bytes:word ! writer` to return the count
 on success and the writer on refusal. For a borrowed result, `-> bytes@src`
@@ -74,6 +82,10 @@ old types, write `! tag:word, code:u8` or `! tag, code:u8`.
 A place already declared by name keeps its type. In
 `-> count:word ! count tag code:u8`, `count` is a word on both exits.
 Use `! count tag, code:u8` to keep `tag` a word too.
+
+Check the success name and the refusal types independently. Under
+`places: word`, change `-> word ! tag code:u8` to
+`-> word:word ! tag:word, code:u8` to preserve both.
 
 ### Name an input called `view`
 
@@ -104,7 +116,7 @@ integer widths, `view src:bytes`, `edit dst:bytes` and `view data:words`.
 `word` and `u64` have equal bounds but are distinct types.
 
 Keep existing public domains. Even `domain Word = word;` declares a
-distinct type. A declared type shadows its exact spelling. With
+distinct type. A domain shadows its exact spelling. With
 `domain Word = 0..7;`, `Word(n)` checks 0–7 while `word(n)` uses the
 full unsigned range. A local helper named `u8` takes precedence over
 the built-in conversion.
@@ -405,7 +417,9 @@ Keep the source and the rest of the command. Package commands stay the same.
 | `core/.lake/build/bin/vive coverage FILE f` | `./dev coverage FILE f` to build and run the proof tools |
 
 With the installed compiler, use `vive lsp` or `vive holes FILE`.
-In a built checkout use `./vive lsp` or `./vive holes FILE`.
+In a checkout, run `./dev build viveLsp` before `./vive lsp` or
+`./vive holes FILE`. The shortcut `./dev holes FILE` builds the server
+and runs the query.
 
 Standalone `--inputs` accepts an ordered list like `--inputs 2 true` or the
 original JSON array `--inputs '[2,true]'`. Use `-o` or `--output` for a build.
@@ -675,6 +689,10 @@ Use `fma(a, b, c)` when you want the product and sum rounded once.
 Keep `a * b + c` when separate roundings matter. In a floating context
 `static(7 / 2)` gives 3.5. In `f32(7 / 2)` the integer division gives 3
 before the conversion.
+
+In a logical procedure with `x:u8` and `k:word`, `x >>% k` uses
+`k` modulo 8. Keep `x >>% u8(k)?` if counts above 255 should refuse.
+For `k = 256`, the shorter form returns `x`.
 
 Keep digits together in an array count. Write `u8[12]` for twelve
 bytes or `u8[1+2]` for three. In a value expression, `[1 2]` constructs

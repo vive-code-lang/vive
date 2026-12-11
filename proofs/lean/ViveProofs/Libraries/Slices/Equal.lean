@@ -51,8 +51,8 @@ theorem run (g : Worker rs p q ty) (live : a.Valid g.edge.key) (ok : b.Valid g.e
   refine Resident.testEq (t.site 3) rfl rfl a.sized b.sized ?_ ?_
   · intro size
     obtain ⟨_,answer,ran,matched⟩ := Edge.run (m := m) (pol := pol) g.edge live ok .front
-    refine At.call g.test (t.site 6) (·.put 2 (StructuralKeys.bit answer)) ran rfl (by exact Nat.le_refl 4)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.test (t.site 6) (·.put 2 (StructuralKeys.bit answer)) ran rfl
+      (restore_set rfl) ?_
     refine At.finish (t.site 7) (Ends.args a b (word (StructuralKeys.bit answer))) rfl ⟨answer,rfl,rfl,rfl,?_⟩
     simpa only [same_iff,size,true_and] using matched
   · intro size

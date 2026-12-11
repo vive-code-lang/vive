@@ -28,7 +28,7 @@ theorem worker (g : Layout p q) (size : n < UInt64.size) :
       · intro nz
         obtain ⟨_,words⟩ := Words.worker (p:=p) (pol:=pol) (m:=m) g.counter size 0
         refine At.call g.size (g.body.site 5) (·.set 7 (reg (Words.value n))) words rfl
-          (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+          (restore_set rfl) ?_
         by_cases fit : Words.fits n
         · have eq : Words.value n = Words.words n := by simp [Words.value,Words.words,fit,nz]
           rw [decide_eq_true fit,eq]

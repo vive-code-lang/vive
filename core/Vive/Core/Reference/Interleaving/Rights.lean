@@ -48,7 +48,7 @@ def accepts (p : Checked) (d : Proc) (temporary : List Nat) (i : Nat) : Instr â†
   | .step (.object (.view dst ..)) .. | .step (.object (.project dst ..)) .. => dst != i || !temporary.contains i
   | .step (.call name ts xs ws) y n => Schedule.preserves p d i (.step (.call name ts xs ws) y n) ||
       (!temporary.contains i && (p.findProc? name).any fun child =>
-        child.decl.nativeLeaf.isNone && xs.zipIdx.all fun (slot,j) => slot != i || editable child.decl j)
+        child.decl.nativeLeaf.isNone && Analysis.Indexed.all xs fun j slot => slot != i || editable child.decl j)
   | ins => Schedule.preserves p d i ins
 
 def rights (p : Checked) (q : CheckedProc) :=

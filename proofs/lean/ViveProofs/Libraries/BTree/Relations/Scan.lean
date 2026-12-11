@@ -54,7 +54,7 @@ theorem worker (t : Trees) (w : Bool) (g : Layout p q t.a.projection) :
     · intro alt
       obtain ⟨_,i,r,mem,ran,result,bill⟩ := Probe.worker (m:=m) (pol:=pol) t g.probeJob w
       refine At.call g.probe (g.body.site 2) (fun s => (s.set 2 (reg (count_ t.a i))).set 5 (wordOf r)) ran rfl
-        (by exact Nat.le_refl 5) (restore_pair (by simp) (by simp) rfl) ?_
+        (restore_pair rfl) ?_
       have receipt : spec t pol w m r.isSome (Merge.args t w i 0 r) mem :=
         ⟨i,0,r,rfl,rfl,result,by simpa [widths,alt] using bill⟩
       cases r
@@ -63,7 +63,7 @@ theorem worker (t : Trees) (w : Bool) (g : Layout p q t.a.projection) :
     · intro alt
       obtain ⟨_,i,j,r,mem,ran,result,bill⟩ := Merge.worker (m:=m) (pol:=pol) t w g.mergeJob
       refine At.call g.merge (g.body.site 4) (fun s => ((s.set 2 (reg (count_ t.a i))).set 3 (reg (count_ t.b j))).set 5 (wordOf r)) ran rfl
-        (by exact Nat.le_refl 6) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+        (Resident.restore_three rfl) ?_
       have receipt : spec t pol w m r.isSome (Merge.args t w i j r) mem :=
         ⟨i,j,r,rfl,rfl,result,by simpa [widths,show ¬ t.a.n ≤ t.b.n/16 by omega] using bill⟩
       cases r

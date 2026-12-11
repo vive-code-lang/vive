@@ -68,8 +68,8 @@ private theorem wrap {v : Arena} {x : Needle} {t : Option Tape} (g : Layout p q 
   apply Produces.returns
   refine Produces.start g.body (n:=i+4) (s:=store) ?_ (by cases x <;> rfl)
   refine At.call g.ctor (g.body.site 0) (fun b => (b.set (i+1) (t.map Tape.value)).set (i+2) (stored v r k t)) ran
-    (by cases x <;> rfl) (by cases x <;> apply Nat.le_refl)
-    (restore_pair (by cases x <;> simp [i,index,actuals]) (by cases x <;> simp [i,index,actuals]) (by cases x <;> rfl)) ?_
+    (by cases x <;> rfl)
+    (restore_pair (by cases x <;> rfl) (by cases x <;> simp [i,index,actuals]) (by cases x <;> simp [i,index,actuals])) ?_
   cases t with
   | none => exact At.finish (g.body.site 4) (args v x r k none) (by cases x <;> rfl) ⟨rfl,rfl,rfl⟩
   | some t =>

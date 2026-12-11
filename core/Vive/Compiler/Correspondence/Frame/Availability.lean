@@ -61,35 +61,56 @@ private theorem window_iff {start stop : Nat} {accept : Nat → Instr → Prop}
     rw [getElem!_pos code i bound]
     exact h (Array.getElem?_eq_getElem bound)
 
-private def transfers (p : Order.Program) (q : CheckedProc) :=
-  q.code.toList.filter fun
-    | .step op .. => transfer p.script op
-    | _ => false
+/-- Every admitted transfer has a known success footprint. Index the
+    union once to test whether any transfer can change a saved slot. -/
+private def transferWrites (s : Script) : Instr → List Nat
+  | .step op .. => if transfer s op then (Range.writtenSlots true op).getD [] else []
+  | _ => []
 
-private theorem holds_iff :
-    (∀ ins ∈ transfers p q, Holds r p ins) ↔ ∀ ins ∈ q.code.toList, Holds r p ins := by
-  constructor
-  · intro h ins member
-    cases ins with
-    | step op y n => exact fun t => h _ (List.mem_filter.mpr ⟨member,t⟩) t
-    | _ => trivial
-  · exact fun h ins member => h ins (List.mem_filter.mp member).1
+private theorem transfer_stable (t : transfer s op) :
+    stable op (.reg k) = !((Range.writtenSlots true op).getD []).contains k := by
+  unfold transfer at t
+  split at t <;> first | contradiction | rfl
+
+private theorem holds_reg (saved : r.saved = .reg k) :
+    Holds r p ins ↔ k ∉ transferWrites p.script ins := by
+  cases ins with
+  | step op y n =>
+    by_cases t : transfer p.script op = true
+    · simp [Holds,transferWrites,t,saved,transfer_stable t,List.contains_iff_mem]
+    · simp [Holds,transferWrites,t]
+  | _ => simp [Holds,transferWrites]
+
+private def affected (p : Order.Program) (q : CheckedProc) :=
+  Std.HashSet.ofList (q.code.toList.flatMap (transferWrites p.script))
+
+private theorem holds_iff (saved : r.saved = .reg k) :
+    k ∉ affected p q ↔ ∀ ins ∈ q.code.toList, Holds r p ins := by
+  simp [affected,holds_reg saved,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
 
 structure Checks (p : Order.Program) (q : CheckedProc) where
+  valid : (r : Lifetime) → Decidable (r.Valid p q.decl.slots.length)
   available : (r : Lifetime) → Decidable (r.Available p q)
   phases : (xs : Phases) → Decidable (xs.Valid p)
 
 def Checks.prepare (p : Order.Program) (q : CheckedProc) : Checks p q :=
   let back := deferredIndex fun _ => incoming p.schedule.code
-  let moves := deferredIndex fun _ => transfers p q
+  let writes := deferredIndex fun _ => affected p q
   letI (r : Lifetime) : Decidable (Certification.Every p.schedule.code (fun i ins => r.Protects i ins .value)) :=
     decidable_of_iff (Window r.start r.stop (fun i ins => r.Protects i ins .value) p.schedule.code back.get)
       (window_iff fun _ _ h => protects h)
+  let width := q.decl.slotCount
+  letI (r : Lifetime) : Decidable (r.Valid p q.decl.slots.length) :=
+    decidable_of_iff (r.Valid p width) (by rw [Proc.slots_length])
   letI (r : Lifetime) : Decidable (∀ ins ∈ q.code.toList, Holds r p ins) :=
-    decidable_of_iff (∀ ins ∈ moves.get, Holds r p ins) holds_iff
+    match key : r.saved with
+    | .lit _ => isTrue (by intro ins _; cases ins <;> simp [Holds,key,stable])
+    | .reg k => decidable_of_iff (k ∉ writes.get) (holds_iff key)
   letI (xs : Phases) : Decidable (xs.Safe p) :=
     decidable_of_iff (Window xs.start xs.stop xs.covers p.schedule.code back.get)
       (window_iff fun _ _ h => covers h)
-  ⟨fun _ => inferInstance,fun _ => inferInstance⟩
+  { valid := fun _ => inferInstance
+    available := fun _ => inferInstance
+    phases := fun _ => inferInstance }
 
 end Vive.Compiler.Correspondence.Frame.Lifetime

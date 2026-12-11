@@ -11,6 +11,13 @@ theorem Machine.call_or_primitive (op : Op) :
   · exact .inl call
   · exact .inr (fun _ _ _ _ eq => call ⟨_,_,_,_,eq⟩)
 
+/-- Successful preflight transfers the projected inputs and saves their parents. -/
+theorem Machine.advance_call (site : f.proc.code[f.pc]? = some (.step (.call name types args windows) yes no))
+    (prepared : prepareCall f.slots args windows = .ok (some (values,parents)))
+    (resolved : findProc p name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false) :
+    advance p policy f ks m = .ok (.next (frame callee values) (f.save args parents yes no :: ks) m) := by
+  simp [advance,site,prepared,resolved,ordinary,bind,Except.bind,pure,Except.pure]
+
 /-- Non-call steps run the primitive operation without changing the continuation stack. -/
 theorem Machine.advance_primitive (site : f.proc.code[f.pc]? = some (.step op yes no))
     (ordinary : ∀ name types args windows, op ≠ .call name types args windows) :

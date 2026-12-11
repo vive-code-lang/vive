@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unique
+import Vive.Compiler.Package.Imports
 import Vive.Compiler.Package.Scope
 import Vive.Core.Declarations.Checked
 import Vive.Surface.Package.Manifest
@@ -30,7 +31,7 @@ structure SourceRequest where
 
 def declarations (units : List Unit) : Result Declarations.Interface := do
   let checked ← link units
-  let rows := Std.HashMap.ofList ((units.flatMap (·.members)).map fun m => (m.signature.name,m.requirements))
+  let rows := Member.requirementsByName (units.flatMap (·.members))
   return Declarations.ofChecked checked rows
 
 private structure PhysicalSources where

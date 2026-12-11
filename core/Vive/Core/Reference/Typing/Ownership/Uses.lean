@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Ownership.Frame
+import Vive.Core.Typing.PermissionCases
 
 /-! Every explicit duplication in a concrete typed instruction has a resource-free representation. -/
 
@@ -24,21 +25,15 @@ theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : Has
   have slot (i : Nat) (hi : i < g.slots.size) : SlotType g.records [] (g.ty i) := by
     rw [← mono]
     exact (sig.declared hi).1
-  cases op <;> try contradiction
-  case relateRefs r _ _ _ => cases r <;> simp [usedBy] at copy
-  case equalViews => simp only [usedBy] at copy; split at copy <;> simp at copy
-  case call => simp [usedBy] at copy
-  case scalar i expr =>
-    cases expr <;> simp [usedBy] at copy
-    all_goals subst t; apply (slot i ?_).representation; operand_facts at bounds; first | assumption | exact bounds.1 | exact bounds.2
-  case object o =>
-    cases o <;> simp [usedBy] at copy
+  dutyCases op at copy
+  case equalViews => split at copy <;> simp at copy
+  case scalar.copy | scalar.project | object.fill =>
+    simp at copy
     subst t
     apply (slot _ ?_).representation
     operand_facts at bounds
     first | assumption | exact bounds.1 | exact bounds.2
   case copyWithin | copyFromSlice | extendWithin | appendSlice =>
-    simp only [usedBy] at copy
     split at copy <;> try contradiction
     rename_i elem eq
     simp at copy
@@ -46,7 +41,7 @@ theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : Has
     refine buffer (slot _ ?_) eq
     operand_facts at bounds
     first | assumption | exact bounds.1 | exact bounds.2
-  all_goals simp [usedBy] at copy
+  all_goals simp at copy
 
 export Typing (used_permission)
 

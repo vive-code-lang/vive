@@ -57,6 +57,16 @@ class RunCommand(unittest.TestCase):
             self.assertEqual((edited['value'], built['status'], saved['value']), (True, 'built', False))
             self.assertEqual(json.loads(subprocess.check_output([program]))['rows'][0]['word'], 8)
 
+    def test_frame_build_reads_an_edited_transitive_value_module(self):
+        source = ROOT / 'core/tests/integration/tooling/entry.vive'
+        arithmetic = 'module arithmetic; pub domain Word = word; pub increment(x:Word) -> Word => x +% 8;'
+        with tempfile.TemporaryDirectory() as cwd:
+            program = Path(cwd) / 'call'
+            request = dict(operation='build', path=str(source), entry='compute', inputs=[0],
+                           files={'arithmetic.vive': arithmetic}, output=str(program))
+            subprocess.check_output([ROOT / 'vive', 'request'], text=True, input=json.dumps(request))
+            self.assertEqual(json.loads(subprocess.check_output([program]))['rows'][0]['word'], 8)
+
     def test_malformed_request_does_not_call_main(self):
         for text in ('module zero; pub main() -> Bool { return true; }',
                      'proc main(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):

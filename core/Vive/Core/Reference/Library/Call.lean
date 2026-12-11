@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.CallExecution
 import Vive.Core.Reference.Library.Body
 import Vive.Core.Range.Restoration
 
@@ -20,8 +20,8 @@ theorem invoke (site : proc.code[pc]? = some (.step (.call name types args windo
     (rest : Returns p policy fuel ⟨proc,if ok then yes else no,resumed⟩ after tag output final) :
     Returns p policy (n+1+fuel) ⟨proc,pc,s⟩ mem tag output final := by
   obtain ⟨slots,run,pref⟩ := worker
-  obtain ⟨unused,_,resume⟩ := ParallelReturn.prepared_call_exec ⟨proc,pc,s⟩ site prepared found ordinary run []
-  rw [restore slots pref] at resume
+  obtain ⟨unused,_,resume⟩ := Machine.prepared_call_exec ⟨proc,pc,s⟩ site prepared found ordinary run []
+  simp only [Frame.save, Continuation.resume, restore slots pref] at resume
   exact (rest.extend (by omega)).before (resume fuel)
 
 /-- An ordinary checked worker selected at a call site. -/

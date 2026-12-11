@@ -43,7 +43,7 @@ theorem worker (g : Layout p q) (h : Prepared v 0 s i) (lt : i < v.n) :
     refine Produces.start g.body (n:=5) (s:=b) ?_ rfl
     refine At.set (g.body.site 0) 1 rfl ?_
     refine At.call g.get (g.body.site 1) (fun u => (u.set 1 (own v (i+1) t)).set 3 (ref (v.key i))) step rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine At.bin (g.body.site 2) (decrement lt) rfl ?_
     exact At.finish (g.body.site 3) (args v (i+1) t (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨_,ran⟩ := proof
@@ -82,7 +82,7 @@ theorem worker (g : Layout p q) (h : Prepared v 0 s i) (lt : i < v.n) :
     refine Produces.start g.body (n:=4) (s:=b) ?_ rfl
     refine At.call g.take (g.body.site 0)
       (fun u => ((u.set 1 (own v (i+1) t)).set 2 (reg (count_ v (i+1)))).set 3 (ref (v.key i))) step rfl
-      (by exact Nat.le_refl 4) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+      (Resident.restore_three rfl) ?_
     refine At.clear (g.body.site 3) 3 rfl ?_
     exact At.finish (g.body.site 1) (args v (i+1) t) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨_,ran⟩ := proof

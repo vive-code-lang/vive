@@ -45,7 +45,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     refine At.set (g.body.site 0) (dir b) rfl ?_
     refine Records.unpack (g.body.site 1) [Iter.image v x s] rfl ?_
     refine At.call g.target (g.body.site 2) (fun t => (t.set 4 (some u)).set 3 val) run_ rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     cases useful x
     · refine Records.pack (g.body.site 5) [u] rfl ?_
       exact At.finish (g.body.site 6) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
@@ -84,7 +84,7 @@ theorem worker (g : Layout p q value b) (ok : Ready v x s) :
     refine Produces.start g.body (n:=5) (s:=init) ?_ rfl
     refine At.set (g.body.site 0) (dir b) rfl ?_
     refine At.call g.target (g.body.site 1) (fun t => (t.set 1 (some u)).set 3 (pair v x b)) run_ rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     by_cases live : x.live
     · simp only [useful,Range.pair,binding,selected,Interval.pick,live,decide_true,↓reduceIte,Option.map_some]
       let i := x.rank b

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.Surface.Lanes
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Elaboration.Environment
@@ -22,7 +23,7 @@ def Locals.insert (vars : Locals) (name : Token) (ty : Ty) (observation := false
   {vars with names := vars.names.insert name.text (ty,observation,name.toSite.key)}
 
 def Locals.formals (header : FunctionDecl) (f : CheckedFunction) : Locals :=
-  (header.params.zip f.params).foldl (fun ctx (p,(_,ty)) => ctx.insert p.name ty) {}
+  Analysis.Zipped.foldlArray header.params f.params {} fun ctx p (_,ty) => ctx.insert p.name ty
 
 structure Context where
   env : TypeEnv

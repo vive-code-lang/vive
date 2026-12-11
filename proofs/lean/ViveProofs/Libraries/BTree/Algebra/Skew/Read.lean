@@ -79,11 +79,11 @@ def follow (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (t : T
 theorem read (t : Trees) (g : Layout p q t.a.projection) (ok : Prepared t.a 0 a i) (go : follow p pol q m t w i a) (s : Bank) :
     At p pol q 10 1 m (pos t w i a s) (post t w i a m) := by
   obtain ⟨_,peek⟩ := Side.Key.peek (pol:=pol) (m:=m) g.peekJob ok
-  refine At.call g.peek (g.body.site 1) (·.set 6 (Side.key t.a i)) peek rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+  refine At.call g.peek (g.body.site 1) (·.set 6 (Side.key t.a i)) peek rfl (restore_set rfl) ?_
   by_cases live : i < t.a.n
   · simp only [Side.key,Relations.Read.forward live,Option.isSome_some,↓reduceIte]
     obtain ⟨_,hit,ran,h⟩ := find (m:=m) (pol:=pol) t g.findJob live
-    refine At.call g.find (g.body.site 2) (·.set 7 (member t.b.toStore hit)) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.call g.find (g.body.site 2) (·.set 7 (member t.b.toStore hit)) ran rfl (restore_set rfl) ?_
     cases hit with
     | none =>
       refine At.clear (g.body.site 13) 6 rfl ?_

@@ -17,7 +17,7 @@ variable {u : Slots} {l r : Rows} {tail : Bool}
 def Context.call (caller : Context) (callee : CheckedProc) (pc : Nat) (s : Slots)
     (args : List Nat) (y n : Nat) (cut : Standard.Cut) (kept : Standard.Local) (banks : Rows) (tail : Bool) : Context :=
   { proc := callee
-    stack := ⟨⟨caller.proc,pc,moveArgs s args⟩,args,[],y,n⟩ :: caller.stack
+    stack := Machine.Frame.save ⟨caller.proc,pc,s⟩ args [] y n :: caller.stack
     saved := ⟨cut,kept,banks,args,tail⟩ :: caller.saved }
 
 def tailGrants (tail : Bool) (prior both : Standard.Local) :=

@@ -32,6 +32,12 @@ def Files.valueCatalog (files : Files) (graph : Surface.ModuleGraph) (pending? :
   return some (Surface.Provider.Catalog.ofInterface api)
 
 def Files.admitValues (files : Files) (graph : Surface.ModuleGraph) : Except String Surface.Frontend := do
+  -- A frame import can start a new value graph. Its entry is still a
+  -- dependency, including when replaying a captured graph.
+  let entry := graph.modules[0]!
+  if (Surface.Operations.selected? entry.parsed).isSome then
+    for (_,imports) in files.dependencies do
+      if imports.contains entry.path then Surface.Operations.checkImport entry.label entry.parsed
   Surface.Frontend.admit graph (← files.valueCatalog graph)
 
 def Files.lowerValues (files : Files) (graph : Surface.ModuleGraph) :

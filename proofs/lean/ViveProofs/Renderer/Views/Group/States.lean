@@ -32,7 +32,7 @@ abbrev Invocation (_b : Bridge f g site xs ws y n) (pc : Nat) :=
   f.proc.code[pc]? = some (.step (.call g.key.1 [] xs ws) y n)
 
 def parked (_b : Bridge f g site xs ws y n) (pc : Nat) (s : Slots) (parents : List (Nat × ByteView)) : Machine.Continuation :=
-  ⟨⟨f.proc,pc,moveArgs s xs⟩,xs,parents,y,n⟩
+  Machine.Frame.save ⟨f.proc,pc,s⟩ xs parents y n
 
 def saved (b : Bridge f g site xs ws y n) (c : C.Views.Slots) : C.Views.Program.Saved :=
   ⟨f.worker,c,b.routes,site⟩

@@ -114,16 +114,14 @@ theorem finish {t : Trees} {c : State} (g : Layout p q pr) (d : State) (out : Op
     exact At.finish (g.body.site 26) (args t d (some v)) rfl
       ⟨d,some v,rfl,rfl,rfl,ok,same,effect,by simp⟩
 
-theorem restore_five (a : i ∈ args_) (b : j ∈ args_) (c : k ∈ args_) (d : l ∈ args_) (e : n ∈ args_)
-    (received : (args_.map fun t => (packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z))[t]!).toArray = out) :
-    restoreArgs (moveArgs (packed width_ s) args_) args_ out = packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z) :=
+theorem restore_five
+    (received : (args_.map fun t => (packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z))[t]!).toArray = out)
+    (a : i ∈ args_ := by simp) (b : j ∈ args_ := by simp) (c : k ∈ args_ := by simp)
+    (d : l ∈ args_ := by simp) (e : n ∈ args_ := by simp) :
+    Restoration (packed width_ s) args_ out (packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z)) :=
   restore_bank received fun p miss => by
-    have one : i ≠ p := fun e => miss (e ▸ a)
-    have two : j ≠ p := fun e => miss (e ▸ b)
-    have three : k ≠ p := fun e => miss (e ▸ c)
-    have four : l ≠ p := fun e => miss (e ▸ d)
-    have five : n ≠ p := fun eq => miss (eq ▸ e)
-    simp [Bank.set,one,two,three,four,five]
+    simp only [Bank.set_away a miss,Bank.set_away b miss,Bank.set_away c miss,
+      Bank.set_away d miss,Bank.set_away e miss]
 
 def pair (t : Trees) (k : Kind) (i j : Nat) (a b : Tape) := State.mk (.merge k) (active t.a i a) (active t.b j b)
 
@@ -135,7 +133,7 @@ theorem merge (t : Trees) (g : Layout p q t.a.projection) (k : Kind) (ha : Prepa
   refine At.call g.merge (g.body.site 2) (fun z =>
       let sides := (z.set 4 (Side.own t.a l u)).set 5 (Side.own t.b r v)
       ((sides.set 7 (reg next.a.n)).set 8 (reg next.b.n)).set 3 (Algebra.output t out)) ran rfl
-    (by exact Nat.le_refl 8) (restore_five (by simp) (by simp) (by simp) (by simp) (by simp) rfl) ?_
+    (restore_five rfl) ?_
   exact At.rebase (finish (c:=pair t k i j a b) g next out ready ⟨same,other⟩ effect) rfl
 
 end Next

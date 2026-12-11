@@ -70,13 +70,14 @@ instance (d width) : Decidable (Cleans d width) :=
       cases ValueInputs.retained d i.val <;> simp
     · simp [inside, getElem?_neg d.slots i.val inside])
 
-def bank (d : Proc) (width : Nat) : IR.Bank → Bool
+-- Keep the calculation of the slot count on the move and cleanup branches.
+@[macro_inline] def bank (d : Proc) (width : Nat) : IR.Bank → Bool
   | .cleanup => decide (Cleans d width)
   | _ => true
 
 /-- Local instructions whose direct array-owner provenance is determined
     from the operation and slot destinations. -/
-def direct (d : Proc) (width : Nat) : Op → Bool
+@[macro_inline] def direct (d : Proc) (width : Nat) : Op → Bool
   | .alloc .. | .fromWords .. | .drop .. | .reserve .. | .protocol .. | .choice => true
   | .move i j => i < width && j < width
   | .bank op => bank d width op

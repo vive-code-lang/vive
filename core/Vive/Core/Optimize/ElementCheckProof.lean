@@ -222,11 +222,6 @@ private theorem foreign (old : Known facts s) (kind : external op) (keep : Uncha
     unfold Holder.relocated? at place
     split at place <;> contradiction)
 
-private theorem joined (agreed : intersect a b == a) (seen : Known b s) : Known a s := by
-  intro f mem
-  rw [← beq_iff_eq.mp agreed] at mem
-  exact seen f (List.contains_iff_mem.mp (List.mem_filter.mp mem).2)
-
 private theorem travelled (old : Known facts s) (ran : RawStep q policy i s j t) :
     ∃ w, (j,w) ∈ edges q used i facts ∧ Known w t := by
   cases ran with
@@ -269,7 +264,7 @@ private theorem reached (seen : Analysis.Visit (RawStep p policy) start i s)
   split at site <;> try simp at site
   rename_i facts solved
   obtain ⟨v,found,valid⟩ := Analysis.facts_on_visit (meaning := Known) solved (by intro _ mem; contradiction)
-    joined travelled seen
+    Analysis.FactRules.joined travelled seen
   simp only [Array.getElem?_mapIdx,here] at site
   change facts[i]?.join.bind (ask (demand p).dense · op) = some reason at site
   change facts[i]?.join = some v at found

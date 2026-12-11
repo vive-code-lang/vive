@@ -117,8 +117,9 @@ inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (wo
       Rule exit graph proc workers positions views pc (visible positions) (.step (.cmp fn x z) y n) (.jump dst)
   | ret (ok) (accept : exit ok) : Rule exit graph proc workers positions views pc rel (.ret ok) (.ret ok)
   | fault : Rule exit graph proc workers positions views pc rel .fault .fault
-  | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers (positions pc) positions (views pc) w src dst ts xs) :
-      Rule exit graph proc workers positions views pc (visible positions) (src.ins w.source ts xs) (dst.ins w.name ts xs)
+  | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers (positions pc) positions (views pc) w src dst ts xs)
+      (resume : Resumes positions rel pc xs dst) :
+      Rule exit graph proc workers positions views pc rel (src.ins w.source ts xs) (dst.ins w.name ts xs)
 
 def publishes (hints : ExitHints) (proc : CheckedProc) (m : Hidden) (ok : Bool) :=
   accepts hints proc ok && m.all (proc.decl.args.length ≤ ·)

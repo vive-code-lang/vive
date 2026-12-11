@@ -16,7 +16,7 @@ theorem loop (t : Trees) (k : Kind) (g : Layout p q t.a.projection) (i j : Nat) 
     ⟨fun l => loop t k g (i+1) j,fun r => loop t k g i (j+1),fun l r => loop t k g (i+1) (j+1)⟩
   intro a b ca cb tag s
   obtain ⟨_,r,run_,claim⟩ := Head.worker (pol:=pol) (m:=m) t g.headJob ca cb tag
-  refine At.call g.head (g.body.site 1) (·.put 8 (r.word tag)) run_ rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
+  refine At.call g.head (g.body.site 1) (·.put 8 (r.word tag)) run_ rfl (restore_set rfl) ?_
   exact At.rebase (fun u => choose (s:=u) (h:=tag) g ca cb f r claim) rfl
 termination_by (t.a.n-i) + (t.b.n-j)
 decreasing_by all_goals omega

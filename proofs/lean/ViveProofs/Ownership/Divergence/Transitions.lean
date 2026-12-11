@@ -22,7 +22,7 @@ variable {g : Checked} {ctx : Session g σ} {prog : Lexical.Owned.Exact.Program}
 def config (a : Paths.Location σ) (ks : List Machine.Continuation) : Configuration σ := ⟨a.frame,ks,a.mem,a.host⟩
 
 def saved (a : Paths.Location σ) (args : List Nat) (parents : List (Nat × ByteView)) (y z : Nat) : Machine.Continuation :=
-  ⟨⟨a.proc,a.pc,moveArgs a.slots args⟩,args,parents,y,z⟩
+  a.frame.save args parents y z
 
 def Busy (g : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) : Paths.Unbounded σ :=
   fun name args m h => ∃ q, Machine.findProc g name = .ok q ∧ q.decl.nativeLeaf.isSome = false ∧

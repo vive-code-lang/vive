@@ -1,3 +1,4 @@
+import Vive.Analysis.Indexed.Matching
 import Vive.Core.ReferenceHistory
 import Vive.Core.ClampedArithmetic
 
@@ -7,7 +8,9 @@ open Reference
 private theorem lists_edge (edge : Reference.RawStep proc policy src s dst t) : src ∈ incoming proc dst := by
   suffices h : ∃ instr, proc.code[src]? = some instr ∧ targets dst instr = true by
     obtain ⟨instr, atPC, target⟩ := h
-    exact List.mem_filter.mpr ⟨List.mem_range.mpr (Array.getElem?_eq_some_iff.mp atPC).1, by simp [atPC,target]⟩
+    change src ∈ Analysis.Indexed.matching proc.code.toList (targets dst)
+    rw [Analysis.Indexed.mem_matching]
+    simpa [atPC] using target
   cases edge with
   | jump atPC => exact ⟨_,atPC,by simp [targets]⟩
   | @op _ _ out _ _ atPC raw => exact ⟨_,atPC,by cases out.ok <;> simp [targets]⟩
