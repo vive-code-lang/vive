@@ -443,6 +443,7 @@ returns a Python string with its runtime type name. `py_exception_traceback(valu
 retains the current traceback of an exception. Use `py_traceback_innermost(trace)`
 to retain its innermost recorded frame, then `py_caller_frame(frame)` for each
 caller. An absent traceback or caller has an empty `PyRef` with handle zero.
+This includes exceptions whose `__traceback__` was set to `None`.
 
 `py_frame_location(frame)` retains the code object and captures the frame's
 current `line`. Its `filename` and `function` are borrowed Python strings.

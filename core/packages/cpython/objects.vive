@@ -18,7 +18,7 @@ fn py_release take ref:PyRef
 extern c noescape trace_type source -> kind = Py_TYPE(PyObject*) nonnull
 extern c noescape trace_type_name kind -> raw = .tp_name(const PyTypeObject*) nonnull
 extern c noescape trace_label raw -> label = PyUnicode_FromString(const char*) nonnull
-extern c noescape exception_trace value -> trace = PyException_GetTraceback(PyObject*) nullable
+extern c noescape exception_trace value -> trace = vive_cpython_traceback(PyObject*) nullable
 extern c noescape traceback_next trace -> next = .tb_next(const PyTracebackObject*) nullable
 extern c noescape traceback_frame trace -> frame = .tb_frame(const PyTracebackObject*) nonnull
 extern c noescape previous_frame frame -> previous = PyFrame_GetBack(PyFrameObject*) nullable
