@@ -2,6 +2,7 @@
 import ViveProofs.Surface.Frontend
 import ViveProofs.Surface.HostSchemas
 import ViveProofs.Surface.ProviderInputs
+import ViveProofs.Surface.ProviderVariants
 import ViveProofs.Surface.Traces
 
 namespace ViveProofs.Surface
