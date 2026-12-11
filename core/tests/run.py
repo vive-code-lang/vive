@@ -221,6 +221,11 @@ def select(names, tests, match):
     return checks
 
 
+def use_built_reader(targets, env):
+    if REFERENCE_CASES in targets:
+        env.setdefault('VIVE_TEST_REFERENCE_CASES', str(CORE / '.lake/build/bin' / REFERENCE_CASES))
+
+
 def run_client(check):
     start = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='vive-check-') as scratch:
@@ -260,8 +265,7 @@ def main():
     if code:
         return code
     print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
-    if REFERENCE_CASES in targets:
-        os.environ['VIVE_TEST_REFERENCE_CASES'] = str(CORE / '.lake/build/bin' / REFERENCE_CASES)
+    use_built_reader(targets, os.environ)
     # Resolve the host compiler before lake env prepends its own toolchain.
     cc = os.environ.get('CC', 'cc')
     os.environ['CC'] = shutil.which(cc) or cc

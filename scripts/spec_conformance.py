@@ -300,7 +300,7 @@ def conformance(manifest, lake, env):
 
 def build_clients(cases, lake, env):
     sys.path.insert(0, str(ROOT))
-    from core.tests.run import SUITES
+    from core.tests.run import SUITES, use_built_reader
 
     paths = {ROOT / case['path'] for case in cases}
     targets = set()
@@ -312,6 +312,7 @@ def build_clients(cases, lake, env):
                 targets.update(client.targets)
     if targets:
         subprocess.run([lake, 'build', *sorted(targets)], cwd=CORE, env=env, check=True)
+        use_built_reader(targets, env)
 
 
 def run_clients(cases, env):

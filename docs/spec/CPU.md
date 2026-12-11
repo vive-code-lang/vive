@@ -65,3 +65,8 @@ python3 scripts/specs.py --client native-debug return-bounds
 The command shows each exit code and prints the output of failed clients.
 It leaves your report untouched. Run `--cpu-conformance` again for the
 complete release report.
+
+Both commands use the compiled [Reference reader](../../core/tests/integration/ReferenceCases.lean)
+when a selected client requires it. To compare another build of the reader,
+set `VIVE_TEST_REFERENCE_CASES` to its absolute path. For a release run, leave
+the variable unset so the clients use the reader built from your checkout.
