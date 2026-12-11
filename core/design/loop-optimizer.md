@@ -686,6 +686,11 @@ both sides afresh. For a fitted loop that splits a wide word into
 narrower fields, the planner can use this evidence to scatter the
 fields into separate rows without testing each pair before the loop.
 
+[Affine planning](../Vive/Core/Optimize/Loops/Affine/Projection.lean)
+shares the backing table across pairs of views and consecutive candidates
+that request the same slots in the same order. Each candidate checks
+separation at its own entry.
+
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The
 backend then clips the count to the shortest such view and retains
