@@ -2,9 +2,25 @@
 import Vive.Core.IR.Lanes.Syntax
 import Std.Data.HashMap.Lemmas
 
-/-! The complete packed word API and its spelling theorem. -/
+/-! The complete packed word API and its spelling and width theorems. -/
 
 namespace Vive.Core.IR
+
+theorem LaneWidth.parse?_iff (s : String) (w : LaneWidth) :
+    LaneWidth.parse? s = some w ↔ s = toString w.bits := by
+  constructor
+  · unfold LaneWidth.parse?
+    split <;> intro h <;> cases h <;> rfl
+  · rintro rfl
+    cases w <;> rfl
+
+theorem LaneWidth.ofBits?_iff (n : Nat) (w : LaneWidth) :
+    LaneWidth.ofBits? n = some w ↔ n = w.bits := by
+  constructor
+  · unfold LaneWidth.ofBits?
+    split <;> intro h <;> cases h <;> rfl
+  · rintro rfl
+    cases w <;> rfl
 
 private theorem by_spelling (op : LaneOp) : LaneOp.parse? op.spelling = some op := by
   apply Std.HashMap.getElem?_ofList_of_mem (beq_self_eq_true _)

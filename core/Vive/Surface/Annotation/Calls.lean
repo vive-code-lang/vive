@@ -170,7 +170,7 @@ inductive Application (c : Context) (token : Token) (actuals : Array Ty) : CallT
       (source : Numeric c.env fromType ∨ fromType = .rawWord) (args : actuals = #[fromType]) :
       Application c token actuals (.convert toType) toType
   | lanes (op : Lanes.parse? token = some lane)
-      (word : Word c.env ty) (inputs : actuals = Array.replicate (if lane.unary then 2 else 3) ty) :
+      (word : Word c.env ty) (inputs : actuals = Array.replicate lane.arity ty) :
       Application c token actuals .lanes ty
   | procedure (found : c.env.signatures[name]? = some sig) (sel : Selected c token name sig)
       (args : Arguments sig actuals) :
@@ -207,7 +207,7 @@ def application (c : Context) (t : Token) (args : Array Ty) (target : CallTarget
     | none => throw ⟨site,"unknown lane operation"⟩
     | some lane =>
       let ok ← require site "lane operations require full unsigned words"
-        (Word c.env out ∧ args = Array.replicate (if lane.unary then 2 else 3) out)
+        (Word c.env out ∧ args = Array.replicate lane.arity out)
       return ⟨.lanes found ok.down.1 ok.down.2⟩
 
 end Vive.Surface.Annotation

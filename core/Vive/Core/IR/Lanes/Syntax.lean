@@ -17,6 +17,9 @@ def LaneOp.bySpelling := Std.HashMap.ofList (LaneOp.all.map fun op => (op.spelli
 
 def LaneOp.parse? (name : String) : Option LaneOp := LaneOp.bySpelling[name]?
 
+/-- A packed call takes one or two data operands followed by its width. -/
+def LaneOp.arity (op : LaneOp) := if op.unary then 2 else 3
+
 structure LaneArgs (α : Type) where
   width : LaneWidth
   left : α
