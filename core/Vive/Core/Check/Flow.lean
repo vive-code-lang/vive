@@ -8,7 +8,7 @@ import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Join
 import Vive.Core.Check.SlotEffects
-import Vive.Core.Check.LoanLiveness
+import Vive.Core.Check.LoanLiveness.Bindings
 import Vive.Core.SourceScope
 import Vive.Core.VacantSuffix
 
