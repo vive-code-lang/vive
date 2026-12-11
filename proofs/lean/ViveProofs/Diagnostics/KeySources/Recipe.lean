@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.KeyProcedures
+import Vive.Core.Keys.Generation
 
 /-! The three structural traversal forms and the exact worker and helper transformations. -/
 namespace ViveProofs.Diagnostics.KeySources
