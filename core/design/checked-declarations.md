@@ -113,6 +113,11 @@ The [delimiter reader](../Vive/Source/Delimited.lean) compares individual
 Unicode scalars. Its proofs establish the same fields and leading markers
 as string splitting and prefix comparison, including empty fields.
 
+In a physical return, each positional value uses its position in the full
+argument list. For `ok(=, low, high)`, `return ok(low = 1, 2)` writes
+`2` to `high`. Writing `return ok(high = 1, 2)` targets `high` twice
+and is rejected.
+
 When displaying a bare exit name, `Signature.exitFields` takes the type
 from the first matching formal. A named return can read the destination
 names directly from the chosen exit. The
@@ -167,12 +172,21 @@ temporary slots. The last result remains visible.
 lets a proof establish a frame property for each kind of decision
 and carry it through the entire call.
 
-For a whole-slot call the checker counts
-an actual directly when only one formal needs a unique slot. It builds a
-count table only when several formals need uniqueness.
+For a whole-slot call the checker counts an actual directly when only
+one formal needs a unique slot. When several formals need uniqueness,
+it builds a [count table](../Vive/Core/IR/SlotCounts.lean).
 [`checkCallArgs_eq`](../Vive/Core/Check/CallTyping/Arguments.lean)
 proves that either path returns the same first error as individual checks in
-declaration order. The
+declaration order. The [native planner](../Vive/Core/Native/Arguments.lean)
+uses the same counting rule to give repeated scalars distinct addresses
+when passing them by pointer. `slotCounts_eq` proves that the table
+counts every occurrence, including arguments passed by value.
+For a linked call, [`Argument.plainValue_iff`](../Vive/Core/Native/Transfers/Layout.lean)
+shows that a whole slot of the exact formal type passes unchanged as a value
+precisely when the callee requests a value. Borrowing an exclusive view
+as a shared one changes the type and requires a separate descriptor.
+
+The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
 exclusive views a shared formal may borrow. For projected arguments, the
 [window proof](../Vive/Core/Check/CallTyping/Windows.lean) establishes

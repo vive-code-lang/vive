@@ -4,6 +4,7 @@ import Vive.Core.ValueInputs
 import Vive.Core.Check.Operands
 import Vive.Core.Check.SlotType
 import Vive.Core.Check.WindowSeparation
+import Vive.Core.IR.SlotCounts
 import Vive.Core.SourceScope
 
 /-! Check call arguments and projected windows, then resolve the target procedure. -/
@@ -14,9 +15,6 @@ open Check
 /-- Pair each actual slot with its formal type after substitution. -/
 def callArguments (indices : List Nat) (formals : List Slot) (bindings : List (String × Ty)) :=
   List.zipWith (fun i (formal : Slot) => (i, formal.ty.subst bindings)) indices formals
-
-def Check.multiplicities (indices : List Nat) : Std.HashMap Nat Nat :=
-  indices.foldl (fun table i => table.alter i fun n => some (n.getD 0 + 1)) {}
 
 @[inline] def checkCallArg (d : Caller) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
   if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
@@ -29,7 +27,7 @@ def checkCallArgs (d : Caller) (indices : List Nat) (args : List (Nat × Ty)) : 
   | [] => pure ()
   | (i,formal) :: rest =>
     if formal.requiresUniqueActual && rest.any (·.2.requiresUniqueActual) then
-      let counts := multiplicities indices
+      let counts := slotCounts indices
       args.forM fun (j,ty) =>
         if ty.requiresUniqueActual && counts.getD j 0 > 1 then .error "duplicate slot in call"
         else checkCallType d j ty
