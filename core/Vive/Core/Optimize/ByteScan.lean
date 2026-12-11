@@ -53,7 +53,7 @@ def testAt? (p : CheckedProc) (pc value : Nat) : Option (Test Arg × Nat × Nat)
 
 /-- Orient a literal comparison so that the first successor is the
     selected edge. The two successors must play distinct roles. -/
-def literalTest? (p : CheckedProc) (pc value : Nat) (select : Nat → Bool) :
+@[inline] def literalTest? (p : CheckedProc) (pc value : Nat) (select : Nat → Bool) :
     Option (Test UInt64 × Nat × Nat) := do
   let (test,yes,no) ← testAt? p pc value
   let .lit key := test.bound | none
