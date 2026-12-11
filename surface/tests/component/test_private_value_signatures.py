@@ -12,8 +12,8 @@ class PrivateValueSignatures(unittest.TestCase):
     def test_constructor_and_caller_supply_both_sides_of_a_helper(self):
         inferred = load(EXAMPLE)
         explicit = load(EXAMPLE, source=EXAMPLE.read_text()
-                        .replace('pair(a,b) {', 'pair(a,b) -> Pair {')
-                        .replace('choose(p) {', 'choose(p) -> Result[Digit,Digit] {'))
+                        .replace('pair(a b) =>', 'pair(a b:Digit) -> Pair =>')
+                        .replace('choose(p) =>', 'choose(p:Pair) -> Result[Digit,Digit] =>'))
         for mode in ('inline', 'shared'):
             self.assertEqual(export(inferred, 'digit', calls=mode)[0],
                              export(explicit, 'digit', calls=mode)[0])
