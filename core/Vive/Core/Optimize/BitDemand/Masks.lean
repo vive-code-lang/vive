@@ -14,6 +14,8 @@ def shifts (op : Bin) (need : Mask) (amount : Known) : Mask := Id.run do
   if amount.low == amount.high then
     return if op matches .shl then need >>> (amount.low % 64) else need <<< (amount.low % 64)
   let (lo,hi) := if amount.high < 64 then (amount.low.toNat,amount.high.toNat) else (0,63)
+  -- All 64 counts fill downward from the highest bit or upward from the lowest.
+  if lo == 0 && hi == 63 then return if op matches .shl then through need else need ||| -need
   let mut used : Mask := 0
   for i in [lo:hi+1] do
     used := used ||| (if op matches .shl then need >>> i.toUInt64 else need <<< i.toUInt64)

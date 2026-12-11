@@ -248,6 +248,12 @@ literal because only SSA uses receive masks. If the worker has a join
 and a backward branch target, it keeps the query order. The first
 query in a cycle seeds the cache with provisional word bounds.
 
+A shift reverses the observed bits through each possible count. When
+all 64 counts are possible, a left shift needs every bit down from the
+highest observed bit. A right shift needs every bit up from the lowest.
+The [shift proof](../../proofs/lean/ViveProofs/Optimization/BitDemand/Shifts.lean)
+shows these masks equal the union over all counts, including an empty mask.
+
 The [independent audit](../Vive/Core/Optimize/BitDemand/Audit.lean)
 uses the [backward worklist](../Vive/Analysis/Backward.lean) to propagate
 slot demands within each worker. If a worker needs more input bits,
