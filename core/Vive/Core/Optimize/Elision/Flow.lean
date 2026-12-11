@@ -106,10 +106,20 @@ private def Attempt.key? (m : Attempt) (pc : Nat) (g : Form) : Option (Query Dem
   | [(.word _,_),(.size _,_)] => some ⟨pc,.bound⟩
   | _ => none
 
+private abbrev ActiveHeaders := List (Nat × List Variable)
+
+/-- Keep the tightest margin across successful edges and the largest PC
+    visited across all alternatives, including failures. -/
+private structure Progress where
+  rows? : Option Rows
+  room : Option Int
+  latest : Nat
+  deriving Inhabited
+
 /-- Return the largest PC visited, including failed alternatives. A miss
     can be reused only if the entire predecessor search stayed below its
     starting PC, where earlier provisional rows cannot affect it. -/
-private partial def derive (c : Search) (active : List (Nat × List Variable)) (rows : Rows)
+private partial def derive (c : Search) (active : ActiveHeaders) (rows : Rows)
     (pc : Nat) (goal : Form) : StateM Attempt (Option Rows × Nat) := do
   let known := rows.getD pc []
   if known.entails goal then return (some rows,pc)
@@ -129,35 +139,46 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
     if ((← get).saved[k]?).any (fun missed => goal.offset ≤ missed.offset && goal.terms == missed.terms) then
       modify fun m => {m with seen := m.seen.insert key goal.offset}
       return (none,pc)
-  let mut latest := 0
-  let mut extra : Option Int := if pc == c.scope.start || goal.terms.isEmpty then some 0 else none
+  let extra : Option Int := if pc == c.scope.start || goal.terms.isEmpty then some 0 else none
   -- Only cycles can use the target row while checking predecessors.
-  let mut found := if mayCycle then rows.insert pc (known.offer goal) else rows
-  for (src,edge) in c.incoming[pc]! do
-    let mut result := none
-    for needs in edge.get.alternatives goal (c.hints.getD src []) do
-      let mut trial := some found
-      for g in needs do
-        let some prior := trial | break
-        let (checked,reached) ← derive c active prior src g
-        latest := max latest reached
-        trial := checked
-      if let some more := trial then
-        if extra != some 0 then
-          let room := surplus more src needs
-          extra := some (min room (extra.getD room))
-        result := trial
-        break
-    let some next := result | do
-      modify fun m => {m with
-        seen := m.seen.insert key goal.offset
-        saved := match save? with
-          | some k => if latest < pc then m.saved.insert k goal else m.saved
-          | none => m.saved}
-      return (none,max pc latest)
-    found := next
-  unless mayCycle do found := found.insert pc (known.offer goal)
-  return (some (carry c found pc goal (extra.getD 0)),max pc latest)
+  let found := if mayCycle then rows.insert pc (known.offer goal) else rows
+  let ⟨result,room,latest⟩ ← predecessors active found c.incoming[pc]! extra 0
+  let some found := result | do
+    modify fun m => {m with
+      seen := m.seen.insert key goal.offset
+      saved := match save? with
+        | some k => if latest < pc then m.saved.insert k goal else m.saved
+        | none => m.saved}
+    return (none,max pc latest)
+  let found := if mayCycle then found else found.insert pc (known.offer goal)
+  return (some (carry c found pc goal (room.getD 0)),max pc latest)
+where
+  predecessors (path : ActiveHeaders) (found : Rows)
+      (incoming : List (Nat × Thunk Edge)) (extra : Option Int) (latest : Nat) :
+      StateM Attempt Progress := do
+    let (src,e) :: rest := incoming | return ⟨some found,extra,latest⟩
+    let options := e.get.alternatives goal (c.hints.getD src [])
+    let ⟨trial,room,reached⟩ ← choose path found src options extra latest
+    let some next := trial | return ⟨none,room,reached⟩
+    predecessors path next rest room reached
+
+  choose (path : ActiveHeaders) (found : Rows) (site : Nat)
+      (options : List Row) (extra : Option Int) (latest : Nat) :
+      StateM Attempt Progress := do
+    let needs :: rest := options | return ⟨none,extra,latest⟩
+    let (trial,reached) ← prerequisites path found site needs latest
+    let some more := trial | choose path found site rest extra reached
+    if extra == some 0 then return ⟨trial,extra,reached⟩
+    let room := surplus more site needs
+    return ⟨trial,some (min room (extra.getD room)),reached⟩
+
+  prerequisites (path : ActiveHeaders) (found : Rows) (site : Nat)
+      (needs : Row) (latest : Nat) : StateM Attempt (Option Rows × Nat) := do
+    let g :: rest := needs | return (some found,latest)
+    let (checked,reached) ← derive c path found site g
+    let latest := max latest reached
+    let some next := checked | return (none,latest)
+    prerequisites path next site rest latest
 
 def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (pcs : Array Nat) (goal : Instr → Option Form := fun i => (Access.atInstr i).map Form.fits) :
