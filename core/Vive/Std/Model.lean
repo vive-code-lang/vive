@@ -2,7 +2,7 @@ import Vive.Std.Rules
 import Vive.Frame
 import Vive.LinkProgram
 import Vive.AtomicLibrary
-import Vive.ProtocolLibrary
+import Vive.Protocol.Transaction
 
 /-! Link the system, channel, publication and protocol libraries into the
     standard machine and describe what a closed service must return. -/

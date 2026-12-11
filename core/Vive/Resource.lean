@@ -1,4 +1,4 @@
-import Std
+import Vive.Resource.Receipt
 
 /-!
 # Scoped responsibility
@@ -24,12 +24,6 @@ inductive ExitKind where
   | normal
   | failure
   | cancel
-  deriving DecidableEq, Repr
-
-inductive Terminal where
-  | finish
-  | dispose
-  | abort
   deriving DecidableEq, Repr
 
 /-- These are atomic local terminal effects. A fallible remote commit needs
@@ -99,11 +93,6 @@ def accepts (p : Program) : Bool := check p [] (fun _ s => s.isEmpty)
 structure Owner where
   id : Nat
   policy : Policy
-  deriving DecidableEq, Repr
-
-structure Receipt where
-  id : Nat
-  action : Terminal
   deriving DecidableEq, Repr
 
 structure Machine where

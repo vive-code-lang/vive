@@ -54,7 +54,7 @@ The [name reader](Vive/Core/SSA/Renaming.lean) gives each join a provisional nam
 
 The view example partitions *access* to one allocation. [`relay.vive`](examples/relay.vive) partitions *ownership* between workers. The sender gets the transmit grant and a word. The receiver gets the receive grant and a buffer. After both workers return, the parent loads the word from the returned buffer and releases it. In [`double-release.vive`](examples/double-release.vive), the child releases the allocation itself. The parent’s attempted release is rejected because its slot is vacant on the return edge.
 
-A library can also give a resource a protocol state. In [`service.vive`](examples/service.vive) the receiver must settle its transaction on both exits. A lost acknowledgement leaves the outcome uncertain. The receiver reconciles it before issuing a receipt. The guarantee depends on an authoritative reconciliation operation. See the [resource rules](std/resource.md), [synchronization guide](std/sync.md) and [settlement model](Vive/ProtocolLibrary.lean).
+A library can also give a resource a protocol state. In [`service.vive`](examples/service.vive) the receiver must settle its transaction on both exits. A lost acknowledgement leaves the outcome uncertain. The receiver reconciles it before issuing a receipt. The guarantee depends on an authoritative reconciliation operation. See the [resource rules](std/resource.md), [synchronization guide](std/sync.md) and [settlement model](Vive/Protocol/Transaction.lean). The [task protocol proof](Vive/ProtocolLibrary.lean) accounts for the owner while its call is pending and reattaches the receipt on return.
 
 ## Implementation boundary
 

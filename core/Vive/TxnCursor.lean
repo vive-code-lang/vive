@@ -1,4 +1,4 @@
-import Vive.ProtocolLibrary
+import Vive.Protocol.Transaction
 
 /-! A transaction-scoped cursor, specified by a library. The generic checker
 only consumes `rules`; it has no transaction, cursor, or borrowed-row cases.
