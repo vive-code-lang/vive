@@ -124,7 +124,10 @@ class NativeBuild:
 
         if args.action == "build":
             output_key, inputs = self.library_inputs()
-            if (reads.valid and not args.emit_dir and store.json("selection", output_key) == [base, reads.versions, *inputs]
+            libraries = store.json("link-files", output_key) if self.tools.link_inputs else {}
+            relink = libraries is None or not files_current(libraries)
+            if (not relink and reads.valid and not args.emit_dir
+                    and store.json("selection", output_key) == [base, reads.versions, *inputs]
                     and (not self.root.headers or files_current(store.json("header-inputs", output_key, {})))):
                 stats["cache_hit"] = True
                 return stats, output_key
@@ -155,7 +158,7 @@ class NativeBuild:
         if args.action == "emit":
             return stats, self.emit(link, rendered)
 
-        self.link(output_key, objects, rendered, linked)
+        self.link(output_key, objects, rendered, linked, relink=relink)
         store.save("selection", output_key, encode([base, reads.versions, *inputs]))
         return stats, output_key
 
@@ -240,7 +243,7 @@ class NativeBuild:
         files.update(self.headers(rendered, origin_of))
         return files
 
-    def link(self, output_key, plan, rendered, linked):
+    def link(self, output_key, plan, rendered, linked, *, relink):
         session, args = self.session, self.args
         store, work = session.store, session.work
         objects = [(unit.path, unit.object_key) for unit in rendered]
@@ -252,14 +255,17 @@ class NativeBuild:
         objects.extend(self.data.objects(self.tools, session.stats))
         objects.extend(self.tools.runtime_objects(session, self.sources, header))
         inputs = [[key for _, key in objects], args.kind, args.ldflag, file_stamps(args.provider_object)]
-        if store.json("link-inputs", output_key) != inputs:
+        if relink or store.json("link-inputs", output_key) != inputs:
             for name, payload in distribution.objects(linked):
                 installed[name].write_bytes(payload)
             for unit in rendered:
                 if not unit.path.exists():
                     unit.path.write_bytes(store.get("object", unit.key))
             public = self.exports.public_symbols(plan.workers, plan.public_rows, self.data)
-            for kind, product in self.tools.link(work, [path for path, _ in objects], public).items():
+            products, files = self.tools.link(work, [path for path, _ in objects], public)
+            if self.tools.link_inputs:
+                store.save("link-files", output_key, encode(files))
+            for kind, product in products.items():
                 store.save(kind, output_key, product.read_bytes())
             store.save("link-inputs", output_key, encode(inputs))
             session.stats["linked"] = True

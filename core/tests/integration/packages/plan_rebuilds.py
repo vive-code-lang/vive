@@ -32,9 +32,9 @@ def toolchain_edits(work):
     nested.write_text("-DBASE=1")
     linker.write_text(f'"{extra}" -DEXTRA=10')
 
-    def compile_package(offset=0):
+    def compile_package(offset=0, *options):
         return json.loads(subprocess.check_output([
-            driver, "build", work, "--cache", work / "cache", f"--cflag=@{compiler}", f"--ldflag=@{linker}"
+            driver, "build", work, "--cache", work / "cache", f"--cflag=@{compiler}", f"--ldflag=@{linker}", *options
         ], env={**os.environ, "CPATH": str(work / str(offset))}))
 
     compile_package()
@@ -46,6 +46,19 @@ def toolchain_edits(work):
     assert linked["linked"] and not linked["objects"]
     redirected = compile_package(offset=4)
     assert value(ctypes.CDLL(redirected["output"]), "level", 3) == (True, 29)
+
+    # The same -l option can select different code after an archive edit.
+    linker.write_text(f'-L"{work}" -lextra')
+    obj = work / "extra.o"
+    for amount in (30, 40):
+        subprocess.run([os.getenv("CC", "cc"), "-fPIC", f"-DEXTRA={amount}", "-c", extra, "-o", obj], check=True)
+        subprocess.run(["ar", "rcs", work / "libextra.a", obj], check=True)
+        # Distinct paths let the dynamic loader observe both library images.
+        args = (4, "-o", work / str(amount) / "libflags.so")
+        linked = compile_package(*args)
+        assert linked["linked"] and not linked["objects"]
+        assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, 9 + amount)
+        assert compile_package(*args)["cache_hit"]
 
 
 def image_ownership(work):
