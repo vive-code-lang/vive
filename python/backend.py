@@ -85,6 +85,8 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         w.write(HERE / "vive/Vive.cmake", "vive/Vive.cmake")
         w.write(binary, "vive/libexec/vive/bin/compiler")
         w.writestr("vive/revision", revision + "\n")
+        for path in sorted((ROOT / "surface/std").glob("*.vive")):
+            w.write(path, "vive/surface/std/" + path.name)
         for pattern in ("runtime/*.[ch]", "std/*.vive", "std/native/*.vive", "std/vive.toml",
                         "packages/*/vive.toml", "packages/*/**/*.vive", "packages/*/**/*.h",
                         "tools/packages/*.py", "tools/native_build_inputs.py"):

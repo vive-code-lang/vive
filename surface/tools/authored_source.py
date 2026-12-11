@@ -51,14 +51,18 @@ class CapturedFiles:
         self.requested_entry = Path(path).absolute()
         self.entry = Path(rows[0]['path'])
         self.files, self._sources = {}, {}
+        self._bundled = {}
         for row in rows:
             logical, actual = self.entry.parent/row['logical'], Path(row['path'])
             text = row['source']
             self.files[logical] = (actual, original if actual == self.entry else text.encode('utf-8'))
             self._sources[actual] = text
+            if 'fallbacks' in row and not logical.exists():
+                self._bundled[logical] = tuple(map(Path, row['fallbacks']))
 
     def sources(self):
-        return {path.relative_to(self.entry.parent).as_posix(): text for path, text in self._sources.items()}
+        return {(logical if logical in self._bundled else actual).relative_to(self.entry.parent).as_posix():
+                self._sources[actual] for logical, (actual, _) in self.files.items()}
 
     def source_files(self):
         return {logical.relative_to(self.entry.parent).as_posix(): self._sources[actual]
@@ -68,6 +72,10 @@ class CapturedFiles:
         for logical, (actual, data) in self.files.items():
             requested = self.requested_entry if logical == self.entry else logical
             try:
+                if logical in self._bundled:
+                    if logical.exists() or not logical.resolve().is_relative_to(self.entry.parent):
+                        return False
+                    requested = next((p for p in self._bundled[logical] if p.exists()), logical)
                 if requested.resolve(strict=True) != actual:
                     return False
                 with open_regular(actual) as (source, _):

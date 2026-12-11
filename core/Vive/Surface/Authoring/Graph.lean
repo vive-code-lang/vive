@@ -20,12 +20,18 @@ structure CapturedSources where
 def CapturedSources.ofGraph (g : ModuleGraph) : CapturedSources :=
   ⟨g.capture, Std.HashMap.ofList (g.modules.toList.map fun u => (u.path,u.source)), importsJson g.modules[0]!.parsed⟩
 
-def CapturedSources.filesJson (s : CapturedSources) : Json :=
-  .arr <| s.capture.logicalFiles.map fun (logical,path) => Json.mkObj [
-    ("logical",toJson logical),("path",toJson path),("source",toJson (s.texts.get! path))]
+def CapturedSources.filesJson (s : CapturedSources) (lib : Option ModuleGraph.Libraries := none) : Json :=
+  .arr <| s.capture.logicalFiles.map fun (logical,path) =>
+    let row := Json.mkObj [("logical",toJson logical),("path",toJson path),("source",toJson (s.texts.get! path))]
+    match lib with
+    | some roots =>
+      if ModuleGraph.standardLabel logical then
+        row.setObjVal! "fallbacks" (toJson ((roots.paths logical true).map System.FilePath.toString))
+      else row
+    | none => row
 
-def graphJson (g : ModuleGraph) : Json :=
-  Json.mkObj [("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson),
+def graphJson (g : ModuleGraph) (lib : ModuleGraph.Libraries) : Json :=
+  Json.mkObj [("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson (some lib)),
               ("capture",toJson g.capture)]
 
 def parseRequest (op : String) (obj : Json) : IO Json := do
@@ -37,7 +43,8 @@ def parseRequest (op : String) (obj : Json) : IO Json := do
   | "authoring-parse" =>
     return outline (← IO.ofExcept <| parseModule path (← Driver.stringField obj "source"))
   | "authoring-graph" =>
-    return graphJson (← ModuleGraph.load path (Driver.string? obj "source") (← IO.ofExcept <| fileOverrides obj))
+    let graph ← ModuleGraph.load path (Driver.string? obj "source") (← IO.ofExcept <| fileOverrides obj)
+    return graphJson graph (← ModuleGraph.libraries)
   | _ => throw <| IO.userError s!"unknown authoring request {op}"
 
 end Vive.Surface.Authoring
