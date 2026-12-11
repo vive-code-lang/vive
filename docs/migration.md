@@ -430,8 +430,19 @@ The ordinary `./vive check` exit is unchanged.
 An import such as `import std.search as s;` now finds the installed module
 and its Core provider. A local `std/search.vive` still wins. To use the
 installed version, remove an unmodified local copy and its redundant
-`--core-library` flag. An explicit provider replaces the entire inferred
-selection. Keep customized modules and providers together.
+`--core-library` flag. Keep customized modules and providers together.
+
+An explicit selection replaces **all** bundled providers, including
+those for value modules reached through other imports. List every
+required provider. In Core or an indented module, write
+`providers local/utf8 detail/rows`. Each file resolves its own imports.
+
+In `emit-core-exports` and `build-lib`, `--core-library std/utf8`
+looks for `std/utf8.vive` in the current directory first, then the
+installed Core file. Use `./std/utf8.vive` to require the local copy.
+Generated Core refers to providers relative to its output directory.
+A bundle also refers to the original module. Keep those files available
+when compiling the exports.
 
 For a project with a public value function, use
 `./vive surface run PROJECT --entry module.name --inputs VALUE...`
@@ -446,6 +457,16 @@ In a Surface package, keep `import std.order;` and select
 `std = { modules = ["std.order"] }` under `[dependencies]` in
 `vive.toml`. The dotted name selects the value module. An undotted
 dependency such as `"utf8"` selects the physical library.
+
+### Refresh a saved optimizer case
+
+If replay of an old `.vir` reports “frame disagrees with its linked
+declaration”, keep the original. Run
+`./dev opt refresh OLD.vir --out NEW.vir` to regenerate the frames
+from the embedded sources. Reapply any intended block edits to
+`NEW.vir`, run `./dev opt replay NEW.vir --json` and check that
+the symptom still occurs.
+See [Capture, edit and replay](../core/tools/optimizer.md#capture-edit-and-replay).
 
 ### Read wait reports
 

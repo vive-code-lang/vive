@@ -201,7 +201,7 @@ out=$(mktemp -d)
   --entries increase flip choose at -o "$out/lib"
 ```
 
-Bundled value modules select their Core providers automatically. The builder stages all selected providers together. A project copy of a module takes precedence over the bundled file and does not select a provider. Pass `--core-library FILE` to replace the whole selection with your own provider. Try the [two bundled providers](tests/build/library-provider-group/README.md#build-with-bundled-providers) or [explicit provider](tests/build/library-provider/README.md) examples.
+Bundled value modules select their Core providers automatically. The builder stages all selected providers together. A relative import can refer to a file in that same provider tree. A project copy of a module takes precedence over the bundled file and does not select a provider. Pass `--core-library FILE` to replace the whole selection with your own provider. Try the [two bundled providers](tests/build/library-provider-group/README.md#build-with-bundled-providers) or [explicit provider](tests/build/library-provider/README.md) examples.
 
 The running Surface compiler checks and reloads the providers by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode.
 
@@ -228,7 +228,7 @@ For a [private duty](tests/operations/retire/README.md) or [operation](tests/ope
 
 For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. Each export supports `--calls inline`, `shared` or `auto`. See [call sharing](CALL_SHARING.md) to interpret the selection.
 
-A module can export both value and place procedures. Select a replacement for the bundled providers with `--core-library FILE`. The exported Core refers to the selected files by paths relative to the output directory. A bundle also refers to the original module. Keep these sources available when compiling the exports.
+A module can export both value and place procedures. Select a replacement for the bundled providers with `--core-library FILE`. In both `emit-core-exports` and `build-lib`, `--core-library std/utf8` looks for `std/utf8.vive` in the current directory before selecting the installed Core file. Use `./std/utf8.vive` to require the local file. The exported Core refers to the selected files by paths relative to the output directory. A bundle also refers to the original module. Keep these sources available when compiling the exports.
 
 A bundled value module selects its Core providers automatically. Use `--core-library FILE` to select your own provider for the whole group. Keep the provider files in place after emission. The generated Core imports them by relative path, and the manifest records their `provider_revision` separately from the Surface source `revision`.
 
