@@ -597,6 +597,13 @@ a profile early when every selectable worker is waiting and all options those
 waits observe are fixed. Each reader proves that every remaining tick
 preserves its entire state.
 
+The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
+and both readers share the same [launch domains](../Vive/Compiler/Service/Scope.lean).
+The allocation flag and the optional `--deny BANK EPOCH` pair stay fixed
+across all workers. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
+show how this rules out a FIFO race that would require two distinct
+denials after a successful allocation.
+
 For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
 covers both success and refusal. When the reader rules out a fork on the
 next turn, it proves that both choices give the same transition and

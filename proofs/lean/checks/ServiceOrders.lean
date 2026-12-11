@@ -10,11 +10,12 @@ import ViveProofs.Concurrency.Communication.Service
     each fixed by its configuration. In the second program sending
     and retiring the receiver race for the same FIFO. -/
 open Vive.Core
+open Vive.Compiler.Service.Worker (fuel)
 open ViveProofs.Concurrency.Communication.Service
 
-private def race := "import channel
+private def raceAfter (setup : String) := "import channel
 proc main in packet @tx @rx ok packet:word err packet:word
-  set packet 7
+" ++ setup ++ "
   fork offer cancel with packet @tx -> offered closed
 offered:
   return ok
@@ -34,6 +35,26 @@ proc cancel in @rx ok - err -
   channel.close-rx
   return ok
 end"
+
+private def race := raceAfter "  set packet 7"
+
+-- The first allocation rules out global failure. Reaching the race
+-- would then require two distinct denials during one launch.
+private def guarded := raceAfter "  locals a:owner b:owner c:owner
+  set packet 7
+  owner.from a 1 else done
+  drop a
+  owner.from b 2 else alternate
+  drop b
+  jump done
+alternate:
+  owner.from c 3 else impossible
+  drop c
+done:
+  channel.close-tx
+  channel.close-rx
+  return ok
+impossible:"
 
 private def left := List.replicate 10 0
 private def right := List.replicate 10 1
@@ -144,6 +165,7 @@ run_cmd
   let recursive ← Vive.Source.load "../../core/bench/optimizer/scratch/fixtures/nested.vive"
   discard <| IO.ofExcept (certifyFiles recursive)
   discard <| IO.ofExcept witness
+  discard <| IO.ofExcept (certify (← IO.ofExcept (Vive.Compiler.fromSource guarded)))
   native files
   native recursive
   -- This blocking fork exits on creation failure. A single refusal
@@ -166,7 +188,7 @@ run_cmd
     let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
     let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
     let texts := (Vive.C.Service.Body.Parser.select c.unit {}).definitions
-    unless (Vive.Compiler.Service.Worker.Threads.collect defs main.body texts).isSome do
+    unless ((Vive.Compiler.Service.Worker.Threads.inspection defs main.body texts).run fuel).isSome do
       throwError "missing pthread lifecycle certificate"
     let some run := Threads.read defs {} main.body.input choose 120 | throwError "missing pthread trace"
     return run
@@ -196,7 +218,7 @@ run_cmd
   let c ← IO.ofExcept (Vive.Compiler.Service.product p)
   let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
   let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
-  unless (Vive.Compiler.Service.Worker.Channel.collect defs main.body).isSome do
+  unless ((Vive.Compiler.Service.Worker.Channel.inspection defs main.body).run fuel).isSome do
     throwError "missing FIFO history certificate"
   for (lane,values) in [(0,[7]),(1,[])] do
     let some s := Starting.run defs {} main.body (fun _ => (lane,true)) 20 | throwError "channel race failed"
@@ -211,7 +233,7 @@ run_cmd
   let c ← IO.ofExcept (Vive.Compiler.Service.product p)
   let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
   let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
-  unless (Vive.Compiler.Service.Worker.Transaction.collect defs main.body).isSome do
+  unless ((Vive.Compiler.Service.Worker.Transaction.inspection defs main.body).run fuel).isSome do
     throwError "missing transaction history certificate"
   let drive := Vive.Compiler.Service.Worker.orderAt .effect id defs
   let response ← IO.ofExcept (Vive.Compiler.Service.Worker.target drive main.body {ack := false,cancel := true} 40)
