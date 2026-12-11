@@ -57,6 +57,19 @@ theorem bindNames_keeps {frames : Frames visible d} (hit : bindNames rs frames c
     cases Except.ok.inj ok
     exact step prior used place
 
+/-- The successful decisions for the ordered operands all use the same
+    storage operation. Frame invariants only need its typed cases. -/
+theorem materialize_keeps (ok : materializeArgs rs callee name ts site pc edge b operands = .ok filled)
+    (inv : CallArgs → Prop) (start : inv {builder := b})
+    (issue : ∀ (args : CallArgs) pos (op : Operand) (how : op.Storage),
+      inv args → inv (args.issue site pc edge pos op how)) : inv filled := by
+  simp only [materializeArgs,bind_pure] at ok
+  apply forIn_inv ok inv start
+  rintro ⟨⟨op,formal⟩,pos⟩ _ st _ prior run
+  obtain ⟨how,_,done⟩ := bind_ok run
+  cases Except.ok.inj done
+  exact issue _ _ op how prior
+
 theorem rebindResults_keeps {args : CallArgs}
     (hit : args.rebindResults tokens matches_ = .ok last)
     (inv : Builder → Prop) (initial : inv args.builder)
