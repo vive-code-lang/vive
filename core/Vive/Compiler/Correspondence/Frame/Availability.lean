@@ -89,6 +89,7 @@ private theorem holds_iff (saved : r.saved = .reg k) :
   simp [affected,holds_reg saved,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
 
 structure Checks (p : Order.Program) (q : CheckedProc) where
+  valid : (r : Lifetime) → Decidable (r.Valid p q.decl.slots.length)
   available : (r : Lifetime) → Decidable (r.Available p q)
   phases : (xs : Phases) → Decidable (xs.Valid p)
 
@@ -98,6 +99,9 @@ def Checks.prepare (p : Order.Program) (q : CheckedProc) : Checks p q :=
   letI (r : Lifetime) : Decidable (Certification.Every p.schedule.code (fun i ins => r.Protects i ins .value)) :=
     decidable_of_iff (Window r.start r.stop (fun i ins => r.Protects i ins .value) p.schedule.code back.get)
       (window_iff fun _ _ h => protects h)
+  let width := q.decl.slotCount
+  letI (r : Lifetime) : Decidable (r.Valid p q.decl.slots.length) :=
+    decidable_of_iff (r.Valid p width) (by rw [Proc.slots_length])
   letI (r : Lifetime) : Decidable (∀ ins ∈ q.code.toList, Holds r p ins) :=
     match key : r.saved with
     | .lit _ => isTrue (by intro ins _; cases ins <;> simp [Holds,key,stable])
@@ -105,6 +109,8 @@ def Checks.prepare (p : Order.Program) (q : CheckedProc) : Checks p q :=
   letI (xs : Phases) : Decidable (xs.Safe p) :=
     decidable_of_iff (Window xs.start xs.stop xs.covers p.schedule.code back.get)
       (window_iff fun _ _ h => covers h)
-  ⟨fun _ => inferInstance,fun _ => inferInstance⟩
+  { valid := fun _ => inferInstance
+    available := fun _ => inferInstance
+    phases := fun _ => inferInstance }
 
 end Vive.Compiler.Correspondence.Frame.Lifetime
