@@ -4129,7 +4129,8 @@ result or an invalid shift count. Signed quotient truncates toward zero.
 Signed right shift extends the sign bit. Comparisons respect the operands'
 signedness. Wrapping arithmetic, masked shifts and bitwise operations
 require the full integer domain. Logical procedures accept a count of
-any integer type. With data of width `w`, `<<` and `>>` require
+any integer type. A nonnegative count literal may use the full word
+range. With data of width `w`, `<<` and `>>` require
 `0 ≤ count < w`, and `<<%` and `>>%` use the count modulo `w`.
 For word data `w = 64`. For example, if `x:i8` is −128 and `k:word`
 is 9, `x >>% k` is −64 and `x >> k` refuses.
