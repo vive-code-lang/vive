@@ -74,6 +74,12 @@ A mutable child offers `len`. In `fn choose(edit left right:mutslice<word>) -> c
 
 For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data)?.` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout.
 
+In `if try read(x: x, value: value, code: why)`, **Go to Definition**
+on the first `value` selects the named result in the header of `read`.
+If the second `value` is a fresh destination, later uses in the caller
+link to that second name. **Find All References** keeps the two places
+separate, even across modules.
+
 In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
 such as `..left:Point`, type `left.` to see its members. Hover over
 `left.x` to see the checked type. If a member holds a record, use
