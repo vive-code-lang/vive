@@ -113,6 +113,11 @@ The [delimiter reader](../Vive/Source/Delimited.lean) compares individual
 Unicode scalars. Its proofs establish the same fields and leading markers
 as string splitting and prefix comparison, including empty fields.
 
+In a physical return, each positional value uses its position in the full
+argument list. For `ok(=, low, high)`, `return ok(low = 1, 2)` writes
+`2` to `high`. Writing `return ok(high = 1, 2)` targets `high` twice
+and is rejected.
+
 When displaying a bare exit name, `Signature.exitFields` takes the type
 from the first matching formal. A named return can read the destination
 names directly from the chosen exit. The
