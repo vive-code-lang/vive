@@ -62,7 +62,7 @@ theorem reserve_contains {args : Array (String × Ty)} (h : (args.toList.map Pro
   · obtain ⟨x,mem,rfl⟩ := List.mem_map.mp member
     exact List.mem_map.mpr ⟨_,mem,rfl⟩
 
-open Vive.Surface.Package.Plan (Arguments argument arguments)
+open Vive.Surface.Package.Plan (Arguments arguments)
 
 def expected (e : TypeEnv) (v : Param) := if inputSize e v = 0 then none else some (inputName v)
 def heads (groups : Array (Array String)) := groups.toList.map fun g => g[0]?
@@ -112,9 +112,7 @@ theorem takes_first {ty : FunctionType} (unique : (ty.params.toList.map Prod.fst
   let init : Arguments := {slots := reserve ty.params}
   have stated (k) (hit : k ∈ (params ty).toList.map inputName) : Reserved init.slots.labels k :=
     reserve_contains unique (same ▸ hit)
-  unfold arguments
-  dsimp only
-  rw [←Array.foldl_toList]
+  rw [arguments_eq]
   exact kept_heads (params ty).toList init (same.symm ▸ unique) stated
 
 end ViveProofs.Effects.Package.Allocation

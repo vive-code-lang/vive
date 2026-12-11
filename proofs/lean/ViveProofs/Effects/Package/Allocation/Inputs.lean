@@ -8,7 +8,7 @@ namespace ViveProofs.Effects.Package.Allocation
 open Vive.Surface Vive.Surface.Package.Allocation
 open Vive.Core.Result (bind_ok)
 
-open Vive.Surface.Package.Plan (Arguments argument arguments)
+open Vive.Surface.Package.Plan (Arguments arguments)
 
 def flatten (gs : Array (Array String)) := gs.toList.flatMap Array.toList
 
@@ -19,9 +19,20 @@ theorem listed_start (ty : FunctionType) : Listed {slots := reserve ty.params} :
 
 abbrev Param := ((String × Ty) × Nat) × ParamMode
 
+/-- Apply the planner to one entry of the indexed parameter list. -/
+abbrev argument (e : TypeEnv) (ty : FunctionType) (loans : Array ResidentInput) (args : Arguments) (p : Param) :=
+  let ((param,i),mode) := p
+  Vive.Surface.Package.Plan.argument e ty loans args i param mode
+
 def inputName (p : Param) := p.1.1.1
 def inputSize (e : TypeEnv) (p : Param) := Layout.carrierCount e p.1.1.2
 def params (ty : FunctionType) := ty.params.zipIdx.zip ty.modes
+
+theorem arguments_eq (e : TypeEnv) (ty : FunctionType) (name : String) :
+    arguments e ty name = (params ty).toList.foldl (argument e ty (e.residentInputs.getD name #[]))
+      {slots := reserve ty.params} := by
+  rw [Array.foldl_toList]
+  rfl
 
 theorem argument_lanes (e ty loans a v) : ∃ carrier,
     let g := a.slots.group (inputName v) carrier (inputSize e v) true (Vive.Surface.Package.Plan.inputMode v.2 carrier)
@@ -50,9 +61,7 @@ theorem listed_arguments (e ty name) : Listed (arguments e ty name) := by
     induction xs generalizing a with
     | nil => exact known
     | cons _ _ ih => exact ih _ (listed_argument known)
-  unfold arguments
-  dsimp only
-  rw [←Array.foldl_toList]
+  rw [arguments_eq]
   exact all _ _ (listed_start ty)
 
 

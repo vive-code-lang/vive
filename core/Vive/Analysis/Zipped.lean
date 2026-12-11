@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 namespace Vive.Analysis.Zipped
 
-variable {α : Type u} {β : Type v}
+variable {α : Type u} {β : Type v} {γ : Type w}
 
 /-- Compare corresponding entries up to the end of the shorter list. -/
 abbrev all (xs : List α) (ys : List β) (p : α → β → Bool) :=
@@ -33,5 +33,35 @@ abbrev allArray (xs : Array α) (ys : Array β) (p : α → β → Bool) :=
   rw [Array.all_eq_true,Nat.all_eq_finRange_all,List.all_eq_true]
   simp [Array.getElem_zip,Array.size_zip,List.finRange,List.mem_ofFn]
   exact ⟨fun h i => h i i.isLt,fun h i hi => h ⟨i,hi⟩⟩
+
+/-- Fold the common prefix, passing the position before the two corresponding entries. -/
+abbrev foldlArrayIdx (xs : Array α) (ys : Array β) (init : γ) (step : γ → Nat → α → β → γ) :=
+  (xs.zipIdx.zip ys).foldl (fun s ((x,i),y) => step s i x y) init
+
+@[inline] private def walk (xs : Array α) (ys : Array β) (init : γ) (step : γ → Nat → α → β → γ) :=
+  (min xs.size ys.size).fold (fun i h s => step s i xs[i] ys[i]) init
+
+@[csimp] private theorem foldlArrayIdx_eq : @foldlArrayIdx = @walk := by
+  funext α β γ xs ys init step
+  have pairs : (xs.zipIdx.zip ys).toList =
+      (List.finRange (min xs.size ys.size)).map fun ⟨i,h⟩ => ((xs[i],i),ys[i]) := by
+    refine List.ext_getElem (by simp) ?_
+    intro i a b
+    simp [Array.getElem_zip,List.finRange]
+  rw [foldlArrayIdx,←Array.foldl_toList,pairs,List.foldl_map,walk,Nat.fold_eq_finRange_foldl]
+
+/-- Fold corresponding entries without constructing the paired array. -/
+abbrev foldlArray (xs : Array α) (ys : Array β) (init : γ) (step : γ → α → β → γ) :=
+  (xs.zip ys).foldl (fun s (x,y) => step s x y) init
+
+@[inline] private def foldDirect (xs : Array α) (ys : Array β) (init : γ) (step : γ → α → β → γ) :=
+  foldlArrayIdx xs ys init fun s _ x y => step s x y
+
+@[csimp] private theorem foldlArray_eq : @foldlArray = @foldDirect := by
+  funext α β γ xs ys init step
+  have pairs : xs.zip ys = (xs.zipIdx.zip ys).map (fun ((x,_),y) => (x,y)) := by
+    apply Array.ext <;> simp [Array.getElem_zip]
+  rw [foldlArray,pairs,Array.foldl_map]
+  rfl
 
 end Vive.Analysis.Zipped

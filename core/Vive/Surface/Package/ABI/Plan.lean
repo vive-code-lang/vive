@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.Core.Aliases
 import Vive.Surface.Package.Resolve
 import Vive.Surface.Package.Slots
@@ -24,8 +25,8 @@ def inputMode (mode : ParamMode) (carrier : String) : Source.SlotMode :=
   else if mode == .value && carrier == "word" then .value else .place
 
 def argument (env : TypeEnv) (ty : FunctionType) (loans : Array ResidentInput)
-    (args : Arguments) (arg : ((String × Ty) × Nat) × ParamMode) : Arguments :=
-  let (((name,t),i),mode) := arg
+    (args : Arguments) (i : Nat) (param : String × Ty) (mode : ParamMode) : Arguments :=
+  let (name,t) := param
   let origin := (loans.find? (·.residentInput == i)).map (fun loan => ty.params[loan.parentInput]!.1)
   let (carrier,borrow) := Layout.inputCarrier env t mode origin
   let first := args.slots.formals.size
@@ -38,7 +39,7 @@ def argument (env : TypeEnv) (ty : FunctionType) (loans : Array ResidentInput)
 
 def arguments (env : TypeEnv) (ty : FunctionType) (symbol : String) :=
   let loans := env.residentInputs.getD symbol #[]
-  (ty.params.zipIdx.zip ty.modes).foldl (argument env ty loans) {slots := Allocation.reserve ty.params}
+  Analysis.Zipped.foldlArrayIdx ty.params ty.modes {slots := Allocation.reserve ty.params} (argument env ty loans)
 
 structure ResultSlots where
   slots : Slots

@@ -8,7 +8,7 @@ namespace ViveProofs.Effects.Package.Allocation
 open Vive.Surface Vive.Surface.Package.Allocation
 open Vive.Core.Result (bind_ok)
 
-open Vive.Surface.Package.Plan (Arguments argument arguments)
+open Vive.Surface.Package.Plan (Arguments arguments)
 open Vive.Surface.Layout (carrierCount)
 open Vive.Surface.Package (ranges)
 open Vive.Compiler.Package (WordContract)
@@ -95,9 +95,7 @@ theorem argument_rows (e ty name) :
     let a := arguments e ty name
     a.slots.formals.size = endpoint e 0 (layoutTypes ty) ∧
     a.contracts.toList = entries e 0 (layoutTypes ty) := by
-  unfold arguments
-  dsimp only
-  rw [←Array.foldl_toList]
+  rw [arguments_eq]
   exact argument_loop (e := e) (ty := ty) (loans := e.residentInputs.getD name #[])
     {slots := reserve ty.params} (params ty).toList
 

@@ -76,7 +76,7 @@ def propagated? (returning : Ty) (input : Ty) : Option Ty :=
   | _,_ => none
 
 def bindings (ctx : Locals) (ns : Array Token) (fields : Array Ty) : Locals :=
-  (ns.zip fields).foldl (fun acc (x,t) => if x.text == "_" then acc else acc.insert x t) ctx
+  Analysis.Zipped.foldlArray ns fields ctx fun acc x t => if x.text == "_" then acc else acc.insert x t
 
 def Binds (c : Context) (ns : Array Token) (fields : Array Ty) : Prop :=
   ns.size = fields.size ∧
