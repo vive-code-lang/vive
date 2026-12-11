@@ -13,6 +13,13 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_inline_arrow_after_typed_results(self):
+        source = """private fn next n:word -> word => n +% 1
+fn caller x:word -> a b c:word => x, next(x)?, x +% 2
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
+
     def test_edit_defaults(self):
         source = """places: word
 struct Counter count
@@ -483,6 +490,23 @@ fn caller(Key:word) -> a b c:word
             source = imports + "".join(f"types {p}: *\n" for p in prefixes)
             path.write_text(source + "fn caller(key:Key) -> y:word = 1\n")
             self.assert_rejected([VIVE, "check", path], "Key")
+
+    def test_contextual_loan_source(self):
+        source = """interface Pick
+  fn get(self:ref<Self>, first second:ref<word>) -> view:ref<word>@first
+fn caller(n:word) -> observed original other:word
+  using pick:Pick := fn(x, y) => &x
+  m := n +% 3
+  borrowed := pick.get(&n, &m)?
+  ref.word(observed, borrowed)
+  drop(borrowed)
+  return observed n m
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 7) == (7, 7, 10)
+        self.check_framed()
+        self.source.write_text(source.replace("=> &x", "=> &y"))
+        self.assert_rejected([VIVE, "check", self.source], "must derive from 'x'")
 
     def test_local_calls(self):
         (self.work / "lane.vive").write_text("""calls lane: *

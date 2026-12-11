@@ -46,7 +46,10 @@ private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
   return ⟨x.place,x.saved,x.destination,x.readAt,write⟩
 
 private def destination (dst : String) (e : Expr) : Read String := do
-  if let .name token := e then
+  let source? := match e with
+    | .name token => some token
+    | _ => Surface.Frame.movedField? e
+  if let some token := source? then
     if (← name token.text) == dst then return dst
   valueInto e dst
 

@@ -71,18 +71,18 @@ class PrivateResourceViewInference(unittest.TestCase):
             self.assertEqual(caught.exception.code, code)
             self.assertGreater(caught.exception.token.line, 0)
 
-    def test_readonly_cannot_forward_edit_or_take_and_return_stays_explicit(self):
+    def test_inferred_result_preserves_view_access(self):
         base = self.fixture('candidate-view-hole.vive')
-        for body in ['closed:=v.release(x); return v.len(x);', 'pushed:=v.push(x,0); return v.len(x);']:
-            candidate = base.replace('return v.len(x);', body)
-            with self.subTest(body=body), self.assertRaises(Diagnostic) as caught:
+        inferred = base.replace('peek(view x)->Result[v.Count,v.Refused]', 'peek(view x)')
+        models = [self.checked(source) for source in (base, inferred)]
+        for mode in ('inline', 'shared'):
+            self.assertEqual(export(models[0], 'run', calls=mode)[0],
+                             export(models[1], 'run', calls=mode)[0])
+        for action in ['v.release(x)', 'v.push(x,0)']:
+            candidate = inferred.replace('return v.len(x);', f'done := {action}; return v.len(x);')
+            with self.subTest(action=action), self.assertRaises(Diagnostic) as caught:
                 self.checked(candidate)
             self.assertEqual(caught.exception.code, 'S_RESOURCE')
-        candidate = base.replace('peek(view x)->Result[v.Count,v.Refused]', 'peek(view x)')
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(candidate)
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-        self.assertIn('explicit return contract is required', caught.exception.message)
 
     def test_scalar_input_inference_still_composes_with_explicit_view_mode(self):
         base = self.fixture('candidate-view-hole.vive')

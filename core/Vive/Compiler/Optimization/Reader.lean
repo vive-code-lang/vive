@@ -125,10 +125,17 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
           match l : a.code[pc]?, r : b.code[pc]? with
           | some i, some j =>
             have exit : cache.hints = Optimizer.silentReturns p := by rw [calculated]; rfl
-            let some pair := checkRule p a cache.hints exit (publishes cache.hints a (positions pc)) workers (positions pc) positions views pc i j
-              | throw (bad "unproved operand, instruction or successor after optimization")
+            let some pair := checkRule p a cache.hints exit (publishes cache.hints a (positions pc))
+                workers (positions pc) positions views pc i j
+              | if absent : ¬Flow.mayVisit info.values.get pc then
+                  have never : ¬Possible source p a w.seed pc := by
+                    dsimp only [info] at absent
+                    rw [calculated] at absent
+                    exact absent
+                  return ⟨fun possible => (never possible).elim⟩
+                else throw (bad "unproved operand, instruction or successor after optimization")
             have expected : views = sites source p a w.seed := by rw [show views = info.site p.records a.decl from rfl]; dsimp only [info]; rw [calculated]; rfl
-            return ⟨i,j,l,r,by simpa only [exit,expected] using pair.down⟩
+            return ⟨fun _ => ⟨i,j,l,r,by simpa only [exit,expected] using pair.down⟩⟩
           | _,_ => throw (bad "missing instruction in linked or optimized worker")
         return ⟨a,b,left,right,⟨positions,headers.1,headers.2,fun _ pc h =>
           all.down pc (((reachableFromRoots_exact found).2.1 pc).mpr (by rw [calculated]; exact h))⟩⟩

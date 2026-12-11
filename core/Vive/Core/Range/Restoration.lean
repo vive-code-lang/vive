@@ -102,6 +102,19 @@ theorem restore_eq [Inhabited α] {saved returned target : Array α} {ids : List
     rw [restore_at last (same.symm ▸ ht),written _ _ ht last]
   · rw [restore_unpassed _ _ _ _ used,outside _ ht used]
 
+/-- Projecting a restored frame only requires agreement on the passed positions. -/
+theorem restore_map [Inhabited α] [Inhabited β] (f : α → β) (s : Array α) (args : List Nat) (out : Array α)
+    {returned : Array β} (values : ∀ k < args.length, returned[k]! = f out[k]!) :
+    (restoreArgs s args out).map f = restoreArgs (s.map f) args returned := by
+  symm
+  apply restore_eq (by simp [restoreArgs_size])
+  · intro i _ outside
+    rw [Array.getElem?_map,Array.getElem?_map,restore_unpassed _ _ _ _ outside]
+  · intro i j inside last
+    rw [Array.getElem?_map,restore_at last (by simpa [restoreArgs_size] using inside),
+      values j (List.getElem?_eq_some_iff.mp last.1).1]
+    rfl
+
 /-- All slots vacated on entry receive a write on return. -/
 theorem restore_moved (s values : Slots) (xs : List Nat) :
     restoreArgs (moveArgs s xs) xs values = restoreArgs s xs values := by

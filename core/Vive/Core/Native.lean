@@ -3,28 +3,14 @@ import Vive.Core.Native.Callable
 import Vive.Core.Native.Provenance
 import Vive.C.TranslationUnit
 import Vive.Core.KeyLower
-import Vive.Core.Native.Lowering
+import Vive.Core.Native.HostOwning.Worker
 
 /-! Prepare checked roots, validate export symbols and assemble C units. -/
 namespace Vive.Core
-namespace Native
 
-/-- Shared checked worker emission for the separately admitted owning profile.
-    The wrapper supplies its distinct entry-status protocol. -/
-def Lowering.owningUnit (l : Lowering) (symbol wrapper : String) : Result String := do
-  let p := l.graph
-  Capabilities.checkCallable p
-  unless l.faulty.isEmpty do throw "owning worker rejects reachable Fault"
-  if p.procs.any Parallel.hasGate then throw "owning export requires host cancellation custody for parallel workers"
-  if !l.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome) then throw "owning worker rejects foreign leaves"
-  if l.entryFP then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
-  discard <| checkForeignSymbols l symbol
-  let header := (if l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ ["#include \"own_layout.h\""]
-  return String.intercalate "\n\n" (header ++ l.wordHelpers ++ (← l.definitions) ++ [wrapper])
-
-end Native
-
-private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
+/-- Render an already selected concrete closure. Each export checks its
+    grants and prepares workers under the requested policy and passes. -/
+def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
@@ -41,7 +27,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     if entry.fuseResultAdapter || inlineRequested then some ⟨proc, .always⟩
     else if !embedded && binding.isNone then some ⟨proc, .host⟩ else none
   let workers ← entry.lowering.render inlineRoot tables prepared [entry.wrapper.code] entry.wrapper.snapshots
-  let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
+  let foreigns := if embedded then [] else Native.foreignPrototypes entry.providers
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns}
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers
   return { providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,

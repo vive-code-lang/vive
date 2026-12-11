@@ -44,6 +44,9 @@ python -m vive --version
 The version includes the Git commit used to build the wheel. The installed
 `vive` command and `python -m vive` accept the same arguments. Use
 `python -m vive package --help` for the [package commands](../core/design/packages.md).
+When scripting repeated commands, use `python -I -m vive`. Isolated mode
+keeps project modules off Python's search path and lets the package and
+editor drivers reuse that interpreter.
 
 ## Run a standalone program
 
@@ -742,8 +745,9 @@ CC=clang "$scratch/test/bin/python" -I python/smoke.py
 CC=clang CXX=clang++ "$scratch/test/bin/python" -I scripts/check_agent_guide.py --installed
 ```
 
-The [smoke test](smoke.py) builds a package twice, calls it with borrowed
-bytes and checks an installed library import. It rebuilds a C++ client
+The [smoke test](smoke.py) builds a package twice and calls it with borrowed
+bytes. It packs a client of the bundled standard library, removes its sources
+and runs the archive with a fresh cache. It also rebuilds a C++ client
 after a Surface edit and moves its staged sources for an offline build.
 The [guide runner](../scripts/check_agent_guide.py) exercises the programs in
 [Writing Vive](../docs/agent-guide.md) with the installed compiler and runtime.

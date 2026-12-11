@@ -30,24 +30,29 @@ theorem allocation_refusal (get : allocation? decl ins = some (i,n,issue)) :
   case' reserve => dsimp only [allocation?] at get; split at get <;> try contradiction
   all_goals cases get; exact ⟨_,_,rfl,rfl⟩
 
-private theorem preflight {resume : Result (Task × World)}
+/-- The allocation check either refuses without changing the world or
+    yields the result of the remaining instruction. -/
+theorem preflight {resume : Result (Task × World)}
     (ran : (do
       if let some (i,n,issue) := allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! then
         if allocationDenied cfg a i issue then return (Task.active {a with frame := {a.frame with pc := n}},w)
-      resume : Result (Task × World)) = .ok (t,v)) :
-    FrameStep p cfg policy a w.memory t v.memory ∨ resume = .ok (t,v) := by
+      resume : Result (Task × World)) = .ok out) :
+    (∃ i n issue, allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! = some (i,n,issue) ∧
+      allocationDenied cfg a i issue = true ∧ out = (.active {a with frame := {a.frame with pc := n}},w)) ∨
+    resume = .ok out := by
   split at ran
   · rename_i get
     split at ran
     · rename_i blocked
       cases ran
-      exact .inl (.denied get blocked)
+      exact .inl ⟨_,_,_,get,blocked,rfl⟩
     · exact .inr ran
   · exact .inr ran
 
 theorem frame_step (ran : advanceFrame p cfg policy a w = .ok (t,v)) : FrameStep p cfg policy a w.memory t v.memory := by
-  rcases preflight (p := p) (policy := policy) ran with blocked | ran
-  · exact blocked
+  rcases preflight ran with ⟨_,_,_,get,blocked,done⟩ | ran
+  · cases done
+    exact .denied get blocked
   · obtain ⟨next,step,done⟩ := Result.bind_ok ran
     cases next with
     | stop => cases done; exact .stop step

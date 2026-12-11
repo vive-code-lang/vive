@@ -109,8 +109,8 @@ private inductive Source (slot : Slot) (n : Nat) (a b : SlotState) : SlotState �
   | union (loan : slot.ty.isLoan) (hit : a.joinReads? b n = some t) : Source slot n a b t
   | forget (can : slot.canForget) : Source slot n a b .maybeScalar
 
-private theorem source_of_join (hit : joinDifferent slots i a b = .ok t) :
-    Source slots[i]! slots.size a b t := by
+private theorem source_of_join (hit : joinDifferent slot n a b = .ok t) :
+    Source slot n a b t := by
   simp only [joinDifferent, pure_bind] at hit
   repeat' split at hit <;> try contradiction
   all_goals
@@ -124,8 +124,8 @@ private theorem rank_positive (diff : s ≠ .maybeScalar) : 0 < slotRank n s := 
   · rw [States.rank, if_neg diff]
     split <;> omega
 
-theorem joinDifferent_rank (hit : joinDifferent slots i a b = .ok t) :
-    a = t ∨ slotRank slots.size t < slotRank slots.size a := by
+theorem joinDifferent_rank (hit : joinDifferent slot n a b = .ok t) :
+    a = t ∨ slotRank n t < slotRank n a := by
   cases source_of_join hit with
   | @shared p field left _ =>
     subst a
@@ -133,15 +133,15 @@ theorem joinDifferent_rank (hit : joinDifferent slots i a b = .ok t) :
     | none => exact .inl rfl
     | some ix =>
       right
-      have bound := States.rank_bound slots.size (.borrowed p)
-      change States.rank slots.size (.borrowed p) < slots.size + 3
+      have bound := States.rank_bound n (.borrowed p)
+      change States.rank n (.borrowed p) < n + 3
       omega
   | union loan both => exact joinReads_rank loan both
   | forget =>
     by_cases same : a = .maybeScalar
     · exact .inl same
     right
-    change States.rank slots.size .maybeScalar < _
+    change States.rank n .maybeScalar < _
     rw [States.rank, if_pos rfl]
     exact rank_positive same
 
@@ -179,7 +179,7 @@ theorem Mergeable.weaken (valid : Mergeable slot n s) (step : States.Below slot 
 namespace Join
 
 def choose (slots : Array Slot) (i : Nat) (a b : SlotState) : Result SlotState :=
-  if a != b then joinDifferent slots i a b else .ok a
+  if a != b then joinDifferent slots[i]! slots.size a b else .ok a
 
 /-- A merged slot can retain only parents already held on an incoming edge. -/
 theorem choose_retains (hit : choose slots i a b = .ok v) (hi : parent < slots.size)
@@ -228,7 +228,7 @@ theorem choose_eq : (choose slots i a b).toOption = mergeSlot slots[i]! slots.si
   unfold choose mergeSlot
   by_cases eq : a = b
   · simp [eq,Except.toOption]
-  simp only [eq, if_false, bne_iff_ne, if_pos eq, joinDifferent, inline, pure_bind]
+  simp only [eq, if_false, bne_iff_ne, if_pos eq, joinDifferent, pure_bind]
   unfold shared
   generalize a.joinReads? b slots.size = x
   cases a with

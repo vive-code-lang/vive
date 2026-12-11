@@ -89,11 +89,10 @@ private fn emit_digit(edit out:Stream, edit row:mutbytes, d, count, n)
 fn pidigits(edit out:Stream, n)
   let z:Fraction
   buffer.init z 1 ?
-  on fail drop(z)
+  using on fail z
   initial = Limb(3,4,1)
   buffer.put z initial ?
-  invoke byte_buffer_zeroed 10 row ?
-  on fail drop(row)
+  using on fail row := byte_buffer_zeroed(10)?
   k = 1
   count = 0
   while count < n

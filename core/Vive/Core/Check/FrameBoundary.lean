@@ -34,10 +34,10 @@ theorem Check.requireState_iff : requireState d s i want = .ok () ↔ s[i]!.pres
   if let some named := arg.origins then
     let expected ← names.resolve named
     if want && s[i]! != .loan expected then
-      let homes := WindowHomes.ofSlots (slotAt d) records
+      let homes := WindowHomes.ofSlots names.slot records
       if arg.ty.isWindow && homes.accepts arg.ty.isWindow s expected.roots i then
         for j in s[i]!.parents do
-          let parent := slotAt d j
+          let parent := names.slot j
           if parent.ty.isExclusiveView && parent.origins.isSome then
             throw s!"result '{arg.name}' still borrows mutable result '{parent.name}'"
       else

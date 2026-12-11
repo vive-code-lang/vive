@@ -133,8 +133,7 @@ def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world 
     | .inl (.recvWord block _) => pure (Sum.inl (.recvWord block 0), [row])
     | _ => pure (op, [])
   let held := ((rows,a.held.1.2),a.held.2)
-  let event : Standard.Event := ((cfg.allocation,cfg.channelIO),1,⟨some ⟨cfg.deliver,cfg.ack⟩,cfg.cancel⟩)
-  match runtime.prim operand held world.protocols event with
+  match runtime.prim operand held world.protocols cfg.event with
   | none => throw "reference: protocol operation faulted"
   | some .wait => return (.active a,world)
   | some (.next ok next shared) =>

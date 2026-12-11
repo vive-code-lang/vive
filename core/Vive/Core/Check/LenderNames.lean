@@ -3,8 +3,8 @@ import Vive.Analysis.NameIndex
 import Vive.Core.Check.SlotNames
 import Vive.Core.DeferredIndex
 
-/-! Resolve named lenders to their arguments or frame positions.
-    Both readers preserve the first match in declaration order. -/
+/-! Resolve named lenders to their arguments, call bindings or frame positions.
+    All readers preserve the first match in declaration order. -/
 namespace Vive.Core
 
 variable {α β : Type}
@@ -52,6 +52,19 @@ private abbrev withNames (_slots : List Slot) (_width : Nat) (query : String →
 @[inline] def Proc.withLenders (d : Proc) (width : Nat) (read : (String → Option Slot) → α) : α :=
   withNames d.args width (fun name => d.args.find? (·.name == name))
     (fun _ => ⟨(Analysis.NameIndex.first (·.name) d.args).get,rfl⟩) read
+
+/-- Resolve a formal lender to the actual slot passed at a call. -/
+def Proc.boundLenders (d : Proc) (width : Nat) (bindings : List (Slot × Nat)) :
+    Analysis.NameIndex (Option Nat) :=
+  let name := fun x : Slot × Nat => x.1.name
+  withNames d.args width (fun n => (bindings.find? (fun x => name x == n)).map Prod.snd)
+    (fun _ =>
+      let actuals := Analysis.Associations.indexBy name Prod.snd bindings
+      ⟨fun n => actuals[n]?,funext (Analysis.Associations.lookup_indexBy name Prod.snd bindings)⟩)
+    Analysis.NameIndex.mk
+
+theorem Proc.boundLenders_get (d : Proc) (width : Nat) (bindings : List (Slot × Nat)) (n : String) :
+    (d.boundLenders width bindings).get n = (bindings.find? (·.1.name == n)).map Prod.snd := rfl
 
 private def firstPosition (frame : List Slot) (name : String) := frame.findIdx (·.name == name)
 

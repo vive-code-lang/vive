@@ -140,22 +140,20 @@ def unsignedArithmetic (s : Site) (op : IntegerOp) (left right : Value) : Emit V
     | _ => limit
   return {operand := r, upper}
 
-def loweredArithmetic (t : Token) (leftTy : Option Ty) (left right : Value) : Emit Value := do
+def selectComparison (t : Token) (cmp : Comparison) (leftTy : Option Ty) (left right : Value) : Emit Value := do
   let s := t.toSite
-  if let some cmp := comparison? t.text then
-    let (x,y,_) ← comparisonInputs s cmp leftTy left right
-    let r ← slot
-    let (op,a,b) := cmp.operands x y
-    if (← get).observed.isSome then Observe.predicate t.text x y (.select r 1 0)
-    emit s ["select."++op,r,a,b,if cmp.reversed then "0" else "1",if cmp.reversed then "1" else "0"]
-    return {operand := r, kind := .boolean, upper := 1}
-  let some op := IntegerOp.parse? t.text | problem s "S_TYPE" "expected an integer operator"
-  let rep := leftTy.bind (← read).types.integerRep?
-  if op.wraps then
-    if let some data := rep then
-      if data.signed || data.bits < 64 then return ← fixedWrap s op data left right
-  let width := (rep.map (·.bits)).getD 64
-  if rep.any (·.signed) then
+  let (x,y,_) ← comparisonInputs s cmp leftTy left right
+  let r ← slot
+  let (op,a,b) := cmp.operands x y
+  if (← get).observed.isSome then Observe.predicate t.text x y (.select r 1 0)
+  emit s ["select."++op,r,a,b,if cmp.reversed then "0" else "1",if cmp.reversed then "1" else "0"]
+  return {operand := r, kind := .boolean, upper := 1}
+
+private def integerValue (t : Token) (op : IntegerOp) (rep : Core.IntRep) (left right : Value) : Emit Value := do
+  let s := t.toSite
+  let width := rep.bits
+  if op.wraps && (rep.signed || width < 64) then return ← fixedWrap s op rep left right
+  if rep.signed then
     return ← signedArithmetic s op left.operand right.operand width
   -- The narrow count check belongs to the data representation. The
   -- observed word operation takes the resulting bounded count.
@@ -164,5 +162,13 @@ def loweredArithmetic (t : Token) (leftTy : Option Ty) (left right : Value) : Em
     emit s ["le",right.operand,toString (width-1),"else",← refusal s]
     rhs := {right with upper := width-1}
   Observe.operator t left rhs (unsignedArithmetic s op left rhs)
+
+/-- The data type selects both the operation and its result bounds.
+    Resolve it once even when the shift count has a different type. -/
+def loweredArithmetic (t : Token) (ty : Option Ty) (left right : Value) : Emit Value := do
+  let some op := IntegerOp.parse? t.text | problem t.toSite "S_TYPE" "expected an integer operator"
+  let dom := ty.bind (← read).types.domain
+  let raw ← integerValue t op ((dom.map NumericDomain.rep).getD Core.IntDomain.word.rep) left right
+  guardDomain t.toSite dom raw
 
 end Vive.Surface.Lowering

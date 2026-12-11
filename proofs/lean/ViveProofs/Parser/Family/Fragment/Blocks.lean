@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Fragment.Execute
+import ViveProofs.Parser.Family.Fragment.Input
 
 /-! Block placement uses a single traversal. It sees exactly the
     ordinary declaration and fragment trees, including their first
     refusal. Each position counts the preceding leaves. -/
 namespace ViveProofs.Parser.Family.Fragment
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
+open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.FamilyPass (Prepared)
-open Vive.Surface.Frame.FamilyFragment (Batch Active Pending hidden invokes indentation activeAt interested calls)
+open Vive.Surface.Frame.FamilyFragment (Batch Active Pending hidden invokes indentation calls)
 open Vive.Surface.Frame.FamilyFragment.Body (Blocks hole start close line collect)
 
 def pieces (ts : List Tree) (ignore : Nat → Bool) (notes : Array Vive.Source.Rows.Row)
@@ -111,6 +111,32 @@ private theorem Rejected.blocks (h : Rejected path fs ps msg) :
     change collect path fs ([x] ++ xs) _ _ _ _ _ = _
     rw [one.blocks,ih]
 
+private theorem Forest.collected (h : Forest path fs ps ts) :
+    collect path fs ps (fun _ => false) #[] i b out =
+      .ok (extend b ts,pieces ts (fun _ => false) #[] i b.rows out) := by
+  have step := h.blocks [] i b out
+  rwa [List.append_nil,done] at step
+
+/-- An unmasked stack yields exactly its forest's leaves and block placements. -/
+theorem collect_iff :
+    collect path fs ps (fun _ => false) #[] i b out = .ok pair ↔
+      ∃ ts, Forest path fs ps ts ∧ pair = (extend b ts,pieces ts (fun _ => false) #[] i b.rows out) := by
+  constructor
+  · intro hit
+    rcases outcome path fs ps with ⟨ts,tree⟩ | ⟨_,bad⟩
+    · exact ⟨ts,tree,Except.ok.inj (hit.symm.trans tree.collected)⟩
+    · rw [bad.blocks] at hit; cases hit
+  · rintro ⟨_,tree,rfl⟩; exact tree.collected
+
+theorem collect_failed :
+    collect path fs ps (fun _ => false) #[] i b out = .error msg ↔ Rejected path fs ps msg := by
+  constructor
+  · intro hit
+    rcases outcome path fs ps with ⟨_,tree⟩ | ⟨_,bad⟩
+    · rw [tree.collected] at hit; cases hit
+    · rw [bad.blocks] at hit; cases hit; exact bad
+  · exact fun bad => bad.blocks
+
 private theorem Failure.blocks (h : Failure path fs m i rows msg) (same : ∀ i, ignore i = true ↔ m i) :
     collect path fs (numbered fs i rows) ignore notes i b out = .error msg := by
   induction h generalizing b out with
@@ -128,7 +154,6 @@ private theorem Failure.blocks (h : Failure path fs m i rows msg) (same : ∀ i,
     rw [(Series.next one Series.nil).blocks same]
     exact ih
 
-open Vive.Surface.Frame.FamilyFragment (execute)
 open Vive.Surface.Frame.FamilyFragment.Body (notes)
 open Vive.Surface.Frame.FamilyFragment.Body renaming read → readBlocks
 
@@ -161,16 +186,15 @@ theorem Ordinary.blocks (h : Ordinary ts) : blocks p ts = none := by
 private theorem Roots.issue (roots : Roots path src p ts) (input : Pass.Record path src deps p codes) :
     readBlocks path p = .ok (extend (initial p) ts,blocks p ts) := by
   unfold readBlocks blocks
-  dsimp only [Vive.Surface.Frame.FamilyFragment.interested]
+  dsimp only [interested]
   split
   · have step := Series.blocks roots (mask input) (notes:=notes p (hidden p)) [] (initial p) none
     rw [List.append_nil,done] at step
     simpa only [numbered,activeAt,initial,Array.toList_mapIdx] using step
   · rename_i no
     change ¬interested p at no
-    have same := (execute_iff input).mpr ⟨ts,roots,rfl⟩
-    rw [execute,if_neg no] at same
-    rw [←Except.ok.inj same]
+    obtain ⟨_,plain,copy⟩ := idle (path:=path) (src:=src) no
+    rw [Series.unique roots plain,copy]
 
 private theorem Interrupted.issue (issue : Interrupted path src p msg) (input : Pass.Record path src deps p codes) :
     readBlocks path p = .error msg := by
@@ -181,35 +205,27 @@ private theorem Interrupted.issue (issue : Interrupted path src p msg) (input : 
     simpa only [numbered,activeAt,initial,Array.toList_mapIdx] using step
   · rename_i no
     change ¬interested p at no
-    have bad := (interrupted_iff input).mpr issue
-    rw [execute,if_neg no] at bad
-    cases bad
+    obtain ⟨_,plain,_⟩ := idle (path:=path) (src:=src) no
+    have step := Series.blocks plain (mask input) (notes:=#[]) [] (initial p) none
+    rw [List.append_nil,done,Failure.blocks issue (mask input)] at step
+    cases step
 
 theorem read_iff (h : Pass.Record path src deps p codes) :
     readBlocks path p = .ok pair ↔ ∃ ts, Roots path src p ts ∧ pair = (extend (initial p) ts,blocks p ts) := by
   constructor
   · intro hit
-    cases run : execute path p with
-    | ok b =>
-      obtain ⟨ts,roots,_⟩ := (execute_iff h).mp run
-      exact ⟨ts,roots,Except.ok.inj (hit.symm.trans (roots.issue h))⟩
-    | error msg => rw [((interrupted_iff h).mp run).issue h] at hit; cases hit
+    rcases seriesOutcome path p (Protected src p) 1 p.rows.toList with ⟨ts,roots⟩ | ⟨_,bad⟩
+    · exact ⟨ts,roots,Except.ok.inj (hit.symm.trans (Roots.issue roots h))⟩
+    · rw [Interrupted.issue bad h] at hit; cases hit
   · rintro ⟨_,roots,rfl⟩; exact roots.issue h
 
 theorem read_failed (h : Pass.Record path src deps p codes) :
     readBlocks path p = .error msg ↔ Interrupted path src p msg := by
   constructor
   · intro hit
-    cases run : execute path p with
-    | ok b =>
-      obtain ⟨ts,roots,_⟩ := (execute_iff h).mp run
-      rw [roots.issue h] at hit
-      cases hit
-    | error m =>
-      have issue := (interrupted_iff h).mp run
-      rw [issue.issue h] at hit
-      cases hit
-      exact issue
+    rcases seriesOutcome path p (Protected src p) 1 p.rows.toList with ⟨_,roots⟩ | ⟨_,bad⟩
+    · rw [Roots.issue roots h] at hit; cases hit
+    · rw [Interrupted.issue bad h] at hit; cases hit; exact bad
   · exact fun issue => issue.issue h
 
 end ViveProofs.Parser.Family.Fragment

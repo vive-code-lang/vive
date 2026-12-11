@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Worker
-import Vive.Core.Reference.Interleaving.Launch
+import Vive.Core.Reference.Interleaving.CallStep
 import Vive.Core.Reference.ParallelReturn
 import Vive.Core.ReferenceHistory
 
@@ -54,26 +54,27 @@ theorem enterCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n))
       .ok (.active ⟨Machine.frame f args,
         ⟨⟨q,pc,moveArgs slots xs⟩,xs,parents,y,n⟩ :: stack,noGrants,bs,
         ⟨plainCut,noGrants,banks,xs,q.decl.body[pc]!.tailCall⟩ :: saved⟩,v) ∧ v.memory = w.memory := by
-  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,prepared,found,plain,
-    Machine.frame,cut,split,bind,Except.bind,pure,Except.pure]
-  exact ⟨_,_,⟨rfl,rfl⟩,rfl⟩
-
-theorem refusedWindow (refused : prepareCall slots xs ws = .ok none) : (!ws.isEmpty) = true := by
-  cases ws <;> first | rfl | rw [prepare_empty] at refused; cases refused
+  simp only [Scheduler.active,hit site]
+  rw [←cut]
+  exact ⟨_,_,CallStep.runs site (.entered prepared found plain (by rw [cut]; exact split)),rfl⟩
 
 theorem rejectedCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n))
     (refused : prepareCall slots xs ws = .ok none) :
     Scheduler.active p cfg policy ⟨⟨q,pc,slots⟩,stack,noGrants,banks,saved⟩ w =
       .ok (.active ⟨⟨q,n,slots⟩,stack,noGrants,banks,saved⟩,w) := by
-  have nonempty : ws.isEmpty = false := by simpa using refusedWindow refused
-  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,refused,nonempty,bind,Except.bind,pure,Except.pure]
+  simp only [Scheduler.active,hit site]
+  exact CallStep.runs site (.refused refused)
 
 theorem ordinaryReturn (site : q.code[pc]? = some (.ret ok)) :
     ∃ bs, Scheduler.active p cfg policy ⟨⟨q,pc,slots⟩,⟨⟨parent,i,parked⟩,xs,[],y,n⟩ :: stack,
       noGrants,banks,⟨plainCut,noGrants,ret,xs,tail⟩ :: saved⟩ w =
       .ok (.active ⟨⟨parent,if ok then y else n,restoreArgs parked xs slots⟩,stack,noGrants,bs,saved⟩,w) := by
-  cases tail <;> simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,restoreParents,
-    rejoin,bind,Except.bind,pure,Except.pure]
+  simp only [Scheduler.active,hit site]
+  let k : Machine.Continuation := ⟨⟨parent,i,parked⟩,xs,[],y,n⟩
+  let s : Scheduler.Saved := ⟨plainCut,noGrants,ret,xs,tail⟩
+  let a : Activation := ⟨⟨q,pc,slots⟩,k :: stack,noGrants,banks,s :: saved⟩
+  have step := @ReturnStep.resumed a w ok k stack s saved noGrants rfl rfl rejoin
+  cases tail <;> exact ⟨_,step.runs site⟩
 
 theorem procedure (found : Machine.findProc p name = .ok f) :
     p.procs.find? (·.decl.name == name) = some f := by

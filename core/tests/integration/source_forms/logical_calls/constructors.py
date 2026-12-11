@@ -145,8 +145,9 @@ fn caller(n:word) -> value a b:word
         fn = self.export("""variant Maybe<T> = Empty | Some value:T derive copy forget
 struct Receiver base:word
 sealed variant Held anchored Receiver = Present field:ref<word>
-type View = Held
-private fn hold(p:&Receiver) -> item:View@p
+type View<T> = Held
+private fn hold(p:&Receiver) -> item:View<word>@p
+  if p.base return View.Present(&p.base)
   return Held.Present(&p.base)
 private fn Empty(self:&Receiver) -> n:word
   return self.base
@@ -159,7 +160,19 @@ fn caller(n:word) -> x y z:word
       return Maybe.Empty()? +% 3, y, 0
 """, [WORD])
         assert observe(fn, 4) == (7, 4, 0)
+        assert observe(fn, 0) == (3, 0, 0)
         self.check_framed()
+
+    def test_imported_case_errors(self):
+        (self.work / "model.vive").write_text("module model;\npub variant Item<T> { Empty, Value(v:T) }\n")
+        for binding, reason in [
+            ("item := db.Item.Missing()", "unknown db.Item alternative 'Missing'"),
+            ("item := db.Item.Empty()", "cannot infer 'T' for 'db.Item'"),
+            ("item := db.Item.Value(1, 2)", "'db.Item.Value' expects 1 field"),
+            ("item:db.Item<word> := Value(1, 2)", "'Value' expects 1 field"),
+        ]:
+            self.source.write_text(f"import model as db\nfn caller():word\n  {binding}\n  return item.tag\n")
+            self.assert_rejected([VIVE, "check", self.source], reason)
 
     def test_inferred_record(self):
         source = """struct Pair<T> left right:T

@@ -13,7 +13,7 @@ structure Variable where
   constant : Bool
   deriving DecidableEq, Repr
 
-def Variable.place (v : Variable) : Place := if v.pointer then .deref (.name v.name) else .name v.name
+def Variable.place (v : Variable) : Place := .declared v.name v.pointer
 
 abbrev Worker := Scalar.Worker Tokens Variable
 

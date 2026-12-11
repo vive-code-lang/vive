@@ -70,9 +70,9 @@ private theorem erased (s : Slot) (free : s.canForget) (diff : value ≠ SlotSta
     simple s .maybeScalar < simple s value := by
   simp [simple,free,diff]
 
-private theorem one (hit : joinDifferent slots i a b = .ok x) (diff : a ≠ x) :
-    score slots.size slots[i]! x < score slots.size slots[i]! a := by
-  by_cases loan : slots[i]!.ty.isLoan
+private theorem one (hit : joinDifferent slot n a b = .ok x) (diff : a ≠ x) :
+    score n slot x < score n slot a := by
+  by_cases loan : slot.ty.isLoan
   · simpa [score,loan] using (joinDifferent_rank hit).resolve_left diff
   simp only [score,if_neg loan]
   simp only [joinDifferent,if_neg loan,pure_bind] at hit

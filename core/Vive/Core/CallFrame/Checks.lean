@@ -9,24 +9,6 @@ open Analysis.Reachable
 /-- Finite paths through the calls and both ordinary exits of one body. -/
 abbrev Path (code : Array Instr) (s : Plan) (i : Nat) := Reach [(0,true)] (edges code s i)
 
-theorem paths_finite (code : Array Instr) (s : Plan) (i : Nat) :
-    ∃ xs, reachableFromRoots [(0,true)] (edges code s i) = .ok xs := by
-  let points := (List.range code.size).flatMap fun pc =>
-    advance code s i pc true ++ advance code s i pc false
-  apply admits_iff_finite_solution.mpr
-  refine ⟨(0,true)::points,by simp,?_⟩
-  rintro ⟨pc,b⟩ _
-  refine ⟨advance code s i pc b,rfl,?_⟩
-  intro j found
-  have bound : pc < code.size := by
-    by_cases in_ : pc < code.size
-    · exact in_
-    simp [advance,Array.getElem?_eq_none (by omega : code.size ≤ pc)] at found
-  apply List.mem_cons_of_mem
-  apply List.mem_flatMap.mpr
-  refine ⟨pc,List.mem_range.mpr bound,?_⟩
-  cases b <;> simp [found]
-
 /-- Preservation concerns all syntactic paths to this exit, including
     loop backedges. An unavailable body supplies no preservation claim. -/
 def Preserves (lookup : Bodies) (s : Plan) (k : Claim) : Prop :=
@@ -84,9 +66,10 @@ theorem body_of {p : Checked} (found : bodies p n = some code) :
     · contradiction
     · exact ⟨proc,rfl,Option.some.inj found⟩
 
-theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
-    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ f i := by
-  unfold forwards forwardsWith
+theorem forwardsWith_iff {select : String → List Nat → α} {wanted : α → Nat → Bool} :
+    (name,j) ∈ forwardsWith code select wanted ↔ ∃ ts args ws y n i,
+    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ wanted (select name args) i := by
+  unfold forwardsWith
   rw [List.mem_flatMap]
   constructor
   · rintro ⟨ins,site,use⟩
@@ -100,6 +83,10 @@ theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
     · contradiction
   · rintro ⟨ts,args,ws,y,n,i,site,pair,yes⟩
     exact ⟨_,site,List.mem_filterMap.mpr ⟨(i,j),pair,by simp [yes]⟩⟩
+
+theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
+    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ f i :=
+  forwardsWith_iff (select := fun _ _ => f) (wanted := id)
 
 /-- Every fresh demand is a named argument at an actual call site. This
     bounds discovery even for a forged graph or a recursive SCC. -/

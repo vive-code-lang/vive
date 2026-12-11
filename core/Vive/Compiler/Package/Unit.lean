@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Core.IR.Declarations
 import Vive.Source.Syntax
 import Vive.Core.Requirements.Uses
@@ -55,7 +56,7 @@ structure Unit where
 def clientSignature (d : Proc) : Proc := Id.run do
   let some origin := d.linkageOrigin | return d
   if !d.childWindows.isEmpty || (d.nativeLeaf.isSome && !(d.nativeLeaf matches some (.linked _))) then return d
-  let names := Std.HashMap.ofList (d.args.zipIdx.map fun (s,i) => (s.name,toString i))
+  let names := Analysis.Indexed.toMap d.args fun i s => (s.name,toString i)
   let rename := fun n => names.getD n n
   let args := d.args.map fun s => {s with
     name := rename s.name, location := none, origins := s.origins.map (·.map rename)

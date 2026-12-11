@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Body
+import Vive.Core.Range.Restoration
 
 namespace Vive.Core.Reference.Library
 open Machine
@@ -41,17 +42,9 @@ def Worker.find? (p : Checked) (caller : CheckedProc) (pc : Nat) {proof : Checke
 
 theorem Prefix.restore {out full : Slots} (pref : Prefix out full) (enough : args.length ≤ out.size) :
     restoreArgs start args full = restoreArgs start args out := by
-  have slots (is : List Nat) (s : Slots) (k : Nat) (h : k+is.length ≤ out.size) :
-      (is.zipIdx k).foldl (fun s (i,j) => s.set! i full[j]!) s =
-        (is.zipIdx k).foldl (fun s (i,j) => s.set! i out[j]!) s := by
-    induction is generalizing s k with
-    | nil => rfl
-    | cons i is ih =>
-      simp only [List.length_cons] at h
-      simp only [List.zipIdx_cons,List.foldl_cons]
-      rw [pref.read k (by omega)]
-      exact ih _ _ (by omega)
-  exact slots args start 0 (by simpa using enough)
+  have values (i : Nat) (inside : i < args.length) : out[i]! = id full[i]! :=
+    (pref.read i (Nat.lt_of_lt_of_le inside enough)).symm
+  simpa using Range.restore_map id start args full values
 
 theorem Worker.call (w : Worker p proof)
     (site : caller.code[pc]? = some (.step (.call w.name types args []) yes no))

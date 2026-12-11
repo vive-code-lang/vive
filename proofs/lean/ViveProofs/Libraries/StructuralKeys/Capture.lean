@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import ViveProofs.Libraries.StructuralKeys.Reader
 import ViveProofs.Surface.Frontend
 
@@ -21,18 +22,6 @@ private def one (rs : List Record) (p : Checked) (recipe : Selection.Recipe) (re
     let w ← inspect rs p worker req.1 req.2
     return ⟨fun _ h => (Option.some.inj (found.symm.trans h)) ▸ ⟨w⟩⟩
 
-private def each (rs : List Record) (p : Checked) (recipe : Selection.Recipe) :
-    (xs : List Request) → Result (PLift (∀ r ∈ xs, Sound rs p recipe r))
-  | [] => .ok ⟨by simp⟩
-  | k::ks => do
-    let h ← one rs p recipe k
-    let t ← each rs p recipe ks
-    return ⟨by
-      intro r e
-      rcases List.mem_cons.mp e with rfl|more
-      · exact h.down
-      · exact t.down _ more⟩
-
 section
 variable {src : Selection.Inputs} {linked graph : Checked} {named : Selection.Names} {root : String}
 
@@ -40,7 +29,7 @@ abbrev Covered (v : Selection.Validation src linked graph named root) :=
   ∀ r ∈ v.keys.requests, Sound src.records graph v.keys r
 
 def check (v : Selection.Validation src linked graph named root) : Result (PLift (Covered v)) :=
-  each src.records graph v.keys v.keys.requests
+  Vive.Certification.all (one src.records graph v.keys) v.keys.requests
 
 theorem sequence_fetch (s : Selection.Sequence code pc last pre) : ∃ i : Nat, code[i]? = some last := by
   induction pre generalizing pc with

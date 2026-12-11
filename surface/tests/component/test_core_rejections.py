@@ -96,6 +96,23 @@ class CoreRejections(unittest.TestCase):
                             phase='core-declarations', source=str(provider)))
                         self.assertEqual(output.read_text(), 'previous artifact')
 
+    def test_frame_import_distinguishes_capture_failure_from_source_refusal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            client, dependency = root/'client.vive', root/'dep.vive'
+            client.write_text('import dep.vive\nproc run in x:word ok x err x\n  tail update x\nend\n')
+            with redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(cli.main(['check', str(client)]), 3)
+                self.assertEqual(json.loads(errors.getvalue())['status'], 'tool-error')
+
+            dependency.write_text("proc update in x:word ok x err x\n  set missing 0\n  return ok\nend\n")
+            with redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(cli.main(['check', str(client)]), 2)
+                issue = json.loads(errors.getvalue())['diagnostic']
+            self.assertEqual((issue['code'], issue['phase'], issue['source'], issue['line']),
+                             ('S_CORE_REJECTED', 'core-admission', str(dependency), 2))
+            self.assertIn("unknown slot 'missing'", issue['message'])
+
     def test_cli_keeps_genuine_tool_error_category_and_exit(self):
         for error in (RuntimeError('build failed'), OSError('missing import'),
                       subprocess.TimeoutExpired('query', 1)):

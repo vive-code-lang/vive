@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Worker.Calls
-import Vive.Source.Rows
 
 /-!
 # The scalar C adapter for an external provider
@@ -55,6 +54,10 @@ def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Opti
 
 def annotation := "/* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"
 
+def unannotated (text : String) := text.replace annotation " "
+
+def tokens (text : String) := Lexer.functionTokens (unannotated text)
+
 structure Seen (V L : Type) where
   name : String
   params : List V
@@ -65,8 +68,8 @@ structure Seen (V L : Type) where
   rest : Tokens
 
 def seen (signature : Tokens → Option (String × List V × Tokens)) (decls : Tokens → List L × Tokens)
-    (text : String) : Option (Seen V L) := do
-  let .name "static" :: .name "inline" :: ts ← Lexer.functionTokens (text.replace annotation " ") | none
+    (ts : Tokens) : Option (Seen V L) := do
+  let .name "static" :: .name "inline" :: ts := ts | none
   let (name,formals,.symbol "{" :: ts) ← signature ts | none
   let (locals,ts) := decls ts
   let .name "bool" :: .name status :: .symbol "=" :: ts := ts | none
@@ -96,8 +99,8 @@ def exits (params : List Variable) (args : List Actual) (status : String) (ts : 
 
 def readWith (signature : Tokens → Option (String × List V × Tokens))
     (operands : List V → List Actual → Option (List Variable × List Actual))
-    (text : String) : Option (List V × Handler) := do
-  let ⟨name,formals,locals,symbol,args,status,ts⟩ ← seen signature Scalar.Parser.localDecls text
+    (ts : Tokens) : Option (List V × Handler) := do
+  let ⟨name,formals,locals,symbol,args,status,ts⟩ ← seen signature Scalar.Parser.localDecls ts
   let (params,args) ← operands formals args
   let vars := params ++ locals
   guard (vars.all (·.ty == .u64))
@@ -107,36 +110,21 @@ def readWith (signature : Tokens → Option (String × List V × Tokens))
   let (yes,no) ← exits params args status ts
   return (formals,⟨name,params,symbol,actuals,yes,no⟩)
 
+def fromTokens (ts : Tokens) : Option Handler :=
+  (readWith (Scalar.Parser.boolSignature .restricted) (fun ps xs => some (ps,xs)) ts).map Prod.snd
+
 def read (text : String) : Option Handler :=
-  (readWith (Scalar.Parser.boolSignature .restricted) (fun ps xs => some (ps,xs)) text).map Prod.snd
+  (tokens text).bind fromTokens
 
 def mode : Tokens → Option (Bool × Tokens)
   | .name "uint64_t" :: .symbol "*" :: ts => some (true,ts)
   | .name "uint64_t" :: ts => some (false,ts)
   | _ => none
 
-def prototypeWith (item : TokenReader α) (text symbol : String) : Option (List α) := do
-  let .name "extern" :: .name "bool" :: .name name :: .symbol "(" :: ts ← Lexer.tokenize text | none
-  guard (symbol == name)
-  if let [.name "void",.symbol ")",.symbol ";"] := ts then return []
-  let (args,[.symbol ";"]) ← TokenReader.parameters item ts | none
-  return args
-
-def prototype := prototypeWith mode
-
 end Parser
 
-/-- Read the first well-formed declaration of this symbol. Stream the
-    rows and check the name prefix before tokenizing a candidate.
-    The prototype reader checks the complete name and parameter list. -/
 def declarationWith (item : TokenReader α) (texts : List String) (symbol : String) : Option (List α) :=
-  let name := symbol.toSubstring
-  texts.findSome? fun text =>
-    let candidates := Source.Rows.collectWith text (fun row => do
-      let rest ← row.slice.dropPrefix? "extern bool ".toSubstring
-      let _ ← (rest.dropWhile Lexer.spaces).dropPrefix? name
-      return row.slice) {} #[]
-    candidates.findSome? fun line => Parser.prototypeWith item line.toString symbol
+  Scalar.Parser.findPrototype texts [.name symbol] (TokenReader.formals item)
 
 def declaration := declarationWith Parser.mode
 

@@ -12,7 +12,7 @@ open Frame.Order (Actual Reached Continuation Crosses)
 
 def Style.resolve (script : Frame.Script) : Style String String → Result (Style Arg Nat)
   | .bytes layout => do
-    let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope script.frame)
+    let scope := script.operands.get.val
     let layout ← layout.mapM fun b => do
       return Bitmap.mk b.count (← b.payload?.mapM scope.index) (← scope.index b.bit) b.jump
     return .bytes layout

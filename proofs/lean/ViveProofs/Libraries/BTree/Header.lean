@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Projection.Set
 import ViveProofs.Libraries.BTree.Projection.Map
-import ViveProofs.Libraries.Resident.Capture
+import ViveProofs.Libraries.Resident.Reader
 
 namespace ViveProofs.Libraries.BTree
 

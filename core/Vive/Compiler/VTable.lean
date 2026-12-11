@@ -83,12 +83,12 @@ private def render (files : Source.Files) (viewSpec receiverSpec symbol : String
   let emit ← prepareExports checked options.trusted true [] policy options.optimizer (cBinding := options.cBinding)
   let mut declarations := #[]
   let mut methods := #[]
-  let mut names : Array ExportNames := #[⟨symbol,[],false,none,[]⟩]
+  let mut names : Array ExportNames := #[{ symbol }]
   for (proc,(member,slots)) in roots.zip d.vtable do
     let u ← emit proc.name proc.name (.embedded true)
     declarations := (declarations.push u.code).push (bridge proc.name slots)
     methods := methods.push ("  .call_" ++ member ++ " = " ++ proc.name ++ "_bridge,")
-    names := names.push ⟨u.symbol,u.providers,u.usesIeeeRuntime,none,u.providerObjects⟩
+    names := names.push (ExportNames.ofExport u)
   let head ← header checked view receiver symbol
   let code := String.intercalate "\n" <| [← localHeader names.toList false,head] ++ declarations.toList ++
     ["const " ++ symbol ++ "_type " ++ symbol ++ " = {"] ++ methods.toList ++ ["};",""]

@@ -254,6 +254,10 @@ An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-a
 
 In `call f with with else`, the first `with` is the marker and the next two words name slots. A window such as `data[i,2]` reads `i` in the caller’s body, including any updates to a value parameter.
 
+Two modules can each declare a private `helper`. To edit a call's operands, keep its saved target (for example, `helper@3`). Replay binds it to the same module's worker. A replacement callee must be visible to the caller.
+
+If another compiler revision issues different frames or template source lines, keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
+
 When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
 
 With `--keep mismatch`, the reducer runs Reference first. If the expectation rules out the saved symptom, it skips the native build. It runs both executors on each accepted candidate. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
@@ -299,12 +303,14 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 | --- | --- |
 | `referenceNs` | Reference execution and result collection after argument decoding |
 | `coreAdmissionNs` | Core loading and admission |
-| `coreExportNs` | Checked program optimization and C export |
+| `coreExportNs` | Worker selection if needed, optimization and C export |
 | `cCompileAndLinkNs` | C compilation and linking |
 | `nativeCallNs` | One call inside the native process |
 | `nativeProcessNs` | Process launch through output collection, including the call |
 
 The [host call](../Vive/Compiler/HostCall.lean) binds the same arguments and result slots for the typed file runner, packages, the editor and probes. A native probe also [renders a C caller](../Vive/Compiler/Opt/ProbeCaller.lean) and [compares its outputs](../Vive/Compiler/Opt/ProbeResult.lean) with Reference. The timers above exclude argument decoding and writing the caller.
+
+For an unedited snapshot, Core selects the concrete workers during admission. A block edit can change which workers are reachable. With `--save-case` on a source file, it selects them while creating the snapshot. C export reuses that selection and checks the native grants. Snapshot I/O and the optional guard report fall outside the timing fields.
 
 A single native call can be shorter than the clock resolution. For a calibrated comparison, follow the [benchmark guide](../../benchmarks/README.md). Add `--benchmark CASE` to `./dev probe` to run a named workload with C++ and Rust controls. With `--without PASS`, the driver also builds a normal Vive arm from the same checkout. Compare each arm's emitted C and check the manifest for the disabled passes.
 
@@ -323,6 +329,6 @@ If a tool fails, open `report.json` for the last `stage`, the tool's `exitCode` 
 
 Use `--core-library FILE` to supply a provider. For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
 
-With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
+With `--line N`, mapped comparisons include guard decisions and operand bounds from the same checked input as the probe. For a Core file or saved graph, `./dev opt probe FILE ROOT --through guards` adds these decisions under `solver.guards`. Use `--proc` and `--at` to select a worker and site. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 
 Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. Use `./dev check optimizer --match optimizer_replay.py` for [block edits and linked replay](../tests/integration/optimizer_replay.py) or `./dev check optimizer --match Decisions.lean` for optimizer decisions on the checked fixture. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).

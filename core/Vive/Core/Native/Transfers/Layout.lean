@@ -15,6 +15,17 @@ def byValue (a : Argument) : Bool :=
 theorem writes_plain (a : Argument) (direct : a.writes = true) : a.window = none := by
   cases h : a.passing <;> simp [writes,window,h] at *
 
+/-- For equal types, linked choice can use the callee's value bit directly. -/
+theorem plainValue_iff (formal : Slot) :
+    (wholeArgument views value repeated i formal formal.ty).passing = .value ↔ value = true := by
+  have same (t : Ty) : t.reborrowsAs t = false := by
+    unfold Ty.reborrowsAs Ty.sharedView?
+    split <;> simp
+  cases value <;> simp [wholeArgument,same]
+  split
+  · simp
+  · split <;> simp
+
 end Argument
 namespace Transfers
 
@@ -34,7 +45,7 @@ theorem layout (prepared : arguments types views values formals xs ws = .ok plan
     (arity : xs.length = formals.length) :
     Layout xs ws plan ∧ ∀ j : Nat, ∀ a, plan[j]? = some a →
       (formals[j]?).map (fun s => s.ty) = some a.ty ∧ a.byValue = values.contains j := by
-  simp only [arguments,Analysis.withMembers,Analysis.Indexed.mapPairsM] at prepared
+  simp only [arguments,Analysis.withMembers,withRepeatedSlots,Analysis.Indexed.mapPairsM] at prepared
   have count : plan.length = xs.length := by simpa [arity] using Result.mapM_length prepared
   have each (j : Nat) (a : Argument) (hit : plan[j]? = some a) :
       (xs[j]? = some a.slot ∧ a.window = (ws.find? (·.position == j)).map fun w => (w,w.needsBounds xs ws)) ∧

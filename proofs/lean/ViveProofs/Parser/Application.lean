@@ -87,8 +87,7 @@ def words (ts : Array Token) (start stop : Nat) : List String :=
 
 def Candidate (s : Cursor) (stop : Nat) :=
   s.logicalFrame = true ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 false stop ∧
-    let ws := words s.tokens s.pos stop
-    ("[" ∉ ws ∨ "," ∉ ws) ∨ ((¬s.placeBefore s.pos ∧ ∀ name ∈ ws, ¬s.shadows name) ∧ ¬s.indexesValue stop)
+    ((s.tokens[stop+1]?.any (·.text == ")") ∨ "," ∉ words s.tokens s.pos stop) ∨ ¬s.indexesValue stop)
 
 private theorem words_cons (here : p < ts.size) (end_ : p < stop) :
     words ts p stop = ts[p].text :: words ts (p+1) stop := by
@@ -180,12 +179,17 @@ def find (s : Cursor) :=
   if s.logicalFrame && (token s).text == "<" then
     (angleEnd s.tokens (s.pos+1) 1).filter fun stop =>
       let ws := words s.tokens s.pos stop
-      !(ws.contains "[" && ws.contains "," && (s.placeBefore s.pos || ws.any s.shadows || s.indexesValue stop))
+      !(!s.tokens[stop+1]?.any (·.text == ")") && ws.contains "," && s.indexesValue stop)
   else none
 
 theorem find_iff : find s = some stop ↔ Candidate s stop := by
   unfold find Candidate
   split <;> simp_all [←angleEnd_iff,Option.filter_eq_some]
+
+private theorem comma (xs : List Token) :
+    xs.any (·.text == ",") = (xs.map (·.text)).contains "," := by
+  apply Bool.eq_iff_iff.mpr
+  simp
 
 private theorem implementation :
     applicationName root s =
@@ -200,9 +204,9 @@ private theorem implementation :
   cases r : angleEnd s.tokens (s.pos+1) 1
   · rfl
   · rename_i pos
-    simp only [nameAt,words,Array.toList_extract,List.extract,Option.filter]
+    simp only [nameAt,words,Array.toList_extract,List.extract,Option.filter,comma]
     let ws := words s.tokens s.pos pos
-    cases hit : ws.contains "[" && ws.contains "," && (s.placeBefore s.pos || ws.any s.shadows || s.indexesValue pos) <;>
+    cases hit : !s.tokens[pos+1]?.any (·.text == ")") && ws.contains "," && s.indexesValue pos <;>
       unfold ws words at hit <;> simp only [hit] <;> rfl
 
 theorem application_iff : Reads (applicationName root) s name t ↔ Applied root s name t := by

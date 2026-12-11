@@ -76,8 +76,8 @@ private def first (vars : Frame) (ts : Tokens) : Option (Block × Tokens) := do
   let (yes,tail) ← Scalar.Parser.jump rest
   return (.head out.start slice.start yes no,tail)
 
-private def block (l : Layout) (faults : Bool) (vs : List Formal) (ts : Tokens) : Option (Block × Tokens) := do
-  let vars ← allocate l 0 vs
+private def block (l : Layout) (faults : Bool) (vs : List Formal) (vars : Frame) (ts : Tokens) :
+    Option (Block × Tokens) := do
   let ts := (drop? l vars ts).getD ts
   if let some out := ret faults ts then return out
   if let some out := address vars ts then return out
@@ -87,11 +87,21 @@ private def block (l : Layout) (faults : Bool) (vs : List Formal) (ts : Tokens) 
   let (f,rest) ← Scalar.Parser.fragment ts
   return (←fragment vars f,rest)
 
-def fromTokens (l : Layout) (ts : Tokens) (extra : List Formal → Tokens → Option (Block × Tokens)) : Option Code := do
+/-- Prepare a specialized label reader from the declarations and their
+    physical cells once for the whole worker. -/
+abbrev Extension := List Formal → Frame → Option (Scalar.TokenReader Block)
+
+def fromTokens (l : Layout) (ts : Tokens) (extend : Extension) : Option Code := do
   let .name "static" :: .name "inline" :: .name retTy :: _ := ts | none
   let exceptional := retTy == "int"
-  let read := fun vs t => extra vs t <|> block l exceptional vs t
-  let w ← Scalar.Parser.parseWorkerIn (declarations exceptional) read "" id (fun _ => some ts)
+  let entries := fun vs body => do
+    let frame ← allocate l 0 vs
+    let plain := block l exceptional vs frame
+    let read := match extend vs frame with
+      | none => plain
+      | some extra => fun t => extra t <|> plain t
+    (Scalar.Parser.labelledBlocks read body).map ([],·)
+  let w ← Scalar.Parser.readFunction (declarations exceptional) entries "" id (fun _ => some ts)
   let vars ← allocate l 0 w.vars
   let extent := (vars.map (·.2.shape.width)).sum
   return ⟨w,←modes l w.params,extent,exceptional⟩
