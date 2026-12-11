@@ -38,12 +38,11 @@ theorem Preserves.pruned (ran : prune q = .ok out) : Preserves q out := by
   split at ran
   · cases ran; exact .self
   simp only [pure_bind] at ran
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-  split at ran
-  · cases ran; exact .self
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  obtain ⟨flow,_,ran⟩ := Result.bind_ok ran
   cases Except.ok.inj ran
-  split <;> first | exact .self | exact .built _ _ _
+  cases refuseDead? q.code flow
+  · exact .self
+  · exact .built _ _ _
 
 theorem Preserves.accesses (ran : simplifyAccesses q inputs eff = .ok out) : Preserves q out := by
   unfold simplifyAccesses at ran

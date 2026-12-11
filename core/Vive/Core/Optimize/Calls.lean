@@ -64,7 +64,7 @@ def Calls.refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Bool)
           code := code.set! at_ (.step op y n)
           changed := true
     | _ => pure ()
-  if changed then return some (← prune (q.withCode code)) else return none
+  if changed then return some (q.withCode (← pruneCode code)) else return none
 
 def Calls.sweep (root : String) (fresh : Bool) (graph : Checked) (fuel : Nat) : Result CallPlan := do
   let facts := Calls.analyze graph root fresh

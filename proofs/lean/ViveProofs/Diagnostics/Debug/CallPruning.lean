@@ -35,9 +35,9 @@ theorem preserves (done : Calls.refine q possible fresh returns = .ok next) : Re
   simp only [pure_bind] at done
   obtain ⟨_,_,done⟩ := Result.bind_ok done
   split at done
-  · obtain ⟨_,edit,done⟩ := Result.bind_ok done
+  · obtain ⟨_,_,done⟩ := Result.bind_ok done
     cases Except.ok.inj done
-    exact (Rewrite.Preserves.built _ _ _).trans (.pruned edit)
+    exact .built _ _ _
   · cases done; exact .self
 
 theorem refined (done : Calls.refine q possible fresh returns = .ok next) : (next.getD q).decl = q.decl := (preserves done).decl
