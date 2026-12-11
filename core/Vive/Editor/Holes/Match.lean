@@ -88,21 +88,24 @@ private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
     options := options.push ("0.0",some (.scalar dst (.fromBits p (.lit 0))))
   if target.ty == .boolean then
     for b in [true,false] do options := options.push (toString b,some (.scalar dst (.boolSet b)))
+  let project (name : String) (i : Nat) (path : PlacePath) : String × Option Op :=
+    if target.ty.isScalar then (name,some (Op.readPlace dst i target.ty path))
+    else ("&" ++ name,some (.borrow dst i path))
   for (n,i) in f.available do
     let s := f.slots[i]!
     if i == dst && f.exits.isSome then options := options.push (n,none)
-    else if target.ty == .ref s.ty then
-      options := options.push ("&" ++ n, some (.borrow dst i {}))
+    else if target.ty == .ref s.ty.referent then
+      options := options.push (project n i {indirect := s.ty matches .ref _})
     else if s.ty == target.ty then
-      if s.ty.isScalar then options := options.push (n, some (.scalar dst (.copy i)))
+      if s.ty.isScalar then options := options.push (project n i {})
       else if !s.ty.isBorrowed && !f.worker.decl.requiredReadOnly.contains i then options := options.push ("move " ++ n, some (.move i dst))
-    if let .ref elem := target.ty then
+    if target.ty.isScalar || (target.ty matches .ref _) then
       let .named name args := s.ty.referent | continue
       let some record := ctx.src.records.find? (·.name == name) | continue
       for field in record.fieldsAt args do
-        if field.ty != elem then continue
+        if field.ty != target.ty.referent then continue
         let .ok (path,_) := FieldProjection.resolve ctx.src.records f.body.layoutSite s.ty [field.name] | continue
-        options := options.push ("&" ++ n ++ "." ++ field.name, some (.borrow dst i path))
+        options := options.push (project (n ++ "." ++ field.name) i path)
   return options.toList.filterMap fun (text,op) => do
     let state ← match op with
       | some candidate => do
