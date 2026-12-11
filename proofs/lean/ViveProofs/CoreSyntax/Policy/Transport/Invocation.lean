@@ -84,7 +84,8 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at chosen
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
-  refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,lookup,bound,⟨_,_,_,staged,Arguments.indices read,types⟩,length,selected,_,chosen⟩,?_⟩
+  refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,Result.of_mapError lookup,bound,
+    ⟨_,_,_,staged,Arguments.indices read,types⟩,length,selected,_,chosen⟩,?_⟩
   change Issued (stream b) (stream out) original (operation target tys filled.actuals.toList)
   rw [←last]
   cases Except.ok.inj done

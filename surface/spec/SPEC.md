@@ -795,10 +795,17 @@ to its left, so `u8[4][2]` is two arrays of four octets. The prefix in
 storage rules. For example, `&T[]` expands to `ref<slice<T>>`, and
 `ref<T>[]` expands to `slice<ref<T>>`. A result
 `T[]@source` carries the same loan origin as `slice<T>@source`.
-These forms work in aliases, signatures, locals and fields. An explicit
-type argument on an expression callee uses the named constructor or an
-alias, as in `sizeof<array<u8,4>>()`. Square brackets in a value
-expression select an element or window.
+These forms work in aliases, signatures, locals, fields and explicit
+type arguments on frame calls. For example, `sizeof<u8[4]>()` and
+`sizeof<array<u8,4>>()` both return 4. A count in a call can use
+unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
+count, declare a type alias.
+
+Square brackets on a value select an element or window. When a
+bracketed list between `<` and `>` contains a comma, a place or field
+before `<` or a place name in the list keeps it in the value grammar.
+Thus `choose(n < cells[0], n > (1))` passes two predicates. Use a
+type alias if an explicit type list would be ambiguous.
 
 A live input of type `ref<T>` can receive a place holding `T`. Elaboration
 creates a shared reference for the call. Passing an existing reference reuses

@@ -193,26 +193,38 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after :
           return (fields.extract n fields.size).foldl .field (v.expr root)
   return fields.foldl .field (c.placeExpr root)
 
-/-- Count each closing angle against an outstanding opener. A token
-    spelling a right shift can close two nested argument lists. -/
-def Parser.angleDepth (prior word : String) (depth : Nat) : Option Nat :=
-  match word with
+/-- A trailing dimension admits arithmetic without ending a type
+    argument. Outside it, a right shift can close two argument lists. -/
+def Parser.angleDepth (prior word : String) (depth : Nat) (inCount : Bool) : Option Nat :=
+  if inCount then
+    if Identifier.valid word || word.front.isDigit || [".",":","+","-","*","/","%","]"].contains word
+    then some depth else none
+  else match word with
   | "<" => some (depth+1)
   | ">" => match depth with | d+1 => some d | _ => none
   | "&" => if ["<",","].contains prior then some depth else none
   | ">>" => match depth with | d+2 => some d | _ => none
-  | _ => if Identifier.valid word || word.front.isDigit || [",",".","-"].contains word then some depth else none
+  | _ => if Identifier.valid word || word.front.isDigit || [",",".","-","["].contains word then some depth else none
 
 /-- Look ahead through balanced arguments. A call begins exactly at
     the first parenthesis following the last closing angle. -/
-def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) : Option Nat :=
+def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) (inCount := false) : Option Nat :=
   if h : pos < tokens.size then
-    match Parser.angleDepth tokens[pos-1].text tokens[pos].text depth with
+    let word := tokens[pos].text
+    match Parser.angleDepth tokens[pos-1].text word depth inCount with
     | none => none
     | some 0 => if tokens[pos+1]?.any (·.text == "(") then some (pos+1) else none
-    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1)
+    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1) (if inCount then word != "]" else word == "[")
   else none
 termination_by tokens.size - pos
+
+/-- The operand before a possible comparison may be a field of a place. -/
+def Cursor.placeBefore (c : Cursor) : Nat → Bool
+  | 0 => false
+  | i+1 =>
+    if i > 0 && c.tokens[i-1]!.text == "." then c.placeBefore (i-1) else
+    let name := c.tokens[i]!.text
+    name == "]" || c.hasPlace name
 
 /-- Form a specialized callee from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
@@ -223,6 +235,10 @@ def Parser.applicationName (root : Token) : Parse Token := do
   if !c.logicalFrame then return root
   if next != "<" then return if next == "(" then root.callee else root
   let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
+  let words := (c.tokens.extract c.pos pos).toList.map (·.text)
+  -- In f(n < cells[0], n > (1)), the two comparisons span a
+  -- balanced angle pair. Indexed places remain value operands.
+  if words.contains "[" && words.contains "," && (c.placeBefore c.pos || words.any c.hasPlace) then return root
   let words := (c.tokens.extract c.pos pos).toList.map (·.callee.text)
   set {c with pos}
   let name := root.callee
