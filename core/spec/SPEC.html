@@ -994,7 +994,7 @@ end
 </code></pre>
 <p>Use an explicit failure label when a refusal needs cleanup, recovery or another result. The <a href="../tests/integration/source_forms/README.md">executable propagation fixture</a> covers retained and consumed owners, rejected exits and fault unwinding.</p>
 <h4 id="records-and-recursive-storage">Records and recursive storage</h4>
-<p><a href="../../surface/spec/SPEC.html#open-records-and-borrow-their-fields">Surface constructor ranges</a> lower to the same explicit field operands of <code>pack</code> or <code>inject</code>. Core checks every operand against its specialized field.</p>
+<p><a href="../../surface/spec/SPEC.html#open-records-and-borrow-their-fields">Surface constructor ranges</a> lower to the same explicit field operands of <code>pack</code> or <code>inject</code>. Core checks every operand against its specialized field. For a fixed array, Surface <code>[a, b]</code> and <code>.(a, b)</code> lower to the same ordered <code>pack</code> of the two elements. A local <code>bytes[]</code> list lowers to <code>slice.table</code> with a borrowed descriptor for each row.</p>
 <p>Surface groups of edited or moved places expand to separate ordered inputs.
 In a storage namespace the full instruction name has priority over a
 free procedure on a receiver. For example, <code>buffer.init(data, n)?</code>

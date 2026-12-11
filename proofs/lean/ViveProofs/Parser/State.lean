@@ -66,6 +66,7 @@ theorem forward : Forward := by
   all_goals intros
   all_goals try simp only [Vive.Surface.Parser.arguments, Vive.Surface.Parser.selectMember,
     Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces, Vive.Surface.Parser.windowPrefix?, Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
+  all_goals try simp only [Vive.Surface.Parser.brackets]
   all_goals try motions
   all_goals intros; split <;> motions
 

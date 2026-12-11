@@ -72,18 +72,17 @@ private def localPlace (x : Local) : Read Unit := do
   let ty := x.ty?.map ctx.calls.nominals.annotation <|> ctx.source.defaults.lookup x.token.text
   match x.initial with
   | none => discard <| introduce x.token.text (ty.getD "word")
-  | some (.list items) =>
-    let some ty := ty.filter (ctx.calls.storageType? · == some (.slice .bytes))
-      | throw "expected a local byte descriptor table"
-    let rows ← items.mapM fun e => do
-      let e := Surface.Frame.Callables.byteRow e (← declaredType? e)
-      if e matches .name .. then word e else valueInto e (← temporary (← initialType "bytes" e))
-    let home ← temporary
-    effect x.token.toSite "set" [home,toString rows.length]
-    let dst ← localStorage x.token.text ty
-    effect x.token.toSite "slice.table" ([dst,home] ++ rows)
-    nameLocal x.token.text dst false
-  | some (.value input) =>
+  | some input =>
+    if let some (ty,items) := ctx.calls.descriptorTable? ty input then
+      let rows ← items.mapM fun e => do
+        let e := Surface.Frame.Callables.byteRow e (← declaredType? e)
+        if e matches .name .. then word e else valueInto e (← temporary (← initialType "bytes" e))
+      let home ← temporary
+      effect x.token.toSite "set" [home,toString rows.length]
+      let dst ← localStorage x.token.text ty
+      effect x.token.toSite "slice.table" ([dst,home] ++ rows)
+      nameLocal x.token.text dst false
+      return
     let e ← resultOperand input
     if ctx.source.body.logical.isSome && x.ty?.isNone && !ctx.source.defaults.named.contains x.token.text then
       if ← applyCall? e (some [.binding x.token.text true]) then return
@@ -256,7 +255,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .usingPlace item failureOnly fresh =>
     let token := item.token
     if item.ty?.isSome then localPlace item
-    else if let some (.value e) := item.initial then Framed.assign token fresh e
+    else if let some e := item.initial then Framed.assign token fresh e
     let owner ← name token.text
     if failureOnly then handler site (effect token.toSite "drop" [owner])
     else register token.toSite ["drop",owner]

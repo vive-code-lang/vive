@@ -1413,11 +1413,15 @@ from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.
 
-For a destination of type `T[n]`, `.(v0, v1, ...)` takes exactly `n`
-positional expressions, in increasing index order. A nested array field
-or a concrete alias can supply the element type and length. Each
-operand uses the ordinary field conversion, copy or explicit move.
-`.(...)?` checks integer conversions. The constructor packs its result
+For a destination of type `T[n]`, `[v0, v1, ...]` and `.(v0, v1, ...)`
+take exactly `n` positional expressions, in increasing index order. A
+nested field, parameter, result or concrete alias can supply the
+element type and length. In brackets, a comma may follow each
+expression. An operator continues the preceding expression, so write
+`[x, -y]` for two elements. A local `bytes[]` declaration uses the
+same list syntax to borrow rows into a descriptor table.
+Each array operand uses the ordinary field conversion, copy or explicit
+move. `[v0, v1, ...]?` and `.(...)?` check integer conversions. The constructor packs its result
 after all operands succeed. Refusal skips later operands and preserves
 earlier edits. Use `..0` as the initializer of the whole array to fill
 it with typed zeros.
@@ -1993,7 +1997,8 @@ are substituted. A bound of zero produces no instances. The same range
 works in declaration loops and in a procedure's `static expand`.
 
 In a logical procedure, `.(static for i in ..4 => base + i)` supplies
-the four operands of a positional constructor. A value call can use
+the four operands of a positional constructor. A fixed array can use
+`[static for i in ..4 => base + i]`. A value call can use
 `target(static for field in Names => read(field)?)?` to supply one
 positional argument per row. A local byte table can
 use `let rows:bytes[] = [static for n in ..4 => data[n,1]]`.
@@ -2944,13 +2949,13 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
-   or every element of a byte table initializer, on one physical line. *)
+   or every element of a fixed array or byte table, on one physical line. *)
 static-elements = "static", "for", family-parameters, "in",
                   ( family-rows | code-name | family-name | "..", family-name ), "=>", logical-value ;
 frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
-              | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
+              | "(", [ logical-values ], ")" | "[", { logical-value, [ "," ] }, "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;

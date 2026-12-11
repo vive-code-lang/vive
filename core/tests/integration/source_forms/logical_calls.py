@@ -1812,7 +1812,7 @@ fn caller stop -> seen count order
   static expand i, n in [2 3 1]
     v{i} = n
   static for {i} in [3]
-    count, order = digits(.(static for {i} in ..{i} => step(edit seen, v{i}, stop)?), {i})?
+    count, order = digits([static for {i} in ..{i} => step(edit seen, v{i}, stop)?], {i})?
 """, [WORD])
     assert observe(fn, 0) == (231, 3, 231)
     assert observe(fn, 3) == (23, 88, 99)
@@ -1827,9 +1827,11 @@ private next edit visits, x =>
   visits += 1
   x
 private replace edit out:Sample edit visits, first second
-  out.values = .(next(edit visits, first)?, next(edit visits, second)?)?
+  out.values = [next(edit visits, first)?, next(edit visits, second)?]?
+private fn initial() -> values:Pair<u16>
+  return [7 9]
 fn caller(first second) -> seen left right
-  let out:Sample = .(.(7 9))
+  let out:Sample = .(initial()?)
   visits = 0
   replace out visits first second else done
   done:
@@ -1842,8 +1844,8 @@ fn caller(first second) -> seen left right
     check_framed(work)
 
     bad = work / "bad.vive"
-    for values in ("7", "7 9 0", "7 ..", "static for i in ..3 => i"):
-        bad.write_text(source.replace(".(7 9)", f".({values})"))
+    for initializer in ("[7]", "[7 9 0]", ".(7 ..)", "[static for i in ..3 => i]"):
+        bad.write_text(source.replace("[7 9]", initializer))
         check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
         assert check.returncode == 1 and b"requires 2 positional elements" in check.stderr
 

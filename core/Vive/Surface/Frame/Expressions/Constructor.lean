@@ -60,6 +60,7 @@ def construct? (evalField : Expr → String → Bool → Compile String)
   let ctx ← get
   let some (ty,layout) := constructorType? ctx.shapes ctx.calls t.text expected | do
     if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
+    if t.text == "[]" then problem t "[...] needs a fixed array type or a local bytes[] declaration"
     return none
   let (tag,items) ← match layout with
     | .named tag =>

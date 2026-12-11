@@ -1178,11 +1178,15 @@ For example, <code>fn bounds(low high:word) -&gt; span:Span = .(..)</code> fills
 from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.</p>
-<p>For a destination of type <code>T[n]</code>, <code>.(v0, v1, ...)</code> takes exactly <code>n</code>
-positional expressions, in increasing index order. A nested array field
-or a concrete alias can supply the element type and length. Each
-operand uses the ordinary field conversion, copy or explicit move.
-<code>.(...)?</code> checks integer conversions. The constructor packs its result
+<p>For a destination of type <code>T[n]</code>, <code>[v0, v1, ...]</code> and <code>.(v0, v1, ...)</code>
+take exactly <code>n</code> positional expressions, in increasing index order. A
+nested field, parameter, result or concrete alias can supply the
+element type and length. In brackets, a comma may follow each
+expression. An operator continues the preceding expression, so write
+<code>[x, -y]</code> for two elements. A local <code>bytes[]</code> declaration uses the
+same list syntax to borrow rows into a descriptor table.
+Each array operand uses the ordinary field conversion, copy or explicit
+move. <code>[v0, v1, ...]?</code> and <code>.(...)?</code> check integer conversions. The constructor packs its result
 after all operands succeed. Refusal skips later operands and preserves
 earlier edits. Use <code>..0</code> as the initializer of the whole array to fill
 it with typed zeros.</p>
@@ -1646,7 +1650,8 @@ bound must be a nonnegative integer literal after enclosing parameters
 are substituted. A bound of zero produces no instances. The same range
 works in declaration loops and in a procedure's <code>static expand</code>.</p>
 <p>In a logical procedure, <code>.(static for i in ..4 =&gt; base + i)</code> supplies
-the four operands of a positional constructor. A value call can use
+the four operands of a positional constructor. A fixed array can use
+<code>[static for i in ..4 =&gt; base + i]</code>. A value call can use
 <code>target(static for field in Names =&gt; read(field)?)?</code> to supply one
 positional argument per row. A local byte table can
 use <code>let rows:bytes[] = [static for n in ..4 =&gt; data[n,1]]</code>.
@@ -2559,13 +2564,13 @@ field-literal = [ &quot;-&quot; ], ( INT | FLOAT ) | &quot;true&quot; | &quot;fa
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = &quot;each&quot;, finite-column ;
 (* A template supplies every positional operand of a call or constructor,
-   or every element of a byte table initializer, on one physical line. *)
+   or every element of a fixed array or byte table, on one physical line. *)
 static-elements = &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;,
                   ( family-rows | code-name | family-name | &quot;..&quot;, family-name ), &quot;=&gt;&quot;, logical-value ;
 frame-primary = &quot;[&quot;, static-elements, &quot;]&quot;
               | tuple-column | column-test | family-name | [ [ code-name ], &quot;:&quot;, &quot;:&quot; ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
               | &quot;.&quot;, &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot;
-              | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, [ logical-values ], &quot;]&quot; ;
+              | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, { logical-value, [ &quot;,&quot; ] }, &quot;]&quot; ;
 logical-field-offset = &quot;edit&quot;, CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, &quot;(&quot;, logical-values, &quot;)&quot; ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
