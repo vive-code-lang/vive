@@ -591,7 +591,8 @@ resulting representatives. Each stands for every launch with the same
 answers along that execution.
 
 The allocation flag and the optional `--deny BANK EPOCH` pair stay fixed
-across all workers. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
+across all workers. With `--allocation-fails`, every bank is refused, so
+changing the denial key creates no extra profiles. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
 show how this rules out a FIFO race that would require two distinct
 denials after a successful allocation.
 

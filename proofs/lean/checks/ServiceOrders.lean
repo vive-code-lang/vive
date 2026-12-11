@@ -165,7 +165,12 @@ run_cmd
   let recursive ← Vive.Source.load "../../core/bench/optimizer/scratch/fixtures/nested.vive"
   discard <| IO.ofExcept (certifyFiles recursive)
   discard <| IO.ofExcept witness
-  discard <| IO.ofExcept (certify (← IO.ofExcept (Vive.Compiler.fromSource guarded)))
+  let closed ← IO.ofExcept (certify (← IO.ofExcept (Vive.Compiler.fromSource guarded)))
+  -- Global allocation failure closes both ends without a channel transfer.
+  -- Neither the denial key nor the I/O response can affect this path.
+  let rows := (Vive.Compiler.Service.Launch.observations closed.graph).values
+  unless (rows.filter (fun row => !row.1.allocation)).length == 1 do
+    throwError "split a launch on an unused denial or I/O option"
   native files
   native recursive
   -- This blocking fork exits on creation failure. A single refusal

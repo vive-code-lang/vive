@@ -54,7 +54,8 @@ private theorem frame (h : (preflight a w.memory).read c = (preflight a w.memory
   · rename_i triple
     obtain ⟨i,_,_⟩ := triple
     obtain ⟨exact_,key⟩ := Query.bank_agrees h
-    simp only [Scheduler.advanceFrame,policy,lookup,exact_,key]
+    simp only [Scheduler.advanceFrame,lookup,key]
+    simp only [policy,exact_]
 
 private theorem hasBranch (h : Query.branch.read c = Query.branch.read d) : c.branch = d.branch :=
   (List.cons.inj h).1
@@ -71,7 +72,7 @@ theorem effect_agrees {op : Operation} (h : (protocol op).read c = (protocol op)
     cases cmd
     case' invoke action => cases action
   all_goals cases c; cases d
-  all_goals simp only [protocol,Query.read,Query.tests,List.map_cons,List.map_nil,Test.read,Flag.read,List.cons.injEq,and_true] at h
+  all_goals simp only [protocol,Query.read,Query.tests,List.map_cons,List.map_nil,Test.response,Flag.read,List.cons.injEq,and_true] at h
   all_goals try obtain ⟨rfl,rfl⟩ := h
   all_goals subst_vars; try rfl
   all_goals rcases held with ⟨base,pub,_ | ⟨_ | _⟩⟩ <;> rfl

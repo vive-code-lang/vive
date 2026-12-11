@@ -45,7 +45,7 @@ theorem Profiles.complete (cases : Profiles {} f []) (cfg : RunOptions) : ∃ x 
 
 private theorem picked (unset : s.fixedAt k = false) : Refines (s.pick k b) s ∧ (s.pick k b).uniform k := by
   have transfer (c) := (Domain.choice s (c := c) unset b).mp
-  exact ⟨fun c h => (transfer c h).1,fun c h => ((transfer c h).2).trans ((transfer _ (s.pick k b).contains).2).symm⟩
+  exact ⟨fun c h => (transfer c h).1,fun c d h g _ => (transfer c h).2.trans (transfer d g).2.symm⟩
 
 private def combine (unset : s.fixedAt k = false) (yes : Profiles (s.pick k true) f prior)
     (no : Profiles (s.pick k false) f yes.values) : Profiles s f prior where
