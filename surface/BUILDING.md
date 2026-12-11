@@ -202,7 +202,9 @@ A [mixed module](../core/tests/integration/typed_modules/mixed.vive) can call
 value functions and logical procedures in the same file. Run
 `./vive signature core/tests/integration/typed_modules/mixed.vive` to see
 `round(x)` with its checked `Temp` input and result, and `y = next(x)` with
-its logical `word` places. Imported values use their visible qualifiers.
+its logical `word` places. Use the visible qualifier for an imported name.
+For example, in [the reader](../core/tests/integration/typed_modules/reader.vive),
+query `--entry db.round_trip`. Internal linker symbols are omitted.
 
 An optional input has a `default` field with its exact decimal value as a
 string. The positional call example omits optional trailing inputs. Run
