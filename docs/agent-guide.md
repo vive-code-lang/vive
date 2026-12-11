@@ -36,7 +36,7 @@ fn test_score()
 
 `places: word` defaults types to word. `=>` takes the final expression as one anonymous result. `?` propagates refusal. The last test detects unexpected success.
 
-`./vive run FILE --entry NAME --inputs VALUE...` takes ordered arguments. Use `hex:010203` for bytes, `span:10,20,30` for words. `./vive run demo/lib.vive score 5` gives 16. **Read `status`**. A procedure can report `"err"` and exit 0. See §§13–14 for value calls.
+`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order. Use `hex:010203` for bytes, `span:10,20` for words. Zero or several results form an array. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`. For typed values use `--entry NAME --inputs VALUE...` (§§13–14).
 
 ### Smallest useful project
 

@@ -157,6 +157,14 @@ For input 10 the typed call returns `"value":55` and the positional call
 returns `"result":55`. See [driver selection](../surface/BUILDING.md#choose-the-entry-point)
 and the [numeric control](numeric-control.md) for build options.
 
+### Pass views and read multiple results
+
+`./vive run FILE NAME` accepts `hex:0123` for a byte view and `span:10,20`
+for a read-only word span. Pass live inputs in declaration order. One
+integer result keeps its scalar format. Zero or several results form an
+array. On refusal `result` is null. Earlier byte edits are still visible
+in `mutableBytes`. See [worked calls](../core/bench/host-results/README.md#compare-success-refusal-and-fault).
+
 ### Read the status and the value
 
 A typed call can return a record or a tagged value. A returned `Err`

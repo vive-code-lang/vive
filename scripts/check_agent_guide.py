@@ -138,11 +138,9 @@ def extract(text, directory):
 
 
 def observe(file, entry, inputs, value, native):
-    args = [str(file), entry]
-    if not native:
-        args += ["--emit", "reference"]
-    args += ["--", *map(str, inputs)]
-    output = subprocess.check_output([VIVE, "opt", "probe" if native else "inspect", *args])
+    args = ["opt", "probe", file, entry, "--"] if native else ["run", file, entry]
+    args += list(map(str, inputs))
+    output = subprocess.check_output([VIVE, *args])
     result = json.loads(output)
     if native:
         if not result["match"]:

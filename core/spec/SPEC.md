@@ -2662,8 +2662,11 @@ have an empty list, so inspect the status. `RunReport.word` returns
 `some w` for exactly one reported word and `none` for an empty list or
 multiple results. Before execution, `runWords` requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The scalar CLI checks for one integer result at entry.
-[Reference host API](../Vive/Core/Reference/Host.lean) · [Scalar CLI](../Vive/Core/Reference/WordEntry.lean)
+success. The positional CLI accepts zero or more integer results in
+declaration order. It checks that every vacant formal is live on
+success. On refusal the CLI publishes no results, even if a vacant
+formal is live on both exits.
+[Reference host API](../Vive/Core/Reference/Host.lean) · [Positional CLI](../Vive/Compiler/HostCall/Command.lean)
 
 ##### Borrowed memory
 
@@ -4461,18 +4464,19 @@ that identity. These private names have no fixed spelling in the host ABI.
 #### Reference execution options
 
 From `core/`, run `lake exe vive run FILE` to execute `main`. The
-[driver](../Vive/Compiler/Reference.lean) selects the service or integer
+[driver](../Vive/Compiler/Reference.lean) selects the service or positional
 entry according to the declared capabilities and result. The two paths
 have different options and observation formats.
 
 | Entry | Reference policy | Options |
 | --- | --- | --- |
 | [Service](../Vive/Compiler/Service.lean) | Alternates unfinished siblings, chooses the first external branch and allows 100,000 steps. Reports status, physical rows and any protocol observations. | `--branch-false`, `--allocation-fails`, `--lost-ack` and `--cancel` exercise environment choices. |
-| [Integer](../Vive/Core/Reference/WordEntry.lean) | Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status and a decoded integer result on success. | `--fuel N` sets the instruction budget, `--max-elements N` sets the allocation budget and `--deny-allocation N` refuses allocation attempt `N`, starting at zero. |
+| [Positional](../Vive/Compiler/HostCall/Command.lean) | Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, decoded integer results on success and any edited byte regions. | `--fuel N` sets the instruction budget, `--max-elements N` sets the allocation budget and `--deny-allocation N` refuses allocation attempt `N`, starting at zero. |
 
-For a named integer entry, pass the procedure name followed by its live
-arguments in declaration order as decimal integers. The driver checks
-their declared domains. Fuel exhaustion reports a tool error. A
+For a positional call, pass the procedure name followed by its live
+arguments in declaration order. Use decimal integers, `hex:0123` for
+a byte view and `span:10,20` for a read-only word span. `hex:` and
+`span:` denote empty views. The driver checks integer domains. Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
 policy selects one schedule from those allowed by the formal model.
@@ -4505,9 +4509,14 @@ loan checking. [Signature query](../../surface/README.md)
 
 The Core `declarations` command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. [Declaration command](../design/checked-declarations.md)
 
-An integer entry returns `{"status":"ok","result":N}` on success and
-`{"status":"err","result":null}` on ordinary refusal. Read the JSON
-status to distinguish the two. The service entry reports row states
+A positional call with one result returns `{"status":"ok","result":N}`
+on success. With zero or several results, `result` is an array in
+declaration order. Ordinary refusal returns `{"status":"err","result":null}`.
+On either exit `mutableBytes` contains one byte array per editable
+input, in argument order. The field is absent without such inputs.
+[CLI and host examples](../bench/host-results/README.md#compare-success-refusal-and-fault)
+
+Read the JSON status to distinguish success from refusal. The service entry reports row states
 and any resource observations instead. These are CLI reports. For
 transport across a native boundary, use the selected [host ABI](#vc-013).
 

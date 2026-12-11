@@ -46,7 +46,7 @@ def expectedDifference (abi : HostCall) (j : Json) (actual : Observation) : Opti
 def native (abi : HostCall) (output : String) : Result (Observation × Nat) := do
   let clock :: status :: rest := (output.splitOn "\n").dropLast | throw "invalid native observation"
   let some ns := clock.toNat? | throw "invalid native clock"
-  let words ← (rest.take abi.outputs.size).mapM Reference.parseWordInput
+  let words ← (rest.take abi.outputs.size).mapM HostCall.decodeWord
   let regions ← (rest.drop abi.outputs.size).mapM fun text => do
     return (← decodeHex text).data.map UInt8.toNat
   return (⟨status == "1",abi.integers (status == "1") words.toArray,regions.toArray⟩,ns)
