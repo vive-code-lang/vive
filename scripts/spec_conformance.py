@@ -295,8 +295,16 @@ def conformance(manifest, lake, env):
 
 def cpu_conformance(manifest, destination, lake, env):
     """Run the maintained CPU clients at this revision and retain their actual exit codes."""
-    tools = ['vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'declarations', 'viveLsp', 'viveCoverage']
-    subprocess.run([lake, 'build', *tools], cwd=CORE, env=env, check=True)
+    sys.path.insert(0, str(ROOT))
+    from core.tests.run import SUITES
+
+    paths = {ROOT / case['path'] for case in manifest['cpu_conformance']}
+    targets = {'surfaceCompiler', 'declarations'}
+    for suite in SUITES.values():
+        for client in suite:
+            if paths.intersection(client.files):
+                targets.update(client.targets)
+    subprocess.run([lake, 'build', *sorted(targets)], cwd=CORE, env=env, check=True)
     report = {**revision(manifest), 'platform': platform.platform()}
     report['toolchains'] = {
         'lean': version(env, lake, 'env', 'lean'),

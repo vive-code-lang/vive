@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Blocks
+import Vive.C.Views.Worker.Route
 
 /-! Values in a uint32_t object are represented by their
     zero-extended bits. Stores apply the C assignment conversion.

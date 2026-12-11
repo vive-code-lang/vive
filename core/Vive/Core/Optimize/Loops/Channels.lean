@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Comparison
 import Vive.Core.Optimize.Loops.Lanes.Helpers
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.WordPath
@@ -59,11 +60,13 @@ private def bounds (b : Body) (inputs : Nat → Nat) : Array Nat := Id.run do
 private def proved (cap : Value → Nat) (t : Test) : Bool := Id.run do
   if let some b := t.constant? then return b
   let low := fun x => ((literal? x).map UInt64.toNat).getD 0
-  return match t.cmp,t.takeTrue with
-  | .le,true | .lt,false => if t.takeTrue then cap t.left ≤ low t.right else cap t.right ≤ low t.left
-  | .lt,true | .le,false => if t.takeTrue then cap t.left < low t.right else cap t.right < low t.left
-  | .eq,true => false
-  | .eq,false => cap t.left < low t.right || cap t.right < low t.left
+  return match t.cmp.edge t.takeTrue with
+  | .atMost => cap t.left ≤ low t.right
+  | .atLeast => cap t.right ≤ low t.left
+  | .less => cap t.left < low t.right
+  | .greater => cap t.right < low t.left
+  | .equal => false
+  | .different => cap t.left < low t.right || cap t.right < low t.left
 
 /-- Close the carried bounds under one scalar step. If a recurrence keeps
     growing, the word-width bound remains valid and finite to compute. -/

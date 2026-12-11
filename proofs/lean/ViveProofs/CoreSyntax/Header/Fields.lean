@@ -17,14 +17,14 @@ open Vive.Source
 open Grammar.Lexical (Initial Subsequent)
 open ViveProofs.Text
 
-def typed (name type : String) (vacant byValue : Bool) : Field :=
-  if type = "vacant" then .slot ⟨name,none,false,byValue,none⟩
-  else .slot ⟨name,some type,!vacant,byValue,none⟩
+def typed (name type : String) (vacant : Bool) (mode : SlotMode) : Field :=
+  if type = "vacant" then .slot ⟨name,none,false,mode,none⟩
+  else .slot ⟨name,some type,!vacant,mode,none⟩
 
 /-- The complete spelling of one field, including its category and role. -/
-inductive EntryItem (token : String) : Bool → Field → Prop where
-  | capability (src : token.toList = '@' :: cs) : EntryItem token false (.capability token)
-  | group (src : token.toList = '%' :: cs) : EntryItem token false (.group token)
+inductive EntryItem (token : String) : SlotMode → Field → Prop where
+  | capability (src : token.toList = '@' :: cs) : EntryItem token .place (.capability token)
+  | group (src : token.toList = '%' :: cs) : EntryItem token .place (.group token)
   | bare (valid : Name token) : EntryItem token value (.slot ⟨token,none,false,value,none⟩)
   | typed (src : token.toList = name.toList ++ vacancy vacant ++ ':' :: ty.toList)
       (valid : Name name) (content : ty.toList ≠ []) (clean : ':' ∉ ty.toList) :
@@ -48,15 +48,15 @@ theorem Name.unmarked {token : String} (known : Name name) (src : token.toList =
   ⟨noMark (c := '@') known src (by unfold Initial; decide),
    noMark (c := '%') known src (by unfold Initial; decide)⟩
 
-private theorem bare (cap : (!byValue && token.startsWith "@") = false)
-    (grp : (!byValue && token.startsWith "%") = false) (shape : token.splitOn ":" = [n]) :
-    Signature.field token byValue = .ok out ↔ Name n ∧ Field.slot ⟨n,none,false,byValue,none⟩ = out := by
+private theorem bare (cap : (mode == SlotMode.place && token.startsWith "@") = false)
+    (grp : (mode == SlotMode.place && token.startsWith "%") = false) (shape : token.splitOn ":" = [n]) :
+    Signature.field token mode = .ok out ↔ Name n ∧ Field.slot ⟨n,none,false,mode,none⟩ = out := by
   simp [Signature.field, cap, grp, shape, bind_iff, identifier_iff, pure, Except.pure, and_assoc]
 
-private theorem declared (cap : (!byValue && token.startsWith "@") = false)
-    (grp : (!byValue && token.startsWith "%") = false) (shape : token.splitOn ":" = [raw,ty]) :
-    Signature.field token byValue = .ok out ↔
-      ∃ name vacant, SlotName raw name vacant ∧ ty.isEmpty = false ∧ typed name ty vacant byValue = out := by
+private theorem declared (cap : (mode == SlotMode.place && token.startsWith "@") = false)
+    (grp : (mode == SlotMode.place && token.startsWith "%") = false) (shape : token.splitOn ":" = [raw,ty]) :
+    Signature.field token mode = .ok out ↔
+      ∃ name vacant, SlotName raw name vacant ∧ ty.isEmpty = false ∧ typed name ty vacant mode = out := by
   by_cases no : ty = "vacant"
   · subst ty
     simp [Signature.field, cap, grp, shape, bind_iff, typed, storageSlotName_iff,
@@ -65,7 +65,7 @@ private theorem declared (cap : (!byValue && token.startsWith "@") = false)
       simp [Signature.field, cap, grp, shape, empty, no, bind_iff, typed, storageSlotName_iff,
         pure, Except.pure, throw]
 
-private theorem EntryItem.read (h : EntryItem token byValue out) : Signature.field token byValue = .ok out := by
+private theorem EntryItem.read (h : EntryItem token mode out) : Signature.field token mode = .ok out := by
   cases h with
   | capability src =>
     have mark : token.startsWith "@" := (start token '@').mpr ⟨_,src⟩
@@ -96,12 +96,12 @@ private theorem EntryItem.read (h : EntryItem token byValue out) : Signature.fie
     exact (declared (by simp [cap]) (by simp [group]) parts).mpr
       ⟨name,vacant,⟨known,rfl⟩,(filled ty).mpr full,rfl⟩
 
-theorem field_iff : Signature.field token byValue = .ok out ↔ EntryItem token byValue out := by
+theorem field_iff : Signature.field token mode = .ok out ↔ EntryItem token mode out := by
   refine ⟨?_, EntryItem.read⟩
   intro read
-  cases cap : !byValue && token.startsWith "@"
+  cases cap : mode == SlotMode.place && token.startsWith "@"
   next =>
-    cases grp : !byValue && token.startsWith "%"
+    cases grp : mode == SlotMode.place && token.startsWith "%"
     next =>
       match parts : token.splitOn ":" with
       | [] | _::_::_::_ => simp [Signature.field, cap, grp, parts, throw] at read
@@ -117,14 +117,14 @@ theorem field_iff : Signature.field token byValue = .ok out ↔ EntryItem token 
     next =>
       simp [Signature.field, cap, grp, pure, Except.pure, bind, Except.bind] at read
       subst out
-      simp only [Bool.and_eq_true, Bool.not_eq_true'] at grp
+      simp only [Bool.and_eq_true, beq_iff_eq] at grp
       obtain ⟨_,src⟩ := (start token '%').mp grp.2
       rw [grp.1]
       exact .group src
   next =>
     simp [Signature.field, cap, pure, Except.pure] at read
     subst out
-    simp only [Bool.and_eq_true, Bool.not_eq_true'] at cap
+    simp only [Bool.and_eq_true, beq_iff_eq] at cap
     obtain ⟨_,src⟩ := (start token '@').mp cap.2
     rw [cap.1]
     exact .capability src

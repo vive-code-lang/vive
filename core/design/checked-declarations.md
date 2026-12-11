@@ -43,7 +43,16 @@ For example, `lake -q exe declarations --snapshot std/utf8.vive std/byte_order.v
 checks the two libraries together. When you supply several files, `roots`
 lists their canonical paths in command order and `entry` names the first one.
 The loader preserves each file’s private scope and includes each dependency
-once in `sources`.
+once in `sources`. If a requested import resolves to a different path, both
+queries also return `aliases` as ordered `[requested, selected]` path pairs.
+For example, a symlink can switch between two already loaded files without
+changing `sources`. Compare `aliases` as well when checking freshness.
+
+When a typed module uses namespace directories above its own folder, the
+queries include those base directories in `moduleRoots`. To relocate the
+files, keep their paths relative to those directories. For example, a provider
+called `maths.numbers.root` can import its sibling `maths.numbers.leaf`
+by name if both files keep their `maths/numbers/` prefix.
 
 All modes write one JSON object on success (exit 0). In checked modes, a
 parser or checker rejection anywhere in the linked program, even in an
@@ -108,6 +117,13 @@ declaration order. The
 exclusive views a shared formal may borrow. For projected arguments, the
 [window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
 successful sweep admits only pairwise compatible operands in source order.
+`conflict_sorted` shows that skipping the sort when starts are already in
+order preserves the result of the full, stable sort and sweep.
+
+A scoped position also needs its original descriptor. For multiple windows,
+the checker indexes projected formal names only if the callee has a
+position holder. `Proc.projectsPosition_eq` proves this finds exactly the
+same conflict as checking each window against every formal.
 
 A trap has its own unwind path. Error pairing, cleanup before an early
 return and the choice of finalizer belong to the frontend and library.
@@ -248,6 +264,10 @@ whether a caller always receives a result. For example, `map_reserve`
 uses a different bucket placement for word keys. Both placements
 return a position on every path.
 
+An open `policy fn` can have a binding that refuses even when its
+default always succeeds. Admission and `sourceProgram` keep a local
+loan live across the call if the refusal branch still needs it.
+
 **Exit 0 means the query ran.** Read each result you rely on. Full reports
 include `theorems`, `claims` and the applicable `assumptions`. On
 `unsupported`, `firstUnsupported` gives the reason and, when available,
@@ -304,6 +324,10 @@ claims and the default export.
 
 Use `--core-library PROVIDER` with a standalone Surface client to select
 its Core provider. It works with a named entry, `--entries` and `--typing`.
+For a standard library, use the same name as in an import. From the checkout
+root, `./dev coverage std.search bounds --core-library std/search.vive`
+selects the value module and its physical provider. A local `std/search.vive`
+in the working directory takes precedence over either bundled source.
 For packaged imports use a project query. See [provider examples](../../surface/design/inference-proof.md).
 
 Append `--host-types METADATA` to a file query to bind native layout facts
@@ -345,6 +369,23 @@ meaning for each selected worker. The report counts retained Surface
 bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
+
+In `lane[i] = move i`, the index is saved before the move vacates `i`.
+The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
+the saved value through the move. This lets `sourceFramed` check a store
+that uses the destination of the move for both the index and the value.
+
+For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
+checks the operations that recover the unsigned magnitude, round it once
+with `fp.of_word`, then restore the sign. This order also handles the
+most negative input, whose magnitude does not fit in the signed type.
+
+For `src:slice<u8>`, `read src[0] u8(start)` reads from the slice directly.
+For `row:u8[8]`, `write row[0] u32be(7)` borrows the array as a mutable
+byte view. `sourceFramed` follows that view across
+[consecutive fields](../Vive/Compiler/Correspondence/Framed/Sequences.lean).
+For `row.u32(endian)[4] = row.u32be[0]`, it checks that the value is read
+before the mutable loan opens and that `endian` selects the write order.
 
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and the view passed to the callee. In the slot pool,
@@ -442,7 +483,8 @@ one row. The scheduling check compares the actual worker actions and edges.
 For a service `main`, `serviceExecution` compares the public Reference reports
 before and after preparing the native workers. `serviceWorker` compares the
 Reference outcome with the parsed C worker. Check `pendingProfiles` for
-launches still pending at the 100,000-tick budget. The [Reference](../Vive/Compiler/Service/Trace.lean)
+launches still pending at the [100,000-tick budget](../Vive/Compiler/Service/Launch.lean).
+The [Reference](../Vive/Compiler/Service/Trace.lean)
 and [parsed C](../Vive/Compiler/Service/Worker/Waiting.lean) readers can finish
 a profile early when every selectable worker is waiting and all options those
 waits observe are fixed. Each reader proves that every remaining tick
@@ -454,6 +496,10 @@ next turn, it proves that both choices give the same transition and
 checks it once. The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
 checks sibling storage, publication and required launch failure against
 the same successor state.
+The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
+shares native turns across launches until a quiet worker needs a Reference
+response. It proves that resuming at that layer preserves the result and
+selector budget of a fresh search for each configuration.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
@@ -580,7 +626,16 @@ requires typed inputs. Its provider obligations are listed with the
 claim. Try `./dev coverage surface/spec/examples/checked-division.vive quotient`.
 
 `nativeTransfers` checks the actual call operands, window preflight,
-alias handling, both exits and symbolic cleanup. `nativeBounds` reports
+alias handling, both exits and symbolic cleanup. The
+[argument planner](../Vive/Core/Native/Arguments.lean) handles single
+windows and pairs directly. For larger groups it indexes ranges by
+formal position. Several prefixes share an index of nonzero starts
+by parent slot. A prefix can use a sibling's bounds check only when
+that sibling starts at the prefix's end on the same parent.
+The [lookup proof](../Vive/Core/Native/Transfers/Windows.lean) equates
+each emitted descriptor and guard with a direct search.
+
+`nativeBounds` reports
 [validated access sites](loop-optimizer.md#when-a-check-can-disappear)
 by origin, including those that retain a check. `scheduledBounds`
 checks the transformed graph at live workers, even when the right worker
@@ -830,6 +885,11 @@ each retain textual order within a module.
 | `nominals[]` | Type parameters, resource and host classification, `constructible` for access to the representation, and readable `fields`. A private representation can expose a `read` field. Optional fields describe anchors, variants, derived operations and native layout. |
 | `byteLayouts[]` | Named byte layouts in declaration order, including imports. Each has `name`, `sizeBytes` and ordered `fields` with `name`, `offsetBytes`, `widthBytes`, `layout` and `byteOrder` (`big`, `little` or `null` for one byte). |
 
+In Lean, import [`Vive.Core.Declarations.Reader`](../Vive/Core/Declarations/Reader.lean)
+to read a saved row. In the `Vive.Core.Declarations` namespace,
+`Procedure.ofJson` and `Nominal.ofJson` return the published signature or
+a diagnostic. A saved signature does not establish admission of a linked body.
+
 For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8`
 places `Form.kind` at offset 8. `bytes.read kind view Form.kind ?` still
 needs a valid view and checks that the field fits. The layout describes
@@ -860,6 +920,13 @@ checks the layout after substituting the caller's type arguments.
 - A `binding` names a method and its type tuple. A known nominal receiver
   propagates the implementation's duties through private forwarding calls.
   For example, a vector comparator can require `same_vector_dedup_items<P,T>`.
+- When a worker’s safety depends on its type arguments, `workerSafe` names
+  the visible procedure and the types to check. In the [two-worker example](../tests/integration/requirements/workers.vive),
+  the public interface names `inspect` and reports `selectedCall` on `pair`
+  for the private worker. `--within` names both workers. When a local
+  procedure [shadows an imported worker](../tests/integration/requirements/shadow.vive),
+  only the local worker can be named. The imported launch reports
+  `selectedCall` on its own procedure.
 - A `selectedCall` names an application to check once its types are known.
   An exact override can replace a receiver or default and remove its duties.
   For a private choice, the public row names the enclosing public procedure.

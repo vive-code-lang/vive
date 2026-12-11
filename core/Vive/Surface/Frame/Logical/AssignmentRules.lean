@@ -22,8 +22,7 @@ def operands (ts : Array Token) (arm : Arm last) :=
 def body (path : String) (ts : Array Token) (braced : Bool) (dst : Array Token) (arm : Arm last) :
     Except String (Array Token) := do
   if braced then
-    let store := Layout.Line.update (dst ++ ts.extract (arm.arrow+1) last)
-    return store ++ ts.extract last (last+1)
+    return dst ++ ts.extract (arm.arrow+1) (last+1)
   let e ← Layout.emit path (dst ++ operands ts arm) false
   return e.write #[]
 

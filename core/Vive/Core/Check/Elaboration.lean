@@ -124,6 +124,13 @@ theorem Frames.scope_eq (f : Frames visible) (b : Builder) :
     apply OperandScope.fromNames_eq
     simp [Builder.frame,eq,Proc.slots]
 
+/-- Split off the final window before resolving its parent. An opening
+    bracket inside quoted bytes belongs to the payload. -/
+@[inline] def splitActual (token : String) : String × String :=
+  if token.back != ']' then (token,"") else
+    let pos := (token.revFind (· == '[')).getD token.endPos
+    (token.extract 0 pos, token.extract pos token.endPos)
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) (frames : Frames visible := .ofProc visible) : Result Builder := do
@@ -145,13 +152,12 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
     if token == "_" && !visible.slots.any (·.name == "_") then
       boundNames := boundNames.push none
     else
-      let (state,token) ← b.literal d line token
-      -- Resolve a field before adding the window to its physical place.
-      let base := if token.contains '[' then token.takeWhile (· != '[') else token
-      let (places,place) ← PlaceOperands.actual p.records d line state.toBuilder base (some formal)
+      let (base,window) := splitActual token
+      let (state,root) ← b.literal d line base
+      let (places,place) ← PlaceOperands.actual p.records d line state.toBuilder root (some formal)
         (values.contains formal.name)
       b := {state with toBuilder := places}
-      boundNames := boundNames.push (some (if base == token then place else place ++ token.drop base.length))
+      boundNames := boundNames.push (some (place ++ window))
   let frame := b.frame visible
   let actualScope := frames.scope b
   let operands : List Operand ← boundNames.toList.zipIdx.mapM fun (actual,pos) => do

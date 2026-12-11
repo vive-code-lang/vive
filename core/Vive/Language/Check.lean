@@ -5,7 +5,7 @@ import Vive.Language.Program
 
 namespace Vive.Language
 
-def both (test : Bool → Bool) := test true && test false
+@[inline] def both (test : Bool → Bool) := test true && test false
 
 def edge (r : Rules T Op Cut) (f : Proc T Op Cut) (t : T) (label : Nat) : Bool :=
   f.blocks[label]?.any fun b => r.fits t b.1

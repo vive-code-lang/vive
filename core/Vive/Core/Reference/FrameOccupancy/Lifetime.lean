@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import Vive.Core.Reference.FrameOccupancy.Execution
 import Vive.Core.Reference.Provider.Prefix
 
@@ -138,23 +139,6 @@ theorem Balance.valid (h : Balance s m t n) (initial : Valid m s) : Valid n t :=
   simp only [Asset.held,Asset.released] at eq
   omega
 
-private theorem nodup [BEq α] [LawfulBEq α] {xs : List α} (single : ∀ x, xs.count x ≤ 1) : xs.Nodup := by
-  induction xs with
-  | nil => exact .nil
-  | cons x xs ih =>
-    apply List.nodup_cons.mpr
-    constructor
-    · intro hit
-      have positive := List.count_pos_iff.mpr hit
-      have all := single x
-      simp only [List.count_cons,beq_self_eq_true,if_true] at all
-      omega
-    · apply ih
-      intro y
-      have all := single y
-      rw [List.count_cons] at all
-      omega
-
 theorem Valid.separated (valid : Valid m (assets f stack))
     (actual : Accounts (f :: stack.map Continuation.caller) es) : Separated m (total es) := by
   have owners (i : Nat) : (total es).owners.count i + m.released.toList.count i ≤ 1 := by
@@ -165,7 +149,8 @@ theorem Valid.separated (valid : Valid m (assets f stack))
   have handles (token : String × Nat) : (total es).handles.count token + m.hostReleased.toList.count token ≤ 1 := by
     have h := valid.tokens token
     rwa [← Asset.stack _ actual] at h
-  refine ⟨nodup (fun i => by have := owners i;omega),nodup (fun k => by have := handles k;omega),?_,?_,?_⟩
+  refine ⟨Analysis.ListCounts.nodup_iff.mpr (fun i => by have := owners i; omega),
+    Analysis.ListCounts.nodup_iff.mpr (fun k => by have := handles k; omega),?_,?_,?_⟩
   · intro i present used
     have := owners i; have := List.count_pos_iff.mpr present; have := List.count_pos_iff.mpr used; omega
   · intro k present used

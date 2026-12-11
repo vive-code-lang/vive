@@ -11,7 +11,7 @@ fragment ClimbHeap root hole parent
 
 # Cell projects the value at index.
 fragment DescendHeap root n hole index cell child sibling prefer local step
-  static let step = 1 - root
+  static step := 1 - root
   expand HeapPath hole index (if root then hole <= n / 2 else hole < n / 2) (2 * hole + step)
     child := cell
     if index + step < n

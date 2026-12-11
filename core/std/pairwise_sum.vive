@@ -4,7 +4,7 @@ imports byte_layouts
 # A complete pair of rows contributes one row to the next level.
 # A packed binary32 pair fits in a single 64-bit load.
 fragment PairwiseRows bits data leaves columns pitch_cells packed padded local size active tail i j pair out left right x y
-  static let size = bits / 8
+  static size := bits / 8
   active = leaves
   while active > 1
     static if !padded

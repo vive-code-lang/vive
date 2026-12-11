@@ -8,7 +8,7 @@ A generated C or C++ declaration that uses host state includes [vive_abi.h](vive
 
 With C++20, define `VIVE_CPP_SPANS` before including a generated header to use [`get_if` for fresh results](vive_results.h). [Plain range adapters](vive_spans.h) borrow a contiguous view for the duration of the call. Retained loans, bound calls, wrapped owners and callbacks use [vive_borrowed.h](vive_borrowed.h). Include that header directly when you need its adapters independently of an exported signature.
 
-The [worker preamble](../Vive/Core/Native/Callable.lean) depends on the reachable types of each worker or inline package body. A scalar worker imports word operations and range checks for result pointers. Views, buffers and sparse slots add their own helpers. [vive_core.h](vive_core.h) lists all worker helpers in dependency order. The [Lean proof clients](../../proofs/lean/ViveProofs/Renderer/Header/Input.lean) read that list and expand its local includes before checking layouts, conditional macros and function bodies.
+The [worker preamble](../Vive/Core/Native/Callable.lean) depends on the reachable types of each worker or inline package body. A scalar worker imports word operations and range checks for result pointers. Views, buffers and sparse slots add their own helpers. [vive_core.h](vive_core.h) lists all worker helpers in dependency order. Lean proof clients use the [runtime header reader](../Vive/C/RuntimeHeader.lean) to expand those includes in source order before checking layouts, conditional macros and function bodies.
 
 ## Find the implementation
 

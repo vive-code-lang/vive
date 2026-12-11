@@ -26,7 +26,7 @@ private asm fn int32_read_control edit control:mutbytes
 end
 
 private fn int32_masked mask =>
-  let control:u8[4] = ..0
+  control:u8[4] := ..0
   if try int32_read_control control
     return (control.u32le[0] & mask) == mask
   return 0
@@ -43,12 +43,12 @@ static table Int32Shapes
 # to preserve the flags of its scalar binary32 widening. A direct strided
 # qword store rounds first, like its scalar nearbyintf.
 asm fragment Int32Body key read fp clamp size nearby lanes lane reg store
-  static let bits = 8 * size
+  static bits := 8 * size
   static for signed shift to_float from_float in [0 vpsrld vcvtu vcvtps2u, 1 vpsrad vcvt vcvtps2]
     static if signed == key % 2
-      static let lower = bits - 1 + 64 * (1 - signed)
-      static let upper = 512 / lanes - bits + signed
-      static let unit = if read then size else 4
+      static lower := bits - 1 + 64 * (1 - signed)
+      static upper := 512 / lanes - bits + signed
+      static unit := if read then size else 4
       instructions .. x offsets max lo hi index y:%zmm[0..7]
         static if !read
           vpternlogd $255, max, max, max

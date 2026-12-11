@@ -191,14 +191,20 @@ deriving instance ToJson, FromJson for Core.AmbientOp
 deriving instance ToJson, FromJson for Core.LinkedWorker
 deriving instance ToJson, FromJson for Core.LinkedCall
 
--- A region leaf stores the physical declaration directly under its tag.
+-- The object carries the physical declaration. An explicit pair preserves a
+-- field loan even when its words spell an intrinsic operation.
 instance : ToJson Core.RegionOp where
   toJson op :=
     let (address,extent) := op.fields
-    Json.mkObj [("address",toJson address),("extent",toJson extent)]
+    if (op matches .lend ..) && !(Core.RegionOp.ofFields address extent matches .lend ..) then
+      toJson (address,extent)
+    else Json.mkObj [("address",toJson address),("extent",toJson extent)]
 
 instance : FromJson Core.RegionOp where
   fromJson? j := do
+    if let .arr _ := j then
+      let (address,extent) ← fromJson? (α := String × String) j
+      return .lend address extent
     return .ofFields (← j.getObjValAs? _ "address") (← j.getObjValAs? _ "extent")
 
 deriving instance ToJson, FromJson for Core.NativeLeaf
@@ -276,6 +282,7 @@ deriving instance ToJson, FromJson for Core.DestinationOp
 deriving instance ToJson, FromJson for Core.Operation
 deriving instance ToJson, FromJson for Core.ResidentCall
 
+deriving instance ToJson, FromJson for Source.SlotMode
 deriving instance ToJson, FromJson for Source.Formal
 deriving instance ToJson, FromJson for Source.Field
 deriving instance ToJson, FromJson for Source.Exit

@@ -32,9 +32,6 @@ def slot (resolve : Resolve) (params : List String) (location token : String) : 
   let (name, vacant) ← SourceSlots.storageSlotName raw
   slotType resolve params location name spelling (!vacant)
 
-def distinct (kind : String) (names : List String) : Result Unit := do
-  unless Vive.allDistinct names do throw s!"duplicate {kind}"
-
 def argument (resolve : Resolve) (params : List String) (loc : String)
     (signature : Source.Signature) (edits : Std.HashSet String) (formal : Source.Formal) : Result Slot := do
   let type := formal.type <|> signature.resultType formal.name

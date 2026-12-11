@@ -62,7 +62,7 @@ private def creations (observed ordinary : Startup) :=
 
 private def allocationScope := [
   "Both machines start with the declared capabilities and vacant slots under the same launch flags, including the exact denial key. Each execution issues bank identities in its own order",
-  "The reference budget is 100000 stock scheduler ticks. The stock C comparison uses 100000 turns, the turn index as selector, successful configuration and IEEE preflight, and successful pthread creation",
+  s!"The reference budget is {Service.Worker.fuel} stock scheduler ticks. The stock C comparison uses {Service.Worker.fuel} turns, the turn index as selector, successful configuration and IEEE preflight, and successful pthread creation",
   "The little-endian LP64 model reads struct layouts and generated cleanup functions from the unit. The compiler, runtime and OS provide the modeled helper semantics, including storage for an admitted in-range allocation"]
 
 private def counts (report : Value) (base : Orders c) :=

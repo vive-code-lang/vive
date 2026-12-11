@@ -5,6 +5,7 @@ import Vive.Surface.Ownership.Shape
 import Vive.Core.ByteLayout
 import Vive.Surface.Host.Path
 import Vive.Surface.Host.Indices
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Elaboration
 
@@ -12,7 +13,7 @@ def boolTy := Ty.named "Bool"
 
 def bindOutcomeFields (tag : Token) (names : Array Token) (v : Ty) : Solve Unit := do
   let env := (← get).env
-  let some (_,fields) := (env.alternatives v).find? (fun arm => arm.1 == tag.text)
+  let some (_,fields) := (env.matchCases v).find? (fun arm => arm.1 == tag.text)
     | atSite tag.toSite "S_MATCH" s!"unknown alternative {tag.text} for {v}"
   if fields.size != names.size then atSite tag.toSite "S_MATCH" s!"{tag.text} requires {fields.size} payload bindings"
   for (t,ty) in names.zip fields do
@@ -73,8 +74,8 @@ def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Solve (Opti
 /-- One cheap scan chooses one ground nominal identity before any arm is checked.
     Numeric literals and nested matches cannot manufacture that identity. -/
 def matchResultAnchor (keyword : Token) (inputTy : Ty)
-    (arms : Array (Token × Array Token × Token × Expr)) : Solve Ty := do
-  let alternatives := (← get).env.alternatives inputTy
+    (arms : Array (Token × Array Token × Token × Expr)) : Solve (Option Ty) := do
+  let alternatives := (← get).env.matchCases inputTy
   let mut chosen : Option Ty := none
   for (tag,names,_,arm) in arms do
     let some (_,fields) := alternatives.find? (fun candidate => candidate.1 == tag.text)
@@ -88,9 +89,9 @@ def matchResultAnchor (keyword : Token) (inputTy : Ty)
       chosen ← match chosen with
         | none => pure (some ty)
         | some prior => some <$> combine arm.site prior ty
-  let some ty := chosen
-    | atSite keyword.toSite "S_INFERENCE" "match result requires a known context or one exact typed arm"
-  return ty
+  if chosen.isNone && (conditionType? keyword).isNone then
+    atSite keyword.toSite "S_INFERENCE" "match result requires a known context or one exact typed arm"
+  return chosen
 
 /-- Resolve a raw read only at its immediate numeric consumer. Record the
     same checked conversion as an explicit domain call at the read site. -/
@@ -250,10 +251,11 @@ mutual
     -- Payload fields remain scalar/record; only the result may be tagged.
     let copyable := Ownership.copyableMatchField q.env
     let inputType : Solve Ty := do
-      let input ← expression value
+      let target ← match conditionType? keyword with | some ty => some <$> fresh (some ty) | none => pure none
+      let input ← expression value target
       let inputTy ← known value.site input "match requires an exact outcome contract"
-      let alternatives := q.env.alternatives inputTy
-      unless q.env.isOutcome inputTy && !alternatives.isEmpty &&
+      let alternatives := q.env.matchCases inputTy
+      unless !alternatives.isEmpty &&
           alternatives.all (fun arm => arm.2.all copyable) do
         atSite value.site "S_UNSUPPORTED" "match values require an outcome with copyable payloads"
       return inputTy
@@ -265,14 +267,18 @@ mutual
         pure (result,← inputType)
       else do
         let inputTy ← inputType
-        let resultTy ← matchResultAnchor keyword inputTy arms
-        unless Ownership.copyableMatchResult q.env resultTy do
-          atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value"
-        let result ← match expected with
-          | some cell => specify keyword.toSite cell resultTy; pure cell
-          | none => fresh (some resultTy)
+        let anchor ← matchResultAnchor keyword inputTy arms
+        let result ← match expected with | some cell => pure cell | none => fresh anchor
+        if let some ty := anchor then
+          unless Ownership.copyableMatchResult q.env ty do
+            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value"
+          if expected.isSome then specify keyword.toSite result ty
+        else
+          -- A conditional binds no payload names. Both scalar arms can
+          -- share a cell whose type comes from the surrounding expression.
+          require (.scalar keyword.toSite result)
         pure (result,inputTy)
-    let alternatives := q.env.alternatives inputTy
+    let alternatives := q.env.matchCases inputTy
     let mut seen : Std.HashSet String := {}
     for (tag,_,_,_) in arms do
       if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"

@@ -8,15 +8,15 @@ import ViveProofs.Parser.Family.Grammar.Declared
     to the same ordinal and width in the original source file. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (DeclarationFamily RowOrigin)
-open CoreSyntax.Comments (Input Masked)
+open CoreSyntax.Comments (Input Masked Protected)
 open Grammar (Derives)
 open Grammar.Lexical (vocabulary)
 
 namespace Collection
 
 theorem Origin.publication (h : Origin path source key d) :
-    ∃ lines e earlier s, Input source lines ∧ Walk path lines (Masked source) {} earlier s ∧
-      Visible path lines (Masked source) e ∧ Publishes path lines e.statements s e ∧ e.name.text = key ∧ e.family path = d := by
+    ∃ lines e earlier s, Input source lines ∧ Walk path lines (Protected source) {} earlier s ∧
+      Visible path lines (Protected source) e ∧ Publishes path lines e.statements s e ∧ e.name.text = key ∧ e.family path = d := by
   obtain ⟨lines,_,_,doc,e,mem,word,eq⟩ := h
   obtain ⟨earlier,_,s,_,_,prior,hit,_⟩ := doc.walk.cut mem
   exact ⟨lines,e,earlier,s,doc.input,prior,doc.walk.visible mem,hit.published.2.2.2.1,word,eq⟩
@@ -38,7 +38,7 @@ theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
   have marker := h.assembly
   obtain ⟨lines,e,_,_,input,_,see,pub,word,rfl⟩ := h.publication
   obtain ⟨ts,scan,whole,grammar⟩ := Form.definition_syntax schema pub.header marker
-  exact ⟨lines,ts,e.name,e.locals?,input,see.1,word,scan,whole,rfl,grammar⟩
+  exact ⟨lines,ts,e.name,e.locals?,input,fun comment => see.1 (.inl comment),word,scan,whole,rfl,grammar⟩
 
 theorem Origin.body (h : Origin path source key d) :
     ∃ lines part, Input source lines ∧ Body lines (d.firstLine-1) part ∧ part.rows = d.body ∧ part.indent = d.indent ∧

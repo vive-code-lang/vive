@@ -73,6 +73,7 @@ private theorem textBound {str : String} (raw : m.read v = some str.toUTF8.data)
     Rep s m mem (.host .text) (some (.text v)) (some (.byteView ⟨at_,0,str.toUTF8.size⟩)) := by
   have hit := place (i := 0) (x := str.toUTF8) (by simp)
   rw [Nat.add_zero] at hit
+  change mem.regions[ByteRegion.stored at_]? = some str.toUTF8 at hit
   refine .text valid (Space.length raw).symm ?_ raw
   simp [Bodies.bytes,hit,ByteArray.extract,ByteArray.copySlice,ByteArray.size,ByteArray.empty,ByteArray.emptyWithCapacity]
 
