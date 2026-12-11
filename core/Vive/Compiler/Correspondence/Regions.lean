@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! A source region relates its input, observed events and output. Its
     implementation occupies a span of machine execution, which can vary

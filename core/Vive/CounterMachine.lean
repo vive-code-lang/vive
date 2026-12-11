@@ -1,5 +1,3 @@
-import Std
-
 /-!
 A register machine has finitely many instructions and natural-valued counters.
 An increment and either arm of a conditional decrement can jump backward.
