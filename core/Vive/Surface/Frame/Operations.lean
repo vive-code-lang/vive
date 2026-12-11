@@ -87,10 +87,15 @@ def widenFrameInputs (site : Site) (c : Callable) (args : List String) : Compile
   c.widenInputs (← get).shapes args nameType fun x ty d => do
     promoteInteger site (← resolve x) ty d
 
+private def originIndex (row : List (Source.Formal × String)) : Thunk (Std.HashMap String String) :=
+  ⟨fun _ => row.foldl (fun m (f,n) => m.insert f.name n) {}⟩
+
 /-- Use the instantiated layout for a named result on either edge. -/
 def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.Formal)
     (actuals : List String) : Compile Unit := do
-  for (f,n) in formals.zip actuals do
+  let row := formals.zip actuals
+  let operands := originIndex row
+  for (f,n) in row do
     if ← needsDeclaration f n then
       let spelling := f.type <|> c.frame.resultType f.name
       let ty := spelling.getD "word"
@@ -98,10 +103,14 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
         ((← get).placeTypes.named[n]?).elim
           (problem start s!"declare '{n}' or supply the call's type arguments") pure
         else pure ty
-      let actual ← if ty.contains '@' then
-          formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
-        else pure []
-      let place := (← get).calls.resultPlace ty fun root => (actual.lookup root).getD root
+      -- Only scoped records need substitution. Earlier destinations
+      -- can introduce bindings, so resolve a root in the current scope.
+      let s ← get
+      let place := s.calls.resultPlace ty fun root =>
+        let receiver? := (row.head?.filter (·.1.name == root)).map Prod.snd
+        match receiver? <|> operands.get[root]? with
+        | some arg => Id.run (mapArgument (pure ∘ s.path) arg)
+        | none => root
       discard <| bindOutput (start.toSite.token n) place.ty true
 
 /-- An editor's first formal comes from the indexed store. The remaining
