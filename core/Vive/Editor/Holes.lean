@@ -16,7 +16,7 @@ private def headSite (d : Source.Declaration) :=
     ordinary navigation. An unrelated private helper is never a candidate. -/
 private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) : Result (Std.HashMap (String × Nat × String) String) := do
   let mut names := {}
-  if let .file _ files := p.admission then
+  if let .file _ files _ := p.admission then
     let scope ← files.callScope doc.path
     for (n,c) in scope.toList do
       if let some path := c.modulePath then
@@ -152,7 +152,7 @@ private def checkDraft (doc : Document) (sources : Sources)
   else do
     let library? := sources.library?.filter fun _ => Surface.Preamble.present draft.source
     let providers ← Surface.ModuleGraph.providerPaths library?.toList texts
-    Edits.ofFile doc.path texts.toList providers
+    Edits.ofFile doc.path texts.toList providers (authoring := !draft.remaining.isEmpty)
   let some key := input.documentKey? doc.path
     | throw (IO.userError "file is outside the selected program")
   if draft.remaining.isEmpty then return #[]

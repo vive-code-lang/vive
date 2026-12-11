@@ -34,11 +34,13 @@ def Files.valueCatalog (files : Files) (graph : Surface.ModuleGraph) (pending? :
 def Files.admitValues (files : Files) (graph : Surface.ModuleGraph) : Except String Surface.Frontend := do
   Surface.Frontend.admit graph (← files.valueCatalog graph)
 
-def Files.lowerValues (files : Files) (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
-  let m ← (← files.admitValues graph).lowerLinked
+def Files.lowerValues (files : Files) (graph : Surface.ModuleGraph) :
+    Except String (Surface.Frontend.LinkedModule × Surface.Frontend) := do
+  let front ← files.admitValues graph
+  let m ← front.lowerLinked
   let owner := graph.modules[0]!
   let types := Surface.Frame.primitiveRecords (some owner.path) owner.parsed
-  return {m with unit := {m.unit with declarations := m.unit.declarations ++ types}}
+  return ({m with unit := {m.unit with declarations := m.unit.declarations ++ types}},front)
 
 def Files.admitFrame (files : Files) (graph : Surface.ModuleGraph) :
     Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do

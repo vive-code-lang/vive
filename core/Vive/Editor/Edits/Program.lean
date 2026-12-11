@@ -59,7 +59,7 @@ private def Syntax.addValue (x : Syntax) (file : String) (f : Surface.CheckedFun
   {x with values := x.values.alter site fun vs => some ((vs.getD #[]).push row)}
 
 inductive Admission where
-  | file (checked : Core.Checked) (files : Source.Files)
+  | file (checked : Core.Checked) (files : Source.Files) (authored : Thunk Syntax)
   | project (linked : Project.Linked)
 
 /-- Ordinary admission is enough to check a completed draft. -/
@@ -75,7 +75,7 @@ structure Program extends Snapshot where
 
 def Program.checked (p : Program) : Core.Checked :=
   match p.admission with
-  | .file checked _ => checked
+  | .file checked .. => checked
   | .project linked => linked.checked
 
 def Program.project? (p : Program) : Option Project :=
@@ -83,27 +83,26 @@ def Program.project? (p : Program) : Option Project :=
   | .project linked => some linked.project
   | .file .. => none
 
-def ofFile (file : String) (overlay : Source.Texts) (providers : List System.FilePath := []) : IO Snapshot := do
-  let (files,_) ← Source.loadEntry file overlay none providers
+private def Syntax.ofFile (texts : Source.Texts) (values : Std.HashMap String Surface.Frontend) : Syntax := Id.run do
+  let mut x : Syntax := {}
+  for (path,_) in texts do
+    let some f := values[path]? | continue
+    let labels := f.graph.pathsByLabel
+    for u in f.graph.modules do x := x.addModule u.path u.source u.parsed
+    for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
+  return x
+
+def ofFile (file : String) (overlay : Source.Texts) (providers : List System.FilePath := [])
+    (authoring := true) : IO Snapshot := do
+  let initial : Source.Snapshot := {frontends? := if authoring then some {} else none}
+  let snap ← Source.Snapshot.capture [file] overlay {} initial providers
+  let files ← IO.ofExcept snap.toFiles.bindFrameImports
+  let values := snap.frontends?.getD {}
   let modules ← IO.ofExcept files.modules
   let source ← IO.ofExcept (Frontend.declarations modules)
   let (checked,requirements) ← IO.ofExcept <| Core.withRequirements source.program fun _ _ c rows => (c,rows)
-  return ⟨.file checked files,requirements,modules,files.sourcePaths⟩
-
-private def Syntax.ofFile (files : Source.Files) (texts : Std.HashMap String String) : IO Syntax := do
-  let mut x : Syntax := {}
-  for (path,src) in files.texts do
-    let graph ← if let some capture := files.surfaceCaptures[path]? then
-      IO.ofExcept (Surface.ModuleGraph.restore capture texts)
-    else if files.frames.contains path then Surface.ModuleGraph.load path (some src) texts
-    else continue
-    let frontend ← if graph.frames.isEmpty then some <$> IO.ofExcept (files.admitValues graph)
-      else pure (← IO.ofExcept (files.admitFrame graph)).2.2
-    let labels := graph.pathsByLabel
-    for u in graph.modules do x := x.addModule u.path u.source u.parsed
-    if let some f := frontend then
-      for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
-  return x
+  let authored := Thunk.mk fun _ => Syntax.ofFile files.texts values
+  return ⟨.file checked files authored,requirements,modules,files.sourcePaths⟩
 
 def ofProject (project : Project) : IO Snapshot := do
   let linked ← IO.ofExcept project.link
@@ -142,16 +141,16 @@ private def Syntax.ofProject (linked : Project.Linked) : IO Syntax := do
 
 def Snapshot.documentKey? (s : Snapshot) (path : String) : Option String :=
   match s.admission with
-  | .file _ files => (files.sourceTexts.find? (·.1 == path)).map Prod.fst
+  | .file _ files _ => (files.sourceTexts.find? (·.1 == path)).map Prod.fst
   | .project linked => linked.images.findSome? fun (_,img) =>
     (img.docs.toList.find? (·.2.path == path)).map Prod.fst
 
 /-- Recover editable body ranges and value contracts from the admitted sources. -/
 def Snapshot.program (s : Snapshot) : IO Program := do
   match s.admission with
-  | .file _ files =>
+  | .file _ files authored =>
     let texts := Std.HashMap.ofList files.sourceTexts
-    return ⟨s,texts.map Document.parse,← Syntax.ofFile files texts⟩
+    return ⟨s,texts.map Document.parse,authored.get⟩
   | .project linked => return ⟨s,linked.documents,← Syntax.ofProject linked⟩
 
 def load (r : Input) : IO Program := do

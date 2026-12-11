@@ -67,10 +67,12 @@ def logical_bodies(directory):
     plan['checks'] = [case('go', [3], 7)]
     batch.apply(root, plan)
     root.write_text('module sample;\nprivate fn step(x:word, bump:word=1) -> r:word = x + bump;\n'
-                    'pub fn go(x:word) -> y:word = step(x)?;\n')
-    plan = batch.inspect(root, ['step'])
+                    'pub fn go(x:word) -> y:word = step(x)?;\n'
+                    'pub run(x:Word) -> Word { return go(x); }\n')
+    plan = batch.inspect(root, ['step', 'run'])
     plan['edits']['defaults.vive::step']['body'] = '= x + bump + 1;'
-    plan['checks'] = [case('go', [3], 5)]
+    plan['edits']['defaults.vive::run']['body'] = '{ return go(x + 1); }'
+    plan['checks'] = [case('go', [3], 5), case('run', [3], 6)]
     batch.apply(root, plan)
     for default, marker, result in [('5', '=', 9), ('u8.max', '=>', 259)]:
         root.write_text(f'places: word\nfn count tag -> len, flags={default} {marker} tag\n'
