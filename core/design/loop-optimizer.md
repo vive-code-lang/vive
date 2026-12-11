@@ -222,8 +222,8 @@ A packed three-byte field never requires a fourth byte.
 For ordinary loads and stores, the solver starts at each final access.
 It constructs predecessor rules as needed. Suppose `src[j]` succeeded.
 That tells us the view contains at least one byte. It gives no upper
-bound on an independent index `i`. The search tries a small input, its
-neighbor and a large input for `i`. The neighboring trial helps when
+bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
+use a small value for `i`, its neighbor and a large value. The neighbor helps when
 wrapping sends the largest input back to a small index. The solver
 propagates all three values through binary operations with one varying
 input and stores their results once per instruction. For `(base +% i) *% 2`
@@ -311,7 +311,7 @@ test and the second copy of the lap.
 | Access | What establishes its bound |
 | --- | --- |
 | Ordinary or specialized worker | The [worker proof](../Vive/Core/Native/BoundsProof.lean) follows retained inputs through selection. [Incoming extents](../Vive/Core/Optimize/Loops/IncomingProof.lean) account for repeated arguments and subviews. [Direct calls](../Vive/Core/Native/CallBoundsProof.lean) establish specialized conditions from the caller's frame. [Provider inspection](../Vive/Core/Native/Bounds.lean) lists [per-exit promises](../Vive/Core/Optimize/ReturnBoundsProof.lean), including any the linked provider must uphold. |
-| Guarded copy or shared scalar body | The [guarded proof](../Vive/Core/Native/GuardedBounds.lean) follows the tested extent and actual path. Outside edges to a shared body must refresh its guard. A [helper](../Vive/Core/Optimize/Elision/StreamCalls.lean) may write the payload if the descriptor survives on continuing edges. For ordered streams the wrapping cursor must match the source index on every iteration. |
+| Guarded copy or shared scalar body | The [guarded proof](../Vive/Core/Native/GuardedBounds.lean) follows the tested extent and actual path. Outside edges to a shared body must refresh its guard. A [helper](../Vive/Core/Optimize/Elision/StreamCalls.lean) may write the payload if the descriptor survives on continuing edges. If the same slot goes to two parameters, both must preserve it on that exit. A window at either position prevents this exemption. For ordered streams the wrapping cursor must match the source index on every iteration. |
 | Affine nest or packed transpose | The [point checker](../Vive/Core/Optimize/Loops/Affine/Point.lean) and renderer share the instruction and counter order. The [proof](../Vive/Core/Optimize/Loops/Affine/PointProof.lean) covers packed transfers and scalar fringes inside the tested rectangle. |
 | Rows in byte views | The [row planner](../Vive/Core/Optimize/Loops/Lanes/Pitched.lean) recognizes each stream's fixed origin and signed pitch. The preflight fits the complete rows in each view. Overlapping views need equal pitches and compatible windows in the first row. For ordinary and paired cells, [the bounds proofs](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) establish capacity and same-row separation from the tested windows. They rely on the planner recognizing the source addresses and the native code carrying out the test. The native compiler chooses how many cells to group and interleave. The loop retains row order. A short or conflicting window falls back to the original checked path and preserves earlier writes. |
 | Hash directory | The [geometry check](../Vive/Core/Native/StorageBounds.lean) proves directory reads fit. A [successful cell borrow](../Vive/Core/Optimize/Loops/Storage/CarryProof.lean) can justify reading the next link ahead of a comparison. The linked cell itself keeps capacity and occupancy checks because publication analysis has limited information about prior mutations. |
@@ -1392,7 +1392,9 @@ second equation for the index **at the multiplication**. For a checked
 sum, it checks both the sum and the tested addend **at the comparison**.
 The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
 these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
-and the entry facts that justify each merged window. The planner
+and the entry facts that justify each merged window. On each internal
+edge admitted by the guards, the recurrence table supplies a predecessor
+equation for every fact required at the next instruction. The planner
 checks the margins for all fields in one search. If it cannot prove
 one of them, it tests each field’s own endpoints instead.
 The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/Ordered/Body.lean)
