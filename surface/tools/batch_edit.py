@@ -327,7 +327,7 @@ def combine(plans):
     return edits, encode(checks)
 
 
-def evidence(project, before, after, targets, moves, checks, proc):
+def evidence(project, before, after, targets, moves, checks, proc, *, coverage):
     changes, bindings, callers, affected = impact(before, after, targets, moves)
     previous, current = project.targets(before), project.targets(after)
     missing = sorted(previous.keys() - current.keys())
@@ -336,7 +336,7 @@ def evidence(project, before, after, targets, moves, checks, proc):
     tests = [dict(package=pkg, test=name, entry=entry)
              for (pkg, kind, name), entry in current.items() if kind == 'test' and entry in affected]
     roots = [r['symbol'] for k in sorted(affected) for r in after.rows.get(k, ())
-             if r['contract']['public'] or k in targets]
+             if r['contract']['public'] or k in targets] if coverage else []
     trials = [(after.entry(case['entry']), [str(i) for i in case.get('inputs', [])]) for case in checks]
     observations = exchange(proc, dict(proofs=roots, checks=trials))
     results = []
@@ -344,7 +344,7 @@ def evidence(project, before, after, targets, moves, checks, proc):
         matches = json.dumps(observed, sort_keys=True) == json.dumps(case['expect'], sort_keys=True)
         results.append(dict(case, actual=observed, passed=matches and 'error' not in observed))
     proofs = {s: dict(selector=after.symbols[s], **r.get('exports', [r])[0])
-              for s, r in observations['proofs'].items()}
+              for s, r in observations['proofs'].items()} if coverage else None
     modes = {k: after.arithmetic(k) for k in targets if k in after.spans and after.arithmetic(k)}
     result = dict(checked=dict(files=sorted(after.texts), procedures=len(after.symbols)),
                   changed_contracts=changes, changed_calls=bindings, affected_callers=callers,
@@ -355,7 +355,7 @@ def evidence(project, before, after, targets, moves, checks, proc):
     return result
 
 
-def apply(path, *plans, preview=False, features=()):
+def apply(path, *plans, preview=False, features=(), coverage=True):
     edits, checks = combine(plans)
     with edit.edit_lock():
         project = Project(path, features)
@@ -373,7 +373,7 @@ def apply(path, *plans, preview=False, features=()):
                     files[file] = (old, text.encode(), info)
                 after, proc = compiler.enter_context(project.check(before.texts | updated))
             verify_definitions(before, after, targets, moves)
-            result = evidence(project, before, after, targets, moves, checks, proc)
+            result = evidence(project, before, after, targets, moves, checks, proc, coverage=coverage)
 
         def verify():
             project.verify(before)
@@ -394,6 +394,8 @@ def main(argv=None):
     parser.add_argument('root', type=Path, help='entry .vive file, package directory or vive.toml')
     parser.add_argument('args', nargs='*', metavar='SELECTOR|PLAN')
     parser.add_argument('--feature', action='append', default=[])
+    parser.add_argument('--no-coverage', action='store_false', dest='coverage',
+                        help='omit per-procedure proof reports during preview or apply')
     args = parser.parse_intermixed_args(argv)
     try:
         if args.action == 'inspect':
@@ -402,7 +404,8 @@ def main(argv=None):
             if not args.args:
                 parser.error('provide one or more plans, or - for stdin')
             plans = [json.loads(sys.stdin.read() if arg == '-' else Path(arg).read_text()) for arg in args.args]
-            result = apply(args.root, *plans, preview=args.action == 'preview', features=args.feature)
+            result = apply(args.root, *plans, preview=args.action == 'preview',
+                           features=args.feature, coverage=args.coverage)
         print(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
         return 0
     except edit.EditError as error:

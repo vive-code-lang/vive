@@ -15,10 +15,10 @@ def case(name, args, result):
     return dict(entry=name, inputs=args, expect=dict(status=status, result=result))
 
 
-def rejected(path, code, *plans):
+def rejected(path, code, *plans, **options):
     before = {p: p.read_bytes() for p in path.parent.rglob('*.vive')}
     try:
-        batch.apply(path, *plans)
+        batch.apply(path, *plans, **options)
     except batch.Rejected as e:
         assert code == e.code, (e.code, e.details)
         assert all(p.read_bytes() == data for p, data in before.items())
@@ -42,7 +42,8 @@ def scalar(directory):
     assert failure['diagnostic']['source'].endswith('helper.vive')
     helper.write_text(helper.read_text().replace('return step(x)', 'return x'))
     plan['checks'] = [case('go', [3], 6)]
-    failure = rejected(root, 'E_REFERENCE', plan)
+    failure = rejected(root, 'E_REFERENCE', plan, coverage=False)
+    assert failure['proofs'] is None
     assert failure['tests']['reference'][0]['actual']['result'] == 5
     plan['checks'] = [case('go', [3], 5)]
     first, second = [{k: change} for k, change in plan['edits'].items()]
