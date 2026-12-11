@@ -52,7 +52,8 @@ theorem Matched.single (h : Matched c g) (schema : Schema g) (bound : i < g.slot
 private theorem produced (root : g.roots dst = some (.exact j none)) :
     Typing.result g s (.inject dst tag ids) true = (moveFields s dst ids).setIfInBounds dst (.borrowed j) := by
   rw [←injected (g:=g) (tag:=tag),Typing.result_edits (by rfl),Typing.changes_inject,Typing.apply_tail]
-  simp [Typing.writeState,Typing.writeRoots,Typing.loanSource,root,Id.run,pure]
+  dsimp only [Typing.writeState,Typing.writeRoots,Typing.loanSource,Id.run,pure]
+  simp [root]
 
 theorem Matched.mutableInjection (h : Matched c g) (schema : Schema g)
     (types : Typing.HasOperands g (.inject dst tag ids)) (ran : transfer c pc held s (.inject dst tag ids) = .ok out)
