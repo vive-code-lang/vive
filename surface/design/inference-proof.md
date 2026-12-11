@@ -233,12 +233,14 @@ published names by the declarations and public name set of the input.
 ### From requests to checked workers
 
 A template call puts a numeric requirement on a fresh variable, then
-checks its arguments and records a request. Lean proves that every
-request in the production queue has this requirement. After the solver
-succeeds, every assignment satisfying its equations gives the request
-variable the same declared numeric domain. This property holds for
-all accepted bodies, including requests introduced while checking
-an instance. [Numeric arguments](../../proofs/lean/ViveProofs/Inference/Templates/Numeric.lean)
+checks its arguments and records a request. The compiler solves the
+ordinary bodies together, then solves each new instance separately.
+Before starting an instance, it drops the previous batch’s checks
+and conversion hints and keeps the solved types. Lean proves that
+every new request carries a numeric requirement and that later batches
+preserve earlier answers. After each successful solve, every assignment
+satisfying the equations gives each queued variable a unique declared
+numeric domain. [Numeric arguments](../../proofs/lean/ViveProofs/Inference/Templates/Numeric.lean)
 
 Once the compiler reaches the queue, `checkPrepared_finite` proves it
 reaches an actual stop or diagnostic in finitely many steps. A new
