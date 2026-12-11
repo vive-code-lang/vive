@@ -109,7 +109,7 @@ fn settle(val balance, amount) -> left short
 ### Spell the types and modes once
 
 - `fn f(a b:word, edit row:Row, val step:u8)` groups adjacent names by type and mode. Header parentheses are optional. Separate expression operands with commas.
-- `fn twice(x:word): word = x * 2` returns one anonymous word. `-> :word` also works, including with bare inputs. With `places: word`, `=>` is anonymous and `-> size` means `-> size:word`. `-> word` **names a place**.
+- `fn twice(x:word) -> word = x * 2` returns one unnamed value. Use a built-in, capitalized or compound type, e.g. `-> Row`, `-> &Row@src`. Declared places win. Force a type with `): T` or `-> :T`, including lowercase aliases. With `places: word`, `=>` returns an unnamed word, `-> size` names one and `-> bytes:word` names the word `bytes`.
 - `-> hi lo:u8 count:word` gives both hi and lo type u8. `! count reason:u8` types names individually, keeping count’s type. Separate unlike groups with commas.
 - `places row:Row done:bool` gives named defaults to bodies and headers. `signature: row:Row` applies to headers. `signature edit: row:Row` adds a mode. Explicit annotations override file defaults.
 - With outputs filled, end the body or `return`. `return a, b + 1` publishes in order. `fail` exits directly, `fail code` supplies its result. A false `guard` or failed bounds check propagates refusal and must satisfy that exit.
@@ -168,11 +168,11 @@ fn pages(n, per_page) =>
   if n % per_page == 0 return q
   return q + 1
 
-fn fits(start count limit) -> :bool
+fn fits(start count limit) -> bool
   return start <= limit && count <= limit - start
 
 fn next_index(x:u8) => word(x) + 1
-fn next_byte(x:u8) -> :u8 = x +% 1
+fn next_byte(x:u8) -> u8 = x +% 1
 
 type Delta = range<-60,60,i16>
 fn change(x y:i16): Delta = Delta(i32(x) - i32(y))
@@ -370,7 +370,7 @@ fn measure(dx dy:word): word
 | Fill remaining fields with checked zeroes | `Region(..0)`, `let cells:Point[4] = ..0` |
 | Copy selected fields | `x y := ..p` or `x := p.x` |
 | Name fields as places | `place ..p`, `place p(x y)`, `place horizontal = p.x` |
-| Open header fields | `fn distance(..p:&Point) -> :word`, `fn reset(edit p(x):Point)` |
+| Open header fields | `fn distance(..p:&Point) -> word`, `fn reset(edit p(x):Point)` |
 | Update in order | `set p(x, y: x + 1)` reads local x |
 | Transfer fields | `pack pair left right`, `unpack pair left right`. Live sources, vacant destinations. |
 
@@ -424,7 +424,7 @@ Import `std/option.vive` for `Option<T>`, `Some(...)`, `None()`. `option_ref(&op
 
 ## 6. Parse and write bytes
 
-Borrow `bytes` or write through `edit dst:mutbytes`. `"A\x00é"` has four bytes, no terminator. Pass a literal directly. To name one use `let text:bytes` then `bytes.window text "AB" 0 2 ?`. `text := "AB"` fails. Compare whole views with `==` or `!=`. `src.len` counts bytes. `src[i]` reads a word. `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask explicitly for truncation.
+Borrow `bytes` or write through `edit dst:mutbytes`. Pass a literal directly or bind `src := "A\x00é"`. Here `src.len` is four bytes, no terminator. Compare whole views with `==` or `!=`. `src[i]` reads a word. `src[i] in ":"` tests for 58. Stores above 255 refuse. Mask explicitly for truncation.
 
 ### Separate validation from commitment
 
@@ -484,7 +484,7 @@ fn lengths(src:bytes, cut:word) -> left right:word
 
 A logical `fn` infers a unique lender even for fields of different types. Choose `@src` or admit `@left|right`. Name lenders around unanchored edits of potentially owning records. Scoped positions require anchors.
 
-`fn prefix(row:&u8[4], n:word) -> :bytes = row[..n]` lends shared storage. Inference prefers eligible input windows over references or slices. Specify `@row` or `@row|input` to override. Bind slice arguments to outlive the loan.
+`fn prefix(row:&u8[4], n:word) -> bytes = row[..n]` lends shared storage. Inference prefers eligible input windows over references or slices. Specify `@row` or `@row|input` to override. Bind slice arguments to outlive the loan.
 
 Compute scalars first, then `return kind, stop, src[start,size]`, or build the window in its result slot. Returning or moving a descriptor copy loses the loan.
 
@@ -596,7 +596,7 @@ import std/serialization.vive
 import std/json.vive
 import std/byte_buffer.vive
 
-fn quoted(src:bytes) -> :buffer<u8>
+fn quoted(src:bytes) -> buffer<u8>
   n := json_quoted_len(src)?
   using on fail buf := byte_buffer_zeroed(n)?
   at := 0
@@ -1132,7 +1132,7 @@ Groups flatten in declaration order. `source.origin` selects one input, `..sourc
 
 In parentheses, trailing ordinary or `val` integer groups accept literal defaults. In `fn f(x:word, a b:u8=1)` omit b or both. `f(..)` prefers matching names. In `-> kind:word, width flags:word=0` omit the last result **group** together. Supply every frame slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
-Call `fn Run_size(r:Run) -> :word` as `r.size()?`. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
+Call `fn Run_size(r:Run) -> word` as `r.size()?`. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
 ### Share a group and an opaque type
 
@@ -1200,7 +1200,7 @@ Infer T in `fn first<T>(rows:T[]) -> item:&T@rows` from inputs and destinations 
 ```vive
 interface Weight
   type Item
-  fn cost(self:&Self, x:Item) -> :word
+  fn cost(self:&Self, x:Item) -> word
 
 struct Rate factor:word
 struct Fixed price:word
@@ -1252,10 +1252,10 @@ Unconstrained T lacks arithmetic. `T:ord` promises ordering. Generate width-spec
 struct Range<T> lo hi:T
 interface Extent
   type Width
-  fn length(self:&Self) -> :Width
+  fn length(self:&Self) -> Width
 
 static for T in [u8 u16 u32 word]
-  private fn length_{T}(r:&Range<T>) -> :T = r.hi - r.lo
+  private fn length_{T}(r:&Range<T>) -> T = r.hi - r.lo
   impl Extent for Range<T>
     type Width = T
     length = length_{T}
@@ -1368,7 +1368,7 @@ fn both(n:word) -> low high:word
   return cap_small(n)?, cap_large(n)?
 ```
 
-Input 40 yields 15 and 40. In a concrete `fn` write `Clamp result n limit` alone. **Use spaces.** Use `expand` for shared or computed names, no arguments or a grouped first argument. **Keep `expand` in reusable templates.** A client’s procedure can silently shadow a direct call.
+Input 40 yields 15 and 40. In a concrete `fn` write `Clamp(result, n, limit)` or `Clamp result n limit` on its own line, without `?`. Use `Name()` for no arguments. **Keep `expand` for templates, shared or computed names.** A procedure can shadow a fragment.
 
 - Untyped parameters substitute syntax, repeating effects. `input:expr` or `input:word` captures once. Parenthesize compound arguments. `local ..` hides simple assignment targets, declarations and loop binders. List private destinations written only by calls. Expose outputs as parameters. `width = row.width` keeps the field spelling. In `fragment Add rows i local {row}`, `edit rows[i] as {row}_0?` preserves the caller’s `row_0`.
 - `..body` inserts an indented block including its exits. `expand Foo(..)` and `instantiate Bar(..)` forward matching arguments. Pass `(base:word, delta:u8)` as one text argument.
@@ -2039,7 +2039,7 @@ Preserve the signature, domain, effects and complexity. Rerun the failing call a
 
 | Symptom | First thing to try |
 | --- | --- |
-| Unexpected `fn`, colon or brace | Check the driver and form (§1). Values need `module name;`. For logical results try `): word`. |
+| Unexpected `fn`, colon or brace | Check the driver and form (§1). Values need `module name;`. For one unnamed result try `-> word`. |
 | Unknown type or literal | Declare domains, convert nominal types, annotate bindings. Try `places: word`. |
 | Unknown call or arity | Inspect **from the caller**. Check imports, visibility, namespace, type arguments and destinations. |
 | `S_CALL`, `S_EFFECT` | Use `val` to copy, `edit` to write, `move` to consume, `&` to share. |
