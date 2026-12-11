@@ -119,18 +119,19 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
     idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
   return {idx with locals := idx.locals ++ sites}
 
-private def fieldTokens (doc : Document) (name : Token) : Std.HashMap String Token := Id.run do
+private def fieldTokens (doc : Document) (name : Token) : Spellings := Id.run do
   let mut targets := {}
   let mut braced := false
   let indent := (doc.row name.line)[0]?.elim 0 (·.column)
   for l in [name.line:doc.rows.size+1] do
     let row := doc.row l
     if !braced && l > name.line && row[0]?.any (·.column ≤ indent) then break
-    for t in row do
+    for j in [:row.size] do
+      let t := row[j]!
       if l == name.line && t.column ≤ name.column then continue
       if t.text == "{" then braced := true
       if t.text == "}" then return targets
-      if !targets.contains t.text then targets := targets.insert t.text t
+      targets := remember targets t (row[j+1]?.any (·.text == ":"))
   return targets
 
 private def packedDetail (key : String) (f : Core.PackedField) : String :=
@@ -155,7 +156,7 @@ private def packetSymbols (doc : Document) (name : Token) (entries : Core.Packed
   let tokens := fieldTokens doc name
   let mut fields := {}
   for (key,f) in entries do
-    let some t := tokens[key]? | continue
+    let some (t,_) := tokens[key]? | continue
     let detail := packedDetail (name.text ++ "." ++ key) f
     fields := fields.insert key (doc.symbol t .field detail)
   return fields
@@ -259,7 +260,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let some r := records[name]? | continue
       let tokens := fieldTokens doc t
       let fields := idx.recordFields r origin fun key detail =>
-        (tokens[key]?).map fun t => doc.symbol t .field detail
+        (tokens[key]?).map fun (t,_) => doc.symbol t .field detail
       idx := idx.declaredFields doc name fields
   -- Display one spelling in signatures while indexing every visible import.
   let globals := idx.calls.nominals.bindings.fold (init := idx.globals) fun globals alias key =>
