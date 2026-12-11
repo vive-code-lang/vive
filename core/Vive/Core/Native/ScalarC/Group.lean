@@ -26,10 +26,8 @@ private def Member.children (f : Member p texts) : List Key :=
     return (name,site.symbol)
 
 def gather (p : Checked) (texts : List String) (name symbol : String)
-    (index : Worker.Index texts := DefinitionIndex.prepare Parser.parseWorker texts) : Result (List (Member p texts)) := do
-  let get := fun key => member p texts key index
-  let keys ← reachableFromRoots [(name,symbol)] (fun k => (get k).map Member.children)
-  keys.mapM get
+    (index : Worker.Index texts := DefinitionIndex.prepare Parser.parseWorker texts) : Result (List (Member p texts)) :=
+  collectFromRoots [(name,symbol)] (member p texts · index) (·.map Member.children) (·.toOption.toList)
 
 private def seeds (members : List (Member p texts)) : List Transfers.Formal :=
   let called := members.flatMap Member.children
