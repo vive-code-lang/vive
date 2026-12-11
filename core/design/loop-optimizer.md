@@ -838,7 +838,9 @@ If a helper adds two samples, the map can call it with the same
 sample twice. Call admission checks that both parameters preserve
 the value. Each imported byte view still needs its own slot.
 
-The planner tests each condition separately. In
+A lane plan shares its [clipped bounds and remaining tests](../Vive/Core/Optimize/Loops/Lanes/Transfer.lean)
+between entry fitting and native emission. Each unresolved test must pass before
+the group commits. In
 [`sum_u64le`](../tests/integration/typed_lanes/maps.vive), all three
 cell indices fit the current group, but adding two words can still
 overflow. The group checks the sum. If it overflows, the original
