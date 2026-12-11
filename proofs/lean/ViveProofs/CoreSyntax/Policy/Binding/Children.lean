@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ExclusiveSlices.GroupOrigin
 import ViveProofs.CoreSyntax.Policy.Binding.Values
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
 import Vive.Core.Result.Lists
@@ -49,36 +50,17 @@ def Translated (src : Proc) := Stage (Shift src) src
 
 theorem Translated.refl (src) : Translated src src := ⟨rfl,fun _ m _ => ⟨_,m,.same⟩⟩
 
-private theorem supported {test : Bool} {f : Proc → Result Group}
-    (ok : ((if test then Check.atSource loc (ValueInputs.addGenerated worker names) else pure worker) >>= f) = .ok out)
-    (h : Translated src worker) : ∃ v, Translated src v ∧ f v = .ok out := by
-  split at ok
-  · obtain ⟨v,read,ok⟩ := bind_ok ok
-    exact ⟨v,Stage.then_ h (generated (Result.of_mapError read)) (fun _ _ p q => q.direct p),ok⟩
-  · exact ⟨worker,h,ok⟩
+private theorem supported (inputs : BoundInputs worker v) (h : Translated d worker) : Translated d v := by
+  cases inputs with
+  | same => exact h
+  | copied run => exact Stage.then_ h (generated run) (fun _ _ p q => q.direct p)
 
 theorem group (ok : lowerProc records scope ids edits n pairs bound d = .ok out) : Translated d out.worker := by
-  unfold lowerProc at ok
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> try contradiction
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩
-  · obtain ⟨_,read,ok⟩ := bind_ok ok
-    cases Except.ok.inj ok; exact ⟨rfl,rows read⟩
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> try contradiction
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  split at ok <;> try contradiction
-  obtain ⟨spans,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  split at ok <;> try contradiction
-  obtain ⟨ls,read,ok⟩ := bind_ok ok
-  obtain ⟨v,base,ok⟩ := supported (src:=d) ok ⟨rfl,rows read⟩
-  obtain ⟨ws,_,ok⟩ := bind_ok ok
-  have ready : Translated d {v with childWindows := ws} := ⟨base.header,base.calls⟩
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩
-  · cases Except.ok.inj ok; exact ready
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> cases Except.ok.inj ok <;> exact ready
+  cases group_origin ok with
+  | ordinary _ read => exact ⟨rfl,rows read⟩
+  | child _ _ read inputs =>
+    have kept := supported (d:=d) inputs ⟨rfl,rows read⟩
+    exact ⟨kept.header,kept.calls⟩
 
 def Visible (src dst : Proc) := dst.args = src.args ∨ dst.childWindows ≠ []
 

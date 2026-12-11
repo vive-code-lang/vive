@@ -1,6 +1,7 @@
 import Vive.Core.SourceScope
 import Vive.Core.Aliases
 import Vive.Core.ExclusiveSlices.Resident
+import Vive.Core.ExclusiveSlices.ChildFrame
 import Vive.Core.BufferRepeat
 import Vive.Core.ValueInputs
 
@@ -9,8 +10,6 @@ import Vive.Core.ValueInputs
     owner's slot and two scalar bounds. Only checked child operations can access
     the backing, and ordinary call return/refusal restores the single owner. -/
 namespace Vive.Core.ExclusiveSlices
-
-private def loc (d : Proc) (words : List String) : Line := {location := d.location, content := .text words}
 
 private def childWorker (name operation : String) (args locals : List Slot)
     (steps : Array (List String)) : Proc :=
@@ -118,43 +117,9 @@ def boundTargets (scope : ProcedureScope) (b : MethodBinding) : Result (List Str
   if (children generic).isEmpty then return []
   return [generic.name, (← scope.resolve b.origin b.target).name]
 
--- Endpoints belong to the current parent. Only a successful bounds and separation
--- check can call the worker with the two new child windows, in the caller's order.
-private def rangeWrappers (d template : Proc) (n : Names) (name : String) (root : Slot)
-    (ordinary : List Slot) (outputs : List Slot → List String → List String) : List Proc := Id.run do
-  let a := n.first++"_a"
-  let b := n.first++"_b"
-  let c := n.first++"_c"
-  let e := n.first++"_e"
-  let leftWidth := n.cut++"_width"
-  let rightWidth := n.right++"_width"
-  let endpoints := [a,b,c,e].map fun key => liveSlot key .word
-  let parent := [root,liveSlot n.first .word,liveSlot n.count .word] ++ endpoints
-  let outer := root :: endpoints
-  let pass := n.first++"_pass"
-  let other := n.first++"_other"
-  let invoke := fun target args => wrapperCall d target (args ++ ordinary.map (·.name)) (.otherwise n.refusal)
-  let bounds := #[loc d ["le",a,b,"else",n.refusal], loc d ["le",c,e,"else",n.refusal],
-    loc d ["le",b,n.count,"else",n.refusal], loc d ["le",e,n.count,"else",n.refusal],
-    loc d ["le",b,c,"->",pass,other]]
-  let separation := #[loc d ["le",e,a,"else",n.refusal]]
-  let body := bounds ++ separation ++ #[loc d ["add",n.cut,n.first,a],loc d ["sub",leftWidth,b,a],
-    loc d ["add",n.right,n.first,c],loc d ["sub",rightWidth,e,c],
-    invoke name [n.root,n.cut,leftWidth,n.right,rightWidth],loc d ["return","ok"],loc d ["return","err"]]
-  let inside := {template with
-    name := name++"_ranges_child", args := parent++ordinary
-    requiredReadOnly := template.requiredReadOnlyFor (parent++ordinary)
-    locals := [n.cut,leftWidth,n.right,rightWidth].map fun key => {name := key, ty := .word}
-    yes := outputs parent d.yes, no := outputs parent d.no, childWindows := [⟨1,2⟩]
-    labels := [(other,bounds.size),(pass,bounds.size+separation.size),(n.refusal,body.size-1)], body}
-  let direct := {template with
-    name := name++"_ranges", args := outer++ordinary
-    requiredReadOnly := template.requiredReadOnlyFor (outer++ordinary)
-    locals := [{name := n.size, ty := .word}]
-    yes := outputs outer d.yes, no := outputs outer d.no, labels := [(n.refusal,3)]
-    body := #[loc d ["buffer.len",n.size,n.root],invoke inside.name [n.root,"0",n.size,a,b,c,e],
-      loc d ["return","ok"],loc d ["return","err"]]}
-  return [direct,inside]
+private def PairTargets.forms (pairs : PairTargets) (name : String) : List PairForm :=
+  let ranges := if pairs.ranges.contains name then [.ranges,.rangesChild] else []
+  .split :: (if pairs.nestedSplits.contains name then .splitChild :: ranges else ranges)
 
 /-- A source declaration emits its callable worker first, followed by
     any wrappers needed to adapt split or range arguments. -/
@@ -189,16 +154,10 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
       unless element? right.ty == some t do throw (header "the children of one split must have the same element type")
       pure [⟨left.name,n.first,n.count,t⟩,⟨right.name,n.cut,n.right,t⟩]
     | _ => throw (header "a scoped callee takes one child or one pair of children"))
-  let root := liveSlot n.root (.buf t)
-  let head := root :: spans.flatMap fun c => [liveSlot c.first .word, liveSlot c.count .word]
-  let outputs := fun (formals : List Slot) (xs : List String) =>
-    formals.map (·.name) ++ xs.filter (fun name => !cs.any (·.name == name))
   let linked ← Check.atSource d.location (scope.resolve d.origin d.name)
   let some name := ids.lookup linked.name | throw (header "missing scoped callee")
-  let worker := {d with
-    name := name, isPrivate := true, args := head++ordinary
-    requiredReadOnly := d.requiredReadOnlyFor (head++ordinary)
-    yes := outputs head d.yes, no := outputs head d.no, body := ← rewrite spans}
+  let frame : ChildFrame := ⟨name,t,spans⟩
+  let worker := frame.worker d n (← rewrite spans)
   let worker ← (if d.isMethod || bound.contains linked.name then
     Check.atSource d.location (ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count]))
     else pure worker)
@@ -208,32 +167,8 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
     let some count := body.findIdx? (·.name == c.count) | throw (header "missing child count")
     pure (⟨first,count⟩ : ChildWindow)
   let worker := {worker with childWindows := windows}
-  if cs.length == 1 then return ⟨worker, []⟩
-  let splitHead := [root,liveSlot n.cut .word]
-  let invoke := fun args => wrapperCall d name (args ++ ordinary.map (·.name)) (.otherwise n.refusal)
-  let call := invoke [n.root,"0",n.cut,n.cut,n.right]
-  let wrapper := {d with
-    name := name++"_split", isPrivate := true, isMethod := false, args := splitHead++ordinary
-    requiredReadOnly := d.requiredReadOnlyFor (splitHead++ordinary)
-    locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
-    yes := outputs splitHead d.yes, no := outputs splitHead d.no
-    labels := [(n.refusal,5)], valueInputs := [], stagedResults := [], tabulate := none, byteMap := none
-    body := #[loc d ["buffer.len",n.size,n.root],loc d ["le",n.cut,n.size,"else",n.refusal],
-      loc d ["sub",n.right,n.size,n.cut],call,loc d ["return","ok"],loc d ["return","err"]]}
-  let ranges := if pairs.ranges.contains linked.name then
-    rangeWrappers d wrapper n name root ordinary outputs else []
-  if !pairs.nestedSplits.contains linked.name then return ⟨worker, wrapper :: ranges⟩
-  let rangeHead := [root,liveSlot n.first .word,liveSlot n.count .word,liveSlot n.cut .word]
-  let boundary := n.first++"_end"
-  let reborrow := {wrapper with
-    name := name++"_split_child", args := rangeHead++ordinary
-    requiredReadOnly := wrapper.requiredReadOnlyFor (rangeHead++ordinary)
-    childWindows := [⟨1,2⟩]
-    locals := [{name := boundary, ty := .word},{name := n.right, ty := .word}]
-    yes := outputs rangeHead d.yes, no := outputs rangeHead d.no
-    body := #[loc d ["le",n.cut,n.count,"else",n.refusal],loc d ["add",boundary,n.first,n.cut],
-      loc d ["sub",n.right,n.count,n.cut],invoke [n.root,n.first,n.cut,boundary,n.right],loc d ["return","ok"],loc d ["return","err"]]}
-  return ⟨worker, wrapper :: reborrow :: ranges⟩
+  let forms := if cs.length == 1 then [] else pairs.forms linked.name
+  return ⟨worker, forms.map fun k => (frame.wrapper d n k).install d⟩
 
 /-- Policy bindings are checked against authored signatures. Only afterwards do
     their targets acquire the final name of an ordinary procedure or child worker. -/

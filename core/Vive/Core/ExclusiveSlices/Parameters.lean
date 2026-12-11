@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ExclusiveSlices
-import Vive.Core.Result.Lists
+import Vive.Core.ExclusiveSlices.GroupOrigin
 
 /-! Every callable produced by exclusive-child lowering takes ordinary
     formals. Its first argument is the backing owner if it has children. -/
@@ -11,11 +10,6 @@ def NoChildren (d : Proc) := (children d).isEmpty = true
 
 theorem regular_args {a b : Proc} (shape : a.args = b.args) : NoChildren a ↔ NoChildren b := by
   simp only [NoChildren,children,shape]
-
-private theorem generated {d r : Proc} (h : ValueInputs.addGenerated d names = .ok r) :
-    r.args = d.args ∧ r.params = d.params := by
-  obtain ⟨⟨_,_⟩,_,h⟩ := bind_ok h
-  cases h; exact ⟨rfl,rfl⟩
 
 /-- All successful edit requests install one physical frame under the
     original checked handler. Consumers need not unfold its seven storage
@@ -85,59 +79,16 @@ private theorem edit_all (done : editTargets records scope n stem ps = .ok (ids,
   obtain ⟨_,_,_,_,_,_,made⟩ := editTargets_produced done _ found
   exact edit_regular made
 
-private theorem pass {c : Prop} [Decidable c] {next : Result α}
-    (done : (if c then Except.error reason else next) = .ok v) : next = .ok v := by
-  split at done <;> first | contradiction | exact done
-
-private theorem optional (flag : Bool) (a b : Proc) (first : NoChildren a) (second : NoChildren b) :
-    ∀ d ∈ (if flag then [a,b] else []), NoChildren d := by
-  cases flag <;> simp [first,second]
-
-set_option maxHeartbeats 1200000 in
 private theorem group_all (done : lowerProc records scope ids edits n pairs bound d = .ok group) :
     group.worker.params = d.params ∧ ∀ q ∈ group.members, NoChildren q := by
-  by_cases ready : NoChildren d
-  · have h : (children d).isEmpty = true := ready
-    simp only [lowerProc,pure_bind,h,↓reduceIte] at done
-    split at done
-    · contradiction
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    cases done
-    refine ⟨rfl,?_⟩
-    simp only [Group.members,List.mem_singleton,forall_eq]
-    exact ready
-  · have h : (children d).isEmpty = false := Bool.eq_false_iff.mpr ready
-    unfold lowerProc at done
-    dsimp only at done
-    rw [h] at done
-    have done := pass done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    have done := pass done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    split at done <;> try contradiction
-    obtain ⟨spans,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    split at done <;> try contradiction
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨worker,hdr,done⟩ := bind_ok done
-    have marked : worker.params = d.params ∧ NoChildren worker := by
-      split at hdr
-      · obtain ⟨args,ps⟩ := generated (of_mapError hdr)
-        exact ⟨ps,(regular_args args).mpr (by rfl)⟩
-      · cases hdr; exact ⟨rfl,rfl⟩
-    obtain ⟨windows,_,done⟩ := bind_ok done
-    split at done
-    · cases done
-      simp only [Group.members,List.mem_singleton,forall_eq]
-      exact marked
-    · split at done <;> cases done
-      all_goals
-        simp only [Group.members,List.forall_mem_cons]
-        refine ⟨marked.1,marked.2,by rfl,?_⟩
-        first | refine ⟨by rfl,?_⟩ | skip
-        exact optional _ _ _ (by rfl) (by rfl)
+  cases group_origin done with
+  | ordinary plain _ => exact ⟨rfl,List.forall_mem_singleton.mpr plain⟩
+  | child _ _ _ inputs =>
+    simp only [Group.members,List.forall_mem_cons,List.forall_mem_map]
+    rw [inputs.shape]
+    refine ⟨rfl,by rfl,?_⟩
+    intro k _
+    cases k <;> rfl
 
 /-- A worker replacing an authored entry takes the same type parameters. -/
 theorem worker_params (run : lowerProc records scope ids edits n pairs bound d = .ok group) :
