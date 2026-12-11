@@ -220,6 +220,8 @@ entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])'
 
 `sum_to` is the Surface name, `surface_export` the emitted Core name, and `vive_sum_to` the symbol selected for C. Here `nativeC export` emits `bool vive_sum_to(uint64_t x0, uint64_t *result)`. On success it writes the result and returns true. A trap returns false and leaves the output untouched. A successful Boolean false writes zero and returns true. The [direct export contract](CORE_INTERFACE.md#direct-runtime-scalar-export) covers structured results, and the [native manual](../core/tools/native.md) covers C and Rust bindings.
 
+For a [private duty](tests/operations/retire/README.md) or [operation](tests/operations/split/README.md#private-source-forwarding), `emit-core-unit --entry NAME --map FILE` records `surface_NAME` in `core_entry`. Use that name to inspect the generated procedure. It stays private to its module.
+
 For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. Each export supports `--calls inline`, `shared` or `auto`. See [call sharing](CALL_SHARING.md) to interpret the selection.
 
 A bundled value module selects its Core providers automatically. Use `--core-library FILE` to select your own provider for the whole group. Keep the provider files in place after emission. The generated Core imports them by relative path, and the manifest records their `provider_revision` separately from the Surface source `revision`.
@@ -405,7 +407,7 @@ printf '%s\n' '{"operation":"run","path":"surface/spec/examples/sum.vive","entry
 
 For a value-module `measure` request, `lowerNs` includes rendering the callable export and its source map. `coreBytes` gives the UTF-8 size of that export for each round.
 
-In repository tools the Python client reuses a `serve` process and returns the unwrapped result. A rejected source raises `Diagnostic` with its code and location. A failed tool request raises `RuntimeError`. [Protocol](../core/Vive/Surface/Driver/Protocol.lean) · [Tool client](tools/native_frontend.py) · [Checked edits](EDITING.md)
+In repository tools the Python client reuses a `serve` process and returns the unwrapped result. A rejected source raises `Diagnostic`. For a token error, read `code`, `token.source`, `token.line` and `token.column`. File names may contain colons. A failed tool request raises `RuntimeError`. [Protocol](../core/Vive/Surface/Driver/Protocol.lean) · [Tool client](tools/native_frontend.py) · [Checked edits](EDITING.md)
 
 ```python
 from surface.tools.native_frontend import request

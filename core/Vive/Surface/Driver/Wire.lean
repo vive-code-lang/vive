@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.InputArity
+import Vive.Identifier.Qualified
 import Lean.Data.Json
 import Vive.Surface.Types
 import Vive.Surface.Operations.Diagnostics
@@ -109,22 +110,21 @@ def observeScalar (types : TypeEnv) (result : Ty) (ok : Bool) (words : List Nat)
   let value ← observeWord types result word
   return json [("status","ok"),("value",value)]
 
-/-- Lower-level diagnostics retain the source location in their text across Core admission.
-    The CLI presents the structured Surface record on the JSON wire. -/
-def diagnostic? (message : String) : Option Json := do
+/-- A file name can start with S_ or contain separators. A diagnostic code
+    follows a complete token location and occupies a field of its own. -/
+def diagnostic? (message : String) : Option Json :=
   let (message,details) := Operations.Diagnostics.separateDetails message
   let parts := message.splitOn ": "
-  let pair := parts.zipIdx.find? fun (s,_) => s.startsWith "S_"
-  let (code,i) ← pair
-  let location := String.intercalate ": " (parts.take i)
-  let pieces := (location.splitOn ":").reverse
-  let col :: line :: path := pieces | none
-  let line ← line.toNat?
-  let col ← col.toNat?
-  let file := String.intercalate ":" path.reverse
-  let fields := [("code",toJson code),("line",toJson line),("column",toJson col),
-    ("message",toJson (String.intercalate ": " (parts.drop (i+1))))]
-  return json (fields ++ (details.toList.map fun d => ("details",d)) ++ (if file.isEmpty || file == "<source>" then [] else [("source",toJson file)]))
+  parts.zipIdx.findSome? fun (code,i) => do
+    guard (code.startsWith "S_" && Identifier.valid code)
+    let location := String.intercalate ": " (parts.take i)
+    let (row,col) ← splitAtLast? location ':'
+    let (file,line) := (splitAtLast? row ':').getD ("",row)
+    let line ← line.toNat?
+    let col ← col.toNat?
+    let fields := [("code",toJson code),("line",toJson line),("column",toJson col),
+      ("message",toJson (String.intercalate ": " (parts.drop (i+1))))]
+    return json (fields ++ (details.toList.map fun d => ("details",d)) ++ (if file.isEmpty || file == "<source>" then [] else [("source",toJson file)]))
 
 def toolError (message : String) : Json := json [("status","tool-error"),("message",message)]
 
