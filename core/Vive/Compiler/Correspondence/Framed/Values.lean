@@ -540,7 +540,9 @@ def term (e : Expr) : Term :=
   | .unary t arg =>
     let parent := term arg
     let shared := if t.text == "&" then some parent.toInput else none
-    let ordinary := {unaryTerm e t arg parent with borrowed? := shared}
+    let value := unaryTerm e t arg parent
+    let reads := if t.text == "&" then parent.coordinates.map Input.coordinateInput else value.indexReads
+    let ordinary := {value with borrowed? := shared, indexReads := reads}
     let base := if t.text == "&" || (t.text == "edit" && clipped arg) then parent else ordinary
     extendPath ordinary base fun value => unaryTerm (.unary t value.term) t value.term value
   | .binary t lhs rhs =>

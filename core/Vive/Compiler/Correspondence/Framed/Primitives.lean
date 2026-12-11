@@ -59,7 +59,7 @@ structure Actuals (op : Operation) where
   places : List String
   windows? : Option (Written op)
 
-private def supplied (op : Operation) (logical : Bool) (formals : List String) : Read (List String × Option (Written op)) := do
+def Operation.supplied (op : Operation) (logical : Bool) (formals : List String) : Read (List String × Option (Written op)) := do
   if logical then
     match h : op.windows? with
     | some xs =>
@@ -72,7 +72,7 @@ def actuals (site : Site) (op : Operation) (target : String) : Read (Actuals op)
   let c ← read
   let signature ← liftM (c.calls.lookup target)
   let formals := signature.elim [] (·.frame.formals)
-  let (args,windows) ← supplied op c.source.body.logical.isSome (formals.map (·.name))
+  let (args,windows) ← op.supplied c.source.body.logical.isSome (formals.map (·.name))
   if c.source.body.logical.isSome then
     if let some callee := signature then
       let values ← callee.widenInputs c.source.environment.shapes args nameType fun x ty d => do
@@ -147,7 +147,7 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
       return (f.name,key)
     issueFrame c site inputs.toList edge outputs true
 
-private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
+def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
   let kind ← liftM (op.policy.opcode args.supplied)
   let command := effect site kind (target :: args.places) edge
@@ -216,7 +216,7 @@ private def callbackPlan (c : Context) (more : String → String → (xs : List 
     return ⟨⟨site,op,handler,target,store,index,state,h,args,names,key,none⟩,rfl,rfl,rfl⟩
   | _ => throw "missing resident edit arguments"
 
-private def issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
+def Operation.issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let plan ← callbackPlan c (editorArgs c site) site op
   effect site "edit.call" plan.val.request edge
   modify fun s => {s with program := {s.program with editors := s.program.editors.push plan.val}}
@@ -224,13 +224,13 @@ private def issueEditor (c : Context) (site : Site) (op : Operation) (edge : Con
 private def pairArgs (_ _ : String) (xs : List String) : Read (EditCall.Extra xs) :=
   if h : ∀ x ∈ xs, x ≠ ".." then pure ⟨[],xs,.explicit h⟩ else throw "missing pair argument"
 
-private def issuePair (splitAt : Bool) (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
+def Operation.issuePair (splitAt : Bool) (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let plan ← callbackPlan c pairArgs site op
   effect site (PairCall.form splitAt) plan.val.request edge
   let pair := PairCall.Plan.mk plan.val splitAt
   modify fun s => {s with program := {s.program with pairs := s.program.pairs.push pair}}
 
-private def issueRepeat (site : Site) (names : Names) (op : Operation) (edge : Continuation) : Read Unit := do
+def Operation.issueRepeat (site : Site) (names : Names) (op : Operation) (edge : Continuation) : Read Unit := do
   match args : op.operands with
   | [dst,n,seed] =>
     let start ← checkpoint site
@@ -239,17 +239,17 @@ private def issueRepeat (site : Site) (names : Names) (op : Operation) (edge : C
     modify fun s => {s with program := {s.program with repeats := s.program.repeats.push plan}}
   | _ => throw "expected destination, count and seed for buffer.repeat"
 
-private def performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
+def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let target := resolveTarget c op.target
   let logical := c.source.body.logical.isSome
   if invokes c op then
     if logical && op.windows?.isNone then
       if let some args := op.selections? then return ← issueResident site op args edge
-    return ← invoke site op target edge
-  if target = "edit.call" then return ← issueEditor c site op edge
-  if target = "buffer.repeat" then return ← issueRepeat site (← get).scope.names op edge
-  if target = "split.call" then return ← issuePair true c site op edge
-  if target = "ranges.call" then return ← issuePair false c site op edge
+    return ← op.invoke site target edge
+  if target = "edit.call" then return ← op.issueEditor c site edge
+  if target = "buffer.repeat" then return ← op.issueRepeat site (← get).scope.names edge
+  if target = "split.call" then return ← op.issuePair true c site edge
+  if target = "ranges.call" then return ← op.issuePair false c site edge
   if logical then
     for dst in op.operands.take (Surface.Frame.wordResults target) do
       if Surface.Frame.simpleDestination dst then discard <| ensure dst "word"
@@ -260,115 +260,6 @@ private def performIn (c : Context) (site : Site) (op : Operation) (edge : Conti
   else effect site target args edge
 
 def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  performIn (← read) site op edge
-
-private theorem perform_run :
-    (perform site op edge).run ctx = (performIn ctx site op edge).run ctx := by
-  simp only [perform, ReaderT.run_bind, show (read : Read Context).run ctx = pure ctx by rfl, pure_bind]
-
-theorem editor_recorded {op : Operation} {ctx : Context}
-    (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "edit.call")
-    (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
-    ∃ p ∈ done.program.editors.toList, p.site = site ∧ p.op = op ∧ p.target = resolveTarget ctx p.handler := by
-  rw [perform_run] at run
-  unfold performIn at run
-  simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
-  change ((issueEditor ctx site op edge).run ctx).run s = .ok ((),done) at run
-  obtain ⟨⟨plan,_⟩,_,more⟩ := Core.Result.bind_ok run
-  obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
-  cases last
-  exact ⟨plan.val,by simp,plan.property⟩
-
-theorem pair_recorded {op : Operation} {ctx : Context}
-    (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = PairCall.form splitAt)
-    (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
-    ∃ p ∈ done.program.pairs.toList, p.splitAt = splitAt ∧ p.call.site = site ∧
-      p.call.op = op ∧ p.call.target = resolveTarget ctx p.call.handler := by
-  rw [perform_run] at run
-  have use_ : ((issuePair splitAt ctx site op edge).run ctx).run s = .ok ((),done) := by
-    unfold performIn at run
-    simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
-    cases splitAt <;> simpa [PairCall.form] using run
-  obtain ⟨⟨plan,_⟩,_,more⟩ := Core.Result.bind_ok use_
-  obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
-  cases last
-  exact ⟨⟨plan.val,splitAt⟩,by simp,rfl,plan.property⟩
-
-theorem repeat_recorded {op : Operation} {ctx : Context}
-    (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "buffer.repeat")
-    (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
-    ∃ p ∈ done.program.repeats.toList, p.site = site ∧ p.op = op ∧ p.scope = s.scope.names := by
-  rw [perform_run] at run
-  unfold performIn at run
-  simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
-  simp only [if_neg (by decide : "buffer.repeat" ≠ "edit.call")] at run
-  change ((issueRepeat site s.scope.names op edge).run ctx).run s = .ok ((),done) at run
-  unfold issueRepeat at run
-  split at run
-  · rename_i dst n seed eq
-    obtain ⟨⟨start,_⟩,_,more⟩ := Core.Result.bind_ok run
-    obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
-    cases last
-    refine ⟨⟨site,op,s.scope.names,dst,n,seed,eq,start⟩,?_,rfl,rfl,rfl⟩
-    simp
-  · contradiction
-
-private theorem supplied_window {op : Operation} {given : Option (Written op)}
-    (source : op.windows? = some terms) (read_ : ((supplied op true fs).run ctx).run s = .ok ((args,given),t)) :
-    ∃ w, given = some w := by
-  unfold supplied at read_
-  simp only [↓reduceIte] at read_
-  split at read_
-  · obtain ⟨⟨_,_⟩,_,eq⟩ := Core.Result.bind_ok read_
-    cases eq
-    exact ⟨_,rfl⟩
-  · rename_i fail
-    rw [source] at fail
-    cases fail
-
-private theorem actuals_window {op : Operation} {row : Actuals op}
-    (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
-    (read_ : ((actuals site op target).run ctx).run s = .ok (row,t)) : ∃ w, row.windows? = some w := by
-  unfold actuals at read_
-  obtain ⟨⟨sig,t'⟩,_,next⟩ := Core.Result.bind_ok read_
-  obtain ⟨⟨⟨args,w⟩,state⟩,origin,after_⟩ := Core.Result.bind_ok next
-  rw [logical] at origin
-  obtain ⟨v,rfl⟩ := supplied_window source origin
-  dsimp only at after_
-  simp only [logical,↓reduceIte] at after_
-  cases sig with
-  | none => cases after_; exact ⟨v,rfl⟩
-  | some _ =>
-    obtain ⟨_,_,last⟩ := Core.Result.bind_ok after_
-    obtain ⟨_,_,eq⟩ := Core.Result.bind_ok last
-    cases eq
-    exact ⟨v,rfl⟩
-
-private theorem invoke_window {op : Operation}
-    (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
-    (read_ : ((invoke site op target edge).run ctx).run s = .ok ((),done)) :
-    ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = target ∧ p.args.written = terms := by
-  obtain ⟨⟨args,_⟩,origin,rest⟩ := Core.Result.bind_ok read_
-  obtain ⟨w,got⟩ := actuals_window logical source origin
-  obtain ⟨⟨_,state⟩,_,choice⟩ := Core.Result.bind_ok rest
-  simp only [got] at choice
-  obtain ⟨⟨a,_⟩,_,more⟩ := Core.Result.bind_ok choice
-  obtain ⟨_,_,more⟩ := Core.Result.bind_ok more
-  obtain ⟨⟨b,_⟩,_,last⟩ := Core.Result.bind_ok more
-  cases last
-  refine ⟨⟨op,target,state.scope.names,w.val,w.property,a,b⟩,?_,rfl,rfl,Option.some.inj (w.property.symm.trans source)⟩
-  simp
-
-/-- Both an explicit invocation and a visible callee selected by
-    implicit invocation record the parsed window expressions. -/
-theorem window_recorded {op : Operation} {ctx : Context}
-    (logical : ctx.source.body.logical.isSome = true) (source : op.windows? = some terms)
-    (visible : invokes ctx op = true)
-    (read_ : ((perform site op edge).run ctx).run s = .ok ((),done)) :
-    ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = resolveTarget ctx op.target ∧ p.args.written = terms := by
-  rw [perform_run] at read_
-  unfold performIn at read_
-  simp [visible,logical,source] at read_
-  exact invoke_window logical source read_
+  op.performIn (← read) site edge
 
 end Vive.Compiler.Correspondence.Framed

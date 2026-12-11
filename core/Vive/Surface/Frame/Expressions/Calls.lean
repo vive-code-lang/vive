@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallRole
+import Vive.Surface.Frame.ResidentRows
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.Expressions.Evaluator
 import Vive.Source.Procedure
@@ -73,33 +74,21 @@ private def Destination.expectedType : Destination → Compile (Option String)
   | .bind t true => do return (← get).placeTypes.named[t.text]?
   | .forwarded t | .bind t false => do return (← nameType t.text) <|> (← get).placeTypes.named[t.text]?
 
-/-- Each store selects one resident. Capture its index on first use,
-    before any later effects. -/
-private structure Resident where
-  parent? : Option Nat
-  store : String
-  ty : String
-  coordinate : Option String
-  index : String
-  elem : String
-  paths : List (String × List String) := []
-  deriving Inhabited
-
 private structure Residents where
-  rows : Array Resident := #[]
+  rows : Array ResidentRow := #[]
   windows : ResidentWindows := {}
 
 /-- Split at each subscript. Fields before the first index belong to the
     root. Subsequent fields are relative to the selected element. -/
-private partial def Resident.path (arg : Expr) (steps : List (Expr × List String) := []) :
+private partial def ResidentRow.path (arg : Expr) (steps : List (Expr × List String) := []) :
     Expr × List (Expr × List String) :=
   match fieldPath arg with
-  | (.index root _ index, fields) => Resident.path root ((index,fields) :: steps)
+  | (.index root _ index, fields) => ResidentRow.path root ((index,fields) :: steps)
   | _ => (arg,steps)
 
-private def Resident.select (previous : Array Resident) (eval : Expr → Compile String)
-    (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String) : Compile (Array Resident × Nat) := do
-  let (base,steps) := Resident.path arg
+private def ResidentRow.select (previous : Array ResidentRow) (eval : Expr → Compile String)
+    (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String) : Compile (Array ResidentRow × Nat) := do
+  let (base,steps) := ResidentRow.path arg
   discard <| callInputPlace? t c f arg.site base mode
   let place ← resolvePlace t base
   captureUse place.root .edit
@@ -131,67 +120,34 @@ private def Resident.select (previous : Array Resident) (eval : Expr → Compile
   let some i := parent? | problem t "expected an indexed place"
   return (rs.modify i (fun r => {r with paths := (f.name,path) :: r.paths}),i)
 
-private partial def Resident.coordinates (rs : Array Resident) (r : Resident) : List String :=
-  r.index :: r.parent?.elim [] (fun i => Resident.coordinates rs rs[i]!)
+private partial def ResidentRow.coordinates (rs : Array ResidentRow) (r : ResidentRow) : List String :=
+  r.index :: r.parent?.elim [] (fun i => ResidentRow.coordinates rs rs[i]!)
 
-/-- Build the innermost call first. A leaf supplies its whole resident.
-    An enclosing editor projects its child stores and any sibling fields
-    together, so no worker receives both a parent and part of that parent. -/
+private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : Callable)
+    (inner? : Option String) : Compile String := do
+  let args := frame.arguments
+  let action := match inner? with
+    | none => Source.Instruction.invoke ⟨t.text,Source.Call.parse args,.propagate⟩
+    | some target => .text (["edit.call",target] ++ args ++ ["?"])
+  let identity := frame.identity action.words
+  let suffix := "call_" ++ toString (← get).helpers.size
+  let moduleKey? := callEditorKey? (← get).calls t.text frame.element args frame.whole
+  let worker ← internWorker .exchange suffix (identity := identity) (moduleKey? := moduleKey?) fun name parent => do
+    let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
+    let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
+    return Source.Declaration.worker site name.declaration (frame.signature callee) body
+  return worker.target
+
 private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
     (actuals : List String) : Compile (List String) := do
-  let ⟨rs,cuts⟩ := inputs
-  let formals := callee.frame.formals
   if !callee.preflightRefusal || (← get).localCalls.contains t.text then
     problem t "indexed edits require a logical procedure with no fresh outputs on refusal"
-  let mut rows := []
-  let mut row := "resident"
-  let mut children := Array.replicate rs.size ([] : List (String × String))
-  for r in rs, i in [:rs.size] do
-    while formals.any (fun f => f.name == row || f.name == row ++ "_index") do row := row ++ "_"
-    rows := (i,row,r) :: rows
-    if let some parent := r.parent? then
-      children := children.modify parent ((row,r.store) :: ·)
-    row := row ++ "_"
-  let leaves := rows.filter fun (i,_,_) => children[i]!.isEmpty
-  let projection := fun (f : Source.Formal) => leaves.findSome? fun (_,n,r) =>
-    (r.paths.lookup f.name).map fun path => cuts.address f.name (String.intercalate "." (n :: path))
-  let kept := (formals.zip actuals).filter fun (f,_) => (projection f).isNone
-  let live := fun name ty => ({name,type := some ty,live := true} : Source.Formal)
-  let mut inputs := leaves.map (fun (_,n,r) => (live n r.elem,n)) ++
-    (kept.map fun (f,a) => ({f with type := f.type <|> callee.frame.resultType f.name},a)) ++
-    cuts.operands.map fun (name,v) => (live name "word",v)
-  let mut args := formals.map fun f => (projection f).getD f.name
-  let mut inner? := none
-  for (i,n,r) in rows do
-    let mut rest := inputs.tail
-    if !children[i]!.isEmpty then
-      let members := children[i]! ++ r.paths.map fun (k,fs) => (k,String.intercalate "." fs)
-      rest := inputs.filter fun (f,_) => (members.lookup f.name).isNone
-      args := args.map fun name => match members.lookup name with
-        | none => name
-        | some "" => cuts.address name n
-        | some path => cuts.address name (n ++ "." ++ path)
-    let slots := live n r.elem :: rest.map Prod.fst
-    let sig : Source.Signature :=
-      {entry := slots.map Source.Field.slot, ok := callee.editorExit slots, err := callee.editorExit slots false}
-    let action := match inner? with
-      | none => Source.Instruction.invoke ⟨t.text,Source.Call.parse args,.propagate⟩
-      | some target => .text (["edit.call",target] ++ args ++ ["?"])
-    let identity := String.intercalate "\n" (action.words ++ slots.map (fun f => f.type.getD "word"))
-    let suffix := "call_" ++ toString (← get).helpers.size
-    let whole := leaves.length == 1 && inner?.isNone && cuts.suffixes.isEmpty
-    let moduleKey? := callEditorKey? (← get).calls t.text r.elem args whole
-    let worker ← internWorker .exchange suffix (identity := identity) (moduleKey? := moduleKey?) fun name parent => do
-      let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
-      let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
-      return Source.Declaration.worker site name.declaration sig body
-    if i == 0 then
-      return ["edit.call",worker.target,r.store,r.index] ++ rest.map Prod.snd
-    let index := n ++ "_index"
-    args := [n,index] ++ rest.map (·.1.name)
-    inputs := rest ++ [(live n r.ty,r.store),(live index "word",r.index)]
-    inner? := some worker.target
-  problem t "expected a selected resident"
+  let some plan := ResidentCall.layout? inputs.rows inputs.windows callee actuals
+    | problem t "expected a selected resident"
+  let mut target? := none
+  for frame in plan.inner do target? := some (← ResidentFrame.worker frame t callee target?)
+  let target ← ResidentFrame.worker plan.outer t callee target?
+  return ["edit.call",target,plan.receiver.store,plan.receiver.index] ++ plan.state
 
 private def inferResultStorage (residents : Residents) (t : Token) (c : Callable) (args : Std.HashMap String String)
     (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do
@@ -216,10 +172,10 @@ private def Residents.add (inputs : Residents) (eval : Expr → Compile String)
     (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String)
     (later : Bool) (saved : WindowCaptures) : Compile (Residents × WindowCaptures) := do
   let root := residentRoot arg
-  let (rows,i) ← Resident.select inputs.rows eval t c f root mode
+  let (rows,i) ← ResidentRow.select inputs.rows eval t c f root mode
   let saved := if mayEdit root then {} else saved
   let .window _ _ first count := arg | return ({inputs with rows},saved)
-  let parent := capturedParent root (Resident.coordinates rows rows[i]!)
+  let parent := capturedParent root (ResidentRow.coordinates rows rows[i]!)
   let width := windowCount parent "" count true
   let stride := (← cellFormat? (← fieldType? root)).elim 1 (·.layout.bytes)
   let (from_,n,next) ← windowBounds eval first width later saved stride
