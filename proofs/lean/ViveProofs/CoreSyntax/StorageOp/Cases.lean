@@ -33,6 +33,13 @@ theorem branch {p q : Prop} [Decidable p] {yes : p → Prop} {no : ¬p → Prop}
     (left : ∀ h, yes h → q) (right : ∀ h, no h → q) : dite p yes no → q := by
   split <;> first | exact left _ | exact right _
 
+theorem operands {xs : List String} {goal base : Prop} {next : String → List String → Prop} :
+    (List.casesOn (motive := fun _ => Prop) xs base next → goal) ↔
+      (xs = [] → base → goal) ∧ (∀ h t, xs = h::t → next h t → goal) := by
+  constructor
+  · exact fun apply_ => ⟨fun eq => by subst xs; exact apply_,fun _ _ eq => by subst xs; exact apply_⟩
+  · rintro ⟨a,b⟩; cases xs <;> first | exact a rfl | exact b _ _ rfl
+
 end Cases
 
 macro "select_cases " k:ident : tactic =>
@@ -48,6 +55,17 @@ macro "opcode_cases " spec:ident " on " k:ident : tactic =>
     (conv in ($spec ..) => expose_reader
      dsimp only
      repeat' (apply Cases.branch <;> intro c <;> try subst $k)))
+
+macro "operand_cases " spec:ident " on " k:ident " as " h:ident : tactic =>
+  `(tactic|
+    (opcode_cases $spec on $k
+     all_goals repeat' first
+       | exact False.elim
+       | (rw [Cases.operands]
+          constructor
+          case' left => intro eq; subst eq
+          case' right => intro v vs eq; subst eq)
+     all_goals intro $h:ident))
 
 macro "prove_tagged " spec:ident " with " hyp:ident " on " ws:ident : tactic =>
   `(tactic|

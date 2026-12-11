@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.WordOp.Primitive
 import ViveProofs.CoreSyntax.StorageOp.Inline
+import ViveProofs.CoreSyntax.StorageOp.Signature
 import ViveProofs.CoreSyntax.StorageOp.Guards
 
 /-! Direct word shifts, leading and trailing zero counts,

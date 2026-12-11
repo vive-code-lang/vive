@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.StorageOp.Inline
+import ViveProofs.CoreSyntax.StorageOp.Signature
 import ViveProofs.CoreSyntax.StorageOp.Arrays.Meaning
 
 /-! The variadic projection suffix consists of actual
