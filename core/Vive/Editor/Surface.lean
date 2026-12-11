@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Index
+import Vive.Surface.CoreRejection
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.CallRole
@@ -263,7 +264,7 @@ def surface (d : Document) (graph : Surface.ModuleGraph) (provider : ValueProvid
     return {checked with files := p.providerPaths.foldl (fun m path => m.insert path path) checked.files}
   catch e =>
     -- A provider rejection wraps Core's original file and line for the CLI.
-    let cause := (Surface.Provider.rejection? e.toString).bind fun j => (j.getObjValAs? String "message").toOption
+    let cause := (Surface.CoreRejection.read? e.toString).bind fun j => (j.getObjValAs? String "message").toOption
     return {idx with error := some (cause.getD e.toString)}
 
 end Vive.Editor

@@ -20,7 +20,7 @@ from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import public_contracts
-from .manifest import SDK_ROOT, lock, manifest_path, requested_member, resolve
+from .manifest import SDK_ROOT, lock, manifest_path, public_worker, requested_member, resolve
 from .regions import Regions
 
 CORE = SDK_ROOT
@@ -66,7 +66,11 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     entry = args.entry
     if entry and args.action in ("run", "inspect", "calls"):
         header = images.header(root)
-        entry = requested_member(root, header, entry)
+        if args.surface:
+            # Select reachable bodies. The compiler diagnoses missing value declarations.
+            entry = public_worker(root, header, entry) or entry
+        else:
+            entry = requested_member(root, header, entry)
     if args.action == "calls":
         return images.call_graph(packages, entry), None
     if args.action == "contract":
@@ -248,7 +252,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     return result
 
 
-def main(args=None):
+def main(args=None, *, compiler_path=None):
     p = argparse.ArgumentParser(prog="vive package")
     p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "calls", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
@@ -346,7 +350,7 @@ def main(args=None):
         if ns.action == "deps":
             print(json.dumps(lock(packages), indent=2))
             return 0
-        binary = Path(os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
+        binary = Path(compiler_path or os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
         if not binary.is_file():
             raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
         jobs = targets(ns, root)

@@ -53,7 +53,7 @@ Append `"--feature", "NAME"` for each enabled package feature. A project session
 
 **Other LSP clients** can launch the built `core/.lake/build/bin/viveLsp` directly with the same arguments. From a checkout, `./vive lsp` launches it over standard input and output. For a mixed-language example, configure the client to launch `./vive lsp --project core/tests/integration/packages/mixed` from the repository root. In [client.vive](../../core/tests/integration/packages/mixed/client.vive), follow `packet.valid` to the Surface body in [policy.vive](../../core/tests/integration/packages/mixed/policy.vive), then follow `read` to the Core body in [reader.vive](../../core/tests/integration/packages/mixed/reader.vive).
 
-The server checks open buffers together, including the selected Core provider and its imports. Renaming a declaration in an unsaved buffer updates its callers' diagnostics. Closing the buffer restores the disk version for the next check.
+The server checks open buffers together, including the selected Core provider and its imports. Renaming a declaration in an unsaved buffer updates its callers' diagnostics. Closing the buffer restores the disk version for the next check. When you inspect a value function with `--core-library`, the server checks each proposed line against one captured copy of the provider and its imports.
 
 | Editor action | What the server uses |
 | --- | --- |
@@ -125,7 +125,7 @@ Each Vive request takes a `textDocument` with the open file's `uri` and current 
 | Request | Additional parameters | Result |
 | --- | --- | --- |
 | `vive/holes` | Optional `fills` object mapping names to replacement strings | The same hole report as the CLI, with proposed edits and ranges relative to the original buffer. Standard completion checks the same draft and computes suggestions only for the marker at the cursor. |
-| `vive/inspect` | `entry` plus either `position` for a whole source line or `pc` for a zero-based Core instruction. Optional `trials` array of replacement lines. Set `shorten` to `true` to [simplify call arguments or integer conversions](../../core/design/checked-declarations.md). | Checked state at the selected site and an independent result for each trial. Project sessions recheck affected packages. |
+| `vive/inspect` | `entry` plus either `position` for a whole source line or `pc` for a zero-based Core instruction. Optional `trials` array of replacement lines. Set `shorten` to `true` to [simplify a binding, update, call or conversion](../../core/design/checked-declarations.md#inspect-a-call). | Checked state at the selected site and an independent result for each trial. Project sessions recheck affected packages. |
 | `vive/checkBodyEdit` | `entry` and `text` containing a complete Surface body including braces | A versioned workspace edit if the proposed body passes the check. For on-disk revisions, use the [body editor](../../surface/EDITING.md). |
 
 ## Other consumers

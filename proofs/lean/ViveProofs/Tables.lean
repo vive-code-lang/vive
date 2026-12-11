@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Tables.Reader
 import Vive.Compiler.Correspondence.Sources.Files
-import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Native.Prepare
 import ViveProofs.Tables.Worker
@@ -46,14 +45,15 @@ structure Capture (files : Vive.Source.Files) (root name : String) where
 
 def certify (files : Vive.Source.Files) (root : String) (name : String := root) :
     Result (Capture files root name) := do
-  match loaded : Vive.Compiler.fromFiles files with
+  let src := FileSource.of files
+  match loaded : src.check with
   | .error why => throw why
   | .ok input =>
     match selected : input.prepareRoots root with
     | .error why => throw why
     | .ok (graph,named) =>
       return ⟨input,loaded,graph,named,selected,
-        ← Vive.Compiler.Correspondence.Tables.certify (fileTables files input) graph named name⟩
+        ← Vive.Compiler.Correspondence.Tables.certify (src.tables input) graph named name⟩
 
 theorem Capture.retained (t : Capture files root name) :
     Retained (Definitions.index t.input) files.modules t.entry.source.symbol t.entry.source.raw :=

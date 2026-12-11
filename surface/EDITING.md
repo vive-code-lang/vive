@@ -6,6 +6,7 @@ includes `vive edit`, `vive context` and `vive package inspect`.
 
 | Task | Tool | What a successful check covers |
 | --- | --- | --- |
+| Find a shorter spelling for one body line | [`vive inspect --shorten`](../core/design/checked-declarations.md#inspect-a-call) | The selected function keeps the same checked frame and instructions |
 | Try shorter spellings throughout a package | [`vive package inspect --edits`](#try-shorter-spellings-in-a-package) | The combined edits preserve the checked declarations and instructions |
 | Change a signature and its callers, move a definition, or edit a package | [`./dev edit`](#edit-several-definitions-together) | Admission of the current and proposed programs through Core, plus any Reference checks in the plan |
 | Replace one body, including a repair to parseable Surface source | [`./vive edit`](#strict-single-file-body-edits) | Surface validation of the new module graph before replacing the entry file |

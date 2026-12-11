@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Files
 import Vive.Compiler.Coverage.FileScope
-import Vive.Core.HostOwned
+import Vive.Compiler.Package.Admitted
 import Vive.Core.Result.Attach
 import Vive.Core.Typing.Rules
 
@@ -55,17 +55,8 @@ def ProviderSource.bind (s : ProviderSource) (graph : Surface.ModuleGraph) : Res
 
 def FileInput.admit (files : Source.Files) (configure : Program → Result Program := pure) : Result FileInput := do
   let src := Correspondence.FileSource.of files
-  let checked ← src.parsed.get.bind fun modules => Compiler.check modules configure
+  let checked ← src.check configure
   return ⟨checked,files.texts.head!.1,.standalone (some src)⟩
-
-def loadFile (path : System.FilePath) (library : Option System.FilePath := none)
-    (grants : Option String := none) : IO FileInput := do
-  let configure := grants.elim pure HostOwned.bindMetadata
-  let files ← Source.load (library.getD path)
-  if library.isNone then
-    return ← IO.ofExcept (FileInput.admit files configure)
-  let provider ← IO.ofExcept (ProviderSource.admit files configure)
-  IO.ofExcept (provider.bind (← Surface.ModuleGraph.load path))
 
 def publicEntry (evidence : Evidence) (origin? : Option String) : CheckedProc → Bool :=
   match evidence with

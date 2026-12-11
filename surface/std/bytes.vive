@@ -10,16 +10,16 @@ pub fill(edit input:Bytes,value:Byte)->Count {
 
 pub reverse(edit input:Bytes)->Count {
   n:=Count(input.len);
-  first:Count:=0;
+  first:=0;
   last:=n;
   while first<last {
-    last -= 1;
+    last--;
     if first<last {
       saved:=Byte(input[first]);
       input[first]=Byte(input[last]);
       input[last]=saved;
     }
-    first += 1;
+    first++;
   }
   return n;
 }

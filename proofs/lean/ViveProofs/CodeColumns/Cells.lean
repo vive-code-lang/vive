@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.CodeColumns.Cells
 import ViveProofs.Codes.Header
 import ViveProofs.Grammar.ByteCells
-import ViveProofs.Text.Hex
+import ViveProofs.Text.Hex.Literal
 import ViveProofs.Text.Natural
 
 namespace ViveProofs.CodeColumns
@@ -91,6 +91,42 @@ theorem bytes_roundtrip (ok : cell codes site ⟨name,.bytes⟩ raw = .ok text) 
   obtain ⟨data,literal,rfl⟩ := (bytes_iff ..).mp ok
   rw [(Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr literal,Text.Hex.roundtrip]
   rfl
+
+def escapeDigit (pair : String × Bool) (c : Char) :=
+  ((if pair.2 then pair.1 ++ "\\x" else pair.1).push c,!pair.2)
+
+theorem token_fold (hex : String) :
+    byteToken hex = (hex.toList.foldl escapeDigit ("\"",true)).1.push '"' := by
+  change (hex.foldl escapeDigit ("\"",true)).1.push '"' = _
+  rw [String.foldl,(Text.Suffix.start hex).foldl (i:=0)]
+
+private theorem escaped_digits (data : List UInt8) (acc : String) :
+    (data.flatMap Text.Hex.digits).foldl escapeDigit (acc,true) =
+      (String.mk (acc.toList ++ data.flatMap Text.Hex.escaped),true) := by
+  induction data generalizing acc with
+  | nil => simp
+  | cons b tail ih =>
+    have next : (Text.Hex.digits b).foldl escapeDigit (acc,true) =
+        (String.mk (acc.toList ++ Text.Hex.escaped b),true) := by
+      simp [Text.Hex.digits,Text.Hex.escaped,escapeDigit,String.push]
+    rw [List.flatMap_cons,List.foldl_append,next,ih]
+    simp [List.append_assoc]
+
+/-- Reading the generated token yields the original bytes, even when
+    they include zeros, quotes or invalid UTF-8 sequences. -/
+theorem byte_token (data : List UInt8) :
+    Vive.Core.ByteLiterals.decode (byteToken (Text.Hex.encode data)) = .ok data.toArray := by
+  apply Grammar.ByteLiterals.decode_iff.mpr
+  refine ⟨_,?_,Text.Hex.literal_body data⟩
+  rw [token_fold]
+  change (((data.flatMap Text.Hex.digits).foldl escapeDigit ("\"",true)).1.push '"').toList = _
+  rw [escaped_digits]
+  rfl
+
+/-- Concatenation in a column splice preserves cell and byte order. -/
+theorem joined_bytes (parts : List (List UInt8)) :
+    Vive.Core.ByteLiterals.decode (byteToken (String.join (parts.map Text.Hex.encode))) = .ok parts.flatten.toArray := by
+  rw [Text.Hex.joined,byte_token]
 
 open Vive
 

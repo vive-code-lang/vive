@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Load
 import ViveProofs.Libraries.Resident
 
 open ViveProofs.Libraries.Resident

@@ -171,8 +171,8 @@ template-argument = ".." | family-constant | fragment-input | "[", [ static-fami
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line.
    With one bare binder, every unparenthesized cell is a separate row. *)
-family-bound = INT | IDENT | family-name | ( code-name | family-name | BYTE-STRING ), ".", IDENT
-             | "(", logical-value, ")" ;
+family-bound = INT | ( code-name | family-name ), [ relative-code ], { ".", ( IDENT | family-name ) }
+             | BYTE-STRING, ".", IDENT | "(", logical-value, ")" ;
 family-range = [ family-bound ], "..", family-bound ;
 family-rows = family-range | "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
@@ -330,6 +330,7 @@ logical-procedure = ( logical-introducer | "pub", "fn" ), frame-word, [ "cold" ]
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )
+                    | logical-signature, "=>", logical-body-results, NEWLINE
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
 assignment-destination = destination-names | frame-place, { ",", frame-place } ;
 assignment-rule = ( "_" | logical-condition ), "=>", logical-results ;
@@ -383,18 +384,19 @@ required-output = logical-output, "," | output-names, ":", plain-frame-word ;
 logical-output = output-names, [ ":", plain-frame-word ] ;
 output-names = [ "?" ], place-path, { place-path } ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
-logical-input = logical-group | "&", CORE-NAME | [ "edit" | "take" | "val" ], opened-input ;
+logical-mode = "view" | "edit" | "take" | "val" ;
+logical-input = logical-group | "&", CORE-NAME | [ logical-mode ], opened-input ;
 opened-input = place-selection, [ ":", frame-word ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
-named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME
+named-input = logical-input | [ logical-mode ], "..", CORE-NAME
             | "..", CORE-NAME, ":", CORE-NAME ;
 logical-error = place-path, { place-path }, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
-logical-group = [ "edit" | "take" | "val" | "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
+logical-group = [ logical-mode | "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-statements = { logical-line | logical-control } ;
 (* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
    family substitution. The order, index and value are expressions. *)
@@ -402,7 +404,7 @@ frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name 
                     "[", frame-index, "]", [ "?" ], "=", logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
-frame-assignment = frame-index-store | frame-place, "=", logical-values
+frame-assignment = frame-index-store | frame-place, "=", logical-values | destination-names, "=", logical-results
                  | place-path, ",", place-path, { ",", place-path }, "=", logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
@@ -424,7 +426,7 @@ frame-index = [ "@" ], logical-value ;
 computed-word = [ IDENT ], "{", "(", logical-value, ")", { binary-op, frame-prefix }, "}" ;
 frame-place = ( CORE-NAME | family-name | computed-word ), { ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
-(* An indented assignment, binding, return or fail can also supply
+(* A logical assignment, binding, return or fail can also supply
    one positional group between commas or up to the end of the statement. *)
 logical-result = logical-value | "..", ( field-literal | place-path ) | result-group ;
 logical-results = logical-result, { ",", logical-result } ;
@@ -487,7 +489,8 @@ direct-fragment-call = IDENT, "(", [ template-argument, { ",", template-argument
                      | IDENT, (fragment-start | "[", [ family-lines ], "]", [ "," ], (fragment-start | frame-value-argument)), { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
 fragment-start = family-constant | "&", family-symbol | argument-range ;
 logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call | logical-place-call ) ;
-logical-binding = destination-names, ":", plain-frame-word, ":=", logical-value ;
+logical-binding = destination-names, ":", plain-frame-word, ":=", logical-value
+                | ( destination-names | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME } ), ":=", logical-results ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
 logical-using = "using", [ "on", "fail" ], CORE-NAME, [ [ ":", plain-frame-word ], ( ":=" | "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
@@ -502,11 +505,9 @@ logical-line = ( conditional-rule | logical-locals | parallel-call, [ frame-succ
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call | direct-fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
-                 | ( frame-assignment | destination-names, "=", logical-results ), [ "or", "return", [ logical-results ] ]
+                 | frame-assignment, [ "or", "return", [ logical-results ] ]
                  | logical-chain
-                 | logical-binding | ( CORE-NAME | opened-place ), ":=", logical-values
-                 | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
-                 | destination-names, ":=", logical-results
+                 | logical-binding | opened-place, ":=", logical-values
                  | logical-places | logical-update | logical-unit-update | logical-call-update | member-writes
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
@@ -518,7 +519,8 @@ logical-line = ( conditional-rule | logical-locals | parallel-call, [ frame-succ
                  | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | scoped-function, lexical-value-body
+                    | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name ) ),
@@ -654,10 +656,12 @@ braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature
                   [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = ( lexical-head, frame-block | lexical-expression ), ";" ;
-lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":="
-                  | "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ) ), [ "move" ], "fn" ;
+scoped-function = "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ), [ "move" ], "fn" ;
+lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":=" ), [ "move" ], "fn"
+                | scoped-function ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
-lexical-expression = lexical-binding, ( braced-signature, "=" | [ procedure-inputs ], "=>" ), logical-body-results ;
+lexical-value-body = ( braced-signature, "=" | [ procedure-inputs ], "=>" ), logical-body-results ;
+lexical-expression = lexical-binding, lexical-value-body ;
 logical-statement = braced-assignment | conditional-rule, ";" | ( logical-binding | logical-chain | logical-locals ), ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"

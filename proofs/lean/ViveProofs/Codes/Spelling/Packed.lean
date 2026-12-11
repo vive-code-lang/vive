@@ -1,51 +1,32 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeNames.Pool
-import ViveProofs.Grammar.ByteLiterals
-import ViveProofs.Text.Hex
+import ViveProofs.Text.Hex.Literal
 
 /-! Decoding the generated hexadecimal words recovers every fitting
     value from its own byte span. -/
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
 open Grammar.ByteLiterals
+open Text.Hex (escaped literal_body)
 
 /-- Packed offsets and sparse keys contain the low bytes first. -/
 def octets : Nat → UInt64 → List UInt8
   | 0,_ => []
   | width+1,n => n.toUInt8 :: octets width (n >>> 8)
 
-private def escape (b : UInt8) := ['\\','x'] ++ Text.Hex.digits b
-
-private theorem hex_byte (b : UInt8) (tail : Body rest bs) :
-    Body (escape b ++ rest) (b :: bs) := by
-  have nibble (d : Nat) (h : d < 16) : Nibble d.digitChar d :=
-    hex_iff.mp ((by decide : ∀ i : Fin 16, Vive.Core.ByteLiterals.hex i.val.digitChar = some i.val) ⟨d,h⟩)
-  have bound := b.toNat_lt
-  have high := nibble (b.toNat/16) (by omega)
-  have low := nibble (b.toNat%16) (by omega)
-  have same : octet (b.toNat/16) (b.toNat%16) = b := by
-    have restore : 16*(b.toNat/16)+b.toNat%16 = b.toNat := by omega
-    simp [octet,restore]
-  simpa [escape,Text.Hex.digits,same] using Body.hex high low tail
-
-private theorem run_hex (bs : List UInt8) : Body (bs.flatMap escape ++ ['"']) bs := by
-  induction bs with
-  | nil => exact Body.endMark
-  | cons b xs ih => simpa [List.append_assoc] using hex_byte b ih
-
 private theorem put_eq (width : Nat) (n : UInt64) (text : String) :
-    (BytePool.words.put width n text).toList = text.toList ++ (octets width n).flatMap escape := by
+    (BytePool.words.put width n text).toList = text.toList ++ (octets width n).flatMap escaped := by
   induction width generalizing n text with
   | zero => simp [BytePool.words.put,octets]
   | succ k ih =>
     rw [BytePool.words.put,ih,Text.Hex.append_byte]
     dsimp only
     rw [Text.Hex.two_digits]
-    simp [octets,escape,List.append_assoc]
+    simp [octets,escaped,List.append_assoc]
 
 private theorem fold_words (words : List Nat) (width : Nat) (text : String) :
     (words.foldl (fun out n => BytePool.words.put width n.toUInt64 out) text).toList =
-      text.toList ++ (words.flatMap (fun n => octets width n.toUInt64)).flatMap escape := by
+      text.toList ++ (words.flatMap (fun n => octets width n.toUInt64)).flatMap escaped := by
   induction words generalizing text with
   | nil => simp
   | cons n ns ih =>
@@ -57,7 +38,7 @@ theorem packed_literal (words : Array Nat) (width : Nat) :
       .ok (words.toList.flatMap fun n => octets width n.toUInt64).toArray := by
   apply decode_iff.mpr
   let data := words.toList.flatMap fun n => octets width n.toUInt64
-  refine ⟨data.flatMap escape ++ ['"'],?_,run_hex data⟩
+  refine ⟨data.flatMap escaped ++ ['"'],?_,literal_body data⟩
   unfold BytePool.words
   rw [←Array.foldl_toList]
   change (_ : String).toList ++ ['"'] = _

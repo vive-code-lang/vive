@@ -17,8 +17,7 @@ private fn replace(edit data:buffer<u8>, pattern value:bytes)
 
 fn regex_redux(edit out:Stream, input:bytes)
   original = input.len
-  invoke regex_replace(input,">.*\n|\n", "",data)?
-  on fail drop(data)
+  using data := regex_replace(input,">.*\n|\n", "")?
   cleaned = data.len
 
   static for pattern in [
@@ -47,4 +46,3 @@ fn regex_redux(edit out:Stream, input:bytes)
   static for length in [original,cleaned,final]
     print_number(edit out,length)?
     write(edit out,"\n")?
-  drop data
