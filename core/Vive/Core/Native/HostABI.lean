@@ -33,10 +33,6 @@ def checkEdits (m : Module) (entry : CheckedProc) : Result Unit := do
       let site := s.location.getD d.location
       throw s!"{site}: '{d.sourceName}': native export passes '{s.name}' by value and may lose edits. Declare 'edit {s.name}' to update the caller's object or 'val {s.name}' to work on a copy."
 
-private def isSymbol (s : String) : Bool :=
-  s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
-    ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || ('0' ≤ c && c ≤ '9') || c == '_'
-
 /-- The C++ owner carries integer addresses, never loans. The first entry
     is the owner's own address so relocating it invalidates separation. -/
 private structure CallSite where
@@ -186,13 +182,15 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
           signature, prototype? := some api, typedHeader, emitHeader := !embedded}
 
 def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
-  unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
+  let stem := "vive_"
+  unless symbol.startsWith stem && symbol != stem && Identifier.valid symbol do
+    throw "export symbol must be an ASCII C identifier starting with 'vive_'"
   if runtimeLinked then
     let runtime := ["procedure", "ctz", "copy", "init", "dispose", "allocate", "grow", "release",
       "forget_saved", "save", "restore", "init_private", "issue", "retire", "heap_enabled", "allocation_allowed", "allocation_policy",
       "swap_banks", "copy_cells", "record_receipt", "collect_receipts", "fork", "blocking_fork", "parallel",
       "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
-    if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
+    if runtime.contains (symbol.drop stem.length) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
 
 /-- All host entries place the bank before the worker's formal parameters.
     The checked input plan determines which arguments travel by value. -/
