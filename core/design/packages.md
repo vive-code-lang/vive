@@ -1740,7 +1740,7 @@ The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. A typed entry checks how many
 complete elements fit from the given address before multiplying the
 count by the element size. An empty view may have a null address.
-The [range proof](../Vive/Core/ByteRanges/AddressWord.lean)
+The [`elements_open_iff` proof](../Vive/Core/ByteRanges/AddressWord/Extent.lean)
 relates this count limit to opening the exact byte range. On a flat
 target with equal address and count widths and null at zero, unsigned
 `0 - address` counts bytes through the last address. It gives null
