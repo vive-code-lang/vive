@@ -94,6 +94,21 @@ pub run(x y:u8)->i16 => width(Edge(x, y, true));
                 result = request('run', path=str(root/'app.vive'), entry='run', inputs=[255])
                 self.assertEqual(result['observation']['value'], 255)
 
+    def test_nominal_field_in_a_data_only_import(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'data.vive').write_text("""module data;
+pub domain Channel = u8;
+pub record Sample { channel:Channel; reading:u16; }
+""")
+            path = root/'app.vive'
+            path.write_text("""module app;
+import data as d;
+pub sample(n:u16) -> d.Sample => d.Sample(3, n);
+""")
+            result = request('run', path=str(path), entry='sample', inputs=[513])
+            self.assertEqual(result['observation']['value'], {'channel':3, 'reading':513})
+
     def test_unrelated_helpers_preserve_a_physical_record_import(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -112,6 +127,8 @@ pub fn read(n:word) -> out:word {
                          record + mode + 'pub mode()->Mode { return Count(true); }',
                          imported + 'pub mode()->m.Mode { return Count(true); }',
                          imported + 'pub mode()->m.Mode { x:m.Mode := Count(true); return x; }',
+                         record + 'pub domain word = 0..3;',
+                         record + 'pub domain mark = 0..9; pub record Page { mark(value):Count; n:word; }',
                          record + 'domain N = 0..1; record Mark { flag:N; } '
                          'pub ready() -> Bool { m := Mark(1); return m.flag == 1; }'):
                 (root/'types.vive').write_text('module types; ' + body)

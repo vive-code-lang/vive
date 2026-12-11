@@ -81,7 +81,9 @@ passes `Interval(lo, hi)` to a helper that reads the two fields. An
 interval can also be a field of a larger value record or a sum payload.
 If the module has imports or a sum with a tag named `Interval`,
 use `r := Interval(lo, hi);` or name `Interval` in a parameter or
-result type. Both forms select the value layout.
+result type. Both forms select the value layout. In a
+[data-only library](spec/SPEC.md#s-record-001), a field can
+name a local domain such as `Channel` alongside built-in widths.
 
 <!-- vive:run -->
 ```sh

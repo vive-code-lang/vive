@@ -4275,8 +4275,13 @@ Place declarations such as `fn` retain the [typed layout](#vc-007).
 A library that declares a physical record with a `word`, `bool`
 or fixed-width field also keeps that layout when it adds an
 unrelated value function.
-For a value record in a data-only library, use a named field type
-such as `pub domain Byte = u8;`.
+A field that names a local domain, sum or value record can select
+the value layout in a data-only library. For example, after
+`pub domain Channel = u8;`, the declaration
+`pub record Sample { channel:Channel; reading:u16; }` exports
+a value record. The field name alone cannot select the layout.
+A type name also used for a primitive place type, such as `word`,
+remains ambiguous without a value use.
 
 `(left,ready) := expression;` evaluates the expression once and binds its fields in order. Use a trailing comma for a one-field pattern. A pattern must have the exact arity. Distinct names bind independent values. An underscore discards a copyable field. A copyable record can be used alongside retained views, hosts and resources. Its metadata identifies the defining types and field order. [Declarations and records](../tests/records/README.md)
 
