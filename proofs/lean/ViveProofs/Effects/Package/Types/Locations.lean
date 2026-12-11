@@ -40,8 +40,7 @@ theorem Tables.incompatible (ts : Tables s) (coh : Coherent s) (src : Known s m)
   have names := (ts _ src).2
   cases form with
   | local_ std =>
-    have one : raw.splitOn "." = [raw] := (Text.splitOn_one _ '.').mpr ⟨rfl,std.plain⟩
-    have path : qualified raw = none := by simp [qualified,one]
+    have path : qualified raw = none := Text.unqualified std.plain
     obtain ⟨rfl,hit⟩ := (local_type path).mp req
     cases (names.read hit).2.symm.trans ((standard_iff _).mpr std)
   | located _ _ path hit std =>

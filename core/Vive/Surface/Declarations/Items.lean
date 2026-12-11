@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Surface.Declarations.Functions
 import Vive.Surface.Frame.Module
 
@@ -30,7 +31,7 @@ def framedFunction (path : String) : Parse (Token × DeclValue) := do
 def importDecl : Parse ImportDecl := do
   expect "import"
   let path ← reference
-  let alias ← if ← accept "as" then identifier else pure {path with text := (path.text.splitOn ".").getLast!}
+  let alias ← if ← accept "as" then identifier else pure {path with text := Identifier.short path.text}
   expect ";"
   return ⟨path,alias⟩
 

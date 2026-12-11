@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Hex
+import Vive.Identifier.Qualified
 import Vive.Source.Visibility
 import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Frame.TypeNames
@@ -128,10 +129,7 @@ def Scope.module? (s : Scope) (name : String) : Result Interface := do
   | [] => throw s!"unknown imported module {name}"
   | _ => throw s!"ambiguous imported module {name}"
 
-def qualified (s : String) : Option (String × String) := do
-  let k := s.splitOn "."
-  let _ :: _ :: _ := k | none
-  return (String.intercalate "." k.dropLast,k.getLast!)
+abbrev qualified := Identifier.qualified
 
 /-- A qualified nominal may carry its defining module's exact origin.
     An archived type binding also refers to an origin in this registry.
