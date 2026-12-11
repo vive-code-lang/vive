@@ -101,18 +101,25 @@ private def readLine (p : Proc) (names : Names) (location : String) (words : Lis
 
 private def label (n : Nat) := s!"ir{n}"
 
-private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line) : Result (List Line) := do
+/-- Keep an issued instruction and its nonlocal edge at one PC. A new
+    instruction without a refusal must pass Core's fallthrough check. -/
+private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line)
+    (infallible : Bool) : Result (List Line) := do
   let words := line.words
   if ["return","fault"].contains (words.headD "") && (b.success.isSome || b.refusal.isSome) then
     throw s!"{name} [{pc}]: terminal instruction has a successor"
   if words == ["jump"] && (b.success.isNone || b.refusal.isSome) then
     throw s!"{name} [{pc}]: jump needs one successor"
   match b.success,b.refusal with
-  | some yes, some no => return [{line with content := words ++ ["->",label yes,label no]}]
+  | some yes, some no =>
+    let op := if words matches ["branch",_,_] then ["branch"] else words ++ ["->"]
+    return [{line with content := op ++ [label yes,label no]}]
   | some yes, none =>
     let jump : Line := {location := line.location, content := ["jump",label yes]}
     if words == ["jump"] then return [jump]
-    return if yes == pc+1 then [line] else [line,jump]
+    if yes == pc+1 then return [line]
+    if infallible then return [{line with content := words ++ ["->",label yes,label yes]}]
+    return [line,jump]
   | none, none =>
     if [["return","ok"],["return","err"],["fault"]].contains words then return [line]
     throw s!"{name} [{pc}]: missing successor"
@@ -130,18 +137,17 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
     labels := (label pc,body.size) :: labels
     for dst in b.success.toList ++ b.refusal.toList do
       unless dst < f.blocks.size do throw s!"{f.name} [{pc}]: edge outside the procedure"
-    let (location,words) ← match b.template with
-      | none => pure (s!"{f.name}:{pc}", ← wordsOf b.instruction)
+    let (location,words,infallible) ← match b.template with
+      | none => pure (s!"{f.name}:{pc}", ← wordsOf b.instruction, false)
       | some i => do
         let some template := original.blocks[i]? | throw s!"{f.name} [{pc}]: unknown instruction template"
         unless b.sourceLine == template.sourceLine do throw s!"{f.name} [{pc}]: template source line differs"
         let old := p.decl.body[i]!
-        let words ← match b.instruction == template.instruction, p.code[i]! with
-          | true, .step op .. => pure (issuedWords old op print)
-          | _, _ => wordsOf b.instruction
-        pure (old.location, words)
+        match b.instruction == template.instruction, p.code[i]! with
+        | true, .step op .. => pure (old.location, issuedWords old op print, !op.mayFail)
+        | _, _ => pure (old.location, ← wordsOf b.instruction, false)
     let line ← readLine p.decl read location words
-    for item in ← b.lines f.name pc line do body := body.push item
+    for item in ← b.lines f.name pc line infallible do body := body.push item
   return {p.decl with body,labels := labels.reverse,valueInputs := [],stagedResults := []}
 
 private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=

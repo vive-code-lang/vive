@@ -63,7 +63,10 @@ def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Re
   if edits.isEmpty then return linked.entry
   let procs ← (graph.procs.zip linked.frames.toList).mapM fun (p,frame) => do
     if let some changed := edits[p.decl.name]? then return changed
-    if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty then
+    -- The checker appends lifetime ends. Their continuations and incoming
+    -- edges live in the executable graph, outside the declaration's labels.
+    if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty ||
+        p.code.any (· matches .step (.endLoans _) ..) then
       return ← frame.declaration frame p
     return p.decl
   let result ← Core.check {records := graph.records,procs}

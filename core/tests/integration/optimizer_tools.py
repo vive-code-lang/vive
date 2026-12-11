@@ -193,6 +193,28 @@ def edit_call_policy(tmp):
     opt('replay', saved, '--through', 'input')
 
 
+def edit_control_flow(tmp):
+    saved = tmp/'dispatch.vir'
+    opt('repro', CORE/'examples/dispatch.vive', 'main', '--out', saved)
+    raw = json.loads(saved.read_text())
+    branch = next(b for b in raw['frames'][0]['blocks'] if b['instruction'].startswith('branch '))
+    yes, no = branch['refusal'], branch['success']
+    branch.update(success=yes, refusal=no)
+    saved.write_text(json.dumps(raw))
+    assert f'choice -> ok ^{yes}, err ^{no}' in opt('replay', saved, '--through', 'input')
+
+
+def edit_borrowed_comparison(tmp):
+    saved = tmp/'rows.vir'
+    opt('repro', CORE/'examples/compare_windows.vive', 'demo', '--out', saved)
+    blocks = json.loads(saved.read_text())['frames'][0]['blocks']
+    first = next(b['instruction'] for b in blocks if b['instruction'].endswith(' 5'))
+    # Equal versions make the shifted windows equal. The negated guard must refuse.
+    opt('edit', saved, '--at', first, '--replace', first.removesuffix('5') + '9', '--out', saved)
+    run = json.loads(opt('probe', saved))
+    assert run['match'] and run['native']['status'] == 'err'
+
+
 def host_probes(tmp):
     opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -392,6 +414,8 @@ def main():
         word_instructions()
         edit_anonymous_result(tmp)
         edit_call_policy(tmp)
+        edit_control_flow(tmp)
+        edit_borrowed_comparison(tmp)
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)
