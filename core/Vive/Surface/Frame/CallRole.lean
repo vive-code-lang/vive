@@ -134,6 +134,11 @@ private def CallShape.read (s : CallShape) (ts : Array Token) (i : Nat) (t : Str
   match t with
   | "," => {s with arity := s.arity + 1}
   | "." | ")" | "]" => s
+  | ":" =>
+    -- A label can bind an explicit frame destination. Keep the logical
+    -- input convention for named overrides after a range.
+    let label := ["(",","].contains ts[i-2]!.text && !ts[i+1]?.any (·.text == ":")
+    {s with compound := true, places := s.places && label}
   | "[" | "if" | "in" => {s with compound := true}
   | ".." | "edit" | "move" | "&" =>
     -- A bare range occupies a whole operand. A mode precedes a place.

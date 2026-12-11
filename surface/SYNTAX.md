@@ -369,6 +369,10 @@ To pass a different step without writing `meter.counter.step`, use
 `if try invoke advance(.., step: 1)`. In a frame call to a visible
 procedure, put the overrides immediately after `..` in declaration
 order. You can rename an output on either exit the same way.
+When you supply the entire frame, you can omit `..` and name the
+trailing places. For `fn read(x:word) -> value:word ! code:word`,
+`if try read(x, value: n, code: reason)` binds `n` on success and
+`reason` on refusal.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
