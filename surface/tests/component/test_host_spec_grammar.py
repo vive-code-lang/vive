@@ -74,6 +74,10 @@ fn convert(x) -> y
   return get()?
 """)
 
+    def test_long_sequence_of_declarations(self):
+        declarations = "".join(f"domain T{i} = 0..1;\n" for i in range(1500))
+        self.grammar.accepts("module many;\n" + declarations + "pub f(x:T1499)->T1499 { return x; }")
+
     def test_unknown_production_inside_a_group(self):
         with self.assertRaisesRegex(ValueError, r"rules\.ebnf:2:3: .*missing"):
             Grammar('program = "module", {\n  missing, INT\n};', "rules.ebnf")

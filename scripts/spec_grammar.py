@@ -162,13 +162,14 @@ def terminals(words, position):
 
 
 class Productions:
-    """Read EBNF with one token of lookahead and expand its groups."""
+    """Read EBNF with one token of lookahead and name its groups."""
 
     def __init__(self, text):
         self.tokens = ((at, word) for at, kind, word in pieces(META, text) if kind != 'skip')
         self.end = (len(text), None)
         self.offset, self.word = next(self.tokens, self.end)
         self.rules = {}
+        self.repeated = set()
         self.references = {}
         self.serial = 0
 
@@ -187,7 +188,7 @@ class Productions:
             raise SourceError(at, f'undefined grammar productions: {sorted(missing)}')
         if 'program' not in self.rules:
             raise SourceError(self.offset, 'grammar needs a program production')
-        return self.rules
+        return self.rules, self.repeated
 
     def take(self, expected=None):
         value = self.word
@@ -228,7 +229,7 @@ class Productions:
             if token == '[':
                 alternatives.append(())
             elif token == '{':
-                alternatives = [rhs + (name,) for rhs in alternatives] + [()]
+                self.repeated.add(name)
             self.rules[name] = alternatives
             return name
         if not GROUP.fullmatch(token):
@@ -240,12 +241,12 @@ class Productions:
 class Grammar:
     def __init__(self, text, name='EBNF'):
         try:
-            self.rules = Productions(text).read()
+            self.rules, self.repeated = Productions(text).read()
         except SourceError as error:
             raise error.at(text, name) from error
         # S-LEX-001 lists one quoted word per alternative for IDENT.
         self.keywords = {word for ((_, word),) in self.rules.get('reserved-word', ())}
-        self.nullable = set()
+        self.nullable = self.repeated.copy()
         while True:
             prior = len(self.nullable)
             for lhs, alternatives in self.rules.items():
@@ -325,7 +326,9 @@ class Grammar:
                         for body in self.rules[symbol]:
                             pending.append((symbol, body, 0, position))
                     continuation = (lhs, rhs, dot + 1, origin)
-                    parents[symbol].append(continuation)
+                    # After one item of a repetition, resume at the same
+                    # dot. Its nullable edge exits the loop at any position.
+                    parents[symbol].append(state if symbol in self.repeated else continuation)
                     # Complete empty productions here, even if the parent
                     # appeared after the empty production finished.
                     if symbol in self.nullable:
