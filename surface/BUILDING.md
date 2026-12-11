@@ -388,6 +388,8 @@ printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry
 
 For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.
 
+For a framed or mixed file, `run` invokes the checked procedure directly. Set `"observationOnly":false` to include its callable Core source and mappings. On the command line, `run FILE --entry NAME --inputs VALUE... --map PATH` saves the same map as `emit-core-export FILE --entry NAME --map PATH`.
+
 <!-- vive:run -->
 ```sh
 printf '%s\n' '{"operation":"run","path":"surface/spec/examples/sum.vive","entry":"sum_to","inputs":[11],"observationOnly":true}' | ./vive request

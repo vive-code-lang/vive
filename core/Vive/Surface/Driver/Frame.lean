@@ -135,6 +135,16 @@ private def graph (i : Input) : IO Json := do
 private def directory (r : Json) : IO FilePath := do
   ModuleGraph.overlayPath ((← IO.currentDir) / (string? r "outputDir").getD ".")
 
+private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do
+  let decl ← entryDecl i entry
+  let args ← entryInput decl (requestInputs r)
+  if let some (types,fn) ← i.valueEntry? entry then
+    let target := ValueEntry.ofFunction fn
+    return ← target.run types i.checked entry (← target.bind types args)
+  let abi ← entryInput decl (Compiler.HostCall.prepare i.checked entry (args.toList.map inputText))
+  let result ← abi.reference i.checked entry
+  return result.setObjVal! "value" ((field? result "result").getD .null)
+
 def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Json := do
   let i ← load path source r
   let entry := (string? r "entry").getD "main"
@@ -160,17 +170,11 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Js
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
-    let decl ← IO.ofExcept <| entryDecl i entry
-    let args ← IO.ofExcept <| entryInput decl (requestInputs r)
-    if let some (types,fn) ← IO.ofExcept (i.valueEntry? entry) then
-      let target := ValueEntry.ofFunction fn
-      let inputs ← IO.ofExcept <| target.bind types args
-      let result ← IO.ofExcept <| target.run types i.checked entry inputs
-      return json [("observation",result)]
-    let abi ← IO.ofExcept <| entryInput decl
-      (Compiler.HostCall.prepare i.checked entry (args.toList.map inputText))
-    let result ← IO.ofExcept <| abi.reference i.checked entry
-    return json [("observation",result.setObjVal! "value" ((field? result "result").getD .null))]
+    let result ← IO.ofExcept <| i.reference entry r
+    if field? r "observationOnly" == some (.bool false) then
+      let p ← IO.ofExcept <| product i (← directory r) entry none
+      return executionJson r p result
+    return json [("observation",result)]
   | "emit-core-export" | "emit-core-unit" =>
     return productJson (← IO.ofExcept <| product i (← directory r) entry (string? r "exportName"))
   | "emit-core" | "build" =>
