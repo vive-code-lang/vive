@@ -4528,7 +4528,7 @@ The fresh sparse-storage certificate concerns admission at existing `slots.put` 
 
 #### Host effects and allocation
 
-The [reference machine](../Vive/Core/Reference/Machine.lean) executes the checked graph. A [host driver](../Vive/Core/Reference/Host.lean) supplies initial slots and observes the result.
+The [reference machine](../Vive/Core/Reference/Machine/Execution.lean) executes the checked graph. A [host driver](../Vive/Core/Reference/Host.lean) supplies initial slots and observes the result.
 
 The [foreign word-return model](../Vive/Core/ForeignWords.lean) constructs the Core slots for either ordinary word-ABI completion. The host chooses status, staged words and external effects. `staged_word` relates populated originally vacant slots to the existing selected write list; `returned_input` and `caller_input` preserve each retained input and restore the complete caller slot for repeated occurrences. These are conditional return-projection results, not execution of arbitrary C providers. Ordinary and opaque reference execution still reject reachable foreign leaves; provider initialization, ABI, nounwind and external effects remain trusted.
 
