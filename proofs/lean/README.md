@@ -59,6 +59,8 @@ The source interpretation uses the frontend’s [lexical expansion](../../core/V
 
 For direct physical procedures, the C0 reader locates the header and body rows in the original text and recovers the worker from the actual declaration pass. Its grammar theorem carries the required row and parameter conditions. [Original rows](ViveProofs/CoreSyntax/StorageOp/Original/Reader.lean)
 
+Given a record table and slot scope, [`Resolver.resolve_iff`](ViveProofs/CoreSyntax/StorageOp/Resolver/Complete.lean) proves that the compiler returns an operation exactly when the operand rules assign that operation to the input words. [`Resolver.line_iff`](ViveProofs/CoreSyntax/StorageOp/Resolver/Line.lean) extends the result to a whole instruction, including control flow, prepared calls, layout queries and literal tables.
+
 `ViveProofs.Typing.Producer.Images.files Templates.supplied` proves that every worker retained by `specializeRoots` after a successful `Compiler.fromFiles` has a valid typing signature and an empty type parameter list. This holds for any configuration. For linked package members, `Images.specialized_monomorphic` also establishes concrete headers. `Images.certifyCompiler` independently checks that capturing the embedded key templates preserves the parsed library. [Signature proof](ViveProofs/Typing/Producer/Images.lean) · [Template capture](ViveProofs/Typing/Producer/Templates.lean) · [Executable check](checks/StructuralKeys.lean)
 
 ## Prove a property of an entry
