@@ -416,11 +416,19 @@ keep their distinct qualification cohorts. The scalar accessors expose the helpe
 
 ### Resolve names and bind foreign procedures
 
-In line-based source, `imports bounds rows` at the left margin loads
-`bounds.vive` and `rows.vive` from beside the importing file. Each name
-has the visibility of an individual file import in the same position.
-`imports channel` selects `channel.vive`. Use the singular form for
-an explicit path or alias. Write grouped imports outside templates.
+In line-based source, `imports bounds detail/rows` at the left margin
+loads `bounds.vive` and `detail/rows.vive` relative to the importing
+file. A group accepts sibling names and relative paths, each with an
+optional `.vive` suffix. It has the same visibility and order as the
+individual file imports. `imports channel` loads `channel.vive`.
+Use `import` for a protocol or module alias. Write file groups outside
+templates.
+
+A line-based caller can use `import alpha as left` and `import beta as right`
+when both modules export a value function named `value`. The
+calls `left.value(x)?` and `right.value(x)?` select their respective
+providers using the lowered signatures. With `import alpha.vive`,
+the caller and files that import it can use `value(x)?` directly.
 
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
@@ -1207,7 +1215,7 @@ and [checked example](../../core/tests/integration/source_forms/logical_calls.py
 
 ### Open records and borrow their fields
 
-An ordinary private record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `private record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub imports row` to give callers the original API and add operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem follows the `imports` naming rule. [Package example](../../core/tests/integration/packages/scoped_imports.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
+An ordinary private record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `private record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub imports row` to give callers the original API and add operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem must be a `CORE-NAME`. [Package example](../../core/tests/integration/packages/scoped_imports.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
 
 To share a private procedure with one sibling, add `open in` after
 the procedure name and any type parameters. For example, `row.vive`
@@ -2151,7 +2159,7 @@ The [pin example](../../core/tests/integration/allocators/pins.vive)
 installs a cleanup after each successful acquisition. If the second
 acquisition fails, the first pin is released.
 
-A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. [Family reader](../../core/Vive/Surface/Frame/Family.lean)
+A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. [Row binding](../../core/Vive/Surface/Frame/Family/Binding.lean)
 
 In a procedure, static substitution accepts a symbolic cell or wildcard
 for a bare member in `row.field` or `Code::field`. Other cells leave
@@ -2456,7 +2464,7 @@ A hexadecimal prefix needs a digit after `0x`, and a separator needs a digit aft
 
 `BYTE-STRING` is a double-quoted physical byte operand. Raw Unicode scalars contribute their UTF-8 bytes. The short escapes are `\\`, `\"`, `\n`, `\r`, `\t` and `\0`. The escape `\xHH` consumes exactly two hexadecimal digits and emits one byte, so `"\xff"` contains the single byte 255. A raw line feed is invalid. Unicode scalar escapes of the form `\u{hex}` belong to the `STRING` token. Family constants, membership sets and physical byte-match arms use the byte spelling. [Core operands](../../core/spec/SPEC.md#quoted-byte-arguments) · [Decoder proof](../../proofs/lean/ViveProofs/Grammar/ByteLiterals.lean)
 
-In the value grammar, `IDENT` excludes exactly the spellings in the `reserved-word` production below, including `sum`, `view`, `true` and `false`. Other quoted words can serve as identifiers outside the productions that give them a special meaning. For example, `checked` selects an arithmetic mode in a procedure. The function `safe` takes a parameter named `fail` and binds a local named `checked` in the [match example](examples/match-result-inference.vive). Library and built-in type names follow ordinary name resolution.
+In the value grammar, `IDENT` excludes exactly the spellings in `reserved-word`, including `view`, `true` and `false`. Other quoted words can serve as identifiers outside the productions that give them a special meaning. At the start of a declaration, `sum` followed by a type name introduces a sum type. A function, local or field named `sum` leaves the interpretation of record declarations unchanged. The function `safe` takes a parameter named `fail` and binds a local named `checked` in the [match example](examples/match-result-inference.vive). Library and built-in type names follow ordinary name resolution.
 
 Physical and logical procedures use `CORE-NAME` for places. A frame expression can read a reserved spelling when it names a place in scope. In the parameter `edit edit` of [`resize_clone_seed`](../../core/std/sequence_resize.vive), the first `edit` sets the access mode and the second names the place read by `edit.remaining`. The [Lean specification](../../proofs/lean/README.md) checks the reserved words against the parser and characterizes this scope rule.
 
@@ -2474,7 +2482,7 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 ```ebnf
 (* Surface S0. See the profile rules for admission and operation semantics. *)
 program = value-program | frame-module | logical-program ;
-reserved-word = "module" | "import" | "pub" | "domain" | "sum" | "resource" | "type"
+reserved-word = "module" | "import" | "pub" | "domain" | "resource" | "type"
               | "record" | "interface" | "impl" | "const" | "view" | "edit" | "take"
               | "using" | "return" | "if" | "else" | "while" | "for" | "parallel" | "in"
               | "match" | "scope" | "break" | "continue" | "unsafe" | "spawn" | "await"
@@ -2496,7 +2504,7 @@ ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">="
 local-names = ( "types" | "calls" ), path, ":", ( IDENT, { IDENT } | "*" ), NEWLINE
             | "private", "type", IDENT, "=", path, NEWLINE ;
 logical-declaration = local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
-                    | [ "pub" ], "imports", CORE-NAME, { CORE-NAME }, NEWLINE
+                    | [ "pub" ], "imports", frame-word, { frame-word }, NEWLINE
                     | "pub", "import", frame-word, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "namespace", CORE-NAME, "for", CORE-NAME, NEWLINE
@@ -2700,7 +2708,7 @@ lexical-call = [ "core", "." ], IDENT, "(", [ role-binding, { ",", role-binding 
 operation-action = IDENT, ":=", INT, ";" | "drop", "(", IDENT, ")", ";"
                  | "exchange", "(", IDENT, ",", INT, ",", IDENT, ")", "else", "{", "}" ;
 arguments = argument, { ",", argument } ;
-argument = [ mode ], IDENT, [ ":", type, [ "@", IDENT ] ] ;
+argument = [ mode ], IDENT, { IDENT }, [ ":", type, [ "@", IDENT ] ] ;
 mode = "view" | "edit" | "take" ;
 effects = "!", "{", [ effect, { ",", effect } ], "}" ;
 effect = path | "spawn" | "unsafe" ;
@@ -3253,7 +3261,7 @@ bound of `Balance`.
 
 ```vive
 pub domain Balance = -1000..1000;
-pub adjust(value:Balance, delta:Balance)->Balance { return value + delta; }
+pub adjust(value delta:Balance)->Balance { return value + delta; }
 ```
 
 The scalar-0 native interface transports each integer as a `uint64_t`.
@@ -3417,6 +3425,15 @@ while `-7 / 2` gives −3 because division rounds toward zero. Shifting
 shifting −2⁶³ left by one overflow that domain. Ordinary shifts check the
 count before Core's masked shift operation. Rotations and modular counts
 lie outside these two operators. [Nonnegative shift cases](../tests/numeric/shifts/README.md) · [Signed shift contract](../tests/numeric/signed/shifts/CONTRACT.md)
+
+To mask the count, use `<<%` or `>>%` with a data domain covering
+0 through 2⁶⁴ − 1. The count has the same independent typing rules
+as for `<<` and `>>`. Both operators shift by the low six bits of the
+count. Left shift discards bits above bit 63. Right shift fills the high
+bits with zeros. For example, with a full unsigned data domain, `4 <<% 66`
+is 16 and `16 >>% 66` is 4. For a narrower domain, convert the data to a
+full unsigned word before shifting and convert the result back to check
+its bounds. [Value function cases](../tests/component/test_shifts.py)
 
 The CRC-32 examples combine bitwise arithmetic and shifts with borrowed
 bytes, count loops and checked windows. The direct client reuses sixteen
@@ -3886,6 +3903,13 @@ In the [returned-match example](examples/returned-match.vive), `choose(0)` retur
 #### Declaring and calling a value function
 
 A value function starts with its name. The `fn` keyword introduces a [logical procedure](#s-frame-002). Ordinary public value functions MUST expose closed parameter and result types. An explicit [numeric scheme](#s-infer-003) closes its dependent types at each requested instance. A private function can use [monomorphic inference](#s-infer-001) when the module determines one exact contract. The S0 candidate assigns unit to an omitted result. In the scalar-0 profile, [S-INFER-004](#s-infer-004) permits an omitted private scalar result under specific conditions. A declaration without a body must identify an interface requirement, a declared host binding or an explicit [checked library binding](#s-library-001).
+
+Adjacent parameter names share the group's mode, type and any origin.
+For example, `view left right:Bytes, lo hi:N` declares four inputs in
+that order, with read access to both byte views. A comma ends the group.
+In `x, y:N`, only `y` has an explicit type. The usual inference rules
+apply to each untyped parameter separately. Calls still separate their
+arguments with commas.
 
 An argument that transfers ownership changes who must settle the resource. A call proceeds in this order.
 
@@ -5277,7 +5301,7 @@ A caller must be able to check a call using the declaration that the defining mo
 <a id="s-module-003"></a>
 <a id="s-module-004"></a>
 <a id="s-module-005"></a>
-**S-MODULE-001 through S-MODULE-005 - Qualified modules and forwarding.** In the standalone value driver, the resolved directory containing the entry file is the project root. An import selects a file under that root, checks its declared module path and binds a qualifier in the importing module. Nested named imports use the same root. The entry filename itself may differ from its module path.
+**S-MODULE-001 through S-MODULE-005 - Qualified modules and forwarding.** In the standalone value driver, the resolved directory containing the entry file is the project root. An import looks under that root, checks the selected file’s declared module path and binds a qualifier in the importing module. Nested named imports use the same root. The entry filename itself may differ from its module path.
 
 | Declaration | File under the entry directory | Local qualifier |
 | --- | --- | --- |
@@ -5286,7 +5310,9 @@ A caller must be able to check a call using the declaration that the defining mo
 | `import std.files;` | `std/files.vive` | `files` |
 | `import std.files as f;` | `std/files.vive` | `f` |
 
-Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named `core` follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Source imports resolve local files. Native grants belong to the host contract.
+If a `std.` import has no project file or editor overlay, the loader searches the installed [value modules](../std/README.md) and then the Core library. A project file with the wrong module name is an error. An indented file import such as `import std/vector.vive` still selects the Core library when the local file is absent.
+
+Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named `core` follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Native grants belong to the host contract.
 
 A nominal type is identified by its declaring module and member. Through aliases, a diamond of imports or a relocated source tree, every path to that declaration yields the same type. Two domains with equal numeric bounds but different declarations have distinct identities. Header inference expands local and imported aliases using the same substitutions as final type checking. A public alias such as `Index<T>` can name a map of records while preserving the identity and loan origins of its contents. Physical and logical procedures use the same defining identities for local types and explicit specializations.
 

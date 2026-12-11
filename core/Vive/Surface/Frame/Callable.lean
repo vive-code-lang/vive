@@ -107,8 +107,15 @@ def inputs (c : Callable) := c.frame.formals.filter (·.live)
 private def results (c : Callable) (success : Bool) : List Source.Formal :=
   match c.frame.logical with
   | some m =>
-    let named := Std.HashMap.ofList (c.frame.formals.map fun f => (f.name, f))
-    (if success then m.success else m.failure).filterMap fun name => named[name]?
+    match if success then m.success else m.failure with
+    | [] => []
+    | [name] =>
+      (c.frame.entry.findSome? fun
+        | .slot f => if f.name == name then some f else none
+        | _ => none).toList
+    | names =>
+      let named := Std.HashMap.ofList (c.frame.formals.map fun f => (f.name,f))
+      names.filterMap fun name => named[name]?
   | none =>
     let exit_ := if success then c.frame.ok else c.frame.err
     let named := Std.HashMap.ofList <| exit_.fields.map fun field =>

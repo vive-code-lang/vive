@@ -1,7 +1,7 @@
 # Use Vive from Python
 
-Use the `vive-compiler` wheel to check Core files, build packages that combine
-Surface and Core, or generate C for a host application. The distribution
+Use the `vive-compiler` wheel to run a standalone program, build packages
+that combine Surface and Core, or generate C for a host application. The distribution
 installs the `vive` Python module, a compiler executable, the Core standard
 library and the native runtime. Checking and C generation work offline with
 the wheel alone. To compile a native library, install Clang and a linker.
@@ -45,10 +45,49 @@ The version includes the Git commit used to build the wheel. The installed
 `vive` command and `python -m vive` accept the same arguments. Use
 `python -m vive package --help` for the [package commands](../core/design/packages.md).
 
+## Run a standalone program
+
+Save this Surface module as `choice.vive`.
+
+```vive
+module choice;
+domain Count = 0..100;
+pub choose(first: Bool, x: Count, y: Count) -> Count {
+    if first { return x; }
+    return y;
+}
+```
+
+Use `--entry` and pass the values in declaration order after `--inputs`.
+
+```sh
+vive check choice.vive
+vive run choice.vive --entry choose --inputs false 34 52
+```
+
+The call returns `{"status":"ok","value":52}`. To compile an executable with
+those inputs fixed, run the following commands. The executable reports `52`
+in `rows[0].word`.
+
+```sh
+vive build choice.vive --entry choose --inputs false 34 52 -o choice
+./choice
+```
+
+`vive run choice.vive choose 0 34 52` calls the lowered Core procedure
+directly. Its integer result appears in `result`. Omit the procedure and
+arguments to run `main`. Use `vive surface check FILE` to see the source
+profile and `vive ssa FILE PROCEDURE` to inspect the checked graph.
+[Surface build and export](../surface/BUILDING.md) covers call and input
+forms. Run `vive --help` for commands available in the wheel.
+
 ## Look up a call
 
 Query a bundled module by its import path. A file at that path in your
-working directory takes precedence.
+working directory takes precedence. When a framed file imports a library,
+Vive first looks beside that source file. `build`, `emit-core` and
+`emit-core-export` keep the same library selection when the output
+directory changes. Keep the selected sources available to compile emitted Core.
 
 ```sh
 vive signature std/byte_translate.vive --entry byte_lookup_rows

@@ -54,13 +54,16 @@ def Token.isDecimal (t : Token) :=
 def failAt (path : String) (site : Site) (code message : String) : Except String α :=
   .error s!"{path}:{site.line}:{site.column}: {code}: {message}"
 
-private def keywords : Std.HashSet String := .ofList ["module","import","pub","domain","sum","resource","type","record","interface",
+private def keywords : Std.HashSet String := .ofList ["module","import","pub","domain","resource","type","record","interface",
       "impl","const","view","edit","take","using","return","if","else","while","for","parallel","in","match",
       "scope","break","continue","unsafe","spawn","await","true","false"]
 
 def reserved (name : String) := keywords.contains name
 
 def validName (name : String) : Bool := Identifier.valid name && !reserved name
+
+/-- A following type name distinguishes a sum declaration from a function named sum. -/
+def startsSum (head next : String) : Bool := head == "sum" && validName next
 
 /-- A call's located token covers its complete, possibly qualified callee name. -/
 def callName (root : Token) (fields : Array Token) : Token :=

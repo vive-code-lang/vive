@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Floating.Model
+import Vive.IEEE
 
 /-!
 # Executing a uniquely determined IEEE operation

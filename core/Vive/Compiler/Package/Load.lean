@@ -2,7 +2,7 @@
 import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Refinements
-import Vive.Core.Declarations.Projection
+import Vive.Core.Declarations.Checked
 import Vive.Surface.Package.Sources
 
 namespace Vive.Compiler.Package

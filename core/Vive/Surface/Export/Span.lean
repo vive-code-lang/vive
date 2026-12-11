@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
 import Vive.Surface.Lowering.Calls
 
 namespace Vive.Surface.Export.Span
@@ -26,8 +27,8 @@ private def frame (site : Site) (callee : ProcedureLayout) (indices : Array Nat)
   let children := indices.map fun i => s!"child{i}"
   let ws := (input.zip formals.toArray).map fun (n,f) => n ++ ":" ++ f.type.get!
   let retained := (input ++ geometry ++ out).toList
-  let signature := ["in"] ++ ws.toList ++ ((geometry ++ out).map (· ++ ":word")).toList ++
-    ["ok"] ++ retained ++ ["err"] ++ retained
+  let entry := ws.toList ++ ((geometry ++ out).map (· ++ ":word")).toList
+  let signature := Source.Signature.words entry retained retained
   let signature' ← liftM <| Source.Signature.parse signature
   let siteLine := fun words => ({number := site.line,column := site.column,file := some context.path,content := .text words} : Source.Line)
   let destinations := out.mapIdx fun i _ => s!"next{i}"

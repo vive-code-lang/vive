@@ -319,7 +319,7 @@ def header (b : BoundFrame) (protectCancellation : Bool) :=
   let ranges := borrowed b.symbol "bool" b.addresses false (.bound .whole) b.calls b.loans
   String.intercalate "\n" [
     s!"#ifndef VV_BOUND_CALL_{b.symbol}",
-    s!"#define VV_BOUND_CALL_{b.symbol}", "#include \"vive_core.h\"",
+    s!"#define VV_BOUND_CALL_{b.symbol}", hostInclude,
     b.storage, cLinkage (b.bindSignature ++ ";"),
     "#ifdef __cplusplus", "extern \"C\" " ++ b.runSignature ++ spec ++ ";",
     "#else", b.runSignature ++ ";", "#endif",

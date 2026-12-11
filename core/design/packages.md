@@ -303,6 +303,8 @@ checked package headers and skips native planning and compilation.
 
 Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/mixed_check.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
 
+In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
+
 By default a returned `Result.Err` travels on the success continuation as a tag and payload. The packet interface explicitly maps the two Core exits of `read` to constructors.
 
 ```text
@@ -387,10 +389,11 @@ instantiate Sum add
 fn run x y:f32 -> z:f32 = add(x, y)?
 ```
 
-In line-based source, write `imports arithmetic shapes` to load
-`arithmetic.vive` and `shapes.vive` from the importing file's directory.
-Each name has the same scope as an individual `import NAME.vive`, in the
-order written. Use `import` for paths, protocols and named modules.
+In line-based source, `imports arithmetic detail/shapes` loads
+`arithmetic.vive` and `detail/shapes.vive` relative to the importing file.
+The `.vive` suffix is optional on each member. Each file has the same
+scope as an individual import in the same position. Use `pub imports`
+to re-export the group and `import` for protocols and named modules.
 
 List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import alone exposes public declarations. Use `templates` to publish a family across packages. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 
@@ -2290,7 +2293,7 @@ The choice is made at compile time. Include the desired headers before
 the first use.
 
 ```cpp
-#include "vive_core.h"
+#include "vive_abi.h"
 #include "package.h"
 
 template<auto Request>

@@ -179,6 +179,7 @@ def exercise(work):
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
+    check_standalone(work)
     check_std_import(work)
     channel_layouts(work)
     check_replacements(work)
@@ -186,6 +187,23 @@ def exercise(work):
     resize_owner(work)
     package_cleanup(work)
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
+
+
+def check_standalone(work):
+    source = work / "choice.vive"
+    source.write_text("""module choice;
+domain Count = 0..100;
+pub choose(first: Bool, x: Count, y: Count) -> Count {
+    if first { return x; }
+    return y;
+}
+""")
+    cli = [sys.executable, "-I", "-m", "vive"]
+    call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]
+    assert json.loads(subprocess.check_output([*cli, "run", *call]))["value"] == 52
+    program = work / "choice"
+    subprocess.run([*cli, "build", *call, "-o", program], check=True)
+    assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
 
 
 def check_std_import(work):
@@ -203,6 +221,11 @@ def check_std_import(work):
     assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
     assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)"
+
+    values = work / "values.vive"
+    values.write_text("module values; import std.order as o; pub domain N=0..9; "
+                      "pub larger(a:N,b:N)->N {return o.max(a,b);}")
+    assert signature(values, "larger")["success"][0]["type"] == "values.N"
 
     draft.write_text("""import std/byte_translate.vive
 places: word
@@ -225,7 +248,12 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     path.write_text("import std/bit_unpack.vive\nfn main -> value:word\n  return bits_expand_msb8(128)\n")
 
     def run():
-        return json.loads(subprocess.check_output([sys.executable, "-I", "-m", "vive", "run", path]))
+        cli = [sys.executable, "-I", "-m", "vive"]
+        reference = json.loads(subprocess.check_output([*cli, "run", path]))
+        binary = work / "bitmap"
+        subprocess.run([*cli, "build", path, "-o", binary], check=True)
+        assert json.loads(subprocess.check_output([binary]))["rows"][0]["word"] == reference["result"]
+        return reference
 
     assert run() == {"status": "ok", "result": 1}
     override = work / "std" / "bit_unpack.vive"

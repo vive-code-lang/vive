@@ -47,7 +47,16 @@ creates a queue only when the handle is empty.
 
 ## Read a value function
 
+Group adjacent names with the same type and mode, as in
+`adjust(value delta:Balance)`. The caller passes two arguments in
+order. The [signed example](spec/SPEC.md#s-numeric-005) gives −2 for
+`adjust(-5, 3)`. A comma starts a new group, so `value, delta:Balance`
+leaves `value` untyped.
+
 The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
+
+`sum Choice { Empty, Item(N) }` declares a type. You can also name a
+function `sum`, bind `sum := a + b;` or read a field with `row.sum`.
 
 ```vive
 pub run(n:N,mode:Mode)->Out {
@@ -79,6 +88,11 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 ```json
 {"status":"trap"}
 ```
+
+For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
+use the low six bits of the count. For example, `4 <<% 66` gives 16.
+Use `<<` and `>>` to reject counts outside 0 through 63.
+Checked left shift also rejects overflow. [Shift rules](spec/SPEC.md#s-numeric-004)
 
 See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.
 
@@ -1868,9 +1882,18 @@ and primitive operations take priority. If two opened families supply
 To split a namespace across files, put `pub imports steps` in
 `lane.vive`. A file with `imports lane` and `namespace lane` can
 then call `advance(x)?` when `steps.vive` declares `lane_advance`.
-For a relative path, write `pub import detail/steps.vive`. With
-ordinary `imports steps`, callers through `lane.vive` can still use
+With ordinary `imports steps`, callers through `lane.vive` can still use
 the full name `lane_advance`. Private declarations stay private.
+
+Groups also accept relative paths, as in `pub imports detail/steps shapes`.
+The `.vive` suffix is optional on each file. The standalone
+[job scan](../core/examples/collect_once.vive) uses `imports std/bitmap`.
+
+For a named Surface module, use an alias to select its public procedures
+and value functions. If two modules publish `value`, import one with
+`import alpha as left` and the other with `import beta as right`. Call
+`left.value(x)?` or `right.value(x)?` from a line-based body.
+[Example with both calls](../core/tests/integration/typed_modules/check.py)
 
 You can publish families and fragments the same way. A local or directly
 imported template takes precedence. If two public paths lead to the same

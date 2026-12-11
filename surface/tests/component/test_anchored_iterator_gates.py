@@ -323,14 +323,17 @@ class AnchoredIteratorGates(unittest.TestCase):
                          '          total = it.value;\n          match d.iter_len(deq,it)'),
                          pre='', after='', helper=''),
                      'S_RESOURCE', 'anchored residents have no value projection')
-        # Gate 10: a public raw role without an acquisition stays private.
-        raw = self.variant('raw', ''.join(
-            line for line in FACADE.read_text().splitlines(True)
-            if not line.startswith('pub iter(view') and not line.startswith('pub range(view')))
-        caught = self.refused('invalid-public-raw-role', INNOCENT_CLIENT,
-                              'S_OPERATION', 'view and duty declarations must be private',
-                              directory=raw)
-        self.assertEqual(caught.token.source, 'std/deque.vive')
+        # Gate 10: A public raw role needs an anchored acquisition. Check the
+        # declaring site for both an absent producer and a word-only loan.
+        facade = FACADE.read_text()
+        raw = ''.join(line for line in facade.splitlines(True)
+                      if not line.startswith(('pub iter(view', 'pub range(view')))
+        word = facade.replace('resource DequeWord;', 'pub resource DequeWord;')
+        for name, text in [('raw', raw), ('unanchored', word)]:
+            caught = self.refused(name, INNOCENT_CLIENT, 'S_OPERATION',
+                                  'view and duty declarations must be private',
+                                  directory=self.variant(name, text))
+            self.assertEqual(caught.token.source, 'std/deque.vive')
         # Gate 11: the acquisition origin does not relax the parent gate; a
         # range-acquired resident still refuses a foreign parent instance.
         self.refused('range-acquired-foreign-parent',

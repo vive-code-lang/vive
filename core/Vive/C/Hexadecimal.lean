@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ByteLiterals
+import Vive.Core.ByteLiterals.Decode
 
 /-!
 # Hexadecimal digits in C numeric literals

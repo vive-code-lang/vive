@@ -1,7 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.AmbientSignature
 import Vive.Core.Check.PlaceState
 import Vive.Core.ScalarInputs
+import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.ReturnBounds
+import Vive.Core.Optimize.EffectPlan
 import Vive.Core.Optimize.EarlySuccess
 import Vive.Core.Optimize.ExactAccess
 import Vive.Core.Optimize.LoanSplit
@@ -25,119 +28,6 @@ private def providerSummary (d : Proc) : CallSummary :=
     if s.live && (s.ty matches .named .. | .array ..) && !Foreign.editsInput d s &&
         d.liveOnExit true s && d.liveOnExit false s then mask ||| bit i else mask) 0
   (CallSummary.unknown d.args.length).preserving preserved
-
-/-- Updates to existing payload cells leave the receiver descriptor intact.
-    Other operands of an exchange, for example, can receive new descriptors. -/
-def Op.writesPayloadOnly (op : Op) (i : Nat) : Bool := match op with
-  | .object (.write s ..) | .store s .. | .byteStore s .. | .exchange s .. | .exchangeField s .. | .swap s .. | .copyWithin s ..
-  | .reverseRange s .. | .copyFromSlice s .. | .smoveWithin s .. | .srotate s ..
-  | .bank (.copy s ..) => i == s
-  | _ => false
-
-/-- Facts supplied by the compilation unit about linked workers and host
-    projections. A representation-independent summary assumes a projection
-    can run provider code. Native compilation supplies its actual accessor ABI. -/
-structure EffectContext where
-  admittedFields : Bool := false
-  lookup : String → Nat → CallSummary := fun _ => CallSummary.unknown
-  isCallback : Array Slot → HostView.Op → Bool → Bool := fun _ _ _ => true
-  /-- Extent of a provider's precomputed rows in this compilation unit. -/
-  imageCount? : String → Option Nat := fun _ => none
-
-private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := Id.run do
-  let mut e : Footprint := match op with
-    | .destination (.claim _ a _) | .destination (.cancel a _) | .destination (.fill a ..) =>
-      { writes := if ok then bit a else 0 }
-    | .destination (.prepare ..) | .alloc .. | .fromWords .. | .cellNew .. | .init .. | .sinit .. | .reserve .. => { allocation := true }
-    | .shrinkTo .. => { allocation := true, release := ok }
-    | .cellTake .. | .releaseEmpty .. => { release := ok }
-    | .drop i => { release := ok && slots[i]!.ty.owns }
-    | .scalar _ s => { fpEnvironment := s.arithmetic }
-    | .host h => {external := ctx.isCallback slots h ok}
-    | .protocol .. | .bank .. | .choice | .joinStart
-    | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => { external := true }
-    | _ => {}
-  e := op.foldOperands e (fun state role i => Id.run do
-    let t := slots[i]!.ty
-    if t.isScalar then return state
-    let m := bit i
-    let mut f := state
-    -- Borrowed reads and updates can inspect payload. Treat descriptor-only
-    -- reads conservatively here; scalar expressions remain completely pure.
-    if role matches .read | .update | .address | .take then f := {f with reads := f.reads ||| m}
-    if ok then
-      if role == .update then f := {f with writes := f.writes ||| m}
-      if (role matches .write | .take | .clear) || (role == .update && !op.writesPayloadOnly i) then
-        f := {f with descriptors := f.descriptors ||| m}
-      if t.owns && ((role matches .take | .clear | .write) ||
-          (role == .update && !op.writesPayloadOnly i)) then f := {f with ownership := true}
-    return f) fun state _ => state
-  return e
-
-/-- Coordinates of an effect at a checked instruction. The table of slots
-    and the call contracts belong to the caller, including for imported code. -/
-structure EffectCursor where
-  private ctx : EffectContext
-  private inputs : InputPlan
-  private slots : Array Slot
-  private calls : SSA.Signatures
-
-/-- Map formals to the storage at this call. Changing the occupancy of a
-    place changes its descriptor even without a payload write. A window
-    formal cannot replace its caller's descriptor. -/
-private def EffectCursor.instantiate (c : EffectCursor) (name : String) (args : List Nat)
-    (ws : List CallWindow) (exit : Option SSA.Exit) (e : Footprint) : Footprint := Id.run do
-  let retained := c.inputs.getD name []
-  let formals := c.calls.get! name
-  let mut r := {e with reads := 0, writes := 0, descriptors := 0}
-  for (a,j) in args.zipIdx do
-    let m := bit a
-    if e.reads.testBit j then r := {r with reads := r.reads ||| m}
-    if e.writes.testBit j then r := {r with writes := r.writes ||| m}
-    let changes := e.descriptors.testBit j || (!c.slots[a]!.ty.isScalar &&
-      exit.any fun side => formals[j]!.input != formals[j]!.occupied side)
-    if changes && !retained.contains j && !ws.any (·.position == j) then
-      r := {r with descriptors := r.descriptors ||| m}
-  return r
-
-private def EffectCursor.onOp? (c : EffectCursor) (op : Op) (exit : SSA.Exit) : Option Footprint :=
-  match exit, op with
-  | .preflight, .call _ _ _ (_ :: _) => some {}
-  | .preflight, _ => none
-  | _, .call name _ args ws =>
-    let callee := c.ctx.lookup name args.length
-    (if exit == .success then callee.success else callee.refusal).map
-      (c.instantiate name args ws (some exit))
-  | .refusal, _ => if op.canTakeFailure then some (primitive c.ctx c.slots op false) else none
-  | .success, _ => some (primitive c.ctx c.slots op true)
-
-def EffectCursor.onOp (c : EffectCursor) (op : Op) (exit : SSA.Exit) : Footprint :=
-  (c.onOp? op exit).getD {}
-
-/-- The prefix may include effects on a call path that never returns. The
-    successors describe only effects committed on each particular return. -/
-structure EffectTransfer where
-  next : List (Nat × Footprint) := []
-  during : Footprint := {}
-  mayFault : Bool := false
-  mayDiverge : Bool := false
-  deriving Inhabited
-
-def EffectCursor.instruction (c : EffectCursor) : Instr → EffectTransfer
-  | .jump dst => {next := [(dst,{})]}
-  | .ret _ => {}
-  | .fault => {mayFault := true, during := {release := true}}
-  | .step op yes no => Id.run do
-    let mut next := []
-    if let some e := c.onOp? op .success then next := (yes,e) :: next
-    if let some e := c.onOp? op .refusal then next := (no,e) :: next
-    if let some e := c.onOp? op .preflight then next := (no,e) :: next
-    let returns := next.foldl (fun seen edge => seen.join edge.2) ({} : Footprint)
-    if let .call name _ args ws := op then
-      let s := c.ctx.lookup name args.length
-      let during := returns.join (c.instantiate name args ws none s.during)
-      return ⟨next,during,s.mayFault,s.mayDiverge⟩
-    return {next, during := returns, mayFault := returns.external, mayDiverge := returns.external}
 
 /-- Trace a payload back through moves, projections and calls. A transfer
     with several sources and destinations shares one list of sources. -/
@@ -248,12 +138,12 @@ private def ambientSummary (op : AmbientOp) : CallSummary :=
 
 /-- Opening a product and rejoining its fields in place need not change
     the caller's value. Look through those transfers to each field's home. -/
-private def unchangedPartitions (c : EffectCursor) (p : CheckedProc) (live : Array Nat)
+private def unchangedPartitions (slots : Array Slot) (inputs : InputPlan) (p : CheckedProc) (live : Array Nat)
     (rows : Array EffectTransfer) (keptScalar : String → Nat → Bool) (candidates : Nat) : Nat := Id.run do
-  unless candidates != 0 && c.slots.any (fun s => s.placeHome.any fun h => candidates.testBit h.1) do return 0
+  unless candidates != 0 && slots.any (fun s => s.placeHome.any fun h => candidates.testBit h.1) do return 0
   -- Parents precede children. Only the root matters here, even for deep paths.
-  let mut roots := Array.emptyWithCapacity c.slots.size
-  for s in c.slots do
+  let mut roots := Array.emptyWithCapacity slots.size
+  for s in slots do
     let i := match s.placeHome with | some (parent,_) => roots[parent]! | none => roots.size
     roots := roots.push i
   let root := fun i : Nat => roots[i]!
@@ -263,17 +153,17 @@ private def unchangedPartitions (c : EffectCursor) (p : CheckedProc) (live : Arr
     let .step op .. := p.code[pc]! | continue
     match op with
     | .pack dst fs | .unpack dst fs =>
-      if Check.partition (c.slots[·]!) dst fs then
+      if Check.partition (slots[·]!) dst fs then
         let i := root dst
-        let s := c.slots[i]!
+        let s := slots[i]!
         if candidates.testBit i && s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s then
           opened := opened ||| bit i
         continue
     | .call name _ args _ =>
       for (i,j) in args.zipIdx do
         unless candidates.testBit (root i) do continue
-        let writes := if c.slots[i]!.ty.isScalar then
-          root i != i && !(c.inputs.getD name []).contains j && !keptScalar name j
+        let writes := if slots[i]!.ty.isScalar then
+          root i != i && !(inputs.getD name []).contains j && !keptScalar name j
           else rows[pc]!.during.descriptors.testBit i
         if writes then
           changed := changed ||| bit (root i)
@@ -337,12 +227,7 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
     success := if ends[0]!.testBit 0 then some (formal yes) else none
     refusal := if ends[0]!.testBit 1 then some (formal no) else none
     during := formal result.during, exactAccess := access p.decl.name}
-  return contract.preserving (unchangedPartitions cursor p live rows keptScalar contract.during.descriptors)
-
--- Delayed workers retain earlier components. Share unchanged subtrees
--- between those snapshots when a new component enters the index.
-private abbrev Accesses := Std.TreeMap String (Thunk (Option ExactAccess))
-private abbrev Summaries := Std.TreeMap String (Thunk CallSummary)
+  return contract.preserving (unchangedPartitions slots inputs p live rows keptScalar contract.during.descriptors)
 
 /-- Returning paths and effects grow monotonically from the empty set. An
     intra-component call may diverge even before a returning path is known. -/
@@ -371,9 +256,7 @@ private def recursiveSummaries (keptScalar : String → Nat → Bool) (members :
           pending := caller :: pending
   return rows
 
-private structure Component where
-  members : List CheckedProc
-  recursive : Bool
+open EffectPlan (Component Accesses Summaries)
 
 private def components (graph : Checked) : List Component :=
   let procs := graph.procs.toArray
@@ -429,17 +312,6 @@ private def importedBounds (ctx : EffectContext) (p : CheckedProc) : Option Retu
   let some (.linked w) := p.decl.nativeLeaf | none
   (ctx.lookup p.decl.name p.decl.args.length).indices.bind (·.forCall p.decl w.symbol)
 
-structure EffectPlan where
-  private order : Thunk (List Component)
-  private procedures : Thunk (Std.HashMap String CheckedProc)
-  private accesses : Thunk Accesses
-  private summaries : Thunk Summaries
-  private indices : Thunk ReturnBounds.Index
-  private inputs : InputPlan
-  private ctx : EffectContext
-
-def EffectPlan.imageCount? (plan : EffectPlan) := plan.ctx.imageCount?
-
 def EffectPlan.build (graph : Checked) (inputs : InputPlan)
     (ctx : EffectContext := {}) : EffectPlan :=
   let order := Thunk.mk fun _ => components graph
@@ -450,33 +322,9 @@ def EffectPlan.build (graph : Checked) (inputs : InputPlan)
   ⟨order,procedures,accesses,Thunk.mk (fun _ => indexSummaries keptScalar order.get inputs ctx accesses (fun n => procedures.get[n]?)),
     Thunk.mk (fun _ => ReturnBounds.Index.assemble (order.get.map (·.members)) (importedBounds ctx) inputs), inputs,ctx⟩
 
-/-- Visit nonrecursive workers in the same callee-first order as their summaries. -/
-def EffectPlan.foldAcyclic (plan : EffectPlan) (f : α → CheckedProc → α) (init : α) : α :=
-  plan.order.get.foldl (fun acc c => if c.recursive then acc else c.members.foldl f acc) init
-
-def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?
-
-/-- Local and published accesses carry the same result and ordinary-exit contract. -/
-def EffectPlan.exactAccess? (plan : EffectPlan) (name : String) : Option ExactAccess :=
-  (plan.accesses.get[name]?).bind (·.get)
-
-def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List Nat) :=
-  plan.inputs.writes name args
-
-def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
-  (plan.summaries.get[name]?).elim (plan.ctx.lookup name arity) (·.get)
-
-/-- A checked boundary separates input storage. Forward fields only
-    while their root, descriptor and backing allocation remain stable. -/
-def EffectPlan.stableFields? (plan : EffectPlan) (name : String) : Option (Nat → Bool) := do
-  guard plan.ctx.admittedFields
-  let effects := (plan.summary name).during
-  guard (!(effects.external || effects.allocation || effects.release))
-  let changes := effects.writes ||| effects.descriptors
-  return fun i => !changes.testBit i
-
-def EffectPlan.returned (plan : EffectPlan) (name : String) (ok : Bool) : ReturnBounds.Row :=
-  plan.indices.get.lookup name ok
+/-- Plan one procedure with no retained inputs or linked worker contracts. -/
+def EffectPlan.standalone (p : CheckedProc) : EffectPlan :=
+  build {records := [], procs := [p]} {}
 
 theorem EffectPlan.source_index (graph : Checked) (inputs : InputPlan) (ctx : EffectContext)
     (source : ∀ q ∈ graph.procs, 0 < q.code.size → q.decl.nativeLeaf = none) :
@@ -491,31 +339,5 @@ theorem EffectPlan.source_index (graph : Checked) (inputs : InputPlan) (ctx : Ef
   obtain ⟨i,_,hit⟩ := List.mem_filterMap.mp present
   have member : q ∈ graph.procs := List.mem_of_getElem? (by simpa using hit)
   exact ⟨fun inside => by simp [importedBounds,source q member inside],member⟩
-
-def EffectPlan.published (plan : EffectPlan) (name symbol : String) : CallSummary :=
-  let indices := (plan.indices.get[name]?.bind (·.get)).map fun row => {row with worker := symbol}
-  {plan.summary name with indices}
-
-def EffectPlan.atProc (plan : EffectPlan) (p : CheckedProc) : EffectCursor :=
-  ⟨{plan.ctx with lookup := fun n k => plan.summary n k}, plan.inputs, p.decl.slots.toArray, p.graph.calls⟩
-
-def EffectCursor.onEdge (c : EffectCursor) (ins : Instr) (exit : SSA.Exit) : Footprint :=
-  match ins with
-  | .step op .. => c.onOp op exit
-  | .fault => {release := true}
-  | _ => {}
-
-def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : SSA.Exit) : Footprint :=
-  (p.code[pc]?).elim {} fun ins => (plan.atProc p).onEdge ins exit
-
-/-- All observable effects, including those committed before a fault or
-    divergence. A schedule which changes order must account for those too. -/
-def EffectPlan.region (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) : Footprint :=
-  let cursor := plan.atProc p
-  pcs.foldl (init := ({} : Footprint)) fun row pc =>
-    row.join (cursor.instruction p.code[pc]!).during
-
-def EffectPlan.stableExtent (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) (slot : Nat) : Bool :=
-  (plan.region p pcs).stableExtent slot
 
 end Vive.Core

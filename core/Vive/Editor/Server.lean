@@ -113,7 +113,7 @@ private def Server.references (s : Server) (target : Symbol) (includeDecl : Bool
     for row in idx.doc.rows do
       for t in row do
         if t.text != target.name then continue
-        let some (sym,r) := idx.resolve? (idx.doc.start t) | continue
+        let some (sym,r) := idx.resolveToken? t (idx.doc.start t) | continue
         let loc : Location := ⟨idx.doc.uri,r⟩
         if sym.location == target.location && loc != definition then found := found.push loc
   return toJson found
@@ -177,14 +177,6 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
   let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
   let shorten ← IO.ofExcept (params.getObjValAs? (Option Bool) "shorten")
   return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []) (shorten.getD false))
-
-/-- Keep text after the replaced block outside any trailing line comment. -/
-def Document.replacement (doc : Document) (range : Lean.Lsp.Range) (text : String) (openLine : Bool) : String :=
-  if openLine then
-    let stop := doc.map.positions[range.end.line + 1]?.getD doc.map.source.endPos
-    let rest := doc.map.source.extract (Document.offset doc.map range.end) stop
-    if rest.trim.isEmpty then text else text ++ "\n"
-  else text
 
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/

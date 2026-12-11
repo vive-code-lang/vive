@@ -1,8 +1,13 @@
 import Vive.Compiler.Opt.ProbeABI
-import Vive.Compiler.Reference
+import Vive.Compiler.Opt.Request
+import Vive.Core.Native
 
 namespace Vive.Compiler.Opt
 open Core Lean
+
+def cSource (p : Checked) (r : Request) : Result String := do
+  let emit ← prepareExports p r.trusted (policy := r.policy) (options := r.options)
+  return (← emit r.root "vive_probe" .external).code
 
 private def checkedProcess (cmd : String) (args : Array String) : IO String := do
   let p ← IO.Process.output {cmd,args}
@@ -11,7 +16,7 @@ private def checkedProcess (cmd : String) (args : Array String) : IO String := d
 
 /-- Exercise the public host ABI, including the refusal output sentinel. -/
 def probe (p : Checked) (r : Request) : IO (Json × Option ProbeFailure) := do
-  let abi ← IO.ofExcept (ProbeABI.prepare p r)
+  let abi ← IO.ofExcept (ProbeABI.prepare p r.root r.inputs)
   let start ← IO.monoNanosNow
   let reference ← IO.ofExcept (abi.observeReference p r.root)
   let refTime ← IO.monoNanosNow

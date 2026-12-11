@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.RecordShapes
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Tree
 
 /-! Select operand domains and conversions from the visible scalar types. -/
 namespace Vive.Surface.Frame

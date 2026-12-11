@@ -21,12 +21,16 @@ def generatedTable (row : Substring) :=
 
 def projectedCollection (row : Substring) := staticCodes row || generatedTable row
 
+/-- An unindented closing marker. Most rows are data or instructions
+    and need no tokenization to rule out the marker. -/
+@[inline] def codeEnd (row : Substring) := row.front == 'e' && lineTokens row == ["end"]
+
 /-- At the left margin, a physical instruction label can use any
     directive name. A braced Surface body replaces the instruction body. -/
 def procedureRow (body : Bool) (row : Substring) : Bool :=
   if body then
     let s := row.trimLeft
-    !(Braced.starts s || (s.front == 'e' && lineTokens s == ["end"]))
+    !(Braced.starts s || codeEnd s)
   else
     row.front == 'p' && [["proc"], ["private","proc"], ["policy","proc"]].any (RowHead.begins row)
 
@@ -106,7 +110,7 @@ def step (s : State) (r : Rows.Row) : State :=
     else {s with region := p.region}
 
 def inspect (source : String) : State :=
-  if Surface.Lexer.mayOpenBlock source 0 source.utf8ByteSize then (Rows.all source).foldl step {} else {}
+  if Surface.Lexer.mayOpenBlock source 0 source.utf8ByteSize then Rows.foldl source step {} {} else {}
 
 /-- One-based line numbers beginning inside a multiline Surface comment. -/
 def hidden (source : String) := (inspect source).hidden
@@ -174,14 +178,23 @@ def codeGroup (row : Substring) : Bool := Id.run do
   if staticCodes row then return (catalog (lineTokens row).tail!).schema?.isNone
   return RowHead.begins row ["codes"] && (catalog (lineTokens row) matches .block)
 
-@[inline] def codeEnd (row : Substring) := !row.front.isWhitespace && lineTokens row == ["end"]
-
 @[inline] def codeBoundary (layout : Bool) (row : Substring) :=
   if layout then Rows.topLevel row else codeEnd row
 
 /-- At the left margin, a member of a code family may look like an import. -/
 @[inline] def codeRegion (inside : Bool) (row : Substring) (masked := false) : Bool :=
   if inside then !codeEnd row else codeGroup row && !masked
+
+@[inline] def Rows.visibleStep (hidden : Std.HashSet Nat) (step : α → Row → α)
+    (state : Bool × α) (row : Row) : Bool × α :=
+  let (codes,acc) := state
+  let masked := hidden.contains row.number
+  (codeRegion codes row.slice masked, if codes || masked then acc else step acc row)
+
+/-- Discover directives in source order. Multiline comment continuations
+    and code-family members through their closing `end` are invisible. -/
+@[inline] def Rows.foldVisible (source : String) (step : α → Row → α) (init : α) : α :=
+  (foldl source (visibleStep (Comments.hidden source) step) {} (false,init)).2
 
 private def startsWord (row : Substring) (word : String) : Bool :=
   (row.dropPrefix? word.toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)

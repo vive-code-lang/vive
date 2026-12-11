@@ -4,7 +4,7 @@ import Vive.Source.Visibility
 import Vive.Source.Word
 import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.RecordShapes
-import Vive.Surface.Syntax
+import Vive.Surface.Token
 import Vive.Surface.Frame.TypeNames
 
 /-! Declarations, imports and the lexical names visible to a caller. -/

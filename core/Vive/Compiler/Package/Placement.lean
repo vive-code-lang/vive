@@ -3,7 +3,10 @@ import Vive.Compiler.Package.Workers
 import Vive.Core.TableDomain
 import Vive.Compiler.Package.Imports
 import Vive.Compiler.Package.Refinements
-import Vive.Core.Native
+import Vive.Core.Native.TableShape
+import Vive.Core.Native.HostABI.Snapshot
+import Vive.Core.Native.HostABI.State
+import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.ImportBody
 import Vive.Compiler.Package.LoopBodies
@@ -218,7 +221,7 @@ private def Body.descriptorAccess (b : Body) (headerLocals : Bool) : Bool := Id.
   return b.code.all fun
     | .step (.drop i) .. => !indices.contains i || (headerLocals && i >= arity)
     | .step op .. =>
-      if headerLocals && (Native.Instructions.emptyStore? op).any (· >= arity) then true else
+      if headerLocals && (ZeroConstruction.emptyStore? op).any (· >= arity) then true else
       if op matches .call .. | .move .. | .pack .. | .unpack .. | .inject .. | .caseOf .. then true else
       -- Returning a mutable loan records an element write. Neither opening
       -- nor returning the loan changes the store descriptor.

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers.Rows
-import Vive.Surface.Frame.CodeColumns
+import Vive.Surface.Frame.CodeColumns.Cells
 
 /-! Dense numeric data lowers to ordinary literal lookup procedures.
     Floating cells use the same rounding and result type as code columns. -/
@@ -32,7 +32,7 @@ def header (row : Rows.Row) (line : Line) : Except String Declaration := do
 /-- Stop after the first marker, scanning data rows without tokenizing cells. -/
 def stop (text : String) (start : Rows.Cursor) :=
   (Rows.seekBy text (fun current done_ =>
-    if done_ then none else some (current.slice.front == 'e' && codeEnd current.slice)) start false).1
+    if done_ then none else some (codeEnd current.slice)) start false).1
 
 private def columns (decl : Declaration) : Except String (Array Column) := do
   let ["table",name] := decl.words | do

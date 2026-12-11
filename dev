@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build, inspect and test Vive from one checkout with its pinned Core toolchain."""
 import argparse
-import json
 import os
 from pathlib import Path
 import shutil
@@ -10,6 +9,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
+PROOFS = ROOT / 'proofs/lean'
 CORE = ROOT / 'core'
 SURFACE_TESTS = ROOT / 'surface/tests'
 sys.path.insert(0, str(ROOT))
@@ -18,7 +18,8 @@ TOOLS = ['vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations']
 
 
 def edited_modules():
-    roots = ['core/Vive', 'core/tests/unit']
+    roots = ['core/Vive', 'core/Vive.lean', 'core/tests/unit',
+             'proofs/lean/ViveProofs', 'proofs/lean/ViveProofs.lean']
     tracked = ['diff', '--name-only', '--diff-filter=ACMR', '-z', 'HEAD']
     added = ['ls-files', '--others', '--exclude-standard', '-z']
     files = set()
@@ -32,7 +33,10 @@ def lake_target(target):
     if not target.endswith('.lean'):
         return target
     path = (ROOT / target).resolve()
-    base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
+    if path.is_relative_to(PROOFS):
+        base = PROOFS
+    else:
+        base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
     return '+' + '.'.join(path.relative_to(base).with_suffix('').parts)
 
 
@@ -51,6 +55,7 @@ CORE_SUITES = {
     'bounds': ['core-byte-unit', 'core-byte-integration'],
     'words': ['core-word-unit'],
     'loops': ['core-loops'],
+    'optimizer': ['core-optimizer'],
     'calls': ['core-linked-calls'],
     'source': ['core-source-forms'],
     'host': ['core-host-integration'],
@@ -63,14 +68,14 @@ def main():
     parser.add_argument('--lake', help='explicit Lake executable')
     commands = parser.add_subparsers(dest='command', required=True)
     build = commands.add_parser('build', help='build compiler tools or selected Lean modules')
-    build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler .lean paths')
-    build.add_argument('--changed', action='store_true', help='include edited modules in core/Vive and core/tests/unit')
+    build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler, unit and proof .lean paths')
+    build.add_argument('--changed', action='store_true', help='include edited Vive, unit and ViveProofs modules')
     check = commands.add_parser('check', help='run a focused development suite')
-    check.add_argument('layer', choices=[*CORE_SUITES, 'surface', 'optimizer'])
+    check.add_argument('layer', choices=[*CORE_SUITES, 'surface'])
     check.add_argument('more', nargs='*', metavar='LAYER', help='additional Core or stdlib suites sharing this build')
-    check.add_argument('--match', help='run only Surface unittest names matching this pattern')
+    check.add_argument('--match', help='match a substring or glob in test paths or Surface unittest names')
     check.add_argument('--test', nargs='+', action='extend', default=[], metavar='TARGET',
-                       help='run Surface unittest names or test files together')
+                       help='select test files from the checkout root or Surface unittest names')
     for name, description in [('opt', 'build the optimizer CLI and forward its arguments'),
                               ('inspect', 'show state and try calls at a Core source line or PC'),
                               ('coverage', 'report checks, proofs and native trust per Core procedure')]:
@@ -89,6 +94,7 @@ def main():
     probe = commands.add_parser('probe', add_help=False, help='compare Reference and native host results')
     args, rest = parser.parse_known_args()
     if args.command == 'probe':
+        from scripts.probe import parse_probe
         parse_probe(probe.prog, args, rest)
     elif args.command == 'edit':
         args.args = rest + args.args
@@ -107,34 +113,6 @@ def main():
         if lean.is_file():
             (tools / 'lean').symlink_to(lean)
         run_command(args, parser, resolved, tools)
-
-
-def parse_probe(prog, args, argv):
-    parser = argparse.ArgumentParser(prog=prog)
-    parser.add_argument('file', help='Vive source or saved .vir case')
-    parser.add_argument('root', nargs='?', help='procedure name, inferred from a .vir case')
-    parser.add_argument('words', nargs='*')
-    parser.add_argument('--without', action='append', default=[])
-    parser.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
-    parser.add_argument('--surface', action='store_true', help='lower a Surface source entry before probing')
-    parser.add_argument('--calls', choices=('inline', 'shared'), help='Surface helper lowering')
-    parser.add_argument('--core-library', type=Path, help='Core provider for the Surface entry')
-    parser.add_argument('--out-dir', type=Path, help='retain the Surface map, checked graph and probe report here')
-    parser.add_argument('--line', type=int, help='show Core instructions mapped to this Surface line')
-    parser.add_argument('--assembly', action='store_true', help='retain compiler assembly for this Surface probe')
-    parser.add_argument('--expect', type=json.loads, metavar='JSON',
-                        help='independent expected Core observation (status and result)')
-    parser.add_argument('--save-case', type=Path, metavar='FILE.vir',
-                        help='save a replayable .vir with its inputs and observation')
-    delimiter = argv.index('--') if '--' in argv else len(argv)
-    parser.parse_intermixed_args(argv[:delimiter], namespace=args)
-    args.words.extend(argv[delimiter + 1:])
-    args.replace_inputs = bool(args.words) or delimiter < len(argv)
-    if args.root is None and (args.surface or not args.file.endswith('.vir')):
-        parser.error('source probes require a procedure name')
-    if not args.surface and (args.assembly or any(
-            value is not None for value in (args.calls, args.core_library, args.out_dir, args.line))):
-        parser.error('Surface probe options require --surface')
 
 
 def surface_python(run, python):
@@ -190,27 +168,27 @@ def run_command(args, parser, resolved, tools):
     if args.command == 'build':
         targets = args.targets + (edited_modules() if args.changed else [])
         if not targets and args.changed:
-            print('No edited compiler or unit modules.')
+            print('No edited compiler, unit or proof modules.')
             return
-        run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
+        names = dict.fromkeys(map(lake_target, targets or TOOLS))
+        # The proof workspace can build Core dependencies in the same invocation.
+        proof_roots = ('ViveProofs', 'viveProofs', 'AuditProject', 'proofAudit')
+        proof = any(name.lstrip('+@').startswith(proof_roots) for name in names)
+        run([resolved, 'build', *names], PROOFS if proof else CORE)
         return
-    if args.command == 'coverage':
-        target = 'viveCoverage'
-        if args.args[1:2] == ['--recursive']:
-            command = [sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]]
-        elif args.args and (Path(args.args[0]).is_dir() or Path(args.args[0]).suffix in ('.toml', '.vpkg')):
-            target = 'viveLsp'
-            command = [CORE/'.lake/build/bin'/target, '--coverage', args.args[0], *(args.args[1:] or ['--entries'])]
-        else:
-            command = [CORE/'.lake/build/bin'/target, *args.args]
+    if args.command in ('coverage', 'edit', 'holes'):
+        target = 'viveLsp' if args.command == 'holes' else 'viveCoverage'
         run([resolved, '--quiet', '--log-level=error', 'build', target], CORE, stdout=sys.stderr)
+        binary = CORE/'.lake/build/bin'/target
+        if args.command == 'edit':
+            command = [sys.executable, '-m', 'surface.tools.batch_edit', *args.args]
+        elif args.command == 'holes':
+            command = [binary, '--holes', *args.args]
+        elif args.args[1:2] == ['--recursive']:
+            command = [sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]]
+        else:
+            command = [binary, *args.args]
         run(command, Path.cwd())
-        return
-    if args.command in ('edit', 'holes'):
-        run([resolved, '--quiet', '--log-level=error', 'build', 'viveLsp'], CORE, stdout=sys.stderr)
-        command = ([CORE/'.lake/build/bin/viveLsp', '--' + args.command] if args.command != 'edit'
-                   else [sys.executable, '-m', 'surface.tools.batch_edit'])
-        run([*command, *args.args], Path.cwd())
         return
     if args.command == 'package':
         run([resolved, 'build', 'packageCore'], CORE)
@@ -221,25 +199,16 @@ def run_command(args, parser, resolved, tools):
                                          cwd=ROOT, text=True).strip()
         python = next((str(p) for p in (ROOT/'.venv/bin/python', Path(common).parent/'.venv/bin/python')
                        if p.is_file()), sys.executable)
-        if args.test and args.layer != 'surface':
-            parser.error('--test selects a Surface unittest')
-        if args.match and args.layer != 'surface':
-            parser.error('--match filters Surface unittest names')
         layers = [args.layer, *args.more]
         if all(layer in CORE_SUITES for layer in layers):
             suites = [suite for layer in layers for suite in CORE_SUITES[layer]]
-            run([python, CORE/'tests/run.py', *suites])
+            tests = ['--test', *args.test] if args.test else []
+            match = ['--match', args.match] if args.match else []
+            run([python, CORE/'tests/run.py', *suites, *tests, *match])
             return
         if args.more:
             parser.error('combinable layers are ' + ', '.join(CORE_SUITES))
-        if args.layer == 'surface':
-            check_surface(args, run, env, resolved, python)
-            return
-        if args.layer == 'optimizer':
-            run([resolved, 'build', 'vive', 'nativeC', 'packageCore'], CORE)
-            run([resolved, 'env', 'lean', '--run', 'tests/integration/checked_optimizer/Decisions.lean',
-                 'tests/integration/checked_optimizer/accesses.vive'], CORE)
-            run([python, CORE/'tests/integration/optimizer_tools.py'])
+        check_surface(args, run, env, resolved, python)
         return
     targets = [] if args.command == 'signature' else ['vive']
     if args.command == 'signature' or (args.command == 'probe' and args.surface):
@@ -259,27 +228,8 @@ def run_command(args, parser, resolved, tools):
     if args.command in ('opt', 'inspect'):
         run([binary, args.command, *args.args], Path.cwd())
     else:
-        flags = [item for name in args.without for item in ('--without', name)]
-        if args.surface:
-            from scripts.surface_probe import probe
-            probe(ROOT, binary, resolved, args, env, flags)
-        else:
-            command = [binary, 'opt', 'probe', args.file]
-            if args.root:
-                command.append(args.root)
-            command.extend(flags)
-            if args.expect is not None:
-                command.extend(['--expect', json.dumps(args.expect)])
-            if args.save_case:
-                command.extend(['--save-case', args.save_case])
-            if args.replace_inputs:
-                command.extend(['--', *args.words])
-            run(command, Path.cwd())
-        if args.benchmark:
-            experiment = [item for name in args.without for item in ('--after-without', name)]
-            baseline = ['--before', ROOT] if experiment else []
-            run([ROOT/'benchmarks/bench', 'run', args.benchmark, '--after', ROOT, '--lake', resolved,
-                 *baseline, *experiment])
+        from scripts.probe import run_probe
+        run_probe(ROOT, binary, resolved, args, env)
 
 
 if __name__ == '__main__':
