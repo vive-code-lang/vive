@@ -216,8 +216,8 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
       return productJson (← bind dir)
     IO.FS.withTempDir fun dir => do
       let prod ← bind (← IO.FS.realPath dir)
-      let result ← if op == "run" then runCoreIn dir prod.text p.checked.types fn.result
-        else buildCoreIn dir prod.text (← stringField r "output") ((string? r "opt").getD "2")
+      let result ← if op == "run" then runCoreIn dir prod p.checked.types fn.result
+        else buildCoreIn dir prod (← stringField r "output") ((string? r "opt").getD "2")
       return (productJson prod).setObjVal! "observation" result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 

@@ -1,16 +1,27 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
+import Vive.Surface.Export
 import Vive.Compiler.Native
 import Vive.Compiler.Reference
 
 namespace Vive.Surface.Driver
 open Lean _root_.System
 
-def runCoreIn (dir : FilePath) (text : String) (types : TypeEnv) (result : Ty) : IO Json := do
-    let source := dir / "program.vive"
-    IO.FS.writeFile source text
-    let graph ← Compiler.load source
-    IO.ofExcept <| Compiler.checkExecutable graph
+/-- Admit generated declarations directly. Resolve external imports through
+    the ordinary file loader with the generated root supplied in memory. -/
+def checkProduct (dir : FilePath) (p : Export.Product) : IO Core.Checked := do
+  let path := (← IO.FS.realPath dir) / "program.vive"
+  let root : Source.Module := {file := some path.toString, declarations := p.declarations}
+  if root.imports.isEmpty then return ← IO.ofExcept (Compiler.check [root])
+  IO.ofExcept <| Compiler.fromFiles (← Source.load path [(path.toString,p.text)])
+
+private def checkedProgram (dir : FilePath) (p : Export.Product) : IO Core.Checked := do
+  let graph ← checkProduct dir p
+  IO.ofExcept <| Compiler.checkExecutable graph
+  return graph
+
+def runCoreIn (dir : FilePath) (p : Export.Product) (types : TypeEnv) (result : Ty) : IO Json := do
+    let graph ← checkedProgram dir p
     let observation ← IO.ofExcept <| Compiler.reference graph ["--observe"]
     IO.ofExcept <| observed types result (← IO.ofExcept <| Json.parse observation)
 
@@ -20,11 +31,8 @@ private def command (cmd : String) (args : Array String) : IO String := do
     throw <| IO.userError s!"tool failed ({output.exitCode}): {cmd}\n{output.stderr.trimRight}"
   return output.stdout
 
-def buildCoreIn (dir : FilePath) (text : String) (target : FilePath) (opt : String) : IO Json := do
-    let core := dir / "program.vive"
-    IO.FS.writeFile core text
-    let graph ← Compiler.load core
-    IO.ofExcept <| Compiler.checkExecutable graph
+def buildCoreIn (dir : FilePath) (p : Export.Product) (target : FilePath) (opt : String) : IO Json := do
+    let graph ← checkedProgram dir p
     let unit ← IO.ofExcept <| Compiler.executable graph true
     let c := dir / "program.c"
     IO.FS.writeFile c unit.render
