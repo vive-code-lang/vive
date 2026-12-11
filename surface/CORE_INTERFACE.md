@@ -73,6 +73,14 @@ At offset 1 only three bytes remain. The policy handles `Short` and successfully
 
 The paired implementation test also selects a Core policy for the same interface and checks both callers against the same cases. [Paired test](../core/tests/integration/packages/mixed_check.py) · [mixed package guide](../core/design/packages.md#mix-surface-and-core-procedures)
 
+### Repair a provider prototype
+
+Write one `word` per Core type parameter in the explicit target, such as
+`= vector_push[word]`. If the count is wrong, the diagnostic shows the
+target spelling. For a mismatched scalar parameter, use the missing Core
+input name in the prototype and keep the Surface domain. Parameter order
+can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
+
 ## Direct runtime scalar export
 
 A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. Use `--export-name` on `emit-core-export` to choose a different Core name. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
