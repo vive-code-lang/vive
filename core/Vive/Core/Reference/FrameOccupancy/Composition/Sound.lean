@@ -31,6 +31,9 @@ private theorem denied_possible (eligible : Provider.canRefuse op)
     (v : Option (VacantSuffix.Certificate code plan)) : impossible v pc op = false := by
   cases Provider.mayDeny eligible <;> rfl
 
+private theorem call_edge (v : Option (VacantSuffix.Certificate code plan)) :
+    edge v pc (.step (.call name ts args windows) y n) = .step (.call name ts args windows) y n := rfl
+
 /-- The machine never changes activation size. An absent flow row cannot
     describe a reachable PC of a nonempty frame. -/
 private theorem Rules.Body.lookup {start : Slots} (body : Body source program names proc rows)
@@ -61,7 +64,7 @@ theorem denied_edge (eligible : Provider.canRefuse op)
   cases op <;> try contradiction
   case alloc | fromWords | joinStart => cases computed; rfl
   case reserve =>
-    simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants,compact,host,objects] at computed
+    dsimp only [primitive,growth] at computed
     split at computed <;> cases computed <;> rfl
 
 theorem scheduled_edge (seen : Matches rs args a s) (observed : Provider.Observed d op s ok next)
@@ -153,7 +156,7 @@ private theorem walk (cert : Certificate source program root hosted)
   | @call _ _ _ _ _ _ _ _ _ _ _ _ target ret _ _ prior site prepared found call exit ih inner =>
     have before := ih body entered
     have rule := body.lookup entered prior before site
-    simp only [edge,impossible,Bool.false_eq_true,if_false] at rule
+    rw [call_edge] at rule
     obtain ⟨covered,actual⟩ := Step.enters rule before found prepared
     have has : target.code.isEmpty = false := by
       have inside := (Array.getElem?_eq_some_iff.mp exit).1
@@ -167,7 +170,7 @@ private theorem walk (cert : Certificate source program root hosted)
   | native prior site prepared found leaf given ih =>
     have before := ih body entered
     have rule := body.lookup entered prior before site
-    simp only [edge,impossible,Bool.false_eq_true,if_false] at rule
+    rw [call_edge] at rule
     have typed := (Step.enters rule before found prepared).2
     simpa only [apply_ite] using Step.resumed rule before (fromList found) prepared (given typed) (.inr (by simp [leaf]))
 
@@ -421,7 +424,8 @@ theorem Certificate.dispatch {root : CheckedProc} (cert : Certificate source pro
   have atGate := (ParallelReturn.site_calls _ _ _ active).2.1
   have both := (body.site _ _ atGate (seen.realizes.size_eq.trans
     ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm))).2.1
-  simp only [dispatchable,active,Bool.and_eq_true] at both
+  dsimp only [dispatchable] at both
+  simp only [active,Bool.and_eq_true] at both
   obtain ⟨ls,lc,lo⟩ := cert.worker seen _ lf both.1
   obtain ⟨rs,rc,ro⟩ := cert.worker seen _ rf both.2
   exact ⟨ls,rs,lc,rc,lo,ro⟩
