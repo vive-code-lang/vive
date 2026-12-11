@@ -71,6 +71,11 @@ private def physicalName (root name : String) : Bool :=
     ((Core.reservedTypeName root || ["borrow","fp","int","read","select","value"].contains root) &&
       Source.StorageOp.isVerb name)
 
+/-- A shared method list can include a sibling the caller cannot import
+    or a spelling shadowed by a local declaration. -/
+private def provider? (s : Callables) (name owner : String) : Option Callable :=
+  (s.find? name).filter fun c => c.modulePath.getD "" == owner
+
 private def receiverType? (s : Callables) (c : Callable) : Option Core.Ty := do
   let arg ← c.frame.formals.find? (·.live)
   return (← ({s with parameters := c.typeParams} : Callables).storageType? (← arg.type)).referent
@@ -81,7 +86,7 @@ private def providerIndex (s : Callables) (names : MemberSpellings) : Option (Co
   let mut exacts : Std.HashMap Core.Ty (List (Nat × (String × String))) := {}
   let mut heads : Std.HashMap UInt64 (List (Nat × (String × String))) := {}
   for n in names.reverse, i in [0:names.length] do
-    let some ty := (s.find? n.1).bind s.receiverType? | return none
+    let some ty := (s.provider? n.1 n.2).bind s.receiverType? | continue
     if ty matches .var _ then return none
     if Core.TypeGrowth.isGround ty then
       exacts := exacts.insert ty ((i,n) :: exacts.getD ty [])
@@ -106,8 +111,7 @@ private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : Strin
   let stem := Source.Targets.name method
   let mut found := none
   for (name,owner) in s.memberSpellings (.provider stem) (some receiver) do
-    let some c := s.find? name | continue
-    if c.modulePath.getD "" != owner then continue
+    let some c := s.provider? name owner | continue
     let some t := s.receiverType? c | continue
     unless (t.receiverBindings? receiver).isSome do continue
     -- A mixed module offers only callable source names. Import qualifiers
