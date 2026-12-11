@@ -4,14 +4,19 @@ The VS Code extension highlights `.vive` files with a [TextMate grammar](syntaxe
 
 ## VS Code
 
-Try the extension from a checkout with VS Code 1.82 or later, the `code` command, Node.js and npm. Run the shell commands in this guide from the repository root.
+Try highlighting from a checkout with VS Code 1.82 or later and the `code` command. Leave `vive.languageServer.path` empty. Run the shell commands in this guide from the repository root.
 
 ```sh
-npm ci --prefix editors/vive
 code --extensionDevelopmentPath="$PWD/editors/vive" core/tests/integration/tooling/middle.vive
 ```
 
-The development window should highlight `middle.vive`. To enable navigation in a trusted workspace, [install the compiler wheel](../../python/README.md#install-the-compiler). With its Python environment active, run `command -v vive`. In VS Code User Settings, set `vive.languageServer.path` to that absolute path and `vive.languageServer.arguments` to `["lsp"]`.
+The development window should highlight `middle.vive`. To enable navigation in a trusted workspace, install the checkout's language client with Node.js and npm.
+
+```sh
+npm ci --prefix editors/vive
+```
+
+For the server, [install the compiler wheel](../../python/README.md#install-the-compiler). With its Python environment active, run `command -v vive`. In VS Code User Settings, set `vive.languageServer.path` to that absolute path and `vive.languageServer.arguments` to `["lsp"]`.
 
 To use a checkout build, install Python 3.11+ and the [Core toolchain](../../core/README.md#try-it). Build the server, set `vive.languageServer.path` to the printed path and leave the arguments empty.
 
