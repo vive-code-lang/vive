@@ -50,6 +50,8 @@ In a physical body, each expression in `return ok(…)` or `return err(…)`
 uses its destination's type. In [the two-byte example](../core/tests/integration/source_forms/frame_places.vive),
 `return ok(a = b, b = u8(n)?);` copies the old `b` into `a` only
 after the conversion succeeds. If it refuses, both bytes are unchanged.
+To swap two owners, write `return ok(first = move second, second = move first);`.
+Each move consumes its source before either destination receives a value.
 
 Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
 

@@ -132,7 +132,7 @@ proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
 }
 ```
 
-Here `val x:word` passes a word by value. The question marks declare `low` and `high` vacant on entry. Each exit lists the live places its caller will observe. The `=` includes the live entry places. For input zero, this procedure takes the failure continuation with `low` initialized to 7 and `high` still vacant. On either exit, assignments evaluate their right-hand sides in the declared destination types before writing any destinations. For example, with live bytes `a` and `b`, `return ok(a = b, b = u8(n)?);` keeps both values if the conversion refuses. Write `move(source)` to consume a source during evaluation. A procedure that has already initialized its outputs can finish with `return ok;` or `return err;`. Core checks the resulting places against that exit even when a branch or call has changed their state. [VC-003](#vc-003)
+Here `val x:word` passes a word by value. The question marks declare `low` and `high` vacant on entry. Each exit lists the live places its caller will observe. The `=` includes the live entry places. For input zero, this procedure takes the failure continuation with `low` initialized to 7 and `high` still vacant. On either exit, assignments evaluate their right-hand sides in the declared destination types before writing any destinations. For example, with live bytes `a` and `b`, `return ok(a = b, b = u8(n)?);` keeps both values if the conversion refuses. Write `move source` or `move(source)` to consume a named place during evaluation. For example, `return ok(first = move second, second = move first);` swaps two owners without copying either one. A procedure that has already initialized its outputs can finish with `return ok;` or `return err;`. Core checks the resulting places against that exit even when a branch or call has changed their state. [VC-003](#vc-003)
 
 A procedure can declare a type parameter, use it in the physical layout, and call another procedure with an explicit type argument. An invocation such as `invoke take_payload<word>(box, item) else clean;` binds the caller's places to the target's frame. Core checks the instantiated types, transfer of the owning `box`, and which places are live at `clean`. It also checks operation calls such as `ref.local(key, item);` and `drop(key);` against the ordinary loan and release rules. Use explicit place operations for moves, borrows and resource construction. Scalar expression assignment computes a value. [VC-004](#vc-004) · [VC-005](#vc-005) · [Worked generic owner and split-exit example](../../core/tests/integration/source_forms/frame_places.vive)
 
@@ -3112,7 +3112,7 @@ logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label 
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
-frame-output = [ CORE-NAME, "=" ], ( logical-value | "move", "(", CORE-NAME, ")" ) ;
+frame-output = [ CORE-NAME, "=" ], ( logical-value | "move", ( CORE-NAME | "(", CORE-NAME, ")" ) ) ;
 frame-operation = frame-call, [ frame-successors | "either" | "or", "retry" ], ";" ;
 frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
 

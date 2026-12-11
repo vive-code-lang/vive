@@ -494,6 +494,8 @@ def main():
                           'proc client in val x:word out?:word ok = out err =\n'
                           '  call tagged x out ?\n  return ok\nend\n')
         run_cases(frame, 'rotate', work, [(1, 2), (1 << 63, 1)])
+        run_cases(frame, 'swapped', work, [(3, 7), (25, 2**64 - 15)])
+        check_framed(frame, 'swapped')
         run_cases(frame, 'rebound', work, [(0, 0), (3, 6)])
         check_framed(frame, 'rebound')
         run_cases(frame, 'staged', work, [(9, 12 << 8 | 9), (256, 11 << 8 | 12)])

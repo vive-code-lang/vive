@@ -161,11 +161,7 @@ private def output : Parse Output := do
     expect "="
     pure (some dst.text)
   else pure none
-  let value ← if (← peek).text == "move" && (← peekAt 1).text == "(" then do
-    discard take
-    expect "("
-    let src ← named
-    expect ")"
+  let value ← if let some src ← Frame.movedOutput? then
     pure (Value.moved src.text)
   else Value.scalar <$> Frame.valueExpression
   return ⟨target, value⟩
