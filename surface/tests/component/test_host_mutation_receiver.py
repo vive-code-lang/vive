@@ -6,6 +6,7 @@ No Source/Core/Rust compiler or Reference/native program is invoked.
 """
 from copy import deepcopy
 from contextlib import redirect_stderr
+from functools import cache
 import gzip
 from importlib import import_module
 import io
@@ -135,6 +136,8 @@ def transcript(contracts, functional):
 class HostMutationReceiver(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Every mutation uses the same immutable Git revisions as its reference.
+        cls.enterClassContext(patch.object(evidence.runtime, 'git_read', cache(evidence.runtime.git_read)))
         cls.contracts = evidence.load_contracts()
         archive = ROOT / 'docs/research/results/host-source-runtime/runtime.json.gz'
         cls.functional = json.loads(gzip.decompress(archive.read_bytes()))

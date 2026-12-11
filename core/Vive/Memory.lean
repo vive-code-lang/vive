@@ -1,5 +1,4 @@
-import Vive.Memory.Syntax
-import Std
+import Vive.Memory.Check
 
 /-!
 Structured forks of borrowed views into a fixed, live heap. Addresses name cells by
@@ -8,21 +7,9 @@ machine. Each child borrows a view for its scope. The parent resumes after the j
 -/
 namespace Vive.Memory
 
-abbrev Address := Nat × Nat
-abbrev Layout := Array Nat
-
 namespace Span
 
 variable {α : Type}
-
-def addr (s : Span α) (i : Nat) : α × Nat := (s.alloc, s.start + i)
-
-/-- Offsets and lengths count cells in a common address unit. -/
-def disjoint (a b : Span α) : Prop :=
-  a.alloc ≠ b.alloc ∨ a.len = 0 ∨ b.len = 0 ∨
-  a.start + a.len ≤ b.start ∨ b.start + b.len ≤ a.start
-
-instance [DecidableEq α] (a b : Span α) : Decidable (a.disjoint b) := by unfold disjoint; infer_instance
 
 theorem disjoint_addr_ne {a b : Span α} (hd : a.disjoint b) {i j : Nat}
     (hi : i < a.len) (hj : j < b.len) : a.addr i ≠ b.addr j := by
@@ -53,26 +40,11 @@ theorem disjoint_iff [DecidableEq α] {a b : Span α} : a.disjoint b ↔
     · apply apart 0 (a.start - b.start) (by omega) (by omega)
       simp [addr, ha] <;> omega
 
-def within (child parent : Span α) : Prop :=
-  child.alloc = parent.alloc ∧ parent.start ≤ child.start ∧
-    child.start + child.len ≤ parent.start + parent.len
-
-instance [DecidableEq α] (child parent : Span α) : Decidable (child.within parent) := by
-  unfold within; infer_instance
-
 theorem addr_within {child parent : Span α} (h : child.within parent) {i : Nat}
     (hi : i < child.len) : ∃ j, j < parent.len ∧ child.addr i = parent.addr j := by
   obtain ⟨ha, hs, he⟩ := h
   refine ⟨child.start - parent.start + i, by omega, ?_⟩
   simp [addr, ha] <;> omega
-
-def fits (s : Span) (sizes : Layout) : Prop :=
-  match sizes[s.alloc]? with
-  | some cap => s.start + s.len ≤ cap
-  | none => False
-
-instance (s : Span) (sizes : Layout) : Decidable (s.fits sizes) := by
-  unfold fits; split <;> infer_instance
 
 theorem within_fits {child parent : Span} {sizes : Layout} (h : child.within parent)
     (hp : parent.fits sizes) : child.fits sizes := by
@@ -193,44 +165,11 @@ theorem word_bytes_ne {p : Placement} (hp : p.valid) {bits : Nat} (space : p.add
 
 end Placement
 
-/-- Exclusive access can read or write. Shared access can only read. -/
-def Loan.grants (l : Loan α) (m : Mode) : Prop := l.mode = .write ∨ m = .read
-
-instance (l : Loan α) (m : Mode) : Decidable (l.grants m) := by unfold Loan.grants; infer_instance
-
-def Loan.compatible (a b : Loan α) : Prop :=
-  a.span.disjoint b.span ∨ (a.mode = .read ∧ b.mode = .read)
-
-instance [DecidableEq α] (a b : Loan α) : Decidable (a.compatible b) := by unfold Loan.compatible; infer_instance
-
-/-- Borrowing may narrow the range and downgrade exclusive access to shared access. -/
-def Loan.reborrow (child parent : Loan α) : Prop :=
-  child.span.within parent.span ∧ parent.grants child.mode
-
-instance [DecidableEq α] (child parent : Loan α) : Decidable (child.reborrow parent) := by
-  unfold Loan.reborrow; infer_instance
-
 theorem Loan.compatible_reborrow {a b c d : Loan α} (hab : a.compatible b)
     (hc : c.reborrow a) (hd : d.reborrow b) : c.compatible d := by
   rcases hab with sep | ⟨ha, hb⟩
   · exact Or.inl (Span.disjoint_subspans sep hc.1 hd.1)
   · exact Or.inr ⟨hc.2.resolve_left (by simp [ha]), hd.2.resolve_left (by simp [hb])⟩
-
-def Action.mode : Action → Mode
-  | .load => .read
-  | .store _ => .write
-
-structure Event where
-  addr : Address
-  action : Action
-  deriving DecidableEq, Repr
-
-def Instr.erase (op : Instr) (l : Loan) : Event := ⟨l.span.addr op.index, op.action⟩
-
-def Loan.allows (l : Loan) (op : Instr) : Prop :=
-  op.index < l.span.len ∧ l.grants op.action.mode
-
-instance (l : Loan) (op : Instr) : Decidable (l.allows op) := by unfold Loan.allows; infer_instance
 
 def Event.races (a b : Event) : Prop :=
   a.addr = b.addr ∧ (a.action.mode = .write ∨ b.action.mode = .write)
@@ -262,19 +201,6 @@ theorem compatible_noRace {a b : Loan} {e f : Event} (h : a.compatible b)
 
 namespace Program
 
-/-- At a fork both loans must come from this parent. Only the child loans are in
-scope in their respective branches. A sequential continuation uses the parent again. -/
-def check (p : Program) (l : Loan) : Bool :=
-  match p with
-  | .skip => true
-  | .access op => decide (l.allows op)
-  | .seq p q => p.check l && q.check l
-  | .fork a p b q =>
-    decide (a.reborrow l ∧ b.reborrow l ∧ a.compatible b) && p.check a && q.check b
-
-def checkRoot (p : Program) (sizes : Layout) (root : Loan) : Bool :=
-  decide (root.span.fits sizes) && p.check root
-
 /-- Every successful dynamic split can supply sibling loans. No further aliasing
 condition on the cut is needed. -/
 theorem check_split {root : Loan} {a b : Span} {cut : Nat}
@@ -284,14 +210,6 @@ theorem check_split {root : Loan} {a b : Span} {cut : Nat}
   obtain ⟨ha, hb, sep, _⟩ := Span.split?_sound hs
   have grants : root.grants root.mode := by cases h : root.mode <;> simp [Loan.grants, h]
   simp [check, Loan.reborrow, Loan.compatible, ha, hb, sep, grants]
-
-/-- All leaf events. This is a footprint enumeration, independent of execution order. -/
-def events (p : Program) (l : Loan) : List Event :=
-  match p with
-  | .skip => []
-  | .access op => [op.erase l]
-  | .seq p q => p.events l ++ q.events l
-  | .fork a p b q => p.events a ++ q.events b
 
 /-- Check actual raw events at every fork, including pairs buried under nested forks.
 A sequence orders its two subprograms, so there is no cross-sequence race. -/

@@ -47,7 +47,16 @@ creates a queue only when the handle is empty.
 
 ## Read a value function
 
+Group adjacent names with the same type and mode, as in
+`adjust(value delta:Balance)`. The caller passes two arguments in
+order. The [signed example](spec/SPEC.md#s-numeric-005) gives −2 for
+`adjust(-5, 3)`. A comma starts a new group, so `value, delta:Balance`
+leaves `value` untyped.
+
 The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
+
+`sum Choice { Empty, Item(N) }` declares a type. You can also name a
+function `sum`, bind `sum := a + b;` or read a field with `row.sum`.
 
 ```vive
 pub run(n:N,mode:Mode)->Out {
@@ -79,6 +88,11 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 ```json
 {"status":"trap"}
 ```
+
+For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
+use the low six bits of the count. For example, `4 <<% 66` gives 16.
+Use `<<` and `>>` to reject counts outside 0 through 63.
+Checked left shift also rejects overflow. [Shift rules](spec/SPEC.md#s-numeric-004)
 
 See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.
 
@@ -449,19 +463,24 @@ it. Use `move row` to transfer an existing local.
 
 ### Return one value
 
-Write the result type after a parenthesized input list.
+Write `-> word` or `-> Point` to return one unnamed value.
 
 ```vive
 struct Point x y:word
-fn point(x y:word): Point = .(..)
+fn point x y:word -> Point = .(..)
 fn origin(): Point = point(0, 0)?
 ```
 
-With bare inputs, write `fn point x y:word -> :Point = .(..)`.
-Both forms leave the result unnamed. `-> Point` names a place called
-`Point`. Use `=>` for a result of the module’s default place type. A framed call supplies the destination
-by position after the inputs. Keep the name when callers use it to
-forward a result.
+A single builtin type, capitalized name or compound type such as
+`&Point@src` works after `->`. A declared place wins if it has the
+same name. Use `-> :T` to force a type, including a lowercase alias.
+With parenthesized inputs, `): T` also works. Use `=>` for the default
+place type. A framed call supplies an unnamed destination by position.
+
+Use `-> count:word` to name a result that callers can forward. Under
+`places: word`, `-> count` is enough. If an older procedure used
+`-> bytes` to name a word count, write `-> bytes:word` to keep its
+name and type.
 
 `vive signature` leaves the result unnamed. In its call examples
 it chooses a fresh destination, even when an input is named `result`.
@@ -488,7 +507,7 @@ private fn quarter x =>
   y = half(x)?
   half(y)?
 
-private fn first samples:view<u32> -> :u32
+private fn first samples:view<u32> -> u32
   samples[0]
 
 fn half_first samples:view<u32> =>
@@ -573,6 +592,11 @@ A tuple such as `rank time =` assigns both places from the same row.
 [Effects and refusals](../core/tests/integration/source_forms/ordered_assignment.vive)
 
 ### Bind and return several results
+
+For a single local, use `x := expression` to infer its type or
+`x:T := expression` to supply it. For example, `weight:f64 := 16`
+initializes a floating-point local. `let weight:f64 = 16` does the
+same thing. Put a jump label on its own line before a fresh binding.
 
 Use `:=` to introduce several locals with different types in one scope.
 A single call can supply all the results. Initializers can still use the
@@ -1858,9 +1882,18 @@ and primitive operations take priority. If two opened families supply
 To split a namespace across files, put `pub imports steps` in
 `lane.vive`. A file with `imports lane` and `namespace lane` can
 then call `advance(x)?` when `steps.vive` declares `lane_advance`.
-For a relative path, write `pub import detail/steps.vive`. With
-ordinary `imports steps`, callers through `lane.vive` can still use
+With ordinary `imports steps`, callers through `lane.vive` can still use
 the full name `lane_advance`. Private declarations stay private.
+
+Groups also accept relative paths, as in `pub imports detail/steps shapes`.
+The `.vive` suffix is optional on each file. The standalone
+[job scan](../core/examples/collect_once.vive) uses `imports std/bitmap`.
+
+For a named Surface module, use an alias to select its public procedures
+and value functions. If two modules publish `value`, import one with
+`import alpha as left` and the other with `import beta as right`. Call
+`left.value(x)?` or `right.value(x)?` from a line-based body.
+[Example with both calls](../core/tests/integration/typed_modules/check.py)
 
 You can publish families and fragments the same way. A local or directly
 imported template takes precedence. If two public paths lead to the same
@@ -2234,9 +2267,11 @@ To hold a host allocation in a collection, put a private token next to
 the data it protects. A [C disposer](../core/design/packages.md#retain-a-host-owner)
 releases the token when Vive drops the item.
 
-For a local that stays in the block, write `using pin := claim(page)?`.
-If an operation has already initialized the place, write `using pin`.
-Indent a body beneath either form to release the pin at the end of
+For a local that stays in the block, write `using pin := claim(page)?`
+or `using pin:PagePin := claim(page)?` to specify its type. To fill
+an existing vacant place, use `using pin = claim(page)?`. If an
+operation has already initialized the place, write `using pin`.
+Indent a body beneath any of these forms to release the pin at the end of
 that body. Keep every operation that needs the pin inside the scope.
 Vive releases it on the way out, including on early return and loop
 exit. On refusal, an earlier handler sees the owners it held when
@@ -2780,9 +2815,15 @@ fragment Count(row, size)
   row.bytes_seen += size
 
 fn observe(edit total:Tally, edit rows:mutview<Tally>, i size:word)
-  expand Count(total, size)
-  expand Count(rows[i], size)
+  Count(total, size)
+  Count(rows[i], size)
 ```
+
+In a logical function, write `Count(total, size)` or `Count total size`
+on its own row. Use `Name()` for a fragment without arguments. Omit
+the trailing `?`. The inserted statements use the caller’s refusal path.
+A procedure or local function of the same name takes precedence. Use
+`expand` for shared or computed names and in reusable templates.
 
 In the second expansion each statement reads the current `i` and
 updates one field of the borrowed row. Earlier writes survive a later
@@ -2846,7 +2887,7 @@ the result becomes 0. Arrays and records use the types of their fields,
 so a generic function can make this choice at compile time. Padding is
 allowed. Raw byte loans still need the separate `bytePlain` permission.
 
-For a typed float, write `let weight:f64 = 16` or multiply a floating value by a whole decimal literal as in `weight * 2`. To infer a floating local from its initializer, write `weight := 16.0`.
+For a typed float, write `weight:f64 := 16`. A whole decimal literal also works in a floating operation such as `weight * 2`. To infer a floating local from its initializer, write `weight := 16.0`.
 
 Use `f32(x)` or `f64(x)` to convert a word, fixed-width integer, integer range
 or float. The source type determines signedness. A conversion to the same

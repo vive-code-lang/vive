@@ -32,7 +32,7 @@ def withinFile (path : System.FilePath) : IO Interface := do
 
 /-- Return the texts loaded by Core. A checked snapshot derives its public
     interface from precisely those texts. -/
-private def sourceEnvelope (path : System.FilePath) (withInterface : Bool) : IO (Result String) := do
+def sourceEnvelope (path : System.FilePath) (withInterface : Bool) : IO (Result Value) := do
   let origin ← IO.FS.realPath path
   let input ← Vive.Source.load origin
   let fields := [("version", encode (1 : Nat)), ("entry", encode origin.toString), ("sources", encode input.sourceTexts)]
@@ -41,16 +41,17 @@ private def sourceEnvelope (path : System.FilePath) (withInterface : Bool) : IO 
       let interface ← ofFiles input
       pure (("interface", encode interface) :: fields)
     else pure fields
-    return (object fields).compress
+    return object fields
 
 /-- The native tool and the interpreted script share the refresh-independent query and diagnostics. -/
 def command (render : Interface → String) (args : List String) : IO UInt32 := do
   let checked := fun path within => do return (← queryFile path within).map render
+  let sources := fun path withInterface => do return (← sourceEnvelope path withInterface).map (·.compress)
   let query : IO (Result String) ← match args with
     | [path] => pure (checked path false)
     | ["--within", path] => pure (checked path true)
-    | ["--snapshot", path] => pure (sourceEnvelope path true)
-    | ["--sources", path] => pure (sourceEnvelope path false)
+    | ["--snapshot", path] => pure (sources path true)
+    | ["--sources", path] => pure (sources path false)
     | _ => IO.eprintln "usage: declarations [--within | --snapshot | --sources] FILE"; return 2
   try
     match ← query with

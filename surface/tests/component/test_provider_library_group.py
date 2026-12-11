@@ -1,4 +1,4 @@
-"""Synthetic authority controls for complete ordered native provider groups."""
+"""Staging and publication of ordered native provider groups."""
 from pathlib import Path
 import shutil
 from types import SimpleNamespace
@@ -7,7 +7,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from surface.tests.component.test_provider_export_groups import library
-from surface.tools import export_groups, native_library, native_library_group, provider_stage
+from surface.tools import export_groups, native_library, provider_stage
+from surface.tools.native_library_group import Selection
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/build/library-provider-group'
@@ -23,6 +24,20 @@ def args(**changes):
 
 
 class ProviderLibraryGroup(unittest.TestCase):
+    def test_frontend_reloads_private_provider_imports_before_publication(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', LAKE=''):
+            stage = Path(directory)
+            original = shutil.copytree(PROVIDER, stage / 'original')
+            options = args(core_query=None, lake=None, core_library=original / 'root.vive')
+            plan, _, _, recheck = native_library.prepare_provider(options, stage, Selection.from_args(options))
+            leaf = original / 'left.vive'
+            leaf.write_text(leaf.read_text().replace('set out 11', 'set out 12'))
+            output = stage / 'output'
+            with self.assertRaises(export_groups.ExportGroupError) as error:
+                native_library.publish(plan, output, {}, {}, freshness=recheck)
+            self.assertEqual(error.exception.code, 'S_STALE')
+            self.assertFalse(output.exists())
+
     def stage(self, original, directory, **options):
         # No real Core query: these independently labelled metadata controls
         # cannot establish authoritative provider/native qualification.
@@ -37,8 +52,8 @@ class ProviderLibraryGroup(unittest.TestCase):
 
     def prepare(self, directory, **changes):
         with patch.object(provider_stage, 'stage_provider', side_effect=self.stage):
-            return native_library.prepare_provider(args(**changes), directory,
-                                                  entries=changes.get('entries', ['run', 'raw']), bundle=True)
+            options = args(**changes)
+            return native_library.prepare_provider(options, directory, Selection.from_args(options))
 
     def test_entire_selection_retains_each_contract_and_freshness(self):
         for entries in (['run', 'raw'], ['raw', 'run']):
@@ -87,7 +102,7 @@ class ProviderLibraryGroup(unittest.TestCase):
                 output = Path(directory) / 'output'
                 with patch.object(native_library, 'prepare_provider', side_effect=AssertionError('query reached')) as query:
                     with self.assertRaises((ValueError, export_groups.ExportGroupError)):
-                        native_library_group.build(args(**change), output, 'cc')
+                        native_library.build(args(output=output, inputs='[]', source_map=None, **change))
                 query.assert_not_called()
                 self.assertFalse(output.exists())
 

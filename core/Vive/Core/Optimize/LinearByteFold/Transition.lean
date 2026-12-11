@@ -2,7 +2,7 @@
 import Vive.ControlFlow
 import Vive.Core.Optimize.LinearByteFold.Formula
 import Vive.Core.Optimize.Loops.Info
-import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.EffectPlan
 import Vive.Core.Optimize.LinearByteFold.Loop
 import Vive.Core.IR.Comparison
 

@@ -10,7 +10,7 @@ From the repository root on Linux, use the [built developer tools](../../../BUIL
 scratch=$(mktemp -d)
 ./surface/vive build-lib surface/tests/build/library-provider-group/source.vive \
   --entries run raw \
-  --core-library surface/tests/build/library-provider/provider/root.vive --core-query compiled --output "$scratch/lib"
+  --core-library surface/tests/build/library-provider/provider/root.vive --output "$scratch/lib"
 cc -std=c11 -I"$scratch/lib" surface/tests/build/library-provider-group/consumer.c \
   "$scratch/lib/libvive.so" -o "$scratch/caller"
 "$scratch/caller"

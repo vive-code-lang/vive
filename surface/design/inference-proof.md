@@ -233,12 +233,14 @@ published names by the declarations and public name set of the input.
 ### From requests to checked workers
 
 A template call puts a numeric requirement on a fresh variable, then
-checks its arguments and records a request. Lean proves that every
-request in the production queue has this requirement. After the solver
-succeeds, every assignment satisfying its equations gives the request
-variable the same declared numeric domain. This property holds for
-all accepted bodies, including requests introduced while checking
-an instance. [Numeric arguments](../../proofs/lean/ViveProofs/Inference/Templates/Numeric.lean)
+checks its arguments and records a request. The compiler solves the
+ordinary bodies together, then solves each new instance separately.
+Before starting an instance, it drops the previous batch’s checks
+and conversion hints and keeps the solved types. Lean proves that
+every new request carries a numeric requirement and that later batches
+preserve earlier answers. After each successful solve, every assignment
+satisfying the equations gives each queued variable a unique declared
+numeric domain. [Numeric arguments](../../proofs/lean/ViveProofs/Inference/Templates/Numeric.lean)
 
 Once the compiler reaches the queue, `checkPrepared_finite` proves it
 reaches an actual stop or diagnostic in finitely many steps. A new
@@ -1212,7 +1214,7 @@ by rank, path compression and reuse of cells for known types remain enabled.
 | [`Calls.slot_exact`, `Calls.instanceArgument_iff`](../../core/Vive/Surface/Elaboration/Inference.lean) | Fixed positions keep their types. Specialization reads a numeric argument only when every solution agrees on the binder. |
 | [`Defaults.solve_correct`](../../core/Vive/Surface/Elaboration/DefaultsProof.lean) | Only hints for previously undetermined operands become equations. |
 | [`inference_iff`, `solveConstraints_possible`](../../core/Vive/Surface/Elaboration/Inference.lean) | Joint success for a legal interval is equivalent to the decision rule above. For a rigid numeric binder the accumulated requirements describe exactly the permitted intervals. |
-| [`NumericRequirements`](../../core/Vive/Surface/Elaboration/Numeric.lean) | Updates for negation, counted loops, wrapping, operand literals and stored constants express the corresponding bounds. The possibility test detects whether any legal interval remains. |
+| [`NumericRequirements`](../../core/Vive/Surface/Elaboration/NumericProof.lean) | Updates for negation, counted loops, wrapping, operand literals and stored constants express the corresponding bounds. The possibility test detects whether any legal interval remains. |
 
 These results require allocated indices, a well-formed starting store and
 normalized numeric requirements. The empty store and initial requirements

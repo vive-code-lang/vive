@@ -33,7 +33,7 @@ private def reentrant (graph : Checked) (checks : EntryChecks graph root) :=
     (checks.hosted.any Except.isOk || checks.frame.isOk) && Reference.ByteOrigin.receivers graph &&
     graph.procs.all fun q => q.decl.nativeLeaf.isNone || (Reference.Provider.certify (Inspect.declarations graph) graph q).isOk
 
-private def measure (g : Checked) : Except Reference.FrameOccupancy.Composition.Failure Bool :=
+private def measure (g : Checked) : Certification.Result Bool :=
   if g.procs.any (fun q => q.decl.slots.any (·.ty.isTypedView)) then
     match Reference.ByteOrigin.certifyPhysical g with
     | .ok _ => .ok true

@@ -11,23 +11,40 @@ open ViveProofs.Parser (Reads reads_bind)
 open ViveProofs.Effects.Generation (Relates)
 
 open ViveProofs.Parser
-open ViveProofs.Parser.Declarations (completeBodies Parameter Commas Parens Procedure Definition Call Nominal)
+open ViveProofs.Parser.Declarations (completeBodies MoreNames ParamGroup Parameters Commas Parens Procedure Definition Call Nominal)
 
-private theorem formal (h : Parameter pub s x t) (ctx : Input ts s) : Present ts x.name := by
-  cases h with
-  | inferred access name => exact (ctx.next access.span).named name
-  | explicit access name => exact (ctx.next access.span).named name
-
-private theorem tail_params (h : Commas (Parameter pub) s xs t) (ctx : Input ts s) : Held ts (xs.map ParamDecl.name) := by
+private theorem moreNames (h : MoreNames s ns t) (ctx : Input ts s) : Held ts ns := by
   induction h with
   | stop => simp [Held]
-  | more _ a _ ih => exact (ih (ctx.step.next a.span)).add (formal a ctx.step)
+  | next _ name _ ih =>
+    cases name with | token id => exact (ih ctx.step).add (ctx.named id)
 
-private theorem params (h : Parens (Parameter pub) s xs t) (ctx : Input ts s) : Held ts (xs.map ParamDecl.name) := by
+private theorem formal (h : ParamGroup pub s ps t) (ctx : Input ts s) : Held ts (ps.toList.map ParamDecl.name) := by
   cases h with
-  | empty => simp [Held]
+  | inferred access name more | explicit access name more =>
+    have here := ctx.next access.span
+    simpa [Function.comp_def] using (moreNames more here.step).add (here.named name)
+
+private theorem tail_params (h : Commas (ParamGroup pub) s xs t) (ctx : Input ts s) :
+    ∀ ps ∈ xs, Held ts (ps.toList.map ParamDecl.name) := by
+  induction h with
+  | stop => simp
+  | more _ a _ ih => exact List.forall_mem_cons.mpr ⟨formal a ctx.step,ih (ctx.step.next a.span)⟩
+
+private theorem groups (h : Parens (ParamGroup pub) s xs t) (ctx : Input ts s) :
+    ∀ ps ∈ xs, Held ts (ps.toList.map ParamDecl.name) := by
+  cases h with
+  | empty => simp
   | items _ _ token_ _ =>
-    cases token_ with | first x xs => exact (tail_params xs (ctx.step.next x.span)).add (formal x ctx.step)
+    cases token_ with
+    | first x xs => exact List.forall_mem_cons.mpr ⟨formal x ctx.step,tail_params xs (ctx.step.next x.span)⟩
+
+private theorem params (h : Parameters pub s ps t) (ctx : Input ts s) : Held ts (ps.toList.map ParamDecl.name) := by
+  obtain ⟨read⟩ := h
+  intro tok mem
+  obtain ⟨p,hp,rfl⟩ := List.mem_map.mp mem
+  obtain ⟨xs,hxs,hp⟩ := Array.mem_flatten.mp (Array.mem_toList.mp hp)
+  exact groups read ctx xs (Array.mem_toList.mpr hxs) _ (List.mem_map.mpr ⟨p,Array.mem_toList.mpr hp,rfl⟩)
 
 private theorem declared (h : Declarations.Signature pub role bs s fn t) (ctx : Input ts s) : Form ts fn := by
   cases h with

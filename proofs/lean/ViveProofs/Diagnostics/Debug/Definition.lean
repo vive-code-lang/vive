@@ -54,7 +54,7 @@ private theorem collect {α : Type} {f : α → Array String → Result (ForInSt
     obtain ⟨prior,rest⟩ := ih tail
     exact ⟨fun t used => prior _ (kept _ used),List.forall_mem_cons.mpr ⟨⟨v,prior v mem,part⟩,rest⟩⟩
 
-def Produces (w : WorkerPlan) (table : LinearByteFold.ReadTable) (code : List (Instr × Nat)) (sites : List Parallel.Site)
+def Produces (w : WorkerPlan) (table : TableReader) (code : List (Instr × Nat)) (sites : List Parallel.Site)
     (plans : List (List Nat)) (selected : SelectedFrame w.proc w.storedWords) (unit : String) :=
   ∃ signature entry text, (variantFrame selected.variant w.toEmitter).emitBody table code sites plans selected signature entry =
     .ok text ∧ Includes text unit
@@ -80,7 +80,7 @@ theorem variants {w : WorkerPlan} (done : w.emitWorker table prototype code site
   intro x acc next step
   obtain ⟨text,emit,step⟩ := Result.bind_ok step
   have known : Produces w table code sites plans x text := ⟨_,_,text,emit,Includes.refl _⟩
-  let part := if x.variant == .finite then "#if " ++ Native.Instructions.finiteFmaTarget ++ "\n" ++ text ++ "\n#endif" else text
+  let part := if x.variant == .finite then "#if " ++ Native.Target.finiteFma ++ "\n" ++ text ++ "\n#endif" else text
   have havePart : Produces w table code sites plans x part := by
     unfold part
     split
@@ -106,7 +106,7 @@ def Resident (w : WorkerPlan) (sig text : String) :=
   w.debugInfo.any (·.stepping) = false ∧ ∃ raw,
     w.toEmitter.residentBody? sig = .ok (some raw) ∧ text = w.toEmitter.sourceHelper raw
 
-def Instructions (w : WorkerPlan) (table : LinearByteFold.ReadTable) (sites : List Parallel.Site) (text : String) :=
+def Instructions (w : WorkerPlan) (table : TableReader) (sites : List Parallel.Site) (text : String) :=
   ∃ code plans, w.proc.reachable = .ok code ∧ (adjusted w).toEmitter.cleanups code = .ok plans ∧
     ∀ selected ∈ w.bodies, Produces (adjusted w) table code sites plans selected text
 

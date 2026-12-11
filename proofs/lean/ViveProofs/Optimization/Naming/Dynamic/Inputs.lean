@@ -63,22 +63,4 @@ theorem column_pc (p : Parameter) (norm) : (p.column norm).1 = p.block := by
   unfold Parameter.column
   split <;> rfl
 
-theorem uniform (self : Value) (norm : Value → Value) (vs : List Value) (hit : self.commonBy? norm vs = some v) (raw : x ∈ vs) :
-    norm x = self ∨ norm x = v := by
-  induction vs with
-  | nil => contradiction
-  | cons h tail ih =>
-    rw [Value.commonBy?] at hit
-    split at hit
-    · rename_i same
-      rcases List.mem_cons.mp raw with rfl | mem
-      · exact .inl (eq_of_beq same)
-      exact ih hit mem
-    split at hit <;> try contradiction
-    rename_i all
-    cases Option.some.inj hit
-    rcases List.mem_cons.mp raw with rfl | mem
-    · exact .inr rfl
-    simpa using List.all_eq_true.mp all _ mem
-
 end ViveProofs.Optimization.Naming.Dynamic

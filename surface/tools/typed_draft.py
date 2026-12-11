@@ -7,8 +7,9 @@ import subprocess
 import sys
 
 from surface.tools import edit, provider_snapshot, resource_edit
+from surface.tools.authored_source import SourceLines
 from surface.tools.core_interface import CoreSourceRejected
-from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.native_frontend import Diagnostic, Site, request
 
 
 def _payload_range(source, tokens, line, column, body_start, body_end):
@@ -23,13 +24,11 @@ def _payload_range(source, tokens, line, column, body_start, body_end):
     for finish in range(index + 1, len(tokens)):
         token = tokens[finish]['text']
         if token == ';' and not stack and finish > index + 1:
-            starts = edit.SourceLines(source).starts
-            first, last = tokens[index + 1], tokens[finish - 1]
-            start = starts[first['line'] - 1] + first['column'] - 1
-            end = starts[last['line'] - 1] + last['column'] - 1 + len(last['text'])
+            lines = SourceLines(source)
+            first, last = Site(**tokens[index + 1]), Site(**tokens[finish - 1])
+            start, end = lines.offsets((first, last))
             if body_start < start < end < body_end:
-                delimiter = tokens[finish]
-                return start, end, starts[delimiter['line'] - 1] + delimiter['column'] - 1
+                return start, end, lines.offset(Site(**tokens[finish]))
             break
         if token in openings:
             stack.append(openings[token])
