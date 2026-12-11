@@ -37,7 +37,7 @@ import Vive.Core.Optimize.Compaction.Close
 import Vive.Core.Optimize.Compaction.Vacancy
 
 /-! Render planned workers as C functions, including their loops and tables. -/
-open Vive.C (Statement)
+open Vive.C (Statement label go)
 
 namespace Vive.Core
 namespace Native
@@ -48,7 +48,7 @@ open Instructions
 
 private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
   | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
-  | .bin f d a b => e.place d ++ " = " ++ binExpr e.layout.namePrefix f (e.arg a) (e.arg b) ++ ";"
+  | .bin f d a b => e.place d ++ " = " ++ C.binary f (e.arg a) (e.arg b) e.layout.namePrefix ++ ";"
   | .read d v layout => String.intercalate "\n" (["{"] ++
       readElement layout (e.place v ++ ".data + " ++ index) ++ [e.place d ++ " = value;", "}"])
 
@@ -496,7 +496,7 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
       (if body.variant == .ordinary then dispatch else [])
     let text ← frame.emitBody read code sites plans body signature entry
     definitions := definitions.push (if body.variant == .finite then
-        "#if " ++ finiteFmaTarget ++ "\n" ++ text ++ "\n#endif"
+        "#if " ++ Target.finiteFma ++ "\n" ++ text ++ "\n#endif"
       else text)
     if body.variant == .checked then
       let wrapper := [prototype ++ " {"] ++ dispatch ++
@@ -633,36 +633,6 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     code sites region
   return privateBanks.elim body (e.activation prototype body)
 
-/-- A reader can survive edits to the entries. Its bounds check and address
-    calculation depend on the shape, which is part of the link name. -/
-structure TableShape where
-  width : WordWidth
-  count : Nat
-
-def TableShape.ofTable (t : WordTable) : TableShape := ⟨t.width, t.words.size⟩
-
-/-- Substitutions selected by the linker for this translation unit. -/
-structure TableReads where
-  literal? : String → Option TableShape := fun _ => none
-  image? : String → Option RowImage := fun _ => none
-
-private def TableShape.symbol (t : TableShape) (name : String) :=
-  s!"vv_data_{t.width.bits}_{t.count}_{name}"
-
-private def TableShape.declaration (t : TableShape) (name : String) :=
-  HostABI.hidden s!"extern const uint{t.width.bits}_t {t.symbol name}[];"
-
-def tableDefinition (name : String) (t : WordTable) :=
-  let shape := TableShape.ofTable t
-  shape.declaration name ++ "\n" ++ Instructions.tableDeclaration t.words t.width (some (shape.symbol name))
-
-private def tableGetter (e : Emitter) (prototype symbol : String) (count : Nat) :=
-  let index := e.place 0
-  C.function prototype [
-    .text s!"  if ({index} >= UINT64_C({count})) return false;",
-    .text s!"  {index} = {symbol}[{index}];",
-    .text "  return true;"]
-
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
     (direct : String → Bool := fun _ => false)
@@ -681,7 +651,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     | _ => false
   let declarations := signatures.flatMap fun (e, prototype) =>
     (prototype :: e.toEmitter.reserved?.toList).map (· ++ ";") ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
-      (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
+      (if e.finiteRow.isSome then ["#if " ++ Target.finiteFma ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
   let mut locations : Std.HashMap String (String × Nat) := {}
   let mut literals := #[]
   let mut scans := []
@@ -708,7 +678,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
                 | some t => (t.symbol name,t.count,t.declaration name)
                 | none =>
                   let symbol := w.toModule.helperSymbols s!"literal_bytes_{literals.size}"
-                  (symbol,c.table.words.size,"static " ++ Instructions.tableDeclaration c.table.words .u8 (some symbol))
+                  (symbol,c.table.words.size,"static " ++ tableDeclaration c.table.words .u8 (some symbol))
               locations := locations.insert name (symbol,count)
               literals := literals.push data
           | .scan scan => if w.libraryScans then
@@ -728,7 +698,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     else match tableReads.literal? name with
       | some shape =>
         let decl := if locations.contains name then "" else shape.declaration name ++ "\n"
-        pure (decl ++ tableGetter e.toEmitter prototype (shape.symbol name) shape.count)
+        pure (decl ++ shape.getter e.toEmitter name prototype)
       | none =>
         let addresses := if e.debugInfo.isSome then e.literalBytes else fun n => locations[n]?
         let worker := {e with literalBytes := addresses}
