@@ -12,11 +12,6 @@ private def ordinary : Instr → Bool
     .step (.alloc ..) .. | .step (.reserve ..) .. | .step (.fromWords ..) .. => false
   | _ => true
 
-def bounds (size : Nat) : Instr → Bool
-  | .jump to => to < size
-  | .step _ yes no => yes < size && no < size
-  | _ => true
-
 def supported (q : CheckedProc) (pc : Nat) :=
   let ins := q.code[pc]!
   bounds q.code.size ins && (match ins with

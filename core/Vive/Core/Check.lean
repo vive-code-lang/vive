@@ -1,4 +1,5 @@
 import Vive.Core.Check.Bodies
+import Vive.Core.Check.Declarations
 import Vive.Core.Check.Capabilities
 import Vive.Core.CallEnvironment
 import Vive.Core.ByteMap

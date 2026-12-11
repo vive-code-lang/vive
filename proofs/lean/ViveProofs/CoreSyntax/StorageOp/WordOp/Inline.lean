@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.StorageOp.Guards
     and paired division results at the production resolver. -/
 namespace ViveProofs.CoreSyntax.StorageOp.WordOp
 open Vive.Core
-open Check (resolveOp resolveOrdinaryOp)
+open Check (resolveOp)
 open Header (bind_iff)
 open SystemOp (typed_iff word_iff)
 

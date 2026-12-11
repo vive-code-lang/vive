@@ -28,7 +28,7 @@ structure Site (t : Surface.Selected linked src catalog root) where
 namespace Site
 variable (loc : Site t)
 
-def instruction := loc.raw.code[loc.pc]!
+def instruction := loc.raw.code[loc.pc]'loc.inside
 def expansion := Selection.plan loc.instance_ loc.raw loc.pc loc.instruction
 def typeAt (slot : Nat) := (Check.slotAt loc.raw.decl slot).ty.subst (loc.raw.decl.params.zip loc.instance_.types)
 def temporary := loc.raw.decl.slots.length + ((loc.raw.code.extract 0 loc.pc).filter Selection.snapshot).size
@@ -49,7 +49,7 @@ theorem effect (path : Segment t.selection.meaning pol ⟨loc.reconstructed,loc.
 private theorem available :
     ∃ a, t.selection.context.expansion loc.instance_ loc.raw loc.pc loc.instruction = some a ∧
       Selection.Sequence loc.reconstructed.code loc.pc a.last a.pre :=
-  (loc.original.faithful.2.2.2 loc.pc (List.mem_range.mpr loc.inside)).visited loc.aligned.live
+  loc.original.instruction (Array.getElem?_eq_getElem loc.inside) loc.aligned.live
 
 theorem immediate (h : loc.expansion = .immediate ins) : loc.reconstructed.code[loc.pc]? = some ins := by
   obtain ⟨a,expanded,shape⟩ := loc.available
@@ -102,7 +102,7 @@ private theorem after (xs : List α) (keep : α → Bool) (i : Nat) (hit : xs[i]
 theorem snapshot_inside (cmd : loc.instruction = .step (.hash i i) y z) :
     loc.temporary < loc.selected.decl.slots.length := by
   have keep : Selection.snapshot loc.instruction = true := by simp [Selection.snapshot,cmd]
-  have fetch : loc.raw.code.toList[loc.pc]? = some loc.instruction := by simp [instruction,loc.inside,getElem!_pos loc.raw.code loc.pc loc.inside]
+  have fetch : loc.raw.code.toList[loc.pc]? = some loc.instruction := by simp [instruction,loc.inside]
   have more := after loc.raw.code.toList Selection.snapshot loc.pc fetch keep
   rw [loc.width]
   unfold temporary

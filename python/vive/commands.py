@@ -5,7 +5,7 @@ USAGE = """Usage: vive COMMAND ...
 
   check FILE|PROJECT                 Check a file through Core or check a package
   signature FILE|PROJECT [--entry NAME]
-  run FILE [NAME [INTEGER ...]]      Run main or a Core procedure in Reference
+  run FILE [NAME [VALUE ...]]        Run main or a Core procedure in Reference
   run FILE|PROJECT --entry NAME --inputs VALUE...
                                      Call a named entry with arguments in order
   run PROJECT [--bin NAME] [-- ARGS...]
@@ -28,7 +28,8 @@ _SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "emit-
 _CORE = {"check-exe", "inspect", "loops", "ssa"}
 _NATIVE = {"export", "export-many", "export-local", "export-vtable", "bind-rust", "reference",
            "tables", "--observe"}
-_CHECKOUT_SURFACE = {"build-lib", "edit", "emit-core-exports", "core-api", "request", "serve"}
+HOST_COMMANDS = {"build-lib", "context", "core-api", "edit", "emit-core-exports"}
+_CHECKOUT_SURFACE = HOST_COMMANDS | {"request", "serve"}
 _CHECKOUT_CORE = {"coverage", "opt"}
 
 
@@ -40,7 +41,7 @@ def dispatch(args: list[str], *, checkout: bool = False) -> tuple[str, list[str]
     if not args or args[0] in ("-h", "--help"):
         return "help", []
     command = args[0]
-    if command != "package" and args[1:] in (["--help"], ["-h"]):
+    if command != "package" and command not in HOST_COMMANDS and args[1:] in (["--help"], ["-h"]):
         return "help", []
     if explicit is None:
         if command == "package":
@@ -67,4 +68,4 @@ def dispatch(args: list[str], *, checkout: bool = False) -> tuple[str, list[str]
         raise SystemExit(f"Unknown Vive command '{command}'. Run vive --help.")
     if explicit and explicit != route:
         raise SystemExit(f"'{command}' is not a {explicit} command. Use vive {command}.")
-    return route, args
+    return ("host" if command in HOST_COMMANDS else route), args

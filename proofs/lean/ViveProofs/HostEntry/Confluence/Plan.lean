@@ -3,7 +3,7 @@ import ViveProofs.Concurrency.Serial
 import ViveProofs.Concurrency.Serial.Allocation.Schedule
 import ViveProofs.HostEntry
 import ViveProofs.HostEntry.Separation
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 
 /-! Select the observation to compare. A complete-state comparison
     includes bank and protocol results. Comparing ordinary frame
@@ -62,17 +62,17 @@ theorem Workers.linear (c : Workers src p name) (use_ : ¬p.procs.any Capabiliti
   | ordinary plan => exact Serial.linear (plan.connection valid)
   | full plan profile => exact (profile.resolve_left use_).linear plan.scope.resolved valid.arity (plan.connect valid)
 
-private def workers (p : Checked) (name : String) : Result (Workers (Inspect.declarations p) p name) := do
-  if let .ok cert := Interference.Full.certify (Inspect.declarations p) p name then
+private def workers (p : Checked) (name : String) : Result (Workers p.declarations p name) := do
+  if let .ok cert := Interference.Full.certify p.declarations p name then
     if use_ : p.procs.any Capabilities.usesSchedule ∨ Serial.Allocation.Profile p cert.scope.proc then return .full cert use_
-  return .ordinary (← Interference.certify (Inspect.declarations p) p name)
+  return .ordinary (← Interference.certify p.declarations p name)
 
 structure Selection (p : Checked) (name : String) where
   lowered : Checked
   chosen : lowerKeys p name = .ok lowered
   route : lowered.declineAssembly.procs.any Capabilities.usesSchedule ∨ Serial.replayable lowered.declineAssembly
   typed : ∃ notes, Typing.WellTyped lowered.declineAssembly name notes
-  workers : Workers (Inspect.declarations lowered.declineAssembly) lowered.declineAssembly name
+  workers : Workers lowered.declineAssembly.declarations lowered.declineAssembly name
 
 def select (p : Checked) (name : String) : Result (Selection p name) :=
   match h : lowerKeys p name with

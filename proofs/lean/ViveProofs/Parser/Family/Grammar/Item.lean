@@ -10,7 +10,7 @@ open Grammar.Rule (ref literal optional many)
 local infixr:60 " ⋅ " => Rule.seq
 namespace Form
 
-def counted := literal ".." ⋅ Rule.token "INT"
+def counted := optional (ref "family-bound") ⋅ literal ".." ⋅ ref "family-bound"
 def bracket := literal "[" ⋅ optional (ref "family-lines") ⋅ literal "]"
 def staticHead := literal "static" ⋅ literal "for" ⋅ ref "family-parameters" ⋅ literal "in" ⋅ ref "family-rows"
 
@@ -24,7 +24,8 @@ abbrev staticItem := ref "static-family-row"
 def staticShapes : Rules := [
   ("static-family-row",adjacentItems rowCell), ("static-family-row",paren (sequence rowCell)),
   ("family-lines",sequence staticItem),
-  ("family-rows",counted), ("family-rows",bracket), ("family-rows",multiline), ("static-header",staticHead)]
+  ("family-bound",Rule.token "INT"), ("family-range",counted), ("family-rows",ref "family-range"),
+  ("family-rows",bracket), ("family-rows",multiline), ("static-header",staticHead)]
 
 structure StaticSchema (g : Rules) : Prop extends Schema g where
   rules : Supplies g staticShapes

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Scalar
+import Vive.Core.Native.Floating
 import ViveProofs.Renderer.Floating.Ambient.Formula.Written
 import ViveProofs.Arithmetic.Floating.Observation
 
@@ -33,31 +33,15 @@ def constant (p : Precision) (raw : UInt64) : Number → String
 private theorem suffix_text (p : Precision) :
     (if p == .binary32 then "f" else "") = String.mk (Codes.CHeader.suffix p) := by cases p <;> rfl
 
-private theorem signed_text (x k : Nat) (val : String) :
-    (if x < k then val else "(-" ++ val ++ ")") = signedToken (decide (k ≤ x)) val := by
-  unfold signedToken
-  by_cases h : x < k
-  · simp [h,show ¬k ≤ x by omega]
-  · simp [h,show k ≤ x by omega]
-
 theorem fpLiteral_eq (p : Precision) (x : Raw p) :
     fpLiteral p (wordBits x) = constant p (wordBits x) (decode p x) := by
-  let e := x.toNat / p.unit % 2^p.exponentBits
-  let f := x.toNat % p.unit
-  have showString (s : String) : toString s = s := rfl
-  simp only [fpLiteral,Id.run,wordBits_nat,suffix_text,signed_text]
-  unfold decode
-  dsimp only
-  simp only [show 2^p.fractionBits = p.unit from rfl,
-    show x.toNat / p.unit % 2^p.exponentBits = e from rfl,
-    show x.toNat % p.unit = f from rfl]
-  by_cases special : e = p.special
-  · simp only [beq_iff_eq,special,↓reduceIte]
-    split <;> rfl
-  · simp only [beq_iff_eq,special,↓reduceIte]
-    by_cases bot : e = 0
-    · simp [bot,constant,written,signedToken,showString,String.append_assoc]
-    · simp [bot,constant,written,signedToken,showString,String.append_assoc,Nat.max_eq_right (show 1 ≤ e by omega),Nat.add_comm]
+  simp only [fpLiteral,wordBits_nat,BitVec.ofNat_toNat,BitVec.setWidth_eq]
+  cases decode p x with
+  | infinity | nan => rfl
+  | finite s n t =>
+    have showString (a : String) : toString a = a := rfl
+    simp only [suffix_text]
+    simp [constant,written,signedToken,showString,String.append_assoc]
 
 inductive Denotes (p : Precision) : String → Raw p → Prop where
   | positive (val : read? p token = some (wordBits x)) : Denotes p token x

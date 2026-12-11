@@ -238,20 +238,19 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
       readIndexed s kind elem root (← eval.coordinateInput idx) out (root != place.root)
       return out
   if let some path ← indexedPath? e then return ← eval.readPath e path dest
-  if let .name t := base then
-    if let some kind ← tableKind? t then
-      if let .bytes col := kind then
-        return ← byteCell t s col (← eval.coordinateInput idx) dest
-      let r ← if kind matches .floating _ then freshWord else resultPlace dest
-      let index ← eval.coordinateInput idx
-      -- An out-of-range lookup preserves the index. Other destinations publish on success.
-      if index == r then emit s ["call",t.text,r,"?"]
-      else emit s ["call",t.text,index,"=>",r,"?"]
-      if let .floating p := kind then
-        let out ← freshSlot p.spelling
-        emit s (["fp.from_bits",out,r] ++ if p == .binary32 then ["?"] else [])
-        return ← assignSlot s dest out
-      return r
+  if let some ⟨t,kind,_⟩ ← indexedTable? base then
+    if let .bytes col := kind then
+      return ← byteCell t s col (← eval.coordinateInput idx) dest
+    let r ← if kind matches .floating _ then freshWord else resultPlace dest
+    let index ← eval.coordinateInput idx
+    -- An out-of-range lookup preserves the index. Other destinations publish on success.
+    if index == r then emit s ["call",t.text,r,"?"]
+    else emit s ["call",t.text,index,"=>",r,"?"]
+    if let .floating p := kind then
+      let out ← freshSlot p.spelling
+      emit s (["fp.from_bits",out,r] ++ if p == .binary32 then ["?"] else [])
+      return ← assignSlot s dest out
+    return r
   if let some (src,.bytes) ← byteExtent? base then
     let r ← resultPlace dest
     eval.withPackedRead src idx fun root op => do

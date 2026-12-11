@@ -35,8 +35,9 @@ when optional optimization summaries and concrete body publication are disabled.
 The package can carry several definitions. Each one is parsed and checked
 again when a consumer reads it from an archive.
 
-The consumer compiles each requested instance into a local source unit.
-The worker name includes the consumer's package identity so that separately
+The consumer checks each requested instance for the exact nominal domain.
+Each calling source file gets a private worker, even when several files
+use the same instance. The worker name includes the consumer's package identity so that separately
 packed clients can link their own instances without symbol collisions.
 The declaring scheme keeps its original identity. Use a concrete wrapper
 as the native entry.

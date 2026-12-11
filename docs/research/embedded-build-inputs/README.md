@@ -4,7 +4,7 @@ When Lean evaluates `include_str`, the file contents become part of the compiled
 
 ## Check an embedded Core source
 
-In Core, declare the file as an `input_file` in [the Lake configuration](../../../core/lakefile.toml) and add its target to the embedding library’s `needs`. For example, `ViveScanSources` depends on `wordByteLanes`, which names `std/word_byte_lanes.vive`.
+In Core, declare the file as an `input_file` in [the Lake configuration](../../../core/lakefile.toml) and add its target to the embedding library’s `needs`. When a worker imports a sibling, embed both files. For example, the finite-input scan needs `ieee_bits.vive` and its static table from `ieee_formats.vive`. [The embedded loader](../../../core/Vive/Source/Embedded.lean) reads the import rows and binds their declarations before checking the worker.
 
 With the [Core toolchain](../../../core/lean-toolchain) and Python installed, run the integration target from the repository root.
 
@@ -12,7 +12,7 @@ With the [Core toolchain](../../../core/lean-toolchain) and Python installed, ru
 make test-core-build-inputs
 ```
 
-The [embedded-source check](../../../core/tests/integration/embedded_sources.py) edits each included `.vive` file in a temporary Core checkout. It checks that the embedding module needs a rebuild and that an unrelated module stays fresh. Finally it appends invalid source to `word_byte_lanes.vive` and requires the rebuilt exporter to diagnose that file. The target also runs the [native artifact checks](../../../core/tests/integration/native_artifacts_check.py).
+The [embedded-source check](../../../core/tests/integration/embedded_sources.py) exports the [byte search](../../../core/spec/examples/utf8-octet-search.vive) and [finite-input FMA loop](../../../core/bench/optimizer/finite-fma/accumulate.vive), then edits each included `.vive` file in a temporary Core checkout. It checks that the embedding module needs a rebuild and that an unrelated module stays fresh. Finally it appends invalid source to `word_byte_lanes.vive` and requires the rebuilt exporter to diagnose that file. The target also runs the [native artifact checks](../../../core/tests/integration/native_artifacts_check.py).
 
 ## Reproduce the missing dependency
 

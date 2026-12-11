@@ -16,15 +16,16 @@ def reflectionAvailable (ctx : Context) (target : String) : Bool :=
 def intrinsicName (ctx : Context) (target : String) : Bool :=
   target == "nameof" && reflectionAvailable ctx target
 
-def tableKind? (base : Expr) : Read (Option Surface.Frame.TableKind) := do
-  let .name n := base | return none
-  if (← nameType n.text).isSome then return none
+def indexedTable? (base : Expr) : Read (Option Surface.Frame.TableRead) := do
+  let some (root,field) := Surface.Frame.tableBase? base | return none
+  if !root.isColumn && (← nameType root.text).isSome then return none
   let env := (← read).source.environment
-  if let some kind := env.tables[n.text]? then return some kind
-  if let some kind := (← get).columns[n.text]? then return some kind
-  let some kind ← liftM (env.codes.column? n.text) | return none
-  modify fun s => {s with columns := s.columns.insert n.text kind}
-  return some kind
+  let columns := (← get).columns
+  let known := fun key => env.tables[key]? <|> columns[key]?
+  let some item ← liftM (env.codes.indexedTable? known root field) | return none
+  if let some key := item.cache? then
+    modify fun s => {s with columns := s.columns.insert key item.kind}
+  return some item
 
 private def windowAt (s : Site) (pool : BytePool) (dst pos : String) : Read String := do
   let start ← temporary

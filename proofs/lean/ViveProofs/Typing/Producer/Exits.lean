@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallableOrder
-import Vive.Core.Check.MethodNames
+import Vive.Core.Methods.Names
 import Vive.Core.Check.LoanLiveness.Exit
 import ViveProofs.Typing.Allocation
 import ViveProofs.Typing.Calls

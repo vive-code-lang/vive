@@ -40,12 +40,11 @@ def encode (op : Bin) (read : Nat → UInt64) (j : Nat) :=
   if op matches .sub then -read j else read j
 
 include checked ident apply_ in
-theorem lane (w : n.layout = .u8 ∨ n.layout = .u16le ∨ n.layout = .u32le ∨ n.layout = .u64le)
-    (mode : Combine.forScan? op = some combine) (seed : UInt64) (j : Fin n.width) :
+theorem lane (mode : Combine.forScan? op = some combine) (seed : UInt64) (j : Fin n.width) :
     n.lane (encode op read) seed j = orderedLow n.layout op read seed (j.val+1) := by
   have fit : j.val < 2^n.stages.size := checked.1 ▸ j.isLt
   rw [Network.lane,round checked ident apply_ _ (Nat.le_refl _) j,apply_]
-  exact modularCarry n.layout w op mode read seed n.stages.size _ fit
+  exact modularCarry n.layout op mode read seed n.stages.size _ fit
 
 theorem carried {n : Shuffles} (checked : n.ordered) (values : Nat → α) (j : Fin n.width) :
     n.carry values j = values (n.width - 1) := by

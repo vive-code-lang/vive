@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Ownership.Model
 import Vive.Surface.Operations.Diagnostics
-import Vive.Surface.Provider.Model
+import Vive.Surface.Provider.Plans
 
 namespace Vive.Surface.Ownership
 open Lean
@@ -48,7 +48,7 @@ private def dutyJson (types : TypeEnv) (d : Duty) : Json :=
 def explain (path caller : String) (r : RefusalSite) (actual : Site) (call : Token) (formal : String)
     (finalizer : Provider.CallPlan) (types : TypeEnv) (live : List Duty) (chosen held : Duty) : Option Json := do
   guard (actual.ordinal == 0 && call.ordinal == 0)
-  guard (live.length ≤ 8 && live.all (fun d => d.operand.isNone && d.source.ordinal == 0))
+  guard (live.length ≤ 8 && live.all (fun d => !(d.custody matches .temporary _) && d.source.ordinal == 0))
   guard (finalizer.stored.isNone && finalizer.resident.isNone && finalizer.copiedWord.isNone)
   let #[index] := finalizer.inputs | none
   let slot ← finalizer.formals[index]?

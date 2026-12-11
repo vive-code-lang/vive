@@ -24,9 +24,12 @@ structure Libraries where
   core : FilePath
   surface : FilePath
 
-/-- Checkout binaries live in core/.lake/build/bin. An installed compiler
-    lives in libexec/vive/bin with both libraries in the same distribution. -/
+/-- An interpreter or a private build can supply a checkout-style library tree.
+    Otherwise find the bundled sources beside the compiler installation. -/
 def libraries : IO Libraries := do
+  if let some dir ← IO.getEnv "VIVE_LIBRARY_ROOT" then
+    let root ← IO.FS.realPath dir
+    return ⟨root / "core",root / "surface"⟩
   let build := ((← IO.appDir).parent.getD ".").parent.getD "."
   let core := build.parent.getD "."
   let root := if build.fileName == some ".lake" then core.parent.getD "." else core
@@ -47,6 +50,22 @@ def bundledFile (label : String) (project : FilePath) (files : Std.HashMap Strin
   for path in (← libraries).paths label lexical do
     if ← path.pathExists then return some (← IO.FS.realPath path)
   return none
+
+def entryLabel (name : String) : String :=
+  if name.startsWith "std." && !name.endsWith ".vive" &&
+      (name.splitOn ".").all (Identifier.valid · true) then name.replace "." "/" ++ ".vive"
+  else name
+
+/-- A direct command can name a standard module exactly as a caller imports
+    it. Dotted names use lexical lookup, and file paths use Core lookup. -/
+def entryPath (path : FilePath) (files : Std.HashMap String String := {}) : IO FilePath := do
+  let name := path.toString
+  let label := entryLabel name
+  unless standardLabel label do return path
+  let lexical := label != name
+  if lexical && (files.contains name || (← path.pathExists)) then return path
+  let target := (← IO.currentDir) / label
+  return (← bundledFile label target files lexical).getD (FilePath.mk label)
 
 /-- The lexical reader keeps the source selected for the parser and
     any independently read disk contents used for freshness checks. -/
@@ -85,13 +104,6 @@ def load (path : FilePath) (source : Option String := none) (files : Std.HashMap
   let graph ← IO.ofExcept (← (Traversal.collect reader (entry.fileName.getD entry.toString)).run)
   return {graph with requested}
 
-def capture (g : ModuleGraph) : ModuleCapture := ⟨g.modules[0]!.label,g.logicalFiles⟩
-
-open scoped Traversal in
-/-- Replay the same graph and admission rules using the canonical inputs captured on the host. -/
-def restore (c : ModuleCapture) (documents : Std.HashMap String String) : Except String ModuleGraph :=
-  Traversal.collect (Traversal.captured c documents) c.entry
-
 /-- Recheck bytes and link destinations for the disk-backed portion of the capture. -/
 def unchanged (g : ModuleGraph) : IO Bool := do
   if g.disk.isEmpty then return true
@@ -110,9 +122,5 @@ def unchanged (g : ModuleGraph) : IO Bool := do
         seen := seen.insert path
     return true
   catch _ => return false
-
-def single (file text : String) (parsed : ParsedModule) : ModuleGraph :=
-  let label := (FilePath.mk file).fileName.getD file
-  {root := parsed.name.text, modules := #[⟨file,label,text,parsed⟩], logicalFiles := #[(label,file)]}
 
 end Vive.Surface.ModuleGraph

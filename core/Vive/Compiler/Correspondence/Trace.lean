@@ -8,15 +8,6 @@ vacant and prevents evaluating any subsequent expression. -/
 namespace Vive.Compiler.Correspondence
 open Core Reference
 
-inductive Action where
-  | divide (a b : Symbol)
-  | binary (op : IR.Bin) (a b : Symbol)
-  | test (cmp : IR.Cmp) (a b : Symbol)
-  | load (view index : Symbol)
-  | store (view index value : Symbol)
-  | call (target : String) (args : List Symbol)
-  deriving DecidableEq
-
 def write (m : Memory) (view : ByteView) (index value : UInt64) : Bool × Memory :=
   if (index.toNat ≥ view.length || value > 255) || !view.external then (false,m)
   else
@@ -55,14 +46,6 @@ inductive Evaluation (p : Checked) (policy : RunPolicy) (result : Symbol) :
   | next (step : Performed p policy env m action true outputs after)
       (next : Evaluation p policy result rest (env.push outputs) after ok v final) :
       Evaluation p policy result (action::rest) env m ok v final
-
-structure Meaning where
-  actions : List Action
-  result : Symbol
-  deriving DecidableEq
-
-def Meaning.prepend (a : Action) (body : Meaning) : Meaning :=
-  ⟨a :: body.actions,body.result⟩
 
 abbrev Stops (code : Array Instr) (result pc : Nat) (s : Shape) :=
   code[pc]? = some (.ret false) ∧ s[result]! = .vacant

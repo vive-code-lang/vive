@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Profiles
 import Vive.Compiler.Correspondence.Lexical.Layout
 import Vive.Compiler.Correspondence.Lexical.Initial
@@ -42,7 +43,7 @@ def vacancy (s : State) (dst : Nat) :
 
 def checkVacant (s : State) (indices : List Nat) :
     Result (PLift (∀ {v slots width}, s.Valid v slots width → vacant slots indices)) := do
-  let ok ← verifyAll (vacancy s) indices
+  let ok ← Certification.all (vacancy s) indices
   return ⟨fun hv i hi => ok.down i hi hv⟩
 
 end Vive.Compiler.Correspondence.Lexical

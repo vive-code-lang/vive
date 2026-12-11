@@ -1,7 +1,7 @@
 # A pending T owns the unfinished object. Publishing it consumes the draft
 # and returns a receipt. Refusal leaves the draft safe for disposal.
-method publish_pending<T,R> in pending:T result?:R ok result err pending
-method discard_pending<T> in pending:T ok - err -
+method publish_pending<T,R>(pending:T result?:R) ok result err pending
+method discard_pending<T>(pending:T) ok - err -
 
 fn publish_or_discard<T,R> take pending:T -> result:R
   invoke publish_pending pending result else discard

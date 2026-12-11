@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.BitMask
 import Vive.Core.IR.Operation
 
 /-! Facts a worker publishes for its callers. A consumer can map formal
@@ -98,9 +99,9 @@ structure EarlySuccess where
     writing a byte cannot change the extent of its view. Masks in a call
     summary name formal positions, and masks at an instruction name actuals. -/
 structure Footprint where
-  reads : Nat := 0
-  writes : Nat := 0
-  descriptors : Nat := 0
+  reads : BitMask := 0
+  writes : BitMask := 0
+  descriptors : BitMask := 0
   allocation : Bool := false
   release : Bool := false
   ownership : Bool := false
@@ -120,7 +121,7 @@ def Footprint.observable (e : Footprint) :=
   e.ownership || e.affectsEnvironment
 
 def Footprint.stableExtent (e : Footprint) (slot : Nat) : Bool :=
-  !e.external && !e.descriptors.testBit slot
+  !e.external && !e.descriptors.contains slot
 
 /-- The effects accumulated up to an ordinary return include earlier writes
     even if the final operation refuses. Effects on a faulting or divergent
@@ -136,7 +137,7 @@ structure CallSummary where
   indices : Option ReturnBounds.Summary := none
   split? : Option LoanSplit := none
   /-- Formal inputs used by a reachable indexed read of inline array storage. -/
-  indexedReads? : Option Nat := none
+  indexedReads? : Option BitMask := none
   deriving Inhabited, Repr, BEq
 
 /-- When every formal is a scalar or a shared reference input, no owner
@@ -154,7 +155,7 @@ def CallSummary.total (s : CallSummary) : Bool :=
   s.success.isSome && s.refusal.isNone && !s.mayFault && !s.mayDiverge
 
 def CallSummary.unknown (arity : Nat) : CallSummary :=
-  let all := (1 <<< arity) - 1
+  let all := BitMask.full arity
   let e : Footprint := ⟨all,all,all,true,true,true,true,true⟩
   {success := some e, refusal := some e, during := e, mayFault := true, mayDiverge := true}
 

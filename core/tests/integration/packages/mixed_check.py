@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
-import tempfile
+
+from check import run_groups
 
 ROOT = Path(__file__).resolve().parents[4]
 FIXTURE = Path(__file__).with_name('mixed')
@@ -189,6 +190,24 @@ def signed_view(tmp):
         result = word(910)
         ok = shift(data, len(data), n, ctypes.byref(result))
         assert (ok, result.value) == (answer is not None, 910 if answer is None else answer)
+
+
+def package_spawn_permission(tmp):
+    """Recheck a parallel worker when its shared interface drops spawn permission."""
+    project = tmp / 'parallel'
+    project.mkdir()
+    (project / 'vive.toml').write_text('[package]\nname="parallel"\nversion="1"\n'
+        '[[module]]\nname="workers"\ninterface="api.vive"\ncore=["body.vive"]\n')
+    interface = project / 'api.vive'
+    interface.write_text('module workers; pub domain W = 0..18446744073709551615; pub run(x:W) -> W !{spawn};')
+    (project / 'body.vive').write_text(
+        'proc idle in - ok - err -\n  return ok\nend\n'
+        'implements run in x y?\n  parallel idle | idle -> done done done done done\n'
+        'done:\n  set y x\n  return ok\nend\n')
+    cache = tmp / 'parallel-cache'
+    command('check', project, cache)
+    interface.write_text(interface.read_text().replace(' !{spawn}', ''))
+    command('check', project, cache, error='requires a spawn effect')
 
 
 def package_framed_peer(tmp):
@@ -657,7 +676,7 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
     n = 100 * n + kind_decode(label)?
   return n
 fn reported() -> value:word
-  gain := Calibration_value[1]
+  gain := Calibration.value[1]
   loss := adjustment[0]
   guard gain.bits == 0x3f800001 && loss.bits == 0x8000000000000000
   guard Calibration_group[1] == 65535 && Calibration_offset[1] == 32000
@@ -751,9 +770,9 @@ fn route name:bytes -> kind:word
   guard channel(Channel_label[id])? == id
   return Channel_kind[id]
 fn sample(id:word) -> gain:word, delay:word
-  note = Sample_note[id]
+  note = Sample.note[id]
   guard note.len == (id != 0)
-  x = Sample_gain[id]
+  x = Sample.gain[id]
   y = Sample_delay[id]
   return x.bits, y.bits
 """ + reporting.replace('reported', 'replay').replace('ReportedKey','ReplayKey'))
@@ -1312,25 +1331,19 @@ end
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix='vive-mixed-check-') as td:
-        tmp=Path(td)
+    def frames(tmp):
         framed_calls(tmp)
         renamed_edit(tmp)
         framed_call_graph(tmp)
         package_recursion(tmp)
         signed_view(tmp)
+        package_spawn_permission(tmp)
         package_framed_peer(tmp)
         package_generated_peer(tmp)
-        native_returns(tmp)
-        open_edits(tmp)
-        archived_lender(tmp)
-        package_codes(tmp)
-        filtered_catalog(tmp)
-        replacements(tmp)
-        record_templates(tmp)
-        literal_row_templates(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
+
+    def policies(tmp):
         p=tmp/'lib'
         shutil.copytree(FIXTURE,p)
         cache=tmp/'cache'
@@ -1403,7 +1416,13 @@ packets={path="../lib"}
         command('check',p,cache)
         s.write_text('module packet; implements read(input,index) { return Found(index+1); }')
         command('check',p,cache,error='can trap')
-        print('Both body languages, 12 Reference observations, 42 native observations, compiled imports, and refinement/trap diagnostics passed.')
+
+    run_groups(
+        (frames,), (policies,), (package_codes,),
+        (native_returns, open_edits, archived_lender),
+        (filtered_catalog, replacements, record_templates, literal_row_templates),
+    )
+    print('Both body languages, 12 Reference observations, 42 native observations, compiled imports, and refinement/trap diagnostics passed.')
 
 
 if __name__=='__main__':

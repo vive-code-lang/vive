@@ -69,7 +69,7 @@ private def incomingGuards (p : CheckedProc) : Array (Option Edge) := Id.run do
   return edges
 
 def contextOf (p : CheckedProc) (formals : Array (Option UInt64)) : Context :=
-  ⟨p,formals,Std.HashMap.ofList (p.graph.parameters.toList.map fun a => (a.value,a)),Thunk.mk (fun _ => incomingGuards p)⟩
+  ⟨p,formals,p.graph.joins.get.byValue,Thunk.mk (fun _ => incomingGuards p)⟩
 
 /-- The other operand may be a bounded expression, such as a quotient.
     The comparison applies only inside its single-entry successor. -/

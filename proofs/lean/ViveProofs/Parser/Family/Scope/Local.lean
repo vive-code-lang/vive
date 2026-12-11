@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Collection.Origin
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (TemplateScope DeclarationFamilies declarationFamilies)
 open Vive.Surface.Frame.FamilyDirective (defines)
-open Vive.Source.Comments (templateRows)
+open Vive.Source.Comments (templateRows templateMask)
 open CoreSyntax.Comments (Input rows_iff)
 open Collection (Origin Collected)
 
@@ -30,7 +30,7 @@ theorem own_of_origin (h : Origin file src key d) : Own src := by
   exact ⟨lines,_,input,Array.getElem_mem pub.live,tag⟩
 
 def prepare (file src : String) (imports : TemplateScope) :=
-  Vive.Surface.Frame.Collection.scope file (templateRows src).1 (templateRows src).2 imports
+  Vive.Surface.Frame.Collection.scope file (templateRows src).1 (templateMask (templateRows src)) imports
 
 inductive Layers (file src : String) (imports : TemplateScope) : TemplateScope → Prop
   | imported (no : ¬Own src) : Layers file src imports imports

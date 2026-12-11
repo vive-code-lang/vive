@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
+import Vive.Core.Reference.Operations
 import Vive.Core.Reference.Interleaving.Memory
 import Vive.Core.Reference.Interleaving.Values
-import Vive.Core.Reference.FrameOccupancy.Composition
 
 namespace Vive.Core.Reference.Interleaving
 
@@ -72,6 +73,12 @@ private def projected (q : CheckedProc) : List (List Nat) :=
     | .step (.scalar _ (.project _ ⟨true,fields⟩)) .. => some fields
     | _ => none).eraseDups
 
+private def singleField (records : List Record) : Ty → Bool
+  | .array n _ => n == 1
+  | .named name _ => (records.find? (·.name == name)).any fun r =>
+    !r.isHostOwned && !r.isHostView && r.cases.isEmpty && (r.fields matches [_])
+  | _ => false
+
 def kind (records : List Record) (paths : List (List Nat)) (ty : Ty) (i : Nat) : Cell :=
   if let some t := Scalar.ofType ty then .scalar t else
   let fields t := paths.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
@@ -81,7 +88,7 @@ def kind (records : List Record) (paths : List (List Nat)) (ty : Ty) (i : Nat) :
   | .span | .owner => .words i
   | .ref t => .reference i (fields t)
   | .slice t => .slice i (fields t)
-  | _ => if FrameOccupancy.Composition.productSize records ty == some 1 then .boxed i else .owned i
+  | _ => if singleField records ty then .boxed i else .owned i
 
 def inputs (p : Checked) (q : CheckedProc) : Row :=
   let paths := if q.code.any (· matches .step (.call ..) .. | .step .joinStart ..) then

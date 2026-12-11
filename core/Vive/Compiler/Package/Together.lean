@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Memo
 import Vive.Compiler.Package.PlanFile
 
 /-! Final object placement for explicitly grouped source workers. -/

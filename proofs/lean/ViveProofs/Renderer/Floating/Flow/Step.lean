@@ -242,7 +242,7 @@ private theorem projected (plan : FloatingC.Flow.Projection.Plan c.proc c.worker
   obtain ⟨⟨start,visit⟩,obj⟩ := here.cells.low plan
   obtain ⟨_,_,fetch,target,rule,covered⟩ := plan.points pc here.listed
   change c.worker.fetch _ = some _ at target
-  let mask := FloatingC.Flow.Projection.mask c.proc c.places
+  let mask := ScalarC.Low.mask c.proc c.places
   have apart := separate (q:=c.proc) (indexed c.definition)
   have carry {k : Nat} {next final ins}
       (fetch : c.proc.code[pc]? = some ins) (edge : k ∈ Instr.successors ins)

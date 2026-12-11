@@ -11,14 +11,17 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
-from cache import CacheRace, Store, publish, stamp
-from compiler import package_compiler, write
-from manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
-from regions import Regions
-from native import NativeBuild, publish_sources
-import toolchain
+# Direct invocations, including isolated wheel launches, start outside the package.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "tools.packages"
+
+from .admission import admit, installed_wheel, source_request, wheel_identity
+from .cache import CacheRace, Store, publish, stamp
+from .compiler import package_compiler, write
+from .contracts import public_contracts
+from .manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
+from .regions import Regions
 
 CORE = SDK_ROOT
 
@@ -37,13 +40,9 @@ class Session:
         self.compiler(action, write(self.work / (action + "-request"), value), dest)
         return json.loads(dest.read_bytes())
 
-
-class CheckedPackages:
-    def __init__(self, session, packages, *, located):
-        self.packages, self.located = packages, located
-        self.images, self.indices, self.installed, self.body_versions, self.structure = admit(
-            packages, session.compiler, session.identity, session.store, session.work, session.stats,
-            located=located, wheel=session.wheel)
+    def admit(self, packages, *, located):
+        return admit(packages, self.compiler, self.identity, self.store, self.work, self.stats,
+                     located=located, wheel=self.wheel)
 
 
 def build(args, packages, store, work, compiler, compiler_id, wheel):
@@ -55,15 +54,15 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         if root.binary:
             raise ValueError("--edits needs a source package")
         # The reader admits the root and its overlay against the same dependency images.
-        deps = CheckedPackages(session, packages[:-1], located=True)
-        request = source_request(root, deps.packages, deps.images, deps.indices, full=True)
+        deps = session.admit(packages[:-1], located=True)
+        request = source_request(root, deps.packages, deps, full=True)
         request["edits"] = str(args.edits.resolve())
         request["allowLocalRenaming"] = args.allow_local_renaming
         request["explain"] = args.explain
         return session.query("inspect-edits", request), None
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
-    project = CheckedPackages(session, packages, located=located)
-    images, indices = project.images, project.indices
+    project = session.admit(packages, located=located)
+    images = project.images
     if args.action == "calls":
         entry = exported_member(root, images.header(root), args.entry) if args.entry and root.modules else args.entry
         return images.call_graph(packages, entry), None
@@ -75,12 +74,13 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if args.action == "signature":
         header = images.header(root)
         query = dict(identity=root.identity, logical=header.get("logical", {}), entry=args.entry,
-                     templates=header.get("templates", []))
+                     templates=header.get("templates", []),
+                     frames=signature_frames(root.identity, header, args.entry))
         return session.query("signature", query), None
     if args.action == "interface":
         header = images.header(root)
         public = {m["signature"]["name"]: m for m in header["members"] if not m["signature"]["isPrivate"]}
-        return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
+        return {"package": root.identity, "contracts": public_contracts(project.index(root), map(project.index, packages)),
                 **({"modules": header["logical"]} if header.get("logical") else {}),
                 **({"data": dict(symbols)} if (symbols := root.data_symbols) else {}),
                 "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
@@ -103,10 +103,28 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             query["byteFiles"] = data.files(sorted(refs))
         query["entryRanges"] = images.header(root).get("entryRanges", {}).get(name, [])
         return session.query(args.action, query), None
-    return NativeBuild(session, args, project, data).run()
+    return args.native.NativeBuild(session, args, project, data).run()
+
+
+def signature_frames(identity, header, entry):
+    """Select admitted physical headers by their public source names."""
+    modules = [m for m in header.get("logical", {}).values() if m["package"] == identity]
+    if modules:
+        selected = {symbol for m in modules for name, symbol in m["core"].items()
+                    if not entry or entry == m["module"] + "." + name}
+    else:
+        signatures = (m["signature"] for m in header["members"])
+        selected = {s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
+                    and (not entry or s["name"] == entry)}
+    if not selected:
+        return []
+    return [d for file in header["headers"] if file["file"].startswith(identity + "/")
+            for d in file["declarations"] if d["procedure"] and d["procedure"]["name"] in selected]
 
 
 def build_target(args, root, name, entry):
+    from . import toolchain
+
     destination = root.path.parent / ".vive-build"
     if entry:
         if not name or Path(name).name != name or name in (".", ".."):
@@ -133,8 +151,12 @@ def build_target(args, root, name, entry):
     return argparse.Namespace(**{**vars(args), "action": "build", "kind": kind, "program": entry, "ldflag": flags}), products
 
 
+def builds_target(args):
+    return args.action in ("build", "test") or (args.action == "run" and not args.entry)
+
+
 def targets(args, root):
-    if args.action not in ("build", "run", "test") or (args.action == "run" and args.entry):
+    if not builds_target(args):
         return [(args, {})]
     programs = root.tests if args.action == "test" else root.binaries
     selection = args.test or args.bin
@@ -199,7 +221,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     if args.action == "emit":
         result["wait_seconds"] = waited
         result["check_seconds"] -= waited
-        publish_sources(args.output, product)
+        args.native.publish_sources(args.output, product)
     if args.action == "pack":
         root = packages[-1]
         out = args.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
@@ -283,6 +305,11 @@ def main(args=None):
         ns.ldflag += flags
     if ns.header and ns.action != "build":
         p.error("--header requires package build")
+    # Load native planning before starting the package timers. Reader commands skip it.
+    if builds_target(ns) or ns.action in ("emit", "pack", "loops"):
+        from . import native
+
+        ns.native = native
     ns.started = time.perf_counter()
     try:
         packages = resolve(ns.manifest, ns.feature)

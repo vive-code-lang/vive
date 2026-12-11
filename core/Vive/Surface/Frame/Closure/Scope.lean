@@ -123,12 +123,7 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
   let p := {p with opening? := opening? <|> p.opening?}
   unless ← Surface.accept ")" do Surface.syntaxError (← Surface.peek) "expected one resident binding"
   let schema := (← Logical.readExits defaults [p]).schema defaults
-  let frame := fun _ => do
-    let tail := {schema with declared := []}
-    let sig ← tail.frame tail.words
-    let item := Source.Field.slot {name := p.name, type := some (schema.annotation p), live := true}
-    return {sig with entry := item :: sig.entry}
-  schema.header file site ["private"] worker false frame
+  schema.header file site ["private"] worker false
 
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
@@ -220,12 +215,10 @@ def forwardedResults (stem : String) (frame : Source.Signature) (l : LogicalExit
 def atAddress (site : Source.Line) (driver target : String) (f : Source.Signature) : Source.Declaration := Id.run do
   let .slot item :: rest := f.entry | panic! "missing resident parameter"
   let logical := f.logical.map fun c => {c with edits := c.edits.erase item.name}
-  let entry := .slot {item with type := some "word"} :: rest
+  let entry := .slot {item with type := some "word", mode := .read} :: rest
   let rename := fun (part : String) => if part.startsWith (item.name ++ ":") then item.name else part
   let fixExit := fun (e : Source.Exit) => {e with fields := e.fields.map rename}
-  let frame := {f with
-    entry, logical, requiredReadOnly := 0 :: f.requiredReadOnly,
-    ok := fixExit f.ok, err := fixExit f.err}
+  let frame := {f with entry, logical, ok := fixExit f.ok, err := fixExit f.err}
   let d := Source.Declaration.worker site driver frame #[]
   let words := ["private","foreign","trusted","nounwind","noescape","proc",driver,
                 "region","edit","-","via",target] ++ d.header.words.drop 3

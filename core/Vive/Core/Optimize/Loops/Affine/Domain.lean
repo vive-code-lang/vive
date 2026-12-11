@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.Core.IR.Word
 
 namespace Vive.Core.Loops.Affine
+
+open IR (Arg Bin)
 
 /-- One coefficient of a checked index. A constant divisor represents the
     floor used by image subsampling. Coordinates are numbered in source order. -/

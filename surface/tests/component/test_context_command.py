@@ -3,7 +3,6 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
-import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -14,11 +13,8 @@ HERE=Path(__file__).resolve().parents[1]/'editing/provider-snapshot/fixtures'
 
 
 class ContextCommand(unittest.TestCase):
-    def setUp(self):
-        temporary=tempfile.TemporaryDirectory();self.addCleanup(temporary.cleanup)
-        root=Path(temporary.name);self.source=root/'client.vive'
-        self.source.write_text((HERE/'client.vive').read_text());self.provider=root/'provider.vive'
-        self.provider.write_text((HERE/'provider.vive').read_text())
+    source = HERE / 'client.vive'
+    provider = HERE / 'provider.vive'
 
     def invoke(self,*args):
         out,err=StringIO(),StringIO()
@@ -27,16 +23,18 @@ class ContextCommand(unittest.TestCase):
         return code,out.getvalue(),err.getvalue()
 
     def test_default_and_explicit_engines_return_identical_closed_context(self):
-        replies=[]
-        for selected in (None,'interpreted','compiled'):
-            extra=[] if selected is None else ['--core-query',selected]
-            with patch('surface.tools.core_interface.query',return_value=interface()) as query:
-                code,out,err=self.invoke('--core-library',self.provider,*extra)
-                self.assertEqual((code,err),(0,''));replies.append(json.loads(out))
-                query.assert_called_once_with(self.provider,lake=None,engine=selected or 'interpreted')
-        self.assertEqual(replies[0],replies[1]);self.assertEqual(replies[0],replies[2])
-        self.assertIn('libraries unbound',replies[0]['boundaries']['revision'])
-        self.assertEqual(replies[0]['boundaries']['core_admission'],'not-run')
+        with patch.dict('os.environ', LAKE=''):
+            code, out, err = self.invoke('--core-library', self.provider)
+            self.assertEqual((code, err), (0, ''))
+            expected = json.loads(out)
+        for selected in ('interpreted', 'compiled'):
+            with patch('surface.tools.core_interface.query', return_value=interface()) as query:
+                code, out, err = self.invoke('--core-library', self.provider, '--core-query', selected)
+                self.assertEqual((code, err), (0, ''))
+                self.assertEqual(json.loads(out), expected)
+                query.assert_called_once_with(self.provider, lake=None, engine=selected)
+        self.assertIn('libraries unbound', expected['boundaries']['revision'])
+        self.assertEqual(expected['boundaries']['core_admission'], 'not-run')
 
     def test_engine_and_lake_require_provider_before_query(self):
         for options in (['--core-query','compiled'],['--lake','missing']):

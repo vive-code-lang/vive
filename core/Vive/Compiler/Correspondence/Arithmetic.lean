@@ -4,14 +4,7 @@ import Vive.Compiler.Correspondence.Trace
 namespace Vive.Compiler.Correspondence
 open Core Reference
 
-inductive Arithmetic where
-  | add | sub | mul
-  deriving DecidableEq
-
 namespace Arithmetic
-
-def op : Arithmetic → IR.Bin
-  | .add => .add | .sub => .sub | .mul => .mul
 
 def fits (k : Arithmetic) (a b : UInt64) : Bool :=
   match k with
@@ -63,15 +56,6 @@ theorem guard_exact (k : Arithmetic) (a b : UInt64) : passes k a b = fits k a b 
   have := a.toNat_lt
   have := b.toNat_lt
   omega
-
-/-- An ordered action sequence for one authored operator. The position
-    returned refers to the low word, even when overflow checks follow it. -/
-def stages (k : Arithmetic) (wrapping : Bool) (a b : Symbol) (t : Nat) : Meaning :=
-  if wrapping then ⟨[.binary k.op a b], .value t 0⟩
-  else match k with
-  | .add => ⟨[.binary .add a b, .test .le a (.value t 0)], .value t 0⟩
-  | .sub => ⟨[.test .le b a, .binary .sub a b], .value (t+1) 0⟩
-  | .mul => ⟨[.binary .mul a b, .binary .mulHi a b, .test .eq (.value (t+1) 0) (.word 0)], .value t 0⟩
 
 abbrev Holds (e : Env) (s : Symbol) (x : UInt64) := s.get e = some (some (.word x))
 
@@ -175,10 +159,6 @@ theorem stages_sound (l : Holds e a x) (r : Holds e b y)
   · obtain ⟨e',w,_,rest⟩ := result
     exact ⟨e',w,rest⟩
   · exact result
-
-/-- Framed code checks the high product before writing a retained destination. -/
-def frameProduct (a b : Symbol) (t : Nat) : Meaning :=
-  ⟨[.binary .mulHi a b, .test .eq (.value t 0) (.word 0), .binary .mul a b], .value (t+2) 0⟩
 
 theorem frameProduct_prefix (l : Holds e a x) (r : Holds e b y)
     (h : Evaluation p policy answer ((frameProduct a b e.size).actions ++ rest) e m ok out final) :

@@ -15,6 +15,15 @@ def CallRestrictions.Closed (r : CallRestrictions) (policy : CallPolicy)
 private def Allowed (r : CallRestrictions) (direct : List String) (edges : List (String × String)) :=
   ∀ n, n ∉ r.blocked → n ∉ direct ∧ ∀ m, (n,m) ∈ edges → m ∉ r.blocked
 
+theorem CallPolicy.collectBodies_cons (policy : CallPolicy) (native : Std.HashSet String) :
+    policy.collectBodies native (q :: qs) direct edges = (do
+      let reason ← q.violation? policy native
+      let calls ← q.callSites
+      policy.collectBodies native qs (if reason.isSome then q.decl.name :: direct else direct)
+        (calls.map (fun c => (q.decl.name,c.1)) ++ edges)) := by
+  rw [collectBodies,collect]
+  simp only [bind_assoc,pure_bind]
+
 private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
     (built : CallPolicy.collectBodies policy r.nativeTypes qs seeds edges = .ok (direct,graph))
     (accepted : Allowed r direct graph) : Allowed r seeds edges ∧ r.Closed policy qs := by
@@ -23,7 +32,7 @@ private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
     cases Except.ok.inj built
     exact ⟨accepted,by simp [CallRestrictions.Closed]⟩
   | cons q rest ih =>
-    rw [CallPolicy.collectBodies] at built
+    rw [CallPolicy.collectBodies_cons] at built
     obtain ⟨reason, localCheck, next⟩ := Result.bind_ok built
     obtain ⟨sites, callCheck, next⟩ := Result.bind_ok next
     obtain ⟨previous, facts⟩ := ih next
@@ -52,7 +61,8 @@ theorem Checked.restrictions_graph {p : Checked} (issued : p.callRestrictions in
       dependents edges (methods.1 ++ seeds) = .ok r.names ∧
       CallPolicy.decisions p insts seeds = .ok r.instances ∧ r.selected = .ofList r.instances ∧
       CallPolicy.openEffects p seeds edges r.blocked = .ok r.openEffects := by
-  unfold Checked.callRestrictions at issued
+  unfold Checked.callRestrictions CallPolicy.sources CallPolicy.propagate at issued
+  simp only [bind_assoc,pure_bind,CallPolicy.Sources.names] at issued
   obtain ⟨_,native,issued⟩ := Result.bind_ok issued
   obtain ⟨⟨seeds,edges⟩,collected,issued⟩ := Result.bind_ok issued
   obtain ⟨_,walk,issued⟩ := Result.bind_ok issued
@@ -104,33 +114,45 @@ theorem CallPolicy.Storage.total (rs : List Record) : ∃ ys, resolve rs = .ok y
     apply bind_total (dependents_total _ _)
     exact fun _ => ⟨_,rfl⟩
 
-private theorem violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
+theorem CheckedProc.violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
     ∃ v, q.violation? policy native = .ok v := by
   unfold CheckedProc.callSites at sites
   cases flow : q.bodyFlow
   · rw [flow] at sites; cases sites
   · unfold CheckedProc.violation?
-    simp only [CheckedProc.filterMapReachable,flow,bind,Except.bind,pure,Except.pure]
+    simp only [CheckedProc.firstReachable?,flow,bind,Except.bind,pure,Except.pure]
     repeat' first | exact ⟨_,rfl⟩ | split
 
 private theorem bodies_ok (qs : List CheckedProc) :
     (∃ out, CallPolicy.collectBodies policy native qs direct edges = .ok out) ↔ ∀ q ∈ qs, q.callSites.isOk := by
   induction qs generalizing direct edges with
-  | nil => simp [CallPolicy.collectBodies]
+  | nil => simp [CallPolicy.collectBodies,CallPolicy.collect]
   | cons q rest ih =>
     rw [List.forall_mem_cons]
     constructor
     · rintro ⟨_,hit⟩
-      rw [CallPolicy.collectBodies] at hit
+      rw [CallPolicy.collectBodies_cons] at hit
       obtain ⟨_,_,more⟩ := Result.bind_ok hit
       obtain ⟨_,sites,more⟩ := Result.bind_ok more
       exact ⟨by rw [sites]; rfl,ih.mp ⟨_,more⟩⟩
     · rintro ⟨yes,all⟩
-      obtain ⟨v,ok⟩ := violation_ok (policy := policy) (native := native) q yes
+      obtain ⟨v,ok⟩ := CheckedProc.violation_ok (policy := policy) (native := native) q yes
       cases e : q.callSites
       · rw [e] at yes; cases yes
-      rw [CallPolicy.collectBodies,ok,e]
+      rw [CallPolicy.collectBodies_cons,ok,e]
       exact ih.mpr all
+
+private theorem openEffects_total (p : Checked) (direct edges blocked) :
+    ∃ effects, CallPolicy.openEffects p direct edges blocked = .ok effects := by
+  unfold CallPolicy.openEffects
+  dsimp only
+  split
+  · exact ⟨_,rfl⟩
+  split
+  · exact ⟨_,rfl⟩
+  apply bind_total (dependents_total _ _)
+  intro intrinsic
+  exact bind_total (dependents_total _ _) (fun _ => ⟨_,rfl⟩)
 
 /-- When inspecting all checked bodies for a policy, restriction
     analysis succeeds exactly when the reachability pass succeeds on each body. -/
@@ -141,7 +163,8 @@ theorem Checked.callRestrictions_iff (p : Checked) (policy : CallPolicy) :
     obtain ⟨_,_,_,_,collected,_⟩ := Checked.restrictions_graph ran
     exact (bodies_ok _).mp ⟨_,collected⟩
   intro all
-  unfold Checked.callRestrictions
+  unfold Checked.callRestrictions CallPolicy.sources CallPolicy.propagate
+  simp only [bind_assoc,pure_bind,CallPolicy.Sources.names]
   apply bind_total
   · unfold CallPolicy.native
     split
@@ -155,14 +178,22 @@ theorem Checked.callRestrictions_iff (p : Checked) (policy : CallPolicy) :
   apply bind_total ⟨[],rfl⟩
   intro decisions
   apply bind_total _ (fun _ => ⟨_,rfl⟩)
-  unfold CallPolicy.openEffects
-  dsimp only
-  split
-  · exact ⟨_,rfl⟩
-  split
-  · exact ⟨_,rfl⟩
-  apply bind_total (dependents_total _ _)
-  intro intrinsic
-  exact bind_total (dependents_total _ _) (fun _ => ⟨_,rfl⟩)
+  exact openEffects_total _ _ _ _
+
+/-- Name-only queries preserve the result and diagnostics of the full
+    policy analysis. Building the open generic profile cannot fail. -/
+theorem Checked.excludedProcs_eq (p : Checked) (policy : CallPolicy) :
+    p.excludedProcs policy = (do return (← p.callRestrictions [] policy).names) := by
+  unfold Checked.excludedProcs Checked.callRestrictions
+  cases policy.sources p
+  · rfl
+  rename_i s
+  obtain ⟨names,hit⟩ := dependents_total s.edges (s.missing ++ s.direct)
+  obtain ⟨effects,issued⟩ := openEffects_total p s.direct s.edges (.ofList names)
+  simp [CallPolicy.propagate,CallPolicy.Sources.names,CallPolicy.decisions,hit,issued,bind,Except.bind,pure,Except.pure]
+
+theorem Checked.faultingProcs_eq (p : Checked) :
+    p.faultingProcs = (do return (← p.callRestrictions [] .noFault).names) :=
+  p.excludedProcs_eq .noFault
 
 end Vive.Core

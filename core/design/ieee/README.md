@@ -6,18 +6,19 @@ Logical procedures and ambient formulas accept decimal literals such as `9.6`, `
 
 ```text
 fn scale x:f32 -> y:f32 = x * 0.98
-private ambient adjust f64.native_expr x0 * 4.8 + 9.6
+private ambient adjust f64.native_expr x0 * 2 + 9.6
 ```
 
 The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy.
 
-A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `let x:f32 = 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. A floating column accepts the same spelling. Write a decimal point or exponent to infer a float without a typed context. In `7 / 2` both operands are integers, giving the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
+A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `let x:f32 = 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. Floating columns and ambient formulas accept the same spelling. Write a decimal point or exponent to infer a float without a typed context. Outside an ambient formula or `static`, `7 / 2` gives the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
 
-In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Specify decimal literals, parentheses, unary minus and the operators `+`, `-`, `*` and `/`. The expression cannot read a variable or call a procedure. A visible declaration named `static` takes precedence.
+In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Use whole or fractional decimal literals, parentheses, unary minus, `+`, `-`, `*`, `/`, `sqrt` and `fma`. The expression cannot read a variable or invoke a declared procedure or constructor. A visible declaration named `static`, `sqrt` or `fma` takes precedence.
 
 ```text
-fn third() -> value:f64 = static(1.0 / 3.0)
-fn rounded() -> value:f32 = static((16777216.0 + 1.0) - 16777216.0)
+fn third() -> value:f64 = static(1 / 3)
+fn diagonal() -> value:f32 = static(sqrt(2))
+fn rounded() -> value:f32 = static((16777216 + 1) - 16777216)
 ```
 
 As with decimal literals, the context selects `f32` or `f64`, with `f64` as the default. Each operation rounds to nearest with ties to even. In `rounded` the sum rounds back to 16777216, so the result is zero. At `f64` the same expression yields one.
@@ -48,6 +49,11 @@ The input word is `0x80000000`, the binary32 encoding of negative zero. The proc
 | Compute a square root | `fp.sqrt` preserves signed zero and positive infinity. Negative nonzero inputs yield a quiet NaN. The reference brackets a finite root with adjacent representable values and compares the squared midpoint. |
 | Inspect an arithmetic NaN | Each NaN-producing instruction may select any quiet representation. Subsequent reads see that stored representation. For a stable serialized NaN, normalize it explicitly. |
 
+In a logical procedure, write `sqrt(x)` or `fma(a, b, c)`. In a
+`with ambient` block these calls use the host environment and require
+the file’s native grant. Otherwise they lower to `fp.sqrt` and `fp.fma`.
+An ordinary expression `a * b + c` still rounds the product before adding.
+
 For example, the binary32 inputs `0x3f800400`, `0x3f7ff800` and `0xbf800000` produce `0xb2800000` with `fp.fma`. Separate multiply and add operations produce `0x00000000` because the intermediate product rounds before the addition. The retained probe includes this witness. [Scalar results](results-x86.json)
 
 [Native lowering](../../Vive/Core/Native/Module.lean) records who calls a
@@ -58,7 +64,7 @@ optimizer and the verifier see the same worker plan as the emitter.
 
 When ordinary floating arithmetic is reachable, the native entry checks the thread’s controls before the first source effect. Supported x86-64 and AArch64 profiles require nearest-even rounding, gradual underflow and masked exceptions. Every synchronous foreign call in that execution restores the controls on success and refusal, even inside an integer helper in another native unit. Sticky exception flags remain observable. Bit-only exports can run without that arithmetic check. Private ambient operations deliberately observe the host rounding mode and have separate trust requirements. [Entry implementation](../../runtime/ieee_control.h) · [Pending x87 exception regression](../../bench/ieee/pending-x87.c) · [Ambient operations](../../spec/SPEC.md#vc-013)
 
-For an ambient formula, the [checker](../../Vive/IEEE/Formula/Check.lean) assigns a scalar type to each positional input and result. The [Core signature](../../Vive/Core/IR/AmbientSignature.lean) maps these types to slots. The [C renderer](../../Vive/IEEE/Formula/Render.lean) uses the same expression tree and preserves its grouping.
+For an ambient formula, the [checker](../../Vive/IEEE/Formula/Check.lean) assigns a scalar type to each positional input and result. The [Core signature](../../Vive/Core/IR/AmbientSignature.lean) maps these types to slots. The [C renderer](../../Vive/IEEE/Formula/Render.lean) uses the same expression tree and preserves its grouping. The [ambient adapter](../../Vive/Core/Native/Ambient.lean) binds the inputs and publishes the results. It shares [bit transport and casts](../../Vive/IEEE/C.lean) and [evaluation controls](../../Vive/Core/Native/Floating.lean) with [ordinary scalar emission](../../Vive/Core/Native/Scalar.lean).
 
 ## Independent packed arithmetic
 
@@ -74,7 +80,7 @@ order in equal groups, the first shuffle can separate the two orders.
 Compare the cost across
 working sets with the [wide-record benchmark](../../../benchmarks/cases/core/optimizer/channel_dot_difference/README.md).
 Each column retains its byte order, and each row retains its order of
-arithmetic. The [shuffle proof](../../Vive/Core/Native/PackedTranspose.lean)
+arithmetic. The [shuffle proof](../../Vive/Core/Native/PackedTransposeProof.lean)
 checks where every output lane came from. A short tail follows the
 original read and write order.
 

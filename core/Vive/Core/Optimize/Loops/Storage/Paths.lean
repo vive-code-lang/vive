@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SSA.Arguments
 import Vive.Core.IR.Program
 
 namespace Vive.Core.Loops.Storage
@@ -27,7 +28,7 @@ def Paths.index (p : CheckedProc) (fits : Array Bool) : Paths := Id.run do
 
 def incomingValue (p : CheckedProc) (pc : Nat) (edge : Incoming) (v : SSA.Value) : SSA.Value :=
   if (match v with | .param h _ => h == pc | _ => false) then
-    ((p.graph.edgeArguments (.from edge.1 edge.2)).lookup v).getD v
+    (p.graph.edgeArgument? (.from edge.1 edge.2) v).getD v
   else v
 
 inductive Evidence (α : Type) where

@@ -37,7 +37,7 @@ theorem payload_iff (path : String) (doc : Document) (src : ParsedModule) (d : D
     rw [←unit]
 
 theorem Payload.typed (h : Payload path doc src d out) :
-    ∃ fn b w f, let t := Templates.plan path d fn b
+    ∃ fn b w f, let t := Templates.plan {} path d fn b
       Contract d fn b ∧ SelfContained path d fn b ∧ Opened path out.unit t w t.rigid ∧
       Solved w t.rigid f out.requirements ∧ f.decl = w.decl ∧ Templates.PublishedTypes t t.rigid f := by
   obtain ⟨_,_,fn,b,header,ok⟩ := h

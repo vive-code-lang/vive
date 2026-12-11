@@ -3,6 +3,7 @@ import Vive.Surface.Bounds
 import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Range
 
 /-! Select the representation and operands of a condition before emitting
     its result or either of its continuations. -/
@@ -35,7 +36,7 @@ private def contextualInteger : Expr → Bool
 
 /-- Literals have no source domain and predicates already choose their
     representation from the receiving field. Other integer fields of a
-    checked record receive a converted value after evaluation. -/
+    checked constructor receive a converted value after evaluation. -/
 def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr) : Bool :=
   shapes.isInteger ty && !contextualInteger e &&
   !(predicateSyntax e && (shapes.predicateForm? ty).isSome)
@@ -46,19 +47,34 @@ def compoundGuard : Expr → Bool
   | .binary op .. => op.text == "&&" || op.text == "||"
   | _ => false
 
-/-- A tested method keeps the caller's named places on both exits. -/
+/-- A tested receiver evaluates its live inputs as a logical call.
+    Only the trailing vacant places participate in destination binding. -/
 def Callable.testedInputs (c : Callable) (xs : Array Expr) : Except String (Array Expr × List (String × String)) := do
+  let vacant := c.frame.formals.filterMap fun f => if f.live then none else some f.name
+  if vacant.isEmpty then return (xs,[])
+  let scope? := xs.find? fun a => operandRange? a matches some .scope
   let mut args := xs
-  let mut outputs := []
-  for f in c.frame.formals.reverse do
-    if f.live then continue
-    let some (.name n) := args.back? | throw "supply a name for each vacant method argument"
-    if n.text == ".." then
-      if f.name == anonymousResult then throw "supply the anonymous result positionally"
-      outputs := (f.name,f.name) :: outputs
-    else
-      args := args.pop
-      outputs := (f.name,n.text) :: outputs
+  let mut places := []
+  for _ in vacant do
+    let some e := args.back? | throw "supply a name for each vacant method argument"
+    if operandRange? e matches some .scope then break
+    -- Leave live overrides with the range for the logical input binder.
+    if scope?.isSome && (namedArgument? e).any (fun pair => !vacant.contains pair.1.text) then break
+    args := args.pop
+    places := e :: places
+  let bound ← if let some scope := scope? then do
+      let (labels,tail) := places.span fun e => (namedArgument? e).isSome
+      let gap := vacant.take (vacant.length - tail.length)
+      if gap.contains anonymousResult then throw "supply the anonymous result positionally"
+      let inferred ← namedSuffix "method place" gap id labels namedArgument?
+        (fun name => some (.name (scope.site.token name)))
+      pure (inferred ++ tail)
+    else if places.any (fun e => (namedArgument? e).isSome) then
+      namedSuffix "method place" vacant id places namedArgument? (fun _ => none)
+    else pure places
+  let outputs ← (vacant.zip bound).mapM fun (key,e) => do
+    let .name n := e | throw "supply a name for each vacant method argument"
+    return (key,n.text)
   return (args,outputs)
 
 def testedMethod? (cursor : Cursor) : Option (Token × Array Expr × Cursor) := do

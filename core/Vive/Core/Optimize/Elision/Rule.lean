@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.Form
+import Vive.Core.IR.Comparison
 
 namespace Vive.Core.Optimizer.Elision
 
@@ -51,13 +52,14 @@ def order (x y : Arg) (gap : Nat) : Rule :=
 
 def strict (x y : Arg) : Rule := {order x y 1 with needs := (order x y 0).before}
 
-def compare (x y : Arg) : Cmp → Bool → List Rule
-  | .lt, true => [order x y 1]
-  | .lt, false => [order y x 0]
-  | .le, true => [order x y 0]
-  | .le, false => [order y x 1]
-  | .eq, true => [order x y 0,order y x 0]
-  | .eq, false => [strict x y, strict y x]
+def compare (x y : Arg) (fn : Cmp) (ok : Bool) : List Rule :=
+  match fn.edge ok with
+  | .less => [order x y 1]
+  | .atLeast => [order y x 0]
+  | .atMost => [order x y 0]
+  | .greater => [order y x 1]
+  | .equal => [order x y 0,order y x 0]
+  | .different => [strict x y,strict y x]
 
 def instruction (slots : Nat) (op : Op) (ok : Bool) : List Rule :=
   match op with

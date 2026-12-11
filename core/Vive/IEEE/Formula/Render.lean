@@ -1,19 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.IEEE.Formula
+import Vive.IEEE.C
 
-/-! C scalar spellings and parenthesized expression emission. -/
+/-! Parenthesized C expression emission. -/
 namespace Vive.IEEE
-
-def InputKind.cType : InputKind → String
-  | .fp .binary32 => "float" | .fp .binary64 => "double"
-  | .i32 => "int32_t" | .u32 => "uint32_t" | .i64 => "int64_t" | .u64 => "uint64_t"
 
 def Expression.render (p : Precision) (input : Nat → String) (bits : UInt64 → String) (e : Expression) : String :=
   String.join (tokens e [])
 where
   tokens : Expression → List String → List String
     | .input i, rest => input i :: rest
-    | .convertInput _ i, rest => ("((" ++ (InputKind.fp p).cType ++ ")(" ++ input i ++ "))") :: rest
+    | .convertInput _ i, rest => ("((" ++ p.cType ++ ")(" ++ input i ++ "))") :: rest
     | .bits n, rest => bits n :: rest
     | .neg a, rest => "(-" :: tokens a (")" :: rest)
     | .mathExponent fn a i, rest =>

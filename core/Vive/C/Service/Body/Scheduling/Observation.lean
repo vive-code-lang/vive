@@ -3,15 +3,15 @@ import Vive.C.Service.Body.Scheduling.Termination
 import Vive.C.Service.Body.Scheduling.Checker
 import Vive.C.Service.Body.Scheduling.Solo
 import Vive.C.Service.Body.Scheduling.Publishing.Result
-import Vive.C.Service.Body.Scheduling.Failure
+import Vive.C.Service.Body.Scheduling.Shield
 
 /-!
 # Public observations of a checked native schedule
 
 A successful response is compared after the parsed wrapper publishes
 the worker result. A pending outcome requires the entire task to be
-quiet with no returned worker. The certificate concerns successful
-pthread creation and arbitrary choices between launched workers.
+quiet with no returned worker. The profile fixes or independently
+varies pthread creation and covers every choice of launched worker.
 -/
 namespace Vive.C.Service.Body.Scheduling
 
@@ -25,43 +25,8 @@ def matching (main : Wrapper) (expected : Option Response) (s : State) : Bool :=
     | .error _ => false
   | none => expected.isNone && !s.1.stopped
 
-/-- A checker chooses both the scheduling boundary and whether to
-    establish sibling separation at every reached prefix. -/
-structure Profile where
-  granularity : Granularity := .label
-  separate : Bool := false
-  deriving DecidableEq, Repr
-
-def Profile.fine : Profile := ⟨.effect,true⟩
-
-def Profile.secure (p : Profile) (defs : Definitions) (s : State) (started := true) :=
-  !p.separate || ((Inventory.check s.2 s.1 && guardPeers defs s started) &&
-    (p.granularity == .label || Publishing.inspect defs s started))
-
-def Profile.validCreation (p : Profile) (defs : Definitions) (s : State) (started : Bool) :=
-  p.secure defs s started && Failure.check defs s started
-
-def Profile.observing (p : Profile) (defs : Definitions) (predicate : State → Bool) (how : Starts := true) : Goal :=
-  match how with
-  | .fixed b => ⟨predicate,fun s => p.secure defs s b⟩
-  | .either => ⟨fun s => Failure.halted s || predicate s,
-      fun s => p.validCreation defs s true && p.validCreation defs s false⟩
-
 def Profile.goal (p : Profile) (defs : Definitions) (main : Wrapper) (expected : Option Response) (how : Starts := true) :=
   p.observing defs (matching main expected) how
-
-theorem Profile.creation {p : Profile} (ok : (p.observing defs predicate .either).always s) (b : Bool) :
-    p.secure defs s b ∧ Failure.Rule defs s b := by
-  have holds : p.validCreation defs s b := by cases b <;> simp_all [observing]
-  exact ⟨(Bool.and_eq_true_iff.mp holds).1,Failure.rule (Bool.and_eq_true_iff.mp holds).2⟩
-
-theorem Profile.storage {p : Profile} (wanted : p.separate) (safe : p.secure defs s b) :
-    Inventory.Separated s.2 s.1 ∧ Shield defs s b := by
-  simp only [secure,wanted,Bool.not_true,Bool.false_or,Bool.and_eq_true] at safe
-  exact ⟨Inventory.sound safe.1.1,shield safe.1.2⟩
-
-theorem Profile.checked (ok : Profile.fine.secure defs s b) : Publishing.Checked defs s b :=
-  Publishing.checked (Bool.and_eq_true_iff.mp ok).2
 
 def examine (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (goal : Goal) (fuel : Nat) (g : Granularity) (how : Starts := true) : Option Nat := do
   let a ← defs.start main.input

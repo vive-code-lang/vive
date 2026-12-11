@@ -32,9 +32,8 @@ theorem Ground.order (ready : word a) : Ground word ("value.cmp" :: out :: a :: 
 
 def WordAt (scope : OperandScope) (name : String) := ∀ i, scope.index name = .ok i → (scope.slot i).ty = .word
 
-private theorem property {perform : Nat → Nat → Op} (made : storageProperty t f = some perform) : LocalOp (perform i j) := by
-  unfold storageProperty at made
-  split at made <;> cases made <;> rfl
+private theorem measure (kind : StorageMeasure) : LocalOp (kind.op i j) := by
+  cases kind <;> rfl
 
 private theorem place : LocalOp (Op.readPlace dst src ty path) := by
   unfold Op.readPlace
@@ -52,31 +51,30 @@ private theorem comparing (cmp : WordAt d a) : Ensures LocalOp (do
   simp only [cmp _ hit,beq_self_eq_true,if_true]
   ordinaryResult
 
-private theorem keyed (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveKeyOrWordOp p d words) := by
-  unfold resolveKeyOrWordOp
+private theorem keyed (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveKeyOp p d words) := by
+  unfold resolveKeyOp
   dsimp only []
   split
   all_goals first
     | solve | simp [Ground,heads] at rows
     | exact comparing rows.concrete
-    | exact Specialization.word
+    | exact ensures_throw _
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 4096 in
 private theorem ordinary (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveOrdinaryOp p d words) := by
-  opcodeCases resolveOrdinaryOp
-  case fallback => exact keyed rows
+  sectionCases resolveOrdinaryOp using
+    simp only [malformedInstruction,ensures_throw,keyed rows,Specialization.word,storage]
   case pack | unpack => exact product
   case inject | «case» => exact variant
   case view_open | view_int_bytes => unfold openView; ordinaryResult
   all_goals ordinaryResult
-  all_goals first | exact place | exact property (by assumption)
+  all_goals first | exact place | exact measure _
 
 theorem Ground.resolve (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveOp p d words) := by
   unfold resolveOp
   repeat' first
     | simp only [pure_bind,bind_pure,Specialization.integer,Specialization.lane,Specialization.float,ordinary rows]
     | split
+    | exact ensures_throw _
   all_goals ordinaryResult
 
 end ViveProofs.Execution.Specialization

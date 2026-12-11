@@ -143,15 +143,18 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let hdr := {d.header with content := .text (Codes.namedMacro d.header.words)}
   let d := {d with header := hdr, body := complete d.body}
   let some fields := schema? d | return d
-  unless fields.any (·.contains '<') do return d
+  let named := fields.any (·.contains '<')
+  unless named || fields.any (·.endsWith ":word") do return d
   let site := locate d.body[0]!
   let pairs ← fields.mapM fun field => do
     let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
     let (width,family) := storage ty
     return (name ++ ":" ++ width, family)
   let (names, scopes) := pairs.unzip
+  let schema := {d.body[0]! with content := .text ("columns" :: names)}
+  if !named then return {d with body := d.body.set! 0 schema}
   let families := scopes.toArray
-  let mut body := #[{d.body[0]! with content := .text ("columns" :: names)}]
+  let mut body := #[schema]
   for row in d.body.extract 1 d.body.size do
     let name :: cells := row.words | (locate row).problem "missing code name"
     let values ← cells.zipIdx.mapM fun (raw,i) => do

@@ -35,14 +35,91 @@ private theorem element_volume (found : Ty.sliceElement? parent = some elem) : v
   unfold Ty.sliceElement? at found
   split at found <;> cases found <;> simp [volume] <;> omega
 
+def Pattern (observed expected : List Event) :=
+  ∀ n t, Event.parameter n t ∈ observed → Event.parameter n (.var n) ∈ expected
+
+/-- A mismatch can cut the trace short. Bound its cost and keep both the
+    count and identity of the parameters demanded from the pattern. -/
+private structure TraceBound (seen expected : List Event) (limit : Nat) : Prop where
+  cost : mass seen ≤ limit
+  count : requests seen ≤ requests expected
+  names : Pattern seen expected
+
+private abbrev TypeBound (p t : Ty) := TraceBound (trace p t) (trace p p) (volume p + volume t)
+private abbrev ArgsBound (ps ts : List Ty) := TraceBound (traces ps ts) (traces ps ps) (volumes ps + volumes ts)
+
+private theorem inspect_only (h : 1 + n ≤ k) : TraceBound [.inspect n] expected k :=
+  ⟨h, Nat.zero_le _, by simp [Pattern]⟩
+
+private theorem mismatch (p t : Ty) : TraceBound [.inspect 0] (trace p p) (volume p + volume t) :=
+  inspect_only (Nat.le_trans (positive p) (Nat.le_add_right ..))
+
+private theorem inspect_child (h : TraceBound xs ys k) (fit : 1 + n + k ≤ total) :
+    TraceBound (.inspect n :: xs) (.inspect m :: ys) total := by
+  refine ⟨Nat.le_trans (Nat.add_le_add_left h.cost _) fit, ?_, ?_⟩
+  · simpa [requests, binds] using h.count
+  · simpa [Pattern] using h.names
+
+private theorem empty_trace : TraceBound [] expected k := ⟨Nat.zero_le _, Nat.zero_le _, by simp [Pattern]⟩
+
+private theorem args_cons (h : ∀ t, TypeBound p t) (rest : ∀ ts, ArgsBound ps ts) : ArgsBound (p :: ps) ts := by
+  cases ts with
+  | nil => exact empty_trace
+  | cons t ts =>
+    obtain ⟨cost,count,names⟩ := h t
+    obtain ⟨size,num,more⟩ := rest ts
+    unfold ArgsBound
+    dsimp only [traces]
+    constructor
+    · simp only [mass, weight_append, volumes] at *; omega
+    · simp only [requests, weight_append] at *; omega
+    · intro n a hit
+      exact List.mem_append.mpr ((List.mem_append.mp hit).imp (names n a) (more n a))
+
+private theorem type_bound (p t : Ty) : TypeBound p t := by
+  induction p using Ty.rec (motive_2 := fun ps => ∀ ts, ArgsBound ps ts) generalizing t
+  case nil => exact empty_trace
+  case cons head tail ts => exact args_cons head tail
+  case var n =>
+    unfold TypeBound
+    dsimp only [trace]
+    constructor <;> simp [mass, debit, requests, binds, volume, Pattern]
+  case slice e h =>
+    unfold TypeBound
+    dsimp only [trace]
+    cases hit : t.sliceElement? with
+    | none => exact inspect_only (by simp [volume]; omega)
+    | some a =>
+      apply inspect_child (h a)
+      have := element_volume hit
+      simp [volume]
+      omega
+  case' view writable _ _ => cases writable
+  all_goals cases t
+  case' view.false.ref elem => cases elem
+  all_goals try exact mismatch _ _
+  all_goals dsimp only [TypeBound, trace]
+  all_goals try simp
+  all_goals repeat' split
+  all_goals first
+    | exact inspect_only (by simp [volume]; omega)
+    | apply inspect_child (by apply_assumption)
+      simp [volume] <;> omega
+
+private theorem args_bound (ps ts) : ArgsBound ps ts := by
+  induction ps generalizing ts with
+  | nil => exact empty_trace
+  | cons p ps ih => exact args_cons (type_bound p) ih
+
 theorem capacity :
     (∀ p t, mass (trace p t) ≤ volume p + volume t ∧ requests (trace p t) ≤ variables p) ∧
-    (∀ ps ts, mass (traces ps ts) ≤ volumes ps + volumes ts ∧ requests (traces ps ts) ≤ variablesMany ps) := by
-  apply trace.mutual_induct
-  all_goals intros
-  all_goals try have bound := element_volume (by assumption)
-  all_goals simp_all [trace,traces,mass,requests,variables,variablesMany,debit,binds,weight_append,volume,volumes]
-  all_goals first | omega | exact Nat.le_trans (positive _) (Nat.le_add_right _ _) | (split <;> simp_all <;> omega)
+    (∀ ps ts, mass (traces ps ts) ≤ volumes ps + volumes ts ∧ requests (traces ps ts) ≤ variablesMany ps) :=
+  ⟨fun p t => ⟨(type_bound p t).cost, (type_bound p t).count⟩,
+   fun ps ts => ⟨(args_bound ps ts).cost, (args_bound ps ts).count⟩⟩
+
+theorem patterns : (∀ p t, Pattern (trace p t) (trace p p)) ∧
+    (∀ ps ts, Pattern (traces ps ts) (traces ps ps)) :=
+  ⟨fun p t => (type_bound p t).names, fun ps ts => (args_bound ps ts).names⟩
 
 def probes (name : String) : Env → Nat
   | [] => 0

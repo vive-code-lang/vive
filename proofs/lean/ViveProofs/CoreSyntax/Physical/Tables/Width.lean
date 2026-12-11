@@ -5,9 +5,30 @@ import ViveProofs.Codes.Lookup.Word
 /-! A table word fits its width. A big-endian row maps the first
     byte to the most significant octet of the declared width. -/
 namespace ViveProofs.CoreSyntax.Physical.Tables
-open Vive.Core (WordWidth)
+open Vive.Core (WordWidth tableWidth)
 open Vive.Core.WordTable (maxWord)
 open Codes.Lookup (word natural)
+
+def spelling : WordWidth → String
+  | .u8 => "u8" | .u16 => "u16" | .u32 => "u32" | .u64 => "u64"
+
+def Spells (s : String) (wd : WordWidth) := s = spelling wd ∨ (s = "word" ∧ wd = .u64)
+
+theorem width_iff : tableWidth s = .ok wd ↔ Spells s wd := by
+  constructor
+  · intro h
+    by_cases full : s = "word"
+    · subst s
+      exact .inr ⟨rfl, (Except.ok.inj h).symm⟩
+    left
+    simp only [tableWidth, Vive.Core.IR.WordWidth.storageName, beq_iff_eq, full, ↓reduceIte] at h
+    cases eq : Vive.Core.IR.WordWidth.ofName? s <;> simp [eq] at h
+    cases h
+    unfold Vive.Core.IR.WordWidth.ofName? at eq
+    split at eq <;> cases eq <;> rfl
+  · rintro (rfl | ⟨rfl,rfl⟩)
+    · cases wd <;> rfl
+    · rfl
 
 def Fits (width : WordWidth) (n : UInt64) := n.toNat < 2 ^ width.bits
 

@@ -1,17 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
-import Vive.Analysis.Flow
+import Vive.Analysis.Flow.Solver
+import Vive.Core.Optimize.Borrows.Projection
 import Vive.Core.Optimize.CallIndex
 import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Core.Borrows
-
-/-- The original object, or a path into it. Equal contents in another home
-    never make it a substitute for this address. -/
-structure Location where
-  base : Nat
-  path : PlacePath := {}
-  deriving BEq, Inhabited, Repr
 
 private abbrev Facts := List (Nat × Location)
 
@@ -57,11 +51,16 @@ private def Transfer.apply (t : Transfer) (facts : Facts) : Facts := Id.run do
   let some (dst,loc) := t.borrow | return out
   if loc.path.indirect then
     if let some parent := facts.lookup loc.base then
-      return (dst,{parent with path := parent.path.extend loc.path.fieldsRev}) :: out
+      return (dst,parent.extend loc.path.fieldsRev) :: out
   return (dst,loc) :: out
 
-/-- Intersect exact places on incoming edges. An ordinary call can replace
-    actuals on either exit. A failed window preflight made no call. -/
+/-- An ordinary call can replace actuals on either exit. A failed
+    window preflight made no call. -/
+private def Transfer.send (t : Transfer) (before : Facts) (call : Bool)
+    (edges : List (Nat × SSA.Exit)) : List (Nat × Facts) :=
+  let after := t.apply before
+  edges.map fun (dst,exit) => (dst, if exit == .success || (call && exit == .refusal) then after else before)
+
 private def origins (p : CheckedProc) (kept : InputPlan) : Option (Array (Option Facts)) := do
   guard <| p.code.any fun i => i matches .step (.borrow ..) ..
   let transfers := p.code.map fun i => match i with
@@ -69,32 +68,12 @@ private def origins (p : CheckedProc) (kept : InputPlan) : Option (Array (Option
     | _ => {}
   Vive.Analysis.forward p.code.size [] meet fun pc before =>
     let ins := p.code[pc]!
-    let after := transfers[pc]!.apply before
-    (SSA.successors ins).map fun (dst,exit) => (dst, match exit,ins with
-      | .preflight,_ => before
-      | .refusal,.step (.call ..) .. => after
-      | .refusal,_ => before
-      | _,_ => after)
+    transfers[pc]!.send before (ins matches .step (.call ..) ..) (SSA.successors ins)
 
 private def whole (facts : Facts) (loan : Nat) : Option Nat := do
   let loc ← facts.lookup loan
   guard (!loc.path.indirect && loc.path.fieldsRev.isEmpty)
   return loc.base
-
-/-- Observations that can read through a shared loan of the entire storage object. -/
-def observeStorage (resolve : Nat → Option Nat) : Op → Option Op
-  | .len d r => return .len d (← resolve r)
-  | .load d r i => return .load d (← resolve r) i
-  | .capacity d r => return .capacity d (← resolve r)
-  | .slen d r => return .slen d (← resolve r)
-  | .scap d r => return .scap d (← resolve r)
-  | .sfind d r i n => return .sfind d (← resolve r) i n
-  | .smask d r i => return .smask d (← resolve r) i
-  | .shas r i => return .shas (← resolve r) i
-  | .borrowCell d r i => return .borrowCell d (← resolve r) i
-  | .openSpan d r i n => return .openSpan d (← resolve r) i n
-  | .openSlice d r i n => return .openSlice d (← resolve r) i n
-  | _ => none
 
 private def observation (slots : Array Slot) (facts : Facts) : Op → Option Op
   | .borrow dst loan ⟨true,fields⟩ => do
@@ -208,7 +187,7 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
         let first := if args.any (fun i => slots[i]!.placeHome.isSome) then pc else max start p.graph.heads[pc]!
         for i in args, pos in [:args.length] do
           if slots[i]!.ty.isLoan then
-            let indexed := (s.indexedReads?.getD 0).testBit pos
+            let indexed := (s.indexedReads?.getD 0).contains pos
             if !indexed && !s.readOnly then uses := uses.modify i (· + 1)
             runs := runs.modify i fun | .unused => .once (if indexed then first else pc) pc | _ => .repeated
     let mut dst? := none
@@ -249,7 +228,7 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
     loop that has already observed it before entry. -/
 private def capturedFields (p : CheckedProc) (kept : InputPlan) (stable : Nat → Bool) :
     Array (Nat × Nat) := Id.run do
-  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  let slots := p.decl.indexedSlots
   let args := p.decl.args.length
   let info := Thunk.mk fun _ => Loops.discover p
   -- Charge the added scalar live ranges to the original instruction and slot counts.
@@ -292,7 +271,7 @@ def lower (p : CheckedProc) (kept : InputPlan) (summary : String → CallSummary
   let mut changed := !fields.isEmpty
   let some states := origins p kept
     | return if changed then p.withCode code (kept.getD · []) else p
-  let slots := p.decl.slots.toArray
+  let slots := p.decl.indexedSlots.get
   let snapshots := borrowedSnapshots p slots summary
   for h : pc in [:p.code.size] do
     let .step op yes no := p.code[pc] | continue

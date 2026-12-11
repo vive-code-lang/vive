@@ -7,7 +7,7 @@ namespace Vive.C.Callback
 open Scalar (Tokens)
 namespace Parser
 
-abbrev Read := StateT Tokens Option
+abbrev Read := Scalar.TokenReader
 
 def expect (frag : String) : Read Unit := fun ts => do
   return ((),← Scalar.Header.consume frag ts)
@@ -27,23 +27,22 @@ def name : Read String := do
   return id
 
 /-- The closing parenthesis is consumed. -/
-def list (read : Read α) : Read (List α) := fun ts =>
-  Scalar.Parser.parametersWith read ts.length ts
+def list (read : Read α) : Read (List α) := Scalar.TokenReader.parameters read
 
 def complete (p : Read α) (ts : Tokens) : Option α := do
   let (v,[]) ← p.run ts | none
   return v
 
-def typeName : Read FormalType := do
+private def formalType (form : Scalar.Parser.PointerForm) : Read FormalType := do
   let immutable ← accept "const"
   let base ← word
-  let pointer ← accept "*"
+  let pointer ← modifyGet (Scalar.Parser.pointer form)
   return {base,immutable,pointer}
 
+def typeName := formalType .ordinary
+
 def formal (restricted : Bool) : Read Formal := do
-  let ty ← typeName
-  if restricted && ty.pointer then
-    unless ← accept "VV_RESTRICT" do discard <| accept "restrict"
+  let ty ← formalType (if restricted then .restricted else .ordinary)
   return ⟨ty,← name⟩
 
 def ends (xs : List α) : Option (α × List α × α) := do

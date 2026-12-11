@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Interface
 import Vive.Surface.Document
-import Vive.Surface.Elaboration
+import Vive.Surface.Elaboration.Scheme
 
 /-! Collect shared declarations from a parsed module. Check each numeric
     scheme and retain its authored definition for downstream callers. -/
@@ -11,7 +11,7 @@ def singleton? (xs : Array α) : Option α :=
   if h : xs.size = 1 then some xs[0] else none
 
 def schemeSlot (binder : Token) : Option TypeRef → Bool
-  | some (.named n) => n.text == binder.text || n.text == "Bool"
+  | some (.named n) => n.text == binder.text || Intrinsic.boolean n.text
   | _ => false
 
 def schemeForm (d : Decl) (f : FunctionDecl) (binder : Token) :=
@@ -28,6 +28,23 @@ def schemeHeader (path : String) (source : ParsedModule) : Result Decl := do
   unless schemeForm d f binder do
     throw s!"{path}: package schemes require a pure public Source definition with binder/Bool inputs and result"
   return d
+
+/-- A required definition is checked in isolation. Its fixed names must
+    still denote intrinsics in the completed module. -/
+def Interface.bindScheme (m : Interface) (d : Decl) : Result Unit := do
+  if m.types.isEmpty then return
+  let .function f := d.value | unreachable!
+  let binder := f.typeParameters[0]!.text
+  let fixed := fun t : Token => do
+    if t.text != binder && m.types.contains t.text then
+      failAt (m.procedureSite d.name.text).1 t.toSite "S_UNSUPPORTED" s!"package scheme {d.name.text} depends on nominal type {t.text}"
+    return t
+  for ref in (f.params.map (·.type)).push f.result do
+    let some (.named t) := ref | unreachable!
+    discard <| fixed t
+  let names : NameRewrite := {call := fixed,annotation := fixed}
+  let .statements body := f.body | unreachable!
+  for stmt in body do discard <| names.stmt stmt
 
 def schemeText (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result String := do
   let some first := document.characterOffset? d.span.1.toSite |
@@ -49,9 +66,8 @@ def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedM
   return ⟨source,isolated,← Elaboration.checkScheme path isolated d⟩
 
 def Interface.collectImport (path : String) (m : Interface) (i : ImportDecl) : Result Interface := do
-  if let some prior := m.imports[i.alias.text]? then
-    if prior != i.path.text then failAt path i.alias.toSite "S_IMPORT" s!"ambiguous shared type qualifier {i.alias.text}"
-  return {m with imports := m.imports.insert i.alias.text i.path.text}
+  let imports ← bindImport path i.alias.toSite m.imports i.alias.text i.path.text
+  return {m with imports}
 
 /-- Numeric declarations in the same unit share a lazily indexed document. -/
 def Interface.collectDeclaration (source : ParsedModule) (path : String) (body : Bool) (sourceText : String)

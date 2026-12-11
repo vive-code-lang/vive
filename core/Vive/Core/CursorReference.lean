@@ -1,10 +1,22 @@
+import Vive.Analysis.Flow
+import Vive.Core.ReferenceFacts
 import Vive.Core.Compaction
 import Vive.Core.CursorBounds
 import Vive.Core.RangeReference
+import Vive.Core.Range.Observations
 import Vive.Core.ReferenceHistory
 
 namespace Vive.Core.CursorBounds
 open Reference
+
+theorem Certificate.in_bounds {c : Certificate proc}
+    (trace : Analysis.Visit (Step (c.config.graph proc)) start pc s)
+    (hit : c.admits pc cursor = true) : s.read < s.cursorLength := by
+  obtain ⟨fs,found,good⟩ := Analysis.FlowGraph.onVisit (meaning := Valid) c.closed (by simp [Valid])
+    join_right (fun valid permitted => Event.apply_sound valid permitted) trace
+  have use := (Bool.and_eq_true_iff.mp hit).2
+  simp only [found, Option.any_some] at use
+  exact inside_sound good use
 
 variable {c : Config} {s t : Slots} {i d : Nat}
 
@@ -228,18 +240,15 @@ private theorem ordered_permits (ordered : (scalar s i).toNat < (scalar s j).toN
 
 private theorem compare_permits (raw : runOp policy s m (.cmp fn a b) = .ok out) :
     (c.compare fn a b out.ok).permits (c.project s) (c.project out.slots) := by
-  obtain ⟨l, left, tail⟩ := Result.bind_ok raw
-  obtain ⟨r, right, done⟩ := Result.bind_ok tail
-  cases done
-  cases yes : fn.eval l r <;> cases fn <;> cases a <;> cases b <;>
-    try { simpa only [Config.compare, yes] using (show Event.keep.permits (c.project s) (c.project s) from rfl) }
-  · apply ordered_permits
-    simp only [IR.Cmp.eval, decide_eq_false_iff_not, UInt64.le_iff_toNat_le] at yes
-    rw [scalar_seen right, scalar_seen left]
-    omega
-  · apply ordered_permits
-    simp only [IR.Cmp.eval, decide_eq_true_eq, UInt64.lt_iff_toNat_lt] at yes
-    simpa only [scalar_seen left, scalar_seen right] using yes
+  obtain ⟨same,x,y,left,right,side⟩ := Range.cmp_values raw
+  rw [same, side]
+  unfold Config.compare
+  split
+  · rename_i i j hit
+    apply ordered_permits
+    obtain ⟨l,h,lo,hi,lt⟩ := Range.strict_reads left right hit
+    simpa only [scalar_seen lo, scalar_seen hi] using lt
+  · rfl
 
 private theorem opened_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size)
     (raw : runOp policy s m (.compactOpen c.cursor c.source (.lit 0)) = .ok out) :

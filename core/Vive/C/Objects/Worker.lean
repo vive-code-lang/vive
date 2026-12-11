@@ -23,27 +23,14 @@ private def binding (ts : Tokens) : Option (Variable × Tokens) := do
   let (readonly,ts) := match ts with | .name "const" :: rest => (true,rest) | _ => (false,ts)
   let .name ty :: ts := ts | none
   guard ((Scalar.CType.parse? ty).isSome || Scalar.Lexer.identifier ty)
-  let (ptr,ts) := match ts with
-    | .symbol "*" :: .name "VV_RESTRICT" :: rest | .symbol "*" :: .name "restrict" :: rest => (true,rest)
-    | .symbol "*" :: rest => (true,rest)
-    | rest => (false,rest)
-  let .name id :: ts := ts | none
-  guard (Scalar.Lexer.identifier id)
+  let ((id,ptr),ts) ← Scalar.Parser.declarator .restricted ts
   return (⟨ty,id,ptr,readonly⟩,ts)
-
-private def locals : Nat → Tokens → List Variable × Tokens
-  | 0,ts => ([],ts)
-  | n+1,ts => match binding ts with
-    | some (v,.symbol ";" :: tail) =>
-      let (vars,rest) := locals n tail
-      (v::vars,rest)
-    | _ => ([],ts)
 
 def declarations : Scalar.Parser.Declarations Variable where
   signature
     | .name "bool" :: ts | .name "int" :: ts => Scalar.Parser.functionHeadWith binding ts
     | _ => none
-  locals ts := locals ts.length ts
+  locals := Scalar.Parser.localDeclsWith binding
   name := Variable.name
 
 private def delimiters (symbol : String) (open_ : List String) : Option (List String) :=

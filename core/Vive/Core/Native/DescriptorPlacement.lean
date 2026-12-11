@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.FormalPlan
 import Vive.Core.Optimize.CallPlacement
-import Vive.Core.Optimize.ContextCalls
+import Vive.Core.Optimize.ContextCalls.Index
+import Vive.Core.Optimize.CallIndex
 import Std.Data.HashMap.AdditionalOperations
 
 /-! Choose the private calling convention after using the retained

@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow
+import Vive.Core.ReferenceFacts
 import Vive.Core.RangeReference
 import Vive.Core.Reference.Provider.History
 import Vive.Compiler.Correspondence.Equality
@@ -31,11 +33,6 @@ private theorem untouched {s : Slots} {step : Result Effect} {i : Nat} (raw : st
   unfold Result.Ensures at ok
   exact ok _ raw
 
-private theorem rangeSlot (raw : runOp policy s m op = .ok out)
-    (safe : Range.preservesSlot i op = true) : out.slots[i]? = s[i]? := by
-  obtain ⟨changed,writes,away⟩ := Range.preservesSlot_on_edge safe out.ok
-  exact Range.reference_writes raw writes i away
-
 theorem sameSlot (raw : runOp policy s m op = .ok out)
     (safe : stable op i = true) : out.slots[i]? = s[i]? := by
   unfold stable at safe
@@ -48,7 +45,7 @@ theorem sameSlot (raw : runOp policy s m op = .ok out)
     · rw [h]
     · have ne : d ≠ i := by simpa [dest] using safe
       simp [h,Array.set!_eq_setIfInBounds,ne]
-  all_goals try exact rangeSlot raw safe
+  all_goals try exact Range.preservesSlot_sound raw safe
   all_goals
     apply untouched raw
     simp only [Bool.and_eq_true,bne_iff_ne] at safe
@@ -103,7 +100,55 @@ def record (size : Nat) (op : Op) (saved : Facts) : Facts :=
     if dst < size && dst != src then remember saved dst (.reg src) else saved
   | _ => saved
 
-private abbrev update (size : Nat) (op : Op) (facts : Facts) := record size op (keep op facts)
+private def relocate (src dst i : Nat) := if i = src then dst else i
+
+private def relocateArg (src dst : Nat) : Arg → Arg
+  | .lit w => .lit w
+  | .reg i => .reg (relocate src dst i)
+
+/-- A move vacates its source. Equalities about that value now refer to
+    its destination. Equalities about the old destination expire. -/
+private def moved (src dst : Nat) (facts : Facts) : Facts :=
+  facts.filterMap fun pair =>
+    if pair.1 = dst ∨ pair.2 = .reg dst then none
+    else some (relocate src dst pair.1, relocateArg src dst pair.2)
+
+private theorem movedAt (raw : runOp policy s m (.move src dst) = .ok out)
+    (bound : dst < s.size) (away : i ≠ dst) :
+    liveAt out.slots (relocate src dst i) = liveAt s i := by
+  obtain ⟨v,read,step⟩ := Result.bind_ok raw
+  cases step
+  unfold relocate
+  split
+  · subst i
+    rw [liveAt_set_self (by simpa using bound), read]
+  · rename_i distinct
+    rw [liveAt_set_other away.symm, liveAt_set_other (Ne.symm distinct)]
+
+private theorem movedHolds (valid : Holds facts s)
+    (raw : runOp policy s m (.move src dst) = .ok out) (bound : dst < s.size) :
+    Holds (moved src dst facts) out.slots := by
+  intro pair hit
+  obtain ⟨⟨i,a⟩,had,found⟩ := List.mem_filterMap.mp hit
+  dsimp at found
+  split at found
+  · cases found
+  · next fresh =>
+    cases found
+    obtain ⟨left,right⟩ := not_or.mp fresh
+    have eq := valid _ had
+    change liveAt out.slots (relocate src dst i) = meaning out.slots (relocateArg src dst a)
+    rw [movedAt raw bound left]
+    cases a with
+    | lit _ => exact eq
+    | reg j =>
+      have ne : j ≠ dst := by simpa using right
+      simpa only [meaning,relocateArg,movedAt raw bound ne] using eq
+
+private def update (size : Nat) (op : Op) (facts : Facts) :=
+  match op with
+  | .move src dst => if dst < size then moved src dst facts else keep op facts
+  | _ => record size op (keep op facts)
 
 private theorem copied {s : Slots} (bound : dst < s.size) (ne : dst ≠ src)
     (read : liveAt s src = .ok v) :
@@ -133,11 +178,17 @@ theorem recorded (ok : Holds saved out.slots) (raw : runOp policy s m op = .ok o
     exact copied valid.1 valid.2 src
 
 private theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok out) :
-    Holds (update s.size op facts) out.slots :=
-  recorded (kept ready (fun _ survives => sameSlot raw survives)) raw
+    Holds (update s.size op facts) out.slots := by
+  have preserved := kept ready (fun _ survives => sameSlot raw survives)
+  unfold update
+  split
+  · split
+    · exact movedHolds ready raw (by assumption)
+    · exact preserved
+  · exact recorded preserved raw
 
-/-- Follow the copy facts from newest to oldest. Updating either side
-    of a copy removes it before this visit. Literal values stay fixed. -/
+/-- Follow surviving copy facts from newest to oldest. A move has
+    already relocated its value. Literal values stay fixed. -/
 def original : Facts → Arg → Arg
   | [],a => a
   | (dst,src)::rest,a => original rest (if a = .reg dst then src else a)

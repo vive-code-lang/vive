@@ -3,9 +3,9 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from functools import cached_property
 
-import c_abi
-from images import code_rows
-from manifest import exported_member
+from . import c_abi
+from .images import code_rows
+from .manifest import exported_member
 
 
 @dataclass
@@ -37,22 +37,20 @@ class Exports:
                 yield "vv_bind_" + e["symbol"]
                 yield "vv_run_" + e["symbol"]
 
-    def mark_exclusive_frames(self, workers, images, packages):
+    def mark_exclusive_frames(self, workers, project):
         """Use the complete source index, even when the next plan selects a slice."""
         local = {e["name"] for e in workers.roots if e["localBodies"]}
         hosts = Counter(e["name"] for e in self.roots)
         roots = {e["name"] for e in self.roots if e["boundCall"] and not e["headerInline"] and
                  (e["localBodies"] or e["name"] in local) and hosts[e["name"]] == 1}
         if not roots:
-            return None
-        index = images.call_index(packages)
-        for targets in (index.calls, index.methods, workers.separate):
-            for names in targets.values():
-                roots.difference_update(names)
+            return
+        roots.difference_update(project.callees())
+        for names in workers.separate.values():
+            roots.difference_update(names)
         for e in self.roots:
             if e["name"] in roots:
                 e["frameOnly"] = True
-        return index
 
 
 @dataclass
@@ -122,6 +120,8 @@ def resolve_reborrows(exports, headers):
     if not pending:
         return
     positions = {}
+    # Resolve the last (nearest) declaration first and stop once all
+    # carriers are accounted for. Most belong to the exporting package.
     for image in headers:
         for member in image["members"]:
             sig = member["signature"]
@@ -133,6 +133,9 @@ def resolve_reborrows(exports, headers):
                 source = dict(sig["sourceSlots"])
                 labels = [source.get(s["name"], s["name"]) for s in sig["args"]]
             positions[name] = {label: i for i, label in enumerate(labels) if sig["args"][i]["live"]}
+        pending.difference_update(positions)
+        if not pending:
+            break
     for e in exports:
         if names := e["boundCall"]:
             inputs = positions[e["name"]]
@@ -209,7 +212,7 @@ def resolve_workers(root, images, local, inline, packages):
 
 def archive_relocations(packages, images, installed):
     """Select checked adapters referenced but deliberately left out of native archives."""
-    missing = {n for _, _, obj in installed.values() for n in obj["calls"]} - installed.keys()
+    missing = {n for worker in installed.values() for n in worker.calls} - installed.keys()
     if not missing:
         return []
     return [worker_entry(m) for pkg in packages for m in images.header(pkg)["members"]
@@ -259,7 +262,7 @@ def select(args, packages, images, installed, data):
     if args.action == "pack":
         exports = [worker_entry(m, local=False) for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
-    resolve_reborrows(exports, (images.header(p) for p in packages))
+    resolve_reborrows(exports, (images.header(p) for p in reversed(packages)))
     if not exports and not data.versions and args.action != "pack":
         raise ValueError(f"{root.path} needs [exports] mapping Core procedures to public C symbols")
     symbols = {e["symbol"] for e in exports}

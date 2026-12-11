@@ -136,7 +136,7 @@ def transcript(contracts, functional):
 class HostMutationReceiver(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Every mutation uses the same immutable Git revisions as its reference.
+        # Every trial reads the same immutable Git revisions to validate its own receipt.
         cls.enterClassContext(patch.object(evidence.runtime, 'git_read', cache(evidence.runtime.git_read)))
         cls.contracts = evidence.load_contracts()
         archive = ROOT / 'docs/research/results/host-source-runtime/runtime.json.gz'

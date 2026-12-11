@@ -1,4 +1,4 @@
-import Vive.Std.Model
+import Vive.Std.Rules
 
 namespace Vive.Model.Optimization.ForkEdges
 

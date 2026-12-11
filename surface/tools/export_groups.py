@@ -11,6 +11,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from surface.tools.authored_source import Graph
+from surface.tools.provider_snapshot import ProviderSnapshot
 from surface.tools.native_frontend import Diagnostic, request
 from surface.tools.edit import source_revision, revision_scope
 
@@ -35,6 +36,11 @@ def validate_entries(entries):
         raise ExportGroupError('S_EXPORT_GROUP','select distinct public entry names')
 
 
+def read_graph(source):
+    path = Path(source).absolute()
+    return Graph(path, path.read_bytes())
+
+
 def prepare(source, entries, *, calls='inline', bundle=False, library=None,
             allow_provider=False, output_dir=None):
     validate_entries(entries)
@@ -44,9 +50,12 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
         raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
     if type(allow_provider) is not bool or (allow_provider and library is None):
         raise ExportGroupError('S_EXPORT_GROUP', 'provider admission requires an explicit checked library')
-    logical = Path(source).absolute()
-    graph = Graph(logical, logical.read_bytes())
-    provider = {} if library is None else dict(provider=str(library.entry), providerInterface=library.interface)
+    graph = source if isinstance(source, Graph) else read_graph(source)
+    logical = graph.requested_entry
+    provider = {}
+    if library is not None:
+        roots = library.roots if isinstance(library, ProviderSnapshot) else (str(library.entry),)
+        provider = dict(providerFiles=roots, providerInterface=library.interface)
     response = request('export-group', path=str(logical), files=graph.source_files(),
                        entries=entries, calls=calls, bundle=bundle, allowProvider=allow_provider,
                        **({'outputDir':str(output_dir)} if output_dir else {}), **provider)
@@ -121,7 +130,7 @@ def publish(plan, destination):
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description='Emit Surface callable exports')
+    parser=argparse.ArgumentParser(prog='vive emit-core-exports', description='Emit Surface callable exports')
     parser.add_argument('source',type=Path)
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)

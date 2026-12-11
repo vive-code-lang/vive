@@ -43,7 +43,9 @@ pub run(x:N)->N { return a(x); }
 
     def test_public_or_explicit_private_purity_cannot_hide_call_authority(self):
         for source in (SOURCE.replace('pub run(x:N)->N !{spawn}', 'pub run(x:N)->N'),
-                       SOURCE.replace('relay(x:N)->N {', 'relay(x:N)->N !{} {')):
+                       SOURCE.replace('relay(x:N)->N {', 'relay(x:N)->N !{} {'),
+                       SOURCE.replace('pub pure(x:N)->N { return x; }',
+                                      'pub pure(x:N)->N => if false then relay(x) else x;')):
             with self.subTest(source=source), self.assertRaises(Diagnostic) as caught:
                 check(source)
             self.assertEqual(caught.exception.code, 'S_EFFECT')
@@ -59,15 +61,18 @@ pub run(x:N)->N { return a(x); }
             root = Path(d)
             (root/'lib.vive').write_text('module lib; pub domain N=0..7; pub work(x:N)->N !{spawn} {return x;}')
             path = root/'main.vive'
-            text = ('module main; import lib; pub run(x:lib.N)->lib.N !{spawn} {return lib.work(x);}'
+            text = ('module main; import lib; pub run(x:lib.N)->lib.N !{spawn} => lib.work(x);'
                     ' pub other(x:lib.N)->lib.N {return x;}')
             path.write_text(text)
             model = load(path)
             self.assertEqual(model.api('run')['functions']['run']['effects'], ['spawn'])
             before = edit.inspect(path, 'run')
-            self.assertEqual(before['body'], '{return lib.work(x);}')
+            self.assertEqual(before['body'], '=> lib.work(x);')
             edit.apply(path, 'run', before['revision'], '{return x;} // fast path')
             self.assertEqual(load(path).api(), model.api())
+            after = edit.inspect(path, 'run')
+            edit.apply(path, 'run', after['revision'], before['body'])
+            self.assertEqual(edit.inspect(path, 'run')['body'], before['body'])
             path.write_text(text.replace(' !{spawn}', ''))
             with self.assertRaises(Diagnostic) as caught: load(path)
             self.assertEqual(caught.exception.code, 'S_EFFECT')

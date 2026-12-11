@@ -1,6 +1,4 @@
-import owned_vector.vive
-import dedup.vive
-import sequence_resize.vive
+imports owned_vector dedup sequence_resize
 
 places vec:Vector<T>
 

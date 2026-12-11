@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ValueType
+import Vive.Core.IR.TypeTuple
 
 namespace Vive.Core
 
@@ -24,7 +24,9 @@ structure InterfaceImpl where
   deriving BEq, Repr, Inhabited
 
 def InterfaceImpl.types (f : InterfaceImpl) (args : List Ty) :=
-  f.associated.map (·.subst (f.params.zip args))
+  match f.associated with
+  | [] => []
+  | types => TypeBindings.substTuple types (f.params.zip args)
 
 /-- A signature requires a binding. An ordinary generic keeps its checked body
     for every tuple without a binding. Exact tuples precede a nominal policy’s open implementation. -/

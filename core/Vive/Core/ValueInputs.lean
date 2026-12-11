@@ -1,4 +1,5 @@
 import Vive.Analysis.NameIndex
+import Vive.Analysis.Membership
 import Vive.Core.StagedResults
 
 namespace Vive.Core.ValueInputs
@@ -8,19 +9,8 @@ private def copySlot (name : String) := s!"(value copy {name})"
 
 open Analysis (NameIndex)
 
-private abbrev membership (xs : List String) : NameIndex Bool := ⟨xs.contains⟩
-
-private def preparedMembership (xs : List String) : NameIndex Bool :=
-  let names := Std.HashSet.ofList xs
-  ⟨names.contains⟩
-
-@[csimp] private theorem membership_eq : membership = preparedMembership := by
-  funext xs
-  unfold membership preparedMembership
-  congr 1
-  funext n
-  apply Bool.eq_iff_iff.mpr
-  simp [Std.HashSet.contains_ofList]
+private abbrev membership (xs : List String) : NameIndex Bool :=
+  Analysis.withMembers xs.length xs NameIndex.mk
 
 /-- Give each new value binding private storage. Labels skip the entry copies on a back edge. -/
 def copyInputs (d : Proc) (names : List String) : Result Proc := do
@@ -52,9 +42,14 @@ def expand (d : Proc) : Result Proc := do
   copyInputs d d.valueInputs
 
 private def hasCopies (d : Proc) :=
-  (d.nativeLeaf matches some (.linked _)) || d.valueInputs.all fun name =>
-    let slot := copySlot name
-    d.locals.any (·.name == slot)
+  (d.nativeLeaf matches some (.linked _)) || match d.valueInputs with
+    | [] => true
+    | [name] =>
+      let slot := copySlot name
+      d.locals.any (·.name == slot)
+    | inputs =>
+      Analysis.withMembers inputs.length (d.locals.map (·.name)) fun known =>
+        inputs.all (fun name => known (copySlot name))
 
 /-- A reified body supplies the private entry copies in its existing
     locals. A linked worker implements the same calling convention.
@@ -98,13 +93,15 @@ private def preparedNames (values staged : List String) : Names :=
 /-- A body-visible result destination has no retained input word. Check
     private metadata supplied on a declaration, including reified bindings. -/
 def validStaging (d : Proc) : Bool :=
-  let values := d.valueInputs
-  let staged := d.stagedResults
-  staged.isEmpty || d.args.all fun s =>
-    if staged.contains s.name && !values.contains s.name then
-      !(s.binding matches some (.value _)) &&
-        (values.isEmpty || !values.contains (StagedResults.destination s.name))
-    else true
+  d.stagedResults.isEmpty ||
+    let width := d.args.length
+    Analysis.withMembers width d.valueInputs fun value =>
+    Analysis.withMembers width d.stagedResults fun staged =>
+    d.args.all fun s =>
+      if staged s.name && !value s.name then
+        !(s.binding matches some (.value _)) &&
+          (d.valueInputs.isEmpty || !value (StagedResults.destination s.name))
+      else true
 
 /-- Names in the public slot order after private bindings become visible. -/
 def workingNames (d : Proc) :=
@@ -134,6 +131,27 @@ def bodyScope (d : Proc) : Proc := Id.run do
 /-- The caller's retained word sits outside the body-visible copies. -/
 def retained (d : Proc) (i : Nat) := d.args[i]?.any fun s =>
   (s.binding matches some (.value _)) || d.valueInputs.contains s.name
+
+abbrev clearedSlot? (held : Bool) (ty : Ty) (i : Nat) : Option Nat :=
+  if !held && (ty == .word || ty == .owner) then some i else none
+
+/-- A bank cleanup clears words and owners outside the retained inputs. -/
+def clearing (d : Proc) (entry : Slot × Nat) := clearedSlot? (retained d entry.2) entry.1.ty entry.2
+
+def cleanup (d : Proc) := d.slots.zipIdx.filterMap (clearing d)
+
+-- Index the declaration once when clearing an entire frame.
+private def indexedCleanup (d : Proc) :=
+  let args := d.args.toArray
+  let names := membership d.valueInputs
+  d.slots.zipIdx.filterMap fun entry =>
+    let held := args[entry.2]?.any fun s => (s.binding matches some (.value _)) || names.get s.name
+    clearedSlot? held entry.1.ty entry.2
+
+@[csimp] private theorem cleanup_eq : cleanup = indexedCleanup := by
+  funext d
+  unfold cleanup indexedCleanup clearing
+  simp only [retained,List.getElem?_toArray,membership]
 
 /-- Omitted operands bind a prefix of source formals. Child-to-child
     forwarding binds that prefix before expansion. In a lowered child

@@ -3,7 +3,7 @@
 This is query-only tooling. The result grants no execution authority and does
 not establish resource disposability, a cleanup policy or source immutability.
 """
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 import fcntl
 import json
@@ -13,16 +13,17 @@ import shutil
 import subprocess
 import sys
 
-from .core_declarations import select_declarations, validate_interface
+from .core_declarations import validate_interface
+from .native_frontend import Frontend, request
 
 CORE = Path(__file__).resolve().parents[2] / 'core'
 
 
 @dataclass(frozen=True)
 class ProviderSource:
-    """A source identity paired with the checked Core declaration projection."""
+    """A provider path with an optional externally checked declaration projection."""
     entry: Path
-    interface: dict
+    interface: dict | None = None
 
 
 class CoreSourceRejected(RuntimeError):
@@ -41,8 +42,11 @@ class CoreSourceRejected(RuntimeError):
 
 
 @contextmanager
-def query_batch():
-    """Keep the declarations toolchain stable while issuing related projections."""
+def query_batch(*, engine='interpreted'):
+    """Share external tool preparation. The frontend owns its request stream."""
+    if engine == 'surface':
+        yield None
+        return
     cache = CORE / '.lake'
     cache.mkdir(exist_ok=True)
     with (cache / 'surface-query.lock').open('a') as lock:
@@ -67,7 +71,7 @@ class _Queries:
     def __init__(self):
         self.prepared = set()
 
-    def read(self, executable, dependency, arguments, source):
+    def read(self, executable, dependency, arguments, source, library_root):
         env = {**os.environ, 'PATH': str(executable.parent) + os.pathsep + os.environ.get('PATH', '')}
         if sys.platform == 'darwin':
             env.setdefault('MACOSX_DEPLOYMENT_TARGET', '14.0')
@@ -75,6 +79,7 @@ class _Queries:
         if key not in self.prepared:
             _run([executable, 'build', dependency], env, failure='dependency build failed', timeout=600)
             self.prepared.add(key)
+        env['VIVE_LIBRARY_ROOT'] = str(library_root or installed_root())
         raw = _run(arguments, env, failure='rejected the program', timeout=120, source=source)
         try:
             return json.loads(raw)
@@ -82,16 +87,34 @@ class _Queries:
             raise RuntimeError('Core declaration query returned malformed JSON') from error
 
 
-def read_projection(source, *, within=False, lake=None, engine='interpreted',
-                    projection='interface', batch=None):
-    """Run Core's declaration command after refreshing the selected engine."""
-    if engine not in ('interpreted', 'compiled'):
-        raise ValueError('Core declaration engine must be interpreted or compiled')
+def provider_engine(engine, lake):
+    """Use the running frontend unless the caller selected a separate Lake query."""
+    return engine or ('interpreted' if lake or os.environ.get('LAKE') else 'surface')
+
+
+def installed_root():
+    return Path(os.environ.get('VIVE_LIBRARY_ROOT', CORE.parent)).resolve()
+
+
+def read_projection(source, *additional, within=False, lake=None, engine='interpreted',
+                    projection='interface', batch=None, library_root=None):
+    """Read current Core facts in the frontend or refresh the selected external tool."""
+    if engine not in ('surface', 'interpreted', 'compiled'):
+        raise ValueError(f'unknown Core declaration engine {engine!r}')
     if projection not in ('interface', 'snapshot', 'sources'):
         raise ValueError('Core query projection must be interface, snapshot or sources')
     if projection != 'interface' and within:
         raise ValueError('--within requires the interface projection')
     source = Path(source).resolve(strict=True)
+    roots = [Path(root).resolve(strict=True) for root in additional]
+    if engine == 'surface':
+        operation = 'provider-' + projection
+        fields = dict(path=source, additionalRoots=roots, within=within)
+        if library_root is None:
+            return request(operation, **fields)
+        # Keep the shared frontend on the original installation.
+        with closing(Frontend(env=dict(os.environ, VIVE_LIBRARY_ROOT=str(library_root)))) as reader:
+            return reader.request(operation, **fields)
     executable = lake or os.environ.get('LAKE') or shutil.which('lake')
     resolved = shutil.which(str(executable)) if executable else None
     if not resolved:
@@ -109,10 +132,11 @@ def read_projection(source, *, within=False, lake=None, engine='interpreted',
     elif projection != 'interface':
         arguments.append('--' + projection)
     arguments.append(source)
+    arguments.extend(roots)
     if batch is not None:
-        return batch.read(executable, dependency, arguments, source)
+        return batch.read(executable, dependency, arguments, source, library_root)
     with query_batch() as queries:
-        return queries.read(executable, dependency, arguments, source)
+        return queries.read(executable, dependency, arguments, source, library_root)
 
 
 def query(source, *, within=False, lake=None, engine='interpreted'):

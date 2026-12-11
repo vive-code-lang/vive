@@ -1,17 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Std.Model
+import Vive.Runtime.Inputs
+import Vive.Std.Rules
+
+/-! The initial grant and the obligations on either exit of a closed service. -/
 
 namespace Vive.Runtime.Service
 
-open Standard (Ctx Local Shared)
-
-/-- Resources supplied by the host of a closed program. Each named FIFO end
-starts open on the same empty FIFO. An omitted end starts closed. -/
-structure Grants where
-  slots : Nat
-  ends : Channel.Rights
-  publication : Bool
-  transaction : Bool
+open Standard (Ctx)
 
 def granted (enabled : Bool) (value : α) : Option α :=
   if enabled then some value else none
@@ -29,15 +24,5 @@ def Grants.terminal (a : Grants) (t : Ctx) : Prop :=
 
 private instance (a : Grants) (t : Ctx) : Decidable (a.terminal t) := by
   unfold Grants.terminal; infer_instance
-
-def Grants.initial (a : Grants) (id : Nat) : Local :=
-  ((System.initial a.slots, {owned := a.ends}),
-    granted a.publication {}, granted a.transaction (some id))
-
-def Grants.shared (a : Grants) : Shared 3 :=
-  (((), {ends := a.ends}), Publish.Raw.empty 3, {})
-
-def Grants.territory (a : Grants) : Standard.Territory :=
-  ((List.range a.slots, .both), granted a.publication (), granted a.transaction true)
 
 end Vive.Runtime.Service

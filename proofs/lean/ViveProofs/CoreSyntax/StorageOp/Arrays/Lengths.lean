@@ -6,13 +6,13 @@ import ViveProofs.CoreSyntax.StorageOp.Guards
     descriptor into a word slot. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Arrays
 open Vive.Core
-open Check (resolveOrdinaryOp)
+open Check (resolveArrayOp)
 open SystemOp (typed_iff)
 open Header (bind_iff)
 
 private theorem arrayType (ty : Ty) : (ty matches .array ..) ↔ ∃ n t, ty = Ty.array n t := by cases ty <;> simp
 
-theorem array_length_iff : resolveOrdinaryOp p s ["array.len",a,b] = .ok op ↔ ArrayLength s a b op := by
+theorem array_length_iff : resolveArrayOp p s ["array.len",a,b] = .ok op ↔ ArrayLength s a b op := by
   constructor
   · intro h
     obtain ⟨j,src,more⟩ := bind_iff.mp h
@@ -26,7 +26,7 @@ theorem array_length_iff : resolveOrdinaryOp p s ["array.len",a,b] = .ok op ↔ 
 
 private theorem sliceType (ty : Ty) : (ty matches .slice _) ↔ ∃ t, ty = Ty.slice t := by cases ty <;> simp
 
-theorem slice_length_iff : resolveOrdinaryOp p s ["slice.len",a,b] = .ok op ↔ SliceLength s a b op := by
+theorem slice_length_iff : resolveArrayOp p s ["slice.len",a,b] = .ok op ↔ SliceLength s a b op := by
   constructor
   · intro h
     obtain ⟨j,src,more⟩ := bind_iff.mp h

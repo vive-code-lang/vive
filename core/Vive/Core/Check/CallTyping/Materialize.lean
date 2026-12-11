@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.Check.CallTyping.Storage
 
 /-! Trace an invocation through literal binding, placement of actuals,

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Values
 import Vive.Core.Reference.FrameOccupancy.Dense
 import Vive.Core.Reference.FrameOccupancy.Projection
 
@@ -6,16 +7,6 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
 variable {resources : Resources}
-
-def slices (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
-  | .openSpan dst .. =>
-    if disposable rs a[dst]! then some ⟨a.set! dst (.data .span),some a⟩ else none
-  | .openSlice dst src .. => do
-    let .slice t := typed dst | none
-    if disposable rs a[dst]! ∧ residentOf rs a[src]! t then
-      return ⟨a.set! dst (a[src]!.borrow (.slice t)),some a⟩
-    none
-  | _ => none
 
 private def backing : Value → Array Value
   | .record xs => xs.toArray

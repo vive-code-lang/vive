@@ -1,4 +1,5 @@
 import Vive.Language.Check
+import Vive.Language.Runtime
 
 /-! The scheduler model is a finite table of recursive procedures.
 Entries and exits describe local state. A primitive produces a yes/no outcome
@@ -6,16 +7,6 @@ or waits. A cut partitions local state, retaining a frame around a call or
 giving one part to each forked child. One global store is threaded through
 every task instruction. The scheduler chooses which child runs at each fork. -/
 namespace Vive.Language
-
-inductive Effect (X G : Type) where
-  | wait
-  | next (outcome : Bool) (localState : X) (shared : G)
-  deriving Repr
-
-structure Runtime (X Op Cut E G : Type) where
-  prim : Op → X → G → E → Option (Effect X G)
-  split : Cut → X → Option (X × X)
-  join : Cut → X → X → Option X
 
 /-- Territories are proof-only. A partition records which siblings may act
     concurrently and which shared changes their suspended state tolerates. -/
@@ -44,75 +35,6 @@ structure Laws (r : Rules T Op Cut) (rt : Runtime X Op Cut E G) (m : Model D T X
   recombine : ∀ {k d a b l v t x y g}, r.join k l v = some t → m.family k d a b →
     m.rep a l x g → m.rep b v y g → m.world g →
     ∃ z, rt.join k x y = some z ∧ m.rep d t z g
-
-inductive Machine (X Cut : Type) where
-  | active (proc pc : Nat) (x : X)
-  | returned (success : Bool) (x : X)
-  | calling (proc yes no : Nat) (cut : Cut) (frame : X) (child : Machine X Cut)
-  | joining (proc yes no : Nat) (cut : Cut) (left right : Machine X Cut)
-  deriving Repr
-
-def Machine.result? : Machine X Cut → Option (Bool × X)
-  | .returned b x => some (b,x)
-  | _ => none
-
-def Machine.results (l r : Machine X Cut) : Option ((Bool × X) × (Bool × X)) := do
-  return (← l.result?, ← r.result?)
-
-structure Turn (E : Type) where
-  path : List Bool := []
-  branch : Bool := true
-  env : E
-  deriving Repr
-
-def fetch (p : Image Op Cut) (f pc : Nat) : Option (Instr Op Cut) := p[f]?.bind (·[pc]?)
-
-def dispatch (rt : Runtime X Op Cut E G) (e : Turn E) (f pc : Nat) (x : X) (g : G) :
-    Instr Op Cut → Option (Machine X Cut × G)
-  | .prim op yes no => do
-      match ← rt.prim op x g e.env with
-      | .wait => return (.active f pc x, g)
-      | .next b y h => return (.active f (pick (yes,no) b) y, h)
-  | .jump to => some (.active f to x,g)
-  | .branch yes no => some (.active f (pick (yes,no) e.branch) x,g)
-  | .ret b => some (.returned b x,g)
-  | .tail callee => some (.active callee 0 x,g)
-  | .call k callee yes no => do
-      let (arg, frame) ← rt.split k x
-      return (.calling f yes no k frame (.active callee 0 arg), g)
-  | .fork k l r yes no => do
-      let (x,y) ← rt.split k x
-      return (.joining f yes no k (.active l 0 x) (.active r 0 y),g)
-
-def step (rt : Runtime X Op Cut E G) (p : Image Op Cut) (turn : Turn E) :
-    Machine X Cut → G → Option (Machine X Cut × G)
-  | .active f pc x, g => do dispatch rt turn f pc x g (← fetch p f pc)
-  | .returned b x, g => some (.returned b x, g)
-  | .calling f yes no cut frame child, g => do
-    match child.result? with
-    | some (b,x) => return (.active f (pick (yes,no) b) (← rt.join cut x frame), g)
-    | _ =>
-      let (c,h) ← step rt p turn child g
-      return (.calling f yes no cut frame c,h)
-  | .joining f yes no cut l r, g => do
-    match l.results r with
-    | some ((bl,x),(br,y)) =>
-      return (.active f (pick (yes,no) (bl && br)) (← rt.join cut x y), g)
-    | none =>
-      let next := {turn with path := turn.path.tail}
-      if turn.path.head? == some false then
-        let (r',h) ← step rt p next r g
-        return (.joining f yes no cut l r',h)
-      else
-        let (l',h) ← step rt p next l g
-        return (.joining f yes no cut l' r,h)
-
-def run (rt : Runtime X Op Cut E G) (p : Image Op Cut) (s : Machine X Cut) (g : G) :
-    List (Turn E) → Option (Machine X Cut × G)
-  | [] => some (s,g)
-  | e :: es => do
-    let (t,h) ← step rt p e s g
-    run rt p t h es
 
 private theorem some_of_any {x : Option A} {f : A → Bool} (ok : x.any f = true) :
     ∃ a, x = some a ∧ f a = true := by cases x <;> simp_all
@@ -162,7 +84,7 @@ private theorem at_edge (law : Laws r rt m) (fnd : p[f]? = some dec)
   obtain ⟨⟨ty,i⟩, block, fit⟩ := some_of_any ok
   exact .active fnd block (law.widen fit here)
 
-private theorem enter (law : Laws r rt m) (verified : check r p = true)
+theorem Typed.enter (law : Laws r rt m) (verified : check r p = true)
     (fnd : p[f]? = some dec) (here : m.rep d dec.entry x g) :
     Typed r m p d g dec.exits (.active f 0 x) :=
   at_edge law fnd (proc_ok verified fnd).1 here
@@ -217,14 +139,14 @@ private theorem active_safe (law : Laws r rt m) (checked : check r p = true)
   | tail callee =>
     obtain ⟨cal, fnd, good⟩ := some_of_any ci
     obtain ⟨entry, exits⟩ := Bool.and_eq_true_iff.mp good
-    exact ⟨_,_,rfl,.weaken (enter law checked fnd (law.widen entry rep)) (both_at exits), law.refl d g, world⟩
+    exact ⟨_,_,rfl,.weaken (Typed.enter law checked fnd (law.widen entry rep)) (both_at exits), law.refl d g, world⟩
   | call k callee yes no =>
     obtain ⟨⟨arg,frame⟩, cut, sel⟩ := some_of_any ci
     obtain ⟨cal, fnd, good⟩ := some_of_any sel
     obtain ⟨fit, resumes⟩ := Bool.and_eq_true_iff.mp good
     obtain ⟨y,z,a,b,partition,family,argOK,frameOK⟩ := law.partition cut rep world
     exact ⟨_,_,by simp [dispatch, partition], .calling found family frameOK
-      (enter law checked fnd (law.widen fit argOK)) (fun v => some_of_any (both_at resumes v)),
+      (Typed.enter law checked fnd (law.widen fit argOK)) (fun v => some_of_any (both_at resumes v)),
       law.refl d g, world⟩
   | fork k l r' yes no =>
     obtain ⟨⟨left,right⟩, cut, sel⟩ := some_of_any ci
@@ -234,7 +156,7 @@ private theorem active_safe (law : Laws r rt m) (checked : check r p = true)
     obtain ⟨hl,hr⟩ := Bool.and_eq_true_iff.mp fit
     obtain ⟨y,z,a,b,partition,family,lt,rt'⟩ := law.partition cut rep world
     exact ⟨_,_,by simp [dispatch, partition], .joining found family
-      (enter law checked fl (law.widen hl lt)) (enter law checked fr (law.widen hr rt'))
+      (Typed.enter law checked fl (law.widen hl lt)) (Typed.enter law checked fr (law.widen hr rt'))
       (fun bl br => some_of_any (both_at (both_at merges bl) br)), law.refl d g, world⟩
 
 private theorem results_some {l r : Machine X Cut}
@@ -307,6 +229,18 @@ theorem prefixes (law : Laws r rt m) (verified : check r p = true)
     obtain ⟨u,j,more,final⟩ := ih ty good
     exact ⟨u,j,by simp [run,step,more],final⟩
 
+/-- Any property of the shared store preserved by the territory's actions
+    holds after every finite schedule of a typed subtree. -/
+theorem run_preserves (law : Laws r rt m) (verified : check r p = true)
+    (typed : Typed r m p d g outs s) (world : m.world g)
+    (ran : run rt (erase p) s g es = some (t,h))
+    {P : G → Prop} (here : P g) (keep : ∀ {a b}, P a → m.acts d a b → P b) : P h := by
+  induction es generalizing s g with
+  | nil => cases ran; exact here
+  | cons e es ih =>
+    obtain ⟨u,j,one,next,acts,valid⟩ := step_safe law verified typed world e
+    exact ih next valid (by simpa only [run, one, Option.bind_some] using ran) (keep here acts)
+
 /-- Whole-program entry requires the declared input, library laws, and an
     initially valid shared store. The schedule, recursion depth, and outcome
     oracle are universally quantified. A returned value meets the declaration. -/
@@ -316,7 +250,7 @@ theorem checked_run (law : Laws r rt m) (verified : check r p = true)
     ∃ t h, run rt (erase p) (.active f 0 x) g schedule = some (t,h) ∧
       Typed r m p d h proc.exits t ∧ m.world h ∧
       ∀ b y, t.result? = some (b,y) → m.rep d (pick proc.exits b) y h := by
-  obtain ⟨t,h,ran,valid,good⟩ := prefixes law verified (enter law verified found entry) world schedule
+  obtain ⟨t,h,ran,valid,good⟩ := prefixes law verified (Typed.enter law verified found entry) world schedule
   exact ⟨t,h,ran,valid,good,fun _ _ stop => valid.result law stop⟩
 
 end Vive.Language

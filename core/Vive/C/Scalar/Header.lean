@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Expressions
+import Vive.C.Scalar.Header.Tokens
 
 /-!
 # Reading scalar helper definitions from a supplied runtime header
@@ -24,31 +25,6 @@ private def condition (p : Profile) : String → Option Bool
   | "#if __has_builtin(__builtin_elementwise_min)" => some p.elementMin
   | "#if __has_builtin(__builtin_elementwise_max)" => some p.elementMax
   | _ => none
-
-def preprocessing (condition : String → Option Bool) (stack : List Bool) (selected : List String) :
-    List String → Option String
-  | [] => if stack.isEmpty then some (String.intercalate "\n" selected.reverse) else none
-  | line :: lines => do
-    if let some b := condition line then return ← preprocessing condition (b :: stack) selected lines
-    match line with
-    | "#else" =>
-      let b :: outer := stack | none
-      preprocessing condition ((!b) :: outer) selected lines
-    | "#endif" =>
-      let _ :: outer := stack | none
-      preprocessing condition outer selected lines
-    | _ =>
-      guard (!line.startsWith "#")
-      preprocessing condition stack (if stack.all id then line :: selected else selected) lines
-
-def source (condition : String → Option Bool) (header name : String) (returnType := "uint64_t") : Option String := do
-  let lines := header.splitOn "\n"
-  let start := s!"static inline {returnType} {name}("
-  let body := lines.dropWhile (!·.startsWith start)
-  guard (!body.isEmpty)
-  let chunk := body.takeWhile (· != "}")
-  guard (chunk.length < body.length)
-  preprocessing condition [] [] (chunk ++ ["}"])
 
 inductive Formal where
   | word | u32 | flag

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations.Items
 import ViveProofs.Parser.Declarations.Definitions
+import ViveProofs.Text.Qualified
 
 /-! Component readers for imports, resources, projection groups and
 package implementations. Optional names retain their located tokens.
@@ -37,7 +38,7 @@ inductive Implementation (forms : BodyRules) (s : Cursor) : (Token × DeclValue 
       Implementation forms s (n,.implements ns stmts,some (token v)) t
 
 theorem import_iff : Reads importDecl s imp t ↔ Import s imp t := by
-  simp [importDecl,reference_iff,name_iff,-reads_identifier,and_assoc,exists_and_left]
+  simp [importDecl,Text.short_eq,reference_iff,name_iff,-reads_identifier,and_assoc,exists_and_left]
   constructor
   · rintro ⟨kw,p,u,path,(⟨no,semi,rfl,rfl⟩ | ⟨as_,n,v,name,semi,rfl,rfl⟩)⟩
     · exact .named kw path (.absent no) semi
@@ -143,7 +144,7 @@ theorem Implementation.syntax (h : Implementation parserBodies s item t) (blocks
   obtain ⟨kw,n,ps,read⟩ := h
   have after := Span.advance.trans n.span
   have names := ps.syntax (g := g) (fun a => a.span) (fun a => a.syntax) (plain.span after)
-  have body := (blocks (after.trans (ps.span (fun a => a.span))) read).2
+  have body := blocks.braced (after.trans (ps.span (fun a => a.span))) read
   exact ((Syntax.literal kw).seq ((n.syntax plain.advance).seq (names.seq body))).grant
     (ok "package-definition" implementationShape (by simp [partShapes]))
 

@@ -217,6 +217,8 @@ abbrev Item := Piece × Int
 
 def depth (x : Item) : Int := FamilyBody.padding x.1.row.text + x.2
 
+def attached (level : Int) (item : Item) := !item.1.content || depth item > level
+
 def failure (path : String) (site : ExpandedRow) (reason : String) : Except String α :=
   failAt (file path site) (.atPosition site.origin.number
     (site.origin.column (FamilyBody.padding site.text + 1))) "S_SYNTAX" reason
@@ -236,7 +238,7 @@ def arrange (path : String) (n : Nat) (stack : List Item)
     if let some repeated := post.find? (fun p => Collection.bodyMarker p.row.text) then
       failure path repeated.row "a fragment can select ..body only once"
     let level := FamilyBody.padding site.text + d
-    let (body,rest) := tail.span fun x => !x.1.content || depth x > level
+    let (body,rest) := tail.span (attached level)
     let some first := body.find? (·.1.content)
       | failure path site "expected an indented fragment body"
     let start := depth first
@@ -281,16 +283,19 @@ def providerRows (kids : List Pending) : List Reader :=
     Only the unexpanded rows attached to a marker need translation. -/
 def placed (site : ExpandedRow) (u : Use) (kids rest : List Reader) : Except String (List Reader) := do
   let some marker := Body.hole u | return kids ++ rest
-  let all := (kids ++ rest).toArray
+  let level := FamilyBody.padding site.text
+  let (body,tail) := rest.span fun (r,view) => Body.attached level (Body.line r 0 view.masked none,0)
+  let all := (kids ++ body).toArray
   let rows := all.map Prod.fst
   let pieces := all.mapIdx fun i (r,view) => Body.line r i view.masked none
   let n := kids.length
   let branch := Body.branch site u marker (pieces.extract 0 n)
   let tree := branch :: (pieces.extract n pieces.size).toList
   let order ← Body.arrange "" rows.size (Body.nest tree 0) #[]
-  return order.toList.map fun p =>
+  let placed := order.toList.map fun p =>
     let view := (all[p.index.val]'(by simpa [rows] using p.index.isLt)).2
     (p.read rows,{view with column := (view.column + p.shift).toNat})
+  return placed ++ tail
 
 abbrev Veto := Std.HashSet (List Nat)
 
@@ -319,10 +324,10 @@ partial_fixpoint
 
 abbrev Entries := Std.HashMap Nat Active
 
-/-- Symbols inside a literal table can spell fragment keywords. -/
+/-- Code members and literal table cells can spell fragment keywords. -/
 def tableMask (p : FamilyPass.Prepared) (comments : Std.HashSet Nat) : List Nat := Id.run do
   let mut inside := false
-  let mut rows := []
+  let mut rows := Source.Catalog.literalRows p.rows ExpandedRow.text comments
   for h : i in [:p.rows.size] do
     if comments.contains (i+1) then continue
     let r := p.rows[i]

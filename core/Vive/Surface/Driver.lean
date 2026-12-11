@@ -12,7 +12,8 @@ private def host (args : List String) : IO UInt32 := do
   let child ← IO.Process.spawn {cmd := "python3",args := #[script.toString] ++ args.toArray}
   child.wait
 
-private def request (r : Json) := handle r Authoring.request
+private def request (session? : Option Provider.Session) (r : Json) :=
+  handle r (fun op obj => Authoring.request op obj session?) session?
 
 private def apiHexEscape (out : String) (n : Nat) : String :=
   (out ++ "\\u").push (Nat.digitChar (n / 4096)) |>.push (Nat.digitChar (n / 256 % 16))
@@ -54,12 +55,13 @@ private partial def apiStdout (out : String) : Json → String
 private def dispatch (o : Options) : IO UInt32 := do
   let req := o.request.setObjVal! "opt" o.opt
   let req := if let some out := o.output then req.setObjVal! "output" (toJson out.toString) else req
-  let result ← request req
+  let result ← request none req
   if let some dest := o.sourceMap then
     let mappings ← IO.ofExcept <| result.getObjVal? "mappings"
     let filename := (FilePath.mk o.path).fileName.getD o.path
-    let record := json ([("source",toJson filename),("mappings",mappings)] ++
-      (field? result "call_selection").toList.map (fun s => ("call_selection",s)))
+    let metadata := ["core_entry","call_selection"].filterMap fun name =>
+      (field? result name).map fun value => (name,value)
+    let record := json ([("source",toJson filename),("mappings",mappings)] ++ metadata)
     IO.FS.writeFile dest (record.pretty ++ "\n")
   match o.operation with
   | "emit-core" | "emit-core-export" | "emit-core-unit" =>
@@ -75,18 +77,19 @@ private def dispatch (o : Options) : IO UInt32 := do
 
 def run (args : List String) : IO UInt32 := do
   match args with
-  | ["request"] => return ← protocol request false
-  | ["serve"] => return ← protocol request true
+  | ["request"] => return ← protocol (request none) false
+  | ["serve"] =>
+    let session ← Provider.Session.create
+    return ← protocol (request (some session)) true
   | [] | ["--help"] | ["-h"] => IO.println usage; return 0
-  | "edit" :: _ => return ← host args
+  | "edit" :: _ | "context" :: _ | "core-api" :: _ | "emit-core-exports" :: _ | "build-lib" :: _ =>
+    return ← host args
   | _ =>
     unless args.head?.any commands.contains do
       (← IO.getStderr).putStrLn usage
       return 2
     try
-      let opts ← IO.ofExcept <| options args
-      if ["core-api","emit-core-exports","build-lib"].contains opts.operation then return ← host args
-      return ← dispatch opts
+      return ← dispatch (← IO.ofExcept <| options args)
     catch e =>
       let (code,record) := failure e
       (← IO.getStderr).putStrLn record.compress

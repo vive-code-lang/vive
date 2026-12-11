@@ -1,5 +1,4 @@
-import word_byte_window.vive
-import word_byte_lanes.vive
+imports word_byte_window word_byte_lanes
 
 places: word
 
@@ -15,8 +14,7 @@ fn ascii_space_lanes val value -> mask
   tab |= ff
   mask = tab | space
 
-places view:WordByteWindow@words
-places words:slice<word>
+places view:WordByteWindow@words words:slice<word>
 
 arithmetic wrapping
 

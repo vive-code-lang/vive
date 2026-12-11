@@ -3,13 +3,17 @@
 [Provider-bound edits](../../../EDITING.md#explicit-provider-bound-command) use
 [Core’s declaration command](../../../../core/Vive/Core/Declarations/Projection.lean)
 in both interpreted and compiled modes. `--snapshot` returns the checked
-declarations and the source files used to derive them. `--sources` returns
-only the files. Neither query executes provider operations.
+declarations and the source files used to derive them. `--sources` omits
+the declarations. Neither query executes provider operations.
 
 The [Python adapter](../../../tools/provider_snapshot.py) compares captured
 UTF-8 bytes with disk and identifies the ordered source manifest with Git’s
 ordinary blob identity. Canonical paths, private bodies, unused imports and
 Surface files linked into a single Core module all contribute to the revision.
+When a requested import resolves to a different path, the revision also
+includes the requested and selected paths. For example, moving an alias from
+one loaded file to another changes the revision even if the file list and
+public interface stay the same.
 Moving the same files to a different directory changes that revision.
 
 `require_current` repeats the actual Core load/check. Merely re-reading the old
@@ -22,8 +26,8 @@ cannot fall back to old facts; explicit Core source refusal retains its existing
 
 The opt-in `recheck='sources'` experiment replaces only the final freshness
 checks with Core's own loader. Initial captures still check declarations. The
-source-only reply carries no interface; its exact ordered path/text identity
-must match before the original checked interface can be reused. Default remains
+source-only reply must match the ordered files and import targets before the
+original checked interface can be reused. Default remains
 `checked`. See the [qualification protocol](../../../authoring/provider-edits/RECHECK.md)
 and [complete baseline costs](../../../authoring/provider-edits/README.md).
 This internal option changes no source grammar, public Core API, host ABI or
@@ -32,10 +36,11 @@ replay and matched costs are qualified at `f6d33b76`; the modest ~2% result
 leaves the full checked default in place. Both modes preserve the frozen
 transaction, peer and native resource histories.
 
-The editor interprets Core’s declaration command by default. Use
-`--core-query compiled` to run the declaration executable. Both modes refresh
-their dependencies under the query lock and use the selected engine for the
-final recheck. See the [compiled workflow study](../../../authoring/provider-edits/COMPILED.md)
+The editor reads the provider through the Surface frontend by default.
+Setting `--lake PATH` or `LAKE` selects the interpreted reader. Use
+`--core-query interpreted` or `--core-query compiled` to choose a separate
+Lake reader explicitly. Every engine reloads the provider for the final
+recheck. See the [compiled workflow study](../../../authoring/provider-edits/COMPILED.md)
 for the comparison at `2ff9ccb2`.
 
 Read the [frozen contract](CONTRACT.md) for concurrent-writer, compiler-version,

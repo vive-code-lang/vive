@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Launch
 import Vive.Compiler.Service.Profiles
 import Vive.Core.Reference.Policy.Frame
 
@@ -17,11 +18,13 @@ inductive Query where
   | bank (key : Key)
   | channel
   | transaction
+  /-- May block without consulting a launch option. -/
+  | publication
   deriving DecidableEq, Inhabited
 
 def restrict (q : Query) (c : RunOptions) : RunOptions :=
   match q with
-  | .fixed => {}
+  | .fixed | .publication => {}
   | .branch => {branch := c.branch}
   | .allocator => {allocation := c.allocation}
   | .bank key => {allocation := c.allocation, deny := if c.deny = some key then some key else none}
@@ -30,12 +33,9 @@ def restrict (q : Query) (c : RunOptions) : RunOptions :=
 
 private instance : Inhabited Vive.System.Row := ⟨Vive.System.Row.empty 0⟩
 
-def policy (cfg : RunOptions) (admit := true) : RunPolicy :=
-  {maxElements := if cfg.allocation then ({} : RunPolicy).maxElements else 0,admitParallel := admit}
-
 def protocol : Operation → Query
   | .channel _ | .sendWord .. | .recvWord .. => .channel
-  | .publication _ => .fixed
+  | .publication _ => .publication
   | .transaction _ => .transaction
 
 private def need : Policy.Question → Query

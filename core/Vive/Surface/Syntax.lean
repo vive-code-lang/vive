@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.IntegerOp
 import Vive.Surface.Lexer
 import Vive.Surface.Syntax.Lists
 
@@ -7,6 +8,20 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface
 
 open scoped Pass.Recursion
+
+/-- A plain replacement or a numeric update of a binding or single field. -/
+def Parser.assignmentOp (dotted : Bool) : Parse (Option Token) := do
+  if ← accept "=" then return none
+  let t ← peek
+  unless (IntegerOp.parse? t.text).isSome do
+    if dotted then parseError t "S_UNSUPPORTED" "dotted statement is outside field replacement"
+    else syntaxError t s!"expected =, found {t.text}"
+  discard take
+  expect "="
+  return some t
+
+@[inline] def Parser.updated (op : Option Token) (prior rhs : Expr) : Expr :=
+  op.elim rhs (fun t => .binary t prior rhs)
 
 def Parser.setMember (t : Token) : Parse Expr := do
   if t.text == "-" then
@@ -49,6 +64,48 @@ open Lean.Order in
   unfold Parser.selectMember
   repeat' first | assumption | apply monotone_const | monotonicity
 
+/-- A conditional in return position needs no temporary result or join.
+    Each continuation returns with the facts established by the condition. -/
+def Expr.returnAt (marker : Site) (e : Expr) : Stmt :=
+  match e with
+  | .matchValue {text := "if", ..} test ⟨[(_,_,then_,yes),(_,_,else_,no)]⟩ =>
+    .branch test #[yes.returnAt then_.toSite] #[no.returnAt else_.toSite]
+  | _ => .ret marker (some e)
+termination_by sizeOf e
+decreasing_by all_goals simp_wf; omega
+
+/-- Attach the original statement head even when a returned match
+    places its control-flow node at a different token. -/
+@[inline] def Parser.locatedStatement (head : Token) (stmt : Stmt) : Parse Stmt := do
+  if (← get).recordHeads then
+    modify fun c => {c with statementHeads := c.statementHeads.insert (stmt.site.line,stmt.site.column) head}
+  return stmt
+
+/-- A return statement and a concise function body use the same result reader. -/
+@[inline] def Parser.returned (head : Token) (read : Parse Expr) : Parse Stmt := do
+  if (← peek).text == "match" then
+    let matched ← take
+    let value ← read
+    let arms ← Parser.matchArms fun tag payload arrow => do
+      let result ← read
+      expect ";"
+      -- Custody facts are keyed by statement site. Each arm needs its own
+      -- authored site rather than sharing the outer return marker.
+      let arm ← Parser.locatedStatement arrow (result.returnAt arrow.toSite)
+      return (tag,payload,#[arm])
+    expect ";"
+    return .matchValue matched value arms
+  let e ← read
+  expect ";"
+  return e.returnAt head.toSite
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.returned_mono {γ : Type} [PartialOrder γ]
+    (head : Token) (read : γ → Parse Expr) (hf : monotone read) :
+    monotone (fun k => Parser.returned head (read k)) := by
+  unfold Parser.returned
+  repeat' first | assumption | apply monotone_const | monotonicity
+
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
@@ -71,13 +128,17 @@ mutual
       expect "0"
       pure (.unary t (.literal zero 0))
     | "if" => do
-      unless logical do syntaxError t "expected an expression"
       discard take
       let test ← expression
+      let then_ ← peek
       expect "then"
       let yes ← expression
+      let else_ ← peek
       expect "else"
-      pure (.call {t with text := "if word"} #[test,yes,← expression])
+      let no ← expression
+      if logical then return .call {t with text := "if word"} #[test,yes,no]
+      return .matchValue t test #[({then_ with text := "true"},#[],then_,yes),
+                                  ({else_ with text := "false"},#[],else_,no)]
     | "!" | "-" | "~" => do discard take; pure (.unary t (← expression 12))
     | "match" => do
       if logical then parseError t "S_UNSUPPORTED" "scalar match values require ordinary Source expressions"
@@ -92,6 +153,9 @@ mutual
     | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block))
     | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))
     | "(" => do discard take; let e ← expression; expect ")"; pure e
+    | "[" => do
+      unless logical do syntaxError t "expected an expression"
+      Parser.brackets expression
     | "." => do
       unless logical do syntaxError t "expected an expression"
       discard take
@@ -199,10 +263,7 @@ mutual
 
   def statement : Parse Stmt := do
     let t ← peek
-    let stmt ← statementFrom t
-    if (← get).recordHeads then
-      modify fun c => {c with statementHeads := c.statementHeads.insert (stmt.site.line,stmt.site.column) t}
-    return stmt
+    Parser.locatedStatement t (← statementFrom t)
   partial_fixpoint
 
   def statementFrom (t : Token) : Parse Stmt := do
@@ -210,21 +271,7 @@ mutual
     | "return" =>
       discard take
       if ← accept ";" then return .ret t.toSite none
-      if (← peek).text == "match" then
-        let matched ← take
-        let value ← expression
-        let arms ← Parser.matchArms fun tag payload arrow => do
-          let result ← expression
-          expect ";"
-          -- Custody facts are keyed by statement site. Each arm needs its own
-          -- authored site rather than sharing the outer return marker.
-          if (← get).recordHeads then
-            modify fun c => {c with statementHeads := c.statementHeads.insert (arrow.line,arrow.column) arrow}
-          return (tag,payload,#[Stmt.ret arrow.toSite (some result)])
-        expect ";"
-        -- statement records the outer return head for this actual match site.
-        return .matchValue matched value arms
-      let e ← expression; expect ";"; return .ret t.toSite (some e)
+      Parser.returned t expression
     | "if" =>
       discard take
       let cond ← expression
@@ -286,22 +333,27 @@ mutual
       if ← accept "." then
         let field ← identifier
         if (← peek).text == "." then parseError (← peek) "S_UNSUPPORTED" "field replacement accepts one declared field"
-        unless ← accept "=" do parseError (← peek) "S_UNSUPPORTED" "dotted statement is outside field replacement"
-        let e ← expression; expect ";"; return .assignField name field e
+        let op ← Parser.assignmentOp true
+        let e ← expression
+        expect ";"
+        return .assignField name field (Parser.updated op (.field (.name name) field) e)
       if (← peek).text == "(" then
         let names ← Parser.patternPayloads; expect ":="; let e ← expression; expect "else"
         return .patternBind name names e (← block)
       let ty ← if ← accept ":" then do
         let first ← peek; let annotation ← typeRef; pure <| some {first with text := annotation.spelling}
         else pure none
-      let binding ← accept ":="
-      unless binding do
-        if ty.isSome then syntaxError name "type annotation requires a binding"
-        expect "="
+      if ← accept ":=" then
+        let e ← expression
+        if ty.isNone then
+          if ← accept "else" then return .patternBind name #[] e (← block)
+        expect ";"
+        return .bind name ty e
+      if ty.isSome then syntaxError name "type annotation requires a binding"
+      let op ← Parser.assignmentOp false
       let e ← expression
-      if binding && ty.isNone then
-        if ← accept "else" then return .patternBind name #[] e (← block)
-      expect ";"; return if binding then .bind name ty e else .assign name e
+      expect ";"
+      return .assign name (Parser.updated op (.name name) e)
   partial_fixpoint
 end
 

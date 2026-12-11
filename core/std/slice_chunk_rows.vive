@@ -1,6 +1,6 @@
 import slice_chunks_mut.vive
 
-private record ChunkRowShape width:word count:word
+private record ChunkRowShape width count:word
 private record SliceChunkRows<T> anchored slice<T> base:word shape:ChunkRowShape
 
 places: word
@@ -13,11 +13,8 @@ private fn partition_rows val n width reverse -> shape:ChunkRowShape, first rema
   size = width
   pack shape size count
 
-places state:P
-places rows:SliceChunkRows<T>@data
-places shape:ref<ChunkRowShape>
-places data:slice<T>
-places rest:slice<T>@data
+places state:P rows:SliceChunkRows<T>@data shape:ref<ChunkRowShape>
+places data:slice<T> rest:slice<T>@data
 
 fn chunk_row_count edit shape -> n
   n = shape.count
@@ -64,7 +61,7 @@ fn slice_chunk_row<T> edit data edit rows val index -> row:slice<T>
   fail
 
 # The full rows and the remainder are disjoint children of the input.
-method visit_mut_chunk_rows<P,T> in rows:mutslice<T> remainder:mutslice<T> shape:ChunkRowShape state:P ok = err =
+method visit_mut_chunk_rows<P,T>(rows remainder:mutslice<T> shape:ChunkRowShape state:P) ok = err =
 
 private fn reverse_mut_rows<P,T> edit remainder rows:mutslice<T> edit shape:ChunkRowShape edit state
   invoke visit_mut_chunk_rows rows remainder shape state ?

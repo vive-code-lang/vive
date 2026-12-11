@@ -52,10 +52,10 @@ private def internalProgress (p : Checked) (name : String) (auth : Authority.Pla
         | .direct _ => body [] [] []
         | .network c =>
           let counts := [("controlStates",encode c.states.length)]
-          match Waiting.Network.bound? (Inspect.declarations p) p name q resolved auth c with
+          match Waiting.Network.bound? p.declarations p name q resolved auth c with
           | none => counted (body [] [] []) counts
           | some fuel =>
-            let service := name == "main" && (Service.entry p).isOk && fuel.val ≤ 100000
+            let service := name == "main" && (Service.entry p).isOk && fuel.val ≤ Service.Worker.fuel
             let report := body
               (["Vive.Core.Reference.Interleaving.Waiting.Network.Budget.complete",
                 "Vive.Core.Reference.Interleaving.Waiting.Network.Completion.recurrent"] ++

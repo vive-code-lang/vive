@@ -14,11 +14,11 @@ private fn divide_digit rem digit d:word -> q r:word
   q = estimate
   r = partial -% subtrahend
   if subtrahend > partial
-    q = q -% 1
-    r = r +% d
+    q -%= 1
+    r +%= d
     if subtrahend -% partial > d
-      q = q -% 1
-      r = r +% d
+      q -%= 1
+      r +%= d
 
 # Divide hi * 2^64 + lo, refusing a zero divisor or a quotient above 2^64-1.
 fn wide_divmod hi lo divisor:word -> quotient remainder:word

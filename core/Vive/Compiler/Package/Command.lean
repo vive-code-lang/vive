@@ -1,41 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Native
+import Vive.Compiler.Package.Recipes
 import Vive.Compiler.Package.Together
 import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
 import Vive.Compiler.Package.Reference
-import Vive.Compiler.LoopReport
+import Vive.Compiler.LoopReport.Profiles
 import Vive.Compiler.Opt.Inspect
 import Vive.Core.Declarations.Encoding
 import Vive.JsonInput
-import Vive.Surface.Package.Signature
-import Vive.Surface.Driver.FrameSignature
+import Vive.Compiler.Package.Signature
 
 namespace Vive.Compiler.Package
 open Lean Core
-
-/-- Logical APIs are read from the normally admitted root package header. -/
-structure SignatureRequest where
-  identity : String
-  logical : Json
-  entry : Option String := none
-  templates : Option Surface.Package.Templates := none
-  deriving FromJson
-
-/-- An archive includes its dependencies. Report only this package's
-    published templates, using the same spelling as a source query. -/
-def SignatureRequest.report (r : SignatureRequest) : Result Json := do
-  let published ← readTemplates (r.templates.getD [])
-  let rows : Surface.Package.Templates := published.filterMap fun (key,f) => do
-    guard (!f.assembly && f.file.startsWith (r.identity ++ "/"))
-    let name ← Source.templateName? key f
-    guard (r.entry.all (· == name))
-    return (name,f)
-  let report ← if !rows.isEmpty && r.entry.isSome then do
-      -- Template names are unqualified. Still check all required definitions.
-      discard (Surface.Package.signatureModules r.logical)
-      Surface.Driver.signatureReport r.identity none #[]
-    else Surface.Package.callableSignatures r.identity r.logical r.entry
-  return Surface.Driver.withTemplates report rows (fun _ => "package")
 
 structure EditRequest extends SourceRequest where
   edits : String

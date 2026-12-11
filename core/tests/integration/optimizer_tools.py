@@ -19,6 +19,13 @@ def opt(*args, fail=False, status=0):
     return result.stdout
 
 
+def dev_probe(*args):
+    run = subprocess.run([sys.executable, CORE.parent/'dev', 'probe', *args],
+                         capture_output=True, text=True)
+    assert run.returncode == 0, (run.stderr, run.stdout)
+    return json.loads(run.stdout)
+
+
 def partitioned_bounds(tmp):
     source = tmp/'views.vive'
     views = [f'v{i}' for i in range(40)]
@@ -149,6 +156,17 @@ def word_guards(tmp):
         assert run['match'] and run['native']['result'] == result
 
 
+def word_instructions():
+    packed = CORE/'tests/integration/source_forms/packed_words.vive'
+    lines = opt('inspect', packed, 'main', '--through', 'input', '--at', 'lane.').splitlines()
+    diff, total = [line.split(' = ') for line in lines]
+    assert diff[1].startswith('lane.absdiff ') and diff[1].endswith(' 8')
+    assert total[1] == f'lane.reduce_add {diff[0].partition("] ")[2]} 8'
+    opus = CORE/'tests/fixtures/media/opus.vive'
+    shift = opt('inspect', opus, 'opus_head', '--through', 'input', '--at', 'sar')
+    assert ' = sar ' in shift and shift.rstrip().endswith(' 0 16')
+
+
 def host_probes(tmp):
     opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -229,10 +247,7 @@ def reduce_observation(tmp):
     assert reduced['reference']['result'][0] == 12
     saved = json.loads(small.read_text())['probe']['failure']
     assert saved == dict(stage='reference', difference=reduced['firstDifference'])
-    replay = subprocess.run([sys.executable, CORE.parent/'dev', 'probe', small, '--expect', 'null', '--', '7'],
-                            capture_output=True, text=True)
-    assert replay.returncode == 0, (replay.stderr, replay.stdout)
-    assert json.loads(replay.stdout)['native']['result'][0] == 16
+    assert dev_probe(small, '--expect', 'null', '--', '7')['native']['result'][0] == 16
 
 
 def surface_import_snapshot(tmp):
@@ -246,6 +261,9 @@ def surface_import_snapshot(tmp):
                         'pub apply(x:v.N)->v.N{return v.twice(x);}')
     source.write_text('import calc.vive\nproc enter in val x:word y?:word ok = y err =\n'
                       '  call apply x y ?\n  return ok\nend\n')
+    mapped = dev_probe(source, 'enter', '3', '--line', '3', '--out-dir', tmp)
+    assert mapped['match'] and mapped['native']['result'] == 6
+    assert any(row['instruction'].startswith('call apply ') for row in mapped['mappedInstructions'])
     snapshot = tmp / 'surface.vir'
     opt('repro', source, 'enter', '--out', snapshot)
     original = opt('inspect', source, 'enter', '--through', 'input')
@@ -253,6 +271,19 @@ def surface_import_snapshot(tmp):
         path.unlink()
     assert opt('replay', snapshot, 'enter', '--through', 'input') == original
     assert json.loads(opt('replay', snapshot, 'enter', '--emit', 'reference', '--', '3'))['result'] == 6
+
+
+def bundled_value_snapshot(tmp):
+    source = tmp / 'text.vive'
+    source.write_text('module text; import std.bytes as b; import std.utf8 as u; '
+                      'pub same(view x:Bytes,view y:Bytes)->Bool {return u.valid(x) && b.equal(x,y);}')
+    snapshot = tmp / 'text.vir'
+    opt('repro', source, 'same', '--out', snapshot)
+    source.unlink()
+    for left, right, result in [('61', '61', 1), ('ff', 'ff', 0), ('61', '62', 0)]:
+        observed = opt('replay', snapshot, 'same', '--emit', 'reference',
+                       '--', f'hex:{left}', f'hex:{right}')
+        assert json.loads(observed) == {'status': 'ok', 'result': result}
 
 
 def loan_snapshot(tmp):
@@ -278,6 +309,7 @@ def main():
         tmp = Path(directory)
         loan_snapshot(tmp)
         surface_import_snapshot(tmp)
+        bundled_value_snapshot(tmp)
         reduce_observation(tmp)
         src, dep = tmp/'input.vive', tmp/'read.vive'
         dep.write_text('proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')
@@ -327,6 +359,7 @@ def main():
         reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
         assert any(x['proved'] for x in reduced['accesses'])
         word_guards(tmp)
+        word_instructions()
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)

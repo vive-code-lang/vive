@@ -84,7 +84,7 @@ theorem usable_checker (ok : prepare work env ext ts = .ok checker) : Usable che
 /-- Evidence ties the emitted workers to this preparation and the
     requested instance queue of the ordinary compiler. -/
 def Results (units : Array Input) (env : TypeEnv) (ext pub : Visible) (out : CheckedModule) :=
-  let ts := schemes units
+  let ts := schemes env units
   let ws := workList units
   ∃ checker s q log, Elaboration.Templates.collect units env pub = .ok ts ∧ prepare ws env ext ts = .ok checker ∧
     Report units ws ts pub checker.problem s q log out.functions
