@@ -74,9 +74,23 @@ fn named seed -> out
     return reason
   read(doubled, value: result, code: reason)?
   return result
+
+struct Meter value:word
+private fn Meter_read(edit meter:Meter, n, step=2) -> value ! code
+  meter.value += n
+  if !n fail 9
+  return meter.value * step
+fn measured n -> out
+  meter := Meter(10)
+  if !try meter.read(n, value: first, code: reason)
+    return reason
+  if try meter.read(.., step: 3, value: second)
+    return first + second
+  return code
 """)
-    run_cases(path, 'named', work, [(0, 9), (4, 16)])
-    check_framed(path, 'named')
+    for name, success in [('named', 16), ('measured', 82)]:
+        run_cases(path, name, work, [(0, 9), (4, success)])
+        check_framed(path, name)
 
 
 def imported_split(work):
@@ -122,6 +136,24 @@ end
     bridge.unlink()
     obs = subprocess.check_output([*opt, 'replay', snapshot, 'apply', '--emit', 'reference', '--', '0'])
     assert json.loads(obs)['result'] == 7
+
+
+def refusal_groups(work):
+    source = work / 'limits.vive'
+    source.write_text("""places: word
+places at:word
+private fn limits n:word -> count:word ! count:word at tag code:u8
+  if n == 0 fail 256 257 255 128
+  return n
+fn observe_limits n:word -> word
+  if try invoke limits(..)
+    return count
+  return count + at + word(tag +% code)
+""")
+    run_cases(source, 'observe_limits', work, [(9, 9), (0, 640)])
+    source.write_text(source.read_text().replace('! count:word', '! count:u8'))
+    refused = subprocess.run([BIN/'vive', 'check', source], capture_output=True)
+    assert refused.returncode and b"conflicting failure type for 'count'" in refused.stderr
 
 
 def mixed_calls(work):
@@ -484,6 +516,7 @@ def main():
         declared_properties(work)
         emitted_result(work)
         named_exits(work)
+        refusal_groups(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

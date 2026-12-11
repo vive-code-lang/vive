@@ -154,9 +154,8 @@ private theorem body_sites {a : Frame.Logical.Terminal.Arm last} (h : body path 
     have z := operandSites src a bound
     exact written_sites (Emission.emit_iff.mp emit) (by simp [orig,z]) (by simp; omega)
   · cases h
-    rw [Array.toList_append,Emission.updated,Sites.append]
-    have raw := src.extract (a.arrow+1) last
-    exact ⟨Emission.ordinary_sites (by rw [Array.toList_append]; exact Sites.append.mpr ⟨orig,raw⟩),src.extract _ _⟩
+    rw [Array.toList_append,Sites.append]
+    exact ⟨orig,src.extract _ _⟩
 
 private theorem endRow_bound (braced : Bool) (live : i < ts.size) : endRow ts braced i ≤ ts.size := by
   unfold endRow

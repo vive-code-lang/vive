@@ -113,7 +113,7 @@ To pass a copyable record or alternative as an argument, give `--inputs` the sam
 
 ## Build a fixed-input executable
 
-`run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Calling the binary again repeats the same calculation.
+`run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Calling the binary again repeats the same calculation. File imports keep their original targets even if the project directory contains spaces.
 
 <!-- vive:run -->
 ```sh
@@ -197,6 +197,12 @@ With the [installed compiler](../python/README.md#look-up-a-call), run
 call forms. Use `./vive signature` in a checkout.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
+
+A [mixed module](../core/tests/integration/typed_modules/mixed.vive) can call
+value functions and logical procedures in the same file. Run
+`./vive signature core/tests/integration/typed_modules/mixed.vive` to see
+`round(x)` with its checked `Temp` input and result, and `y = next(x)` with
+its logical `word` places. Imported values use their visible qualifiers.
 
 An optional input has a `default` field with its exact decimal value as a
 string. The positional call example omits optional trailing inputs. Run

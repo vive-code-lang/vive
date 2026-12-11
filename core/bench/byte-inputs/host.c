@@ -8,6 +8,7 @@ extern bool vive_lifetime(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t 
 extern bool vive_walk(uint8_t *, size_t, uint64_t, uint64_t *);
 extern bool vive_window_at(const uint8_t *, size_t, uint64_t, uint64_t *);
 extern bool vive_literal_at(uint64_t, uint64_t *);
+extern bool vive_literal_window(uint8_t *, size_t, uint64_t, uint64_t *);
 int main(void) {
     uint8_t data[12] = {1,2,3,4,5,6,7,8,9,10,11,12};
     uint8_t saved[12]; uint64_t n=0;
@@ -29,5 +30,7 @@ int main(void) {
     if (!vive_literal_at(0,&n) || n!=UINT64_C(0x22a9c3ff0023203c)) return 10;
     if (!vive_literal_at(1,&n) || n!=UINT64_C(0x5c22a9c3ff002320)) return 11;
     if (vive_literal_at(2,&n) || n!=UINT64_C(0x5c22a9c3ff002320)) return 12;
+    if (!vive_literal_window(data,1,2,&n) || data[0]!=0xa9 || n!=0xa9) return 13;
+    if (vive_literal_window(data,1,3,&n) || data[0]!=0xa9 || n!=0xa9) return 14;
     puts("shared reads, overlapping read windows, disjoint writes, returned slices, recursive windows, fixed extents and refusal prefix passed");
 }

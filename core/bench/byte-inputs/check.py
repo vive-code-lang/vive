@@ -14,7 +14,7 @@ def check(binary, cc, sanitize):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         generated = []
-        for name in ('aliases', 'lifetime', 'walk', 'window_at', 'literal_at'):
+        for name in ('aliases', 'lifetime', 'walk', 'window_at', 'literal_at', 'literal_window'):
             source = work / (name + '.c')
             with source.open('w') as output:
                 subprocess.run([binary, 'export', HERE / 'aliases.vive', name, 'vive_' + name], stdout=output, check=True)

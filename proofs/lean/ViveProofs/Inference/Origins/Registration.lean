@@ -15,11 +15,12 @@ open Inference.Templates (schemes collect_headers)
 open Vive.Core.Result (bind_ok)
 
 def Worker (units : Array (String × ParsedModule)) (f : CheckedFunction) :=
-  ∃ g : Generated f, Registration (workList units) (schemes units) g.row.work g.formals
+  ∃ g : Generated f, ∃ env, Registration (workList units) (schemes env units) g.row.work g.formals
 
-private theorem collect (prep : prepare (workList units) env ext (schemes units) = .ok checker)
-    (group : Reads (solveGroup units (workList units) (schemes units) pub) checker.problem (fs,targets) z)
-    (member : f ∈ fs) : Worker units f := by
+private theorem collect (prep : prepare (workList units) env ext (schemes env units) = .ok checker)
+    (group : Reads (solveGroup units (workList units) (schemes env units) pub) checker.problem (fs,targets) z)
+    (member : f ∈ fs) :
+    ∃ g : Generated f, Registration (workList units) (schemes env units) g.row.work g.formals := by
   unfold solveGroup at group
   obtain ⟨_,_,seed,group⟩ := (reads_bind ..).mp group
   obtain ⟨_,_,read,group⟩ := (reads_bind ..).mp group
@@ -35,7 +36,8 @@ private theorem collect (prep : prepare (workList units) env ext (schemes units)
   obtain ⟨decl,path,origins⟩ := emitted made
   exact ⟨⟨row,q,z,generated,decl,path,decl ▸ shape,origins⟩,header⟩
 
-theorem prepared_worker (ok : checkPrepared units env ext pub = .ok out) (member : f ∈ out.functions) : Worker units f := by
+theorem prepared_registration (ok : checkPrepared units env ext pub = .ok out) (member : f ∈ out.functions) :
+    ∃ g : Generated f, Registration (workList units) (schemes env units) g.row.work g.formals := by
   unfold checkPrepared at ok
   obtain ⟨ts,ts_,ok⟩ := bind_ok ok
   cases (collect_headers ts_).2
@@ -46,6 +48,10 @@ theorem prepared_worker (ok : checkPrepared units env ext pub = .ok out) (member
   obtain ⟨_,_,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
   exact collect prep (ViveProofs.Parser.finish_iff.mp solved) member
+
+theorem prepared_worker (ok : checkPrepared units env ext pub = .ok out) (member : f ∈ out.functions) : Worker units f :=
+  let ⟨g,header⟩ := prepared_registration ok member
+  ⟨g,env,header⟩
 
 theorem Worker.retain (h : Worker units f) (decl : f'.decl = f.decl) (path : f'.path = f.path)
     (origin : f'.origins = f.origins) : Worker units f' := by
@@ -68,7 +74,7 @@ theorem frontend_worker (ok : Frontend.admit graph provider opts = .ok front) (m
 def Lexical (f : CheckedFunction) := ∃ fn, f.decl.value = .function fn ∧ accounted (Source (written fn) fn) f.origins
 
 theorem Worker.lexical (w : Worker units f) (unique : Headers.UniqueNames (workList units)) : Lexical f := by
-  obtain ⟨g,reg⟩ := w
+  obtain ⟨g,_,reg⟩ := w
   refine ⟨_,g.shape,?_⟩
   rw [←reg.own unique]
   exact g.edges

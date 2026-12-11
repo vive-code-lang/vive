@@ -261,10 +261,7 @@ def assignLocals (first : Token) : Compile Unit := do
     initialValue first (← bindingType e) e
     expect ";"
     return
-  if targets.size == 1 then
-    let dst ← if logical && !(← get).cursor.hasPlace first.text then bindLocal first (← bindingType e)
-      else writablePlace first
-    expressionTo dst e
+  if targets.size == 1 then expressionTo (← assignmentPlace first e) e
   else
     targets := targets.reverse
     let existing ← targets.findSomeM? fun n => nameType n.text

@@ -16,10 +16,10 @@ open Elaboration.Templates (Definitions definitions collect calls)
 def scope (d : Decl) := Std.HashSet.ofList [d.name.text]
 def localFns (d : Decl) (fn : FunctionDecl) := ({} : Definitions).insert d.name.text fn
 def sole (path : String) (d : Decl) (fn : FunctionDecl) (b : Token) :=
-  ({} : Table).insert d.name.text (plan path d fn b)
+  ({} : Table).insert d.name.text (plan {} path d fn b)
 
 def SelfContained (path : String) (d : Decl) (fn : FunctionDecl) (b : Token) :=
-  let t := plan path d fn b
+  let t := plan {} path d fn b
   Public {} (localFns d fn) t ∧ References {} (localFns d fn).contains t #[]
 
 theorem same_names (path : String) (d : Decl) (fn : FunctionDecl) (b : Token) :
@@ -28,7 +28,7 @@ theorem same_names (path : String) (d : Decl) (fn : FunctionDecl) (b : Token) :
   simp [sole,localFns,Std.HashMap.contains_insert]
 
 theorem sole_entry (path : String) (d : Decl) (fn : FunctionDecl) (b : Token) :
-    (sole path d fn b).get! d.name.text = plan path d fn b := by
+    (sole path d fn b).get! d.name.text = plan {} path d fn b := by
   simp [sole,Std.HashMap.get!_eq_getElem!]
 
 theorem scope_self (d : Decl) : d.name.text ∈ scope d := by
@@ -48,12 +48,12 @@ theorem Contract.locals (c : Contract d fn b) (one : src.declarations = #[d]) (p
 theorem Contract.collect (c : Contract d fn b) (one : src.declarations = #[d]) (path : String) {ts : Table} :
     (collect #[(path,src)] {} (scope d) = .ok ts ∧ calls {} (ts.get! d.name.text) ts.contains = .ok #[]) ↔
       SelfContained path d fn b ∧ ts = sole path d fn b := by
-  let t := plan path d fn b
+  let t := plan {} path d fn b
   let table := sole path d fn b
   let defs := localFns d fn
   have entry : t.decl.name.text ∈ scope d := scope_self d
   have hit : table[d.name.text]? = some t := by simp [table,sole,t]
-  have tbl : Templates.schemes #[(path,src)] = table := c.table one path
+  have tbl : Templates.schemes {} #[(path,src)] = table := c.table one path
   rw [Templates.Lexical.collect_iff, Templates.Lexical.WellFormed, tbl, c.locals one path]
   rw [and_iff_right (c.legal one path)]
   constructor

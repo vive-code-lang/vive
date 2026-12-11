@@ -11,7 +11,7 @@ arithmetic wrapping
 
 fn list_init<T> ?list:LinkedList<T> capacity -> list
   let entries:slots<T>, links:owner
-  guard capacity <= 9223372036854775807
+  guard capacity <= i64.max
   words = capacity + capacity
   owner.new links words ?
   using on fail links
@@ -52,7 +52,7 @@ private fn storage<T> edit entries edit links, capacity
   cap = entries.capacity
   guard capacity > cap else done
   grow:
-  guard capacity <= 9223372036854775807
+  guard capacity <= i64.max
   if cap <= 4611686018427387903
     next = max(cap + cap, 4, capacity)
     goto allocate
