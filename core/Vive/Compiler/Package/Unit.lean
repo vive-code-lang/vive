@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Build
+import Vive.Core.IR.Declarations
 import Vive.Source.Syntax
 import Vive.Core.Requirements.Uses
 import Vive.Core.Optimize.CallSummary
 
-/-! The compiler cache stores resolved instructions and checked frame facts.
-    Reconstruct SSA from the current signature table when a native consumer
-    opens a body. Source and editable VIR always go through admission. -/
+/-! Resolved instructions, public summaries and checked frame facts in a
+    compiled package. Source and editable VIR always go through admission. -/
 namespace Vive.Compiler.Package
 open Core
 
@@ -21,24 +20,10 @@ structure SavedFrame where
   forgets : List (Nat × Ty)
   deriving Inhabited, DecidableEq
 
-def SavedFrame.capture (p : CheckedProc) : SavedFrame :=
-  ⟨p.unwind, p.occupied, p.implicitForgets⟩
-
-def SavedFrame.open (f : SavedFrame) (decl : Proc) (code : Array Instr) (signatures : SSA.Signatures) : CheckedProc :=
-  {CheckedProc.ofCode decl code f.unwind f.occupied signatures with implicitForgets := f.forgets}
-
 structure Body extends SavedFrame where
   decl : Proc
   code : Array Instr
   excludesExplicitFault : Bool := false
-
-def SavedFrame.body (frame : SavedFrame) (p : CheckedProc) : Body :=
-  ⟨frame, p.decl, p.code, p.excludesExplicitFault⟩
-
-def Body.pack (p : CheckedProc) : Body := (SavedFrame.capture p).body p
-
-def Body.open (b : Body) (signatures : SSA.Signatures) : CheckedProc :=
-  {b.toSavedFrame.open b.decl b.code signatures with excludesExplicitFault := b.excludesExplicitFault}
 
 structure Member where
   signature : Proc

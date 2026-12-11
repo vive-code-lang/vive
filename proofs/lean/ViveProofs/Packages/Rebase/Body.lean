@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Rebase
-import Vive.Compiler.Package.Unit
+import Vive.Compiler.Package.Frames
 
 /-! The packed worker depends on its original body and the installed
     names in its calls and metadata. Unrelated names can change freely. -/
