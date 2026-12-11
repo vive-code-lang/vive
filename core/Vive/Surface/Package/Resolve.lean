@@ -8,9 +8,6 @@ import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Package
 
-/-- A file-local procedure has a fourth component for its source path. -/
-def unitSymbol (m : Interface) (path name : String) := physicalName [m.package,m.name,path,name]
-
 def builtinType? (label : String) (mode : ParamMode) : Option Ty := do
   let binding ← Intrinsic.lookup? label
   match binding.type label,mode with

@@ -4,7 +4,7 @@ import Vive.Identifier.Qualified
 import Vive.Surface.Intrinsic
 import Vive.Source.Visibility
 import Vive.Surface.Elaboration.Numeric
-import Vive.Surface.Frame.TypeNames
+import Vive.Surface.Frame.TypeNames.Scope
 
 /-! Logical package members, their physical names and the scope that resolves
     imported procedures and types. -/
@@ -60,6 +60,9 @@ structure Interface where
   deriving Inhabited
 
 def Interface.origin (m : Interface) := m.package ++ "/" ++ m.name
+
+/-- A file-local procedure has a fourth component for its source path. -/
+def unitSymbol (m : Interface) (path name : String) := physicalName [m.package,m.name,path,name]
 
 def Interface.noteProcedure (m : Interface) (name path : String) (site : Site) (isPrivate : Bool) : Interface :=
   if isPrivate && m.procedureSites.contains name then m
