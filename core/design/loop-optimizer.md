@@ -2144,7 +2144,10 @@ For [affine transfers](../tests/integration/loop_affine/check.py), run
 The client compares Reference and C with independent byte images,
 including the prefix written before a short read or store. It checks
 overlapping views through the C entry and the ordered reductions
-through Rust.
+through Rust. The [permutations](../tests/integration/loop_affine/words.vive)
+share one loop body. Inspect the tiled transfer with
+`vive loops core/tests/integration/loop_affine/words.vive permute`
+or use `permute_last` to observe the final word.
 
 For loop-invariant code motion and induction-variable strength reduction,
 run `./dev check loops --test core/tests/integration/loop_plans/motion.py`.

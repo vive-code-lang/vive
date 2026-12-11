@@ -77,18 +77,10 @@ def check_kernels(out):
 
 
 def check_words(out):
-    template = (HERE / "words.vive").read_text()
     source = bytes((i * 31 + 7) % 256 for i in range(2600))
-    units, frames = [], []
-    for width, layout, observed in [(1, "u8", False), (2, "u16be", False), (4, "u32le", False),
-                                    (8, "u64be", False), (8, "u64be", True)]:
-        text = template.replace("u64be", layout).replace("mul t row 8", f"mul t row {width}")
-        text = text.replace("mul t col 8", f"mul t col {width}")
-        if observed:
-            text = text.replace("ok = err =", "last?:word ok = last err =")
-            text = text.replace("done: return ok", "done: set last value\n  return ok")
-        name = "permute_last" if observed else f"permute_{layout}"
-        units.append(text.replace("proc permute ", f"proc {name} "))
+    frames = []
+    for name, width in [("permute_u8", 1), ("permute_u16be", 2), ("permute_u32le", 4),
+                        ("permute", 8), ("permute_last", 8)]:
         for ns, nd in [(2600, 2600), (168*14 + 19*width, 2600), (2600, 2 + 136*18 + 15*width)]:
             dest = bytes([0xcd]) * nd
             expected = bytearray(dest)
@@ -102,12 +94,10 @@ def check_words(out):
                     expected[b:b+width] = source[a:a+width]
                 if not ok:
                     break
-            last = int.from_bytes(source[a:a+width], "big") if observed and ok else None
+            last = int.from_bytes(source[a:a+width], "big") if name == "permute_last" and ok else None
             frames.append(Frame(name, (source[:ns],), dest, (), ok, bytes(expected), last))
-    unit = out / "words.vive"
-    unit.write_text("\n".join(units))
     arch = ["-march=native"] if platform.machine() == "x86_64" else []
-    check_frames(out, unit, frames, ["-O3", *arch])
+    check_frames(out, HERE / "words.vive", frames, ["-O3", *arch])
 
 
 def check_rust(out):
