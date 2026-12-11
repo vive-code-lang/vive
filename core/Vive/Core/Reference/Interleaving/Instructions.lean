@@ -17,8 +17,9 @@ def bounds (size : Nat) : Instr → Bool
 
 /-- Typed views, byte and word spans are caller-owned descriptors. Transactions can
     write their backing storage, but do not replace the descriptors. -/
-def descriptor (q : CheckedProc) (i : Nat) :=
-  q.decl.args[i]?.any fun slot => slot.live && (slot.ty.isMemoryView || slot.ty.isTypedView)
+abbrev incoming (slot : Slot) := slot.live && (slot.ty.isMemoryView || slot.ty.isTypedView)
+
+def descriptor (q : CheckedProc) (i : Nat) := q.decl.args[i]?.any incoming
 
 def preserves.additional (i : Nat) : Op → Bool
   | .host h => h.destination != some i

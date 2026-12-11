@@ -56,10 +56,7 @@ theorem Same.parent (h : Same q live s t) (i : Nat) (on : i ∈ live) : t[source
 
 theorem Same.input (h : Same q live s t) : SameSlots q s t := by
   intro i seen
-  have inside : i < q.decl.args.length := by
-    cases entry : q.decl.args[i]? <;> simp [Interleaving.Schedule.descriptor,entry] at seen
-    exact (List.getElem?_eq_some_iff.mp entry).1
-  exact h i (by simp [watched,inside,seen])
+  exact h i (List.mem_append_left _ (List.mem_append_left _ (Analysis.Indexed.mem_matching.mpr seen)))
 
 theorem Same.locals (h : Same q live s t) : locals q t live = OctetLifetime.locals q s live :=
   locals_eq h.slot
