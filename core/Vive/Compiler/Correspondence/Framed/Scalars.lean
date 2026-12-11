@@ -103,7 +103,10 @@ def calculate (t : Token) (a b : String) (dst : Option String) (test := false)
     let compute := fun out x y => effect t.toSite op [out,x,y] (if checked then .propagate else .next)
     return ← receiveNumber t.toSite ty dst expected fun slot => do
       if (Surface.IntegerOp.shift? t.text).isSome then
-        types.shift checked ty left right slot a b (fun label => temporary label) (integerInto t.toSite) compute
+        let shift := if types.isWord ty then fun out x y => do
+          discard <| arithmetic t x y (some out) false
+        else compute
+        types.shift checked ty left right slot a b (fun label => temporary label) (integerInto t.toSite) shift
       else compute slot a b
   arithmetic t a b dst test
 
