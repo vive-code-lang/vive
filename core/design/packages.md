@@ -3970,7 +3970,9 @@ the driver tracks the response files, including nested `@file` arguments.
 Changing a linker response file, `LIBRARY_PATH` or `LD_RUN_PATH` relinks an
 executable or shared library and reuses its objects.
 Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
-include can select a different header.
+include can select a different header. If the compiler or linker reports
+a relative file path, each build checks it against the current working
+directory.
 
 Pass `--provider-object FILE` to link a specific object or archive. When
 linking an executable or shared library with custom linker options on Linux

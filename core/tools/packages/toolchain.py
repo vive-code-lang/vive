@@ -139,7 +139,8 @@ class Toolchain:
         with obj.with_suffix(".c").open("rb") as source:
             execute([self.cc, *self.flags, *includes, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
         if includes:
-            return file_stamps(p.absolute() for p in read_dependencies(depfile))
+            # Relative -I and CPATH entries are resolved from the caller's directory.
+            return file_stamps(read_dependencies(depfile))
 
     def runtime_objects(self, session, sources, header):
         if not sources:
@@ -190,7 +191,8 @@ class Toolchain:
                 with self.link_inputs.stdout(dest) as trace:
                     execute(command, stdout=trace, env={**os.environ, "TMPDIR": work})
                 try:
-                    inputs = file_stamps(self.link_inputs.files(dest, Path.cwd()))
+                    # Preserve relative -L and LIBRARY_PATH entries for the next invocation.
+                    inputs = file_stamps(self.link_inputs.files(dest, Path(".")))
                 except ValueError as error:
                     # --verbose and --print-memory-usage mix diagnostics into the trace.
                     print(f"vive package: cannot reuse this link ({error})", file=sys.stderr)
