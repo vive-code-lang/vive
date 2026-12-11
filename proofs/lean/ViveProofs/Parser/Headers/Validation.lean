@@ -13,7 +13,9 @@ open Vive.Surface.Frame.Logical (Parameter Schema)
 def FitsSuccess (p : Schema) (x : Parameter) :=
   ∀ y, p.known[x.name]? = some y → (y.mode = "out" ∨ y.mode = "take") ∧ x.ty = y.ty
 
-def FitsFailure (p : Schema) (x : Parameter) := ∀ y, p.known[x.name]? = some y → y.ty = x.ty
+def FitsFailure (p : Schema) (x : Parameter) :=
+  (∀ y, p.known[x.name]? = some y → y.ty = x.ty) ∧
+  (∀ y ∈ p.outputs, y.name = x.name → y.ty = x.ty)
 
 structure Legal (p : Schema) : Prop where
   unshadowed : ∀ x ∈ p.added, x.name ∉ p.inputs.filterMap (·.inputPath.head?)

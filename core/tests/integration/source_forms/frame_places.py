@@ -134,6 +134,24 @@ end
     assert json.loads(obs)['result'] == 7
 
 
+def refusal_groups(work):
+    source = work / 'limits.vive'
+    source.write_text("""places: word
+places at:word
+private fn limits n:word -> count:word ! count:word at tag code:u8
+  if n == 0 fail 256 257 255 128
+  return n
+fn observe_limits n:word -> word
+  if try invoke limits(..)
+    return count
+  return count + at + word(tag +% code)
+""")
+    run_cases(source, 'observe_limits', work, [(9, 9), (0, 640)])
+    source.write_text(source.read_text().replace('! count:word', '! count:u8'))
+    refused = subprocess.run([BIN/'vive', 'check', source], capture_output=True)
+    assert refused.returncode and b"conflicting failure type for 'count'" in refused.stderr
+
+
 def mixed_calls(work):
     path = work/'mixed.vive'
     path.write_text("""module mixed;
@@ -494,6 +512,7 @@ def main():
         declared_properties(work)
         emitted_result(work)
         named_exits(work)
+        refusal_groups(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

@@ -256,12 +256,14 @@ fn add_sample(..Weighted)
 </code></pre>
 <p>A static loop can declare <code>signature Pair{i}(edit row{i}:mutbytes, size{i}:word)</code> for each index. A procedure can then take <code>..Pair0, ..Pair1</code> in order. <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Input groups and both exits</a> · <a href="../../proofs/lean/ViveProofs/Parser/Headers/InputGroups.lean">Substitution proof</a></p>
 <p>A logical procedure or named signature can list its input groups directly after its name. In <code>fn grow edit cap val shift</code>, <code>cap</code> names the caller's edited place and <code>shift</code> names a detached value. A mode begins a new group. A type annotation, field selection or named splice completes a group. For example, <code>fn inspect ..Bounds row(first last) limit</code> takes the inputs of <code>Bounds</code>, the record <code>row</code> whose fields it selects, and an ordinary <code>limit</code>. A comma can end a group explicitly, including when an ordinary input follows untyped edited names. Grouped names before a type annotation share that type. Procedures with empty frames can use <code>()</code>. The reader normalizes both header forms before expanding named inputs, so they share the same type defaults, ownership on both exits and caller ABI.</p>
-<p>Both input spellings accept adjacent typed groups on either exit. After <code>-&gt;</code>,
-a type annotation applies to every name in its group. After <code>!</code>, each
-name denotes one failure place. In <code>-&gt; low high:u8 count:word ! count code:u8 limit:word</code>,
-<code>low</code> and <code>high</code> are bytes. On refusal <code>count</code> keeps its declared type
-because only <code>code</code> has the <code>:u8</code> annotation. A comma can separate groups
-on success and individual places on refusal.</p>
+<p>Both exits accept groups of names sharing a type. After <code>-&gt;</code>, an annotation
+applies to every name in the group. After <code>!</code>, it applies to the last name
+and all earlier names without a declared type. In
+<code>-&gt; low high:u8 count:word ! count tag code:u8</code>, <code>low</code>, <code>high</code>, <code>tag</code>
+and <code>code</code> are bytes. Both exits use the same word <code>count</code>. An explicit
+annotation on a shared place must match its type. Earlier names from
+named place declarations also keep their type. With <code>places: word</code>,
+use <code>! tag, code:u8</code> to give a fresh <code>tag</code> the module default.</p>
 <p>Parenthesized inputs can omit the comma after a type, default, field
 selection or signature splice. In <code>fn mix(x:u8 y z:word=1)</code>, <code>x</code> is
 a required byte and both words default to one. Use a comma to end a
@@ -2537,7 +2539,7 @@ place-selector = &quot;(&quot;, ( &quot;..&quot; | CORE-NAME, { CORE-NAME } ), &
 opened-place = &quot;..&quot;, CORE-NAME | selected-place ;
 named-input = logical-input | [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; ], &quot;..&quot;, CORE-NAME
             | &quot;..&quot;, CORE-NAME, &quot;:&quot;, CORE-NAME ;
-logical-error = CORE-NAME, [ &quot;:&quot;, frame-word ] ;
+logical-error = CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ] ;
 logical-frame-states = &quot;(&quot;, frame-states, &quot;)&quot;, [ &quot;-&gt;&quot;, frame-states ], [ &quot;!&quot;, frame-states ] ;
 frame-states = frame-state, { &quot;,&quot;, frame-state } ;
 frame-state = &quot;%&quot;, CORE-NAME, [ &quot;.&quot;, CORE-NAME ] ;
