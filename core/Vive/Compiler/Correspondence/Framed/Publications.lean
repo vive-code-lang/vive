@@ -23,11 +23,11 @@ def ReturnSite.Verified (site : ReturnSite) (s : Frame.Order.Program) (q : Check
   ∀ row, site.tuple? = some row → row.result.Verified s q
 
 def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc)
-    (checks : Frame.Lifetime.Checks s q) : Result (PLift (site.Verified s q)) := do
+    (checks : Thunk (Capture.Checks s q)) : Result (PLift (site.Verified s q)) := do
   match h : site.tuple? with
   | none => return ⟨by simp [Verified,h]⟩
   | some row =>
-    let valid ← row.result.verify s q checks
+    let valid ← row.result.verify s q checks.get
     return ⟨by simpa [Verified,h] using valid.down⟩
 
 /-- A top-level result list belongs to its original logical header.
@@ -153,7 +153,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let body : Body src ctx g q := by unfold Body; rw [script_eq read]; rwa [bindings.unique] at b
     let ranges ← Iteration.checkBody body
     let source := Frame.Expansion.source body
-    let checks := Frame.Lifetime.Checks.prepare source q
+    let checks := deferredIndex fun _ => Capture.Checks.prepare source q
     let exits ← Certification.all (fun x => x.verify source q checks) plan.exits.toList
     let invocations ← InvocationPlan.all src source q plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList
