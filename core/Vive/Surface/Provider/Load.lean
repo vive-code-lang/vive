@@ -5,10 +5,16 @@ import Vive.Surface.Provider.Errors
 
 namespace Vive.Surface.Provider
 
-def Catalog.load (file : System.FilePath) (others : List System.FilePath := [])
-    (session? : Option Core.Declarations.Session := none) : IO Catalog := do
-  match ← Core.Declarations.queryRoots (file :: others) session? with
-  | .ok interface => return Catalog.ofInterface interface
+/-- Keep the exact provider closure available to clients that track edits. -/
+def Catalog.capture (file : System.FilePath) (others : List System.FilePath)
+    (session? : Option Core.Declarations.Session) (supplied : Source.Texts) : IO (Catalog × Source.Files) := do
+  let (files,public) ← Core.Declarations.readPublic (file :: others) session? supplied
+  match public.get with
+  | .ok interface => return (Catalog.ofInterface interface,files)
   | .error why => throw <| IO.userError (rejection file why).compress
+
+def Catalog.load (file : System.FilePath) (others : List System.FilePath := [])
+    (session? : Option Core.Declarations.Session := none) : IO Catalog :=
+  Prod.fst <$> Catalog.capture file others session? []
 
 end Vive.Surface.Provider

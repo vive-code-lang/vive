@@ -50,7 +50,7 @@ end Rule
 
 theorem Edge.alternative {e : Edge} (hit : needs ∈ e.alternatives goal hints) :
     ∃ slots, e.writes = some slots ∧
-      (goal.untouched slots ∧ needs = [goal] ∨
+      (goal.Untouched slots ∧ needs = [goal] ∨
        ∃ r ∈ e.rules, ∃ k ∈ r.factors goal hints, r.reduce goal slots k = some needs) := by
   unfold alternatives at hit
   cases source : e.writes with

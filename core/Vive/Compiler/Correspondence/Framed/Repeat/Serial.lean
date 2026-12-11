@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Publications
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
 open Frame.Order.Serial (Stack Entry Visit Joint)
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 
 namespace Repeat
 
@@ -44,7 +44,7 @@ theorem Body.Properties.serial_repeat {f : Machine.Frame} {b : Body s ctx g f.pr
   obtain ⟨x,resolved,route⟩ := claims.repeats prog program w member
   cases Except.ok.inj (key.symm.trans resolved.first)
   obtain ⟨pc,s,m,log,k,⟨call,site⟩,pref,span,here⟩ := (route _ now.reached).reaches typed saved now
-  obtain ⟨n,v,reply⟩ := site.reply (f:=⟨f.proc,pc,s⟩) (ks:=ks) (policy:=policy) resolved (typed.current saved here.active)
+  obtain ⟨n,v,reply⟩ := site.reply (f:=⟨f.proc,pc,s⟩) (ks:=ks) resolved (typed.current saved here.active) here.active.actual
   exact ⟨x,⟨pc,s,log,m,host⟩,call,n,v,resolved,pref,rfl,⟨k,span⟩,here,site,reply⟩
 
 end Vive.Compiler.Correspondence.Framed

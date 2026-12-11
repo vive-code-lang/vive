@@ -16,7 +16,7 @@ namespace Collection
 
 def Mask (hidden : Std.HashSet Nat) (f : Nat → Prop) := ∀ i, hidden.contains i ↔ f i
 
-def Selects (lines : Array String) (i : Nat) := Directive.Selection lines[i]!.toList [] ∧ StaticBlock.byName lines[i]! = false
+def Selects (lines : Array String) (i : Nat) := Directive.Selection lines[i]!.toList [] ∧ StaticBlock.needsScope lines[i]! = false
 
 def Kind (row : String) (stmt : Bool) := stmt = true ↔ Directive.Statement row.toList []
 

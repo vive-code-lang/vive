@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Registry
 import Vive.Core.CLayout.Types
+import Vive.Core.IR.CaseFields
 
 /-! Match the physical storage recursively to the selected
 source type. Array counts and member ordinals are part
@@ -35,7 +36,7 @@ def record (rs : List Record) (l : Layout) (name : String) (args : List Ty) (get
     let .product contents ← row (d.caseFields args tag) | none
     return .nullable path tag contents
   if d.cases.isEmpty then row (d.fieldsAt args).zipIdx else
-    let arms ← (List.range d.cases.length).mapM fun tag => row (d.caseFields args tag)
+    let arms ← (d.casesAt args).mapM fun (_,fields) => row fields
     return .tagged (.ofList arms)
 
 private def component (rs : List Record) (l : Layout) (next : Ty → Option Shape) : Ty → Option Shape

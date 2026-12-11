@@ -3,11 +3,11 @@ domain Count = 0..10;
 domain Error = 0..2;
 
 read(ready:Bool)->Result[Count,Error] {
-  if ready { return Ok(7); }
+  if ready return Ok(7);
   return Err(0);
 }
 
 pub main(ready:Bool)->Count {
-  Ok(count) := read(ready) else { return 0; }
+  Ok(count) := read(ready) else return 0;
   return count;
 }

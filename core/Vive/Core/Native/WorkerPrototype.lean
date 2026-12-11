@@ -1,3 +1,4 @@
+import Vive.Core.IR.ExitMasks
 import Vive.Core.SSA.ArrayLength
 import Vive.Core.Optimize.Entries
 import Vive.Core.Native.Arguments
@@ -192,9 +193,9 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
       let d := w.proc.decl
       let some copies := adapters[d.name]? | continue
       if shared.contains d.name || isEntry d.name || !w.loops.offers.isEmpty || !w.canSpecialize then continue
-      let kept := d.exitNames true
-      if d.args.zipIdx.any fun (s,j) => copies[j]?.getD false && s.live && !kept.contains s.name then
-        chosen := chosen.insert d.name ⟨d.name,.always⟩
+      let consumes := d.withExitMask true copies.size fun kept =>
+        d.args.zipIdx.any fun (s,j) => copies[j]?.getD false && s.live && !kept s.name
+      if consumes then chosen := chosen.insert d.name ⟨d.name,.always⟩
   return chosen
 
 def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot)

@@ -29,9 +29,15 @@ structure Linked (src : Core.Checked) (q : Core.CheckedProc) (u : TranslationUni
   source : Typed.Selection src q name op
   target : Plan u sym op
 
+def linkWith (found : src.findProc? name = some q) (u : TranslationUnit) (sym : String) (op : Role)
+    (seen : Programs u) : Option (Linked src q u sym name op × Programs u) := do
+  let source ← Typed.select found op
+  let (target,seen) ← planWith u sym op seen
+  return (⟨source,target⟩,seen)
+
 def link? (found : src.findProc? name = some q) (u : TranslationUnit) (sym : String) (op : Role) :
-    Option (Linked src q u sym name op) := do
-  return ⟨←Typed.select found op,←plan? u sym op⟩
+    Option (Linked src q u sym name op) :=
+  (linkWith found u sym op {}).map Prod.fst
 
 def Common (src : Core.Checked) (q : Core.CheckedProc) (s : Scenario) (pl : Plan u sym r)
     (lib : Runtime.Installed text) (header : String) (e : Choices) (view : α → Value) (x : Input α) (old : Buf)

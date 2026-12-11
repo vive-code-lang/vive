@@ -36,6 +36,7 @@ instance : FromJson FrameMasks where
     | .arr xs => fromJson? (α := Array Nat) (.arr xs)
     | j => MaskDeltas.decode <$> j.getObjValAs? (Array MaskDeltas.Change) "xor64"
 
+deriving instance ToJson, FromJson for SavedFrame
 deriving instance ToJson, FromJson for Body
 deriving instance ToJson, FromJson for Member
 deriving instance ToJson, FromJson for Unit

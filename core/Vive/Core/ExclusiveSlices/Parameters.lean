@@ -30,21 +30,48 @@ private theorem edit_regular (done : editWorker n sourceName name d kind = .ok (
   obtain ⟨_,_,_,_,rfl⟩ := edit_installed done
   cases kind <;> rfl
 
-theorem discover_inv {read : Proc → α → Line → Result α} (run : discover ps init read = .ok out)
+/-- The ordered interpretation visits every source row. A row with
+    no matching operands leaves the state unchanged. -/
+def onRequest (select : Proc → Line → Option β) (request : Proc → α → β → Result α)
+    (d : Proc) (seen : α) (line : Line) : Result α :=
+  match select d line with
+  | none => .ok seen
+  | some key => request d seen key
+
+theorem discover_order (select : Proc → Line → Option β) (request : Proc → α → β → Result α) :
+    discover ps start select request = ps.foldlM (fun seen d =>
+      d.body.toList.foldlM (fun s l => Check.atSource l.location (onRequest select request d s l)) seen) start := by
+  unfold discover
+  apply congrArg (fun f => ps.foldlM f start)
+  funext seen d
+  simp only [←Array.foldlM_toList,Array.toList_filterMap,List.foldlM_filterMap]
+  apply congrArg (fun f => d.body.toList.foldlM f seen)
+  funext state line
+  unfold onRequest
+  cases select d line <;> rfl
+
+theorem discover_inv {request : Proc → α → β → Result α} (run : discover ps init select request = .ok out)
     (P : α → Prop) (start : P init)
-    (advance : ∀ d ∈ ps, ∀ line ∈ d.body, ∀ seen next, P seen → read d seen line = .ok next → P next) : P out := by
-  unfold discover at run
-  simp only [bind_pure] at run
-  refine forIn_inv run P start ?_
+    (advance : ∀ d ∈ ps, ∀ line ∈ d.body, ∀ key, select d line = some key →
+      ∀ seen next, P seen → request d seen key = .ok next → P next) : P out := by
+  rw [discover_order] at run
+  refine foldlM_inv run P start ?_
   intro d mem _ _ prev step
-  obtain ⟨_,body,step⟩ := bind_ok step
-  cases step
-  rw [←Array.forIn_toList] at body
-  refine forIn_inv body P prev ?_
+  refine foldlM_inv step P prev ?_
   intro line belongs _ _ prior call
-  obtain ⟨_,single,call⟩ := bind_ok call
-  cases call
-  exact advance d mem line (by simpa using belongs) _ _ prior (of_mapError single)
+  have hit := of_mapError call
+  unfold onRequest at hit
+  split at hit
+  · cases hit; exact prior
+  · exact advance d mem line (by simpa using belongs) _ (by assumption) _ _ prior hit
+
+theorem edit_operands (pick : editOperands? line = some (target,parent)) :
+    ∃ rest, line.words = "edit.call" :: target :: parent :: rest := by
+  unfold editOperands? at pick
+  split at pick <;> try contradiction
+  rename_i rest text
+  cases Option.some.inj pick
+  exact ⟨rest,congrArg Vive.Source.Instruction.words text⟩
 
 /-- The operation in the source inventory that caused this adapter to be built. -/
 def Requested (ps : List Proc) (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
@@ -60,10 +87,9 @@ theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (
     ∀ entry ∈ edits, Requested ps records scope n stem entry := by
   let produced (out : Editors) := ∀ entry ∈ out.2, Requested ps records scope n stem entry
   refine discover_inv done produced (by simp [produced]) ?_
-  intro d mem line has seen next prev run
+  rintro d mem line has ⟨target,parent⟩ pick seen next prev run
+  obtain ⟨rest,text⟩ := edit_operands pick
   simp only [editRequest,pure_bind] at run
-  split at run <;> try {cases run;exact prev}
-  rename_i target parent rest text
   obtain ⟨⟨spelling,args⟩,name,run⟩ := bind_ok run
   obtain ⟨callee,resolve,run⟩ := bind_ok run
   obtain ⟨old,ws⟩ := seen
@@ -72,7 +98,7 @@ theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (
   obtain ⟨v,made,run⟩ := bind_ok run
   cases run
   exact List.forall_mem_cons.mpr ⟨⟨d,spelling,callee,_,
-    ⟨mem,line,has,_,_,_,args,congrArg Vive.Source.Instruction.words text,name,rfl⟩,resolve,made⟩,prev⟩
+    ⟨mem,line,has,_,_,_,args,text,name,rfl⟩,resolve,made⟩,prev⟩
 
 private theorem edit_all (done : editTargets records scope n stem ps = .ok (ids,edits)) :
     ∀ d ∈ edits, NoChildren d.1 := by

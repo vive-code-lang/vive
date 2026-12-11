@@ -34,6 +34,41 @@ def header_examples(root):
         assert rejected.returncode and f"'{symbol}' conflicts with a C type name" in rejected.stderr, rejected.stderr
 
 
+def frame_symbols(root):
+    source = root / 'frames.vive'
+    source.write_text("""foreign trusted nounwind proc receive c vive_reserve_private in x?:word ok x err -
+proc read in data:owner x?:word ok data x err data x
+  call receive x else refused
+  return ok
+refused:
+  set x 0
+  return err
+end
+proc flip in x?:word ok x err -
+  branch yes no
+yes:
+  set x 1
+  return ok
+no:
+  return err
+end
+""")
+    def export(entry, symbol):
+        return subprocess.run([NATIVE, 'export', source, entry, symbol, '--trust-foreign-module', source],
+                              text=True, capture_output=True)
+
+    # The unbanked branch and the copied owner both require runtime.h.
+    for entry, symbol, conflict in [('flip', 'vive_pair_first', 'vive_pair_first'),
+                                    ('read', 'vive_read', 'vive_reserve_private')]:
+        result = export(entry, symbol)
+        assert result.returncode == 1 and f"'{conflict}' is reserved" in result.stderr, result.stderr
+    # Selecting the provider alone omits the runtime and frees both names.
+    bare = export('receive', 'vive_pair_first')
+    bare.check_returncode()
+    subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-I', CORE / 'runtime',
+                    '-x', 'c', '-c', '-', '-o', root / 'bare.o'], input=bare.stdout, text=True, check=True)
+
+
 def check_headers(root, driver, flags):
     source = root / 'headers.c'
     cmd = [*driver, *flags, '-fsyntax-only', source]
@@ -50,6 +85,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         header_examples(root)
+        frame_symbols(root)
         entries = ('twice', 'advance', 'revise', 'observe', 'split', 'at_row')
         export = [NATIVE, 'export-many', '--interface', root / 'api.json', SOURCE, root]
         for name in entries:

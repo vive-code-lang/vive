@@ -7,6 +7,7 @@ import Vive.Compiler.Correspondence.ResidentEdit.Caller
     bounds. Its relative index precedes the ordered state operands. -/
 namespace Vive.Compiler.Correspondence.Framed.EditCall
 open Core Reference FrameOccupancy
+open CallOperands (operand position)
 open ResidentEdit (Input Container)
 
 def receiver (c : Container) : List (Option Reference.Value) := match c with
@@ -46,10 +47,6 @@ theorem Called.prepare (c : Called p q pc w r) (width : s.size = q.decl.slots.le
 theorem Called.returns (c : Called p q pc w r) (named : r.arguments[j]? = some (.reg i))
     (last : i ∉ c.args.drop (j+1)) (bound : i < s.size) (out : Slots) :
     (restoreArgs (moveArgs s c.args) c.args out)[i]? = some out[j]! := by
-  obtain ⟨inside,hit⟩ := List.getElem?_eq_some_iff.mp (position c.supplied named)
-  have split_ : c.args.take j ++ i :: c.args.drop (j+1) = c.args := by
-    rw [←hit,←List.drop_eq_getElem_cons inside,List.take_append_drop]
-  have returned := Range.restore_last_actual (moveArgs s c.args) out (c.args.take j) _ i (by rwa [moveArgs_size]) last
-  simpa only [split_,List.length_take,Nat.min_eq_left (Nat.le_of_lt inside)] using returned
+  rw [Range.restore_moved,Range.restore_at ⟨position c.supplied named,last⟩ bound]
 
 end Vive.Compiler.Correspondence.Framed.EditCall

@@ -17,6 +17,9 @@ def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
 def CheckedProc.bodyFlow (p : CheckedProc) : Result ProcFlow :=
   p.decl.bodyFlow p.code fun _ => p.graph.flow.get
 
+@[inline] def CheckedProc.foldReachable (q : CheckedProc) (init : α) (step : α → Instr → Nat → α) : Result α := do
+  return ProcFlow.foldLive q.code (← q.bodyFlow).live init step
+
 @[inline] def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :
     Result (List α) := do
   return ProcFlow.selectLive p.code (← p.bodyFlow).live select

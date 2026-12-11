@@ -57,7 +57,7 @@ private theorem Seen.method (h : Seen l r (root l e)) (bound : root l e = root r
       (!e.headerInline && !l.boundaries.contains (root l e) && (observation l (root l e)).decl.nativeLeaf.isNone) := by
     unfold Placement.hostDefinition observation
     simp only [root]
-    cases l.boundaries.contains (l.workers.exportRoot e) <;> simp [packed,source,Body.pack]
+    cases l.boundaries.contains (l.workers.exportRoot e) <;> simp [packed,source,Body.pack,Vive.Compiler.Package.SavedFrame.body]
   rw [method,method,←bound,h.cut,h.body]
 
 private theorem Seen.wrapper (h : Seen l r (root l e)) (ctx : Context l r) (site : Host l r e u)

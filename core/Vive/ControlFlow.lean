@@ -1,5 +1,6 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.ControlFlow.Reachable
-import Vive.ControlFlow.Forest
+import Vive.ControlFlow.Layout
 
 namespace Vive.ControlFlow
 
@@ -11,57 +12,6 @@ def loopEnds (edges : Array (List Nat)) (live : Array Bool) : Array Nat := Id.ru
       for dst in edges[src] do
         if dst ≤ src then stops := stops.set! dst (max stops[dst]! (src+1))
   return stops
-
-private def rankOf (rank : Array Nat) (pc : Nat) := rank[pc]?.getD 0
-
-private def validAt (edges : Array (List Nat)) (order rank : Array Nat) (pc : Nat) : Bool :=
-  edges[pc]?.any fun next =>
-    (pc :: next).all fun dst => order[rankOf rank dst]? == some dst
-
-/-- A layout starts at the original entry and preserves every emitted edge. -/
-structure Layout (edges : Array (List Nat)) where
-  order : Array Nat
-  private rank : Array Nat
-  entry : order[0]? = some 0
-  private inverse : ∀ i < order.size, rankOf rank order[i]! = i
-  private closed : ∀ pc ∈ order.toList, validAt edges order rank pc = true
-
-def Layout.position (l : Layout edges) (pc : Nat) := rankOf l.rank pc
-
-/-- Use reverse postorder as worklist priority, delaying a header
-    until after the last backedge into it. -/
-def Layout.afterPredecessors (layout : Layout edges) : Array Nat := Id.run do
-  let mut ranks := layout.rank
-  for i in [:layout.order.size] do
-    for dst in edges[layout.order[i]!]! do
-      if ranks[dst]! ≤ i then ranks := ranks.set! dst (i+1)
-  return ranks
-
-theorem Layout.source (l : Layout edges) (i : Nat) (inside : i < l.order.size) :
-    l.position l.order[i]! = i := l.inverse i inside
-
-theorem Layout.target (l : Layout edges) (emitted : pc ∈ l.order.toList)
-    (atPC : edges[pc]? = some next) (taken : dst ∈ next) :
-    l.order[l.position dst]? = some dst := by
-  have all := l.closed pc emitted
-  simp only [validAt,atPC,Option.any_some,List.all_eq_true] at all
-  simpa [Layout.position] using all dst (List.mem_cons_of_mem _ taken)
-
-/-- Reverse postorder puts all edges of an acyclic graph forward, independent
-    of source label order. -/
-def reversePostorder? (edges : Array (List Nat)) : Option (Layout edges) := do
-  let [tree] ← finishForest edges [0] | none
-  let order := tree.toArray
-  let mut positions := Array.replicate edges.size 0
-  for i in [:order.size] do
-    positions := positions.set! order[i]! i
-  let rank := positions
-  if start : order[0]? = some 0 then
-    if inverse : (List.range order.size).all (fun i => rankOf rank order[i]! == i) = true then
-      if valid : order.toList.all (validAt edges order rank) = true then
-        return ⟨order,rank,start,fun i bound => by
-          simpa using List.all_eq_true.mp inverse i (List.mem_range.mpr bound),List.all_eq_true.mp valid⟩
-  none
 
 private structure DominatorLinks where
   ancestor : Array Nat

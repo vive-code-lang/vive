@@ -19,7 +19,7 @@ theorem companions (load_ : Returned (ModuleGraph.load path original tab standal
 
 /-- The imported frame signatures used to check a mixed unit cannot
     displace a lexical declaration in the client document. -/
-theorem mixed_origin (read : Returned (load d tab) u g v) (source : Vive.Source.frameGraph g = .ok (path,frame,some front))
+theorem mixed_origin (read : Returned (load d tab) u g v) (source : Vive.Source.frameGraph g provider = .ok (path,frame,some front))
     (owner : owned (program front) fn) (binding : Bound d fn pos sym) : binding.original := by
   obtain ⟨h⟩ := Lexical.loaded read
   obtain ⟨_,hit,_⟩ := h.first

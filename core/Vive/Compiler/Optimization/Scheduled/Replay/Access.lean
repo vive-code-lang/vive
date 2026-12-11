@@ -50,18 +50,6 @@ private theorem retains (x : ExactAccess) : Banks.changes proc rows (InlineAcces
   obtain ⟨_,_,fmt,act⟩ := x
   cases act <;> cases fmt <;> rfl
 
-private theorem recovered (rows : Rows) (args : List Nat) : restoreArgs rows args (gatherArgs rows args) = rows := by
-  unfold restoreArgs
-  apply List.foldlRecOn (motive := fun x => x = rows) _ _ rfl
-  intro _ eq x mem
-  obtain ⟨i,j⟩ := x
-  have hit := List.mem_zipIdx_iff_getElem?.mp mem
-  have value : (gatherArgs rows args)[j]! = rows[i]! := by simp [gatherArgs,hit]
-  simp only [eq,value]
-  by_cases inside : i < rows.size
-  · simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside,getElem!_pos rows i inside]
-  · simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside]
-
 private theorem empty (rows : Rows) : privateBanks w rows 0 = (rows,w) := by simp [privateBanks]
 
 open Banks Interleaving in
@@ -110,7 +98,7 @@ theorem Access.expand {a : Context} (witness : Access p a.proc pc name xs op)
       state a (if e.ok then y else n) e.slots held rows {w with memory := e.mem} := by
     unfold worker
     rw [Banks.resume_tick exit,restore]
-    simp only [Except.toOption,Option.bind,inside,recovered,final_,Banks.returned,out.slots,out.exit,out.memory]
+    simp only [Except.toOption,Option.bind,inside,Range.restore_gather,final_,SlotTransfer.restored,out.slots,out.exit,out.memory]
   exact .next (tick entry_) rfl (.next (tick next) rfl (.one (tick last)))
 
 end Vive.Compiler.Optimization.Scheduled.Replay

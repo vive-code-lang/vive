@@ -53,7 +53,6 @@ private theorem grant_step (marker : token.startsWith "@") :
     exitNames.collect resolve params (findArg args) exit (token :: more) seen acc =
       exitNames.collect resolve params (findArg args) exit more seen acc := by
   rw [Vive.Frontend.Header.exitNames.collect.eq_2, if_pos marker]
-  cases exitNames.collect resolve params (findArg args) exit more seen acc <;> rfl
 
 private theorem step_iff (plain : token.startsWith "@" = false) :
     exitNames.collect resolve params (findArg args) exit (token :: more) seen acc = .ok out ↔
@@ -63,7 +62,6 @@ private theorem step_iff (plain : token.startsWith "@" = false) :
   simp only [findArg, Std.HashSet.containsThenInsert_fst, Std.HashSet.containsThenInsert_snd, ← Std.HashSet.mem_iff_contains]
   constructor
   · intro read
-    simp only [pure_bind] at read
     obtain ⟨⟨name,kind⟩,tokenShape,after⟩ := Result.bind_ok read
     cases found : args.find? (·.name == name) with
     | none => simp [found, throw] at after

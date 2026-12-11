@@ -54,6 +54,22 @@ theorem mapM_array_source {xs : Array α} {f : α → Result β} {i : Nat}
     (run : xs.mapM f = .ok ys) (hit : ys[i]? = some y) : ∃ x, xs[i]? = some x ∧ f x = .ok y := by
   simpa using mapM_source (mapM_list run) (i := i) (by simpa using hit)
 
+theorem foldlM_inv {xs : List α} {step : σ → α → Result σ}
+    (done : xs.foldlM step initial = .ok result) (P : σ → Prop) (start : P initial)
+    (moved : ∀ x ∈ xs, ∀ a b, P a → step a x = .ok b → P b) : P result := by
+  induction xs generalizing initial with
+  | nil => cases done; exact start
+  | cons x xs ih =>
+    rw [List.foldlM_cons] at done
+    obtain ⟨_,first,last⟩ := bind_ok done
+    exact ih last (moved x List.mem_cons_self _ _ start first) (fun y h => moved y (List.mem_cons_of_mem _ h))
+
+theorem foldlM_array_inv {xs : Array α} {step : σ → α → Result σ}
+    (done : xs.foldlM step initial = .ok result) (P : σ → Prop) (start : P initial)
+    (moved : ∀ x ∈ xs, ∀ a b, P a → step a x = .ok b → P b) : P result := by
+  rw [←Array.foldlM_toList] at done
+  exact foldlM_inv done P start fun x mem => moved x (Array.mem_toList_iff.mp mem)
+
 theorem forIn'_inv {xs : List α} {step : (a : α) → a ∈ xs → σ → Result (ForInStep σ)}
     (done : forIn' xs initial step = .ok result) (P : σ → Prop) (start : P initial)
     (moved : ∀ x mem a b, P a → step x mem a = .ok b → match b with | .done c | .yield c => P c) :

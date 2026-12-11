@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Arguments
 import ViveProofs.Diagnostics.SourceRows.Origin
+import Std.Data.TreeMap.Lemmas
 
 /-! Call elaboration inserts only invocation operations in the resolver’s prepared-call table. -/
 namespace ViveProofs.Diagnostics.SourceRows

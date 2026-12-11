@@ -81,11 +81,11 @@ theorem workers (ran : Workers.prepare p roots trusted archive = .ok w) :
   obtain ⟨g,_,basis⟩ := NativeWorkers.basis ran
   have needs n : Necessary w.graph n ↔ Necessary g n := by rw [basis.renamed,renamed]
   simp only [needs,←authorized_iff basis.authorized]
-  obtain ⟨f,n⟩ := (Exports.authorized_iff _ _).mp basis.authorized
+  have n := (Exports.authorized_iff _ _).mp basis.authorized
   have same (ok : Exports.Authorized g trust) : Workers.prepare p roots trust archive = .ok w := by
-    obtain ⟨fx,nx⟩ := (Exports.authorized_iff _ _).mp ok
+    have nx := (Exports.authorized_iff _ _).mp ok
     calc
-      _ = Workers.prepare p roots trusted archive := by simp only [Workers.prepare,basis.selected,f,fx,n,nx,bind,Except.bind]
+      _ = Workers.prepare p roots trusted archive := by simp only [Workers.prepare,basis.selected,n,nx,bind,Except.bind]
       _ = .ok w := ran
   constructor
   · intro ok

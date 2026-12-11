@@ -8,6 +8,7 @@ import Vive.Compiler.Correspondence.OperandHistory
 namespace Vive.Compiler.Correspondence.Framed
 open Core Core.Reference
 open Frame.Order (Actual Reached Projected)
+open Invocation (byReference delivered deliver_ok)
 
 def Invocation.Selects (inv : Invocation) (ctx : Selection.Context) (symbol : String) :=
   ∃ inst, Selection.choose ctx.source.bindings (.ofCall inv.name inv.types []) = some inst ∧
@@ -89,7 +90,7 @@ def Entered (plan : InvocationPlan) (context : Frame.Order.Program) (q : Checked
     plan.SampleAt context.script i place fields pc ∧ Projected context q policy start pc (seen pc).slots (seen pc).events ∧
     (seen pc).events <+: events ∧ mode.Initialized (seen pc).slots src ∧
     ∀ v, mode.load (seen pc).slots src = .ok v ↔
-      entered[pos]? = some (some v)
+      entered[pos]? = some (some (delivered (byReference context.script slot place fields) v))
 
 def Arrived (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots)
@@ -130,7 +131,8 @@ theorem Timeline.arrived {plan : InvocationPlan} {inv : Invocation}
   refine ⟨f,pos,slot,position context.script r,src,mode,field,formal,origin,⟨x,r,loc,read,by simp [InputRead.origin,eq,role],marker⟩,past,pref,init,?_⟩
   obtain ⟨_,_,_,_,arg⟩ := formal
   intro v
-  rw [←value]
+  rw [eq,role] at value
+  rw [←deliver_ok (byReference context.script slot place fields) v,←value]
   exact Frame.prepared_value_iff arg plain ready
 
 theorem Timeline.issued {plan : InvocationPlan} {inv : Invocation}
@@ -156,7 +158,8 @@ def Member (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedP
     plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
     Projected context q policy start pc (seen pc).slots (seen pc).events ∧ (seen pc).events <+: events ∧
     (∃ v, FieldLoan.Follows context (seen pc).slots owner fields v kind) ∧
-    ∀ v, FieldLoan.Follows context (seen pc).slots owner fields v kind ↔ entered[pos]? = some (some (kind.supply v))
+    ∀ v, FieldLoan.Follows context (seen pc).slots owner fields v kind ↔
+      entered[pos]? = some (some (delivered (byReference context.script slot place (some (kind,fields))) (kind.supply v)))
 
 theorem Issued.selections {plan : InvocationPlan} (h : plan.Issued context q inv policy start events entered) :
     ∃ seen, plan.InOrder context.script seen ∧
@@ -243,7 +246,7 @@ theorem Exchanged.fields {plan : InvocationPlan} {inv : Invocation} {k : Nat}
     (path_ : Address.Direct p plan k expr (base,keys)) :
     ∃ f pos owner route leaf last, plan.arguments.formals[k]? = some f ∧
       inv.Argument plan.signature f.name pos leaf ∧ Capture.operand p.script base = .ok (.reg owner) ∧
-      FieldLoan.Opened p owner keys route leaf ∧ Address.Last inv.args leaf last ∧
+      FieldLoan.Opened p owner keys route leaf ∧ Analysis.ListCounts.Last inv.args leaf last ∧
       (∀ v, FieldLoan.Follows p current owner keys v ↔ entered[pos]? = some (some v)) ∧
       (∀ v, FieldLoan.Follows p caller owner keys v ↔ returned[last]! = some v) := by
   obtain ⟨f,pos,leaf,formal,⟨actual,⟨owner,stored⟩,_⟩,input,last,used,value⟩ := reply _ _ _ arg path_

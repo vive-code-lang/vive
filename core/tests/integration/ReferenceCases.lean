@@ -1,5 +1,6 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.HostCall
 import Vive.Compiler.Load
-import Vive.Core.Run
 
 open Vive.Core
 
@@ -17,18 +18,21 @@ private def regionDifference (actual expected : Array ByteArray) : String := Id.
         return s!"view {i} byte {j} expected {want[j]!}, got {got[j]!}"
   return s!"expected {expected.size} views, got {actual.size}"
 
-def main (args : List String) : IO Unit := do
-  let [source,records] := args | throw (IO.userError "expected source and cases")
-  let program ← Vive.Compiler.load source
-  let mut entries : Std.HashMap String HostEntry := {}
+private abbrev Entries := Std.HashMap String HostEntry
+
+private def prepare (program : Checked) (entries : Entries) (name : String) : IO (HostEntry × Entries) := do
+  if let some entry := entries[name]? then return (entry, entries)
+  let entry ← IO.ofExcept (prepareHostEntry program name)
+  return (entry, entries.insert name entry)
+
+private def checkFrames (program : Checked) (records : String) : IO Unit := do
+  let mut entries : Entries := {}
   let mut count := 0
   for line in (← IO.FS.readFile records).splitOn "\n" do
     if line.isEmpty then continue
     let [name,src,dst,words,status,output] := line.splitOn " " | throw (IO.userError line)
-    let entry ← match entries[name]? with
-      | some entry => pure entry
-      | none => IO.ofExcept (prepareHostEntry program name)
-    entries := entries.insert name entry
+    let (entry,next) ← prepare program entries name
+    entries := next
     let reads := if src == "_" then #[] else (src.splitOn "/").toArray.map bytes
     let inputs := (reads.toList.map HostInput.bytes) ++ [.mutbytes (bytes dst)] ++
       (if words == "_" then [] else (words.splitOn ",").map fun n => .word n.toNat!.toUInt64)
@@ -43,3 +47,22 @@ def main (args : List String) : IO Unit := do
       throw (IO.userError s!"byte frame {count}: {name} {words} {regionDifference regions expected}")
     count := count + 1
   IO.println s!"Reference matched {count} expected outcomes and byte regions."
+
+private def positionalCalls (program : Checked) : IO Unit := do
+  let mut entries : Entries := {}
+  let stdin ← IO.getStdin
+  repeat
+    let line ← stdin.getLine
+    if line.isEmpty then break
+    let args ← IO.ofExcept ((Lean.Json.parse line).bind (Lean.fromJson? (α := List String)))
+    let name :: inputs := args | throw (IO.userError "expected a procedure and its inputs")
+    let (entry,next) ← prepare program entries name
+    entries := next
+    let call ← IO.ofExcept (Vive.Compiler.HostCall.prepare program name inputs)
+    let report ← IO.ofExcept (entry.runObserved (call.arguments.map (·.input)))
+    IO.println (Lean.toJson (← IO.ofExcept (call.observe report))).compress
+
+def main : List String → IO Unit
+  | ["frames", source, records] => do checkFrames (← Vive.Compiler.load source) records
+  | ["calls", source] => do positionalCalls (← Vive.Compiler.load source)
+  | _ => throw (IO.userError "expected frames SOURCE CASES or calls SOURCE")

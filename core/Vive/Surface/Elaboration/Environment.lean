@@ -17,7 +17,7 @@ namespace Environment
 def declare (env : TypeEnv) (d : Decl) : TypeEnv :=
   let n := d.name.text
   match d.value with
-  | .domain low high => {env with domains := env.domains.insert n ⟨low,high⟩}
+  | .domain low high => {env with domains := env.domains.insert n (.interval low high)}
   | .resource t => {env with resources := env.resources.insert n (t.map (·.text))}
   | .record _ => {env with records := env.records.insert n #[]}
   | .sum _ => {env with sums := env.sums.insert n #[]}

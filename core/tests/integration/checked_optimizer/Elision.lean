@@ -51,6 +51,15 @@ proc sample in a:slice<u8> needle:u8 out?:word ok = out err =
   slice.read out a i u8 ?
   return ok
 end
+proc copied in a:slice<u8> needle:u8 out?:word ok = out err =
+  locals i:word index:word
+  call seek a needle i ?
+  set index i
+  slice.len i a
+  slice.read out a index u8 ?
+  add out out i
+  return ok
+end
 "
 
 /-- Replay a stale producer proposal after changing just the instruction
@@ -377,7 +386,8 @@ def main : IO Unit := do
   repeatedBounds
   sharedOperands 2
   guarded g
-  let pr ← IO.ofExcept (run g "sample")
-  let some w := pr.procedures.find? (·.proc.decl.name == "sample") | throw (IO.userError "sample")
-  check (w.bounds.contains .returned) "successful reverse search lost its slice-relative index"
+  for entry in ["sample","copied"] do
+    let pr ← IO.ofExcept (run g entry)
+    let some w := pr.procedures.find? (·.proc.decl.name == entry) | throw (IO.userError entry)
+    check (w.bounds.contains .returned) s!"{entry}: successful reverse search lost its slice-relative index"
   IO.println "Stale scalar, incoming, aliased, and guarded bounds claims retained their checks."

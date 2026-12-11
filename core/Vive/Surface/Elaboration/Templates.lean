@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.CheckedIndex
 import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Elaboration.CallClosure
 import Vive.Surface.Lanes
@@ -6,6 +7,11 @@ import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Elaboration.Templates
+
+/-- Dotted bounds are scalar reads and introduce no procedure reference. -/
+def boundRead (path : String) (field : Token) (valid : Bool) (value : α) : Except String α :=
+  if valid then .ok value else
+    failAt path field.toSite "S_UNSUPPORTED" "numeric templates require pure scalar expressions. A bound needs a visible integer domain"
 
 /-- Read admissible scalar syntax in lexical order. A conversion to
     the binder contributes only the references in its arguments. -/
@@ -20,6 +26,7 @@ def readExpr (path binder : String) (calls : Array Token) (e : Expr) : Except St
   | .matchValue _ value arms =>
     let calls ← readExpr path binder calls value
     arms.foldlM (fun calls row => readExpr path binder calls row.2.2.2) calls
+  | .field owner field => boundRead path field (endpointHead? owner field).isSome calls
   | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
 termination_by sizeOf e
 decreasing_by
@@ -115,6 +122,8 @@ mutual
     | .matchValue _ value arms =>
       scopedExpression env definitions path binder locals value
       for row in arms do scopedArm env definitions path binder locals row
+    | .field owner field =>
+      boundRead path field (env.endpoint? locals.contains (some (.named binder)) owner field).isSome ()
     | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
   termination_by sizeOf e
 
@@ -259,6 +268,9 @@ def typeRef (binder : String) (argument : Ty) (ref : TypeRef) : TypeRef :=
 def rewrite (binder : String) (argument : Ty) : NameRewrite := {
   call := fun t => pure (substitute binder argument t)
   annotation := fun t => pure (substitute binder argument t)
+  selector := fun owner field => pure <|
+    if (endpointHead? owner field).any (fun (name,label) => label.isNone && name.text == binder)
+    then .endpoint argument.spelling else field.role
 }
 
 /-- A closed instance preserves authored sites; only lexical type references change. -/
@@ -312,9 +324,6 @@ def checkedStep (env : TypeEnv) (index : CallClosure.Index CheckedFunction) (con
     inspectChecked env context valueAllowed parameterAllowed f
     let next ← f.calls.foldlM (enqueueChecked index context f) pending
     return (next,roots)
-
-def checkedIndex (functions : Array CheckedFunction) : CallClosure.Index CheckedFunction :=
-  functions.foldl (fun a f => a.insert f.decl.name.text f) {}
 
 /-- Pure Source closure. Numeric callers retain independent scalar parameter
     and scalar/Result value defaults. Other checked callers supply their admitted

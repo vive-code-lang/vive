@@ -283,6 +283,20 @@ fn caller start -> total last kept
         assert observe(fn, 259) == (11, 279, 50)
         self.check_framed()
 
+    def test_fragment_let_groups(self):
+        fn = self.export("""fragment Both dst src local ..
+  let a b:word = (src +%
+    1), saved = a +% b
+  dst = saved
+fn caller(n:word) -> first last kept:word
+  saved := 100
+  expand Both first n
+  expand Both last first
+  return first last saved
+""", [WORD])
+        assert observe(fn, 7) == (16, 34, 100)
+        self.check_framed()
+
     def test_repeated_fragments(self):
         fn = self.export("""defaults word wrapping
 fragment Sum dst item:expr local {tmp}
@@ -431,6 +445,16 @@ fn caller row -> high low size
         assert observe(fn, 1) == (2**64 - 1, 255, 2)
         self.source.write_text(source.replace("u8.max", "i8.min"))
         self.assert_rejected([VIVE, "check", self.source], "negative in an unsigned column")
+
+    def test_explicit_code_limit_and_successor(self):
+        source = """codes Edge = Prefix=u8.max Next Last=word.max
+places: word
+fn caller() -> low next high
+  return Edge::Prefix, Edge::Next, Edge::Last
+"""
+        assert observe(self.export(source, [])) == (255, 256, 2**64 - 1)
+        self.source.write_text(source.replace("Last=word.max", "Last=word.max Overflow"))
+        self.assert_rejected([VIVE, "check", self.source], "exceeds a word")
 
     def test_member_columns(self):
         (self.work / "meter.vive").write_text("""codes Mode columns cost:word ratio:f32 label:bytes

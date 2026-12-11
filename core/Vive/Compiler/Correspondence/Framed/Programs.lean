@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Frame.Contract
 import Vive.Core.KeyLower.Symbols
+import Vive.Surface.Frame.Parser
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.IndexedSyntax
@@ -11,6 +12,7 @@ import Vive.Compiler.Correspondence.Framed.RangeSyntax
 import Vive.Compiler.Correspondence.Framed.Repeat.Syntax
 import Vive.Compiler.Correspondence.Framed.PairCall.Syntax
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
+import Vive.Surface.Frame.CodeNames.Data
 
 /-! Interpret a framed body as named actions and symbolic continuations.
     Lexical references are resolved before physical slot placement. The
@@ -208,13 +210,6 @@ def Scope.bindPlace (s : Scope) (key : String) (target : Surface.NamedPlace) : S
   {s with names := {s.names with bindings}, declared := s.declared.insert key,
           fieldNames := s.fieldNames.insert key target}
 
-/-- Both readers keep the same physical receiver, including an empty field path. -/
-theorem Scope.bindPlace_agrees (scope : Scope) (frame : Surface.Frame.State)
-    (env : scope.names = Framed.names frame) (syntax_ : scope.fieldNames = frame.cursor.fieldNames) :
-    (scope.bindPlace key target).names = Framed.names (frame.bindPlace key target) ∧
-    (scope.bindPlace key target).fieldNames = (frame.bindPlace key target).cursor.fieldNames := by
-  simp only [Scope.bindPlace, env, syntax_, Framed.names, Surface.Frame.State.bindPlace, and_self]
-
 def localStorage (key ty : String) : Read String := do
   let env ← get
   -- An inferred field or result can have a spelling absent from the source tokens.
@@ -407,6 +402,7 @@ def syntaxContext : Read SyntaxContext := do
   let values := c.source.environment.shapes.withSelections c.calls values s.types s.scope.names.bindings s.scope.fieldNames
   return ⟨values,c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
+    c.source.environment.codes.isTable c.source.environment.tables,
     fun n => (c.calls.lookup (resolveTarget c n)).toOption.join,
     c.calls.bufferWindows c.source.environment.shapes
       (fun n => c.source.environment.shapes.placeType? s.types (s.scope.names.place n))⟩

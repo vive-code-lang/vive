@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Placements
 import Vive.Compiler.Correspondence.Framed.Invocations
+import Vive.Core.Reference.SlotTransfer
 
 /-! Resolve a named call result to its formal position, the actual
     slot that receives the reply, any staging copy and the destination
@@ -74,7 +75,7 @@ abbrev Valid (d : Delivery) (p : Frame.Order.Program) (q : CheckedProc) (inv : I
 theorem Valid.received {d : Delivery} (v : d.Valid p q inv first last)
     (position : inv.args[d.pos]? = some d.slot) (width : (slots : Slots).size = q.decl.slots.length) (reply : Slots) :
     (restoreArgs (moveArgs slots inv.args) inv.args reply)[d.slot]? = some reply[d.pos]! := by
-  exact inv.restored position (width ▸ v.1) v.2.1 reply
+  exact SlotTransfer.restored_at ⟨position,v.2.1⟩ (width ▸ v.1)
 
 theorem Valid.delivered {d : Delivery} (v : d.Valid p q inv first last)
     (seen : Frame.Order.Arrived p q policy first last start last out) : liveAt out d.target = liveAt start d.slot := by

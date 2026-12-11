@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.CheckedIndex
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Ownership.Model
 
@@ -167,7 +168,7 @@ def sites (unit : ParsedModule) (checked : CheckedModule) (plans : Ownership.Pla
   let mut functions := #[]
   let mut bindings := #[]
   let mut statements := #[]
-  let byName := Std.HashMap.ofList (checked.functions.toList.map fun f => (f.decl.name.text,f))
+  let byName := checkedIndex checked.functions
   for d in unit.declarations do
     let .function decl := d.value | continue
     let ref := Json.mkObj [("file",toJson sourceName),("ordinal",toJson functions.size),
