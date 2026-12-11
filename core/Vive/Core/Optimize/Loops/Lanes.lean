@@ -13,7 +13,7 @@ def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : 
     (retained : HeaderBounds := Thunk.pure none) (helperSelected := false) : Option (Plan p ⊕ Split p) := do
   let cursors := unitCursors facts
   guard (!cursors.isEmpty)
-  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  let slots := p.decl.indexedSlots
   guard (region.members.any fun pc => match p.code[pc]! with
     | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) .. => true
     | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView

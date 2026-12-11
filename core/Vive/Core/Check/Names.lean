@@ -1,64 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Distinct
 import Vive.Core.Check.Parameters
 import Vive.Core.IR.Program
 
 /-! Declaration names are unique when the ordinary set scan succeeds.
     A dependency-order permutation of that list preserves named lookup. -/
 
-namespace Vive
-
-section
-
-variable {α : Type} [BEq α] [Hashable α]
-
-private abbrev Scan (α : Type) [BEq α] [Hashable α] := MProd (Option Bool) (Std.HashSet α)
-
-private def step (x : α) (s : Scan α) : Id (ForInStep (Scan α)) :=
-  if s.2.contains x then .done ⟨some false,s.2⟩ else .yield ⟨none,s.2.insert x⟩
-
-private def test (xs : List α) (seen : Std.HashSet α) :=
-  match (forIn xs ⟨none,seen⟩ step).run.1 with
-  | none => true
-  | some b => b
-
-private theorem test_cons (x : α) (xs : List α) (seen : Std.HashSet α) :
-    test (x::xs) seen = if seen.contains x then false else test xs (seen.insert x) := by
-  unfold test
-  rw [List.forIn_cons]
-  cases eq : seen.contains x <;> simp [step,eq,Id.run,bind,pure]
-
-variable [LawfulBEq α] [LawfulHashable α]
-
-private theorem scan (xs : List α) (seen : Std.HashSet α) :
-    test xs seen ↔ xs.Nodup ∧ ∀ x ∈ xs, seen.contains x = false := by
-  induction xs generalizing seen with
-  | nil => simp [test,Id.run]
-  | cons x xs ih =>
-    rw [test_cons]
-    by_cases hit : seen.contains x
-    · simp [hit]
-    simp only [if_neg hit,ih,List.nodup_cons,Std.HashSet.contains_insert,Bool.or_eq_false_iff,beq_eq_false_iff_ne]
-    constructor
-    · rintro ⟨unique,free⟩
-      refine ⟨⟨fun h => (free x h).1 rfl,unique⟩,?_⟩
-      intro y h
-      rcases List.mem_cons.mp h with rfl | h
-      · exact Bool.eq_false_iff.mpr hit
-      exact (free y h).2
-    · rintro ⟨⟨fresh,unique⟩,free⟩
-      exact ⟨unique,fun y h => ⟨fun eq => fresh (eq ▸ h),free y (List.mem_cons_of_mem _ h)⟩⟩
-
-theorem allDistinct_iff (xs : List α) : allDistinct xs ↔ xs.Nodup := by
-  unfold allDistinct
-  split
-  · simp
-  · simp
-  change test xs {} ↔ _
-  simp [scan]
-
-end
-
-namespace Core
+namespace Vive.Core
 
 theorem Check.unique_iff {α : Type} [BEq α] [Hashable α] [LawfulBEq α] [LawfulHashable α]
     (xs : List α) : Check.unique label xs = .ok () ↔ xs.Nodup := by
@@ -116,5 +64,4 @@ theorem indexed_findDecl? (unique : (xs.map name).Nodup) (n : String) :
     · simpa [List.Nodup,List.pairwise_map] using unique
     · exact List.mem_map.mpr ⟨x,h,rfl⟩
 
-end Core
-end Vive
+end Vive.Core

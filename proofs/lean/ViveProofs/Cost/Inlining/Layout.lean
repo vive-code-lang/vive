@@ -23,10 +23,10 @@ private theorem group_length (word : α → String) (applyType : α → String �
   | cons x xs ih => simp only [List.foldr_cons,List.length_cons,ih]
 
 private theorem pushed (xs ns : List String) :
-    ((localTypes (xs.filter (· != "-"))).reverseAux ns).length =
+    ((sharedTypes (xs.filter (· != "-"))).reverseAux ns).length =
       ns.length + (xs.filter (· != "-")).length := by
   rw [List.reverseAux_eq,List.length_append,List.length_reverse,Nat.add_comm]
-  unfold localTypes
+  unfold sharedTypes
   split <;> simp [group_length]
 
 theorem leading (ls : Array Line) (i : Nat) (names : List String) :

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.GraphOrigin
 import Vive.Core.Optimize.Sites
-import Vive.Analysis.Flow
+import Vive.Analysis.Flow.Solver
 import Vive.Analysis.WordFacts
 import Vive.Core.SSA.Arguments
 import Vive.Core.SSA.Retained

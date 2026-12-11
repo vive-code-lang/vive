@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Difference
-import Vive.Analysis.Flow
+import Vive.Analysis.Flow.Solver
 import Vive.Core.WrittenSlots
 import Vive.Core.Optimize.IndexedAccess
 import Vive.Core.Difference.Coordinates

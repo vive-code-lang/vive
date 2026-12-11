@@ -2,7 +2,7 @@
 import Vive.Core.Native.MappedC.Owners.Groups.Checker
 import Vive.Core.Native.MappedC.Owners.Checker
 import Vive.Core.Declarations.Linked
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Reader
 
 /-! Evidence from the same issued worker unit. A single procedure
 can track partially initialized extents. Called procedures pass

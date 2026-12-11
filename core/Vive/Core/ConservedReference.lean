@@ -1,9 +1,20 @@
+import Vive.Analysis.Flow
 import Vive.Core.RangeHistory
 import Vive.Core.ReferenceHistory
 import Vive.Core.ConservedFrame
 
 namespace Vive.Core.Conserved
 open Reference
+
+theorem Plan.in_bounds {p : Plan proc} (fit : Fact.fit.holds start)
+    (trace : Analysis.Visit (Step (p.config.graph proc)) start pc s)
+    (hit : p.admits pc owner idx = true) : s.out.toNat < s.length := by
+  have initial : Valid [.fit] start := by intro f h; simp only [List.mem_singleton] at h; exact h ▸ fit
+  obtain ⟨fs,found,good⟩ := Analysis.FlowGraph.onVisit (meaning := Valid) p.closed initial
+    join_right (fun valid permitted => Event.apply_sound valid permitted) trace
+  have use := (Bool.and_eq_true_iff.mp hit).2
+  simp only [found,Option.any_some] at use
+  exact inside_sound good use
 
 private theorem as_reg (h : isReg i a = true) : a = .reg i := by
   cases a with

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Schedule
-import Vive.Core.EqualFieldBounds
+import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.Reference.ByteOrigin
 open Interleaving

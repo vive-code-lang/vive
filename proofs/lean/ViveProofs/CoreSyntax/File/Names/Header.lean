@@ -3,14 +3,15 @@ import ViveProofs.CoreSyntax.File.Names.Initial
 import ViveProofs.CoreSyntax.Delimiter
 
 /-! A nominal substitution of a procedure signature rewrites its
-    slots after the first "in". The declaration kind and its body
+    slots after the entry delimiter. The declaration kind and its body
     survive this substitution. -/
 namespace ViveProofs.CoreSyntax.File.Names
 open Vive.Source
 open Vive.Surface.Frame (TypeNames)
 
 private def rename (f : String → String) (ws : List String) :=
-  ws.takeWhile (· != "in") ++ (ws.dropWhile (· != "in")).map f
+  let before := fun w => w != "in" && w != "("
+  ws.takeWhile before ++ (ws.dropWhile before).map f
 
 private theorem carries (ws : List String) (kw : headOf ws = some k) :
     ∃ tail, ws = k::tail ∨ ws = "private"::k::tail ∨ ws = "policy"::k::tail := by

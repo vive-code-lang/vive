@@ -16,8 +16,6 @@ private def tuple (items : List String) : String := match items with
   | [item] => item
   | xs => "(" ++ String.intercalate ", " xs ++ ")"
 
-private def view (t : Ty) : Bool := t.isMemoryView || t == .owner || t == .host .text
-
 private def rustType : Ty → String
   | .integer d => d.rep.spelling
   | .octet => "u8"
@@ -28,26 +26,43 @@ private def rustType : Ty → String
   | .mutbytes | .packedBytes true _ => "&'call mut [u8]"
   | _ => "u64"
 
-private def rustArgument (s : Slot) (i : Nat) : List String × List String := Id.run do
-  let x := "x" ++ toString i
-  if view s.ty || (s.ty matches .host (.slice _)) then
-    let element := if s.ty == .owner || s.ty == .span then "u64" else "u8"
-    let (ptr,asPtr) := if s.ty.byteCarrier == .mutbytes then ("*mut ", ".as_mut_ptr()") else ("*const ", ".as_ptr()")
-    return ([x ++ ": " ++ ptr ++ element, s!"n{i}: usize"], [x ++ asPtr ++ ".cast()", x ++ ".len()"])
-  if s.ty matches .host (.record _) then return ([x ++ ": *const u8"],[Rust.encode x s.ty])
-  return ([x ++ ": " ++ rustType s.ty], [x])
+/-- One physical parameter shared by the two FFI declarations and the call. -/
+private structure Parameter where
+  c : String
+  rust : String
+  actual : String
 
-private def cArgument (layout : Layout) (s : Slot) (i : Nat) : List String × List String := Id.run do
-  let x := "x" ++ toString i
-  if s.ty matches .host (.record _) then
-    return ([s!"const void *p{i}"], ["  vv_host_ref " ++ x ++ " = { " ++ s!"p{i}, api" ++ " };"])
-  if view s.ty || (s.ty matches .host (.slice _)) then
-    let ty := if s.ty == .owner || s.ty == .span then "const uint64_t" else
-      if s.ty.byteCarrier == .mutbytes then "uint8_t" else if s.ty matches .host (.slice _) then "const void" else "const uint8_t"
-    let pointer := if s.ty == .owner then "(uint64_t *)" else ""
-    let extra := if s.ty matches .host (.slice _) then ", api" else ""
-    return ([s!"{ty} *p{i}", s!"size_t n{i}"], ["  " ++ layout.ctype s.ty ++ " " ++ x ++ " = {" ++ pointer ++ s!"p{i}, n{i}" ++ extra ++ "};"])
-  return ([layout.ctype s.ty ++ " " ++ x], [])
+private structure Argument where
+  params : List Parameter
+  cInit : List String := []
+  rustInit : List String := []
+
+private def argument (layout : Layout) (roots : List (String × String)) (s : Slot) (i : Nat) : Argument := Id.run do
+  let x := s!"x{i}"
+  let length : String → Parameter := fun value => ⟨s!"size_t n{i}", s!"n{i}: usize", value⟩
+  if let .host (.record name) := s.ty then
+    if let some key := roots.lookup name then
+      let root := s!"view{i}"
+      return {
+        params := [⟨s!"const void *p{i}", s!"p{i}: *const u8", root ++ ".data"⟩, length (root ++ ".len")]
+        cInit := ["  const vv_slice " ++ root ++ " = {" ++ s!"p{i}, n{i}" ++ "};",
+          "  vv_host_ref " ++ x ++ " = {&" ++ root ++ ", api};"]
+        rustInit := [s!"    let {root} = member_{key}({x});"] }
+    return {
+      params := [⟨s!"const void *p{i}", x ++ ": *const u8", Rust.encode x s.ty⟩]
+      cInit := ["  vv_host_ref " ++ x ++ " = { " ++ s!"p{i}, api" ++ " };"] }
+  if s.ty.isMemoryView || s.ty == .owner || s.ty.isHostBorrow then
+    let hostSlice := s.ty matches .host (.slice _)
+    let (c, rust, access) :=
+      if s.ty == .owner || s.ty == .span then ("const uint64_t", "*const u64", ".as_ptr()")
+      else if s.ty.byteCarrier == .mutbytes then ("uint8_t", "*mut u8", ".as_mut_ptr()")
+      else (if hostSlice then "const void" else "const uint8_t", "*const u8", ".as_ptr()")
+    let cast := if s.ty == .owner then "(uint64_t *)" else ""
+    let extra := if hostSlice then ", api" else ""
+    return {
+      params := [⟨s!"{c} *p{i}", x ++ ": " ++ rust, x ++ access ++ ".cast()"⟩, length (x ++ ".len()")]
+      cInit := ["  " ++ layout.ctype s.ty ++ " " ++ x ++ " = {" ++ cast ++ s!"p{i}, n{i}" ++ extra ++ "};"] }
+  return { params := [⟨layout.ctype s.ty ++ " " ++ x, x ++ ": " ++ rustType s.ty, x⟩] }
 
 /-- The public C struct contains the union in formal order. Each outcome
     selects the same lanes for C initialization and the Rust return value. -/
@@ -138,19 +153,14 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let schema := m.layout.hostViews
   let host := Rust.bindings schema request.members
   let rootViews := entryViews m.layout decl host.records
-  let root := fun (s : Slot) => match s.ty with | .host (.record r) => rootViews.lookup r | _ => none
   let shapes := host.shapes
   let (foreigns, context) := if concrete.isSome then Rust.Adapter.direct host symbol rootViews else ([], [])
   let needsTable := projected && concrete.isNone
-  let cs := inputs.map fun (s,i) =>
-    if (root s).isSome then
-      ([s!"const void *p{i}", s!"size_t n{i}"], ["  const vv_slice view" ++ toString i ++ " = {" ++ s!"p{i}, n{i}" ++ "};",
-        "  vv_host_ref x" ++ toString i ++ " = {&view" ++ toString i ++ ", api};"])
-    else cArgument m.layout s i
-  let rs := inputs.map fun (s,i) =>
-    if (root s).isSome then ([s!"p{i}: *const u8", s!"n{i}: usize"], [s!"view{i}.data", s!"view{i}.len"])
-    else rustArgument s i
-  let borrowedRoots := inputs.filterMap fun (s,i) => (root s).map fun key => s!"    let view{i} = member_{key}(x{i});"
+  let args := inputs.map fun (s,i) => argument m.layout rootViews s i
+  let api : List Parameter := if needsTable then
+    [⟨"const struct vv_host_api *api", "api: *const HostApi", if schema.isEmpty then "host_api()" else "host_api::<H>()"⟩]
+    else []
+  let params := api ++ args.flatMap (·.params)
   let joined := String.intercalate ", "
   let resultName := symbol ++ "_result"
   let fields := (if m.entryFP then ["  bool admitted;"] else []) ++ outputs.fields.map fun (s,i) => s!"  {m.layout.ctype s.ty} f{i};"
@@ -158,13 +168,12 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     let members := (if ok then outputs.yes else outputs.no).map fun (_,i) => s!".f{i} = x{i}"
     "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if m.entryFP then [".admitted = true"] else []) ++ members) ++ " }"
   let target := HostABI.workerCall m decl.name decl.args.zipIdx ""
-  let params := (if needsTable then ["const struct vv_host_api *api"] else []) ++ cs.flatMap Prod.fst
   let locals := (vacantParams decl.args.zipIdx).map fun (s,i) => s!"  {m.layout.ctype s.ty} x{i};"
   let shapedName := Rust.Adapter.symbolPrefix symbol ++ "_layout"
   let comparesText := !schema.isEmpty && m.graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.textEq ..)) ..
   -- Each entry supplies a constant projection table. Inline this call so Clang can
   -- substitute its getters throughout the worker even when several entries share it.
-  let signature := fun name => "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters params ++ ")"
+  let signature := fun name => "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters (params.map (·.c)) ++ ")"
   let invalid := inputs.flatMap fun (s,i) => match s.ty with
     | .integer d => Integer.invalid d s!"x{i}"
     | _ => []
@@ -175,7 +184,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     (if shapes.isEmpty then [] else ["  const bool shaped = " ++ toString useShape ++ ";"]) ++
     (if m.entryFP then ["  if (!vv_ieee_admitted()) return (struct " ++ resultName ++ "){0};"] else []) ++
     (invalid.map fun test => "  if (" ++ test ++ ") return (struct " ++ resultName ++ "){0};") ++
-    context ++ cs.flatMap Prod.snd ++ locals ++
+    context ++ args.flatMap (·.cInit) ++ locals ++
     [end_, "}"]
   let resultType := HostABI.resultType symbol fields
   let code := String.intercalate "\n" (foreigns ++ [resultType] ++
@@ -188,8 +197,8 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let generics := if schema.isEmpty || concrete.isSome then "'call" else "'call, H: Host"
   let resolve := fun (t : String) => if concrete.isSome then t.replace "H::" "<BoundHost as Host>::" else t
   let safe := inputs.map fun (s,i) => s!"x{i}: {resolve (rustType s.ty)}"
-  let raw := (if needsTable then ["api: *const HostApi"] else []) ++ rs.flatMap Prod.fst
-  let actual := (if needsTable then [if schema.isEmpty then "host_api()" else "host_api::<H>()"] else []) ++ rs.flatMap Prod.snd
+  let raw := joined (params.map (·.rust))
+  let actual := joined (params.map (·.actual))
   let hostTrait := if schema.isEmpty then [] else
     [Rust.protocol host.records comparesText] ++ (if comparesText then ["pub const INLINE_TEXT_BYTES: usize = 16;"] else [])
   let tags := host.members.filterMap fun member => member.variant.map fun (_, v) =>
@@ -201,17 +210,17 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     let actual := "<BoundHost as Host>::" ++ Rust.associated shape.record
     ["core::mem::size_of::<" ++ actual ++ ">() == core::mem::size_of::<" ++ shape.tag ++ ">()"] ++
     (shape.columns.map fun col => "core::mem::offset_of!(" ++ actual ++ ", " ++ col.source.path ++ ") == core::mem::offset_of!(" ++ shape.tag ++ ", " ++ col.key ++ ")")
-  let call := fun name => name ++ "(" ++ joined actual ++ ")"
+  let call := fun name => name ++ "(" ++ actual ++ ")"
   let invoke := if shapes.isEmpty then call "entry" else
     "if MATCHES_LAYOUT { " ++ call "entry_layout" ++ " } else { " ++ call "entry" ++ " }"
   let binding := String.intercalate "\n" (hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
     (if host.members.isEmpty then [] else ["extern crate alloc;"]) ++ (if projected then [Rust.Adapter.table host concrete.isSome symbol] else []) ++ mirrors ++
     (if shapes.isEmpty then [] else ["const MATCHES_LAYOUT: bool = " ++ String.intercalate " &&\n    " matchesLayout ++ ";"]) ++ ["#[repr(C)]", "struct Output { ok: bool,"] ++
     (if m.entryFP then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {rustType s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
-    "fn entry(" ++ joined raw ++ ") -> Output;"] ++
-    (if shapes.isEmpty then [] else [s!"#[link_name = \"{shapedName}\"]", "fn entry_layout(" ++ joined raw ++ ") -> Output;"]) ++
+    "fn entry(" ++ raw ++ ") -> Output;"] ++
+    (if shapes.isEmpty then [] else [s!"#[link_name = \"{shapedName}\"]", "fn entry_layout(" ++ raw ++ ") -> Output;"]) ++
     ["}", "#[inline]",
-    "pub fn evaluate<" ++ generics ++ ">(" ++ joined safe ++ ") -> " ++ returnType ++ (if concrete.isSome then "" else Rust.bounds host.records) ++ " {"] ++ borrowedRoots ++ [
+    "pub fn evaluate<" ++ generics ++ ">(" ++ joined safe ++ ") -> " ++ returnType ++ (if concrete.isSome then "" else Rust.bounds host.records) ++ " {"] ++ args.flatMap (·.rustInit) ++ [
     "    let out = unsafe { " ++ invoke ++ " };"] ++
     (if m.entryFP then ["    assert!(out.admitted, \"unsupported native floating-point environment\");"] else []) ++ ["    " ++ convert, "}", "}", "pub use self::binding::evaluate;"])
   return {code, signature := signature symbol, typedHeader := some publicHeader, rustBinding := some binding}

@@ -11,7 +11,16 @@ def Active (c : Section) (k : String) :=
 
 instance : Decidable (Active c k) := by unfold Active; infer_instance
 
+private theorem catalog :
+    ∀ s ∈ sections, ∀ f ∈ s.families, ∀ k ∈ f.verbs, Vive.Source.StorageOp.group? k = some s.group := by
+  decide +kernel
+
 namespace Active
+
+theorem group (h : Active c k) (mem : c ∈ sections) :
+    Vive.Source.StorageOp.group? k = some c.group := by
+  obtain ⟨f,hs,hk⟩ := h.1
+  exact catalog c mem f hs k hk
 
 theorem avoids (h : Active c k) (no : ¬Active c name) : k ≠ name := fun eq => no (eq ▸ h)
 

@@ -20,7 +20,7 @@ def branches (l r : Task) : Branch :=
     | _, .returned .. => .left
     | _,_ => .both
 
-def Branch.stalled (l r : Bool) : Branch → Bool
+@[macro_inline] def Branch.stalled (l r : Bool) : Branch → Bool
   | .finish => false
   | .left => l
   | .right => r
@@ -43,10 +43,30 @@ private theorem picked : blocked cfg g (.joining a site cut l r) tick =
     | rfl
     | by_cases even : tick%2 == 0 <;> simp [blocked,Authority.selected,branches,Branch.pick,even]
 
-def stalled (cfg : RunOptions) (g : Store) : Task → Bool
-  | .active a => blocks g (Authority.action cfg a)
+/-- Test every selectable activation. A fault or ready join is a step of
+    its own, so it cannot block on a worker instruction. -/
+@[specialize] def allBlocked (test : Scheduler.Activation → Bool) : Task → Bool
+  | .active a => test a
   | .returned .. => false
-  | .joining _ _ _ l r => (branches l r).stalled (stalled cfg g l) (stalled cfg g r)
+  | .joining _ _ _ l r => (branches l r).stalled (allBlocked test l) (allBlocked test r)
+
+def stalled (cfg : RunOptions) (g : Store) :=
+  allBlocked fun a => blocks g (Authority.action cfg a)
+
+theorem allBlocked_visit {advance : Scheduler.Activation → σ → Result (Task × σ)} {test : Scheduler.Activation → Bool}
+    (stays : ∀ a, test a → advance a host = .ok (.active a,host))
+    (wait : allBlocked test task) : Scheduler.visit advance tick host task = .ok (task,host) := by
+  induction task generalizing tick with
+  | active a => exact stays a wait
+  | returned => contradiction
+  | joining a site cut l r il ir =>
+    rw [allBlocked] at wait
+    unfold branches at wait
+    rw [Scheduler.visit.eq_def]
+    dsimp only at wait ⊢
+    split at wait <;> try contradiction
+    split at wait
+    all_goals simp_all [Branch.stalled,bind,Except.bind,pure,Except.pure]
 
 private theorem agreement {f h : Nat → Bool} (b : Branch) (left : l = true ↔ ∀ tick : Nat, f tick = true)
     (right : r = true ↔ ∀ tick : Nat, h tick = true) :
@@ -72,7 +92,7 @@ theorem stalled_iff (t : Task) : stalled cfg g t = true ↔ Deadlocked cfg g t :
   | active | returned => exact ⟨fun h _ => h,fun all => all 0⟩
   | joining _ _ _ l r il ir =>
     unfold Deadlocked
-    simp only [picked,stalled]
+    simp only [picked,stalled,allBlocked]
     exact agreement _ il ir
 
 instance (cfg g t) : Decidable (Deadlocked cfg g t) :=

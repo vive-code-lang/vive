@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Payload
 import Vive.Core.Reference.Provider.Synchronous.Origin
-import Vive.Core.Reference.CallInventory
+import Vive.Core.ReferenceFacts
 
 /-! A frame containing only borrowed objects and scalar
     values has no destruction effect. This remains true

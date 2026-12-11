@@ -82,6 +82,12 @@ The table counts Callgrind instructions during the generated owning call, in mil
 
 `slice_sort_by_cached_key<P,T,K>` borrows each selected resident once to project its key. It skips projection for empty and singleton children. A sorted run needs no permutation and a strictly descending run can be reversed. For mixed keys, the stable permutation is computed from the cache and applied directly to the original child. Either a failed projection or a refused scratch allocation preserves the original order. [Checked API](../../std/slice_stable_by.vive) · [Stable key permutation](../../std/stable_sort.vive)
 
+The child determines the element type `T` and the policy determines `P`.
+Neither slot determines the projected key type `K`, so give the generic
+sorter all three type arguments. For word keys, call
+`slice_sort_by_cached_word_key(..)?` with places named `child` and `policy`.
+That wrapper supplies `word` and infers both other types.
+
 `slice_sort_by_cached_key_with_settlement<P,T,K>` supports a projected key with a mandatory disposal duty. Both outcomes of the policy’s settlement method consume its key. Vive settles every acquired key before applying the permutation. If settlement declines, it still settles the remaining keys and returns the original residents in their original order. The implicit-disposal path rejects the same mandatory key during checking and native export. [Owning receiver](owners.vive) · [Rejected implicit disposal](cached-key-rejection.vive)
 
 At `6f3b6d8b`, both key paths matched Rust 1.88 in 3,080 original owning histories each. Those included 590 projection refusals, 680 invalid cuts and 125,320 original-owner observations. The native receiver recorded 38,760 projection calls and 38,170 separate key releases per cohort. It denied 414 actual allocations on each path. Each denial preserved the original order. Twenty-four denials targeted cache construction, 366 targeted an owning key and 24 targeted sort scratch. The ordinary path matched 24 Reference histories plus 10 denied histories. The explicit path matched 27 plus 10. [Native, Rust and Reference checks](check_cached_owners.py)

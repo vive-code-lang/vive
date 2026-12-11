@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Layout
 import ViveProofs.HostEntry.Binding
 
 /-! The region table has one entry for each external byte value,
