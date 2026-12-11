@@ -139,8 +139,7 @@ def main():
                               ["-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"])]:
         run([cc, *flags, *extra, HERE / "host.c", HERE / "provider.c", "-o", out / name])
     build_controls(out, a.cc, a.cxx, a.rustc)
-    env = {**os.environ, "LEAN_PATH": str(core / ".lake/build/lib/lean")}
-    proof = run([a.lean, HERE / "Representation.lean"], env=env)
+    proof = run(["lake", "-d", core, "env", a.lean, HERE / "Representation.lean"])
     (out / "proof.txt").write_text(proof)
     results = {name: replay(out, name, name in ("rust", "cpp"))
                for name in ("vive", "asan", "rust", "cpp")}

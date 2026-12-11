@@ -1,6 +1,7 @@
 import GapObserver
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Constants
+import Vive.Core.Optimize.Inputs
 
 open Vive.Core
 

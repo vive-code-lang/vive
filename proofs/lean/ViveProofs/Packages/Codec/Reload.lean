@@ -3,7 +3,6 @@ import ViveProofs.Packages.Codec.Archive
 import ViveProofs.Packages.Codec.Link
 import Vive.Compiler.Package.Link
 import Vive.Compiler.Package.Native
-import Vive.Compiler.Package.Recipes
 
 namespace ViveProofs.Packages.Codec
 open Lean (fromJson? toJson)

@@ -109,11 +109,10 @@ theorem incoming_bound (e : Evidence w) (hit : e.supports pc a .callWindow = tru
     (index : readArg s a.index = .ok v) : v.toNat + a.width ≤ length := by
   obtain ⟨n,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
   obtain ⟨cap,upper,fit⟩ := option_hit check
-  obtain ⟨claims,verified⟩ := e.extents.checked
+  obtain ⟨_,verified⟩ := e.extents.checked
   have name := beq_iff_eq.mp (List.find?_some (p := fun q : CheckedProc => q.decl.name == e.extents.root) rootLookup)
-  rw [verified,← name] at seen
-  rw [← name] at rootLookup
-  have lower := Loops.Incoming.valid_at input rootLookup reach seen
+  rw [← name] at verified rootLookup
+  have lower := Loops.Incoming.valid_at input rootLookup reach verified seen
   simp only [Loops.Incoming.length,read,Except.toOption,Option.getD_some] at lower
   exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_bound reach upper index) _)
     (Nat.le_trans (of_decide_eq_true fit) lower)
@@ -260,12 +259,11 @@ theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body =
   | callWindow =>
     obtain ⟨low,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
     obtain ⟨cap,upper,fit⟩ := option_hit check
-    obtain ⟨claims,verified⟩ := e.extents.checked
+    obtain ⟨_,verified⟩ := e.extents.checked
     have name := List.find?_some rootLookup
     simp only [beq_iff_eq] at name
-    rw [verified,← name] at seen
-    rw [← name] at rootLookup
-    have lower := Loops.Incoming.valid_provider kept rootLookup saved path seen
+    rw [← name] at verified rootLookup
+    have lower := Loops.Incoming.valid_provider kept rootLookup saved path verified seen
     simp only [Loops.Incoming.length,storage.length,Except.toOption,Option.getD_some] at lower
     exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_on_visit path.toRaw upper index) _)
       (Nat.le_trans (of_decide_eq_true fit) lower)

@@ -70,7 +70,7 @@ theorem Body.brace (body : Body scope ts rows) (ty_ : CType.parse? name = some t
       some (⟨[ty],rows,label⟩,rest) := by
   let src := ts ++ .symbol "}" :: suffix_
   let all_ := Token.name name :: .name "value" :: .symbol ";" :: src
-  have tab : staticTable all_ = some ({},all_) := by simp [staticTable,all_]
+  have tab : staticTable all_ = some ({},all_) := by simp [staticTable,staticTable.header,all_]
   have once : OnlyOne src := body.onlyOne (by simp [OnlyOne])
   have parse : declarations {} [] all_ = some (scope,[ty],src) := by
     unfold all_

@@ -45,12 +45,14 @@ def checkHostKind (p : Program) : HostView.Kind → Result Unit
     unless record.isHostView do throw s!"'{name}' must name a borrowed host record"
   | .text | .slice .text => pure ()
 
-def checkSlotType (p : Program) (params : List String) : Ty → Result Unit
+def checkSlotType (p : Program) (params : List String) (ty : Ty)
+    (objects : Option (ObjectShape.Admissions p.records) := none) : Result Unit :=
+  match ty with
   | .host kind => checkHostKind p kind
   | .span | .bytes | .mutbytes | .packedBytes .. | .slice .bytes => pure ()
   | .view _ t => do
     validTy p params false t
-    ObjectShape.validate p.records t
+    ObjectShape.validateIn objects t
   | .ref t | .slice t => validTy p params false t
   | t => validTy p params true t
 

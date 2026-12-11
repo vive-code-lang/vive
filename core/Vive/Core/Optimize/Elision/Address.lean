@@ -42,7 +42,7 @@ def Frames.prepare (lookup : CallFrame.Bodies) (inputs : InputPlan) (p : Checked
 def unprotectedActuals (plan : CallFrame.Plan) (name : String) (args : List Nat)
     (windows : List CallWindow) (ok : Bool) : Std.HashSet Nat :=
   let ranged := Std.HashSet.ofList (windows.map (·.position))
-  .ofList <| args.zipIdx.filterMap fun (actual,formal) =>
+  .ofList <| Analysis.Indexed.filterMap args fun formal actual =>
     if plan.contains (name,formal,ok) && !ranged.contains formal then none else some actual
 
 def Frames.callWrites (inputs : Frames) (name : String) (args : List Nat)
@@ -60,6 +60,9 @@ def writes (inputs : Frames) (op : Op) (ok : Bool) : Option (List Nat) :=
   | .call name _ args ws => some (inputs.callWrites name args ws ok)
   | .store .. | .choice => some []
   | .bank (.copy d ..) => some [d]
+  -- Keep a local loan as a boundary for indexed access optimization.
+  -- Carrying bounds across it can duplicate a lookup loop to guard a span.
+  | .borrow _ _ ⟨false,_⟩ => none
   | _ => ScalarInputs.written ok op
 
 end Vive.Core.Optimizer.Elision

@@ -128,7 +128,13 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let sym := doc.symbol t .field (f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling)
         fields := fields.insert f.name (sym.withPlace f.ty)
       idx := {idx with fields := idx.fields.insert name fields}
-  return idx
+  -- Display one spelling in signatures while indexing every visible import.
+  let globals := idx.calls.nominals.bindings.fold (init := idx.globals) fun globals alias key =>
+    if globals.contains alias then globals else
+      match idx.globals[idx.typeNames.getD key key]? with
+      | some symbol => globals.insert alias symbol
+      | none => globals
+  return {idx with globals}
 
 /-- Read an authored header before namespace and static expansion. The
     compiler's template reader keeps interpolated names as one word. -/

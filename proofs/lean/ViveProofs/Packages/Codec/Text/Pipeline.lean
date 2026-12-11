@@ -95,7 +95,7 @@ theorem Planned.authority (p : Planned r inputs outputs) (files : (certifyAll ar
   rw [Acceptance.resolved_source linked roots] at built
   exact ⟨_,_,linked,roots,trusted,accepted,built⟩
 
-open Vive.Compiler.Package (RunRequest invokeReference readByteFiles admitSources)
+open Vive.Compiler.Package (RunRequest readByteFiles admitSources)
 
 /-- An ordinary producer with decoded dependencies followed by a
     Reference command on its certified image and dependency texts. -/
@@ -105,7 +105,7 @@ theorem run_admitted {originals : List String} (deps : originals.mapM read = .ok
     (checked : (certifyAll archive (obtained.product.image :: us) docs).isOk) :
     Returned (command ["run",input,output]) u 0 v ↔
       ∃ bytes last reply, Returned (readByteFiles req.byteFiles) mid bytes last ∧
-        invokeReference (obtained.product.image :: us) req.root req.inputs req.entryRanges (bytes := bytes) = .ok reply ∧
+        req.reply bytes (obtained.product.image :: us) = .ok reply ∧
         Returned (IO.FS.writeFile output reply.compress) last () v :=
   run_issued (List.forall_mem_cons.mpr ⟨Issued.offered producer, Select.inputs (serialized deps)⟩) reads checked
 

@@ -69,6 +69,17 @@ def ScopedBinding (ts : Array Token) :=
 theorem usingBlock_iff : usingBlock ts ↔ ScopedBinding ts := by
   simp [usingBlock,usingName,ScopedBinding,word_iff,Bool.eq_false_iff,or_assoc]
 
+def StoredHeader (ts : Array Token) :=
+  let i := if Has ts 1 "on" ∧ Has ts 2 "fail" then 3 else 1
+  Has ts (i+1) ":" ∧ ts.back!.text ≠ "?" ∧
+    (ts.findIdx? (fun t => t.text == ":=" || t.text == "=")).any (fun eq =>
+      functionHead ts (eq+1) && (ts.back!.text == "=>" || !functionBody ts (eq+1))) = true
+
+instance : Decidable (StoredHeader ts) := by unfold StoredHeader; infer_instance
+
+theorem storedHeader_iff : storedHeader ts ↔ StoredHeader ts := by
+  simp [storedHeader,StoredHeader,usingName,word_iff,and_assoc]
+
 def Open (ts : Array Token) (deep : Bool) :=
   Control ts ∨ Arrow ts (ts.size-1) ∨
   (deep = true ∧ ts[0]!.text = "edit" ∧ "as" ∈ ts.toList.map Token.text) ∨

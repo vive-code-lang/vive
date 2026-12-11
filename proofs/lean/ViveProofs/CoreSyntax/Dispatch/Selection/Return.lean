@@ -9,7 +9,7 @@ import Vive.Core.Reference.SlotTransfer
 namespace ViveProofs.CoreSyntax.Dispatch.Selection
 open Vive.Core Reference
 open Machine (Frame exec frame Continuation)
-open SlotTransfer (actuals restored)
+open SlotTransfer (restored)
 
 def unwind (caller : Frame) (args : List Nat) (stack : List Continuation) (mem : Memory) :=
   let suspended := {caller with slots := moveArgs caller.slots args} :: stack.map (·.caller)
@@ -18,7 +18,7 @@ def unwind (caller : Frame) (args : List Nat) (stack : List Continuation) (mem :
 theorem Layout.argument {j : Nat} {s : Slots} {worker : CheckedProc} (l : Layout q f d pc first) (given : d.transfer = .call args y n miss)
     (hit : (operands args)[j]? = some name) (enough : q.decl.slots.length ≤ (s : Slots).size) :
     ∃ i, f.args[j]? = some i ∧ slot q i = some name ∧
-      (frame worker (actuals s f.args)).slots[j]? = s[i]? := by
+      (frame worker (gatherArgs s f.args)).slots[j]? = s[i]? := by
   have supply := l.bound.2.2
   rw [given] at supply
   obtain ⟨i,sent,named⟩ := supply.1.argument hit
@@ -27,7 +27,7 @@ theorem Layout.argument {j : Nat} {s : Slots} {worker : CheckedProc} (l : Layout
 
 theorem Layout.tail_argument {s : Slots} {worker : CheckedProc} (l : Layout q f d pc first) (forward : d.transfer = .tail bad)
     (inside : i < f.args.length) (enough : q.decl.args.length ≤ (s : Slots).size) :
-    (frame worker (actuals s f.args)).slots[i]? = s[i]? := by
+    (frame worker (gatherArgs s f.args)).slots[i]? = s[i]? := by
   have prefix_ := l.bound.2.2
   rw [forward] at prefix_
   have inRange : f.args[i]? = some i := by rw [prefix_.1]; simp [inside]
@@ -39,28 +39,28 @@ variable {s : Slots} {v : UInt64} (value : readArg s (.reg f.tag) = .ok v) (targ
 variable {p : Checked} {worker : CheckedProc} (known : Machine.findProc p name = .ok worker) (ordinary : worker.decl.nativeLeaf.isSome = false)
 include l value target known ordinary
 
-theorem returned (done : exec p policy fuel (frame worker (actuals s f.args)) [] m = .ok (.returned ok slots,after))
+theorem returned (done : exec p policy fuel (frame worker (gatherArgs s f.args)) [] m = .ok (.returned ok slots,after))
     (stack : List Continuation) :
     ∃ unused < fuel, ∀ extra,
       exec p policy (fuel + v.toNat + 3 + extra) ⟨q,entry,s⟩ stack m =
         exec p policy (unused+extra) ⟨q,if ok then f.ok else f.err,restored s f.args slots⟩ stack after := by
   obtain ⟨dest,⟨_,call⟩,way⟩ := l.selected (p := p) (policy := policy) (ks := stack) (m := m) value target
   obtain ⟨unused,smaller,resume⟩ :=
-    ParallelReturn.prepared_call_exec ⟨q,dest,s⟩ call SlotTransfer.prepare known ordinary done stack
+    ParallelReturn.prepared_call_exec ⟨q,dest,s⟩ call (prepare_empty ..) known ordinary done stack
   refine ⟨unused,smaller,fun extra => ?_⟩
   rw [show fuel + v.toNat + 3 + extra = (fuel+1+extra) + (v.toNat+2) by omega,way.executes]
   exact resume extra
 
-theorem faulted (done : exec p policy fuel (frame worker (actuals s f.args)) [] m = .ok (.fault why,after))
+theorem faulted (done : exec p policy fuel (frame worker (gatherArgs s f.args)) [] m = .ok (.fault why,after))
     (stack : List Continuation) :
     exec p policy (fuel + v.toNat + 3) ⟨q,entry,s⟩ stack m =
       .ok (.fault why,unwind ⟨q,entry,s⟩ f.args stack after) := by
   obtain ⟨dest,⟨_,call⟩,way⟩ := l.selected (p := p) (policy := policy) (ks := stack) (m := m) value target
   rw [show fuel + v.toNat + 3 = (fuel+1) + (v.toNat+2) by omega,way.executes]
-  exact ParallelReturn.prepared_call_exec ⟨q,dest,s⟩ call SlotTransfer.prepare known ordinary done stack
+  exact ParallelReturn.prepared_call_exec ⟨q,dest,s⟩ call (prepare_empty ..) known ordinary done stack
 
 theorem forwarded (tail : d.transfer = .tail miss)
-    (done : exec p policy fuel (frame worker (actuals s f.args)) [] m = .ok (.returned ok slots,after)) :
+    (done : exec p policy fuel (frame worker (gatherArgs s f.args)) [] m = .ok (.returned ok slots,after)) :
     exec p policy (fuel + v.toNat + 4) ⟨q,entry,s⟩ [] m = .ok (.returned ok (restored s f.args slots),after) := by
   obtain ⟨unused,_,resume⟩ := l.returned value target known ordinary done []
   rw [show fuel + v.toNat + 4 = fuel + v.toNat + 3 + 1 by omega,resume]

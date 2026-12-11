@@ -31,7 +31,7 @@ def Writes.env (mode : Writes) (e : Env) (slots : Slots) := match mode with
 
 theorem Writes.policy (mode : Writes) (e : Env) : (mode.env e out).policy = e.policy := by cases mode <;> rfl
 
-theorem putBack {s out : Slots} {xs : List Nat} (profile : Prefix (SlotTransfer.actuals s xs) out) :
+theorem putBack {s out : Slots} {xs : List Nat} (profile : Prefix (gatherArgs s xs) out) :
     restoreArgs (moveArgs s xs) xs out = s := by
   change SlotTransfer.restored s xs out = s
   apply Array.ext (by simp [SlotTransfer.restored,restoreArgs_size,moveArgs_size])
@@ -39,7 +39,7 @@ theorem putBack {s out : Slots} {xs : List Nat} (profile : Prefix (SlotTransfer.
   have h : (SlotTransfer.restored s xs out)[i]? = s[i]? := by
     by_cases used : i ∈ xs
     · obtain ⟨j,pos,at_⟩ := SlotTransfer.received (out := out) used bound
-      have lt : j < (SlotTransfer.actuals s xs).size := by simpa using (List.getElem?_eq_some_iff.mp pos).1
+      have lt : j < (gatherArgs s xs).size := by simpa using (List.getElem?_eq_some_iff.mp pos).1
       rw [at_ (Nat.lt_of_lt_of_le lt profile.size),profile.get j lt,SlotTransfer.actuals_slot pos bound]
     · exact SlotTransfer.outside used
   simpa [hi,bound] using h

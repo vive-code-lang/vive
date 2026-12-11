@@ -6,9 +6,9 @@ import Vive.Core.Dependents
     and closed under the dependency edges. -/
 namespace Vive.Core
 
-open Dependents (predecessors)
+open Dependents
 
-private theorem predecessor_iff {α : Type} [BEq α] [LawfulBEq α] [Hashable α]
+theorem Dependents.predecessor_iff {α : Type} [BEq α] [LawfulBEq α] [Hashable α]
     {a b : α} {edges : List (α × α)} :
     a ∈ (predecessors edges)[b]?.getD [] ↔ (a,b) ∈ edges := by
   induction edges with

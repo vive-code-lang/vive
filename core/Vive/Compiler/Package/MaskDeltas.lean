@@ -1,6 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
-import Lean.Data.Json.FromToJson
 
 namespace Vive.Compiler.Package.MaskDeltas
 
@@ -54,24 +52,3 @@ theorem decode_encode (xs : Array Nat) : decode (encode xs) = xs := by
   simp [decode, encode, List.foldl_toArray, roundtrip]
 
 end Vive.Compiler.Package.MaskDeltas
-
-namespace Vive.Compiler.Package
-open Lean
-
-/-- Frame facts remain ordinary masks in memory. Store a word per site for
-    small frames and only the changed words for wide frames. -/
-def FrameMasks := Array Nat
-  deriving Inhabited
-
-instance : ToJson FrameMasks where
-  toJson masks :=
-    let rows : Array Nat := masks
-    if rows.all (· < UInt64.size) then toJson rows
-    else Json.mkObj [("xor64", toJson (MaskDeltas.encode rows))]
-
-instance : FromJson FrameMasks where
-  fromJson?
-    | .arr xs => fromJson? (α := Array Nat) (.arr xs)
-    | j => MaskDeltas.decode <$> j.getObjValAs? (Array MaskDeltas.Change) "xor64"
-
-end Vive.Compiler.Package

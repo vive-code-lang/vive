@@ -73,6 +73,7 @@ theorem traced (run : discovery lookup needs = .ok work) : ∃ trace, ResultOf l
     subst work
     exact ⟨[],.finish (by simp)⟩
   have once := (Vive.Analysis.Reachable.reachableFromRoots_exact run).1
-  simpa only [inferFrom,if_neg empty,run,Except.toOption,Option.getD_some] using drain_trace (lookup:=lookup) (initial once)
+  simpa only [inferFrom,discoveryIndex_eq,if_neg empty,run,Except.toOption,Option.getD_some]
+    using drain_trace (lookup:=lookup) (initial once)
 
 end ViveProofs.Cost.Preservation

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Machine
-import ViveProofs.Surface
+import ViveProofs.Surface.Traces
 
 namespace ViveProofs.Packages.Codec
 open Lean (fromJson? toJson)

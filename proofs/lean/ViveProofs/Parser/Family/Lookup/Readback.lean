@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result.Attach
 import ViveProofs.Parser.Family.Lookup.Producer
+import ViveProofs.Codes.Lookup
 import ViveProofs.Codes.Lookup.Producer.Installed
 
 /-! A source-to-graph certificate for the production spelling lookup.

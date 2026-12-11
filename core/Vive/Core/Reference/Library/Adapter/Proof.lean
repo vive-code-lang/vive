@@ -141,11 +141,6 @@ def enter (vacant : VacantLocals q count) (body : Summary env p (site env q 0 (s
 
 end Summary
 
-/-- A public return can be checked without reading the private locals. -/
-theorem Template.prefix_iff [DecidableEq W] [DecidableEq V] {s t : Template W V} :
-    s.isPrefixOf t = true ↔ t.toList.take s.size = s.toList := by
-  rw [←Array.isPrefixOf_toList,List.isPrefixOf_iff_prefix,List.prefix_iff_eq_take,Array.length_toList,eq_comm]
-
 variable {e : World I W V} {p : Checked} {f : I → Machine.Frame}
 
 /-- An exact return on visible fields, with the full path cost. -/
@@ -157,10 +152,10 @@ structure Completion (e : World I W V) (p : Checked) (f : I → Machine.Frame) (
 
 @[nospecialize] def Summary.finish? [DecidableEq W] [DecidableEq V] (path : Summary e p f start) (ok : Bool)
     (out : Template W V) (m := 0) : Option (Completion e p f start ok out m) :=
-  if h : path.ok = ok ∧ path.final = m ∧ out.isPrefixOf path.out then
+  if h : path.ok = ok ∧ path.final = m ∧ Prefix out path.out then
     some ⟨path.cost,fun x => by
       obtain ⟨slots,ran,full⟩ := path.returns x
-      exact ⟨slots,by rwa [h.1,h.2.1] at ran,(e x).truncate (Template.prefix_iff.mp h.2.2) full⟩⟩
+      exact ⟨slots,by rwa [h.1,h.2.1] at ran,(e x).truncate h.2.2 full⟩⟩
   else none
 
 end Vive.Core.Reference.Library.Adapter

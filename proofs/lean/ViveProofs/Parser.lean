@@ -11,6 +11,7 @@ import ViveProofs.Parser.Layout.Inputs
 import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Grammar.Checked
 import ViveProofs.Parser.Family.Scope.Interface
+import ViveProofs.Parser.Family.Lookup.Checked
 import ViveProofs.Parser.Family.Output.Source
 import ViveProofs.Parser.Family.Authorship.Header
 import ViveProofs.Parser.Family.Collection.Determinism

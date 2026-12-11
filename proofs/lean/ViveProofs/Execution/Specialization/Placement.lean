@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Elaboration.Place
 import ViveProofs.Execution.Specialization.Aliases
-import ViveProofs.Execution.Specialization.Built
+import ViveProofs.Execution.Specialization.Ground
+import ViveProofs.Diagnostics.SourceRows.Actual
 
 /-! A registered word is a whole operand. Preparing adjacent projected places retains the comparison and its word operand. -/
 namespace ViveProofs.Execution.Specialization

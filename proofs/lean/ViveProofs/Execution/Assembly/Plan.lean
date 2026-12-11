@@ -38,7 +38,7 @@ theorem plan (run : lowerKeys p name = .ok g) : CallFrame.infer g = CallFrame.in
     simp only [parents,←children]
   simp only [CallFrame.infer,demands (lowered_opaque run)]
   change CallFrame.inferFrom _ roots = CallFrame.inferFrom _ roots
-  simp only [CallFrame.inferFrom,walk,schedule,done,Except.toOption,Option.getD_some]
+  simp only [CallFrame.inferFrom,CallFrame.discoveryIndex_eq,walk,schedule,done,Except.toOption,Option.getD_some]
   split <;> try rfl
   apply drain_eq
   intro k member

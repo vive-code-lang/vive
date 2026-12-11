@@ -37,7 +37,9 @@ private def moduleRoot (dir : System.FilePath) (owner : Option String) : System.
 def importPath (path : System.FilePath) (owner : Option String) (name : String) :
     String × System.FilePath := Id.run do
   let dir := path.parent.getD "."
-  if FileImport.isPath name then return (name,dir / name)
+  if FileImport.isPath name then
+    let label := PathLiteral.fileName name
+    return (label,dir / label)
   let label := name.replace "." "/" ++ ".vive"
   return (label,moduleRoot dir owner / label)
 

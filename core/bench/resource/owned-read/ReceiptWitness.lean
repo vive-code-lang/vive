@@ -33,9 +33,13 @@ private def observe : Option Value → Result Observed
   | some (.slice xs start stop) => return .view (← words xs) start stop
   | _ => throw "unexpected value in receipt fixture"
 
-private def memory := Memory.mk 9 3 #[7,11] 1 #[⟨#[1,5]⟩] #[("earlier",6)]
+private def memory : Memory :=
+  { attempts := 9, owners := 3, released := #[7,11], held := 1,
+    regions := #[⟨#[1,5]⟩], hostReleased := #[("earlier",6)] }
+
 private def memoryState (m : Memory) :=
-  (m.attempts,m.owners,m.released,m.held,m.regions.map (·.data),m.hostReleased)
+  (m.attempts, m.owners, m.released, m.held, m.regions.map (·.data), m.hostReleased,
+    m.vacantRegions.isEmpty, m.nextArena, m.arenas.isEmpty)
 
 private inductive Entry where
   | ack | worker | publicTarget

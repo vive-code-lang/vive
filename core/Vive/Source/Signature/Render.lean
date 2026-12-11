@@ -4,17 +4,26 @@ import Vive.Source.Clauses
 
 namespace Vive.Source
 
-def Formal.render (f : Formal) :=
-  f.name ++ (if f.live then ":" else "?:") ++ f.type.getD "vacant"
+private def Formal.place (f : Formal) := if f.live then f.name else f.name ++ "?"
+
+def Formal.render (f : Formal) := f.place ++ ":" ++ f.type.getD "vacant"
+
+/-- End a group at a change of type or mode. A live name such as
+    `read` needs its own colon to distinguish it from a mode. -/
+private def typedInputs (first : Bool) : List Formal → List String
+  | [] => []
+  | f :: fs =>
+    let more := fs.head?.any (fun next => f.type == next.type && f.mode == next.mode) &&
+      (SlotMode.marker? f.place).isNone
+    let slot := if more then f.place else f.render
+    (if first then f.mode.words slot else [slot]) ++ typedInputs (!more) fs
 
 /-- Alongside a logical declaration, the structured signature carries
     its access requirements. Standalone physical text spells them out. -/
 def Signature.render (sig : Signature) (physical := sig.logical.isNone) : List String :=
-  let typed := physical && sig.hasReads
-  let inputs := sig.entry.flatMap fun
-    | .slot f =>
-      let mode := if !typed && f.mode == .read then .place else f.mode
-      mode.words f.render
+  let typed := physical && sig.hasAccessModes
+  let inputs := if typed then typedInputs true sig.formals else sig.entry.flatMap fun
+    | .slot f => if f.byValue then ["val",f.render] else [f.render]
     | f => [f.entryToken]
   let exit := fun (e : Exit) => if e.inheritEntry then "=" :: e.fields else e.fields
   let ok := exit sig.ok

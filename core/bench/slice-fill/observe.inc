@@ -1,4 +1,4 @@
-#include "values.h"
+#include "vive_buffers.h"
 
 static struct position { unsigned id; uint64_t tag; } after[trace_capacity];
 static struct position before[trace_capacity];

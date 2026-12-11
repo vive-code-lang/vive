@@ -21,28 +21,23 @@ def ctype : Read Ty := fun ts => do
   if let .symbol "*" :: rest := ts then return (.ptr t ro,rest)
   return (t,ts)
 
-private def members : Nat → Read (List (String × Ty))
-  | _,.symbol "}" :: rest => some ([],rest)
-  | n+1,ts => do
-    let (ty,.name id :: tail) ← ctype ts | none
-    let (ty,rest) ← match tail with
-      | .symbol ";" :: rest => some (ty,rest)
-      | .symbol "[" :: .number n :: .symbol "]" :: .symbol ";" :: rest => do
-        guard (n > 0)
-        some (Ty.array ty n,rest)
-      | _ => none
-    let (fs,rest) ← members n rest
-    return ((id,ty)::fs,rest)
-  | 0,_ => none
+private def member : Read (String × Ty) := fun ts => do
+  let (ty,.name id :: tail) ← ctype ts | none
+  let (ty,rest) ← match tail with
+    | .symbol ";" :: rest => some (ty,rest)
+    | .symbol "[" :: .number n :: .symbol "]" :: .symbol ";" :: rest => do
+      guard (n > 0)
+      some (Ty.array ty n,rest)
+    | _ => none
+  return ((id,ty),rest)
 
-def typedef (seen : Types) : Read (String × Layout)
-  | .name "typedef" :: .name "struct" :: .symbol "{" :: ts => do
-    let (fs,.name id :: .symbol ";" :: rest) ← members ts.length ts | none
+def typedef (seen : Types) : Read (String × Layout) := fun ts => do
+  let .name "typedef" :: ts := ts | none
+  if let .name "struct" :: .symbol "{" :: ts := ts then
+    let (fs,.symbol "}" :: .name id :: .symbol ";" :: rest) := Scalar.TokenReader.many member ts | none
     return ((id,← seen.record id fs),rest)
-  | .name "typedef" :: ts => do
-    let (ty,.name id :: .symbol ";" :: rest) ← ctype ts | none
-    return ((id,← seen.layout ty),rest)
-  | _ => none
+  let (ty,.name id :: .symbol ";" :: rest) ← ctype ts | none
+  return ((id,← seen.layout ty),rest)
 
 def group : Nat → Types → Tokens → Types × Tokens
   | 0,seen,ts => (seen,ts)
