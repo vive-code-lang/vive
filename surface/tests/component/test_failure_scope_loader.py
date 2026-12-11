@@ -6,7 +6,7 @@ import unittest
 from surface.tests.native import Diagnostic, load
 from surface.tools import context
 from surface.tools.authored_source import Graph
-from surface.tests.component.test_failure_scope_experiment import HERE, PROVIDER, exports, library, probe
+from surface.tests.fixtures.failure_scopes import HERE, PROVIDER, exports, library, probe
 
 
 class FailureScopeLoader(unittest.TestCase):

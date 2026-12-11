@@ -12,7 +12,7 @@ import unittest
 
 from surface.tests.native import Diagnostic, Provider, check, export, load
 from surface.tests.component.pattern_scope_support import binding_names
-from surface.tests.component.test_failure_scope_experiment import library as lossless_library
+from surface.tests.fixtures.failure_scopes import library as lossless_library
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/pattern-scope-composition'
