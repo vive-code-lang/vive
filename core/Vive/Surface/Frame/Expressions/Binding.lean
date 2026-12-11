@@ -219,6 +219,9 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       return (← get).shapes.operandType x y (← operand x) (← operand y) (commonArithmetic op.text)
   | .call t args =>
     if let some ty ← heldDescriptor? e then return ty.spelling
+    if t.text == "if word" then
+      let #[_,a,b] := args | problem t "expected two conditional values"
+      return ((← get).shapes.selectionType? true a b (← bindingHint true a) (← bindingHint true b)).getD "word"
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
@@ -226,7 +229,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
     if extremum target && !(← hasCall target) then
       if let #[a,b] := extremumOperands t args then
         let s ← get
-        if let some ty := s.shapes.extremum? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then return ty
+        if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then return ty
     if let some ty ← numericConstructor? target then return ty
     if projecting then
       if let some call ← resolveCall? t args then

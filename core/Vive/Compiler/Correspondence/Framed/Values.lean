@@ -16,7 +16,7 @@ private def extremumType? (target : String) (args : List Input) : Read (Option S
   unless Surface.Frame.extremum target do return none
   let [a,b] := args | return none
   let shapes := (← read).source.environment.shapes
-  return shapes.extremum? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true)
+  return shapes.selectionType? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true)
 
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
   let out ← result dst
@@ -404,18 +404,24 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
   if let some (subject, members) := members? t.text inputs then
     decision e (members.decision e t.toSite subject)
   else if t.text == "if word" then
-    let descriptor := do
-      let some ty ← heldDescriptor? e | return none
-      return some (← temporary (← initialType ty.spelling e))
+    let hint := do
+      if let some ty ← heldDescriptor? e then return ty.spelling
+      let [_,a,b] := inputs | throw "expected a ternary conditional"
+      let shapes := (← read).source.environment.shapes
+      return (shapes.selectionType? true a.term b.term (← a.typeHint true) (← b.typeHint true)).getD "word"
     let receive := fun (checked : Bool) (dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
-      let dst ← if dst.isSome then pure dst else descriptor
-      conditional t.toSite test yes.toInput no.toInput dst checked
+      let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
+      conditional t.toSite test yes.toInput no.toInput (some out) checked
     let acquire := do
-      let some dst ← descriptor | return none
+      let some ty ← heldDescriptor? e | return none
+      let dst ← temporary (← initialType ty.spelling e)
       return some (← receive false (some dst))
-    let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) (typeFor e)
-    {scalar e (receive false) with checked? := some (fun dst => receive true (some dst)), path? := some path}
+    let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) hint
+    {scalar e (receive false) with
+      checked? := some (fun dst => receive true (some dst))
+      hint? := some (fun _ => hint)
+      path? := some path}
   else
     let invoke := fun (dst : Option Destination) => do
       let some callee ← callee? t (args.head?.map (·.term)) | return none

@@ -395,6 +395,11 @@ Write `let mask:u32 = if enabled then u32.max else 0` to choose between
 two literals in a known integer type. A generic call can infer that type
 from another argument or the result. Both literals must fit.
 
+If `sample` is an `i16`, `pick := if enabled then sample else -1`
+infers `i16`. With a floating arm, a decimal literal takes that arm's
+precision. Only the selected arm runs. Integer arms with nonnegative
+domains still select a `word` unless you supply a destination type.
+
 A call inside a loop can introduce a scalar local in its result position.
 Here each visit to `read_small` starts with a vacant `part`. On refusal
 the branch supplies the value used by the sum.

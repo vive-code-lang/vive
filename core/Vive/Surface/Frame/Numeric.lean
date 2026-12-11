@@ -148,11 +148,11 @@ def intervalType (peer? : Option String) (e : Expr) (ty : String) : String :=
   | none => "word"
   | some peer => if untyped e then peer else ty
 
-/-- Preserve word promotion where both inputs already fit. A signed
-    input with negative values needs a typed comparison and result. -/
-def RecordShapes.extremum? (shapes : RecordShapes) (ambient : Bool) (a b : Expr)
+/-- A conditional or extremum keeps word promotion when both inputs fit.
+    Selecting floats needs ambient arithmetic only for an extremum. -/
+def RecordShapes.selectionType? (shapes : RecordShapes) (floating : Bool) (a b : Expr)
     (x y : String) : Option String := do
-  if ambient then
+  if floating then
     if let some ty := shapes.floatPair? x y then return ty
   let ty := shapes.operandType a b x y
   guard (shapes.canBeNegative ty)
