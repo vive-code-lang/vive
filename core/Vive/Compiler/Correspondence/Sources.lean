@@ -139,7 +139,7 @@ def directSource (doc : LogicalSource.Document) (target : Proc)
     let sig ← declaredProc p.name
     let tokens := Surface.Frame.Logical.privateTokens captured.sites tokens
     let source : Frame.Source := {
-      signature := p.frame,body := {tokens},params := sig.params
+      signature := p.frame,body := {tokens},params := sig.params,inst := familyTypes sig target
       expansion := captured.expansion
       declaration := d,types := captured.names.types,environment := {env with shapes},imports,resolve}
     return (sig.name,source)
