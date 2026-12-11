@@ -933,8 +933,11 @@ tokens in the same statement. Nested groups can continue across several
 physical lines. The next statement follows the indentation at the start
 of the logical row. Its end is the first newline after all parentheses
 close. Strings and comments keep their ordinary lexical meaning.</p>
-<p>In an indented procedure, simple result names can form a space-separated
-group, as in its header. <code>first second = pair(x)?</code> writes both results.
+<p>In either layout of a logical procedure, simple result names can form
+a space-separated group, as in its header. <code>first second = pair(x)?</code>
+writes both results. In a braced body, <code>first second := pair(x 3)?;</code>
+binds two block-local results from two inputs. Commas also separate names
+and arguments.
 An assignment or binding can use the same positional cells as a call
 on its right side. <code>first second = second first</code> swaps two values.
 Existing destinations keep their types. Copying a record and replacing
@@ -2675,7 +2678,7 @@ frame-index-store = ( CORE-NAME | family-name ), &quot;.&quot;, ( CORE-NAME | fa
                     &quot;[&quot;, frame-index, &quot;]&quot;, [ &quot;?&quot; ], &quot;=&quot;, logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
-frame-assignment = frame-index-store | frame-place, &quot;=&quot;, logical-values
+frame-assignment = frame-index-store | frame-place, &quot;=&quot;, logical-values | destination-names, &quot;=&quot;, logical-results
                  | place-path, &quot;,&quot;, place-path, { &quot;,&quot;, place-path }, &quot;=&quot;, logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
@@ -2698,7 +2701,7 @@ frame-index = [ &quot;@&quot; ], logical-value ;
 computed-word = [ IDENT ], &quot;{&quot;, &quot;(&quot;, logical-value, &quot;)&quot;, { binary-op, frame-prefix }, &quot;}&quot; ;
 frame-place = ( CORE-NAME | family-name | computed-word ), { &quot;.&quot;, CORE-NAME | &quot;[&quot;, ( frame-window | frame-index ), &quot;]&quot; } ;
 logical-values = logical-value, { &quot;,&quot;, logical-value } ;
-(* An indented assignment, binding, return or fail can also supply
+(* A logical assignment, binding, return or fail can also supply
    one positional group between commas or up to the end of the statement. *)
 logical-result = logical-value | &quot;..&quot;, ( field-literal | place-path ) | result-group ;
 logical-results = logical-result, { &quot;,&quot;, logical-result } ;
@@ -2761,7 +2764,8 @@ direct-fragment-call = IDENT, &quot;(&quot;, [ template-argument, { &quot;,&quot
                      | IDENT, (fragment-start | &quot;[&quot;, [ family-lines ], &quot;]&quot;, [ &quot;,&quot; ], (fragment-start | frame-value-argument)), { [ &quot;,&quot; ], ( frame-value-argument | fragment-start | family-rows ) } ;
 fragment-start = family-constant | &quot;&amp;&quot;, family-symbol | argument-range ;
 logical-condition = logical-value | [ &quot;!&quot; ], &quot;try&quot;, ( frame-call | parallel-call | logical-place-call ) ;
-logical-binding = destination-names, &quot;:&quot;, plain-frame-word, &quot;:=&quot;, logical-value ;
+logical-binding = destination-names, &quot;:&quot;, plain-frame-word, &quot;:=&quot;, logical-value
+                | ( destination-names | CORE-NAME, &quot;,&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME } ), &quot;:=&quot;, logical-results ;
 logical-chain = CORE-NAME, &quot;=&quot;, CORE-NAME, &quot;=&quot;, { CORE-NAME, &quot;=&quot; }, logical-value ;
 logical-using = &quot;using&quot;, [ &quot;on&quot;, &quot;fail&quot; ], CORE-NAME, [ [ &quot;:&quot;, plain-frame-word ], ( &quot;:=&quot; | &quot;=&quot; ), logical-value ] ;
 logical-cleanup = ( &quot;drop&quot; | &quot;clear&quot; ), CORE-NAME, { &quot;,&quot;, CORE-NAME } | logical-using ;
@@ -2776,11 +2780,9 @@ logical-line = ( conditional-rule | logical-locals | parallel-call, [ frame-succ
                  | &quot;..&quot;, &quot;body&quot; (* once inside a statement fragment *)
                  | fragment-call | direct-fragment-call | lexical-expression
                  | ( &quot;read&quot; | &quot;write&quot; ), CORE-NAME, &quot;[&quot;, logical-field-offset, &quot;]&quot;, logical-field-group, { logical-field-group }
-                 | ( frame-assignment | destination-names, &quot;=&quot;, logical-results ), [ &quot;or&quot;, &quot;return&quot;, [ logical-results ] ]
+                 | frame-assignment, [ &quot;or&quot;, &quot;return&quot;, [ logical-results ] ]
                  | logical-chain
-                 | logical-binding | ( CORE-NAME | opened-place ), &quot;:=&quot;, logical-values
-                 | CORE-NAME, &quot;,&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;:=&quot;, logical-results
-                 | destination-names, &quot;:=&quot;, logical-results
+                 | logical-binding | opened-place, &quot;:=&quot;, logical-values
                  | logical-places | logical-update | logical-unit-update | logical-call-update | member-writes
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ]
                  | &quot;guard&quot;, logical-values, [ frame-successors ]

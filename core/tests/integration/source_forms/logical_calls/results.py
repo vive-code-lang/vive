@@ -282,6 +282,18 @@ fn caller i flag -> cell accepted extra
         assert observe(index, 0, 3) == (7, 1, 9)
         assert observe(index, 1, 3) == (5, 0, 9)
 
+    def test_braced_positional_groups(self):
+        fn = self.export("""frame module groups;
+fn pair(n step:word) -> low high:word { return n, n +% step; }
+fn caller(n:word) -> first other saved:word {
+  a b := pair(n 3)?;
+  a b = b a;
+  return a b n;
+}
+""", [WORD])
+        assert observe(fn, 8) == (11, 8, 8)
+        self.check_framed()
+
     def test_braced_assignment(self):
         pair = self.export("""frame module writes;
 fn caller(x:word) -> a:word, b:word, c:word {

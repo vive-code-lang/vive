@@ -818,7 +818,9 @@ caller needs different names.
 
 With `=`, different branches can fill the same procedure-local places.
 With `:=`, the names belong to the current block. Spaces can separate
-simple destination names. On the right, and after `return` or `fail`,
+simple destination names in both braced and indented functions. In a
+braced body, write `a b := pair(x 3)?;` to bind two fresh results.
+On the right, and after `return` or `fail`,
 use the same positional groups as in calls. For example, `a b = b a`
 reads both values before swapping them. This works for [records with
 `copy` and `forget`](../core/tests/integration/objects/storage.vive) too.

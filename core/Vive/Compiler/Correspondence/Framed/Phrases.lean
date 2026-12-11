@@ -294,10 +294,11 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
   let logical := ctx.logical
   let first := (← peek).text
   let next := (← peekAt 1).text
-  if (Frame.typedBinding? (← get)).isSome then return ← locals logical true
+  let binding := Frame.localHead (← get)
+  if binding matches .typed _ then return ← locals logical true
   if logical && ["read", "write"].contains first && Frame.placeName next && (← peekAt 2).text == "[" then
     return ← sequence (first == "read")
-  if logical && (← Frame.roleAssignment next) then
+  if logical && ((binding matches .tuple) || (← Frame.roleAssignment next)) then
     let (targets,fresh) ← Frame.tupleHead
     let keys := targets.toList
     if let some es ← Frame.eachOperands? keys.length then return .tuple keys fresh es.toList

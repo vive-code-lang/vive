@@ -396,7 +396,7 @@ frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name 
                     "[", frame-index, "]", [ "?" ], "=", logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
-frame-assignment = frame-index-store | frame-place, "=", logical-values
+frame-assignment = frame-index-store | frame-place, "=", logical-values | destination-names, "=", logical-results
                  | place-path, ",", place-path, { ",", place-path }, "=", logical-results ;
 (* Each name is a separate operand. An initial statement keyword keeps its
    usual meaning. A comma after it introduces the explicit tuple form. *)
@@ -419,7 +419,7 @@ frame-index = [ "@" ], logical-value ;
 computed-word = [ IDENT ], "{", "(", logical-value, ")", { binary-op, frame-prefix }, "}" ;
 frame-place = ( CORE-NAME | family-name | computed-word ), { ".", CORE-NAME | "[", ( frame-window | frame-index ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
-(* An indented assignment, binding, return or fail can also supply
+(* A logical assignment, binding, return or fail can also supply
    one positional group between commas or up to the end of the statement. *)
 logical-result = logical-value | "..", ( field-literal | place-path ) | result-group ;
 logical-results = logical-result, { ",", logical-result } ;
@@ -482,7 +482,8 @@ direct-fragment-call = IDENT, "(", [ template-argument, { ",", template-argument
                      | IDENT, (fragment-start | "[", [ family-lines ], "]", [ "," ], (fragment-start | frame-value-argument)), { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
 fragment-start = family-constant | "&", family-symbol | argument-range ;
 logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call | logical-place-call ) ;
-logical-binding = destination-names, ":", plain-frame-word, ":=", logical-value ;
+logical-binding = destination-names, ":", plain-frame-word, ":=", logical-value
+                | ( destination-names | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME } ), ":=", logical-results ;
 logical-chain = CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value ;
 logical-using = "using", [ "on", "fail" ], CORE-NAME, [ [ ":", plain-frame-word ], ( ":=" | "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
@@ -497,11 +498,9 @@ logical-line = ( conditional-rule | logical-locals | parallel-call, [ frame-succ
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call | direct-fragment-call | lexical-expression
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
-                 | ( frame-assignment | destination-names, "=", logical-results ), [ "or", "return", [ logical-results ] ]
+                 | frame-assignment, [ "or", "return", [ logical-results ] ]
                  | logical-chain
-                 | logical-binding | ( CORE-NAME | opened-place ), ":=", logical-values
-                 | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
-                 | destination-names, ":=", logical-results
+                 | logical-binding | opened-place, ":=", logical-values
                  | logical-places | logical-update | logical-unit-update | logical-call-update | member-writes
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]

@@ -47,10 +47,10 @@ def stored (c : Cursor) :=
   Logical.Layout.Line.word c.tokens (c.pos+1) ":" && declaredFunction c.tokens c.pos
 
 /-- Use the typed declaration's located operator when the author supplied one. -/
-def starts (c : Cursor) (typed : Option Nat) : Bool := Id.run do
+def starts (c : Cursor) (form : LocalHead) : Bool := Id.run do
   let ts := c.tokens
   let next := c.pos+1
-  if let some eq := typed then return Logical.Layout.Line.functionBody ts (eq+1)
+  if let .typed eq := form then return Logical.Layout.Line.functionBody ts (eq+1)
   if Logical.Layout.Line.word ts next ":=" then return Logical.Layout.Line.functionBody ts (next+1)
   return Logical.Layout.Line.word ts c.pos "let" && declaredFunction ts next
 
