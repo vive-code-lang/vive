@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.receipts import revision_reader
+
 e = import_module('surface.tests.projection-catalog.accounting.qualification')
 old = import_module('surface.tests.component.test_projection_catalog_runtime')
 F = e.contracts()
@@ -91,13 +93,14 @@ def transcript():
     return data
 
 
-def synthetic_git(*args):
-    if args[:2] == ('rev-parse', '--verify') and args[2].removesuffix('^{commit}') in (REVISION, BUILD): return args[2].removesuffix('^{commit}') + '\n'
-    if args == ('diff', BUILD, REVISION, '--', 'core'): return ''
-    if args[0] == 'rev-parse' and args[1].startswith(REVISION + ':'): return OBJECTS[args[1].split(':', 1)[1]] + '\n'
+read_revision = revision_reader(REVISION, BUILD, OBJECTS)
+
+
+def synthetic_git(*argv):
     builder = F['runtime']['packet']['freezes']['fixture_builder']
-    if args == ('rev-parse', builder['revision'] + ':' + builder['path']): return OBJECTS[builder['path']] + '\n'
-    raise ValueError('unknown synthetic provenance: ' + repr(args))
+    if argv == ('rev-parse', builder['revision'] + ':' + builder['path']):
+        return OBJECTS[builder['path']] + '\n'
+    return read_revision(*argv)
 
 
 class ProjectionAccountingQualification(unittest.TestCase):
