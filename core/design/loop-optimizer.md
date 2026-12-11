@@ -338,6 +338,9 @@ Workers with ordinary indexed accesses share an
 [address plan](../Vive/Core/Optimize/Elision.lean). On first use it follows
 every forwarded position of an actual that may change and checks address
 preservation separately on success and refusal.
+[`AddressPlan.callWrites_eq`](../Vive/Core/Optimize/ElisionProof.lean)
+proves that each call in an indexed worker has the same ordered write
+list under the shared plan as under that worker's individual plan.
 The [reduction proof](../Vive/Core/Optimize/Elision/RuleProof.lean)
 justifies subtracting a rule from a required inequality.
 
