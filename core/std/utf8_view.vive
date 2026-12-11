@@ -1,6 +1,4 @@
-import iter_steps.vive
-import utf8.vive
-import utf16_unit.vive
+imports iter_steps utf8 utf16_unit
 
 # Only checked character boundaries are packed. The two numbers refer to
 # this exact shared string and carry no native pointer of their own.

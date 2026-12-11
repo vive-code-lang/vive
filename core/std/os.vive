@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import byte_buffer.vive
-import path.vive
+imports byte_buffer path
 
 # The descriptor can move between workers. Only this module can name it.
 mobile resource Stream fd socket:word

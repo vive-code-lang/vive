@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import byte_copy.vive
-import leb128.vive
+imports byte_copy leb128
 
 places: word
 namespace frame

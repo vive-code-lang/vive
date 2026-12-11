@@ -1,5 +1,4 @@
-import iter_steps.vive
-import owned_vector.vive
+imports iter_steps owned_vector
 
 # The half-open interval belongs to this particular shared vector view.
 private record VectorIter<T> anchored Vector<T> front back:word

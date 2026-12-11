@@ -1,5 +1,4 @@
-import word_byte_window.vive
-import word_byte_lanes.vive
+imports word_byte_window word_byte_lanes
 
 places: word
 

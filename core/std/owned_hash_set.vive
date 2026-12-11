@@ -1,6 +1,4 @@
-import hash_table_storage.vive
-import packed_bytes.vive
-import sparse_clear.vive
+imports hash_table_storage packed_bytes sparse_clear
 
 # Metadata holds twice as many bucket heads as dense slots, followed by
 # one next link per dense slot. Links store index + 1; zero ends a chain.

@@ -1,5 +1,4 @@
-import slice.vive
-import slice_fill.vive
+imports slice slice_fill
 
 # The caller supplies one independent clone for each borrowed original.
 # A slot holds the partial destination until that clone is put or cancelled.

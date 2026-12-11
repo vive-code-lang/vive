@@ -1,5 +1,4 @@
-import iter_steps.vive
-import slice_cut.vive
+imports iter_steps slice_cut
 
 private record InclusiveSplit<T> anchored slice<T> first end:word
 private record InclusiveScan<T> anchored slice<T> first end cut back stopped:word

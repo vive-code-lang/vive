@@ -1,5 +1,4 @@
-import slice_chunks_mut.vive
-import slice_edit.vive
+imports slice_chunks_mut slice_edit
 
 private record SliceTakeBounds first end:word
 resource SliceTakeMut<T> data:buffer<T> bounds:SliceTakeBounds

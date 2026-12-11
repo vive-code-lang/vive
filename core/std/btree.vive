@@ -1,7 +1,4 @@
-import map_projections.vive
-import iter_steps.vive
-import key_value.vive
-import word_ranges.vive
+imports map_projections iter_steps key_value word_ranges
 
 # Degree five. Each node holds at most nine entry indices and ten children.
 # A node handle is its word offset; zero denotes a missing child. Entry

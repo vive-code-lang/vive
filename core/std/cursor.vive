@@ -1,5 +1,4 @@
-import bit_reader.vive
-import bit_reader_le.vive
+imports bit_reader bit_reader_le
 
 # The unit determines positions and field order at compile time.
 private record Octets

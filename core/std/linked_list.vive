@@ -1,5 +1,4 @@
-import iter_steps.vive
-import swap.vive
+imports iter_steps swap
 
 # Handles are one plus the element slot. Zero denotes either end. Each
 # allocated slot has two link words, previous then next. A vacant slot uses
