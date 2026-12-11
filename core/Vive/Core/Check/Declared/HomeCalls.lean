@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.Homes
-import Vive.Core.Check.Elaboration.Target
+import Vive.Core.Result.Lists
+import Vive.Core.Check.Elaboration.Calls
 
 /-! Operand evaluation issues typed product homes before materializing
     temporary call slots. The table of shared descriptors addresses
@@ -84,7 +85,7 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
     Appends p.records d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
-  obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected hit
+  obtain ⟨⟨key,spelled⟩,_,rest⟩ := Result.bind_ok hit
   obtain ⟨callee,_,rest⟩ := bind_ok rest
   obtain ⟨tokens,_,rest⟩ := bind_ok rest
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := bind_ok rest
@@ -141,50 +142,5 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
     | obtain ⟨_,_,done⟩ := bind_ok done
     | split at done
     | contradiction
-
-theorem line (hit : prepareLine p scope methods d visible names b pc site = .ok out) :
-    Appends p.records d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
-  unfold prepareLine at hit
-  obtain ⟨inv,_,rest⟩ := bind_ok hit
-  cases inv with
-  | some v =>
-    exact call (by simpa only [bind_pure] using rest)
-  | none =>
-    obtain ⟨_,_,rest⟩ := bind_ok rest
-    obtain ⟨⟨state,l⟩,inputs,rest⟩ := bind_ok rest
-    have first : Appends p.records d.layoutSite (frame b.slots) (frame state.slots) b.plan state.plan := by
-      apply forIn_inv inputs (fun st => Appends p.records d.layoutSite (frame b.slots) (frame st.1.slots) b.plan st.1.plan) (.refl _)
-      intro i _ st _ before step
-      obtain ⟨⟨builder,name⟩,lit,done⟩ := bind_ok step
-      cases Except.ok.inj done
-      exact before.trans (literal lit)
-    obtain ⟨⟨places,site⟩,add,done⟩ := bind_ok rest
-    cases Except.ok.inj done
-    have placed := operation add
-    exact first.trans placed
-
-theorem visit {xs : List α} {step : (a : α) → a ∈ xs → σ → Result (ForInStep σ)}
-    (run : forIn' xs start step = .ok out) (inv : σ → Prop) (initial : inv start)
-    (push : ∀ a mem x y, inv x → step a mem x = .ok y → ∃ z, y = .yield z ∧ inv z) : inv out := by
-  induction xs generalizing start with
-  | nil => cases Except.ok.inj run; exact initial
-  | cons x xs ih =>
-    rw [List.forIn'_cons] at run
-    obtain ⟨_,step,run⟩ := bind_ok run
-    obtain ⟨_,rfl,ok⟩ := push _ _ _ _ initial step
-    exact ih run ok (fun x h => push x (List.mem_cons_of_mem _ h))
-
-theorem lines (hit : prepareLines p scope methods d names = .ok (b,index)) :
-    Appends p.records d.layoutSite (frame (ValueInputs.bodyScope d).slots.toArray) (frame b.slots) {} b.plan := by
-  unfold prepareLines foldLines at hit
-  simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at hit
-  let initial := frame (ValueInputs.bodyScope d).slots.toArray
-  apply visit hit (fun st => Appends p.records d.layoutSite initial (frame st.1.slots) {} st.1.plan) (.refl _)
-  intro pos _ st _ ready step
-  obtain ⟨_,run,step⟩ := bind_ok step
-  obtain ⟨_,ok,run⟩ := bind_ok run
-  cases Except.ok.inj step
-  cases Except.ok.inj run
-  exact ⟨_,rfl,ready.trans (line (of_mapError ok))⟩
 
 end Vive.Core.Check.Homes

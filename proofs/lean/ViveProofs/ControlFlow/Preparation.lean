@@ -48,40 +48,34 @@ private theorem call (hit : prepareCall p scope methods d visible b site pc inv 
     b.lines.size < out.lines.size := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
-  dsimp only at hit
-  split at hit
-  case' h_3 =>
-    obtain ⟨_,_,hit⟩ := Result.bind_ok hit
-    obtain ⟨_,_,hit⟩ := Result.bind_ok hit
-  all_goals
-    obtain ⟨⟨key,spelled⟩,named,rest⟩ := Result.bind_ok hit
-    obtain ⟨callee,found,rest⟩ := Result.bind_ok rest
-    obtain ⟨tokens,bound,rest⟩ := Result.bind_ok rest
-    obtain ⟨state,first,rest⟩ := Result.bind_ok rest
-    obtain ⟨firstB,bounds⟩ := state
-    have initial := unchanged (fun v => v.1.lines) first (by
-      rintro ⟨token,formal⟩ ⟨builder,targets⟩
-      preserves)
-    obtain ⟨ops,got,rest⟩ := Result.bind_ok rest
-    obtain ⟨types,typed,rest⟩ := Result.bind_ok rest
-    obtain ⟨args,second,rest⟩ := Result.bind_ok rest
-    obtain ⟨actuals,secondB,loans,drops,targets⟩ := args
-    have carried := unchanged (fun v => v.2.1.lines) second (by
-      rintro ⟨⟨operand,formal⟩,pos⟩ ⟨as_,work,stored,ds,ns⟩
-      preserves)
-    obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
-    have final := unchanged (fun v => v.lines) third (by
-      intro token builder
-      preserves)
-    obtain ⟨op,selected,done⟩ := Result.bind_ok rest
-    have eq : finalB.lines = b.lines := final.trans (carried.trans initial)
-    rw [←eq]
-    dsimp only at done
-    repeat' first
-      | cases Except.ok.inj done; simp [Builder.addLine] <;> omega
-      | obtain ⟨_,_,done⟩ := Result.bind_ok done
-      | split at done
-      | contradiction
+  obtain ⟨⟨key,spelled⟩,named,rest⟩ := Result.bind_ok hit
+  obtain ⟨callee,found,rest⟩ := Result.bind_ok rest
+  obtain ⟨tokens,bound,rest⟩ := Result.bind_ok rest
+  obtain ⟨state,first,rest⟩ := Result.bind_ok rest
+  obtain ⟨firstB,bounds⟩ := state
+  have initial := unchanged (fun v => v.1.lines) first (by
+    rintro ⟨token,formal⟩ ⟨builder,targets⟩
+    preserves)
+  obtain ⟨ops,got,rest⟩ := Result.bind_ok rest
+  obtain ⟨types,typed,rest⟩ := Result.bind_ok rest
+  obtain ⟨args,second,rest⟩ := Result.bind_ok rest
+  obtain ⟨actuals,secondB,loans,drops,targets⟩ := args
+  have carried := unchanged (fun v => v.2.1.lines) second (by
+    rintro ⟨⟨operand,formal⟩,pos⟩ ⟨as_,work,stored,ds,ns⟩
+    preserves)
+  obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
+  have final := unchanged (fun v => v.lines) third (by
+    intro token builder
+    preserves)
+  obtain ⟨op,selected,done⟩ := Result.bind_ok rest
+  have eq : finalB.lines = b.lines := final.trans (carried.trans initial)
+  rw [←eq]
+  dsimp only at done
+  repeat' first
+    | cases Except.ok.inj done; simp [Builder.addLine] <;> omega
+    | obtain ⟨_,_,done⟩ := Result.bind_ok done
+    | split at done
+    | contradiction
 
 private theorem line_grows (hit : prepareLine p scope methods d visible names b pc site = .ok out) :
     b.lines.size < out.lines.size := by

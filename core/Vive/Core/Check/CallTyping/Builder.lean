@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Declared.Homes
 import Vive.Core.Check.CallTyping.Inputs
 
 /-! Frame growth during materialization. A window retains the original

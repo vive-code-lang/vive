@@ -277,21 +277,21 @@ def Spelling (line : Line) (call : Vive.Source.Invocation) (name : String) :=
 
 theorem call_callee (prepared : prepareCall p scope methods d visible b line pc call results = .ok out) :
     ∃ name callee, Spelling line call name ∧ scope.resolveCall d.layoutSite name = .ok callee := by
+  unfold prepareCall at prepared
   obtain ⟨target,args,edge⟩ := call
+  obtain ⟨⟨name,types⟩,spelled,rest⟩ := Result.bind_ok prepared
+  obtain ⟨callee,found,_⟩ := Result.bind_ok rest
+  refine ⟨name,callee,?_,found⟩
   cases h : line.resolvedCall with
   | none =>
-    simp only [prepareCall,h,pure_bind] at prepared
-    obtain ⟨⟨name,spellings⟩,raw,prepared⟩ := Result.bind_ok prepared
-    obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
-    obtain ⟨q,resolved,_⟩ := Result.bind_ok prepared
-    refine ⟨name,q,?_,resolved⟩
+    simp only [readTarget,h] at spelled
+    obtain ⟨⟨_,spellings⟩,raw,spelled⟩ := Result.bind_ok spelled
+    obtain ⟨_,_,spelled⟩ := Result.bind_ok spelled
+    cases Except.ok.inj spelled
     simp only [Spelling,h]
     exact ⟨spellings,raw⟩
   | some ts =>
-    cases ts <;> simp only [prepareCall,h,pure_bind] at prepared
-    all_goals
-      obtain ⟨q,resolved,_⟩ := Result.bind_ok prepared
-      exact ⟨_,q,by simp [Spelling,h],resolved⟩
+    cases ts <;> simp only [readTarget,h] at spelled <;> cases Except.ok.inj spelled <;> simp [Spelling,h]
 
 end Vive.Core.Check.Elaboration
 

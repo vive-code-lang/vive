@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Operands
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Literals
-import Vive.Core.Check.Elaboration.Target
+import Vive.Core.Check.Elaboration.Calls
 
 /-! Preparation of one call numbers source operands and materializes
     its discarded results, windows and temporary loans. An upgrade
@@ -27,7 +27,7 @@ theorem call (fields : FieldsNamed p.records) (start : Allocated b)
     Allocated out := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
-  obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected hit
+  obtain ⟨⟨key,spelled⟩,_,rest⟩ := Result.bind_ok hit
   obtain ⟨callee,_,rest⟩ := bind_ok rest
   obtain ⟨tokens,_,rest⟩ := bind_ok rest
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := bind_ok rest

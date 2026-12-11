@@ -29,7 +29,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
     (run : prepareCall p scope ms d visible b site pc inv names = .ok out) : Ready p scope ms d visible out := by
   unfold prepareCall at run
   obtain ⟨spec,src,edge⟩ := inv
-  obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected run
+  obtain ⟨⟨key,spelled⟩,_,rest⟩ := Result.bind_ok run
   obtain ⟨f,read,rest⟩ := bind_ok rest
   obtain ⟨tokens,arity,rest⟩ := bind_ok rest
   obtain ⟨⟨firstB,bound⟩,first,rest⟩ := bind_ok rest

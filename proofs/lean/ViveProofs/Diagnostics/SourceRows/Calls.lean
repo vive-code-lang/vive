@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Elaboration.Target
+import Vive.Core.Check.Elaboration.Calls
 import ViveProofs.Diagnostics.SourceRows.Actual
 import ViveProofs.Diagnostics.SourceRows.Builder
 
@@ -39,7 +39,7 @@ theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds 
     (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out holds := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
-  obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected hit
+  obtain ⟨⟨key,spelled⟩,_,rest⟩ := Result.bind_ok hit
   obtain ⟨callee,_,rest⟩ := Result.bind_ok rest
   obtain ⟨tokens,_,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := Result.bind_ok rest

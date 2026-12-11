@@ -68,7 +68,8 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
     ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) original c.op := by
   unfold prepareCall at ok
   obtain ⟨spec,src,edge⟩ := inv
-  obtain ⟨key,ts,word,rest⟩ := named ok
+  obtain ⟨⟨key,ts⟩,picked,rest⟩ := Result.bind_ok ok
+  have word := named picked
   obtain ⟨callee,lookup,rest⟩ := Result.bind_ok rest
   obtain ⟨inputs,bound,rest⟩ := Result.bind_ok rest
   have arity := (Call.bind_iff.mp bound).1

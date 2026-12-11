@@ -81,9 +81,10 @@ The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
 with membership in the authored list.
 
 When a call expands a field group, each argument still names one slot.
-The [binder](../Vive/Core/Check/Elaboration.lean) shares a
+The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
-It adds entries as it creates literals, loans and discarded outputs.
+The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
+entries as it creates literals, loans and discarded outputs.
 Type inference and permission checks then read the current slot array
 by position. The [lookup proofs](../Vive/Core/Check/Arguments.lean)
 show that these reads give the same types and call decisions as a
