@@ -52,7 +52,7 @@ theorem Turn.forwarded (turn : Turn g q pc s dst t) (site : q.code[pc]? = some (
     | false => exact .inr rfl
     | true =>
       have h := less _ _ (gatherArgs_size ..) response
-      rw [Range.gather_at (j := 0) s (i::tail) rfl] at h
+      rw [gatherArgs_value (j := 0) s (i::tail) rfl] at h
       have bound : i < s.size := by
         by_cases fit : i < s.size
         · exact fit

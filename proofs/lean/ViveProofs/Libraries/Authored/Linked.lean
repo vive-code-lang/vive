@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Authored.Certificate
 import ViveProofs.Libraries.Authored.Catalog.Linked
 
 /-! Bind the public linked-list operations to their actual selected

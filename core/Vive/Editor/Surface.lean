@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Index
+import Vive.Surface.CoreRejection
 import Vive.Surface.Driver.FrameSignature
-import Vive.Surface.Frame.Arguments
+import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.CallRole
 import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Logical.Inputs
@@ -95,13 +96,14 @@ open Surface in
 /-- Track the selected operand through source-group and range expansion.
     A group can cover several formals. Highlight the first it supplies. -/
 private def ArgumentSites.parameter? (a : ArgumentSites) (i : Index) (p : Position) (site : OpenCall)
-    (fields : List Source.Formal) (target : Option Source.LogicalCall) : Option Nat := do
+    (fields : List Source.Formal) (target : Option Source.LogicalCall) (physical : Bool) : Option Nat := do
   let (_,active) ← a.args.findRev? fun pair => pair.1 ≤ p
   let mark := fun (e : Expr) => (e.site.key == active.site.key,e)
   let args := a.args.toList.map fun (_,e) => mark e
   let args := if args.any (fun arg => Frame.operandRange? arg.2 matches some (.fields ..)) then
       let expanded := Frame.groupArguments (i.inputGroupsAt p) target args fields Prod.snd
         (fun (selected,_) e => (selected,e)) (fun e _ => mark e) (·.name) (fun _ _ => "") (fun _ => none)
+        (completeFrame := physical)
       expanded.toOption.getD args
     else args
   let (_,active) ← args.find? Prod.fst
@@ -134,7 +136,7 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then
       let written := if receiver then c.inputs.drop 1 ++ fields.filter (!·.live) else fields
-      active := (sites.bind (·.parameter? checked p site written c.frame.logical)).getD active
+      active := (sites.bind (·.parameter? checked p site written c.frame.logical physical)).getD active
       if receiver then
         let destination := if physical then sites.bind (·.destination? c p) else none
         let place := destination <|> written[active]?.map (·.name)
@@ -263,7 +265,7 @@ def surface (d : Document) (graph : Surface.ModuleGraph) (provider : ValueProvid
     return {checked with files := p.providerPaths.foldl (fun m path => m.insert path path) checked.files}
   catch e =>
     -- A provider rejection wraps Core's original file and line for the CLI.
-    let cause := (Surface.Provider.rejection? e.toString).bind fun j => (j.getObjValAs? String "message").toOption
+    let cause := (Surface.CoreRejection.read? e.toString).bind fun j => (j.getObjValAs? String "message").toOption
     return {idx with error := some (cause.getD e.toString)}
 
 end Vive.Editor

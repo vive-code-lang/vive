@@ -24,9 +24,9 @@ theorem boot (root : CheckedProc) (args : Slots) (g : Runtime.Service.Grants) (m
     ∃ a, t = Task.active a ∧
       C.Service.Banks.enter (Row.initial args.size) root.decl.locals.length C.Service.Banks.first =
         (table a.banks,w.nextBank.toUInt64) := by
-  have rows : Row.initial args.size = table (System.initial args.size).toArray := by
-    simp [Row.initial,table,System.initial,System.Row.empty,encode]
-  dsimp only [Scheduler.boot]
+  have rows : Row.initial args.size = table (Scheduler.inputBanks args.size) := by
+    simp [Scheduler.inputBanks_eq_initial,Row.initial,table,System.initial,System.Row.empty,encode]
+  dsimp only [Scheduler.boot,Scheduler.rootBanks]
   refine ⟨_,rfl,?_⟩
   rw [rows]
   exact entering {protocols := g.shared,memory := m} _ _

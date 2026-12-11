@@ -9,9 +9,7 @@ import ViveProofs.Parser.Family.Fragment.Source
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow TemplateScope expandFamilies)
 open Vive.Surface.Frame.FamilyPass (Prepared prepare)
-open Vive.Surface.Frame.FamilyFragment (execute finish)
 open Fragment (Tree Roots leaves packed)
-open Vive.Core.Result (bind_ok)
 
 namespace Expansion
 open Fragment (Track Chain Authored)
@@ -90,7 +88,7 @@ theorem Reached.unique (h : Reached file text deps i a x codes) (k : Reached fil
 theorem Reached.start (h : Reached file src deps i a r codes) :
     let path := file.getD "<source>"
     ∃ p lines es last, Pass.Document path src deps p lines es last codes ∧
-      Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p (Vive.Surface.Frame.FamilyFragment.activeAt p (1+a.index)) a.root a.hops a.leaf := by
+      Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p (Fragment.activeAt p (1+a.index)) a.root a.hops a.leaf := by
   obtain ⟨_,p,_,trace,_,_,_,_,_,track,_⟩ := h
   obtain ⟨lines,es,last,doc⟩ := trace.declarations
   obtain ⟨at_,chain⟩ := Fragment.Series.chain trace.fragments track

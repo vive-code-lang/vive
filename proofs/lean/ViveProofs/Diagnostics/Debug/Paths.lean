@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.DebugInfo
-import ViveProofs.Text.Join
-import ViveProofs.Text.Prefix
+import ViveProofs.Text.Qualified
 import ViveProofs.Wire.Decimal
 
 /-! VC-018. A compiler location contains the path followed by a
@@ -31,25 +30,10 @@ private theorem represent (path : String) (n : Nat) :
 /-- The parser consumes precisely the last colon and its decimal field. -/
 theorem sourceLine (path : String) (n : Nat) :
     sourceLine? s!"{path}:{n}" = if n = 0 then none else some (path,n) := by
-  rw [represent]
-  let s := String.singleton ':'
-  have split : (path ++ s ++ toString n).splitOn s = path.splitOn s ++ [toString n] :=
-    split_last path ':' (plain_line n)
-  have joined : String.intercalate s (path.splitOn s) = path := split_join path ':'
-  have nonempty : path.splitOn s ≠ [] := ((splitOn_iff path ':').mp rfl).nonempty
-  change (path ++ ":" ++ toString n).splitOn ":" = _ at split
-  change String.intercalate ":" (path.splitOn s) = path at joined
-  unfold sourceLine?
-  change (do
-    let n :: path := ((path ++ ":" ++ toString n).splitOn ":").reverse | none
-    let line ← n.toNat?
-    guard (line > 0 && !path.isEmpty)
-    return (String.intercalate ":" path.reverse,line)) = _
-  rw [split]
+  rw [represent,sourceLine?,splitAtLast_join (plain_line n)]
   by_cases pos : n = 0
   · simp [pos,decimal,guard]
-  · have gt : 0 < n := Nat.pos_of_ne_zero pos
-    simp [pos,gt,decimal,guard,nonempty,joined]
+  · simp [pos,Nat.pos_of_ne_zero pos,decimal,guard]
 
 def source (file : String) : List (String × String) → String
   | [] => file

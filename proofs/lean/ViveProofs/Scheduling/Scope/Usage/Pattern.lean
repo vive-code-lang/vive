@@ -38,13 +38,9 @@ theorem pattern (h : Controls (ofBlock b) (Elaboration.statements b)) :
   intro ty
   apply Controls.before Still.get
   intro env
-  split
-  · exact stopped
-  split
-  · exact stopped
   have rule := fallback_rule h (bindOutcomeFields_still tag names ty) (site := tag.toSite)
     (msg := "pattern binding else must return, break or continue on every path")
   simp only [fallback,pure_bind] at rule
-  exact rule
+  repeat' first | exact stopped | exact rule | split
 
 end ViveProofs.Scheduling.Scope.Usage

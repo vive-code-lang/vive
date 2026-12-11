@@ -60,8 +60,9 @@ def collect (proc : CheckedProc) (bindings : List (String × Ty)) (sites : List 
   else { keys }
 
 /-- Share the source procedure index across all concrete key requests. -/
-def gather (p : Checked) (all : List ProcInstance) (keys : List Key) : Roots :=
-  visit p.instanceReader.procedure all keys
+def gather (p : Checked) (all : List ProcInstance) (keys : List Key)
+    (lookup : SourceLookup p := .indexed p) : Roots :=
+  visit lookup.val all keys
 where
   visit (find : String → Result CheckedProc) : List ProcInstance → List Key → Roots
     | [], keys => { keys }
@@ -89,7 +90,8 @@ end Vive.Core.KeyLower.Requests
 namespace Vive.Core.KeyLower
 
 /-- Dependency order of the concrete structural key workers. -/
-def requests (p : Checked) (all : List ProcInstance) : Result (List (Keys.Kind × Ty)) :=
-  Requests.resolve p.records (Requests.gather p all [])
+def requests (p : Checked) (all : List ProcInstance)
+    (lookup : SourceLookup p := .indexed p) : Result (List (Keys.Kind × Ty)) :=
+  Requests.resolve p.records (Requests.gather p all [] lookup)
 
 end Vive.Core.KeyLower

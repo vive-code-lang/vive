@@ -1,5 +1,5 @@
 import Vive.Core.LowWordPlan
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.ReferenceFacts
 
 namespace Vive.Core.LowWord

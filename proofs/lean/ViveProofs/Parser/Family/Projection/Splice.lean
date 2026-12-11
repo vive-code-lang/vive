@@ -185,4 +185,27 @@ theorem rewritten (h : spliceRow codes path row = .ok result) : Rewritten codes 
     · cases h; exact .inr ⟨_,pieces made,rfl⟩
   · cases h; exact .inl rfl
 
+def ByteCell (j : Nat) (row : Vive.Source.Line) (data : List UInt8) :=
+  ∃ raw, row.words[j+1]? = some raw ∧ Grammar.ByteCells.Literal raw data
+
+private theorem source_parts (h : Matches (Payload (.source decl names) j) rows parts) :
+    ∃ values : List (List UInt8), Matches (ByteCell j) rows values ∧ parts = values.map Text.Hex.encode := by
+  induction h with
+  | nil => exact ⟨[],.nil,rfl⟩
+  | cons one _ ih =>
+    obtain ⟨_,cell,data,parsed,rfl⟩ := one
+    obtain ⟨rest,matched,rfl⟩ := ih
+    exact ⟨data::rest,.cons ⟨_,cell,parsed⟩ matched,rfl⟩
+
+/-- A source splice decodes to the selected cells' bytes in row order. -/
+theorem Rendered.source_bytes {name token : String} (h : Rendered (.source decl names) d name token) :
+    ∃ cs j, ∃ values : List (List UInt8),
+      Vive.Surface.Frame.CodeColumns.columns d id = .ok cs ∧
+      cs[j]?.map Column.name = some name ∧ cs[j]!.encoding = .bytes ∧
+      Matches (ByteCell j) (d.body.extract 1 d.body.size).toList values ∧
+      Vive.Core.ByteLiterals.decode token = .ok values.flatten.toArray := by
+  obtain ⟨cs,j,_,schema,field,bytes,parts,rfl⟩ := h
+  obtain ⟨values,rows,rfl⟩ := source_parts parts
+  exact ⟨cs,j,values,schema,field,bytes,rows,ViveProofs.CodeColumns.joined_bytes _⟩
+
 end ViveProofs.Parser.Family.Projection

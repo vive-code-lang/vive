@@ -69,7 +69,7 @@ theorem meet_right (zero : v .zero = 0) (valid : Valid v b) : Valid v (meet a b)
       simp only [Gap.Holds]; omega
     · obtain ⟨e,mem,h⟩ := List.mem_filterMap.mp right
       split at h <;> try contradiction
-      obtain ⟨n,_,rfl⟩ := Option.map_eq_some'.mp h
+      cases h
       have := valid.gaps _ mem
       simp only [Gap.Holds] at *; omega
   · intro d h

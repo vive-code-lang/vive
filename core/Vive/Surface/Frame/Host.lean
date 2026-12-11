@@ -6,10 +6,10 @@ namespace Vive.Surface.Frame
 
 def hostPath? (e : Expr) : Compile (Option Host.Path) := do
   let st ← get
-  let lookup := fun n => st.types[(st.binding? n).getD n]?.bind st.shapes.hostType?
+  let lookup := fun n => st.types[(st.binding? n).getD n]?.bind st.calls.hostType?
   let field := fun recName member => do
     let some ty := st.shapes.hostField? recName member | throw s!"unknown host field {recName}.{member}"
-    let some resolved := st.shapes.hostType? ty | throw s!"unsupported host field '{ty}'"
+    let some resolved := st.calls.hostType? ty | throw s!"unsupported host field '{ty}'"
     pure resolved
   match Host.resolveWith field lookup e with
   | .ok path => pure path
@@ -20,15 +20,15 @@ partial def hostType? (e : Expr) : Compile (Option String) := do
   | .propagate _ arg => hostType? arg
   | .name t => do
     let ty ← nameType t.text
-    let shapes := (← get).shapes
-    return ty.filter fun n => (shapes.hostType? n).isSome
+    let calls := (← get).calls
+    return ty.filter fun n => (calls.hostType? n).isSome
   | .field .. | .index .. =>
     return (← hostPath? e).bind (Host.storage ·.type)
   | _ => return none
 
 def readHost (index : Expr → Compile String) (path : Host.Path) (dest : Option String) : Compile String := do
   let mut source ← resolve path.root.text
-  let target := (← dest.mapM placeType).join.bind (← get).shapes.hostType?
+  let target := (← dest.mapM placeType).join.bind (← get).calls.hostType?
   for h : i in [:path.steps.size] do
     let step := path.steps[i]
     let ty := match step with

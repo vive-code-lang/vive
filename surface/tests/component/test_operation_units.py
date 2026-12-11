@@ -5,7 +5,7 @@ import unittest
 
 from surface.tests.native import Provider
 from surface.tests.native import Diagnostic, check as check_source, export
-from surface.tests.native import load
+from surface.tests.native import load, request
 from surface.tests.fixtures.operations import emit_unit, operation_contract
 from surface.tools.context import describe
 
@@ -50,6 +50,16 @@ class OperationUnits(unittest.TestCase):
             with self.assertRaises(Diagnostic) as caught:
                 export(checked, 'retire')
             self.assertEqual(caught.exception.code, 'S_ENTRY')
+
+    def test_emitted_name_selects_the_private_core_signature(self):
+        for source, entry in ((HERE/'candidate.vive', 'retire'),
+                              (HERE.parent/'split/forwarding-candidate.vive', 'finish')):
+            with self.subTest(entry=entry), tempfile.TemporaryDirectory() as directory:
+                unit = request('emit-core-unit', path=source, entry=entry, provider=PROVIDER, outputDir=directory)
+                core = Path(directory)/'unit.vive'
+                core.write_text(unit['core'])
+                signature, = request('signature', path=core, entry=unit['core_entry'])['signatures']
+                self.assertFalse(signature['public'])
 
     def test_parameter_order_and_source_names_do_not_choose_the_anchor(self):
         source = SOURCE.replace('view slot:Slot, take ready:Ready', 'take ready:Ready, view slot:Slot')
@@ -194,10 +204,12 @@ class OperationUnits(unittest.TestCase):
             self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
     def test_unknown_unit_entries_fail_structurally(self):
-        for entry in ('missing', 'close_ready', None):
-            with self.subTest(entry=entry), self.assertRaises(Diagnostic) as caught:
-                emit_unit(check(), entry)
-            self.assertEqual(caught.exception.code, 'S_OPERATION')
+        unit = check()
+        for entry, code in (('missing', 'S_OPERATION'), ('close_ready', 'S_OPERATION'), (None, 'S_ENTRY')):
+            with self.subTest(entry=entry):
+                with self.assertRaises(Diagnostic) as caught:
+                    emit_unit(unit, entry)
+                self.assertEqual(caught.exception.code, code)
 
     def test_unit_name_cannot_capture_a_public_provider_or_host_entry(self):
         for name in ('retire', 'export'):

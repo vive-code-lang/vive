@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Provider.Model
+import Vive.Analysis.Associations
 import Vive.Core.Requirements.Predicate
 
 namespace Vive.Surface.Provider
@@ -99,8 +100,9 @@ def storedVariant (c : Catalog) (p : Procedure) (arms : Alternatives) :
     throw s!"{p.name}: variant requires one concrete success-only output"
   let substitution := n.params.zip args
   unless n.alternatives.length == arms.size do throw s!"{p.name}: alternative names differ"
+  let alternatives := Analysis.Associations.ofList n.alternatives
   for (tag,types) in arms do
-    let some fields := n.alternatives.lookup tag | throw s!"{p.name}: missing Core alternative '{tag}'"
+    let some fields := alternatives.lookup tag | throw s!"{p.name}: missing Core alternative '{tag}'"
     unless (fields.map (·.subst substitution)).toArray == types do throw s!"{p.name}: incompatible payload for '{tag}'"
   return ⟨i, f.ty, arms, n.uses.contains "copy" && n.uses.contains "forget"⟩
 

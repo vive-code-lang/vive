@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Protocols.Reference.Custody
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import Vive.Core.KeyLower
 
 /-! Load a service through the production compiler, restrict it to

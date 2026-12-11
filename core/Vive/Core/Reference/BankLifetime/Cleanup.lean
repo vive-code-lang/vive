@@ -87,7 +87,7 @@ theorem cleanedSlots {a b : Activation} (all : Cleans a.frame.proc.decl a.banks.
   have old : a.banks[i]? = some row := getElem?_pos _ i room
   refine ⟨row,old,?_⟩
   rw [state] at found
-  rw [slots,Ownership.move_at]
+  rw [slots,moveArgs_value]
   by_cases keep : kept a.frame.proc.decl a.frame.proc.decl.slots.zipIdx i
   · simp [keep,old] at found
     subst t

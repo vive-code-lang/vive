@@ -7,6 +7,7 @@ import Vive.Surface.Frame.Family.Private
     context of each Surface template for expansion by its clients. -/
 namespace Vive.Compiler.Package
 open Lean
+open scoped TreeCodec
 
 /-- The body determines which instruction rows are literal. -/
 private instance : ToJson (Source.AssemblyText.Literals body) := ⟨fun _ => .null⟩

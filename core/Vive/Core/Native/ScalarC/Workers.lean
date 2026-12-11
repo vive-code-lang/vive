@@ -47,60 +47,6 @@ inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) :
   | table (found : binding w i = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
       (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule proc site w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no stored))
 
-private def checkCopy (w : Worker) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
-    (op : Copy i src dst move) (b : Block) (yes no : Nat) :
-    Option (PLift (Rule proc site w pcs (.step i yes no) b)) :=
-  match left : binding w src, right : binding w dst with
-  | some x,some y =>
-    if h : x.ty = y.ty ∧ yes ∈ pcs ∧ copy x y yes = b then
-      some ⟨h.2.2 ▸ Rule.copy op left right h.1 h.2.1⟩
-    else none
-  | _,_ => none
-
-def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
-    (i : Instr) (b : Block) : Option (PLift (Rule proc site w pcs i b)) :=
-  match i,b with
-  | .step (.divmod q r x y) yes no,b =>
-    if h : Division.Certifies plan site w pcs q r x y yes no b then some ⟨.division h⟩ else none
-  | .ret value,b =>
-    if same : Block.ret value = b then some ⟨same ▸ Rule.ret⟩ else none
-  | .jump j,b =>
-    if h : j ∈ pcs ∧ jump j = b then some ⟨h.2 ▸ Rule.jump h.1⟩ else none
-  | .step (.scalar dst (.integer op x y)) yes no,.transfer f => do
-    if op.fn.checked then
-      let c ← ScalarC.certify? (layout w) op x y dst (C.label yes) (C.label no) (some f)
-      if h : Types w op dst x y ∧ yes ∈ pcs ∧ no ∈ pcs then
-        return ⟨Rule.integer h.1 c h.2.1 h.2.2⟩
-      else none
-    else
-      let c ← Plain.certify? (layout w) op x y dst (C.label yes) (some f)
-      if h : PlainTypes w op dst x y ∧ yes ∈ pcs then return ⟨Rule.plainInteger h.1 c h.2⟩
-      else none
-  | .step (.scalar _ (.copy _)) yes no,b => checkCopy w pcs .duplicate b yes no
-  | .step (.move ..) yes no,b => checkCopy w pcs .move b yes no
-  | .step (.drop i) yes _,b =>
-    if h : (∀ v ∈ proc.decl.args, v.ty.isWindow = false) ∧ (binding w i).isSome ∧ yes ∈ pcs ∧ jump yes = b then
-      some ⟨h.2.2.2 ▸ Rule.drop h.1 h.2.1 h.2.2.1⟩
-    else none
-  | .step (.clear _) yes _,b =>
-    if h : yes ∈ pcs ∧ jump yes = b then some ⟨h.2 ▸ Rule.clear h.1⟩ else none
-  | .step (.lookup i t) yes no,.transfer actual =>
-    match found : binding w i with
-    | some v =>
-      if h : v.ty = .u64 ∧ t.words.size < 2^64 ∧ yes ∈ pcs ∧ no ∈ pcs ∧
-          ∃ stored, lookup v t yes no stored = actual then
-        some ⟨by
-          obtain ⟨ty,size,y,n,_,rfl⟩ := h
-          exact Rule.table found ty size y n⟩
-      else none
-    | none => none
-  | i,b =>
-    (Boolean.check? w pcs i b).map (fun h => ⟨.boolean h.down⟩) <|>
-      (checkWord plan site w pcs i b).map (fun h => ⟨.word h.down⟩)
-
-abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
-  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q pc w pcs i b
-
 /-- The block and successor lookups in one pass share their indexes.
     The proof for each successor still refers to the original PC list. -/
 structure Targets (w : Worker B V) (pcs : List Nat) where
@@ -115,11 +61,80 @@ def Targets.prepare {w : Worker B V} (blocks : w.LabelIndex) (pcs : List Nat) : 
     ⟨blocks,fun pc => decidable_of_iff (seen.contains pc = true) (by
       simp only [seen, Std.HashSet.contains_ofList, List.contains_iff_mem])⟩
 
-private def checkPoint (plan : Bounds q) {w : Worker} (targets : Targets w pcs) (pc : Nat) :
-    Option (PLift (Point q w pcs pc)) :=
-  letI := targets.present
-  match a : q.code[pc]?, targets.blocks.read (C.label pc) with
-  | some i,some ⟨f,b⟩ => (checkRule plan pc w pcs i f).map fun r => ⟨i,f,a,b,r.down⟩
+/-- Exact and projected storage use the same declared slots, labels and source bounds. -/
+structure Frame (q : CheckedProc) (w : Worker) (pcs : List Nat) where
+  signature : Signature q w
+  entry : w.entry = C.label 0
+  starts : 0 ∈ pcs
+  vars : Bindings w
+  targets : Targets w pcs
+  plan : Bounds q
+
+def Frame.prepare (labels : w.LabelIndex) (pcs : List Nat)
+    (h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs) : Frame q w pcs :=
+  ⟨h.1,h.2.1,h.2.2,indexedBinding w,Targets.prepare labels pcs,bounds q⟩
+
+private def checkCopy {w : Worker} (vars : Bindings w) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
+    (op : Copy i src dst move) (b : Block) (yes no : Nat) :
+    Option (PLift (Rule proc site w pcs (.step i yes no) b)) :=
+  match vars.read src, vars.read dst with
+  | some ⟨x,left⟩,some ⟨y,right⟩ =>
+    if h : x.ty = y.ty ∧ yes ∈ pcs ∧ copy x y yes = b then
+      some ⟨h.2.2 ▸ Rule.copy op left right h.1 h.2.1⟩
+    else none
+  | _,_ => none
+
+def checkRule (frame : Frame proc w pcs) (site : Nat) (i : Instr) (b : Block) :
+    Option (PLift (Rule proc site w pcs i b)) :=
+  let vars := frame.vars
+  letI := frame.targets.present
+  letI := vars.hasType
+  letI := vars.argType
+  match i,b with
+  | .step (.divmod q r x y) yes no,b =>
+    if h : Division.Certifies frame.plan site w pcs q r x y yes no b then some ⟨.division h⟩ else none
+  | .ret value,b =>
+    if same : Block.ret value = b then some ⟨same ▸ Rule.ret⟩ else none
+  | .jump j,b =>
+    if h : j ∈ pcs ∧ jump j = b then some ⟨h.2 ▸ Rule.jump h.1⟩ else none
+  | .step (.scalar dst (.integer op x y)) yes no,.transfer f => do
+    if op.fn.checked then
+      let c ← ScalarC.certify? vars.homes op x y dst (C.label yes) (C.label no) (some f)
+      if h : Types w op dst x y ∧ yes ∈ pcs ∧ no ∈ pcs then
+        return ⟨Rule.integer h.1 (vars.homes_eq ▸ c) h.2.1 h.2.2⟩
+      else none
+    else
+      let c ← Plain.certify? vars.homes op x y dst (C.label yes) (some f)
+      if h : PlainTypes w op dst x y ∧ yes ∈ pcs then return ⟨Rule.plainInteger h.1 (vars.homes_eq ▸ c) h.2⟩
+      else none
+  | .step (.scalar _ (.copy _)) yes no,b => checkCopy vars pcs .duplicate b yes no
+  | .step (.move ..) yes no,b => checkCopy vars pcs .move b yes no
+  | .step (.drop i) yes _,b =>
+    if h : (∀ v ∈ proc.decl.args, v.ty.isWindow = false) ∧ (vars.val i).isSome ∧ yes ∈ pcs ∧ jump yes = b then
+      some ⟨h.2.2.2 ▸ Rule.drop h.1 (vars.property ▸ h.2.1) h.2.2.1⟩
+    else none
+  | .step (.clear _) yes _,b =>
+    if h : yes ∈ pcs ∧ jump yes = b then some ⟨h.2 ▸ Rule.clear h.1⟩ else none
+  | .step (.lookup i t) yes no,.transfer actual =>
+    match vars.read i with
+    | some ⟨v,found⟩ =>
+      if h : v.ty = .u64 ∧ t.words.size < 2^64 ∧ yes ∈ pcs ∧ no ∈ pcs ∧
+          ∃ stored, lookup v t yes no stored = actual then
+        some ⟨by
+          obtain ⟨ty,size,y,n,_,rfl⟩ := h
+          exact Rule.table found ty size y n⟩
+      else none
+    | none => none
+  | i,b =>
+    (Boolean.check? w pcs i b).map (fun h => ⟨.boolean h.down⟩) <|>
+      (checkWord frame.plan site vars pcs i b).map (fun h => ⟨.word h.down⟩)
+
+abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
+  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q pc w pcs i b
+
+private def checkPoint (frame : Frame q w pcs) (pc : Nat) : Option (PLift (Point q w pcs pc)) :=
+  match a : q.code[pc]?, frame.targets.blocks.read (C.label pc) with
+  | some i,some ⟨f,b⟩ => (checkRule frame pc i f).map fun r => ⟨i,f,a,b,r.down⟩
   | _,_ => none
 
 structure Certificate (q : CheckedProc) (w : Worker) where
@@ -133,17 +148,22 @@ def positions (q : CheckedProc) (w : Worker) (labels : w.LabelIndex := w.labelIn
   let live := q.reachableMask.toOption
   (List.range q.code.size).filter fun pc => (live.all (·[pc]!)) && (labels.get (C.label pc)).isSome
 
-def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
+@[inline] def readFrame (q : CheckedProc) (w : Worker)
+    (read : (pcs : List Nat) → Frame q w pcs → Result α) : Result α :=
   let labels := w.labelIndex
   let pcs := positions q w labels
   if h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
-    let plan := bounds q
-    let targets := Targets.prepare labels pcs
-    let sites ← Certification.all (fun pc => match checkPoint plan targets pc with
-      | some pair => .ok pair
-      | none => .error s!"PC {pc}: unproved C block or successor") pcs
-    return ⟨h.1,pcs,h.2.1,h.2.2,sites.down⟩
-  else throw "unsupported C slot layout or entry label"
+    read pcs (.prepare labels pcs h)
+  else .error "unsupported C slot layout or entry label"
+
+def certifyFrame (frame : Frame q w pcs) : Result (Certificate q w) := do
+  let sites ← Certification.all (fun pc => match checkPoint frame pc with
+    | some pair => .ok pair
+    | none => .error s!"PC {pc}: unproved C block or successor") pcs
+  return ⟨frame.signature,pcs,frame.entry,frame.starts,sites.down⟩
+
+def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) :=
+  readFrame q w fun _ frame => certifyFrame frame
 
 def hasCalls (q : CheckedProc) := q.code.any fun i => match i with
   | .step (.call ..) .. => true

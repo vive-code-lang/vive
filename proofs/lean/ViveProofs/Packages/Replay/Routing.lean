@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.KeyLower.Reuse
 import ViveProofs.Packages.Replay.Revision
 import ViveProofs.Cost.KeyRequests.Sources
 
@@ -18,10 +19,7 @@ theorem reuse : reusableBody p = reusableBody q := by
 theorem source (within : Within all reads) : sourceGraph? p all = sourceGraph? q all := by
   unfold sourceGraph? sourceGraphWith
   simp only [h.reuse,h.reset]
-  congr 1
-  apply forIn_same
-  intro i m
-  simp only [h.find (within i m)]
+  rw [sourceBodies_congr [] (fun i m => h.find (within i m)) (fun _ _ _ _ => rfl)]
 
 theorem requests (within : Within all reads) : KeyLower.requests p all = KeyLower.requests q all := by
   apply Cost.KeyRequests.requests_congr h.records

@@ -1,6 +1,7 @@
 import Vive.Core.ByteInputs
 import Vive.Core.RangeReference
 import Vive.Core.ReferenceHistory
+import Vive.Core.Reference.Preparation
 
 namespace Vive.Core.ByteInputs
 open Reference

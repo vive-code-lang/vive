@@ -29,6 +29,15 @@ pub length(n:Offset)->Size { return Size(n); }
             check("module pair; domain Key = word; domain Index = u64; pub f(k:Key)->Index { return k; }")
         self.assertEqual(error.exception.code, "S_TYPE")
 
+    def test_restricted_domain_uses_the_exact_lower_limit(self):
+        source = "module limits; pub domain Below = i64.min..-1; pub low()->Below => Below.min;"
+        program = check(source)
+        result = request("run", **program.fields, entry="low", inputs=[])
+        self.assertEqual(int(result["observation"]["value"]), -(2**63))
+        with self.assertRaises(Diagnostic) as error:
+            check(source.replace("..-1", "..word.max"))
+        self.assertEqual(error.exception.code, "S_UNSUPPORTED")
+
     def test_signed_bounds_fold_in_the_destination_domain(self):
         source = """module bounds;
 pub domain Delta = i16;

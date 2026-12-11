@@ -20,8 +20,8 @@ theorem returns (form : Term plan.allowed e) : Step plan (.ret site (some e)) :=
   intro old q w v c i σ ks ds flag ctx typed
   cases typed with
   | ret value =>
-    let pair := probe e (some i) false q
-    have p := against_slot ctx.toStart form value ctx.bound ctx.result
+    let pair := probe e (some i) true q
+    have p := against_slot ctx.toStart form value ctx.bound ctx.result true
     have h := p.trace ctx.toStart
     change Trace plan q pair.2 σ _ (StepLaw plan q pair.2 _ _ c i _ true)
     refine h.congr ?_

@@ -58,11 +58,7 @@ private theorem prepared (ready : ∀ w ∈ ws, WindowInputs s xs w) (unique : (
   cases selected : window ws j.val with
   | none =>
     have plain : ∀ w ∈ ws, w.position ≠ j.val := by simpa [window] using selected
-    have same := (prepare_plain done plain).1
-    have held : args[j.val]! = s[xs[j]]! := by
-      rw [CallInventory.value_eq_join,same]
-      simp
-    rw [held]
+    rw [prepare_value done plain (List.getElem?_eq_getElem j.isLt)]
     exact .whole
   | some w =>
     have pos := List.find?_some selected

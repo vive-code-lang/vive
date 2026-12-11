@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Indexed
+import Vive.Core.Optimize.CallPlan
 import Vive.Analysis.SavedSlots
 import Vive.Analysis.SilentReturns
 import Vive.Core.Optimize.Entries
@@ -9,9 +9,6 @@ import Vive.Core.Parallel.Site
     certificate reader. The reader checks the proposed marks at each edge. -/
 namespace Vive.Core.Optimizer
 open Vive.Analysis
-
-private def indices (p : Checked) : Std.HashMap String Nat :=
-  Indexed.foldl p.procs {} fun ids i q => ids.insert q.decl.name i
 
 private def savedSlots (p : Checked) (ids : Std.HashMap String Nat)
     (seeds : SavedSlots.Slots) : SavedSlots.Plan := Id.run do
@@ -44,7 +41,7 @@ private def silentTable (p : Checked) (ids : Std.HashMap String Nat) : Std.HashM
 /-- A jump or a tail transfer performs no work before its callee. Other
     instructions can have observable effects even when their return is known. -/
 def silentReturns (p : Checked) : Std.HashMap String Bool :=
-  if p.procs.any Parallel.hasGate then silentTable p (indices p) else {}
+  if p.procs.any Parallel.hasGate then silentTable p (workerIds p) else {}
 
 structure Calls.Facts where
   saves : SavedSlots.Plan
@@ -78,7 +75,7 @@ def Calls.analyze (p : Checked) (root : String) (fresh : Bool) : Facts :=
       {acc with seeds := Indexed.foldl q.decl.args acc.seeds fun seeds i _ => seeds.insert (id,i)}
       else acc
     start.observe q id root
-  let ids := if uses.joined || !uses.seeds.isEmpty then indices p else {}
+  let ids := if uses.joined || !uses.seeds.isEmpty then workerIds p else {}
   { saves := savedSlots p ids uses.seeds
     silent := if uses.joined then silentTable p ids else {}
     restores := uses.restores
@@ -89,7 +86,7 @@ def Calls.analyze (p : Checked) (root : String) (fresh : Bool) : Facts :=
 def Calls.Facts.masks (f : Facts) (p : Checked) : Std.HashMap String (List Nat) := Id.run do
   if let .marked slots := f.saves then
     if slots.isEmpty then return {}
-  return Indexed.foldl p.procs {} fun masks id q =>
-    masks.insert q.decl.name ((List.range q.decl.slotCount).filter (f.saves.mayHold id))
+  return Indexed.toMap p.procs fun id q =>
+    (q.decl.name,(List.range q.decl.slotCount).filter (f.saves.mayHold id))
 
 end Vive.Core.Optimizer

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Core.Typing.Nominals
 import Vive.Core.Dependents.Closure
 
@@ -49,7 +50,7 @@ theorem Ranked.admitted (ok : Ranked rs rank) : Admitted rs := by
   omega
 
 private def order (rs : List Record) : Vertex → Nat :=
-  let indices := Std.HashMap.ofList ((rs.reverse.zipIdx).map fun (r,i) => (r.name,i))
+  let indices := Analysis.Indexed.positions rs.reverse Record.name
   fun v => indices.getD v.1 0
 
 /-- Acyclic declarations usually arrive in dependency order. Check that

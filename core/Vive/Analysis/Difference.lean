@@ -36,10 +36,13 @@ where
     | [] => none
     | g :: gs => if g.low == a && g.high == b then some g.width else find gs
 
+@[inline] private def implicitBound (low high : Value) (knownZero : Value → Bool) :=
+  low == high || low == .zero || knownZero low
+
 def Facts.bound (f : Facts) (a b : Value) : Option Nat :=
   match f.explicit a b with
   | some n => some n
-  | none => if a == b || a == .zero || (f.explicit a .zero).isSome then some 0 else none
+  | none => if implicitBound a b (fun x => (f.explicit x .zero).isSome) then some 0 else none
 
 /-- A projection may forget arbitrary relations. Every relation it retains
     must follow from the predecessor, including unsigned zero bounds. -/
@@ -54,8 +57,12 @@ private def common (other : Facts) (e : Gap) : Option Gap :=
 /-- Either predecessor can supply an explicit key for a fact implicit on the
     other path (in particular, zero is below every unsigned value). -/
 def meet (a b : Facts) : Facts :=
+  -- The first pass visits every explicit key of a. Only an implicit
+  -- zero-width bound can add a new key in the second pass.
+  let zeros := a.gaps.filterMap fun e => if e.high == .zero then some e.low else none
   ⟨a.gaps.filterMap (common b) ++ b.gaps.filterMap (fun e =>
-    if (a.explicit e.low e.high).isSome then none else common a e),
+    if implicitBound e.low e.high zeros.contains && (a.explicit e.low e.high).isNone then
+      some {e with width := 0} else none),
    a.definitions.filter b.definitions.contains⟩
 
 /-- A shrinking loop-carried gap descends through the widths requested by

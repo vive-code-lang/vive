@@ -348,7 +348,7 @@ possible method implementations before specialization. Omit `--entry`
 to start at every procedure in the root package. The query uses the
 checked package headers and skips native planning and compilation.
 
-Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/mixed_check.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
+Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/interop_policies.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
 
 If either implementation can run workers in parallel, put `!{spawn}` after
 the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
@@ -498,7 +498,7 @@ static for group sizes in Groups
 This defines `offset_prefix_1`, `offset_prefix_2`, `offset_suffix_4`
 and `offset_suffix_8`. A `static codes` declaration or a procedure
 can use the same two loops to build an index or call the generated
-functions. The [package example](../tests/integration/packages/mixed_check.py)
+functions. The [package example](../tests/integration/packages/interop_templates.py)
 reorders an imported table and exercises the rebuilt index.
 
 A row can supply a standalone infix operator. After substitution,
@@ -1800,7 +1800,7 @@ so an edit rebuilds affected objects. Only the final package supplies
 these names and grants. For checked bodies from a package archive, use
 the original declaration’s module. An existing native object keeps the
 provider it was compiled with.
-[Inline and linked client](../tests/integration/packages/mixed_check.py)
+[Inline and linked client](../tests/integration/packages/interop_exports.py)
 
 Each reachable assembly leaf requires the declaring module's `asm:` grant.
 The header uses the caller's target and compiler flags. CPU checks still

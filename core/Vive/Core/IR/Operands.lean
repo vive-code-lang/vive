@@ -168,7 +168,8 @@ def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
     let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩
     return .call name types actuals ranges
 
-@[inline] def Operation.mapOperands (s : IR.Role → S → T) (w : A → B) (op : Operation S A) :
+/-- Share the pure instruction dispatch across SSA and optimizer renamings. -/
+@[noinline] def Operation.mapOperands (s : IR.Role → S → T) (w : A → B) (op : Operation S A) :
     Operation T B := Id.run (op.traverse (m := Id) s w)
 
 /-- These operations can reach frame slots outside the explicit operand list. -/

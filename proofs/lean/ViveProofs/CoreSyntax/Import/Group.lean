@@ -10,13 +10,14 @@ open Vive.Source.Rows (Row)
 
 def GroupNames (names : List String) := names ≠ [] ∧ ∀ n ∈ names, Header.Name n ∨ Path n
 
-def groupFile (line : Nat) (public_ : Bool) (name : String) : FileImport :=
-  ⟨if name.endsWith ".vive" then name else name ++ ".vive",none,line,public_⟩
+def groupFile (line : Nat) (kind : Vive.Source.ImportKind) (name : String) : FileImport :=
+  ⟨if name.endsWith ".vive" then name else name ++ ".vive",none,line,kind⟩
 
 inductive Group (line : Nat) : List String → List FileImport → Prop where
-  | plain (valid : GroupNames names) : Group line ("imports" :: names) (names.map (groupFile line false))
-  | public_ (valid : GroupNames names) : Group line ("pub" :: "imports" :: names) (names.map (groupFile line true))
-  | file (valid : Path path) : Group line ["pub","import",path] [⟨path,none,line,true⟩]
+  | plain (valid : GroupNames names) : Group line ("imports" :: names) (names.map (groupFile line .plain))
+  | provider (valid : GroupNames names) : Group line ("providers" :: names) (names.map (groupFile line .provider))
+  | public_ (valid : GroupNames names) : Group line ("pub" :: "imports" :: names) (names.map (groupFile line .publish))
+  | file (valid : Path path) : Group line ["pub","import",path] [⟨path,none,line,.publish⟩]
 
 private theorem groupNames_iff : (FileImport.group? n vis names).map Array.toList = some deps ↔
     GroupNames names ∧ deps = names.map (groupFile n vis) := by
@@ -47,6 +48,8 @@ theorem group_iff (r : Row) : (fileGroup? r).map Array.toList = some deps ↔
     · obtain ⟨ok,rfl⟩ := groupNames_iff.mp h
       exact .plain ok
     · obtain ⟨ok,rfl⟩ := groupNames_iff.mp h
+      exact .provider ok
+    · obtain ⟨ok,rfl⟩ := groupNames_iff.mp h
       exact .public_ ok
     · simp [FileImport.parse?,FileImport.isPath] at h
       obtain ⟨path,rfl⟩ := h
@@ -54,22 +57,22 @@ theorem group_iff (r : Row) : (fileGroup? r).map Array.toList = some deps ↔
     · cases h
   · intro h
     cases h with
-    | plain ok => exact groupNames_iff.mpr ⟨ok,rfl⟩
+    | plain ok | provider ok => exact groupNames_iff.mpr ⟨ok,rfl⟩
     | public_ ok => exact groupNames_iff.mpr ⟨ok,rfl⟩
     | file ok => simp [FileImport.parse?,FileImport.isPath,(path_iff _).mpr ok]
 
 theorem Group.number (h : Group line ws deps) (mem : d ∈ deps) : d.line = line := by
   cases h with
   | file _ => rw [List.mem_singleton.mp mem]
-  | plain _ | public_ _ =>
+  | plain _ | public_ _ | provider _ =>
     obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
     rfl
 
 theorem Group.direct (h : Group line ws deps) (mem : d ∈ deps) :
-    Form line ["import",d.name] {d with public_ := false} := by
+    Form line ["import",d.name] {d with kind := .plain} := by
   cases h with
   | file valid => rw [List.mem_singleton.mp mem]; exact .direct valid
-  | plain _ | public_ _ =>
+  | plain _ | public_ _ | provider _ =>
     obtain ⟨name,_,rfl⟩ := List.mem_map.mp mem
     apply Form.direct
     unfold groupFile
@@ -81,8 +84,16 @@ theorem Group.direct (h : Group line ws deps) (mem : d ∈ deps) :
 theorem Group.public_iff (h : Group line ws deps) (mem : d ∈ deps) :
     d.public_ = true ↔ ws.head? = some "pub" := by
   cases h with
+  | file _ => rw [List.mem_singleton.mp mem]; simp [FileImport.public_] <;> rfl
+  | plain _ | public_ _ | provider _ =>
+    obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
+    simp [groupFile,FileImport.public_] <;> rfl
+
+theorem Group.provider_iff (h : Group line ws deps) (mem : d ∈ deps) :
+    d.kind = .provider ↔ ws.head? = some "providers" := by
+  cases h with
   | file _ => rw [List.mem_singleton.mp mem]; simp
-  | plain _ | public_ _ =>
+  | plain _ | public_ _ | provider _ =>
     obtain ⟨_,_,rfl⟩ := List.mem_map.mp mem
     simp [groupFile]
 

@@ -69,12 +69,17 @@ theorem writes_eq (plan : InputPlan) (name : String) (args : List Nat) :
       rw [array_marks _ _ _ (by simpa using hit)]
       simp [hit]
 
+theorem mem_writes {inputs : InputPlan} {args : List Nat} :
+    i ∈ inputs.writes name args ↔ ∃ j, (i,j) ∈ args.zipIdx ∧ j ∉ inputs.getD name [] := by
+  rw [writes_eq,List.mem_filterMap]
+  simp [List.contains_iff_mem]
+  constructor
+  · rintro ⟨_,j,pair,miss,rfl⟩; exact ⟨j,pair,miss⟩
+  · rintro ⟨j,pair,miss⟩; exact ⟨_,j,pair,miss,rfl⟩
+
 theorem outside {inputs : InputPlan} {args : List Nat} (notWritten : i ∉ inputs.writes name args)
     (pair : (i,j) ∈ args.zipIdx) : j ∈ inputs.getD name [] := by
-  by_cases h : j ∈ inputs.getD name []
-  · exact h
-  rw [writes_eq] at notWritten
-  exfalso
-  exact notWritten (List.mem_filterMap.mpr ⟨(i,j),pair,by simp [List.contains_iff_mem,h]⟩)
+  simp [mem_writes] at notWritten
+  exact notWritten j pair
 
 end Vive.Core.InputPlan

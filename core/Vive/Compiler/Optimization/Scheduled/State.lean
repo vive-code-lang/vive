@@ -50,9 +50,9 @@ theorem Paired.result (rel : Paired p policy names total left right) : Banks.obs
 
 theorem Certificate.initial (c : Certificate p q root expand) (typed : FrameOccupancy.Composition.Inputs p.records c.worker.before.decl input) :
     Paired p policy c.names c.worker.before.decl.args.length (some (Scheduler.boot c.worker.before input grants mem 17)) (some (Scheduler.boot c.worker.after input grants mem 17)) := by
-  simp only [Scheduler.boot,Machine.frame,←Banks.locals c.worker.body.layout.1,←Correspondence.Link.entrySlots_eq c.worker.body.layout.1]
+  simp only [Scheduler.boot,Scheduler.rootBanks,Machine.frame,←Banks.locals c.worker.body.layout.1,←Correspondence.Link.entrySlots_eq c.worker.body.layout.1]
   apply Paired.next (.root c.worker.member c.worker.body)
-  exact ⟨Prior.begin_ typed.arity (Tags.publicFrame typed),.entry,rfl,by simp [Proc.slots,Scheduler.privateBanks,System.initial,typed.arity],rfl⟩
+  exact ⟨Prior.begin_ typed.arity (Tags.publicFrame typed),.entry,rfl,by simp [Proc.slots,typed.arity],rfl⟩
 
 abbrev Moves (p q : Checked) (names : Names) (total : Nat) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (i : Nat)
     (a b : Context) (pc : Nat) (s t : Slots) (held : Standard.Local) (ls rs : Rows) (w : Scheduler.World) :=
