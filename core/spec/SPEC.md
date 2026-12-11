@@ -4224,9 +4224,9 @@ checks the graph, including custody on control-flow edges, scalar calls,
 finite native instantiations, disposal and tables. Use `vive check FILE`
 for this stage.
 
-[`Vive.Compiler.checkExecutable`](../Vive/Compiler/Reference.lean) then
+[`Vive.Compiler.checkExecutable`](../Vive/Compiler/Entry.lean) then
 selects a public `main`. A scalar executable must start with vacant
-arguments and have a supported word result. A [service entry](../Vive/Compiler/Service.lean)
+arguments and have a supported word result. A [service entry](../Vive/Compiler/Entry.lean)
 must start with vacant data slots and fresh protocol grants. Both of its
 exits must settle the grants and release owners, leaving only word
 results. Use `vive check-exe FILE` to check the selected entry. A

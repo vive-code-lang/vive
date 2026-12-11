@@ -3853,9 +3853,9 @@ instruction operands. <a href="../Vive/Core/Check.lean"><code>Vive.Core.withChec
 checks the graph, including custody on control-flow edges, scalar calls,
 finite native instantiations, disposal and tables. Use <code>vive check FILE</code>
 for this stage.</p>
-<p><a href="../Vive/Compiler/Reference.lean"><code>Vive.Compiler.checkExecutable</code></a> then
+<p><a href="../Vive/Compiler/Entry.lean"><code>Vive.Compiler.checkExecutable</code></a> then
 selects a public <code>main</code>. A scalar executable must start with vacant
-arguments and have a supported word result. A <a href="../Vive/Compiler/Service.lean">service entry</a>
+arguments and have a supported word result. A <a href="../Vive/Compiler/Entry.lean">service entry</a>
 must start with vacant data slots and fresh protocol grants. Both of its
 exits must settle the grants and release owners, leaving only word
 results. Use <code>vive check-exe FILE</code> to check the selected entry. A
