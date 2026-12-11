@@ -95,9 +95,17 @@ def checkLayout (d : Proc) : Result Unit := do
     throw "layout needs fresh size and alignment words"
 
 /-- A direct region adapter calls exactly one checked worker. -/
-def checkRegionWorker (d : Proc) (op : String) : Result Unit := do
+def checkRegionWorker (d : Proc) (op : RegionOp) : Result Unit := do
   unless d.callback.isSome && !d.callbackLoans && d.cCall?.isNone && d.foreignMode == .noescape do
-    throw s!"region {op} requires a direct scoped worker"
+    throw s!"region {op.fields.1} requires a direct scoped worker"
+
+def checkRegionOp (d : Proc) (records : List Record) (op : RegionOp) : Result Unit :=
+  match op with
+  | .lend address extent => checkRegion d records address extent
+  | .initialize => checkInitialize d records
+  | .construct | .edit => checkRegionWorker d op
+  | .location => checkLocation d
+  | .layout => checkLayout d
 
 def checkReadOnly (arg : Option Slot) : Result Unit := do
   if let some s := arg then
@@ -126,13 +134,7 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
     let outputs := (← op.outputs).map fun ty => (ty,false,true,false)
     unless slots == ((← op.inputs).map fun t => (t,true,true,true)) ++ outputs do
       throw "invalid ambient floating instruction signature"
-  else if let some (.region address extent) := d.nativeLeaf then
-    if address == "initialize" && extent == "-" then checkInitialize d records
-    else if address == "construct" && extent == "-" then checkRegionWorker d address
-    else if address == "location" && extent == "-" then checkLocation d
-    else if address == "layout" && extent == "-" then checkLayout d
-    else if address == "edit" && extent == "-" then checkRegionWorker d address
-    else checkRegion d records address extent
+  else if let some (.region op) := d.nativeLeaf then checkRegionOp d records op
   else throw "expected a native instruction"
 
 def checkCallbackArity (target : Proc) (types : List Ty) : Result Unit := do
@@ -223,7 +225,7 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
     argument when the pointer is invoked, possibly after the getter returns. -/
 def checkDriverCallback (d target : Proc) (types : List Ty) (records : List Record) : Result Unit := do
   checkCallbackArity target types
-  if let some (.region "construct" "-") := d.nativeLeaf then return ← checkProducer d target types records
+  if let some (.region .construct) := d.nativeLeaf then return ← checkProducer d target types records
   if d.isRegion then return ← checkEditWorker d target types
   if (callbackBase? d).isNone then
     return ← checkCallback d target types records
