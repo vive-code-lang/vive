@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.PartitionPoint
+import Vive.Analysis.Postorder
 import Vive.Core.Optimize.Loops.Effects
 import Vive.Core.Optimize.Loops.Linear
 import Vive.Core.Optimize.IndexedAccess
@@ -225,37 +226,20 @@ private def Projection.recurrence? (q : Projection p) (param : SSA.Parameter) :
   if initial.isEmpty then return none
   return delta.map fun k => ⟨param.value,home,initial.reverse,k⟩
 
-/-- Every admitted body path reaches a backedge or the controlling exit. Keep
-    an upper bound when an opaque operation may terminate, or a nested cycle
-    can keep one lap running indefinitely. -/
-private def exactLaps (p : CheckedProc) (r : Region) (test : Nat) : Bool := Id.run do
-  unless r.exits.all (fun e => match e.edge with | .from pc _ => pc == test | .entry => false) do
-    return false
-  unless r.children.isEmpty do return false
-  let mut degrees : Std.HashMap Nat Nat := {}
-  let mut edges : Std.HashMap Nat (List Nat) := {}
-  for pc in r.members do
-    let ins := p.code[pc]!
-    match ins with
-    | .jump _ => pure ()
-    | .step op .. =>
-      unless op matches .set .. | .bin .. | .cmp .. | .countZeros .. | .select .. | .move .. | .clear .. do
-        return false
-    | _ => return false
-    let next := (Instr.successors ins).filter fun dst => dst != r.header && r.contains dst
-    edges := edges.insert pc next
-    for dst in next do degrees := degrees.insert dst (degrees.getD dst 0 + 1)
-  let mut todo := r.members.toList.filter fun pc => degrees.getD pc 0 == 0
-  let mut visited := 0
-  while !todo.isEmpty do
-    let pc :: rest := todo | break
-    todo := rest
-    visited := visited + 1
-    for dst in edges.getD pc [] do
-      let n := degrees.getD dst 0 - 1
-      degrees := degrees.insert dst n
-      if n == 0 then todo := dst :: todo
-  return visited == r.size
+/-- An exact trip excludes early exits, operations that may terminate the
+    worker, and cycles inside one lap. Removing edges into the header leaves
+    only the steps before reaching another lap or the controlling exit. -/
+def exactLaps (p : CheckedProc) (r : Region) (test : Nat) : Bool :=
+  r.children.isEmpty &&
+  r.exits.all (fun e => match e.edge with | .from pc _ => pc == test | .entry => false) &&
+  r.members.all (fun pc => match p.code[pc]! with
+    | .jump _ => true
+    | .step op .. => (op matches .set .. | .bin .. | .cmp .. | .countZeros .. | .select .. | .move .. | .clear ..)
+    | _ => false) &&
+  match Analysis.Postorder.ofRoots r.members.toList (fun pc =>
+      .ok ((Instr.successors p.code[pc]!).filter fun dst => dst != r.header && r.contains dst)) with
+  | .ok (order,false) => order.length == r.size
+  | _ => false
 
 private def Projection.tripAt? (q : Projection p) (recurs : Array Recurrence) (pc : Nat)
     (post : Bool) : StateM Cache (Option Trip) := do

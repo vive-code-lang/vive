@@ -79,6 +79,15 @@ refusal have the same destination. While following SSA definitions,
 the planner marks an unfinished expression as unknown so a cyclic
 dependency cannot supply a value.
 
+To classify a trip as exact, the planner checks that only its test can
+exit, that the body has no child loop, and that every instruction is
+a jump or an admitted scalar operation. The [postorder traversal](../Vive/Analysis/Postorder.lean)
+starts from all members and omits edges leaving the region or returning
+to its header. A [proof](../Vive/Core/Optimize/Loops/LapOrderProof.lean)
+shows that every remaining edge strictly decreases rank, so a two-entry
+cycle inside one lap rules out an exact trip. This graph property alone
+does not establish a finite count for a wrapping counter.
+
 When following an entry condition back through a join, the planner
 [looks up](../Vive/Core/SSA/Arguments.lean) just the parameters used
 by the condition. Each lookup equals the corresponding entry in
