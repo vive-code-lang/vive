@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Communication.Service.Outcomes.Collect
 import Vive.Compiler.Service.Worker.Outcomes.Source
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.Interleaving.Authority.Check
 import Vive.Core.Reference.Interleaving.Authority.Service
 import ViveProofs.Concurrency.Confluence.Graph
@@ -31,7 +31,7 @@ def Valid (x : Source p) := ∀ vals cfg admitted, Permission ((monitor x vals a
 def conditions (x : Source p) : Result (PLift (Valid x)) := do
   let g := p.declineAssembly
   let auth ← (Authority.certify g).mapError reprStr
-  let scope ← (Hosted.certify (Vive.Compiler.Inspect.declarations g) g "main").mapError reprStr
+  let scope ← (Hosted.certify g.declarations g "main").mapError reprStr
   let entry := Authority.entry_spec x.entry
   have root : x.root = scope.proc := Option.some.inj (entry.root.symm.trans scope.resolved)
   have grant := (Waiting.Network.entry_inputs x.entry).1

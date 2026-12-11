@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification
 import Vive.Model.Encoding
 import Vive.Core.Check.Capabilities
 import Vive.Model.Optimization.LiveBlocks
@@ -78,14 +79,8 @@ private def instruction (p : CheckedProc) (lookup : String → Result (Nat × Pr
     return .step op a b
   | .fault => throw "explicit fault has no scheduler projection"
 
-structure Failure where
-  procedure : String
-  pc : Option Nat
-  reason : String
-  deriving Inhabited
-
-partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : Except Failure View := do
-  let failed := Failure.mk p.decl.name
+partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : Certification.Result View := do
+  let failed := Certification.Failure.mk p.decl.name
   if p.decl.nativeLeaf.isSome then throw (failed none "native leaf has no scheduler body")
   if p.decl.isMethod then throw (failed none "method requires a selected implementation")
   if let some s := p.decl.locals.find? (fun s => s.live || s.byteSource.isSome) then
@@ -106,7 +101,7 @@ partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : 
     work := Model.Optimization.Reach.successors code pc ++ work
   return ⟨p, entry, (yes,no), code⟩
 
-def ofChecked (graph : Core.Checked) : Except Failure (List View) :=
+def ofChecked (graph : Core.Checked) : Certification.Result (List View) :=
   let targets := Std.HashMap.ofList (graph.procs.zipIdx.map fun (q,id) => (q.decl.name,(id,q.decl)))
   graph.procs.mapM (view · (fun n => (targets[n]?).elim (.error s!"unknown procedure '{n}'") .ok))
 

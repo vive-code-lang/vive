@@ -3,7 +3,7 @@ import Lean
 import ViveProofs.Traversal
 import ViveProofs.Concurrency.Confluence
 import Vive.Core.Reference.Interleaving.Authority.Check
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 
 /-! Produce a proof for all schedules on one concrete invocation of
     the source-selected nested partition. The comparison starts with
@@ -56,7 +56,7 @@ private def Behavior (p : Checked) :=
         Schedule.run p {} {} start.1 start.2 ticks = .ok (.returned (.returned true slots) hs bs,w) ∧ expected slots w.memory)
 
 private def check (p : Checked) : Option (PLift (Behavior p)) := do
-  let src := Vive.Compiler.Inspect.declarations p
+  let src := p.declarations
   let scope ← (Hosted.certify src p "run").toOption
   let auth ← (Authority.certify p).toOption
   let ready ← (Runnable.certify src p "run" scope.proc scope.frame.names scope.resolved auth).toOption

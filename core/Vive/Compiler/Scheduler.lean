@@ -14,7 +14,7 @@ private def model (v : Frame.WordGraph.View) : Model.Scheduler.Procedure :=
   ⟨v.entry,v.exits,blocks.map fun (_,op) => op.retarget (fun j => numbers[j]!)⟩
 
 /-- Project the checked procedures into the scheduler's formal machine. -/
-def assess (graph : Core.Checked) : Except Frame.WordGraph.Failure Model.Scheduler.Checked := do
+def assess (graph : Core.Checked) : Certification.Result Model.Scheduler.Checked := do
   let views ← Frame.WordGraph.ofChecked graph
   let symbols := graph.procs.toArray.map fun q =>
     {name := q.decl.name, origin := q.decl.origin, isPrivate := q.decl.isPrivate,

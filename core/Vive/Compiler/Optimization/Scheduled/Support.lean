@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Vive.Compiler.Optimization.Scheduled.Knowledge
 import Vive.Compiler.Optimization.Banks.Clock
 import Vive.Core.Reference.Interleaving.Closed
@@ -17,19 +18,19 @@ structure Names where
 
 def validated (p : Checked) (names : Names) (proc : CheckedProc) : Sites :=
   if names.typed then
-    let facts := (information (Inspect.declarations p) p proc).site p.records proc.decl
+    let facts := (information p.declarations p proc).site p.records proc.decl
     let known := readings p proc
     fun pc => {known pc with shape := (facts pc).shape}
   else readings p proc
 
 abbrev Required (p : Checked) (name : String) (names : Names) :=
-  names.typed = true → Nonempty (Hosted.Certificate (Inspect.declarations p) p name)
+  names.typed = true → Nonempty (Hosted.Certificate p.declarations p name)
 
 /-- The prefix of the actual source schedule supplies the current
 frame when entry argument tags alone are insufficient. -/
 def Support (p : Checked) (policy : RunPolicy) (names : Names) (x : Banks.Process) :=
   names.typed = true → ∀ {t w}, x = some (t,w) → ∃ methods root args,
-    Hosted.Control p methods ∧ Hosted.Forest (Inspect.declarations p) p methods policy root args t
+    Hosted.Control p methods ∧ Hosted.Forest p.declarations p methods policy root args t
 
 theorem Support.initial (needed : Required p name names) (hit : p.findProc? name = some root)
     (given : Inputs p.records root.decl args) :
@@ -38,7 +39,7 @@ theorem Support.initial (needed : Required p name names) (hit : p.findProc? name
   obtain ⟨cert⟩ := needed enable
   cases Option.some.inj (hit.symm.trans cert.resolved)
   cases eq
-  have seed : Hosted.Began (Inspect.declarations p) p cert.frame.names cert.proc args :=
+  have seed : Hosted.Began p.declarations p cert.frame.names cert.proc args :=
     ⟨⟨name,cert.frame.root,cert.resolved,⟨cert.frame⟩⟩,cert.ordinary,given⟩
   exact ⟨_,_,_,cert.control,.active seed ⟨_,.root,.entry⟩⟩
 
@@ -64,7 +65,7 @@ theorem Support.holds (h : Support p policy names (some (.active a,w)))
       refine ⟨⟨args,?_⟩,facts.words,facts.places,facts.cells,facts.intervals,facts.fieldWords⟩
       change FrameOccupancy.Composition.Matches p.records args
         (FrameOccupancy.Composition.factsAt p.records a.frame.proc.decl
-         ((Check.flowStates (Inspect.declarations p) a.frame.proc.decl a.frame.proc.code p.withoutErr (CallFrame.infer p)).toOption.getD #[]) a.frame.pc) a.frame.slots
+         ((Check.flowStates p.declarations a.frame.proc.decl a.frame.proc.code p.withoutErr (CallFrame.infer p)).toOption.getD #[]) a.frame.pc) a.frame.slots
       rw [checked]
       exact matches_
   · exact facts

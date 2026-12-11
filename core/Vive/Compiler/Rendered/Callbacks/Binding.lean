@@ -2,7 +2,7 @@
 import Vive.C.Callback.Dialogue
 import Vive.Compiler.Rendered.Callbacks.Captures
 import Vive.Compiler.Rendered.Objects
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.Provider.Boundary
 
 /-! Connect one parsed native adapter to the foreign declaration and concrete callback selected by the source graph. The adapter’s target and parameter representation are checked against the lowering of that graph. -/
@@ -56,7 +56,7 @@ def bind (p : Checked) (m : Native.Module) (u : C.TranslationUnit) (id : String)
     match sym : q.decl.foreignSymbol with
     | none => throw ("expected external provider at " ++ id)
     | some name =>
-      let src ← Reference.Provider.certify (Inspect.declarations p) p q
+      let src ← Reference.Provider.certify p.declarations p q
       let .callback k cb _ := src.handler | throw ("expected callback at " ++ id)
       if h : singleResult q.decl ∧ singleResult k.decl then
         let loans ← returnsContext cb

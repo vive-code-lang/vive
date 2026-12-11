@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import ViveProofs.Concurrency.Locking.Visit
 import ViveProofs.Concurrency.Fairness.Service
 
@@ -17,7 +18,7 @@ open Hosted (Driver)
 open Runnable (boot)
 open External (Credit Needs History Allows)
 
-structure Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Inspect.declarations p) where
+structure Plan (p : Checked) (name : String) (src : Program := p.declarations) where
   worker : External.Plan p name src
   locks : Certificate p name
 

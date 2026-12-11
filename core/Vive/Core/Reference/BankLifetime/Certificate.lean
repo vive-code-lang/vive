@@ -6,7 +6,7 @@ namespace Vive.Core.Reference.BankLifetime
 namespace Linked
 open Scheduler (boot)
 open Interleaving.Hosted (Driver run)
-open FrameOccupancy.Composition (Inputs Failure)
+open FrameOccupancy.Composition (Inputs)
 
 structure Certificate (p : Checked) (name : String) (rule : Classifier := defaultRule) where
   root : CheckedProc
@@ -24,14 +24,14 @@ private def unsupported (q : CheckedProc) (ins : Instr) : String :=
     | .step op .. => s!"unresolved direct owner origin through {reprStr op}"
     | _ => "unresolved bank transfer"
 
-private def firstGap (p : Checked) (name : String) (rule : Classifier) : Failure := Id.run do
+private def firstGap (p : Checked) (name : String) (rule : Classifier) : Certification.Failure := Id.run do
   for q in p.procs do
     if q.code.isEmpty && q.decl.nativeLeaf.isNone then return ⟨q.decl.name,none,"empty procedure in bank schedule"⟩
     for pc in [:q.code.size] do
       if !allows p q q.code[pc]! rule then return ⟨q.decl.name,some pc,unsupported q q.code[pc]!⟩
   return ⟨name,none,"unresolved bank positions"⟩
 
-def certify (p : Checked) (name : String) (rule : Classifier := defaultRule) : Except Failure (Certificate p name rule) := do
+def certify (p : Checked) (name : String) (rule : Classifier := defaultRule) : Certification.Result (Certificate p name rule) := do
   match selected : p.findProc? name with
   | none => throw ⟨name,none,"unknown bank entry"⟩
   | some q =>

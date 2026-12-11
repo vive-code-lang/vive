@@ -2,7 +2,7 @@
 import ViveProofs.Concurrency.Communication.Service.Witness
 import ViveProofs.Concurrency.Communication.Service.Stock
 import ViveProofs.Concurrency.Interference.Full
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 
 /-! A frame-local arm permits the full-state theorem even if
     recursive calls revisit a procedure. A symbolic stock run
@@ -44,7 +44,7 @@ def Statement (p : Checked) (q : CheckedProc) := ∀ cfg, ∃ report, Agreement 
 private def localPlan (p : Checked) (q : CheckedProc) (ready : Vive.Compiler.Service.entry p.declineAssembly = .ok (q,grants q)) :
     Result (PLift (Statement p q)) := do
   let graph := p.declineAssembly
-  let c ← Interference.Full.certify (Vive.Compiler.Inspect.declarations graph) graph "main"
+  let c ← Interference.Full.certify graph.declarations graph "main"
   let start := Runnable.boot q (args q) (memory graph)
   let seen ← witness graph 100000 start.1 start.2
   have same := Option.some.inj ((Authority.entry_spec ready).root.symm.trans c.scope.resolved)
@@ -58,7 +58,7 @@ private def localPlan (p : Checked) (q : CheckedProc) (ready : Vive.Compiler.Ser
 private def communication (p : Checked) (q : CheckedProc) (ready : Vive.Compiler.Service.entry p.declineAssembly = .ok (q,grants q)) :
     Result (PLift (Statement p q)) := do
   let graph := p.declineAssembly
-  let r ← Communication.plan (Vive.Compiler.Inspect.declarations graph) graph "main"
+  let r ← Communication.plan graph.declarations graph "main"
   let some b := r.network.budget? | throw "unable to bound the service control graph"
   if enough : b.fuel ≤ 100000 then
     have root := Option.some.inj ((Authority.entry_spec ready).root.symm.trans r.scope.resolved)

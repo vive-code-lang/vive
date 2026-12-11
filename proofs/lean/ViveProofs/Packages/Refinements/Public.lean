@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Refinements.Faults
 import ViveProofs.Packages.Refinements.Carriers
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.Provider.Environment
 
 namespace ViveProofs.Packages.Refinements
@@ -9,14 +9,13 @@ open Vive.Core Vive.Compiler.Package
 
 open Reference FrameOccupancy
 open Refinement (Contracts)
-open Vive.Compiler.Inspect (declarations)
 
 structure Invocation (p : Checked) (rules : Contracts) (name : String) (total : Totals := p.withoutErr) extends Safe p rules total where
-  types : Composition.Certificate (declarations p) p name true
+  types : Composition.Certificate p.declarations p name true
   locations : p.procs.all (layout rules)
 
 def Safe.atRoot (cert : Safe p rules total) (name : String) : Except String (Invocation p rules name total) := do
-  let types ← (Composition.certifySupplied (declarations p) p name).mapError (fun f => f.procedure ++ ": " ++ f.reason)
+  let types ← (Composition.certifySupplied p.declarations p name).mapError (fun f => f.procedure ++ ": " ++ f.reason)
   if h : p.procs.all (layout rules) then return ⟨cert,types,h⟩
   throw "a numeric range refers to a position without a live word on that exit"
 

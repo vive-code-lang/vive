@@ -137,7 +137,7 @@ private def scheduledBounds (l : Native.Lowering) (root : String) (report : Nati
         "Vive.Core.Reference.Ownership.Arena.Certificate.parallel","Vive.Core.Native.Bounds.noExtraFacts"]
         ["The selected worker table fits the actual index and storage at each reached access"]
         ["Successful steps and the matching specialization gate"]
-  match Reference.FrameOccupancy.Composition.certifySupplied (Inspect.declarations l.graph) l.graph root >>= workers with
+  match Reference.FrameOccupancy.Composition.certifySupplied l.graph.declarations l.graph root >>= workers with
   | .error e => return unsupported l.graph e.procedure e.pc e.reason
   | .ok proof =>
     let visit := match proof with
@@ -168,7 +168,7 @@ private def describeSchedule (p q : Checked) (lemmas : List String) (ticks input
   let v := withField (withField v "semantics" (encode "scheduler")) "preparedSemantics" (encode model)
   withField v "callableComparison" (encode permit)
 
-private def scheduledGraph (p q : Checked) (root : String) (error : Reference.FrameOccupancy.Composition.Failure) : Value :=
+private def scheduledGraph (p q : Checked) (root : String) (error : Certification.Failure) : Value :=
   match Optimization.Banks.select p q root with
   | some c =>
     let exact := c.methods.fixed
@@ -267,7 +267,7 @@ private def tagDecisions (l : Native.Lowering) (root : String) : Option Value :=
   let n := l.workerFrames.foldl (init := 0) fun n f => f.caseDecisions.foldl (fun k t => k + t.isSome.toNat) n
   if n == 0 then return none
   let g := l.graph
-  let source := Inspect.declarations g
+  let source := g.declarations
   let claims := ["The selected worker gets its tag decisions from the solver on the optimized graph",
     "At each fixed case, a successful Reference step and the ordinary emitter agree on whether to copy the payload or take the refusal edge"]
   let inputs := ["Typed entry arguments in the graph prepared for native lowering"]
