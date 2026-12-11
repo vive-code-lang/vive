@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.Slot
 import Vive.Core.IR.ReadMap
 
 /-! The original and selected locations of a read have the same
