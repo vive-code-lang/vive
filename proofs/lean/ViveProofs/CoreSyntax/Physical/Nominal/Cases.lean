@@ -59,7 +59,7 @@ def Cases (scope : TypeScope) (raw : RecordSource) (words : List String) (arms :
   ∃ parts, Sections (initial words) parts ∧ Each (Case scope raw) parts arms ∧ Unique arms
 
 theorem cases_iff (scope : TypeScope) : readArms scope.resolve raw words = .ok arms ↔ Cases scope raw words arms := by
-  rw [readArms,initial_eq]
+  rw [readArms,Vive.Core.Syntax.Variants.declaredArms,initial_eq]
   simp [scan,Free,Cases,←sections_iff]
 
 theorem Cases.nonempty (h : Cases scope raw ws arms) : arms ≠ [] := by
