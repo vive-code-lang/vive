@@ -21,16 +21,21 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
       if contains bounds (doc.start t) && !first.contains t.text then first := first.insert t.text t
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let mut idx := index
-  for s in p.slots do
+  for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
     let name := Surface.Frame.inputLabel labels s.name
     -- A splice declares each of its places at the qualifier.
     let key := if name == s.name then name else name.takeWhile (· != '.')
+    let initial := first[key]?
     let named := s.location.bind fun loc => do
       let (_,line) ← Core.sourceLine? loc
+      -- The first full spelling often sits on the declared line. Only
+      -- fragmented names or a different declaration site need a scan.
+      if let some t := initial then
+        if t.line == line then return t
       let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
       return t
-    let some t := named <|> first[key]? | continue
+    let some t := named <|> initial | continue
     let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
     idx := idx.bind (sym.withPlace s.ty) bounds
   for n in p.params do

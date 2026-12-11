@@ -7,7 +7,7 @@ import ViveProofs.Parser.Headers.Groups
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (Parameter FailurePlace Ports ExitTypes memberPath groupResult typeSuffix results failures failureGroup failureFields readPorts)
+open Vive.Surface.Frame.Logical (headerEnd bodyMarkers Parameter FailurePlace Ports ExitTypes memberPath groupResult typeSuffix results failures failureGroup failureFields readPorts)
 open Declarations (Series manyWhile_iff)
 
 def NamedResults (stop : List String) (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
@@ -30,7 +30,7 @@ theorem NamedResults.valid (h : NamedResults stop types s ps t) :
   · exact List.forall_mem_append.mpr ⟨g.valid,rest.valid⟩
 
 def TypedResult (s : Cursor) (ps : List Parameter) (t : Cursor) :=
-  ∃ ty, TypeWord [",","!","=","<eof>"] s ty t ∧ [{name := anonymousResult, ty}] = ps
+  ∃ ty, TypeWord [",","!","=","=>","<eof>"] s ty t ∧ [{name := anonymousResult, ty}] = ps
 
 def GroupResult (types : ExitTypes) (s : Cursor) :=
   ∃ path t, MemberPath s path t ∧
@@ -48,35 +48,35 @@ def ArrowType (types : ExitTypes) (s : Cursor) :=
   let first := (token s).text
   let next := (token s 1).text
   first = "&" ∨ next ∈ ["<","[","@"] ∨ (next = "." ∧ ¬GroupResult types s) ∨
-    (next ∈ ["!","=","<eof>"] ∧ types.known.contains first = false ∧ types.defaults.named.contains first = false ∧
+    (next ∈ ["!","=","=>","<eof>"] ∧ types.known.contains first = false ∧ types.defaults.named.contains first = false ∧
       (first.front.isUpper ∨ (Vive.Core.TypeExpr.builtinAtom first).isSome))
 
-theorem arrowType_iff : Reads (Vive.Surface.Frame.Logical.arrowType ["!","=","<eof>"] types) s b t ↔
+theorem arrowType_iff : Reads (Vive.Surface.Frame.Logical.arrowType ["!","=","=>","<eof>"] types) s b t ↔
     s = t ∧ (b = true ↔ ArrowType types s) := by
   cases b <;> simp [Vive.Surface.Frame.Logical.arrowType, typeSuffix, ExitTypes.contains,
     ArrowType, ←groupResult_iff, and_assoc, or_assoc, exists_and_left]
 
 def Results (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   if (token s).text = "=>" then
-    ∃ ty, types.defaults.defaultType = some ty ∧ [{name := anonymousResult, ty}] = ps ∧ s = t
+    ∃ ty, types.defaults.lookup anonymousResult = some ty ∧ [{name := anonymousResult, ty}] = ps ∧ s = t
   else if (token s).text = "->" then
     if (token (advance s)).text = ":" then TypedResult (advance (advance s)) ps t
     else (ArrowType types (advance s) ∧ TypedResult (advance s) ps t) ∨
-      (¬ArrowType types (advance s) ∧ NamedResults ["!","=","<eof>"] types (advance s) ps t)
+      (¬ArrowType types (advance s) ∧ NamedResults ["!","=","=>","<eof>"] types (advance s) ps t)
   else if (token s).text = ":" then TypedResult (advance s) ps t
   else [] = ps ∧ s = t
 
 theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
   unfold Results
   by_cases value : (token s).text = "=>"
-  · cases ht : types.defaults.defaultType <;> simp [results,value,ht,and_assoc,exists_and_left]
+  · cases ht : types.defaults.lookup anonymousResult <;> simp [results,headerEnd,bodyMarkers,value,ht,and_assoc,exists_and_left]
   by_cases arrow : (token s).text = "->"
   · by_cases colon : (token (advance s)).text = ":" <;>
-      simp [results,value,arrow,colon,accept_bind,typeWord_iff,arrowType_iff,TypedResult,NamedResults,
+      simp [results,headerEnd,bodyMarkers,value,arrow,colon,accept_bind,typeWord_iff,arrowType_iff,TypedResult,NamedResults,
         reads_ite,group_iff,parameters_iff,and_assoc,exists_and_left,exists_eq_left']
     exact or_comm
   · by_cases colon : (token s).text = ":" <;>
-      simp [results,value,arrow,colon,accept_bind,typeWord_iff,TypedResult,and_assoc,exists_and_left]
+      simp [results,headerEnd,bodyMarkers,value,arrow,colon,accept_bind,typeWord_iff,TypedResult,and_assoc,exists_and_left]
 
 theorem Results.span (h : Results ty s ps t) : Span s t := by
   unfold Results at h
@@ -110,11 +110,11 @@ theorem Results.valid (h : Results ty s ps t) :
     · rw [←h.1]; simp
 
 def ErrorGroup (types : ExitTypes) (outputs : List Parameter) (s : Cursor) (ps : List FailurePlace) (t : Cursor) :=
-  ∃ ns u, Names ["=","<eof>"] (.results types.known) s ns u ∧ ∃ ty v, Annotation ["=","<eof>"] u ty v ∧
+  ∃ ns u, Names ["=","=>","<eof>"] (.results types.known) s ns u ∧ ∃ ty v, Annotation ["=","=>","<eof>"] u ty v ∧
     failureFields types outputs ns ty = ps ∧ t = if (token v).text = "," then advance v else v
 
 theorem errorGroup_iff : Reads (failureGroup types outs) s ps t ↔ ErrorGroup types outs s ps t := by
-  simp [failureGroup,ErrorGroup,names_iff,annotation_iff,accept_bind,and_assoc,exists_and_left]
+  simp [failureGroup,headerEnd,bodyMarkers,ErrorGroup,names_iff,annotation_iff,accept_bind,and_assoc,exists_and_left]
   constructor
   · rintro ⟨ns,u,name,ty,v,read,finish,rfl⟩
     refine ⟨ns,u,name,ty,v,read,rfl,?_⟩
@@ -135,7 +135,7 @@ theorem ErrorGroup.valid (h : ErrorGroup types outs s ps t) : ∀ x ∈ ps, Gram
   obtain ⟨n,mem,rfl⟩ := List.mem_map.mp hx
   exact ns.valid n mem
 
-def moreError (s : Cursor) := (token s).text ≠ "=" ∧ (token s).text ≠ "<eof>"
+def moreError (s : Cursor) := (token s).text ≠ "=" ∧ (token s).text ≠ "=>" ∧ (token s).text ≠ "<eof>"
 
 inductive Failure (types : ExitTypes) (outs : List Parameter) (s : Cursor) : List FailurePlace → Cursor → Prop
   | absent (no : (token s).text ≠ "!") : Failure types outs s [] s
@@ -143,7 +143,7 @@ inductive Failure (types : ExitTypes) (outs : List Parameter) (s : Cursor) : Lis
       (tail : Series moreError (ErrorGroup types outs) u xs t) : Failure types outs s (x ++ xs.flatten) t
 
 theorem failure_iff : Reads (failures types outs) s ps t ↔ Failure types outs s ps t := by
-  simp [failures,accept_bind,errorGroup_iff,manyWhile_iff errorGroup_iff,and_assoc,exists_and_left]
+  simp [failures,headerEnd,bodyMarkers,accept_bind,errorGroup_iff,manyWhile_iff errorGroup_iff,and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,_,first,_,tail,rfl⟩)
     · exact .absent no

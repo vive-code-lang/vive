@@ -13,27 +13,38 @@ abbrev Relation := ∀ {p l root}, (unit : Bool → C.TranslationUnit) →
 
 abbrev motion : Relation := fun unit _ => ∀ fast, C.Objects.Motion.Linked (unit fast) (unit false)
 
-structure Workers (p : Checked) (l : Native.Lowering) (root : String) (product : C.TranslationUnit)
-    (rel : Relation := motion) where
+/-- Both conditional parses and the ordinary worker they are compared with. -/
+structure Prepared (p : Checked) (l : Native.Lowering) (root : String) (product : C.TranslationUnit) where
   unit : Bool → C.TranslationUnit
   selected : ∀ fast, specialize fast product = some (unit fast)
   baseline : ObjectWorkers.Certificate p l root (unit false)
+
+structure Workers (p : Checked) (l : Native.Lowering) (root : String) (product : C.TranslationUnit)
+    (rel : Relation := motion) extends Prepared p l root product where
   linked : rel unit baseline
 
 abbrev Reader (rel : Relation) := ∀ {p l root} (unit : Bool → C.TranslationUnit)
   (c : ObjectWorkers.Certificate p l root (unit false)), Result (PLift (rel unit c))
 
-def inspectWith {rel : Relation} (read : Reader rel) (p : Checked) (l : Native.Lowering) (root : String) (product : C.TranslationUnit) :
-    Result (Workers p l root product rel) := do
+def prepare (p : Checked) (l : Native.Lowering) (root : String) (product : C.TranslationUnit) :
+    Result (Prepared p l root product) := do
   match lo : specialize false product, hi : specialize true product with
   | some cold,some hot =>
     let normal ← ObjectWorkers.inspect p l root cold
     let unit := fun (fast : Bool) => if fast then hot else cold
-    let linked ← read unit normal
-    return ⟨unit,by intro f; cases f <;> assumption,normal,linked.down⟩
+    return ⟨unit,by intro f; cases f <;> assumption,normal⟩
   | _,_ => throw "unrecognized conditional worker definition"
 
-private def readMotion : Reader motion := fun unit _ => do
+def Prepared.inspect {rel : Relation} (t : Prepared p l root product) (read : Reader rel) :
+    Result (Workers p l root product rel) := do
+  let linked ← read t.unit t.baseline
+  return ⟨t,linked.down⟩
+
+def inspectWith {rel : Relation} (read : Reader rel) (p : Checked) (l : Native.Lowering) (root : String)
+    (product : C.TranslationUnit) : Result (Workers p l root product rel) := do
+  (← prepare p l root product).inspect read
+
+def readMotion : Reader motion := fun unit _ => do
   let t := C.Objects.Machine.Index.prepare (unit false)
   let low ← C.Objects.Motion.validate t t
   let high ← C.Objects.Motion.validate (C.Objects.Machine.Index.prepare (unit true)) t
@@ -67,16 +78,19 @@ structure Export (p : Checked) (l : Native.Lowering) (root symbol : String) (act
   wrapper : ObjectExports.Entry workers.baseline symbol
   parses : ∀ fast, C.Objects.Public.wrapper (workers.unit fast) symbol = some wrapper.header
 
-def readWith {rel : Relation} (read : Reader rel) (p : Checked) (l : Native.Lowering) (root symbol : String) (action : Result C.Export) :
-    Result (Export p l root symbol action rel) :=
+def Prepared.entry {rel : Relation} (raw : C.Export) (t : Prepared p l root raw.unit) (symbol : String)
+    (read : Reader rel) : Result (Export p l root symbol (.ok raw) rel) := do
+  let w ← t.inspect read
+  let hdr ← ObjectExports.readEntry w.baseline symbol
+  if both : ∀ fast, C.Objects.Public.wrapper (w.unit fast) symbol = some hdr.header then
+    return ⟨raw,rfl,w,hdr,both⟩
+  throw "a conditional wrapper has a different public ABI"
+
+def readWith {rel : Relation} (read : Reader rel) (p : Checked) (l : Native.Lowering) (root symbol : String)
+    (action : Result C.Export) : Result (Export p l root symbol action rel) :=
   match action with
   | .error why => .error why
-  | .ok raw => do
-    let w ← inspectWith read p l root raw.unit
-    let hdr ← ObjectExports.readEntry w.baseline symbol
-    if both : ∀ fast, C.Objects.Public.wrapper (w.unit fast) symbol = some hdr.header then
-      return ⟨raw,rfl,w,hdr,both⟩
-    throw "a conditional wrapper has a different public ABI"
+  | .ok raw => do (← prepare p l root raw.unit).entry raw symbol read
 
 abbrev readArtifact := readWith readMotion
 

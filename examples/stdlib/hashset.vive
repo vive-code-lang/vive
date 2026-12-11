@@ -27,12 +27,8 @@ exercise(edit set:s.Set) -> Report {
 }
 
 pub run() -> Report {
-  match s.init(6) {
-    Err(_) => return InitRefused();
-    Ok(set) => {
-      report := exercise(set);
-      _ := s.release(set);
-      return report;
-    }
-  }
+  Ok(set) := s.init(6) else return InitRefused();
+  report := exercise(set);
+  _ := s.release(set);
+  return report;
 }

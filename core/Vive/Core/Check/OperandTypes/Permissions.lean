@@ -97,7 +97,6 @@ private theorem keys (m : Matched d g) (lookup : SameLookup p.records g.records)
   opcodeCases resolveKeyOp
   case fallback => exact ensures_throw _
   all_goals
-    try simp +decide only [if_true,if_false]
     readSteps
       (Requirements.Property.check => first
         | (apply through (allowed lookup .key (by decide)); intro _ _)

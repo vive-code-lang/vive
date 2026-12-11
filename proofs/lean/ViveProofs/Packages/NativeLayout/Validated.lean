@@ -31,8 +31,7 @@ theorem linked_growth (done : link us = .ok graph) : Typing.Nominals.Admitted gr
 
 theorem linked_inline (done : link us = .ok graph) : Cost.Inline.Layouts graph.records := by
   obtain ⟨_,check_⟩ := declaration_pass done
-  obtain ⟨_,ok⟩ := Check.records_checked check_
-  exact Cost.Inline.records ok
+  exact Cost.Inline.records (Check.records_checked check_)
 
 theorem linked_keys (done : link us = .ok graph) (items : List ProcInstance) :
     (∃ keys, KeyLower.requests graph items = .ok keys) ↔ Cost.KeyRequests.Ready graph items :=

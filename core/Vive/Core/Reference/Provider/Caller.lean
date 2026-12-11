@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Provider.Call
+import Vive.Core.Reference.Span
 import Vive.Core.Reference.WorkerExecution
 
 /-! A provider execution under a saved caller consists of a standalone
@@ -113,5 +114,12 @@ theorem Execution.after (raw : Machine.advance p policy f stack m = .ok n) :
     | ordinary run => cases Except.ok.inj (raw.symm.trans run); exact tail
     | foreign call => exact (call.no_ordinary _ _ raw).elim
   · intro rest; exact ⟨_,_,.ordinary raw,rest⟩
+
+/-- Ordinary instructions determine the next state without consulting the provider. -/
+theorem Execution.after_span (span : Span p policy n x y) :
+    After p policy oracle x host result mem final ↔ After p policy oracle y host result mem final := by
+  induction span with
+  | nil => rfl
+  | next h _ ih => exact (Execution.after h).trans ih
 
 end Vive.Core.Reference.Provider

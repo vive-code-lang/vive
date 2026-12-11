@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.NameIndex
 import Vive.Compiler.Correspondence.Selection.Instances
+import Vive.Core.IR.Program
 
 /-! A private procedure may acquire a module-specific suffix before
     specialization. Resolve its lexical name within its own origin

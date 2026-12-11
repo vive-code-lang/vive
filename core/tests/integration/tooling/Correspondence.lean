@@ -1,16 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence
-import Vive.Compiler.Load
 import Vive.Compiler.Package.Load
 import Vive.Core.Typing
 import Vive.JsonOutput
+import Vive.Source.Module
 
 open Vive Core Compiler.Correspondence
 
 private def admit (files : Source.Files) : IO (FileSource × Checked) := do
   let src := FileSource.of files
-  let modules ← IO.ofExcept src.parsed.get
-  return (src,← IO.ofExcept (Compiler.check modules))
+  return (src,← IO.ofExcept src.check)
 
 private def unit (source : String) : IO (FileSource × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
@@ -267,8 +266,11 @@ private def testSlices : IO Unit := do
     let request : Compiler.Package.SourceRequest :=
       {identity := name, directory := dir.toString,sources := ["lib.vive"]}
     Compiler.Package.admitSources request deps [] (some (Std.HashMap.ofList [((dir / "lib.vive").toString,src)]))
-  let child := "fn change<T>(edit left right:mutslice<T>)
-  slice.reverse right ?
+  let child := "private fn flip<T>(edit part:mutslice<T>, active:word)
+  if active
+    slice.reverse part ?
+fn change<T>(edit left right:mutslice<T>)
+  flip(edit right, 1)?
 "
   let dep ← admit "cuts@1" child []
   let caller := "fn scan(edit data:buffer<word>, n:word)
@@ -279,8 +281,9 @@ private def testSlices : IO Unit := do
   let p ← IO.ofExcept (Compiler.Package.link units)
   let (graph,named) ← IO.ofExcept (p.prepareRoots "scan")
   let selected ← IO.ofExcept <| Selection.validate (Selection.packages units) p graph named "scan"
-  discard <| IO.ofExcept (Whole.certify (packageCatalog [app,dep] p units) selected)
-  let edited ← admit "cuts@1" (child.replace "reverse right" "reverse left") []
+  let whole ← IO.ofExcept (Whole.certify (packageCatalog [app,dep] p units) selected)
+  discard <| IO.ofExcept (Framed.certify whole)
+  let edited ← admit "cuts@1" (child.replace "edit right, 1" "edit left, 1") []
   if (Whole.certify (packageCatalog [app,edited] p units) selected).isOk then
     throw (IO.userError "accepted an edit on the other exclusive child")
 

@@ -23,7 +23,8 @@ def logicalBody (path : String) (h : Logical.Header) : Parse (Array Token) := do
     let tokens ← bracedBody h.declaration.procedure.get!.name
     let tokens ← liftM <| Logical.AssignmentRules.braced path tokens
     let tokens ← liftM <| Logical.ResultRules.expand path tokens true
-    liftM <| Logical.normalizeBody path (← Logical.InputGroup.bind path h tokens true)
+    let bound ← liftM <| Logical.InputGroup.bind path h tokens true
+    liftM <| Logical.normalizeBody path (Logical.markedInputs bound)
   else
     Surface.expect ";"
     return (← liftM <| h.expressionBody path).tokens

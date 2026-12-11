@@ -333,6 +333,24 @@ fn observe(x:word) -> y:word = x.read()?
         assert values[12]["range"]["start"] == at(0, 3), values[12]
         assert values[14]["range"]["start"] == at(19, len("private fn ")), values[14]
 
+    # Lowering replaces the child inputs with one owner and two bounds each.
+    manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')
+    public = "fn choose(edit left right:mutslice<word>) -> count:word = right.len"
+    private = "private fn more(edit child:mutslice<word>, extra:word) -> count:word = extra +% child.len"
+    (project / "cuts.vive").write_text(public + "\n" + private + "\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("cuts"),
+        ask(2, "definition", "cuts", 0, public.rindex("right")),
+        ask(3, "completion", "cuts", 0, public.index(".len") + 1),
+        ask(4, "hover", "cuts", 1, private.rindex("child")),
+        ask(5, "definition", "cuts", 1, private.rindex("extra")),
+        message("shutdown", id=6), message("exit"),
+    ]):
+        assert values[2]["range"]["start"] == at(0, public.index("right")), values[2]
+        assert {s["label"] for s in values[3]} == {"right.len"}, values[3]
+        assert values[4]["contents"]["value"] == "child: mutslice<word>", values[4]
+        assert values[5]["range"]["start"] == at(1, private.index("extra")), values[5]
+
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.
     manifest.write_text('[package]\nname = "places"\nversion = "1"\nsources = ["forward.vive"]\n')

@@ -6,14 +6,24 @@ import Vive.Surface.Frame.Operands
     correspondence reader each decide how to initialize its places. -/
 namespace Vive.Surface.Frame
 
-/-- A leading keyword such as `using` has its own reader. -/
-def typedBinding? (c : Cursor) : Option Nat := do
+inductive LocalHead where
+  | typed (operator : Nat)
+  | tuple
+  | other
+
+/-- A type after the names shares one initializer. Without a type,
+    the names bind successive results. A keyword retains its statement. -/
+def localHead (c : Cursor) : LocalHead := Id.run do
+  let ts := c.tokens
   let next := c.pos+1
-  let stop := Logical.Calls.through c.tokens.size (fun j => placeName c.tokens[j]!.text) next
-  let eq ← Logical.typedInitializer? c.tokens (stop-1)
-  let head := c.tokens[c.pos]!.text
-  guard (stop == next || (placeName head && !Logical.Calls.reserved.contains head))
-  return eq
+  let stop := Logical.Calls.through ts.size (fun j => placeName ts[j]!.text) next
+  let typed := Logical.typedInitializer? ts (stop-1)
+  if stop == next then return typed.elim .other .typed
+  let tuple := ts[stop]?.any fun t => t.text == "=" || t.text == ":="
+  if !tuple && typed.isNone then return .other
+  let head := ts[c.pos]!.text
+  if !placeName head || Logical.Calls.reserved.contains head then return .other
+  return typed.elim .tuple .typed
 
 /-- A physical frame can also declare a local table of byte descriptors. -/
 def localInitializer : Parse Expr := do

@@ -49,7 +49,6 @@ theorem prepared (found : p.entry root = .ok q) (h : HostCall.prepare p root arg
   obtain ⟨q',hit,h⟩ := Result.bind_ok h
   cases Except.ok.inj (hit.symm.trans found)
   obtain ⟨os,_,h⟩ := Result.bind_ok h
-  split at h <;> try cases h
   simp only [pure_bind] at h
   split at h <;> try cases h
   rename_i size

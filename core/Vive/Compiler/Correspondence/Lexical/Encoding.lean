@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Lexical.Publication
 import Vive.Compiler.Correspondence.Lexical.Layout
 import Vive.Compiler.Correspondence.Lexical.Alternatives
+import Vive.Analysis.ListCounts
 
 /-! A split-exit procedure selects its constructor by its ordinary
     status. Payload positions name result places in declared field
@@ -127,14 +128,6 @@ private theorem here {j : Nat} (h : represents slots ops ws) (found : ops[j]? = 
       | zero => cases found; exact ⟨_,rfl,h.1⟩
       | succ j => exact ih (j := j) (ws := ys) h.2 found
 
-private theorem headAt {ops : List Arg} (hit : a ∈ ops) : ops[ops.idxOf a]? = some a := by
-  induction ops with
-  | nil => cases hit
-  | cons b bs ih =>
-    by_cases h : b = a
-    · subst b; simp
-    · simpa [List.idxOf_cons,show (b == a) = false by simp [h]] using ih ((List.mem_cons.mp hit).resolve_left (Ne.symm h))
-
 theorem carried {c : Encoding} (h : c.exposed i n value ret) (arg : j < i)
     (hit : c.position (c.flag value) i j = some k) :
     restored (some k) (value.getD []) ret[j]? := by
@@ -144,7 +137,7 @@ theorem carried {c : Encoding} (h : c.exposed i n value ret) (arg : j < i)
     obtain ⟨_,ws,rfl,copy,_⟩ := h
     unfold position at hit; dsimp at hit; split at hit
     · rename_i ok
-      cases hit; exact here copy (headAt ok)
+      cases hit; exact here copy (Analysis.ListCounts.at_index ok)
     · cases hit
 
 theorem cell {c : Encoding} (h : c.exposed i n value ret) (room : j < n) :
@@ -166,7 +159,7 @@ theorem cell {c : Encoding} (h : c.exposed i n value ret) (room : j < n) :
     change restored (if .reg (i+j) ∈ ls then some (ls.idxOf (.reg (i+j))) else none) ws _
     split
     · rename_i hit
-      exact here copy (headAt hit)
+      exact here copy (Analysis.ListCounts.at_index hit)
     · rename_i absent
       apply empty
       simp [Split.missing,room,show ¬.reg (i+j) ∈ p.places ok i from absent,ok]

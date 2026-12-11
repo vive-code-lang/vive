@@ -24,9 +24,9 @@ private def checkStep (program : Checked) (names : List String) (d : Proc) (a ye
       match found : program.findProc? name with
       | none => throw s!"unknown callee '{name}'"
       | some callee =>
-        if fits : Fits program.records callee.decl (gather a xs) then
+        if fits : Fits program.records callee.decl (gatherArgs a xs) then
           if preflight : ws.isEmpty = false → Refines a no then
-            if windows : Windowed program.records callee.decl ws (gather a xs) then
+            if windows : Windowed program.records callee.decl ws (gatherArgs a xs) then
               if restored : ∀ ok : Bool, returns callee ok = true →
                   Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no) then
                 if aliases : Aliases program.records callee.decl a xs then

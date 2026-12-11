@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Rebase
-import Vive.Compiler.Package.Unit
+import Vive.Compiler.Package.Frames
 
 /-! The packed worker depends on its original body and the installed
     names in its calls and metadata. Unrelated names can change freely. -/
@@ -72,7 +72,7 @@ theorem code_eq (h : Names q f g) : q.code.map (renameCall f) = q.code.map (rena
 
 theorem packed (q : CheckedProc) (f g : String → String) (a b : SSA.Signatures) (keys : Names q f g) :
     Body.pack (renameWorker f a q) = Body.pack (renameWorker g b q) := by
-  simp only [Body.pack,renameWorker_code,code_eq keys]
+  simp only [Body.pack,SavedFrame.body,SavedFrame.capture,renameWorker_code,code_eq keys]
   simp only [renameWorker,CheckedProc.unwind,CheckedProc.occupied,declaration_eq keys]
 
 end ViveProofs.Packages.Rebase

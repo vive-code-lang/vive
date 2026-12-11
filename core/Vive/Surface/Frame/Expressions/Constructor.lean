@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Arguments
-import Vive.Surface.Frame.ConstructorShape
+import Vive.Surface.Frame.OperandHints
 import Vive.Surface.Frame.Expressions.Emit
 
 /-! Construct aggregates, retaining earlier fields if a later field refuses. -/

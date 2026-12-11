@@ -28,13 +28,14 @@ def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List (Ar
 
 /-- Charge for the dynamic integer operations on all reachable forward
     paths. A conditional charges for its test and both arms. -/
-private def scalarWork? (formals : Array Slot) (worker : CheckedProc) (reduced : Bool) (code : List (Instr × Nat)) : Option Nat := do
+private def scalarWork? (formals : Array Slot) (worker : CheckedProc) (reduced : Bool) (live : Array Bool) : Option Nat := do
   let refuses := fun (i : Nat) => worker.code[i]? matches some (.ret false)
   let fresh := fun (d : Nat) => !formals[d]?.any (·.live)
   let mut success := false
   let mut cost := 0
-  for (ins,pc) in code do
-    match ins with
+  for h : pc in [:live.size] do
+    unless live[pc] do continue
+    match worker.code[pc]! with
     | .step (.set d _) yes _ => guard (fresh d && pc < yes)
     | .step (.divmod x y (.lit _) (.lit b)) yes _ => guard (b != 0 && fresh x && fresh y && pc < yes)
     | .step (.scalar d (.integer ..)) yes no =>
@@ -53,6 +54,9 @@ private def scalarWork? (formals : Array Slot) (worker : CheckedProc) (reduced :
   guard success
   return cost
 
+private def liveCount (flow : ProcFlow) : Nat :=
+  if flow.allReachable then flow.live.size else flow.live.countP id
+
 /-- Price the dynamic operations if every supplied context reduces to
     forward scalar work. Otherwise charge the smaller reachable
     bodies whose remaining calls fit the supplied predicate. -/
@@ -60,7 +64,7 @@ def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budge
     (cheap : String → Bool) : Option Nat := do
   guard (!q.decl.cold && q.decl.nativeLeaf.isNone)
   guard (contexts.length ≤ budget)
-  let original := (← q.reachable.toOption).length
+  let original := liveCount (← q.bodyFlow.toOption)
   let formals := q.decl.args.toArray
   let simple := q.decl.args.countP (!·.live) == 1 && q.decl.slots.all (·.ty.isScalar)
   let mut scalar := if simple then some 0 else none
@@ -69,10 +73,10 @@ def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budge
   for (args,callers) in contexts do
     let facts ← Optimizer.WordPropagation.analyze q {} args.seed
     let worker := facts.materialize {}
-    let code ← worker.reachable.toOption
-    let size := code.length
+    let flow ← worker.bodyFlow.toOption
+    let size := liveCount flow
     if let some work := scalar then
-      if let some cost := scalarWork? formals worker (size < original) code then
+      if let some cost := scalarWork? formals worker (size < original) flow.live then
         -- Each further caller body may embed its own copy. Bound that
         -- added work by the original body, as for private clones.
         additional := additional + (callers - 1) * cost
@@ -83,8 +87,7 @@ def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budge
     price := if size < original then price + size else budget + 1
     unless scalar.isSome do
       guard (price ≤ budget)
-      for (op,_) in code do
-        if let .step (.call n ..) .. := op then guard (cheap n)
+      guard (flow.calls.all fun (n,_) => cheap n)
   return scalar.getD price
 
 end Vive.Core.ContextCalls

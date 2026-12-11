@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.HashMap.Lemmas
+import Vive.Analysis.Associations
 
 namespace Vive.Analysis
 
@@ -11,8 +11,7 @@ abbrev NameIndex.first (key : α → String) (items : List α) : NameIndex (Opti
   ⟨fun name => items.find? (fun item => key item == name)⟩
 
 private def preparedLookup (key : α → String) (items : List α) : NameIndex (Option α) :=
-  let slots := items.foldr (fun item (m : Std.HashMap String α) => m.insert (key item) item)
-    (.emptyWithCapacity items.length)
+  let slots := Associations.indexBy key id items
   ⟨fun name => slots[name]?⟩
 
 @[csimp] private theorem NameIndex.first_eq : @NameIndex.first = @preparedLookup := by
@@ -20,12 +19,7 @@ private def preparedLookup (key : α → String) (items : List α) : NameIndex (
   unfold NameIndex.first preparedLookup
   congr 1
   funext name
-  generalize items.length = capacity
-  induction items with
-  | nil => simp
-  | cons item rest ih =>
-    simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
-    cases (key item == name) <;> simp [ih]
+  simp [Associations.lookup_indexBy]
 
 /-- Reject a repeated declaration while building the shared lookup for further checks. -/
 @[specialize] def NameIndex.checked (what : String) (key : α → String) (items : List α) :

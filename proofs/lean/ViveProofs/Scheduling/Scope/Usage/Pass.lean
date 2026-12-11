@@ -30,6 +30,10 @@ theorem forget (h : Checks a m keep) : Checks a m false := ⟨fun ok => (h.succe
 theorem failed (site code msg) : Checks a (atSite (α := α) site code msg) keep :=
   ⟨fun h => (atSite_failed h).elim⟩
 
+/-- A rejected read cannot enter its continuation. -/
+theorem reject {k : α → Solve β} : Checks p (atSite s code msg >>= k) keep :=
+  ⟨fun bad => by cases bad⟩
+
 theorem error_ (e : String) : Checks a (throw e : Solve α) keep := by
   constructor
   intro _ _ _ h
@@ -44,6 +48,9 @@ register_simp_attr usage_steps
 
 scoped macro "preserve" : tactic => `(tactic|
   repeat' first
+    | (intro)
+    | with_reducible exact Checks.reject
+    | with_reducible apply Relates.bind
     | (simp only [usage_steps]; done)
     | with_reducible exact Follows.copy rfl rfl rfl
     | with_reducible exact Follows.changes rfl rfl
@@ -52,12 +59,15 @@ scoped macro "preserve" : tactic => `(tactic|
 scoped macro "usage_step" : tactic => `(tactic|
   first
     | (intro)
-    | (simp only [usage_steps]; done)
+    | with_reducible exact Checks.reject
+    | with_reducible apply Relates.choose
+    | with_reducible apply Relates.dependent
     | with_reducible apply_assumption (config := { exfalso := false })
     | with_reducible apply Relates.discard
     | with_reducible apply Relates.map
     | (with_reducible apply Checks.before; case pre => preserve)
     | (with_reducible apply Checks.after; case post => preserve)
+    | (simp only [usage_steps]; done)
     | with_reducible apply Checks.followed
     | simp only
     | split)

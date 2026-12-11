@@ -121,6 +121,11 @@ order of bodies in the same prepared signature environment. The
 static equation proof is a specialization of the guarded proof.
 [Source clauses](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Clauses.lean) · [Expression profile](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Term.lean) · [Worklist](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Agenda.lean) · [Installed signatures](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Installed.lean)
 
+A direct return can use a name shared by an ordinary declaration
+and an outcome tag. [`returned_tag_waits`](../../proofs/lean/ViveProofs/Inference/Discovery/Script.lean)
+covers one scan step outside the unambiguous profile. For an unresolved
+result, the scan observes the shared slot without assigning a type.
+
 `Conditional.ground_obtains` gives a criterion in terms of
 individual assignments once the source gives each receiver an
 anchor. An anchor can arrive across any chain of ordinary
@@ -510,10 +515,10 @@ helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers
 Before checking a body, the compiler needs its result type. A result
 inferred without an inherited signature and each input passed by
 value must have a known copyable type. The header check requires
-an explicit type on each `view`, `edit` or `take` input in that case.
-The helper’s name cannot coincide with any
-alternative of its result. Each omitted private view in
-an eligible header needs a known resource with the finalizer above.
+an explicit type on each `edit` or `take` input. Each omitted private
+`view` needs a known resource with the finalizer above. A helper that
+omits both an input type and the result type satisfies both checks.
+The helper’s name cannot coincide with an alternative of its result.
 For legal distinct headers in the source profile, `contracts_iff`
 proves these exact conditions in terms of the declared and forced
 position types after discovery. Once the contract is ready, processing
@@ -1209,8 +1214,9 @@ linked declaration and every emitted row of that name in an
 ordinary restored graph. `Written.Registry.header` equates the
 resulting table entry with the resolved written header.
 For an inferred private result, `Written.Registry.inferredAccess`
-proves that each access input has a written type and that the published
-signature preserves its label and resolved nominal type.
+proves that the published result is copyable and each access input
+keeps its label. A written type determines the published nominal type.
+An omitted type requires a retained view with the exact finalizer.
 [Positional types](../../proofs/lean/ViveProofs/Inference/Persistence/Written/Contract.lean) ·
 [Restored declarations](../../proofs/lean/ViveProofs/Inference/Persistence/Written.lean)
 

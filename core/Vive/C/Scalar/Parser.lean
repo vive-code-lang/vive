@@ -113,10 +113,3 @@ def parseFragment (text : String) : Option Fragment := do
   return f
 
 end Vive.C.Scalar.Parser
-
-namespace Vive.C.Scalar
-
-def execText (text : String) (addr : Address) (store : Store) : Option Exit := do
-  (← Parser.parseFragment text).exec addr store
-
-end Vive.C.Scalar

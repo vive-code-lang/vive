@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Invocation
 import ViveProofs.Renderer.Scope.Cells
 
 /-! The caller's arguments denote visible objects. The same values

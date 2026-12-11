@@ -75,20 +75,20 @@ private theorem rules (j : Journal p name w sy) (fits : v.length < 2^64) :
     · trivial
     obtain ⟨size,root,view,rfl,file,read,shared⟩ := initial
     let xs := [3,1,4,5]
-    have input : (gather s xs)[0]! = some (.reference file) := (gather_at s xs rfl).trans shared
-    obtain ⟨same,done⟩ := Stream.written j.write j.loop j.writeLeaf found call valid (by simp [gather])
-      ((gather_at s xs rfl).trans view) fits
+    have input : (gatherArgs s xs)[0]! = some (.reference file) := (Range.gather_at s xs rfl).trans shared
+    obtain ⟨same,done⟩ := Stream.written j.write j.loop j.writeLeaf found call valid (by simp)
+      ((Range.gather_at s xs rfl).trans view) fits
     rw [input] at same done
-    exact ⟨(putBack_other s slots xs (i := 0) (by simp [xs])).trans root,file,read,
-      (putBack_at s slots xs (j := 0) rfl (by simp [xs]) size).trans same,done⟩
+    exact ⟨(SlotTransfer.restored_other s slots xs (i := 0) (by simp [xs])).trans root,file,read,
+      (SlotTransfer.restored_value s slots xs (j := 0) ⟨rfl,by simp [xs]⟩ size).trans same,done⟩
   · intro s log child status slots replies initial found call _
     cases status
     · trivial
     obtain ⟨root,file,read,shared,fd,key,written⟩ := initial
     let xs := [3,4,6,5]
-    have input : field (gather s xs)[0]! = .ok fd := by rw [gather_at (i := 3) s xs rfl,shared]; exact key
-    have last := Stream.synced j.flush j.syncLeaf found call (by simp [gather]) input
-    exact ⟨(putBack_other s slots xs (i := 0) (by simp [xs])).trans root,file,fd,_,_,read,key,written,last,rfl⟩
+    have input : field (gatherArgs s xs)[0]! = .ok fd := by rw [Range.gather_at (i := 3) s xs rfl,shared]; exact key
+    have last := Stream.synced j.flush j.syncLeaf found call (by simp) input
+    exact ⟨(SlotTransfer.restored_other s slots xs (i := 0) (by simp [xs])).trans root,file,fd,_,_,read,key,written,last,rfl⟩
   all_goals
     intro s log m out h run
     rw [ite_self]

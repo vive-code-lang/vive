@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Scope
 import ViveProofs.CoreSyntax.StorageOp.Selection
-import Vive.Core.Check.PlaceOperands
+import Vive.Core.Check.Elaboration.Place
 
 /-! An opened product contributes one slot for each declared
     field. Nested exposures preserve complete dotted paths. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Prepared
 open Vive.Core Check.PlaceOperands
-open Result (bind_ok)
 
 abbrev Frame (b : Builder) := Inventory b.slots.toList
 
@@ -36,15 +35,7 @@ theorem expose (fields : FieldsNamed rs) (start : Frame b)
   exact parent.child (fields.selected r (List.mem_of_find?_eq_some found) plain part)
 
 theorem path (env : FieldsNamed rs) (start : Frame b)
-    (ok : b.place rs d root keys = .ok (out,i)) : Frame out := by
-  induction keys generalizing b root with
-  | nil => cases Except.ok.inj ok; exact start
-  | cons n fs ih =>
-    rw [Builder.place,List.foldlM_cons] at ok
-    obtain ⟨⟨next,k⟩,done,rest⟩ := bind_ok ok
-    obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok done
-    obtain ⟨⟨worker,idx⟩,added,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    exact ih (expose env start added) rest
+    (ok : b.place rs d root keys = .ok (out,i)) : Frame out :=
+  Builder.place_preserves ok Frame start (fun prior hit => expose env prior hit)
 
 end ViveProofs.CoreSyntax.StorageOp.Prepared

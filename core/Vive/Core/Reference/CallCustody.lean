@@ -167,34 +167,6 @@ theorem refusal_keeps_caller (program : Checked) (policy : RunPolicy) (f : Machi
     Machine.advance program policy f stack mem = .ok (.next { f with pc := no } stack mem) := by
   simp [Machine.advance, site, refused, bind, Except.bind, pure, Except.pure]
 
-/-- The single occurrence of an argument index determines its formal position. -/
-theorem unique_position {args : List Nat} {i j k : Nat} (once : args.count i = 1)
-    (atJ : args[j]? = some i) (atK : args[k]? = some i) : j = k := by
-  have absent {rest : List Nat} {p : Nat} (one : (i :: rest).count i = 1)
-      (later : rest[p]? = some i) : False := by
-    have positive := List.count_pos_iff.mpr (List.mem_of_getElem? later)
-    simp at one
-    omega
-  induction args generalizing j k with
-  | nil => simp at atJ
-  | cons a more ih =>
-    cases j <;> cases k
-    · rfl
-    · have head : a = i := by simpa using atJ
-      subst a
-      exact False.elim (absent once (by simpa using atK))
-    · have head : a = i := by simpa using atK
-      subst a
-      exact False.elim (absent once (by simpa using atJ))
-    · rename_i j k
-      have left : more[j]? = some i := by simpa using atJ
-      have right : more[k]? = some i := by simpa using atK
-      have other : a ≠ i := by
-        intro same
-        subst a
-        exact absent once left
-      exact congrArg Nat.succ (ih (by simpa [other] using once) left right)
-
 /-- The reference machine actually installs both frames at this call step. A
     whole value at a unique actual has one argument position, moves intact to the
     callee, and leaves a vacant slot in the saved caller on the fault stack. -/
@@ -214,7 +186,7 @@ theorem call_transfers (program : Checked) (policy : RunPolicy) (f : Machine.Fra
       (∀ k, k ∉ args → saved.caller.slots[k]?.join = f.slots[k]?.join) := by
   have entry := entered_slot (callee := callee) prepared position held whole
   refine ⟨Machine.frame callee actual, ⟨{ f with slots := moveArgs f.slots args }, args, parents, yes, no⟩,
-    ?_, entry.1, ?_, fun _ atK => unique_position unique atK (List.mem_zipIdx_iff_getElem?.mp position),
+    ?_, entry.1, ?_, fun _ atK => Analysis.ListCounts.unique_position unique atK (List.mem_zipIdx_iff_getElem?.mp position),
     entry.2, ?_⟩
   · simp [Machine.advance, site, prepared, resolved, ordinary, bind, Except.bind, pure, Except.pure]
   · change (moveArgs f.slots args)[i]?.join = none

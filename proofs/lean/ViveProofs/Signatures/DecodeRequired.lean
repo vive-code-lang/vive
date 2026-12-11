@@ -1,22 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import ViveProofs.Signatures.Required
 import ViveProofs.Signatures.Modules
 
 namespace ViveProofs.Signatures
 open Lean Vive.Surface Vive.Surface.Package Vive.Surface.Driver
 
-open Vive.Core.Result (bind_ok)
-
-private theorem persists (step : Interface → Json → Result Interface)
-    (keep : ∀ {m r out}, step m r = .ok out → Validated m row → Validated out row)
-    (rows : List Json) (ok : rows.foldlM step m = .ok out) (h : Validated m row) :
-    Validated out row := by
-  induction rows generalizing m with
-  | nil => cases ok; exact h
-  | cons r rs ih =>
-    rw [List.foldlM_cons] at ok
-    obtain ⟨_,first,rest⟩ := bind_ok ok
-    exact ih rest (keep first h)
+open Vive.Core.Result (bind_ok foldlM_inv foldlM_array_inv)
 
 private theorem valid_rows (rs : List Json) (pass : rs.foldlM Interface.readRequired m = .ok out)
     (member : row ∈ rs) : Validated out row := by
@@ -26,7 +16,8 @@ private theorem valid_rows (rs : List Json) (pass : rs.foldlM Interface.readRequ
     rw [List.foldlM_cons] at pass
     obtain ⟨_,check,rest⟩ := bind_ok pass
     rcases List.mem_cons.mp member with rfl | later
-    · exact persists _ (fun h => readRequired_keeps h) _ rest (readRequired_valid check)
+    · exact foldlM_inv rest (fun m => Validated m row) (readRequired_valid check) fun _ _ _ _ prev ok =>
+        readRequired_keeps ok prev
     · exact ih rest later
 
 /-- All required bodies were successfully parsed and checked. Every map
@@ -52,8 +43,7 @@ theorem required_definitions (h : Interface.fromApi api = .ok m)
   | error e => simp [final] at h; cases h; exact done
   | ok rs =>
     simp only [final, pure_bind, bind_pure] at h
-    rw [← Array.foldlM_toList] at h
-    exact persists Interface.readFinalizer (fun h => readFinalizer_keeps h) _ h done
+    exact foldlM_array_inv h (fun m => Validated m row) done fun _ _ _ _ prev ok => readFinalizer_keeps ok prev
 
 /-- Invalid required text, header, name, origin or inferred requirements
     invalidates the entire query before filtering by package or member. -/

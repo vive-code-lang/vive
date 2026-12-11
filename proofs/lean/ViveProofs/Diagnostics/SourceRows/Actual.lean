@@ -19,14 +19,8 @@ private theorem exposed {b : Builder} (ok : b.expose records d root = .ok pair) 
     | contradiction
 
 theorem placed {b : Builder} (ok : b.place records d root path = .ok pair) :
-    pair.1.before = b.before := by
-  unfold Builder.place at ok
-  apply fold (i := 0) (fun _ v => v.1.before = b.before) ok rfl
-  rintro _ ⟨work,idx⟩ key out keep step
-  obtain ⟨_,_,step⟩ := Result.bind_ok step
-  obtain ⟨_,expose,step⟩ := Result.bind_ok step
-  cases Except.ok.inj step
-  exact (exposed expose).trans keep
+    pair.1.before = b.before :=
+  Builder.place_preserves ok (fun next => next.before = b.before) rfl (fun prior hit => (exposed hit).trans prior)
 
 theorem actualRows (source : Accepts holds site.location) (start : All holds b.before)
     (ok : PlaceOperands.actual records d site b token formal copy = .ok pair) :

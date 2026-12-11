@@ -69,6 +69,16 @@ structure PackageResolver where
   qualifier : String → Bool
   symbol? : String → Option String
 
+/-- A public procedure reached through file paths. Keep the module
+    names so a conflicting short call can name its alternatives. -/
+inductive FileProcedure where
+  | member (owner symbol : String)
+  | ambiguous (first second : String)
+
+def FileProcedure.symbol? : FileProcedure → Option String
+  | .member _ symbol => some symbol
+  | .ambiguous .. => none
+
 /-- Exact names can use the import closure. Namespace shorthand follows
     only public edges after the first import. -/
 structure FileScope where
@@ -77,6 +87,7 @@ structure FileScope where
   publicImports : Thunk Source.PublicImports
   packageCalls : Bool
   packageTypes : Std.HashMap String (List Source.Line)
+  opened : Std.HashMap String FileProcedure := {}
 
 private def FileScope.namespaceImport (scope : FileScope) (path : String) : Bool :=
   scope.paths.direct.contains path ||
@@ -106,6 +117,7 @@ structure Callables where
   packetKeys : Std.HashSet String := {}
   packets : Std.HashMap String Core.PackedFields := {}
   aliases : List Source.Line := []
+  hostNames : List String := []
   aliasScope : Option (Thunk (Except String Core.TypeScope)) := none
   parameters : List String := []
   deriving Inhabited
@@ -131,7 +143,8 @@ def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   if origins.any (fun h => h.file == d.header.file && h.number == d.header.number && h.words == d.words) then return s
   let typeOrigins := s.typeOrigins.insert name (d.header :: origins)
   let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
-  return {s with aliases,typeOrigins}
+  let hostNames := if d.words.head? == some "host" then name :: s.hostNames else s.hostNames
+  return {s with aliases,hostNames,typeOrigins}
 
 def knowsType (s : Callables) (name : String) : Bool :=
   match s.fileScope with
@@ -143,11 +156,12 @@ def knowsType (s : Callables) (name : String) : Bool :=
 /-- All callers share this scope. An ordinary structural match needs no
     alias table and keeps the author's spelling in the inferred place. -/
 def bindAliases (s : Callables) : Callables :=
-  if s.aliases.isEmpty then s else
+  if s.aliases.isEmpty && s.hostNames.isEmpty then s else
   let definitions := s.aliases
+  let hosts := s.hostNames
   let scope := Thunk.mk fun _ => do
     let aliases ← definitions.mapM fun l => Core.parseAlias l.location l.words
-    Core.TypeScope.ofAliases aliases
+    Core.TypeScope.ofHeaders aliases hosts
   definitions.foldl (fun out d => Id.run do
     let "type" :: name :: "packed" :: cells := d.words | return out
     let .ok (id,fields) := Core.packedDeclaration name cells | return out
@@ -169,6 +183,8 @@ private def visible (s : Callables) (name : String) (c : Callable) : Bool :=
 
 def missingImport? (s : Callables) (name : String) : Option String := do
   if s.own.contains name || s.package.isSome then none else
+    if let some (.ambiguous a b) := s.fileScope.bind (·.opened[name]?) then
+      return s!"ambiguous procedure '{name}' from '{a}' and '{b}'. Use a qualified import."
     let c ← s.shared[name]?
     if s.visible name c then none else
       some s!"procedure '{name}' requires import of {← c.modulePath}"
@@ -340,6 +356,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
     index.insert file (names ++ index.getD file [])) scope.grants
   let emptyOwners := scope.emptyOwners.union declarations.emptyOwners
   let scope := {scope with grants,typeOrigins,emptyOwners,aliases := declarations.aliases ++ scope.aliases,
+                            hostNames := declarations.hostNames ++ scope.hostNames,
                             associated := scope.associated.combine declarations.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
@@ -351,7 +368,8 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
       {s with shared := s.shared.insert target c, members}) scope
 
 def withLocals (s declarations : Callables) :=
-  let s := if s.aliasScope.isSome then s else {s with aliases := declarations.aliases}.bindAliases
+  let s := if s.aliasScope.isSome then s else
+    {s with aliases := declarations.aliases, hostNames := declarations.hostNames}.bindAliases
   let members := s.members.withLocals declarations.members
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
   let emptyOwners := declarations.localFills.foldl Std.HashSet.erase (s.emptyOwners.union declarations.emptyOwners)
