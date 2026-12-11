@@ -2,23 +2,15 @@
 import json
 import unittest
 
-from surface.tests.fixtures.core import provider_interface
-from surface.tests.native import Diagnostic, Provider, check, export
-from surface.tests.component.test_optional_owning_consumers import ROOT, PROVIDER, module
+from surface.tests.fixtures.sources import load_fixture
+from surface.tests.fixtures.variant_results import ROOT, VariantResultCase
+from surface.tests.native import Diagnostic, export
 
 PACKET = ROOT/'surface/tests/modules/private-envelope-returns'
-sources = module('private_envelope_return_sources', PACKET/'sources.py')
+sources = load_fixture('private_envelope_return_sources', PACKET / 'sources.py')
 
 
-class PrivateEnvelopeReturns(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.provider = Provider.for_source(PROVIDER, provider_interface(PROVIDER))
-
-    def checked(self, source):
-        # Preserve authored root text for subsequent API and both emit requests.
-        return check(source,self.provider,source_profile='readonly-bytes')
-
+class PrivateEnvelopeReturns(VariantResultCase):
     def test_original_control_and_exact_candidate_keep_scalar_exports(self):
         apis = []
         for treatment in ('control','candidate'):

@@ -1,28 +1,19 @@
 """Private phase admission uses actual split/stored transfer facts and terminals."""
 from contextlib import contextmanager
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.fixtures.sources import load_fixture
 from surface.tests.native import Diagnostic, Provider, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/iteration-local-phases'
-
-
-def module(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    result = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(result)
-    return result
-
-
-sources = module('iteration_private_phases', PACKET/'source_corrections.py')
-finalizers = module('iteration_phase_bad_terminal', PACKET/'finalizer_outputs.py')
+sources = load_fixture('iteration_private_phases', PACKET / 'source_corrections.py')
+finalizers = load_fixture('iteration_phase_bad_terminal', PACKET / 'finalizer_outputs.py')
 CASES = json.loads((PACKET/'CASES.json').read_text())
 ADOPTION = json.loads((PACKET/'ADOPTION.json').read_text())
 

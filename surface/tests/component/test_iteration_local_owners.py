@@ -1,20 +1,18 @@
 """Iteration-local acquisition admission; independent runtime traces stay separate."""
 from contextlib import contextmanager
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.fixtures.sources import load_fixture
 from surface.tests.native import Diagnostic, Provider, load
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/iteration-local-owners'
 LEGACY = ROOT/'surface/tests/resources/count-iteration'
-spec = importlib.util.spec_from_file_location('iteration_owner_sources', PACKET/'sources.py')
-sources = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sources)
+sources = load_fixture('iteration_owner_sources', PACKET / 'sources.py')
 NEGATIVES = json.loads((PACKET/'NEGATIVES.json').read_text())
 
 

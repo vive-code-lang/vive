@@ -1,21 +1,19 @@
 """Public-nominal formal returns keep closure, custody and visibility distinct."""
 from contextlib import contextmanager
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.fixtures.sources import load_fixture
 from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/modules/public-envelope-returns'
 PROVIDER = ROOT/'surface/tests/resources/buffered-writer/uncertainty/provider.vive'
-spec = importlib.util.spec_from_file_location('public_envelope_return_sources', PACKET/'sources.py')
-sources = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sources)
+sources = load_fixture('public_envelope_return_sources', PACKET / 'sources.py')
 CASES = json.loads((PACKET/'CASES.json').read_text())
 NEGATIVES = json.loads((PACKET/'NEGATIVES.json').read_text())['rows']
 
