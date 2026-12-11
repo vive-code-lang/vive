@@ -29,7 +29,7 @@ private def forward (p : Program) (view receiver : Ty) (member name : String) : 
 
 /-- The public host ABI groups results last and widens a boolean result
     to a word. Adapt it to the table slot without casting function pointers. -/
-private def bridge (symbol : String) (slots : MethodSlots) : String := Id.run do
+private def bridge (symbol name : String) (slots : MethodSlots) : String := Id.run do
   let mut params := #["const void *state"]
   let mut inputs := #["state"]
   let mut outputs := #[]
@@ -52,21 +52,28 @@ private def bridge (symbol : String) (slots : MethodSlots) : String := Id.run do
     else outputs := outputs.push arg
   let call := symbol ++ "(" ++ String.intercalate ", " (inputs ++ outputs).toList ++ ")"
   return String.intercalate "\n" <|
-    ["static bool " ++ symbol ++ "_bridge(" ++ Native.HostABI.cParameters params.toList ++ ") {"] ++
+    ["static bool " ++ name ++ "(" ++ Native.HostABI.cParameters params.toList ++ ") {"] ++
     setup.toList ++ ["  if (!" ++ call ++ ") return false;"] ++ publish.toList ++ ["  return true;", "}"]
 
-private def header (checked : Checked) (view receiver : Ty) (symbol : String) : Result String := do
+private structure TableNames where
+  symbol : String
+  view : String := symbol ++ "_view"
+  state : String := symbol ++ "_state"
+  tableType : String := symbol ++ "_type"
+  bind : String := symbol ++ "_bind"
+
+private def header (checked : Checked) (view receiver : Ty) (table : TableNames) : Result String := do
   let layout ← Native.Layout.make checked [view,receiver]
   let args := [view,receiver].map (fun t => ({name := "",ty := .ref t,live := true} : Slot))
   let (objects,_) ← Native.Object.declarations checked layout args.zipIdx
   let v := Native.objectName view
   let r := Native.objectName receiver
-  let guard_ := "VV_PLUGIN_" ++ symbol
+  let guard_ := "VV_PLUGIN_" ++ table.symbol
   return String.intercalate "\n" <| ["#ifndef " ++ guard_, "#define " ++ guard_,Native.HostABI.resultIncludes] ++
-    objects.map (·.text) ++ [s!"typedef {v} {symbol}_view;", s!"typedef {r} {symbol}_state;",
-    s!"typedef {v}_vtable {symbol}_type;", Native.HostABI.cLinkage s!"extern const {symbol}_type {symbol};",
-    s!"static inline {symbol}_view {symbol}_bind(const {symbol}_state *state) " ++ "{",
-    "  " ++ symbol ++ "_view view = { state, &" ++ symbol ++ " };", "  return view;", "}", "#endif", ""]
+    objects.map (·.text) ++ [s!"typedef {v} {table.view};", s!"typedef {r} {table.state};",
+    s!"typedef {v}_vtable {table.tableType};", Native.HostABI.cLinkage s!"extern const {table.tableType} {table.symbol};",
+    s!"static inline {table.view} {table.bind}(const {table.state} *state) " ++ "{",
+    "  " ++ table.view ++ " view = { state, &" ++ table.symbol ++ " };", "  return view;", "}", "#endif", ""]
 
 private def render (files : Source.Files) (viewSpec receiverSpec symbol : String)
     (options : ExportOptions) (policy : Loops.PolicyFile) : Result (String × String) := do
@@ -83,15 +90,19 @@ private def render (files : Source.Files) (viewSpec receiverSpec symbol : String
   let emit ← prepareExports checked options.trusted true [] policy options.optimizer (cBinding := options.cBinding)
   let mut declarations := #[]
   let mut methods := #[]
-  let mut names : Array ExportNames := #[{ symbol }]
+  let table : TableNames := { symbol }
+  let mut reserved := [symbol,table.view,table.state,table.tableType,table.bind]
+  let mut names : Array ExportNames := #[]
   for (proc,(member,slots)) in roots.zip d.vtable do
     let u ← emit proc.name proc.name (.embedded true)
-    declarations := (declarations.push u.code).push (bridge proc.name slots)
-    methods := methods.push ("  .call_" ++ member ++ " = " ++ proc.name ++ "_bridge,")
+    let name := proc.name ++ "_bridge"
+    reserved := name :: reserved
+    declarations := (declarations.push u.code).push (bridge proc.name name slots)
+    methods := methods.push ("  .call_" ++ member ++ " = " ++ name ++ ",")
     names := names.push (ExportNames.ofExport u)
-  let head ← header checked view receiver symbol
-  let code := String.intercalate "\n" <| [← localHeader names.toList false,head] ++ declarations.toList ++
-    ["const " ++ symbol ++ "_type " ++ symbol ++ " = {"] ++ methods.toList ++ ["};",""]
+  let head ← header checked view receiver table
+  let code := String.intercalate "\n" <| [← localHeader names.toList false reserved,head] ++ declarations.toList ++
+    ["const " ++ table.tableType ++ " " ++ symbol ++ " = {"] ++ methods.toList ++ ["};",""]
   return (head,code)
 
 def exportTable (path view receiver symbol : String) (dest : System.FilePath)
