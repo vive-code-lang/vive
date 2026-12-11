@@ -293,6 +293,20 @@ def scalar(path):
     assert not query(path, value="helper.step(x)")
 
 
+def family(path):
+    path.write_text("""fn single(value:f32) -> n:word = 1
+fn both<T>(value:T) -> n:word = 0
+static for F in [f32, f64]
+  fn choose_{F}(value:F) -> n:word
+    return ??pick
+""")
+    a, b = query(path)
+    assert "single(value)?" not in options(a)
+    assert options(a).keys() == options(b).keys()
+    assert [options(h)["both(value)?"]["call"]["types"] for h in (a, b)] == [["f32"], ["f64"]]
+    assert not query(path, pick="both(value)?")
+
+
 def session(doc, draft, requests, *args):
     data = [
         message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
@@ -377,6 +391,7 @@ if __name__ == "__main__":
         large_draft(path)
         local_places(path)
         scalar(path)
+        family(path)
         cursor_completion(path)
         provider(root)
         project(root / "packet")

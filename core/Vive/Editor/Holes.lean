@@ -62,6 +62,18 @@ private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) 
 private def constraints (ctx : Context) (q : CheckedProc) :=
   (ctx.program.requirements.getD q.decl.name []).map (Declarations.requirement false)
 
+/-- A fill edits the source once. Keep each expansion's bindings and
+    effects, but only offer text proposed by every expansion. -/
+private def sharedChoices (rows : Array Reply) : Array Reply := Id.run do
+  if rows.size ≤ 1 then return rows
+  let mut common := Std.HashSet.ofList (rows[0]!.options.map (·.text))
+  for i in [1:rows.size] do
+    let mut shared : Std.HashSet String := {}
+    for option in rows[i]!.options do
+      if common.contains option.text then shared := shared.insert option.text
+    common := shared
+  return rows.map fun row => {row with options := row.options.filter fun s => common.contains s.text}
+
 private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     (cursor? : Option Hole) : Result (Array Reply) := do
   let p := input.checked
@@ -123,7 +135,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
   let requested := if let some h := cursor? then #[h] else holes
   for h in requested do
     let some rs := reports[h.name]? | throw s!"{h.name}: no checked operation for this hole"
-    rows := rows ++ rs
+    rows := rows ++ sharedChoices rs
   return rows
 
 structure Sources where

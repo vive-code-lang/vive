@@ -144,6 +144,8 @@ If your signature includes `..left:Row`, completions can use inputs such as `lef
 
 Use `--fill` to try an expression of your own. While a hole remains, the checker infers value types with placeholders and suspends unfinished frame paths. Filling a path can expose an error at a later join or caller. Only a complete draft goes through ordinary admission.
 
+If a procedure family expands one marker into several workers, the report shows each worker’s types and effects. It offers only completion text that fits every expansion because a fill edits the template once.
+
 If a fragment repeats `..body` within one procedure, an unfilled frame marker in that body can produce a duplicate-label error. Supply `--fill NAME TEXT` to replace the marker before expansion and check the same text at every use.
 
 ## Requests for editor clients
