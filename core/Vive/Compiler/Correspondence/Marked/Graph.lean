@@ -109,12 +109,9 @@ private theorem inputs (origin : Started p policy oracle root args m₀ h₀ q a
   cases origin with
   | root => exact size
   | child caller _ site prepared found =>
-    obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp site
-    have checked := Array.all_eq_true.mp (List.all_eq_true.mp arity _ (registered caller here)) _ bound
-    have name := List.find?_some (Provider.resolved found)
-    have named : q.decl.name = _ := beq_iff_eq.mp name
-    simp [acceptsArity,same,named] at checked
-    exact (prepare_size prepared).trans checked
+    have hit := List.find?_some (Provider.resolved found)
+    have named : q.decl.name = _ := beq_iff_eq.mp hit
+    exact (prepare_size prepared).trans (arity_at_call arity (registered caller here) site named)
 
 /-- Every covered activation conforms at each observation with the
 inputs of its actual dispatch, including while waiting for a reply. -/
