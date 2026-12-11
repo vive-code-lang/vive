@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Collection
 import Vive.Compiler.Correspondence.Framed.Publications
 import Vive.Compiler.Correspondence.Whole
 
@@ -32,14 +33,14 @@ structure Worker (catalog : Catalog) (v : Selection.Validation src linked graph 
   proc : CheckedProc
   reading : Reading original proc
 
-def worker (m : Whole.Member catalog v) (bindings : Thunk (Frame.Bindings linked graph)) :
-    Result (Worker catalog v) := do
+private def worker (m : Whole.Member catalog v) (bindings : Thunk (Frame.Bindings linked graph)) :
+    Result {w : Worker catalog v // w.original = m} := do
   match h : retained m.authored with
-  | none => return ⟨m, m.proc, .original h⟩
+  | none => return ⟨⟨m,m.proc,.original h⟩,rfl⟩
   | some s =>
     let q := m.actual
     let b ← (Body.certify s v.context graph q bindings.get).mapError (fun reason => s!"{q.decl.sourceName}: {reason}")
-    return ⟨m, b.val.proc, .authored h b.val b.property⟩
+    return ⟨⟨m,b.val.proc,.authored h b.val b.property⟩,rfl⟩
 
 theorem Reading.name {m : Whole.Member catalog v} (r : Reading m q) : q.decl.name = m.proc.decl.name := by
   cases r with
@@ -49,23 +50,6 @@ theorem Reading.name {m : Whole.Member catalog v} (r : Reading m q) : q.decl.nam
     have found := m.checked
     rw [Checked.findProc?_eq] at found
     simpa using List.find?_some found
-
-private def workers (bindings : Thunk (Frame.Bindings linked graph)) : (ms : List (Whole.Member catalog v)) →
-    Result {ws : List (Worker catalog v) // ws.map Worker.original = ms}
-  | [] => .ok ⟨[], rfl⟩
-  | m :: ms => do
-    match made : worker m bindings with
-    | .error reason => throw reason
-    | .ok w =>
-      have eq : w.original = m := by
-        unfold worker at made
-        split at made
-        · cases made; rfl
-        · obtain ⟨_, _, tail⟩ := Result.bind_ok made
-          cases tail
-          rfl
-      let rest ← workers bindings ms
-      return ⟨w :: rest.val, by simp [eq, rest.property]⟩
 
 def interpreted (c : Whole.Certificate catalog v) (ws : List (Worker catalog v)) : Checked :=
   {c.meaning with procs := ws.map Worker.proc}
@@ -78,7 +62,7 @@ structure Certificate (c : Whole.Certificate catalog v) where
 
 def certify (c : Whole.Certificate catalog v) : Result (Certificate c) := do
   let bindings := Core.deferredIndex fun _ => ({} : Frame.Bindings linked graph)
-  let ws ← workers bindings c.members
+  let ws ← Certification.inventory (worker · bindings) c.members
   let p := interpreted c ws.val
   return ⟨ws.val, ws.property, ← Alignment.certify p graph root, ← Alignment.certify graph p root⟩
 
