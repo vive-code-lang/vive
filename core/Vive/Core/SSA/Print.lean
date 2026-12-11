@@ -54,41 +54,45 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
         s!"{w.position}[{w.start}, {w.count}]"))
   | o => return (reprStr o).replace "Vive.Core.Operation." "" |>.replace "\n" " "
 
+private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat) : String :=
+  let site := g.sites[pc]!
+  let head := g.heads[pc]!
+  let name := valueName slot
+  let text := match site.instruction with
+    | .step op yes no => operationText slot op ++
+      (if op matches .call _ _ _ (_ :: _) then s!" -> ok ^{yes}, err ^{no}, preflight ^{no}"
+       else if yes == pc+1 && g.heads[yes]? == some head then ""
+       else if yes == no && !(op matches .call ..) then s!" -> ^{yes}"
+       else s!" -> ok ^{yes}, err ^{no}")
+    | .jump dst => s!"jump ^{dst}"
+    | .ret ok =>
+      let results := decl.args.zipIdx.filterMap fun (formal,i) =>
+        if decl.liveOnExit ok formal then some <| match site.returns.find? (fun (u : Use) => u.home == i) with
+          | some u => formal.name ++ " = " ++ name u.value
+          | none => "@" ++ formal.name
+        else none
+      "return " ++ (if ok then "ok" else "err") ++ " (" ++ String.intercalate ", " results ++ ")"
+    | .fault => "fault"
+  s!"  [{pc}] {text}"
+
+/-- Selected instructions omit the enclosing block headers and phi parameters. -/
+def Graph.formatSites (g : Graph) (decl : Proc) (pcs : List Nat) : String :=
+  String.intercalate "\n" (pcs.map (siteLine g decl (slotName decl.slots.toArray)))
+
 /-- Print the checked SSA before optimization, retaining source PCs so a
     failed proof or emitted branch can be traced to the same instruction. -/
 def Graph.format (g : Graph) (decl : Proc) : String := Id.run do
   let slots := decl.slots.toArray
   let slot := slotName slots
   let name := valueName slot
-  let mut params : Std.HashMap Nat (List String) := {}
-  for p in g.parameters do
-    if let .param pc _ := p.value then
-      let incoming := p.incoming.map fun (edge,v) => edgeName edge ++ " " ++ name v
-      params := params.alter pc fun old => some ((old.getD []) ++
-        [name p.value ++ " = phi(" ++ String.intercalate ", " incoming ++ ")"])
   let mut lines := #[s!"proc {decl.name}"]
-  for h : pc in [:g.sites.size] do
-    let site := g.sites[pc]
-    let head := g.heads[pc]!
-    if head == pc then
+  for pc in [:g.sites.size] do
+    if g.heads[pc]! == pc then
       lines := lines.push s!"^{pc}"
-      for param in params.getD pc [] do lines := lines.push ("  " ++ param)
-    let text := match site.instruction with
-      | .step op yes no => operationText slot op ++
-        (if op matches .call _ _ _ (_ :: _) then s!" -> ok ^{yes}, err ^{no}, preflight ^{no}"
-         else if yes == pc+1 && g.heads[yes]? == some head then ""
-         else if yes == no && !(op matches .call ..) then s!" -> ^{yes}"
-         else s!" -> ok ^{yes}, err ^{no}")
-      | .jump dst => s!"jump ^{dst}"
-      | .ret ok =>
-        let results := decl.args.zipIdx.filterMap fun (formal,i) =>
-          if decl.liveOnExit ok formal then some <| match site.returns.find? (fun (u : Use) => u.home == i) with
-            | some u => formal.name ++ " = " ++ name u.value
-            | none => "@" ++ formal.name
-          else none
-        "return " ++ (if ok then "ok" else "err") ++ " (" ++ String.intercalate ", " results ++ ")"
-      | .fault => "fault"
-    lines := lines.push s!"  [{pc}] {text}"
+      for p in (g.parametersAt pc).reverse do
+        let incoming := p.incoming.map fun (edge,v) => edgeName edge ++ " " ++ name v
+        lines := lines.push ("  " ++ name p.value ++ " = phi(" ++ String.intercalate ", " incoming ++ ")")
+    lines := lines.push (siteLine g decl slot pc)
   return String.intercalate "\n" lines.toList
 
 end Vive.Core.SSA
