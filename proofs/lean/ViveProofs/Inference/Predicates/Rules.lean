@@ -21,8 +21,8 @@ theorem only (h : Operator n) : ¬NumericOperator n := by
   simp [Operator,logical,equality] at h
   rcases h with (h|h)|(h|h) <;> subst n <;> simp [NumericOperator]
 
-theorem equal_plain (h : equality op) : logical op = false ∧ (op == "<<" || op == ">>") = false := by
+theorem equal_plain (h : equality op) : logical op = false ∧ IntegerOp.shift? op = none := by
   simp [equality] at h
-  rcases h with rfl|rfl <;> decide
+  rcases h with rfl|rfl <;> simp [logical, IntegerOp.shift?]
 
 end ViveProofs.Inference.Predicates

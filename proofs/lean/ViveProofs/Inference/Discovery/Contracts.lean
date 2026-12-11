@@ -137,7 +137,7 @@ inductive BinaryKind where
 def kind (op : String) : BinaryKind :=
   if ["&&","||"].contains op then .logic
   else if ["<","<=",">",">=","==","!="].contains op then .comparison
-  else if ["<<",">>"].contains op then .shift
+  else if ["<<",">>","<<%",">>%"].contains op then .shift
   else .uniform
 
 def BinaryKind.agrees : BinaryKind → Ty → Ty → Ty → Prop

@@ -42,9 +42,12 @@ theorem generated_pair (token : Token) (left right : Expr) (op : NumericOperator
       numericPair token x y) := by
   have excluded (s : String) (h : s ∉ ["+", "-", "*", "/", "%", "&", "|", "^", "+%", "-%", "*%", "<", "<=", ">", ">="]) :
       (token.text == s) = false := by simp; exact fun e => h (e ▸ op)
+  have notShift : IntegerOp.shift? token.text = none := by
+    unfold IntegerOp.shift?
+    split <;> simp_all [NumericOperator]
   rw [expression_none, expressionCore, binaryExpr.eq_def]
   simp only [excluded "&&" (by decide), excluded "||" (by decide), excluded "==" (by decide),
-    excluded "!=" (by decide), excluded "<<" (by decide), excluded ">>" (by decide),
+    excluded "!=" (by decide), notShift,
     Bool.false_or, Bool.false_eq_true, ↓reduceIte]
   rfl
 
