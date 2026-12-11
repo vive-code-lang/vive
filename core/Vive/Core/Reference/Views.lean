@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Operands
+import Vive.Core.Reference.ObjectCodec.Carrier
 import Vive.Core.ByteLayout
 import Vive.Core.IndexedBuffer.Operations
 
@@ -167,8 +168,7 @@ def writeObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat)
     return ((fields.attach.zip shape.layout.offsets).zip items).foldl
       (fun bs ((f,off),v) => writeObject f.val bs (atByte+off) v) data
   | _, v =>
-    let bits := match v with
-      | .word w => w | .octet x => x.toUInt64 | .fp _ x => x.toNat.toUInt64 | _ => unreachable!
+    let bits := (ObjectCodec.raw? v).get!
     let mut bytes := data
     for i in [:shape.layout.size] do
       bytes := bytes.set! (atByte+i) (bits >>> (8*i).toUInt64).toUInt8

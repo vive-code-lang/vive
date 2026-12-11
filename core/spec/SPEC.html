@@ -2427,7 +2427,7 @@ have an empty list, so inspect the status. <code>RunReport.word</code> returns
 <code>some w</code> for exactly one reported word and <code>none</code> for an empty list or
 multiple results. Before execution, <code>runWords</code> requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The positional CLI accepts integer and Boolean results in
+success. The positional CLI accepts integer, Boolean and floating results in
 declaration order. Every vacant formal must be live on success.
 On refusal the CLI publishes no results, even if a vacant formal
 is live on both exits.
@@ -4119,7 +4119,7 @@ have different options and observation formats.</p>
 </tr>
 <tr>
 <td><a href="../Vive/Compiler/HostCall/Command.lean">Positional</a></td>
-<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, decoded integer results on success and any edited byte regions.</td>
+<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, scalar results on success and any edited byte regions.</td>
 <td><code>--fuel N</code> sets the instruction budget, <code>--max-elements N</code> sets the allocation budget and <code>--deny-allocation N</code> refuses allocation attempt <code>N</code>, starting at zero.</td>
 </tr>
 </tbody>
@@ -4127,8 +4127,10 @@ have different options and observation formats.</p>
 <p>For a positional call, pass the procedure name followed by its live
 arguments in declaration order. Use decimal integers, <code>true</code> or <code>false</code>
 for Booleans, <code>hex:0123</code> for a byte view and <code>span:10,20</code> for a
-read-only word span. <code>hex:</code> and
-<code>span:</code> denote empty views. The driver checks integer domains. Fuel exhaustion reports a tool error. A
+read-only word span. <code>hex:</code> and <code>span:</code> denote empty views. The driver
+checks integer domains. An <code>f32</code> or <code>f64</code> input accepts a decimal
+rounded once at the declared precision or <code>bits:WORD</code> with an
+unsigned decimal or hexadecimal bit pattern of that width. Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
 policy selects one schedule from those allowed by the formal model.</p>
@@ -4152,6 +4154,8 @@ loan checking. <a href="../../surface/README.md">Signature query</a></p>
 <p>The Core <code>declarations</code> command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. <a href="../design/checked-declarations.md">Declaration command</a></p>
 <p>A positional call with one result returns <code>{"status":"ok","result":N}</code>
 on success. Boolean <code>false</code> publishes 0 and <code>true</code> publishes 1.
+An <code>f32</code> or <code>f64</code> publishes its complete IEEE encoding as an unsigned
+integer, including the sign of zero and any NaN payload.
 With zero or several results, <code>result</code> is an array in declaration order.
 Ordinary refusal returns <code>{"status":"err","result":null}</code>.
 On either exit <code>mutableBytes</code> contains one byte array per editable

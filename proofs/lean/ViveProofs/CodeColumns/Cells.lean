@@ -6,6 +6,7 @@ import ViveProofs.Text.Hex
 import ViveProofs.Text.Natural
 
 namespace ViveProofs.CodeColumns
+open Vive.Surface (decimalBits?)
 open Vive.Surface.Frame
 open Vive.Surface.Frame.CodeColumns
 open Vive.Core.Result (bind_ok)

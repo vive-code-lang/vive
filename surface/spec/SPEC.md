@@ -7807,6 +7807,14 @@ mode mismatch identifies the formal and the required argument form.
 
 When a file mixes value functions and framed procedures, a public value function selected by `--entry` keeps its declared input and result types. Its typed `run` reports `value` on success and `status: "trap"` on refusal. Scalar `build` and `emit-core` bind the same typed inputs. A positional Core call or a selected framed procedure retains its physical exits.
 
+For an `f32` or `f64` procedure input, supply a decimal or `bits:WORD`.
+In a JSON array, use a string for an exact bit pattern or negative zero.
+The procedure reports floating results as unsigned integer bit patterns.
+To read all 64 bits, use a JSON reader that preserves large integers.
+[Core host contract](../../core/spec/SPEC.md#vc-013)
+
+The following encoding applies to Surface value functions.
+
 | Value | JSON representation | Example |
 | --- | --- | --- |
 | Integer from −(2⁵³−1) through 2⁵³−1, inclusive | Number | `9007199254740991` |

@@ -1,21 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Surface.Frame.Scalar
-import Vive.Surface.Lexer
-import Vive.IEEE.Decimal
+import Vive.Surface.Lexer.Decimal
 
 namespace Vive.Surface.Frame.CodeColumns
 open Source (Line Declaration)
-
-/-- Lex the complete cell before rounding at the declared precision.
-    Normalized headers and the indexed table carry the same bit word. -/
-def decimalBits? (p : IEEE.Precision) (raw : String) : Option (IEEE.Raw p) := do
-  let negative := raw.startsWith "-"
-  let magnitude := if negative then raw.drop 1 else raw
-  let .ok #[t,_] := lexFrame "" magnitude 1 | none
-  guard (t.text == magnitude && t.isBase10)
-  let bits := IEEE.ofDecimal p magnitude
-  return if negative then IEEE.negate p bits else bits
 
 /-- Read a tight ratio of whole base-ten numbers in a floating data cell.
     The optional leading sign belongs to the whole value. -/

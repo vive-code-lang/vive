@@ -261,9 +261,9 @@ packet=hex:4f707573486561640102380180bb0000000000
 ./dev probe core/tests/fixtures/media/opus.vive opus_head "$packet" 0 18 --expect '{"status":"err","result":null}'
 ```
 
-For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. Like `vive run FILE NAME`, it accepts decimal integers, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
+For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. Like `vive run FILE NAME`, it accepts integers, decimals or `bits:WORD` for floats, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
 
-The probe compares the exit, integer results on success and byte edits on either exit. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
+The probe compares the exit, scalar results on success and byte edits on either exit. It compares floating results bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result
 

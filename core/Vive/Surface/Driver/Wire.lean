@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.InputArity
+import Vive.Core.Decimal
 import Lean.Data.Json
 import Vive.Surface.Types
 import Vive.Surface.Operations.Diagnostics
@@ -32,10 +33,14 @@ def integerJson (number : Int) : Json :=
 /-- Accept the same unquoted inputs as package calls, or one JSON array. -/
 def inputArray (args : List String) : Except String (Array Json) := do
   let values : List Json ← args.mapIdxM fun i arg => do
-    if let some n := arg.toInt? then return integerJson n
-    if arg.startsWith "hex:" || arg.startsWith "span:" then return .str arg
-    (Json.parse arg).mapError fun reason =>
-      s!"--inputs argument {i+1} must be a decimal integer, true, false, hex:bytes, span:words or JSON ({reason})"
+    if let some n := Core.decimalInt? arg then return integerJson n
+    if arg.startsWith "hex:" || arg.startsWith "span:" || arg.startsWith "bits:" then return .str arg
+    let value ← (Json.parse arg).mapError fun reason =>
+      s!"--inputs argument {i+1} must be a number, true, false, hex:bytes, span:words, bits:word or JSON ({reason})"
+    -- JsonNumber's integer mantissa loses the sign of a decimal zero.
+    if let .num n := value then
+      if n.mantissa == 0 && arg.startsWith "-" then return .str arg
+    return value
   match values with
   | [.arr xs] => return xs
   | _ => return values.toArray
