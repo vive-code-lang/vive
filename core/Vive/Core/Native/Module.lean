@@ -125,8 +125,8 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
       | .step (.scalar _ op) .. => if op.arithmetic then hasArithmetic := true
       | _ => pure ()
     if hasArithmetic && !fpEnvironment then
-      fpEnvironment := (← proc.reachable).any fun
-        | (.step (.scalar _ op) .., _) => op.arithmetic
+      fpEnvironment ← proc.anyReachable fun
+        | .step (.scalar _ op) .. => op.arithmetic
         | _ => false
   if !widths.contains .u32 &&
       optimized.procedures.any (fun worker => worker.loops.offers.any fun o => match o.implementation with

@@ -78,7 +78,7 @@ private theorem collect_projection (qs : List CheckedProc) (prior : CallPolicies
     rw [CallPolicy.collectBodies_cons,CallPolicy.collect]
     cases flow : q.bodyFlow with
     | error e =>
-      simp only [CallPolicies.add,CheckedProc.violation?,CheckedProc.filterMapReachable,CheckedProc.callSites,
+      simp only [CallPolicies.add,CheckedProc.violation?,CheckedProc.firstReachable?,CheckedProc.callSites,
         flow,bind,Except.bind,pure,Except.pure,Except.map]
       cases policy.declarationIssue? (providers native policy) q.decl <;>
         cases CallPolicy.isolated.declarationIssue? native q.decl <;>

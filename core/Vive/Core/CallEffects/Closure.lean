@@ -120,7 +120,7 @@ theorem CheckedProc.violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
   cases flow : q.bodyFlow
   · rw [flow] at sites; cases sites
   · unfold CheckedProc.violation?
-    simp only [CheckedProc.filterMapReachable,flow,bind,Except.bind,pure,Except.pure]
+    simp only [CheckedProc.firstReachable?,flow,bind,Except.bind,pure,Except.pure]
     repeat' first | exact ⟨_,rfl⟩ | split
 
 private theorem bodies_ok (qs : List CheckedProc) :
