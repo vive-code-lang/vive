@@ -92,13 +92,6 @@ private def requirementApplication (j : Json) (key := "procedure") : Except Stri
   let types : List Json ← field j "types"
   return ⟨name, ← types.mapM requirementType⟩
 
-private def requirementProperty : String -> Option Core.Requirements.Property
-  | "dispose" => some .dispose | "mobile" => some .mobile
-  | "cObject" => some .cObject
-  | "sharedElement" => some .sharedElement | "key" => some .key
-  | "ord" => some .order | "copy" => some .duplicate | "forget" => some .forget
-  | _ => none
-
 private def requirement (j : Json) : Except String Core.Requirements.Use := do
   let kind : String <- field j "kind"
   let location : String := (<- opt j "location").getD ""
@@ -131,7 +124,7 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
     requirementFields j ["kind","type"]
     let ty ← requirementType (← j.getObjVal? "type")
     return .mk (.bytePlain ty) location origin none
-  let some property := requirementProperty kind
+  let some property := Core.Requirements.Property.ofName? kind
     | throw s!"unsupported checked Core requirement kind '{kind}'"
   requirementFields j (if kind == "dispose" then ["kind","type","ifFault"] else ["kind","type"])
   let ty <- requirementType (<- j.getObjVal? "type")

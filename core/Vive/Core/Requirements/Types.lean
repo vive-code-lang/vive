@@ -20,6 +20,13 @@ def Property.name : Property → String
   | .cObject => "cObject"
   | .integer => "integer"
 
+def Property.ofName? (name : String) : Option Property :=
+  [Property.duplicate, .forget, .dispose, .mobile, .sharedElement, .key, .order, .cObject, .integer].find?
+    (·.name == name)
+
+theorem Property.ofName?_name (p : Property) : ofName? p.name = some p := by
+  cases p <;> decide
+
 inductive Predicate where
   | property (kind : Property) (type : Ty)
   | binding (call : ProcInstance)
