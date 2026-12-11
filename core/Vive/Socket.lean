@@ -137,15 +137,13 @@ inductive Op where
   | close (side : Side)
   deriving Repr, DecidableEq
 
-private def arms (t : Rights) := some (some t, some t)
-
 def rules : Language.Rules Rights Op Rights where
   prim
     | .prepare _, t | .reply, t => some (some t, none)
-    | .more, t | .wasEOF, t | .equalsInput _, t => arms t
-    | .send s, t | .shutdownWrite s, t => if t.has s then arms t else none
-    | .recv s n, t => if t.has s && decide (0 < n) then arms t else none
-    | .close s, t => if t.has s then arms (t.drop s) else none
+    | .more, t | .wasEOF, t | .equalsInput _, t => Language.unchanged t
+    | .send s, t | .shutdownWrite s, t => if t.has s then Language.unchanged t else none
+    | .recv s n, t => if t.has s && decide (0 < n) then Language.unchanged t else none
+    | .close s, t => if t.has s then Language.unchanged (t.drop s) else none
   split := (Channel.rules .word).split
   join := (Channel.rules .word).join
   fits := (Channel.rules .word).fits
@@ -256,10 +254,10 @@ private theorem prim_safe (typed : rules.prim op t = some outs) (fit : Fits d t 
     obtain rfl : (some t, none) = outs := by simpa [rules] using typed
     exact .inr ⟨true, _, _, _, rfl, rfl, fit, good, fun _ _ => rfl⟩
   | more | wasEOF | equalsInput _ =>
-    obtain rfl : (some t, some t) = outs := by simpa [rules, arms] using typed
+    obtain rfl : (some t, some t) = outs := by simpa [rules, Language.unchanged] using typed
     exact unchanged fit x rfl good rfl _
   | send s =>
-    obtain ⟨owned, rfl⟩ : t.has s = true ∧ (some t, some t) = outs := by simpa [rules, arms] using typed
+    obtain ⟨owned, rfl⟩ : t.has s = true ∧ (some t, some t) = outs := by simpa [rules, Language.unchanged] using typed
     simp [raw, (usable fit owned).1]
     apply attempt_safe fit good
     intro n
@@ -276,7 +274,7 @@ private theorem prim_safe (typed : rules.prim op t = some outs) (fit : Fits d t 
         exact unchanged fit {x with todo := x.todo.drop n, status := .ok} rfl (set_valid good s _ (by simpa [opened] using next)) (set_ends ..) true
   | recv s limit =>
     obtain ⟨⟨owned, positive⟩, rfl⟩ :
-        (t.has s = true ∧ 0 < limit) ∧ (some t, some t) = outs := by simpa [rules, arms] using typed
+        (t.has s = true ∧ 0 < limit) ∧ (some t, some t) = outs := by simpa [rules, Language.unchanged] using typed
     simp [raw, (usable fit owned).1, positive]
     apply attempt_safe fit good
     intro n
@@ -290,14 +288,14 @@ private theorem prim_safe (typed : rules.prim op t = some outs) (fit : Fits d t 
       · exact unchanged fit {x with input := x.input ++ (g.wire (peer s)).pending.take (min limit n), status := .ok} rfl
           (set_valid good (peer s) _ (read_ordered (good.stream _) _)) (set_ends ..) true
   | shutdownWrite s =>
-    obtain ⟨owned, rfl⟩ : t.has s = true ∧ (some t, some t) = outs := by simpa [rules, arms] using typed
+    obtain ⟨owned, rfl⟩ : t.has s = true ∧ (some t, some t) = outs := by simpa [rules, Language.unchanged] using typed
     simp [raw, (usable fit owned).1]
     apply attempt_safe fit good
     intro _
     exact unchanged fit {x with status := .ok} rfl (set_valid good s _ (seal_ordered (good.stream _))) (set_ends ..) true
   | close s =>
     obtain ⟨owned, rfl⟩ : t.has s = true ∧ (some (t.drop s), some (t.drop s)) = outs := by
-      simpa [rules, arms] using typed
+      simpa [rules, Language.unchanged] using typed
     obtain ⟨useFD, opened⟩ := usable fit owned
     have shape : x.owned = t := fit.shape
     let b := match e with | .ready _ => true | _ => false
