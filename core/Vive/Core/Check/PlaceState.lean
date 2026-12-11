@@ -130,12 +130,17 @@ private def TransferScope.finishLoan (scope : TransferScope) (pc holder : Nat) :
     | sites => s!" (possible bindings at {String.intercalate ", " sites})"
   s!". Finish using '{(scope.slot holder).name}'{origin} before this operation"
 
-/-- Find an actual holder only when the indexed permission check fails. -/
-def TransferScope.loanNote (scope : TransferScope) (pc : Nat) (states : Array SlotState)
-    (blocks : Nat → SlotState → Bool) : String := Id.run do
+/-- Find the first blocking loan and where it was bound. Lookup runs
+    only after the indexed permission check fails. -/
+def TransferScope.blockingLoan? (scope : TransferScope) (pc : Nat) (states : Array SlotState)
+    (blocks : Nat → SlotState → Bool) : Option (SlotState × String) := Id.run do
   for h : i in [:states.size] do
-    if blocks i states[i] then return scope.finishLoan pc i
-  return ""
+    if blocks i states[i] then return some (states[i],scope.finishLoan pc i)
+  return none
+
+def TransferScope.loanNote (scope : TransferScope) (pc : Nat) (states : Array SlotState)
+    (blocks : Nat → SlotState → Bool) : String :=
+  ((scope.blockingLoan? pc states blocks).map Prod.snd).getD ""
 
 def inPlace (slot : Nat → Slot) : Op → Bool
   | .pack root fields | .unpack root fields => partition slot root fields
