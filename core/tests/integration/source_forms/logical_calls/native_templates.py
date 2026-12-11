@@ -6,6 +6,21 @@ from caller import BYTE, Caller, NATIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_static_byte_literals(self):
+        fn = self.export(r"""static codes Label columns message:bytes
+  static marker := "A\0é\xff"
+  static if marker.len == 5 && marker.stride == 1
+    Greeting marker
+private fn size() -> n:word ! reason:word
+  static marker := "A\0é\xff"
+  return marker.len
+fn caller() -> length last blank:word
+  static {empty} := ""
+  msg := Label::Greeting.message
+  return size()?, msg[4], {empty}.len
+""", [])
+        assert observe(fn) == (5, 255, 0)
+
     def test_forwarded_table_cells(self):
         source = """static table Inputs
   filled items, empty missing
