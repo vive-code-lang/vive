@@ -2,7 +2,8 @@
 import Vive.Surface.Package.Interface
 import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.Pending
-import Vive.Surface.Pipeline
+import Vive.Surface.Pipeline.Model
+import Vive.Surface.Lowering.Emit
 
 namespace Vive.Surface.Package
 
