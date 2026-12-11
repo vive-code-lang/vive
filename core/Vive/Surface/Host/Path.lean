@@ -29,7 +29,7 @@ structure Path where
 def resolveWith (lookupField : String → String → Except String Ty) (locals : String → Option Ty) (expr : Expr) : Except String (Option Path) := do
   let rec walk : Expr → Except String (Option Path)
     | .name t => do
-      let some ty := locals t.text | return none
+      let some ty := if t.isColumn then none else locals t.text | return none
       match ty with
       | .host _ | .hostSlice _ => return some ⟨t,ty,#[],ty⟩
       | _ => return none

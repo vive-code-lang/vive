@@ -16,29 +16,27 @@ private def transferDuties (takes : String → Bool) : Emit Unit :=
 
 private def removeDuty (place : String) : Emit Unit := transferDuties (· == place)
 
-/-- Supply a raw finalizer on exactly one physical edge. A refused finalizer
-    still consumed the input, so either edge can continue with its parent. -/
-private def terminal (s : Site) (ty : Ty) (place yes no : String) : Emit Unit := do
+/-- Trap cleanup ignores the finalizer's result. Both exits consume the
+    input and resume the enclosing cleanup directly. -/
+private def terminal (s : Site) (ty : Ty) (place outer : String) : Emit Unit := do
   let c ← read
   let .named name := ty | problem s "S_RESOURCE" "expected a named resource for finalization"
   let some (some target) := c.types.resources[name]? | problem s "S_RESOURCE" "a pending duty has no implicit terminal"
   if let some p := c.providers[target]? then
-    discard <| callFrame s p #[place] yes no
+    discard <| callFrame s p #[place] outer outer
     return
   if let some l := c.links[target]? then
     let mut actual := #[]
     for f in l.frame.formals do
       actual := actual.push (← if f.live then pure place else vacant (f.type.getD "word"))
-    emitInvocation s l.name actual.toList (.branch yes no)
+    emitInvocation s l.name actual.toList (.branch outer outer)
     return
   problem s "S_CALL" s!"missing checked terminal '{target}'"
 
 private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Unit := do
   let env := (← read).types
   if env.isResource ty then
-    let next ← fresh; let no ← fresh
-    terminal s ty place next no
-    mark s next; jump s outer; mark s no; jump s outer
+    terminal s ty place outer
   else
     let dispose := fun (fields : Array Field) => do
       let owners := fields.reverse.filter (fun f => (coreType? env f.ty).isSome)
@@ -384,6 +382,17 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
     publish s (Value.ofOperands words)
   modify fun st => {st with toCleanup := b.toCleanup}
 
+/-- Consume an owning Result. On refusal, returnError validates and
+    copies the error before running the remaining marked finalizers. -/
+private def openResult (publish : Site → Value → Emit Unit) (s : Site) (ty : Ty)
+    (source : Value) : Emit (Array String) := do
+  removeDuty source.operand
+  let arms ← destruct s ty source.operand
+  mark s arms[1]!.label
+  returnError publish s (Value.ofOperands arms[1]!.fields[0]!.places)
+  mark s arms[0]!.label
+  return arms[0]!.fields[0]!.places
+
 /-- Propagation is an expression edge. Use the cleanup stack left after the
     operand returns, including when its call took the innermost marked owner. -/
 def propagate? (eval : Expr → Emit Value) (publish : Site → Value → Emit Unit)
@@ -397,13 +406,7 @@ def propagate? (eval : Expr → Emit Value) (publish : Site → Value → Emit U
     let failed := fun (site : Site) (result : Value) =>
       returnError publish site (Value.ofOperands (result.tail.extract 0 (c.types.width bad)))
     return ← Aggregate.propagate? eval failed tok e
-  let source ← eval e
-  removeDuty source.operand
-  let arms ← destruct s ty source.operand
-  mark s arms[1]!.label
-  returnError publish s (Value.ofOperands arms[1]!.fields[0]!.places)
-  mark s arms[0]!.label
-  let values := arms[0]!.fields[0]!.places
+  let values ← openResult publish s ty (← eval e)
   guardPayload s good values
   return some (Value.ofOperands values (kindOf c.types good))
 
@@ -419,16 +422,8 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
     let some ty <- typeOf? e | return none
     if (coreType? c.types ty).isSome then return some (← matchOwner eval block t.toSite e ty arms)
   | .usingOwner policy n e =>
-    let some resultTy@(.result good bad) ← typeOf? e | problem n.toSite "S_SCOPE" "expected an acquisition Result"
-    let source ← eval e
-    removeDuty source.operand
-    let arms ← destruct e.site resultTy source.operand
-    mark e.site arms[1]!.label
-    let errors := arms[1]!.fields[0]!.places
-    guardPayload e.site bad errors
-    returnError publish e.site (Value.ofOperands errors)
-    mark e.site arms[0]!.label
-    let owner := arms[0]!.fields[0]!.places
+    let some resultTy@(.result good _) ← typeOf? e | problem n.toSite "S_SCOPE" "expected an acquisition Result"
+    let owner ← openResult publish e.site resultTy (← eval e)
     bindOwner n good owner[0]! (FailurePolicy.ofString? policy.text)
     return some true
   | .bind n _ e =>

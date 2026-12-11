@@ -1835,7 +1835,7 @@ fn caller stop -> seen count order
   static expand i, n in [2 3 1]
     v{i} = n
   static for {i} in [3]
-    count, order = digits([static for {i} in ..{i} => step(edit seen, v{i}, stop)?], {i})?
+    count, order = digits([static for {i} in 0..{i} => step(edit seen, v{i}, stop)?], {i})?
 """, [WORD])
     assert observe(fn, 0) == (231, 3, 231)
     assert observe(fn, 3) == (23, 88, 99)
@@ -1959,7 +1959,7 @@ fn caller(val n:word) -> at value rest:word
   if !try read(edit n, token) return n 0 0
   match token
     End => fail
-    Letter(b, r) => return n, word(b), r
+    Letter(..) => return n, word(byte), rest
 """, [WORD])
     assert observe(fn, 255) == (257, 255, 256)
     assert observe(fn, 256) == (257, 0, 0)
@@ -3418,6 +3418,33 @@ fn caller(val x) -> a b c
     assert observe(fn, 0) == (0, 0, 0)
 
 
+def check_grouped_initializer(work):
+    fn = export(work, """private fn bump(edit n:word) -> value:u8
+  n +%= 1
+  return u8(n)?
+
+fn caller(val n:word) -> a b c:word
+  left right:u8 := bump(edit n)?
+  left -%= 1
+  on fail return word(left), word(right), n
+  left = right = bump(edit n)?
+  return word(left), word(right), n
+""", [WORD])
+    assert observe(fn, 3) == (5, 5, 5)
+    assert observe(fn, 254) == (254, 255, 256)
+
+    path = work / "invalid.vive"
+    for text, diagnostic in [
+        ("resource Key serial:word\nfn caller()\n  let one two:Key = Key(1)\n  drop one,two\n",
+         "does not permit copying"),
+        ("places: word\nfn caller(x)\n  left right:word := x, unused\n", "one initializer"),
+    ]:
+        path.write_text(text)
+        bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", path, "caller", "vive_caller"],
+                             capture_output=True, text=True)
+        assert bad.returncode and diagnostic in bad.stderr, bad.stderr
+
+
 def check_scalar_order(work):
     fn = export(work, """places: word
 fn tick(edit n) -> old
@@ -3444,6 +3471,7 @@ fn caller(edit lane:mutbytes, val n) -> x y end
     result = observe(fn, data, len(data), 1)
     assert result == (2, 4, 6), result
     assert list(data) == [5, 1, 2, 2, 4], list(data)
+    check_framed(work)
 
 
 def check_framed(work):
@@ -4398,6 +4426,8 @@ struct Current cost:word
 """
     source = header + """fn caller input -> a b c
   Idle := Current(input)
+  let Mode_cost:array<word,1> = ..0
+  guard Mode_cost[0] == 0
   rate := Busy.ratio
   text := ::Busy.label
   extra = 0
@@ -4426,6 +4456,7 @@ codes DeviceBook_code columns text:bytes
   Red "abc"
   Blue ""
 types Device: Book
+codes: Book::*
 places: word
 private fn step(edit n) -> index
   index = n
@@ -4433,6 +4464,8 @@ private fn step(edit n) -> index
 fn caller(i) -> first second last
   n := i
   DeviceBook := "ab"
+  fixed := Red.code_text
+  guard fixed.len == 2
   left := Book.code_text[step(edit n)?]
   right := DeviceBook_code.text[i]
   return left.len, right.len, n + DeviceBook.u8[i]
@@ -4516,6 +4549,8 @@ fn caller x -> echo low high
     x = 2**63 - 1
     assert observe(fn, x) == (x, 0xbf800000, 0x43e0000000000000)
     assert observe(fn, 0) == (0, 0, 0)
+    assert observe(fn, 2**63) == (2**63, 0, 0xc3e0000000000000)
+    check_framed(work)
 
 
 def check_bit_selectors(work):
@@ -5215,7 +5250,7 @@ def main():
         check_indexed_places, check_mutable_child_place, check_computed_places, check_indexed_header,
         check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_named_call_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
-        check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
+        check_initializer_scope, check_grouped_initializer, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
         check_word_conditions, check_type_policy, check_fragment_locals, check_repeated_fragments, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_returned_windows, check_partial_window, check_window_expressions,
@@ -5269,8 +5304,8 @@ fn caller(x) -> lo hi sum
 """, [WORD])
         assert observe(fn, 7) == (7, 8, 51)
     with tempfile.TemporaryDirectory() as directory:
-        fn = export(Path(directory), """static for i in ..3
-  fn add_{i}(x:word) -> y:word = x +% i
+        fn = export(Path(directory), """static for i, offset in 1..4
+  fn add_{i}(x:word) -> y:word = x +% offset
 codes Cycle = First Second Third
 places: word
 fn caller(x) -> sum last input
@@ -5280,12 +5315,12 @@ fn caller(x) -> sum last input
     static expand i in ..3
       value = f{(i - 1 + Cycle.len) % Cycle.len}(x)?
       total +%= value
-  static expand i in ..0
+  static expand i in 4..2
     total = {(1 / 0)}
   return total, value, x
 """, [WORD])
         for x in (0, 5, 2**64-1):
-            assert observe(fn, x) == ((3*x+3) % 2**64, (x+1) % 2**64, x)
+            assert observe(fn, x) == ((3*x+6) % 2**64, (x+2) % 2**64, x)
         bad = Path(directory) / "negative.vive"
         bad.write_text("fn negative() -> n:word = {(0 - 1)}\n")
         check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
@@ -5964,22 +5999,25 @@ fn caller(src:Octets, endian:word) -> offset field total:word
         assert observe(fn, data, 5, 0) == (1, 0x0302, 0x0406)
         assert observe(fn, data, 5, 1) == (1, 0x0203, 0x0406)
         assert not fn(data, 2, 0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+        check_framed(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """private fn next(edit n:word) -> i:word
   n += 1
   return 0
-fn caller(first count:word) -> accepted visits value:word
+fn caller(first count endian:word) -> accepted visits value:word
   let row:array<u8,8> = ..0
   write row[0] u32be(0x10203040)
   n := 0
   on fail return 0, n, 0
   row[first,count].u16le[next(edit n)?] += 1
-  row.u32be[4] = row.u32be[0]
+  row.u32(endian)[4] = row.u32be[0]
   return 1, n, row.u32be[4]
-""", [WORD, WORD])
-        assert observe(fn, 1, 6) == (1, 1, 0x10213040)
-        assert observe(fn, 1, 8) == (0, 0, 0)
-        assert observe(fn, 1, 1) == (0, 1, 0)
+""", [WORD, WORD, WORD])
+        assert observe(fn, 1, 6, 1) == (1, 1, 0x10213040)
+        assert observe(fn, 1, 6, 0) == (1, 1, 0x40302110)
+        assert observe(fn, 1, 8, 1) == (0, 0, 0)
+        assert observe(fn, 1, 1, 1) == (0, 1, 0)
+        check_framed(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         for writing in (False, True):
             work = Path(directory).resolve() / ("write" if writing else "read")

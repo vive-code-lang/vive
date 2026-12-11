@@ -100,11 +100,21 @@ theorem table (valid : StaticSchema g) (src : Input s) (h : Literal n s rows t) 
       exact (Syntax.literal left).seq (payload.present.seq (Syntax.literal right))
   exact parsed.grant (valid.rules _ _ (by simp [staticShapes]))
 
+private theorem bound (valid : StaticSchema g) (src : RangeBound none s n) : Syntax g (ref "family-bound") s (advance s) := by
+  have num : Syntax g (.token "INT") s (advance s) :=
+    .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨n,src.2⟩)
+  exact num.grant (valid.rules _ _ (by simp [staticShapes]))
+
 theorem count (valid : StaticSchema g) (src : Counted n s rows t) : Syntax g (ref "family-rows") s t := by
-  obtain ⟨mark,_,n,_,high,_,rfl⟩ := src
-  have num : Syntax g (.token "INT") (advance s) (advance (advance s)) :=
-    .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨n,high⟩)
-  exact ((Syntax.literal mark).seq num).grant (valid.rules _ counted (by simp [staticShapes]))
+  obtain ⟨_,_,dots,_,lo,hi,rfl,_⟩ := src
+  have begin : Syntax g (optional (ref "family-bound")) s dots ∧ (token dots).text = ".." := by
+    unfold RangeStart at lo
+    split at lo
+    · rw [←lo.2]; exact ⟨.absent,by assumption⟩
+    · rw [←lo.2.2]; exact ⟨(bound valid lo.2.1).present,lo.1.1⟩
+  let seq := begin.1.seq ((Syntax.literal begin.2).seq (bound valid hi))
+  let range := seq.grant (valid.rules "family-range" counted (by simp [staticShapes]))
+  exact range.grant (valid.rules _ _ (by simp [staticShapes]))
 
 theorem static (valid : StaticSchema g) (src : Input s) (h : Header none s f t) (tail : TightEnd t) :
     Syntax g (ref "static-header") s t := by

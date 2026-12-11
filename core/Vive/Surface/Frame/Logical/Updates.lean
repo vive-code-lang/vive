@@ -169,15 +169,19 @@ private def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
 private def freshBinding? (ts : Array Token) (i : Nat) : Option Nat := do
   guard (atHead ts i)
   if Layout.Line.word ts (i+1) ":=" && functionBody ts (i+2) then return i+1
-  let name := if ts[i]!.text == "using" then Layout.Line.usingName ts i else i
-  typedInitializer? ts name
+  let head := ts[i]!.text
+  if head == "using" then return ← typedInitializer? ts (Layout.Line.usingName ts i)
+  if Layout.Line.word ts (i+1) ":" then return ← typedInitializer? ts i
+  guard (placeName head && !Calls.reserved.contains head)
+  let stop := Calls.through ts.size (fun j => placeName ts[j]!.text) (i+1)
+  typedInitializer? ts (stop-1)
 
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
     if let some eq := freshBinding? ts i then
       let acc := out ++ ts.extract copied i
       let acc := if ts[i]!.text == "using" then acc else acc.push (ts[i]!.toSite.token "let")
-      let acc := (acc ++ ts.extract i eq).push (ts[eq]!.toSite.token "=")
+      let acc := (acc ++ ts.extract i eq).push ((tokenAt ts eq).toSite.token "=")
       scan path ts (max (i+1) (eq+1)) (eq+1) acc
     else if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
       let start := statementStart ts i

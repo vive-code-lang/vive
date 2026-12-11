@@ -275,8 +275,11 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
 private theorem selection (scope) (tuple) (arity) : Ends (Frame.Family.selection scope tuple arity) := by
   intro base term
   have prior := table scope tuple arity term
+  have bound (part) : After base (Frame.Family.rangeBound scope part) := by
+    unfold Frame.Family.rangeBound
+    resolve Total.After.expect
   unfold Frame.Family.selection
-  resolve Total.After.expect
+  resolve bound
 
 theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) := by
   intro base term

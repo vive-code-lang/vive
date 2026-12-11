@@ -173,18 +173,24 @@ private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Opt
     pure n
   if host then return ← ambient site ty (Surface.Frame.floatIntegerLeaf domain.rep) [n] ty dst
   let out ← result dst ty
-  let unsigned := fun w => do
-    effect site "fp.of_word" [out,w]
+  if domain.lo >= 0 then
+    effect site "fp.of_word" [out,n]
     return out
-  if domain.lo >= 0 then return ← unsigned n
-  let nonnegative := fun route => do
-    let (a,b) := successors route
-    effect site "lt" [n,toString (2^63 : Nat)] (.branch a b)
-  alternatives site nonnegative (unsigned n) do
-    let magnitude ← temporary
-    effect site "sub" [magnitude,"0",n]
-    effect site "fp.neg" [out,← unsigned magnitude]
-    return out
+  -- The smaller of the two unsigned encodings is the magnitude,
+  -- including at the negative endpoint. Restore the sign after rounding.
+  let sign := 2 ^ (max 32 domain.rep.bits - 1)
+  let mask := toString (2 * sign - 1)
+  let raw ← temporary
+  let magnitude ← temporary
+  effect site "and" [raw,n,mask]
+  effect site "sub" [magnitude,"0",raw]
+  effect site "and" [magnitude,magnitude,mask]
+  effect site "select.lt" [magnitude,raw,magnitude,raw,magnitude]
+  effect site "fp.of_word" [out,magnitude]
+  let done ← label
+  effect site "le" [toString sign,raw] (.otherwise done)
+  effect site "fp.neg" [out,out]
+  mark site done
   return out
 
 private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do
@@ -203,8 +209,8 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         let out ← result dst
         effect token.toSite query.op [out,ty]
         return out
-  if let some arity := floatIntrinsic? ctx target then
-    unless args.length == arity do throw "incorrect floating operand count"
+  if let some op := floatIntrinsic? ctx target then
+    unless args.length == op.arity do throw "incorrect floating operand count"
     let context := (← dst.mapM floatPlace?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType args) pure
     let inputs ← inputValues args fun arg => arg.pass ty (some ty)
@@ -338,7 +344,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let some callee ← callee? t (args.head?.map Input.term) | return ← typeFor e
   let mut c := callee.signature
   unless c.typeParams.isEmpty do
-    let (_,inputs) ← liftM (callee.arguments args)
+    let inputs := (← liftM (callee.arguments args)).actuals
     let mut evidence := #[]
     for (f,x) in c.inputs.zip inputs do
       evidence := evidence.push (f, ← x.typeHint true)
@@ -467,17 +473,17 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
     let test := contextualScalar e fun expected dst => calculateTerms t lhs rhs dst true expected
     {value with inspect := test.inspect}
 
-private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
+private def readPacked (site : Site) (path : Surface.Token) (args : List Input) (index : Input)
     (dst : Option String) : Read String := do
   let [order] := args | throw "expected one packed order"
-  let [_,width] := path.splitOn "." | throw "expected a packed layout"
-  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
-  packedRead site fmt.precision dst fun out => do
-    let held ← holdBefore order.term (← order.wordInput) index.term
-    let i ← index.coordinateInput
-    consumes [held]
-    packed site path held.saved fun base layout =>
-      effect site "bytes.read" [out, base, i, layout] .propagate
+  let (src,fmt) ← orderedField path
+  packedRead site fmt.precision dst fun out =>
+    withPackedSource src false fun base op => do
+      let held ← holdBefore order.term (← order.wordInput) index.term
+      let i ← index.coordinateInput
+      consumes [held]
+      packedOrder site fmt held.saved fun layout =>
+        effect site op [out,base,i,layout] .propagate
 
 /-- Fold the expression syntax to its value and conditional readings.
     Each binary decision selects which continuation can inspect the next
@@ -500,7 +506,7 @@ def term (e : Expr) : Term :=
   | .index arg@(.call t args) site i =>
     let terms := (args.map term).toList
     let pos := (term i).toInput
-    let ordinary := scalar e (readPacked site t.text (terms.map Term.toInput) pos)
+    let ordinary := scalar e (readPacked site t (terms.map Term.toInput) pos)
     extendPath ordinary (invokeTerm arg t terms) fun value =>
       selection (.index value.term site i) value (some pos)
   | .index arg site i =>

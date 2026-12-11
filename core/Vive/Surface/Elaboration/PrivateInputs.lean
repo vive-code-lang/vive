@@ -158,22 +158,21 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
   | .boolean .. => attach (← allocate (some (.named "Bool"))) expected
   | .call n args =>
     let expectedTy ← match expected with | some v => observe v | none => pure none
-    let q ← get
-    if expectedTy.isNone && deferTag && q.tags.contains n.tagName then return ← allocate
-    let env := q.types
-    let scope : Calls.Scope := ⟨env,none,q.templates,q.signatures⟩
-    let target := (scope.select expectedTy n).val
-    if let .alternative ty i := target then
+    let {types := env,tags,templates,signatures,..} := (← get).toData
+    if expectedTy.isNone && deferTag && tags.contains n.tagName then return ← allocate
+    let scope : Calls.Scope := ⟨env,none,templates,signatures⟩
+    match (scope.select expectedTy n).val with
+    | .alternative ty i =>
       let fields := (env.alternatives ty)[i]!.2
       for arg in args, field in fields do discard <| probe arg (some (← allocate (some field)))
       return ← allocate (some ty)
-    if let .record ty := target then
+    | .record ty =>
       for a in args, (_,t) in env.fields ty do discard <| probe a (some (← allocate (some t)))
       return ← attach (← allocate (some ty)) expected
-    if let .conversion ty := target then
+    | .conversion ty =>
       for a in args do discard <| probe a
       return ← attach (← allocate (some ty)) expected
-    if let .template template := target then
+    | .template template =>
       -- Discovery follows the same independent binder/result plan as Solve.
       -- A fixed Bool context must never flow backwards into numeric actuals.
       let v ← allocate
@@ -183,14 +182,15 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
         let formal ← Calls.slot (@allocate old) v closed
         discard <| probe a (some formal) true
       return result
-    if let .procedure f := target then
+    | .procedure f =>
       for a in args, (_,v,_) in f.params do discard <| probe a (some v) true
       return ← attach f.result expected
-    if (Lanes.parse? n).isSome then
-      let v ← attach (← allocate) expected
-      for arg in args do discard <| probe arg (some v)
-      return v
-    return ← allocate
+    | .unknown =>
+      if (Lanes.parse? n).isSome then
+        let v ← attach (← allocate) expected
+        for arg in args do discard <| probe arg (some v)
+        return v
+      return ← allocate
   | .field a t =>
     let v ← probe a
     let env := (← get).types

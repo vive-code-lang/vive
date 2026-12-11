@@ -77,4 +77,25 @@ def codeGroup (row : Substring) := catalogAt? row matches some .block
 @[inline] def codeRegion (inside : Bool) (row : Substring) (masked := false) : Bool :=
   if inside then !codeEnd row else codeGroup row && !masked
 
+/-- Keep ordinary catalog members literal during template processing.
+    The data of a static projection is handled by its own selector. -/
+@[specialize] def Catalog.literalRows (lines : Array α) (text : α → String)
+    (hidden : Std.HashSet Nat) : List Nat := Id.run do
+  let mut body : Option Catalog := none
+  let mut members := []
+  for h : i in [:lines.size] do
+    if hidden.contains (i+1) then continue
+    let row := (text lines[i]).toSubstring
+    if let some form := body then
+      let layout := form.schema?.isSome
+      if !codeBoundary layout row then
+        members := (i+1) :: members
+        continue
+      body := none
+      if !layout then continue
+    if RowHead.begins row ["codes"] then
+      let form := catalog (lineTokens row)
+      if !form.isInline then body := some form
+  return members
+
 end Vive.Source
