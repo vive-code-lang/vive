@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions.Calls
 import Vive.Core.Typing.Rules
-import Vive.Core.Reference.CallCustody
+import Vive.Core.Reference.CallFrame
+import Vive.Analysis.ListCounts
 import Vive.Core.Result.Lists
 
 namespace Vive.Core.Native
@@ -77,7 +78,7 @@ theorem faultOwners (recorded : Typing.Recorded g q pc state) (passed : List Nat
   refine ⟨List.filter_sublist.nodup recorded.2.2.1,?_,?_⟩
   · intro i kept
     have outside : i ∉ passed := by simpa using (List.mem_filter.mp kept).2
-    rw [CallCustody.saved_slot,if_neg outside]
+    rw [moveArgs_join,if_neg outside]
   · rintro ⟨held,i⟩ known
     have h := (recorded.2.2.2.2 _ known).2.2
     simpa only [List.mem_filter,Bool.not_eq_true',List.contains_iff_mem,Bool.eq_false_iff,ne_eq,

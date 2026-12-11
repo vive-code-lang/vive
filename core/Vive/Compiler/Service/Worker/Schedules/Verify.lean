@@ -16,7 +16,7 @@ namespace Vive.Compiler.Service.Worker.Schedules
 open Core Launch
 open Runtime.Service (RunOptions)
 open C.Service.Body (Definitions)
-open C.Service.Body.Scheduling (Goal Profile Starts Resolved cost cost_ok examine)
+open C.Service.Body.Scheduling (Monitor Goal Profile Starts Resolved cost cost_ok examine)
 variable {c : Product p trusted opts} {model : Backend} {profile : Profile}
 
 abbrev Tested := Answer × Option Nat
@@ -35,8 +35,8 @@ private theorem accepts (profile : Profile) (how : Starts) :
   · intro s done
     cases how
     · contradiction
-    · simp [prefixGoal,Profile.observing] at done
-      simp [Profile.goal,Profile.observing,done]
+    · simp [prefixGoal,Profile.observing,Profile.independent,Monitor.goal] at done
+      simp [Profile.goal,Profile.observing,Profile.independent,Monitor.goal,done]
 
 /-- Refused mandatory starts need no source response. Defer the
     source option splits until the first ordinary quiescent outcome. -/
@@ -121,13 +121,14 @@ def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (pr
 /-- Response and history checks share every layer the strict probe
     accepts. Resume both at the frontier it rejected. A failed
     history cannot hide an order guarantee, or vice versa. -/
-private def combined (w : Wrapper.Image c.unit c.workers model.observe) (watch : Goal) :
+private def combined (w : Wrapper.Image c.unit c.workers model.observe) (watch : Monitor) :
     Profiles {} (fun cfg => (test c.graph model.defs w.body model.observe .fine cfg .either,
-      examine model.defs cfg w.body watch Worker.fuel .effect .either)) [] :=
-  let initial := prefixGoal .either model.defs .fine
-  sharedPrefix .either model.defs w.body Worker.fuel .effect (both initial watch) {} (fun domain resume =>
-    resume domain (fun _ h => h) watch (both.right (.refl watch)) fun _ result smaller recorded =>
-      afterResponse c.graph model.observe (profile := .fine) (fun _ => both.left (accepts .fine .either))
+      examine model.defs cfg w.body (watch.goal model.defs) Worker.fuel .effect .either)) [] :=
+  let initial := Profile.fine.independent (fun _ => false)
+  let probe := (initial.both watch).goal model.defs
+  sharedPrefix .either model.defs w.body Worker.fuel .effect probe {} (fun domain resume =>
+    resume domain (fun _ h => h) (watch.goal model.defs) (relaxRight (.refl _)) fun _ result smaller recorded =>
+      afterResponse c.graph model.observe (profile := .fine) (fun _ => relaxLeft (accepts .fine .either))
         resume smaller fun part value sub same =>
           Profiles.single part (value,result) (fun cfg ok => Prod.ext (same cfg ok) (recorded cfg (sub cfg ok)))) []
 

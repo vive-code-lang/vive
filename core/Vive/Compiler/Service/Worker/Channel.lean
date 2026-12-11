@@ -20,7 +20,7 @@ abbrev Certificate (defs : Definitions) (main : C.Service.Wrapper) :=
 
 def inspection (defs : Definitions) (main : C.Service.Wrapper) :
     Schedules.Inspection defs main (Option (PLift (Certificate defs main))) :=
-  if main.channel.isSome || Messages.uses defs then .request (Messages.monitor defs) id
+  if main.channel.isSome || Messages.uses defs then .request Messages.checks id
   else .ready none
 
 variable {defs : Definitions} {main : C.Service.Wrapper}

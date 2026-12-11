@@ -136,7 +136,7 @@ theorem issueCredit {s : Slots} (slot : i ∈ registers d) (free : Detached d s 
 
 theorem clearCredit {s : Slots} (slot : i ∈ registers d) (free : Detached d s i)
     (used : credit d s i = some r) : Adds (count d (s.set! i none)) (count d s) r := by
-  have gone : (s.set! i none)[i]! = none := by change (moveArgs s [i])[i]! = none; simp [move_at]
+  have gone : (s.set! i none)[i]! = none := by change (moveArgs s [i])[i]! = none; simp [moveArgs_value]
   intro k
   have update := set slot free none k
   rw [cost,cost,used] at update

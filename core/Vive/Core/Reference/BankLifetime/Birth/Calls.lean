@@ -32,7 +32,7 @@ theorem Active.call (all : Covers p) (h : Active p need a)
         (saved := moveArgs a.frame.slots ids) code arity grant (unique.singular typed) allowed (by simp [Away]) (picked prepared) (prepare_size prepared) (by
           intro i out
           simp only [List.nil_append] at out
-          rw [Ownership.move_at,if_neg out])
+          rw [moveArgs_value,if_neg out])
       simp only [List.nil_append] at part
       exact (part.left (callers p a.stack a.saved)).trans Flow.assoc
 

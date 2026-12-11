@@ -52,7 +52,7 @@ theorem Mirrors.restore (same : Mirrors args s t) : restoreArgs (moveArgs s args
 private theorem parked (member : i ∈ args) : moveArgs (s.set! i v) args = moveArgs s args := by
   refine Array.ext (by simp [moveArgs_size,Array.set!_eq_setIfInBounds]) ?_
   intro j left right
-  rw [←getElem!_pos (moveArgs (s.set! i v) args) j left,←getElem!_pos (moveArgs s args) j right,Ownership.move_at,Ownership.move_at]
+  rw [←getElem!_pos (moveArgs (s.set! i v) args) j left,←getElem!_pos (moveArgs s args) j right,moveArgs_value,moveArgs_value]
   by_cases rest : j ∈ args
   · simp only [rest,↓reduceIte]
   · have other : i ≠ j := fun same => rest (same ▸ member)

@@ -7,44 +7,6 @@ import Vive.Memory.Spans
 /-! Transfer of a live resource from a caller into an ordinary call frame. -/
 namespace Vive.Core.Reference.CallCustody
 
-/-- On entry every passed slot in the suspended caller is vacant. Unpassed slots
-    retain their complete values, including owned children inside aggregates. -/
-theorem saved_slot (s : Slots) (args : List Nat) (i : Nat) :
-    (moveArgs s args)[i]?.join = if i ∈ args then none else s[i]?.join := by
-  induction args generalizing s with
-  | nil => simp [moveArgs]
-  | cons a rest ih =>
-    change (moveArgs (s.set! a none) rest)[i]?.join = _
-    rw [ih]
-    by_cases later : i ∈ rest
-    · simp [later]
-    · by_cases same : a = i
-      · subst a
-        by_cases inside : i < s.size <;>
-          simp [later, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds, inside]
-      · simp [later, same, Ne.symm same, Array.set!_eq_setIfInBounds]
-
-/-- A successful call prepares a whole non-byte-view argument without replacing
-    its value. This still holds when other formals narrow or repeat byte views. -/
-theorem entered_slot (prepared : prepareCall s args windows = .ok (some (actual, parents)))
-    (position : (i,j) ∈ args.zipIdx) (held : s[i]! = some v)
-    (whole : ∀ view, v ≠ .byteView view) :
-    (entrySlots callee actual)[j]? = some (some v) ∧ ∀ view, (j,view) ∉ parents := by
-  obtain ⟨projected, original⟩ := prepare_projection prepared position
-  have uncaptured : ∀ view, (j,view) ∉ parents := by
-    intro view member
-    have eq := original view member
-    rw [held] at eq
-    exact whole view (Option.some.inj eq).symm
-  refine ⟨?_, uncaptured⟩
-  have inside : j < actual.size := by
-    rw [prepare_size prepared]
-    exact (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp position)).1
-  rw [entrySlots, Array.getElem?_append_left inside]
-  rcases projected with unchanged | ⟨view, saved⟩
-  · simpa [held] using unchanged
-  · exact False.elim (uncaptured view saved)
-
 /-- An actual call step that pushes a frame can only give the callee bytes from
     the original caller slot, including when multiple windows name the same slot. -/
 theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
@@ -74,7 +36,7 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
             rw [prepare_size prepared]
             exact (List.getElem?_eq_some_iff.mp arg).1
           have inArgs : actual[j]? = some (some (.byteView child)) := by
-            simpa [Machine.frame,entrySlots,Array.getElem?_append_left inside] using live
+            simpa [Machine.frame,entrySlots_arg inside] using live
           obtain ⟨parent,source,inside⟩ := prepare_byte_view prepared arg inArgs
           exact ⟨parent,source,inside.spans⟩
 
@@ -184,16 +146,16 @@ theorem call_transfers (program : Checked) (policy : RunPolicy) (f : Machine.Fra
       (∀ k, args[k]? = some i → k = j) ∧
       (∀ view, (j,view) ∉ saved.parents) ∧
       (∀ k, k ∉ args → saved.caller.slots[k]?.join = f.slots[k]?.join) := by
-  have entry := entered_slot (callee := callee) prepared position held whole
+  have entry := prepare_whole (callee := callee) prepared (List.mem_zipIdx_iff_getElem?.mp position) held whole
   refine ⟨Machine.frame callee actual, ⟨{ f with slots := moveArgs f.slots args }, args, parents, yes, no⟩,
     ?_, entry.1, ?_, fun _ atK => Analysis.ListCounts.unique_position unique atK (List.mem_zipIdx_iff_getElem?.mp position),
     entry.2, ?_⟩
   · simp [Machine.advance, site, prepared, resolved, ordinary, bind, Except.bind, pure, Except.pure]
   · change (moveArgs f.slots args)[i]?.join = none
-    rw [saved_slot, if_pos (List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp position))]
+    rw [moveArgs_join, if_pos (List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp position))]
   · intro k unpassed
     change (moveArgs f.slots args)[k]?.join = f.slots[k]?.join
-    rw [saved_slot, if_neg unpassed]
+    rw [moveArgs_join, if_neg unpassed]
 
 /-- Both ordinary exits restore the current value of a unique resource argument.
     It can be the original value, a replacement, or vacant after consumption. -/

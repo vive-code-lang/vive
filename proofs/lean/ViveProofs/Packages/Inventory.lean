@@ -47,28 +47,19 @@ private theorem reused (h : sourceGraph? p all = .ok (some graph)) :
       exact (empty _ hi).symm
     _ = all := List.map_id _
 
-private theorem assigned (all : List ProcInstance) (entry : String) (symbol : Nat → String) :
-    let named := all.mapIdx fun n i => (i,if i == concrete entry then entry else symbol n)
-    named.map Prod.fst = all ∧ workerName named entry = entry := by
-  intro named
-  constructor
-  · apply List.ext_getElem <;> simp [named]
-  · unfold workerName
-    cases eq : named.lookup (concrete entry) with
-    | none => rfl
-    | some s =>
-      obtain ⟨l,r,split,_⟩ := List.lookup_eq_some_iff.mp eq
-      have member : (concrete entry,s) ∈ named := by rw [split]; simp
-      obtain ⟨j,h,got⟩ := List.mem_iff_getElem.mp member
-      simp only [named,List.getElem_mapIdx,Prod.mk.injEq] at got
-      simpa [got.1] using got.2.symm
-
 private theorem original_instances (h : ConcreteImage.build p entry all rs = .ok image) :
     image.named.map Prod.fst = all ∧ workerName image.named entry = entry := by
-  obtain ⟨_,_,rest⟩ := Result.bind_ok h
-  obtain ⟨_,_,done⟩ := Result.bind_ok rest
-  cases done
-  exact assigned all entry _
+  rw [ConcreteImage.build_names h]
+  refine ⟨workerNames_instances,?_⟩
+  unfold workerName
+  cases eq : (workerNames entry all).lookup (concrete entry) with
+  | none => rfl
+  | some s =>
+    obtain ⟨l,r,split,_⟩ := List.lookup_eq_some_iff.mp eq
+    have member : (concrete entry,s) ∈ workerNames entry all := by rw [split]; simp
+    obtain ⟨j,h,got⟩ := List.mem_iff_getElem.mp member
+    simp only [workerNames,List.getElem_mapIdx,Prod.mk.injEq] at got
+    simpa [got.1,concrete] using got.2.symm
 
 private theorem extras (named : Names) (others : List String)
     (available : ∀ n ∈ others, concrete n ∈ named.map Prod.fst) :

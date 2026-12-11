@@ -60,7 +60,7 @@ private theorem move (h : Carriers names g f s) (marked : tracks names (g.ty i))
     cases done
     change ((s.set! i none).set! b (some v))[i]! = none
     rw [Ownership.set_other _ _ (Ne.symm diff)]
-    exact (Ownership.move_at s [i] i).trans (if_pos (.head _))
+    exact (moveArgs_value s [i] i).trans (if_pos (.head _))
   intro j read name _ val value
   have slot := rule.reads.2.2.2 _ (Option.mem_toList.mpr name)
   have carrier := h a (rule.types.1.2.1 ▸ marked) j read (anchors.trans name) slot v (source_slot source)

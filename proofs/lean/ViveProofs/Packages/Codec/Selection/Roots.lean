@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Selection.Generated
 import ViveProofs.Packages.Codec.Selection.Reuse
-import ViveProofs.Packages.Replay.Concrete
 import Vive.Core.KeyLower.Workers
 import ViveProofs.Surface.RootSelection
 
@@ -9,11 +8,9 @@ namespace ViveProofs.Packages.Codec.Select
 open Vive.Core
 open KeyLower
 
-abbrev Product := Checked × Replay.Names
-
 /-- A reused body keeps its source words. A reconstructed worker has
     the same newly reified source as its counterpart. -/
-def selected (s : Product) : Product := if s.2.isEmpty then (graph s.1,[]) else s
+def selected (s : NamedGraph) : NamedGraph := if s.2.isEmpty then (graph s.1,[]) else s
 
 private theorem emitted (none_ : sourceGraph? p all = .ok none) :
     (lowerInstances p n all false others).map selected = lowerInstances p n all false others := by
@@ -22,7 +19,7 @@ private theorem emitted (none_ : sourceGraph? p all = .ok none) :
   | ok s =>
     rcases lowerInstances_prune h with ⟨bad,_⟩ | ⟨_,img,_,_,made,_,eq,_⟩
     · contradiction
-    have used : s.2.map Prod.fst = all := by rw [eq,Replay.labels made]; exact Replay.originals
+    have used : s.2.map Prod.fst = all := by rw [eq,ConcreteImage.build_names made,workerNames_instances]
     have named : ¬s.2.isEmpty := by
       intro blank
       have empty_ := List.isEmpty_iff.mp blank
@@ -32,7 +29,7 @@ private theorem emitted (none_ : sourceGraph? p all = .ok none) :
       cases Except.ok.inj none_
     simp [selected,named,Except.map]
 
-private def choose (p : Checked) (entry : String) (rest : List String) (all : List ProcInstance) : Result Product := do
+private def choose (p : Checked) (entry : String) (rest : List String) (all : List ProcInstance) : Result NamedGraph := do
   if let some g ← sourceGraph? p all then return (g,[])
   lowerInstances p entry all false rest
 

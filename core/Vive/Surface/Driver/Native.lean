@@ -30,8 +30,11 @@ def executionJson (r : Json) (product : Export.Product) (observation : Json) : J
     directory, while disk dependencies retain their canonical identities. -/
 def checkProduct (p : Export.Product) : IO Core.Checked := do
   let path : FilePath := "<generated>"
-  let root : Source.Module := {file := some path.toString, declarations := p.declarations}
-  unless root.declarations.any (·.words.head? == some "import") do
+  let selector := fun (d : Source.Declaration) => d.words.head? == some "providers"
+  let (groups,declarations) := if p.declarations.any selector then p.declarations.partition selector else (#[],p.declarations)
+  let providers ← ModuleGraph.providerPaths (groups.toList.flatMap fun d => d.words.tail.map FilePath.mk)
+  let root : Source.Module := {file := some path.toString,declarations}
+  unless !providers.isEmpty || root.declarations.any (·.words.head? == some "import") do
     return ← IO.ofExcept (Compiler.check [root])
   -- Headers belong to the generated unit for import visibility. Keep the
   -- authored body locations and the already tokenized import paths.
@@ -39,7 +42,7 @@ def checkProduct (p : Export.Product) : IO Core.Checked := do
   let unit : Frame.Pending := {unit := {root with declarations}}
   let frames := Std.HashMap.ofList [(path.toString,unit)]
   let overlay := Std.HashMap.ofList [(path.toString,"")]
-  let snapshot ← Source.Snapshot.visit path {frames} overlay {}
+  let snapshot ← Source.Snapshot.visit path {frames} overlay {} {providers}
   let files := {snapshot.toFiles with texts := snapshot.texts.reverse}
   IO.ofExcept do Compiler.fromFiles (← files.bindFrameImports)
 

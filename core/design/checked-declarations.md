@@ -450,7 +450,8 @@ listed passes disabled. Run the ordinary query for the source and graph
 claims and the default export.
 
 Use `--core-library PROVIDER` with a standalone Surface client to select
-its Core provider. It works with a named entry, `--entries` and `--typing`.
+its Core provider. A mixed module retains those provider paths when it
+replays value and place bodies. It works with a named entry, `--entries` and `--typing`.
 For a standard library, use the same name as in an import. From the checkout
 root, `./dev coverage std.search bounds --core-library std/search.vive`
 selects the value module and its physical provider. A local `std/search.vive`
@@ -738,8 +739,11 @@ the same successor state.
 The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
 shares native turns across launches until a quiet worker needs a Reference
 response. At effect granularity, the [order and history checks](../Vive/Compiler/Service/Worker/Schedules/Verify.lean)
-also share the turns they both accept. Each check can resume independently
-at the first unverified layer. The reader proves that resuming preserves
+also share the turns they both accept. The [monitors](../Vive/C/Service/Body/Scheduling/Edges.lean)
+compute each selected effect once. For example, a local arithmetic step
+must preserve the FIFO and transaction records without consulting a
+transport setting. Each check can resume independently at the first
+unverified layer. The reader proves that resuming preserves
 the result and selector budget of a fresh search for each configuration.
 A rejected history therefore leaves the schedule verdict intact.
 

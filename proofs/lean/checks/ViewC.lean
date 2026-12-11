@@ -417,7 +417,7 @@ run_cmd
   -- Splicing can form a directive or hide it inside a block comment.
   let erase := "#un\\\r\ndef VV_IF_INVALID"
   let forms := Vive.C.Views.Runtime.guardDefinitions
-  if (forms erase).isSome || forms ("/\\\n*\n" ++ erase ++ "\n*/") != some [] then
+  if (forms erase).isSome || forms ("/\\\n*\n" ++ erase ++ "\n*\\\r\n/") != some [] then
     throwError "incorrect guard after splicing C header lines"
   let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
   for (version,localEntry) in [("201402L",false),("201703L",true)] do

@@ -4,7 +4,6 @@ import Vive.C.Service.Body.Parser.Pthreads.Verify
 import Vive.C.Service.Body.Scheduling.Threads.Changes
 import Vive.C.Service.Body.Scheduling.Threads.Borrowing
 import Vive.C.Service.Body.Scheduling.Edges
-import Vive.C.Service.Body.Scheduling.Resolution
 
 /-!
 # Pthread steps across all C effect interleavings
@@ -44,8 +43,14 @@ def check (defs : Definitions) (s : State) (path : Path) (started : Bool) (t : S
   boundTo defs e.action && response defs s e t &&
     (e.path :: paths s.1 ++ paths t.1).eraseDups.all fun p => decide (validates s e t p)
 
-def monitor (defs : Definitions) : Goal :=
-  ⟨fun _ => true,fun s => alive s && (s.1.stopped || Edges.all .creation (check defs) defs s)⟩
+private def lanes (defs : Definitions) : Edges.PathCheck :=
+  fun s p b => .fixed (check defs s p b)
+
+def checks (defs : Definitions) : Monitor where
+  before := alive
+  turn s i b e := s.1.stopped || Edges.onPath (lanes defs) s i b e
+
+def monitor (defs : Definitions) : Goal := (checks defs).goal defs
 
 structure Follows (defs : Definitions) (s : State) (e : Event) (t : State) : Prop where
   before : alive s
@@ -87,11 +92,13 @@ private theorem choose_start (s : State) :
 
 theorem follows (ok : (monitor defs).always s) (live_ : s.1.stopped = false) (ran : (step defs i b s).run cfg = some t) :
     Follows defs s (mark s (i,b)) t := by
-  have guards := (Bool.and_eq_true_iff.mp ok).2
-  rw [live_] at guards
+  have guards : Edges.all (lanes defs) defs s := by
+    have selected := (Bool.and_eq_true_iff.mp ok).2
+    simpa only [checks,Edges.visitEach,Task.checkStarts,live_,Bool.false_or,Edges.onPath,
+      Edges.all] using selected
   let e := mark s (i,b)
   have checked : check defs s (s.1.route i) b t := by
-    simpa only [check,Edges.Question.answer,choose_start] using Edges.sound guards ran
+    simpa only [lanes,check,Edges.Check.run,choose_start] using Edges.sound guards ran
   obtain ⟨ret,paths_⟩ := Bool.and_eq_true_iff.mp checked
   obtain ⟨decl,ret⟩ := Bool.and_eq_true_iff.mp ret
   refine ⟨intact ok,⟨_,_,rfl⟩,decl,ret,fun p => ?_⟩

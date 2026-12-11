@@ -31,7 +31,7 @@ theorem Active.call (all : Covered p rule) (h : Active p need a rule)
         (by simp) (picked prepared) (prepare_size prepared) (by
           intro i out
           simp only [List.nil_append] at out
-          rw [Ownership.move_at,if_neg out])
+          rw [moveArgs_value,if_neg out])
       simp only [List.nil_append] at part
       exact (part.left (savedBanks a.stack a.saved)).trans Flow.assoc
 
