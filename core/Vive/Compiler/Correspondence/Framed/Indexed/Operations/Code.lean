@@ -21,8 +21,8 @@ private def command (p : Frame.Order.Program) (q : CheckedProc) (sites : Sites p
     Result (PLift (∃ c, Site p q pc want c)) :=
   match h : q.code[pc]? with
   | some (.step op y n) =>
-    if same : Frame.Homes.matchesOp (sites.homes pc) want op then
-      if ready : Runnable p.graph q pc op sites.states then .ok ⟨⟨op,y,n⟩,h,sites.known pc ▸ same,sites.flow ▸ ready⟩
+    if same : sites.pcs.homes.matches pc want op then
+      if ready : Runnable p.graph q pc op sites.states then .ok ⟨⟨op,y,n⟩,h,sites.pcs.homes.matches_eq .. ▸ same,sites.flow ▸ ready⟩
       else .error s!"unavailable indexed operand at {pc}"
     else .error s!"different indexed operation at {pc}"
   | _ => .error s!"missing indexed operation at {pc}"

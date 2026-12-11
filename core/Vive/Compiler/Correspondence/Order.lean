@@ -70,8 +70,8 @@ inductive Relation (s : Program) (q : CheckedProc) (i pc : Nat) : List (Nat × N
   | rearrange (b : q.code[pc]? = some (.step op l l)) (local_ : allowed s.script i op = true ∧ Outside s.script i) :
       Relation s q i pc [(i,l)]
 
-private def verify (s : Program) (q : CheckedProc) (i pc : Nat) (facts : Homes.Facts)
-    (known : facts = Homes.known q pc) : Result {edges // Relation s q i pc edges} := do
+private def verify (s : Program) (q : CheckedProc) (i pc : Nat) (homes : Homes.Reader q) :
+    Result {edges // Relation s q i pc edges} := do
   let bad := fun _ => s!"authored command {i} differs from instruction {pc}"
   match a : s.read i, b : q.code[pc]? with
   | some (.ret k),some (.ret j) =>
@@ -82,8 +82,8 @@ private def verify (s : Program) (q : CheckedProc) (i pc : Nat) (facts : Homes.F
   | form,some (.step op l r) =>
     match form with
     | some (.step original ..) =>
-      if accept : Homes.matchesOp facts original op = true ∧ policyAt s.script.frame i = policyAt q.decl pc then
-        return ⟨_,.action a b (by rw [←known]; exact accept.1) accept.2⟩
+      if accept : homes.matches pc original op = true ∧ policyAt s.script.frame i = policyAt q.decl pc then
+        return ⟨_,.action a b (homes.matches_eq .. ▸ accept.1) accept.2⟩
     | _ => pure ()
     if aux : r = l ∧ allowed s.script i op = true ∧ Outside s.script i then
       return ⟨_,.rearrange (by rwa [aux.1] at b) aux.2⟩
@@ -92,7 +92,7 @@ private def verify (s : Program) (q : CheckedProc) (i pc : Nat) (facts : Homes.F
 
 private def fromRows (s : Program) (q : CheckedProc) (homes : Homes.Reader q)
     (pair : Nat × Nat) : Result (List (Nat × Nat)) :=
-  (verify s q pair.1 pair.2 (homes.val pair.2) (congrFun homes.property _)).map Subtype.val
+  (verify s q pair.1 pair.2 homes).map Subtype.val
 
 def edges (s : Program) (q : CheckedProc) := fromRows s q (Homes.reader q)
 
@@ -127,8 +127,8 @@ def certify (s : Program) (q : CheckedProc) : Result (PLift (Valid s q)) :=
     obtain ⟨_,exactly,closed⟩ := reachableFromRoots_exact scan
     obtain ⟨ns,found,_⟩ := closed _ ((exactly _).mpr h)
     have forward : ∀ x ∈ ns, Reached s q x.1 x.2 := fun x mem => .step h found mem
-    change (verify s q i pc (Homes.known q pc) rfl).map Subtype.val = .ok ns at found
-    cases hit : verify s q i pc (Homes.known q pc) rfl <;> simp [hit,Except.map] at found
+    change (verify s q i pc (Homes.reader q)).map Subtype.val = .ok ns at found
+    cases hit : verify s q i pc (Homes.reader q) <;> simp [hit,Except.map] at found
     rename_i v
     exact ⟨ns,found ▸ v.property,forward⟩⟩
 

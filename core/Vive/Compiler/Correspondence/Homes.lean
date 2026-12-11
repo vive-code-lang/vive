@@ -408,6 +408,27 @@ def matchesOp (facts : Facts) (a b : Op) : Bool :=
   | .fromWords d xs,.fromWords e ys => d == e && inputs facts xs ys
   | _,_ => matchesReads facts a b
 
+private theorem inputs_self (xs : List Arg) : inputs facts xs xs := by
+  induction xs <;> simp [inputs,sameWord, *]
+
+private theorem windows_self (xs : List CallWindow) : windows facts xs xs := by
+  induction xs <;> simp [windows,sameWord, *]
+
+private theorem matches_self (op : Op) : matchesOp facts op op := by
+  unfold matchesOp
+  split <;> simp_all [windows_self,inputs_self,matchesReads]
+
+/-- Equal operations require no redirection. Delay the whole-worker flow
+    analysis until the first different pair of operands. -/
+def Reader.matches (homes : Reader q) (pc : Nat) (a b : Op) : Bool :=
+  decide (a = b) || matchesOp (homes.val pc) a b
+
+theorem Reader.matches_eq (homes : Reader q) (pc : Nat) (a b : Op) :
+    homes.matches pc a b = matchesOp (known q pc) a b := by
+  unfold Reader.matches
+  rw [homes.property]
+  by_cases same : a = b <;> simp [same,matches_self]
+
 /-- Scalar redirection can affect the subscript, while its
     enclosing descriptor and field path are retained. -/
 theorem projection {op : Op} (h : matchesOp facts (.object (.project dst src idx pr)) op = true) :
