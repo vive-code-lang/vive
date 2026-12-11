@@ -79,10 +79,8 @@ private theorem Tree.visit (before : Tree p need t) (handles : Selected p limit 
         cases r with
         | returned right =>
           refine ⟨.live (parent.here rfl (resume _ _) (by simp [restoreArgs_size]) rfl rfl),?_⟩
-          have flow := merged (s := v.frame.slots) (banks := v.banks) (tail := callers p v.stack v.saved)
+          exact merged (s := v.frame.slots) (banks := v.banks) (tail := callers p v.stack v.saved)
             (xs := xs) (ys := ys) (n := limit w) site.separate (reserve.2.2 lt rt) left right
-          simp only [←CallSlots.restore_eq] at flow
-          exact flow
     · split at ran
       all_goals try split at ran
       all_goals

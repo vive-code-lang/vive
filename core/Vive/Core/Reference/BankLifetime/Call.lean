@@ -45,7 +45,7 @@ theorem Active.call (all : Covered p rule) (h : Active p need a rule)
           intro i out
           simp only [List.nil_append] at out
           rw [Ownership.move_at,if_neg out])
-      simp only [←CallSlots.gather_eq,List.nil_append] at part
+      simp only [List.nil_append] at part
       exact (part.left (savedBanks a.stack a.saved)).trans Flow.assoc
 
 end Linked

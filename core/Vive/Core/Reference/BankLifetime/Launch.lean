@@ -36,9 +36,7 @@ theorem Active.launch (all : Covered p rule) (h : Active p need a rule) (site : 
       simp [Machine.frame,Scheduler.privateBanks,Proc.slots,ls,rs]
   · have allowed : Passable a.banks.size fork.left.slots := by rw [h.size];exact schema.left.1
     have next : Passable a.banks.size fork.right.slots := by rw [h.size];exact schema.right.1
-    have flow := forked (s := a.frame.slots) (tail := savedBanks a.stack a.saved) w q u allowed next fork.separate
-    simp only [←CallSlots.gather_eq] at flow
-    exact flow
+    exact forked (s := a.frame.slots) (tail := savedBanks a.stack a.saved) w q u allowed next fork.separate
 
 end Linked
 

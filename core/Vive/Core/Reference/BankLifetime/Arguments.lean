@@ -2,7 +2,6 @@
 import Vive.Core.Reference.BankLifetime.Frames
 
 namespace Vive.Core.Reference.BankLifetime
-open System (Row)
 
 variable {i j k : Nat} {ids : List Nat} {ss : Slots}
 
@@ -16,54 +15,6 @@ theorem once (unique : ids.Nodup) (jSlot : ids[j]? = some i) (kSlot : ids[k]? = 
     · cases jSlot; exact (apart (List.mem_of_getElem? kSlot)).elim
     · cases kSlot; exact (apart (List.mem_of_getElem? jSlot)).elim
     · exact congrArg Nat.succ (ih tail jSlot kSlot)
-
-section
-variable {α : Type} [Inhabited α] {s t : Array α}
-
-theorem gatherSize : (CallSlots.gather s ids).size = ids.length := by rw [←CallSlots.gather_eq]; simp
-
-theorem collected (actual : ids[j]? = some i) : (CallSlots.gather s ids)[j]? = some s[i]! := by
-  rw [←CallSlots.gather_eq]
-  simp [actual]
-
-private theorem outside (s t : Array α) (ids : List Nat) (index : Nat) (absent : i ∉ ids) :
-    (CallSlots.restore.go t ids index s)[i]? = s[i]? := by
-  induction ids generalizing s index with
-  | nil => rfl
-  | cons j ids ih =>
-    have apart : j ≠ i := fun e => absent (by simp [e])
-    rw [CallSlots.restore.go,ih _ _ (fun h => absent (.tail _ h))]
-    simp [Array.set!_eq_setIfInBounds,apart]
-
-theorem unsent (absent : i ∉ ids) : (CallSlots.restore s ids t)[i]? = s[i]? :=
-  outside s t ids 0 absent
-
-private theorem sent (s t : Array α) (ids : List Nat) (index : Nat) (unique : ids.Nodup)
-    (map_ : ids[j]? = some i) (inside : i < s.size) :
-    (CallSlots.restore.go t ids index s)[i]? = some t[index+j]! := by
-  induction ids generalizing j s index with
-  | nil => simp at map_
-  | cons x xs ih =>
-    obtain ⟨apart,tail⟩ := List.nodup_cons.mp unique
-    rw [CallSlots.restore.go]
-    cases j with
-    | zero =>
-      cases map_
-      rw [outside _ _ _ _ apart]
-      simp [Array.set!_eq_setIfInBounds,inside]
-    | succ k =>
-      have room : i < (s.set! x t[index]!).size := by simpa [Array.set!_eq_setIfInBounds]
-      rw [ih _ _ tail (j := k) map_ room,show index+1+k=index+(k+1) by omega]
-
-theorem published (unique : ids.Nodup) (actual : ids[j]? = some i) (room : i < s.size) :
-    (CallSlots.restore s ids t)[i]? = some t[j]! := by
-  simpa [CallSlots.restore] using sent s t ids 0 unique actual room
-
-theorem restoreSize : (CallSlots.restore s ids t).size = s.size := by
-  rw [←CallSlots.restore_eq]
-  exact restoreArgs_size s ids t
-
-end
 
 def Picked (slots : Slots) (actuals : List Nat) (args : Slots) :=
   ∀ j i : Nat, actuals[j]? = some i → Grows slots[i]! args[j]!

@@ -31,7 +31,7 @@ theorem Active.ret (h : Active p need a rule) (site : a.frame.proc.code[a.frame.
       · simpa only [restoreArgs_size] using rest
     · have shift := receive (n := w.nextBank) (ss := k.caller.slots) (rs := s.banks) (skip := [])
         (child := a.banks) unique enough (parents k.parents a.frame.slots)
-      simp only [←CallSlots.restore_eq,List.nil_append] at shift
+      simp only [List.nil_append] at shift
       simp only [Transition,positions,current,stack,saves,savedBanks,matched]
       exact Flow.unassoc.trans (shift.left (savedBanks ks ss))
 

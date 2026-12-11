@@ -46,7 +46,7 @@ theorem Active.call (all : Covers p) (h : Active p need a)
           intro i out
           simp only [List.nil_append] at out
           rw [Ownership.move_at,if_neg out])
-      simp only [←CallSlots.gather_eq,List.nil_append] at part
+      simp only [List.nil_append] at part
       exact (part.left (callers p a.stack a.saved)).trans Flow.assoc
 
 theorem Active.ret (h : Active p need a) (site : a.frame.proc.code[a.frame.pc]? = some (.ret tag))
@@ -73,12 +73,11 @@ theorem Active.ret (h : Active p need a) (site : a.frame.proc.code[a.frame.pc]? 
       · simpa only [restoreArgs_size] using rest
     · obtain ⟨_,pass,_⟩ := body.call at_
       obtain ⟨shrink,away⟩ := body.edge at_ tag
-      have unique : Singular (CallSlots.restore k.caller.slots k.args (restoreParents k.parents a.frame.slots)) k.args := by
-        rw [←CallSlots.restore_eq]
-        exact pass.singular typed
+      have unique : Singular (restoreArgs k.caller.slots k.args (restoreParents k.parents a.frame.slots)) k.args :=
+        pass.singular typed
       have shift := receive (n := w.nextBank) (rs := s.banks) (skip := []) (child := a.banks) unique away enough
         (parents k.parents a.frame.slots)
-      simp only [←CallSlots.restore_eq,List.nil_append] at shift
+      simp only [List.nil_append] at shift
       have rest := narrow (ss := k.caller.slots) (rs := s.banks) (skip := k.args) (n := w.nextBank)
         (fun i seen => (shrink i seen).1)
       have part := ((discharged (wait := pending p a.frame.proc a.frame.pc)).join rest).trans shift
@@ -116,10 +115,8 @@ theorem Active.launch (all : Covers p) (h : Active p need a) (site : a.frame.pro
     obtain ⟨lg,rg,_⟩ := reservation
     rw [requested_eq qAt] at lg
     rw [requested_eq uAt] at rg
-    have flow := forked (s := a.frame.slots) (tail := callers p a.stack a.saved) (wait := pending p a.frame.proc a.frame.pc)
+    exact forked (s := a.frame.slots) (tail := callers p a.stack a.saved) (wait := pending p a.frame.proc a.frame.pc)
       w l r lg rg ls rs allowed next fork.separate
-    simp only [←CallSlots.gather_eq] at flow
-    exact flow
 
 end Birth
 
