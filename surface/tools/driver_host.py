@@ -42,7 +42,7 @@ def main(argv):
             parser.add_argument('--calls', choices=('inline', 'shared', 'auto'), default='inline')
             parser.add_argument('--opt', choices=('0', '2', 's'), default='2')
             parser.add_argument('--link-layout', choices=('compact',))
-            parser.add_argument('--core-library', type=Path)
+            parser.add_argument('--core-library')
             parser.add_argument('--inputs', default='[]', help=argparse.SUPPRESS)
             parser.add_argument('--map', dest='source_map', type=Path, help=argparse.SUPPRESS)
         else:

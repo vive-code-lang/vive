@@ -88,6 +88,23 @@ instantiate Read(3, 8)
 """, [])
         assert observe(fn) == (2, 255, 65544)
 
+    def test_qualified_column_cells(self):
+        fn = self.export("""codes Span columns stop:word
+  First 2
+  Last 6
+static table Bounds
+  Span::First.stop, Span::Last.stop
+family Total last
+  fn caller -> sum limit mask:word
+    acc := 0
+    static for bound in Bounds
+      static n := bound
+      acc +%= n
+    return acc, last, Span::Last.mask
+instantiate Total(Span::Last.stop)
+""", [])
+        assert observe(fn) == (8, 6, 2)
+
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
 static for i in Level::B..Level.len
@@ -109,16 +126,23 @@ fn caller -> count pairValue total:word
         assert observe(fn) == (3, 23, 17)
 
     def test_imported_static_length(self):
-        (self.work / "labels.vive").write_text("codes Level = First=8 Last=3\n")
-        fn = self.export("""import labels.vive
+        labels = self.work / "labels.vive"
+        labels.write_text("codes DeviceLevel = First=8 Last=3\n")
+        source = """import labels.vive
+types Device: *
 static codes Summary =
   static count := Level.len
   Members=count
 fn caller -> size first total:word
   static n := if 1 then Level.len else Missing.len
   return n, Level::First, Summary::Members
-""", [])
-        assert observe(fn) == (2, 8, 2)
+"""
+        for names in ("*", "Level"):
+            assert observe(self.export(source.replace("Device: *", "Device: " + names), [])) == (2, 8, 2)
+        labels.write_text(labels.read_text() + "struct OtherLevel value:word\n")
+        prefix = source.partition("fn caller")[0].replace("types Device", "types Other: *\ntypes Device")
+        self.source.write_text(prefix + "fn caller -> n:word = Summary::Members\n")
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "probe"], "ambiguous short name 'Level'")
 
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =
@@ -341,6 +365,28 @@ fn caller val n -> final used good
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 4) == (58, 19, 9)
+
+    def test_static_masks(self):
+        (self.work / "flags.vive").write_text("codes Role = Busy=3 Ready=9 Last=63\n")
+        fn = self.export("""import flags.vive
+static codes Summary =
+  static bits := maskof(Role)
+  All=bits
+fn caller -> whole selected total:word
+  static {Ready} := 0
+  static bits := maskof(Role Busy Ready: {Ready}, Busy: maskof(Role Ready), Last: 0 && maskof(Missing))
+  sum := 0
+  static for i in ..(maskof(Role Busy))
+    sum +%= i
+  return Summary::All, bits, sum
+""", [])
+        assert observe(fn) == (2**63 + 520, 8, 28)
+        self.source.write_text("""codes Role = Wide=64
+fn caller -> :word
+  static bits := maskof(Role, Wide: 0)
+  return bits
+""")
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Role::Wide")
 
     def test_conditional_masks(self):
         source = """places: word

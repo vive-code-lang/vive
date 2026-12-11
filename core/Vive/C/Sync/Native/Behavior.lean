@@ -22,7 +22,8 @@ def Returned (p : Callback.Workers.Program) (sym text : String) (base : Heap)
     execute p (bound p) text sym d ss = some (answer v xs after_)
 
 private theorem inject (eq : result v = result u) : v = u := by
-  cases v <;> cases u <;> simp_all [result,Workers.stage]
+  have same := congrArg (fun r => r.slots.head?.bind Callback.Workers.Cell.word?) eq
+  simpa [result] using same
 
 theorem Plan.behaviors (pl : Plan p sym cfg seed) (lib : Atomic.Checked text) (enabled : cfg.active seed) :
     Returned p sym text h v xs after_ ↔ Joined.Possible cfg seed h xs v ∧ after_ = h := by

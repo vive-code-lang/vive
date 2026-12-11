@@ -96,6 +96,25 @@ class RunCommand(unittest.TestCase):
                 self.assertTrue(maps[0]['mappings'])
                 self.assertEqual(*maps)
 
+    def test_framed_archive_calls_keep_edits_on_both_exits(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            root = Path(cwd)
+            source = root / 'bytes.vive'
+            source.write_text('module edits;\n'
+                              'pub fn replace(edit b:mutbytes, n:word) -> y:word { b[0]=42; y=b[n]; }')
+            (root / 'vive.toml').write_text('[package]\nname="edits"\nversion="1"\n'
+                                           '[[module]]\nname="edits"\nsurface=["bytes.vive"]\n')
+            archive = root / 'edits.vpkg'
+            subprocess.check_output([ROOT / 'vive', 'package', 'pack', root, '--body', '*', '-o', archive])
+            source.unlink()
+            call = [ROOT / 'vive', 'surface', 'run', archive, '--entry', 'edits.replace', '--inputs', 'hex:010203']
+            for index, status, value in [('1', 'ok', 2), ('9', 'err', None)]:
+                out = json.loads(subprocess.check_output([*call, index]))
+                self.assertEqual(out, dict(status=status, value=value, result=value, mutableBytes=[[42, 2, 3]]))
+            bad = subprocess.run(call, capture_output=True)
+            self.assertEqual(bad.returncode, 2, bad.stderr)
+            self.assertIn('edits.replace(b, n)', json.loads(bad.stderr)['diagnostic']['message'])
+
     def test_calling_an_owner_factory_reports_its_declaration(self):
         with tempfile.TemporaryDirectory() as cwd:
             root = Path(cwd)

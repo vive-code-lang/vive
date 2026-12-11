@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Concurrency.Payload
+import ViveProofs.Effects.Generation.Flow
 import ViveProofs.Effects.Generation.Requests
 
 namespace ViveProofs.Effects.Generation
@@ -61,10 +62,8 @@ theorem success (h : Records e act) (ok : Reads act q x z) : Change q z e := Rel
 
 export Relates (pure get lift modify modifyGet map discard list_for array_for array_for' choose dependent)
 
-theorem error {event} : Records event (atSite (α := α) s c msg) := by
-  constructor
-  intro _ _ _ h
-  cases h
+theorem error {event} : Records event (atSite (α := α) s c msg) :=
+  Relates.atSite
 
 theorem combine {m : Solve α} {f : α → Solve β} (hm : Records p m) (hf : ∀ a, Records r (f a)) :
     Records (p ∨ r) (m >>= f) := by
@@ -79,16 +78,13 @@ theorem before {m : Solve α} {f : α → Solve β} (hm : Records False m) (hf :
 theorem after {m : Solve α} {f : α → Solve β} (hm : Records p m) (hf : ∀ a, Records False (f a)) :
     Records p (m >>= f) := by simpa using combine hm hf
 
-theorem reject {f : a → Solve β} : Records event (atSite s c msg >>= f) := by
-  constructor
-  intro _ _ _ h
-  cases h
+theorem reject {f : a → Solve β} : Records event (atSite s c msg >>= f) :=
+  Relates.reject
 
 end Records
 
 scoped macro "scope_step" : tactic => `(tactic|
   first
-    | with_reducible apply Records.reject
     | exact Change.fixed rfl rfl
     | flow_step Records.before)
 

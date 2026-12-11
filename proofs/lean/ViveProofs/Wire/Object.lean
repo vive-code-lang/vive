@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Wire.Object.Tree
 import ViveProofs.Packages.Enumeration
+import ViveProofs.Lists
 
 /-! Field lookup on the JSON objects built by Lean's encoders. The
     last insertion at a repeated key supplies its value. -/
@@ -72,20 +73,8 @@ theorem lookup : (Json.mkObj xs).getObjVal? name = .ok v ↔ xs.reverse.lookup n
 
 theorem value (h : xs.reverse.lookup name = some v) : (Json.mkObj xs).getObjVal? name = .ok v := lookup.mpr h
 
-private theorem member (keys : (xs.map Prod.fst).Nodup) : xs.lookup name = some v ↔ (name,v) ∈ xs := by
-  induction xs with
-  | nil => simp
-  | cons row xs ih =>
-    obtain ⟨k,item⟩ := row
-    rw [List.map_cons,List.nodup_cons] at keys
-    by_cases hit : name = k
-    · have absent : (k,v) ∉ xs := fun m => keys.1 (List.mem_map.mpr ⟨_,m,rfl⟩)
-      simp [List.lookup,hit,absent,eq_comm]
-    · have skip : (name == k) = false := by simp [hit]
-      simp [List.lookup,hit,skip,ih keys.2]
-
 theorem field (keys : (xs.map Prod.fst).Nodup) : (Json.mkObj xs).getObjVal? name = .ok v ↔ (name,v) ∈ xs := by
-  rw [lookup,member (by rw [List.map_reverse]; exact (List.reverse_perm _).nodup_iff.mpr keys),List.mem_reverse]
+  rw [lookup,Lists.lookup_iff (by rw [List.map_reverse]; exact (List.reverse_perm _).nodup_iff.mpr keys),List.mem_reverse]
 
 theorem pairs (keys : (xs.map Prod.fst).Nodup) (row : String × Json) : row ∈ rows (Json.mkObj xs) ↔ row ∈ xs := by
   obtain ⟨k,x⟩ := row

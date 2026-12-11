@@ -1,27 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Objects.Operations
 import Vive.Core.Reference.SlotTransfer
-import ViveProofs.Libraries.IndexedSort.Kernel
+import ViveProofs.Libraries.IndexedSort.Target
 
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
-
-abbrev Post := Bool → Slots → Memory → Prop
-
-def Produces (p : Checked) (policy : RunPolicy) (frame : Machine.Frame) (m : Memory) (P : Post) :=
-  ∃ fuel ok fields after, Returns p policy fuel frame m ok fields after ∧ P ok fields after
-
-theorem Produces.weaken (h : Produces p pol f m P) (next : ∀ b xs t, P b xs t → Q b xs t) :
-    Produces p pol f m Q := by
-  obtain ⟨n,b,xs,t,run_,done⟩ := h
-  exact ⟨n,b,xs,t,run_,next b xs t done⟩
 
 abbrev Bank := Nat → Option Value
 
 def Bank.set (s : Bank) (i : Nat) (val : Option Value) : Bank := fun j => if i = j then val else s j
 
 abbrev Bank.put (s : Bank) (i : Nat) (val : UInt64) := s.set i (word val)
+
+abbrev reg (i : Nat) := word i.toUInt64
 
 def packed (n : Nat) (s : Bank) := ((List.range n).map s).toArray
 
@@ -100,13 +92,38 @@ theorem double (j : Nat) : (j.toUInt64 <<< 1) = (2*j).toUInt64 := by
 
 theorem add (x y : Nat) : x.toUInt64 + y.toUInt64 = (x+y).toUInt64 := by simp
 
+theorem At.test (site : q.code[pc]? = some (.step op yes no)) (ok : Bool)
+    (effect : runOp pol (packed n s) m op = .ok ⟨ok,packed n s,m⟩)
+    (next : At p pol q n (if ok then yes else no) m s P) : At p pol q n pc m s P :=
+  advance site effect next
+
+theorem At.eq (site : q.code[pc]? = some (.step (.cmp .eq x (.lit k)) yes no)) (r : UInt64)
+    (read : readArg (packed n s) x = .ok r)
+    (pass : r = k → At p pol q n yes m s P) (fail : r ≠ k → At p pol q n no m s P) :
+    At p pol q n pc m s P := by
+  apply branch site (r = k) _ pass fail
+  simp [runOp,read,bind,pure,Except.bind,Except.pure,IR.Cmp.eval,show readArg (packed n s) (.lit k) = .ok k from rfl]
+  exact Bool.eq_iff_iff.mpr (by simp)
+
+theorem At.selectEq (site : q.code[pc]? = some (.step (.select .eq dst x (.lit k) a b) next no))
+    (r yesValue noValue : UInt64) (read : readArg (packed n s) x = .ok r)
+    (takeYes : readArg (packed n s) a = .ok yesValue) (takeNo : readArg (packed n s) b = .ok noValue)
+    (set : ∀ w, (packed n s).set! dst (word w) = packed n (s.put dst w))
+    (pass : r = k → At p pol q n next m (s.put dst yesValue) P)
+    (fail : r ≠ k → At p pol q n next m (s.put dst noValue) P) : At p pol q n pc m s P := by
+  by_cases h : r = k
+  · refine write site dst yesValue ?_ (pass h)
+    simp [runOp,IR.Cmp.eval,read,h,takeYes,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
+      show readArg (packed n s) (.lit k) = .ok k from rfl]
+  · refine write site dst noValue ?_ (fail h)
+    simp [runOp,IR.Cmp.eval,read,h,takeNo,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
+      show readArg (packed n s) (.lit k) = .ok k from rfl]
+
 theorem At.zero (site : q.code[pc]? = some (.step (.cmp .eq x (.lit 0)) yes no)) (r : UInt64)
     (read : readArg (packed n s) x = .ok r)
     (pass : r = 0 → At p pol q n yes m s P) (fail : r ≠ 0 → At p pol q n no m s P) :
-    At p pol q n pc m s P := by
-  apply branch site (r = 0) _ pass fail
-  simp [runOp,read,bind,pure,Except.bind,Except.pure,IR.Cmp.eval,show readArg (packed n s) (.lit 0) = .ok 0 from rfl]
-  exact Bool.eq_iff_iff.mpr (by simp)
+    At p pol q n pc m s P :=
+  At.eq site r read pass fail
 
 theorem inc (x : Nat) : x.toUInt64 + 1 = (x+1).toUInt64 := add x 1
 

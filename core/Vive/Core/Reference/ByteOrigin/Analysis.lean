@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Labels
+import Vive.Core.Reference.OctetLifetime.Plan
+import Vive.Core.Reference.Provider.Direct
 
 namespace Vive.Core.Reference.ByteOrigin
 variable [Measure]
@@ -90,6 +92,13 @@ def native (p : Checked) (q : CheckedProc) :=
     s.live || !(q.decl.liveOnExit true s || q.decl.liveOnExit false s) ||
       detached p.records (FrameOccupancy.Composition.layout p.records s.ty))
 
+/-- A callback receiver either keeps its loan identity throughout
+    the invocation or holds a value free of byte descriptors. -/
+def receiver (p : Checked) (q : CheckedProc) := q.decl.callback.isNone || q.decl.args[0]?.any fun s =>
+  Provider.loan s || (detached p.records (FrameOccupancy.Composition.layout p.records s.ty) && !Interleaving.Schedule.descriptor q 0)
+
+def receivers (p : Checked) := p.procs.all (receiver p)
+
 def Accepts (p : Checked) (q : CheckedProc) (t : Table) :=
   native p q ∧ q.decl.locals.all (initialMatches p) ∧ Allows (selected p q) (inputs q) (roots (here t 0)) ∧
     ∀ pc : Fin q.code.size, inspect p q t pc.val q.code[pc.val]
@@ -98,5 +107,9 @@ instance (p q t) : Decidable (Accepts p q t) := by unfold Accepts; infer_instanc
 abbrev Body (p : Checked) (q : CheckedProc) := Accepts p q (analyze p q)
 def Covers (p : Checked) := ∀ q ∈ p.procs, Body p q
 instance (p) : Decidable (Covers p) := by unfold Covers; infer_instance
+
+structure Plan (p : Checked) : Prop where
+  borrow : Covers p
+  octets : OctetLifetime.Covers p
 
 end Vive.Core.Reference.ByteOrigin

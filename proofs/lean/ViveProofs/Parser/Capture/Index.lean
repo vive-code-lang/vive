@@ -45,7 +45,7 @@ theorem Index.noFrame (idx : Index s) (fresh : ¬s.byName.contains n) : s.frames
 theorem Index.initial : Index (initial entry) := by
   constructor <;> simp [Vive.Surface.ModuleGraph.Traversal.initial,Access,paths,names]
 
-theorem Index.track (idx : Index s) : Index (s.track label actual rest) :=
+theorem Index.track (idx : Index s) : Index (s.track label actual rest redirects) :=
   ⟨idx.lookup,idx.named,idx.pathsUnique,idx.namesUnique,idx.companion⟩
 
 theorem Index.complete (idx : Index s) : Index (s.complete path rest) :=

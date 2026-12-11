@@ -2,7 +2,7 @@
 import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Recipes
 import Vive.Compiler.Correspondence.Physical
-import Vive.Compiler.Correspondence.Alignment
+import Vive.Compiler.Correspondence.Alignment.Graph
 
 namespace Vive.Compiler.Correspondence.Selection
 open Core

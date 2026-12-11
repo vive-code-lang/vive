@@ -1,10 +1,12 @@
 """Portable interfaces and opt-in checked bodies beside target-specific native objects."""
 from collections import defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass
 from io import BytesIO
 import json
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
+import zlib
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,8 +20,20 @@ class ArchivedWorker:
         return self.spec["calls"]
 
 
+@contextmanager
+def open_archive(path):
+    try:
+        with ZipFile(path) as archive:
+            yield archive
+    except (BadZipFile, zlib.error, KeyError, json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise ValueError(
+            f"Cannot read compiled package {path}. Repack it from source with "
+            f"`vive package pack DIR -o NAME.vpkg` or obtain another copy.\n{error}"
+        ) from error
+
+
 def metadata(path):
-    with ZipFile(path) as archive:
+    with open_archive(path) as archive:
         info = json.loads(archive.read("package.json"))
         if info.get("format") != "vive-core-package-1":
             raise ValueError(f"{path} uses an unsupported Core package format")
@@ -27,7 +41,7 @@ def metadata(path):
 
 
 def read(path):
-    with ZipFile(path) as archive:
+    with open_archive(path) as archive:
         info = json.loads(archive.read("package.json"))
         image = json.loads(archive.read("interface.json"))
         names = set(archive.namelist())
@@ -114,7 +128,7 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
 def payloads(path, entries):
     """Stream selected records through a single ZIP directory read."""
     if entries:
-        with ZipFile(path) as archive:
+        with open_archive(path) as archive:
             for name, member in entries.items():
                 yield name, archive.read(member)
 
@@ -132,7 +146,7 @@ def install(installed, package):
     target, rows = package.archive["target"], package.archive["objects"]
     shared = {n: installed[n] for n in rows if n in installed}
     if shared:
-        with ZipFile(package.path) as archive:
+        with open_archive(package.path) as archive:
             for name, payload in objects(shared):
                 if shared[name].target != target or payload != archive.read(rows[name]["path"]):
                     raise ValueError(f"conflicting prebuilt workers for {name}")

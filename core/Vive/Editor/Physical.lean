@@ -93,7 +93,7 @@ private def packetSymbols (doc : Document) (name : Token) (entries : Core.Packed
 
 /-- A lowered receiver call retains the source column and the selected
     target. Storage types alone cannot recover an alias-specific method. -/
-private def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
+def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
   let .ok (some call) := line.content.call? | none
   let tokens := idx.doc.row line.number
   let pos ← tokens.findIdx? (·.column == line.column)
@@ -264,7 +264,7 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
     guard (s.location.any (·.uri == doc.uri))
     return (p,s)
   let mut idx := {index with locals := index.callBindings ++ index.locals}
-  let eof := doc.bytePos doc.map.source.endPos
+  let eof := doc.map.position doc.map.source.endPos
   let mut bounds : Range := ⟨eof,eof⟩
   for (p,s) in own.mergeSort (fun a b => b.2.range.start < a.2.range.start) do
     -- Instances of one generated declaration share the whole body.
@@ -286,8 +286,8 @@ def Document.frameHeader? (doc : Document) : Option (Surface.Token × Array Surf
     Surface.expect ";"
     let (imports,_) ← Surface.Parser.readImports none true
     return (name,imports)
-  let eof := doc.map.toPosition doc.map.source.endPos
-  let tokens := doc.rows.flatten.push ((Surface.Site.atPosition eof.line (eof.column+1)).token "<eof>")
+  let eof := doc.map.site doc.map.source.endPos
+  let tokens := doc.rows.flatten.push (eof.token "<eof>")
   (read.finish {path := doc.path,tokens}).toOption.map Prod.fst
 
 def Document.coreImports (doc : Document) (imports : Array Source.FileImport) : Array Surface.ImportDecl :=

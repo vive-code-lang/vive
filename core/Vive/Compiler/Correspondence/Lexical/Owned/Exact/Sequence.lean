@@ -60,7 +60,7 @@ def validate (scope : Scope) (q : CheckedProc) (sigs : Contracts) (sig : Signatu
   let check ← pieces scope q sigs sig (homes sig.width) 0 (Series.joins q target) parts
   return ⟨⟨by
     intro args _ _ _ _ _ _ _ _ _ _ included count ran
-    have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,count]
+    have width : (entrySlots q args).size = q.decl.slots.length := entrySlots_width count
     exact check.down included width ran⟩⟩
 
 end Joins

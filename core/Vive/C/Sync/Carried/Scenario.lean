@@ -5,14 +5,8 @@ import Vive.C.Sync.Shared.Transition
 /-! Enumerate completed operations of the shared-cell runtime. The current count and optional lock owner are the only metadata a method observes. A source payload and a C descriptor can therefore instantiate the same scenario, while already-held guards may supply an edited payload on unlock. The conditions follow the actual allocator, count load and mutex outcomes. -/
 namespace Vive.C.Sync.Carried
 
-open Callback.Workers (Program Shape Mode Cell Slots Return Term)
-open Lock (Buf Heap Choices)
-open Native (Question)
-open Lock (Buffer Request Reply Event)
-open Core.Reference.Library.SharedCell (Operation)
-open Callback.Workers (Map Algebra Preserves)
-variable {α β W X : Type}
 open Shared (External Thread)
+variable {α β W X : Type}
 
 inductive Scenario
   | noBuffer | noCell | uninitialized | created

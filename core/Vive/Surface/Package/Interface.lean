@@ -88,6 +88,7 @@ def Interface.checkVisibility (m : Interface) (name caller : String) (site : Sit
     to the same import even when several source units repeat it. -/
 def bindImport (path : String) (site : Site) (imports : Std.HashMap String String)
     (alias name : String) : Result (Std.HashMap String String) := do
+  if let some error := Source.qualifierError? alias then failAt path site "S_IMPORT" error
   if let some prior := imports[alias]? then
     if prior != name then
       failAt path site "S_IMPORT" s!"ambiguous import qualifier '{alias}' for '{prior}' and '{name}'. Give each a distinct alias."

@@ -375,11 +375,11 @@ theorem Certificate.history (cert : Certificate s q) (values : Arguments s.fn.pa
     split at original
     · rename_i inside
       cases Option.some.inj original
-      rw [entrySlots,Array.getElem?_append_left (by rw [values.count]; omega)]
+      rw [entrySlots_arg (by rw [values.count]; omega)]
       exact values.live i inside
     · contradiction
   · intro _
-    rw [entrySlots,Array.getElem?_append_left (by rw [values.count]; omega)]
+    rw [entrySlots_arg (by rw [values.count]; omega)]
     exact values.vacant
 
 /-- The ordinary exit and published word come from the lexical body for

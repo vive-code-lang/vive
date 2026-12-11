@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Core.Reference.OctetLifetime
+import Vive.Core.Reference.OctetLifetime.Check
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport Reference.OctetLifetime

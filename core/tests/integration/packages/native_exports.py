@@ -174,10 +174,10 @@ int main(void) {
     assert loaded.swap_here(0) == 6 and twin.swap_image(0) == 81
     assert loaded.renamed(-9) == -9 and not hasattr(loaded, "relay")
     source.write_text(spec.replace("void*, size_t", "void*, unsigned"))
-    assert "vive_checked_advance" in invoke(project, cache, "build", *options, success=False)
+    invoke(project, cache, "build", *options, error="vive_checked_advance")
     source.write_text(spec)
     code.write_text(code.read_text().replace("global_swap next", "global_swap(edit next:word)"))
-    assert "one word by value" in invoke(project, cache, "interface", success=False)
+    invoke(project, cache, "interface", error="one word by value")
 
 
 def static_bytes(work):
@@ -206,10 +206,10 @@ int main(void) {
         subprocess.run([app / "client"], check=True)
         assert invoke(app, cache, "run", "--entry", "lookup", "--inputs", "7")["result"] == bias + 14
     source.write_text(body + "  guard x < 32\n  return x\n")
-    error = invoke(app, cache, "build", success=False)
-    assert "data.levels" in error and "refused" in error, error
+    error = invoke(app, cache, "build", error="data.levels")
+    assert "refused" in error, error
     source.write_text(body + "  static bytes levels\n  return levels[x]\n")
-    assert "cyclic" in invoke(app, cache, "check", success=False)
+    invoke(app, cache, "check", error="cyclic")
 
 
 def pure_function_names(work):
@@ -323,12 +323,11 @@ fn ambient_bits a b -> bits
     for group, diagnostic in [('procedures = ["main"]', "duplicate exported procedure 'main'"),
                               ('procedures = ["ratio"]\ninlined = true', "unknown option 'inlined'")]:
         (app/"vive.toml").write_text(manifest + "[[exports]]\n" + group)
-        assert diagnostic in invoke(app, work/"cache", "build", success=False)
+        invoke(app, work/"cache", "build", error=diagnostic)
     for grant, missing in (('trust = ["asm:ratios@1/lanes.vive"]', "foreign"),
                            ('[native.trust]\n"ratios@1" = "lib lanes"\n"asm:ratios@2" = "lanes"', "asm")):
         (app/"vive.toml").write_text(manifest + grant + "\n")
-        error = invoke(app, work/"cache", "build", success=False)
-        assert f"requires --trust-{missing}-module" in error, error
+        invoke(app, work/"cache", "build", error=f"requires --trust-{missing}-module")
     (app/"vive.toml").write_text(manifest + '[native.trust]\n"ratios@1" = ["lib.vive"]\n"asm:ratios@1" = "lanes"\n')
     consumers = []
     for name, header in (("linked", "package-decls.h"), ("origin", "inline/lib.h"), ("umbrella", "package.h")):
@@ -439,8 +438,8 @@ int main(void) {
 
     # A cached inline wrapper must not discard edits to a nested resident.
     src.write_text(src.read_text().replace("edit bank:Counters", "bank:Counters"))
-    error = invoke(app, work/"cache", "build", success=False)
-    assert "edit bank" in error and "val bank" in error, error
+    error = invoke(app, work/"cache", "build", error="edit bank")
+    assert "val bank" in error, error
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Arg
 import Vive.Compiler.Correspondence.Observations
 import Vive.Compiler.Correspondence.Iteration.Encoding
 
@@ -8,6 +9,7 @@ import Vive.Compiler.Correspondence.Iteration.Encoding
     invalidates that fact until the next initialization. -/
 
 namespace Vive.Compiler.Correspondence.Iteration
+open Core.IR.Arg (onRegister)
 open Core Reference Frame Frame.Order Analysis.Reachable
 
 abbrev Item := Surface.Frame.RangeItem Nat
@@ -88,10 +90,6 @@ def Range.reserved (r : Range) (s : Script) (size : Nat) : Prop :=
 instance : Decidable (Range.reserved r s size) := by unfold Range.reserved; infer_instance
 
 def Range.stable (r : Range) (op : Op) := Homes.stable op r.index && Homes.stable op r.limit
-
-def onRegister (f : Nat → Bool) : Arg → Bool
-  | .lit _ => true
-  | .reg i => f i
 
 /-- Lexical table names identify their declarations. Calls in a
     specialized worker use the symbol assigned to that closed instance. -/

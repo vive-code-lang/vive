@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.KeyProcedures
+import Vive.Core.Keys.Generation
 
 /-! The three structural traversal forms and the exact worker and helper transformations. -/
 namespace ViveProofs.Diagnostics.KeySources
@@ -60,15 +60,11 @@ inductive Derived (library : Program) (records : List Record) (name : Naming) (h
 theorem Derived.name {r : Request} (d : Derived src rs symbol helpers r proc) :
     proc.name = symbol r.1 r.2 := by
   cases d with
-  | template => rfl
-  | owned => unfold Keys.owned; dsimp only [Id.run,pure,bind,Id.instMonad]; repeat' first | rfl | split
-  | integer => unfold Keys.integerTraversal; dsimp only [Id.run,pure,bind,Id.instMonad]; repeat' first | rfl | split
+  | template | owned | integer => rfl
   | record _ _ _ hit =>
     have sym := List.find?_some hit
     simp only [beq_iff_eq] at sym
-    unfold Keys.recordTraversal
     rw [←sym]
-    dsimp only [Id.run,pure,bind,Id.instMonad]
-    repeat' first | rfl | split
+    rfl
 
 end ViveProofs.Diagnostics.KeySources

@@ -99,6 +99,28 @@ theorem prepare_views (done : prepareCall s args windows = .ok (some (actual,par
   obtain ⟨xs,typed,order,save,_⟩ := prepare_regions done (fun _ => True) (by intros; trivial)
   exact ⟨xs,typed,order,save⟩
 
+theorem restoreParents_size (parents : List (Nat × ByteView)) (s : Slots) :
+    (restoreParents parents s).size = s.size :=
+  parents.foldlRecOn (motive := fun t : Slots => t.size = s.size) _ rfl fun _ size pair _ => by
+    cases pair
+    simpa [Array.set!_eq_setIfInBounds] using size
+
+theorem restoreParents_slot {parents : List (Nat × ByteView)} {s : Slots} (inside : j < s.size)
+    (prior : s[j]? = some v ∨ ∃ x, (j,x) ∈ parents)
+    (agree : ∀ x, (j,x) ∈ parents → some (.byteView x) = v) :
+    (restoreParents parents s)[j]? = some v := by
+  induction parents generalizing s with
+  | nil => simpa [restoreParents] using prior
+  | cons p rest ih =>
+    obtain ⟨k,x⟩ := p
+    change (restoreParents rest (s.set! k (some (.byteView x))))[j]? = _
+    apply ih (by simpa using inside) _ (fun a mem => agree a (List.mem_cons_of_mem _ mem))
+    by_cases hit : k = j
+    · subst k
+      left
+      simp [Array.set!_eq_setIfInBounds,inside,agree x (by simp)]
+    · simpa [Array.set!_eq_setIfInBounds,hit,Ne.symm hit] using prior
+
 /-- Restoring captured byte descriptors leaves every other returned slot intact. -/
 theorem restoreParents_other (parents : List (Nat × ByteView)) (s : Slots)
     (outside : ∀ pair ∈ parents, pair.1 ≠ j) : (restoreParents parents s)[j]? = s[j]? := by
@@ -111,48 +133,32 @@ theorem restoreParents_other (parents : List (Nat × ByteView)) (s : Slots)
     rw [ih _ (fun p h => outside p (List.mem_cons_of_mem _ h))]
     simp [Array.set!_eq_setIfInBounds,different]
 
-private def WholeSource (before after : Slots) : Prop :=
-  ∀ (j : Nat) (v : Value), (∀ (view : ByteView), v ≠ .byteView view) → after[j]? = some (some v) → before[j]? = some (some v)
-
-private theorem window_source (s : Slots) (i : Nat) (view : ByteView) :
-    WholeSource s (s.set! i (some (.byteView view))) := by
-  intro j v whole live
-  by_cases same : i = j
-  · subst j
-    rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self] at live
-    split at live
-    · exact False.elim (whole view (Option.some.inj (Option.some.inj live)).symm)
-    · contradiction
-  · simpa [Array.set!_eq_setIfInBounds, same] using live
-
-private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List CallWindow) :
-    ∀ {initial parents actual kept}, prepareWindows slots args windows initial parents = .ok (some (actual,kept)) →
-    (∀ j, (∀ w ∈ windows, w.position ≠ j) → (∀ pair ∈ parents, pair.1 ≠ j) →
-      actual[j]? = initial[j]? ∧ ∀ pair ∈ kept, pair.1 ≠ j) ∧ WholeSource initial actual := by
-  induction windows with
-  | nil => intro _ _ _ _ done; cases done; exact ⟨fun _ _ outside => ⟨rfl,outside⟩,fun _ _ _ live => live⟩
-  | cons w ws ih =>
-    intro initial parents actual kept done
-    obtain ⟨parent,child,_,_,step⟩ := prepare_cons done
-    obtain ⟨stable,origins⟩ := ih step
-    constructor
-    · intro j plain outside
-      have different := plain w (by simp)
-      have unchanged := stable j (fun v h => plain v (List.mem_cons_of_mem _ h)) (by
-        intro pair member
-        rcases List.mem_cons.mp member with rfl | h
-        · exact different
-        · exact outside pair h)
-      simpa [Array.set!_eq_setIfInBounds, different] using unchanged
-    · intro j v whole live
-      exact window_source initial w.position child j v whole (origins j v whole live)
+/-- Installing window descriptors cannot introduce a whole non-view value. -/
+theorem restore_whole_source {v : Value} {j : Nat} (whole : ∀ view, v ≠ .byteView view)
+    (live : (restoreParents parents s)[j]? = some (some v)) : s[j]? = some (some v) := by
+  induction parents generalizing s with
+  | nil => exact live
+  | cons pair rest ih =>
+    obtain ⟨i,b⟩ := pair
+    have prev : (s.set! i (some (.byteView b)))[j]? = some (some v) := ih live
+    by_cases same : i = j
+    · subst i
+      have bound : j < s.size := by simpa using (Array.getElem?_eq_some_iff.mp prev).1
+      have eq : Value.byteView b = v := by simpa [bound] using prev
+      exact (whole b eq.symm).elim
+    · simpa [Array.set!_eq_setIfInBounds,same] using prev
 
 /-- A plain actual keeps its complete value on entry and has no window
     parent to restore at its formal position. -/
 theorem prepare_plain (done : prepareCall s args windows = .ok (some (actual,kept)))
     (plain : ∀ w ∈ windows, w.position ≠ j) :
-    actual[j]? = (gatherArgs s args)[j]? ∧ ∀ pair ∈ kept, pair.1 ≠ j :=
-  (prepared_frame windows done).1 j plain (by simp)
+    actual[j]? = (gatherArgs s args)[j]? ∧ ∀ pair ∈ kept, pair.1 ≠ j := by
+  obtain ⟨children,eq,chosen,saved⟩ := prepare_views done
+  have away : j ∉ windows.map (·.position) := by simpa using plain
+  have outside (ps : List (Nat × ByteView)) (absent : j ∉ ps.map Prod.fst) : ∀ p ∈ ps, p.1 ≠ j :=
+    fun p hit same => absent (List.mem_map.mpr ⟨p,hit,same⟩)
+  rw [eq,restoreParents_other children _ (outside children (chosen.symm ▸ away))]
+  exact ⟨rfl,outside kept (by rwa [saved,List.mem_reverse])⟩
 
 theorem prepare_actual (done : prepareCall s args windows = .ok (some (actual,kept)))
     (plain : ∀ w ∈ windows, w.position ≠ j) (pos : args[j]? = some i) :
@@ -176,10 +182,13 @@ theorem prepare_entry {q : CheckedProc} (done : prepareCall s args windows = .ok
 theorem prepare_whole_source {v : Value} {j : Nat} (done : prepareCall s args windows = .ok (some (actual, parents)))
     (whole : ∀ view, v ≠ .byteView view) (live : actual[j]? = some (some v)) :
     ∃ i, args[j]? = some i ∧ s[i]! = some v := by
-  have original := (prepared_frame windows done).2 j v whole live
-  cases index : args[j]? with
-  | none => simp [gatherArgs, List.getElem?_toArray, List.getElem?_map, index] at original
-  | some i => exact ⟨i, rfl, by simpa [gatherArgs, List.getElem?_toArray, List.getElem?_map, index] using original⟩
+  obtain ⟨_,eq,_,_⟩ := prepare_views done
+  rw [eq] at live
+  have original := restore_whole_source whole live
+  have inside : j < args.length := by simpa using (Array.getElem?_eq_some_iff.mp original).1
+  have pos := getElem?_pos args j inside
+  rw [gatherArgs_slot pos] at original
+  exact ⟨_,pos,Option.some.inj original⟩
 
 private def ViewsFrom (source : Option Value) (entry : Option (Option Value)) : Prop :=
   ∀ child, entry = some (some (.byteView child)) →
@@ -238,13 +247,65 @@ theorem prepare_projection (done : prepareCall s args windows = .ok (some (actua
     (actual[j]? = some s[i]! ∨ ∃ v, (j,v) ∈ parents) ∧ ∀ v, (j,v) ∈ parents → some (.byteView v) = s[i]! :=
   (projected_call done (List.mem_zipIdx_iff_getElem?.mp pair)).1
 
+theorem restore_plain_value (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+    (plain : ∀ w ∈ windows, w.position ≠ j) (returned : Slots) :
+    (restoreParents parents returned)[j]! = returned[j]! := by
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,restoreParents_other _ _ (prepare_plain prepared plain).2]
+
+/-- The saved parent overrides anything the worker returns in a window slot. -/
+theorem restore_window_slot (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+    (window : w ∈ windows) (arg : args[w.position]? = some i) (inside : w.position < returned.size) :
+    (restoreParents parents returned)[w.position]? = some s[i]! := by
+  obtain ⟨_,_,_,saved⟩ := prepare_views prepared
+  have captured : w.position ∈ parents.map Prod.fst := by
+    rw [saved,List.mem_reverse]
+    exact List.mem_map_of_mem window
+  obtain ⟨⟨j,v⟩,found,rfl⟩ := List.mem_map.mp captured
+  exact restoreParents_slot inside (.inr ⟨v,found⟩) (prepare_projection prepared (List.mem_zipIdx_iff_getElem?.mpr arg)).2
+
+theorem restore_window (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+    (window : w ∈ windows) (arg : args[w.position]? = some i) (inside : w.position < returned.size) :
+    (restoreParents parents returned)[w.position]! = s[i]! := by
+  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,restore_window_slot prepared window arg inside]
+  rfl
+
+/-- A worker need only preserve whole arguments. Window positions recover
+    their original descriptors on both ordinary returns. -/
+theorem restore_retained (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+    (arg : args[j]? = some i) (inside : j < returned.size)
+    (held : (∀ w ∈ windows, w.position ≠ j) → returned[j]! = actual[j]!) :
+    (restoreParents parents returned)[j]! = s[i]! := by
+  by_cases window : j ∈ windows.map (·.position)
+  · obtain ⟨w,here,rfl⟩ := List.mem_map.mp window
+    exact restore_window prepared here arg inside
+  · have plain : ∀ w ∈ windows, w.position ≠ j := by simpa using window
+    rw [restore_plain_value prepared plain,held plain,prepare_value prepared plain arg]
+
+theorem restore_input {s actual returned : Slots} {i j : Nat}
+    (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+    (arg : args[j]? = some i) (kept : returned[j]? = actual[j]?) :
+    (restoreParents parents returned)[j]! = s[i]! := by
+  have bound : j < actual.size := by rw [prepare_size prepared]; exact (List.getElem?_eq_some_iff.mp arg).1
+  have inside : j < returned.size := (Array.getElem?_eq_some_iff.mp (kept.trans (getElem?_pos actual j bound))).1
+  apply restore_retained prepared arg inside
+  intro _
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,kept]
+
+theorem restore_formal {s actual returned : Slots} {i j : Nat}
+    (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+    (arg : args[j]? = some i) (kept : returned[j]? = (entrySlots callee actual)[j]?) :
+    (restoreParents parents returned)[j]! = s[i]! := by
+  apply restore_input prepared arg
+  have bound : j < actual.size := by rw [prepare_size prepared]; exact (List.getElem?_eq_some_iff.mp arg).1
+  rw [kept,entrySlots_arg bound]
+
 /-- A successful call prepares a whole non-byte-view argument without replacing
     its value. This still holds when other formals narrow or repeat byte views. -/
 theorem prepare_whole (prepared : prepareCall s args windows = .ok (some (actual, parents)))
     (position : args[j]? = some i) (held : s[i]! = some v)
     (whole : ∀ view, v ≠ .byteView view) :
     (entrySlots callee actual)[j]? = some (some v) ∧ ∀ view, (j,view) ∉ parents := by
-  obtain ⟨projected, original⟩ := prepare_projection prepared (List.mem_zipIdx_iff_getElem?.mpr position)
+  obtain ⟨projected,original⟩ := (projected_call prepared position).1
   have uncaptured : ∀ view, (j,view) ∉ parents := by
     intro view member
     have eq := original view member

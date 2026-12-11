@@ -225,7 +225,8 @@ use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
 reports a repeated name. `NameIndex.checked_iff` proves that it accepts
 exactly the lists with distinct names and finds the same declaration as a
 search in source order. The [record checker](../Vive/Core/Check/Records.lean)
-uses the index for anchored fields, paired positions and projections.
+takes just the record list and uses the index for anchored fields, paired
+positions and projections.
 For a refused `paired` declaration, the diagnostic identifies repeated,
 missing or ineligible fields. A `via` mismatch reports the anchor type
 expected for the nested position. The same index serves derived permissions,
@@ -233,6 +234,9 @@ C object layouts and procedure slots.
 `Check.records_checked` proves that every input record passed its field
 and attribute checks and that ordering returned the checked record list.
 `CheckedRecords.perm` shows that ordering preserved every declaration.
+[`CheckedRecords.lookup` and `CheckedRecords.nominal`](../Vive/Core/Check/Nominals.lean)
+establish that lookup is unchanged and each ordered record satisfies
+`Typing.Nominal`, including distinct case tags and their field counts.
 When inline layouts form a cycle, the [layout checker](../Vive/Core/Check/Inline.lean)
 traces the fields in one cycle, such as `Right.payload -> Left.next -> Right`.
 Other records that depend on that cycle are omitted. Storing recursive
@@ -248,10 +252,10 @@ Views of the same product and type arguments reuse its declaration check.
 this gives the same answer as validating the layout from scratch.
 `SlotChecks.eq_direct` proves that the shared name and layout lookups
 return the same values and errors as the direct slot check.
-[`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
-the recursive type check with `Typing.Formed`. Both use the same lookup
-from a name to an optional declaration. The [name checker](../Vive/Core/Check/Lookup.lean)
-reports an unknown record when a rule requires that declaration.
+The [recursive type check](../Vive/Core/Check/Type.lean) takes a lookup
+from a name to an optional record. [`validType_iff`](../Vive/Core/Typing/Type.lean)
+proves that it decides `Typing.Formed` for any such lookup. Both readers
+work without a procedure or C layout catalogue.
 
 Each [slot state](../Vive/Core/Loans/State.lean) records its immediate
 lenders. The [loan search](../Vive/Core/Loans/Search.lean) follows exact

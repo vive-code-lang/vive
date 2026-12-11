@@ -62,7 +62,7 @@ theorem transport {p q : CheckedProc} (size : args.size = p.decl.args.length)
   obtain ⟨_,pos,_⟩ := input hit
   have room : i < args.size := by rw [size]; exact (List.getElem?_eq_some_iff.mp pos).1
   have rep := h hit
-  simpa only [entrySlots,Array.getElem?_append_left room] using rep
+  simpa only [entrySlots_arg room] using rep
 
 theorem Inputs.bound {g : Checked} {proc : CheckedProc} (h : Inputs ⟨g.records,b⟩ space cells 0 proc.decl.args xs) :
     ∃ args mem, Initial g proc.decl xs args mem ∧ args.size = proc.decl.args.length ∧
@@ -77,7 +77,7 @@ theorem Inputs.bound {g : Checked} {proc : CheckedProc} (h : Inputs ⟨g.records
   intro i t mem_
   obtain ⟨slot,pos,live,typed⟩ := input mem_
   have room : i < vs.toArray.size := by simpa [sz] using (List.getElem?_eq_some_iff.mp pos).1
-  rw [entrySlots,Array.getElem?_append_left room]
+  rw [entrySlots_arg room]
   simpa using models m loc i slot t pos live typed
 
 end ViveProofs.ABI.Mapped.Host

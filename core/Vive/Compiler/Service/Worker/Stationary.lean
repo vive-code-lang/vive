@@ -13,7 +13,7 @@ open Launch
 open C.Service.Body (Driver Effect)
 open C.Service.Body.Scheduling
 
-local instance : DecidableEq State := fun a b => withPtrEqDecEq a b fun _ => inferInstance
+local instance : DecidableEq State := C.Service.Body.sharedEq
 
 private def unchanged (s : Domain) (state : State) (e : Effect (Option Turn)) :=
   (questions e).all s.fixedAt && decide ((e.run s.value).map (Turn.apply state) = some state)

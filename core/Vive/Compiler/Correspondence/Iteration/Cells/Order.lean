@@ -117,7 +117,7 @@ theorem Certificate.returned (c : Certificate p q.decl.slots.length site name l)
       Records (c.calls.range.watching name) p q.decl policy start i slots events marks ∧
       p.script.forms[i]? = some (.halt ok) ∧ Observed c q.decl policy start req parent slots events marks := by
   obtain ⟨pc,i,events,marks,_,actual,trace,exit_,_⟩ := c.calls.returned order arity execution
-  have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,arity]
+  have width : (entrySlots q args).size = q.decl.slots.length := entrySlots_width arity
   exact ⟨pc,i,events,marks,actual,trace,exit_,c.observed width input src hostWidth trace⟩
 
 end Vive.Compiler.Correspondence.Iteration.Cells

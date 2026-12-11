@@ -3,6 +3,7 @@ import Vive.Core.Check.LenderNames
 import Vive.Core.Check.PositionDeclarations
 import Vive.Core.IR.RecordIndex
 import Vive.Core.Check.CallAccess
+import Vive.SourceSlots.Names
 
 namespace Vive.Core
 
@@ -27,7 +28,8 @@ def Check.checkFormalLoans (find : String → Option Record) (d : Proc) : Result
                 else s!"borrow source '{origin}' must be an incoming reference or slice on both exits")
       else if a.ty.isBorrowed && !(a.live && yes a.name && no a.name) then
         throw (if !a.live && a.ty.isLoanResult then
-            s!"borrowed result '{a.name}' needs an explicit origin @input"
+            let label := if a.name == SourceSlots.anonymousResult then s!"of type {a.ty.spelling}" else s!"'{a.name}'"
+            s!"borrowed result {label} needs an explicit origin @input"
           else s!"borrowed parameter '{a.name}' must remain live on both exits")
 
 @[noinline] private def referenceNames (locals : List Slot) :=

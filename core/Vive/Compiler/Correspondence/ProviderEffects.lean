@@ -154,7 +154,7 @@ theorem Valid.effects (valid : Valid s q) (width : args.size = q.decl.args.lengt
     ∃ pc i events, q.code[pc]? = some (.ret ok) ∧ Reached s q i pc ∧ s.script.forms[i]? = some (.halt ok) ∧
       Projected s q policy (entrySlots q args) i slots events ∧ Effects s.graph policy oracle events m h mem host := by
   obtain ⟨pc,events,exit_,actual,chain⟩ := execution_iff.mp run
-  obtain ⟨i,here,path⟩ := valid.project (by simp [entrySlots,Proc.slots,width]) actual
+  obtain ⟨i,here,path⟩ := valid.project (entrySlots_width width) actual
   exact ⟨pc,i,events,exit_,here,valid.exit here exit_,path,chain⟩
 
 end Vive.Compiler.Correspondence.Frame.Order

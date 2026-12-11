@@ -170,7 +170,7 @@ private theorem materialized (path : Analysis.Visit (RawStep proc policy) start 
       rw [prepare_size prepared]
       exact (List.getElem?_eq_some_iff.mp pos).1
     have entered : (entrySlots callee values)[j]? = values[j]? := by
-      rw [entrySlots,Array.getElem?_append_left inside]
+      rw [entrySlots_arg inside]
     rcases prepared_extent prepared pos with ⟨plain,eq⟩ | ⟨window,member,child,count,loc,read,slot,size⟩
     · have absent : ws.any (·.position == j) = false := by
         apply Bool.eq_false_iff.mpr
@@ -242,11 +242,8 @@ private theorem saved_valid (inputsOK : ReturnBounds.InputEvidence prog inputs)
     slot unchanged, even when several formals capture the same slot. -/
 private theorem repeatInputs (s : Slots) (xs : List Nat) :
     restoreArgs (moveArgs s xs) xs ((xs.map (fun i => s[i]!)).toArray) = s := by
-  apply Array.ext (by simp [restoreArgs_size,moveArgs_size])
-  intro i h valid
-  have eq := ScalarInputs.restoreArgs_preserves_slot (i := i) s ((xs.map (fun i => s[i]!)).toArray) xs
-    (fun _ pair => ByteInputs.restores_input (prepare_empty s xs) pair rfl)
-  simpa only [Array.getElem?_eq_getElem h,Array.getElem?_eq_getElem valid,Option.some.injEq] using eq
+  rw [Range.restore_moved]
+  exact Range.restore_gather s xs
 
 /-- The first arm's abstract call admits unchanged observations. This
     proves the prefix used at the second arm with its real capture frame

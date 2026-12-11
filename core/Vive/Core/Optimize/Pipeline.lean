@@ -114,7 +114,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
   let elisions := Elision.validate verifier claims
   let bounds := elisions.data
   let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords low ctx.procedures
-  let loops := Loops.plan graph p analysis recipes effects ctx.storage elisions.descriptors
+  let loops := Loops.plan graph p analysis recipes ctx.storage elisions.descriptors
     (fun pc => bounds[pc]!.ordinary) (fun r => wordInputs.atHeader p r true)
   let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
   let policy := if ctx.policy.isEmpty then loops.policy else ctx.policy.getD p.decl.name {}

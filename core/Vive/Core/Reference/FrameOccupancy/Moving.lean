@@ -141,11 +141,12 @@ theorem entry (a : Asset) (proc : CheckedProc) (args : Slots) :
     a.frame (entrySlots proc args) = a.frame args := by
   unfold entrySlots frame
   rw [Array.toList_append,weight.append]
-  suffices weight a.slot (proc.decl.locals.toArray.map (fun s =>
-      (s.byteSource.bind (initialView args)).map Value.byteView)).toList = 0 by exact congrArg (fun n => weight a.slot args.toList + n) this
+  suffices weight a.slot (proc.decl.locals.toArray.map (initialLocal args)).toList = 0 by
+    exact congrArg (fun n => weight a.slot args.toList + n) this
   apply weight.zero
   intro x mem
   obtain ⟨s,_,rfl⟩ := Array.mem_map.mp (Array.mem_toList.mp mem)
+  unfold initialLocal
   cases s.byteSource.bind (initialView args) <;> simp
 
 theorem gathered (a : Asset) (s : Slots) (ids : List Nat) :

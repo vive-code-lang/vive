@@ -74,7 +74,7 @@ fn residue_mod value modulus =>
 
 struct ResidueBasis factor inverse period:i64 shift:word=64
 
-fn residue_basis step modulus -> :ResidueBasis
+fn residue_basis step modulus -> ResidueBasis
   guard modulus > 0
   if !(modulus.bits & (modulus.bits - 1))
     expand BinaryResidueBasis step.bits modulus.bits drop span multiplier
@@ -101,7 +101,7 @@ fn residue_basis step modulus -> :ResidueBasis
 # Each scale operation solves a further offset divisible by the factor.
 # The wrapping form reduces the signed low word of the product.
 static for prefix low_word in [residue 0, wrapping_residue 1]
-  fn {prefix}_scale offset, ..basis:ResidueBasis -> :i64
+  fn {prefix}_scale offset, ..basis:ResidueBasis -> i64
     if shift < 64
       bits = (offset.bits >> shift) * inverse.bits
       return i64(bits & (period.bits - 1))

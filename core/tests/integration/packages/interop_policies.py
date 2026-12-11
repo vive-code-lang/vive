@@ -2,8 +2,7 @@
 import ctypes
 import shutil
 
-from check import HERE, run
-from mixed_check import command
+from check import HERE, invoke, run
 
 CASES = [(b'',0,0),(bytes.fromhex('00000000'),0,0),(bytes.fromhex('01000000'),0,1),
          (bytes.fromhex('00000001ff'),1,1),(b'abcd',1,0),(b'abcd',(1<<64)-1,0)]
@@ -51,20 +50,20 @@ packets={path="../lib"}
     for name,config in [('surface',original),('core',core)]:
         manifest.write_text(config)
         library=tmp/(name+'.so')
-        command('build',p,cache,'-o',library)
+        invoke(p, cache, 'build', '-o', library)
         native(library,'vive_packet_accept',CASES)
         for data,i,v in CASES:
-            observed=command('run',p,cache,'--entry','packet.accept','--inputs','hex:'+data.hex(),str(i))
+            observed = invoke(p, cache, 'run', '--entry', 'packet.accept', '--inputs', 'hex:'+data.hex(), str(i))
             assert observed=={'status':'ok','result':v},observed
-        public=command('interface',p,cache)['modules']
+        public = invoke(p, cache, 'interface')['modules']
         if name=='surface':
             initial=public
         else:
             assert public==initial
         out=tmp/('app-'+name+'.so')
-        command('build',consumer,cache,'-o',out)
+        invoke(consumer, cache, 'build', '-o', out)
         native(out,'vive_app_test',CASES)
-        graph = command('calls', consumer, cache, '--entry', 'app.test')
+        graph = invoke(consumer, cache, 'calls', '--entry', 'app.test')
         root, = graph['roots']
         policy, = graph['nodes'][root]['calls']
         reader, = graph['nodes'][policy]['calls']
@@ -74,23 +73,23 @@ packets={path="../lib"}
     assert (p/'client.vive').read_bytes()==untouched
     for option in ([],['--body','*'],['--no-summaries']):
         artifact=tmp/'packets.vpkg'
-        command('pack',p,cache,*option,'-o',artifact)
+        invoke(p, cache, 'pack', *option, '-o', artifact)
         (consumer/'vive.toml').write_text(app_manifest.replace('path="../lib"','artifact="../packets.vpkg"'))
         out=tmp/f'packed-{len(option)}.so'
-        command('build',consumer,cache,'-o',out)
+        invoke(consumer, cache, 'build', '-o', out)
         native(out,'vive_app_test',CASES)
     base=writable.read_text()
     writable.write_text(base.replace('set answer 1','set answer 2'))
-    command('check',p,cache,error='cannot establish ok word')
+    invoke(p, cache, 'check', error='cannot establish ok word')
     writable.write_text(base)
     manifest.write_text(original)
     # A third outcome in the Surface implementation must not become Short.
     manifest.write_text(original.replace('"reader.vive", ','').replace('"policy.vive"]','"policy.vive","reader-surface.vive"]'))
     s=p/'reader-surface.vive'
     s.write_text('module packet; implements read(input,index) { return Found(index); }')
-    command('check',p,cache)
+    invoke(p, cache, 'check')
     s.write_text('module packet; implements read(input,index) { return Found(index+1); }')
-    command('check',p,cache,error='can trap')
+    invoke(p, cache, 'check', error='can trap')
 
 
 if __name__ == "__main__":

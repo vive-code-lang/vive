@@ -11,18 +11,14 @@ and continuations before the search coalesces two entries.
 namespace Vive.C.Service.Body.Scheduling
 
 
-/-- Neighboring states often share immutable frame data. Fall back to
-    structural equality whenever the pointers differ. -/
-@[inline] private def shared [DecidableEq α] : DecidableEq α :=
-  fun a b => withPtrEqDecEq a b fun _ => inferInstance
-
-local instance : DecidableEq Function := shared
-local instance : DecidableEq (Std.HashMap Nat Storage.Location) := shared
+local instance [DecidableEq α] : DecidableEq (Array α) := sharedEq
+local instance : DecidableEq Function := sharedEq
+local instance : DecidableEq (Std.HashMap Nat Storage.Location) := sharedEq
 
 deriving instance DecidableEq for Local, World, Frame, Caller, Thread, Passing, Captured, Scope
 
-local instance sameScope : DecidableEq Scope := shared
-local instance sameThread : DecidableEq Thread := shared
+local instance sameScope : DecidableEq Scope := sharedEq
+local instance sameThread : DecidableEq Thread := sharedEq
 
 deriving instance DecidableEq for Task
 

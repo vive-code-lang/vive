@@ -3,7 +3,7 @@ import owned_vector.vive
 
 # Absolute capacity for this many new IDs, counting the head even before
 # the first prepare. Recycled rows can reduce how many appends are needed.
-fn slot_extent<T> rows:&buffer<T>, count:word -> :word = max(1 rows.len) + count
+fn slot_extent<T> rows:&buffer<T>, count:word -> word = max(1 rows.len) + count
 
 # Slot zero heads the free chain. Start at zero and pass only IDs from
 # this chain as prior. Preparation keeps the rows available for retry.

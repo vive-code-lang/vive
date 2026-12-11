@@ -21,7 +21,7 @@ theorem Source.produced {o : Admission.Origin} (ok : o.Produces input mode exclu
   refine ⟨rfl,ok.claims member,ok.normalized member local_,?_,?_⟩
   · change ∀ r ∈ p.records, Nominal p.records r
     rw [ok.image,Methods.inherit_records,ByteLiterals.intern_records]
-    exact (declaration_nominal_iff ok.declarations).mpr (variant_shapes ok.declarations)
+    exact fun _ h => (records_checked ok.declarations).nominal h
   intro n d hit
   obtain ⟨callee,found,rfl⟩ := Option.map_eq_some.mp hit
   exact ok.claims (plan:=plan) (findDecl?_member found).1

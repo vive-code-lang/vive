@@ -4,9 +4,13 @@ import ctypes as c
 from itertools import product
 import math
 from pathlib import Path
+import sys
 import tempfile
 
-from check import CORE, HERE, SOURCE, workers
+from check import CORE, HERE, SOURCE
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.scalar_cases import workers
 
 
 def residue_solutions(root):

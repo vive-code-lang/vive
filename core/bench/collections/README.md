@@ -10,7 +10,9 @@ From the repository root, use the [Core toolchain](../../README.md#try-it) and a
 make test-stdlib-collections PYTHON=python3
 ```
 
-The driver builds the native exporter and compares vector, deque, map and set operations with independent Python expectations. For a change to an owning collection, follow it with a client that checks the lifetime of the affected element. For example, truncation should release the removed suffix in order and leave the backing available for refill. From `core/`, after `lake build vive nativeC`, run the [truncation probe](../vector-truncate/README.md) with Rust 1.88.0 and a C compiler with address and undefined-behavior sanitizers.
+The driver builds the native exporter and compares vector, deque, map and set operations with independent Python expectations. To run only the [map and set traces](../../std/tests/collections/tables.py), use `./dev check stdlib --match collections/tables.py`. You can also select [vectors and deques](../../std/tests/collections/sequences.py), [capacity constructors](../../std/tests/collections/capacity.py) or [bit and storage operations](../../std/tests/collections/primitives.py) by path.
+
+For a change to an owning collection, follow it with a client that checks the lifetime of the affected element. For example, truncation should release the removed suffix in order and leave the backing available for refill. From `core/`, after `lake build vive nativeC`, run the [truncation probe](../vector-truncate/README.md) with Rust 1.88.0 and a C compiler with address and undefined-behavior sanitizers.
 
 ```sh
 export CC="$(command -v gcc)"

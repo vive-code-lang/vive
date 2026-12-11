@@ -10,7 +10,7 @@ import Vive.Core.Native.HostABI.State
 import Vive.Core.Native.HostABI.Snapshot
 import Vive.Core.Optimize.CallPlacement
 import Vive.Core.Optimize.ZeroConstruction
-import Vive.Core.Optimize.ImportBody
+import Vive.Core.Optimize.ImportBody.Callees
 import Vive.Compiler.Package.LoopBodies
 import Vive.Compiler.Package.Objects
 

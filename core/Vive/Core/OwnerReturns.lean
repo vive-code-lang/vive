@@ -39,11 +39,9 @@ theorem moved_header {s : Slots} (raw : runOp policy s m (.move src dst) = .ok o
 
 theorem entry_slot {i j : Nat} {s : Slots} {callee : CheckedProc} {args : List Nat} (pair : (i,j) ∈ args.zipIdx) :
     ((entrySlots callee (args.map (fun i => s[i]!)).toArray)[j]?).join = s[i]?.join := by
-  have atArg := List.mem_zipIdx_iff_getElem?.mp pair
-  have inside := (List.getElem?_eq_some_iff.mp atArg).1
-  unfold entrySlots
-  rw [Array.getElem?_append_left (by simpa using inside),List.getElem?_toArray,List.getElem?_map]
-  simp [atArg,CallInventory.value_eq_join]
+  change (entrySlots callee (gatherArgs s args))[j]?.join = _
+  rw [entrySlots_actual (List.mem_zipIdx_iff_getElem?.mp pair),CallInventory.value_eq_join]
+  rfl
 
 theorem entry_word {args : List Nat} (pair : (i,j) ∈ args.zipIdx) (seen : readArg s (.reg i) = .ok n) :
     Range.word (entrySlots callee (args.map (fun i => s[i]!)).toArray) j = n.toNat := by

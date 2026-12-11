@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.HomeCalls
-import Vive.Core.Check.CallTyping.Builder
+import Vive.Core.Check.CallTyping.Inputs
 import Std.Data.TreeMap.Lemmas
 
 /-! Call preparation may append slots and issue new bindings. An earlier
@@ -8,57 +8,44 @@ import Std.Data.TreeMap.Lemmas
 namespace Vive.Core.Check.CallTyping
 open Elaboration Result
 
+def At (visible : Proc) (b : Builder) :=
+  b.originalArity = visible.slots.length ∧ Homes.cells visible <+: Homes.frame b.slots
+
+theorem At.initial (d : Proc) : At d (Builder.initial d) := by
+  simp [At,Builder.initial,Homes.frame,Homes.cells]
+
+private theorem equal {xs ys : List α} (pref : xs <+: ys) (n : xs.length = ys.length) : xs = ys := by
+  simpa [n] using List.prefix_iff_eq_take.mp pref
+
+theorem At.frame (h : At d b) : Homes.cells (b.frame d) = Homes.frame b.slots := by
+  unfold Builder.frame
+  split
+  · rename_i width
+    exact equal h.2 (by simpa [Homes.cells,Homes.frame,h.1] using (eq_of_beq width).symm)
+  simp [Homes.cells,Proc.slots,Homes.frame]
+
+def Grows (b c : Builder) := c.originalArity = b.originalArity ∧ Homes.frame b.slots <+: Homes.frame c.slots
+
+theorem Grows.refl (b : Builder) : Grows b b := ⟨rfl,by simp⟩
+
+theorem Grows.trans (l : Grows b c) (r : Grows c e) : Grows b e := ⟨r.1.trans l.1,l.2.trans r.2⟩
+
+theorem At.extend (h : At v b) (add : Grows b c) : At v c := ⟨add.1.trans h.1,h.2.trans add.2⟩
+
 def Preserves (before after : Builder) := Grows before after ∧ after.calls = before.calls
 
 theorem Preserves.refl (b : Builder) : Preserves b b := ⟨.refl _,rfl⟩
 theorem Preserves.trans (a : Preserves b c) (h : Preserves c d) : Preserves b d := ⟨a.1.trans h.1,h.2.trans a.2⟩
 
 theorem preserved_literal (ok : Builder.literal b d l n = .ok (c,key)) : Preserves b c := by
-  refine ⟨literal ok,?_⟩
-  simp only [Builder.literal,pure_bind] at ok
-  repeat' first | obtain ⟨_,_,ok⟩ := bind_ok ok | split at ok | cases ok; rfl
+  have h := literal_keeps ok
+  exact ⟨⟨h.arity,(Homes.literal (rs := []) ok).pref⟩,h.calls⟩
 
 theorem preserved_actual {b : Builder} (ok : PlaceOperands.actual rs d l b.toBuilder n f v = .ok (out,token)) :
     Preserves b {b with toBuilder := out} := ⟨⟨rfl,(Homes.actual ok).pref⟩,rfl⟩
 
-structure Suffix (base now : Array Slot) (ls : CallLoans) : Prop where
-  temps : Homes.Temps base now ls
-  upper : ∀ (i : LoanKey) (j : Nat), ls[i]? = some j → j < now.size
-
-theorem Suffix.initial (xs : Array Slot) : Suffix xs xs {} := ⟨.initial _,by simp⟩
-
-theorem Suffix.le (ok : Suffix base now m) (i : LoanKey) : m.getD i now.size ≤ now.size := by
-  rw [Std.HashMap.getD_eq_getD_getElem?]
-  cases eq : m[i]?
-  · exact Nat.le_refl _
-  · exact Nat.le_of_lt (ok.upper _ _ eq)
-
-theorem Suffix.record (ok : Suffix base now m) (input : LoanKey) (from_ : base.size ≤ i) (lt : i < now.size) :
-    Suffix base now (m.insert input i) := by
-  refine ⟨ok.temps.record input from_,fun k j h => ?_⟩
-  rw [Std.HashMap.getElem?_insert] at h
-  split at h
-  · cases h; exact lt
-  exact ok.upper _ _ h
-
-theorem Suffix.push (ok : Suffix base now m) (s : Slot) (plain : s.placeHome = none) :
-    Suffix base (now.push s) m := ⟨ok.temps.push _ plain,fun _ _ h => by have := ok.upper _ _ h; simp; omega⟩
-
-theorem Suffix.upgrade {ty : Ty} (ok : Suffix base now m) (i : LoanKey) :
-    Suffix base (now.modify (m.getD i now.size) fun s => {s with ty}) m :=
-  ⟨ok.temps.upgrade _,fun _ _ h => by simpa using ok.upper _ _ h⟩
-
-abbrev Working (b : Builder) (st : CallArgs) :=
-  st.builder.originalArity = b.originalArity ∧ st.builder.calls = b.calls ∧ Suffix b.slots st.builder.slots st.loans
-
-theorem Working.preserves {m : CallArgs} (w : Working a m) : Preserves a m.builder :=
-  ⟨⟨w.1,(w.2.2.temps.valid (plan := {}) (rs := []) (origin := "")).pref⟩,w.2.1⟩
-
-theorem plain (size : j < n) : Positioned i (j,none) ∧ Available slots n (j,none) :=
-  ⟨by simp [Positioned],size,by simp⟩
-
-theorem carry (size : j < n) (bounds : Bounds slots (k,w)) (pos : Positioned i (k,w)) :
-    Positioned i (j,w) ∧ Available slots n (j,w) := ⟨pos,size,bounds.2⟩
+theorem Preserves.materialized (w : Materialization.Frame b args) : Preserves b args.builder :=
+  ⟨⟨w.arity,(Homes.materialized (plan := {}) (rs := []) (origin := "") w.slots).pref⟩,w.calls⟩
 
 inductive Issued (p : Program) (s : ProcedureScope) (ms : MethodTable) (d visible : Proc) (frame : Homes.Frame) : Op → Prop
   | mk (read : s.resolveCall d.layoutSite n = .ok f) (positions : Order 0 xs)
