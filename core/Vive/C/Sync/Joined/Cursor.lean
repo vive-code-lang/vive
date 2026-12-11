@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Sync.Scheduled.Observation
 import Vive.C.Sync.Joined.Command
 import Vive.Core.Reference.Library.Dialogue.Scheduled.Probe
 

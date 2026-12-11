@@ -10,19 +10,8 @@ open Library
 open Runtime (Installed Profiles driver)
 open Scheduled (Note)
 open Interleaving.CallTree (merge save)
-open Vive.Memory (Interleave)
 variable {p : Core.Checked} {q : Core.CheckedProc} {lib : Installed text}
 variable {pt : Point} {s : State}
-
-structure Config where
-  start : UInt64
-  goal : UInt64
-  before_ : UInt64
-  cleanup : UInt64
-  deriving Repr, DecidableEq
-
-def Both (c : Config) (t k : UInt64) (xs : List Note) :=
-  ∃ a b, Signals t k c.start c.goal a ∧ Work t k c.before_ c.cleanup b ∧ Interleave a b xs
 
 structure Fork (p : Core.Checked) (q : Core.CheckedProc) (pt : Point) where
   gate : Core.Parallel.Site

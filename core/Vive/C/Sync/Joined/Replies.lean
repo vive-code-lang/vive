@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Sync.Joined.Protocol
 import Vive.C.Sync.Joined.Call
 
 /-! The four public response shapes used by the joined protocol. Creation can refuse. Only checking a token turns a nonzero raw word into a refused public exit. Reads and updates expose their observed word, and the remaining operations acknowledge completion. -/
@@ -10,10 +11,6 @@ open Runtime (Installed driver Profiles)
 open Atomic (Reply)
 variable {p : Core.Checked} {q : Core.CheckedProc} {lib : Installed text}
 variable {c : Command} {pt : Point} {s : State}
-
-def ack : Reply := ⟨true,none⟩
-def val (w : UInt64) : Reply := ⟨true,some w⟩
-def init (k : Option UInt64) : Reply := ⟨k.isSome,k⟩
 
 inductive Kind where | create | ack | read | test deriving DecidableEq
 
@@ -44,14 +41,6 @@ private theorem creation {r : Reply} (op : kind c = .create) (ok : Initialized c
   rcases r with ⟨b,n⟩
   cases c <;> try contradiction
   all_goals cases b <;> cases n <;> first | contradiction | exact ⟨rfl,rfl⟩
-
-def added (id n w : UInt64) : Note := ⟨.modify id .add n,val w⟩
-def compared (id x y w : UInt64) : Note := ⟨.compare id x y,val w⟩
-def sent (id : UInt64) : Note := ⟨.store id 1,ack⟩
-def loaded (id w : UInt64) : Note := ⟨.load id,val w⟩
-def cloned (id : UInt64) : Note := ⟨.clone id,ack⟩
-def dropped (id : UInt64) : Note := ⟨.release id,ack⟩
-def created (a : UInt64) (k : Option UInt64) : Note := ⟨.create a k,init k⟩
 
 variable (v : Visit p q pt c) (pr : Profiles p) (ran : run (driver lib e) p q pt s log tag slots)
 include pr ran

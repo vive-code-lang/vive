@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.Identifier
 
 namespace Vive.C.Objects.Declarations
@@ -20,7 +21,7 @@ def Spelling.key : Spelling → String
 
 def Spelling.field (s : Spelling) (i : Nat) :=
   match s with
-  | .indexed _ => "f" ++ toString i
+  | .indexed _ => memberName i
   | .named name => name
 
 structure Field where

@@ -27,6 +27,7 @@ def Role.primitive : Role → Op
 
 def Role.create (r : Role) := r.primitive == .create
 def Role.tests (r : Role) := r == .token .check
+def choice (r : Role) (rep : Atomic.Reply) := if r.tests then rep.output.getD 0 == 0 else rep.ok
 
 def Role.request (r : Role) (x y z : UInt64) (alloc : Option UInt64) : Atomic.Request :=
   match r with

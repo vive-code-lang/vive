@@ -11,7 +11,6 @@ open Callback.Workers (Term)
 open Core.Reference Interleaving
 open Core.Reference.Library.Adapter (Payload Symbol Number)
 open Source (Input Obj Field Frame Demand Head Cursor field demand demands Ref Actors)
-open Runtime (State Installed driver)
 open Segments (Clock span)
 variable {p : Core.Checked} {c : Config} {z : Bool} {x : Sample z} {r : Ref p}
 open Source (Move Play priority index)
