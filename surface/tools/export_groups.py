@@ -65,6 +65,11 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
         provider = dict(providerFiles=roots, providerInterface=library.interface)
     graph = source if isinstance(source, Graph) else ExportSource(source, roots)
     logical = graph.requested_entry
+    # A mixed client still imports value modules. Their inferred selections
+    # can differ. Keep the joint snapshot for freshness without imposing it
+    # on each import. Staged copies have explicit roots.
+    if graph.is_frame and graph.inferred_providers == tuple(map(Path, roots)):
+        provider = {}
     response = request('export-group', path=str(logical), files=graph.physical_files(),
                        entries=entries, calls=calls, bundle=bundle, allowProvider=allow_provider, includeMap=source_maps,
                        **({'outputDir':str(output_dir)} if output_dir else {}), **provider)

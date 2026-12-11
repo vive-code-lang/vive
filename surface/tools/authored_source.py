@@ -151,6 +151,7 @@ class Graph(CapturedFiles):
                            providerFiles=list(map(str, providers)), **self.options)
         super().__init__(path, original, snapshot['files'])
         self.capture = snapshot['capture']
+        self.is_frame = snapshot.get('profile') == 'frame'
         self.inferred_providers = tuple(map(Path, snapshot.get('inferredProviders', ())))
         self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
 

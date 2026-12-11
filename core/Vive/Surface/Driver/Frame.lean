@@ -215,7 +215,7 @@ private def graph (i : Input) : IO Json := do
   let (path,src) := i.files.texts.head!
   let roots := if i.providers.isEmpty && i.files.surfaceCaptures.contains path then
     i.files.providerRoots path (i.files.importsAt path src).size else []
-  return json [("root",outline),("files",sources.filesJson libraries),("limits",json []),
+  return json [("profile","frame"),("root",outline),("files",sources.filesJson libraries),("limits",json []),
                ("inferredProviders",toJson roots),("capture",toJson sources.capture)]
 
 private def directory (r : Json) : IO FilePath := do
