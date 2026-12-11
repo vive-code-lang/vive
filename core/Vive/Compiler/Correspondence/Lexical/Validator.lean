@@ -25,8 +25,11 @@ def Verifier.targets (fn : Surface.CheckedFunction) (resolve : String → Option
 
 private def discover (dependencies : String → List String) : Nat → List String → Std.HashSet String → List String
   | k+1,n::rest,seen =>
-    let more := (dependencies n).filter (!seen.contains ·)
-    n :: discover dependencies k (more ++ rest) (more.foldl Std.HashSet.insert seen)
+    -- Charge the worker count once per name, even for repeated calls in one body.
+    let (more, queued) := (dependencies n).foldl (fun (fresh, visited) child =>
+      if visited.contains child then (fresh, visited)
+      else (child :: fresh, visited.insert child)) ([], seen)
+    n :: discover dependencies k (more.reverse ++ rest) queued
   | _,_,_ => []
 
 private def targetsOf (graph : Checked) (name : String) :=
