@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLayout
 import Vive.Core.LowWordPlan
+import Vive.Core.Optimize.Loops.Elements.Plan
 import Vive.Core.Optimize.Loops.WordPath
 import Vive.Core.StoredWordPlan
 
@@ -77,36 +78,6 @@ private def binary (words : Array Word) (op : IR.Bin) (a b : Arg) : Option Word 
   let .lanes l := x | none
   let .lanes r := wordAt words b | none
   return .lanes (← (Array.range 8).mapM fun i => byteBinary op l[i]! r[i]!)
-
-structure Invocation where
-  pc : Nat
-  op : Op
-  sample : Nat
-  captureHome : Option Nat
-  success : Nat
-  refusal : Nat
-  deriving Inhabited
-
-/-- An ordered operation on complete input and output elements. The call and
-    its ordinary and exceptional exits belong to the original checked site. -/
-structure Elements where
-  input : ByteLayout
-  output : ByteLayout
-  source : Nat
-  destination : Nat
-  read : Nat
-  written : Nat
-  length : Nat
-  finish : Nat
-  invocation : Invocation
-  capture : Option (MapCapture × Nat)
-  overflow : Option Nat
-  identity : Bool := false
-  zeroIdentity : Bool := false
-  selectedByte : Bool := false
-  valueFit : Bool := false
-  captureFit : Bool := false
-  deriving Inhabited
 
 private structure State where
   words : Array Word

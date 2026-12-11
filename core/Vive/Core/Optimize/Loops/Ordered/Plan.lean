@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Ordered.Body
 import Vive.Core.Optimize.Elision.Stream.Certificate
-import Vive.Core.Optimize.Loops.Elements
+import Vive.Core.Optimize.Loops.Elements.Plan
 import Vive.Core.Optimize.Loops.Objects
 
 /-! Ordered schedules carry the entry facts and recurrences needed by each access. -/

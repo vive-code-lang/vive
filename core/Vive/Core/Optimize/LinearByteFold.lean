@@ -17,8 +17,6 @@ def reader (p : Checked) (materialize : TableReader) : TableReader :=
     | some thunk => thunk.get
     | none => materialize name spec
 
-def width := 16
-
 def Kernel.ofWords? (words : Array UInt64) : Option Kernel := do
   guard (words.size == 256 && words.all (· ≤ 0xffffffff))
   let table : Table := fun byte => words[byte.toNat]!.toUInt32.toBitVec
