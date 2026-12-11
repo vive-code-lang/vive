@@ -266,7 +266,7 @@ A single native call can be shorter than the clock resolution. For a calibrated 
 
 ### Probe a Surface entry
 
-Use `--surface` to lower a Surface entry and map a source line back to checked Core instructions. `--expect` can expose a lowering error that affects both executors.
+Use `--surface` to map a line in a value function or a framed procedure to checked Core instructions. The probe uses `core_entry` from the source map to run the exported procedure. `--expect` can expose a lowering error that affects both executors.
 
 ```sh
 ./dev probe --surface surface/tests/numeric/shifts/candidate.vive keep 2 \
