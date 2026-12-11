@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check
+import Vive.Core.Check.Inputs
 import Vive.Core.Check.ProviderOrigin
 
 /-! In the lexical pass, physical projection annotations begin empty.
@@ -82,12 +82,9 @@ theorem mapped (s : MapSpec) (n o l : String) (v : Bool) : Clean (s.elaborate n 
   cases h : s.inPlace <;> simp [Clean,MapSpec.elaborate,MapSpec.procedure,h,Id.run]
 
 theorem expand (done : Admission.expandInput recheck d = .ok r) (ok : recheck → Clean d) : Clean r := by
-  let q := if recheck then d else {d with
-    childWindows := [], stagedResults := []
-    args := d.args.map fun s => {s with placeHome := none}
-    locals := d.locals.map fun s => {s with placeHome := none}}
+  let q := Admission.initialFrame recheck d
   have clean : Clean q := by
-    dsimp only [q]
+    dsimp only [q,Admission.initialFrame]
     split <;> first | exact ok (by assumption) | simp [Clean]
   change (match q.byteMap with
     | some spec => if q.floatFamily then pure q else pure { (spec.elaborate q.name q.origin q.location q.isPrivate) with sourceName := q.sourceName }

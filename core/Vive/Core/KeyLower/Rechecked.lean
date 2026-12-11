@@ -65,7 +65,7 @@ theorem bound_params (initial : Headers p)
   have src : Forward trace.expanded := by
     intro q hit
     obtain ⟨d, original, made⟩ := mapM_produced trace.expand hit
-    simp only [Admission.expandInput, ↓reduceIte] at made
+    simp only [Admission.expandInput, Admission.initialFrame, ↓reduceIte] at made
     split at made
     · split at made
       · rename_i family

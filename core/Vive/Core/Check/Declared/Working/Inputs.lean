@@ -119,10 +119,7 @@ theorem Initial.plain (values : d.valueInputs = []) (staged : d.stagedResults = 
   cases mode <;> simp [Initial,Twins,Registered,values,staged]
 
 theorem expand {recheck : Bool} (done : Admission.expandInput recheck d = .ok r) (ok : recheck → Registered d) : Initial recheck r := by
-  let q := if recheck then d else {d with
-    childWindows := [], stagedResults := []
-    args := d.args.map fun s => {s with placeHome := none}
-    locals := d.locals.map fun s => {s with placeHome := none}}
+  let q := Admission.initialFrame recheck d
   change (match q.byteMap with
     | some spec => if q.floatFamily then pure q else pure { (spec.elaborate q.name q.origin q.location q.isPrivate) with sourceName := q.sourceName }
     | none => atSource q.location (if recheck then ValueInputs.recheck q else ValueInputs.expand q)) = Except.ok r at done

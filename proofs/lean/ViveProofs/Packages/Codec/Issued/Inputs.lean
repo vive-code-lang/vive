@@ -41,7 +41,7 @@ private theorem mapped (spec : MapSpec) : (spec.elaborate name origin loc priv).
   simp [MapSpec.elaborate,MapSpec.procedure,Id.run]
 
 theorem expanded (good : Bare d) (made : Admission.expandInput false d = .ok r) : Bare r := by
-  simp only [Admission.expandInput,Bool.false_eq_true,↓reduceIte] at made
+  simp only [Admission.expandInput,Admission.initialFrame,Bool.false_eq_true,↓reduceIte] at made
   cases bm : d.byteMap <;> simp only [bm] at made
   · change Check.atSource _ (ValueInputs.expand _) = .ok _ at made
     apply value _ (Check.atSource_ok made)

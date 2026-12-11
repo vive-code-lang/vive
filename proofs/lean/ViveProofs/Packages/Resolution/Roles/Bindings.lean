@@ -36,7 +36,7 @@ private theorem value (input : Role d) (h : ValueInputs.expand d = .ok r) : Role
   cases h;exact form
 
 private theorem expanded (input : Role d) (made : expandInput true d = .ok r) : Role r := by
-  simp only [expandInput,↓reduceIte] at made
+  simp only [expandInput,initialFrame,↓reduceIte] at made
   split at made
   · split at made
     · cases made;exact input

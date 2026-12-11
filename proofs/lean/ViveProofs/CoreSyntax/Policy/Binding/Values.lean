@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check
+import Vive.Core.Check.Inputs
 import Vive.Core.Result.Lists
 import ViveProofs.CoreSyntax.Policy.Binding.Relation
 
@@ -83,7 +83,7 @@ theorem values (ok : ValueInputs.expand d = .ok out) : Kept d out := by
   exact base.then_ (copies ok)
 
 theorem expanded (ok : Admission.expandInput false d = .ok out) (applicable : d.byteMap = none) : Kept d out := by
-  simp only [Admission.expandInput,Bool.false_eq_true,if_false,applicable] at ok
+  simp only [Admission.expandInput,Admission.initialFrame,Bool.false_eq_true,if_false,applicable] at ok
   have kept := values (Result.of_mapError ok)
   exact ⟨kept.header,kept.calls⟩
 

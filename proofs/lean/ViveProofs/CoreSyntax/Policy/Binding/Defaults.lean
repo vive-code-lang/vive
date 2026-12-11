@@ -40,7 +40,7 @@ private theorem value_args (ok : ValueInputs.expand d = .ok out) : out.args = d.
   exact head
 
 theorem expanded_names (ok : Admission.expandInput false d = .ok out) (normal : d.byteMap = none) : offered out = offered d := by
-  simp only [Admission.expandInput,Bool.false_eq_true,if_false,normal] at ok
+  simp only [Admission.expandInput,Admission.initialFrame,Bool.false_eq_true,if_false,normal] at ok
   have same := value_args (Result.of_mapError ok)
   unfold offered
   rw [same,List.map_map]

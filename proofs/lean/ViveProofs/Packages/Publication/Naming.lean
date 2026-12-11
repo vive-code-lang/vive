@@ -36,7 +36,7 @@ private theorem value (ok : ValueInputs.expand d = .ok q) : identity q = identit
 theorem expansion (done : expandInput false d = .ok q) : q.isPrivate = d.isPrivate ∧ site q = site d := by
   apply Prod.mk.inj
   change identity q = identity d
-  simp only [expandInput,Bool.false_eq_true,↓reduceIte] at done
+  simp only [expandInput,initialFrame,Bool.false_eq_true,↓reduceIte] at done
   split at done
   · split at done <;> cases done <;> rfl
   have copy := value (Check.atSource_ok done)
