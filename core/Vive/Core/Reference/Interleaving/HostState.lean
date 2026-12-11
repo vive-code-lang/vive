@@ -116,7 +116,7 @@ private theorem Began.saved (inputs : Began source p names q args)
     start.size = proc.decl.slots.length ∧ Suspended source p stack := by
   obtain ⟨_,_,resolved,⟨proof⟩⟩ := inputs.body
   induction saved with
-  | root => exact ⟨by simp [entrySlots,Proc.slots,inputs.valid.arity],by simp [Suspended]⟩
+  | root => exact ⟨entrySlots_width inputs.valid.arity,by simp [Suspended]⟩
   | @push proc first stack pc slots name ts xs ws y n actual parents callee prior path site prepared found _ ih =>
     let caller := Machine.Frame.mk proc pc slots
     have here : Current p policy q args caller stack := ⟨_,prior,path⟩
@@ -124,7 +124,7 @@ private theorem Began.saved (inputs : Began source p names q args)
     have input := inputs.prepare here site formals prepared
     have now : Typed source p caller :=
       ⟨(Provider.History.frame_size path).trans ih.1,Composition.suppliedCurrent proof resolved inputs.valid here.typed⟩
-    refine ⟨by simp [entrySlots,Proc.slots,input.arity],fun k member => ?_⟩
+    refine ⟨entrySlots_width input.arity,fun k member => ?_⟩
     rcases List.mem_cons.mp member with rfl|member
     · exact now.park xs
     · exact ih.2 k member

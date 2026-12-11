@@ -158,12 +158,9 @@ theorem Watch.entry {k : Watch rs} (ok : rights p q) (len : input.size = q.decl.
     have outside : ¬i < q.decl.args.length := by omega
     simp only [decide_eq_false outside,Bool.false_or,Proc.slots,List.getElem?_append,if_neg outside] at known
     rw [CallInventory.value_eq_join] at actual
-    simp only [entrySlots,Array.getElem?_append,if_neg formal,Array.getElem?_map,List.getElem?_toArray] at actual
-    rw [len] at actual
+    rw [entrySlots_local (by omega),len] at actual
     cases slot : q.decl.locals[i-q.decl.args.length]? <;> simp [slot] at actual known
-    rename_i localSlot
-    change (localSlot.byteSource.bind (initialView input)).map Value.byteView = _ at actual
-    simp [known] at actual
+    simp [initialLocal,known] at actual
   · simp only [Hosted.tracked,Bool.or_eq_true,List.contains_iff_mem,not_or] at tracked
     exact ⟨fun h => (tracked.1 h).elim,fun h => (tracked.2 h).elim⟩
 

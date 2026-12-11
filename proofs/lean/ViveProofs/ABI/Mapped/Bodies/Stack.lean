@@ -50,7 +50,7 @@ theorem initial (g : Group u top extra) (size : args.size = g.root.proc.decl.arg
     Related g space mem policy (.next (frame g.root.proc args) [] mem) (Body.start u.unit top.2 cells) := by
   have start := g.verified top g.member _ g.selected
   simp only [Body.start,(Inventory.contains g.selected).2,start.start]
-  exact .running start start.accepts.1 (entry_size size) (.enter (entry_size size)) (entry.restrict start.accepts.2) .nil
+  exact .running start start.accepts.1 (entrySlots_width size) (.enter (entrySlots_width size)) (entry.restrict start.accepts.2) .nil
 
 private theorem done (parents : Stack g space mem policy w cells ks cs) (out : Holds u.schema space mem (results w.proc flag) cells s)
     (site : w.proc.code[pc]? = some (.ret flag)) :

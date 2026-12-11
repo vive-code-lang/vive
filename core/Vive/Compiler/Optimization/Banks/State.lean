@@ -104,7 +104,7 @@ theorem start (ok : Body a b scope) (empty : (scope.methods.worker b.decl.name).
   apply Related.next (full := scope.methods.bound b)
   have width : (entrySlots a args).size = b.decl.slots.length := by
     simp [entrySlots,Proc.slots,arity,count,ok.layout.1]
-  refine ⟨.entry,by simp [entrySlots,Proc.slots,arity],?_,rfl,fresh a,_,width,by simp [empty,Correspondence.Frame.Homes.Holds],.entry⟩
+  refine ⟨.entry,entrySlots_width arity,?_,rfl,fresh a,_,width,by simp [empty,Correspondence.Frame.Homes.Holds],.entry⟩
   simp [entrySlots,privateBanks,System.initial]
 
 end Vive.Compiler.Optimization.Banks

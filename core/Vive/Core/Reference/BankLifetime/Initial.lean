@@ -22,7 +22,7 @@ theorem Ready.enter (h : Ready ss) : Ready (entrySlots q ss) := by
   rw [Array.toList_append,List.all_append,h]
   simp only [Bool.true_and,List.all_eq_true,Array.toList_map,List.mem_map]
   rintro _ ⟨slot,_,rfl⟩
-  change nonOwner ((slot.byteSource.bind (initialView ss)).map Value.byteView) = true
+  unfold initialLocal
   cases slot.byteSource.bind (initialView ss) <;> rfl
 
 abbrev start (base : World) (q : CheckedProc) (args : Slots) (grants : Standard.Local) : Activation :=

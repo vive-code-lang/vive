@@ -110,7 +110,7 @@ theorem Valid.returned (proof : Valid r p q.decl.slots.length) (agreement : Orde
       p.script.forms[i]? = some (.halt ok) ∧ Chain .outside marks cursor := by
   obtain ⟨pc,i,events,path,source,ret⟩ := agreement.returned arity run
   obtain ⟨marks,records⟩ := (records_iff (r := r)).mpr source
-  have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,arity]
+  have width : (entrySlots q args).size = q.decl.slots.length := entrySlots_width arity
   rw [←width] at proof
   obtain ⟨cur,trace⟩ := proof.follows records
   exact ⟨pc,i,events,marks,cur,path,records,ret,trace⟩

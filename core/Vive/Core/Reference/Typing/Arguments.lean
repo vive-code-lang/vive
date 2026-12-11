@@ -101,9 +101,8 @@ private theorem initial_local (literals : Literals q.decl) (input : Inputs p.rec
     (sig : Signature (env p q.decl plan)) (hit : q.decl.locals[j]? = some slot) :
     Payload p.records slot.ty slot.live (entrySlots q args)[q.decl.args.length + j]! := by
   obtain ⟨live, valid⟩ := local_source sig hit
-  rw [CallInventory.value_eq_join, entrySlots, Array.getElem?_append_right (by rw [input.arity]; omega),
-    input.arity, Nat.add_sub_cancel_left, Array.getElem?_map, List.getElem?_toArray, hit]
-  change Payload p.records slot.ty slot.live ((slot.byteSource.bind (initialView args)).map Value.byteView)
+  have declared : q.decl.locals[q.decl.args.length+j-args.size]? = some slot := by simpa [input.arity,Nat.add_sub_cancel_left] using hit
+  rw [entrySlots_local_value (by rw [input.arity]; omega) declared,initialLocal]
   rw [← live]
   cases source : slot.byteSource with
   | none => exact .vacant

@@ -260,7 +260,7 @@ theorem provider_frame
   have source := prepared ran
   obtain ⟨links,checked⟩ := Bool.and_eq_true_iff.mp passed
   have rootHere := List.mem_of_find?_eq_some rootLookup
-  have shape := saved.size rootHere (by simp [entrySlots,Proc.slots,arity]) (linked_arity links (saved.member rootHere))
+  have shape := saved.size rootHere (entrySlots_width arity) (linked_arity links (saved.member rootHere))
   have published : ReturnBounds.Issued l.graph l.effects.returned (InputPlan.analyze l.graph) := by
     rw [source.effects]
     exact ReturnBounds.issued_bodies (fun q h => ⟨linked_name links h,(linked_at links h).2.1⟩)

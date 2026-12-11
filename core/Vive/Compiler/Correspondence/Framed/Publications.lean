@@ -99,7 +99,7 @@ theorem Publications.execution {b : Body src ctx g q} (h : b.Publications)
       ∀ site ∈ p.exits.toList, ∀ row, site.tuple? = some row → row.result.returnPC b.script = .ok i →
         row.spec.1 = ok ∧ row.result.Timeline (Frame.Expansion.source b) q policy (entrySlots q args) slots events := by
   obtain ⟨pc,events,path,ret⟩ := Frame.Order.execution run
-  obtain ⟨i,active⟩ := h.returned raw (by simp [entrySlots,Proc.slots,size]) path ret
+  obtain ⟨i,active⟩ := h.returned raw (entrySlots_width size) path ret
   exact ⟨pc,events,i,path,ret,active⟩
 
 structure Properties (b : Body src ctx g q) : Prop where

@@ -65,7 +65,7 @@ theorem agreement (cert : Native.MappedC.Bodies.Ordered.Certificate u key)
     (entry : Holds u.schema space mem (inputs cert.root.proc) cells (entrySlots cert.root.proc args)) (fuel : Nat) :
     Status u.schema cert.root.proc space mem (exec u.graph policy fuel (frame cert.root.proc args) [] mem)
       (Body.run space u.unit fuel (Body.start u.unit key.2 cells)) := by
-  have len := entry_size size
+  have len := entrySlots_width size
   rw [Body.start,(Inventory.contains cert.selected).2]
   exact forward cert fuel cert.start.1 (.enter len) cert.start.2.1 .outside len (entry.restrict cert.start.2.2.2.1.2)
 

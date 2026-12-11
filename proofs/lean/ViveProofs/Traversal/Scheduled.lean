@@ -107,7 +107,7 @@ private theorem tree (seen : Hosted.Visits program source.graph names policy q a
   | active here => exact .active (live source table found here)
   | done arity ret _ =>
     obtain ⟨pc,path,site⟩ := ret
-    exact .done site (observed source table found (by simp [entrySlots,Proc.slots,arity]) path)
+    exact .done site (observed source table found (entrySlots_width arity) path)
   | joining here site l r _ _ il ir =>
     exact .join (live source table found here) site l r (il ⟨_,Hosted.found l⟩) (ir ⟨_,Hosted.found r⟩)
 

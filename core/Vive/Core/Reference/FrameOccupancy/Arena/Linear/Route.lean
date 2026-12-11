@@ -11,14 +11,10 @@ theorem Local.entry (h : Local rs q.decl) (typed : Inputs rs q.decl args) :
     NoLocals q.decl (entrySlots q args) := by
   intro i member past
   have valid := (h i member past).1
-  cases pos : q.decl.locals[i - q.decl.args.length]?
-  · simp [pos] at valid
-  rename_i slot
-  have source : slot.byteSource = none := by simpa [pos,Option.isNone_iff_eq_none] using valid
-  rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_right (typed.arity.symm ▸ past),
-    Array.getElem?_map,List.getElem?_toArray,typed.arity,pos]
-  change (slot.byteSource.bind (initialView args)).map Value.byteView = none
-  simp [source]
+  rw [CallInventory.value_eq_join]
+  apply entry_vacant (typed.arity.symm ▸ past)
+  rw [typed.arity]
+  cases pos : q.decl.locals[i-q.decl.args.length]? <;> simp_all
 
 theorem Local.exit (h : Local rs d) (ret : Outputs rs d args ok slots) : NoLocals d slots := by
   intro i member past
