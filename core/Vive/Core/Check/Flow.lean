@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.ControlFlow
 import Vive.Core.Loans.Rebase
 import Vive.Analysis.Unseen
@@ -6,6 +7,7 @@ import Vive.Analysis.OrderedWorklist
 import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Join
+import Vive.Core.Check.SlotEffects
 import Vive.Core.Check.LoanLiveness
 import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
@@ -15,39 +17,6 @@ import Vive.Core.VacantSuffix
 namespace Vive.Core
 
 open Check
-
-/-- A propagation marker occupies the complete continuation. A call
-    retains its parsed edge separately from its operand names. -/
-def Check.propagationSuffix : Vive.Source.Instruction → Bool
-  | .invoke call => (call.edge matches .propagate)
-  | .supplied call => call.suffix == ["?"]
-  | .text words => words.dropWhile (fun w => !["->","else","?"].contains w) == ["?"]
-
-/-- An operation can use a refusal suffix. Direct control instructions
-    carry their complete set of operands, including any named targets. -/
-def Check.refusalRequest (line : Line) :=
-  match line.words with
-  | "return" :: _ | "fault" :: _ | "jump" :: _ | "branch" :: _ => false
-  | _ => propagationSuffix line.content
-
-/-- A standalone final `?` branches to an ordinary refusal. Share one return
-    block, including an existing source `return err` when one is present. -/
-def Check.expandRefusals (d : Proc) : Proc := Id.run do
-  let some first := d.body.find? refusalRequest | return d
-  let target := d.body.findIdx? (·.words == ["return", "err"])
-  let body := d.body.map fun line => if refusalRequest line then
-    { line with content := line.words.dropLast ++ ["else", refusalLabel] } else line
-  return { d with
-    labels := (refusalLabel, target.getD d.body.size) :: d.labels
-    body := if target.isSome then body else body.push { location := first.location, content := ["return", "err"] } }
-
-@[inline] def Check.entrySlot (d : Proc) (slot : Slot) : Result SlotState := do
-  if !slot.live then return .vacant
-  if let some origins := slot.origins then
-    let loan ← (declaredLoan d origins).mapError fun e =>
-      s!"{slot.location.getD d.location}: {e} (initial loan of '{slot.name}' in procedure '{d.sourceName}')"
-    return .loan loan
-  return .live
 
 namespace Check.Flow
 

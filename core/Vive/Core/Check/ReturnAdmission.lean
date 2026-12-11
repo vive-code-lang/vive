@@ -1,5 +1,5 @@
 import Vive.Core.Requirements.Structural
-import Vive.Core.Check.Effects
+import Vive.Core.Check.FrameBoundary
 import Vive.Core.Reference.Primitive
 import Vive.Core.Result.Lists
 
