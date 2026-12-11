@@ -153,7 +153,7 @@ theorem nameInstances_symbols (p : Checked) (instances : List ProcInstance) :
 
 private theorem view_symbol (built : view dispatch bodies (inst,symbol) = .ok pair) :
     pair.1.decl.name = symbol := by
-  cases found : bodies.find? (fun row => row.1.decl.name == inst.name) with
+  cases found : bodies.get inst.name with
   | none => simp [view,found] at built
   | some body =>
     obtain ⟨proc,original⟩ := body
@@ -211,7 +211,7 @@ theorem prepared_alias_lookup {p safe : Checked} {sources origins : List Proc}
     cases list : nameInstances p instances with
     | nil => simp [list] at requested
     | cons _ _ => rfl
-  cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (p.procs.zip sources)) with
+  cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (sourceIndex p.procs sources)) with
   | error msg => simp [prepare,inhabited,built,Bind.bind,Except.bind,pure,Except.pure] at prepared
   | ok rows =>
     simp only [prepare,inhabited,Bool.false_eq_true,if_false,built,Bind.bind,Except.bind,pure,Except.pure,
@@ -252,7 +252,7 @@ theorem prepared_enumerated_default {p safe : Checked} {sources origins : List P
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == callee) = some (proc,original)) :
     ∃ (symbol : String) (copy : CheckedProc), (nameInstances p instances).lookup (ProcInstance.ofCall callee types bindings) = some symbol ∧
       p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
-      calls p.methods (nameInstances p instances) bindings (.step (.call callee types args windows) yes no) =
+      calls p.methods (.build (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
         .step (.call symbol [] args windows) yes no ∧ safe.findProc? symbol = some copy ∧
       copy.unwind = proc.unwind ∧ safe.records = p.records ∧
       ∀ {i : Nat} {slot : Slot}, proc.decl.slots[i]? = some slot → (copy.decl.slots[i]?).map (·.ty) =
@@ -261,7 +261,8 @@ theorem prepared_enumerated_default {p safe : Checked} {sources origins : List P
   have tuple : ProcInstance.ofCall callee types bindings = ⟨callee,actualTypes bindings types⟩ := by
     rw [actual_call_types callee]
     rfl
-  obtain ⟨selected,rewrite⟩ := default_call (args := args) (windows := windows) (yes := yes) (no := no)
+  obtain ⟨selected,rewrite⟩ := default_call (named := .build (nameInstances p instances)) (args := args)
+    (windows := windows) (yes := yes) (no := no)
     row defaultBody miss (tuple ▸ alias)
   have covered : (ProcInstance.ofCall callee types bindings,symbol) ∈ nameInstances p instances := by
     obtain ⟨before,after,joined,_⟩ := List.lookup_eq_some_iff.mp alias
@@ -285,7 +286,7 @@ theorem resolved_default_disposal {p safe : Checked} {i : Nat} {slot : Slot} (im
     (atSlot : proc.decl.slots[i]? = some slot) :
     ∃ (symbol : String) (copy : CheckedProc),
       p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
-      calls p.methods (nameInstances p instances) bindings (.step (.call callee types args windows) yes no) =
+      calls p.methods (.build (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
         .step (.call symbol [] args windows) yes no ∧ safe.findProc? symbol = some copy ∧
       ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
         safe.callRestrictions visits .noFault = .ok faulty →

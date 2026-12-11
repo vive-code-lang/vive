@@ -20,7 +20,7 @@ structure InstanceView (q r : CheckedProc) (bs : List (String × Ty)) : Prop whe
   operation : ∀ {pc : Nat} {op y z}, q.code[pc]? = some (.step op y z) → Noncall op →
     ∃ f : ReadMap, f.Typed r.decl.slots.toArray ∧ r.code[pc]? = some (.step (f.operation op) y z)
 
-private theorem selected_edges (m : MethodTable) (ys : List (ProcInstance × String)) (bs) (ins : Instr) (sym) :
+private theorem selected_edges (m : MethodTable) (ys : InstanceNames) (bs) (ins : Instr) (sym) :
     Instr.successors (calls m ys bs ins sym) = Instr.successors ins := by
   unfold calls
   split <;> try rfl
@@ -73,7 +73,7 @@ private theorem left {xs : List α} {ys : List β} (m : (a,b) ∈ xs.zip ys) : a
     exact List.mem_cons_of_mem _ (ih tail)
 
 private theorem emitted_view {p : Checked} (unique : (p.procs.map (·.decl.name)).Nodup)
-    (known : p.findProc? i.name = some q) (made : view d (p.procs.zip sources) (i,n) = .ok pair) :
+    (known : p.findProc? i.name = some q) (made : view d (sourceIndex p.procs sources) (i,n) = .ok pair) :
     pair.1 = instantiate d q i n := by
   unfold view at made
   dsimp only at made

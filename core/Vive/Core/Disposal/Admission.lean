@@ -61,7 +61,7 @@ theorem prepared_instance {p safe : Checked} {sources origins : List Proc}
     cases named : nameInstances p instances with
     | nil => simp [named] at requested
     | cons _ _ => rfl
-  cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (p.procs.zip sources)) with
+  cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (sourceIndex p.procs sources)) with
   | error msg =>
     simp [prepare,inhabited,built,Bind.bind,Except.bind,Pure.pure,Except.pure] at prepared
   | ok rows =>
@@ -93,7 +93,7 @@ theorem prepared_original {p safe : Checked} {sources origins : List Proc}
     subst safe
     exact ⟨proc,found,rfl,rfl,rfl⟩
   | false =>
-    cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (p.procs.zip sources)) with
+    cases built : (nameInstances p instances).mapM (view (dispatchFor p (nameInstances p instances)) (sourceIndex p.procs sources)) with
     | error msg => simp [prepare,empty,built,Bind.bind,Except.bind,Pure.pure,Except.pure] at prepared
     | ok rows =>
       have result := prepared
@@ -129,11 +129,11 @@ theorem prepared_exact_target {p safe : Checked} {sources origins : List Proc}
     (hit : implementations.targets.lookup (actualTypes bindings types) = some target)
     (found : p.findProc? target = some proc) :
     p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok ⟨target,[]⟩ ∧
-      calls p.methods (nameInstances p instances) bindings (.step (.call callee types args windows) yes no) =
+      calls p.methods (.build (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
         .step (.call target [] args windows) yes no ∧
       ∃ body, safe.findProc? target = some body ∧ body.decl = proc.decl ∧
         body.unwind = proc.unwind ∧ safe.records = p.records := by
-  obtain ⟨selected,rewrite⟩ := exact_call (named := nameInstances p instances) (args := args)
+  obtain ⟨selected,rewrite⟩ := exact_call (named := .build (nameInstances p instances)) (args := args)
     (windows := windows) (yes := yes) (no := no) row hit
   have same : (ProcInstance.ofCall callee types bindings) = ⟨callee,actualTypes bindings types⟩ := by
     rw [actual_call_types callee]
@@ -203,13 +203,14 @@ theorem prepared_default_local_no_owned_resource {p safe : Checked} {sources ori
     (body : copy.filterMapReachable (Analysis.select safe faulty) = .ok sites) (selected : chosen ∈ sites)
     (obligation : copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen) :
     p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
-      calls p.methods (nameInstances p instances) bindings (.step (.call callee types args windows) yes no) =
+      calls p.methods (.build (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
         .step (.call symbol [] args windows) yes no ∧
       ¬ OwnsResource p.records (slot.ty.subst (proc.decl.params.zip (ProcInstance.ofCall callee types bindings).types)) := by
   have same : (ProcInstance.ofCall callee types bindings) = ⟨callee,actualTypes bindings types⟩ := by
     rw [actual_call_types callee]
     rfl
-  obtain ⟨dispatch,rewrite⟩ := default_call (args := args) (windows := windows) (yes := yes) (no := no)
+  obtain ⟨dispatch,rewrite⟩ := default_call (named := .build (nameInstances p instances)) (args := args)
+    (windows := windows) (yes := yes) (no := no)
     row defaultBody miss (same ▸ alias)
   exact ⟨same ▸ checked_default_dispatch dispatch,rewrite,prepared_local_no_owned_resource prepared (alias_member alias) source atSlot
     enabled accepted restrictions copy isCopy body selected obligation⟩

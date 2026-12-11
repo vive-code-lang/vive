@@ -15,8 +15,8 @@ private theorem find_decls {qs : List CheckedProc} {ds : List Proc}
     exact ih hit
 
 private theorem views_decls {qs : List CheckedProc} {ds : List Proc} {xs : List (ProcInstance × String)}
-    (ok : xs.mapM (view dispatch (qs.zip ds)) = .ok rows) :
-    ∃ ys, xs.mapM (view dispatch (qs.zip (qs.map (·.decl)))) = .ok ys ∧ ys.unzip.1 = rows.unzip.1 := by
+    (ok : xs.mapM (view dispatch (sourceIndex qs ds)) = .ok rows) :
+    ∃ ys, xs.mapM (view dispatch (sourceIndex qs (qs.map (·.decl)))) = .ok ys ∧ ys.unzip.1 = rows.unzip.1 := by
   induction xs generalizing rows with
   | nil => cases ok; exact ⟨[], rfl, rfl⟩
   | cons row xs ih =>

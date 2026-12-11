@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex
 import Vive.Identifier.Fresh
 import Vive.Core.SSA.Build
-import Vive.Core.Instantiation.Callees
+import Vive.Core.Instantiation.Names
 import Vive.Core.TypeBindings
 
 /-! The source checker normally propagates a generic body's resource, worker
@@ -34,7 +35,7 @@ def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.ru
 def actualTypes (bindings : List (String × Ty)) (types : List Ty) :=
   if bindings.isEmpty then types else types.map (·.subst bindings)
 
-def calls (methods : MethodTable) (named : Names) (bindings : List (String × Ty))
+def calls (methods : MethodTable) (named : InstanceNames) (bindings : List (String × Ty))
     (ins : Instr) (symbolic := false) : Instr := match ins with
   | .step (.call callee types args windows) yes no =>
     let types := actualTypes bindings types
@@ -89,7 +90,7 @@ theorem receiver_call (row : methods.lookup callee = some implementations)
 
 structure Dispatch where
   methods : MethodTable
-  names : Names
+  names : InstanceNames
   signatures : SSA.Signatures
 
 /-- All bodies in the safety graph see the same checked declarations, including
@@ -101,7 +102,7 @@ def dispatchFor (p : Checked) (named : Names) : Dispatch := Id.run do
     if let some q := source[inst.name]? then
       let bindings := q.decl.params.zip inst.types
       sigs := sigs.insert symbol (SSA.signature q.decl (·.subst bindings))
-  return ⟨p.methods, named, sigs⟩
+  return ⟨p.methods, .build named, sigs⟩
 
 private def unchanged (d : Dispatch) (previous : SSA.Signatures) : Instr → Bool
   | .step (.call name types ..) .. =>
@@ -174,13 +175,21 @@ def instantiate (dispatch : Dispatch) (proc : CheckedProc)
   let implicitForgets := proc.implicitForgets.map fun (pc, ty) => (pc, ty.subst bindings)
   bindCalls dispatch bindings {proc with decl, implicitForgets}
 
-/-- Source and checked bodies stay in the same order when the additional views are issued. -/
-def view (dispatch : Dispatch) (bodies : List (CheckedProc × Proc))
+/-- Index the checked procedure together with its source annotation. -/
+abbrev sourceIndex (procs : List CheckedProc) (sources : List Proc) :=
+  Analysis.NameIndex.first (fun row : CheckedProc × Proc => row.1.decl.name) (procs.zip sources)
+
+def view (dispatch : Dispatch) (bodies : Analysis.NameIndex (Option (CheckedProc × Proc)))
     (row : ProcInstance × String) : Result (CheckedProc × Proc) := do
   let (inst,symbol) := row
-  let some (proc,source) := bodies.find? (fun pair => pair.1.decl.name == inst.name)
+  let some (proc,source) := bodies.get inst.name
     | throw s!"unknown procedure '{inst.name}'"
   return (instantiate dispatch proc inst symbol,source)
+
+/-- Take an already built dispatch so Lean does not rebuild the name
+    index in the callback for each instance. -/
+private def Dispatch.concrete (d : Dispatch) (instances : List ProcInstance) : List ProcInstance :=
+  instances.map fun inst => (d.names.lookup inst).elim inst fun name => ⟨name, []⟩
 
 /-- Only the three interprocedural safety checks consume these views. Slots,
     source locations, control flow and unwind masks come from the checked body.
@@ -190,10 +199,11 @@ def prepare (p : Checked) (instances : List ProcInstance) (sources : List Proc) 
   let named := nameInstances p instances
   if named.isEmpty then return (p, instances, sources)
   let dispatch := dispatchFor p named
-  let additional ← named.mapM (view dispatch (p.procs.zip sources))
+  let bodies := sourceIndex p.procs sources
+  let additional ← named.mapM (view dispatch bodies)
   let original := p.procs.map (bindCalls dispatch [])
   let (procs, origins) := additional.unzip
-  let concrete := instances.map fun inst => (named.lookup inst).elim inst fun name => ⟨name, []⟩
+  let concrete := dispatch.concrete instances
   return ({p with procs := original ++ procs}, concrete, sources ++ origins)
 
 end Vive.Core.AdmissionInstances

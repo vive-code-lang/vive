@@ -80,16 +80,16 @@ private theorem family : (show ProcedureBindings from {hasDefault := false}).fam
 private theorem receiver : (show ProcedureBindings from {hasDefault := false}).receiverTarget? ts = none := by
   cases ts <;> rfl
 
-private theorem call (plain : Plain p n) : AdmissionInstances.calls p.methods xs []
+private theorem call (plain : Plain p n) : AdmissionInstances.calls p.methods (.build xs) []
     (.step (.call n ts args ws) y z) symbolic = label (namedAs xs) (.step (.call n ts args ws) y z) := by
   rcases plain with none_ | empty_ <;>
     simp [AdmissionInstances.calls,AdmissionInstances.actualTypes,MethodTable.target?, *,ProcedureBindings.fixedReceiver?,
-      family,receiver,label,namedAs]
+      family,receiver,label,namedAs,InstanceNames.lookup_build]
   all_goals cases xs.lookup ⟨n,ts⟩ <;> rfl
 
 theorem Stable.bind (ok : Stable p q) (all : List ProcInstance) :
     Renamed (namedAs (nameInstances p all)) q (bindCalls (dispatchFor p (nameInstances p all)) [] q) := by
-  let f := fun ins => AdmissionInstances.calls p.methods (nameInstances p all) [] ins (!q.decl.params.isEmpty)
+  let f := fun ins => AdmissionInstances.calls p.methods (.build (nameInstances p all)) [] ins (!q.decl.params.isEmpty)
   let g := label (namedAs (nameInstances p all))
   have invariant {pc : Nat} {ins} (fetch : q.code[pc]? = some ins) : f ins = g ins := by
     cases ins <;> try rfl
