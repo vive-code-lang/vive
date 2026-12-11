@@ -48,7 +48,7 @@ def positional_calls(source, calls, *, counts=False):
 class Call:
     name: str
     args: tuple[int | str, ...]
-    result: int | None
+    result: int | list[int] | None
     after: bytes | None = None
     fuel: int | None = None
     deny: int = -1  # Native history fixtures use -1 for no allocation refusal.

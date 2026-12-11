@@ -13,12 +13,12 @@ export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
 lake env python3 bench/utf8-mutate/check.py "$PWD" "$out/histories"
 lake env python3 bench/utf8-mutate/check_indexed_roundtrip.py "$PWD" "$out/histories" "$out/indexed"
-lake env python3 bench/utf8-mutate/check_capacity.py "$PWD" "$out/capacity"
-lake env python3 bench/utf8-mutate/check_replace.py "$PWD" "$out/replace"
+python3 bench/utf8-mutate/check_capacity.py "$PWD" "$out/capacity"
+python3 bench/utf8-mutate/check_replace.py "$PWD" "$out/replace"
 lake env python3 bench/utf8-mutate/check_replace_loan.py "$PWD" "$out/loans"
 ```
 
-The [history replay](check.py) compares encoded bytes against Rust and observes the backing allocation on refusal. The [indexed replay](check_indexed_roundtrip.py) checks insertions and removals of every Unicode scalar. Add `--full-reference` to replay each saved history through the interpreter. [Capacity](check_capacity.py), [replacement](check_replace.py) and [loan rejection](check_replace_loan.py) run independently.
+The [history replay](check.py) compares encoded bytes against Rust and observes the backing allocation on refusal. The [indexed replay](check_indexed_roundtrip.py) checks insertions and removals of every Unicode scalar. Add `--full-reference` to replay each saved history through the interpreter. [Capacity](check_capacity.py), [replacement](check_replace.py) and [loan rejection](check_replace_loan.py) run independently. Capacity and replacement save their samples and use the [compiled Reference reader](../../tests/integration/ReferenceCases.lean) to check results, bytes, allocation attempts and release of owners.
 
 ## Find a text study
 
