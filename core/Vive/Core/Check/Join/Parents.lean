@@ -2,6 +2,7 @@
 import Vive.Core.Check.Join.Inputs
 import Vive.Core.Check.OperandTypes.Deferred
 import Vive.Core.Typing.Traversal
+import Vive.Core.Loans.Shared
 
 /-! For a well-formed borrowed destination, each immediate parent
     is an operand in the instruction. Qualified values retain their
