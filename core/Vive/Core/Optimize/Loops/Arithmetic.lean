@@ -1,11 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.SSA.WordFacts
-import Vive.Core.Optimize.Elision.Stream.Certificate
+import Vive.Core.Optimize.Loops.Ordered.Guards
 
 namespace Vive.Core.Loops.Arithmetic
-
-private def top := UInt64.size - 1
 
 /-- A mathematical upper bound `scale * parameter + bias`. A wrapping
     unsigned sum or product is at most its mathematical value. Coefficients
@@ -26,7 +24,7 @@ private def Upper.combine (op : Bin) (a b : Upper) : Option Upper := do
       guard (a.scale == 0 || b.scale == 0)
       some (a.scale*b.bias + b.scale*a.bias,a.bias*b.bias)
     | _ => none
-  guard (scale ≤ top && bias ≤ top)
+  guard (scale ≤ wordMax && bias ≤ wordMax)
   return ⟨parameter,scale,bias⟩
 
 private abbrev Memo := Std.HashMap SSA.Value (Option Upper)
@@ -55,7 +53,7 @@ private partial def project (p : CheckedProc) (r : Region) (w : SSA.Word) :
       | .step (.bin .band _ _ (.literal n)) .. | .step (.bin .band _ (.literal n) _) .. =>
         return some {bias := n.toNat}
       | .step (.bin .shr _ _ (.literal n)) .. =>
-        return some {bias := top >>> (n.toNat % 64)}
+        return some {bias := wordMax >>> (n.toNat % 64)}
       | .step (.bin .shl _ a (.literal n)) .. =>
         let some x ← read a | return none
         return x.combine .mul {bias := 1 <<< (n.toNat % 64)}
@@ -96,8 +94,8 @@ private def growth (defs : Definitions p) (r : Region) (v : SSA.Value) :
     nonzero value, so it takes at most a word's worth of iterations. -/
 private def Growth.visits (g : Growth) (bound : Nat) : Nat := Id.run do
   if g.seed > bound then return 0
-  if g.scale == 0 then return if g.bias ≤ bound then top else 1
-  if g.scale*g.seed + g.bias ≤ g.seed then return top
+  if g.scale == 0 then return if g.bias ≤ bound then wordMax else 1
+  if g.scale*g.seed + g.bias ≤ g.seed then return wordMax
   if g.scale == 1 then return (bound-g.seed)/g.bias+1
   let mut x := g.seed
   let mut visits := 0
@@ -107,20 +105,6 @@ private def Growth.visits (g : Growth) (bound : Nat) : Nat := Id.run do
   return visits
 
 open Optimizer.Elision.Stream (Fitted)
-
-structure Plan where
-  tests : Std.HashSet Nat := {}
-  maxLaps : Nat := UInt64.size-1
-  facts : Std.HashMap Nat Fitted := {}
-  deriving Inhabited
-
-def Plan.bounded (a : Plan) : Bool := a.maxLaps < top
-
-def Plan.highZero (a : Plan) (pc : Nat) : Bool :=
-  a.facts[pc]?.any (·.kind == .high)
-
-def Plan.taken (a : Plan) (pc : Nat) : Bool :=
-  a.tests.contains pc || a.facts[pc]?.any (·.kind != .high)
 
 /-- Recover a constant factor applied to a slot during this lap. Before
     entry, the stored product itself is already an invariant. -/
@@ -193,7 +177,7 @@ def select (defs : Definitions p) (r : Region) (spans : Array Span) : Plan := Id
       growths := growths.insert v g
       memo := m
     let some g := growths[v]?.join | continue
-    let laps := if u.scale == 0 then top else g.visits ((top-u.bias)/u.scale)
+    let laps := if u.scale == 0 then wordMax else g.visits ((wordMax-u.bias)/u.scale)
     if laps > 1 then
       out := {out with tests := out.tests.insert pc, maxLaps := min out.maxLaps laps}
   return out

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Ordered.Guards
 import Vive.Core.Optimize.Loops.Lap
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.SSA.WordFacts
@@ -9,20 +10,6 @@ import Vive.Core.SSA.WordFacts
 namespace Vive.Core.Loops.FieldRanges
 
 open SSA.WordFacts
-
-structure Probe where
-  pc : Nat
-  root : Nat
-  high : UInt64
-  fields : Std.HashSet Nat := {}
-  deriving Inhabited
-
-structure Plan where
-  inputs : List Nat := []
-  high : UInt64 := 0
-  probes : Std.HashMap Nat Probe := {}
-  cost : Nat := 0
-  deriving Inhabited
 
 private structure Domain where
   seeds : Cache := {}
