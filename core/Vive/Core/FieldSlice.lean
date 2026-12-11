@@ -119,7 +119,7 @@ theorem pack_wordAt (v : ByteView) (m : Memory) (i : Nat) (l : ByteLayout) :
   have len : (regionOctets v m i l).length = l.bytes := by simp [regionOctets]
   apply eq_of_octets (n := l.bytes)
   · simpa [len] using pack_lt (regionOctets v m i l)
-  · have max : l.maxValue.toNat+1 = 256^l.bytes := by cases l <;> decide
+  · have max := l.maxValue_octets
     have fit := UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits v m i l)
     omega
   · intro k hk
@@ -129,7 +129,7 @@ theorem pack_wordAt (v : ByteView) (m : Memory) (i : Nat) (l : ByteLayout) :
     have shift : l.shiftAt lane = 8*k := by
       simp only [ByteLayout.shiftAt, lane]
       cases e : l.bigEndian <;> simp [e] <;> omega
-    have width : l.bytes ≤ 8 := by cases l <;> decide
+    have width := l.width.2
     have small : 8*k < 64 := by omega
     have shiftNat : (8*k).toUInt64.toNat = 8*k :=
       UInt64.toNat_ofNat_of_lt' (by change 8*k < 2^64; omega)
@@ -145,7 +145,7 @@ theorem slice_wordAt (v : ByteView) (m : Memory) (i : Nat) (l : ByteLayout)
     ((.band : Bin).eval ((.shr : Bin).eval (v.wordAt m i l) (8*j).toUInt64)
       (256^n-1).toUInt64).toNat = packLE (((regionOctets v m i l).drop j).take n) := by
   have len : (regionOctets v m i l).length = l.bytes := by simp [regionOctets]
-  have width : l.bytes ≤ 8 := by cases l <;> decide
+  have width := l.width.2
   have e := slice_word (regionOctets v m i l) j n (by omega) positive (by omega)
   have roundtrip (x : UInt64) : x.toNat.toUInt64 = x := UInt64.ofNat_toNat
   rwa [pack_wordAt, roundtrip] at e
