@@ -4301,12 +4301,13 @@ fn caller(x) -> a b c
 
 
 def check_member_columns(work):
-    (work / "meter.vive").write_text("""codes Mode columns cost:u16 ratio:f32 label:bytes
-  Idle 7 1.5 "rest"
+    (work / "meter.vive").write_text("""codes Mode columns cost:word ratio:f32 label:bytes
+  Idle 0x8000000000000007 1.5 "rest"
   Busy 11 0.25 "run"
-codes DevicePrice columns cost:u16
-  Idle 19
-  Hold 23
+codes Fee = Basic=19 Full=23
+codes DevicePrice columns cost:word<Fee>
+  Idle Basic
+  Hold Full
 codes Status = Missing
 """)
     header = """import meter.vive
@@ -4325,7 +4326,7 @@ struct Current cost:word
   return Mode::Idle.cost + Price::Idle.cost + Idle.cost, rate.bits, text.len + ::Hold.cost + extra
 """
     fn = export(work, source, [WORD])
-    assert observe(fn, 4) == (30, 0x3e800000, 37)
+    assert observe(fn, 4) == (2**63 + 30, 0x3e800000, 37)
     check_framed(work)
     file = work / "caller.vive"
     # Missing has the same ordinal as both Idle members.

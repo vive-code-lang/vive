@@ -1484,7 +1484,7 @@ storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", [table-width], NAT, NL
                   | "stage", "results", NL ;
-table-width = "u8" | "u16" | "u32" | "u64" ;
+table-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
 table-header = [ "private" ], "table", NAME, table-width, [ "offsets", NAME, table-width ] ;
@@ -4143,7 +4143,7 @@ valid. Its failure must lead back to the corresponding checked execution.
 
 #### Literal tables and row offsets
 
-`[private] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the table's declared width.
+`[private] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the declared width. Use `word` or `u64` for 64-bit entries, including row offsets.
 
 A quoted byte sequence (`QUOTED-BYTES`) in a `u8` table contributes one entry per decoded byte, with no trailing terminator. It uses the UTF-8 and escape rules for [quoted byte arguments](#quoted-byte-arguments). Numeric entries and strings can appear together. For example, `0 "é"` contributes `0 195 169`. The 65,536-entry limit applies after decoding.
 
@@ -4156,7 +4156,8 @@ The declaration defines a nongeneric, in-place word procedure. `call name index 
 #### Computed tables
 
 A procedure can request precomputed results with
-`tabulate u8|u16|u32|u64 count` before its first instruction or label.
+`tabulate width count` before its first instruction or label. The width is one of
+`u8`, `u16`, `u32`, `u64` or `word`.
 The decimal count ranges from 1 through 65,536. An explicit width
 requires a nongeneric initializer with one live word argument retained
 on both exits.

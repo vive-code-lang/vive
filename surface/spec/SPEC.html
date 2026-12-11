@@ -1511,7 +1511,7 @@ requires a distinct key for each expanded row.</p>
 <p>In a <code>static codes</code> declaration, indent fields beneath a bare <code>columns</code> to
 group a wide schema across lines. The fields follow source order. Dedenting
 to the <code>columns</code> margin starts the entries or an <code>order by name</code> directive.</p>
-<p>Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in <code>event:u8&lt;Event&gt;</code>. Every cell in that column must be a bare member of <code>Event</code>. The usual import rules apply. Without the annotation, a cell accepts a word literal or a qualified member such as <code>Event::Start</code>. Both forms check the value against the declared <code>u8</code>, <code>u16</code>, <code>u32</code> or <code>u64</code> width and emit the same numeric attribute.</p>
+<p>Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in <code>event:u8&lt;Event&gt;</code>. Every cell in that column must be a bare member of <code>Event</code>. The usual import rules apply. Without the annotation, a cell accepts a word literal or a qualified member such as <code>Event::Start</code>. Both forms check the value against the declared <code>u8</code>, <code>u16</code>, <code>u32</code> or <code>u64</code> width and emit the same numeric attribute. <code>word</code> denotes <code>u64</code> in code and numeric table columns, including <code>word&lt;Event&gt;</code> and <code>word&lt;Event.mask&gt;</code>.</p>
 <p>With <code>event:u8&lt;Event&gt; = ..</code>, each omitted cell selects the member of
 <code>Event</code> with the same name as its row. A grouped row <code>(Start Resume)</code>
 selects <code>Event::Start</code> and <code>Event::Resume</code> separately. Both must exist
@@ -2163,7 +2163,7 @@ code-number = INT | code-value | relative-code ;
 code-set = [ code-name ], &quot;:&quot;, &quot;:&quot;, ( &quot;*&quot; | &quot;[&quot;, [ code-name, { &quot;,&quot;, code-name } ], &quot;]&quot; ) ;
 code-attributes = &quot;columns&quot;, code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
-column-width = &quot;u8&quot; | &quot;u16&quot; | &quot;u32&quot; | &quot;u64&quot; ;
+column-width = &quot;u8&quot; | &quot;u16&quot; | &quot;u32&quot; | &quot;u64&quot; | &quot;word&quot; ;
 column-family = column-width, &quot;&lt;&quot;, code-name, [ &quot;.&quot;, &quot;mask&quot; ] ;
 column-type = column-width | column-family, &quot;&gt;&quot; | &quot;f32&quot; | &quot;f64&quot; | &quot;bytes&quot; ;
 column-default = &quot;columns&quot;, &quot;:&quot;, { code-name, { code-name }, &quot;:&quot;, column-type }, NEWLINE ;

@@ -1669,6 +1669,8 @@ Put shared types on a `columns:` line. You can write
 Each table lists its own columns, in order, and can set a default
 for any of them. In `columns start low high:u32`, `start` keeps
 its declared type. The new names `low` and `high` share `u32`.
+Use `word` or `u64` for a full-width unsigned column. For example,
+`flags:word<Mode.mask>` can store bit 63 for a member numbered 63.
 
 ```vive
 codes Mode =
