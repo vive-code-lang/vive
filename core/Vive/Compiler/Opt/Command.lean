@@ -35,8 +35,9 @@ private def observation (entry : Root) (r : Request) : IO (Optimizer.Options →
     let result ← IO.ofExcept (selection.inspect {r with options})
     return if r.json then (toJson result).pretty else result.text r.site.isSome options.differenceBounds
 
-private def diff (a b : String) := IO.FS.withTempFile fun left l =>
-  IO.FS.withTempFile fun right r => do
+private def diff (a b : String) : IO String := do
+  if a == b then return ""
+  IO.FS.withTempFile fun left l => IO.FS.withTempFile fun right r => do
     left.putStrLn a; left.flush
     right.putStrLn b; right.flush
     let result ← IO.Process.output {cmd := "diff", args := #["-u","-L","normal","-L","experiment",l.toString,r.toString]}
