@@ -73,8 +73,8 @@ def Check.checkPositions (p : Program) (d : Proc) (slots : List Slot) : Result U
 
 def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit := do
   for a in d.args do
-    if (a.ty.scopedRoots? p.records).isSome then continue
     if let some origins := a.origins then
+      if (a.ty.scopedRoots? p.records).isSome then continue
       unless !a.live && a.ty.isLoanResult && (d.yes.contains a.name || d.no.contains a.name) do
         throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
       for origin in origins.roots do

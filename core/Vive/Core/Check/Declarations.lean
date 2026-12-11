@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.ByteMap
 import Vive.Core.Check.Parameters
@@ -123,11 +124,11 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Uni
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   Identifier.distinct "slot name" (d.slots.map (·.name))
   checkSlotDeclarations p d
-  let formals := Std.HashSet.ofList (d.args.map (·.name))
-  for names in [d.yes, d.no] do
-    Identifier.distinct "argument in return signature" names
-    for name in names do
-      unless formals.contains name do throw s!"unknown return argument '{name}'"
+  Analysis.withMembers d.args.length (d.args.map (·.name)) fun formal => do
+    for names in [d.yes, d.no] do
+      Identifier.distinct "argument in return signature" names
+      for name in names do
+        unless formal name do throw s!"unknown return argument '{name}'"
   for s in d.args do
     completeType s.ty
     if !s.live && s.ty.isHostBorrow && (d.liveOnExit true s || d.liveOnExit false s) then
