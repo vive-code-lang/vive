@@ -163,6 +163,25 @@ An indented `import Peer as Alias` under `codes Tags =` likewise names
 four members. If you relied on it to load `Peer.vive`, add a separate
 `import Peer.vive` at the left margin.
 
+### Distinguish nested static loop variables
+
+In `static for n in [i]`, an inner `static for n in ..2` now
+binds `n` to 0 and 1. Draft 490 could bind `i` instead. If the inner
+body used `i` for that index, name the inner variable `j` and use
+`j` for the index. An enclosing binding is visible again after the loop.
+
+A named table cell `value` now sees a surrounding `static let value = 3`.
+If the cell should read the runtime input `value`, write
+`static let {value} = 3` and use `{value}` wherever you intend
+the constant.
+
+### Choose a static loop’s record or code family
+
+With `types Lane: *` and `types Signal: *`, both prefixes might
+expose `Phase`. Draft 490 could silently iterate a record instead of
+a code family. If `static for item in Phase` is ambiguous, specify
+`LanePhase` or add `types Lane: Phase` to select that name.
+
 ### Review masked shifts in value functions
 
 `x <<% k` shifts left. Draft 490 could shift right instead. For
@@ -173,6 +192,10 @@ The data operand must cover the full unsigned 64-bit range. If `Word`
 has that range and `Small` is narrower, widen before shifting.
 `Small(Word(x) <<% k)` checks the narrowed result. Keep `<<` or `>>`
 to reject counts outside 0–63.
+
+Narrow built-ins also check the count against the operand width.
+For `b:u8`, `b >> 8` traps. `word(b) >> 8` yields zero. A declared
+integer interval uses a 64-bit carrier.
 
 In `x >> (k & 63)`, the masked value must fit the domain of `k`.
 For `domain Step = 64..127;` and `k:Step`, draft 490 could skip
@@ -257,6 +280,11 @@ For a braced value function, use `--entry NAME --inputs VALUE...`
 to preserve Surface types. For example, this form passes `false`
 and reads a JSON Boolean. The positional form sees the lowered
 Core frame, which can represent the same input as the word 0.
+
+In files mixing value functions and procedures, `--entry` now follows
+the selected declaration. For a value function, read `value` and
+handle `trap` with exit 1. A script that needs the original Core
+frame and `result` can use the positional call.
 
 A typed call can return a record or a tagged value. A returned `Err`
 is a value on a successful call. A trap exits 1 without a value.
@@ -348,6 +376,10 @@ Keep `in` for entries with untyped slots, frame references or grants.
 A plain `fn` stays public in an indented file. You can also write
 `pub fn`. Braced modules still require `pub` on exported names.
 
+In a parenthesized or braced physical header, `read x y:word`
+requires both scalars to stay read-only. If a slot itself is called
+`read` or `val`, give it a type such as `read:word`.
+
 `imports channel` loads a file. Keep `import channel` for the protocol.
 Keep singular `import` for a module alias.
 
@@ -391,7 +423,7 @@ VIVE
 ```
 
 A positional physical call still supplies every place in order. For
-a logical call with named destinations, skipped live inputs use
+a frame call with named destinations, skipped live inputs use
 declared defaults. Use `..` to prefer matching locals. Given `fn read(x:word) -> value:word ! code:word`,
 use `if try read(x, value: n, code: why)` to bind `n` on success and
 `why` on refusal.
