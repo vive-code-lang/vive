@@ -1501,7 +1501,7 @@ also orders it against stores. Clang uses constrained arithmetic and
 hides constant operands that could fold under the wrong rounding mode.
 An outlined ambient expression executes in its caller's controls.
 
-A fitted group [captures](../Vive/Core/Native/PackedLanes.lean) its
+A fitted group [captures](../Vive/Core/Native/LaneInputs.lean) its
 scalar inputs and view bases before the lane loop. A fresh zero supplied
 by the [runtime](../runtime/ieee.h) distinguishes its evaluation from
 an earlier one across a provider call. It also prevents an identity

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Operands
 import Vive.Core.Native.LaneSchedule
+import Vive.Core.Native.LaneInputs
 import Vive.Core.Native.PackedLanes
 import Vive.Core.Native.PackedWord
 import Vive.Core.Native.PrefixLanes
@@ -121,7 +122,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let ⟨initial,source,captured⟩ :=
-    PackedLanes.inputs plan place arg "lane_env" (share && !casts) (fitted && tables != .indirect)
+    LaneInputs.bind plan place arg "lane_env" (share && !casts) (fitted && tables != .indirect)
   lines := lines ++ initial
   let mix := fun (x : String) => s!"VV_IEEE_MIX(lane_env, {x})"
   let facts := plan.castFacts
@@ -139,14 +140,14 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     fromInt32 := fun p signed x =>
       scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
     truncWord := fun p k value x =>
-      let arg := if casts then s!"{PackedLanes.validTrunc p k x} ? {x} : 0" else x
+      let arg := if casts then s!"{LaneInputs.validTrunc p k x} ? {x} : 0" else x
       let signed := if facts.kind p k value == .u64 then "" else "(int64_t)"
       s!"(uint64_t){signed}vv_ieee_{p.spelling}({arg})",
     scalar := fun op => scalarExpression id id op,
     extent, term := SignedLanes.word narrow }
   let floating := { exprs with
     word := captured
-    term := fun i => if PackedLanes.needsMix plan (.term i) then mix (exprs.term i) else exprs.term i }
+    term := fun i => if LaneInputs.needsMix plan (.term i) then mix (exprs.term i) else exprs.term i }
   -- Keep one lap's fields adjacent. The commit loop visits them in
   -- source order, so native compilers can combine neighboring stores.
   let mut fields := #[]
@@ -192,7 +193,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
           let offset := if signed then signed32Offset value else value
           terms := terms.push (check s!"({offset} <= UINT32_MAX)")
       if let .trunc p k x := node then
-        unless prechecked do terms := terms.push (check (PackedLanes.validTrunc p k (exprs.value plan x)))
+        unless prechecked do terms := terms.push (check (LaneInputs.validTrunc p k (exprs.value plan x)))
       if let .imageRead source count dst x := node then
         let actual := exprs.value plan x
         let entry ← match source with
