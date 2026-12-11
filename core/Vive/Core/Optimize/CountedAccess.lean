@@ -124,18 +124,22 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
   guard (worthwhile fields)
   return fields.reverse
 
+/-- Check the unit trip shared with peeling only when a window,
+    field or indexed row can use it. -/
 def Loop.ofSpine? (s : Loops.Spine p) (ranges : StoredWord.Plan p) (r : Loops.Region)
     (unit : Thunk (Option (PLift (Loops.UnitTrip s)))) : Option (Loop p ranges) := do
   guard (r.contains s.first && !r.contains s.finish)
   guard <| r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) .. | .step (.openWindow ..) ..
-  let trip ← unit.get
   let body := s.body
   let stable := Loops.Invariants.ofLap p s.head body
-  if let some windows := windows? p s stable then return ⟨s,trip.down,[],windows,none,by simp⟩
-  if let some fields := ordinaryFields? p ranges s stable then return ⟨s,trip.down,fields,[],none,by simp⟩
+  if let some windows := windows? p s stable then
+    return ⟨s,(← unit.get).down,[],windows,none,by simp⟩
+  if let some fields := ordinaryFields? p ranges s stable then
+    return ⟨s,(← unit.get).down,fields,[],none,by simp⟩
   match ok : IndexedRows.analyze p s.head s.index body stable with
   | none => none
   | some rows =>
+    let trip ← unit.get
     let certified ← rows.verify s
     return ⟨s,trip.down,[],[],some rows,fun _ eq => by cases eq; exact ⟨ok,certified.down⟩⟩
 
