@@ -74,15 +74,9 @@ def workerDecl (change : String → String) (q : CheckedProc) : Proc :=
     byteMap := q.decl.byteMap.map fun m => {m with mapper := change m.mapper}}
 
 private def renameSite (change : String → String) (s : SSA.Site) : SSA.Site :=
-  {s with instruction := renameCall change s.instruction}
-
-/-- A leaf keeps its allocated frame and cached flow. Inspect the physical
-    code because even an unreachable call must be relabeled. -/
-def renameWorker (change : String → String) (sigs : SSA.Signatures) (q : CheckedProc) : CheckedProc :=
-  let g := q.graph
-  let graph := if q.code.all (fun ins => !(ins matches .step (.call ..) ..)) then g.withCalls sigs else
-    SSA.Graph.ofSites (g.sites.map (renameSite change)) g.heads g.parameters g.values sigs g.fixedInputs
-  {q with decl := workerDecl change q, graph}
+  if s.instruction matches .step (.call ..) .. then
+    {s with instruction := renameCall change s.instruction}
+  else s
 
 private theorem lower_rename (f : String → String) (s : SSA.Site) :
     (renameSite f s).lower = renameCall f s.lower := by
@@ -92,9 +86,23 @@ private theorem lower_rename (f : String → String) (s : SSA.Site) :
   cases op <;> try rfl
   case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
 
+/-- A leaf keeps its graph and cached indices. Otherwise retarget every
+    call, including unreachable ones, while retaining allocated operands. -/
+def renameWorker (change : String → String) (sigs : SSA.Signatures) (q : CheckedProc) : CheckedProc :=
+  let g := q.graph
+  let graph := if q.code.all (fun ins => !(ins matches .step (.call ..) ..)) then g.withCalls sigs else
+    let sites := g.sites.map (renameSite change)
+    let frame := g.frame.map (renameCall change)
+    have lowered : frame = sites.map SSA.Site.lower := by
+      simp only [frame,sites,g.frame_eq,Array.map_map]
+      congr 1
+      exact funext fun s => (lower_rename change s).symm
+    SSA.Graph.allocated sites frame lowered g.heads g.parameters g.values sigs g.fixedInputs
+  {q with decl := workerDecl change q, graph}
+
 theorem renameWorker_code (f : String → String) (sigs : SSA.Signatures) (q : CheckedProc) :
     (renameWorker f sigs q).code = q.code.map (renameCall f) := by
-  unfold renameWorker
+  simp only [renameWorker]
   split
   · rename_i keep
     change q.code = q.code.map (renameCall f)
@@ -103,10 +111,7 @@ theorem renameWorker_code (f : String → String) (sigs : SSA.Signatures) (q : C
     have same := Array.all_eq_true_iff_forall_mem.mp keep ins hit
     unfold renameCall
     split <;> simp_all
-  · change (q.graph.sites.map (renameSite f)).map SSA.Site.lower = q.graph.frame.map (renameCall f)
-    rw [q.graph.frame_eq,Array.map_map,Array.map_map]
-    congr 1
-    exact funext (lower_rename f)
+  · rfl
 
 def WorkerIndex.signatures (index : WorkerIndex) (g : Checked) :=
   SSA.signatures <| g.procs.map fun q => {q.decl with name := index.change q.decl.name}
