@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Sources.Frames
 import Vive.Compiler.Correspondence.Values.Lowering
 import Vive.Compiler.Package.Load
+import Vive.Core.Requirements.Structural
 
 /-! Restore source catalogs from file closures, bound providers and
     package units. Recovered names keep their defining file and layout. -/
@@ -63,7 +64,15 @@ private def frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
   return ⟨schemas,tables.declarations,bindings,fields,types,variants,Thunk.mk fun _ => tables.names.providers modules⟩
 
 private abbrev ValueTable := Std.HashMap String Expression.Source
-private abbrev ValueSources := String → Option Expression.Source
+
+/-- A function-valued lookup lets Lean rebuild both tables for each
+    worker. Keep the tables in the per-module thunk instead. -/
+private structure ValueSources where
+  declarations : ValueTable
+  adapters : Thunk ValueTable
+
+private def ValueSources.lookup (sources : ValueSources) (name : String) :=
+  sources.declarations[name]?.orElse fun _ => sources.adapters.get[name]?
 
 /-- Derive generated span and task adapters from their owning source, only
     when a queried worker is absent from the authored declaration table. -/
@@ -98,8 +107,7 @@ def valueDeclarations (front : Surface.Pipeline) (layouts : Std.HashMap String S
 private def valueSources (front : Surface.Pipeline) (layouts : Std.HashMap String Surface.ProcedureLayout)
     (resolve : String → Option String) : ValueSources :=
   let result := valueDeclarations front layouts resolve
-  let extra := Thunk.mk fun _ => adapters result
-  fun n => result[n]?.orElse fun _ => extra.get[n]?
+  ⟨result, deferredIndex fun _ => adapters result⟩
 
 /-- A physical declaration can enclose either Surface language. Ask
     the source loader for the block before it emits any instructions. -/
@@ -126,7 +134,8 @@ def directSource (schemas : Thunk (Result Layouts)) (environment : Source.FrameI
     fun _ types fn _ layouts => pure (types,fn,layouts)
   let some (types,_,layouts) := bodies[0]? | return none
   let checked : Surface.CheckedModule := {types,functions := bodies.map (·.2.1)}
-  return (valueSources ⟨#[],checked,{},{}⟩ layouts resolve target.name).map fun s =>
+  let values := valueSources ⟨#[],checked,{},{}⟩ layouts resolve
+  return (values.lookup target.name).map fun s =>
     Authored.value {s with expansion := captured.expansion}
 
 private def moduleSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
@@ -180,7 +189,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
   let names := tables.names
   let modules := tables.modules
   let layouts := Thunk.mk fun _ => modules.get.bind (frameLayouts p tables)
-  let children := Thunk.mk fun _ => do
+  let children := deferredIndex fun _ => do
     if !p.procs.any (fun q => !q.decl.childWindows.isEmpty) then return {}
     Slices.index (← Frontend.declarations (← modules.get)).program
   let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files names file
@@ -193,14 +202,14 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     withProjection names (← children.get) proc fun target lookup => do
       let resolve := lookup ∘ scope.symbol
       if let some module := values[origin]? then
-        let some c := (← module.get) target.name | missing
+        let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let imports := files.frameImports.getD origin {}
       if let some unit := files.frames[origin]? then
         let env := imports.includeProvider (← Source.FrameInterface.ofModule unit.unit)
         if let some source ← frameSource layouts env unit origin target scope.types resolve then return some source
         let some module := mixed[origin]? | missing
-        let some c := (← module.get) target.name | missing
+        let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let some src := files.texts.lookup origin | return none
       let prepared := files.preparedFrames.getD origin {}
@@ -223,7 +232,7 @@ def clientCatalog (files : Source.Files) (front : Surface.Frontend) (p : Checked
       let d ← Frame.operation u origin
       return some (.framed {signature := d.procedure.get!.frame,body := {tokens := #[]},
                             declaration := d,operation? := some u,resolve})
-    let some c := values q.decl.name | missing
+    let some c := values.lookup q.decl.name | missing
     return some (.value c)
 
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
@@ -242,7 +251,7 @@ def packageSource (layouts : Thunk (Result Layouts))
   let some index := a.sources.index? | return none
   let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
   let values := valueSources ⟨#[],checked,index.providers,index.ownership⟩ index.layouts resolve
-  if let some c := values target.name then return some (.value c)
+  if let some c := values.lookup target.name then return some (.value c)
   for file in index.units do
     let some unit := file.framed | continue
     let some info := a.sources.infos.find? (·.disk == file.disk) | continue
