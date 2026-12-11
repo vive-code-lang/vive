@@ -35,6 +35,7 @@ structure Project where
   images : Std.HashMap String (Except String PackageImage) := {}
 
 namespace Project
+open Identifier (short)
 
 def load (args : Array String) : IO Project := do
   let script := (← IO.appDir) / "../../../tools/packages/editor.py"
@@ -43,8 +44,6 @@ def load (args : Array String) : IO Project := do
   return {packages := ← IO.ofExcept ((Json.parse result.stdout).bind fromJson?)}
 
 private def modules (logical : Json) := ((Surface.Package.jsonPairs logical).toOption.getD []).map Prod.snd
-
-def short (name : String) := (name.splitOn ".").getLast!
 
 private def label (r : SourceRequest) (disk : String) := r.identity ++ "/" ++ disk
 

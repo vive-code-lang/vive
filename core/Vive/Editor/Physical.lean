@@ -92,7 +92,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let some doc := docs[d.header.file.getD ""]? | continue
       let name := Source.Targets.name n
       let visible := idx.typeNames.getD name name
-      let sourceName := (visible.splitOn ".").getLast!
+      let sourceName := Identifier.short visible
       let layout := if kind == "type" && visible == sourceName && idx.calls.nominals.getD visible visible == name
         then idx.calls.byteSelection? .bytes visible else none
       if let some (.member f) := layout then

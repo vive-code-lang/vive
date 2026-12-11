@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.LanguageFeatures
+import Vive.Identifier.Qualified
 import Vive.Editor.Document
 import Vive.Surface.Frame.CallScope
 
@@ -169,14 +170,13 @@ def Index.withLocalNames (i : Index) (names : Std.HashSet String) : Index :=
 /-- A declaration can be visible under several names, even in one file.
     Collect candidate words, then disambiguate each use in its own scope. -/
 def Index.references (i : Index) (target : Symbol) (definition : Location) : Array Location := Id.run do
-  let last := fun (n : String) => (n.splitOn ".").getLast!
   -- Several generated procedures can share one source range.
   let same := fun (s : Symbol) => s.target == target.target && s.location == some definition
-  let mut names := Std.HashSet.ofList [last target.name]
+  let mut names := Std.HashSet.ofList [Identifier.short target.name]
   for (n,s) in i.globals do
-    if same s then names := names.insert (last n)
+    if same s then names := names.insert (Identifier.short n)
   let bindings := i.locals.filter fun b => same b.symbol
-  for b in bindings do names := names.insert (last b.symbol.name)
+  for b in bindings do names := names.insert (Identifier.short b.symbol.name)
   let localVariable := target.kind == .variable
   let narrowed := if localVariable then i else i.withLocalNames names
   let mut found := #[]
@@ -206,9 +206,8 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   -- Reuse the last successful names for suggestions only.
   let previous := previous.filter fun _ => i.error.isSome
   let mut names := previous.elim current fun old => (old.scope p).insertMany current
-  if let _ :: parts@(_ :: _) := (stem.splitOn ".").reverse then
+  if let some (owner,_) := Identifier.qualified stem then
     let lookup := (previous.getD i).memberScope i.doc (names[·]?) stem start
-    let owner := String.intercalate "." parts.reverse
     if let some s := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner) then
       let fields := i.fields[s.typeName]? <|> previous.bind (·.fields[s.typeName]?)
       if let some fields := fields then

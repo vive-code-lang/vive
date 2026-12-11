@@ -39,7 +39,7 @@ open Surface in
     call. A forwarded operand can cover several formals. Highlight the first. -/
 private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
     (fields : List Source.Formal) : Option Nat := do
-  let head := (site.name.splitOn ".").getLast!
+  let head := Identifier.short site.name
   let mut raw := #[site.paren.toSite.token head, site.paren]
   let mut depth := 0
   for l in [site.paren.line:p.line+2] do
