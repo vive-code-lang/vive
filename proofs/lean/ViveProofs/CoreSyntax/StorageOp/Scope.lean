@@ -97,6 +97,14 @@ macro "named_operand" : tactic =>
     | (apply Named.place <;> assumption)
     | (apply Named.loan <;> assumption))
 
+/-- Expand the visible names once, then establish each operand's
+    lexical role from its slot or word witness. -/
+macro "lexical_operands " names:ident : tactic => `(tactic| (
+  expose_names $names
+  repeat' apply And.intro
+  all_goals first | rfl | named_operand | skip
+))
+
 namespace Names
 
 theorem ofProc (d : Proc) (h : ∀ w ∈ SystemOp.names d, Place w) : Names (.ofProc d) := by

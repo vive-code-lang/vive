@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Arrays.Views
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Arrays
 import ViveProofs.CoreSyntax.StorageOp.Guards
 
 /-! Indexed access uses the object shape of the view element.

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ByteRanges
+import Vive.Core.ByteRanges.View
+import Vive.Memory.Check
 
 /-! Public C byte views and word result pointers on a flat 64-bit target.
     Each view occupies its declared byte interval. Each pointer result

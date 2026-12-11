@@ -45,7 +45,7 @@ private fn compare_prefix a b:bytes -> result
   x = a[i]
   y = b[i]
   guard x == y else order
-  i += 1
+  i++
   goto tail
   order:
   if x < y

@@ -217,10 +217,16 @@ with live cursor, byte offset, raw field and masked value.
 
 An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposal after call specialization and records its reason in the [bounds table](../Vive/Core/Optimize/Elision/Table.lean). The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A byte store may also need a value check.
 
-[Bit demand](../Vive/Core/Optimize/BitDemand.lean) can keep just the
-part of a field the caller uses. It chooses a smaller one-, two- or
-four-byte load only if that window covers the needed bits and lies
-inside the original read. For example, masking a four-byte field with
+[Bit demand](../Vive/Core/Optimize/BitDemand.lean) traces the bits the
+caller uses back through SSA values. The [mask rules](../Vive/Core/Optimize/BitDemand/Masks.lean)
+choose a smaller one-, two- or four-byte load only if that window
+covers the needed bits and lies inside the original read. The
+[read plan](../Vive/Core/Optimize/BitDemand/Plan.lean) gives the renderer
+the original layout, physical layout, byte offset and result shift.
+The [independent audit](../Vive/Core/Optimize/BitDemand/Audit.lean)
+checks selected windows using demands on mutable slots.
+
+For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
 adjacent lanes. [join_tags](../tests/integration/checked_optimizer/accesses.vive)
 uses just the high halves of two fields to write a four-byte field.
@@ -233,8 +239,8 @@ A packed three-byte field never requires a fourth byte.
 For ordinary loads and stores, the solver starts at each final access.
 It constructs predecessor rules as needed. Suppose `src[j]` succeeded.
 That tells us the view contains at least one byte. It gives no upper
-bound on an independent index `i`. The search tries a small input, its
-neighbor and a large input for `i`. The neighboring trial helps when
+bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
+use a small value for `i`, its neighbor and a large value. The neighbor helps when
 wrapping sends the largest input back to a small index. The solver
 propagates all three values through binary operations with one varying
 input and stores their results once per instruction. For `(base +% i) *% 2`
@@ -322,7 +328,7 @@ test and the second copy of the lap.
 | Access | What establishes its bound |
 | --- | --- |
 | Ordinary or specialized worker | The [worker proof](../Vive/Core/Native/BoundsProof.lean) follows retained inputs through selection. [Incoming extents](../Vive/Core/Optimize/Loops/IncomingProof.lean) account for repeated arguments and subviews. [Direct calls](../Vive/Core/Native/CallBoundsProof.lean) establish specialized conditions from the caller's frame. [Provider inspection](../Vive/Core/Native/Bounds.lean) lists [per-exit promises](../Vive/Core/Optimize/ReturnBoundsProof.lean), including any the linked provider must uphold. |
-| Guarded copy or shared scalar body | The [guarded proof](../Vive/Core/Native/GuardedBounds.lean) follows the tested extent and actual path. Outside edges to a shared body must refresh its guard. A [helper](../Vive/Core/Optimize/Elision/StreamCalls.lean) may write the payload if the descriptor survives on continuing edges. For ordered streams the wrapping cursor must match the source index on every iteration. |
+| Guarded copy or shared scalar body | The [guarded proof](../Vive/Core/Native/GuardedBounds.lean) follows the tested extent and actual path. Outside edges to a shared body must refresh its guard. A [helper](../Vive/Core/Optimize/Elision/StreamCalls.lean) may write the payload if the descriptor survives on continuing edges. If the same slot goes to two parameters, both must preserve it on that exit. A window at either position prevents this exemption. For ordered streams the wrapping cursor must match the source index on every iteration. |
 | Affine nest or packed transpose | The [point checker](../Vive/Core/Optimize/Loops/Affine/Point.lean) and renderer share the instruction and counter order. The [proof](../Vive/Core/Optimize/Loops/Affine/PointProof.lean) covers packed transfers and scalar fringes inside the tested rectangle. |
 | Rows in byte views | The [row planner](../Vive/Core/Optimize/Loops/Lanes/Pitched.lean) recognizes each stream's fixed origin and signed pitch. The preflight fits the complete rows in each view. Overlapping views need equal pitches and compatible windows in the first row. For ordinary and paired cells, [the bounds proofs](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) establish capacity and same-row separation from the tested windows. They rely on the planner recognizing the source addresses and the native code carrying out the test. The native compiler chooses how many cells to group and interleave. The loop retains row order. A short or conflicting window falls back to the original checked path and preserves earlier writes. |
 | Hash directory | The [geometry check](../Vive/Core/Native/StorageBounds.lean) proves directory reads fit. A [successful cell borrow](../Vive/Core/Optimize/Loops/Storage/CarryProof.lean) can justify reading the next link ahead of a comparison. The linked cell itself keeps capacity and occupancy checks because publication analysis has limited information about prior mutations. |
@@ -821,12 +827,16 @@ To check the scalar export, run
 `vive coverage FILE ENTRY --without loop-lowering`. The size profile
 also keeps the original branches.
 
-The [word bounds table](../Vive/Core/StoredWord/Frame.lean)
+The [word bounds table](../Vive/Core/StoredWord/Frame/Model.lean)
 shares unchanged slot ranges between instructions. When a word
-changes, the solver copies the path to one small block. A sole
-forward predecessor replaces its earlier contribution. At a join
-the solver skips equal ranges, including shared arrays of bounds.
-If any predecessor lacks a bound for a slot, so does the join.
+changes, the solver copies the path to one small block. If the
+[transfer](../Vive/Core/StoredWord/Transfer.lean) learns a bound for
+that slot, it writes the new bound directly. Other written slots
+lose their bounds. A sole forward predecessor replaces its earlier
+contribution. At a join the solver skips equal ranges, including
+shared arrays of bounds.
+The [merge proof](../Vive/Core/StoredWord/Frame.lean) shows that
+a slot keeps a bound only if both incoming paths supply one.
 Operations that can refuse contribute both exits.
 
 On a backward edge the solver widens a known upper bound only if
@@ -1403,7 +1413,9 @@ second equation for the index **at the multiplication**. For a checked
 sum, it checks both the sum and the tested addend **at the comparison**.
 The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
 these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
-and the entry facts that justify each merged window. The planner
+and the entry facts that justify each merged window. On each internal
+edge admitted by the guards, the recurrence table supplies a predecessor
+equation for every fact required at the next instruction. The planner
 checks the margins for all fields in one search. If it cannot prove
 one of them, it tests each field’s own endpoints instead.
 The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/Ordered/Body.lean)
@@ -1924,6 +1936,14 @@ From `core/`, check the selection and the observable behavior separately. The fi
 python3 tests/integration/loop_report.py
 python3 tests/integration/typed_lanes/check.py
 ```
+
+When adding an offer kind, give it a public spelling and register it in
+the [profile reader](../Vive/Core/Optimize/Loops/Policy.lean).
+For each offer, the [native backend](../Vive/Compiler/LoopReport/Recipes.lean)
+fills in a [report recipe](../Vive/Core/Optimize/Loops/Report/Recipe.lean)
+with the label, guards and lane outputs. The
+[text and JSON renderers](../Vive/Core/Optimize/Loops/Report.lean)
+combine that description with the selection and the region facts.
 
 For a new schedule, update its [report case](../tests/integration/loop_report.py) and add a [behavioral case](../tests/integration/typed_lanes/check.py) that would distinguish a wrong continuation from the source execution. Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 

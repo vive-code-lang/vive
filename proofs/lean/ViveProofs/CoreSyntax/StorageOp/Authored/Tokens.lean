@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Body.Internal
-import ViveProofs.CoreSyntax.Frame.Groups.Hidden
-import ViveProofs.CoreSyntax.Frame.Groups.Individual
+import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.CoreSyntax.Unicode.Sentence
 
 /-! Source spellability is witnessed by the Unicode grammar.
     A generated name whose initial components are separated by
@@ -34,7 +33,7 @@ private theorem separated {head : List Char} (bare : Bare head) (e : n.toList = 
     rw [eq] at e
     change c::cs = _ at e
     rw [e] at h
-    exact Body.stops _ bare h
+    exact Unicode.Word.stops _ bare h
 
 def Spaced (head name : String) := ∃ suffix, name.toList = head.toList ++ ' ' :: suffix
 
@@ -44,12 +43,6 @@ theorem spaced (head : String) (bare : Bare head.toList) (e : Spaced head n) : �
   exact separated bare word source occurs
 
 def Visible (n : String) := Token n → Header.Name n
-
-theorem hidden (h : Schemas.Groups.Generated n) : Visible n := by
-  rintro ⟨_,_,sentence,mem⟩
-  rcases h with name | ⟨k,_,rfl⟩
-  · exact name
-  · exact (Schemas.Groups.lexical sentence k mem).elim
 
 theorem generated (head : String) (bare : Bare head.toList) (e : Spaced head n) : Visible n :=
   fun token => (spaced head bare e token).elim

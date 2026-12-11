@@ -337,19 +337,6 @@ def Facts.readStep? {p : CheckedProc} (f : Facts p) (r : Region) (pc : Nat) :
   let rate ← column? p r (.param r.header trip.counter) index
   return rate.map fun x => Linear.signed x.scale * trip.step
 
-/-- Match each access in the region to its inferred span. Both lists are in
-    instruction order. Some sites lack a span until a variant is selected. -/
-@[inline] def Facts.foldAccesses {p : CheckedProc} (f : Facts p) (init : α)
-    (visit : α → Nat → Optimizer.Access → Bool → α) : α := Id.run do
-  let mut cursor := 0
-  let mut out := init
-  for pc in f.sites do
-    let some access := Optimizer.Access.streamAt p pc | continue
-    let known := f.accesses[cursor]?.any (·.pc == pc)
-    if known then cursor := cursor + 1
-    out := visit out pc access known
-  return out
-
 /-- Guarded specialization substitutes only values defined outside this loop
     and available in the nominated frame home at the header. -/
 private def Projection.build {p : CheckedProc} (defs : Definitions p) (r : Region)

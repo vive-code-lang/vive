@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex
 import Vive.Frontend.Capabilities
 import Vive.Core.Aliases
 import Vive.Core.Check.CallAccess
@@ -61,9 +62,7 @@ abbrev Lookup := String → Option Slot
 
 /-- Both exits and the defaults use the same resolved argument types. -/
 def byName (args : List Slot) : Result Lookup := do
-  let slots := args.foldr (fun arg table => table.insert arg.name arg) ({} : Std.HashMap String Slot)
-  unless slots.size == args.length do throw "duplicate argument name"
-  return fun name => slots[name]?
+  return (← Analysis.NameIndex.checked "argument name" (·.name) args).get
 
 /-- Live names on this exit, in authored order. A vacant name is
     mentioned too and cannot appear twice. Grants are handled separately. -/

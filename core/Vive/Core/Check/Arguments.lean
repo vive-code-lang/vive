@@ -19,15 +19,13 @@ def callArguments (indices : List Nat) (formals : List Slot) (bindings : List (S
 def Check.multiplicities (indices : List Nat) : Std.HashMap Nat Nat :=
   indices.foldl (fun table i => table.alter i fun n => some (n.getD 0 + 1)) {}
 
-@[inline] def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty)
-    (read : Ordinals d := .direct d) : Result Unit :=
+@[inline] def checkCallArg (d : Caller) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
   if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
-  else checkCallType d i formal read
+  else checkCallType d i formal
 
 /-- Shareable formals need no counts. Count a single exclusive actual directly.
     If several need unique slots, index the full call once and check the rest in order. -/
-def checkCallArgs (d : Proc) (indices : List Nat) (args : List (Nat × Ty))
-    (read : Ordinals d := .direct d) : Result Unit :=
+def checkCallArgs (d : Caller) (indices : List Nat) (args : List (Nat × Ty)) : Result Unit :=
   match args with
   | [] => pure ()
   | (i,formal) :: rest =>
@@ -35,19 +33,19 @@ def checkCallArgs (d : Proc) (indices : List Nat) (args : List (Nat × Ty))
       let counts := multiplicities indices
       args.forM fun (j,ty) =>
         if ty.requiresUniqueActual && counts.getD j 0 > 1 then .error "duplicate slot in call"
-        else checkCallType d j ty read
+        else checkCallType d j ty
     else do
-      checkCallArg d indices i formal read
-      checkCallArgs d indices rest read
+      checkCallArg d indices i formal
+      checkCallArgs d indices rest
 
-private def WindowActual.spelling (d : Proc) (a : WindowActual) : String :=
-  let name := d.slots[a.slot]!.name
-  let word : Arg → String := fun | .lit v => toString v | .reg i => d.slots[i]!.name
+private def WindowActual.spelling (d : Caller) (a : WindowActual) : String :=
+  let name := (d.slot a.slot).name
+  let word : Arg → String := fun | .lit v => toString v | .reg i => (d.slot i).name
   match a.window with
   | none => name
   | some w => s!"{name}[{word w.start},{word w.count}]"
 
-private def duplicateMessage (d : Proc) (args : List WindowActual) : String :=
+private def duplicateMessage (d : Caller) (args : List WindowActual) : String :=
   match WindowSeparation.firstConflict args with
   | some (earlier,later) =>
     if earlier.formal.isByteView && later.formal.isByteView then
@@ -55,9 +53,9 @@ private def duplicateMessage (d : Proc) (args : List WindowActual) : String :=
     else "duplicate slot in call"
   | none => "duplicate slot in call"
 
-def checkWindowArgs (d : Proc) (args : List WindowActual) (read : Ordinals d := .direct d) : Result Unit := do
+def checkWindowArgs (d : Caller) (args : List WindowActual) : Result Unit := do
   if (WindowSeparation.conflict args).isSome then throw (duplicateMessage d args)
-  args.forM fun a => checkCallType d a.slot a.formal read
+  args.forM fun a => checkCallType d a.slot a.formal
 
 /-- A returned window carries its own extent and retains the caller's backing.
     A position in that backing requires the original descriptor. -/
@@ -104,16 +102,22 @@ def Check.inferredCallTypes (name : String) (params : List String) (bindings : L
     | some ty => pure ty
     | none => throw s!"spell the type arguments for '{name}' (no slot determines '{param}')"
 
-/-- Infer omitted type arguments once from the known actuals. A vacant discarded
-    result contributes no type evidence. -/
-def Check.callTypes (callee : Proc) (d : Proc) (spelled : List Ty)
-    (actuals : List (Option (Nat × Option CallWindow))) (methods : MethodTable := [])
-    (read : Ordinals d := .direct d) : Result (List Ty) := do
-  if callee.params.isEmpty || !spelled.isEmpty then return spelled
-  let bindings ← (callee.args.zip actuals).foldlM (init := []) fun bs (formal, actual) =>
+/-- Collect the evidence from supplied inputs and result slots in formal
+    order. A discarded output contributes no type. -/
+def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option (Nat × Option CallWindow))) :
+    Result TypeBindings.Env :=
+  (callee.args.zip actuals).foldlM (init := []) fun bs (formal, actual) =>
     match actual with
-    | some (i,_) => inferCallBinding callee.sourceName bs formal.ty (read.val i).ty
+    | some (i,_) => inferCallBinding callee.sourceName bs formal.ty (d.slot i).ty
     | none => pure bs
+
+/-- Infer omitted type arguments once from the known actuals. A vacant discarded
+    result contributes no type evidence. Defer the operand list and reads
+    when the header already determines the types. -/
+@[macro_inline] def Check.callTypes (callee : Proc) (d : Caller) (spelled : List Ty)
+    (actuals : List (Option (Nat × Option CallWindow))) (methods : MethodTable := []) : Result (List Ty) := do
+  if callee.params.isEmpty || !spelled.isEmpty then return spelled
+  let bindings ← argumentBindings callee d actuals
   if callee.interfaceMember.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some choices := methods.lookup callee.name then
@@ -140,10 +144,10 @@ def Check.callTarget (p : Program) (methods : MethodTable) (d : Proc) (types : L
   unless target.params.isEmpty do throw s!"'{name}' expects {target.params.length} type arguments"
   return (target,[])
 
-def Check.checkFrameArg (d requested target : Proc) (bindings : List (String × Ty)) (i : Nat) (window : Option CallWindow)
-    (formal : Slot) (read : Ordinals d := .direct d) : Result Unit := do
+def Check.checkFrameArg (d : Caller) (requested target : Proc) (bindings : List (String × Ty)) (i : Nat) (window : Option CallWindow)
+    (formal : Slot) : Result Unit := do
   if window.isSome && !formal.ty.isByteView then throw "byte window requires a byte formal"
-  let slot := read.val i
+  let slot := d.slot i
   if !formal.live && slot.ty.isWindow then
     unless slot.ty == formal.ty.subst bindings && window.isNone do
       throw "a view result needs its exact descriptor type"
@@ -155,30 +159,30 @@ def Check.checkFrameArg (d requested target : Proc) (bindings : List (String × 
 
 /-- Visit the issued slots in declaration order. Both lists must end
     together for every argument to have a checked formal position. -/
-def Check.checkFrameArgs (d requested target : Proc) (bindings : List (String × Ty))
-    (actuals : List (Nat × Option CallWindow)) (formals : List Slot) (read : Ordinals d := .direct d) : Result Unit :=
+def Check.checkFrameArgs (d : Caller) (requested target : Proc) (bindings : List (String × Ty))
+    (actuals : List (Nat × Option CallWindow)) (formals : List Slot) : Result Unit :=
   match actuals,formals with
   | [], [] => pure ()
   | (i,w) :: more, f :: fs => do
-    checkFrameArg d requested target bindings i w f read
-    checkFrameArgs d requested target bindings more fs read
+    checkFrameArg d requested target bindings i w f
+    checkFrameArgs d requested target bindings more fs
   | _, _ => throw s!"'{target.name}' expects {target.args.length} arguments"
 
-def Check.resolveCall (p : Program) (methods : MethodTable) (d requested : Proc) (types : List Ty)
-    (actuals : List (Nat × Option CallWindow)) (read : Ordinals d := .direct d) : Result Op := do
+def Check.resolveCall (p : Program) (methods : MethodTable) (d : Caller) (requested : Proc) (types : List Ty)
+    (actuals : List (Nat × Option CallWindow)) : Result Op := do
   unless requested.params.length == types.length do throw s!"'{requested.name}' expects {requested.params.length} type arguments"
   types.forM (validTy p d.params false)
   Requirements.checkArguments p.records requested (requested.params.zip types)
   let (callee,types) ← callTarget p methods requested types
   let bindings := callee.params.zip types
-  checkFrameArgs d requested callee bindings actuals callee.args read
+  checkFrameArgs d requested callee bindings actuals callee.args
   let indices := actuals.map Prod.fst
   let windows := actuals.filterMap Prod.snd
   if windows.isEmpty then
-    checkCallArgs d indices (callArguments indices callee.args bindings) read
+    checkCallArgs d indices (callArguments indices callee.args bindings)
   else
     checkWindowArgs d (actuals.zipWith (fun (i, w) (f : Slot) =>
-      ⟨i, f.ty.subst bindings, w⟩) callee.args) read
+      ⟨i, f.ty.subst bindings, w⟩) callee.args)
     checkPositionWindows callee windows
   return .call callee.name types indices windows
 

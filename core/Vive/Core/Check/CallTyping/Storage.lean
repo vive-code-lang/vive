@@ -60,29 +60,11 @@ theorem plain (size : j < n) : Positioned i (j,none) ∧ Available slots n (j,no
 theorem carry (size : j < n) (bounds : Bounds slots (k,w)) (pos : Positioned i (k,w)) :
     Positioned i (j,w) ∧ Available slots n (j,w) := ⟨pos,size,bounds.2⟩
 
-/-- The frame supplied to the final argument checker. -/
-def finalFrame (visible : Proc) (first last : Builder) :=
-  if last.slots.size == first.slots.size then first.frame visible else last.frame visible
-
-theorem final_cells (init : At v first) (pre : Grows first last) :
-    Homes.cells (finalFrame v first last) = Homes.frame last.slots := by
-  unfold finalFrame
-  split
-  · rename_i size
-    exact init.frame.trans (prefix_same pre.2 (eq_of_beq size).symm)
-  exact (init.extend pre).frame
-
-theorem final_caller (d : Proc) (a b : Builder) :
-    (finalFrame d a b).origin = d.origin ∧ (finalFrame d a b).params = d.params := by
-  unfold finalFrame Builder.frame
-  repeat' split
-  all_goals exact ⟨rfl,rfl⟩
-
 inductive Issued (p : Program) (s : ProcedureScope) (ms : MethodTable) (d visible : Proc) (frame : Homes.Frame) : Op → Prop
   | mk (read : s.resolveCall d.layoutSite n = .ok f) (positions : Order 0 xs)
       (bounds : ∀ a ∈ xs, Bounds (Homes.cells caller) a)
       (origin : caller.origin = visible.origin) (params : caller.params = visible.params)
-      (retained : Homes.cells caller <+: frame) (resolved : resolveCall p ms caller f ts xs = .ok op) :
+      (retained : Homes.cells caller <+: frame) (resolved : resolveCall p ms (.ofProc caller) f ts xs = .ok op) :
       Issued p s ms d visible frame op
 
 theorem Issued.extend (h : Issued p s ms d v base op) (pref : base <+: more) : Issued p s ms d v more op := by

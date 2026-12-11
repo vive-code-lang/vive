@@ -137,58 +137,19 @@ theorem place {b out : PlaceOperands.Builder} (ok : b.place rs d root fields = .
     cases Except.ok.inj done
     exact (expose added).trans (ih rest)
 
-private theorem fieldActual (ok : PlaceOperands.fieldActual rs d line b n formal byValue = .ok (out,k)) :
-    Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
-  simp only [PlaceOperands.fieldActual,pure_bind] at ok
-  repeat' first
-    | cases Except.ok.inj ok; exact .refl _
-    | cases Except.ok.inj ok; exact Appends.push _ _ rfl
-    | obtain ⟨⟨_,_⟩,added,done⟩ := bind_ok ok; cases Except.ok.inj done; exact place added
-    | split at ok
-    | obtain ⟨_,_,ok⟩ := bind_ok ok
-    | contradiction
-
 theorem actual (ok : PlaceOperands.actual rs d line b n formal byValue = .ok (out,k)) :
     Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
-  simp only [PlaceOperands.actual,pure_bind] at ok
-  repeat' first
-    | exact fieldActual ok
-    | cases Except.ok.inj ok; exact Appends.push _ _ rfl
-    | split at ok
-
-private theorem bindNames {cmd : String} {args : List (String × Nat)} {state : PlaceOperands.Builder × List String}
-    (ok : args.foldlM (init := state) (fun (b,ns) (n,i) => do
-      let (next,name) ← PlaceOperands.actual rs d line b n none ((cmd == "set" || cmd == "dup") && i == 1)
-      return (next,name :: ns)) = .ok out) :
-    Appends rs d.layoutSite (frame state.1.slots) (frame out.1.slots) state.1.plan out.1.plan := by
-  induction args generalizing state with
-  | nil => cases Except.ok.inj ok; exact .refl _
-  | cons n fs ih =>
-    rw [List.foldlM_cons] at ok
-    obtain ⟨⟨next,_⟩,done,rest⟩ := bind_ok ok
-    obtain ⟨⟨worker,idx⟩,added,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    exact (actual added).trans (ih rest)
-
-set_option maxHeartbeats 800000 in
-private theorem resolvePlaces (ok : PlaceOperands.resolvePlaces rs d line b = .ok (out,k)) :
-    Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
-  unfold PlaceOperands.resolvePlaces at ok
-  repeat' first
-    | (cases Except.ok.inj ok
-       first
-       | exact .refl _
-       | exact place work
-       | exact bindNames work)
-    | obtain ⟨_,work,ok⟩ := Result.bind_ok ok
-    | simp only [pure_bind] at ok
-    | split at ok
-    | contradiction
+  cases PlaceOperands.actual_cases ok with
+  | same => exact .refl _
+  | place hit => exact place hit
+  | project | borrow => exact Appends.push _ _ rfl
 
 theorem operation (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
     Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
   obtain ⟨_,_,placed,opened⟩ := PlaceOperands.operation_cases ok
-  have prior := resolvePlaces placed
+  have prior := (PlaceOperands.resolvePlaces_cases placed).preserves
+    (fun next => Appends rs d.layoutSite (frame b.slots) (frame next.slots) b.plan next.plan)
+    (.refl _) (fun h => place h) (fun prev h => prev.trans (actual h))
   cases opened
   · exact prior
   · exact prior.trans (.push _ _ rfl)

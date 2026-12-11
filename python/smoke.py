@@ -53,7 +53,7 @@ number = "vive_sample"
     standard.mkdir()
     revision = (sdk / "revision").read_text().strip()
     (standard / "vive.toml").write_text('[package]\nname = "standard"\nversion = "1"\nsources = []\n'
-                                       f'[dependencies]\nstd = {{ modules = ["ascii"], revision = "{revision}" }}\n')
+                                       f'[dependencies]\nstd = {{ modules = ["ascii", "std.utf8", "utf8"], revision = "{revision}" }}\n')
 
     def run(action, *args, project=client):
         command = [sys.executable, "-I", sdk / "tools/packages/build.py", action, project, *args]

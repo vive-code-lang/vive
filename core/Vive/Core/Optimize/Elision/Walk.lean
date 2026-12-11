@@ -158,15 +158,7 @@ theorem opaque_call :
   cases h
   apply values_eq
   apply Range.call_other
-  intro member
-  apply kept
-  apply List.mem_filter.mpr
-  refine ⟨by simpa [Frames.opaque,InputPlan.writes] using member,?_⟩
-  cases test : addressKept Frames.opaque.payload.get x.slot ok (.call name types args ws)
-  · rfl
-  obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp member
-  have slot := List.all_eq_true.mp test (x.slot,j) (List.mem_zipIdx_iff_getElem?.mpr hit)
-  simp [Frames.opaque,Thunk.get] at slot
+  simpa [Frames.callWrites,Frames.opaque,InputPlan.writes,Thunk.get] using kept
 
 private theorem crossing (step : RawStep p policy pc s dst t) (shape : p.decl.slots.length ≤ s.size) :
     ∃ ins e, p.code[pc]? = some ins ∧ (dst,e) ∈ edges p.decl.slots.length .opaque ins ∧ e.applies s t := by

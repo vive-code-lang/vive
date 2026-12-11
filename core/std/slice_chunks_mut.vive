@@ -72,7 +72,7 @@ private fn next_chunk edit bounds:ChunkBounds back -> start size
     fail
 
 private fn visit_prefix<P,T>(edit selected:mutslice<T>, suffix:mutslice<T>, edit state)
-  invoke visit_mut_chunk selected state ?
+  visit_mut_chunk selected state ?
 
 private fn visit_tail<P,T> prefix:mutslice<T> edit tail:mutslice<T> edit size edit state
   split.call(visit_prefix<P,T>, tail, size, state) ?
@@ -135,7 +135,7 @@ method visit_mut_chunk_pair<P,T>(first second:mutslice<T> state:P) ok = err =
 namespace
 
 private fn visit_suffix<P,T>(prefix:mutslice<T>, edit selected:mutslice<T>, edit state)
-  invoke visit_mut_chunk selected state ?
+  visit_mut_chunk selected state ?
 
 private fn last_chunk_start val length width -> start = length - width
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Optimize.CallSummary
 import Std.Data.TreeMap.Basic
 
@@ -10,7 +11,7 @@ abbrev InputPlan := Std.HashMap String (List Nat)
 def InputPlan.writes (plan : InputPlan) (name : String) (args : List Nat) : List Nat :=
   let retained := plan.getD name []
   if retained.isEmpty then args else
-    args.zipIdx.filterMap fun (slot,i) => if retained.contains i then none else some slot
+    Analysis.Indexed.filterMap args fun i slot => if retained.contains i then none else some slot
 
 /-- In callee-first order, a worker can look up earlier components.
     Share unchanged subtrees across the index snapshots retained by thunks. -/

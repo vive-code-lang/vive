@@ -9,7 +9,7 @@ open Destination
     premise from its actual instruction and the shared arena history. -/
 theorem Access.worker {id : Nat} {f : Worker.Cursor}
     (history : Worker.Schedule id n workers actors fills cells) (atWorker : workers who = some f)
-    (verified : f.profile.accepts child gives)
+    (verified : f.profile.Accepts child gives)
     (site : f.frame.proc.code[f.frame.pc]? = some (.step (.destination op) y z))
     (arena : Opened tags (element f.frame.proc.decl op) m id cells) :
     Requires tags f.frame m := by
