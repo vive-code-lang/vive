@@ -6028,7 +6028,10 @@ Each method starts with those inputs in the declared order and modes, followed
 by its own inputs. The shared group uses the same syntax as the inputs of a
 named signature. Its names are in scope for result annotations, including
 loans such as `@self`. The complete method must have distinct input names.
-An implementation receives the complete input list.
+An implementation receives the complete input list. A method can default a
+trailing input with or without parentheses. For example, given
+`interface Reader { read self:&Self step:word=5 -> word; }`,
+`reader.read()?` supplies 5 and `reader.read(3)?` supplies 3.
 
 For example, `pub interface Accumulate { type Item; fn push(edit self:Self, item:Item); }` declares a method. `impl Accumulate for Total { type Item = word; push = add; }` binds its target. The caller writes `Accumulate.push(edit total,n)?;`. In an indented module, indent the members under their declaration. [Interface and dispatch examples](../../core/std/accumulate.md)
 

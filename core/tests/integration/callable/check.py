@@ -58,6 +58,15 @@ def closures(work):
 
 
 def implementations(work):
+    defaults = work / "defaults.vive"
+    defaults.write_text("""module methods;
+interface Reader { read self:&Self step:word=5 -> word; }
+pub fn add(n:word) -> word {
+    using c:Reader := fn => n +% step;
+    return c.read()? +% c.read(3)?;
+}
+""")
+    compare(work, defaults, "add", [((3,), 14)])
     promises = HERE / "promises.vive"
     for worker, promised in [("current", True), ("locked", True), ("helper", False)]:
         report = subprocess.check_output([BIN / "vive", "inspect", promises, worker, "0"])

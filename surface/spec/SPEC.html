@@ -5783,7 +5783,10 @@ Each method starts with those inputs in the declared order and modes, followed
 by its own inputs. The shared group uses the same syntax as the inputs of a
 named signature. Its names are in scope for result annotations, including
 loans such as <code>@self</code>. The complete method must have distinct input names.
-An implementation receives the complete input list.</p>
+An implementation receives the complete input list. A method can default a
+trailing input with or without parentheses. For example, given
+<code>interface Reader { read self:&amp;Self step:word=5 -&gt; word; }</code>,
+<code>reader.read()?</code> supplies 5 and <code>reader.read(3)?</code> supplies 3.</p>
 <p>For example, <code>pub interface Accumulate { type Item; fn push(edit self:Self, item:Item); }</code> declares a method. <code>impl Accumulate for Total { type Item = word; push = add; }</code> binds its target. The caller writes <code>Accumulate.push(edit total,n)?;</code>. In an indented module, indent the members under their declaration. <a href="../../core/std/accumulate.md">Interface and dispatch examples</a></p>
 <p>With <code>import accumulate as lib</code>, write <code>impl lib.Accumulate for Total</code>. Receiver calls and associated types refer to the interface exported by <code>accumulate</code> under any visible alias, in both standalone files and packages. An implementation of a private interface stays in its declaring file, even if another file exports an interface with the same name.</p>
 <p>A generic implementation such as <code>impl&lt;T&gt; Read for Cell&lt;T&gt;</code> applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.</p>
