@@ -42,11 +42,12 @@ inductive Constraint where
   | assignable (s : Site) (v : Var)
   | bindable (s : Site) (v : Var)
   | count (s : Site) (v : Var)
+  | fullWord (s : Site) (v : Var)
   deriving Inhabited
 
 def Constraint.subject : Constraint → Site × Var
   | .numeric s i | .scalar s i | .signed s i | .wrapping s i
-  | .count s i | .assignable s i | .bindable s i => (s,i)
+  | .count s i | .assignable s i | .bindable s i | .fullWord s i => (s,i)
 
 def Storable : Ty → Prop
   | .named _ | .result .. | .rawWord => True

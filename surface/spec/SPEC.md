@@ -3539,9 +3539,11 @@ Ordinary arithmetic checks each intermediate result in its resolved domain.
 Overflow, division by zero and invalid conversions trap at runtime in every
 build profile. The compiler rejects a provably invalid constant expression.
 Division truncates toward zero and the remainder is `a - trunc(a/b) * b`.
-For a full unsigned 64-bit domain, `+%`, `-%` and `*%` explicitly compute
-modulo 2⁶⁴ at the same precedence as their checked counterparts. Saturation
-requires an operation with a saturation contract.
+For a built-in integer of width `w`, `+%`, `-%` and `*%` keep the low
+`w` bits of the result. A signed integer interprets those bits in two’s
+complement. The operators have the precedence of their checked counterparts.
+A named domain supports wrapping when it spans the full unsigned word.
+Saturation requires an operation with a saturation contract.
 
 A trap ends the computation under the host policy, which determines cleanup.
 Resource-sensitive code SHOULD use a library operation returning a checked
@@ -3640,7 +3642,7 @@ updated in place with any `numeric-op` followed by `=`. In
 ordinary domain checks, then assign the result to `balance`. The previous
 value and the complete right-hand expression are each read once, in that
 order. For `row.bits <<%= count;`, the masked shift uses the field's
-full unsigned domain and the count's independent numeric domain. Indexed
+integer width and the count's independent numeric domain. Indexed
 byte stores retain their [separate syntax and checks](#s-library-020).
 [Update cases](../tests/component/test_record_field_replacement.py)
 
@@ -3776,14 +3778,15 @@ shifting −2⁶³ left by one overflow that domain. Ordinary shifts check the
 count before Core's masked shift operation. Rotations and modular counts
 lie outside these two operators. [Nonnegative shift cases](../tests/numeric/shifts/README.md) · [Signed shift contract](../tests/numeric/signed/shifts/CONTRACT.md)
 
-To mask the count, use `<<%` or `>>%` with a data domain covering
-0 through 2⁶⁴ − 1. The count has the same independent typing rules
-as for `<<` and `>>`. Both operators shift by the low six bits of the
-count. Left shift discards bits above bit 63. Right shift fills the high
-bits with zeros. For example, with a full unsigned data domain, `4 <<% 66`
-is 16 and `16 >>% 66` is 4. For a narrower domain, convert the data to a
-full unsigned word before shifting and convert the result back to check
-its bounds. In `x >> (k & 63)`, the intermediate result of `&` must fit
+Use `<<%` and `>>%` on a built-in integer or a domain covering the full
+unsigned word. These operators take the low `w` data bits and shift by
+the count modulo the data width `w`. Left shift discards bits above that
+width. Right shift fills the high bits with zeros for unsigned data and
+with the sign bit for signed data. At width 64, `4 <<% 66` is 16. At
+width 8, shifting −128 right by 9 gives −64. The count has the same
+independent typing rules as for `<<` and `>>`. Convert a restricted
+interval to a built-in integer and convert back to check the result.
+In `x >> (k & 63)`, the intermediate result of `&` must fit
 the domain of `k`. For `k = 64` in `1..127`, that result is zero, so the
 expression traps before shifting. [Value function cases](../tests/component/test_shifts.py)
 
@@ -5794,7 +5797,7 @@ Source visibility and host export have separate conditions. A public function wi
 
 Set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. The editor and compiler enforce the same package contract. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` and `ok(=,y) err(=)` both retain `x`. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. [Package contracts](../../core/design/packages.md#pin-a-public-promise)
 
-For a self-contained numeric package body, the checker treats each numeric parameter as fixed but abstract at definition and reload. The `numeric` requirement records the signedness and endpoint constraints needed for specialization. A replacement may relax them. Each closed instance must satisfy the nominal type, carrier, interval and Core checks. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
+For a self-contained numeric package body, the checker treats each numeric parameter as fixed but abstract at definition and reload. The `numeric` requirement records the signedness, bounds and fixed-width requirements needed for specialization. A replacement may relax them. Each closed instance must satisfy the nominal type, carrier, interval and Core checks. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
 
 An optional optimizer summary can say that an index fits a particular view and width on a named exit. A caller can reuse the fact only on that edge while the index and extent remain valid. The optimizer validates each proposed removal against the transformed access. Without a valid proof, the access keeps its ordinary check. Type admission is independent of these summaries. [Bounds checks in the optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear)
 

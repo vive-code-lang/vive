@@ -33,7 +33,7 @@ names.
 2. Use a conversion's target as a hint only when the equations leave its
    operand free. All hints on that group must agree.
 3. Require a unique type for each operation that needs one. Check the
-   numeric, scalar, wrapping, signed, counted-loop, binding and assignment
+   numeric, scalar, wrapping, full-word, signed, counted-loop, binding and assignment
    restrictions against those types.
 
 For example, when `N` is the only declared domain, `return 1 < 2` still
@@ -455,7 +455,7 @@ introduces the worker result type and await reads it. For `lane.add(a,b,8)`,
 the discovery equations give every operand the same type as the result.
 A public scheme can use this intrinsic even before its first request.
 The compiler checks the arity and literal width at preflight and the
-wrapping domain at specialization. An import under the alias `lane`
+full unsigned word domain at specialization. An import under the alias `lane`
 selects its members. Importing the same module under `other` allows
 both `other.add` and `lane.add` in one body. The intrinsic’s resolved
 key differs from every lexical declaration key, and lowering retrieves
@@ -1129,7 +1129,10 @@ source judgment does. `Rigid.Judgment.unique` identifies the reports
 across different admissible intervals. `Rigid.archive_domains` applies
 the same criterion to the definition recovered by `Interface.fromApi`.
 `Rigid.archive_replacement` identifies numeric requirement implication
-with inclusion between the two sets of source-admitted legal intervals.
+with inclusion between the two sets of legal numeric domains accepted by
+the source. A domain is either a declared interval or a built-in integer.
+For example, `u8` permits wrapping. A nominal `domain Byte = u8` checks
+its interval on a word carrier.
 
 The body profile uses `Blocks.Forms` on the rigid substitution. Calls
 select the binder conversion, and local annotations satisfy
@@ -1229,8 +1232,8 @@ returns the type at the same root as a compressing lookup.
 | [`Calls.selected_iff`](../../core/Vive/Surface/Elaboration/Calls.lean) | The selector in both discovery and checking chooses exactly the first applicable call head for the context supplied. |
 | [`Calls.slot_exact`, `Calls.instanceArgument_iff`](../../core/Vive/Surface/Elaboration/Inference.lean) | Fixed positions keep their types. Specialization reads a numeric argument only when every solution agrees on the binder. |
 | [`Defaults.solve_correct`](../../core/Vive/Surface/Elaboration/DefaultsProof.lean) | Only hints for previously undetermined operands become equations. |
-| [`inference_iff`, `solveConstraints_possible`](../../core/Vive/Surface/Elaboration/Inference.lean) | Joint success for a legal interval is equivalent to the decision rule above. For a rigid numeric binder the accumulated requirements describe exactly the permitted intervals. |
-| [`NumericRequirements`](../../core/Vive/Surface/Elaboration/NumericProof.lean) | Updates for negation, counted loops, wrapping, operand literals and stored constants express the corresponding bounds. The possibility test detects whether any legal interval remains. |
+| [`inference_iff`, `solveConstraints_possible`](../../core/Vive/Surface/Elaboration/Inference.lean) | Joint success for a legal numeric domain is equivalent to the decision rule above. For a rigid numeric binder the accumulated requirements describe exactly the permitted domains. |
+| [`NumericRequirements`](../../core/Vive/Surface/Elaboration/NumericProof.lean) | Negation, counted loops, packed lanes, operand literals and stored constants constrain the bounds. Wrapping requires a built-in integer or a full unsigned word. The possibility test detects whether any legal domain remains. |
 
 These results require allocated indices, a well-formed starting store and
 normalized numeric requirements. The empty store and initial requirements

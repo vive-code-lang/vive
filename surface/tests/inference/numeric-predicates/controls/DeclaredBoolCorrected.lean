@@ -14,7 +14,7 @@ def main : IO Unit := do
   let publicNames : Std.HashSet String := .ofList ["same"]
   let ordinary <- IO.ofExcept (Templates.collect #[("predicate.vive",unit)] {} publicNames)
   require (ordinary["same"]!.resultType == some (.named "Bool")) "intrinsic Bool result was not fixed"
-  let domains : Std.HashMap String NumericDomain := Std.HashMap.ofList [("Bool",({lower := 0,upper := 1} : NumericDomain))]
+  let domains : Std.HashMap String NumericDomain := Std.HashMap.ofList [("Bool",NumericDomain.interval 0 1)]
   let shadow : TypeEnv := {domains}
   require (shadow.declared "Bool") "raw fixture did not declare the intended shadow"
   require ((Templates.collect #[("predicate.vive",unit)] shadow publicNames).toOption.isNone)
