@@ -51,12 +51,18 @@ fn caller(value) -> a b c
 signature X x
 signature Y y
 struct Triple x y:word fee:word=3
-private fn score(..one:X, ..two:Y, fee=5) => one.x + two.y + fee
+private fn score(..one:X, ..two:Y, fee=5, scale=1) => one.x + two.y + fee * scale
 fn caller ..left:X ..right:Y fee -> a b c
-  row := Triple(..left, ..right)
-  return row.fee, score(..left, ..right)?, score(..left, ..right, y: 11)?
+  if fee
+    row := Triple(..left, ..right)
+    return row.fee, score(..left, ..right)?, score(..left, ..right, y: 11)?
+  picked := Triple(..left, ..right, fee: 7)
+  first := score(..left, ..right, 6, scale: 2)?
+  last := score(..left, ..right, two.y: 11, scale: picked.fee)?
+  return picked.fee, first, last
 """, [WORD, WORD, WORD])
         assert observe(fn, 4, 5, 100) == (3, 14, 20)
+        assert observe(fn, 4, 5, 0) == (7, 21, 50)
         self.check_framed()
 
     def test_field_initializers(self):
@@ -114,6 +120,66 @@ fn caller(high low:word) -> a b c:word
         bad.write_text(source.replace("box := make(..)?", "box := .(.(..), 7)"))
         self.assert_rejected([VIVE, "check", bad], "needs an expected record type")
 
+    def test_qualified_variant(self):
+        source = """variant Maybe<T> = Empty | Some value:T derive copy forget
+variant Count = Some n:word | Empty derive copy forget
+type Tiny = Maybe<u8>
+
+fn caller(n:word) -> value a b:word
+  big := Maybe.Some(n)
+  other := Count.Some(n)
+  vacant := Maybe.Empty<u8>()
+  on fail return big.tag, other.tag, vacant.tag
+  tiny:Tiny := Maybe.Some(n)?
+  match tiny
+    Empty => fail
+    Some(x) => return word(x), big.tag, other.tag
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 255) == (255, 1, 0)
+        assert observe(fn, 256) == (1, 0, 0)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        for case, reason in [("Empty()", "cannot infer 'T' for 'Maybe'"),
+                             ("Missing()", "unknown Maybe alternative 'Missing'"),
+                             ("Some()", "'Maybe.Some' expects 1 field, found 0. Missing 'value'")]:
+            bad.write_text(source.replace("Maybe.Empty<u8>()", "Maybe." + case))
+            self.assert_rejected([VIVE, "check", bad], reason)
+
+        # The alias preserves the loan. Maybe.Empty still calls the receiver.
+        fn = self.export("""variant Maybe<T> = Empty | Some value:T derive copy forget
+struct Receiver base:word
+sealed variant Held anchored Receiver = Present field:ref<word>
+type View<T> = Held
+private fn hold(p:&Receiver) -> item:View<word>@p
+  if p.base return View.Present(&p.base)
+  return Held.Present(&p.base)
+private fn Empty(self:&Receiver) -> n:word
+  return self.base
+fn caller(n:word) -> x y z:word
+  Maybe := Receiver(n)
+  item := hold(&Maybe)?
+  match item
+    Present(..) =>
+      ref.word(y, field)
+      return Maybe.Empty()? +% 3, y, 0
+""", [WORD])
+        assert observe(fn, 4) == (7, 4, 0)
+        assert observe(fn, 0) == (3, 0, 0)
+        self.check_framed()
+
+    def test_imported_case_errors(self):
+        (self.work / "model.vive").write_text("module model;\npub variant Item<T> { Empty, Value(v:T) }\n")
+        for binding, reason in [
+            ("item := db.Item.Missing()", "unknown db.Item alternative 'Missing'"),
+            ("item := db.Item.Empty()", "cannot infer 'T' for 'db.Item'"),
+            ("item := db.Item.Value(1, 2)", "'db.Item.Value' expects 1 field"),
+            ("item:db.Item<word> := Value(1, 2)", "'Value' expects 1 field"),
+        ]:
+            self.source.write_text(f"import model as db\nfn caller():word\n  {binding}\n  return item.tag\n")
+            self.assert_rejected([VIVE, "check", self.source], reason)
+
     def test_inferred_record(self):
         source = """struct Pair<T> left right:T
 type Row<U> = Pair<U>
@@ -144,6 +210,30 @@ fn caller(stop:word) -> seen a b:word
         ]:
             bad.write_text(source.replace(old, new))
             self.assert_rejected([VIVE, "check", bad], reason)
+
+    def test_computed_field_context(self):
+        source = """struct Pair<T> left right:T
+private fn next(edit seen:word, n:word) -> item:u16
+  seen++
+  return u16(n)?
+fn caller(n:word) -> seen total fraction:word
+  seen = 0
+  on fail return seen 11 12
+  p := Pair(7, next(edit seen, n)?)
+  row := [next(edit seen, n + 1)?, 1]
+  ratio := Pair(f32(2), 1.5)
+  return seen, word(p.left +% p.right) + word(row[0] +% row[1]), ratio.right.bits
+"""
+        fn = self.export(source, [WORD])
+        # Both additions wrap in u16. The first refusal skips the second edit.
+        assert observe(fn, 65534) == (2, 5, 0x3fc00000)
+        assert observe(fn, 65535) == (2, 11, 12)
+        assert observe(fn, 65536) == (1, 11, 12)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        bad.write_text(source.replace("Pair(7,", "Pair(u8(7),"))
+        self.assert_rejected([VIVE, "check", bad], "matches both 'u8' and 'u16'")
 
     def test_static_elements(self):
         fn = self.export("""places: word
@@ -303,6 +393,14 @@ fn caller(val n:word) -> at value rest:word
         assert observe(fn, 255) == (257, 255, 256)
         assert observe(fn, 256) == (257, 0, 0)
         self.check_framed()
+
+        bad = self.work / "untyped.vive"
+        bad.write_text("""variant Token = End | Letter byte:u8
+fn read(n:word):word
+  item := Letter(n)?
+  return n
+""")
+        self.assert_rejected([VIVE, "check", bad], "unknown procedure 'Letter'", "annotate the destination")
 
     def test_checked_constructor_move(self):
         fn = self.export("""places: word

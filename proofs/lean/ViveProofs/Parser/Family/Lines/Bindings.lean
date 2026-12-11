@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Diagnostics.Substitution.Columns
 import ViveProofs.Parser.Family.Lines.Text
 
 /-! Positional binding inserts only the actual arguments of the
     application. Even repeated names cannot introduce a line break. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Std (HashMap)
 
@@ -47,6 +47,28 @@ theorem selectedColumns (names : Array String) {values : Array String} (h : Writ
   apply many valid
   rintro ⟨k,v⟩ mem
   exact h _ (List.of_mem_zip (List.mem_filter.mp mem).1).2
+
+open Vive.Surface.Frame.Substitution (text)
+open Diagnostics.Substitution (Segment text_eq parts parts_source parts_symbol)
+
+def Inserted (ps : List Segment) := ∀ p ∈ ps, ∀ v, p.value? = some v → Single v
+
+theorem Inserted.output (h : Inserted ps) (src : '\n' ∉ ps.flatMap Segment.original) :
+    '\n' ∉ ps.flatMap Segment.output := by
+  intro found
+  obtain ⟨seg,hit,where_⟩ := List.mem_flatMap.mp found
+  unfold Segment.output at where_
+  cases state : seg.value? <;> rw [state] at where_
+  · exact src (List.mem_flatMap.mpr ⟨seg,hit,where_⟩)
+  · exact h _ hit _ state where_
+
+theorem substituted_text (clean : Single s) (scope : Environment env) : Single (text s env) := by
+  rw [text_eq]
+  have terms : Inserted (parts env s.toList) := by
+    intro p mem v eq
+    obtain ⟨_,hit,_⟩ := parts_symbol _ _ mem eq
+    exact scope _ _ hit
+  exact terms.output (by rw [parts_source]; exact clean)
 
 end Lines
 

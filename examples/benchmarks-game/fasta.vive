@@ -7,7 +7,7 @@ places: word
 # with these binary64 thresholds, without scaling them to the seed range.
 private fn distribution(symbols) -> thresholds:buffer<f64>
   buffer.init thresholds symbols ?
-  on fail drop(thresholds)
+  using on fail thresholds
   let next:f64
   cumulative := 0.0
   for i in 0..symbols
@@ -26,7 +26,7 @@ private fn distribution(symbols) -> thresholds:buffer<f64>
         frequency = 12
       else
         frequency = 2
-    cumulative = cumulative + f64(frequency) / f64(scale)
+    cumulative += f64(frequency) / f64(scale)
     next = cumulative
     buffer.put thresholds next ?
 
@@ -67,12 +67,10 @@ private fn sequence(edit out:Stream, chars:bytes, random, edit state, length)
   symbols = 0
   if random
     symbols = chars.len
-  invoke distribution symbols thresholds ?
-  on fail drop(thresholds)
+  using thresholds := distribution(symbols)?
   bases = 60 * 1024
   capacity = bases + 1024
-  invoke byte_buffer_zeroed capacity rows ?
-  on fail drop(rows)
+  using rows := byte_buffer_zeroed(capacity)?
   weights = &thresholds
   left = length
   while left
@@ -81,7 +79,6 @@ private fn sequence(edit out:Stream, chars:bytes, random, edit state, length)
     invoke os_write_all_at out rows 0 used error ?
     left -= count
     drop used
-  drop rows, thresholds
 
 fn fasta(edit out:Stream, n)
   offset = 0

@@ -2,7 +2,7 @@
 import ViveProofs.Inference.Bodies.Setup.Prepared
 import ViveProofs.Inference.Bodies.Group.Joint
 import ViveProofs.Inference.Persistence.Admission
-import ViveProofs.Effects.Link.Graph
+import ViveProofs.Effects.Link.Distinct
 
 /-! The requirements of the ordinary phase can be stated using
     just declaration plans, their source-position answers and
@@ -11,7 +11,7 @@ namespace ViveProofs.Inference.Bodies.Setup
 open Vive.Surface Vive.Surface.Elaboration Unification
 
 theorem Distinct.unique (h : Distinct work) : Headers.UniqueNames work :=
-  fun _ a _ b same => Effects.Link.unique_key _ _ h (Array.mem_toList.mpr a) (Array.mem_toList.mpr b) same
+  fun _ a _ b same => Effects.Link.unique_array_key h a b same
 
 def CopyableInput (env : TypeEnv) (answer : Answer) (addr : Headers.Address) :=
   (∀ t, env.isResource t = false) ∨ ∃ t, answer addr t ∧ env.isResource t = false

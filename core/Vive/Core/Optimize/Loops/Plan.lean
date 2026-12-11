@@ -134,7 +134,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let mut orderedCount := 0
   let mut spanCount := 0
   let retained := Thunk.mk fun _ => StoredWord.retainedBounds effects.writtenActuals p
-  let selectors := Thunk.mk fun _ => Lanes.selectorIndex effects p
+  let selectors := Thunk.mk fun _ => Lanes.selectorIndex effects defs.slotTable.get
   let mut laneCount := 0
   let mut views := #[]
   let mut offers := recipes.offers
@@ -157,7 +157,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       -- A caller can supply different literal selectors at different calls.
       -- When no common input enabled a map, try the local words for this lap.
       let choose := fun helperSelected constants =>
-        Lanes.choice? effects p r f admitRows constants stored retained helperSelected
+        Lanes.choice? effects defs.slotTable.get r f admitRows constants stored retained helperSelected
       let common := inputWords r
       let (values,candidate) :=
         if let some found := choose false common then (common,some found)
@@ -190,10 +190,11 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       | .callLanes cases => {o with implementation := .callLanes (cases.withBacking backing)}
       | .splitLanes split => {o with implementation := .splitLanes (split.withBacking backing)}
       | _ => o
-  let affine := if info.regions.isEmpty then #[] else Affine.select graph p info facts effects inputWords
+  let projection : Affine.Projector p := ⟨effects,defs.slotTable⟩
+  let affine := projection.select info facts inputWords
   for h : i in [:affine.size] do
-    unless affine[i].validates info effects do continue
-    let some approved := affine[i].approve? | continue
+    unless affine[i].validates info projection do continue
+    let some approved := affine[i].approve? defs.slotTable.get | continue
     let o := Offer.affine approved i
     offers := offers.push ((Offer.transpose? affine[i] o).getD o)
   let channels := Channels.select effects p info
@@ -205,6 +206,6 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     entryProducts := entryProducts entry info recipes.offers
     info, facts, entryBounds, wordTests, storage := storagePlan, offers, peeled := recipes.peeled
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
-    affineAssessments := Thunk.mk fun _ => Affine.assess p info facts effects inputWords }
+    affineAssessments := Thunk.mk fun _ => projection.assess info facts inputWords }
 
 end Vive.Core.Loops

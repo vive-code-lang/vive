@@ -20,10 +20,7 @@ private def parameter (s : Slot) := (s.name,s.ty)
 private def slot (x : String × Ty) : Slot := {name := x.1,ty := x.2}
 
 def Codec.ofHeader (d : Proc) : Result Codec := do
-  let outputs ← d.hostSuccessResults
-  unless outputs.all (fun (s,_) => s.ty.hostResultCarrier.intDomain?.isSome) do
-    throw "use an external oracle for this result ABI"
-  return ⟨(d.args.filter (·.live)).map parameter,outputs.toArray.map fun (s,_) => (s.name,s.ty.hostResultCarrier.intDomain?.get!.rep)⟩
+  return ⟨(d.args.filter (·.live)).map parameter, ← HostCall.results d⟩
 
 def Codec.bind (abi : Codec) (name : String) (values : List String) : Result HostCall := do
   unless abi.inputs.length == values.length do throw (Vive.inputArityError name (abi.inputs.map Prod.fst) values.length)
@@ -44,12 +41,9 @@ private theorem arguments (slots : List Slot) (values : List String) :
 theorem Codec.prepare (hit : p.entry name = .ok q) :
     HostCall.prepare p name xs = (ofHeader q.decl >>= fun form => form.bind name xs) := by
   simp only [HostCall.prepare,HostCall.prepareWith,hit,ofHeader,Codec.bind,Bind.bind,Except.bind,pure,Except.pure]
-  cases q.decl.hostSuccessResults
+  cases HostCall.results q.decl
   · rfl
-  · dsimp only
-    split
-    · simp only [List.length_map,arguments,List.map_map,Function.comp_def,parameter]
-    · rfl
+  · simp only [List.length_map,arguments,List.map_map,Function.comp_def,parameter]
 
 /-- Read the header declared in the source interface. Its
     success and refusal exits determine which fields the public

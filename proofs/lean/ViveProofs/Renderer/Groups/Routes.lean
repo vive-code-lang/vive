@@ -57,6 +57,6 @@ theorem returns_at {f : Member p texts} (pc : Nat) (where_ : pc ∈ f.pcs) (hit 
     returns (f : Member p texts) ok := by
   exact List.any_eq_true.mpr ⟨pc,where_,by simp [hit]⟩
 
-export SlotTransfer (actuals prepare actuals_size actuals_slot entered_slot restored outside received)
+export SlotTransfer (actuals_slot entered_slot restored outside received)
 
 end ViveProofs.Renderer.Groups

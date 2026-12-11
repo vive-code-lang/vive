@@ -47,10 +47,10 @@ def stored (c : Cursor) :=
   Logical.Layout.Line.word c.tokens (c.pos+1) ":" && declaredFunction c.tokens c.pos
 
 /-- Use the typed declaration's located operator when the author supplied one. -/
-def starts (c : Cursor) (typed : Option Nat) : Bool := Id.run do
+def starts (c : Cursor) (form : LocalHead) : Bool := Id.run do
   let ts := c.tokens
   let next := c.pos+1
-  if let some eq := typed then return Logical.Layout.Line.functionBody ts (eq+1)
+  if let .typed eq := form then return Logical.Layout.Line.functionBody ts (eq+1)
   if Logical.Layout.Line.word ts next ":=" then return Logical.Layout.Line.functionBody ts (next+1)
   return Logical.Layout.Line.word ts c.pos "let" && declaredFunction ts next
 
@@ -139,20 +139,38 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
   let schema := (← Logical.readExits defaults [p]).schema defaults
   schema.header file site ["private"] worker false
 
+/-- Read the authored input names before assigning the method's types.
+    Unannotated places remain vacant in this name-only pass. -/
+private def Binding.arrowInputs? (b : Binding) (defaults : PlaceTypes) : Option (List String) := do
+  guard (b.params.any (·.text == "=>"))
+  let parse : Parse (List String) := do
+    let paren ← Surface.accept "("
+    let stop := if paren then ")" else "=>"
+    let inputs ← Logical.parameters [stop] .inputs {defaults with defaultType := some "vacant"}
+    if paren then Surface.expect ")"
+    Surface.expect "=>"
+    return inputs.map (·.name)
+  let tokens := b.params.push (b.fn.toSite.token "<eof>")
+  return (← (Pass.finish parse {path := "", tokens}).toOption).1
+
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result Logical.Header := do
   let enclose := fun h : Logical.Header =>
     let inputGroups := h.visibleInputs parent.inputGroups
     {h with headers := parent.headers, inputGroups, declaration := capturedLoans inputGroups h.declaration}
+  let mut scope := parent.headers
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
+    if b.params[0]!.text == "=>" then
+      return enclose (e.header site worker (some (b.params.extract 1 b.params.size)))
+    if let some names := b.arrowInputs? scope.defaults then scope := e.expressionScope scope names
   let h ← if let some selection := b.selection? then do
       let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
       let parse := residentHeader b.fn site.file defaults worker
       pure (← Pass.finish parse {path := origin,tokens := b.params}).1
-    else Logical.localHeader origin site.file parent.headers b.fn worker b.params
+    else Logical.localHeader origin site.file scope b.fn worker b.params
   return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}
 
 structure Enclosing where
@@ -228,11 +246,10 @@ def forwardedResults (stem : String) (frame : Source.Signature) (l : LogicalExit
     worker's original exits. The resident itself remains live on both. -/
 def atAddress (site : Source.Line) (driver target : String) (f : Source.Signature) : Source.Declaration := Id.run do
   let .slot item :: rest := f.entry | panic! "missing resident parameter"
-  let logical := f.logical.map fun c => {c with edits := c.edits.erase item.name}
   let entry := .slot {item with type := some "word", mode := .read} :: rest
   let rename := fun (part : String) => if part.startsWith (item.name ++ ":") then item.name else part
   let fixExit := fun (e : Source.Exit) => {e with fields := e.fields.map rename}
-  let frame := {f with entry, logical, ok := fixExit f.ok, err := fixExit f.err}
+  let frame := {f with entry, ok := fixExit f.ok, err := fixExit f.err}
   let d := Source.Declaration.worker site driver frame #[]
   let words := ["private","foreign","trusted","nounwind","noescape","proc",driver,
                 "region","edit","-","via",target] ++ d.header.words.drop 3

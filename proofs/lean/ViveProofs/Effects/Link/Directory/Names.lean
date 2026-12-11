@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Effects.Link.Graph
+import Vive.Surface.Resolve
 
 /-! A resolver scope records the exact lexical imports and
     member names of its source unit. Projection groups claim

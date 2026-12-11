@@ -374,6 +374,11 @@ private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List
   let failure := match e with | .call tag _ => tag.tagName == "Err" | _ => false
   checkExit c s flow failure "ordinary return must consume the live owner and retain exactly the borrowed inputs"
 
+private def openOutcome (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) (ty : Ty) :
+    Check (List Duty) := do
+  let entry ← eval c ls live e
+  if c.types.isLinear ty && (e matches .name _) then takeNamed c ls entry e else pure entry
+
 private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : Array Stmt) :
     Check (Option (List Duty)) := do
   let mut locals := ls
@@ -441,7 +446,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
       locals := ls'; flow := next
     | .patternBind tag names v bad =>
       let ty := exprTy c locals v
-      let entry ← eval c locals flow v
+      let entry ← openOutcome c locals flow v ty
       let exit ← block c locals entry bad
       if exit.isSome then problem c tag.toSite "a failed pattern must leave its enclosing block" "S_MATCH"
       let payload := ((c.types.alternatives ty).find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]
@@ -487,9 +492,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
           flow := next
           continue
       let ty := exprTy c locals e
-      let mut entry ← eval c locals flow e
-      if c.types.isLinear ty then
-        if let .name _ := e then entry ← takeNamed c locals entry e
+      let entry ← openOutcome c locals flow e ty
       let mut alternatives := #[]
       for (tag,ns,body) in arms do
         let payload := ((c.types.alternatives ty).find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]

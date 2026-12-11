@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Index
+import Vive.Surface.CoreRejection
 import Vive.Surface.Driver.FrameSignature
-import Vive.Surface.Frame.Arguments
+import Vive.Surface.Frame.Arguments.Groups
 import Vive.Surface.Frame.CallRole
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Driver.ScalarSignature
 
@@ -73,6 +75,17 @@ private def Document.argumentSites? (d : Document) (p : Position) (site : OpenCa
 private def ArgumentSites.labels (a : ArgumentSites) : List String :=
   a.args.toList.filterMap fun (_,arg) => (Surface.Frame.namedArgument? arg).map (·.1.text)
 
+/-- Tested methods bind destinations at the end of the written arguments.
+    Omitted live defaults do not shift these positions. -/
+private def ArgumentSites.destination? (a : ArgumentSites) (c : Surface.Frame.Callable) (p : Position) :
+    Option String := do
+  let (inputs,outputs) ← (c.testedInputs (a.args.map Prod.snd)).toOption
+  let places := a.args.extract inputs.size a.args.size
+  for (start,arg) in places.reverse, (key,_) in outputs.reverse do
+    if start ≤ p then
+      return ((Surface.Frame.namedArgument? arg).map (·.1.text)).getD key
+  none
+
 private def Index.inputGroupsAt (i : Index) (p : Position) : Source.InputGroups := Id.run do
   for (name,s) in i.globals do
     unless s.kind == .function && contains s.range p && s.location.any (·.uri == i.doc.uri) do continue
@@ -83,13 +96,14 @@ open Surface in
 /-- Track the selected operand through source-group and range expansion.
     A group can cover several formals. Highlight the first it supplies. -/
 private def ArgumentSites.parameter? (a : ArgumentSites) (i : Index) (p : Position) (site : OpenCall)
-    (fields : List Source.Formal) (target : Option Source.LogicalCall) : Option Nat := do
+    (fields : List Source.Formal) (target : Option Source.LogicalCall) (physical : Bool) : Option Nat := do
   let (_,active) ← a.args.findRev? fun pair => pair.1 ≤ p
   let mark := fun (e : Expr) => (e.site.key == active.site.key,e)
   let args := a.args.toList.map fun (_,e) => mark e
   let args := if args.any (fun arg => Frame.operandRange? arg.2 matches some (.fields ..)) then
       let expanded := Frame.groupArguments (i.inputGroupsAt p) target args fields Prod.snd
         (fun (selected,_) e => (selected,e)) (fun e _ => mark e) (·.name) (fun _ _ => "") (fun _ => none)
+        (completeFrame := physical)
       expanded.toOption.getD args
     else args
   let (_,active) ← args.find? Prod.fst
@@ -106,21 +120,28 @@ private def ArgumentSites.parameter? (a : ArgumentSites) (i : Index) (p : Positi
 
 def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do
   let site ← i.doc.openCall p
-  let at_ := i.doc.start site.callee
-  let mut s ← i.callee? at_ site.name <|> previous.bind (·.callee? at_ site.name)
+  let (name,sym) ← i.resolveCall? site.callee site.name <|> previous.bind (·.resolveCall? site.callee site.name)
+  let mut s := sym
   let mut active := site.argument
   let checked := if i.error.isSome then previous.getD i else i
   let calls := checked.calls
-  let key := if s.name == site.name then s.target else site.name
+  let receiver := name != site.name
+  let key := if !receiver && s.name == name then s.target else name
   if let some c := calls.find? key then
     let sites := i.doc.argumentSites? p site
     let physical := site.explicit || sites.any (fun a => c.namesDestination a.labels)
     if physical then
-      let info := Surface.Driver.frameSignatureInfo calls site.name c i.typeNames
+      let info := Surface.Driver.frameSignatureInfo calls name c i.typeNames
       s := s.signature {info with kind := "physical"}
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then
-      active := (sites.bind (·.parameter? checked p site fields c.frame.logical)).getD active
+      let written := if receiver then c.inputs.drop 1 ++ fields.filter (!·.live) else fields
+      active := (sites.bind (·.parameter? checked p site written c.frame.logical physical)).getD active
+      if receiver then
+        let destination := if physical then sites.bind (·.destination? c p) else none
+        let place := destination <|> written[active]?.map (·.name)
+        let index := place.bind fun key => fields.findIdx? (·.name == key)
+        active := index.getD (active + 1)
   let params := s.parameters.map fun item => Json.mkObj [("label",toJson item)]
   let sig := Json.mkObj [("label",toJson s.detail),("parameters",toJson params)]
   return Json.mkObj [("signatures",toJson #[sig]),("activeSignature",toJson 0),
@@ -227,10 +248,24 @@ def Index.frameValues (idx : Index) (frontend : Surface.Frontend) : Index := Id.
     globals, bodies := values.bodies, fields := idx.fields.insertMany values.fields
     locals := idx.locals ++ values.locals, uses := idx.uses.insertMany values.uses}
 
-def surface (d : Document) (graph : Surface.ModuleGraph)
-    (provider : Option _root_.System.FilePath) : IO Index := do
+structure ValueProvider where
+  library? : Option _root_.System.FilePath
+  session : Core.Declarations.Session
+
+def ValueProvider.admit (p : ValueProvider) (graph : Surface.ModuleGraph)
+    (files : Std.HashMap String String) : IO Surface.Program :=
+  Surface.Program.ofGraph graph {providers := p.library?.toList, providerBuffers := files} (some p.session)
+
+def surface (d : Document) (graph : Surface.ModuleGraph) (provider : ValueProvider)
+    (files : Std.HashMap String String) : IO Index := do
   let idx := surfaceHeader d graph
-  try return idx.scalarMembers (← Surface.Program.ofGraph graph {providers := provider.toList})
-  catch e => return {idx with error := some e.toString}
+  try
+    let p ← provider.admit graph files
+    let checked := idx.scalarMembers p
+    return {checked with files := p.providerPaths.foldl (fun m path => m.insert path path) checked.files}
+  catch e =>
+    -- A provider rejection wraps Core's original file and line for the CLI.
+    let cause := (Surface.CoreRejection.read? e.toString).bind fun j => (j.getObjValAs? String "message").toOption
+    return {idx with error := some (cause.getD e.toString)}
 
 end Vive.Editor

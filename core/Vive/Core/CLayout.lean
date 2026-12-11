@@ -81,8 +81,8 @@ private def emitRecord (p : Checked) (l : Layout) (t : Ty) (header := false) : R
   if record.reprC || !record.vtable.isEmpty then
     return ← objectDeclaration p l t (header && record.vtable.isEmpty)
   if !record.cases.isEmpty then
-    let arms := record.cases.zipIdx.filterMap fun (_,tag) =>
-      let fields := (record.caseFields args tag).map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"
+    let arms := (record.casesAt args).filterMap fun (_,arm) =>
+      let fields := arm.map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"
       if fields.isEmpty then none else some ("    struct { " ++ String.intercalate " " fields ++ " };")
     let tagType := if record.cases.length ≤ 256 then "uint8_t" else if record.cases.length ≤ 65536 then "uint16_t" else "size_t"
     let union := if arms.isEmpty then "" else "\n  union {\n" ++ String.intercalate "\n" arms ++ "\n  };"
@@ -111,8 +111,8 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
         let args := (List.range r.fields.length).map fun i => param ++ "->" ++ l.field t i
         pure [StorageProvider.symbol symbol ++ "(" ++ String.intercalate ", " args ++ ");"]
       else if !r.cases.isEmpty then
-        let arms := r.cases.zipIdx.filterMap fun (_,tag) =>
-          let ds := (r.caseFields args tag).reverse.map fun (f,i) => l.drop f.ty ("p->" ++ l.field t i)
+        let arms := (r.casesAt args).zipIdx.filterMap fun ((_,fields),tag) =>
+          let ds := fields.reverse.map fun (f,i) => l.drop f.ty ("p->" ++ l.field t i)
           let body := String.intercalate " " (ds.filter (!·.isEmpty))
           if body.isEmpty then none else some (s!"case {tag}: {body} break;")
         pure (if arms.isEmpty then [] else ["switch (" ++ l.tag t "(*p)" ++ ") { " ++ String.intercalate " " arms ++ " }"])

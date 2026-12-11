@@ -56,7 +56,7 @@ theorem Untouched.capture (safe : Untouched d calls (fun _ => []) pc (.step (.ca
   obtain ⟨states,keeps⟩ := bound _ _ callee
   have shared : s.sharedReferenceInput := by
     rw [states] at src
-    simpa [signature,getElem!_def,size.2,r] using src
+    simpa [getElem!_def,←Array.getElem?_toList,signature_toList,size.2,r] using src
   obtain ⟨loan,roots⟩ := borrowed shared
   have live := keeps.exit (r ▸ List.getElem_mem size.2) loan roots ok
   simp [Vive.Core.Typing.capture,live,formalRoots,origins,roots,loan]

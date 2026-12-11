@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Dependents
 import Vive.Core.IR.BodyFlow
 import Vive.Core.Instantiation.Selection
@@ -47,11 +48,13 @@ def initial (arity : Nat) (imports : List Nat) : Slots :=
   let (i,j) := arg
   if i < arity then rows.modify i (·.map ((to_,j) :: ·)) else rows
 
-def observe (body : Array Line) (arity : Nat) (rows : Slots) (site : Instr × Nat) : Slots :=
+@[inline] def observe (body : Array Line) (arity : Nat) (rows : Slots) (site : Instr × Nat) : Slots :=
   let (ins,pc) := site
   let rows := (writes arity ins).foldl (localWrite body arity pc) rows
   match ins with
-  | .step (.call name types args _) .. => args.zipIdx.foldl (pass arity ⟨name,types⟩) rows
+  | .step (.call name types args _) .. =>
+    let target := ProcInstance.mk name types
+    Analysis.Indexed.foldl args rows fun out pos arg => pass arity target out (arg,pos)
   | _ => rows
 
 /-- Index the first local write or the forwarded positions of each formal. -/
@@ -60,7 +63,7 @@ def uses (proc : CheckedProc) : Uses := do
   if proc.decl.isMethod then
     return Array.replicate arity (.error "The worker implementation is unresolved.")
   let rows := initial arity (inherited proc)
-  return (← proc.reachable).foldl (observe proc.decl.body arity) rows
+  proc.foldReachable rows fun out ins pc => observe proc.decl.body arity out (ins,pc)
 
 /-- Each body is indexed once on first demand, across all type tuples. -/
 def index (procs : Std.HashMap String CheckedProc) : Index :=
@@ -98,7 +101,7 @@ def shared (methods : MethodTable) (tables : Index) (key : Formal) (stop : Forma
 
 def demand (p : Checked) (banked : String → Bool) :=
   p.procs.flatMap fun q =>
-    if !banked q.decl.name then [] else q.decl.args.zipIdx.filterMap fun (s,i) =>
+    if !banked q.decl.name then [] else Analysis.Indexed.filterMap q.decl.args fun i s =>
       if s.ty.isByteView then some (ProcInstance.mk q.decl.name (q.decl.params.map Ty.var),i) else none
 
 /-- A missing forwarding row requires exclusive use of its bank. -/

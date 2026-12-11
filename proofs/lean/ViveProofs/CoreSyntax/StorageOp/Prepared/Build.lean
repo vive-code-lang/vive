@@ -33,7 +33,7 @@ theorem line (fields : FieldsNamed p.records) (start : Allocated b)
 
 theorem lines (fields : FieldsNamed p.records) (src : Scope (ValueInputs.bodyScope d))
     (hit : prepareLines p scope methods d results = .ok (b,index)) : Allocated b := by
-  unfold prepareLines foldLines at hit
+  simp only [prepareLines,Frames.ofBody_eq,foldLines] at hit
   simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at hit
   apply Result.forIn'_inv hit (fun st => Allocated st.1) src
   intro pos _ st _ ready step

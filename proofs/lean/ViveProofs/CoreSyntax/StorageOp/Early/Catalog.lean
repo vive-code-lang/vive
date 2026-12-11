@@ -7,17 +7,6 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 namespace ViveProofs.CoreSyntax.StorageOp.Early
 open Ebnf (Reference Accepts)
 
-inductive Kind where
-  | fill | view | exchange | swap | reverse
-  deriving DecidableEq
-
-def Kind.verb : Kind → String
-  | .fill => "buffer.repeat"
-  | .view => "slice.view"
-  | .exchange => "slice.exchange"
-  | .swap => "slice.swap"
-  | .reverse => "slice.reverse"
-
 def Kind.roles : Kind → List Role
   | .fill | .exchange => [.place,.word,.place]
   | .view => [.place,.place]

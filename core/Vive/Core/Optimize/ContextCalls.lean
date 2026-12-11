@@ -1,19 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.BodyFlow
-import Vive.Core.Optimize.CallPlan
-import Vive.Core.Optimize.ContextCalls.Index
-import Vive.Core.SSA.Build
-import Vive.Core.Optimize.Constants
-import Vive.Core.Optimize.Loops.Work
 import Vive.Core.Optimize.CallPlacement
-import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Constants
+import Vive.Core.Optimize.ContextCalls.Groups
+import Vive.Core.Optimize.Loops.Work
 
 namespace Vive.Core.ContextCalls
-
-private structure Group where
-  arguments : Arguments
-  sites : List Site
-  count : Nat
 
 private structure Variant (input : CheckedProc) where
   group : Group
@@ -40,217 +32,60 @@ theorem Traced.indexed (given : Traced g q) : Indexed g q := by
 
 private abbrev Sourced (g : Checked) := {q : CheckedProc // Traced g q}
 
-private def issued (code : List (Instr × Nat)) : Nat :=
-  code.foldl (fun n (ins,_) => n + Loops.Work.issued ins) 0
+/-- A previous specialization of the caller may have removed the call.
+    Preserve every other instruction and both of the call's continuations. -/
+private def redirect (code : Array Instr) (target : Nat × String) : Array Instr :=
+  let (pc,name) := target
+  match code[pc]! with
+  | .step (.call _ ty args win) yes no => code.set! pc (.step (.call name ty args win) yes no)
+  | _ => code
 
-/-- Formal inputs shared by every incoming site of an earlier worker. -/
-private abbrev SharedInputs := Std.HashMap String (Std.HashMap Nat UInt64)
+private theorem redirect_sites (targets : List (Nat × String)) (code : Array Instr) :
+    Optimizer.SourcePC code (targets.foldl redirect code) := by
+  induction targets generalizing code with
+  | nil => exact .refl _
+  | cons t rest ih =>
+    apply Optimizer.SourcePC.trans _ (ih (redirect code t))
+    obtain ⟨pc,name⟩ := t
+    simp only [redirect]
+    split <;> first | exact .step | exact .refl _
 
-@[inline] private def Site.literal? (s : Site) (inputs : Option (Std.HashMap Nat UInt64))
-    (actual : SSA.Binding) : Option UInt64 :=
-  let i := actual.home
-  let materialized? := fun slot => if slot < s.firstLocal then none else s.literals.get[slot]?
-  match actual.input? <|> s.caller.graph.valueAt? s.pc i with
-  | some (.literal k) => some k
-  | some (.input j) => materialized? i <|> inputs.bind (·[j]?)
-  | some (.result pc _ true) =>
-    match s.caller.code[pc]! with
-    | .step (.bin op _ (.lit a) (.lit b)) .. => some (op.eval a b)
-    | _ => materialized? i
-  | _ => materialized? i
+private def Sourced.patch (s : Sourced g) (targets : List (Nat × String))
+    (calls : SSA.Signatures) (inputs : InputPlan) : Sourced g :=
+  let p := s.val
+  let code := targets.foldl redirect p.code
+  ⟨{p with graph := SSA.build p.decl code calls (inputs.getD · [])}, by
+    obtain ⟨q,mem,src,prior,_⟩ := s.property
+    exact ⟨q,mem,src,(prior.trans (redirect_sites targets p.code)).trans (.built ..),.built ..⟩⟩
 
--- The sparse tuple is sorted by formal position. Walk both rows once until
--- an actual needs a fact from the caller to justify its constant value.
-private def Site.forwards (s : Site) (tuple : Arguments) : Bool :=
-  s.args?.any (walk 0 tuple)
-where
-  walk : Nat → Arguments → List SSA.Binding → Bool
-    | _, [], _ => false
-    | base, (i,_) :: rest, args =>
-      match args.drop (i - base) with
-      | [] => false
-      | a :: tail => (s.literal? none a).isNone || walk (i+1) rest tail
+/-- An in-place specialization keeps its name. Only clones change call
+    targets and need a new signature index, shared by every edited caller. -/
+private def link (existing : List (Sourced g)) (clones : Array (Sourced g))
+    (redirects : Std.HashMap String (List (Nat × String))) (inputs : InputPlan) : List (Sourced g) :=
+  if clones.isEmpty then existing else
+    let all := existing ++ clones.toList
+    let calls := SSA.signatures (all.map (·.val.decl))
+    all.map fun s => redirects[s.val.decl.name]?.elim s fun sites => s.patch sites calls inputs
 
-private def Group.requireCallers (g : Group) (known : SharedInputs) (needed : Std.HashSet String) :=
-  g.sites.foldl (init := needed) fun acc site =>
-    let name := site.caller.decl.name
-    if known.contains name && !acc.contains name && site.forwards g.arguments then acc.insert name else acc
-
--- The operands belong to the checked graph. Borrow their list when
--- collecting known inputs so we allocate just the sparse tuple.
-set_option compiler.reuse false in
-private def Site.formals (s : Site) (positions : List (Option Nat)) (known : SharedInputs) : Arguments := Id.run do
-  let some args := s.args? | return []
-  return collect (s.literal? known[s.caller.decl.name]?) positions args
-where
-  @[specialize] collect (literal? : SSA.Binding → Option UInt64) : List (Option Nat) → List SSA.Binding → Arguments
-    | some i :: slots,actual :: args =>
-      match literal? actual with
-      | some v => (i,v) :: collect literal? slots args
-      | none => collect literal? slots args
-    | none :: slots,_ :: args => collect literal? slots args
-    | _,_ => []
-
-/-- Resolve each site's eligible inputs once. Each tuple stores only
-    slots with known values, in ascending formal order. -/
-private def CallIndex.rows (index : CallIndex) (q : CheckedProc) (requireKnown : Bool := false)
-    (known : SharedInputs := {}) : List (Site × Arguments) := Id.run do
-  let sites := index.sites.getD q.decl.name []
-  if sites.isEmpty then return []
-  let positions := q.decl.args.mapIdx fun i slot => if slot.live && (slot.ty matches .word) then some i else none
-  let mut rows := []
-  for site in sites do
-    let args := site.formals positions known
-    if requireKnown && args.isEmpty then return []
-    rows := (site,args) :: rows
-  return rows.reverse
-
-private def commonArgs : Arguments → Arguments → Arguments
-  | (i,x) :: xs,(j,y) :: ys =>
-    if i < j then commonArgs xs ((j,y) :: ys)
-    else if i > j then commonArgs ((i,x) :: xs) ys
-    else if x == y then (i,x) :: commonArgs xs ys
-    else commonArgs xs ys
-  | _,_ => []
-termination_by xs ys => xs.length + ys.length
-
-private def uniform? (rows : List (Site × Arguments)) : Option (Group × Bool) := do
-  let (_,first) :: rest := rows | none
-  guard (!first.isEmpty)
-  let mut shared := first
-  let mut more := false
-  for (_,args) in rest do
-    if args == shared then continue
-    more := true
-    shared := commonArgs shared args
-    guard (!shared.isEmpty)
-  return (⟨shared,rows.map Prod.fst,rows.length⟩,more)
-
-/-- Sites run from the latest call to the earliest. The first encounter
-    with a tuple fixes its priority when two residuals have equal gains. -/
-private def groups (rows : List (Site × Arguments)) : List Group := Id.run do
-  let mut groups : Std.HashMap Arguments Group := {}
-  let mut order := #[]
-  for (site,args) in rows do
-    let old := groups[args]?
-    if old.isNone then order := order.push args
-    groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
-  return order.toList.filterMap groups.get?
-
-/-- If there are too many tuples to trial, keep the shared inputs and the
-    ones that can immediately resolve a branch in the worker. Calls
-    supplying only the shared inputs can keep the general worker. -/
-private def branchGroups (q : CheckedProc) (rows : List (Site × Arguments)) (shared : Arguments) : List Group := Id.run do
-  let mut selectors := Std.HashSet.ofList (shared.map Prod.fst)
-  for site in q.graph.sites do
-    let .step (.cmp _ a b) yes no := site.instruction | continue
-    if yes == no then continue
-    match a.value?,b.value? with
-    | some (.input i),some (.literal _) | some (.literal _),some (.input i) =>
-      selectors := selectors.insert i
-    | _,_ => pure ()
-  let count := shared.length
-  if selectors.size == count then return []
-  return groups (rows.filterMap fun (site,args) =>
-    let selected := args.filter (selectors.contains ·.1)
-    if selected.length == count then none else some (site,selected))
-
-private def propagate (q : CheckedProc) (inputs : InputPlan) (args : Arguments) :=
-  let seed : SSA.Environment := Std.HashMap.ofList (args.map fun (i,n) => (SSA.Value.input i,n))
-  Optimizer.WordPropagation.analyze q inputs seed
+private def issued (q : CheckedProc) (flow : ProcFlow) : Nat := Id.run do
+  if flow.allReachable then return Loops.Work.procedure q
+  let mut work := 0
+  for h : pc in [:flow.live.size] do
+    if flow.live[pc] then work := work + Loops.Work.issued q.code[pc]!
+  return work
 
 private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat)
     (leafOnly := false) : Option (Variant q) := do
   guard (!group.arguments.isEmpty)
-  let facts ← propagate q inputs group.arguments
+  let facts ← Optimizer.WordPropagation.analyze q inputs group.arguments.seed
   let worker := facts.materialize inputs
-  let code ← worker.reachable.toOption
-  let cost := issued code
+  let flow ← worker.bodyFlow.toOption
+  let cost := issued worker flow
   guard (cost < original)
   -- A non-leaf public specialization must save at least its remaining cost.
   if leafOnly || (!q.decl.isPrivate && cost > original - cost) then
-    guard (!code.any fun (op,_) => op matches .step (.call ..) ..)
+    guard flow.calls.isEmpty
   return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs,facts.materialize_graph inputs⟩
-
-/-- The index visits each body once. Grouping by tuple keeps its sites
-    adjacent, so one pass suffices without a second index of names. -/
-private def Group.callers (g : Group) : Nat := Id.run do
-  let mut prior := none
-  let mut count := 0
-  for s in g.sites do
-    let name := s.caller.decl.name
-    if prior != some name then
-      prior := some name
-      count := count + 1
-  return count
-
-/-- Each tuple carries the number of distinct caller bodies using it.
-    Only consider a private dispatcher when every site supplies literals. -/
-def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List (Arguments × Nat)) :=
-  match groups (index.rows q true) with
-  | [] => none
-  | contexts => some (contexts.map fun g => (g.arguments,g.callers))
-
-/-- Charge for the dynamic integer operations on all reachable forward
-    paths. A conditional charges for its test and both arms. -/
-private def scalarWork? (formals : Array Slot) (worker : CheckedProc) (reduced : Bool) (code : List (Instr × Nat)) : Option Nat := do
-  let refuses := fun (i : Nat) => worker.code[i]? matches some (.ret false)
-  let fresh := fun (d : Nat) => !formals[d]?.any (·.live)
-  let mut success := false
-  let mut cost := 0
-  for (ins,pc) in code do
-    match ins with
-    | .step (.set d _) yes _ => guard (fresh d && pc < yes)
-    | .step (.divmod x y (.lit _) (.lit b)) yes _ => guard (b != 0 && fresh x && fresh y && pc < yes)
-    | .step (.scalar d (.integer ..)) yes no =>
-      guard (fresh d && pc < yes && pc < no)
-      cost := cost + 1
-    | .step (.scalar d (.wordOfBool ..)) yes _ | .step (.select _ d ..) yes _
-    | .step (.bin _ d _ _) yes _ | .step (.countZeros _ d _) yes _ =>
-      guard (fresh d && pc < yes)
-      cost := cost + 1
-    | .jump dst => guard (pc < dst)
-    | .step (.cmp ..) yes no =>
-      guard (pc < yes && pc < no && (reduced || refuses yes || refuses no))
-      cost := cost + 1
-    | .ret ok => success := success || ok
-    | _ => failure
-  guard success
-  return cost
-
-/-- Price the dynamic operations if every supplied context reduces to
-    forward scalar work. Otherwise charge the smaller reachable
-    bodies whose remaining calls fit the supplied predicate. -/
-def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : Nat)
-    (cheap : String → Bool) : Option Nat := do
-  guard (!q.decl.cold && q.decl.nativeLeaf.isNone)
-  guard (contexts.length ≤ budget)
-  let original := (← q.reachable.toOption).length
-  let formals := q.decl.args.toArray
-  let simple := q.decl.args.countP (!·.live) == 1 && q.decl.slots.all (·.ty.isScalar)
-  let mut scalar := if simple then some 0 else none
-  let mut price := 0
-  let mut additional := 0
-  for (args,callers) in contexts do
-    let facts ← propagate q {} args
-    let worker := facts.materialize {}
-    let code ← worker.reachable.toOption
-    let size := code.length
-    if let some work := scalar then
-      if let some cost := scalarWork? formals worker (size < original) code then
-        -- Each further caller body may embed its own copy. Bound that
-        -- added work by the original body, as for private clones.
-        additional := additional + (callers - 1) * cost
-        let charge := work + max 1 cost
-        guard (charge ≤ budget)
-        scalar := if additional ≤ original then some charge else none
-      else scalar := none
-    price := if size < original then price + size else budget + 1
-    unless scalar.isSome do
-      guard (price ≤ budget)
-      for (op,_) in code do
-        if let .step (.call n ..) .. := op then guard (cheap n)
-  return scalar.getD price
 
 /-- A public split must price its full set of residuals. The remaining
     work also accounts for trials that yielded no useful reduction. -/
@@ -276,94 +111,102 @@ private def refine (q : CheckedProc) (inputs : InputPlan) (entries : List Group)
   if split && variants.size != contexts then return (#[],work)
   return (variants,work)
 
-/-- Price a local calling context by constant-propagating its actual SSA
-    inputs and counting the reachable operations in the residual worker.
-    Equal argument tuples share a body. With one context the original worker
-    can specialize in place. Several private contexts share one callee-wide allowance
-    for additional instructions. Public variants together fit one original body.
-    If every site supplies literals, all refinements must succeed. With a
-    dynamic site, only expose fixed selectors that forward one checked call. -/
-def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
-  if g.procs.length < 2 then return ⟨g,{}⟩
-  let classes := CallIndex.forRoot g root
+private structure Proposal (q : CheckedProc) where
+  uniform? : Option Group
+  original : Nat
+  remaining : Nat
+  inPlace : Bool := false
+  ranked : Array (Variant q) := #[]
+
+/-- A worker can supply common inputs to its callees even if no trial
+    reduces its own cost. Keep this evidence with the remaining allowance. -/
+private def propose (q : CheckedProc) (inputs : InputPlan) (rows : List (Site × Arguments))
+    (work : Nat) : Option (Proposal q) := do
+  guard (rows.any (!·.2.isEmpty))
+  let mixed := !q.decl.isPrivate && rows.any (·.2.isEmpty)
+  if mixed then guard (q.code.any (· matches .step (.call ..) ..))
+  let uniform := if mixed then none else uniform? rows
+  let common := if q.decl.isPrivate then none else uniform
+  let mut entries := match common, uniform with
+    | some _, _ => []
+    | none, some (group,false) => [group]
+    | none, _ => if mixed then branchGroups q rows [] else groups rows
+  guard (common.isSome || entries.any (!·.arguments.isEmpty))
+  let original := q.bodyFlow.toOption.elim 0 (issued q)
+  let proposal : Proposal q := {uniform? := uniform.map Prod.fst, original, remaining := work}
+  let mut keepGeneral := mixed
+  if let some (group,more) := common then
+    if let some v := residual? q inputs group original then
+      return {proposal with ranked := #[v], inPlace := true, remaining := work - q.code.size}
+    -- At most one extra trial before the bounded split. Calls supplying
+    -- exactly the unsuccessful shared inputs keep the general worker.
+    unless more && 2 * q.code.size ≤ work do return proposal
+    entries := groups rows
+    keepGeneral := entries.any (·.arguments == group.arguments)
+    if keepGeneral then entries := entries.filter (·.arguments != group.arguments)
+  let mut (variants,remaining) := refine q inputs entries original work keepGeneral mixed
+  -- If the cross product of selectors and unrelated inputs fails to
+  -- specialize, try the selectors alone within the same allowance.
+  if variants.isEmpty && !mixed && !q.decl.isPrivate && q.code.size ≤ remaining then
+    let shared := (common.map (·.1.arguments)).getD []
+    let branches := branchGroups q rows shared
+    if branches.map Group.arguments != entries.map Group.arguments then
+      keepGeneral := true
+      (variants,remaining) := refine q inputs branches original remaining keepGeneral mixed
+  let ranked := variants.qsort fun a b =>
+    let gain := fun (v : Variant q) => v.group.count*(original-v.residual)
+    gain a * b.residual > gain b * a.residual
+  return {proposal with ranked, remaining, inPlace := !keepGeneral && entries.length ≤ 1}
+
+private structure Selection (g : Checked) where
+  workers : List CheckedProc
+  choices : Std.HashMap String Choice
+  traced : ∀ q ∈ workers, Traced g q
+
+private def Selection.unchanged (g : Checked) : Selection g :=
+  ⟨g.procs,{},fun q h => ⟨q,h,rfl,.refl _,.self⟩⟩
+
+private def select (g : Checked) (root : String) (inputs : InputPlan) : Selection g := Id.run do
+  if g.procs.length < 2 then return .unchanged g
+  let names := g.proceduresByName
+  let classes := CallIndex.forRoot g root names
   let mut known : SharedInputs := {}
   let mut available := []
   let mut needed : Std.HashSet String := {}
   let mut chosen : Std.HashMap String Choice := {}
   let mut replace : Std.HashMap String (Sourced g) := {}
-  let mut redirect : Std.HashMap (String × Nat) String := {}
+  let mut redirects : Std.HashMap String (List (Nat × String)) := {}
   let mut newWorkers : Array (Sourced g) := #[]
-  let mut names := Std.HashSet.ofList (g.procs.map (·.decl.name))
   let mut work := g.procs.foldl (fun n p => n+p.code.size) 0
   for member : q in g.procs do
     let name := q.decl.name
     if q.code.size > work then continue
-    let rows := classes.rows q false known
-    if rows.all (·.2.isEmpty) then continue
-    let mixed := !q.decl.isPrivate && rows.any (·.2.isEmpty)
-    if mixed && !(q.code.any (· matches .step (.call ..) ..)) then continue
-    let uniform := if mixed then none else uniform? rows
-    let common := if q.decl.isPrivate then none else uniform
-    let mut entries := match common, uniform with
-      | some _, _ => []
-      | none, some (group, false) => [group]
-      | none, _ => if mixed then branchGroups q rows [] else groups rows
-    unless common.isSome || entries.any (!·.arguments.isEmpty) do continue
-    let original := issued (q.reachable.toOption.getD [])
-    -- Forward inputs agreed on by every caller. If this worker stays
-    -- intact, its context lets the reader justify a later specialization.
-    if let some (group, _) := uniform then
+    let some proposal := propose q inputs (classes.rows q false known) work | continue
+    work := proposal.remaining
+    let original := proposal.original
+    if let some group := proposal.uniform? then
       known := known.insert name (.ofList group.arguments)
       available := (name,group,original) :: available
-    let mut variants := #[]
-    let mut keepGeneral := mixed
-    if let some (group,more) := common then
-      if let some v := residual? q inputs group original then
-        variants := #[v]
-        work := work - q.code.size
-      else
-        -- At most one extra trial per worker before the bounded split.
-        unless more && 2 * q.code.size ≤ work do continue
-        entries := groups rows
-        -- Calls supplying exactly the unsuccessful shared inputs keep the
-        -- original worker. Only the more specific tuples need a trial.
-        keepGeneral := entries.any (·.arguments == group.arguments)
-        if keepGeneral then entries := entries.filter (·.arguments != group.arguments)
-    if !entries.isEmpty then
-      (variants,work) := refine q inputs entries original work keepGeneral mixed
-      -- A family can have both selector and unrelated literal inputs.
-      -- If their cross product fails to specialize, try the selectors
-      -- alone within the same budget, retaining the general worker.
-      if variants.isEmpty && !mixed && !q.decl.isPrivate && q.code.size ≤ work then
-        let shared := (common.map (·.1.arguments)).getD []
-        let branches := branchGroups q rows shared
-        if branches.map Group.arguments != entries.map Group.arguments then
-          keepGeneral := true
-          (variants,work) := refine q inputs branches original work keepGeneral mixed
-    let shared := !keepGeneral && entries.length ≤ 1
-    let ranked := variants.qsort fun a b =>
-      let gain := fun (v : Variant q) => v.group.count*(original-v.residual)
-      gain a * b.residual > gain b * a.residual
     let mut budget := original
-    for v in ranked do
+    for v in proposal.ranked do
       let count := v.group.count
       -- An additional specialized body consumes its full residual.
-      let charge := if shared then 0 else v.residual
+      let charge := if proposal.inPlace then 0 else v.residual
       if charge > budget then continue
       let mut target := name
-      if !shared then
+      if !proposal.inPlace then
         target := name ++ "_context_" ++ toString newWorkers.size
-        while names.contains target do target := target ++ "_"
-        names := names.insert target
+        while names.contains target || chosen.contains target do target := target ++ "_"
         let worker := {v.worker with decl := {v.worker.decl with name := target}}
         newWorkers := newWorkers.push ⟨worker,q,member,by simp [worker,v.original],v.positions,v.source⟩
-        for site in v.group.sites do redirect := redirect.insert (site.caller.decl.name,site.pc) target
+        for site in v.group.sites do
+          redirects := redirects.alter site.caller.decl.name fun prior => some ((site.pc,target) :: prior.getD [])
       else
         replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions,v.source⟩
       needed := v.group.requireCallers known needed
       chosen := chosen.insert target ⟨name,v.group.arguments,count,original,v.residual⟩
       budget := budget-charge
-  if chosen.isEmpty then return ⟨g,{}⟩
+  if chosen.isEmpty then return .unchanged g
   -- A group can draw on earlier contexts only. Walking backward adds
   -- exactly the retained workers used as witnesses by chosen calls.
   for (name,group,original) in available do
@@ -371,46 +214,25 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       chosen := chosen.insert name ⟨name,group.arguments,group.count,original,original⟩
       needed := group.requireCallers known needed
   let existing := g.procs.attach.map fun ⟨p,member⟩ => replace.getD p.decl.name ⟨p,p,member,rfl,.refl _,.self⟩
-  let all := existing ++ newWorkers.toList
-  let signatures := SSA.signatures (all.map (·.val.decl))
-  let patched := Std.HashSet.ofList (redirect.toList.map (fun entry => entry.1.1))
-  let procs := all.map fun source => Id.run do
-    let p := source.val
-    unless patched.contains p.decl.name do return p
-    let changed := p.code.mapIdx fun i ins => match ins,redirect[(p.decl.name,i)]? with
-      | .step (.call _ ty args win) yes no,some target => .step (.call target ty args win) yes no
-      | _,_ => ins
-    return {p with graph := SSA.build p.decl changed signatures (inputs.getD · [])}
-  return ⟨{g with procs},chosen⟩
+  let procs := (link existing newWorkers redirects inputs).unattach
+  return ⟨procs,chosen,by
+    intro q hit
+    obtain ⟨source,_⟩ := List.mem_unattach.mp hit
+    exact source⟩
 
-private def Retains (g : Checked) (p : Plan) := ∀ q ∈ p.graph.procs, Traced g q
+/-- Specialize workers at their incoming literal arguments. A private
+    worker's clones share one allowance for additional instructions.
+    Public variants together must fit one original body. With a dynamic
+    site, only specialize selectors forwarding a single checked call. -/
+def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan :=
+  let selection := select g root inputs
+  ⟨{g with procs := selection.workers},selection.choices⟩
 
-private theorem preserve {g : Checked} {test : Prop} [Decidable test] {rest : Plan}
-    (kept : Retains g rest) : Retains g (if test then ⟨g,{}⟩ else rest) := by
-  split
-  · exact fun q h => ⟨q,h,rfl,.refl _,.self⟩
-  · exact kept
+theorem records (g : Checked) (root : String) (inputs : InputPlan) :
+    (prepare g root inputs).graph.records = g.records := rfl
 
-private theorem patch (s : Sourced g) {test : Prop} [Decidable test] (edits : Optimizer.SourcePC s.val.code code) :
-    Traced g (if test then {s.val with graph := SSA.build s.val.decl code calls inputs} else s.val) := by
-  split
-  · obtain ⟨q,mem,src,prior,_⟩ := s.property
-    exact ⟨q,mem,src,(prior.trans edits).trans (.built ..),.built _ _ _ _⟩
-  · exact s.property
-
-theorem traced (member : q ∈ (prepare g root inputs).graph.procs) : Traced g q := by
-  suffices Retains g (prepare g root inputs) from this _ member
-  unfold prepare
-  apply preserve
-  apply preserve
-  intro w hit
-  obtain ⟨s,_,rfl⟩ := List.mem_map.mp hit
-  apply patch s
-  apply Optimizer.SourcePC.map
-  intro pc ins h
-  split at h
-  · cases h
-  · rfl
+theorem traced (member : q ∈ (prepare g root inputs).graph.procs) : Traced g q :=
+  (select g root inputs).traced q member
 
 theorem indexed (member : q ∈ (prepare g root inputs).graph.procs) : Indexed g q := (traced member).indexed
 

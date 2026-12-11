@@ -12,11 +12,12 @@ open Header (bind_iff)
 open SystemOp (typed_iff word_iff)
 
 private theorem bits_iff : resolveScalar s "fp.bits" a args = .ok op ↔ Bits s a args op := by
+  rcases args with _ | ⟨b, _ | ⟨_,_⟩⟩
+  all_goals try { change Except.error (_ : String) = .ok op ↔ _; simp [Bits] }
   delta resolveScalar
-  delta resolveScalar.match_3
-  rcases args with _ | ⟨b, _ | ⟨_,_⟩⟩ <;>
-    simp [Bits,bind_iff,Prod.exists,typed_iff,float_iff,throw,pure,Except.pure,
-      exists_and_left,exists_and_right]
+  rw [if_pos (by rfl)]
+  simp [Bits,bind_iff,Prod.exists,typed_iff,float_iff,pure,Except.pure,
+    exists_and_left,exists_and_right]
 
 theorem resolve_iff : resolveScalar s key dst args = .ok op ↔ Meaning s key dst args op := by
   unfold Meaning
@@ -27,8 +28,8 @@ theorem resolve_iff : resolveScalar s key dst args = .ok op ↔ Meaning s key ds
     delta resolveScalar
     rw [if_neg (mt beq_iff_eq.mp ne),pure_bind,bind_iff,Prod.exists]
     refine exists_congr (fun i => exists_congr (fun p => and_congr float_iff ?_))
-    delta Expression
-    delta resolveScalar.match_3 Expression.match_1
+    conv => lhs; lhs; dsimp only; unfold_head
+    conv => rhs; expose_reader
     dsimp only
     repeat' (apply Cases.tag <;> intro c <;> try subst key)
     all_goals repeat' (apply Cases.args <;> try (intro hd rest))

@@ -20,15 +20,13 @@ theorem of_graph (run : Returned (Vive.Surface.Program.ofGraph g opts session) u
     ∃ catalog, Frontend.admit g catalog opts.toOptions = .ok prog.toFrontend := by
   unfold Vive.Surface.Program.ofGraph at run
   obtain ⟨_,_,_,run⟩ := Returned.then_.mp run
-  dsimp only at run
-  split at run <;> obtain ⟨cat,_,_,run⟩ := Returned.then_.mp run
-  all_goals
-    obtain ⟨f,ok,run⟩ := Returned.before.mp run
-    obtain ⟨_,_,_,run⟩ := Returned.then_.mp run
-    split at run
-    · cases (Returned.given.mp run).1
-      exact ⟨cat,ok⟩
-    · obtain ⟨_,bad,_⟩ := Returned.before.mp run
-      cases bad
+  obtain ⟨⟨cat,_⟩,_,_,run⟩ := Returned.then_.mp run
+  obtain ⟨f,ok,run⟩ := Returned.before.mp run
+  obtain ⟨_,_,_,run⟩ := Returned.then_.mp run
+  split at run
+  · cases (Returned.given.mp run).1
+    exact ⟨cat,ok⟩
+  · obtain ⟨_,bad,_⟩ := Returned.before.mp run
+    cases bad
 
 end ViveProofs.Diagnostics.Editor.Navigation

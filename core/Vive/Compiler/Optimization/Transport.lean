@@ -9,17 +9,13 @@ the actual directly, including when the other actuals alias each other. -/
 namespace Vive.Compiler.Optimization.Transport
 open Core Reference
 
-def actuals (s : Slots) (args : List Nat) : Slots := (args.map (s[·]!)).toArray
-
-theorem prepared (s : Slots) (args : List Nat) : prepareCall s args [] = .ok (some (actuals s args,[])) := rfl
-
 def Mirrors (args : List Nat) (s t : Slots) := ∀ {j i : Nat}, args[j]? = some i → t[j]? = some s[i]!
 
-theorem entry (s : Slots) (args : List Nat) (callee : CheckedProc) : Mirrors args s (entrySlots callee (actuals s args)) := by
+theorem entry (s : Slots) (args : List Nat) (callee : CheckedProc) : Mirrors args s (entrySlots callee (gatherArgs s args)) := by
   intro j i hit
-  have inside : j < (actuals s args).size := by simpa [actuals] using (List.getElem?_eq_some_iff.mp hit).1
+  have inside : j < (gatherArgs s args).size := by simpa using (List.getElem?_eq_some_iff.mp hit).1
   rw [entrySlots,Array.getElem?_append_left inside]
-  simp [actuals,hit]
+  exact Range.gather_actual hit
 
 theorem Mirrors.live (same : Mirrors args s t) (at_ : args[j]? = some i) (read : liveAt s i = .ok v) :
     liveAt t j = .ok v := by

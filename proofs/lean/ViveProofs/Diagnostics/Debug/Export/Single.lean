@@ -38,9 +38,8 @@ theorem single_emission (run : renderExport input target symbol trusted placemen
     ∃ graph entry, lowerKeys input target = .ok graph ∧
       Exports.Emission (single symbol trusted placement policy options) input graph target entry out := by
   obtain ⟨graph,choice,ran⟩ := Result.bind_ok run
-  obtain ⟨_,foreign,ran⟩ := Result.bind_ok ran
   obtain ⟨_,native,ran⟩ := Result.bind_ok ran
-  have allowed : Exports.Authorized graph trusted := (Exports.authorized_iff ..).mpr ⟨foreign,native⟩
+  have allowed : Exports.Authorized graph trusted := (Exports.authorized_iff ..).mpr native
   cases placement
   all_goals
     obtain ⟨entry,prepared,ran⟩ := Result.bind_ok ran

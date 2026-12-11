@@ -21,9 +21,10 @@ def tape(rows):
 def pairs(text):
     return [tuple(map(int,s.split(','))) for s in text.split()]
 def observe(unit,source,root,names):
-    for name in names:
-        symbol=run(['lean','--run',CORE/'bench/slice-match/query-only/Worker.lean',source,root,name]).strip()
-        body,=re.findall(r'^static inline (?:bool|int) '+symbol+r'\([^\n]*\) \{\n.*?^\}',unit,re.M|re.S)
+    worker = CORE / 'bench/slice-match/query-only/Worker.lean'
+    symbols = run(['lake','-d',ISSUER,'env','lean','--run',worker,source,root,*names])
+    for symbol in symbols.splitlines():
+        body,=re.findall(r'^(?:static inline )?(?:bool|int) '+symbol+r'\([^\n]*\) \{\n.*?^\}',unit,re.M|re.S)
         marked=body.replace(') {\n',') {\n  audit_begin(a0);\n',1)
         for status in ('true','false'):
             marked=marked.replace('return '+status+';', 'audit_end(a0); return '+status+';')

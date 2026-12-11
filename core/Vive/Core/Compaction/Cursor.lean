@@ -38,6 +38,22 @@ def start (cells : Array α) : Compaction α := ⟨#[], 0, cells.toList⟩
 def startAt (cells : Array α) (position : Nat) : Compaction α :=
   ⟨(cells.toList.take position).toArray, 0, cells.toList.drop position⟩
 
+-- Copy the kept prefix once and build the unread spine directly from the suffix.
+private def startAtArray (cells : Array α) (position : Nat) : Compaction α :=
+  ⟨cells.take position, 0, cells.foldr Unread.cons .empty cells.size position⟩
+
+@[csimp] private theorem startAt_eq_startAtArray : @startAt = @startAtArray := by
+  funext α cells position
+  unfold startAt startAtArray
+  congr 1
+  · apply Array.toList_inj.mp
+    simp [Array.take, List.extract]
+  · unfold Array.foldr
+    rw [Array.foldrM_start_stop]
+    change Unread.ofList _ = (cells.drop position).foldr _ _
+    rw [←Array.foldr_toList]
+    simp [Unread.ofList, Array.drop, List.extract, List.take_of_length_le]
+
 def next (c : Compaction α) : Option (α × Compaction α) := do
   let (x, rest) ← c.pending.uncons
   return (x, {c with holes := c.holes+1, pending := rest})

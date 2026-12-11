@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Elab.Tactic.Basic
 import Lean.Meta.Tactic.Intro
+import Lean.Meta.Tactic.Subst
 import Lean.Meta.Match.MatcherApp.Basic
 import Vive.Core.Check.OperandTypes
 
@@ -77,6 +78,18 @@ private def spellings (tree : MatcherApp) : MetaM (Array Name) := do
       let key := ((s.replace "." "_").replace "-" "_").replace " " "_"
       return Name.mkSimple key
 
+/-- A named pattern binds both the opcode and a proof of its literal
+    spelling. Specialize that branch before following any guards. -/
+private def introduceCase (goal : MVarId) (n : Nat) : TacticM (List MVarId) := do
+  let (args,goal) ← goal.introN n
+  let named ← goal.withContext do
+    args.findM? fun h => do
+      let t ← h.getType
+      return t.isAppOf ``Eq && t.appArg!.isStringLit
+  let some named := named | return [goal]
+  let goal ← Lean.Meta.subst goal named
+  evalTacticAt (← `(tactic| try simp +decide only [if_true,if_false])) goal
+
 /-- Expose one postcondition per source alternative. Abstracting the
     branches first avoids repeating each fallback proof at every arity. -/
 elab "tokenCases" : tactic => withMainContext do
@@ -92,8 +105,11 @@ elab "tokenCases" : tactic => withMainContext do
       mkLambdaFVars (alts ++ proofs) proof
   let goals ← tree.alts.mapM fun alt => do mkFreshExprSyntheticOpaqueMVar (← claim predicate alt)
   goal.assign (mkAppN generic (tree.alts ++ goals))
-  let cases ← (goals.zip tree.altNumParams).mapM fun (g,n) => do return (← g.mvarId!.introN n).2
-  for (id,tag) in cases.zip (← spellings tree) do id.setTag tag
+  let mut cases := #[]
+  for g in goals, n in tree.altNumParams, tag in (← spellings tree) do
+    for id in (← introduceCase g.mvarId! n) do
+      id.setTag tag
+      cases := cases.push id
   replaceMainGoal cases.toList
 
 macro "opcodeCases " decl:ident : tactic => `(tactic| (unfold $decl; tokenCases))

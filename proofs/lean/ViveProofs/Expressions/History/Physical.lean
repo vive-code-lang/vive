@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.History.Process
+import ViveProofs.Divergence.Serial
 
 /-! The Reference receipt for a completed native call contains its
     prepared arguments after window formation. Ordinary machine

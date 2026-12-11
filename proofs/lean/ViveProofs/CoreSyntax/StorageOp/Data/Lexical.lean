@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.StorageOp.Inline
+import ViveProofs.CoreSyntax.StorageOp.Signature
 import ViveProofs.CoreSyntax.StorageOp.Data.Meaning
 
 /-! All payload and host member names originate in declarations.
@@ -23,7 +23,7 @@ private theorem host (names : NamesOn s ["field",dst,src,path]) (env : NominalNa
   exact ⟨out,base,field,rfl⟩
 
 theorem lexical_on (names : NamesOn s ws) (env : NominalNames rs) : Meaning rs s ws op → Form ws := by
-  form_cases Meaning via Meaning.match_1 in dataOps on ws as h
+  form_cases Meaning in dataOps on ws as h
   all_goals first | exact transfer names h | exact variant names env h | exact host names env h | skip
   all_goals simp only [Args.one,Args.two,Args.three,Duplicate,Drop,SystemOp.Meaning] at h
   all_goals repeat' rcases h with ⟨_,h⟩

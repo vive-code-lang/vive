@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Native.WorkerControls
 import Vive.Core.Native.TableShape
 import Vive.Core.CLayout.Types
@@ -89,7 +90,7 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
   for p in graph.procs do
     -- Relocation only after successful growth is an amortized cold use.
     -- It cannot pay for a different membership representation on every put/take.
-    let relocation := Thunk.mk fun _ => CallPlacement.relocation p
+    let relocation := deferredIndex fun _ => CallPlacement.relocation p
     let slots := p.decl.indexedSlots
     for ins in p.code do
       let store : Option Nat := match ins with
@@ -97,7 +98,9 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
         | _ => none
       if let some i := store then
         if let .slots ty := slots.get[i]!.ty then
-          if !stores.contains ty && !layout.layoutAllocator ty && !relocation.get then stores := ty :: stores
+          if !stores.contains ty && !layout.layoutAllocator ty then
+            if relocation.get then break
+            stores := ty :: stores
   if stores.isEmpty then return []
   let isEntry := (graph.entryIndex root).contains
   let externals := graph.procs.filter fun p => p.decl.nativeLeaf.isSome || isEntry p.decl.name

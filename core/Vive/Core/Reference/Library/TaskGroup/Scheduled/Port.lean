@@ -63,7 +63,7 @@ theorem shared (f : Endpoint p dst op) (r : Selection p f.name)
 
 theorem visible_prefix {expected : Slots} (seen : visible expected.size (.returned tag vals) = .returned ok expected) :
     tag = ok ∧ Prefix expected vals := by
-  obtain ⟨_,eq,contents⟩ := SharedCell.reveal seen
+  obtain ⟨_,eq,contents⟩ := Dialogue.reveal seen
   cases eq
   exact ⟨rfl,contents⟩
 

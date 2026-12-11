@@ -66,17 +66,17 @@ theorem entry_extent {args : List Nat} (pair : (i,j) ∈ args.zipIdx) :
 
 /-- A passed slot gets the last matching formal, even if actuals repeat. -/
 private theorem received (passed : i ∈ args)
-    (walk : Analysis.Visit (RawStep q policy) (entrySlots q (SlotTransfer.actuals s args)) pc returned) :
+    (walk : Analysis.Visit (RawStep q policy) (entrySlots q (gatherArgs s args)) pc returned) :
     (header (SlotTransfer.restored s args returned) i = none ∧ header s i = none) ∨
     ∃ j, (i,j) ∈ args.zipIdx ∧ header (SlotTransfer.restored s args returned) i = header returned j := by
   by_cases inside : i < s.size
   · obtain ⟨j,atArg,same⟩ := SlotTransfer.received (out := returned) passed inside
     have room : j < returned.size := by
-      rw [RawStep.size walk,entrySlots,Array.size_append,SlotTransfer.actuals_size]
+      rw [RawStep.size walk,entrySlots,Array.size_append,gatherArgs_size]
       exact Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp atArg).1 (Nat.le_add_right ..)
     exact .inr ⟨j,List.mem_zipIdx_iff_getElem?.mpr atArg,by rw [header_slot,header_slot,same room]⟩
   · have miss : (SlotTransfer.restored s args returned).size ≤ i := by
-      simpa [SlotTransfer.restored,restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt inside
+      simpa only [SlotTransfer.restored_size] using Nat.le_of_not_gt inside
     left
     simp [header_slot,Array.getElem?_eq_none miss,Array.getElem?_eq_none (Nat.le_of_not_gt inside),tag]
 
@@ -126,7 +126,7 @@ private theorem moving_origin (only : onlyMoves q) (walk : Analysis.Visit (RawSt
 
 /-- A returned header originated at some argument of the checked local worker. -/
 theorem moved_origin (only : onlyMoves q) (passed : i ∈ args)
-    (walk : Analysis.Visit (RawStep q policy) (entrySlots q (SlotTransfer.actuals s args)) pc returned)
+    (walk : Analysis.Visit (RawStep q policy) (entrySlots q (gatherArgs s args)) pc returned)
     (seen : header (SlotTransfer.restored s args returned) i = some h) :
     ∃ src ∈ args, header s src = some h := by
   obtain ⟨j,_,same⟩ := (received passed walk).resolve_left (by simp [seen])

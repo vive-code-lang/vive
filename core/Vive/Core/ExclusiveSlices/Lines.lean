@@ -1,18 +1,13 @@
+import Vive.Core.ExclusiveSlices.Children
 import Vive.Core.SourceScope
 import Vive.Core.ValueInputs
 import Vive.Source.Call
 import Vive.Core.Requirements.Structural
-import Vive.Core.Aliases
+import Vive.Core.TypeSyntax
 import Vive.Core.FieldProjection
 
 /-! Lower an exclusive-slice instruction using its child views and generated worker names. -/
 namespace Vive.Core.ExclusiveSlices
-
-def element? : Ty → Option Ty
-  | .named "mutslice" [t] => some t
-  | _ => none
-
-def children (d : Proc) := d.args.takeWhile fun s => (element? s.ty).isSome
 
 structure Child where
   name : String
@@ -89,12 +84,33 @@ def forward (get : String → Result Child) (root target : String) (caller calle
   let binding := {inv.binding with operands := some lowered}
   return {line with content := .invoke {inv with target, binding}, effectLimit}
 
+/-- Both pair operations can lend from the backing owner or a live child. -/
+inductive PairKind where
+  | split | ranges
+
+inductive PairForm where
+  | owner (kind : PairKind) | child (kind : PairKind)
+
+def PairForm.suffix : PairForm → String
+  | .owner .split => "_split"
+  | .child .split => "_split_child"
+  | .owner .ranges => "_ranges"
+  | .child .ranges => "_ranges_child"
+
+/-- Match the opcode and then its operands. Proofs of the rewrite can
+    split on the command without enumerating every operand layout. -/
 def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTargets) (edits : EditTargets) (n : Names)
     (d : Proc) (spans : List Child) (line : Line) : Result Line := do
-  match line.words with
-  | "buffer.repeat" :: dst :: count :: seed :: tail =>
+  let command :: args := line.words | return line
+  match command with
+  | "call" => lowerCall none args
+  | "split.call" => lowerCall (some .split) args
+  | "ranges.call" => lowerCall (some .ranges) args
+  | "buffer.repeat" =>
+    let dst :: count :: seed :: tail := args | return line
     return {line with content := ["call",n.root ++ "_repeat",dst,count,seed] ++ tail}
-  | "edit.call" :: target :: parent :: index :: tail =>
+  | "edit.call" =>
+    let target :: parent :: index :: tail := args | return line
     let kind := editOwner records d parent
     let (name,_) ← nameArg target
     let callee ← scope.resolveCall d.layoutSite name
@@ -103,49 +119,50 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
       return {line with content := ["call",calleeName target worker,parent,index] ++ tail}
     let c ← get parent
     return {line with content := ["call",calleeName target worker,n.root,c.first,c.count,index] ++ tail}
-  | "slice.view" :: dst :: name :: edge =>
+  | "slice.view" =>
+    let dst :: name :: edge := args | return line
     let c ← get name
     return {line with content := ["slice.open",dst,n.root,c.first,c.count] ++ edge}
-  | "slice.exchange" :: name :: i :: item :: edge =>
-    let c ← get name
-    return {line with content := ["call",n.exchange++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,item] ++ edge,
-                       resolvedCall := some [c.elem]}
-  | "slice.swap" :: name :: i :: j :: edge =>
-    let c ← get name
-    return {line with content := ["call",n.swap++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,j] ++ edge,
-                       resolvedCall := some [c.elem]}
-  | "slice.reverse" :: name :: edge =>
+  | "slice.exchange" => indexed n.exchange args
+  | "slice.swap" => indexed n.swap args
+  | "slice.reverse" =>
+    let name :: edge := args | return line
     let c ← get name
     return {line with content := ["buffer.reverse_range",n.root,c.first,c.count] ++ edge}
-  | "slice.len" :: dst :: name :: edge | "read.place" :: dst :: name :: "len" :: edge =>
-    if let some c := spans.find? (·.name == name) then
-      return {line with content := ["set",dst,c.count] ++ edge}
-    return line
-  | words => lowerCall words
+  | "slice.len" =>
+    let dst :: name :: edge := args | return line
+    measured dst name edge
+  | "read.place" =>
+    let dst :: name :: "len" :: edge := args | return line
+    measured dst name edge
+  | _ => return line
 where
   get (name : String) : Result Child := (spans.find? (·.name == name)).elim
     (throw s!"expected an exclusive slice parameter, found '{name}'") pure
-  lowerCall (words : List String) : Result Line := do
-    let command :: target :: args := words | return line
-    if command != "call" && command != "split.call" && command != "ranges.call" then return line
+  indexed (worker : String) (args : List String) : Result Line := do
+    let name :: i :: value :: edge := args | return line
+    let c ← get name
+    let target := worker ++ "<" ++ c.elem.spelling ++ ">"
+    return {line with content := ["call",target,n.root,c.first,c.count,i,value] ++ edge, resolvedCall := some [c.elem]}
+  measured (dst name : String) (edge : List String) : Result Line := do
+    if let some c := spans.find? (·.name == name) then
+      return {line with content := ["set",dst,c.count] ++ edge}
+    return line
+  lowerCall (pair : Option PairKind) (args : List String) : Result Line := do
+    let target :: args := args | return line
     let (name,_) ← nameArg target
     let callee ← scope.resolveCall d.layoutSite name
     let some internal := ids[callee.name]? | do
-      if command != "call" then throw s!"'{name}' must take two exclusive children"
+      if pair.isSome then throw s!"'{name}' must take two exclusive children"
       return line
-    match command, children callee, args with
-    | "call", _, _ => forward get n.root (calleeName target internal) d callee line
-    | "split.call", [_,_], root :: cut :: tail =>
-      if let some c := spans.find? (·.name == root) then
-        return {line with content := ["call",calleeName target (internal++"_split_child"),
-          n.root,c.first,c.count,cut] ++ tail}
-      return {line with content := ["call",calleeName target (internal++"_split"),root,cut] ++ tail}
-    | "ranges.call", [_,_], root :: a :: b :: c :: e :: tail =>
-      let bounds := [a,b,c,e]
-      if let some parent := spans.find? (·.name == root) then
-        return {line with content := ["call",calleeName target (internal++"_ranges_child"),
-          n.root,parent.first,parent.count] ++ bounds ++ tail}
-      return {line with content := ["call",calleeName target (internal++"_ranges"),root] ++ bounds ++ tail}
+    let some kind := pair | forward get n.root (calleeName target internal) d callee line
+    match kind, children callee, args with
+    | .split, [_,_], parent :: rest@(_ :: _)
+    | .ranges, [_,_], parent :: rest@(_ :: _ :: _ :: _ :: _) =>
+      let (form,inputs) := match spans.find? (·.name == parent) with
+        | none => (PairForm.owner kind, parent :: rest)
+        | some c => (PairForm.child kind, n.root :: c.first :: c.count :: rest)
+      return {line with content := "call" :: calleeName target (internal ++ form.suffix) :: inputs}
     | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
 
 end Vive.Core.ExclusiveSlices

@@ -34,6 +34,30 @@ private fn square_add<T:float>(x k:T) -> value:T = fma(x, x, k)
 fn shifted(x:f32) -> value:f32 = square_add(x, static(sqrt(2)))
 ```
 
+## Call a floating procedure
+
+For `f32` and `f64` parameters, use a decimal rounded directly to the
+declared precision or pass the exact bits. A result is the unsigned
+bit pattern. Here the first input is 1.5 and the result is 4.0.
+
+<!-- vive:run -->
+```sh
+d=$(mktemp -d)
+echo 'fn affine(a b c:f32): f32 = a * b + c' > "$d/float.vive"
+./vive run "$d/float.vive" affine bits:0x3fc00000 2 1
+```
+
+```json
+{"status":"ok","result":1082130432}
+```
+
+The same command with `1.5 2 1` produces the same result.
+For negative zero use `-0.0`. For a NaN payload use `bits:WORD`
+with an unsigned decimal or hexadecimal word. A pattern wider than
+the parameter is an input error. C and borrowing Rust bindings
+use unsigned 32-bit and 64-bit carriers. In Rust, use
+`f32::to_bits` and `f32::from_bits` or their `f64` equivalents.
+
 From the repository root with the [Core toolchain](../../README.md#try-it), run the [square-root fixture](../../bench/ieee/sqrt.vive).
 
 <!-- vive:run -->

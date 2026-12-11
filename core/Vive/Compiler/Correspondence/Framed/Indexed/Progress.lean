@@ -8,7 +8,7 @@ import Vive.Core.Reference.ObjectCodec.Active
     position is fixed while physical transfers prepare its slots. -/
 namespace Vive.Compiler.Correspondence.Framed.Indexed
 open Core Reference FrameOccupancy
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 open Frame.Order (Projected)
 open Frame.Order.Serial (Entry Activation Stack)
 local instance : ByteOrigin.Measure := ByteOrigin.Measure.bytes

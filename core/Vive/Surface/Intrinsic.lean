@@ -4,9 +4,9 @@ import Vive.Surface.Types.Basic
 
 namespace Vive.Surface.Intrinsic
 
-/-- The full interval of a built-in integer. The caller chooses its nominal identity. -/
-def integer? (name : String) : Option Core.IntDomain :=
-  if name == "word" then some .word else (Core.IntRep.ofName? name).map .full
+/-- Recognize a built-in without materializing its numeric bounds. -/
+def integer? (name : String) : Option Core.IntRep :=
+  if name == "word" then some Core.IntDomain.word.rep else Core.IntRep.ofName? name
 
 def boolean (name : String) := name == "Bool" || name == "bool"
 
@@ -17,7 +17,7 @@ def view? : String → Option ViewKind
 
 inductive Binding where
   | alias (target : Ty)
-  | integer (domain : Core.IntDomain)
+  | integer (rep : Core.IntRep)
 
 def Binding.type (name : String) : Binding → Ty
   | .alias target => target
@@ -30,7 +30,7 @@ def lookup? (name : String) (declared : String → Bool := fun _ => false) : Opt
   if boolean name then return .alias (.named "Bool")
   if let some kind := view? name then return .alias (.view kind)
   if name == "word" && !declared "Word" then return .alias (.named "Word")
-  if name == "Word" then return .integer .word
+  if name == "Word" then return .integer Core.IntDomain.word.rep
   return .integer (← integer? name)
 
 end Vive.Surface.Intrinsic

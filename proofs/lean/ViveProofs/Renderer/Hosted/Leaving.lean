@@ -11,12 +11,12 @@ open Vive.C.Scalar
 open Vive.C.Scalar.Foreign (Reply)
 open ScalarC.Hosted
 open ScalarC.Workers (binding)
-open Renderer.Groups (Stored actuals)
+open Renderer.Groups (Stored)
 variable {registry : Catalog} {p : Checked} {texts : List String} {b : Bridge registry p texts}
 variable {ds : Option (List String)} {n : Typing.Notes} {s : Slots} {store : Store} {i j : Nat}
 variable {ps : Ports} {reply : Reply}
 
-abbrev producedSlots (b : Bridge registry p texts) (s : Slots) (r : Reply) := produce b.profile (actuals s b.args) r
+abbrev producedSlots (b : Bridge registry p texts) (s : Slots) (r : Reply) := produce b.profile (gatherArgs s b.args) r
 abbrev restored (b : Bridge registry p texts) (s : Slots) (r : Reply) := Groups.restored s b.args (producedSlots b s r)
 abbrev patched (b : Bridge registry p texts) (store : Store) (r : Reply) := b.handler.updated (privateFrame b store) r
 abbrev resumed (b : Bridge registry p texts) (store : Store) (r : Reply) := b.site.restore b.address store (patched b store r)

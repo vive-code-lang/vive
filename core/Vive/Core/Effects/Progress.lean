@@ -4,6 +4,7 @@ import Vive.Analysis.Reachable.QueryProof
 
 namespace Vive.Core.Effects.Progress
 open Analysis.Reachable
+open ControlFlow (ordered rank?)
 
 variable {C : Type} [DecidableEq C] [Hashable C]
 
@@ -24,46 +25,51 @@ private theorem progressing_ok (ok : progressing code w = .ok xs) :
     successors code w = .ok xs ∧ (complete w = true ∨ xs ≠ []) := by
   unfold progressing at ok
   obtain ⟨next,taken,allowed⟩ := Result.bind_ok ok
-  by_cases done : complete w = true
-  · simp [done] at allowed
-    subst xs
-    exact ⟨taken,.inl done⟩
-  · cases next with
-    | nil => simp [done] at allowed
-    | cons a b =>
-      simp at allowed
-      subst xs
-      exact ⟨taken,.inr (by simp)⟩
+  split at allowed <;> try contradiction
+  rename_i enabled
+  cases Except.ok.inj allowed
+  exact ⟨taken,by simpa [List.isEmpty_iff] using enabled⟩
+
+private theorem explored (admitted : certify code = .ok ()) :
+    ∃ (worlds : List (World C)) (rows : List (Visit C)),
+      reachableFromRoots [code.initial] (progressing code) = .ok worlds ∧
+      (∀ w ∈ worlds, visits (w,progressing code w) ⊆ rows) ∧
+      (∃ rank, ordered (lockEdges code rows) rank) ∧
+      (∃ rank, ordered (rows.flatMap (Visit.waits code)) rank) := by
+  obtain ⟨rows,ran,checked⟩ := Result.bind_ok admitted
+  obtain ⟨worlds,found,entries⟩ := collectFromRoots_ok.mp ran
+  refine ⟨worlds,rows,found,?_,?_⟩
+  · intro w seen v present
+    rw [entries]
+    exact List.mem_flatMap.mpr ⟨w,seen,present⟩
+  cases locks : rank? (lockEdges code rows) with
+  | none => simp [checkOrders,locks] at checked
+  | some l =>
+    cases waits : rank? (rows.flatMap (Visit.waits code)) with
+    | none => simp [checkOrders,locks,waits] at checked
+    | some w => exact ⟨⟨l.val,l.property⟩,⟨w.val,w.property⟩⟩
+
+private theorem transitions (found : reachableFromRoots [code.initial] (progressing code) = .ok worlds) :
+    reachableFromRoots [code.initial] (successors code) = .ok worlds :=
+  reachableFromRoots_transport found fun _ _ _ ok => (progressing_ok ok).1
 
 private theorem visited (found : reachableFromRoots [code.initial] (progressing code) = .ok worlds)
-    (history : Reach [code.initial] (successors code) w) :
-    w ∈ worlds := by
-  obtain ⟨_,exactly,closed⟩ := reachableFromRoots_exact found
-  induction history with
-  | root entry => exact (exactly _).2 (.root entry)
-  | step _ taken selected prior =>
-    obtain ⟨next,checked,included⟩ := closed _ prior
-    have same := Except.ok.inj ((progressing_ok checked).1.symm.trans taken)
-    subst next
-    exact included _ selected
+    (history : Reach [code.initial] (successors code) w) : w ∈ worlds :=
+  ((reachableFromRoots_exact (transitions found)).2.1 w).mpr history
 
 /-- The compressed state space of a certified network can be enumerated
     from its successors, including cycles. -/
 theorem certified_states (admitted : certify code = .ok ()) :
     ∃ worlds, reachableFromRoots [code.initial] (successors code) = .ok worlds := by
-  obtain ⟨_,found,_⟩ := Result.bind_ok admitted
-  obtain ⟨states,roots,closed⟩ := admits_iff_finite_solution.mp ⟨_,found⟩
-  apply admits_iff_finite_solution.mpr
-  refine ⟨states,roots,fun w member => ?_⟩
-  obtain ⟨xs,ok,next⟩ := closed w member
-  exact ⟨xs,(progressing_ok ok).1,next⟩
+  obtain ⟨worlds,_,found,_⟩ := explored admitted
+  exact ⟨worlds,transitions found⟩
 
 /-- A finite history of enabled transitions in the projected resource
     machine ends either in completion or with a further enabled transition. -/
 theorem progress (admitted : certify code = .ok ())
     (history : Reach [code.initial] (successors code) w) :
     ∃ xs, successors code w = .ok xs ∧ (complete w = true ∨ xs ≠ []) := by
-  obtain ⟨worlds,found,_⟩ := Result.bind_ok admitted
+  obtain ⟨worlds,_,found,_⟩ := explored admitted
   obtain ⟨xs,checked,_⟩ := (reachableFromRoots_exact found).2.2 w (visited found history)
   exact ⟨xs,progressing_ok checked⟩
 
@@ -72,16 +78,31 @@ theorem lock_order (admitted : certify code = .ok ()) :
     ∃ rank : Identity → Nat, ∀ w,
       Reach [code.initial] (successors code) w →
       ∀ edge ∈ orderEdges code w, rank edge.1 < rank edge.2 := by
-  obtain ⟨worlds,found,checked⟩ := Result.bind_ok admitted
-  unfold checkOrders at checked
-  let edges := (Std.HashSet.ofList (worlds.flatMap (orderEdges code))).toList
-  cases solved : rank? edges with
-  | none => simp [edges] at solved; simp [solved,bind,Except.bind] at checked
-  | some proof =>
-    refine ⟨proof.val,fun w history edge member => ?_⟩
-    have path := List.mem_flatMap.mpr ⟨w,visited found history,member⟩
-    have present : edge ∈ edges := by simpa only [edges, Std.HashSet.mem_toList, Std.HashSet.mem_iff_contains, Std.HashSet.contains_ofList, List.contains_iff_mem] using path
-    simpa [ordered] using List.all_eq_true.mp proof.property edge present
+  obtain ⟨worlds,rows,found,included,⟨rank,all⟩,_⟩ := explored admitted
+  refine ⟨rank,fun w history edge member => ?_⟩
+  have held : w.resources.held.isEmpty = false := by
+    cases empty : w.resources.held.isEmpty
+    · rfl
+    · simp [orderEdges,empty] at member
+  have here := included w (visited found history)
+  simp only [visits,held,Bool.false_and,Bool.false_eq_true,↓reduceIte] at here
+  have present : edge ∈ rows.flatMap (fun v => orderEdges code v.world) :=
+    List.mem_flatMap.mpr ⟨_,here List.mem_cons_self,member⟩
+  have inSet : edge ∈ lockEdges code rows := by
+    simpa [lockEdges,Std.HashSet.mem_iff_contains] using present
+  simpa using List.all_eq_true.mp all edge inSet
+
+omit [DecidableEq C] [Hashable C] in
+theorem blocked_of_disabled (member : (who,Cursor.run pc) ∈ w.actors)
+    (head : code.head pc = .act e y n) (request : e.wait = .send ∨ e.wait = .receive)
+    (disabled : event w.resources who e = .ok []) : blockedChannel code w := by
+  have opened : w.resources.channels.isEmpty = false := by
+    cases channels : w.resources.channels with
+    | nil => rcases request with h|h <;> simp [event,h,channels] at disabled
+    | cons => rfl
+  simp only [blockedChannel,opened,Bool.not_false,Bool.true_and,List.any_eq_true]
+  refine ⟨_,member,?_⟩
+  rcases request with h|h <;> simp [Network.event?,head,disabled,h,Except.toOption]
 
 /-- Every projected step during an uninterrupted channel wait decreases
     one natural number, independently of which worker was scheduled. -/
@@ -90,19 +111,21 @@ theorem channel_order (admitted : certify code = .ok ()) :
       Reach [code.initial] (successors code) w →
       successors code w = .ok next → v ∈ next →
       blockedChannel code w = true → blockedChannel code v = true → rank v < rank w := by
-  obtain ⟨worlds,found,checked⟩ := Result.bind_ok admitted
-  unfold checkOrders at checked
-  cases solved : rank? (waitingEdges code worlds) with
-  | none =>
-    cases locks : rank? (Std.HashSet.ofList (worlds.flatMap (orderEdges code))).toList <;>
-      simp [locks,solved,bind,Except.bind] at checked
-  | some proof =>
-    refine ⟨proof.val,fun w next v history taken selected before after => ?_⟩
-    have present : (v,w) ∈ waitingEdges code worlds := by
-      unfold waitingEdges
-      refine List.mem_flatMap.mpr ⟨w,List.mem_filter.mpr ⟨visited found history,before⟩,?_⟩
-      simp only [taken, Except.toOption, Option.getD_some]
-      exact List.mem_map.mpr ⟨v,List.mem_filter.mpr ⟨selected,after⟩,rfl⟩
-    simpa [ordered] using List.all_eq_true.mp proof.property (v,w) present
+  obtain ⟨worlds,rows,found,included,_,rank,all⟩ := explored admitted
+  refine ⟨rank,fun w next v history taken selected before after => ?_⟩
+  have seen := visited found history
+  obtain ⟨xs,checked,_⟩ := (reachableFromRoots_exact found).2.2 w seen
+  have same := Except.ok.inj ((progressing_ok checked).1.symm.trans taken)
+  subst xs
+  have opened : w.resources.channels.isEmpty = false := by
+    simp only [blockedChannel,Bool.and_eq_true,Bool.not_eq_true'] at before
+    exact before.1
+  have here : ⟨w,next⟩ ∈ rows := by
+    apply included w seen
+    simp [visits,opened,checked,Except.toOption]
+  have present : (v,w) ∈ rows.flatMap (Visit.waits code) := by
+    refine List.mem_flatMap.mpr ⟨_,here,?_⟩
+    simp [Visit.waits,before,after,selected]
+  simpa using List.all_eq_true.mp all (v,w) present
 
 end Vive.Core.Effects.Progress

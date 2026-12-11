@@ -41,7 +41,7 @@ def shape (env : TypeEnv) (plans : Provider.Plans) (isLocal : String → Bool)
     throw "product finalizer must consume its word buffer on both singleton exits"
   let metadata ← (fields.extract 1 fields.size).mapM fun (name,ty) => do
     let leaves ← leafTypes env isLocal ty
-    let bounds := if ty == .named "Bool" then some ⟨0,1⟩ else env.domain ty
+    let bounds := if ty == .named "Bool" then some (.interval 0 1) else env.domain ty
     return ({name,ty,leaves,bounds} : Metadata)
   let physical := fields.flatMap fun (_,t) => carriers env t
   return ⟨fields,metadata,physical,terminal,call⟩

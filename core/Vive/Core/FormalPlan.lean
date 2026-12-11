@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.HashMap.Lemmas
+import Vive.Analysis.Associations
 
 namespace Vive.Core.FormalPlan
 
@@ -10,18 +10,10 @@ abbrev Plan := List (String × List Nat)
 
 abbrev Index := Std.HashMap String (List Nat)
 
-def index (plan : Plan) : Index := plan.foldr (fun (name,slots) m => m.insert name slots) {}
+def index (plan : Plan) : Index := Analysis.Associations.table plan
 
-theorem index_lookup (plan : Plan) (name : String) : (index plan)[name]? = plan.lookup name := by
-  induction plan with
-  | nil => simp [index,List.lookup]
-  | cons entry rest ih =>
-    rcases entry with ⟨key,slots⟩
-    by_cases same : key = name
-    · subst key; simp [index,List.lookup]
-    · have a : (key == name) = false := by simpa using same
-      have b : (name == key) = false := by simpa using Ne.symm same
-      simpa [index,List.lookup,Std.HashMap.getElem?_insert,a,b] using ih
+theorem index_lookup (plan : Plan) (name : String) : (index plan)[name]? = plan.lookup name :=
+  Analysis.Associations.lookup_table plan name
 
 def accepted (has : String → Nat → Bool) (rows : Rules) : List Nat :=
   (rows.filter fun (_,needs) => needs.all fun (name,pos) => has name pos).map (·.1)

@@ -36,15 +36,6 @@ def child (trace : Traces g w) : Child g (enclosed w) := fun name arity => do
       return ⟨fun _ _ size response => proof _ _ size (response.leaves (Option.isNone_iff_eq_none.mp local_) lookup)⟩
     none
 
-private theorem firstActual (s : Slots) (i : Nat) (tail : List Nat) : (SlotTransfer.actuals s (i::tail))[0]! = s[i]! := by
-  simp [SlotTransfer.actuals]
-
-private theorem firstReply {s out : Slots} (bound : i < s.size) (last : i ∉ tail) :
-    (restoreArgs (moveArgs s (i :: tail)) (i :: tail) out)[i]! = out[0]! := by
-  have got := Range.restore_last_actual (moveArgs s (i::tail)) out [] tail i (by simpa [moveArgs_size] using bound) last
-  simp only [List.nil_append,List.length_nil] at got
-  rw [getElem!_def,got]
-
 theorem Turn.forwarded (turn : Turn g q pc s dst t) (site : q.code[pc]? = some (.step (.call name ts (i::tail) []) y n))
     (once : i ∉ tail) (absent : w none = 0) (less : Transfers g w name (i::tail).length) :
     (dst = y ∧ w t[i]! < w s[i]!) ∨ dst = n := by
@@ -54,22 +45,23 @@ theorem Turn.forwarded (turn : Turn g q pc s dst t) (site : q.code[pc]? = some (
   | refused hit _ => cases Option.some.inj (hit.symm.trans site); exact .inr rfl
   | reply hit pre response =>
     cases Option.some.inj (hit.symm.trans site)
-    rw [SlotTransfer.prepare] at pre
+    rw [prepare_empty] at pre
     cases pre
     rename_i out bit
     cases bit with
     | false => exact .inr rfl
     | true =>
-      have h := less _ _ (SlotTransfer.actuals_size ..) response
-      rw [firstActual] at h
+      have h := less _ _ (gatherArgs_size ..) response
+      rw [Range.gather_at (j := 0) s (i::tail) rfl] at h
       have bound : i < s.size := by
         by_cases fit : i < s.size
         · exact fit
         have missing : s[i]! = none := getElem!_neg s i fit
         rw [missing,absent] at h
         omega
-      left
-      exact ⟨rfl,by simpa [firstReply bound once,restoreParents] using h⟩
+      have reply (out : Slots) : (restoreArgs (moveArgs s (i::tail)) (i::tail) out)[i]! = out[0]! :=
+        SlotTransfer.restored_value s out _ ⟨rfl,once⟩ bound
+      exact .inl ⟨rfl,by simpa [reply,restoreParents] using h⟩
 
 def Effects.sent (next : Child g w) (absent : w none = 0) (q : CheckedProc) (slot pc : Nat) :
     Option (Effects g q (usingSlot w slot) pc) := do

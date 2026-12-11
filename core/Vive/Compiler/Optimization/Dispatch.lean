@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Arguments
-import Vive.Core.Optimize.Calls
+import Vive.Core.Optimize.Calls.Facts
 import Vive.Compiler.Optimization.Transport
 
 /-! A callee with a known return bit can rule out a caller edge. Window
@@ -48,7 +48,7 @@ theorem allows_return (lookup : p.findProc? name = some q) (ret : exits p q ok) 
 
 theorem allows_preflight (pre : prepareCall s args ws = .ok none) : allows p name ws false := by
   cases ws
-  · rw [Transport.prepared] at pre
+  · rw [prepare_empty] at pre
     cases pre
   · rfl
 

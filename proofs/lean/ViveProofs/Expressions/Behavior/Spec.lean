@@ -2,6 +2,7 @@
 import ViveProofs.Expressions.History.Physical
 import ViveProofs.Expressions.Protocol
 import Vive.Core.Reference.Provider.Log
+import Vive.Core.Reference.Provider.Interruption
 
 /-! A behavior records the completed native operations in order.
     A finite observation ends at a request, returned value, fault

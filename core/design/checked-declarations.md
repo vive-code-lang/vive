@@ -101,15 +101,55 @@ This keeps a wide signature from searching both name lists per slot.
 The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
 with membership in the authored list.
 
+For the physical slot's type, the
+[signature reader](../Vive/Source/Signature/ResultTypes.lean) gives an
+explicit input type precedence. For a bare slot it looks for the first
+non-vacant type annotation on that name, searching `ok` before `err`.
+Layout inference and header checking share this rule. Signature display
+also uses the header reader to infer loan origins.
+When several slots need a lookup, the reader indexes the annotations once
+per pass. Lean proves that the index preserves the direct search result.
+The [delimiter reader](../Vive/Source/Delimited.lean) compares individual
+Unicode scalars. Its proofs establish the same fields and leading markers
+as string splitting and prefix comparison, including empty fields.
+
+When displaying a bare exit name, `Signature.exitFields` takes the type
+from the first matching formal. A named return can read the destination
+names directly from the chosen exit. The
+[`exit_names` proof](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Signature.lean)
+shows that filling in the types leaves this list of names unchanged.
+
+When [field resolution](../Vive/Core/Check/PlaceOperands.lean) opens a
+product, the [plan](../Vive/Core/Check/PlaceOperands/Plan.lean) records
+its parent slot and ordered field slots. Products stay in the order
+in which they were opened. The resolver, lowering pass and lexical
+reader share a parent index. `Plan.product?_eq` and
+`Plan.contains_eq` show that each lookup agrees with searching the
+ordered products, including which field list is first.
+[Lowering](../Vive/Core/Check/PlaceOperands/Lower.lean)
+packs nested children before their parents for a whole-value operation.
+Each exit that keeps the product live unpacks parents before children.
+The [transfer proof](../Vive/Core/Check/OperandTypes/Planned.lean)
+shows that every generated pack or unpack uses exactly the fields
+of a product in the plan.
+
+A dotted name can already denote a declared slot. To distinguish it
+from fields opened during preparation, the resolver keeps the original
+name index. If private inputs or staged results rename slots, it builds
+a separate index on the first projected path.
+[`Frames.ofBody_eq`](../Vive/Core/Check/Elaboration/Builder.lean) shows
+that these lookups agree with reading the declarations directly.
+
 When a call expands a field group, each argument still names one slot.
 The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
 entries as it creates literals, loans and discarded outputs.
-The [lookup proofs](../Vive/Core/Check/OperandTypes.lean) show that this
-index returns the first slot with a given name. A call operand `_` uses
-a visible slot of that name. If none exists, it requests a discarded
-scalar result.
+`SlotNames.position` proves that the index selects the first slot with
+the requested name. [`OperandScope.index_eq`](../Vive/Core/Check/Operands.lean)
+shows that indexed lookup agrees with searching the procedure's slots.
+A call operand `_` uses a visible slot of that name. If none exists,
+it requests a discarded scalar result.
 The argument checker reads the caller's type parameters, lexical owner
 and slot array directly. A call with explicit operands skips the list of
 implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaboration/CallStages.lean)
@@ -130,6 +170,26 @@ pairwise compatible in source order. `checkWindowArgs_iff` additionally
 requires each actual slot to satisfy its formal type.
 `conflict_sorted` shows that skipping the sort when starts are already in
 order preserves the result of the full, stable sort and sweep.
+
+On refusal, the checker scans the operands in both directions by window
+start. Each sweep can identify one participant in a conflicting pair.
+The checker takes the earliest participant in source order and looks
+for its first incompatible successor. The
+[diagnostic proof](../Vive/Core/Check/CallTyping/WindowDiagnostics.lean)
+establishes `firstConflict_eq`, which equates this result with searching
+each operand's successors in source order. `firstConflict_none_iff`
+shows that every refused sweep has a witness.
+
+For a byte window retained on a prepared call,
+[`Choice.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Arguments/Index.lean)
+recovers the resolved operand at the same position with the same start
+and count. A loan can change the slot that supplies the bytes.
+For a direct invocation followed through admission,
+[`Route.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Route.lean)
+traces each allocated window to that source operand. The worker's
+[read map](../Vive/Core/IR/ReadTypes.lean) can rename word registers
+while preserving their types. Literal bounds and formal positions stay
+unchanged.
 
 A scoped position also needs its original descriptor. For multiple windows,
 the checker indexes projected formal names only if the callee has a
@@ -203,8 +263,9 @@ code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
 Add `--shorten` to look for a shorter spelling in a function body.
-For a one-line function the edit starts after `=` or `=>`. Its columns
-still refer to the full source line. For example, `choose(mode, bits)` can become
+If the first statement shares a line with the header, the edit starts
+after `{`, `=` or `=>`. Its columns still refer to the full source line.
+In a logical function, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the inputs in that order. Names from one record,
 such as `row.mode, row.bits`, can become `..row`. If one run mixes
 record fields and local variables, the tool can propose `..row ..`.
@@ -232,10 +293,13 @@ When the fresh destination is named `count`, it can suggest
 For `let count:word = row.count`, the tool tries `count := row.count`.
 If inference would give `count` the field’s narrower type, it tries
 `count:word := row.count` to keep the widening.
+For an annotated binding such as `i:Count := n;` in a value function,
+it tries `i := n;` with the same check.
 
 A numeric update such as `count = count + step` can become `count += step`.
 Adding or subtracting one can become `count++` or `count--`.
-In a braced procedure the edit keeps the terminating semicolon.
+The edit keeps any enclosing loop or branch and the terminating semicolon.
+For example, `if active { count = count + 1; }` becomes `if active { count++; }`.
 An explicit wrapping addition keeps `+%=`. The tool leaves
 `count = count * 31 + step` alone because `count *= 31 + step` would
 add before multiplying.
@@ -257,6 +321,8 @@ whether the selected edits preserve the checked program.
 
 Use `./dev coverage` to build and run the selected reader. The ordinary Core
 compiler handles `FILE --typing` and `FILE PROCEDURE --waits` on its own.
+The [installed compiler](../../python/README.md#compare-native-and-reference-results)
+supports both queries with `vive coverage`.
 Projects, explicit providers, host metadata and full reports use `viveCoverage`.
 If you call `core/.lake/build/bin/vive coverage` directly for those queries,
 build both tools with `./dev build vive viveCoverage` after changing the compiler.
@@ -425,13 +491,46 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+The [name resolution proofs](../Vive/Compiler/Correspondence/Framed/NameResolution.lean)
+connect lexical place lookups, closure captures and nested bindings to
+the Surface parser’s scope. The
+[call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
+identify the target and operands that a call contributes to the lexical program.
+
 An exclusive child such as `right` in a `split.call` has a shared
-backing owner and its own start and count. For `right[i].count += n`,
+backing owner and its own start and count. When `flip(edit right, 1)?`
+passes that child to another worker, `Framed.InvocationPlan.Targets.child`
+checks that the first three arguments are the owner and both coordinates
+of `right`. The [worker signature](../Vive/Compiler/Correspondence/Framed/ChildForward.lean)
+keeps the remaining inputs and results in their physical positions.
+
+For `right[i].count += n`,
 `sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
 It follows the same bounds, saved index and replacement through the
 [bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
 on both exits. A call such as `append(edit row.values, &row.count)?`
 selects both fields of the same row in its handler.
+
+A call can also edit rows in different stores. In
+[`images`](../tests/integration/objects/packets.vive),
+`pair(edit a[0].left, edit b[index].right, ..)` captures two indices.
+When paths share a parent, as in `exchange_image`, the caller saves the
+parent index once. The compiler and reader use the same
+[editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
+`sourceFramed` independently follows the index evaluations and checks
+each selected editor’s arguments and both exits.
+In [`shared_first`](../tests/integration/tooling/forward.vive), the
+first operand borrows `&b[j].first`. The reader checks that a later
+edit of `b[j].second` uses the same saved index, even though the
+intervening operand edits `a[i].first`.
+
+In [`copy`](../tests/integration/tooling/forward.vive),
+`joined(src.first, src.second)?` passes a reference to a copy of the
+first field. `joined(..src)?` lends the field itself.
+`sourceFramed` follows the [captured word and its reference](../Vive/Compiler/Correspondence/Framed/PreparedReference.lean)
+through call preparation. Starting with `x = 3`,
+`joined(x, advance_word(edit x)?)?` supplies a reference to 3 and a
+second argument of 4.
 
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
@@ -474,6 +573,11 @@ In [`byte_copy_range`](../std/byte_copy.vive), the byte map has no
 logical procedure header. `sourceFramed` checks the source and destination
 windows and the single word result at the call. `sourceProgram.workers.core`
 lists `byte_copy_bulk` because the map loop is a Core definition.
+
+In [`loan_items`](../tests/integration/objects/storage.vive),
+`buffer.repeat items 3 seed ?` passes the count through a temporary slot.
+`sourceFramed` checks that this slot still holds 3 at the call. On success,
+`items` holds three copies of `seed`.
 
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and the view passed to the callee. In the slot pool,
@@ -972,14 +1076,17 @@ adds the early-close option for types with a selected release worker.
 [Session and final positions](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Session.lean)
 
 `nativeTagDecisions` counts fixed variant tests in the ordinary
-instruction plans. Each selected tag decides whether to copy the payload
-or take the refusal edge. The proof follows the set of possible tags through
-construction, successful borrows, failed tests and calls. The supplied
+instruction plans. The proof follows the possible tags through construction,
+borrows, failed tests and calls. At a fixed test, `CaseEmission` identifies
+the variant declaration and the C statement for the Reference outcome.
+On success, the payload slots receive the arm’s fields in declaration
+order, by value or by address for a borrow. On refusal, the statement
+jumps to the refusal edge without assigning a payload. The supplied
 frame establishes the range of the active tag. For a scheduled task with
 destination storage, the arena certificate supplies the typed values on
 the path to each live activation. Try
 `./dev coverage core/std/tests/sync/tasks.vive grouped`.
-[Variant solver](../Vive/Core/Optimize/Variants.lean) · [Emission proof](../../proofs/lean/ViveProofs/Renderer/Variants.lean)
+[Variant solver](../Vive/Core/Optimize/Variants.lean) · [Field transfers](../Vive/Core/Native/Instructions/Aggregates.lean) · [Emission proof](../../proofs/lean/ViveProofs/Renderer/Variants.lean)
 
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
@@ -1060,6 +1167,12 @@ checks the layout after substituting the caller's type arguments.
   If a generated split or range adapter needs the binding, the diagnostic
   names the source method and points to its declaration.
 
+A recursive specialization is unbounded if it can repeatedly wrap a type
+parameter in another constructor. The diagnostic identifies the growing
+parameter and the call or record field that introduces the wrapper.
+In the [receiver example](../bench/static-methods/unbounded-receiver.vive),
+`score` dispatches back to `step` with `buffer<V>` in place of `V`.
+
 An `anchor` names the referent type that a scoped record needs. In the
 [position example](../bench/scoped-records/host-boundary.vive), `HostPosition`
 requires `HostRoot`. The `pos` output of `host_position` has `loanFrom` set
@@ -1082,7 +1195,9 @@ to identify a host view. Missing metadata from an older query is unknown.
 The marker describes the schema. Construction, lifetime, execution and
 field access still follow Core admission rules. Even a public host schema
 with `constructible: true` cannot be packed or stored as a borrowed value.
-Core rejects `private host` declarations.
+Core rejects `private host` declarations. In an indented file, write
+`host Row id:word`. In an ordinary braced module, write
+`pub host Row { id:word; }` because unmarked declarations are private.
 
 `resource` classifies a declaration. An ordinary record with
 `resource: false` can contain a live cursor that requires explicit cleanup.

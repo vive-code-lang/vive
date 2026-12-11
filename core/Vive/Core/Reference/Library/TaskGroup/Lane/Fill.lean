@@ -19,14 +19,9 @@ def selects (view index item : Option Value) (pool : Nat) (i : UInt64) (v : Valu
 def settle (m : Memory) (pool : Nat) (i : UInt64) (value : Value) :=
   {m with arenas := m.arenas.insert pool (Destination.settle m.arenas[pool]! i.toNat (some value))}
 
-private theorem live (slots : Slots) : liveAt slots i = .ok v ↔ slots[i]! = some v := by
-  rw [CallInventory.value_eq_join]
-  unfold liveAt
-  cases slots[i]?.join <;> simp [throw]
-
 private theorem index (slots : Slots) : readArg slots (.reg i) = .ok n ↔ slots[i]! = word n := by
   change _ ↔ slots[i]! = some (.word n)
-  rw [←live]
+  rw [←liveAt_iff]
   unfold readArg
   cases h : liveAt slots i with
   | error _ => simp [h,bind,Except.bind]
@@ -51,9 +46,9 @@ theorem fill_effect {slots : Slots} :
     obtain ⟨id_,v,raw⟩ := Result.bind_ok raw
     obtain ⟨i,pos,raw⟩ := Result.bind_ok raw
     obtain ⟨x,got,raw⟩ := Result.bind_ok raw
-    exact ⟨id_,i,x,⟨(arena slots).mp v,(index slots).mp pos,(live slots).mp got⟩,(Except.ok.inj raw).symm⟩
+    exact ⟨id_,i,x,⟨(arena slots).mp v,(index slots).mp pos,liveAt_iff.mp got⟩,(Except.ok.inj raw).symm⟩
   · rintro ⟨id_,i,x,⟨u,v,w⟩,rfl⟩
-    simp [runOp,destinationOp,(arena slots).mpr u,(index slots).mpr v,(live slots).mpr w,
+    simp [runOp,destinationOp,(arena slots).mpr u,(index slots).mpr v,liveAt_iff.mpr w,
       bind,Except.bind,pure,Except.pure,settle]
 
 theorem fill {f : Machine.Frame} (site : f.proc.code[f.pc]? = some (.step (.destination (.fill v i x)) y z)) :
@@ -77,6 +72,6 @@ theorem fill {f : Machine.Frame} (site : f.proc.code[f.pc]? = some (.step (.dest
 
 theorem reads {slots : Slots} (sel : selects slots[v]! slots[i]! slots[j]! pool n val) :
     Reference.arena slots v = .ok pool ∧ readArg slots (.reg i) = .ok n ∧ liveAt slots j = .ok val :=
-  ⟨(arena slots).mpr sel.1,(index slots).mpr sel.2.1,(live slots).mpr sel.2.2⟩
+  ⟨(arena slots).mpr sel.1,(index slots).mpr sel.2.1,liveAt_iff.mpr sel.2.2⟩
 
 end Vive.Core.Reference.Library.TaskGroup.Lane

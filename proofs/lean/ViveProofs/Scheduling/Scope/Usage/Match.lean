@@ -43,7 +43,6 @@ private theorem choices
   simp only [Array.toList_attach,List.map_attachWith,List.attach_map_val] at ok
   exact ok
 
-set_option maxHeartbeats 320000 in
 theorem match_checks (t : Token) (x : Expr) (arms : Array Arm)
     (input : ∀ ctx, Checks (ofExpr x) (Elaboration.expression x ctx))
     (cases_ : ∀ result tag names mark v, (tag,names,mark,v) ∈ arms → Checks (ofExpr v) (Elaboration.expression v (some result))) :

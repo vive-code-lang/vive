@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.StorageOp.Inline
+import ViveProofs.CoreSyntax.StorageOp.Signature
 import ViveProofs.CoreSyntax.StorageOp.Arrays.Meaning
 
 /-! The variadic projection suffix consists of actual
@@ -28,7 +28,7 @@ private theorem table (names : NamesOn s ("slice.table"::dst::home::rows)) (h : 
   exact (names.tail.tail.tail.get _ mem).typed ty
 
 theorem lexical_on (names : NamesOn s ws) (fields : FieldsNamed rs) : Meaning rs s ws op → Form ws := by
-  form_cases Meaning via Meaning.match_1 in arrayOps on ws as h
+  form_cases Meaning in arrayOps on ws as h
   all_goals try exact projection names fields h
   all_goals try exact table names h
   all_goals simp only [Prefix,Opening,Length,Read,Write,Fill,Get,Exchange,ArrayLength,SliceGet,SliceEqual,SliceLength,SliceOpen,Find,

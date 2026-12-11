@@ -10,19 +10,12 @@ open WordDemand
 
 namespace Legacy
 
-private theorem is_local (h : i ∈ LowWord.select p) : LocalWord p i := by
-  unfold LowWord.select at h
-  split at h
-  · have local_ := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp (List.mem_filter.mp h).2).1).1
-    exact ⟨of_decide_eq_true (Bool.and_eq_true_iff.mp local_).1,(Bool.and_eq_true_iff.mp local_).2⟩
-  · contradiction
-
 def mask (p : CheckedProc) := localMask p (LowWord.select p).contains
 
 theorem chosen (p : CheckedProc) (i : Nat) : narrow (mask p) i = (LowWord.select p).contains i := by
   apply Bool.eq_iff_iff.mpr
   rw [mask,narrow_localMask,List.contains_iff_mem]
-  exact ⟨And.right,fun h => ⟨is_local h,h⟩⟩
+  exact ⟨And.right,fun h => ⟨LowWord.selected_word h,h⟩⟩
 
 private theorem supported (ok : LowWord.permits i op) : (reads op).isSome := by
   cases op <;> simp only [LowWord.permits,Bool.false_eq_true] at ok

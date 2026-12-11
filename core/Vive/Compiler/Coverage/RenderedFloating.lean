@@ -2,6 +2,7 @@
 import Vive.Compiler.Coverage.FloatingHosted
 import Vive.Compiler.Correspondence.Conversion.Unsigned
 import Vive.Compiler.RenderedFloating
+import Vive.Core.Native.FloatingC
 import Vive.Compiler.ProofReport.Claims
 
 namespace Vive.Compiler.Coverage

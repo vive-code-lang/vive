@@ -22,6 +22,15 @@ pub fn next(x:word) -> y:word = x +% 1;
     caller.write_text("import util.steps as s\nfn increment(x:word) -> y:word = s.next(x)?\n")
     run_native_and_reference(work, caller, 'increment', [(4, 5)])
 
+    (util / 'bits.vive').write_text('module util.bits; pub flip(x:Bool) -> Bool => !x;')
+    (util / 'flag.vive').write_text('module util.flag; import util.bits; pub set() -> Bool => bits.flip(false);')
+    caller.write_text("""module step;
+import util.flag;
+enabled() -> Bool => flag.set();
+pub fn plus(x:word) -> n:word = enabled()? +% x;
+""")
+    run_native_and_reference(work, caller, 'plus', [(4, 5)])
+
     app = HERE / 'consumer.vive'
     observed = subprocess.check_output([BIN / 'vive', 'run', app, 'exercise', '3'])
     assert json.loads(observed) == {'status':'ok','result':126}
@@ -37,6 +46,42 @@ pub fn next(x:word) -> y:word = x +% 1;
     restored = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
                                         'run', '--emit', 'reference', '--', '83'])
     assert json.loads(restored) == {'status':'ok','result':83}
+
+
+def typed_path_scopes(work):
+    for name, delta, field in [('low', 2, 'a'), ('high', 7, 'b')]:
+        (work / f'{name}.vive').write_text(
+            f'module {name};\npub record Cell {{ {field}:word; }}\n'
+            f'pub fn value(x:word) -> y:word = x +% {delta};\n')
+    (work / 'bridge.vive').write_text('imports low\n')
+    (work / 'other.vive').write_text('pub imports low\n')
+    (work / 'plain.vive').write_text('record Cell b:word\nfn value(x:word) -> word = x\n')
+    app = work / 'client.vive'
+    app.write_text('imports bridge other\nfn via(x:word) -> word = value(x)?\n')
+    run_native_and_reference(work, app, 'via', [(1, 3)])
+    app.write_text('imports low\nprivate fn value(x:word) -> word = x +% 50\n'
+                   'fn shadow(x:word) -> word = value(x)?\n')
+    run_native_and_reference(work, app, 'shadow', [(1, 51)])
+
+    for paths in ['low high', 'high low', 'bridge high', 'low plain']:
+        app.write_text(f'imports {paths}\nfn pick(x:word) -> word = value(x)?\n')
+        error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert error.returncode and "ambiguous procedure 'value'" in error.stderr, error
+    app.write_text('imports bridge high\nimport low as l\n'
+                   'fn choose(x:word) -> word = l.value(x)?\n')
+    run_native_and_reference(work, app, 'choose', [(1, 3)])
+
+    read = 'fn read_cell(item:Cell) -> word = item.b\n'
+    for paths in ['low high', 'high low']:
+        app.write_text(f'imports {paths}\n' + read)
+        error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert error.returncode and 'Cell' in error.stderr, error
+    for scope, body in [('imports low\nprivate record Cell b:word\n', read),
+                        ('imports low plain\n', read),
+                        ('imports low\nimport high as h\nprivate type Cell = h.Cell\n', read),
+                        ('imports low high\nimport high as h\n', read.replace('Cell', 'h.Cell'))]:
+        app.write_text(scope + body)
+        subprocess.run([BIN / 'vive', 'check', app], check=True, capture_output=True)
 
 
 def value_imports(work):
@@ -61,6 +106,64 @@ fn mixed(x:word) -> answer:word = value(x)? +% alpha.value(x)? *% 10 +% right.va
     app.write_text('import std.utf8\n'
                    'fn valid(x:word) -> result:word = utf8.valid("é")? +% x\n')
     run_native_and_reference(work, app, 'valid', [(4, 5)])
+
+    # The place body and a lowered bytes helper both begin at 5:5 in different files.
+    app.write_text("""module mixed;
+import std.utf8;
+import std.bytes as b;
+pub same(view lhs:Bytes, view rhs:Bytes) -> Bool => utf8.valid(lhs) && b.equal(lhs,rhs);
+pub fn present(x:word) -> n:word { n = same("é","é")? +% x; }
+""")
+    run_native_and_reference(work, app, 'present', [(4, 5)])
+    capture = work / 'mixed.vir'
+    subprocess.run([BIN / 'vive', 'opt', 'repro', app, 'present', '--out', capture], check=True)
+    app.unlink()
+    restored = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
+                                        'present', '--emit', 'reference', '--', '4'])
+    assert json.loads(restored) == {'status':'ok','result':5}
+
+    # The value and its private Core provider share a spelling.
+    (work / 'utfcheck.vive').write_text("""module utfcheck;
+import std.utf8;
+pub utf8_validate(view data:Bytes) -> Bool => utf8.valid(data);
+""")
+    app.write_text('import utfcheck\nfn checked(x:word) -> n:word = utfcheck.utf8_validate("é")? +% x\n')
+    run_native_and_reference(work, app, 'checked', [(4, 5)])
+
+    for name in ('first', 'second'):
+        (work / f'{name}.vive').write_text(f'module {name};\n' + """import std.vector as v;
+pub allocated() -> Bool {
+  match v.init(4) {
+    Err(_) => { return false; }
+    Ok(vec) => { gone := v.release(vec); return true; }
+  }
+}
+""")
+    app.write_text("""module allocation;
+import first;
+import second;
+both() -> Bool => first.allocated() && second.allocated();
+pub fn count(x:word) -> n:word = both()? +% x;
+""")
+    run_native_and_reference(work, app, 'count', [(7, 8)])
+
+    (work / 'factory.vive').write_text("""module factory;
+import std.vector as v;
+pub create() -> Result[v.Vector,v.Refused] => v.init(4);
+""")
+    app.write_text("""module storage;
+import factory;
+import std.vector as v;
+allocated() -> Bool {
+  pending := factory.create();
+  match pending {
+    Err(_) => { return false; }
+    Ok(vec) => { gone := v.release(vec); return true; }
+  }
+}
+pub fn stored(x:word) -> n:word = allocated()? +% x;
+""")
+    run_native_and_reference(work, app, 'stored', [(7, 8)])
 
     for alias, provider in [('left', 'alpha'), ('right', 'beta')]:
         app.write_text(f"""import alpha as left
@@ -189,6 +292,7 @@ if __name__ == '__main__':
         work = Path(directory).resolve()
         lexical_imports(work)
         value_imports(work)
+        typed_path_scopes(work)
         imported_marker_names(work)
         ordinary(work)
         iteration(work)

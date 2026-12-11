@@ -43,10 +43,13 @@ theorem constructor_ (aliases : Templates scope) (bound : Bound xs) (children : 
     cases children _ (.head _) with
     | array elem => exact .arrayPrefix elem
   split at read
-  · split at read <;> try contradiction
+  · rename_i make known
+    split at read <;> try contradiction
     rename_i child
     have ranged := children _ (.head _)
-    split at read <;> cases read
+    cases read
+    unfold TypeExpr.builtinUnary at known
+    split at known <;> cases known
     all_goals try (constructor; exact ranged)
     all_goals try (apply Ranged.named; simpa using ranged)
     cases child <;> try exact .slice ranged

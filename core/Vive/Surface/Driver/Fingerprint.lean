@@ -1,16 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Data.Json
+import Vive.Surface.Driver.ApiJson
 
 namespace Vive.Surface.Driver
 open Lean
-
-/-- The public API contract uses sorted JSON object keys, with no insignificant whitespace. -/
-partial def canonicalJson : Json → String
-  | .obj fields =>
-    let ordered := (fields.fold (fun acc k v => (k,v) :: acc) ([] : List (String × Json))).reverse
-    "{" ++ String.intercalate "," (ordered.map fun (k,v) => (toJson k).compress ++ ":" ++ canonicalJson v) ++ "}"
-  | .arr entries => "[" ++ String.intercalate "," (entries.toList.map canonicalJson) ++ "]"
-  | scalar => scalar.compress
 
 private def constants : Array UInt32 := #[
   0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,

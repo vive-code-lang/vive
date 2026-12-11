@@ -3,6 +3,7 @@ import ViveProofs.Parser.Family.Named.Arguments
 import ViveProofs.Parser.Family.Named.Signature
 import Vive.Surface.Frame.Family.Named
 import ViveProofs.Parser.Family.Header
+import ViveProofs.Parser.Layout.Static.BindingResult
 import ViveProofs.Parser.Total.Loops
 
 /-! Family list readers make progress on the comma separating two
@@ -272,12 +273,33 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
       intro n
       cases codes.boundRows n.text (tuple || arity > 1) arity <;> resolve Total.After.expect
 
+private theorem rangeValue (codes) (s : Cursor) (size) : Total.Result s.path (Frame.Family.Range.value codes s size) := by
+  unfold Frame.Family.Range.value
+  exact (Layout.Static.atLineResult ..).bind (by rintro ⟨_,_⟩ _; trivial)
+
+private theorem rangeEnd (scope part) : Ends (Frame.Family.rangeBound scope part) := by
+  intro base _
+  have plain : After base (Frame.Family.numericBound scope part) := by
+    unfold Frame.Family.numericBound
+    resolve Total.After.expect
+  cases scope with
+  | none => exact plain
+  | some env =>
+    intro s before
+    unfold Total.Preserves Frame.Family.rangeBound
+    simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
+    cases k : Frame.Family.Range.extra? s.tokens s.pos with
+    | none => exact plain s before
+    | some extra =>
+      dsimp only
+      cases hit : Frame.Family.Range.value env.codes s (extra+1) with
+      | ok n => exact ⟨rfl,Nat.le_add_right _ _⟩
+      | error msg => exact ⟨.refl,(rangeValue ..).failure hit⟩
+
 private theorem selection (scope) (tuple) (arity) : Ends (Frame.Family.selection scope tuple arity) := by
   intro base term
   have prior := table scope tuple arity term
-  have bound (part) : After base (Frame.Family.rangeBound scope part) := by
-    unfold Frame.Family.rangeBound
-    resolve Total.After.expect
+  have bound (part) : After base (Frame.Family.rangeBound scope part) := rangeEnd scope part term
   unfold Frame.Family.selection
   resolve bound
 

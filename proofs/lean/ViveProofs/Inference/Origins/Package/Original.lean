@@ -35,7 +35,7 @@ theorem local_file (cap : Captured o pkg phys_ specs docs source_ i) (run : Run 
   obtain ⟨u,mem,seen⟩ := hit
   rcases Preparation.provenance run.localUnits mem with foreign | ⟨f,other,eq,parsed,_,ctx,read,_,_,got⟩
   · exact (disjoint run.required file_ foreign rfl).elim
-  have same := Effects.Link.unique_key InputFile.disk _ cap.distinct_files (Array.mem_toList.mpr file_) (Array.mem_toList.mpr other) eq
+  have same := Effects.Link.unique_array_key cap.distinct_files file_ other eq
   cases same
   cases Option.some.inj (some_.symm.trans read)
   obtain ⟨raw,old,step⟩ := (Implementation.declarations got).mem_right seen

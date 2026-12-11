@@ -16,7 +16,7 @@ open Declared (Document)
 
 namespace Collection
 
-open Vive.Surface.Frame.FragmentLocals (resolve infer targets)
+open Vive.Surface.Frame.FragmentLocals (resolve infer targets logicalRows)
 
 /-- A fragment without a wildcard has exactly its published list. -/
 theorem explicit_locals (h : ".." ∉ ks) :
@@ -46,7 +46,7 @@ theorem inferred_distinct (seen : Std.HashSet String) (names : List String) :
 theorem wildcard_iff (h : ".." ∈ ks) :
     k ∈ (resolve ps rows (some ks)).getD #[] ↔
       (k ∈ ks ∧ k ≠ "..") ∨
-      (∃ row ∈ rows, k ∈ targets row) ∧ Vive.Identifier.valid k ∧ k ≠ "_" ∧
+      (∃ row ∈ logicalRows rows, k ∈ targets row) ∧ Vive.Identifier.valid k ∧ k ≠ "_" ∧
         k ∉ (((ps.map (·.key)) ++ ks.filter (· != "..")).toList.map Vive.Surface.Frame.Family.unbraced) := by
   simp [resolve,h,inferred_iff,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
 

@@ -1,19 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.TypeSyntax
+import Vive.Core.TypeConstructors
+import Vive.Core.WordLiteral
 import Vive.IEEE.Bits
 import Vive.Surface.Syntax.Scope
 
 /-! Read scalar literals, domain endpoints and bit selections. -/
 namespace Vive.Surface.Frame
-
-/-- A positional prefix can omit any suffix covered by declared defaults. -/
-def defaultSuffix (missing : Nat) (defaults : List α) : List α :=
-  let n := defaults.length
-  if missing ≤ n then defaults.drop (n - missing) else []
-
-def defaultLiteral (site : Site) (n : Int) :=
-  let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
-  if n < 0 then Expr.unary (site.token "-") e else e
 
 def encodingWidth? : Core.Ty → Option Nat
   | .fp p => some p.width
@@ -44,12 +36,9 @@ def scalarMember? (resolve : String → Option Core.Ty)
       return if raw then .integer bits else .floating p bits
     | _ => none
   let d ← scalar.intDomain?
-  match member with
-  | .lower | .upper =>
-    let n := if member matches .lower then d.lo else d.hi
-    return .integer (if raw then n % (UInt64.size : Int) else n)
-  | .signed => return .integer (if d.rep.signed then 1 else 0)
-  | _ => none
+  if member matches .signed then return .integer (if d.rep.signed then 1 else 0)
+  let n ← member.bound? d.lo d.hi
+  return .integer (if raw then n % (UInt64.size : Int) else n)
 
 /-- Declarations can select an integer-valued property of a built-in type
     before there is a local scope or a typed expression. -/
@@ -58,6 +47,11 @@ def integerMember? (raw : String) : Option Int := do
   let member ← NumericMember.named? key.trim
   let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty.trim member | none
   return n
+
+/-- Read a literal or built-in property in a code or attribute declaration. -/
+def integerConstant? (raw : String) : Except String (Option Int) := do
+  if let some n ← Core.wordLiteral? raw then return some (.ofNat n.toNat)
+  return integerMember? raw
 
 /-- Offsets are relative to the stored representation, before sign extension
     to a word. A selection ending at bit 64 needs no mask. -/

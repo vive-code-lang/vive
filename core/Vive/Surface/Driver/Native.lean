@@ -1,15 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Export
+import Vive.Compiler.Check
+import Vive.Source.Module
 import Vive.Compiler.Native
-import Vive.Compiler.Reference
+import Vive.Compiler.Service
 
 namespace Vive.Surface.Driver
 open Lean _root_.System
 
-def productJson (prod : Export.Product) : Json := json <|
-  [("core",toJson prod.text),("mappings",.arr prod.mapping),("core_entry",toJson prod.entry)] ++
-  prod.selection.toList.map (fun x => ("call_selection",x))
+private def mappingJson (row : Export.Mapping) : Json :=
+  let fields := [("core_line",toJson row.coreLine),("line",toJson row.site.line),("column",toJson row.site.column)]
+  json (row.file.elim fields (fun f => ("source",toJson f) :: fields))
+
+def documentJson (entry : String) (d : Export.Document) (selection : Option Json := none) : Json := json <|
+  [("core",toJson d.text),("core_entry",toJson entry)] ++
+  (if d.mapped then [("mappings",.arr (d.mappings.map mappingJson))] else []) ++
+  selection.toList.map (fun x => ("call_selection",x))
+
+def productJson (prod : Export.Product) (mapped := true) : Json :=
+  documentJson prod.entry (prod.write {mapped}) prod.selection
 
 def executionJson (r : Json) (product : Export.Product) (observation : Json) : Json :=
   if (r.getObjValAs? Bool "observationOnly").toOption.getD false then
@@ -40,8 +50,11 @@ private def checkedProgram (p : Export.Product) : IO Core.Checked := do
 
 def runCore (p : Export.Product) (types : TypeEnv) (result : Ty) : IO Json := do
   let graph ← checkedProgram p
-  let observation ← IO.ofExcept <| Compiler.reference graph ["--observe"]
-  IO.ofExcept <| observed types result (← IO.ofExcept <| Json.parse observation)
+  IO.ofExcept do
+    Compiler.Service.runWith (← graph.reachable "main") {} fun _ ok x _ =>
+      let words := x.1.1.filterMap fun row =>
+        if let .word w := row.val then some w.toNat else none
+      observeScalar types result ok words
 
 private def command (cmd : String) (args : Array String) : IO String := do
   let output ← IO.Process.output {cmd,args}

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import Vive.Core.KeyLower
 
 /-! The resolved declaration binds its original views and word values.
