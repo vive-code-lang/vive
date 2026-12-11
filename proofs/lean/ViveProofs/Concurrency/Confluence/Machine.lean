@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Confluence.Primitive
 import Vive.Core.Reference.InstructionStep
+import Vive.Core.Reference.Scheduler.FrameStep
 
 namespace ViveProofs.Concurrency.Confluence
 open Vive.Core Reference
@@ -59,70 +60,29 @@ theorem replayed (ok : f.proc.code[f.pc]?.any basic)
       .ok (body u,apply other (Thread.write ⟨f,stack⟩)) := by
   rw [lifted ok move other,Except.map,body_replace,memory_replace]
 
-/-- The call/return path also moves grant and bank records. Project
-    only the resulting frame, continuation stack and byte store. -/
-theorem framed {a : Activation} (none_ : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! = none)
-    (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) :
-    ∃ u, Machine.advance p policy a.frame a.stack w.memory = .ok u ∧ body u = job t ∧ memory u = v.memory := by
-  unfold Scheduler.advanceFrame at ran
-  dsimp only at ran
-  simp only [none_] at ran
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-  obtain ⟨u,move,done⟩ := Result.bind_ok ran
-  refine ⟨u,move,?_⟩
-  cases u with
-  | stop => cases done; exact ⟨rfl,rfl⟩
-  | next f ks m =>
-    dsimp only at done
-    repeat' first
-      | (cases done; exact ⟨rfl,rfl⟩)
-      | contradiction
-      | split at done
-      | (obtain ⟨_,_,done⟩ := Result.bind_ok done)
-
-private instance : Inhabited Vive.System.Row := ⟨Vive.System.Row.empty 0⟩
-
 def Permit (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) :=
   ∀ i n fresh, Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! = some (i,n,fresh) →
-    (!cfg.allocation || cfg.deny == some (a.banks[i]!.bank,a.banks[i]!.next) || (fresh && a.banks[i]!.next ≥ 2^64-1)) = false
+    Scheduler.allocationDenied cfg a i fresh = false
 
 theorem Permit.none (h : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! = none) : Permit cfg a := by
   intro _ _ _ hit
   rw [h] at hit
   cases hit
 
-private inductive Issuer : Instr → Prop where
-  | allocate : Issuer (.step (.alloc i src) y n)
-  | words : Issuer (.step (.fromWords i src) y n)
-  | reserve : Issuer (.step (.reserve i src) y n)
-
-private theorem kind (h : Scheduler.allocation? d ins = some value) : Issuer ins := by
-  unfold Scheduler.allocation? at h
-  split at h <;> first | contradiction | constructor
-
 theorem permitted {a : Activation} (allow : Permit cfg a)
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) :
     ∃ u, Machine.advance p policy a.frame a.stack w.memory = .ok u ∧ body u = job t ∧ memory u = v.memory := by
-  cases alloc : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]!
-  · exact framed alloc ran
-  rename_i info
-  obtain ⟨i,n,fresh⟩ := info
-  unfold Scheduler.advanceFrame at ran
-  dsimp only at ran
-  simp only [alloc,allow i n fresh alloc,Bool.false_eq_true,if_false] at ran
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-  obtain ⟨u,move,done⟩ := Result.bind_ok ran
-  refine ⟨u,move,?_⟩
-  cases u with
-  | stop => cases done; exact ⟨rfl,rfl⟩
-  | next f ks m =>
-    have shape := kind alloc
-    generalize site : a.frame.proc.code[a.frame.pc]! = ins at shape done
-    cases shape <;> dsimp only at done
-    all_goals
-      repeat' first
-        | (cases done; exact ⟨rfl,rfl⟩)
-        | split at done
-        | (obtain ⟨_,_,done⟩ := Result.bind_ok done)
+  cases v
+  cases Scheduler.frame_step ran with
+  | denied get blocked => rw [allow _ _ _ get] at blocked; cases blocked
+  | stop move => exact ⟨_,move,rfl,rfl⟩
+  | next move => exact ⟨_,move,rfl,rfl⟩
+
+/-- The call/return path also moves grant and bank records. Project
+    only the resulting frame, continuation stack and byte store. -/
+theorem framed {a : Activation} (none_ : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! = none)
+    (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) :
+    ∃ u, Machine.advance p policy a.frame a.stack w.memory = .ok u ∧ body u = job t ∧ memory u = v.memory :=
+  permitted (Permit.none none_) ran
 
 end ViveProofs.Concurrency.Confluence
