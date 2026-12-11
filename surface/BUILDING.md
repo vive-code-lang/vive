@@ -82,9 +82,11 @@ The same input forms work for framed procedures. This [procedure](../core/spec/e
 {"status":"ok","result":[4294967296,256],"value":[4294967296,256]}
 ```
 
+For a framed procedure, `value` repeats the physical `result`. Check `status` even when the command exits 0. For example, `--inputs hex:00 0` is too short for the read. It returns `{"status":"err","result":null,"value":null}`.
+
 Typed file and package calls also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
 
-If a typed call has the wrong number of inputs, `S_INPUT` lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
+If an argument cannot be parsed, `S_INPUT` identifies its position after `--inputs`. If the count is wrong, the diagnostic lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
 
 ## Read a record or tagged result
 
@@ -331,6 +333,8 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 ## Call the frontend from a tool
 
 The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
+
+For `run`, `build` or `emit-core`, pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. A different JSON type, including `null`, returns `S_INPUT`.
 
 ```sh
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request

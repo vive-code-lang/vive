@@ -11,6 +11,27 @@ SUM = ROOT / 'surface/spec/examples/sum.vive'
 
 
 class RunCommand(unittest.TestCase):
+    def test_malformed_argument_points_to_its_position(self):
+        source = ROOT / 'surface/tests/records/outcomes/public/packets.vive'
+        bad = subprocess.run([ROOT / 'vive', 'run', source, '--entry', 'make_result',
+                              '--inputs', '7', 'True'], capture_output=True)
+        self.assertEqual(bad.returncode, 2)
+        d = json.loads(bad.stderr)['diagnostic']
+        self.assertEqual(d['code'], 'S_INPUT')
+        self.assertIn('argument 2', d['message'])
+
+    def test_invalid_argument_list_does_not_call_a_zero_input_entry(self):
+        for text in ('module zero; pub z() -> Bool { return true; }',
+                     'proc z(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):
+            call = dict(operation='run', path='zero.vive', source=text, entry='z', observationOnly=True)
+            requests = [dict(call, inputs=7), dict(call, operation='emit-core', inputs=None), call]
+            out = subprocess.check_output([ROOT / 'vive', 'serve'],
+                                          input=''.join(json.dumps(r) + '\n' for r in requests), text=True)
+            invalid, null, good = map(json.loads, out.splitlines())
+            for reply in (invalid, null):
+                self.assertEqual(reply['error']['diagnostic']['code'], 'S_INPUT')
+            self.assertEqual(good['result']['observation']['status'], 'ok')
+
     def test_reference_with_no_scratch_directory(self):
         with tempfile.TemporaryDirectory() as cwd:
             env = dict(os.environ, TMPDIR=str(Path(cwd) / 'missing'))

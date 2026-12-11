@@ -30,7 +30,8 @@ private partial def flags (o : Options) : List String → Except String Options
   | "--within" :: _ => throw "--within requires core-api"
   | "--inputs" :: rest => do
     let (values,rest) := rest.span argument
-    flags {o with inputs := ← inputArray values} rest
+    let inputs ← inputResult "<source>" (Site.atPosition 1 1) (inputArray values)
+    flags {o with inputs} rest
   | key :: v :: rest => do
     let o ← match key with
       | "--entry" => pure {o with entry := some v}
