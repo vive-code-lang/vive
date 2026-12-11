@@ -23,7 +23,6 @@ open Native.FloatingC.Flow (Request)
 open Vive.C.Scalar (Store)
 open Group (Here)
 open Ambient
-open Reference.SlotTransfer
 
 variable {p : Checked} {u : Vive.C.TranslationUnit} {f : Member p u} {r : Request} {site : Site f r}
 variable {pc : Nat} {s : Slots} {store : Store}
@@ -54,7 +53,7 @@ abbrev transferred (site : Site f r) := Wiring.copied site.wiring
 
 structure Entered (site : Site f r) (s : Slots) (store : Store) : Prop where
   passes : r.site.accepts site.leaf.handler.params f.worker.address store
-  ready : Ready site.leaf (actuals s r.args) (transferred site store)
+  ready : Ready site.leaf (gatherArgs s r.args) (transferred site store)
 
 theorem enter (valid : site.Valid) (fetch : f.request pc = some r) (here : Here f pc s store) :
     Entered site s store := by

@@ -105,17 +105,14 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
     · subst a; exact law
     · contradiction
 
-def span (v : ByteView) : Memory.Span ByteRegion := ⟨v.region,v.start,v.length⟩
-
 def Descends (parent child : Option Value) : Prop :=
-  ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧ (span c).within (span p)
+  ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧ ByteOrigin.Within p c
 
 theorem Descends.trans (a : Descends x y) (b : Descends y z) : Descends x z := by
   intro c hc
   obtain ⟨p,hp,child⟩ := b c hc
   obtain ⟨v,hv,parent⟩ := a p hp
-  refine ⟨v,hv,?_⟩
-  exact ⟨child.1.trans parent.1,Nat.le_trans parent.2.1 child.2.1,Nat.le_trans child.2.2 parent.2.2⟩
+  exact ⟨v,hv,parent.then child⟩
 
 private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out) (ok : out.ok) :
     Descends before[win.source]! out.slots[win.dst]! := by
@@ -129,7 +126,7 @@ private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out)
     intro w hit
     rcases (ByteOrigin.Present.here hit).set with ⟨_,here⟩ | ⟨bad,_⟩
     · cases here.view
-      exact ⟨v,ByteOrigin.readView read,ByteView.window_within range⟩
+      exact ⟨v,readByteView_iff.mp read,ByteView.window_within range⟩
     · contradiction
   · contradiction
 
@@ -181,7 +178,7 @@ private theorem narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (som
     Distinct lenders alone would not prove disjointness. -/
 def Children (parent left right : Option Value) :=
   Descends parent left ∧ Descends parent right ∧ ∀ x y, left = some (.byteView x) →
-    right = some (.byteView y) → (span x).disjoint (span y)
+    right = some (.byteView y) → x.span.disjoint y.span
 
 private theorem separate {parent : Option Value} (apart : Separate u i j) (a : Descends parent u[i]!) (b : Descends parent u[j]!)
     (l : Descends u[i]! x) (r : Descends u[j]! y) : Children parent x y := by
@@ -189,12 +186,12 @@ private theorem separate {parent : Option Value} (apart : Separate u i j) (a : D
   intro x y hx hy
   obtain ⟨v,left,lo⟩ := l x hx
   obtain ⟨w,right,hi⟩ := r y hy
-  apply Memory.Span.disjoint_subspans _ lo hi
+  apply Memory.Span.disjoint_subspans _ lo.spans hi.spans
   apply Memory.Span.disjoint_iff.mpr
   intro m n hm hn eq
   have same := congrArg Prod.fst eq
   have cell := congrArg Prod.snd eq
-  simp only [Memory.Span.addr,span] at *
+  simp only [Memory.Span.addr,ByteView.span] at *
   exact apart _ _ left right v.region (v.start + m) ⟨rfl, by omega⟩ ⟨same.symm, by omega⟩
 private theorem splitCall (accepted : s.windows q xs a b)
     (prep : prepareCall src xs [a,b] = .ok (some (args,parents)))

@@ -25,7 +25,7 @@ private theorem narrowed (ha : a ≤ stride p q src) (hb : stride p q dst ≤ b)
   rcases seen.set with ⟨eq, child⟩ | ⟨_, prior⟩
   · cases child.view
     subst i
-    refine ⟨src, by simp [sources], u, .here (readView whole), ?_⟩
+    refine ⟨src, by simp [sources], u, .here (readByteView_iff.mp whole), ?_⟩
     simp only [span, extent_scale]
     refine ⟨region, lower, ?_⟩
     have left := Nat.mul_le_mul_left u.length ha

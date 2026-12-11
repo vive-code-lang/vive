@@ -31,7 +31,7 @@ theorem reserved (h : Covers s slots) (values : Filled slots xs) : Covers (reser
 def resume? (s : Bindings entry) (args : List Nat) (schema : Schema) : Option (Bindings entry) :=
   let n := schema.inputs.width
   let b := reserve (s.park args) (args.drop n)
-  (subst (product b.homes args) n (schema.output.plan 0)).map b.require
+  (subst (gatherArgs b.homes args) n (schema.output.plan 0)).map b.require
 
 theorem resumed (h : Known s slots w) (call : Invocation args schema.inputs.width schema.output.width s.homes.size)
     (complete : resume? s args schema = some next)
@@ -82,14 +82,14 @@ theorem split_call (site : caller.proc.code[caller.pc]? = some (.step (.call nam
     (resolved : g.findProc? name = some callee) (ordinary : callee.decl.nativeLeaf.isNone)
     (body : exec g policy fuel caller [] m = .ok (.returned true slots,final)) :
     ∃ ok out k state j, j < fuel ∧
-      exec g policy k (frame callee (actuals caller.slots args)) [] m = .ok (.returned ok out,state) ∧
+      exec g policy k (frame callee (gatherArgs caller.slots args)) [] m = .ok (.returned ok out,state) ∧
       exec g policy j ⟨caller.proc,if ok then yes else no,restored caller.slots args out⟩ [] state =
         .ok (.returned true slots,final) := by
-  let target := frame callee (actuals caller.slots args)
+  let target := frame callee (gatherArgs caller.slots args)
   let continuation := saved caller args yes no
   have opened : advance g policy caller [] m = .ok (.next target [continuation] m) := by
     have found : findProc g name = .ok callee := by simp only [findProc,resolved]
-    simp [advance,site,prepare,found,Option.isNone_iff_eq_none.mp ordinary,target,continuation,saved,bind,Except.bind,pure,Except.pure]
+    simp [advance,site,prepare_empty,found,Option.isNone_iff_eq_none.mp ordinary,target,continuation,saved,bind,Except.bind,pure,Except.pure]
   cases fuel with
   | zero => cases body
   | succ fuel =>
