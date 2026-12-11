@@ -17,7 +17,26 @@ private def inputHome (v : Value) (i : Nat) : Bool :=
   | _ => true
 
 private def uniqueHome (row : Row) (v : Value) (i : Nat) :=
-  v != .vacant && inputHome v i && row.toList.all fun pair => pair.2 != v || i == pair.1
+  v != .vacant && inputHome v i && row.all fun j stored => stored != v || i == j
+
+/-- A successful tree scan covers the entry at every occupied home. -/
+private theorem all_at {row : Row} {test : Nat → Value → Bool}
+    (ok : row.all test) (hit : row[j]? = some v) : test j v := by
+  change Std.DTreeMap.Const.get? row.inner j = some v at hit
+  rw [Std.DTreeMap.Const.get?_eq_get?] at hit
+  have member := Std.DTreeMap.mem_toList_iff_get?_eq_some.mpr hit
+  unfold Std.TreeMap.all Std.DTreeMap.all at ok
+  rw [Std.DTreeMap.forIn_eq_forIn_toList] at ok
+  generalize row.inner.toList = xs at member ok
+  induction xs with
+  | nil => contradiction
+  | cons pair xs ih =>
+    obtain ⟨i,x⟩ := pair
+    rw [List.forIn_cons] at ok
+    cases pass : test i x <;> simp [pass,Id.run] at ok
+    rcases List.mem_cons.mp member with here | there
+    · cases here; exact pass
+    · exact ih there ok
 
 private theorem unique (h : uniqueHome row (keyAt fixed row j) i) : i = j := by
   unfold keyAt valueIn at h
@@ -27,9 +46,8 @@ private theorem unique (h : uniqueHome row (keyAt fixed row j) i) : i = j := by
   cases at_ : row[j]? with
   | none => simp [uniqueHome,at_] at h
   | some v =>
-    simp only [uniqueHome,at_,Option.getD_some,Bool.and_eq_true,List.all_eq_true] at h
-    have same := h.2 _ (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr at_)
-    simpa using same
+    simp only [uniqueHome,at_,Option.getD_some,Bool.and_eq_true] at h
+    simpa using all_at h.2 at_
 
 private def slot (site : Site) (allow : Nat → Bool) (role : IR.Role) (b : Binding) : Option Nat :=
   let dst := site.lowerBinding role b
