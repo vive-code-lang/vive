@@ -23,8 +23,7 @@ open Vive.Surface (Frontend)
 @[simp] theorem type_uses (i : Index) : (i.frameTypes docs units rs orig).uses = i.uses :=
   congrArg State.Anchors.uses (State.types_anchors i)
 
-@[simp] theorem method_uses (i : Index) : (i.methodUses units orig).uses = i.uses :=
-  congrArg State.Anchors.uses (State.methods_anchors i)
+@[simp] theorem method_uses (i : Index) : (i.methodUses units orig).uses = i.uses := rfl
 
 def program (f : Frontend) : Vive.Surface.Program := {toFrontend := f}
 
