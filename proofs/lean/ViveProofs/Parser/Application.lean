@@ -88,7 +88,7 @@ def words (ts : Array Token) (start stop : Nat) : List String :=
 def Candidate (s : Cursor) (stop : Nat) :=
   s.logicalFrame = true ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 false stop ∧
     let ws := words s.tokens s.pos stop
-    ("[" ∉ ws ∨ "," ∉ ws) ∨ (¬s.placeBefore s.pos ∧ ∀ name ∈ ws, ¬s.hasPlace name)
+    ("[" ∉ ws ∨ "," ∉ ws) ∨ ((¬s.placeBefore s.pos ∧ ∀ name ∈ ws, ¬s.shadows name) ∧ ¬s.indexesValue stop)
 
 private theorem words_cons (here : p < ts.size) (end_ : p < stop) :
     words ts p stop = ts[p].text :: words ts (p+1) stop := by
@@ -180,7 +180,7 @@ def find (s : Cursor) :=
   if s.logicalFrame && (token s).text == "<" then
     (angleEnd s.tokens (s.pos+1) 1).filter fun stop =>
       let ws := words s.tokens s.pos stop
-      !(ws.contains "[" && ws.contains "," && (s.placeBefore s.pos || ws.any s.hasPlace))
+      !(ws.contains "[" && ws.contains "," && (s.placeBefore s.pos || ws.any s.shadows || s.indexesValue stop))
   else none
 
 theorem find_iff : find s = some stop ↔ Candidate s stop := by
@@ -202,7 +202,7 @@ private theorem implementation :
   · rename_i pos
     simp only [nameAt,words,Array.toList_extract,List.extract,Option.filter]
     let ws := words s.tokens s.pos pos
-    cases hit : ws.contains "[" && ws.contains "," && (s.placeBefore s.pos || ws.any s.hasPlace) <;>
+    cases hit : ws.contains "[" && ws.contains "," && (s.placeBefore s.pos || ws.any s.shadows || s.indexesValue pos) <;>
       unfold ws words at hit <;> simp only [hit] <;> rfl
 
 theorem application_iff : Reads (applicationName root) s name t ↔ Applied root s name t := by
