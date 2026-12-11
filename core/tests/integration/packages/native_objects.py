@@ -240,7 +240,7 @@ def check_archive_reuse(project, cache):
     for reverse in (False, True):
         # Revisit the dependency graph without changing the workers being linked.
         (project / "lib.vive").write_text(f"# reverse {reverse}\n")
-        with patch.object(admission, "ThreadPoolExecutor", Readers), redirect_stdout(StringIO()) as output:
+        with patch.object(admission, "reader_pool", Readers), redirect_stdout(StringIO()) as output:
             assert package_driver.main(args) == 0
     assert not json.loads(output.getvalue())["linked"]
 
