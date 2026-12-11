@@ -58,7 +58,6 @@ structure Actual where
 def Actual.cells (v : Actual) := (List.range v.mode.shape.width).map (fun i => (v.mode.pointer,v.start+i))
 def width (args : List Mode) := (args.map (·.shape.width)).sum
 def addresses (args : List Actual) := args.flatMap Actual.cells
-def separate (args : List Actual) := decide (((addresses args).filter Prod.fst).map Prod.snd).Nodup
 
 inductive Term where
   | word (n : UInt64)
