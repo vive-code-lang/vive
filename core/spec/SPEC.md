@@ -1074,8 +1074,10 @@ argument.
 
 - `(val x y:word, low? high?:word)` passes both inputs by value and
   reserves two results. The mode and type apply to the whole group.
-  The vacancy marker `?` belongs to one name. Groups are separated by
-  whitespace and may end in a comma. `()` is an empty entry.
+  The vacancy marker `?` belongs to one name. Separate groups with
+  whitespace or a comma. In `(n:range<1,99>,out?:word)`, the first
+  comma belongs to the type and the second starts a new group.
+  A trailing comma is optional. `()` is an empty entry.
 - With `in`, each annotation applies to one slot. `in x y:word`
   starts `x` vacant and `y` live. `(x y:word)` starts both live.
   Use `in` for untyped places, frame references and protocol grants.
