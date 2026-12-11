@@ -42,8 +42,7 @@ private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
     (x.kind != "native-exit" || x.actual == y.actual) &&
     (x.kind != "status" || x.expected == y.expected)
 
-private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot) : IO (Option Snapshot) := do
-  let .ok p := s.admit | return none
+private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot) (p : Checked) : IO (Option Snapshot) := do
   if let some oracle := r.oracle then
     return ← IO.FS.withTempDir fun dir => do
       let path := dir / "candidate.vir"

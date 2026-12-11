@@ -173,21 +173,29 @@ private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=
     issued.pairedFrom.any fun (left,_) =>
       saved == {issued with origins := [left], pairedFrom := none}
 
-def Snapshot.admit (s : Snapshot) : Result Checked := do
+/-- The checked module images and the frames they issue before any block edits. -/
+structure Snapshot.Linked where
+  source : Checked
+  graph : Checked
+  frames : Array Frame
+
+def Snapshot.link (s : Snapshot) : Result Snapshot.Linked := do
   let source ← s.source
   let graph ← source.reachable s.root
-  unless s.frames.map (·.name) == graph.procs.toArray.map (·.decl.name) do
+  return ⟨source,graph,graph.procs.toArray.map frameOf⟩
+
+def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Result Checked := do
+  let graph := linked.graph
+  unless frames.map (·.name) == linked.frames.map (·.name) do
     throw "concrete closure disagrees with the linked declarations; use opt refresh after editing a module"
   let mut edits : Std.HashMap String Proc := {}
-  for (f,p) in s.frames.toList.zip graph.procs do
-    let original := frameOf p
+  for f in frames, p in graph.procs, original in linked.frames do
     unless original.slots.length == f.slots.length && (original.slots.zip f.slots).all (fun (a,b) => a.agrees b) do throw s!"{f.name}: frame disagrees with its linked declaration"
     if original.blocks != f.blocks then edits := edits.insert f.name (← f.declaration original p)
-  if edits.isEmpty then return source
-  let procs ← graph.procs.mapM fun p => do
+  if edits.isEmpty then return linked.source
+  let procs ← (graph.procs.zip linked.frames.toList).mapM fun (p,frame) => do
     if let some changed := edits[p.decl.name]? then return changed
     if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty then
-      let frame := frameOf p
       return ← frame.declaration frame p
     return p.decl
   let result ← Core.check {records := graph.records,procs}
@@ -200,9 +208,11 @@ def Snapshot.admit (s : Snapshot) : Result Checked := do
         throw s!"{p.decl.name}: readmission changed an untouched worker; edit the linked declaration"
   return result
 
+def Snapshot.admit (s : Snapshot) : Result Checked := do
+  (← s.link).admit s.frames
+
 def Snapshot.refresh (s : Snapshot) : Result Snapshot := do
-  let graph ← (← s.source).reachable s.root
-  return {s with frames := graph.procs.toArray.map frameOf}
+  return {s with frames := (← s.link).frames}
 
 /-- Keep the exact loaded module images until the probe finishes so a failing
     case can capture them even if the on-disk sources changed during compilation. -/

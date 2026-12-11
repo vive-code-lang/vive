@@ -244,7 +244,7 @@ A `.vir` contains editable JSON with the linked declarations, module choices, ty
 | Preserve a failure | `--keep mismatch` follows the first differing stage, field and kind, including a mutable byte offset, exit direction or native process exit code. |
 | Preserve an application-specific symptom | `--oracle /path/to/executable` passes the candidate, root and input arguments to an external test. Exit 0 keeps the candidate, exit 1 discards it, and any other code reports an oracle failure. |
 
-The reducer removes source ranges or blocks and rechecks each candidate. It retains existing graph edits when shrinking blocks. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
+When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
 
 ## Compare behavior and measure performance
 

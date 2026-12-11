@@ -26,12 +26,15 @@ private def bypass (blocks : Array Block) (first stop : Nat) : Option (Array Blo
 
 /-- Accept only readmitted candidates that exhibit the original observation.
     Try large contiguous removals first, then individual instructions. -/
-def minimize (input : Snapshot) (accept : Snapshot → IO (Option Snapshot)) : IO Snapshot := do
-  let some initial ← accept input | throw (IO.userError "input does not exhibit the requested symptom")
+def minimize (input : Snapshot) (accept : Snapshot → Checked → IO (Option Snapshot)) : IO Snapshot := do
+  let mismatch := IO.userError "input does not exhibit the requested symptom"
+  let .ok original := input.link | throw mismatch
+  let .ok checked := original.admit input.frames | throw mismatch
+  let some initial ← accept input checked | throw mismatch
   let mut result := initial
+  let mut linked := original
   -- Shrink the declaration witnesses first. Refreshing them regenerates the
   -- concrete closure, so do this only for a capture with no user graph edits.
-  let original ← IO.ofExcept input.refresh
   if (original.frames.map (·.blocks)) == input.frames.map (·.blocks) then
     for m in [:input.modules.size] do
       let mod := result.modules[m]!
@@ -47,8 +50,10 @@ def minimize (input : Snapshot) (accept : Snapshot → IO (Option Snapshot)) : I
               changed := true
           if changed then
             let trial := {result with modules := result.modules.modify m fun v => {v with lines}}
-            if let .ok regenerated := trial.refresh then
-              if let some accepted ← accept regenerated then result := accepted
+            if let .ok next := trial.link then
+              if let some accepted ← accept {trial with frames := next.frames} next.source then
+                result := accepted
+                linked := next
           i := i+size
         size := size / 2
   for a in [:result.frames.size] do
@@ -59,9 +64,10 @@ def minimize (input : Snapshot) (accept : Snapshot → IO (Option Snapshot)) : I
         let body := result.frames[a]!.blocks
         if let some blocks := bypass body i (min body.size (i+size)) then
           let trial := {result with frames := result.frames.modify a fun f => {f with blocks}}
-          if let some accepted ← accept trial then
-            result := accepted
-            continue
+          if let .ok candidate := linked.admit trial.frames then
+            if let some accepted ← accept trial candidate then
+              result := accepted
+              continue
         i := i+size
       size := size / 2
   return result
