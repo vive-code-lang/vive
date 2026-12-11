@@ -53,7 +53,7 @@ theorem layout (prepared : arguments types views values formals xs ws = .ok plan
     (arity : xs.length = formals.length) :
     Layout xs ws plan ∧ ∀ j : Nat, ∀ a, plan[j]? = some a →
       (formals[j]?).map (fun s => s.ty) = some a.ty ∧ a.byValue = values.contains j := by
-  simp only [arguments,Analysis.withMembers,pairArguments_eq] at prepared
+  simp only [arguments,Analysis.withMembers,withRepeatedSlots,pairArguments_eq] at prepared
   have count : plan.length = xs.length := by simpa [arity] using Result.mapM_length prepared
   have each (j : Nat) (a : Argument) (hit : plan[j]? = some a) :
       (xs[j]? = some a.slot ∧ a.window = (ws.find? (·.position == j)).map fun w => (w,w.needsBounds xs ws)) ∧
