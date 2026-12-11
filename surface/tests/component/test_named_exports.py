@@ -142,6 +142,20 @@ class NamedExports(unittest.TestCase):
                                   entry=alias, inputs=[12])
                     self.assertEqual(run['observation']['result'], expected)
 
+    def test_generated_callers_keep_protocol_grants_and_refusal_results(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / 'generated.vive'
+            group = request('export-group', path=ROOT / 'core/examples/service.vive',
+                            entries=['sender', 'receiver'], bundle=True, outputDir=directory)
+            for item in group['entries']:
+                request('check', path=target, source=item['core'])
+            unit = request('emit-core', path=ROOT / 'core/tests/integration/linked_calls/service.vive',
+                           entry='main', inputs=[], outputDir=directory)
+            target.write_text(unit['core'])
+            result = json.loads(subprocess.check_output([ROOT / 'vive', 'run', target]))
+            self.assertEqual(result['channel']['received'], [8])
+            self.assertEqual(result['rows'][0]['word'], 8)
+
     def test_option_rejects_other_commands_before_source_or_tool_work(self):
         for command in ('check', 'api', 'core-api', 'emit-core', 'run', 'build'):
             for flag, value, hint in (('--export-name', 'chosen', 'only by emit-core-export'),

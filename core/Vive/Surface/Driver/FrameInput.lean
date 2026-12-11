@@ -31,7 +31,7 @@ namespace FrameRequest
 /-- Names visible from the exported root, before specialization. -/
 structure Physical where
   root : Source.Module
-  locals : Std.HashMap String (List Core.Slot)
+  locals : Std.HashMap String Core.Proc
   imported : Std.HashSet String
   /-- Plain procedure text cannot carry the root's lexical authority or binding metadata. -/
   retainSource : Bool
@@ -65,13 +65,13 @@ def capture (path : FilePath) (source : FileInput) (r : Json) : IO (Source.Files
     roles before specializing any generic declarations. -/
 private def physicalModule (root : Source.Module) (program : Core.Program) : Physical := Id.run do
   let origin := root.file.getD ""
-  let mut args : Std.HashMap String (List Core.Slot) := {}
+  let mut locals : Std.HashMap String Core.Proc := {}
   let mut imported : Std.HashSet String := {}
   let mut retainSource := program.records.any (·.peer == some origin)
   let mut members := false
   for p in program.procs do
     if p.origin == origin then
-      args := args.insert p.name p.args
+      locals := locals.insert p.name p
       if p.interfaceMember.isSome then members := true
       if p.isPrivate && p.args.any (Identifier.privateName ·.name) then retainSource := true
     else if !p.isPrivate then imported := imported.insert p.name
@@ -84,14 +84,14 @@ private def physicalModule (root : Source.Module) (program : Core.Program) : Phy
   let declarations := root.declarations.map fun d => Id.run do
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
-    let inferred := (args[Source.Targets.name p.name]?).elim [] (inferredLoanTypes p.frame)
+    let inferred := (locals[Source.Targets.name p.name]?).elim [] fun q => inferredLoanTypes p.frame q.args
     if inferred.isEmpty then return if p.frame.hasAccessModes then d.writeFrame p.frame else d
     let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))
     let entry := p.frame.entry.map fun
       | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
       | field => field
     return d.writeFrame {p.frame with entry}
-  return ⟨{root with declarations},args,imported,retainSource⟩
+  return ⟨{root with declarations},locals,imported,retainSource⟩
 
 /-- File capture has already succeeded. Preserve token diagnostics from
     lowering and classify pure Core refusals before crossing into IO. -/

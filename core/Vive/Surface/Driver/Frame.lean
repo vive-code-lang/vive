@@ -48,8 +48,7 @@ private def Input.valueEntry? (i : Input) (name : String) : Except String (Optio
   return some (p.checked.types, ← (interface {toFrontend := p} {}).hostEntry name)
 
 private def Physical.publishes (m : Physical) (name : String) :=
-  m.root.declarations.any fun d =>
-    !d.isPrivate && d.procedure.any (fun p => Source.Targets.name p.name == name)
+  (m.locals[name]?).any (!·.isPrivate)
 
 /-- Reserve the bare linker name. Header bounds belong on the new
     declaration, while the tail target takes only the type parameters. -/
@@ -72,10 +71,25 @@ private def Physical.forward (m : Physical) (target : Source.Declaration) (alias
     body := #[{target.header with content := ["tail",Frame.Interface.applied (qualifier ++ original.name) original.params]}]
     procedure := some {proc with name := symbol} }
 
-private def Input.dependency (i : Input) (site : Source.Line) (out : Option FilePath) : Source.Declaration :=
-  let file := i.root.file.get!
+/-- Builtin protocol imports are file-local. A forwarding file needs
+    the libraries named by the selected frame's three authority states. -/
+private def Physical.dependencies (m : Physical) (d : Source.Declaration) (out : Option FilePath) :
+    Array Source.Declaration := Id.run do
+  let file := m.root.file.get!
   let path := out.elim file (Program.relativeImport (FilePath.mk file))
-  {header := {site with content := ["import",path]}}
+  let dep := fun path => ({header := {d.header with content := ["import",path]}} : Source.Declaration)
+  let mut ds := #[dep path]
+  let p := m.locals[Source.Targets.name d.procedure.get!.name]!
+  let c := p.capabilities
+  if c.used then
+    let edges := [c.entry,c.yes,c.no]
+    for lib in p.imports do
+      let needed := match lib with
+        | .channel => edges.any fun g => g.ends.tx || g.ends.rx
+        | .publication => edges.any (·.publication.isSome)
+        | .transaction => edges.any (·.transaction.isSome)
+      if needed then ds := ds.push (dep lib.name)
+  return ds
 
 private def Input.qualifier (i : Input) :=
   let owner := i.files.frames[i.root.file.get!]?.bind (·.sourceModule)
@@ -140,7 +154,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let root ← entryDecl physical.root name
   let linked := physical.retainSource
   let qualifier := if linked then i.qualifier else ""
-  let declarations := if linked then #[i.dependency root.header (some out)] else relocated i out
+  let declarations := if linked then physical.dependencies root (some out) else relocated i out
   if let some values := bound then
     let values ← entryInput root values
     let args ← match ← i.valueEntry? name with
@@ -154,7 +168,8 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
     let inner ← Export.boundName imports physical.occupied "_frame_main"
     let target := if !linked && name == "main" then inner else qualifier ++ name
     let ds ← if !linked && physical.locals.contains "main" then renameMain declarations inner else pure declarations
-    return ← render i "main" (ds.push (← Export.wordMain target root args))
+    let main ← Export.wordMain target root args physical.locals[name]?
+    return ← render i "main" (ds.push main)
   let alias := alias.getD name
   if alias == name && qualifier.isEmpty then return ← render i name declarations
   let worker ← physical.forward root alias qualifier
@@ -196,9 +211,9 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
       let p ← IO.ofExcept <| if let some target := alias then do
         let physical := i.physical.get
         let d ← entryDecl physical.root n
-        let dep := i.dependency d.header ((field? r "outputDir").map fun _ => out)
+        let ds := physical.dependencies d ((field? r "outputDir").map fun _ => out)
         let worker ← physical.forward d target
-        pure (Export.render worker.procedure.get!.name #[dep,worker])
+        pure (Export.render worker.procedure.get!.name (ds.push worker))
       else product i out n none
       return (productJson p mapped).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
     return json [("entries",.arr rows),("bindings",json []),("profile","frame"),("core_admission","checked")]
