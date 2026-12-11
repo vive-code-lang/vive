@@ -3651,11 +3651,12 @@ integer literal, including a parenthesized literal, can serve as a count
 through the unsigned word maximum independently of the data domain. A direct
 negative count literal gives `S_UNSUPPORTED`. Both operands must be numeric.
 
-Evaluate data then count once each. Before shifting, require 0 ≤ count ≤ 63,
-including for zero data. A negative value in a signed count domain fails this
-check because its encoding exceeds 63. With constant data and count, invalid
-counts, lost bits and results outside the domain give `S_CONSTANT` during
-folding. With dynamic data, `n << 64` traps after evaluation. Shifts associate
+Evaluate data then count once each. Require `0 ≤ count < width` even
+for zero data. Built-in integer data uses its declared width. A named
+interval uses 64 bits. With constant data and count, invalid counts, lost
+bits and results outside the domain give `S_CONSTANT` during folding.
+With a dynamic `x:u8`, `x >> 8` traps after evaluation. Widen before
+the shift, as in `word(x) >> 8`, to use a 64-bit carrier. Shifts associate
 left and bind more loosely than addition and more tightly than numeric `&`.
 [Precedence](#s-expr-001)
 
