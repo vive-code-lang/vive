@@ -11,11 +11,9 @@ open Frame.Order (Projected Visit)
 open Capture (resolve named Recorded)
 variable {ok : Bool} {es : List Surface.Expr}
 
-private def endAt (r : Returned ok es) (s : Frame.Script) (pc : String → Result Nat) : Result Nat := do
-  let last ← pc r.last
+def returnPC (r : Returned ok es) (s : Frame.Script) : Result Nat := do
+  let last ← Capture.lookup s r.last
   return if ok then last + s.frame.stagedResults.length else last
-
-def returnPC (r : Returned ok es) (s : Frame.Script) := r.endAt s (Capture.lookup s)
 
 /-- Start with every evaluation, in order, then every publication. -/
 def phases (r : Returned ok es) : List (ReturnedPlace × Bool) :=
@@ -24,15 +22,13 @@ def phases (r : Returned ok es) : List (ReturnedPlace × Bool) :=
 private theorem present {r : Returned ok es} {a} (h : a ∈ r.phases) : a.1 ∈ r.values := by
   rcases List.mem_append.mp h with h|h <;> obtain ⟨_,mem,rfl⟩ := List.mem_map.mp h <;> exact mem
 
-private def phaseAt (pc : String → Result Nat) (a : ReturnedPlace × Bool) :=
-  (pc (if a.2 then a.1.commitAt else a.1.readAt)).toOption.getD 0
-
-def position (s : Frame.Script) := phaseAt (Capture.lookup s)
+def position (s : Frame.Script) (a : ReturnedPlace × Bool) :=
+  (Capture.lookup s (if a.2 then a.1.commitAt else a.1.readAt)).toOption.getD 0
 
 private theorem position_eq {s : Frame.Script} {a : ReturnedPlace × Bool} (got : resolve s a.1 = .ok c) :
     position s a = c.time a.2 := by
   obtain ⟨_,rd,wr⟩ := Capture.resolve_source got
-  cases e : a.2 <;> simp [position,phaseAt,Capture.time,e,rd,wr,Except.toOption]
+  cases e : a.2 <;> simp [position,Capture.time,e,rd,wr,Except.toOption]
 
 abbrev Ordered (r : Returned ok es) (s : Frame.Script) := r.phases.Pairwise (fun a b => position s a ≤ position s b)
 
@@ -57,15 +53,13 @@ def Verified (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) : 
 
 def verify (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) (checks : Capture.Checks p q) :
     Result (PLift (r.Verified p q)) := do
-  match h : r.endAt p.script checks.pc.val with
+  match h : r.returnPC p.script with
   | .error reason => throw reason
   | .ok last =>
     if ret : p.read last = some (.ret ok) then
-      if order : follows (phaseAt checks.pc.val) 0 r.phases then
+      if order : follows (position p.script) 0 r.phases then
         let verified ← Certification.all (Capture.certify p q ok last · checks) r.values
-        return ⟨by
-          rw [checks.pc.property] at h order
-          exact ⟨last,h,ret,((follows_iff _ _ _).mp order).2,verified.down⟩⟩
+        return ⟨last,h,ret,((follows_iff _ _ _).mp order).2,verified.down⟩
       else throw "tuple operands or publications are out of order"
     else throw "expected the declared outcome after publication"
 

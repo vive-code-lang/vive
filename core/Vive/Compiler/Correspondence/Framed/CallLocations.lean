@@ -8,12 +8,10 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core
 
 namespace Capture
-def marker (key : String) : Option Nat → Result Nat
+def lookup (s : Frame.Script) (key : String) : Result Nat :=
+  match s.labels.val.lookup key with
   | some pc => .ok pc
   | none => .error s!"missing result marker '{key}'"
-
-def lookup (s : Frame.Script) (key : String) : Result Nat :=
-  marker key (s.frame.labels.lookup key)
 
 def readOperand (scope : Check.OperandScope) (n : String) : Result Arg := do
   if n.toNat?.isSome then return ← scope.word n

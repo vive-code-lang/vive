@@ -36,19 +36,15 @@ def resolve (s : Frame.Script) (x : ReturnedPlace) : Result Capture :=
   bind (Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)) (Check.OperandScope.ofProc s.frame)
     s.frame.stagedResults (lookup s) x
 
-/-- All return sites use the same source labels and the two layouts of
-    a staged result, inside the body and at the public boundary. -/
+/-- Share both layouts of a staged result across return sites. -/
 structure Checks (p : Frame.Order.Program) (q : CheckedProc) extends Lifetime.Checks p q where
-  pc : {f // f = lookup p.script}
   capture : {f // f = resolve p.script}
 
 def Checks.prepare (p : Frame.Order.Program) (q : CheckedProc) : Checks p q :=
   let d := p.script.frame
-  let labels := deferredIndex fun _ => Analysis.Associations.ofList d.labels
-  let pc := fun key => marker key (labels.get.lookup key)
   let capture := bind (Check.OperandScope.ofProc (ValueInputs.bodyScope d)) (Check.OperandScope.ofProc d)
-    d.stagedResults pc
-  ⟨.prepare p q,⟨pc,rfl⟩,⟨capture,rfl⟩⟩
+    d.stagedResults (lookup p.script)
+  ⟨.prepare p q,⟨capture,rfl⟩⟩
 
 theorem resolve_source {s : Frame.Script} (got : resolve s x = .ok c) :
     operand s x.place = .ok c.value ∧ lookup s x.readAt = .ok c.readAt ∧ lookup s x.commitAt = .ok c.commitAt := by

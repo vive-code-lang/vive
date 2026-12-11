@@ -89,6 +89,8 @@ structure Script where
   literals : Std.HashMap String Vive.Source.Declaration := {}
   /-- Lexical exclusive children in the order of their lowered bounds. -/
   children : List String := []
+  /-- First matching label, shared by edge, loop and lexical marker checks. -/
+  labels : {index // index = Analysis.Associations.ofList frame.labels} := ⟨_,rfl⟩
 
 def Script.childBounds? (s : Script) (d : Proc) (name : String) : Option ChildWindow := do
   d.childWindows[← s.children.idxOf? name]?
@@ -102,7 +104,7 @@ structure Script.Reader where
   refusal : Thunk (Option Nat)
 
 def Script.reader (s : Script) : Script.Reader :=
-  ⟨s.frame, s.forms, .ofList s.frame.labels, deferredIndex fun _ => s.forms.findIdx? (· matches .halt false)⟩
+  ⟨s.frame, s.forms, s.labels.val, deferredIndex fun _ => s.forms.findIdx? (· matches .halt false)⟩
 
 def Script.Reader.next (r : Script.Reader) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with
