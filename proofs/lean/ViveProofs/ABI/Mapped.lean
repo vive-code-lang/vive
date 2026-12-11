@@ -52,7 +52,7 @@ structure Document (files : Vive.Source.Files) (name : String) (req : Request) w
   issued : Export input name req
 
 def document (files : Vive.Source.Files) (name : String) (req : Request) : Result (Document files name req) := do
-  let ⟨input,built⟩ ← Inputs.get (Vive.Compiler.fromFiles files)
+  let ⟨input,built⟩ ← Result.attach (Vive.Compiler.fromFiles files)
   return ⟨input,built,← certify input name req⟩
 
 structure Files (files : Vive.Source.Files) (spec name symbol : String) (style : Bool) where
@@ -64,8 +64,8 @@ structure Files (files : Vive.Source.Files) (spec name symbol : String) (style :
 
 def certifyFiles (files : Vive.Source.Files) (spec name symbol : String) (style := false) :
     Result (Files files spec name symbol style) := do
-  let ⟨input,built⟩ ← Inputs.get (Vive.Compiler.fromFiles files)
-  let ⟨binding,parsed⟩ ← Inputs.get (Binding.parse spec)
+  let ⟨input,built⟩ ← Result.attach (Vive.Compiler.fromFiles files)
+  let ⟨binding,parsed⟩ ← Result.attach (Binding.parse spec)
   return ⟨input,built,binding,parsed,← certify input name (request symbol style binding)⟩
 
 def parse (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)

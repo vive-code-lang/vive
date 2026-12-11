@@ -47,7 +47,7 @@ private def readSite (c : Host types m n request recipe) (header : Bool)
     return ⟨output,result,product,rendered,unit,code,located,image⟩
 
 def emit (c : Host types m n request recipe) (header := false) : Except String (Emitted c header) := do
-  let ⟨product,rendered⟩ ← Inputs.get (Package.render recipe)
+  let ⟨product,rendered⟩ ← Vive.Core.Result.attach (Package.render recipe)
   readSite c header product rendered
 
 namespace Emitted

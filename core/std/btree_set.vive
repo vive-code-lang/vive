@@ -416,7 +416,7 @@ fn btree_set_into_drop<K>(take iter:BTreeSetIntoIter<K>)
 # Each side carries the exact map-field position of its own set. The pair
 # retains both views after exhaustion until the caller releases it.
 private record SetAlgebraSide<K> anchored BTreeSet<K> via map inner:BTreeReadCursor<K,word>
-private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right:SetAlgebraSide<K> mode:word n:word m:word
+private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right:SetAlgebraSide<K> mode n m:word
 
 namespace set
 

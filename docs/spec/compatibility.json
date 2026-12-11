@@ -13799,6 +13799,7 @@
       "id": "typed-modules",
       "path": "core/tests/integration/typed_modules/check.py",
       "contracts": [
+        "VC-001",
         "VC-003",
         "VC-004",
         "VC-005",

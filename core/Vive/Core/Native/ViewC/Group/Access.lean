@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Intervals
 import Vive.Core.Native.ViewC.Group.Routing

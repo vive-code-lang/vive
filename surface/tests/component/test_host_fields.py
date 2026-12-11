@@ -148,7 +148,13 @@ class HostFields(unittest.TestCase):
                                 self.assertEqual(len(re.findall(r'(?m)^\s*field\s+\S+\s+\S+\s+Row\.ready\s*$', core)), 1)
         # These are authored Core read sites, not physical native load counters.
 
-    def test_exact_source_fences_keep_root_nominality_and_explicit_word_conversion(self):
+    def test_annotated_host_read_keeps_both_domain_bounds(self):
+        source = (HERE / 'candidate.vive').read_text()
+        typed = source.replace('value := Count(row.value)', 'value:Count := row.value')
+        with self.checked(source) as explicit, self.checked(typed) as implicit:
+            self.assertEqual(export(implicit, 'run')[0], export(explicit, 'run')[0])
+
+    def test_host_access_requires_the_exact_schema_and_a_numeric_domain(self):
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):
                 with self.assertRaises(Diagnostic) as caught:

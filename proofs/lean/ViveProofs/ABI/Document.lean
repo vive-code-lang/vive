@@ -29,7 +29,7 @@ structure Call (source : Result Vive.Surface.Frontend) (compiled : Result Checke
 
 def certify (doc : Expressions.Document.Certificate src compiled root target .vector) (req : Request) :
     Result (Call src compiled root target req) := do
-  let ⟨layout,declared⟩ ← Inputs.get (signature doc.front.checked.types doc.lexical.fn)
+  let ⟨layout,declared⟩ ← Result.attach (signature doc.front.checked.types doc.lexical.fn)
   let code ← readExport layout doc.input doc.graph target req
   return ⟨doc,layout,declared,code⟩
 

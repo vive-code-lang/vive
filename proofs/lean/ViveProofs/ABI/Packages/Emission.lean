@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Native
-import Vive.Core.Requirements.Closure
+import Vive.Core.Result.Lists
 import ViveProofs.Exports.Emission
 
 /-! Recover the complete public definition from a rendered host recipe. -/
@@ -24,17 +24,20 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
     (policy : RenderPolicy) : Prop where
   prepared : r.prepareUnit policy = .ok (g,l)
   selected : g.procedure r.root = .ok q
-  wrapper : Native.HostABI.exportWrapper l.toModule (hostWorker r q) r.symbol (Native.Mask.required g || policy.masked.contains r.symbol)
-    false false (invalidInputs := r.entryRanges.map WordContract.invalidInput)
-    (reborrow := r.reborrow) (sharedFrame := r.sharedFrame)
-    (cleanupFP := r.symbol.startsWith StorageProvider.cleanupPrefix && (l.entryFP || (r.flags.testBit 4 && !r.symbol.startsWith StorageProvider.effectPrefix))) = .ok w
+  wrapper : Native.HostABI.exportWrapper l.toModule (hostWorker r q) r.symbol
+    { protectCancellation := Native.Mask.required g || policy.masked.contains r.symbol
+      invalidInputs := r.entryRanges.map WordContract.invalidInput
+      reborrow := r.reborrow, sharedFrame := r.sharedFrame
+      cleanupFP := r.symbol.startsWith StorageProvider.cleanupPrefix &&
+        (l.entryFP || (r.flags.testBit 4 && !r.symbol.startsWith StorageProvider.effectPrefix)) } = .ok w
   code : product.host?.map (·.code) =
     if r.symbol.startsWith StorageProvider.cleanupPrefix then none else some w.code
   included : w.code ∈ product.unit.definitions
   embedded : r.inlineHost? headers policy = .ok product.inline?
   companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
-    Native.HostABI.companion form l.toModule (hostWorker r q) r.symbol (Native.Mask.required g || policy.masked.contains r.symbol)
-        (r.entryRanges.map WordContract.invalidInput) reborrow r.sharedFrame = .ok (code,header) ∧
+    Native.HostABI.companion form l.toModule (hostWorker r q) r.symbol
+      { protectCancellation := Native.Mask.required g || policy.masked.contains r.symbol
+        invalidInputs := r.entryRanges.map WordContract.invalidInput, reborrow, sharedFrame := r.sharedFrame } = .ok (code,header) ∧
       code ∈ product.unit.definitions
 
 private theorem branch {p : Prop} [Decidable p] {x y z : α}
@@ -74,7 +77,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     refine ⟨g,l,q,w,prepared,selected,built,?_,List.mem_append_right _ present,embedded,?_⟩
     · cases r.symbol.startsWith StorageProvider.cleanupPrefix <;> rfl
     intro form reborrow requested
-    obtain ⟨⟨code,header⟩,member,companion⟩ := Requirements.mapM_member made requested
+    obtain ⟨⟨code,header⟩,member,companion⟩ := Result.mapM_keeps made requested
     have included : code ∈ w.code :: extra.map Prod.fst :=
       List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_,member,rfl⟩)
     exact ⟨code,header,companion,List.mem_append_right _ (Exports.wrapper_included _ rendered code included)⟩
@@ -84,8 +87,9 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
     (selected : member ∈ r :: others) (request : frame ∈ member.splitFrames)
     (emitted : Vive.Compiler.Package.renderUnit r g l types headers policy {} others = .ok product) :
     ∃ q w, g.procedure member.root = .ok q ∧
-      Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g || policy.masked.contains member.symbol) false false
-        (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
+      Native.HostABI.exportWrapper l.toModule q frame.symbol
+        { protectCancellation := Native.Mask.required g || policy.masked.contains member.symbol
+          form := .bound .execute, reborrow := frame.reborrow } = .ok w ∧
       w.code ∈ product.unit.definitions := by
   unfold Vive.Compiler.Package.renderUnit at emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
@@ -95,7 +99,7 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨output,generated,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨wrappers,inGroup,made⟩ := Requirements.mapM_member generated selected
+    obtain ⟨wrappers,inGroup,made⟩ := Result.mapM_keeps generated selected
     obtain ⟨_,_,made⟩ := Result.bind_ok made
     first
     | have _ : policy.protect.contains r.symbol = true := hp
@@ -103,7 +107,7 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
     | skip
     obtain ⟨_,frames,done⟩ := Result.bind_ok made
     cases done
-    obtain ⟨code,mem,built⟩ := Requirements.mapM_member frames request
+    obtain ⟨code,mem,built⟩ := Result.mapM_keeps frames request
     obtain ⟨q,read,built⟩ := Result.bind_ok built
     obtain ⟨w,emit,present⟩ := Result.bind_ok built
     cases present
@@ -122,8 +126,9 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
 theorem execute_included (r : Recipe) (worker : r.host = false)
     (request : frame ∈ r.splitFrames) (emitted : Vive.Compiler.Package.render r headers policy = .ok product) :
     ∃ g l q w, r.prepareUnit policy = .ok (g,l) ∧ g.procedure r.root = .ok q ∧
-      Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g || policy.masked.contains r.symbol) false false
-        (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
+      Native.HostABI.exportWrapper l.toModule q frame.symbol
+        { protectCancellation := Native.Mask.required g || policy.masked.contains r.symbol
+          form := .bound .execute, reborrow := frame.reborrow } = .ok w ∧
       w.code ∈ product.unit.definitions := by
   unfold Vive.Compiler.Package.render at emitted
   obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted

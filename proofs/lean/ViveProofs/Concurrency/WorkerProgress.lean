@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Concurrency.Entry
 import ViveProofs.Concurrency.WorkerProgress.Service
 
 /-! # Certifying service at a worker entry
@@ -16,17 +17,12 @@ open Hosted (Driver)
 export WorkerService (Profile Stranded Verdict exhibit strand? certify)
 
 def Verified (files : Vive.Source.Files) (name : String) (profile : Profile) :=
-  ∃ program p deps, Vive.Compiler.fromFiles files = .ok program ∧
-    program.prepareRoots name = .ok (p,deps) ∧ ∃ c : Verdict p name, c.profile = profile
+  ForEntry files name fun p => ∃ c : Verdict p name, c.profile = profile
 
-def certifyFiles (files : Vive.Source.Files) (name : String) : Result {profile // Verified files name profile} :=
-  match loaded : Vive.Compiler.fromFiles files with
-  | .error why => .error why
-  | .ok program =>
-    match roots : program.prepareRoots name with
-    | .error why => .error why
-    | .ok (p,deps) => do
-      let cert ← certify p name
-      return ⟨cert.profile,program,p,deps,loaded,roots,cert,rfl⟩
+def certifyFiles (files : Vive.Source.Files) (name : String) : Result {profile // Verified files name profile} := do
+  let ⟨program,loaded⟩ ← Result.attach (Vive.Compiler.fromFiles files)
+  let ⟨(p,deps),roots⟩ ← Result.attach (program.prepareRoots name)
+  let cert ← certify p name
+  return ⟨cert.profile,program,p,deps,loaded,roots,cert,rfl⟩
 
 end ViveProofs.Concurrency.WorkerProgress

@@ -21,6 +21,26 @@ def inspect(file, procedure, statement, *trials):
                  *(arg for trial in trials for arg in ("--try", trial)))
 
 
+def package_selectors(root):
+    manifest = '[package]\nname = "checks"\nversion = "1"\n'
+    for module in ("first", "second"):
+        manifest += f'[[module]]\nname = "{module}"\nsurface = ["{module}.vive"]\n'
+        (root / f"{module}.vive").write_text(
+            f"module {module}; pub domain Num = 0..9;\n"
+            "adjust(n: Num) -> Num { return n; }\n"
+            f"pub {module}_call(n: Num) -> Num {{ return adjust(n); }}\n")
+    (root / "vive.toml").write_text(manifest)
+    result = subprocess.run([VIVE, "coverage", root, "adjust"], text=True, capture_output=True)
+    assert result.returncode == 1 and "ambiguous" in result.stderr, result
+    for file in ("first.vive", "second.vive"):
+        selector = file + "::adjust"
+        assert selector in result.stderr, result
+        row, = query("coverage", root, selector)["exports"]
+        assert row["location"].endswith(file + ":2"), row
+        assert query("coverage", root, row["procedure"])["exports"] == [row]
+    assert query("coverage", root, "first_call") == query("coverage", root, "first.first_call")
+
+
 def provider_clients():
     fixtures = CORE.parent / "surface/tests"
     protocol = CORE / "bench/resource/owned-read/protocol.vive"
@@ -109,6 +129,8 @@ def forward_inputs():
 
 
 def check():
+    with tempfile.TemporaryDirectory() as directory:
+        package_selectors(Path(directory))
     scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
                    "payload_width", "--without", "loop-lowering")
     row, = scalar["exports"]
@@ -234,8 +256,7 @@ fn enclosing() -> n
     # The server's private recursive worker has an internal package name.
     # Query it as a root, including the generic store clients it dispatches.
     def package_proofs(package, name):
-        args = [VIVE.with_name("viveLsp"), "--coverage", CORE.parent / "examples" / package, name]
-        entry, = json.loads(subprocess.check_output(args))["exports"]
+        entry, = query("coverage", CORE.parent / "examples" / package, name)["exports"]
         return entry["proofs"]
 
     workers = package_proofs("durable-kv/service", "workers")

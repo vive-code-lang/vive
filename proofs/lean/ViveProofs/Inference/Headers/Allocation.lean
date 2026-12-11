@@ -37,7 +37,7 @@ private theorem lift_ok {step : Except String α} (h : Reads (liftM step : Solve
 
 theorem checkedResult_ok {w : Work} (h : w.checkedResult env path = .ok out) :
     out = sourceResult env w := by
-  unfold Work.checkedResult at h
+  unfold Work.checkedResult Work.checkResultName at h
   unfold sourceResult
   cases e : w.function.result <;> simp only [e] at h ⊢
   · cases f : env.signatures[w.decl.name.text]? <;> simp only [f, Option.map_some, Option.map_none] at h ⊢

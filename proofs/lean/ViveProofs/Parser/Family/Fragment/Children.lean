@@ -6,7 +6,6 @@ import ViveProofs.Parser.Family.Assembly.Stage
     Each child inherits its caller's active path. A rendering failure
     points to the greatest failing template index. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
 open Vive.Surface.Frame.DeclarationFamily (Use application)
 open Vive.Surface.Frame.FamilyFragment
 open Vive.Surface.Frame
@@ -15,7 +14,7 @@ open Vive.Core.Result (bind_ok)
 namespace Fragment
 open Output (Each Instance NamedRow named_row)
 
-def under (active : Active) (rows : List ExpandedRow) : List Pending := rows.map (·,active)
+def under (active : Active) (rows : List ExpandedRow) : List FamilyFragment.Pending := rows.map (·,active)
 
 private theorem named {u : Use} : u.family.expandRow i u.bindings pad u.keys u.privateRoots = .ok row ↔ NamedRow u pad i row := named_row _ _
 

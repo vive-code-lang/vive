@@ -8,7 +8,7 @@ import ViveProofs.Renderer.Operands.Control
 namespace ViveProofs.Renderer.IntegerSource
 open Vive.Core
 
-open Vive.C.Scalar (Token Tokens CType Action)
+open Vive.C.Scalar (Token Tokens TokenReader CType Action)
 open Vive.C.Scalar.Parser
 
 variable {ctx : Scope}
@@ -28,7 +28,7 @@ theorem Body.append (a : Body ctx ts rows) (b : Body ctx us more) : Body ctx (ts
 theorem Body.consume (code : Body ctx ts rows) (enough : ts.length ≤ n) (stop : action ctx rest = none) :
     actions ctx (.count n) (ts++rest) = (rows,rest) := by
   induction code generalizing n with
-  | empty => cases n <;> simp [Vive.C.Fuel.count,actions,stop]
+  | empty => cases n <;> simp [Vive.C.Fuel.count,actions,TokenReader.collect,stop]
   | @step xs a us more one _ ih =>
     have pos : 0 < xs.length := List.length_pos_iff.mpr (fun eq => by
       subst xs
@@ -38,7 +38,7 @@ theorem Body.consume (code : Body ctx ts rows) (enough : ts.length ≤ n) (stop 
     cases n with
     | zero => omega
     | succ k =>
-      rw [List.append_assoc,Vive.C.Fuel.count,actions,one]
+      rw [List.append_assoc,Vive.C.Fuel.count,actions,TokenReader.collect,one]
       simp [ih (n := k) (by omega)]
 
 private def OnlyOne (ts : Tokens) := ∀ a b rest, ts ≠ .name a :: .name b :: rest

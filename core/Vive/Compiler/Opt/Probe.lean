@@ -1,4 +1,4 @@
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.Opt.ProbeCaller
 import Vive.Compiler.Opt.Request
 import Vive.Core.Native
 

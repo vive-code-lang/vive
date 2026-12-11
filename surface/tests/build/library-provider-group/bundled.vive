@@ -1,0 +1,6 @@
+module text;
+import std.utf8 as u;
+import std.bytes as b;
+
+pub valid(view input:Bytes)->Bool {return u.valid(input);}
+pub equal(view left:Bytes,view right:Bytes)->Bool {return b.equal(left,right);}

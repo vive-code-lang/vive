@@ -34,7 +34,7 @@ private def checkBody (source : Program) (p : Checked) (plan : FlowPlan p)
 
 /-- Direct call targets, including the calls named by a dispatch site. -/
 def callees (program : Checked) (name : String) : Result (List String) := do
-  let proc ← Machine.findProc program name
+  let proc ← program.procedure name
   return proc.code.toList.filterMap fun | .step (.call n ..) .. => some n | _ => none
 
 /-- Only the called bodies need to be in the fragment. Resolve direct calls

@@ -80,20 +80,33 @@ private theorem Bulk.covered_backing (b : Bulk) :
   dsimp only [Id.run,bind,pure,Id.instMonad]
   repeat' first | rfl | split
 
-/-- Each field must have a separate gate or a window with a proved entry margin. -/
+/-- Each field has a separate gate or belongs to its view's merged window.
+    Check the margins together so the entire loop shares one predecessor search. -/
 private def Counted.coverage? (c : Counted) (p : CheckedProc) (r : Region) :
-    Option (PLift (∀ s ∈ c.spans.toList, c.fit.protects p r c.trip s)) :=
-  let covered := fun s => decide (s ∈ c.fit.separate.toList) || c.fit.windows.toList.any fun w =>
-    w.eligible c.trip s && (Optimizer.Elision.verifyEntry p r.header (members r) [w.margin c.trip s]).isSome
-  if all : c.spans.toList.all covered then some ⟨by
-    intro s member
-    rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp all s member) with own | merged
-    · exact .inl (of_decide_eq_true own)
-    · obtain ⟨w,used,ok⟩ := List.any_eq_true.mp merged
-      obtain ⟨eligible,entry⟩ := Bool.and_eq_true_iff.mp ok
-      obtain ⟨fact,_⟩ := Option.isSome_iff_exists.mp entry
-      exact .inr ⟨w,used,eligible,fact.down⟩⟩
-  else none
+    Option (PLift (∀ s ∈ c.spans.toList, c.fit.protects p r c.trip s)) := do
+  if same : c.fit.separate = c.spans then return ⟨fun _ mem => .inl (same ▸ mem)⟩
+  let separate := c.fit.separate.toList
+  let needed := c.spans.toList.filter fun s => decide (s ∉ separate)
+  let windows := c.fit.windows.toList
+  let margin := fun s => (windows.find? (·.eligible c.trip s)).map (·.margin c.trip s)
+  let facts := needed.filterMap margin
+  if complete : facts.length = needed.length then
+    let proof ← Optimizer.Elision.verifyEntry p r.header (members r) (facts.filter (!·.obvious))
+    return ⟨by
+      intro s mem
+      by_cases own : s ∈ separate
+      · exact .inl own
+      · have requested : s ∈ needed := List.mem_filter.mpr ⟨mem,decide_eq_true own⟩
+        have hit := List.filterMap_length_eq_length.mp complete s requested
+        obtain ⟨g,made⟩ := Option.isSome_iff_exists.mp hit
+        obtain ⟨w,found,rfl⟩ := Option.map_eq_some'.mp made
+        have eligible := List.find?_some found
+        refine .inr ⟨w,List.mem_of_find?_eq_some found,eligible,?_⟩
+        by_cases obvious : (w.margin c.trip s).obvious
+        · exact .inl (by simpa using obvious)
+        · apply proof.down.member
+          exact List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨s,requested,made⟩,by simpa using obvious⟩⟩
+  none
 
 /-- A merged gate may depend on an entry constant. If that constant
     cannot be proved, test the actual stream endpoints instead. -/

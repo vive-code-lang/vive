@@ -1,15 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Storage
 import Vive.Core.Reference.FrameOccupancy.Storage
 import Vive.Core.Reference.ElementLoan
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
 variable {resources : Resources}
-
-def octets (a : Facts) : Op → Option Edges
-  | .returnOctets _ src edit =>
-    if !edit || a[src]! == .data (.buffer .octet) then some {yes := a} else none
-  | _ => none
 
 theorem octets_sound (seen : Matches rs args a s)
     (ran : runOp policy s mem op = .ok out) (known : octets a op = some edges) :

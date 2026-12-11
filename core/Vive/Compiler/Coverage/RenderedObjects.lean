@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Coverage.Products
+import Vive.Compiler.ProofReport.Claims
 import Vive.Compiler.Rendered.Objects
 
 namespace Vive.Compiler.Coverage
@@ -45,9 +46,9 @@ private def inspectStatements (l : Native.Lowering) (root : String) (u : C.Trans
 def renderedObjects? (graph : Checked) (root : String) (units : Products) : Option Value := do
   guard (Native.ObjectC.applicable graph)
   if let .ok product := units.external.get then
-    match publicRequest.prepare graph root with
+    match units.publicLowering.get with
     | .error why => return unsupported graph root none why
-    | .ok worker => return inspectStatements worker.lowering root product.unit true
+    | .ok lowering => return inspectStatements lowering root product.unit true
   match units.lowering.get with
   | .error why => return unsupported graph root none why
   | .ok l =>

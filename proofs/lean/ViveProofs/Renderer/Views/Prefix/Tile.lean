@@ -35,7 +35,7 @@ private theorem matches_ :
 private theorem first (start : p.start ≠ .carry) :
     orderedLow .u8 p.update read (p.start.seed (read 0) z) 1 = byte (read 0) := by
   obtain ⟨co,good,_⟩ := matches_ h
-  have base := firstCell .u8 (.inl rfl) p.update good read
+  have base := firstCell .u8 p.update good read
   have mode := h.2.2.2
   unfold Plan.mode at mode
   cases neg : p.negate <;> cases op : p.vector.op <;>
@@ -43,14 +43,8 @@ private theorem first (start : p.start ≠ .carry) :
 
 private theorem trim_left (a b) :
     byte (p.update.eval (byte a) b) = byte (p.update.eval a b) := by
-  have mode := h.2.2.2
-  have valid : (p.update matches .add | .sub | .mul | .band | .bor | .xor) := by
-    unfold Plan.mode at mode
-    cases neg : p.negate <;> cases op : p.vector.op <;> simp_all [Plan.update]
-  have low (u v) : byte (p.update.eval (byte u) (byte v)) = byte (p.update.eval u v) :=
-    lowOp .u8 (.inl rfl) p.update valid u v
-  have again : byte (byte a) = byte a := by simp [byte,UInt64.and_assoc]
-  rw [←low (byte a) b,again,low]
+  obtain ⟨c,good,_⟩ := matches_ h
+  exact lowLeft .u8 p.update good a b
 
 private theorem follows (plain : p.relation = none) (j : Nat) :
     orderedLow .u8 p.update read (if i = 0 then p.start.seed (read 0) z else z) (j+1) =
@@ -73,7 +67,7 @@ private theorem arithmetic (plain : p.relation = none) (j : Nat) (fit : j < 16) 
   obtain ⟨c,good,op,pad,wrap⟩ := matches_ h
   have arg : (fun k => if p.negate then -read k else read k) = encode p.update read :=
     funext (fun k => wrap (read k))
-  have v := lane h.2.2.1 pad op read (.inl h.1) good
+  have v := lane h.2.2.1 pad op read good
       (if i = 0 then p.start.seed (read 0) z else z) ⟨j,h.2.1 ▸ fit⟩
   simp only [Plan.lanes,plain,arg,v]
   simp only [h.1]

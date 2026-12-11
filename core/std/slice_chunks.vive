@@ -1,10 +1,9 @@
-import iter_steps.vive
-import slice.vive
+imports iter_steps slice
 
 # Inexact chunks have a short chunk at the original back of iteration.
 # Exact chunks exclude that fixed subrange and can expose it at any time.
-private record SliceChunks<T> anchored slice<T> front:word stop:word width:word short:word left:word reverse:word
-private record SliceChunksExact<T> anchored slice<T> front:word stop:word width:word remainder:word left:word reverse:word
+private record SliceChunks<T> anchored slice<T> front stop width short left reverse:word
+private record SliceChunksExact<T> anchored slice<T> front stop width remainder left reverse:word
 
 places: word
 

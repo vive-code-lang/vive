@@ -15,7 +15,7 @@ policy fn equal<P,K>(policy:ref<P>, edit left right:ref<K>)
   guard equal == 1
 
 private record PolicyCell<K,V> hash:word key:K value:V
-private record PolicyMap<K,V,P> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word policy:P
+private record PolicyMap<K,V,P> cells:slots<PolicyCell<K,V>> meta:owner mask top free:word policy:P
 private record SetMember
 private record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
 

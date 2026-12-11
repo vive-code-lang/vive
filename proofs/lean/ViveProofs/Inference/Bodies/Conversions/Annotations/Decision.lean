@@ -13,7 +13,6 @@ open Headers (Schema specification)
 open Finalization (Monomorphic plan)
 open Effects (bodyView)
 open Occurrences.Rows (Rules)
-open Checking (Scalars)
 open Replacements (AnnotatedViews)
 
 abbrev Chosen (s : Schema) (ws : Array Work) := (rules s ws).Chosen
@@ -29,7 +28,7 @@ def Accepts (s : Schema) (ws : Array Work) (ext : Std.HashSet String) := Discove
 def Profile (units : Array Inference.Templates.Input) (env : TypeEnv) :=
   Monomorphic units ∧ DiscoveryRules.Profile (plan units env) (workList units)
 
-theorem prepare_iff (p : Profile src env) (scalar : Scalars env) (views : AnnotatedViews (workList src)) :
+theorem prepare_iff (p : Profile src env) (views : AnnotatedViews (workList src)) :
     (∃ out, checkPrepared src env ext pub = .ok out) ↔ Accepts (plan src env) (workList src) ext := by
   have form := p.2.from_units
   rw [Finalization.program_from p.1 (fun h => (DiscoveryRules.produces form h).empty)]
@@ -37,19 +36,19 @@ theorem prepare_iff (p : Profile src env) (scalar : Scalars env) (views : Annota
   · rintro ⟨rows,q,run,end_⟩
     exact ⟨DiscoveryRules.sound form run,(complete_iff form run).mpr end_⟩
   · rintro ⟨h,ready⟩
-    obtain ⟨rows,q,run⟩ := (DiscoveryRules.decision form scalar views).mpr h
+    obtain ⟨rows,q,run⟩ := (DiscoveryRules.decision form views).mpr h
     exact ⟨rows,q,run,(complete_iff form run).mp ready⟩
 
-theorem program_iff (ok : Elaboration.environment src imports = .ok env) (p : Profile src env) (scalar : Scalars env)
+theorem program_iff (ok : Elaboration.environment src imports = .ok env) (p : Profile src env)
     (views : AnnotatedViews (workList src)) :
     (∃ out, checkProgram src imports = .ok out) ↔ Accepts (plan src env) (workList src) {} := by
   unfold checkProgram
   rw [ok]
-  exact prepare_iff (pub := {}) p scalar views
+  exact prepare_iff (pub := {}) p views
 
 theorem check_iff (ok : Elaboration.environment #[(file,unit_)] imports = .ok env)
-    (p : Profile #[(file,unit_)] env) (scalar : Scalars env) (views : AnnotatedViews (workList #[(file,unit_)])) :
+    (p : Profile #[(file,unit_)] env) (views : AnnotatedViews (workList #[(file,unit_)])) :
     (∃ out, Elaboration.check file unit_ imports = .ok out) ↔ Accepts (plan #[(file,unit_)] env) (workList #[(file,unit_)]) {} :=
-  program_iff ok p scalar views
+  program_iff ok p views
 
 end ViveProofs.Inference.Bodies.Conversions.Annotations

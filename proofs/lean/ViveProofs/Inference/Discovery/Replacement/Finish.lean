@@ -3,7 +3,7 @@ import ViveProofs.Inference.Discovery.Replacement.Settle
 
 /-! At the end of a body's scan, subscriptions use the roots of both
     replacement operands. The last pending body activates the joint
-    scalar information from the latest scan of each declaration. -/
+    copyable types from the latest scan of each declaration. -/
 
 namespace ViveProofs.Inference.Discovery.Replacement
 
@@ -69,16 +69,15 @@ theorem finishScan_exact (q : Snapshot old) (last : q.pending.queue.todo = []) (
     refine ⟨h.1.trans same.size, h.2.1, ?_⟩
     intro σ
     rw [h.2.2, env]
-    simp only [active, scalar, forced, joint, same.models, edges]
+    simp only [active, grounded, forced, joint, same.models, edges]
 
-/-- Pending assignments complete every scalar component forced by
-    their equations. Any aggregate has its earlier independently
-    determined type. -/
+/-- Pending assignments complete every copyable component forced
+    by their joint equations. Other types need independent evidence. -/
 theorem finishScan_iff (q : Snapshot old) (last : q.pending.queue.todo = []) (bound : Bounded q.forest.nodes)
     (allocated : Scoped q.forest.nodes.size (deferredEdges q)) (compatible : ∃ σ, joint q.forest (deferredEdges q) σ)
     (i : Var) (ty : Ty) :
     observedType (finishScan q).forest i = some ty ↔
-      observedType q.forest i = some ty ∨ (q.types.isScalar ty = true ∧ forced q.forest (deferredEdges q) i ty) := by
+      observedType q.forest i = some ty ∨ (valueAnchor q.types ty = true ∧ forced q.forest (deferredEdges q) i ty) := by
   rw [observed_iff, ← selected_iff compatible]
   simp only [(finishScan_exact q last bound allocated compatible).2.2, selected]
 

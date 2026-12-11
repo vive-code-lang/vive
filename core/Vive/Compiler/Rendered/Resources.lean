@@ -2,7 +2,7 @@
 import Vive.C.Resources.Runs.Registry
 import Vive.Core.Native.Resources.Aligned.Certificate
 import Vive.Core.Native.Resources.Threaded.Certificate
-import Vive.Compiler.Rendered.Export
+import Vive.Core.Native.Lowering
 
 /-! Read a resource typedef and its destructor from an issued
 translation unit, by the names assigned to the selected type

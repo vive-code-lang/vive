@@ -25,7 +25,7 @@ asm fragment WideLane(wide, steps)
     static else
       ..body
     instructions
-      static let wide = wide / divisor
+      static wide := wide / divisor
       addq ${wide}, %[width]
 
 family LaneProbe(instruction, wide, registers)
