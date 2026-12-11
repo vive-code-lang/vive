@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.IEEE
+import Vive.IEEE.Encoding
 
 namespace Vive.IEEE
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.IntegerOp
 import Vive.Surface.Elaboration.Application
 import Vive.Surface.Ownership.Model
 import Vive.Core.ByteLayout
@@ -222,8 +223,8 @@ mutual
         discard <| place a; discard <| place b
         return ← note t.toSite (← fresh (some boolTy))
     let x ← expression a
-    if t.text == "<<" || t.text == ">>" then
-      require (.numeric a.site x)
+    if let some op := IntegerOp.shift? t.text then
+      require (if op.wraps then .wrapping a.site x else .numeric a.site x)
       unless ← physical b (overflow := "S_UNSUPPORTED") do require (.numeric b.site (← expression b))
       return ← note t.toSite x
     let y ← expression b

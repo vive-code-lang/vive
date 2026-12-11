@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.HostView.Schema
+import Vive.Core.IR.Record
 import Vive.Identifier
 
 namespace Vive.HostView
@@ -14,11 +14,12 @@ structure Member where
   variant : Option (String × String) := none
   deriving BEq
 
-def Member.find? (members : List Member) (record field : String) : Option Member :=
-  members.find? fun m => m.record == record && m.field == field
+def Member.index (members : List Member) : Std.HashMap (String × String) Member :=
+  members.foldr (fun m byField => byField.insert (m.record,m.field) m) {}
 
 def Member.parse (text : String) : Except String (List Member) := do
   let mut result := []
+  let mut seen : Std.HashSet (String × String) := {}
   for line in text.splitOn "\n" do
     let parts := ((line.splitOn "#").head!.split Char.isWhitespace) |>.filter (!·.isEmpty)
     if parts.isEmpty then continue
@@ -32,9 +33,10 @@ def Member.parse (text : String) : Except String (List Member) := do
       unless ["u8", "u16", "u32", "u64"].contains width do throw s!"expected an unsigned tag width: {width}"
       let components := v.splitOn "::"
       unless components.length >= 2 && components.all (fun s => Identifier.valid s) do throw s!"expected Rust enum variant: {v}"
-    if (Member.find? result record field).isSome then throw s!"duplicate Rust member: {qualified}"
-    result := result ++ [⟨record, field, path, variant⟩]
-  return result
+    if seen.contains (record,field) then throw s!"duplicate Rust member: {qualified}"
+    seen := seen.insert (record,field)
+    result := ⟨record, field, path, variant⟩ :: result
+  return result.reverse
 
 def Member.validate (members : List Member) (schema : List Record) : Except String Unit := do
   for m in members do
@@ -59,19 +61,14 @@ structure MemberShape where
   tag : String
   columns : List MemberColumn
 
-def memberShapes (schema : List Record) (members : List Member) : List MemberShape :=
-  schema.zipIdx.filterMap fun (record, i) => do
-    guard (!record.fields.isEmpty)
-    let columns ← record.fields.zipIdx.mapM fun (field, j) => do
-      let source ← Member.find? members record.name field.name
-      let (c, rust) ← match field.ty, source.variant with
-        | .word, _ => some ("uint64_t", "u64")
-        | .boolean, none => some ("bool", "bool")
-        | .boolean, some (w, _) => some ("uint" ++ w.drop 1 ++ "_t", w)
-        | .host .text, _ => some ("vv_rust_string_storage", "self::alloc::string::String")
-        | .host (.slice .text), _ => some ("vv_rust_strings_storage", "self::alloc::vec::Vec<self::alloc::string::String>")
-        | _, _ => none
-      return {key := s!"field_{i}_{j}", source, cType := c, rustType := rust : MemberColumn}
-    return {record := record.name, tag := s!"Shape{i}", columns}
+def Member.column? (source : Member) (key : String) (ty : Ty) : Option MemberColumn := do
+  let (c, rust) ← match ty, source.variant with
+    | .word, _ => some ("uint64_t", "u64")
+    | .boolean, none => some ("bool", "bool")
+    | .boolean, some (w, _) => some ("uint" ++ w.drop 1 ++ "_t", w)
+    | .host .text, _ => some ("vv_rust_string_storage", "self::alloc::string::String")
+    | .host (.slice .text), _ => some ("vv_rust_strings_storage", "self::alloc::vec::Vec<self::alloc::string::String>")
+    | _, _ => none
+  return {key, source, cType := c, rustType := rust}
 
 end Vive.HostView

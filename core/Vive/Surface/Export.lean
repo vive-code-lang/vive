@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
 import Vive.Source.Targets
 import Vive.Surface.Export.Retained
 import Vive.Surface.Export.Symbols
@@ -162,13 +163,23 @@ def outputName (input : Input) (g : Graph) (symbol : Option String) : Except Str
     .error "--export-name collides with a generated worker"
   else .ok entry
 
-def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option String := none) : Except String Product := do
-  let g ← buildGraph input
+/-- The callable frames before a client renders them or binds a main entry. -/
+structure Callable where
+  entry : String
+  reason : Reason
+  declarations : Array Declaration
+
+def Graph.callable (g : Graph) (input : Input) (mode : CallPlan.Mode)
+    (symbol : Option String) : Except String Callable := do
   let entry ← outputName input g symbol
   let reason := choose g input.entry mode
   let ds ← emitPlan input g entry symbol.isSome reason.selected (reason.foldLeaves mode)
-  let decision := reason.report mode g.source input.entry
-  return render entry ds decision input.sourceFiles
+  return ⟨entry,reason,ds⟩
+
+def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option String := none) : Except String Product := do
+  let g ← buildGraph input
+  let c ← g.callable input mode symbol
+  return render c.entry c.declarations (c.reason.report mode g.source input.entry) input.sourceFiles
 
 /-- Build the scalar executable entry for an already-checked callable frame. -/
 def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Except String Declaration := do
@@ -180,7 +191,8 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
     error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
   unless incoming.length == args.size do error "S_INPUT" s!"entry needs {incoming.length} input values"
-  let frame ← Signature.parse ["in","result?:word","ok","=","result","err","="]
+  let signature := Signature.words ["result?:word"] ["=","result"] ["="]
+  let frame ← Signature.parse signature
   let names := args.mapIdx fun i _ => s!"a{i}"
   let mut body : Array Line := #[]
   if !names.isEmpty then body := body.push {site with content := "locals" :: names.toList.map (· ++ ":word")}
@@ -191,7 +203,7 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   body := body.push {site with content := ["return","ok"]}
   body := body.push {site with content := ["refused:","return","err"]}
   return {
-    header := {site with content := ["proc","main","in","result?:word","ok","=","result","err","="]}
+    header := {site with content := ["proc","main"] ++ signature}
     body
     procedure := some ⟨"main",frame,false⟩ }
 
@@ -201,11 +213,10 @@ def bindWords (input : Input) (args : Array UInt64) : Except String Product := d
   let g ← buildGraph input
   let mut internal := "_surface_bound"
   while input.reserved.contains internal do internal := internal ++ "_"
-  let exported ← produce input .inline (some internal)
+  let exported ← g.callable input .inline (some internal)
   let main ← wordMain internal g.root args
-  let mut ds := #[]
-  for d in exported.declarations do
-    ds := ds.push (if d.procedure.any (·.name == internal) then {d with header := {d.header with content := "private"::d.words}} else d)
+  let ds := exported.declarations.map fun d =>
+    if d.procedure.any (·.name == internal) then {d with header := {d.header with content := "private"::d.words}} else d
   return render "main" (ds.push main) none input.sourceFiles
 
 end Vive.Surface.Export

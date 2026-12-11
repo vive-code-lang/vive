@@ -16,12 +16,6 @@ WORD = ct.c_uint64
 SIZE = ct.c_size_t
 
 
-def export(tool, root, *args, source=SOURCE):
-    return subprocess.check_output(
-        [CORE / ".lake/build/bin" / tool, "export", source, root, *args], text=True
-    )
-
-
 def check_native(out):
     shapes = {
         "transpose_band": [PTR, SIZE, PTR, SIZE, WORD, WORD],
@@ -31,11 +25,9 @@ def check_native(out):
         "tag_digest": [PTR, SIZE, WORD, WORD, ct.POINTER(WORD)],
         "borrowed_words": [PTR, SIZE, WORD, WORD],
     }
-    files = []
-    for name in shapes:
-        path = out / f"{name}.c"
-        path.write_text(export("nativeC", name, f"vive_{name}"))
-        files.append(path)
+    pairs = [arg for name in shapes for arg in (name, f"vive_{name}")]
+    subprocess.run([CORE / ".lake/build/bin/nativeC", "export-many", SOURCE, out, *pairs], check=True)
+    files = [out / f"vive_{name}.c" for name in shapes]
     library = out / ("loops.dylib" if sys.platform == "darwin" else "loops.so")
     subprocess.run([os.environ.get("CC", "cc"), "-O2", "-std=c11", "-fPIC", "-shared",
                     "-pthread", "-I", CORE / "runtime", *files, CORE / "runtime/runtime.c",
@@ -109,7 +101,9 @@ def check_words(out):
         unit = out / "words.vive"
         unit.write_text(text)
         src = out / "words.c"
-        src.write_text(export("nativeC", "permute", "vive_permute", source=unit))
+        with src.open("wb") as stream:
+            subprocess.run([CORE / ".lake/build/bin/nativeC", "export", unit, "permute", "vive_permute"],
+                           stdout=stream, check=True)
         lib = out / f"words-{width}-{observed}.so"
         arch = ["-march=native"] if platform.machine() == "x86_64" else []
         subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", *arch, "-shared", "-fPIC",
@@ -138,9 +132,10 @@ def check_words(out):
 
 
 def check_rust(out):
-    (out / "pairs.rs").write_text(export(CORE / "tools/rust_host.py", "read_pairs"))
-    (out / "columns.rs").write_text(export(CORE / "tools/rust_host.py", "last_column_sample"))
-    (out / "volume.rs").write_text(export(CORE / "tools/rust_host.py", "read_volume"))
+    rust = CORE / "tools/rust_host.py"
+    subprocess.run([rust, "export-many", "--lib-dir", out, SOURCE, "read_pairs", out / "pairs.rs",
+                    SOURCE, "last_column_sample", out / "columns.rs",
+                    SOURCE, "read_volume", out / "volume.rs"], check=True)
     driver = out / "driver.rs"
     driver.write_text("""
 mod pairs { include!("pairs.rs"); }
@@ -187,7 +182,7 @@ fn main() {
 }
 """)
     binary = out / "pairs"
-    subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", "-O", driver, "-o", binary], check=True)
+    subprocess.run([rust, "rustc", "-L", out, "--edition=2021", "-Awarnings", "-O", driver, "-o", binary], check=True)
     subprocess.run([binary], check=True)
 
 

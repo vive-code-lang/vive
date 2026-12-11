@@ -82,15 +82,15 @@ The grammar below describes the shape of a line-oriented Core procedure, includi
 <a id="c-lex-001"></a>
 **C-LEX-001 - Lines and names.** A Core file is UTF-8. Give each declaration header, instruction and `end` its own line. A label can occupy a line by itself or precede the instruction it names. An unquoted `#` starts a comment through the end of the line. Inside a [quoted byte argument](#quoted-byte-arguments), `#` is a data byte. Outside quotes and nested type arguments, the tokenizer splits on whitespace and treats each parenthesis as a token. Other punctuation stays with its token.
 
-Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha` or be `_`. Subsequent characters can satisfy `Char.isAlphanum` or be `_` or `-`. A `PERMIT-SEGMENT` names one part of an effect or a field projection. It begins with an ASCII letter or `_` and continues with ASCII letters, digits or `_`. The root after `@` accepts a full operand name or a decimal index. See the [identifier predicate](../Vive/Identifier.lean) and [line tokenizer](../Vive/Source/Syntax.lean).
+Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha` or be `_`. Subsequent characters can satisfy `Char.isAlphanum` or be `_` or `-`. A `PERMIT-SEGMENT` names one part of an effect or a field projection. It begins with an ASCII letter or `_` and continues with ASCII letters, digits or `_`. The root after `@` accepts a full operand name or a decimal index. See the [identifier predicate](../Vive/Identifier.lean) and [line tokenizer](../Vive/Source/LineLexer.lean).
 
 `NL` is a line boundary after removing comments and empty lines. `NAT` is a nonnegative decimal literal accepted by `String.toNat?`. A `WORD-LITERAL` fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with `0x` or `0X`. A `DECIMAL-WORD` has the same bound and uses decimal digits. View indices and lengths are natural numbers. `TYPE` includes the typed storage forms. The [operation table](#system-instructions) gives the arity of each System primitive.
 
 ```ebnf
 document = { import-line }, { frame | procedure } ;
 import-line = ( "import", ( library | PATH, [ "as", NAME ] | "proc", NAME | MODULE, "as", NAME )
-              | "imports", NAME, { NAME }
-              | "pub", ( "import", PATH | "imports", NAME, { NAME } ) ), NL ;
+              | "imports", ( NAME | PATH ), { NAME | PATH }
+              | "pub", ( "import", PATH | "imports", ( NAME | PATH ), { NAME | PATH } ) ), NL ;
 library = "channel" | "publication" | "transaction" ;
 frame = "frame", NAME, field, { field }, NL, { frame-clause }, "end", NL ;
 frame-clause = ( "expose", { NAME } | "state", NAME, { NAME } ), NL ;
@@ -149,11 +149,11 @@ Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub
 
 ### Importing files, modules and procedures
 
-At the left margin, `imports bounds rows` expands to `import bounds.vive` and `import rows.vive` in that order. Each name is the stem of a sibling file. Write the group directly in the importing file, outside templates. A missing file is reported at the grouped line. For instance, `imports channel` loads `channel.vive`, and `import channel` selects the built-in protocol.
+At the left margin, `imports bounds detail/rows` expands to `import bounds.vive` and `import detail/rows.vive` in that order. Each member is a sibling file name or a relative path. The `.vive` suffix is optional on each member. Write the group directly in the importing file, outside templates. A missing file is reported at the grouped line. For instance, `imports channel` loads `channel.vive`, and `import channel` selects the built-in protocol.
 
-A file can re-export declaration families, fragments and public namespace procedures with `pub import subdir/rows.vive` or `pub imports bounds rows`. The usual file and sibling rules apply. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
+A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
-Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
+Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
 
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
@@ -350,6 +350,8 @@ and keeps the owning procedure’s refusal edges. No runtime type
 description or dispatch table is required. [Field operations](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 The file loader supports ordinary Core declarations, complete Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces. Value-oriented Surface bodies use the Lean expression parser and elaborator. Physical frame modules and bodies name places and exits explicitly. Both routes feed located declarations to ordinary Core admission. [Source and Core entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
+
+A standalone braced import such as `import std.search as s;` selects the [installed value module](../../surface/spec/SPEC.md#s-module-001) if the project has no replacement. Core checks its selected provider and records the provider files and import edges with the lexical sources. An optimizer snapshot replays those inputs without consulting the installed library. Provider selection does not grant native capabilities.
 
 ```vive
 proc packet_word in src:bytes pos:word out?:word ok = out err =
@@ -1063,7 +1065,13 @@ proc forward<T> in item:T output?:T ok output err -
 end
 ```
 
-Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All names must exist and be unique; locals cannot become return arguments. `locals name:Type ...` precedes instructions/labels and declares vacant locals.
+Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All exit names must be unique and refer to arguments.
+
+Before the first instruction or label, declare scratch slots with `locals`.
+In `locals i j:word left right:owner`, the first two slots hold words and
+the last two hold owners. All four start vacant. A type applies back to
+the preceding untyped names on the same row. An initializer such as
+`table:bytes=palette` binds only the named slot. [Division example](examples/literal-divmod.vive)
 
 Procedure and record names use explicit `<T,U>` parameters; a `K:key` procedure bound permits structural key operations, while `T:ord` permits comparison through shared references. A call supplies its physical arguments. It can spell the entire type list, as in `call vector_push<Reading> vec item -> yes no`, or omit it when the declared types of its slots determine every parameter. Inference matches corresponding type constructors. Nominal types must have the same name and argument count, and every occurrence of a parameter must agree. A vacant output of type `buffer<word>` can determine `T` for a formal `buffer<T>`. A parameter absent from all formals needs an explicit argument, as in the [byte-window `read_pair<word>` call](../bench/byte-windows/native.vive). Conflicting slot types reject the inferred call. Both forms check the type bounds, slot occupancy, visibility and aliasing.
 
@@ -2194,7 +2202,7 @@ A frame's defining file may use its representation. Other files cannot directly 
 
 `Vive.Compiler.check` admits parsed modules, including their source origins, frame identities and private visibility. `Vive.Compiler.fromSource` admits one in-memory source module. Surface must preserve its nominal and private boundaries when it lowers source. The numeric control’s API fingerprint applies to that control.
 
-A typed private record or resource reserves its representation for the defining module. An ordinary private record can grant one sibling file access to its layout. For example, `private record Row open in edit-row.vive value:word` permits procedures and anchored declarations authored in `edit-row.vive` to use the fields when `Row` is in the compilation scope. The grant imports neither file. The stem follows the `imports` naming rule, and the full path must match a sibling of the declaring file in the same package. The owner can be imported alone. Both the record and the sibling declaration must originate in the named files. This excludes headers generated by imported declaration families, including ones supplied under a local filename. Private procedures, resource layouts, native allocation and disposal, and foreign region providers retain their own module boundaries. [Package example](../tests/integration/packages/scoped_imports.py)
+A typed private record or resource reserves its representation for the defining module. An ordinary private record can grant one sibling file access to its layout. For example, `private record Row open in edit-row.vive value:word` permits procedures and anchored declarations authored in `edit-row.vive` to use the fields when `Row` is in the compilation scope. The grant imports neither file. The stem must be a `NAME`, and the full path must match a sibling of the declaring file in the same package. The owner can be imported alone. Both the record and the sibling declaration must originate in the named files. This excludes headers generated by imported declaration families, including ones supplied under a local filename. Private procedures, resource layouts, native allocation and disposal, and foreign region providers retain their own module boundaries. [Package example](../tests/integration/packages/scoped_imports.py)
 
 To share a private procedure with one sibling, add `open in` after
 the procedure name and any type parameters. For example, `row.vive`
@@ -2388,7 +2396,7 @@ Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` fo
 
 The typed-storage [checked declaration query](../design/checked-declarations.md) uses the compiler's source loader, checker and procedure-name scope. `Vive.Core.Declarations.fromFile` selects the public view; `withinFile` selects the entry file's lexical view, including its local private procedures and ordinary shadowing. `ofProgram` accepts a parsed program and optional caller origin. A source error anywhere in the linked program, including an imported private body, prevents an interface result. The file loader visits the entry module first, then imports depth first in source order; shared or cyclic imports appear once at their first visit. Procedures and nominals retain textual order within each module.
 
-The compiled `declarations` command and its interpreted entry point also accept `--snapshot FILE` and `--sources FILE`. Both resolve the canonical entry path and use Core’s loader once. Their version-1 JSON replies include `entry` and `sources`, an ordered list of canonical path and exact text pairs. A snapshot checks those same texts and includes the public `interface`. A sources-only query reports the loaded texts even if a procedure body fails type checking. A consumer that reuses an earlier interface must compare the newly loaded sources before relying on it.
+The compiled `declarations` command and its interpreted entry point also accept `--snapshot FILE...` and `--sources FILE...`. Core loads the selected files together. Their version-1 JSON replies include the canonical path of the first file as `entry` and an ordered list of canonical path and exact text pairs as `sources`. With several input files, `roots` lists their canonical paths in command order. Each dependency appears once, including lexical Surface imports linked into a single Core module. A snapshot checks those same texts and includes the public `interface`. A sources-only query reports the loaded texts even if a procedure body fails type checking. Before reusing an earlier interface, compare the ordered roots and loaded sources with the original snapshot.
 
 A lexical query of a finite float family’s defining file reports the authored name once. For `T:float`, the row retains `params: ["T"]` and its parameter-typed formals, and adds `finiteDomains: {"T": ["f32", "f64"]}`. The public view omits the private family. Generated bodies stay internal, and public host entries retain concrete signatures. The lexical result describes the defining file’s choices. A client must resolve the authored name in its own permitted scope and pass ordinary Core admission at the chosen width.
 
@@ -2563,7 +2571,7 @@ crosses as a pointer and an element count. A byte or text view crosses as a
 pointer and a byte count. Host record fields follow declaration order and
 their names derive from Core field names. The caller supplies live, correctly
 typed backing for all nested descriptors throughout the call.
-[Entry admission](../Vive/Core/IR/Declarations.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean) · [Mixed host and storage example](../tests/integration/checked_optimizer/hosts.vive)
+[Entry admission](../Vive/Core/HostEntry.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean) · [Mixed host and storage example](../tests/integration/checked_optimizer/hosts.vive)
 
 The wrapper symbol MUST be an ASCII C identifier beginning with `vive_`.
 Banked wrappers and copied-owner wrappers must also avoid runtime symbols
@@ -2970,7 +2978,7 @@ reachable leaf that requires host authority. This includes external and
 indirect providers and ambient operations, even with an explicit module
 grant. For a granted C provider, the [Rust value-root companion](#returning-a-c-struct)
 exposes an unsafe call.
-[Binding admission and results](../Vive/Core/Native/BorrowedABI.lean) · [Host authority](../Vive/Core/IR/Declarations.lean) · [Host example](examples/host.vive)
+[Binding admission and results](../Vive/Core/Native/BorrowedABI.lean) · [Host authority](../Vive/Core/HostEntry.lean) · [Host example](examples/host.vive)
 
 Host types are `word`, `bool`, `str`, a declared record name, `slice.Record` or `slice.str`. The latter renders a borrowed slice of Rust `String`; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are `field dst src Record.member`, `len`, checked `get`, `str-eq`, `bool-eq`, `bool-xor`, `bool-word`, `bool-set`, admitted scalar operations and local control flow.
 

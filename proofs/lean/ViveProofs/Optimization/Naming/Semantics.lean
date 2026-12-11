@@ -40,7 +40,7 @@ theorem described {path : Routes cfg} (valid : Indexed cfg) (n : Nat) : Describe
       obtain ⟨e,mem,possible,m,lt,sent⟩ := arrived.before
       obtain ⟨incoming,row⟩ := row_for order mem
       have seen := Described.incoming (ih m lt) base sent (read _ _ row)
-      rcases common merge (List.mem_map_of_mem (f:=Prod.snd) row) with self | other
+      rcases common merge row with self | other
       · change incoming = .param pc i at self
         rw [self] at seen
         obtain ⟨l,le,prior⟩ := seen.reached.parameter base

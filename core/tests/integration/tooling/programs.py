@@ -6,12 +6,12 @@ import subprocess
 import tomllib
 
 CORE = Path(__file__).resolve().parents[3]
-LSP = CORE / '.lake/build/bin/viveLsp'
+READER = CORE / '.lake/build/bin/viveCoverage'
 EXAMPLES = CORE.parent / 'examples'
 
 
 def check(directory):
-    packet = subprocess.check_output([LSP, '--coverage', directory, '--entries'])
+    packet = subprocess.check_output([READER, directory])
     rows = json.loads(packet)['exports']
     names = {row['sourceName'] for row in rows} | {row['procedure'] for row in rows}
     programs = tomllib.loads((directory / 'vive.toml').read_text()).get('bin', {})

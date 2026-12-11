@@ -103,7 +103,7 @@ private def checkBody {e : Extra p texts} (read : Reader e) (root : Key) (notes 
   match f.projected? root with
   | some _ => .ok ⟨fun no => by cases no⟩
   | none => do
-    let blocks ← Workers.each (checkPoint read notes claims members f (Workers.bounds f.proc)) f.pcs
+    let blocks ← Certification.all (checkPoint read notes claims members f (Workers.bounds f.proc)) f.pcs
     return ⟨fun _ => blocks.down⟩
 
 structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
@@ -125,7 +125,7 @@ def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit)
   | none => throw s!"missing root worker '{name}'"
   | some root =>
     let r ← Transfers.Retention.inspect p (seeds members)
-    let blocks ← Workers.each (checkBody read (name,symbol) notes r.claims members) members
+    let blocks ← Certification.all (checkBody read (name,symbol) notes r.claims members) members
     if links : ∀ f ∈ members, WordHelper.Linked u.declarations f.worker.helpers then
       return ⟨members,root,List.mem_of_find?_eq_some h,by simpa using List.find?_some h,r,blocks.down,links⟩
     throw s!"'{name}' requires a matching signed shift definition"

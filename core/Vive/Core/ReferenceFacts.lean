@@ -3,10 +3,11 @@ import Vive.Core.Reference.Operations
 namespace Vive.Core.Reference
 
 theorem slot_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
-  by_cases h : i < s.size
-  · simp [getElem!_pos s i h,Array.getElem?_eq_getElem h]
-  · simp [getElem!_neg s i h,Array.getElem?_eq_none (Nat.le_of_not_gt h)]
-    rfl
+  rw [getElem!_def]
+  cases s[i]? <;> rfl
+
+theorem CallInventory.value_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join :=
+  slot_eq_join s i
 
 theorem readArg_reg_congr (same : t[i]? = s[i]?) : readArg t (.reg i) = readArg s (.reg i) := by
   simp only [readArg,liveAt,same]

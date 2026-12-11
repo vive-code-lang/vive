@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Memo
 import Vive.JsonInput
+import Vive.Source.Rows
 
 /-! Two lines per checked frame. Admission decodes the frame and
     source metadata from the first and compares the second directly

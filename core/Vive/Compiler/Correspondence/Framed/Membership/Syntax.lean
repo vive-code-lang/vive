@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Names
-import Vive.Core.ByteLiterals
+import Vive.Core.ByteLiterals.Decode
 
 /-! Membership queries retain the original literal collection. The
     lexical evaluator supplies the names of computed endpoints. -/

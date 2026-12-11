@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Offers
 import Vive.Core.Parallel.Site
 import Vive.Core.Optimize.RecordFields
 import Vive.Core.Optimize.Loops.Worker
@@ -85,7 +86,7 @@ def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := n
 
 /-- Frame-sensitive selection is performed once before prototypes, helper
     declarations, diagnostics and worker bodies consume the same choices. -/
-private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (read : LinearByteFold.ReadTable)
+private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (read : TableReader)
     (prepared : LinearByteFold.PreparedKernels) : WorkerPlan := Id.run do
   let folds := Loops.Worker.folds graph effects e.proc e.loops.info read prepared (e.inBounds · .ordinary) e.deriveFolds
   let candidates := e.loops.candidates
@@ -102,7 +103,7 @@ private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (r
   let finiteRow := e.finiteRow.filter fun r => bodies.any (·.uses .finiteFma r.head)
   return {toFrame := {e with finiteRow}, bodies := bodies.reverse}
 
-def select (graph : Checked) (effects : EffectPlan) (frames : List Frame) (read : LinearByteFold.ReadTable)
+def select (graph : Checked) (effects : EffectPlan) (frames : List Frame) (read : TableReader)
     (prepared : LinearByteFold.PreparedKernels) : List WorkerPlan :=
   let workers := frames.map fun frame => frame.select graph effects read prepared
   let finite := workers.filterMap fun w => w.finiteRow.map (·.name)
@@ -128,27 +129,5 @@ theorem select_member (member : w ∈ select graph summaries candidates reader_ 
   obtain ⟨_,chosen,rfl⟩ := List.mem_map.mp member
   obtain ⟨frame,origin,rfl⟩ := List.mem_map.mp chosen
   exact ⟨frame,origin,rfl⟩
-
-
-def Frame.Routed (w : Frame) (p : Checked) :=
-  w.toWorker ∈ CallBounds.plan p ∧ ∀ pc ∈ w.direct, ∃ target ∈ CallBounds.plan p, (w.proc.decl.name,pc) ∈ target.callers
-
-theorem frames_routed (ran : Optimizer.run graph root fresh policy options ctx = .ok result)
-    (member : w ∈ frames result.graph result.procedures inputs banked faulty finite) :
-    w.Routed result.graph := by
-  obtain ⟨proc,source,rfl⟩ := List.mem_map.mp member
-  refine ⟨(run_planned ran source).1,?_⟩
-  intro pc hit
-  obtain ⟨target,chosen,called⟩ := CallBounds.direct_member hit
-  obtain ⟨t,exists_,match_⟩ := List.mem_filterMap.mp chosen
-  split at match_ <;> try contradiction
-  cases match_
-  exact ⟨_,(run_planned ran exists_).1,called⟩
-
-theorem select_routed (all : ∀ f ∈ candidates, Frame.Routed f graph)
-    (member : w ∈ select graph summaries candidates reader_ prepared) : w.toFrame.Routed graph := by
-  obtain ⟨_,chosen,rfl⟩ := List.mem_map.mp member
-  obtain ⟨frame,origin,rfl⟩ := List.mem_map.mp chosen
-  exact all frame origin
 
 end Vive.Core.Optimizer.Workers

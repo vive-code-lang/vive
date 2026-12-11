@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Schema
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Codes.Data
 
 /-! Assemble a logical procedure from its declared frame states or
     individually typed places. -/

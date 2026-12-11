@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.WordFacts.Bitwise
 import Vive.Core.SSA.WordFacts.Shift
-import Vive.Core.StoredWordBounds
+import Vive.Core.IR.Comparison.Proof
 
 /-! Soundness of the native SSA transfers for arbitrary input facts.
     The word in the Reference semantics must satisfy both the

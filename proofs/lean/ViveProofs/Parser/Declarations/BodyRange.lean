@@ -37,7 +37,7 @@ private theorem peel_call (call : Call completeBodies pub idx .source s f t) (h 
         cases exits with
         | package pkg _ => cases pkg
         | source _ =>
-          exact ⟨_,_,(bind.span.trans (params.span (fun p => p.span))).trans result.span,
+          exact ⟨_,_,(bind.span.trans params.span).trans result.span,
             eff,span,block.1,block_closes block.2,rfl⟩
 
 private theorem peel_body (body : Body completeBodies path .source pub idx s v t)

@@ -44,7 +44,7 @@ def Emitted (i : Input) (g : Graph) (m : Mode) (sym : Option String) (why : Reas
 
 theorem produces_iff (i : Input) (m : Mode) (sym : Option String) (product : Product) :
     produce i m sym = .ok product ↔ ∃ g why, Prepared i g ∧ Available i g sym ∧ Planned i g m why ∧ Emitted i g m sym why product := by
-  unfold produce
+  simp only [produce, Graph.callable, bind_assoc, pure_bind]
   constructor
   · intro ok
     obtain ⟨g,ready,ok⟩ := Core.Result.bind_ok ok
