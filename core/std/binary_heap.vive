@@ -75,7 +75,7 @@ fn retain_item<T> edit scan:&HeapRetain<T> -> item:&T = &scan.cells[scan.left - 
 fn retain_keep<T> edit scan
   with edit scan as ..
     guard left
-    left -= 1
+    left--
 
 fn retain_remove<T> edit scan -> item
   with edit scan as ..

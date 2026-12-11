@@ -89,7 +89,7 @@ fn pop<T> edit heap -> item
   with edit heap as ..
     n = cells.len
     guard n != 0 else empty
-    n -= 1
+    n--
     buffer.swap cells 0 n else empty
     buffer.take cells item else restore
     order = pos = 0

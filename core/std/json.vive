@@ -16,7 +16,7 @@ fn quoted_len src -> size
       if byte in [34, 92]
         count += 2
       else
-        count += 1
+        count++
   return count
 
 private fn hex_digit value -> byte

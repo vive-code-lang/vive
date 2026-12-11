@@ -151,7 +151,7 @@ private fn borrowed_prefix src val pos end room -> window
   byte = src[i]
   byte <<= shift
   acc |= byte
-  i += 1
+  i++
   if i != end
     shift -= 8
     goto next

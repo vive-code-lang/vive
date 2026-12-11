@@ -33,16 +33,16 @@ fn byte_move(edit data, val src dst count)
     src += count
     dst += count
     while count
-      src -= 1
-      dst -= 1
+      src--
+      dst--
       data[dst] = data[src]
-      count -= 1
+      count--
   else
     while count
       data[dst] = data[src]
-      src += 1
-      dst += 1
-      count -= 1
+      src++
+      dst++
+      count--
 
 namespace byte
 

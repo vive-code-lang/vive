@@ -431,7 +431,7 @@ private fn iter_step<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list 
     links = &list.links
     if try ref.load(neighbor, links, at)
       read_node .. else empty
-      left -= 1
+      left--
       select.nz front reverse front neighbor
       select.nz back reverse neighbor back
       return
@@ -474,7 +474,7 @@ private fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter
       pack visit ..
       select.nz front reverse front neighbor
       select.nz back reverse neighbor back
-      left -= 1
+      left--
       pack held ..
       return
       missing:

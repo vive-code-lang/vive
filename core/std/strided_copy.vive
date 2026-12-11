@@ -41,7 +41,7 @@ fn rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   check_row:
   if suffix_at > low
     guard low + active_width <= prefix_len
-  active_rows -= 1
+  active_rows--
   guard active_rows != 0 else done
   low += step
   goto check_row
@@ -142,7 +142,7 @@ fn fill_rows pattern:bytes edit dst, start stride width rows
   invoke repeat_prefix dst[start,width] first ?
   left, pos = rows, start
   row:
-  left -= 1
+  left--
   guard left != 0 else done
   pos += stride
   byte_move(edit dst, start, pos, width)?
