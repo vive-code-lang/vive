@@ -1869,7 +1869,9 @@ A named member supplies its index to a declared column of its own family.
 The same rule applies to floating-point and byte columns. Relative
 `::Begin.cost` selects its family under `codes:`, and `Begin.cost`
 works for an opened member. Resolve the member by name before selecting
-the column. A local binding takes precedence over an opened name.
+the column. A local binding takes precedence over an opened member name.
+Once the member resolves, its column belongs to that family even if a
+local place or a different family has the same generated table name.
 If the member name is ambiguous, qualify it with its family. The
 `Family::Member.mask` form denotes the member's bit mask. Use `Family.mask[index]`
 for a column called `mask`.
