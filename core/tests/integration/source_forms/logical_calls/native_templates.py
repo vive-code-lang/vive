@@ -38,6 +38,16 @@ fn caller -> a b c:word
         for variant in (source, source.replace("in Inputs", "in [filled items, empty missing]")):
             assert observe(self.export(variant, [])) == (5, 0, 0)
 
+    def test_forwarded_value_cells(self):
+        fn = self.export("""family Terms first last
+  static for key arg in [left first, right last]
+    fn value_{key}(x:word) -> y:word = word(arg)
+instantiate Terms((x +% 1), u8.max)
+fn caller(x:word) -> a b c:word
+  return value_left(x)?, value_right(x)?, x
+""", [WORD])
+        assert observe(fn, 3) == (4, 255, 3)
+
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =
   static for n in [3]
