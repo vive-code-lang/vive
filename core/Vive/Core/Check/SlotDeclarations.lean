@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex
 import Vive.Core.IR.ExitMasks
 import Vive.Core.Result.Lists
 import Vive.Core.ScopedRecords
@@ -77,14 +78,15 @@ def Check.checkPositions (p : Program) (d : Proc) (slots : List Slot) : Result U
     therefore avoid building unused lookup tables for its two exits. -/
 def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit :=
   let width := d.args.countP (·.ty.isBorrowed)
-  d.withExitMasks width fun yes no => do
+  d.withExitMasks width fun yes no =>
+  Analysis.NameIndex.withFirst width (·.name) d.args fun lender => do
     for a in d.args do
       if let some origins := a.origins then
         if (a.ty.scopedRoots? p.records).isSome then continue
         unless !a.live && a.ty.isLoanResult && (yes a.name || no a.name) do
           throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
         for origin in origins.roots do
-          let some parent := d.args.find? (·.name == origin) | throw s!"unknown borrow source '{origin}'"
+          let some parent := lender origin | throw s!"unknown borrow source '{origin}'"
           let sourceOK := a.ty.acceptsLoanOrigin parent.ty
           let region := d.regionLender p.records a parent &&
             (!d.isMethod && d.nativeLeaf.all (· matches .linked _ | .region ..))
