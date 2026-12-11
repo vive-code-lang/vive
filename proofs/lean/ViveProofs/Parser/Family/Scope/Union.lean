@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.HashMap
+import Vive.Analysis.Tables
 import ViveProofs.Parser.Family.Scope.Order
 
 /-! The standard hash-map union used for provider overlays gives
@@ -9,15 +9,9 @@ open Std (HashMap)
 
 namespace Scope
 
-private theorem many (base : HashMap String α) (xs : List (String × α)) :
-    xs.foldl (fun out pair => out.insert pair.1 pair.2) base = base.insertMany xs := by
-  induction xs generalizing base with
-  | nil => simp
-  | cons pair xs ih => cases pair; rw [List.foldl_cons,HashMap.insertMany_cons,ih]
-
 theorem overlay (base added : HashMap String α) (name : String) :
     (base.union added)[name]? = (added[name]? <|> base[name]?) := by
-  rw [HashMap.union,HashMap.fold_eq_foldl_toList,many]
+  rw [HashMap.union,HashMap.fold_eq_foldl_toList,←Vive.Analysis.insertMany_foldl]
   cases hit : added[name]? with
   | some v =>
     exact HashMap.getElem?_insertMany_list_of_mem (beq_self_eq_true name)
