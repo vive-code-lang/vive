@@ -51,10 +51,26 @@ def physical_import_qualifiers(work):
     body = "fn get(): word = p.value()?\n"
     caller.write_text("import ports.low as p\n" + body)
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 7
-    (pkg / "disk.vive").write_text("module disk; pub fn value(): word { return 17; }")
+    caller.write_text("import ports.low as 99\nfn get(): word = 7\n")
+    invoke(pkg, error="invalid import qualifier '99'")
+    (pkg / "disk.vive").write_text("module disk; pub record Cell { n:word; } pub fn value(): word { return 17; }")
     for target in ("low", "disk.vive"):
         caller.write_text(f"import {target} as p\nimport high as p\n" + body)
         invoke(pkg, error="ambiguous import qualifier 'p'")
+
+    caller.write_text("import disk.vive as d\nfn get(): word\n"
+                      "  cell := d.Cell(17)\n  n := cell.n\n  drop(cell)\n  return n\n")
+    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 17
+
+    plain = pkg / "plain.vive"
+    plain.write_text("fn other(): word = 3\n")
+    caller.write_text("imports disk plain\nfn get(): word = value()?\n")
+    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 17
+    plain.write_text("fn value(): word = 3\n")
+    invoke(pkg, error="ambiguous procedure 'value'")
+    caller.write_text("imports disk plain\nproc get in answer?:word ok = answer err =\n"
+                      "call value answer ?\nreturn ok\nend\n")
+    invoke(pkg, error="ambiguous procedure 'value'")
 
 
 def qualifier_and_local_value(work):

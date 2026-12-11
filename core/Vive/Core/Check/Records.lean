@@ -55,7 +55,7 @@ def checkProjections (p : Program) (r : Record) : Result Unit := do
     unless r.isPrivate && !r.isResource && r.anchor.isNone && r.readableFields.isEmpty do
       throw "a paired position must be private with unexposed fields"
     unless (r.pairRoots? p.records (r.params.map Ty.var)).isSome do
-      throw "a paired record requires two distinct fields with single scoped roots"
+      throw "a paired record requires two distinct fields with single scoped roots. Neither root may be a mutable byte view."
     unless r.cases.isEmpty do throw "only an ordinary record can pair position fields"
 
 /-- The case table partitions the flattened fields into named payloads. -/
@@ -71,7 +71,7 @@ def checkRecord (p : Program) (find : String → Option Record) (r : Record) : R
   checkParams r.params
   checkAttributes find r
   Identifier.distinct "field" (r.fields.map (·.name)) (fun n => s!"{r.name}.{n}")
-  checkProjections p r
+  atSource ((r.fields.head?.bind (·.location)).getD r.name) (checkProjections p r)
   checkCases r
   r.fields.forM fun f => atSource (f.location.getD s!"{r.name}.{f.name}") (checkField p find r f)
 

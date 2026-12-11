@@ -115,9 +115,6 @@ def formal (k : Claim) : Formal := (k.1,k.2.1)
 @[inline] def addParents (back : Parents) (parent : Formal) (targets : List Formal) :=
   targets.foldl (fun back child => back.alter child fun old => some (parent :: old.getD [])) back
 
-def parents (lookup : Bodies) (work : List Formal) : Parents :=
-  work.foldl (fun back key => addParents back key (children lookup key)) {}
-
 /-- The scheduling index affects which claim we check next. It has no
     authority to add or invalidate a claim. -/
 def revisit (back : Parents) (k : Claim) (todo : List Claim) (queued : Plan) :=
@@ -125,7 +122,7 @@ def revisit (back : Parents) (k : Claim) (todo : List Claim) (queued : Plan) :=
     (exits parent).foldl (init := acc) fun (rest,seen) key =>
       if seen.contains key then (rest,seen) else (key::rest,seen.insert key)
 
-private theorem smaller (p : Plan) (h : k ∈ p) : (p.erase k).size < p.size := by
+theorem erase_smaller (p : Plan) (h : k ∈ p) : (p.erase k).size < p.size := by
   have live := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr ⟨k,h⟩
   rw [Std.HashSet.isEmpty_eq_size_eq_zero,beq_eq_false_iff_ne] at live
   rw [Std.HashSet.size_erase,if_pos h]
@@ -142,35 +139,8 @@ def drain (lookup : Bodies) (back : Parents) (plan : Plan) (pending : List Claim
     else drain lookup back plan ks (queued.erase k)
 termination_by (plan.size,pending.length)
 decreasing_by
-  · exact Prod.Lex.left _ _ (smaller _ _bad.1)
+  · exact Prod.Lex.left _ _ (erase_smaller _ _bad.1)
   · exact Prod.Lex.right _ (Nat.lt_succ_self _)
-
-private def settle (lookup : Bodies) (plan : Plan) : Plan :=
-  match _found : plan.toList.find? (fun k => !checks lookup plan k) with
-  | none => plan
-  | some k => settle lookup (plan.erase k)
-termination_by plan.size
-decreasing_by exact smaller _ (Std.HashSet.mem_toList.mp (List.mem_of_find?_eq_some _found))
-
-/-- Finalize a solver with a caller-supplied reverse index. -/
-def solve (lookup : Bodies) (back : Parents) (plan : Plan) (pending : List Claim) (queued : Plan) :=
-  settle lookup (drain lookup back plan pending queued)
-
-theorem solve_closed : closed lookup (solve lookup back plan todo queued) := by
-  have finish (p : Plan) : closed lookup (settle lookup p) := by
-    fun_induction settle lookup p
-    · rename_i h
-      rw [settle,h]
-      simpa [closed,List.all_eq_true,List.find?_eq_none] using h
-    · rename_i h ih
-      rw [settle,h]; exact ih
-  exact finish _
-
-theorem settled (ok : closed lookup (drain lookup back plan todo queued)) :
-    solve lookup back plan todo queued = drain lookup back plan todo queued := by
-  have h : (drain lookup back plan todo queued).toList.find? (fun k => !checks lookup (drain lookup back plan todo queued) k) = none := by
-    simpa [closed,List.all_eq_true,List.find?_eq_none] using ok
-  rw [solve,settle,h]
 
 def discovery (lookup : Bodies) (needs : List Formal) :=
   reachableFromRoots needs fun k => .ok (children lookup k)

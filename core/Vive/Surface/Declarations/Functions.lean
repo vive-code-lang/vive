@@ -12,15 +12,14 @@ open scoped Pass.Recursion
 
 /-- Scan the balanced extent without advancing the declaration reader.
 The first closing token at depth one delimits the original source slice. -/
-def closeAt (l r : String) (ts : Array Token) (i depth : Nat) : Parse Nat := do
+def closeAt (l r : String) (ts : Array Token) (i depth : Nat) : Parse Nat :=
   if h : i < ts.size then
     let t := ts[i]
     let next := nextDepth l r t.text depth
-    if t.text == r && next == 0 then return i+1
-    if t.text == "<eof>" then syntaxError t s!"expected {r}, found <eof>"
-    closeAt l r ts (i+1) next
-  else
-    syntaxError (← peek) s!"expected {r}"
+    if t.text == r && next == 0 then pure (i+1)
+    else if t.text == "<eof>" then syntaxError t s!"expected {r}, found <eof>"
+    else closeAt l r ts (i+1) next
+  else do syntaxError (← peek) s!"expected {r}"
 termination_by ts.size - i
 
 def balancedEnd (l r : String) : Parse Nat := do

@@ -72,7 +72,7 @@ private theorem Indexed.insert (index : Indexed names seen) (n : String) (p : Pr
 
 private theorem scan {seen : List Row} (index : Indexed names seen)
     (valid : Allowed rule seen) (unique : (seen.map Prod.fst).Nodup)
-    (ok : Provider.collect.go rule rows seen names = .ok ps) : Catalog rule (seen ++ rows) ps := by
+    (ok : Provider.collect.go rule category rows seen names = .ok ps) : Catalog rule (seen ++ rows) ps := by
   induction rows generalizing seen names with
   | nil =>
     cases ok
@@ -108,7 +108,7 @@ private theorem scan {seen : List Row} (index : Indexed names seen)
       · obtain ⟨_,_,err⟩ := Result.bind_ok ok
         cases err
 
-theorem issued (ok : Provider.collect rule items = .ok ps) : Catalog rule items ps :=
+theorem issued (ok : Provider.collect rule items category = .ok ps) : Catalog rule items ps :=
   scan Indexed.empty (by simp [Allowed]) (by simp) ok
 
 private theorem functional {ps : List Row} (nd : (ps.map Prod.fst).Nodup) : Coherent ps := by
@@ -129,7 +129,7 @@ theorem Catalog.compatible (c : Catalog rule items actual) : Allowed rule items 
 
 private theorem complete {rows seen : List Row} (index : Indexed names seen)
     (fits : Allowed rule all) (same : Coherent all) (inrows : rows ⊆ all) (inseen : seen ⊆ all) :
-    ∃ ps, Provider.collect.go rule rows seen names = .ok ps := by
+    ∃ ps, Provider.collect.go rule category rows seen names = .ok ps := by
   induction rows generalizing seen names with
   | nil => exact ⟨_,rfl⟩
   | cons item rows ih =>
@@ -151,7 +151,7 @@ private theorem complete {rows seen : List Row} (index : Indexed names seen)
       simp only [beq_self_eq_true,↓reduceIte,pure_bind]
       exact ih index tail inseen
 
-theorem succeeds : (∃ ps, Provider.collect rule items = .ok ps) ↔ Allowed rule items ∧ Coherent items :=
+theorem succeeds : (∃ ps, Provider.collect rule items category = .ok ps) ↔ Allowed rule items ∧ Coherent items :=
   ⟨fun ⟨_,ok⟩ => (issued ok).compatible,fun ⟨a,b⟩ => complete Indexed.empty a b (fun _ h => h) (by simp)⟩
 
 private theorem check_eq (l : Lowering) (sym : String) (runtime : Bool) :

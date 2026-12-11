@@ -56,4 +56,16 @@ theorem issued_source {r : Exports.Request} (ok : r.emit p root = .ok product) :
   obtain ⟨a,b⟩ := valid _ m
   exact ⟨m,a,b,header m,fun external_ => (translation emitted external_ m).2⟩
 
+/-- An observable service declares the same provider prototypes as a
+    standalone native function. The host still supplies their definitions. -/
+theorem service (request : Vive.Compiler.Service.Prepared) (made : request.render = .ok unit) :
+    ∃ ps, checkForeignSymbols request.lowering "main" true = .ok ps ∧
+      ∀ row ∈ ps, foreignPrototype row.1 row.2 ∈ unit.declarations := by
+  cases request
+  obtain ⟨ps, checked, rendered⟩ := Result.bind_ok made
+  obtain ⟨_, _, done⟩ := Result.bind_ok rendered
+  cases done
+  exact ⟨ps, checked, fun row member =>
+    List.mem_append_right _ (List.mem_map.mpr ⟨row, member, rfl⟩)⟩
+
 end ViveProofs.Renderer.Objects.Providers

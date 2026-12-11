@@ -12,7 +12,7 @@ open Scheduler (Activation Task World)
 open Vive.Runtime.Service (RunOptions)
 
 open Vive.Std (Operation)
-open Vive.Compiler.Service.Launch (Query Test Flag)
+open Vive.Compiler.Service.Launch (effect_agrees)
 open Authority (action resolve)
 open Waiting (blocks)
 
@@ -26,12 +26,15 @@ private theorem blocked {op : Operation} (site : a.frame.proc.code[a.frame.pc]? 
     (h : (protocol op).read c = (protocol op).read d) :
     blocks g (action c a) = blocks g (action d a) := by
   simp only [action,site]
-  cases op <;> cases c <;> cases d <;>
-    simp only [protocol,Query.read,Query.tests,List.map_cons,List.map_nil,Test.read,Flag.read,List.cons.injEq,and_true] at h
-  all_goals try {rcases h with ⟨rfl,rfl,rfl⟩; rfl}
-  all_goals subst_vars; try rfl
-  cases read : readArg a.frame.slots (.reg ‹Nat›) <;>
-    simp only [resolve,read,bind,Except.bind,pure,Except.pure,Except.toOption,Option.map] <;> rfl
+  cases op
+  case sendWord | recvWord =>
+    have eq : c.channelIO = d.channelIO := (List.cons.inj h).1
+    cases c; cases d; cases eq; try rfl
+    all_goals cases read : readArg a.frame.slots (.reg ‹Nat›) <;>
+      simp only [resolve,read,bind,Except.bind,pure,Except.pure,Except.toOption,Option.map] <;> rfl
+  all_goals
+    simp only [resolve,pure,Except.pure,Except.toOption,Option.map,blocks,Authority.runtime]
+    rw [effect_agrees h]
 
 private theorem availability (h : (question a m).read c = (question a m).read d) :
     blocks g (action c a) = blocks g (action d a) := by

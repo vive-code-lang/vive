@@ -4,6 +4,7 @@ import Vive.Core.DeferredIndex
 import Vive.Core.Typing.Objects
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
+import Vive.Core.Check.CallTyping.Windows
 import Vive.Core.Typing.Type
 import Vive.Core.Check.Refusals
 import Vive.Core.CallFrame.Model
@@ -255,7 +256,13 @@ def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows :
     (a.window.isSome → a.formal.isByteView)) ∧
   (actuals q ts args windows).Pairwise (fun a b => a.compatible b)
 
-instance : Decidable (Application g q ts args ws) := by unfold Application; infer_instance
+instance : Decidable (Application g q ts args ws) := by
+  unfold Application
+  generalize actuals q ts args ws = xs
+  letI : Decidable (xs.Pairwise (fun a b => a.compatible b)) :=
+    decidable_of_iff (WindowSeparation.conflict xs).isNone (by
+      rw [Option.isNone_iff_eq_none,WindowSeparation.conflict_none_iff])
+  infer_instance
 
 /-- Each constructor states the equations its operand and result types
     must satisfy. The common word and address operands are checked below. -/

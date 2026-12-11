@@ -8,32 +8,11 @@ import Vive.Core.Check.ProcedureNames
 namespace Vive.Core.Check.CallTyping
 open ProcedureScope Result Admission
 
-private def generated (ds : List Proc) (gs : List ExclusiveSlices.Group) :=
-  (ds.zip gs).flatMap fun (src,g) => if (ExclusiveSlices.children src).isEmpty then [] else g.members
-
-private theorem sub (ds : List Proc) (gs : List ExclusiveSlices.Group) :
-    generated ds gs ⊆ gs.flatMap ExclusiveSlices.Group.members := by
-  intro f h
-  obtain ⟨⟨d,g⟩,m,hit⟩ := List.mem_flatMap.mp h
-  dsimp only at hit
-  split at hit <;> try contradiction
-  exact List.mem_flatMap.mpr ⟨g,(List.of_mem_zip m).2,hit⟩
-
-private theorem emitted (ds : List Proc) (gs : List ExclusiveSlices.Group) (ops : List Proc) :
-    ops ++ generated ds gs ⊆ ops ++ gs.flatMap ExclusiveSlices.Group.members := by
-  intro f h
-  exact List.mem_append.mpr ((List.mem_append.mp h).imp_right (fun m => sub ds gs m))
-
 private theorem workers (done : lowerSlices mode p [] {} none = .ok (q,ws,a,es)) : ws ⊆ q.procs := by
   unfold lowerSlices at done
   split at done
   · cases done; simp
-  simp only [ExclusiveSlices.lower,pure_bind] at done
-  split at done
-  · repeat' obtain ⟨_,_,done⟩ := bind_ok done
-    cases done
-    exact emitted _ _ _
-  · cases done; simp
+  exact (ExclusiveSlices.emission done).workers
 
 private abbrev Public := Std.HashMap String Proc
 private def Within (scope : ProcedureScope) (m : Public) := ∀ n : String, ∀ d, m[n]? = some d → d ∈ scope.procs

@@ -2,6 +2,7 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
+import ViveProofs.Diagnostics.Editor.Navigation.Receiver
 import ViveProofs.Diagnostics.Editor.Navigation.Headers.Procedure
 import ViveProofs.Diagnostics.Editor.Projects.Globals.Typed
 import ViveProofs.Diagnostics.Editor.Projects.GoTo

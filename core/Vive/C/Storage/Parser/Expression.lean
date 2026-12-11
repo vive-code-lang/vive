@@ -31,29 +31,31 @@ private def path : Read (List String)
   | .name id :: ts => some ([id],ts)
   | _ => none
 
-private def atomic (read : Read Term) (args : String → Read Arguments) : Read Term := fun ts => do
+private def atomic (read : Read Term) (args : Read Arguments) : Read Term := fun ts => do
   if let some x := literal ts then return x
   match ts with
-  | .name "NULL" :: rest => return (.null,rest)
-  | .name "offsetof" :: .symbol "(" :: rest =>
-    let (ty,.symbol "," :: ts) ← ctype rest | none
-    let (names,.symbol ")" :: rest) ← path ts | none
-    return (.offset ty names,rest)
-  | .symbol "(" :: .name name :: .symbol ")" :: .symbol "(" :: ts =>
-    guard (["memcpy","memmove","memset"].contains name)
-    let (xs,rest) ← args ")" ts
-    return (.invoke name xs,rest)
-  | .name name :: .symbol "(" :: ts =>
-    guard (name.startsWith "vv_" || Scalar.Lexer.identifier name)
-    let (xs,rest) ← args ")" ts
-    return (.invoke name xs,rest)
-  | .name name :: ts => do
+  | .name name :: rest =>
+    if name == "NULL" then return (.null,rest)
+    if let .symbol "(" :: ts := rest then
+      if name == "offsetof" then
+        let (ty,.symbol "," :: ts) ← ctype ts | none
+        let (names,.symbol ")" :: rest) ← path ts | none
+        return (.offset ty names,rest)
+      guard (name.startsWith "vv_" || Scalar.Lexer.identifier name)
+      return ← invoke name ts
     guard (Scalar.Lexer.identifier name)
-    return (.name name,ts)
+    return (.name name,rest)
   | .symbol "(" :: rest =>
+    if let .name name :: .symbol ")" :: .symbol "(" :: ts := rest then
+      guard (["memcpy","memmove","memset"].contains name)
+      return ← invoke name ts
     let (x,.symbol ")" :: rest) ← read rest | none
     return (x,rest)
   | _ => none
+where
+  invoke (name : String) : Read Term := fun ts => do
+    let (xs,rest) ← args ts
+    return (.invoke name xs,rest)
 
 mutual
   private def head : Fuel → Read Term
@@ -76,19 +78,22 @@ mutual
         if let some make := unary op then
           let (val,rest) ← head (next ()) rest
           return (make val,rest)
-      let (base,rest) ← atomic (sequence (next ())) (arguments (next ())) ts
+      let (base,rest) ← atomic (sequence (next ())) (arguments (next ()) true) ts
       project (next ()) base rest
 
   private def project : Fuel → Term → Read Term
     | .done,_,_ => none
-    | .more next,b,.symbol "." :: .name id :: ts => project (next ()) (.field b id) ts
-    | .more next,b,.symbol "->" :: .name id :: ts => project (next ()) (.field (.deref b) id) ts
-    | .more next,b,.symbol "[" :: ts => do
-      let (i,.symbol "]" :: ts) ← read (next ()) 1 ts | none
-      project (next ()) (.index b i) ts
-    | .more _,b,.symbol "++" :: ts => some (.bump b true true,ts)
-    | .more _,b,.symbol "--" :: ts => some (.bump b false true,ts)
-    | .more _,b,ts => some (b,ts)
+    | .more next,b,ts => do
+      let .symbol op :: tail := ts | return (b,ts)
+      if op == "." || op == "->" then
+        let .name id :: rest := tail | return (b,ts)
+        let base := if op == "." then b else .deref b
+        return ← project (next ()) (.field base id) rest
+      if op == "[" then
+        let (i,.symbol "]" :: rest) ← read (next ()) 1 tail | none
+        return ← project (next ()) (.index b i) rest
+      if op == "++" || op == "--" then return (.bump b (op == "++") true,tail)
+      return (b,ts)
 
   private def assignment : Fuel → Read Term
     | .done,_ => none
@@ -115,23 +120,19 @@ mutual
       let (id,ts) := match ts with
         | .symbol "." :: .name field :: .symbol "=" :: rest => (some field,rest)
         | _ => (none,ts)
-      let (value,.symbol sep :: ts) ← read (next ()) 1 ts | none
-      if sep == "}" then return (([id],.cons value .nil),ts)
-      guard (sep == ",")
-      let ((ids,xs),rest) ← fields (next ()) ts
-      return ((id::ids,.cons value xs),rest)
+      let put (x : Term) (tail : List (Option String) × Arguments) :=
+        (id :: tail.1, Arguments.cons x tail.2)
+      Scalar.TokenReader.commaSep "}" put ([],.nil) (fun rest => read (next ()) 1 rest)
+        (fun rest => fields (next ()) rest) ts
 
-  private def arguments : Fuel → String → Read Arguments
+  private def arguments : Fuel → Bool → Read Arguments
     | .done,_,_ => none
-    | .more next,stop,ts => do
-      if let .symbol s :: tail := ts then
-        if s == stop then return (.nil,tail)
-      let (x,.symbol sep :: tail) ← read (next ()) 1 ts | none
-      if sep == stop then return (.cons x .nil,tail)
-      guard (sep == ",")
-      let (xs,rest) ← arguments (next ()) stop tail
-      guard (stop == "}" || xs != .nil)
-      return (.cons x xs,rest)
+    | .more next,allowEmpty,ts => do
+      if let .symbol ")" :: tail := ts then
+        guard allowEmpty
+        return (.nil,tail)
+      Scalar.TokenReader.commaSep ")" Arguments.cons .nil (fun rest => read (next ()) 1 rest)
+        (fun rest => arguments (next ()) false rest) ts
 
   private def read : Fuel → Nat → Read Term
     | .done,_,_ => none

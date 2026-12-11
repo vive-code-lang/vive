@@ -14,8 +14,8 @@ consumes the complete token sequence.
 namespace Vive.C.Scalar.Parser
 
 def declarations (scope : Scope) (types : List CType) : Tokens → Option (Scope × List CType × Tokens)
-  | .name name :: .name id :: .symbol ";" :: rest => do
-    let some ty := CType.parse? name | return (scope,types,.name name :: .name id :: .symbol ";" :: rest)
+  | ts@(.name name :: .name id :: .symbol ";" :: rest) => do
+    let some ty := CType.parse? name | return (scope,types,ts)
     guard (Lexer.identifier id && !scope.contains id)
     declarations {scope with names := id :: scope.names} (ty :: types) rest
   | ts => some (scope,types,ts)
@@ -44,11 +44,11 @@ private def declarators (ty : CType) (scope : Scope) (types : List CType) :
     Subsequent field projections extract their bits from this snapshot. -/
 private def productLocal (scope : Scope) (types : List CType) (ts : Tokens) :
     Option (Scope × List CType × List Action × Tokens) := do
-  let .name id :: .symbol "=" :: .name "vv_word_product" :: .symbol "(" :: rest := ts | none
+  let .name id :: start := ts | none
+  let rest ← Tokens.dropPrefix? start [.symbol "=", .name "vv_word_product", .symbol "("]
   guard (Lexer.identifier id && !scope.contains id)
   let scope := {scope with names := scope.names ++ [id], product := some id}
-  let (x,.symbol "," :: tail) ← expression scope rest | none
-  let (y,.symbol ")" :: .symbol ";" :: ts) ← expression scope tail | none
+  let ((x,y),.symbol ";" :: ts) ← argumentPair (expression scope) rest | none
   return (scope,types ++ [.uwide],[.initializeConst types.length (WordProduct.full x y)],ts)
 
 def constants (scope : Scope) (types : List CType) :
@@ -84,7 +84,9 @@ def branch (scope : Scope) (ts : Tokens) : Option (Action × Tokens) := do
 
 def action (scope : Scope) : Tokens → Option (Action × Tokens)
   | .name "if" :: .symbol "(" :: ts => branch scope ts
-  | ts => do
+  | ts => assign ts
+where
+  assign : TokenReader Action := fun ts => do
     let (dst,.symbol "=" :: rest) ← object scope ts | none
     let (rhs,.symbol ";" :: rest) ← expression scope rest | none
     return (.assign dst rhs,rest)

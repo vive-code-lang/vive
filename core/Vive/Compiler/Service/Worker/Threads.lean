@@ -27,7 +27,7 @@ def inspection (defs : Definitions) (main : C.Service.Wrapper) (texts : List Str
     Schedules.Inspection defs main (Option (PLift (Certificate defs main texts))) :=
   let fork := defs.any fun fn => fn.proc.blocks.any fun b => b.2.last matches .fork _
   if ok : fork && C.Service.Body.Parser.Pthreads.verify texts defs then
-    .request (C.Service.Body.Scheduling.Threads.monitor defs) fun h => ⟨(Bool.and_eq_true_iff.mp ok).2,h⟩
+    .request (C.Service.Body.Scheduling.Threads.checks defs) fun h => ⟨(Bool.and_eq_true_iff.mp ok).2,h⟩
   else .ready none
 
 variable {defs : Definitions} {main : C.Service.Wrapper}

@@ -75,6 +75,11 @@ def main (args : List String) : IO Unit := do
   projections ((System.FilePath.mk path).withFileName "snapshots.vive")
   let source ← Vive.Compiler.load path
   predicates source
+  for name in ["reloaded_copy", "stored_zero", "retained_refusal"] do
+    let graph ← IO.ofExcept (lowerKeys source name)
+    let compiled ← IO.ofExcept (Optimizer.run graph name)
+    let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
+      | throw (IO.userError s!"unproved word after forwarding a load in {name}")
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("ordered_reads",[true,false]), ("interval_reads",[false,true]),
                         ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("move_reads",[false,false]), ("record_margin",[false,true]),

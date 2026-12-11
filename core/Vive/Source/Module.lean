@@ -94,7 +94,7 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
       input := {input with frames := input.frames.insert path.toString (frameRoot graph)}
     if graph.frames.isEmpty || graph.modules.size > 1 || !context.providers.isEmpty then
       input := input.withImports path.toString graph
-    if graph.frames.isEmpty || hasValueFunctions graph then
+    if graph.checksValues then
       let roots ← graph.selectProviders context.providers
       let imports := graphImports graph ++ providerImports roots
       let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)
@@ -158,7 +158,7 @@ private def Snapshot.checkProviders (s : Snapshot) (choices : Implementations) :
           let (_,_,front) ← IO.ofExcept (frameWithValues file text (some file))
           pure (front.map (·.graph))
     if let some graph := graph? then
-      if graph.frames.isEmpty || hasValueFunctions graph then
+      if graph.checksValues then
         let selected := (s.providerRoots file (graphImports graph).size).eraseDups
         let roots ← graph.selectProviders context.providers
         let requested ← roots.mapM fun path => do
@@ -221,11 +221,13 @@ private def physicalImports (source : String) (modules : Std.HashSet String) : S
 /-- A mixed package binds explicit raw declarations before replacing its
     `implements` headers from the shared interface. Imported input groups
     contribute the same typed slots in this pass and in the body reader. -/
-def declarationHeaders (sources : Texts) (choices : Implementations)
+def declarationHeaders (sources : Texts) (choices : Implementations) (overlay : Std.HashMap String String)
     (templates : Surface.Frame.DeclarationFamilies := {}) (modules : Std.HashSet String := {}) :
     IO (Std.HashMap String Surface.Frame.Callables) := do
   let mut roots := []
-  let mut supplied := []
+  -- The capture prefers earlier entries. Mask manifest imports in the
+  -- roots while keeping unsaved versions of their physical dependencies.
+  let mut supplied := overlay.toList
   for (file,src) in sources.reverse do
     let (text,imports) := physicalImports src modules
     supplied := (file,text)::supplied

@@ -35,19 +35,6 @@ theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal 
     · simp_all [slotAt_eq]
     · cases ok
 
-private theorem multiplicities_count (indices : List Nat) (i : Nat) :
-    (multiplicities indices).getD i 0 = indices.count i := by
-  rw [multiplicities,List.foldl_eq_foldr_reverse,← List.count_reverse]
-  generalize indices.reverse = xs
-  induction xs with
-  | nil => simp
-  | cons j xs ih =>
-    rw [List.foldr_cons]
-    by_cases same : j = i
-    · subst j
-      simp [← Std.HashMap.getD_eq_getD_getElem?,ih]
-    · simp [Std.HashMap.getD_alter,same,ih]
-
 /-- The indexed checker returns the first refusal in declaration order. -/
 theorem checkCallArgs_eq (d : Caller) (indices : List Nat) (args : List (Nat × Ty)) :
     checkCallArgs d indices args = args.forM fun (i,t) => checkCallArg d indices i t := by
@@ -57,7 +44,7 @@ theorem checkCallArgs_eq (d : Caller) (indices : List Nat) (args : List (Nat × 
     obtain ⟨i,t⟩ := arg
     rw [checkCallArgs]
     split
-    · simp only [multiplicities_count,checkCallArg]
+    · simp only [slotCounts_eq,checkCallArg]
     · rw [ih]
       rfl
 

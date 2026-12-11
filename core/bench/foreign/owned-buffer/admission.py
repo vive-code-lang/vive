@@ -24,10 +24,12 @@ def check(core,work,source,run):
         assert body.count(old)==1
         path=work/(label+'.vive');path.write_text(body.replace(old,new))
         refuse(label,[vive,'check',path],reason)
-    for ty in ('slice<word>','bytes','buffer<buffer<word>>'):
+    for ty,reason in [('slice<word>','foreign object loans require noescape'),
+                      ('bytes','foreign byte views require noescape'),
+                      ('buffer<buffer<word>>','words or owned word buffers')]:
         path=work/('bad-type-'+str(len(rejected))+'.vive')
         path.write_text('private foreign trusted nounwind proc raw c vive_bad in x:'+ty+' ok = err =\n')
-        refuse(ty,[vive,'check',path],'words or owned word buffers')
+        refuse(ty,[vive,'check',path],reason)
     cross="""
 proc crossed in a:slice<word> b:slice<word> q:Pending<Submitted>@a event:Receipt<Target>@b data?:buffer<word> n?:word er?:word done?:Settled@a ok a b data n er done err a b q
   call target_alone a q event data n er done else no

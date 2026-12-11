@@ -100,7 +100,7 @@ private theorem Watch.window {p : Checked} {k : Watch p.records} (was : k.keeps 
 private theorem Watch.release {k : Watch rs} (was : k.keeps q s) (ids : List Nat) :
     k.keeps q (moveArgs s ids) := by
   intro j v live
-  rw [Ownership.move_at] at live
+  rw [moveArgs_value] at live
   split at live <;> first | contradiction | exact was j v live
 
 private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.keeps q s) (valid : Interleaving.valid m k.view)

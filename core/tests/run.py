@@ -180,7 +180,7 @@ SUITES = {
         python('source_forms/propagate.py', 'vive', 'nativeC'), python('source_forms/word_or.py', 'vive', 'nativeC'),
     ],
     'core-host-integration': [
-        unit('HostTransport'), lean('foreign_callback/Ownership.lean'),
+        unit('HostTransport'), unit('OutputPlacement'), lean('foreign_callback/Ownership.lean'),
         python('host_views.py', 'nativeC', imports('checked_optimizer/HostViews.lean')),
         python('host_storage/check.py', 'nativeC'), python('host_text/check.py', 'nativeC'),
         python('scan_views.py', 'nativeC'), python('initialization/check.py', 'nativeC'),

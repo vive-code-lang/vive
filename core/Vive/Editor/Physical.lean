@@ -93,7 +93,7 @@ private def packetSymbols (doc : Document) (name : Token) (entries : Core.Packed
 
 /-- A lowered receiver call retains the source column and the selected
     target. Storage types alone cannot recover an alias-specific method. -/
-private def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
+def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
   let .ok (some call) := line.content.call? | none
   let tokens := idx.doc.row line.number
   let pos ← tokens.findIdx? (·.column == line.column)

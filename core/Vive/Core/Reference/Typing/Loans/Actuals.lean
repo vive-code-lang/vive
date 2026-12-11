@@ -41,8 +41,7 @@ theorem unwindowed (app : Application g d [] xs ws) (atArg : xs[j]? = some i)
     simp [Ty.isWindow,byte] at kind
   obtain ⟨children,eq,chosen,saved⟩ := prepare_views prep
   constructor
-  · rw [eq,untouched (by rwa [chosen])]
-    simp only [CallInventory.value_eq_join,List.getElem?_toArray,List.getElem?_map,atArg,Option.map,Option.join,Option.bind,id]
+  · rw [eq,untouched (by rwa [chosen]),gatherArgs_value _ _ atArg]
   exact untouched (by rwa [saved,List.mem_reverse])
 
 theorem SuppliedBy.actual (h : SuppliedBy d args dst v) (app : Application g d [] xs ws)

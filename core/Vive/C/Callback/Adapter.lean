@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Trampoline
 import Vive.C.Scalar.Foreign.Handler
+import Vive.C.TranslationUnit
 
 /-! Read the function containing the stack context, the foreign call, the post-call fault check and both publication branches. The callback, context pointer, input projections and final stage are resolved by name. -/
 namespace Vive.C.Callback
@@ -65,7 +66,7 @@ def adapter : Read Adapter := do
   return {callback,worker,symbol,inputs,raiseFault,publish}
 
 def parse (text : String) : Option Adapter := do
-  complete adapter (← Scalar.Lexer.tokenize (text.replace Scalar.Foreign.Parser.annotation " "))
+  complete adapter (← Scalar.Lexer.tokenize (Scalar.Foreign.Parser.unannotated text))
 
 end Parser
 

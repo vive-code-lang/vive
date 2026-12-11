@@ -37,6 +37,27 @@ end
     invoke(p, tmp/'cache', 'build', '-o', tmp/'cursor.so', error="edit input 'pos'")
 
 
+def qualified_sum(tmp):
+    p = tmp / 'choices'
+    p.mkdir()
+    (p/'vive.toml').write_text('[package]\nname="choices"\nversion="1"\n'
+        '[[module]]\nname="remote"\nsurface=["remote.vive"]\n'
+        '[[module]]\nname="client"\nsurface=["client.vive"]\n')
+    (p/'remote.vive').write_text('module remote; pub domain N=0..9; '
+        'pub sum Pick { Pick(N), Fresh(N) } pub Fresh(n:N) -> N => 1;')
+    client = p/'client.vive'
+    body = ('module client; import remote as r; '
+            'pub run(n:r.N) -> r.N => match r.Pick.Fresh(n) { '
+            'Pick(_) => 0; Fresh(x) => x + r.Fresh(x); };')
+    client.write_text(body)
+    cache = tmp/'choices-cache'
+    assert command('run', p, cache, '--entry', 'client.run', '--inputs', '7')['result'] == 8
+    for spelling, reason in [('remote.Pick.Fresh', 'not imported'), ('r.Pick', 'unknown function'),
+                             ('r.Pick.Missing', 'unknown alternative r.Pick.Missing')]:
+        client.write_text(body.replace('r.Pick.Fresh', spelling))
+        command('check', p, cache, error=reason)
+
+
 def package_recursion(tmp):
     project = tmp / 'recursive'
     project.mkdir()
@@ -168,5 +189,26 @@ implements score in x out?
     assert score() == {'status': 'ok', 'result': 35}
 
 
+def signed_domain_calls(tmp):
+    """Each branch proves one interval of the sign-extended input word."""
+    p = tmp / 'signed'
+    p.mkdir()
+    (p / 'vive.toml').write_text('[package]\nname="pair"\nversion="1"\n'
+        '[[module]]\nname="units"\nsurface=["units.vive"]\n'
+        '[[module]]\nname="reader"\ncore=["body.vive"]\n')
+    (p / 'units.vive').write_text("module units; pub domain Item = -8..7; pub id(x:Item) -> Item => x;")
+    body = p / 'body.vive'
+    header = 'import units as m\nfn send(x:word) -> word\n'
+    high = 2**64 - 8
+    body.write_text(header + '  return m.id(x)?\n')
+    command('check', p, tmp / 'cache', error=f'0..7 or {high}..word.max')
+    body.write_text(header + '  if x >= 0xffff_ffff_ffff_fff8 return m.id(x)?\n  guard x <= 7\n  return m.id(x)?\n')
+    for x in (7, 8, high - 1, high):
+        result = command('run', p, tmp / 'cache', '--entry', 'reader.send', '--inputs', str(x))
+        ok = x in (7, high)
+        assert result['status'] == ('ok' if ok else 'err') and result['result'] == (x if ok else None)
+
+
 if __name__ == "__main__":
-    run(renamed_edit, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer)
+    run(renamed_edit, qualified_sum, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer,
+        signed_domain_calls)

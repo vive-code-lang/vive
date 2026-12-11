@@ -11,7 +11,7 @@ abbrev Names := List (ProcInstance × String)
 
 def instanceOf (named : Names) (symbol : String) : Option ProcInstance :=
   if named.isEmpty then some ⟨symbol,[]⟩
-  else (named.find? (·.2 == symbol)).map Prod.fst
+  else (findDecl? named Prod.snd symbol).map Prod.fst
 
 def symbolOf (named : Names) (i : ProcInstance) : Option String :=
   if named.isEmpty then if i.types.isEmpty then some i.name else none

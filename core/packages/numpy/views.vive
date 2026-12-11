@@ -4,7 +4,7 @@ places: word
 
 # The host grants this module only to providers of stable, owned storage.
 extern c noescape wrap kind address count base readonly -> raw = vive_numpy_external nonnull
-fn numpy_view<T> address count base readonly -> :PyNDArray<T>
+fn numpy_view<T> address count base readonly -> PyNDArray<T>
   raw = wrap(numpy_kind<T>()?, address count base readonly)?
   return .(py_adopt(raw)?)
 

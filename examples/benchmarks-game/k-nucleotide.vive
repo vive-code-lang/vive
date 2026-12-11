@@ -96,7 +96,7 @@ private fn frequencies(edit out:Stream, bases:bytes, k, alphabet:bytes)
     thousandths = scaled / total
     twice = 2 * (scaled % total)
     if twice > total || (twice == total && (thousandths & 1))
-      thousandths += 1
+      thousandths++
     print_fixed(edit out, thousandths, 1000)?
     write(edit out, "\n")?
   write(edit out, "\n")?

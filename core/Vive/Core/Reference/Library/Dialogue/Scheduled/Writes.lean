@@ -37,7 +37,7 @@ theorem putBack {s out : Slots} {xs : List Nat} (profile : Prefix (gatherArgs s 
   apply Range.restore_eq rfl (fun _ _ _ => rfl)
   intro i j inside ⟨pos,_⟩
   have room : j < (gatherArgs s xs).size := by simpa using (List.getElem?_eq_some_iff.mp pos).1
-  rw [profile.read j room,Range.gather_at s xs pos,getElem!_pos s i inside,getElem?_pos s i inside]
+  rw [profile.read j room,gatherArgs_value s xs pos,getElem!_pos s i inside,getElem?_pos s i inside]
 
 theorem gathered (e : Env) (s : Cells) (arm : Parallel.Arm) :
     Interleaving.gather (e.slots s) arm = e.slots (s.gather arm.slots) := ((world e).args s _).symm

@@ -123,7 +123,14 @@ including when one of its fields needs a missing record.
 An owner can have a different Surface name when exactly one Core input
 has the required type. If several inputs share that type, use the names
 listed by the diagnostic. An edit or a view must retain the corresponding
-Core input on both exits.
+Core input on both exits. If an exit returns a different carrier, compare
+the reported Core type with the type the resource's finalizer consumes.
+
+A stored variant can declare its constructors in a different order.
+Match their names and keep the payload fields in order. A misspelled
+constructor shows the unexpected and missing names. A payload mismatch
+shows the instantiated Core types and the types bound by Surface.
+For example, a Surface domain backed by a word appears as `word`.
 
 If two providers return the same owning sum as a stored Core variant,
 both must use the same variant. The diagnostic at the second prototype
@@ -157,6 +164,13 @@ If the provider exports `surface_export`, pass another name with `--export-name`
 The default name and generated helpers cannot overlap public procedures imported
 into the unit. A saved interface reserves each public name even if Surface
 cannot read its signature. You can still select another procedure.
+
+Frame aliases use Core name syntax, which allows a hyphen after the first
+character. They must avoid all local procedures and public imports. A private
+procedure in another file keeps its own meaning if you reuse its name.
+For `--entry 'pass<K:key>' --export-name keep`, the forwarding declaration
+and map name `keep<K:key>`. A caller can specialize it as `keep<word>`.
+[Examples](tests/component/test_named_exports.py)
 
 In a mixed source file, generated value helpers also avoid every local
 `fn` and `proc` name, including declarations the value entry never calls.

@@ -41,12 +41,25 @@ def Files.earlyProvider (files : Files) (file : String) (rows : Array Headers.He
   | some m => (FrameInterface.ofModule m true).toOption.getD {}
   | none => {codes := codeHeaders file rows needed}
 
+/-- Index the providers for early declaration lookup on authored
+    names and body lookup after expansion. Parsed modules supply their
+    published names without reading the source text. -/
+@[specialize] def Files.nominalIndex (files : Files) (sources : List α)
+    (fileOf text : α → String) : NominalIndex := Id.run do
+  let mut index : NominalIndex := {}
+  for input in sources do
+    let file := fileOf input
+    let names := files.typeInventory file (Thunk.mk fun _ => text input)
+    for n in names.nominal do index := index.insert n (file :: index.getD n [])
+  return index
+
 def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
     (literal : Thunk DeclarationIndex) (earlier : Thunk Projections) : Surface.Frame.Codes :=
   let paths := Thunk.mk fun _ => (importsFor files.dependencies file).erase file
   let scope := literal.map fun providers =>
     (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths.get).codes
   {indirect := some (DeclarationIndex.lookup? scope external earlier paths)
+   nominal? := fun n => external.nominal? n <|> literal.get.nominals.get.lookup? paths.get.contains n
    inheritedRows? := fun n =>
      let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths.get n) (earlier.get.lookupRows? paths.get n)
      Surface.Frame.NamedRows.merge? imported (external.namedRows? n)}
@@ -79,7 +92,8 @@ def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {}
     (templates : Surface.Frame.DeclarationFamilies := {})
     (available : FamilyMap := files.availableFamilies.toOption.getD {})
     (published := files.templateProviders templates available) : DeclarationScopes :=
-  let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({},{})
+  let nominals := Thunk.mk fun _ => files.nominalIndex files.texts Prod.fst Prod.snd
+  let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({nominals},{})
   let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
     let rows := Headers.groups src
     let names := rows.toList.filterMap fun row =>

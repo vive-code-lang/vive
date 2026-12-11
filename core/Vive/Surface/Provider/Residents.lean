@@ -63,19 +63,19 @@ private def acquire (c : Catalog) (env : TypeEnv) (owners : Owners) (role d : De
   if !isAnchor && !fs.all (fun f => !f.entry || (f.ok && f.err && !hasLoan f &&
       (f.ty == .ref carrier || f.ty == .word || f.ty == .ref .word))) then
     throw "resident inputs must be retained references and words"
-  let wordReferences := if isAnchor then #[] else fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref .word)
+  let index := Inputs.of fs
   let mut actuals := #[]
   let mut wordViews := #[]
   for ((name,ty),i) in sig.params.zipIdx do
     if i == sourceIndex then actuals := actuals.push (reference.name,reference.ty)
-    else if let some (formal,position) := wordReferences.find? (·.1.name == name) then
+    else if let some (formal,position) := (if isAnchor then none else index.wordReference? name) then
       unless (env.domain ty).isSome && fn.params[i]?.any (·.type.isSome) do
         throw "resident word references require an explicit numeric value parameter"
       actuals := actuals.push (name,formal.ty)
       wordViews := wordViews.push position
     else actuals := actuals.push (name,.word)
   let err ← refusal env bad
-  let inputs ← matchInputs callee fs actuals
+  let inputs ← index.bind callee actuals
   if let some old := previous then
     unless isAnchor do throw "a resident role requires exactly one producer"
     unless old.kind == .anchored && old.parent == parent && old.parentInput == sourceIndex do
@@ -128,7 +128,7 @@ private def operation? (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl
   unless env.isScalar ok do throw "anchored operations require one scalar value payload"
   let err ← refusal env bad
   let actuals := if parentInput == 0 then #[reference,held] else #[held,reference]
-  let inputs ← matchInputs callee fs (actuals.map fun f => (f.name,f.ty))
+  let inputs ← (Inputs.of fs).bind callee (actuals.map fun f => (f.name,f.ty))
   return some {
     callee, formals := fs, inputs, ownerViews := #[referenceAt],
     copiedWord := some itemAt, ok := {outputs := #[itemAt]}, err}

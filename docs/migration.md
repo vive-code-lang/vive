@@ -105,10 +105,14 @@ flips 64 bits before checking those bounds. To flip eight bits of an
 Suppose `Fresh` names both a function returning `N` and a tag
 of `sum Choice { Fresh(N), Empty }`. Without a typed caller,
 draft 490 could infer `N` for `relay(n:N) { return Fresh(n); }`.
-The unresolved choice now reports `S_INFERENCE`.
+The unresolved choice now reports `S_INFERENCE`. Even a tag in
+a private sum in a linked module can cause this ambiguity.
 
 Use `relay(n) -> N => Fresh(n);` to call the function.
-Use `-> Choice` to construct the tagged value.
+Use `-> Choice` or `relay(n) => Choice.Fresh(n);` to construct
+the tagged value. For a public sum imported under `r`, write
+`r.Choice.Fresh(n)`. If `r` also exports a function named `Fresh`,
+`r.Fresh(n)` selects it.
 
 ### Put a jump label on a separate line
 

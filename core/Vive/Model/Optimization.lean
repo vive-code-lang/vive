@@ -9,7 +9,7 @@ open Vive.Analysis
 open Language
 
 private def fixedEdge (saved : SavedSlots.Plan) (entryReturns : Array (Option Bool)) (id : Nat)
-    (stmt : Constants.Statement) : Option Constants.Statement :=
+    (stmt : Statement) : Option Statement :=
   (Scratch.emptyRestore saved id stmt).orElse fun _ => ForkEdges.rewrite? entryReturns stmt
 
 private def changes (saved : SavedSlots.Plan) (entryReturns : Array (Option Bool))

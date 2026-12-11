@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Callback.Workers.Map
 import Vive.C.Sync.Native.Step
 
 /-! Interpret all symbolic words in the active, suspended and captured private frames. The map commutes with storing a frame, taking pointer actuals, restoring a result and selecting the parent’s continuation after a join. -/

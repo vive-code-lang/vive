@@ -1,14 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Call
+import ViveProofs.Libraries.IndexedSort.Target
 
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
-
-abbrev Target (p : Checked) := Worker p (fun _ => Unit)
-
-def target (p : Checked) (q : CheckedProc) (pc : Nat) : Option (Target p) :=
-  Worker.find? p q pc fun _ => some ()
 
 structure Helpers (p : Checked) where
   leaf : Target p
