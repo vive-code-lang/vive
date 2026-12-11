@@ -8,24 +8,15 @@ namespace ViveProofs.Renderer.Floating.Flow
 open Vive.Core Native Reference
 open WordDemand (Mask narrow project stored)
 open Native.FloatingC.Flow (Places homes locations)
-open Native.FloatingC.Flow.Projection (mask wide Plan)
+open Native.ScalarC.Low (mask)
+open Native.FloatingC.Flow.Projection (wide Plan)
 open Vive.C.Scalar (Variable Address Store CType Number)
 open Renderer.Workers (WordVal)
 
 variable {q : CheckedProc} {vs : Places} {w : Vive.C.Floating.Worker} {addr : Address} {s : Slots} {store : Store} {i : Nat}
 
-theorem fixed (h : i < q.decl.args.length) : narrow (mask q vs) i = false := by
-  simp [mask,narrow,WordDemand.localMask,Array.getElem?_append_left,h]
-
-theorem small (h : narrow (mask q vs) i) (hit : vs i = some v) : v.ty = .u32 := by
-  by_cases inside : i < q.decl.args.length
-  · rw [fixed inside] at h; contradiction
-  simp only [mask,narrow,WordDemand.localMask,Array.getElem?_append,Array.size_replicate,inside,if_false,
-    Array.getElem?_mapIdx] at h
-  cases l : q.decl.locals.toArray[i-q.decl.args.length]? <;> simp [l] at h
-  have bound := (Array.getElem?_eq_some_iff.mp l).1
-  have hi : i < q.decl.slots.length := by simp [Proc.slots] at *; omega
-  simpa [show q.decl.args.length + (i-q.decl.args.length) = i by omega,hi,hit] using h.2
+theorem fixed (h : i < q.decl.args.length) : narrow (mask q vs) i = false :=
+  WordDemand.localMask_formal h
 
 def encoded (m : Mask) (i : Nat) : Reference.Value → Option Number
   | .word x => some ⟨ScalarC.Low.ty m i,(stored m i x).toNat⟩
@@ -50,7 +41,7 @@ theorem ExactSpace.cells (h : ExactSpace vs addr store s) : Cells q vs addr stor
   unfold encoded at eq
   split at eq
   · have ty := (all _ _ has rfl).1
-    rw [small low hit] at ty
+    rw [ScalarC.Low.mask_type low hit] at ty
     change CType.u32 = CType.u64 at ty
     contradiction
   exact all x n has eq

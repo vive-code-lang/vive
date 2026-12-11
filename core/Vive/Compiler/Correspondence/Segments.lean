@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.ListCounts
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Checkpoints
 
 /-! Isolate the current evaluation of an operand sequence. Within it
@@ -66,21 +67,17 @@ def increases (base stop i : Nat) : Instr → Prop
 instance : Decidable (increases base stop i ins) := by cases ins <;> unfold increases <;> infer_instance
 
 abbrev Increasing (p : Program) (base stop : Nat) :=
-  ∀ i ∈ List.range p.schedule.code.size, increases base stop i p.schedule.code[i]!
-
-private theorem Increasing.at_ (proof : Increasing p base stop) (hit : p.read i = some ins) : increases base stop i ins := by
-  obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp hit
-  simpa only [getElem!_pos p.schedule.code i bound,eq] using proof i (List.mem_range.mpr bound)
+  Certification.Every p.schedule.code (increases base stop)
 
 theorem Increasing.previous (inc : Increasing p base stop)
     (tick : SourceTick p q policy i s before j t log) (started : base < j) (here : j ≤ stop) : base ≤ i ∧ i ≤ j := by
   cases tick with
   | stay | localTransfer => exact ⟨Nat.le_of_lt started,Nat.le_refl _⟩
   | jump site =>
-    obtain ⟨lo,lt⟩ := inc.at_ site started here
+    obtain ⟨lo,lt⟩ := inc site started here
     exact ⟨lo,Nat.le_of_lt lt⟩
   | act site run =>
-    have h := inc.at_ site
+    have h := inc site
     split at started <;> rename_i mode <;> simp only [mode,Bool.false_eq_true,↓reduceIte] at here ⊢
     · obtain ⟨lo,lt⟩ := h.1 started here
       exact ⟨lo,Nat.le_of_lt lt⟩
@@ -97,14 +94,14 @@ theorem Increasing.segment (inc : Increasing p base stop)
   | @jump k s events dst prior hit ih =>
     by_cases entry : dst = base
     · exact ⟨_,.begin_ entry (.jump prior hit)⟩
-    obtain ⟨lo,lt⟩ := inc.at_ hit (Nat.lt_of_le_of_ne active.1 (Ne.symm entry)) active.2
+    obtain ⟨lo,lt⟩ := inc hit (Nat.lt_of_le_of_ne active.1 (Ne.symm entry)) active.2
     obtain ⟨trail,seg⟩ := ih ⟨lo,Nat.le_trans (Nat.le_of_lt lt) active.2⟩
     exact ⟨_,.jump seg hit lt⟩
   | @act k s events op y n e ok t prior hit act ih =>
     by_cases entry : (if ok then y else n) = base
     · exact ⟨_,.begin_ entry (.act prior hit act)⟩
     have step : Progress base stop k (if ok then y else n) := by
-      split <;> first | exact (inc.at_ hit).1 | exact (inc.at_ hit).2
+      split <;> first | exact (inc hit).1 | exact (inc hit).2
     obtain ⟨lo,lt⟩ := step (Nat.lt_of_le_of_ne active.1 (Ne.symm entry)) active.2
     obtain ⟨trail,seg⟩ := ih ⟨lo,Nat.le_trans (Nat.le_of_lt lt) active.2⟩
     exact ⟨_,.act seg hit act lt⟩
