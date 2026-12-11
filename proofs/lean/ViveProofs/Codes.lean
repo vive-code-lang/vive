@@ -107,4 +107,13 @@ theorem column_owner {cs : Codes} {owner field : String} {col : ColumnName}
     cases found.2
     exact ⟨g,group,rfl,rfl⟩
 
+/-- Every offset and sparse key up to the pool limit fits its
+    little-endian load, including a final offset exactly at a width boundary. -/
+theorem index_layout {stop n : Nat} (fits : stop < 2 ^ 64) (bound_ : n ≤ stop) :
+    let fmt := BytePool.layoutFor stop
+    !fmt.bigEndian ∧ n < 2 ^ (8 * fmt.bytes) := by
+  unfold BytePool.layoutFor
+  split <;> try (split <;> try split)
+  all_goals simp [Vive.Core.ByteLayout.bigEndian, Vive.Core.ByteLayout.bytes]; omega
+
 end ViveProofs.Codes
