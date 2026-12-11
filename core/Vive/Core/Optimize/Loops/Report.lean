@@ -12,9 +12,6 @@ namespace Vive.Core.Loops.Report
 
 open Vive.JsonOutput (encode object)
 
-def name [Repr α] (value : α) : String :=
-  ((reprStr value).splitOn ".").getLast!
-
 private def argName (slot : Nat → String) : Arg → String
   | .reg i => "%" ++ slot i
   | .lit n => toString n
