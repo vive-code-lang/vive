@@ -240,6 +240,10 @@ whether a caller always receives a result. For example, `map_reserve`
 uses a different bucket placement for word keys. Both placements
 return a position on every path.
 
+An open `policy fn` can have a binding that refuses even when its
+default always succeeds. Admission and `sourceProgram` keep a local
+loan live across the call if the refusal branch still needs it.
+
 **Exit 0 means the query ran.** Read each result you rely on. Full reports
 include `theorems`, `claims` and the applicable `assumptions`. On
 `unsupported`, `firstUnsupported` gives the reason and, when available,
