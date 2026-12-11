@@ -2,9 +2,11 @@
 """Build, inspect and test Vive from one checkout with its pinned Core toolchain."""
 import argparse
 from functools import cache
+from glob import iglob
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -17,14 +19,13 @@ SURFACE_TESTS = ROOT / 'surface/tests'
 sys.path.insert(0, str(ROOT))
 
 TOOLS = ['vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations']
-SOURCE_TREES = {CORE / 'Vive': CORE, CORE / 'tests/unit': CORE, PROOFS / 'ViveProofs': PROOFS}
 
 
 @cache
-def named_roots():
-    """Find named Lake roots and their source directories."""
+def lake_sources():
+    """Map registered modules and submodule trees to their Lake source roots."""
     import tomllib
-    sources = {}
+    modules, trees = {}, {}
     for project in (CORE, PROOFS):
         manifest = project / 'lakefile.toml'
         if not manifest.is_file():
@@ -34,17 +35,20 @@ def named_roots():
             base = (project / target.get('srcDir', '')).resolve()
             roots = target.get('roots', [target.get('root', target['name'])])
             for name in roots + target.get('globs', []):
-                if name.endswith(('.*', '.+')):
-                    continue
                 parts = [part.strip('«»') for part in name.split('.')]
+                if parts[-1] in ('*', '+'):
+                    glob = parts.pop()
+                    trees[base.joinpath(*parts)] = project, base
+                    if glob == '+':
+                        continue
                 path = base.joinpath(*parts).with_suffix('.lean')
                 if path.is_file():
-                    sources[path] = project, base
-    return sources
+                    modules[path] = project, base
+    return modules, trees
 
 
 def edited_modules():
-    roots = [p.relative_to(ROOT) for p in (*SOURCE_TREES, *named_roots())]
+    roots = [p.relative_to(ROOT) for group in lake_sources() for p in group]
     tracked = ['diff', '--name-only', '--diff-filter=ACMR', '-z', 'HEAD']
     added = ['ls-files', '--others', '--exclude-standard', '-z']
     files = set()
@@ -55,32 +59,38 @@ def edited_modules():
 
 
 def module_indexes():
-    for sources, project in SOURCE_TREES.items():
-        library = project / '.lake/build/lib/lean' / sources.name
-        for index in library.rglob('*.ilean'):
-            yield sources / index.relative_to(library).with_suffix('.lean'), index
-    for path, (project, base) in named_roots().items():
+    """Pair checkout-relative source names with indexes under their Lake roots."""
+    modules, trees = lake_sources()
+    for tree, (project, base) in trees.items():
+        library = project / '.lake/build/lib/lean' / tree.relative_to(base)
+        source = tree.relative_to(ROOT)
+        for name in iglob('**/*.ilean', root_dir=library, recursive=True, include_hidden=True):
+            yield (source / name).with_suffix('.lean'), library / name
+    for path, (project, base) in modules.items():
         index = project / '.lake/build/lib/lean' / path.relative_to(base).with_suffix('.ilean')
         if index.is_file():
-            yield path, index
+            yield path.relative_to(ROOT), index
 
 
 def indexed_modules(declarations):
-    """Find compiler, unit and proof clients by resolved Lean declaration name."""
+    """Find local clients by resolved Lean declaration name."""
     hits = {name: set() for name in declarations}
-    # Lean stores reference identifiers as JSON strings inside each .ilean file.
-    needles = [json.dumps(json.dumps(name, ensure_ascii=False), ensure_ascii=False)[1:-1].encode()
-               for name in hits]
+    # Lean stores each reference identifier as a JSON string. Match literals
+    # at both levels before decoding the index or an individual identifier.
+    quoted = [json.dumps(name, ensure_ascii=False) for name in hits]
+    stored = [json.dumps(name, ensure_ascii=False)[1:-1].encode() for name in quoted]
+    in_identifier = re.compile('|'.join(map(re.escape, quoted)))
+    in_index = re.compile(b'|'.join(map(re.escape, stored)))
     for path, index in module_indexes():
         raw = index.read_bytes()
-        if not any(name in raw for name in needles):
-            continue
-        if not path.is_file():
+        if not in_index.search(raw) or not (ROOT / path).is_file():
             continue
         for identifier in json.loads(raw)['references']:
+            if not in_identifier.search(identifier):
+                continue
             name = json.loads(identifier).get('c', {}).get('n')
             if name in hits:
-                hits[name].add(str(path.relative_to(ROOT)))
+                hits[name].add(str(path))
     return hits
 
 
@@ -89,19 +99,19 @@ def lake_target(target):
         return target
     from scripts.lean_tools import module_name
     path = (ROOT / target).resolve()
-    if path in named_roots():
-        _, base = named_roots()[path]
-    elif path.is_relative_to(PROOFS):
-        base = PROOFS
+    modules, trees = lake_sources()
+    owner = modules.get(path) or next((trees[p] for p in path.parents if p in trees), None)
+    if owner:
+        _, base = owner
     else:
-        base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
+        base = PROOFS if path.is_relative_to(PROOFS) else CORE
     return '+' + module_name(path.relative_to(base))
 
 
 def surface_target(name):
     path = ROOT / name
-    if path.suffix == '.py' and path.is_relative_to(SURFACE_TESTS):
-        return '.'.join(path.relative_to(SURFACE_TESTS).with_suffix('').parts)
+    if path.is_relative_to(SURFACE_TESTS):
+        return '.'.join(path.relative_to(SURFACE_TESTS).parts).removesuffix('.py')
     return name.removeprefix('surface.tests.')
 
 
@@ -121,13 +131,31 @@ CORE_SUITES = {
 }
 
 
+def build_inputs(args, parser):
+    if not args.targets and not args.changed and not args.uses:
+        return TOOLS
+    targets = args.targets + (edited_modules() if args.changed else [])
+    if args.uses:
+        hits = indexed_modules(args.uses)
+        absent = [name for name, paths in hits.items() if not paths]
+        if absent:
+            parser.error('No local Lean references for ' + ', '.join(absent) +
+                         '. Check the defining namespace and build a module that uses the declaration.')
+        clients = sorted(set().union(*hits.values()))
+        unit = 'module' if len(clients) == 1 else 'modules'
+        print(f'Local Lean indexes selected {len(clients)} {unit}.', file=sys.stderr)
+        targets.extend(clients)
+    return list(dict.fromkeys(targets))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake', help='explicit Lake executable')
     commands = parser.add_subparsers(dest='command', required=True)
     build = commands.add_parser('build', help='build compiler tools or selected Lean modules')
-    build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler, unit and proof .lean paths')
-    build.add_argument('--changed', action='store_true', help='include edited Vive, unit and ViveProofs modules and named Lake roots')
+    build.add_argument('targets', nargs='*', help='Lake targets or checkout-relative Lean source paths')
+    build.add_argument('--list', action='store_true', help='list selected source paths and Lake targets without building')
+    build.add_argument('--changed', action='store_true', help='include edited Lean modules registered with Lake')
     build.add_argument('--uses', action='append', metavar='DECL',
                        help='include modules whose local Lean index names this fully qualified declaration (repeatable)')
     check = commands.add_parser('check', help='run a focused development suite')
@@ -135,7 +163,7 @@ def main():
     check.add_argument('more', nargs='*', metavar='LAYER', help='additional Core or stdlib suites sharing this build')
     check.add_argument('--match', help='match a substring or glob in test paths or Surface unittest names')
     check.add_argument('--test', nargs='+', action='extend', default=[], metavar='TARGET',
-                       help='select test files from the checkout root or Surface unittest names')
+                       help='select test files from the checkout root or Surface unittest groups and names')
     for name, description in [('opt', 'build the optimizer CLI and forward its arguments'),
                               ('inspect', 'show state and try calls at a Core source line or PC'),
                               ('coverage', 'report checks, proofs and native trust per Core procedure')]:
@@ -160,6 +188,16 @@ def main():
         args.args = rest + args.args
     elif rest:
         parser.error('unrecognized arguments: ' + ' '.join(rest))
+
+    if args.command == 'build':
+        args.targets = build_inputs(args, parser)
+        if args.list:
+            for target in args.targets:
+                print(target)
+            return
+        if not args.targets:
+            print('No edited Lean modules.')
+            return
 
     from scripts.lean_tools import lake_for, lean_tools
     try:
@@ -196,27 +234,22 @@ def surface_python(run, python):
 def check_surface(args, run, env, lake, python):
     # Receiver fixtures compare canonical paths, including their temporary roots.
     env['TMPDIR'] = str(Path(tempfile.gettempdir()).resolve())
-    selection = [surface_target(name) for name in args.test]
-    unit = selection and all(name.startswith('unit.') for name in selection)
+    # An empty name selects the entire discovery root.
+    selection = [surface_target(name) for name in args.test] or ['']
+    unit = all(name.partition('.')[0] == 'unit' for name in selection)
     if not unit:
         (ROOT / '.local/object-model-research').mkdir(parents=True, exist_ok=True)
         python = surface_python(run, python)
-    if not selection and not args.match:
-        run(['make', 'test-surface', f'PYTHON={python}'])
-        return
-
     targets = ['surfaceCompiler'] if unit else TOOLS
-    collections = {'component.test_std_deque', 'component.test_std_hashmap',
+    collections = {'', 'component', 'component.test_std_deque', 'component.test_std_hashmap',
                    'component.test_std_vector', 'component.test_std_vector_bool_queries'}
-    if not selection or any('.'.join(name.split('.')[:2]) in collections for name in selection):
+    if any('.'.join(name.split('.')[:2]) in collections for name in selection):
         targets = [*targets, 'collectionCases']
     run([lake, 'build', *targets], CORE)
-    env['PYTHONPATH'] += os.pathsep + str(SURFACE_TESTS)
-    if not selection:
+    if any(name != 'unit' and (SURFACE_TESTS / name).is_dir() for name in selection):
         run([python, ROOT / 'scripts/artifacts.py', 'restore', 'research'])
-        selection = ['discover', '-s', SURFACE_TESTS, '-p', 'test_*.py']
-    match = ['-k', args.match] if args.match else []
-    run([python, '-m', 'unittest', *selection, *match])
+    match = ['--match', args.match] if args.match else []
+    run([python, ROOT / 'scripts/surface_tests.py', SURFACE_TESTS, *selection, *match])
 
 
 def run_command(args, parser, resolved, env):
@@ -235,21 +268,7 @@ def run_command(args, parser, resolved, env):
         return CORE/'.lake/build/bin'/target
 
     if args.command == 'build':
-        targets = args.targets + (edited_modules() if args.changed else [])
-        if args.uses:
-            hits = indexed_modules(args.uses)
-            absent = [name for name, paths in hits.items() if not paths]
-            if absent:
-                parser.error('No local Lean references for ' + ', '.join(absent) +
-                             '. Check the defining namespace and build a module that uses the declaration.')
-            clients = sorted(set().union(*hits.values()))
-            unit = 'module' if len(clients) == 1 else 'modules'
-            print(f'Local Lean indexes selected {len(clients)} {unit}.', file=sys.stderr)
-            targets.extend(clients)
-        if not targets and args.changed:
-            print('No edited compiler, unit or proof modules.')
-            return
-        names = dict.fromkeys(map(lake_target, targets or TOOLS))
+        names = dict.fromkeys(map(lake_target, args.targets))
         # The proof workspace can build Core dependencies in the same invocation.
         proof_roots = ('ViveProofs', 'viveProofs', 'AuditProject', 'proofAudit')
         proof = any(name.lstrip('+@').startswith(proof_roots) for name in names)

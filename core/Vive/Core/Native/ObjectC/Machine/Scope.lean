@@ -6,7 +6,7 @@ namespace Vive.Core.Native.ObjectC.Machine
 open C.Objects (Storage Variable)
 open C.Objects.Machine (Code Vars ctype index numeric)
 open ScalarC (Homes)
-open C.Scalar (Place)
+open C.Scalar (Place Expr)
 
 abbrev wide := Storage.integer IntDomain.word.rep
 
@@ -150,6 +150,11 @@ def Scope.destination (s : Scope) (i : Nat) (layout : ByteLayout) :=
   if s.cell half i then
     if layout.maxValue.toNat < 2^32 then s.home i else none
   else s.address i
+
+def Scope.len (s : Scope) (a : Nat) (e : Expr) :=
+  (s.kind a).descriptor ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
+
+instance : Decidable (Scope.len s a x) := by unfold Scope.len; infer_instance
 
 def Scope.word (s : Scope) : Arg → Prop
   | .lit _ => True

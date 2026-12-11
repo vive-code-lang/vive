@@ -46,12 +46,12 @@ abbrev Words (n : Nat) (args : Slots) := ∀ (i : Nat), i < n → ∃ w, args[i]
 private theorem Ready.entry (vacant : VacantLocals proc locals) (count : args.size = n+1)
     (inputs : Words n args) : Ready (Shape.initial n locals) (entrySlots proc args) := by
   rw [entry_vacant_locals vacant]
-  refine ⟨by simp [Shape.initial,count]; omega,fun i h => ?_⟩
+  refine ⟨by simp [Shape.initial,Shape.inputs,count]; omega,fun i h => ?_⟩
   by_cases inside : i < n
   · rw [Array.getElem?_append_left (by omega)]
     exact inputs i inside
   · simp only [Shape.initial,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
-      Array.getElem?_append_right (i := i) (xs := (Array.range n).map (Symbol.value 0)) (by simp; omega),
+      Array.getElem?_append_right (i := i) (xs := Shape.inputs n) (by simp [Shape.inputs]; omega),
       Array.getElem?_replicate] at h
     split at h <;> exact (h rfl).elim
 

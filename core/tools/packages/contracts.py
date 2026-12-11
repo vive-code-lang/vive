@@ -29,6 +29,11 @@ def bind_edits(member, client, positions):
             arg["binding"] = {"edit": {"source": arg["name"]}}
 
 
+def declaration_name(spelling):
+    """Checked headers retain type parameters after the member name."""
+    return spelling.partition("<")[0]
+
+
 def contract_index(image, *, published=None):
     index = {}
     # A mode or result-order edit can change a caller's lowering without
@@ -42,19 +47,19 @@ def contract_index(image, *, published=None):
         for d in module["declarations"]:
             words = d["header"]["words"]
             if defaults := d.get("fieldDefaults"):
-                name = words[words.index("record") + 1].partition("<")[0]
+                name = declaration_name(words[words.index("record") + 1])
                 field_defaults[name] = defaults
             proc = d.get("procedure")
             if proc:
                 if words[0] != "private":
-                    name = proc["name"].partition("<")[0]
+                    name = declaration_name(proc["name"])
                     frames[name] = proc["frame"]
                     if method := proc["frame"].get("providerMethod"):
                         providers.setdefault(method, set()).add("proc/" + name)
             elif words[0] == "record" and "(" in words:
                 # The checked layout keeps only stored fields. Clients also
                 # observe the selections in the canonical source header.
-                selected_fields[words[1].partition("<")[0]] = words[2:]
+                selected_fields[declaration_name(words[1])] = words[2:]
             elif words[0] not in ("import", "record", "resource", "variant"):
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
     for m in image["members"]:
@@ -102,12 +107,19 @@ def contract_index(image, *, published=None):
 
 
 def public_contracts(index, providers):
-    """Project the package API without exposing private dispatch symbols."""
+    """Read imported declarations only when projecting method bindings."""
+    visible = {key: value for key, value in index.items() if not key.startswith("impl/")}
+    if methods := index["bindings"]:
+        visible["bindings"] = public_bindings(methods, providers)
+    return visible
+
+
+def public_bindings(methods, providers):
+    """Keep public methods and their constraints without exposing private targets."""
     declarations = {key: value[0] for provider in providers for key, value in provider.items()
                     if key.startswith(("proc/", "impl/"))}
-    visible = {key: value for key, value in index.items() if not key.startswith("impl/")}
     bindings = []
-    for name, row in index["bindings"]:
+    for name, row in methods:
         method = declarations.get("proc/" + name)
         if method is None:
             continue
@@ -129,7 +141,7 @@ def public_contracts(index, providers):
         if receivers:
             entry["methodReceiverBindings"] = receivers
         bindings.append([name, entry])
-    return dict(visible, bindings=bindings)
+    return bindings
 
 
 def archive_revisions(image, revision, compiler, path):

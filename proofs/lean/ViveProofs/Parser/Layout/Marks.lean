@@ -25,10 +25,11 @@ private theorem mark_iff (sites : Array RowOrigin) (t : Token) (w : LocalMark) :
 def renamed (t : Token) (m : LocalMark) (defer : Bool) :=
   if m.width != t.text.length then
     {t with text := privateSymbol (t.text.take m.width) ++ t.text.drop m.width}
-  else match m.member? with
-    | none => {t with text := privateSymbol t.text}
-    | some key => if defer then {t with text := key,role := .member (privateSymbol t.text)}
-                  else {t with text := key}
+  else match m.use with
+    | .place => {t with text := privateSymbol t.text}
+    | .label key => {t with text := privateSymbol t.text,role := .spelling key}
+    | .member key => if defer then {t with text := key,role := .member (privateSymbol t.text)}
+                     else {t with text := key}
 
 @[simp] theorem whole (t : Token) :
     renamed t {width:=t.text.length} defer = {t with text := privateSymbol t.text} := by

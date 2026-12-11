@@ -20,7 +20,7 @@ def encode(value):
 
 
 def manifest_path(path):
-    return (path / "vive.toml" if path.is_dir() else path).resolve(strict=True)
+    return path / "vive.toml" if path.is_dir() else path
 
 
 def public_worker(pkg, image, name):
@@ -189,6 +189,7 @@ def data_exports(declarations):
 @dataclass
 class Package:
     path: Path
+    manifest_inputs: set[Path]
     name: str
     version: str
     features: tuple
@@ -302,7 +303,8 @@ def resolve(root, requested):
     standard = StandardModules()
 
     def load(path, features):
-        path = manifest_path(path)
+        manifest = manifest_path(path).absolute()
+        path = manifest.resolve(strict=True)
         if path in active:
             raise ValueError("package dependency cycle through " + str(path))
         binary = path.suffix == ".vpkg"
@@ -319,6 +321,7 @@ def resolve(root, requested):
             previous = by_path[path]
             if previous.features != choices:
                 raise ValueError(f"{path} selected with conflicting features {previous.features} and {choices}")
+            previous.manifest_inputs.add(manifest)
             return previous, None
         if not binary:
             data = tomllib.loads(path.read_text())
@@ -341,7 +344,7 @@ def resolve(root, requested):
         if members not in ("source", "qualified"):
             raise ValueError(f"{path}: native.members expects source or qualified")
         exports, placement = export_groups(path, data.get("exports", {}), native)
-        pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
+        pkg = Package(path, {path, manifest}, decl["name"], decl["version"], choices, sources, providers, [],
                       exports, grant_origins(native.get("trust", [])), archive=info if binary else None,
                       modules=modules, binaries=data.get("bin", {}), tests=data.get("test", {}),
                       contract=decl.get("contract"),

@@ -114,6 +114,16 @@ fn use(x:word) -> y:word = ??use
     assert "duplicate(x)?" not in options(copy) and "duplicate(x)?" in options(use)
     query(path, copy="duplicate(x)?", reject="copying")
 
+    generic = """method Choose<T>(value?:T) ok value err -
+fn pick<T>(x:&T) -> n:word = ??choice
+fn wrap<T>(x:&T) -> n:word = pick(x)?
+"""
+    path.write_text(generic)
+    assert options(query(path)[0])["Choose()?"]["requirements"]
+    assert not query(path, choice="Choose()?")
+    path.write_text(generic + "fn use(x:&word) -> n:word = wrap(x)?\n")
+    assert "Choose()?" not in options(query(path)[0])
+
     path.write_text("import channel\nproc choose in x:word @tx ok x @tx err x\n  ??keep\nend\n")
     hole, = query(path)
     assert hole["heldGrants"] == ["@tx"] and list(options(hole)) == ["return ok"]
@@ -159,6 +169,22 @@ fn take_data(take box:Box) -> out:owner ! box
     assert opened["places"]["data"] == opened["places"]["box.data"]
     assert list(options(opened)) == ["move data"]
     assert not query(path, take="move data")
+    path.write_text(path.read_text().replace("return ??take", "??take"))
+    step, = query(path)
+    assert list(options(step)) == ["return move data", "fail"]
+    assert not query(path, take="fail")
+
+    path.write_text("""record Box data:owner count:word
+record Row box:Box id:word
+fn count(edit row:Row) -> n:word
+  with edit row
+    with edit row.box
+      return ??field
+""")
+    nested, = query(path)
+    assert "row.box.data" in nested["places"]
+    assert {"row.box.count", "row.box.data.len"} <= options(nested).keys()
+    assert not query(path, field="row.box.data.len")
 
     pair = "private record Pair x y:i16\n"
     (path.parent / "pair.vive").write_text(pair)
@@ -170,6 +196,51 @@ fn take_data(take box:Box) -> out:owner ! box
     path.write_text("import pair.vive\n" + make)
     hole, = query(path)
     assert not options(hole)
+
+    wrapper = "private record Wrapped<T> item:T\n"
+    take = "fn unwrap<T>(take box:Wrapped<T>) -> out:T ! box = ??item\n"
+    path.write_text(wrapper + take + "fn read(box:Wrapped<word>) -> n:word = ??value\n")
+    item, value = query(path)
+    assert "move box.item" in options(item) and "move box.item" not in options(value)
+    assert not query(path, item="move box.item", value="box.item")
+    (path.parent / "wrapped.vive").write_text(wrapper)
+    path.write_text("import wrapped.vive\n" + take)
+    hidden, = query(path)
+    assert not options(hidden)
+
+
+def scoped_exits(path):
+    path.write_text("""record Pair x y:word
+fn first(edit p:Pair) -> n:word
+  with edit p as ..
+    return ??field
+fn read(take a:owner, edit p:Pair) -> n:word ! a
+  drop(a)
+  return first(edit p)?
+""")
+    hole, = query(path)
+    assert "x" in options(hole)
+    assert not query(path, field="x")
+
+    path.write_text("""record Box data:owner count:word
+record Row box:Box
+fn size(edit data:owner) -> n:word = data.len
+fn read(edit row:Row) -> out:word
+  n = size(edit row.box.data)?
+  return ??answer
+""")
+    hole, = query(path)
+    assert "n" in options(hole)
+    assert not query(path, answer="n")
+
+    path.write_text("""fn size(take x:owner) -> n:word
+  using x
+  using loan := &x
+  return ??count
+""")
+    hole, = query(path)
+    assert "x.len" in options(hole)
+    assert not query(path, count="x.len")
 
 
 def large_draft(path):
@@ -192,6 +263,10 @@ fn delta(x:i16, flag:word): i16
     assert body["exit"] == "ok" and set(options(body)) == {"0", "1", "n"}
     assert seed["expected"] == [dict(name="x", type="i16", origins=[])] and "x" in options(seed)
     assert not query(path, body="n", seed="x")
+
+    path.write_text("module scores; pub fn score(n:word) -> word => ??body;")
+    braced, = query(path)
+    assert "n" in options(braced) and not query(path, body="n")
 
     path.write_text("""fn test(flag:word,x:word) -> y:word
   if flag
@@ -240,6 +315,20 @@ def scalar(path):
     assert not query(path, value="helper.step(x)")
 
 
+def family(path):
+    path.write_text("""fn single(value:f32) -> n:word = 1
+fn both<T>(value:T) -> n:word = 0
+static for F in [f32, f64]
+  fn choose_{F}(value:F) -> n:word
+    return ??pick
+""")
+    a, b = query(path)
+    assert "single(value)?" not in options(a)
+    assert options(a).keys() == options(b).keys()
+    assert [options(h)["both(value)?"]["call"]["types"] for h in (a, b)] == [["f32"], ["f64"]]
+    assert not query(path, pick="both(value)?")
+
+
 def session(doc, draft, requests, *args):
     data = [
         message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
@@ -257,11 +346,30 @@ fn blocked(x:word) -> y:word = waiting(x)?
 fn choose(x:word) -> y:word = ??here
 """
     doc = dict(uri=path.as_uri(), version=1)
-    pos = at(3, draft.splitlines()[3].index("??"))
-    ask = message("textDocument/completion", dict(textDocument=doc, position=pos), 2)
+    line = draft.splitlines()[3]
+    span = dict(start=at(3, line.index("??")), end=at(3, len(line)))
+    ask = message("textDocument/completion", dict(textDocument=doc, position=span["end"]), 2)
     choices = session(doc, draft, [ask])[2]["result"]
-    assert {c["label"] for c in choices} == {"0", "1", "x", "ready(x)?"}
-    assert all(c["textEdit"]["range"]["start"] == pos for c in choices)
+    assert all(c["textEdit"]["range"] == span and c["filterText"] == "??here" for c in choices)
+    ranked = sorted(choices, key=lambda c: c["sortText"])
+    assert [c["label"] for c in ranked] == ["x", "0", "1", "ready(x)?"]
+
+
+def provider(work):
+    library = work / "library.vive"
+    library.write_text("import leaf.vive\n")
+    leaf = dict(uri=(work / "leaf.vive").as_uri(), version=1, languageId="vive",
+                text="fn read(n:word) -> out:word = n\n")
+    doc = dict(uri=(work / "client.vive").as_uri(), version=1)
+    draft = "module client; domain N=0..0; read(n:N)->Result[N,N]; pub run(n:N)->Result[N,N] => read(??arg);"
+    pos = at(0, draft.index("??arg"))
+    results = session(doc, draft, [
+        message("textDocument/didOpen", dict(textDocument=leaf)),
+        message("textDocument/completion", dict(textDocument=doc, position=pos), 2),
+        message("vive/holes", dict(textDocument=doc, fills={"arg": "n"}), 3),
+    ], "--core-library", library)
+    assert any(choice["label"] == "n" for choice in results[2]["result"])
+    assert results[3]["result"]["admitted"]
 
 
 def project(work):
@@ -303,9 +411,12 @@ if __name__ == "__main__":
         split(path)
         calls(path)
         constructors(path)
+        scoped_exits(path)
         large_draft(path)
         local_places(path)
         scalar(path)
+        family(path)
         cursor_completion(path)
+        provider(root)
         project(root / "packet")
     print("Hole completions, split duties, loan origins, grants, executable rejection and package overlays passed")

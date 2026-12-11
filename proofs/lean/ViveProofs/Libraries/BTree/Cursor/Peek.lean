@@ -59,7 +59,7 @@ theorem worker (g : Layout p q) (v : Arena) (r : UInt64) (s : Tape) (bound : k �
       obtain ⟨_,got⟩ := Handle.worker (pol:=pol) (m:=m) (p:=p) g.reader (live bound hit).1
       unfold Handle.args at got
       rw [show handle v.toStore i = h by simp [h,handleAt,hit]] at got
-      refine At.call g.get (g.body.site 4) (·.set 2 val) got rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+      refine At.call g.get (g.body.site 4) (·.set 2 val) got rfl (restore_set rfl) ?_
       refine At.advance (g.body.site 5) (ok:=true) (t:=a.set 2 val) (after:=m) rfl ?_
       refine At.finish (g.body.site 6) (args v r k s val) rfl ?_
       simp [output,hit,binding,val,ref,Post.exact]

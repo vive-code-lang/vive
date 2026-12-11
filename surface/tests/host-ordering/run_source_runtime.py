@@ -104,6 +104,12 @@ def git_read(*argv):
     return result.stdout
 
 
+def check_source_objects(report, paths):
+    names = [report['source_revision'] + ':' + path for path in paths]
+    objects = git_read('rev-parse', *names).splitlines()
+    same(report['source_objects'], dict(zip(paths, objects, strict=True)), 'source object differs')
+
+
 @lru_cache(maxsize=8)
 def frozen_text(path):
     require(path in FREEZES, 'unreviewed frozen source')

@@ -11,6 +11,27 @@ from benchmarks.measure import check
 
 
 class GroupedNativeChecks(unittest.TestCase):
+    def test_driver_failure_after_witness(self):
+        with tempfile.TemporaryDirectory() as directory:
+            driver = Path(directory) / "driver"
+            driver.write_text("""#!/bin/sh
+if [ "$1" = --check ]; then echo '0 ok 68'
+else while read -r calls seed; do echo '1 68'; done
+fi
+echo 'cleanup failed' >&2
+exit 23
+""")
+            driver.chmod(0o755)
+            case = Case("sum", "test", "sum", "call", 1, 1)
+            product = dict(driver=driver, arms={"after": dict(library="test", symbol="sum")}, stream_samples=True)
+            for grouped in (True, False):
+                product["batch_checks"] = grouped
+                with self.subTest(grouped=grouped), contextlib.redirect_stdout(io.StringIO()):
+                    passed, failures = check([case], {"test": product}, 71, 1)
+                    self.assertFalse(passed)
+                    self.assertIn("23", failures["sum"])
+                    self.assertIn("cleanup failed", failures["sum"])
+
     def test_shape_state_and_failures_are_isolated(self):
         native = Path(__file__).resolve().parents[2] / "native"
         with tempfile.TemporaryDirectory() as directory:

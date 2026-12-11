@@ -45,12 +45,12 @@ private theorem loop (xs : Storage) (ready : Ready projection xs) (m : Memory) (
   refine take (g.body.site 1) (cap := cap) (xs := ys) (item := pair k) rfl ?_
   refine At.advance (g.body.site 2) (ok := true) (t := unpacked) (after := m) rfl ?_
   refine Natural.dropPolicy (g.body.site 3) rfl ?_
-  refine At.call g.method_ (g.body.site 4) (·.set 3 none) call rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call g.method_ (g.body.site 4) (·.set 3 none) call rfl (restore_set rfl) ?_
   cases answer with
   | true => rw [Bool.and_true] at tail; exact tail
   | false =>
     rw [Bool.and_false] at tail
-    exact At.write (g.body.site 5) 5 0 rfl (At.jump (g.body.site 6) tail)
+    exact At.set (g.body.site 5) 0 rfl (At.jump (g.body.site 6) tail)
 termination_by xs.size
 decreasing_by rw [eq,Array.size_push]; omega
 
@@ -59,7 +59,7 @@ theorem worker (ready : Ready projection xs) : ∃ fuel rs after, Returns p pol 
     m (rs.all id) (args cap policy none) after ∧ Replies cap spec xs m rs after := by
   have out : Produces p pol (Machine.frame q (args cap policy xs)) m (result cap policy spec xs m true) := by
     refine Produces.start g.body (n := 6) (s := base cap policy xs) ?_ rfl
-    exact At.write (g.body.site 0) 5 1 rfl (loop g method_ xs ready m true)
+    exact At.set (g.body.site 0) 1 rfl (loop g method_ xs ready m true)
   obtain ⟨_,_,_,after,ran,rs,rfl,rfl,more⟩ := out
   exact ⟨_,rs,after,ran,more⟩
 

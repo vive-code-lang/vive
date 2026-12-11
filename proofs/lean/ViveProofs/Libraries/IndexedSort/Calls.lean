@@ -120,8 +120,8 @@ theorem Access.cmp (a : Access p pol h v) (m i j) (valid : v.ready m) (left : i 
     exact ⟨fuel,r,ran,post⟩
   let w := v.window h
   refine Produces.start a.cmpBody (s := bank v i j) (n := 10) ?_ rfl
-  refine At.write (a.cmpBody.site 0) 8 (v.pos i).toUInt64 rfl ?_
-  refine At.write (a.cmpBody.site 1) 9 (v.pos j).toUInt64 rfl ?_
+  refine At.set (a.cmpBody.site 0) (v.pos i).toUInt64 rfl ?_
+  refine At.set (a.cmpBody.site 1) (v.pos j).toUInt64 rfl ?_
   refine At.load w (a.cmpBody.site 2) rfl rfl (fun _ => rfl) (a.index left) a.sized ?_ ?_
   rotate_left
   · intro bad
@@ -134,10 +134,10 @@ theorem Access.cmp (a : Access p pol h v) (m i j) (valid : v.ready m) (left : i 
   intro y hy
   refine At.borrow (a.cmpBody.site 4) x rfl ?_
   refine At.borrow (a.cmpBody.site 5) y rfl ?_
-  refine At.write (a.cmpBody.site 6) 3 1 rfl ?_
+  refine At.set (a.cmpBody.site 6) 1 rfl ?_
   obtain ⟨fuel,r,ran,ordered⟩ := a.compareKeys (i := i) (j := j) hx hy
-  refine At.call h.reference (a.cmpBody.site 7) (·.put 3 r) ran rfl (by exact Nat.le_refl 3)
-    (restore_set (by simp) rfl) ?_
+  refine At.call h.reference (a.cmpBody.site 7) (·.put 3 r) ran rfl
+    (restore_set rfl) ?_
   refine At.endLoans (a.cmpBody.site 10) rfl ?_
   refine At.finish (a.cmpBody.site 8) (v.cmpArgs i j (some r)) rfl ⟨some r,rfl,rfl,rfl,?_⟩
   exact ordered
@@ -151,8 +151,8 @@ theorem Access.swapAt (a : Access p pol h v) (m i j) (valid : v.ready m) (left :
     exact ⟨fuel,ok,after,ran,post⟩
   let w := v.window h
   refine Produces.start a.swapBody (s := bank v i j) (n := 7) ?_ rfl
-  refine At.write (a.swapBody.site 0) 5 (v.pos i).toUInt64 rfl ?_
-  refine At.write (a.swapBody.site 1) 6 (v.pos j).toUInt64 rfl ?_
+  refine At.set (a.swapBody.site 0) (v.pos i).toUInt64 rfl ?_
+  refine At.set (a.swapBody.site 1) (v.pos j).toUInt64 rfl ?_
   refine At.load w (a.swapBody.site 2) rfl rfl (fun _ => rfl) (a.index left) a.sized ?_ ?_
   rotate_left
   · intro bad
@@ -178,7 +178,7 @@ theorem Access.compare (a : Access p pol h v)
     (pass : ∀ r, v.compared m i j r → At p pol q n yes m (s.put d r) P)
     (fail : v.mayRefuse → At p pol q n no m (s.set d none) P) : At p pol q n pc m s P := by
   obtain ⟨fuel,r,ran,result⟩ := a.cmp m i j valid left right
-  apply At.call h.cmp site (fun s => s.set d (r.map Value.word)) ran passed (by exact Nat.le_refl 4) (restore_set (by simp) (received r))
+  apply At.call h.cmp site (fun s => s.set d (r.map Value.word)) ran passed (restore_set (received r))
   cases r with
   | none => exact fail result
   | some r => exact pass r result
@@ -190,7 +190,7 @@ theorem Access.exchange (a : Access p pol h v)
     (pass : ∀ t, v.ready t → v.read t = swap (v.read m) i j → At p pol q n yes t s P)
     (fail : v.mayRefuse → At p pol q n no m s P) : At p pol q n pc m s P := by
   obtain ⟨fuel,ok,t,ran,result⟩ := a.swapAt m i j valid left right
-  apply At.call h.swapAt site id ran passed (by exact Nat.le_refl 3) (restore_keep passed)
+  apply At.call h.swapAt site id ran passed (restore_keep passed)
   cases ok with
   | false =>
     obtain ⟨rfl,allowed⟩ := result
@@ -207,7 +207,7 @@ theorem At.resume (target : Target p) (site : q.code[pc]? = some (.step (.call t
       At p pol q n (if ok then yes else no) t s P) : At p pol q n pc m s P := by
   obtain ⟨fuel,ok,out,t,ran,same,ready,allowed,rule⟩ := worker
   subst out
-  exact At.call target site id ran passed (by simp [←passed]) (restore_keep passed) (next ok t ready allowed rule)
+  exact At.call target site id ran passed (restore_keep passed) (next ok t ready allowed rule)
 
 end
 

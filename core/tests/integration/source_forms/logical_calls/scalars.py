@@ -31,6 +31,31 @@ fn caller(x:Span,k:word) -> result original accepted:word
         assert observe(fn, 32, 2) == (0, 0, 0)
         self.check_framed()
 
+    def test_wide_literal_counts_preserve_masking_and_refusal(self):
+        fn = self.export("""fn caller(x:i8,y:u8) -> signed small accepted:word
+  a := x >>% 255
+  b := y <<% 0x101
+  on fail return a.bits b.bits 0
+  n := y >> 256
+  return a.bits n.bits 1
+""", [c.c_int8, c.c_uint8])
+        assert observe(fn, -6, 129) == (WORD(-1).value, 2, 0)
+        self.check_framed()
+
+    def test_shift_update_reads_data_before_the_count_edits_it(self):
+        fn = self.export("""private fn count(edit x:u8,k:word) -> word
+  x += 1
+  return k
+fn caller(seed:u8,k:word) -> updated original accepted:word
+  x := seed
+  on fail return x.bits seed.bits 0
+  x >>= count(edit x,k)?
+  return x.bits seed.bits 1
+""", [c.c_uint8, WORD])
+        assert observe(fn, 127, 1) == (63, 127, 1)
+        assert observe(fn, 127, 256) == (128, 127, 0)
+        self.check_framed()
+
     def test_preserve_word_conversion(self):
         source = """private fn checked(n:i16): i32 = i32(word(n)?)?
 fn caller(n:i16) -> input value accepted:word

@@ -57,6 +57,7 @@ class NativeArtifacts(unittest.TestCase):
             with patch.dict(os.environ, VIVE_LIBRARY_ROOT=str(library)):
                 core = install(library / "core", 1)
                 self.assertEqual(selected(), core)
+                (project / "local/unrelated.vive").touch()
                 with patch("native_artifacts.subprocess.run", side_effect=AssertionError("rechecked unchanged import")):
                     self.assertEqual(selected(), core)
                 surface = install(library / "surface", 2)

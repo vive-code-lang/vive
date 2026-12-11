@@ -1,5 +1,6 @@
 """Run with the installed wheel's Python, using -I and any working directory."""
 import ctypes as C
+from importlib.metadata import version
 import json
 import os
 from pathlib import Path
@@ -193,7 +194,7 @@ def exercise(work):
     src = work / "index.vive"
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
-    stage_native(work, package, src)
+    stage_native(work, package, trial, src)
     check_standalone(work)
     check_std_import(work / "example project")
     channel_layouts(work)
@@ -480,15 +481,22 @@ fn run callback
     assert events == [1, 2]
 
 
-def stage_native(work, package, src):
+def stage_native(work, package, trial, src):
     bundle = work / "staged"
+    stage_env = dict(os.environ, CC="/missing", XDG_CACHE_HOME=str(work))
 
     def stage(name, source, *args):
         subprocess.run([sys.executable, "-I", "-m", "vive.stage", source, bundle / name,
-                        *args, "--depfile", work / (name + ".d")], check=True,
-                       env=dict(os.environ, CC="/missing", XDG_CACHE_HOME=str(work)))
+                        *args, "--depfile", work / (name + ".d")], check=True, env=stage_env)
 
-    stage("map", src, "run=vive_index")
+    # A different wheel's metadata can appear earlier on Python's search path.
+    other = work / "other/vive_compiler-0.dist-info"
+    other.mkdir(parents=True)
+    (other / "METADATA").write_text("Name: vive-compiler\nVersion: 0\n")
+    reported = subprocess.check_output([sys.executable, "-m", "vive", "--version"], cwd=other.parent, text=True)
+    assert reported.strip() == version("vive-compiler")
+    subprocess.run([sys.executable, "-m", "vive.stage", src, bundle / "map", "run=vive_index",
+                    "--depfile", work / "map.d"], cwd=other.parent, check=True, env=stage_env)
     assert "std/map.vive" in (work / "map.d").read_text()
     stage("objects", FIXTURES / "object_views/access.vive", "nested_edit=vive_edit")
     rows = work / "rows.vive"
@@ -555,7 +563,7 @@ target_compile_features(consumer PRIVATE c_std_11 cxx_std_20)
 target_compile_options(consumer PRIVATE -fno-fast-math -ffp-contract=off)
 if(VIVE_MODULE)
   include("${VIVE_MODULE}")
-  vive_generate("../packet" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
+  vive_generate("../active" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
   vive_generate("../rows.vive" "${CMAKE_CURRENT_SOURCE_DIR}/rows" convert=vive_convert)
 endif()
 foreach(group packet map rows ieee objects data)
@@ -594,6 +602,8 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
         subprocess.run([directory / "consumer", *args], check=True)
 
     env = dict(os.environ, XDG_CACHE_HOME=str(work))
+    active = work / "active"
+    active.symlink_to(package)
     build = work / "build"
     configure(build, "-G", "Ninja", f"-DVIVE_MODULE={vive.cmake}", f"-DPython3_EXECUTABLE={sys.executable}")
     run(build)
@@ -613,19 +623,32 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     # A dangling override gains a target, then switches to an older implementation.
     override = work / "std/bfloat16.vive"
     override.parent.mkdir(exist_ok=True)
+    branch = work / "variants/branch"
+    branch.mkdir(parents=True)
+    (override.parent / "branch").symlink_to(branch)
+    override.symlink_to("branch/../selected.vive")
+    selected = branch.parent / "selected.vive"
     truncate = work / "truncate.vive"
     upward = work / "upward.vive"
     upward.write_text("module std.bfloat16;\n"
                       "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]+1; dst[1]=src[3]; }\n")
-    override.symlink_to(truncate)
+    selected.symlink_to(truncate)
     run(build, "edited")
     truncate.write_text("module std.bfloat16;\n"
                         "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]; dst[1]=src[3]; }\n")
     run(build, "edited", "truncate")
-    override.unlink()
-    override.symlink_to(upward)
+    selected.unlink()
+    selected.symlink_to(upward)
     run(build, "edited")
     override.unlink()
+    run(build, "edited")
+
+    # Both manifests are older than the build. Only the project link changes.
+    active.unlink()
+    active.symlink_to(trial)
+    run(build)
+    active.unlink()
+    active.symlink_to(package)
     run(build, "edited")
 
     bundle = bundle.rename(work / "native sources")

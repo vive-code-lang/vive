@@ -31,7 +31,7 @@ private def state (x y : Value) (i count : Nat) (s : Bank) :=
 
 private theorem different (body : Body q code 5) (diff : as ≠ bs) (s : Bank) :
     At p pol q 8 12 m (pairBank x y s) (post x y as bs m) := by
-  refine At.write (body.site 12) 2 0 rfl ?_
+  refine At.set (body.site 12) 0 rfl ?_
   exact At.finish (body.site 13) (pair x y 0) rfl ⟨rfl,by simp [bit,diff],rfl⟩
 
 variable {xs ys : Array UInt64} {u v : Nat}
@@ -48,7 +48,7 @@ private theorem scan (body : Body q code 5) (left : Position xs i as) (right : P
     subst bs
     refine At.lt (body.site 4) (left.bound lfit) lfit rfl rfl (by omega) ?_
     intro _
-    refine At.write (body.site 10) 2 1 rfl ?_
+    refine At.set (body.site 10) 1 rfl ?_
     exact At.finish (body.site 11) (pair _ _ 1) rfl ⟨rfl,rfl,rfl⟩
   | cons a as ih =>
     have ha := left.size
@@ -65,7 +65,7 @@ private theorem scan (body : Body q code 5) (left : Position xs i as) (right : P
       refine cmp (body.site 7) a b rfl ?_ ?_
       · intro eq
         subst b
-        refine At.compute (body.site 8) 7 (increment i) rfl ?_
+        refine At.bin (body.site 8) (increment i) rfl ?_
         refine At.jump (body.site 9) ?_
         have run_ := ih left.next right.next
         apply At.weaken (At.rebase run_ rfl)
@@ -86,7 +86,7 @@ theorem fromInitial (body : Body q code 5) (initial : UInt64) : RelatedFrom init
     · intro eq
       have size : xs.size = ys.size := by
         simpa only [UInt64.toNat_ofNat_of_lt' lfit,UInt64.toNat_ofNat_of_lt' rfit] using congrArg UInt64.toNat eq
-      refine At.write (body.site 3) 7 0 rfl ?_
+      refine At.set (body.site 3) 0 rfl ?_
       exact At.rebase (scan body (.start xs) (.start ys) lfit size) rfl
     · intro ne
       have diff : xs.toList ≠ ys.toList := fun eq => ne (congrArg (fun zs : List UInt64 => zs.length.toUInt64) eq)

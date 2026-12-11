@@ -27,6 +27,8 @@ structure Symbol where
   /-- Navigation only needs the location. Share the rendered signature
       between hover, completion and signature help when requested. -/
   presentation : Thunk Presentation := .pure default
+  /-- Source sites of formal places for calls with named arguments. -/
+  formalSites : Thunk (Std.HashMap String Location) := .pure {}
   typeName : String := ""
   placeType? : Option Core.Ty := none
 
@@ -111,6 +113,30 @@ def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
     return (i.callee? p key).getD s
   return s
 
+def recordName : Core.Ty → String
+  | .ref t => recordName t
+  | .packedBytes _ (.packet id) => id.val
+  | .named n _ => n
+  | t => if Surface.Frame.Callables.byteStorage t then "bytes" else t.spelling
+
+def Symbol.withPlace (s : Symbol) (ty : Core.Ty) :=
+  {s with typeName := recordName ty, placeType? := some ty}
+
+/-- Each accessible field keeps its declaration site. Its type is the
+    one seen through this particular receiver, including nested places. -/
+def Index.memberView (i : Index) (receiver : Option Core.Ty) : Symbol → Symbol :=
+  let params := do
+    let .named name args := (← receiver).referent | none
+    guard (!args.isEmpty)
+    let r ← Core.findDecl? i.properties.records Core.Record.name name
+    return r.params.zip args
+  fun field => match params,field.placeType? with
+    | some bindings,some declared =>
+      let ty := declared.subst bindings
+      let detail := field.name ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty.spelling
+      {field.withPlace ty with presentation := .pure {detail}}
+    | _,_ => field
+
 def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
   if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
@@ -120,7 +146,10 @@ def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option 
   let mut owner := visible path
   for f in fields do
     path := path ++ "." ++ f
-    owner := (owner.bind fun s => (i.fields[s.typeName]?).bind (·[f]?)) <|> visible path
+    owner := (owner.bind fun s => do
+      let fields ← i.fields[s.typeName]?
+      let field ← fields[f]?
+      return i.memberView s.placeType? field) <|> visible path
   owner
 
 /-- Prefer an imported name. Otherwise use the selected receiver call
@@ -132,14 +161,10 @@ def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option (St
   guard (s.kind == .function && (i.doc.before (i.doc.stop callee)).1 == name)
   return (s.name,s)
 
-def recordName : Core.Ty → String
-  | .ref t => recordName t
-  | .packedBytes _ (.packet id) => id.val
-  | .named n _ => n
-  | t => if Surface.Frame.Callables.byteStorage t then "bytes" else t.spelling
-
-def Symbol.withPlace (s : Symbol) (ty : Core.Ty) :=
-  {s with typeName := recordName ty, placeType? := some ty}
+/-- An abbreviated ordinary call uses the declaration key. Methods
+    and module-qualified calls keep the spelling selected in this file. -/
+def Symbol.callKey (s : Symbol) (written selected : String) :=
+  if written == selected && s.name == selected then s.target else selected
 
 /-- The Surface reader distinguishes a cut from an index. -/
 private def Document.receiver? (doc : Document) (dot : Position) : Option Surface.Expr := do
@@ -163,10 +188,18 @@ private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr �
     i.calls.storageType? (← result.type)
   | _ => none
 
+/-- A field declaration is visible at its own token. Look it up by
+    name without adding every field to ordinary lexical searches. -/
+private def Index.fieldSite? (i : Index) (doc : Document) (name : String) (p : Position) : Option Symbol :=
+  i.fields.fold (fun found _ fields => found <|> (fields[name]?).filter fun s =>
+    s.range.start == p && s.location.any (·.uri == doc.uri)) none
+
 /-- A dotted suffix following a cut or call has an empty leading component.
     Supply its receiver only for this lookup, preserving lexical bindings. -/
 def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name : String) (start : Position) : SymbolLookup := Id.run do
-  unless name.startsWith "." do return names
+  unless name.startsWith "." do
+    return fun key => names key <|>
+      if key == name && !name.contains '.' then i.fieldSite? doc key start else none
   let some e := doc.receiver? start | return names
   let declared := i.declared? names
   let view := Id.run (i.calls.byteReceiver? (fun v => pure (declared v)) e)
@@ -250,7 +283,7 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
     let active := previous.getD i
     let lookup := active.memberScope i.doc (names[·]?) stem start
     let receiver := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner)
-    let ty? := active.projectedType? lookup owner <|> receiver.bind (·.placeType?)
+    let ty? := receiver.bind (·.placeType?) <|> active.projectedType? lookup owner
     if let some ty := ty? then
       for name in active.properties.names ty do
         let member := {name,kind := .field,presentation := .pure {detail := name ++ ": word"} : Symbol}
@@ -258,7 +291,8 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
     if let some key := ty?.map recordName <|> receiver.map (·.typeName) then
       let fields := i.fields[key]? <|> previous.bind (·.fields[key]?)
       if let some fields := fields then
-        for (name,f) in fields do names := names.insert (owner ++ "." ++ name) f
+        let view := active.memberView ty?
+        for (name,f) in fields do names := names.insert (owner ++ "." ++ name) (view f)
   let candidates := names.toList.filter fun (n,_) => n.startsWith stem
   return toJson <| (candidates.mergeSort (fun a b => a.1 < b.1)).map fun (name,s) =>
     Json.mkObj [("label",toJson name),("detail",toJson s.detail),("kind",toJson (completionKind s.kind)),

@@ -34,4 +34,17 @@ theorem Span.exec_eq (path : Span p policy steps (.next f ks m) (.next g ps n)) 
     rw [Nat.succ_add,Machine.exec,edge]
     exact ih rest
 
+/-- Stopping within the budget discards any remaining fuel. -/
+theorem Span.exec_stop (path : Span p policy steps (.next f ks m) (.stop out after))
+    (bound : steps ≤ fuel) : exec p policy fuel f ks m = .ok (out,after) := by
+  induction fuel generalizing steps f ks m with
+  | zero => cases Nat.le_zero.mp bound; cases path
+  | succ n ih =>
+    cases path with
+    | @next _ _ _ y _ _ ran rest =>
+      rw [exec,ran]
+      cases y with
+      | stop => cases rest; rfl
+      | next => exact ih rest (by omega)
+
 end Vive.Core.Reference.Machine

@@ -50,14 +50,14 @@ private theorem wrap (g : Default rs p q ty) (pol_ : w.policy = defaultPolicy)
   let packedPolicy := ((b.set 6 (reg k)).set 4 (some defaultPolicy))
   apply Produces.returns
   refine Produces.start g.body (s := b) (n := 7) ?_ rfl
-  refine At.write (g.body.site 0) 6 k.toUInt64 rfl ?_
+  refine At.set (g.body.site 0) k.toUInt64 rfl ?_
   refine At.advance (g.body.site 1) (ok := true) (after := m) (t := packedPolicy) rfl ?_
   refine At.advance (g.body.site 2) (ok := true) (after := m) (t := packedPolicy.set 5 w.policyRef) ?_ ?_
   · unfold Window.policyRef
     rw [pol_]
     rfl
-  refine At.call g.worker (g.body.site 3) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.worker (g.body.site 3) (·.set 0 (w.root ys)) ran rfl
+    (restore_set rfl) ?_
   cases ok with
   | false =>
     refine At.clear (g.body.site 9) 5 rfl ?_

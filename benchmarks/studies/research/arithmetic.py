@@ -1,12 +1,12 @@
 """Checked arithmetic size, speed, link policy and exported reachability."""
 
-import json
 from pathlib import Path
 import subprocess
 import time
 
-from .common import HERE, ROOT, artifact, compile_elf, must_trap, time_calls, word_function
+from .common import HERE, ROOT, artifact, compile_elf, time_calls, word_function
 from compiler import build, compile_source, emit
+from numeric_checks import check_wasm, must_trap, wasm_fixture
 from size_optimization import rust_source
 
 PROTOTYPE = ROOT / "examples/prototype/kernel.vive"
@@ -78,12 +78,6 @@ def native(out, args):
                 selected_export=selected, timing=timing)
 
 
-def wasm_cases(out, paths):
-    data = out / "wasm-fixtures.json"
-    data.write_text(json.dumps(paths))
-    subprocess.run(["node", str(HERE / "wasm-check.mjs"), str(data)], check=True)
-
-
 def wasm(out, args):
     programs, fixtures = {}, []
     checks = [("kernel", [n], expected(n)) for n in (-1, 0, 10, 97, 10000)]
@@ -91,7 +85,7 @@ def wasm(out, args):
     for profile in ("dev", "size", "speed"):
         path, row, command = build_vive(out, PROTOTYPE, "wasm", profile, "vive-" + profile)
         programs["vive-" + profile] = row
-        fixtures.append(fixture(path, checks))
+        fixtures.append(wasm_fixture(path, checks))
         cpp = out / ("clang-cpp-" + profile + ".wasm")
         cpp_cmd = ["clang++" if i == 0 else "-std=c++17" if arg == "-std=gnu11" else arg
                    for i, arg in enumerate(command)]
@@ -99,7 +93,7 @@ def wasm(out, args):
         started = time.perf_counter()
         subprocess.run(cpp_cmd, check=True)
         programs["clang-cpp-" + profile] = artifact(cpp, time.perf_counter() - started)
-        fixtures.append(fixture(cpp, checks))
+        fixtures.append(wasm_fixture(cpp, checks))
     # Rust's Wasm target is independently installable. When available, measure
     # the same checked no_std implementation with Wasm's native trap.
     libdir = Path(subprocess.check_output(["rustc", "--target=wasm32-unknown-unknown",
@@ -114,19 +108,12 @@ def wasm(out, args):
                         "-C", "opt-level=z", "-C", "strip=symbols", "-C", "panic=abort", str(source),
                         "-o", str(path)], check=True)
         programs["rust-direct-size"] = artifact(path, time.perf_counter() - started)
-        fixtures.append(fixture(path, checks))
+        fixtures.append(wasm_fixture(path, checks))
         rust_status = "measured"
     else:
         rust_status = "wasm32-unknown-unknown Rust target unavailable"
-    wasm_cases(out, fixtures)
+    check_wasm(out, fixtures)
     return dict(artifacts=programs, rust_wasm=rust_status)
-
-
-def fixture(path, cases):
-    # JSON numbers cannot transport the full i64 boundary to JS.
-    return dict(path=str(path), cases=[dict(entry=entry, args=[str(v) for v in values],
-                                           expected=None if expected is None else str(expected))
-                                      for entry, values, expected in cases])
 
 
 def domain_artifacts(out, args):
@@ -144,7 +131,7 @@ def domain_artifacts(out, args):
                 label = f"{name}-{profile}-{target}"
                 path, programs[label], _ = build_vive(out, source, target, profile, label)
                 if target == "wasm":
-                    fixtures.append(fixture(path, cases))
+                    fixtures.append(wasm_fixture(path, cases))
                 else:
                     for entry, values, answer in cases:
                         fn = word_function(path, entry, len(values))
@@ -152,5 +139,5 @@ def domain_artifacts(out, args):
                             must_trap(fn, *values)
                         elif fn(*values) != answer:
                             raise ValueError(f"wrong domain result: {label} {entry}{values}")
-    wasm_cases(out, fixtures)
+    check_wasm(out, fixtures)
     return dict(abi_word_bits=64, artifacts=programs)

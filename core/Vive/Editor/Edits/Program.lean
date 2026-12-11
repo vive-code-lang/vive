@@ -19,9 +19,12 @@ abbrev Site := String × Nat × Nat
 
 structure Value where
   fn : Surface.CheckedFunction
-  domain? : Option Surface.NumericDomain
-  contract : Json
+  types : Surface.TypeEnv
+  isPublic : Bool
   deriving Inhabited
+
+def Value.domain? (v : Value) : Option Surface.NumericDomain :=
+  v.types.domain v.fn.result
 
 structure Syntax where
   ranges : Std.HashMap Site Definition := {}
@@ -43,36 +46,29 @@ private def Syntax.addModule (x : Syntax) (file : String) (src : String)
   return x
 
 private def Syntax.addValue (x : Syntax) (file : String) (f : Surface.CheckedFunction)
-    (types : Surface.TypeEnv := {}) : Syntax :=
-  let args := match f.decl.value with
-    | .function fn => f.params.zipWith (fun (arg : String × Surface.Ty) (param : Surface.ParamDecl) =>
-      Json.arr #[toJson arg.1,toJson param.mode.spelling,toJson arg.2.spelling]) fn.params
-    | _ => #[]
-  let effects := (types.signatures[f.decl.name.text]?.map (·.effects)).getD f.effects
-  let domains := ((f.params.map (·.2)).push f.result).filterMap fun t =>
-    (types.domain t).map fun domain => (t.spelling,toJson (domain.lower,domain.upper))
+    (types : Surface.TypeEnv) : Syntax :=
   let site := (file,f.decl.name.line,f.decl.name.column)
-  let value := Json.mkObj [("params",toJson args),("result",toJson f.result.spelling),
-    ("public",toJson (x.publicValues.contains site)),("effects",toJson effects),
-    ("domains",Json.mkObj domains.toList)]
-  let row : Value := ⟨f,types.domain f.result,value⟩
+  let row : Value := ⟨f,types,x.publicValues.contains site⟩
   {x with values := x.values.alter site fun vs => some ((vs.getD #[]).push row)}
 
 inductive Admission where
-  | file (checked : Core.Checked) (files : Source.Files)
+  | file (checked : Core.Checked) (files : Source.Files) (authored : Thunk Syntax)
   | project (linked : Project.Linked)
 
-structure Program where
+/-- Ordinary admission is enough to check a completed draft. -/
+structure Snapshot where
   admission : Admission
   requirements : Core.Requirements.Table
   modules : List Source.Module
-  docs : Std.HashMap String Document
   paths : Array String
+
+structure Program extends Snapshot where
+  docs : Std.HashMap String Document
   authored : Syntax
 
 def Program.checked (p : Program) : Core.Checked :=
   match p.admission with
-  | .file checked _ => checked
+  | .file checked .. => checked
   | .project linked => linked.checked
 
 def Program.project? (p : Program) : Option Project :=
@@ -80,38 +76,39 @@ def Program.project? (p : Program) : Option Project :=
   | .project linked => some linked.project
   | .file .. => none
 
-private def standalone (r : Input) : IO Program := do
-  let files ← Source.load r.file r.texts
+private def Syntax.ofFile (texts : Source.Texts) (values : Std.HashMap String Surface.Frontend) : Syntax := Id.run do
+  let mut x : Syntax := {}
+  for (path,_) in texts do
+    let some f := values[path]? | continue
+    let labels := f.graph.pathsByLabel
+    for u in f.graph.modules do x := x.addModule u.path u.source u.parsed
+    for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
+  return x
+
+def ofFile (file : String) (overlay : Source.Texts) (providers : List System.FilePath := [])
+    (authoring := true) : IO Snapshot := do
+  let initial : Source.Snapshot := {frontends? := if authoring then some {} else none}
+  let snap ← Source.Snapshot.capture [file] overlay {} initial providers
+  let files ← IO.ofExcept snap.toFiles.bindFrameImports
+  let values := snap.frontends?.getD {}
   let modules ← IO.ofExcept files.modules
   let source ← IO.ofExcept (Frontend.declarations modules)
   let (checked,requirements) ← IO.ofExcept <| Core.withRequirements source.program fun _ _ c rows => (c,rows)
-  let texts := Std.HashMap.ofList files.sourceTexts
-  let docs := texts.map Document.parse
-  let mut x : Syntax := {}
-  for (path,src) in files.texts do
-    let graph ← if let some capture := files.surfaceCaptures[path]? then
-      IO.ofExcept (Surface.ModuleGraph.restore capture texts)
-    else if files.frames.contains path then Surface.ModuleGraph.load path (some src) texts
-    else continue
-    let frontend ← if graph.frames.isEmpty then some <$> IO.ofExcept (files.admitValues graph)
-      else pure (← IO.ofExcept (files.admitFrame graph)).2.2
-    let labels := graph.pathsByLabel
-    for u in graph.modules do x := x.addModule u.path u.source u.parsed
-    if let some f := frontend then
-      for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
-  return ⟨.file checked files,requirements,modules,docs,files.sourcePaths,x⟩
+  let authored := Thunk.mk fun _ => Syntax.ofFile files.texts values
+  return ⟨.file checked files authored,requirements,modules,files.sourcePaths⟩
 
-private def packages (r : Input) : IO Program := do
-  let project ← Project.refresh {packages := r.packages} (.ofList r.texts) none
+def ofProject (project : Project) : IO Snapshot := do
   let linked ← IO.ofExcept project.link
-  let mut modules := #[]
-  let mut paths := #[]
+  let admitted := linked.images.filterMap (·.2.admitted)
+  let rows := linked.images.flatMap (·.2.unit.members)
+  let requirements := Compiler.Package.Member.requirementsByName rows
+  return ⟨.project linked,requirements,admitted.flatMap (·.modules),(admitted.flatMap (·.paths)).toArray⟩
+
+private def Syntax.ofProject (linked : Project.Linked) : IO Syntax := do
   let mut x : Syntax := {}
   for (spec,img) in linked.images do
     let id := spec.request.identity
     let some a := img.admitted | continue
-    paths := paths ++ a.paths.toArray
-    modules := modules ++ a.modules.toArray
     let label := fun disk => id ++ "/" ++ disk
     if let some index := a.sources.index? then
       for u in index.units do
@@ -133,12 +130,26 @@ private def packages (r : Input) : IO Program := do
           let target := Surface.Package.memberName id s.name d.name.text
           x := {x with interfaces := x.interfaces.push <| Json.mkObj [
             ("file",toJson doc.path),("target",toJson target),("range",toJson (chars.valueRange d))]}
-  let rows := linked.images.flatMap (·.2.unit.members)
-  let requirements := Std.HashMap.ofList (rows.map fun m => (m.signature.name,m.requirements))
-  return ⟨.project linked,requirements,modules.toList,linked.documents,paths,x⟩
+  return x
 
-def load (r : Input) : IO Program :=
-  if r.packages.isEmpty then standalone r else packages r
+def Snapshot.documentKey? (s : Snapshot) (path : String) : Option String :=
+  match s.admission with
+  | .file _ files _ => (files.sourceTexts.find? (·.1 == path)).map Prod.fst
+  | .project linked => linked.images.findSome? fun (_,img) =>
+    (img.docs.toList.find? (·.2.path == path)).map Prod.fst
+
+/-- Recover editable body ranges and value contracts from the admitted sources. -/
+def Snapshot.program (s : Snapshot) : IO Program := do
+  match s.admission with
+  | .file _ files authored =>
+    let texts := Std.HashMap.ofList files.sourceTexts
+    return ⟨s,texts.map Document.parse,authored.get⟩
+  | .project linked => return ⟨s,linked.documents,← Syntax.ofProject linked⟩
+
+def load (r : Input) : IO Program := do
+  let s ← if r.packages.isEmpty then ofFile r.file r.texts
+    else ofProject (← Project.refresh {packages := r.packages} (.ofList r.texts) none)
+  s.program
 
 def Program.declarations (input : Program) : Std.HashMap (String × Nat × String) Source.Declaration := Id.run do
   let mut sites := {}

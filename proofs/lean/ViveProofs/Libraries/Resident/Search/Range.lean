@@ -16,7 +16,7 @@ private theorem small (live : w.Valid xs) (in_ : Within lo hi c.rank) (limit : h
   obtain ⟨_,ok,ys,ran,valid,deny,done⟩ := Insertion.sorts g.engine accepts nonempty limit live
   refine At.call g.engine.insertion (g.body.site 31)
     (fun s => (s.set 0 (w.root ys)).set 11 (if ok then word 1 else none))
-    ran rfl (by exact Nat.le_refl 8) (restore_pair (by simp) (by simp) rfl) ?_
+    ran rfl (restore_pair rfl) ?_
   cases ok with
   | true => exact At.finish (g.body.site 32) (args w ys c) rfl ⟨ys,rfl,rfl,valid,deny,.sorted in_ done⟩
   | false => exact refused g valid (deny rfl) done.edits rfl
@@ -29,18 +29,18 @@ private theorem iteration (live : w.Valid xs) (in_ : Within lo hi c.rank) (limit
   have width : hi-lo < UInt64.size := by omega
   have nonempty := Nat.le_trans in_.1 (Nat.le_of_lt in_.2)
   obtain ⟨_,leaf⟩ := Credit.threshold (pol := pol) (m := m) g.engine.tuning width
-  refine At.compute (g.body.site 9) 16 (Library.word_sub nonempty) rfl ?_
-  refine At.call g.engine.tuning.leaf (g.body.site 10) id leaf rfl (by exact Nat.le_refl 1) (restore_keep rfl) ?_
+  refine At.bin (g.body.site 9) (Library.word_sub nonempty) rfl ?_
+  refine At.call g.engine.tuning.leaf (g.body.site 10) id leaf rfl (restore_keep rfl) ?_
   by_cases small_ : hi-lo ≤ 16
   · simp only [small_,decide_true,↓reduceIte,id]
     exact At.rebase (small (budget := budget) g accepts live in_ limit) rfl
   simp only [small_,decide_false,Bool.false_eq_true,↓reduceIte,id]
   refine testLE (g.body.site 11) width fits rfl rfl ?_ ?_
   · intro available
-    refine At.compute (g.body.site 12) 14 (Library.word_sub available) rfl ?_
+    refine At.bin (g.body.site 12) (Library.word_sub available) rfl ?_
     exact At.rebase (quick (budget := budget-(hi-lo)) more live in_ limit (by omega) accepts) rfl
   · intro _
-    refine At.write (g.body.site 15) 14 0 rfl ?_
+    refine At.set (g.body.site 15) 0 rfl ?_
     exact At.rebase (fallback accepts more live in_ limit (by omega)) rfl
 
 include accepts in

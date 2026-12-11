@@ -19,7 +19,7 @@ if not __package__:
 from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
-from .contracts import public_contracts
+from .contracts import declaration_name, public_contracts
 from .manifest import SDK_ROOT, lock, manifest_path, public_worker, requested_member, resolve
 from .regions import Regions
 
@@ -74,14 +74,12 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if args.action == "calls":
         return images.call_graph(packages, entry), None
     if args.action == "contract":
-        header = images.header(root)
-        query = dict(image=header, logical=header.get("logical", {}), entry=args.entry)
-        return session.query("contract", query), None
+        return session.query("contract", images.contract_query(root, args.entry)), None
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "signature":
         header = images.header(root)
         frames = signature_frames(root.identity, header, args.entry)
-        logical = logical_interfaces(images, packages) if frames else header.get("logical", {})
+        logical = images.logical_interfaces(packages) if frames else header.get("logical", {})
         query = dict(identity=root.identity, logical=logical, entry=args.entry,
                      templates=header.get("templates", []), frames=frames)
         return session.query("signature", query), None
@@ -110,16 +108,12 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             query["byteFiles"] = data.files(sorted(refs))
         query["entryRanges"] = images.header(root).get("entryRanges", {}).get(entry, [])
         if args.surface:
-            logical = logical_interfaces(images, packages)
+            logical = images.logical_interfaces(packages)
             site = next((d["header"] for d in procedure_headers(root.identity, header)
                          if d["procedure"]["name"] == entry), None)
             query["valueCall"] = dict(identity=root.identity, entry=args.entry, logical=logical, site=site)
         return session.query(args.action, query), None
     return args.native.NativeBuild(session, args, project, data).run()
-
-
-def logical_interfaces(images, packages):
-    return {key: api for p in packages for key, api in images.header(p).get("logical", {}).items()}
 
 
 def procedure_headers(identity, header):
@@ -139,7 +133,8 @@ def signature_frames(identity, header, entry):
                     and (not entry or s["name"] == entry)}
     if not selected:
         return []
-    return [d for d in procedure_headers(identity, header) if d["procedure"]["name"] in selected]
+    return [d for d in procedure_headers(identity, header)
+            if declaration_name(d["procedure"]["name"]) in selected]
 
 
 def build_target(args, root, name, entry):
@@ -203,7 +198,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     root = packages[-1].path
     name = None if args.cache_key is None else (packages[-1].identity, args.cache_key)
     source = args.reuse_from or args.seed_from
-    seed = manifest_path(source) if source else None
+    seed = manifest_path(source).resolve(strict=True) if source else None
     trial = args.reuse_from is not None
     seed_report = {}
     release = wheel_identity(binary)
@@ -252,7 +247,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     return result
 
 
-def main(args=None, *, compiler_path=None):
+def parse_args(args):
     p = argparse.ArgumentParser(prog="vive package")
     p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "calls", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
@@ -334,6 +329,15 @@ def main(args=None, *, compiler_path=None):
         from . import native
 
         ns.native = native
+    return ns, program_args
+
+
+def print_report(report):
+    print(json.dumps(report, indent=2))
+
+
+def main(args=None, *, compiler_path=None, report=print_report):
+    ns, program_args = parse_args(args)
     ns.started = time.perf_counter()
     try:
         packages = resolve(ns.manifest, ns.feature)
@@ -375,7 +379,7 @@ def main(args=None, *, compiler_path=None):
             print(json.dumps(record, separators=(",", ":"), ensure_ascii=False),
                   file=sys.stderr if code >= 2 else sys.stdout)
             return code
-        print(json.dumps(results[0] if len(results) == 1 else {"targets": results}, indent=2))
+        report(results[0] if len(results) == 1 else {"targets": results})
         return 0
     except (ValueError, KeyError, OSError, sqlite3.Error) as e:
         print(f"vive package: {e}", file=sys.stderr)

@@ -92,6 +92,7 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
     have step := label.span
     obtain ⟨span,_,val,extra⟩ := actualValue read forms (scope.next step) value
     obtain ⟨_,_,key,fields,mark,_,rfl⟩ := label
+    rw [scope.labels .refl] at key
     have name : AngleSyntax g core s (advance s) := lexicalName key
     have path := (name.seq (labelLinks fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
     exact ⟨step.trans span,_,((path.seq (.literal mark)).present.seq val).grant explicit,extra⟩

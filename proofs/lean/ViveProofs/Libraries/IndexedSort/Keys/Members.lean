@@ -79,7 +79,7 @@ theorem member_call (worker : Target p) (sites : Sites q worker.name base idx pc
   change At p pol q (n+3) (pc+2) m (withLoans base idx x y) P
   have in_ := taken (i := idx) (x := x) (y := y) (r := 1) room
   rw [kept] at in_
-  refine At.call worker call_ (·.put 2 r) ran in_ (by exact Nat.le_refl 3) (restore_set (by simp [taking]) (taken room)) ?_
+  refine At.call worker call_ (·.put 2 r) ran in_ (restore_set (taken room) (by simp [taking])) ?_
   change At p pol q (n+3) cleanup m (returned base idx x y r) P
   refine At.endLoans end_ ?_ ?_
   · simp [runOp,pure,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]

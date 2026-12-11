@@ -306,7 +306,7 @@ def prepareBodies (p : Program) (locals : List Proc) (scope : ProcedureScope)
   let callees := Std.HashMap.ofList (p.procs.map fun q => (q.name,q))
   let (withoutErr,resolved) := resolveBodies p locals scope methods imports
   let resolved := resolved.map fun result => result.map (Body.elaborate callees withoutErr)
-  let records := Thunk.mk fun _ => Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let records := Thunk.mk fun _ => Record.byName p.records
   ⟨p,callees,withoutErr,SSA.signatures p.procs,resolved,Thunk.mk fun _ => callPlan methods resolved,records⟩
 
 /-- Every inferred shared continuation belongs to a whole-frame

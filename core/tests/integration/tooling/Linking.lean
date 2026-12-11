@@ -101,7 +101,7 @@ private def frameMasks : Result Unit := do
     let saved : Compiler.Package.FrameMasks ← Lean.fromJson? (← Lean.Json.parse wire.compress)
     unless (show Array Nat from saved) == sites do throw "lost frame occupancy across a package boundary"
 
-def main : IO Unit := do
+def ProgramTests.linking : IO Unit := do
   IO.ofExcept frameMasks
   callback
   IO.ofExcept compareKeys

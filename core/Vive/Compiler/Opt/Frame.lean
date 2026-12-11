@@ -107,6 +107,17 @@ private def wordsOf (text : String) : Result (List String) := do
   let [words] := rows | throw "expected one instruction"
   return words
 
+/-- Whitespace and comments around issued tokens do not replace an operand. -/
+private def Block.sameInstruction (a b : Block) : Bool :=
+  if a.instruction == b.instruction then true
+  else match wordsOf a.instruction, wordsOf b.instruction with
+    | .ok x, .ok y => x == y
+    | _, _ => false
+
+def Frame.sameBlocks (issued saved : Frame) : Bool :=
+  issued.blocks.isEqv saved.blocks fun a b =>
+    a == b || ({b with instruction := a.instruction} == a && a.sameInstruction b)
+
 /-- Inline windows retain the caller's body-visible names, including
     copies of value inputs. Standalone slots use their frame aliases. -/
 private def readArgument (names working : Names) (word : String) : String :=
@@ -185,7 +196,7 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
           let number := fun (n : Option Nat) => n.elim "none" toString
           throw (frameMismatch s!"{f.name} [{pc}]: template source line differs (saved {number b.sourceLine}, current {number template.sourceLine})")
         let old := p.decl.body[i]!
-        match b.instruction == template.instruction, p.code[i]! with
+        match b.sameInstruction template, p.code[i]! with
         | true, .step op .. =>
           let line : Line := {
             location := old.location, content := physical.instruction old op,

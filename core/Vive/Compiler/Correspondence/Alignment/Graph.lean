@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Membership.Decide
+import Vive.Analysis.Reachable.Certify
 import Vive.Analysis.Reachable.QueryProof
 import Vive.Compiler.Correspondence.Link.Pairs
 import Vive.Compiler.Correspondence.ProviderEquality
@@ -73,13 +74,8 @@ def checkBody (p q : Checked) (names : List String) [DecidablePred (· ∈ names
   if same : Header names a b then
     if foreign : a.decl.nativeLeaf.isSome then
       return ⟨⟨same,fun h => by simp [h] at foreign⟩⟩
-    match scan : reachableFromRoots [(0,0)] (edges p q a b) with
-    | .error e => throw e
-    | .ok pairs =>
-      return ⟨⟨same,fun _ i j paired => by
-        obtain ⟨_,coverage,closed⟩ := reachableFromRoots_exact scan
-        obtain ⟨cs,step,_⟩ := closed (i,j) ((coverage _).mpr paired)
-        exact ⟨cs,step⟩⟩⟩
+    let transitions ← certifyFromRoots [(0,0)] (edges p q a b)
+    return ⟨⟨same,fun _ _ _ reached => transitions.down reached⟩⟩
   else throw s!"{a.decl.name}: frame, provider contract, or set of callees differs"
 
 abbrev Covered (p q : Checked) (names : List String) (n : String) :=

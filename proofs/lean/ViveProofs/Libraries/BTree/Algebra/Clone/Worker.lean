@@ -33,7 +33,7 @@ theorem copies (t : Trees) (g : Layout p q key) (k : Bool) (ok : Good t c) (cond
   let l := pos t.a c.a k
   let r := pos t.b c.b k
   refine At.call (reader g k) one (·.set 5 (x.map (Side.value t.a l))) ran
-    (by cases k <;> rfl) (by exact Nat.le_refl 3) (restore_set (by simp) (by cases k <;> rfl)) ?_
+    (by cases k <;> rfl) (restore_set (by cases k <;> rfl)) ?_
   cases x with
   | none =>
     have result : Result t c k pol m none mid := ⟨.noFront (Range.rejected h),by simp⟩
@@ -41,7 +41,7 @@ theorem copies (t : Trees) (g : Layout p q key) (k : Bool) (ok : Good t c) (cond
   | some x =>
     obtain ⟨_,y,mem,ran',h'⟩ := side (pol:=pol) (m:=mid) g t.b c.b k t.right ok.cb
     refine At.call (reader g k) two (·.set 7 (y.map (Side.value t.b r))) ran'
-      (by cases k <;> rfl) (by exact Nat.le_refl 3) (restore_set (by simp) (by cases k <;> rfl)) ?_
+      (by cases k <;> rfl) (restore_set (by cases k <;> rfl)) ?_
     cases y with
     | none =>
       have result : Result t c k pol m none (Resident.Stable.Scratch.retire x.path mem) :=
@@ -70,7 +70,7 @@ theorem worker (t : Trees) (g : Layout p q key) (ok : Good t c) :
     · intro yes
       have same := is_.mp yes
       simp only [empty_,same,decide_true]
-      refine At.write (g.body.site 2) 11 0 rfl ?_
+      refine At.set (g.body.site 2) 0 rfl ?_
       exact copies t g true ok (fun _ => same)
     · intro no
       have ne : c.mode ≠ .done := fun eq => no (is_.mpr eq)

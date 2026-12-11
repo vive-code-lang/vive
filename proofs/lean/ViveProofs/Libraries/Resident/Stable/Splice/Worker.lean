@@ -17,9 +17,9 @@ include g more cmp h l r in
 private theorem middle (s : Bank) : PC p pol t 7 m (state w xs lo mid hi s) (result w xs lo mid hi m) := by
   have top := h.size
   obtain ⟨_,v,ran,post⟩ := cmp.direct pol m xs h.valid (mid-1) mid (by omega) (by omega)
-  refine At.compute (g.body.site 7) 7 (word_sub (show 1 ≤ mid by omega)) rfl ?_
-  refine At.call g.cmp (g.body.site 8) (·.set 8 (v.map Value.word)) ran rfl (by exact Nat.le_refl 7)
-    (restore_set (by simp) rfl) ?_
+  refine At.bin (g.body.site 7) (word_sub (show 1 ≤ mid by omega)) rfl ?_
+  refine At.call g.cmp (g.body.site 8) (·.set 8 (v.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases v with
   | none => exact reject g h.valid post rfl
   | some code =>
@@ -52,11 +52,11 @@ private theorem call : Merges p pol t w m lo mid hi := by
       apply Array.toList_inj.mp
       simp only [args,Array.toList_append,Array.toList_replicate,packed,List.toList_toArray]
       rfl)
-    refine At.write (g.body.site 0) 19 0 rfl ?_
-    refine At.write (g.body.site 1) 20 1 rfl ?_
-    refine At.write (g.body.site 2) 16 lo.toUInt64 rfl ?_
-    refine At.write (g.body.site 3) 17 mid.toUInt64 rfl ?_
-    refine At.write (g.body.site 4) 18 hi.toUInt64 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
+    refine At.set (g.body.site 1) 1 rfl ?_
+    refine At.set (g.body.site 2) lo.toUInt64 rfl ?_
+    refine At.set (g.body.site 3) mid.toUInt64 rfl ?_
+    refine At.set (g.body.site 4) hi.toUInt64 rfl ?_
     exact At.rebase (prepare g more cmp valid) rfl
   obtain ⟨fuel,ok,_,_,ran,ys,rfl,rfl,post⟩ := out
   exact ⟨fuel,ok,ys,ran,post⟩

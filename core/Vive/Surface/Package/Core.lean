@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.Source.Signature.ResultTypes
 import Vive.Surface.Package.ABI
 import Vive.Source.FileNames
@@ -43,7 +44,8 @@ private def Imports.modules (s : Imports) := s.fileAliases.foldl (·.erase ·) s
 private def Imports.read (s : Imports) (scope : Scope) (path : String) (site : Site)
     (name : String) (rest : List String) : Result (Imports × Bool) := do
   unless scope.names.contains name do
-    let entry := Source.FileImport.parse? site.line ("import" :: name :: rest)
+    let words := Source.PathLiteral.read ("import" :: name :: rest)
+    let entry := words.toOption.bind (Source.FileImport.parse? site.line)
     let some alias := entry.bind (·.alias) | return (s,false)
     let bindings ← bindImport path site s.bindings alias name
     return ({s with bindings,fileAliases := alias :: s.fileAliases},false)
@@ -59,7 +61,7 @@ private def checkFrameABI (p : Source.Procedure) (l : ProcedureLayout) (site : S
   let actual := p.frame.formals
   let names := actual.map fun a => if a.live then a.name else a.name ++ "?"
   let expected ← implementationFrame l names site
-  let slotsMatch := actual.zip expected.formals |>.all fun (a,e) =>
+  let slotsMatch := Analysis.Zipped.all actual expected.formals fun a e =>
     a.type == e.type && a.byValue == e.byValue
   unless actual.length == p.frame.entry.length && slotsMatch &&
       p.frame.exitFields p.frame.ok == expected.exitFields expected.ok &&

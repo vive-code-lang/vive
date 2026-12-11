@@ -9,8 +9,10 @@ reservation allocates a buffer that later calls can reuse. Choose a
 copyable row type with a zero initializer. Keep the fields under the
 library's control.
 
+<!-- vive:check -->
 ```vive
-import std/small_buffer.vive
+imports std/small_buffer
+
 struct Interval start width:word
 
 fn finish() -> word
@@ -39,6 +41,7 @@ edits rows on both sides of the first allocation.
 
 Use `buffer.repeat` to initialize a fresh buffer from one copyable value. The element type comes from the buffer. This example creates independently editable counters without a library import.
 
+<!-- vive:check -->
 ```vive
 places: word
 record Counter value:word derive copy forget
@@ -78,7 +81,10 @@ with the seed. It preserves the live prefix and can leave spare capacity,
 including on the first allocation. The seed defaults to `0`. For records,
 supply a copyable seed such as `(Entry(..0))`.
 
+<!-- vive:check -->
 ```vive
+imports std/owned_vector
+
 fn increment edit counts:Vector<word> index:word
   EnsureLength counts (index + 1)
   counts[index]++

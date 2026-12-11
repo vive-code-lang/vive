@@ -2,16 +2,19 @@
 import argparse
 from bisect import bisect_left, bisect_right
 import itertools
-import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 NATIVE=CORE/'.lake/build/bin/nativeC'
 MASK=2**64-1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
 
 
 def keys(n, prune):
@@ -79,7 +82,8 @@ def rejected(tmp):
 
 def main(sanitize):
     with tempfile.TemporaryDirectory() as d:
-        tmp=Path(d);counts={}; refs=0
+        tmp=Path(d);counts={}
+        calls = []
         for entry in ('bounded_read','set_read'):
             exe=build(tmp,entry,sanitize,False);inputs=list(cases(entry))
             for i,(case,row) in enumerate(zip(inputs,run(exe,inputs),strict=True)):
@@ -87,10 +91,9 @@ def main(sanitize):
                 assert row==['1',str(value)],(entry,case,row,value)
                 if i%277==0 and case[0]<=64:
                     args=case[:5] if entry=='bounded_read' else (case[0],case[1],case[3],case[4])
-                    observed=json.loads(subprocess.check_output([NATIVE,'reference',HERE/'bounds.vive',entry,*map(str,args)]))
-                    assert observed=={'status':'ok','result':value},(entry,case,observed)
-                    refs+=1
+                    calls.append(Call(entry, args, value))
             counts[entry]=len(inputs)
+        check_calls(HERE / "bounds.vive", calls, CORE)
         constructor=build(tmp,'build_only',sanitize,True)
         queried=build(tmp,'bounded_read',sanitize,True)
         traces=0
@@ -107,7 +110,7 @@ def main(sanitize):
                     assert sorted(payloads)==sorted(inserted),(case,payloads,inserted)
                 traces+=1
         rejected(tmp)
-        print(f"{counts['bounded_read']} two-result map and {counts['set_read']} set endpoints, {refs} Reference checks, "
+        print(f"{counts['bounded_read']} two-result map and {counts['set_read']} set endpoints, {len(calls)} Reference checks, "
               f"{traces} identical construction/query allocation and drop traces, two rejected loans")
 
 

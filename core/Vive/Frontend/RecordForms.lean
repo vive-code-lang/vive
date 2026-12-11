@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Linked
-import Vive.Core.Result
+import Vive.Core.Result.Lists
 import Vive.Core.IR.RecordForms
 
 /-! Every record in a parsed module comes from a header and its
@@ -14,11 +14,6 @@ private def Parsed (raw : RecordSource) := ∃ path line, RecordSource.header pa
 def RecordSource.Issued (r : Record) :=
   ∃ path line raw resolve, RecordSource.header path line = .ok raw ∧ RecordSource.declaration resolve raw = .ok r
 
-private theorem okAt {r : Vive.Core.Result α} (done : problemAt loc r = .ok out) : r = .ok out := by
-  cases r
-  · cases done
-  · exact done
-
 private theorem recordHeaders {lines : List RecordHeader}
     (run : lines.mapM (fun ln => problemAt ln.location (RecordSource.header path ln)) = .ok rs) :
     ∀ r ∈ rs, Parsed r := by
@@ -29,7 +24,7 @@ private theorem recordHeaders {lines : List RecordHeader}
     obtain ⟨first, one, run⟩ := Vive.Core.Result.bind_ok run
     obtain ⟨_, more, done⟩ := Vive.Core.Result.bind_ok run
     cases done
-    exact List.forall_mem_cons.mpr ⟨⟨path, line, okAt one⟩, ih more⟩
+    exact List.forall_mem_cons.mpr ⟨⟨path, line, Result.of_mapError one⟩, ih more⟩
 
 private theorem fileHeaders {f : α → Vive.Core.Result (List RecordSource)} {xs : List α}
     (each : ∀ x ys, f x = .ok ys → ∀ r ∈ ys, Parsed r)
@@ -83,7 +78,7 @@ theorem vocabulary_issued (ran : vocabulary files = .ok scope) :
     obtain ⟨item, produced, eq⟩ := Vive.Core.Result.bind_ok built
     cases eq
     obtain ⟨path, line, source⟩ := header
-    exact ⟨next, item, ⟨path, line, r, _, source, okAt produced⟩, rfl⟩
+    exact ⟨next, item, ⟨path, line, r, _, source, Result.of_mapError produced⟩, rfl⟩
   · cases built
 
 theorem linked_issued (ran : parseLinked modules = .ok decls) :

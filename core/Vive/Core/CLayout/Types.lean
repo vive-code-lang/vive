@@ -40,7 +40,7 @@ def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
     of a private two-case sum. Follow only fields with guaranteed occupancy. -/
 private def niches (records : List Record) (types : List Ty) : Std.HashMap Ty (Nat × String) := Id.run do
   if !types.any (· matches .cell _) then return {}
-  let names := Std.HashMap.ofList (records.map (fun r => (r.name, r)))
+  let names := Record.byName records
   let mut pointers : Std.HashMap Ty (List String) := {}
   let mut found := {}
   for t in types do

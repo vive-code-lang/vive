@@ -2,15 +2,14 @@
 import os
 import sys
 
-from . import _ROOT, _package, compiler
+from . import _ROOT, _package, _version, compiler
 from .commands import USAGE, dispatch
 
 
 def main():
     args = sys.argv[1:]
     if args == ["--version"]:
-        from importlib.metadata import version
-        print(version("vive-compiler"))
+        print(_version())
         return
     route, args = dispatch(args)
     if route == "help":

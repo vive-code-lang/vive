@@ -468,7 +468,7 @@ private def testPlatformClock : IO Unit := do
   let whole ← IO.ofExcept (Whole.certify (packageCatalog [std,platform] linked units) selected)
   discard <| IO.ofExcept (Scheduling.certify whole.meaning graph "test_io")
 
-def main : IO Unit := do
+def ProgramTests.correspondence : IO Unit := do
   testPlatformClock
   testValues
   testFrames

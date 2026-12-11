@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ValueInputs.Cleanup
 import Vive.Core.WrittenSlots
+import Vive.Analysis.Indexed
 
 /-! Instruction bounds and the slot effects used by the scheduler. -/
 namespace Vive.Core.Reference.Interleaving
@@ -21,6 +22,10 @@ abbrev incoming (slot : Slot) := slot.live && (slot.ty.isMemoryView || slot.ty.i
 
 def descriptor (q : CheckedProc) (i : Nat) := q.decl.args[i]?.any incoming
 
+def publishes (q : CheckedProc) :=
+  q.decl.nativeLeaf.isNone || q.decl.args.all (fun s => !incoming s ||
+    (q.decl.liveOnExit true s && q.decl.liveOnExit false s))
+
 def preserves.additional (i : Nat) : Op → Bool
   | .host h => h.destination != some i
   | .boolEq .. => true
@@ -36,13 +41,13 @@ def preserves (p : Checked) (d : Proc) (i : Nat) : Instr → Bool
     .step (.bank (.copy j ..)) .. | .step (.protocol (.recvWord _ j)) .. => j != i
   | .step (.protocol _) .. | .step .choice .. | .step .joinStart .. => true
   | .step (.call name _ xs _) .. =>
-    xs.zipIdx.all fun (j,k) => j != i || (p.findProc? name).any fun child => descriptor child k
+    Analysis.Indexed.all xs fun k j => j != i || (p.findProc? name).any fun child => descriptor child k
   | .step (.borrowCell dst ..) .. | .step (.borrow dst ..) .. | .step (.init dst _) .. => dst != i
   | .step op .. => Range.preservesSlot i op || preserves.additional i op
   | _ => true
 
 def stable (p : Checked) (q : CheckedProc) (ins : Instr) :=
-  (List.range q.decl.args.length).all fun i => !descriptor q i || preserves p q.decl i ins
+  Analysis.Indexed.all q.decl.args fun i slot => !incoming slot || preserves p q.decl i ins
 
 end Schedule
 end Vive.Core.Reference.Interleaving

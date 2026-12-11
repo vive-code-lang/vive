@@ -38,9 +38,9 @@ theorem worker (g : Layout p q last) (v : Arena) (valid : Valid v) :
   obtain ⟨_,ran⟩ := Edge.worker (pol:=pol) (m:=m) g.child v (flag last) valid
   apply Produces.returns
   refine Produces.start g.body (n:=3) (s:=Bank.empty.set 0 (ref v.object)) ?_ rfl
-  refine At.write (g.body.site 0) 2 (flag last) rfl ?_
-  refine At.call g.target_ (g.body.site 1) (·.set 1 (item v last)) ran rfl (by exact Nat.le_refl 3)
-    (restore_set (by simp) rfl) ?_
+  refine At.set (g.body.site 0) (flag last) rfl ?_
+  refine At.call g.target_ (g.body.site 1) (·.set 1 (item v last)) ran rfl
+    (restore_set rfl) ?_
   unfold rank
   cases (endpoint (flag last) 0 v.n).isSome with
   | true => exact At.finish (g.body.site 2) (args v (item v last)) rfl ⟨rfl,rfl,rfl⟩
@@ -101,14 +101,14 @@ theorem worker (g : Layout p q) (v : Arena) (last : Bool) (valid : Valid v) :
   | false =>
     obtain ⟨_,ran⟩ := Map.worker (pol:=pol) (m:=m) g.one v valid
     refine At.zero (g.body.site 0) 0 rfl (fun _ => ?_) (by simp)
-    refine At.call g.first (g.body.site 1) (·.set 3 (item v false)) ran rfl (by exact Nat.le_refl 2)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.first (g.body.site 1) (·.set 3 (item v false)) ran rfl
+      (restore_set rfl) ?_
     exact afterPair g v false (rank v false)
   | true =>
     obtain ⟨_,ran⟩ := Map.worker (pol:=pol) (m:=m) g.two v valid
     refine At.zero (g.body.site 0) 1 rfl (by simp) (fun _ => ?_)
-    refine At.call g.last (g.body.site 3) (·.set 3 (item v true)) ran rfl (by exact Nat.le_refl 2)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.last (g.body.site 3) (·.set 3 (item v true)) ran rfl
+      (restore_set rfl) ?_
     exact afterPair g v true (rank v true)
 
 end SelectKey

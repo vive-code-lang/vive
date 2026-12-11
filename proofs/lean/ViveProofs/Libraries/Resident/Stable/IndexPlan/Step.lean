@@ -26,12 +26,12 @@ private theorem combine (s : Bank) : PC p pol q 15 m (cut w src dst width k s) (
   obtain ⟨cost,ok,ys,ran,post⟩ := Merge.worker (pol := pol) (m := m) (dst := dst) g.merge
     ⟨g.valid,Edge.upper,Nat.le_trans Edge.upper u,pair⟩ (Nat.le_trans Edge.upper v) g.comparison
   have updated := buffers.change (.refl src) post.changed.toSame
-  refine At.call g.target (g.body.site 15) (·.set 3 ys.slot) ran rfl (by exact Nat.le_refl 7) (restore_set (by simp) rfl) ?_
+  refine At.call g.target (g.body.site 15) (·.set 3 ys.slot) ran rfl (restore_set rfl) ?_
   cases ok with
   | false =>
     exact At.finish (g.body.site 26) (args w src ys) rfl ⟨src,ys,rfl,rfl,updated,by simp,post.refused⟩
   | true =>
-    refine At.write (g.body.site 16) 8 hi.toUInt64 rfl (At.jump (g.body.site 17) ?_)
+    refine At.set (g.body.site 16) hi.toUInt64 rfl (At.jump (g.body.site 17) ?_)
     have fill := written.extend active post.changed (post.run_ rfl)
     exact At.rebase (next src ys updated rest fill) rfl
 
@@ -45,14 +45,14 @@ theorem compute (s : Bank) : PC p pol q 9 m (state w src dst width k s) (result 
   have fit := Nat.lt_of_le_of_lt small bound
   let mid := edge k width w.n
   have middle : mid ≤ w.n := Edge.upper
-  refine At.compute (g.body.site 9) 9 (word_sub le) rfl ?_
+  refine At.bin (g.body.site 9) (word_sub le) rfl ?_
   refine selectMin (g.body.site 10) fit (right := w.n-k) (by omega) rfl rfl ?_
-  refine At.compute (g.body.site 11) 10 (offset (width := width) le) rfl ?_
-  refine At.compute (g.body.site 12) 9 (word_sub middle) rfl ?_
+  refine At.bin (g.body.site 11) (offset (width := width) le) rfl ?_
+  refine At.bin (g.body.site 12) (word_sub middle) rfl ?_
   refine selectMin (g.body.site 13) fit (right := w.n-mid) (by omega) rfl rfl ?_
   have last : mid.toUInt64 + (min width (w.n-mid)).toUInt64 = (edge k (width+width) w.n).toUInt64 :=
     (offset middle).trans (congrArg Nat.toUInt64 Edge.twice)
-  refine At.compute (g.body.site 14) 11 last rfl ?_
+  refine At.bin (g.body.site 14) last rfl ?_
   exact At.rebase (combine g active next buffers runs written) rfl
 
 end IndexPlan

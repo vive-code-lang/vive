@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import dataclass
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -80,9 +81,8 @@ class Toolchain:
 
 def toolchain(source, lake):
     if source.is_file():
-        # Resolving the python symlink would lose the selected virtual environment.
         compiler, runtime, stdlib, version = json.loads(command([
-            source.absolute(), "-I", "-c",
+            source, "-I", "-c",
             "import json, vive; from importlib.metadata import version; "
             "print(json.dumps([str(vive.compiler), str(vive.runtime), str(vive.stdlib), version('vive-compiler')]))",
         ]))
@@ -91,7 +91,7 @@ def toolchain(source, lake):
             "wheel_version": version,
         })
 
-    core = source.resolve() / "core"
+    core = source / "core"
     lake = lake_for(core, lake)
     return Toolchain(build_compiler(core, lake), core / "runtime", core / "std", lake, {
         "revision": revision(source),
@@ -176,11 +176,13 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=(), 
         app["dirty"] for app in meta["applications"].values()
     )
     shutil.copytree(MODULE / "native", out / "driver", dirs_exist_ok=True)
-    sources = {"before": before, "after": after} if before else {"after": after}
-    builds = {source: toolchain(source, lake) for source in dict.fromkeys(sources.values())}
+    # Share checkout builds for this comparison. Resolving Python symlinks would
+    # collapse virtual environments with different Vive versions.
+    build_once = cache(toolchain)
+    builds = {arm: build_once(path.absolute() if path.is_file() else path.resolve(), lake)
+              for arm, path in (("before", before), ("after", after)) if path is not None}
     compilers = {}
-    for arm, source in sources.items():
-        build = builds[source]
+    for arm, build in builds.items():
         # The released standard library records which source spelling this compiler accepts.
         directive = "import storage" in (build.stdlib / "bit_reader_le.vive").read_text().splitlines()
         disabled = after_without if arm == "after" else ()
@@ -194,12 +196,12 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=(), 
             if file.suffix in {".h", ".c"}:
                 shutil.copyfile(file, runtime / file.name)
     with tempfile.TemporaryDirectory(prefix="vive-bench-source-") as temp:
-        modules = {arm: library_modules(builds[source].stdlib, Path(temp) / "stdlib" / arm)
-                   for arm, source in sources.items()} if compiler_stdlib else {}
+        modules = {arm: library_modules(build.stdlib, Path(temp) / "stdlib" / arm)
+                   for arm, build in builds.items()} if compiler_stdlib else {}
         def emit(key):
             k = kernels[key]
             directory, dest = Path(temp).resolve() / key, out / "kernels" / key
-            entry = freeze_kernel(k, dest, directory, lake=builds[after].lake)
+            entry = freeze_kernel(k, dest, directory, lake=builds["after"].lake)
             for arm, (compiler, directive, options) in compilers.items():
                 unit = entry
                 if directive and k.legacy_storage:

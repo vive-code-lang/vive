@@ -48,7 +48,7 @@ theorem push (site : q.code[pc]? = some (.step (.call w.run_.push.name [] [11,12
     PC p pol q pc m b P := by
   obtain ⟨_,ran⟩ := Push.worker (p:=p) (pol:=pol) (m:=m) w.run_.add s a j fit room
   exact At.call w.run_.push site (fun u => (u.set 11 (s.push a j).path.slot).set 12 (reg (s.push a j).used)) ran input
-    (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) output) more
+    (restore_pair output) more
 
 include w end_ in
 theorem leaf (marker : t.child 0 = 0) (stop : ∀ i, i ≤ t.count → t.left i = t.right i) :
@@ -57,7 +57,7 @@ theorem leaf (marker : t.child 0 = 0) (stop : ∀ i, i ≤ t.count → t.left i 
   have eq := stop i low
   obtain ⟨left,right⟩ := match_
   have cursor : rest x.reverse (t.left i) (t.right i) = k := by unfold rest; split <;> omega
-  refine At.compute (w.body.site 29) 16 (add a 10) rfl ?_
+  refine At.bin (w.body.site 29) (add a 10) rfl ?_
   refine v.load (w.body.site 30) (t.links (Nat.zero_le _)) marker rfl rfl ?_
   refine At.zero (w.body.site 31) 0 rfl (fun _ => ?_) (by simp)
   refine At.clear (w.body.site 50) 7 rfl ?_
@@ -70,10 +70,10 @@ theorem follow (active : ∀ i, i ≤ t.count → t.child i ≠ 0)
   intro i low match_ s ready u
   have first := Nat.zero_le t.count
   have fit (j : Nat) : t.child j < UInt64.size := v.nodes.sized _
-  refine At.compute (w.body.site 29) 16 (add a 10) rfl ?_
+  refine At.bin (w.body.site 29) (add a 10) rfl ?_
   refine v.load (w.body.site 30) (t.links first) (show v.cell (a+10) = t.child 0 from rfl) rfl rfl ?_
   refine testZero (w.body.site 31) (fit 0) rfl (fun h => (active 0 first h).elim) (fun _ => ?_)
-  refine At.compute (w.body.site 32) 16 (add (a+10) i) rfl ?_
+  refine At.bin (w.body.site 32) (add (a+10) i) rfl ?_
   refine v.load (w.body.site 33) (t.links low) (show v.cell _ = t.child i from rfl) rfl rfl ?_
   refine testZero (w.body.site 34) (fit i) rfl (fun h => (active i low h).elim) (fun _ => ?_)
   exact At.rebase (more _ low match_.1 match_.2 s ready) rfl

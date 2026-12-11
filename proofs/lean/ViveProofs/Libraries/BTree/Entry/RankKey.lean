@@ -48,8 +48,8 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.R
     refine v.load (g.body.site 0) hit.inside hit.equal rfl rfl ?_
     refine v.toStore.borrow (g.body.site 1) hit.rank (.inr rfl) rfl ?_
     refine At.borrow (g.body.site 2) (v.key i) rfl ?_
-    refine At.write (g.body.site 3) 5 1 rfl ?_
-    refine At.call g.cmp (g.body.site 4) (·.put 5 rank) cmp rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.set (g.body.site 3) 1 rfl ?_
+    refine At.call g.cmp (g.body.site 4) (·.put 5 rank) cmp rfl (restore_set rfl) ?_
     refine At.clear (g.body.site 8) 7 rfl ?_
     refine Resident.dropRef (g.body.site 5) (v.pair i) rfl ?_
     exact At.finish (g.body.site 6) (args v needle a (v.slot i).toUInt64 rank) rfl ⟨rfl,rfl,rfl⟩

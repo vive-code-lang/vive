@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, load
-from surface.tests.component.test_failure_scope_experiment import exports, probe
+from surface.tests.fixtures.failure_scopes import exports, probe
 from surface.tests.component.test_loop_failure_scopes import HERE,library,source
 
 

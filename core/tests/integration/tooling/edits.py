@@ -67,10 +67,12 @@ def logical_bodies(directory):
     plan['checks'] = [case('go', [3], 7)]
     batch.apply(root, plan)
     root.write_text('module sample;\nprivate fn step(x:word, bump:word=1) -> r:word = x + bump;\n'
-                    'pub fn go(x:word) -> y:word = step(x)?;\n')
-    plan = batch.inspect(root, ['step'])
+                    'pub fn go(x:word) -> y:word = step(x)?;\n'
+                    'pub run(x:Word) -> Word { return go(x); }\n')
+    plan = batch.inspect(root, ['step', 'run'])
     plan['edits']['defaults.vive::step']['body'] = '= x + bump + 1;'
-    plan['checks'] = [case('go', [3], 5)]
+    plan['edits']['defaults.vive::run']['body'] = '{ return go(x + 1); }'
+    plan['checks'] = [case('go', [3], 5), case('run', [3], 6)]
     batch.apply(root, plan)
     for default, marker, result in [('5', '=', 9), ('u8.max', '=>', 259)]:
         root.write_text(f'places: word\nfn count tag -> len, flags={default} {marker} tag\n'
@@ -83,10 +85,12 @@ def logical_bodies(directory):
 
 def templates():
     path = ROOT/'surface/tests/inference/private-numeric-generics/candidate.vive'
+    # A caller of one specialization pins the whole authored callee.
+    caller = batch.inspect(path, ['run_count'])
     plan = batch.inspect(path, ['max'])
     plan['edits']['candidate.vive::max']['body'] = '{ return a; }'
     plan['checks'] = [case('run_count', [1, 2], 1), case('run_byte', [3, 201], 3)]
-    result = batch.apply(path, plan, preview=True)
+    result = batch.apply(path, caller, plan, preview=True)
     assert len(result['affected_callers']) == 5
 
 
@@ -157,6 +161,24 @@ def packages(directory):
     assert result['affected_callers'] == ['lib.vive::both', 'lib.vive::go']
 
 
+def local_override(directory):
+    root = directory/'choose.vive'
+    root.write_text('module choose; import std.order as o; pub pick(a b:Word) -> Word => a;')
+    plan = batch.inspect(root, ['pick'])
+    plan['edits']['choose.vive::pick']['body'] = '=> o.max(a,b);'
+    plan['checks'] = [case('pick', [3, 4], 4)]
+    stage = edit.stage
+
+    def install(*args):
+        local = directory/'std/order.vive'
+        local.parent.mkdir()
+        local.write_text('module std.order; pub max[T](a b:T) -> T => a;')
+        return stage(*args)
+
+    with patch.object(edit, 'stage', install):
+        rejected(root, 'E_STALE', plan, coverage=False)
+
+
 def shared_interface(directory):
     root = directory/'mixed'
     shutil.copytree(ROOT/'core/tests/integration/packages/mixed', root)
@@ -181,4 +203,5 @@ if __name__ == '__main__':
         movement(directory)
         packages(directory)
         shared_interface(directory)
+        local_override(directory)
     print('Joint admission, scoped conflicts, Reference cases, arithmetic moves and rollback passed')

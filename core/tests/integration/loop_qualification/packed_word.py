@@ -2,42 +2,24 @@
 import ctypes
 import os
 import random
-import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.native_workers import load_workers
+
 WORD = ctypes.c_uint64
 MASK = (1 << 64) - 1
 rng = random.Random(664)
 
 
-def run(work, size, update, displaced):
-    write = update == 'store'
-    index = f'[origin + {size} * i]' if displaced else f'[{size} * i]'
-    cell = ('data' if size == 1 else f'data.u{8*size}le') + index
+def check(image, size, layout, update, displaced):
+    suffix = 'shifted' if displaced else 'direct'
+    fn = getattr(image, f'vive_{update}_{layout}_{suffix}')
     bits = size * 8
-    lap = (f'last = seed.bits[{bits} * i, {bits}]\n    {cell} = last' if write else
-           f'last = {cell} << ({bits} * i)\n    acc {update}= last')
-    name = f'{size}_{ord(update[0])}_{int(displaced)}'
-    src = work / (name + '.vive')
-    src.write_text(f'''defaults word wrapping
-
-fn packed {'edit data:mutbytes' if write else 'data:bytes'} origin first stop seed =>
-  acc = seed
-  last = 0
-  for i in first..stop
-    {lap}
-  acc ^ last
-''')
-    out = src.with_suffix('.c')
-    with out.open('w') as stream:
-        subprocess.run([CORE / '.lake/build/bin/nativeC', 'export', src, 'packed', 'vive_probe'],
-                       stdout=stream, check=True)
-    lib = src.with_suffix('.so')
-    subprocess.run([os.environ.get('CC', 'clang'), '-std=c17', '-O3', '-shared', '-fPIC',
-                    '-I', CORE / 'runtime', out, '-o', lib], check=True)
-    fn = ctypes.CDLL(str(lib)).vive_probe
+    write = update == 'store'
     fn.argtypes = (ctypes.c_void_p, ctypes.c_size_t, WORD, WORD, WORD, WORD, ctypes.POINTER(WORD))
     fn.restype = ctypes.c_bool
     for length in range(66):
@@ -65,9 +47,9 @@ fn packed {'edit data:mutbytes' if write else 'data:bytes'} origin first stop se
                             expected[at] = last.to_bytes(size, 'little')
                         else:
                             last = int.from_bytes(expected[at], 'little') << shift
-                            if update == '|':
+                            if update == 'or':
                                 seed |= last
-                            elif update == '+':
+                            elif update == 'sum':
                                 seed = (seed + last) & MASK
                             else:
                                 seed ^= last
@@ -77,7 +59,9 @@ fn packed {'edit data:mutbytes' if write else 'data:bytes'} origin first stop se
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
-        for size in (1, 2, 4):
-            for update in ('|', '^', '+', 'store'):
+        image = load_workers(CORE, os.environ.get("CC", "clang"), tmp, Path(__file__).with_suffix(".vive"),
+                             flags=("-std=c17", "-O3"))
+        for size, layout in [(1, 'u8'), (2, 'u16le'), (4, 'u32le')]:
+            for update in ('or', 'xor', 'sum', 'store'):
                 for displaced in (False, True):
-                    run(Path(tmp), size, update, displaced)
+                    check(image, size, layout, update, displaced)

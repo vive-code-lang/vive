@@ -3,11 +3,11 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.native import Diagnostic, Provider, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -16,14 +16,10 @@ CASES = json.loads((PACKET/'CASES.json').read_text())
 MESSAGE = 'resource finalizer must consume its owner without returning an owned value on either exit'
 
 
-class FinalizerOwnedResults(unittest.TestCase):
+class FinalizerOwnedResults(CoreTestCase):
     @classmethod
     def setUpClass(cls):
-        result = subprocess.run([ROOT/'core/.lake/build/bin/declarations', '--snapshot', PACKET/'provider.vive'],
-                                capture_output=True, text=True, timeout=120)
-        if result.returncode:
-            raise RuntimeError('declarations actual exit '+str(result.returncode)+'\n'+result.stdout+result.stderr)
-        cls.interface = json.loads(result.stdout)['interface']
+        cls.interface = provider_interface(PACKET / 'provider.vive')
 
     @contextmanager
     def checked(self, row):
@@ -41,18 +37,6 @@ class FinalizerOwnedResults(unittest.TestCase):
         expected = CASES['api_literal']
         wire = json.dumps(expected, sort_keys=True, separators=(',', ':')).encode()
         self.assertEqual(checked.api('run'), dict(expected, fingerprint=hashlib.sha256(wire).hexdigest()))
-
-    def core_admits(self, checked, graph):
-        for mode in CASES['call_modes']:
-            with self.subTest(mode=mode):
-                core, mappings = export(checked, CASES['entry'], calls=mode)
-                self.assertTrue(mappings)
-                path = graph/(mode+'.vive')
-                path.write_text(core)
-                result = subprocess.run([ROOT/'core/.lake/build/bin/vive', 'check', path],
-                                        capture_output=True, text=True, timeout=120)
-                self.assertEqual(result.returncode, 0,
-                    'Core actual exit '+str(result.returncode)+'\n'+result.stdout+result.stderr)
 
     def test_designated_owned_results_refuse_on_each_exit_at_using(self):
         rows = [row for row in CASES['cases'] if row['id'] in ('owner-on-ok','owner-on-error')]
@@ -86,7 +70,7 @@ class FinalizerOwnedResults(unittest.TestCase):
                 {'name':'code','type':'word','entry':False,'ok':False,'err':True}])
             self.assertEqual(context.describe(checked,'run',dependencies=True)
                              ['resources']['R']['trap_finalizer'], 'good_stop')
-            self.core_admits(checked, graph)
+            self.check_exports(checked, graph, entry=CASES['entry'], modes=CASES['call_modes'])
 
     def test_copyable_nonzero_cleanup_payload_preserves_api_and_core(self):
         row = next(row for row in CASES['cases'] if row['id']=='copyable-nonzero-payload')
@@ -104,7 +88,7 @@ class FinalizerOwnedResults(unittest.TestCase):
                              ['resources']['R']['trap_finalizer'], 'cleanup')
             # The frozen provider returns literal5; API/Core checks do not claim
             # runtime publication, so keep the separate future Reference oracle.
-            self.core_admits(checked, graph)
+            self.check_exports(checked, graph, entry=CASES['entry'], modes=CASES['call_modes'])
 
 
 if __name__ == '__main__':

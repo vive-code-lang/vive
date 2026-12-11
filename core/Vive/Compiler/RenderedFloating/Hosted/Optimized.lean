@@ -79,12 +79,11 @@ abbrev WorkerComparison (p : Checked) (l : Native.Lowering) (n : String) :=
 abbrev PublicComparison (p : Checked) (n : String) (out : Result C.Export) :=
   Optimized p n (fun t => IssuedExport t n out) (fun a => a.call.image.proc)
 
-def compareWorker (p : Checked) (l : Native.Lowering) (n : String) : Result (WorkerComparison p l n) := do
-  let ⟨u,h⟩ ← Rendered.Emitted.read l
-  let symbol := l.toModule.symbol n
-  let read (r : Checked) : Result (Issued r l n) := do
-    return ⟨u,h,← Native.FloatingC.Hosted.inspect r n symbol u⟩
-  compare p l.graph n symbol u (fun a => a.image.proc) read (Optimization.choices l)
+def compareWorker (p : Checked) (l : Native.Lowering) (n : String) (product := Rendered.Emitted.read l) :
+    Result (WorkerComparison p l n) := do
+  let code ← product
+  compare p l.graph n (l.toModule.symbol n) code.unit (fun a => a.image.proc)
+    (fun graph => inspect graph l n (.ok code)) (Optimization.choices l)
 
 def comparePublic (p q : Checked) (name : String) (out : Result C.Export) (choices : List Optimization.Worker := []) :
     Result (PublicComparison p name out) := do

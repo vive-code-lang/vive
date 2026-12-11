@@ -170,4 +170,132 @@ theorem takeNamed_order {live after : Live} {ls e p q}
     exact consume_order done
   · cases ok
 
+private theorem eq_named {id : DutyId} {key : Nat × Nat}
+    (same : id == .inl key) : id = .inl key := by
+  cases id with
+  | inl k =>
+    change (k == key) = true at same
+    rw [eq_of_beq same]
+  | inr _ => contradiction
+
+private theorem one_owed (xs : List Duty) (n : xs.countP (!·.retained) = 1) :
+    ∃ left d right, xs = left ++ d :: right ∧ xs.filter Duty.retained = left ++ right ∧
+      left.all Duty.retained ∧ d.retained = false := by
+  induction xs with
+  | nil => contradiction
+  | cons d xs ih =>
+    cases kept : d.retained
+    · simp [List.countP_cons,kept] at n
+      have all : xs.filter Duty.retained = xs :=
+        List.filter_eq_self.mpr n
+      exact ⟨[],d,xs,by simp [kept,all]⟩
+    · simp [List.countP_cons,kept] at n
+      obtain ⟨left,v,right,eq,rest,all,mode⟩ := ih n
+      exact ⟨d :: left,v,right,by simp [eq],by simp [kept,rest],by simp [kept,all],mode⟩
+
+/-- A successful move from a named binding removes exactly its
+    innermost owed duty. All earlier duties are borrowed. -/
+theorem takeNamed_exact {ls e p q} {stack : List Duty} {after : Live}
+    (ok : (takeNamed c ls (Live.ofStack c.types stack) e).run p = .ok (after,q)) :
+    ∃ t v left d right, e = .name t ∧ localAt? c ls t = some v ∧
+      d.identity = .inl v.token.toSite.key ∧ left.all Duty.retained ∧ d.retained = false ∧
+      stack = left ++ d :: right ∧ after.stack = left ++ right := by
+  unfold takeNamed at ok
+  split at ok
+  · rename_i t
+    rw [StateT.run_bind] at ok
+    obtain ⟨⟨d,plan⟩,found,done⟩ := Core.Result.bind_ok ok
+    change (do
+      let some duty := (localAt? c ls t).bind (fun v => (Live.ofStack c.types stack).named? v.token.toSite.key)
+        | problem c t.toSite _
+      return duty : CheckM Duty).run p = .ok (d,plan) at found
+    cases selected : localAt? c ls t with
+    | none => simp [selected] at found; cases found
+    | some v =>
+      rw [selected,Option.some_bind,Live.named?_eq] at found
+      split at found
+      · rename_i duty lookup
+        cases found
+        have same := List.find?_some lookup
+        let take := fun id : DutyId => if id == d.identity then some t.toSite else none
+        obtain ⟨front,rest,start,finish,size,chosen⟩ :=
+          consume_prefix c take none _ _ 1 _ _ done
+        rw [stack_ofStack] at start size
+        have count : 0 < stack.countP (fun x => (take x.identity).isSome) := by
+          apply List.countP_pos_iff.mpr
+          refine ⟨d,List.mem_of_find?_eq_some lookup,?_⟩
+          have hit : (d.identity == d.identity) = true := by simpa only [eq_named same] using same
+          simp [take,hit]
+        rw [Nat.min_eq_left count] at size
+        obtain ⟨left,moved,right,split,kept,borrows,owned⟩ := one_owed front size
+        have key := (chosen moved (by simp [split])).1
+        simp [take,owned,eq_named same] at key
+        exact ⟨t,v,left,moved,right ++ rest,rfl,selected,eq_named key,borrows,owned,
+          by simp [start,split],by simp [finish,kept]⟩
+      · cases found
+  · cases ok
+
+private theorem retained_of_same {xs ys : List Duty}
+    (same : sameState xs ys) (borrowed : ys.all Duty.retained) : xs.all Duty.retained := by
+  induction xs generalizing ys with
+  | nil => rfl
+  | cons x xs ih =>
+    cases ys with
+    | nil => contradiction
+    | cons y ys =>
+      change ((x == y) && sameState xs ys) = true at same
+      change (y.retained && ys.all Duty.retained) = true at borrowed
+      change (x.retained && xs.all Duty.retained) = true
+      simp only [Bool.and_eq_true_iff] at same borrowed ⊢
+      refine ⟨?_, ih same.2 borrowed.2⟩
+      have agrees := (Bool.and_eq_true_iff.mp same.1).2
+      change (x.custody == y.custody) = true at agrees
+      unfold Duty.retained at borrowed ⊢
+      cases a : x.custody <;> cases b : y.custody <;> simp [a,b] at * <;> contradiction
+
+/-- An accepted exit restores the borrowed stack. Only failure can leave
+    owed duties. The plan records every one in stack order. -/
+theorem exit_order {s live failure message p q}
+    (borrowed : c.expected.all Duty.retained)
+    (ok : (checkExit c s live failure message).run p = .ok ((),q)) :
+    let owed := live.stack.filter (not ∘ Duty.retained)
+    sameState (live.stack.filter Duty.retained) c.expected ∧
+      (owed ≠ [] → failure = true ∧ (∀ d ∈ owed, d.policy.isSome) ∧
+        q.failures[s.key]? = some ⟨owed.toArray⟩) := by
+  dsimp only
+  unfold checkExit at ok
+  rw [List.partition_eq_filter_filter] at ok
+  dsimp only at ok
+  split at ok
+  · rename_i same
+    have all := List.all_eq_true.mp (retained_of_same same borrowed)
+    rw [List.filter_eq_self.mpr all]
+    have empty : (live.stack.filter (not ∘ Duty.retained)) = [] :=
+      List.filter_eq_nil_iff.mpr (fun x h => by simp [all x h])
+    simp [empty,same]
+  · split at ok
+    · rename_i passing
+      simp only [Bool.not_eq_true, Bool.and_eq_true_iff, List.all_eq_true] at passing
+      cases ok
+      refine ⟨passing.1.2, fun _ => ⟨passing.1.1,passing.2,?_⟩⟩
+      simp [Std.HashMap.getElem?_insert]
+    · cases ok
+
+/-- On refusal after a successful transfer, the original owed stack
+    splits into the transferred prefix and the marked cleanup suffix. -/
+theorem transfer_failure {s ls operands p q r} {before after : Live}
+    (borrowed : c.expected.all Duty.retained)
+    (move : (transfer c ls before operands target).run p = .ok (after,q))
+    (leave : (propagateExit c s after).run q = .ok ((),r)) :
+    let owed := after.stack.filter (not ∘ Duty.retained)
+    ∃ taken, before.stack.filter (not ∘ Duty.retained) = taken ++ owed ∧
+      sameState (before.stack.filter Duty.retained) c.expected ∧
+      (owed ≠ [] → (∀ d ∈ owed, d.policy.isSome) ∧
+        r.failures[s.key]? = some ⟨owed.toArray⟩) := by
+  obtain ⟨front,rest,start,finish,_⟩ := transfer_order c target move
+  obtain ⟨kept,recorded⟩ := exit_order c borrowed leave
+  refine ⟨front.filter (not ∘ Duty.retained), ?_, ?_, fun remaining => (recorded remaining).2⟩
+  · simp [start,finish,List.filter_append,List.filter_filter]
+  · simpa [start,finish,List.filter_append,List.filter_filter] using kept
+
 end Vive.Surface.Ownership.Check

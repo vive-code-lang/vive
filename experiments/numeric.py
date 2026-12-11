@@ -13,7 +13,7 @@ def execute(args):
     if args.command == "run":
         return run(args.source, args.input, args.entry, args.profile)
     functions = compile_source(Path(args.source).read_text())
-    inference = getattr(functions, "manifest", None)
+    inference = functions.manifest
     if args.command == "api":
         return inference or {
             "scope": "arithmetic subset",

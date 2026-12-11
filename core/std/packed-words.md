@@ -10,13 +10,19 @@ contains a flag, a color or another short unsigned field.
 each other, starting with the least significant byte.
 `bits_spread_lanes` puts each field back in its own zero-filled byte.
 
+Save this program as `nibbles.vive` and run `./vive run nibbles.vive`.
+
+<!-- vive:check -->
 ```vive
-packed = bits_gather_lanes(0x1716151413121110, 4)?
-bytes_out = bits_spread_lanes(packed, 4)?
+imports std/bit_unpack
+
+fn main() -> word
+  packed := bits_gather_lanes(0x1716151413121110, 4)?
+  bits_spread_lanes(packed, 4)?
 ```
 
-Here `packed` is `0x76543210` and `bytes_out` is
-`0x0706050403020100`. The original high four bits of each byte
+Here `packed` is `0x76543210`. The result is
+`0x0706050403020100` (506097522914230528). The high four bits of each byte
 are discarded. The width can be a runtime value. Zero produces
 zero, eight returns the input unchanged and larger widths refuse.
 With width one, the result of gathering is an eight-bit bitmap.
@@ -34,10 +40,15 @@ Import `bit_unpack` to use
 them. The carrier defaults to `word` (64 bits), and `kept`
 defaults to one field per group.
 
+<!-- vive:check -->
 ```vive
-fields = 0x76543210
-expand StrideFields fields 4 4 true u32 2
-expand StrideFields fields 4 4 false u32 2
+imports std/bit_unpack
+
+fn main() -> word
+  fields := 0x76543210
+  expand StrideFields fields 4 4 true u32 2
+  expand StrideFields fields 4 4 false u32 2
+  fields
 ```
 
 Each group contains four nibbles. Gathering its first two nibbles gives
@@ -54,21 +65,21 @@ zero through the stride.
 
 ## Sum the absolute differences between bytes
 
-Save this complete Surface module as `pixels.vive`. Its domain covers the full unsigned word, allowing any packed byte pattern as an argument.
+Save this Surface module as `pixels.vive`. The built-in `word` type accepts every packed byte pattern.
 
+<!-- vive:check -->
 ```vive
 module pixels;
-domain Word = 0..18446744073709551615;
-pub main(a:Word,b:Word)->Word { return lane.reduce_add(lane.absdiff(a,b,8),8); }
+pub main(a b:word) -> word => lane.reduce_add(lane.absdiff(a, b, 8), 8);
 ```
 
 From the repository root, after [building the compiler](../../surface/README.md), run the module. Adjust the path if you saved it elsewhere.
 
 ```sh
-./surface/vive run pixels.vive --inputs '[255,256]'
+./vive run pixels.vive --entry main --inputs 255 256
 ```
 
-The JSON reports `"value":256`. The inputs are only one apart as whole words, but their low two bytes both differ. The [source-form check](../tests/integration/source_forms/frame_places.py) exercises these inputs and checks that using a variable as the width is rejected.
+The JSON reports `"value":256`. The inputs are only one apart as whole words, but their low two bytes both differ. The [source-form check](../tests/integration/source_forms/frame_places/exports.py) exercises these inputs and checks that using a variable as the width is rejected.
 
 | From least to most significant | Lane 0 | Lane 1 | Lanes 2–7 |
 | --- | ---: | ---: | ---: |
@@ -82,14 +93,16 @@ The JSON reports `"value":256`. The inputs are only one apart as whole words, bu
 
 In a logical frame with fixed `u64` inputs, convert each packed input to `word` and convert the reduced result back to `u64`.
 
+<!-- vive:check -->
 ```vive
-fn distance(a:u64,b:u64) -> score:u64
-  delta = lane.absdiff(word(a),word(b),8)
-  return u64(lane.reduce_add(delta,8))
+fn distance(a b:u64) -> score:u64
+  delta := lane.absdiff(word(a), word(b), 8)
+  return u64(lane.reduce_add(delta, 8))
 ```
 
 In a physical Core frame, give the destination first and the lane width last.
 
+<!-- vive:check -->
 ```vive
 proc distance in a:word b:word out?:word ok = out err =
   locals delta:word

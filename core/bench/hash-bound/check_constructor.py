@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from check import CORE, HERE, revision, run
+from check import CORE, HERE, NO_DENIAL, check_histories, revision, run, unobserved
 
 
 def qualify(issuer, out):
@@ -45,7 +45,7 @@ def qualify(issuer, out):
             assert bool(attempts) == bool(case[1])
             denials.extend((*case, i) for i in range(attempts))
             records.append((*case, -1, attempts, digest))
-            reference.append((name, *case, 1000000, digest))
+            reference.append((name, *case, NO_DENIAL, digest))
         for (seed, cap, denied), (opened, start, attempts, digest) in zip(denials, observe(denials), strict=True):
             assert (opened, start, attempts, digest) == (0, 1, denied+1, expected[seed, cap])
             records.append((seed, cap, denied, attempts, digest))
@@ -53,13 +53,8 @@ def qualify(issuer, out):
         (work/"attempts.tsv").write_text("".join(" ".join(map(str, row))+"\n" for row in records))
         stats[name] = dict(normal=len(normals), forced_refusals_and_retries=len(denials),
                            distinct_backing_attempts=max(row[2] for row in normals))
-    plain = out/"reference.vive"
-    program = src.read_text().replace("import policies.vive", "import "+os.path.relpath(HERE/"policies.vive", out))
-    plain.write_text(program.replace("private foreign trusted nounwind proc observe c bound_marker in phase:word opened:word ok = err =",
-                                     "private proc observe in phase:word opened:word ok = err =\n  return ok\nend"))
-    tape = out/"reference.tsv"
-    tape.write_text("".join(" ".join(map(str, row))+"\n" for row in reference))
-    observed = run(["lean", "--run", HERE/"Reference.lean", plain, tape, "deny"]).strip()
+    plain = unobserved(src, out / "reference.vive")
+    observed = check_histories(plain, reference, issuer, out, denials=True)
     facts = dict(source=revision(CORE), issuer=revision(issuer), rust=version,
                  collections=stats, reference=observed)
     (out/"qualification.json").write_text(json.dumps(facts, indent=2)+"\n")

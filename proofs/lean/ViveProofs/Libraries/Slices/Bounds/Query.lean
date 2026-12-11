@@ -93,12 +93,12 @@ theorem run (g : Worker rs p q ty) (valid : v.Valid g.key) (ready : g.key.Ready 
     let b := g.body
     refine Produces.start b (s := s) (n := 6) ?_ rfl
     obtain ⟨_,i,ran,bound⟩ := Bounds.Named.run g.bound valid ready
-    refine At.call g.lower (b.site 0) (·.set 2 (reg i)) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.call g.lower (b.site 0) (·.set 2 (reg i)) ran rfl (restore_set rfl) ?_
     refine length (b.site 1) (v := v) rfl ?_
     refine At.lt (b.site 2) (Nat.lt_of_le_of_lt bound.limit v.sized) v.sized rfl rfl ?_ ?_
     · intro inside
       refine fetch (b.site 3) inside rfl rfl ?_
-      refine At.write (b.site 4) 3 1 rfl ?_
+      refine At.set (b.site 4) 1 rfl ?_
       refine g.bound.worker.invoke (b.site 5) (valid i inside) ready rfl (fun _ => rfl) ?_
       intro r answer
       refine At.selectEq (b.site 6) r 1 0 rfl rfl rfl (fun _ => rfl) ?_ ?_
@@ -111,7 +111,7 @@ theorem run (g : Worker rs p q ty) (valid : v.Valid g.key) (ready : g.key.Ready 
         refine Resident.dropRef (b.site 7) (v.read i) rfl ?_
         exact At.finish (b.site 8) (args v x (reg i) (word 0)) rfl ⟨i,false,rfl,rfl,rfl,bound,by simp [no]⟩
     · intro none_
-      refine At.write (b.site 9) 3 0 rfl ?_
+      refine At.set (b.site 9) 0 rfl ?_
       exact At.finish (b.site 10) (args v x (reg i) (word 0)) rfl ⟨i,false,rfl,rfl,rfl,bound,by simp [none_]⟩
   obtain ⟨fuel,_,_,_,ran,i,b,rfl,rfl,rfl,yes⟩ := out
   exact ⟨fuel,i,b,ran,yes⟩

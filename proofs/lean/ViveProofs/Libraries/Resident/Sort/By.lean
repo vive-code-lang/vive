@@ -19,8 +19,8 @@ include a ready in
 private theorem sample (s : Bank) :
     PC g pol 9 m ((prepared w xs s).set 7 none) (result w xs m) := by
   obtain ⟨_,_,_,_,ran,decision,rfl,rfl,rfl,tag⟩ := Candidate.run g a ready
-  refine At.call g.candidate (g.body.site 9) (·.set 7 (decision.map Value.word)) ran rfl (by exact Nat.le_refl 6)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.candidate (g.body.site 9) (·.set 7 (decision.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases decision with
   | none => exact refused g rfl ready .same tag
   | some flag =>
@@ -38,7 +38,7 @@ private theorem direction (s : Bank) : PC g pol 2 m (start w xs s) (result w xs 
   refine openSlice (g.body.site 2) ready rfl rfl rfl ?_
   obtain ⟨_,_,_,_,ran,way,rfl,rfl,rfl,trend⟩ := Direction.run g a ready
   refine At.call g.direction (g.body.site 3) (·.set 5 (way.bind (word ∘ IndexedSort.Direction.code)))
-    ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    ran rfl (restore_set rfl) ?_
   cases way with
   | none =>
     refine dropSlice (g.body.site 23) w xs rfl ?_

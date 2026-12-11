@@ -17,7 +17,7 @@ abbrev invocation (_e : Edge f g req site xs ws y n) (pc : Nat) :=
   f.proc.code[pc]? = some (.step (.call g.key.1 [] xs ws) y n)
 
 def parent (_e : Edge f g req site xs ws y n) (pc : Nat) (s : Slots) (parents : List (Nat × ByteView)) : Machine.Continuation :=
-  ⟨⟨f.proc,pc,moveArgs s xs⟩,xs,parents,y,n⟩
+  Machine.Frame.save ⟨f.proc,pc,s⟩ xs parents y n
 
 def saved (e : Edge f g req site xs ws y n) (c : Cells) : Saved := ⟨f.worker,c,e.destinations,site,g.worker.signed⟩
 

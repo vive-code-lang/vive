@@ -23,7 +23,7 @@ structure Waiting where
   ready : FrameTransfer.ready parent.decl.slots.length child args
 
 def Waiting.park (f : Waiting) (slots : Slots) (parents : List (Nat × ByteView)) :=
-  Region.Reference.saved ⟨f.parent,f.pc,slots⟩ f.args parents f.yes f.no
+  Machine.Frame.save ⟨f.parent,f.pc,slots⟩ f.args parents f.yes f.no
 
 def Waiting.next (r : Option Row) (f : Waiting) := {f with state := f.state.reply [] [] r}
 def Waiting.restore (f : Waiting) (v : Bool) (s : State) :=

@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import Diagnostic, load
 from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -49,12 +49,7 @@ class ResidentWordLoops(ProviderTestCase):
     def core_modes(self, files, label):
         with self.tree(files) as root:
             checked = load(root/'source.vive', self.library)
-            for mode in ('inline', 'shared'):
-                core, mapping = export(checked, 'run', calls=mode)
-                self.assertTrue(mapping)
-                target = self.directory/(label+'-'+mode+'.vive')
-                target.write_text(core)
-                self.core_admits(target)
+            self.check_exports(checked, self.directory, label)
 
     def test_prefix_Result_API_and_both_actual_Core_modes(self):
         copied = self.checked(self.files('control'))

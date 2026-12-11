@@ -80,6 +80,12 @@ def provider_clients():
         if entry != "finish":
             assert claims["sourceTyping"]["status"] == "proved", row
 
+    for entry in ("keep", "replace"):
+        row, = query("coverage", fixtures / "records/field-scopes/source.vive", entry,
+                     "--core-library", CORE / "std/owned_vector.vive")["exports"]
+        for claim in ("markedAcquisition", "markedCleanup", "renderedExport"):
+            assert row["proofs"][claim]["status"] == "proved", row
+
     with tempfile.TemporaryDirectory() as tmp:
         client, provider = (Path(tmp) / f"{n}.vive" for n in ("client", "provider"))
         client.write_text("module app; domain Byte = 0..255; domain Code = 0..31; "

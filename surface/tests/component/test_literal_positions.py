@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 
 from surface.tests.native import Diagnostic, Provider, check, export
-from surface.tests.component.test_byte_source_profile import interface
+from surface.tests.fixtures.byte_views import probe_interface as interface
 
 HERE = Path(__file__).resolve().parents[1] / 'libraries/borrowed-bytes/syntax'
 

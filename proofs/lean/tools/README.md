@@ -13,7 +13,7 @@ python3 "$tool" run /tmp/after.tar.xz --compiler /path/to/after --repeat /tmp/be
 python3 "$tool" compare /tmp/before.tar.xz /tmp/after.tar.xz > /tmp/change.json
 ```
 
-The first run exports the input tree from Git at the compiler's `HEAD`. Pass `--source-revision REV` to choose the corpus independently. The second run reads the original Git revision, list of queries and generated package inputs from the first archive. Its checkout must contain that Git revision. Each run builds the [native probe](Census.lean) against the selected compiler and mounts the input tree's standard library. The source revision supplies the package manifest resolver. The compiler supplies the Lean loaders, linker and proof readers. Build output lives in the compiler's ordinary Lake cache.
+The first run exports the input tree from Git at the compiler's `HEAD`. Pass `--source-revision REV` to choose the corpus independently. The second run reads the original Git revision, list of queries and generated package inputs from the first archive. Its checkout must contain that Git revision. Each run builds the [native probe](Census.lean) against the selected compiler. The census sets `VIVE_LIBRARY_ROOT` to the exported source tree, so a dotted import like `std.le` and a Core library path both resolve against the selected corpus. The source revision also supplies the package manifest resolver. The compiler supplies the Lean loaders, linker and proof readers. Build output lives in the compiler's ordinary Lake cache.
 
 Pass `--select 'examples/durable-kv/*/vive.toml'` to select a group of inputs. Repeat the flag to include more paths. Use `--kind client` for the original explicit library cohort. Repeat `--kind` to combine contexts. Run the second compiler again with its current corpus to measure newly added programs separately. The comparison pairs entries by context, path, provider and procedure. It lists context changes, added and removed entries, status transitions, and changes to assumptions or evidence within a status.
 
@@ -29,7 +29,7 @@ tar -xOf /tmp/before.tar.xz results.jsonl | jq -c '
   | {context: $context, entry: .procedure, reason: .specification.error}'
 ```
 
-The archive contains the exact queries in `cohort.json`. Every row in `results.jsonl` identifies the query and its result. The directory `fixture/` preserves generated sources and package archives. Diagnostics abbreviate the temporary working directory as `$CENSUS`. Use `meta.json` for the corpus, compiler and harness revisions, the producer of the package fixtures, and the Lean version. Use a committed compiler tree when sharing a result.
+The [archive](census_archive.py) stores the exact queries in `cohort.json` and the per-query observations in `results.jsonl`. The observations come last, so `--repeat` can restore the inputs without decompressing the previous results. The directory `fixture/` preserves generated sources and package archives. Diagnostics abbreviate the temporary working directory as `$CENSUS`. Use `meta.json` for the corpus, compiler and harness revisions, the producer of the package fixtures, and the Lean version. Use a committed compiler tree when sharing a result.
 
 | Context | Input and reader |
 | --- | --- |

@@ -231,11 +231,11 @@ structure Callee (p q : Checked) (methods : Methods) (method : String × Nat) wh
   accepted : Body before after ⟨methods,true⟩
 
 private def checkCallee (p q : Checked) (methods : Methods) (method : String × Nat) :
-    Option (Callee p q methods method) :=
+    Option (PLift (Nonempty (Callee p q methods method))) :=
   match left : p.findProc? (methods.worker method.1).source, right : q.findProc? method.1 with
   | some a,some b =>
     if h : (a.decl.nativeLeaf = none ∧ b.decl.nativeLeaf = none) ∧ a.decl.args.length = method.2 then
-      (checkBody a b ⟨methods,true⟩).map fun body => ⟨a,b,left,right,h.1,h.2,body.down⟩
+      (checkBody a b ⟨methods,true⟩).map fun body => ⟨⟨a,b,left,right,h.1,h.2,body.down⟩⟩
     else none
   | _,_ => none
 
@@ -251,13 +251,33 @@ structure Certificate (p q : Checked) (name : String) where
   accepted : Body before after ⟨methods,false⟩
   linked : Linked p q methods
 
+/-- A linked worker's return obligation also suffices at the root.
+    A worker specialized from another procedure cannot supply that proof. -/
+private theorem Linked.entry (linked : Linked p q methods) (left : p.findProc? name = some a) (right : q.findProc? name = some b)
+    (listed : ∃ m ∈ methods.signatures, m.1 = name) (same : (methods.worker name).source = name) :
+    Body a b ⟨methods,false⟩ := by
+  obtain ⟨m,mem,key⟩ := listed
+  obtain ⟨w⟩ := linked m mem
+  have x := w.source
+  have y := w.target
+  rw [key,same,left] at x
+  rw [key,right] at y
+  have h := w.accepted
+  rw [←Option.some.inj x,←Option.some.inj y] at h
+  refine ⟨h.layout,fun pc full seen => ?_⟩
+  obtain ⟨i,j,l,r,step,_⟩ := accepted (h.all pc full seen)
+  simp only [accepts,acceptsWith,l,r,decide_eq_true_eq]
+  exact ⟨step,by simp [Post]⟩
+
 private def checkGraph (p q : Checked) (name : String) (methods : Methods) : Option (Certificate p q name) :=
   match left : p.findProc? name, right : q.findProc? name with
   | some a,some b => do
-    let body ← checkBody a b ⟨methods,false⟩
     if empty : (methods.worker b.decl.name).seed = [] then
-      if h : ∀ m ∈ methods.signatures, (checkCallee p q methods m).isSome then
-        return ⟨a,b,left,right,methods,empty,body.down,fun m hm => ⟨(checkCallee p q methods m).get (h m hm)⟩⟩
+      let linked : PLift (Linked p q methods) ← Certification.all (checkCallee p q methods) methods.signatures
+      let body ← if root : (∃ m ∈ methods.signatures, m.1 = name) ∧ (methods.worker name).source = name then
+          some ⟨linked.down.entry left right root.1 root.2⟩
+        else checkBody a b ⟨methods,false⟩
+      return ⟨a,b,left,right,methods,empty,body.down,linked.down⟩
     none
   | _,_ => none
 

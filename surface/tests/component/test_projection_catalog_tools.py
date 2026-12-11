@@ -8,8 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.ordering import provider_interface
+from surface.tests.fixtures.receipts import revision_reader
+
 e = import_module('surface.tests.projection-catalog.tools')
-provider = import_module('surface.tests.component.test_host_algorithm_receiver')
 FROZEN = e.contracts()
 FROZEN_TEXTS = {p: e.frozen(p) for p in e.FREEZES}
 REVISION, BUILD = '1' * 40, '2' * 40
@@ -19,7 +21,7 @@ TOOLS = dict(python='/synthetic/python', lake='/synthetic/lake')
 
 
 def interface():
-    result = provider.interface()
+    result = provider_interface(FROZEN['source_plan']['host_schema'])
     old = next(p for p in result['procedures'] if p['name'] == 'ordering_host')
     old.update(params=[], keyParams=[], orderParams=[], formals=[
         dict(name=name, ty={'kind': 'host-record', 'name': kind}, entry=True, ok=True, err=True,
@@ -94,16 +96,14 @@ def transcript():
     return report
 
 
+read_revision = revision_reader(REVISION, BUILD, OBJECTS)
+
+
 def synthetic_git(*argv):
     if argv[0] == 'show':
         revision, path = argv[1].split(':', 1)
         if e.FREEZES.get(path) == revision: return FROZEN_TEXTS[path]
-    if argv[:2] == ('rev-parse', '--verify') and argv[2].removesuffix('^{commit}') in (REVISION, BUILD):
-        return argv[2].removesuffix('^{commit}') + '\n'
-    if argv == ('diff', BUILD, REVISION, '--', 'core'): return ''
-    if argv[0] == 'rev-parse' and argv[1].startswith(REVISION + ':'):
-        return OBJECTS[argv[1].split(':', 1)[1]] + '\n'
-    raise ValueError('unexpected synthetic Git read: ' + repr(argv))
+    return read_revision(*argv)
 
 
 class ProjectionCatalogTools(unittest.TestCase):

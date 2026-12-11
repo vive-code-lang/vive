@@ -6,7 +6,7 @@ import unittest
 from surface.tests.native import Diagnostic, load, request
 from surface.tools import context
 from surface.tools.authored_source import Graph
-from surface.tests.component.test_failure_scope_experiment import HERE, PROVIDER, exports, library, probe
+from surface.tests.fixtures.failure_scopes import HERE, PROVIDER, exports, library, probe
 
 
 class FailureScopeLoader(unittest.TestCase):
@@ -41,9 +41,15 @@ fn close_box(take box:Box) -> done:word ! code:word
             self.assertEqual(valid["observation"], {"status": "ok", "value": {"tag": "Err", "payload": [3]}})
             invalid = request("run", **options, entry="run", inputs=[10])
             self.assertEqual(invalid["observation"], {"status": "trap"})
-            with self.assertRaises(Diagnostic) as caught:
-                request("check", **options, source=source.replace("using keep", "using replace"))
-            self.assertEqual(caught.exception.code, "S_SCOPE")
+            for edit, remedy in (
+                (source.replace("using keep", "using replace"), "using keep"),
+                (source.replace("Result[Box,Code]", "Result[Box,Cleanup]"), "match"),
+            ):
+                with self.assertRaises(Diagnostic) as caught:
+                    request("check", **options, source=edit)
+                self.assertEqual(caught.exception.code, "S_SCOPE")
+                for detail in ("Cleanup", "Code", remedy):
+                    self.assertIn(detail, caught.exception.message)
 
     def test_standalone_loader_retains_api_and_both_checked_lowerings(self):
         import importlib

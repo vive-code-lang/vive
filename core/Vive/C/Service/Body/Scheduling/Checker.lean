@@ -16,18 +16,54 @@ namespace Vive.C.Service.Body.Scheduling
 open Runtime.Service (RunOptions)
 variable (defs : Definitions) (cfg : RunOptions) (started : Starts) (goal : Goal)
 
-def Node.inspect (node : Node) : Option (List State) :=
-  if goal.always node.state then do
+@[inline] private def Node.expandIf (passed : Bool) (node : Node) : Option (List State) :=
+  if passed then do
     let xs ← node.expand cfg
     if xs.isEmpty && !goal.finish node.state then none else some xs
   else none
 
-def layer : List Node → Option (List State)
+def Node.inspect (node : Node) : Option (List State) :=
+  node.expandIf cfg goal (goal.always node.state)
+
+theorem Node.inspect_events {node : Node} (same : node.events c = node.events d) :
+    node.inspect c goal = node.inspect d goal := by
+  simp only [Node.inspect,Node.expandIf,Node.expand,same]
+
+private def gather (read : Node → Option (List State)) : List Node → Option (List State)
   | [] => some []
   | node::rest => do
-    let moves ← node.inspect cfg goal
-    let more ← layer rest
+    let moves ← read node
+    let more ← gather read rest
     return moves ++ more
+
+def layer (work : List Node) := gather (Node.inspect cfg goal) work
+
+theorem layer_cons : layer cfg goal (node::rest) = (do
+    let moves ← node.inspect cfg goal
+    let more ← layer cfg goal rest
+    return moves ++ more) := rfl
+
+/-- A reader may use a node's deferred turns to check the incoming
+    state. On constructed nodes it must give the original invariant. -/
+structure Reader (defs : Definitions) (started : Starts) (goal : Goal) where
+  test : Node → Bool
+  valid : ∀ s, test (Node.ofState defs started s) = goal.always s
+
+def Reader.direct {defs started goal} : Reader defs started goal :=
+  ⟨fun node => goal.always node.state,fun _ => rfl⟩
+
+def Reader.check {defs started goal} (r : Reader defs started goal) (c : RunOptions) (work : List Node) :=
+  gather (fun n => n.expandIf c goal (r.test n)) work
+
+theorem Reader.agrees {defs started goal} (r : Reader defs started goal) (c : RunOptions) (states : List State) :
+    r.check c (states.map (Node.ofState defs started)) =
+      layer c goal (states.map (Node.ofState defs started)) := by
+  unfold Reader.check layer
+  induction states with
+  | nil => rfl
+  | cons s rest ih =>
+    simp only [List.map_cons,gather,r.valid,ih]
+    rfl
 
 def breadth : List State → Nat
   | [] => 0
@@ -60,7 +96,7 @@ theorem Goal.Relaxes.refl (goal : Goal) : goal.Relaxes goal := ⟨fun _ h => h,f
 private theorem Node.inspected {node : Node} :
     node.inspect cfg goal = some xs ↔
       goal.always node.state ∧ node.expand cfg = some xs ∧ (xs = [] → goal.finish node.state) := by
-  unfold Node.inspect
+  unfold Node.inspect Node.expandIf
   cases goal.always node.state <;> simp
   cases node.expand cfg with
   | none => simp
@@ -78,7 +114,7 @@ theorem Goal.Relaxes.layer {before after : Goal} (h : after.Relaxes before)
   | cons node rest ih =>
     obtain ⟨head,passed,more⟩ := Option.bind_eq_some.mp ok
     obtain ⟨tail,rest_,out⟩ := Option.bind_eq_some.mp more
-    simp only [Scheduling.layer,Node.relax h passed,ih rest_]
+    simp only [Scheduling.layer_cons,Node.relax h passed,ih rest_]
     exact out
 
 theorem Goal.Relaxes.search (h : after.Relaxes before)

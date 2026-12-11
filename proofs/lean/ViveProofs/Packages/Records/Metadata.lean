@@ -37,8 +37,7 @@ private theorem tags (h : Keeps ts keep) :
     cases t <;> try rfl
     rename_i n args
     have hit := lookup_select (rs := p.records) (h n args ht)
-    unfold catalog at hit
-    simp only [restrict,hit]
+    simp only [restrict,show Record.byName = catalog from rfl,hit]
 
 private theorem grants (h : Keeps ts keep) (m : t ∈ ts) :
     Ty.hostOwnedBinding (select rs keep) t = t.hostOwnedBinding rs := by

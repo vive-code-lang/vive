@@ -1488,8 +1488,8 @@ Expect `{"status":"ok","value":385}`. Input 11 traps (exit 1). Surface reports s
 
 ### Size the domain for the largest intermediate
 
-- `domain N = low..high;` has inclusive 64-bit bounds, signed if low is negative. Use `word`, `bool`, `bytes`, `words` or fixed integer widths directly. `Word`, `Bool`, `Bytes`, `Words` also work. A declaration shadows its exact spelling. `word` and `u64` are distinct. So are `u8` and `domain Byte = u8;`.
-- Domains are nominal even at equal bounds. `type Price = Amount;` aliases Amount. Inputs, casts `T(x)` and arithmetic trap outside bounds. Literals inherit their domain.
+- `domain N = low..high;` has inclusive 64-bit bounds, signed if low is negative. Use `word`, `bool`, `bytes`, `words` or fixed integer widths directly. `Word`, `Bool`, `Bytes`, `Words` also work. A domain shadows its exact spelling. `word` and `u64` are distinct. So are `u8` and `domain Byte = u8;`.
+- Domains with equal bounds are distinct. Reuse the domain name in value functions. `type` aliases apply to place types. Inputs, casts `T(x)` and arithmetic trap outside bounds. Literals inherit their domain.
 - Widen before arithmetic, narrow once. In `Out(Wide(x) * Wide(rate) / scale)`, size Wide for the product plus any rounding bias.
 - `i + 1` fits Count. `Total(n * n)` traps at n=4. Widen n first as in `square`.
 - Signed division truncates toward zero. `& ^ | ~` act on bits. `~u8(x)` flips eight bits. Complement and checked shifts use 64 for named domains. `+% -% *% <<% >>%` wrap built-ins at their width or nominal full unsigned words at 64 bits. Masked shift counts wrap modulo that width. Conditions require `Bool` (`if n != 0 { ... }`). Combine with `!`, `&&`, `||`.
@@ -2049,7 +2049,7 @@ python3 scripts/check_agent_guide.py --extract "$D"
 
 `signatures` lists input paths, defaults and exits even for unfinished bodies. `templates` lists expansions. `inspect` tests changes and lists live places. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
 
-For `return ??prior` try `./vive holes meter.vive --fill prior old` (add `--project DIR` for packages). Fills check together in memory.
+For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive holes`). Fills check together in memory. Packages take `--project DIR`.
 
 `./vive opt probe packet.vive checksum -- hex:00024f4b` compares native C to Reference. Check `match: true` **and** answer 154. Select `CC`. Wrap loans or refusal-only results in a scalar caller (§6).
 

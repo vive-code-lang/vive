@@ -9,7 +9,9 @@ import Vive.Frontend.Provider
 import Vive.Core.Aliases
 import Vive.Core.ByteFields
 import Vive.Core.ByteMap
+import Vive.Core.DeferredIndex
 import Vive.Core.Foreign.Parameters
+import Vive.Core.IR.StoredTypes
 import Vive.Core.LayoutFamilies
 import Vive.Core.LiteralTable
 import Vive.Core.SourceScope
@@ -105,7 +107,7 @@ private def callablePeers (files : List Inputs) : Result (Std.HashSet (String ×
         let target := Source.peerPath f.path peer
         requests := requests.insert target ((f.path,peer) :: requests.getD target [])
   if requests.isEmpty then return {}
-  let deps := Std.HashMap.ofList (files.map fun f => (f.path,f.dependencies))
+  let deps := Analysis.toMap files fun f => (f.path,f.dependencies)
   return requests.fold (fun peers target batch =>
     let visible := Source.importsFor deps target
     batch.foldl (fun peers request => if visible.contains request.1 then peers.insert request else peers) peers) {}
@@ -157,7 +159,7 @@ def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) := 
 /-- Check a default against the resolved type, including aliases, before
     publishing a source header. The checked record carries only its layout. -/
 def checkFieldDefaults (modules : List Vive.Source.Module) (records : List Record) : Result Unit := do
-  let byName := Thunk.mk fun _ => Std.HashMap.ofList (records.map fun r => (r.name,r))
+  let byName := deferredIndex fun _ => Record.byName records
   for m in modules do
     for d in m.declarations do
       let some defaults := d.fieldDefaults? | continue
@@ -165,7 +167,7 @@ def checkFieldDefaults (modules : List Vive.Source.Module) (records : List Recor
         | d.header.problem "expected a record with defaults"
       let some record := byName.get[name.takeWhile (· != '<')]?
         | d.header.problem s!"unknown record '{name}'"
-      let fields := Std.HashMap.ofList (record.fields.map fun f => (f.name,f.ty))
+      let fields := Analysis.toMap record.fields fun f => (f.name,f.ty)
       if let some (k,n) := defaults.find? (fun (k,n) => !Header.integerDefaultFits fields[k]? n) then
         d.header.problem s!"default {n} for '{k}' requires an integer field in range"
 
@@ -203,7 +205,9 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
       let line := {d.header with content := .text ["table",d.words[1]!,ty]}
       return some {header := line}
     let some p ← d.procedure? | return none
-    return some {d with procedure := some p, body := #[], missingCalls? := none, missingTypes? := none, memberLookups? := none}
+    return some {d with
+      procedure := some p, body := #[], labelCleanup? := none
+      missingCalls? := none, missingTypes? := none, memberLookups? := none}
   let headers ← own.mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
   return (← parseLinked (own ++ imported), headers)
 

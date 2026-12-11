@@ -16,7 +16,7 @@ private def reason (q : CheckedProc) (live : List Nat) : Instr → String
 private def checkBody (p : Checked) (q : CheckedProc) : Certification.Result (PLift (Body p q)) := do
   let ids := table q
   if entry : atSite ids 0 = [] then
-    if published : publishes q then
+    if published : Interleaving.Schedule.publishes q then
       let sites ← Certification.indices (P := fun pc : Fin q.code.size => instruction p q ids pc q.code[pc]) fun pc => do
         let ins := q.code[pc]
         if ok : instruction p q ids pc ins then return ⟨ok⟩

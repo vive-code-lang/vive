@@ -25,14 +25,14 @@ private theorem read (u : Bank) (init : Option Value) : PC p pol q x m 1 (base g
     have h : ptr+2 = s.used := by unfold ptr Tape.pop; dsimp; omega
     rw [←h]
     simp
-  refine At.compute (w.body.site 1) 2 eq rfl ?_
+  refine At.bin (w.body.site 1) eq rfl ?_
   refine Indices.load (w.body.site 2) s.path (i:=ptr) rfl rfl (by omega) (by omega) ?_
   rw [x.head]
-  refine At.compute (w.body.site 3) 5 (inc ptr) rfl ?_
+  refine At.bin (w.body.site 3) (inc ptr) rfl ?_
   refine Indices.load (w.body.site 4) s.path (i:=ptr+1) rfl rfl (by omega) (by omega) ?_
   rw [x.key]
-  refine At.compute (w.body.site 5) 5 (inc x.addr) rfl ?_
-  refine At.compute (w.body.site 6) 5 (add (x.addr+1) x.pos) rfl ?_
+  refine At.bin (w.body.site 5) (inc x.addr) rfl ?_
+  refine At.bin (w.body.site 6) (add (x.addr+1) x.pos) rfl ?_
   refine g.v.load (w.body.site 7) x.value.inside x.value.equal rfl rfl ?_
   exact At.rebase (choose w x) rfl
 

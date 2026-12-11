@@ -223,8 +223,7 @@ end
   let some r := (Loops.discover p).regions[0]? | throw (IO.userError "missing recursive sum loop")
   require ((planAt graph p r).isNone) "speculated a divergent nested mapper"
 
-def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected the checked-lanes multiview source")
+def LoopPlanCases.reference (path : String) : IO Unit := do
   let text ← IO.FS.readFile path
   let source := text.replace "import storage\n" ""
   let program ← IO.ofExcept (Vive.Compiler.fromSource source)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Core.Declarations.Interface
 import Vive.Surface.Provider.Plans
 
@@ -35,8 +36,8 @@ structure Catalog where
   deriving Inhabited
 
 def Catalog.ofInterface (i : Core.Declarations.Interface) : Catalog :=
-  { procedures := Std.HashMap.ofList (i.procedures.map fun p => (p.name,.checked p))
-    nominals := Std.HashMap.ofList (i.nominals.map fun n => (n.name,.checked n))
+  { procedures := Analysis.toMap i.procedures fun p => (p.name,.checked p)
+    nominals := Analysis.toMap i.nominals fun n => (n.name,.checked n)
     nominalOrder := (i.nominals.map (·.name)).toArray }
 
 def Catalog.findProcedure (c : Catalog) (name : String) : Except String Procedure := do

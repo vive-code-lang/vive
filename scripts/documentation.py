@@ -78,7 +78,6 @@ def documentation_sources(files=None):
 
 def maintained_guides(sources=None):
     """Include component manuals that readers find through search."""
-    read_page.cache_clear()
     sources = documentation_sources() if sources is None else sources
     return [path for path in sources if is_guide(path)]
 
@@ -105,11 +104,14 @@ def document_parser():
     )
 
 
-class Page(HTMLParser):
-    def __init__(self, content, toc=""):
+def render_markdown(source):
+    parser = document_parser()
+    return parser.convert(source.read_text(encoding="utf-8")), parser.toc
+
+
+class PageLinks(HTMLParser):
+    def __init__(self, content):
         super().__init__()
-        self.content = content
-        self.toc = toc
         self.ids = Counter()
         self.links = []
         self.feed(content)
@@ -129,14 +131,19 @@ class Page(HTMLParser):
                     candidate.split()[0] for candidate in value.split(",") if candidate.strip()
                 )
 
+    @classmethod
+    def read(cls, path):
+        if path.suffix == ".md":
+            content, _ = render_markdown(path)
+        else:
+            content = path.read_text(encoding="utf-8")
+        return cls(content)
 
-@cache
-def read_page(path):
-    text = path.read_text(encoding="utf-8")
-    if path.suffix == ".md":
-        parser = document_parser()
-        return Page(parser.convert(text), parser.toc)
-    return Page(text)
+    def local_urls(self):
+        for link in self.links:
+            url = urlsplit(link)
+            if not url.netloc and not url.scheme:
+                yield link, unquote(url.path), unquote(url.fragment)
 
 
 def source_target(source, path):
@@ -148,18 +155,6 @@ def source_target(source, path):
     if target.is_dir() and (target / "README.md").is_file():
         target = target / "README.md"
     return target
-
-
-def local_urls(links):
-    for link in links:
-        url = urlsplit(link)
-        if not url.netloc and not url.scheme:
-            yield link, unquote(url.path), unquote(url.fragment)
-
-
-def local_links(source):
-    for link, path, fragment in local_urls(read_page(source).links):
-        yield link, source_target(source, path), fragment
 
 
 def check_html_links(root, pages):
@@ -176,13 +171,13 @@ def check_html_links(root, pages):
     count = 0
     for source, page in pages.items():
         folder = source.parent
-        for link, path, fragment in local_urls(page.links):
+        for link, path, fragment in page.local_urls():
             base = root if path.startswith("/") else folder
             target = resolve(base, path.lstrip("/") if path else source.name)
             assert target is not None, (source, link)
             if fragment and target.suffix == ".html":
                 if target not in ids:
-                    ids[target] = Page(target.read_text()).ids
+                    ids[target] = PageLinks.read(target).ids
                 assert fragment in ids[target], (source, link)
             count += 1
     return count

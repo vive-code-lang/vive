@@ -131,4 +131,114 @@ theorem direct_word_test (cmp : IR.Cmp) (valid : Representable d) (low : 0 ≤ d
   rw [eval_eq _ a b valid (range_of_contains valid left) (range_of_contains valid right)]
   cases cmp <;> simp [meaning,IR.Cmp.eval,eqv,ltv,lev] <;> split <;> rfl
 
+/-! Logical shifts with an independently typed count. -/
+
+private theorem full_of_value (h : InRange r n) : Representable (.full r) :=
+  ⟨Int.le_refl _,Int.le_trans h.1 h.2,Int.le_refl _⟩
+
+private theorem zero_range (r : IntRep) : InRange r 0 := by
+  obtain ⟨s,w⟩ := r
+  cases s <;> cases w <;> decide
+
+private theorem represent_count (r : IntRep) (b : Int) :
+    represent r b % (r.bits : Int) = b % (r.bits : Int) := by
+  obtain ⟨s,w⟩ := r
+  cases s <;> cases w <;> simp [represent,IntRep.bits,IR.WordWidth.bits] <;> omega
+
+/-- Transferring the low bits of a count between integer types preserves the masked
+    shift's result, including negative signed counts. -/
+theorem masked_shift {fn : IntFn} (masked : fn = .shl ∨ fn = .shr) (ha : InRange r a) (hb : InRange s b) :
+    let move := IntOp.mk .bits s (.full r)
+    let shift := IntOp.mk fn r (.full r)
+    (move.eval (intWord b) 0).bind (shift.eval (intWord a)) = (meaning shift a b).map intWord := by
+  intro move shift
+  have h := eval_eq move b 0 (full_of_value ha) hb (zero_range s)
+  change move.eval (intWord b) 0 = some (intWord (represent r b)) at h
+  rw [h]
+  change shift.eval (intWord a) (intWord (represent r b)) = _
+  rw [eval_eq shift a _ (full_of_value ha) ha (represent_range ..)]
+  rcases masked with rfl | rfl <;> simp [shift,meaning,represent_count]
+
+private theorem fits_shift (r : IntRep) (b : Int) (valid : 0 ≤ b ∧ b < (r.bits : Int)) : InRange r b := by
+  obtain ⟨s,w⟩ := r
+  cases s <;> cases w <;> simp [InRange,IntRep.lower,IntRep.upper,IntRep.bits,IR.WordWidth.bits] at * <;> omega
+
+/-- Exact widening and checked narrowing both preserve a checked
+    shift or its refusal. Every admissible count fits the data type. -/
+theorem checked_shift {fn transfer : IntFn} (checkedOp : fn = .shiftL ∨ fn = .shiftR)
+    (ha : InRange r a) (hb : InRange s b) (countTransfer : transfer = .cast ∨ transfer = .bits ∧ InRange r b) :
+    let move := IntOp.mk transfer s (.full r)
+    let shift := IntOp.mk fn r (.full r)
+    (move.eval (intWord b) 0).bind (shift.eval (intWord a)) = (meaning shift a b).map intWord := by
+  intro move shift
+  have h := eval_eq move b 0 (full_of_value ha) hb (zero_range s)
+  rcases countTransfer with rfl | ⟨rfl,fits⟩
+  · change move.eval (intWord b) 0 = (if InRange r b then some b else none).map intWord at h
+    by_cases fits : InRange r b
+    · rw [h,if_pos fits]
+      exact eval_eq shift a b (full_of_value ha) ha fits
+    · have invalid := mt (fits_shift r b) fits
+      rw [h,if_neg fits]
+      rcases checkedOp with rfl | rfl <;> simp [shift,meaning,invalid]
+  · change move.eval (intWord b) 0 = some (intWord (represent r b)) at h
+    rw [h,represent_id _ _ fits]
+    exact eval_eq shift a b (full_of_value ha) ha fits
+
+private theorem refine_result (hd : Representable d) (n : Int) :
+    ((checked (.full d.rep) n).map intWord).bind (fun x => (IntOp.mk .cast d.rep d).eval x 0) =
+      (checked d n).map intWord := by
+  change ((if InRange d.rep n then some n else none).map intWord).bind _ = _
+  by_cases fits : InRange d.rep n
+  · rw [if_pos fits]
+    exact eval_eq ⟨.cast,d.rep,d⟩ n 0 hd fits (zero_range _)
+  · have outside : ¬ (d.lo ≤ n ∧ n ≤ d.hi) := by unfold InRange at fits; unfold Representable at hd; omega
+    simp [checked,fits,outside]
+
+/-- Shifting in the full storage domain and checking the result against
+    the original interval gives exactly the interval's checked shift. -/
+theorem refined_shift {fn transfer : IntFn} (checkedOp : fn = .shiftL ∨ fn = .shiftR)
+    (hd : Representable d) (ha : InRange d.rep a) (hb : InRange s b)
+    (countTransfer : transfer = .cast ∨ transfer = .bits ∧ InRange d.rep b) :
+    let move := IntOp.mk transfer s (.full d.rep)
+    let shift := IntOp.mk fn d.rep (.full d.rep)
+    let widen := IntOp.mk .bits d.rep (.full d.rep)
+    let store := IntOp.mk .cast d.rep d
+    (do
+      let k ← move.eval (intWord b) 0
+      let x ← widen.eval (intWord a) 0
+      let v ← shift.eval x k
+      store.eval v 0) = (meaning ⟨fn,d.rep,d⟩ a b).map intWord := by
+  intro move shift widen store
+  have h := eval_eq widen a 0 (full_of_value ha) ha (zero_range _)
+  change widen.eval (intWord a) 0 = some (intWord (represent d.rep a)) at h
+  rw [represent_id _ _ ha] at h
+  rw [h]
+  simp only [←bind_assoc]
+  change ((move.eval (intWord b) 0).bind (shift.eval (intWord a))).bind _ = _
+  rw [checked_shift checkedOp ha hb countTransfer]
+  rcases checkedOp with rfl | rfl <;> simp only [meaning] <;> split
+  all_goals first | rfl | exact refine_result hd _
+
+private theorem literalShiftCount_range (r : IntRep) (checked : Bool) (n : Nat) :
+    InRange r (literalShiftCount r checked n) := by
+  obtain ⟨s,w⟩ := r
+  cases s <;> cases w <;> cases checked <;>
+    simp [InRange,IntRep.lower,IntRep.upper,IntRep.bits,IR.WordWidth.bits,literalShiftCount] <;> omega
+
+/-- Reducing a nonnegative literal to a count that fits the data
+    representation keeps the same mathematical result or refusal. -/
+theorem literal_shift {fn : IntFn} (dir : fn = .shiftL ∨ fn = .shiftR ∨ fn = .shl ∨ fn = .shr)
+    (hd : Representable d) (ha : InRange d.rep a) (n : Nat) :
+    let op := IntOp.mk fn d.rep d
+    let k := literalShiftCount d.rep fn.checked n
+    op.eval (intWord a) (intWord k) = (meaning op a n).map intWord := by
+  intro op k
+  rw [eval_eq op a k hd ha (literalShiftCount_range ..)]
+  rcases dir with rfl | rfl | rfl | rfl
+  all_goals simp [op,k,literalShiftCount,IntFn.checked,meaning,Int.ofNat_emod]
+  all_goals
+    by_cases h : n < d.rep.bits
+    · rw [Nat.min_eq_left (Nat.le_of_lt h)]
+    · simp [h,Nat.min_eq_right (Nat.le_of_not_gt h)]
+
 end ViveProofs.Arithmetic

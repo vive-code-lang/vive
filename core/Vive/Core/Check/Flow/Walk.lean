@@ -42,6 +42,13 @@ theorem dispatch_eq (c : Config) (summary : Summary α) (first) (state) :
     Ordered.run (priority c) first state (expand c summary) =
     Analysis.Worklist.run [first] state (visit c summary) := Ordered.run_eq _
 
+/-- The table preserves every priority, including out-of-range queries. -/
+private theorem indexed_eq (c : Config) :
+    (fun e : Edge => (c.code.mapIdx c.rank)[e.1]?.getD (priority c e)) = priority c := by
+  funext e
+  rw [Array.getElem?_mapIdx]
+  cases ins : c.code[e.1]? <;> simp [priority,getElem!_def,ins]
+
 /-- Worklist clients use the entry declared by the procedure. The
     scope's choice of name index does not change that entry. -/
 theorem walkStates_run :
@@ -50,7 +57,7 @@ theorem walkStates_run :
       let entry ← slots.mapM (entrySlot d)
       let c := setup p d code slots quiet plan materialize
       Analysis.Worklist.run [initial c entry] (empty code.size) (visit c summary)) := by
-  simp only [walkStates,dispatch_eq]
+  simp only [walkStates,indexed_eq,ite_self,dispatch_eq]
   rfl
 
 /-- A successful source pass gives the exact initial inputs and a

@@ -91,7 +91,7 @@ private theorem proceed (lt : x.lo+1 < x.hi) :
   · change ticket v (x.next false) true = _ at keep
     refine At.zero (g.body.site 2) 0 rfl (fun _ => ?_) (fun no => (no rfl).elim)
     refine At.call g.advance (g.body.site 3) (fun u => (u.set 1 (some t.value)).set 3 (reg (ticket v y false))) run_ rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine At.clear (g.body.site 9) 6 rfl ?_
     refine At.finish (g.body.site 5) (args v y next false) ?_ finished
     unfold args y
@@ -100,7 +100,7 @@ private theorem proceed (lt : x.lo+1 < x.hi) :
   · change ticket v (x.next true) false = _ at keep
     refine At.zero (g.body.site 2) 1 rfl (fun no => (by contradiction)) (fun _ => ?_)
     refine At.call g.advance (g.body.site 4) (fun u => (u.set 2 (some t.value)).set 4 (reg (ticket v y true))) run_ rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine At.clear (g.body.site 10) 6 rfl ?_
     refine At.finish (g.body.site 5) (args v y next true) ?_ finished
     unfold args y
@@ -118,7 +118,7 @@ theorem worker : ∃ cost out, Returns p pol cost (Machine.frame q (args v x s b
       have eq := meet.1 same
       have end_ : ¬(x.next b).live := by rw [more x live_ b]; omega
       have z : ∀ d, ticket v (x.next b) d = 0 := fun d => by simp [ticket,Interval.pick,end_]
-      refine At.write (g.body.site 6) 3 0 rfl (At.write (g.body.site 7) 4 0 rfl ?_)
+      refine At.set (g.body.site 6) 0 rfl (At.set (g.body.site 7) 0 rfl ?_)
       refine At.finish (g.body.site 8) (args v (x.next b) s b) ?_ ⟨s,rfl,rfl,rfl,ok.done_ end_ s,.unchanged s⟩
       unfold args
       rw [z,z]

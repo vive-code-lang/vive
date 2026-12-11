@@ -126,9 +126,6 @@ private theorem matchValue_frame (hit : Syntax.Variants.matchValue rs d line nam
   cases Except.ok.inj step
   rfl
 
-private theorem problemAt_ok (done : problemAt loc v = .ok x) : v = .ok x := by
-  cases v <;> first | contradiction | exact done
-
 structure MatchFrame (d q : Proc) : Prop where
   callback : q.callback = d.callback
   header : contract q = contract d
@@ -164,7 +161,7 @@ theorem matched_frame (hit : matchCalls rs scope d = .ok (q,values)) :
       split at step <;> try { cases Except.ok.inj step; exact prev.relabel _ _ }
       obtain ⟨v,calls,step⟩ := bind_ok step
       cases Except.ok.inj step
-      obtain calls := problemAt_ok calls
+      obtain calls := of_mapError calls
       repeat' first
         | obtain ⟨_,_,calls⟩ := bind_ok calls
         | exact appended (d := s.1) calls prev rfl

@@ -145,4 +145,8 @@ def actual (vars : Frame) (a : Scalar.Actual) : Option Actual := do
   guard (!ptr || obj.mutable_)
   return ⟨⟨obj.shape,ptr⟩,obj.start⟩
 
+/-- Only restricted pointer arguments reserve cells across the call. -/
+def separate (args : List Actual) :=
+  allDistinct (args.flatMap fun a => if a.mode.pointer then List.range' a.start a.mode.shape.width else [])
+
 end Vive.C.Callback.Workers

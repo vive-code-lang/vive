@@ -66,6 +66,11 @@ Lean clients can import [`Vive.Compiler.Check`](../core/Vive/Compiler/Check.lean
 
 For a fixed-input file call, `run` and `build` share the [Core admission step](../core/Vive/Surface/Driver/Native.lean). If the generated program has no imports, Core checks the generated declarations directly. Otherwise, the file loader reads the imports with the generated root supplied in memory. Both paths check the executable entry before interpretation or C generation.
 
+For `build`, `--debug` retains separate value workers and selects Core's
+stepping mode. `--debug-info` keeps the normal call and optimization choices.
+Both use the resolved source paths in the native line tables. In a JSON
+build request, set `"debug":true` or `"debugInfo":true`, respectively.
+
 For a standalone value function, `run` can supply [byte and word views](BUILDING.md#pass-inputs-to-an-entry) to the checked callable. Reference borrows each input for the call and reports editable bytes on either exit. The [value converter](../core/Vive/Surface/Driver/Values.lean) packs record fields in declaration order and zeroes the inactive words of an outcome input. On success it decodes the active result using the same field offsets and tag ordinals.
 
 For a call such as `first(data[lo..hi])`, the [value expression lowerer](../core/Vive/Surface/Lowering/Expressions.lean)
@@ -128,12 +133,20 @@ Core input on both exits.
 For a split `Ok`/`Err` result, list the fresh slots and taken inputs
 live on each exit. Read the constructor fields in order. Each scalar
 uses the next word and each owner uses the next owner in Core declaration
-order. The same taken slot can therefore return on refusal. Compare a
-mismatched carrier with the type the resource's finalizer consumes.
+order. The same taken slot can therefore return on refusal. If an exit
+has no field for a returned owner, add the field to the named constructor
+or have Core consume the owner. The diagnostic uses the Core slot name
+even when the Surface parameter has a different name. Compare a mismatched
+carrier with the type the resource's finalizer consumes.
 When a scalar is a singleton, it can stand alone or accompany one owner
 without a word slot. A successful call with no resource input that
 returns just one owner may also leave one unused status word.
 [Proof of the slot mapping](../proofs/lean/ViveProofs/Surface/ProviderOutputs.lean)
+
+An immediate `using` or `?` can follow the provider's two exits without
+constructing an owning variant when neither exit needs to copy and release
+a temporary word. See the [vector acquisitions](tests/records/field-scopes/source.vive)
+and the [proof about temporary slots](../core/Vive/Surface/Ownership/Physical.lean).
 
 A stored variant can declare its constructors in a different order.
 Match their names and keep the payload fields in order. A misspelled

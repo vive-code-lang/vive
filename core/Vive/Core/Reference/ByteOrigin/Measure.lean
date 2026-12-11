@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Reference.Interleaving.Layouts
 import Vive.Core.IR.Program
 
@@ -50,7 +51,7 @@ theorem formalSlot {q : CheckedProc} {i : Nat} {s : Slot} (h : q.decl.args[i]? =
   simp [Proc.slots, List.getElem?_append_left bound, h]
 
 def aligned [Measure] (p : Checked) (q child : CheckedProc) (ids : List Nat) :=
-  ids.zipIdx.all fun (i,j) => stride p q i == stride p child j
+  Analysis.Indexed.all ids fun j i => stride p q i == stride p child j
 
 theorem aligned_slot [Measure] (ok : aligned p q child ids) (at_ : ids[j]? = some i) :
     stride p q i = stride p child j :=

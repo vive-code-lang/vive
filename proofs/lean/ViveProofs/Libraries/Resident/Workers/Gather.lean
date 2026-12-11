@@ -61,7 +61,7 @@ private theorem step (ready : v.Valid xs) (scanned : dst ≤ i) (low : i < hi)
   refine At.bin (body.site 8) (add i n) rfl ?_
   obtain ⟨_,ok,ys,ran,live,deny,sorted⟩ := Insertion.sorts (lo := i) (hi := i+n) e accepts (by omega) (by omega) ready
   refine At.call e.insertion (body.site 9) (fun s => (s.set 0 (v.root ys)).set 7 (if ok then word 1 else none))
-    ran rfl (by exact Nat.le_refl 8) (restore_pair (by simp) (by simp) rfl) ?_
+    ran rfl (restore_pair rfl) ?_
   cases ok with
   | false =>
     exact At.finish (body.site 19) (args v ys lo hi none) rfl ⟨ys,none,rfl,rfl,rfl,live,deny,.failed low sorted.edits⟩

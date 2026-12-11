@@ -9,14 +9,23 @@ open Vive.Core
 namespace Navigation
 open Vive.Editor
 
+/-- Specialization preserves the original field's reference identity. -/
+theorem field_site (idx : Index) (receiver : Option Vive.Core.Ty) (field : Symbol) :
+    (idx.memberView receiver field).location = field.location ∧
+    (idx.memberView receiver field).target = field.target := by
+  unfold Index.memberView
+  dsimp only
+  split <;> exact ⟨rfl,rfl⟩
+
 def stored (idx : Index) (owner : Option Symbol) (key : String) : Option Symbol := do
   let s ← owner
-  (← idx.fields[s.typeName]?)[key]?
+  let field ← (← idx.fields[s.typeName]?)[key]?
+  return idx.memberView s.placeType? field
 
 inductive Projection (idx : Index) (visible : SymbolLookup) : String → Option Symbol → List String → Symbol → Prop
   | self : Projection idx visible path (some s) [] s
   | field (type : idx.fields[s.typeName]? = some record_) (member : record_[key]? = some n)
-      (more : Projection idx visible (path ++ "." ++ key) (some n) rest result) :
+      (more : Projection idx visible (path ++ "." ++ key) (some (idx.memberView s.placeType? n)) rest result) :
       Projection idx visible path (some s) (key :: rest) result
   | lexical (missing : stored idx owner key = none)
       (more : Projection idx visible (path ++ "." ++ key) (visible (path ++ "." ++ key)) rest result) :
@@ -46,7 +55,9 @@ private theorem chain (idx : Index) (env : SymbolLookup) (keys : List String) (p
       | some n =>
         rw [hit] at more
         obtain ⟨s,rfl,lookup⟩ := Option.bind_eq_some.mp hit
-        obtain ⟨record_,ty,member⟩ := Option.bind_eq_some.mp lookup
+        obtain ⟨record_,ty,found⟩ := Option.bind_eq_some.mp lookup
+        obtain ⟨field,member,view⟩ := Option.bind_eq_some.mp found
+        cases Option.some.inj view
         exact .field ty member more
     · intro h
       cases h with

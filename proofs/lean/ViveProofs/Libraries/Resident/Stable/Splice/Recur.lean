@@ -22,8 +22,8 @@ private theorem second (one : Completed w xs ys lo (boundary a mid b) true) (s :
   obtain ⟨_,ok,zs,ran,two⟩ := more k b hi (by unfold k; omega) ys ready
   have before := (one.motion.extend (Nat.le_refl _) (Nat.le_of_lt high)).trans
     (two.motion.extend (Nat.le_of_lt low) (Nat.le_refl _))
-  refine At.call t (g.body.site 35) (·.set 0 (w.root zs)) ran rfl (by exact Nat.le_refl 7)
-    (restore_set (by simp) rfl) ?_
+  refine At.call t (g.body.site 35) (·.set 0 (w.root zs)) ran rfl
+    (restore_set rfl) ?_
   cases ok with
   | false => exact done (g.body.site 37) rfl (.no two.valid before (two.refused rfl))
   | true =>
@@ -36,8 +36,8 @@ private theorem first (valid : w.Valid xs) (s : Bank) :
   let k := boundary a mid b
   have ready : Ready w xs lo a k := ⟨valid,blocks.one,Nat.le_trans (Nat.le_of_lt high) top⟩
   obtain ⟨_,ok,ys,ran,post⟩ := more lo a k (by unfold k; omega) xs ready
-  refine At.call t (g.body.site 34) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 7)
-    (restore_set (by simp) rfl) ?_
+  refine At.call t (g.body.site 34) (·.set 0 (w.root ys)) ran rfl
+    (restore_set rfl) ?_
   cases ok with
   | false =>
     have moves := post.motion.extend (Nat.le_refl _) (Nat.le_of_lt high)
@@ -51,10 +51,10 @@ theorem divide (h : Ready w xs lo mid hi) (cut : SplitAt w.order (w.read xs) lo 
     (Nat.le_trans cut.right h.size)
   have moved := (Rotate.motion cut.before cut.after cut.inner changed edits).extend cut.left cut.right
   have groups : Blocks w.order (w.read ys) lo a (boundary a mid b) b hi := by rw [changed]; exact SplitAt.parts h.facing cut
-  refine At.call g.rotate_ (g.body.site 31) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 6)
-    (restore_set (by simp) rfl) ?_
-  refine At.compute (g.body.site 32) 12 (word_sub cut.after) rfl ?_
-  refine At.compute (g.body.site 33) 15 (add a (b-mid)) rfl ?_
+  refine At.call g.rotate_ (g.body.site 31) (·.set 0 (w.root ys)) ran rfl
+    (restore_set rfl) ?_
+  refine At.bin (g.body.site 32) (word_sub cut.after) rfl ?_
+  refine At.bin (g.body.site 33) (add a (b-mid)) rfl ?_
   refine At.weaken (At.rebase (first g more cut.lower cut.upper h.size groups live) rfl) ?_
   intro ok fields mem post
   obtain ⟨zs,same,memory,next⟩ := post

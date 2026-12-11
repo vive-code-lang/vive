@@ -275,9 +275,7 @@ def _validate(report, f):
     runtime.c.artifact_relative(report['artifacts_relative']); path_basis(report)
     same(sorted(report['tools']), ['lake', 'python'], 'wrong tools')
     require(all(type(v) is str and v.startswith(('/', '$VIVE_ROOT/')) and '\0' not in v for v in report['tools'].values()), 'unresolved tools')
-    same(sorted(report['source_objects']), sorted(DEPENDENCIES), 'wrong executed dependencies')
-    for path in DEPENDENCIES:
-        same(runtime.rt.git_read('rev-parse', report['source_revision'] + ':' + path).strip(), report['source_objects'][path], 'changed executed object')
+    runtime.rt.check_source_objects(report, DEPENDENCIES)
     same(report['freezes'], [dict(path=p, revision=r) for p, r in FREEZES.items()], 'changed freezes')
     expected_initializers = [dict(path=p, present=False) for p in INITIALIZERS]
     same(report['initializers_before'], expected_initializers, 'unreviewed initializer')

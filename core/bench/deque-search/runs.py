@@ -1,11 +1,11 @@
 """Compare borrowed ring runs with Rust as_slices, including their actual resident addresses."""
 import argparse
-import json
 import os
 from pathlib import Path
 import subprocess as sp
 import tempfile
-from check import BIN, CORE, HERE, MAX, SOURCE, fill_model, invoke
+from check import BIN, CORE, HERE, MAX, SOURCE, fill_model
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 
 def cases():
@@ -70,27 +70,25 @@ def check_runs(tmp, sanitize):
             HERE / "audit.c", "-o", native], check=True)
     cube = list(cases())
     trials = []
-    for case, row in zip(cube, invoke(stock, cube, "--runs"), strict=True):
+    for case, row in zip(cube, native_rows(stock, cube, "--runs"), strict=True):
         ok, h, attempts, _, _ = model(case, -1)
         assert list(map(int, row.split())) == [int(ok), h], (case, row, h)
         n, pivot, i, _ = case
         sweep = n in (0, 7, 17) and pivot in (0, 1, n//2, n) and i in (0, n, MAX)
         trials.extend([(*case, d) for d in range(-1, attempts + 1)] if sweep else [(*case, -1)])
-    refs = residents = 0
-    for j, (case, row, observed) in enumerate(zip(trials, invoke(native, trials), invoke(native, trials, "--reads"), strict=True)):
-        ok, h, attempts, q, read = model(case[:-1], case[-1])
-        status, digest, calls, *events = row.split()
-        assert (int(status), int(digest), int(calls)) == (ok, h, attempts), (case, row)
-        assert [tuple(map(int, event.split(","))) for event in events] == q, (case, row)
+    refs = []
+    residents = 0
+    traces = native_rows(native, trials)
+    reads = native_rows(native, trials, "--reads")
+    for case, row, observed in zip(trials, traces, reads, strict=True):
+        args, deny = case[:-1], case[-1]
+        ok, h, attempts, q, read = model(args, deny)
+        assert owner_trace(row) == (ok, h, attempts, q), (case, row, q)
         assert tuple(map(int, observed.split())) == read, (case, observed, read)
         residents += read[0]
-        if j % 67 == 0:
-            policy = ["--deny-allocation", str(case[-1])] if case[-1] >= 0 else []
-            result = sp.check_output([BIN / "nativeC", "reference", SOURCE, "run_trace", *map(str, case[:-1]),
-                                      *policy, "--fuel", "1800000"])
-            assert json.loads(result) == dict(status="ok" if ok else "err", result=h if ok else None)
-            refs += 1
-    print(f"{len(cube)} Rust as_slices cases; {len(trials)} native allocation histories; {refs} Reference; "
+        refs.append(Call("run_trace", args, h if ok else None, fuel=1_800_000, deny=deny))
+    check_calls(SOURCE, refs, CORE)
+    print(f"{len(cube)} Rust as_slices cases; {len(trials)} native allocation histories; {len(refs)} Reference; "
           f"{residents} exact borrowed positions with original payload pointers; {negatives} checker refusals")
 
 

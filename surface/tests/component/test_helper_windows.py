@@ -4,33 +4,10 @@ Provider metadata is a component fixture; the guarded cross-layer receiver
 separately queries the actual provider and admits emitted Core.
 """
 import json
-from pathlib import Path
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export
-from surface.tests.component.test_byte_source_profile import interface as probe_interface
-
-HERE = Path(__file__).resolve().parents[1]/'libraries/borrowed-bytes/helpers'
-
-
-def interface():
-    def proc(name):
-        return dict(name=name, params=[], keyParams=[], orderParams=[], formals=[
-            dict(name='input', ty={'kind': 'bytes'}, entry=True, ok=True, err=True),
-            dict(name='value', ty={'kind': 'word'}, entry=False, ok=True, err=False)])
-    return dict(nominals=[], procedures=[proc('read_first'), proc('read_size')])
-
-
-def checked(source, *, normal=True, ordering=False):
-    data = probe_interface() if ordering else interface()
-    if ordering and 'stamp(' in source:
-        data['procedures'].append(dict(name='stamp', params=[], keyParams=[], orderParams=[], formals=[
-            dict(name='value', ty={'kind':'word'}, entry=True, ok=False, err=False),
-            dict(name='result', ty={'kind':'word'}, entry=False, ok=True, err=True)]))
-    library = Provider(HERE/'provider.vive', data,
-                          experimental_word_outcomes=True, source_byte_bindings=normal,
-                          experimental_byte_views=not normal)
-    return check(source, library, source_profile='readonly-bytes' if normal else 'control')
+from surface.tests.fixtures.byte_views import HELPERS as HERE, checked_bytes as checked
+from surface.tests.native import Diagnostic, check, export
 
 
 class HelperWindows(unittest.TestCase):

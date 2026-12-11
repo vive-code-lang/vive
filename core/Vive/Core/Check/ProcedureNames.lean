@@ -12,17 +12,12 @@ open Result
 private abbrev Fresh (scope : ProcedureScope) (d : Proc) :=
   ∀ precision, ¬scope.names.contains (d.floatInstanceName precision)
 
-private theorem located {α : Type} {r : Result α} {v : α} (h : problemAt loc r = .ok v) : r = .ok v := by
-  cases r with
-  | error _ => cases h
-  | ok _ => exact h
-
 theorem fresh_widths (done : Check.floatImplementations scope d = .ok emitted) :
     Fresh scope d := by
   obtain ⟨t,_,_,params,_,_,_⟩ := FloatFamilies.materialized _ _ _ done
   unfold Check.floatImplementations at done
   obtain ⟨_,check,_⟩ := bind_ok done
-  obtain ⟨_,_,check⟩ := bind_ok (located check)
+  obtain ⟨_,_,check⟩ := bind_ok (of_mapError check)
   by_cases allowed : (d.isPrivate && d.keyParams.isEmpty && d.orderParams.isEmpty &&
       d.nativeLeaf.isNone && d.byteMap.isNone && d.tabulate.isNone) = true
   · simp only [allowed, if_true, pure_bind, params] at check

@@ -124,7 +124,7 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let checked := if i.error.isSome then previous.getD i else i
   let calls := checked.calls
   let receiver := name != site.name
-  let key := if !receiver && s.name == name then s.target else name
+  let key := s.callKey site.name name
   if let some c := calls.find? key then
     let sites := i.doc.argumentSites? p site
     let physical := site.explicit || sites.any (fun a => c.namesDestination a.labels)

@@ -10,45 +10,30 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 SOURCE = HERE / "kernels.vive"
-BYTE = ct.c_uint8
-PTR = ct.POINTER(BYTE)
-WORD = ct.c_uint64
-SIZE = ct.c_size_t
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Frame, check_native, load_frame_image
 
 
-def check_native(out):
-    shapes = {
-        "transpose_band": [PTR, SIZE, PTR, SIZE, WORD, WORD],
-        "fill_columns": [PTR, SIZE, WORD, WORD],
-        "pointwise_pair": [PTR, SIZE, WORD],
-        "row_pair": [PTR, SIZE, WORD],
-        "tag_digest": [PTR, SIZE, WORD, WORD, ct.POINTER(WORD)],
-        "borrowed_words": [PTR, SIZE, WORD, WORD],
-    }
-    pairs = [arg for name in shapes for arg in (name, f"vive_{name}")]
-    subprocess.run([CORE / ".lake/build/bin/nativeC", "export-many", SOURCE, out, *pairs], check=True)
-    files = [out / f"vive_{name}.c" for name in shapes]
-    library = out / ("loops.dylib" if sys.platform == "darwin" else "loops.so")
-    subprocess.run([os.environ.get("CC", "cc"), "-O2", "-std=c11", "-fPIC", "-shared",
-                    "-pthread", "-I", CORE / "runtime", *files, CORE / "runtime/runtime.c",
-                    "-o", library], check=True)
-    lib = ct.CDLL(str(library))
-    functions = {}
-    for name, parameters in shapes.items():
-        function = getattr(lib, f"vive_{name}")
-        function.argtypes, function.restype = parameters, ct.c_bool
-        functions[name] = function
-    digest = functions["tag_digest"]
-    tags = (BYTE * 12)(1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0)
-    code = WORD(91)
-    assert not digest(tags, 11, 1, 96, ct.byref(code)) and code.value == 91
-    assert digest(tags, 12, 1, 96, ct.byref(code)) and code.value == (17 * 37 + 2) * 37 + 3
-    assert digest(tags, 0, 3, 97, ct.byref(code)) and code.value == 17
-    source = (BYTE * 320)(*((i * 23 + 1) % 256 for i in range(320)))
+def check_frames(out, source, frames, flags):
+    image = load_frame_image(CORE, os.environ.get("CC", "cc"), out, source, frames, "vive_", flags)
+    # Preserve storage beyond a truncated view and check it after the call.
+    guard = b"\xcd" * max(len(f.dst) for f in frames)
+    check_native(image, "vive_", frames, right=guard, sentinel=91)
+    return image
+
+
+def kernel_frames(source):
+    tags = bytes((1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0))
+    yield Frame("tag_digest", (), tags[:11], (1, 96), False, tags[:11])
+    yield Frame("tag_digest", (), tags, (1, 96), True, tags, (17 * 37 + 2) * 37 + 3)
+    yield Frame("tag_digest", (), b"", (3, 97), True, b"", 17)
+
     for rows, cols in [(0, 9), (9, 0), (1, 1), (7, 8), (8, 8), (9, 11), (16, 16), (17, 17)]:
         for ns, nd in [(320, 320), (12, 320), (320, 18), (1, 1)]:
             for root in ("transpose_band", "fill_columns"):
-                expected = bytearray([77] * 320)
+                dest = bytes([77]) * nd
+                expected = bytearray(dest)
                 accepted = True
                 for row in range(rows):
                     for col in range(cols):
@@ -60,13 +45,12 @@ def check_native(out):
                         expected[write] = source[read] if root == "transpose_band" else row & 255
                     if not accepted:
                         break
-                dest = (BYTE * 320)(*([77] * 320))
-                prefix = (source, ns) if root == "transpose_band" else ()
-                got = functions[root](*prefix, dest, nd, rows, cols)
-                assert (got, bytes(dest)) == (accepted, expected), (root, rows, cols, ns, nd)
+                reads = (source[:ns],) if root == "transpose_band" else ()
+                yield Frame(root, reads, dest, (rows, cols), accepted, bytes(expected))
+
     for root, width in [("pointwise_pair", 1), ("row_pair", 4)]:
         for n, extent in [(0, 0), (1, 1), (11, 11 * width), (64, 64), (64, 19)]:
-            data = (BYTE * 80)(*([250] * 80))
+            data = bytes([250]) * extent
             expected = bytearray(data)
             count = n * width
             for i in range(min(count, extent)):
@@ -75,46 +59,31 @@ def check_native(out):
                 for i in range(count):
                     x = expected[i]
                     expected[i] = (x & -x).bit_length() - 1 if x else 64
-            got = functions[root](data, extent, n)
-            assert (got, bytes(data)) == (count <= extent, expected), (root, n, extent)
+            yield Frame(root, (), data, (n,), count <= extent, bytes(expected))
+
     for size, n, capacity in [(0, 0, 8), (16, 16, 16), (9, 15, 16), (16, 15, 7)]:
-        dest = (BYTE * 16)()
         copied = min(size, n, capacity)
-        ok = functions["borrowed_words"](dest, capacity, size, n)
-        assert ok == (copied == n)
-        assert bytes(dest) == bytes(range(1, copied + 1)) + bytes(16 - copied)
-    before = bytes(source)
-    assert not functions["transpose_band"](source, 320, source, 320, 8, 8)
-    assert bytes(source) == before
+        expected = bytes(range(1, copied + 1)) + bytes(capacity - copied)
+        yield Frame("borrowed_words", (), bytes(capacity), (size, n), copied == n, expected)
+
+
+def check_kernels(out):
+    source = bytes((i * 23 + 1) % 256 for i in range(320))
+    image = check_frames(out, SOURCE, list(kernel_frames(source)), ["-O2", "-pthread"])
+    # The host rejects an overlapping destination before the first store.
+    both = ct.create_string_buffer(source, len(source))
+    assert not image.vive_transpose_band(both, len(source), both, len(source), 8, 8)
+    assert both.raw == source
 
 
 def check_words(out):
-    template = (HERE / "words.vive").read_text()
     source = bytes((i * 31 + 7) % 256 for i in range(2600))
-    for width, layout, observed in [(1, "u8", False), (2, "u16be", False), (4, "u32le", False),
-                                    (8, "u64be", False), (8, "u64be", True)]:
-        text = template.replace("u64be", layout).replace("mul t row 8", f"mul t row {width}")
-        text = text.replace("mul t col 8", f"mul t col {width}")
-        if observed:
-            text = text.replace("ok = err =", "last?:word ok = last err =")
-            text = text.replace("done: return ok", "done: set last value\n  return ok")
-        unit = out / "words.vive"
-        unit.write_text(text)
-        src = out / "words.c"
-        with src.open("wb") as stream:
-            subprocess.run([CORE / ".lake/build/bin/nativeC", "export", unit, "permute", "vive_permute"],
-                           stdout=stream, check=True)
-        lib = out / f"words-{width}-{observed}.so"
-        arch = ["-march=native"] if platform.machine() == "x86_64" else []
-        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", *arch, "-shared", "-fPIC",
-                        "-I", CORE / "runtime", src, "-o", lib], check=True)
-        run = ct.CDLL(str(lib)).vive_permute
-        run.argtypes = [ct.c_char_p, SIZE, ct.c_void_p, SIZE] + ([ct.POINTER(WORD)] if observed else [])
-        run.restype = ct.c_bool
+    frames = []
+    for name, width in [("permute_u8", 1), ("permute_u16be", 2), ("permute_u32le", 4),
+                        ("permute", 8), ("permute_last", 8)]:
         for ns, nd in [(2600, 2600), (168*14 + 19*width, 2600), (2600, 2 + 136*18 + 15*width)]:
-            dest = ct.create_string_buffer(bytes([0xCD]) * 2600, 2600)
-            expected = bytearray(dest.raw)
-            last = WORD()
+            dest = bytes([0xcd]) * nd
+            expected = bytearray(dest)
             ok = True
             for row in range(19):
                 for col in range(15):
@@ -125,10 +94,10 @@ def check_words(out):
                     expected[b:b+width] = source[a:a+width]
                 if not ok:
                     break
-            args = [ct.byref(last)] if observed else []
-            assert run(source, ns, dest, nd, *args) == ok and dest.raw == expected
-            if observed and ok:
-                assert last.value == int.from_bytes(source[a:a+width], "big")
+            last = int.from_bytes(source[a:a+width], "big") if name == "permute_last" and ok else None
+            frames.append(Frame(name, (source[:ns],), dest, (), ok, bytes(expected), last))
+    arch = ["-march=native"] if platform.machine() == "x86_64" else []
+    check_frames(out, HERE / "words.vive", frames, ["-O3", *arch])
 
 
 def check_rust(out):
@@ -188,7 +157,7 @@ fn main() {
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-affine-") as directory:
-        check_native(Path(directory))
+        check_kernels(Path(directory))
         check_words(Path(directory))
         check_rust(Path(directory))
     print("Scheduled C and safe Rust matched scalar outputs, refusal prefixes and alias handling.")

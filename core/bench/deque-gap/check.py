@@ -1,16 +1,19 @@
 """Check sparse growth, wrapped deques and resource custody against independent physical histories."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 BINS = CORE / ".lake/build/bin"
 MASK = (1 << 64) - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls
 
 
 def sparse_cases():
@@ -122,20 +125,7 @@ def check(source, proc, cases, expected, sanitize, tmp):
     subprocess.run([os.environ.get("CC", "cc"), "-O2", *flags, "-I", CORE / "runtime", "-I", tmp,
                     HERE / "audit.c", "-o", exe], check=True)
     cases = list(cases)
-    raw = "".join(" ".join(map(str, row)) + "\n" for row in cases)
-    results = subprocess.check_output([exe], input=raw, text=True).splitlines()
-    refs = 0
-    for i, (args, row) in enumerate(zip(cases, results, strict=True)):
-        ok, h, calls, events = expected(*args)
-        a, b, c, *tokens = row.split()
-        trace = [tuple(map(int, entry.split(","))) for entry in tokens]
-        assert (int(a), int(b), int(c), trace) == (ok, h, calls, events), (proc, args, row, events)
-        if i % max(1, len(cases) // 50) == 0:
-            opts = ["--deny-allocation", str(args[-1])] if args[-1] >= 0 else []
-            ref = json.loads(subprocess.check_output([BINS / "nativeC", "reference", source, proc,
-                                                      *map(str, args[:-1]), *opts]))
-            assert ref == {"status": "ok" if ok else "err", "result": h if ok else None}, (args, ref)
-            refs += 1
+    refs = check_owner_calls(CORE, source, proc, exe, cases, lambda args, deny: expected(*args, deny))
     return len(cases), refs
 
 

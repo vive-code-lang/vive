@@ -44,8 +44,10 @@ def arguments (kind : CallPolicy) (external : Ty → Prop) : Instr → Prop
 
 theorem instructionIssue_none (policy : CallPolicy) :
     policy.instructionIssue? native q ins pc = none ↔ allowed q policy ins ∧ arguments policy (fun t => nativeInput native t) ins := by
-  unfold instructionIssue? allowed arguments
-  split <;> simp_all [when_none,not_and,not_exists]
+  cases ins
+  case' step op _ _ => cases op
+  all_goals dsimp only [instructionIssue?,allowed,arguments]
+  all_goals simp [when_none,not_and,not_exists]
 
 private theorem members (q : CheckedProc) (read : q.filterMapReachable f = .ok rows) :
     x ∈ rows ↔ ∃ pc ins, q.LocalBody ∧ ProcFlow.Visited q.code pc ∧ q.code[pc]? = some ins ∧ f ins pc = some x := by
@@ -118,25 +120,28 @@ theorem faulting_callee {q : CheckedProc} {blocked : String → List Ty → Bool
     (fault : (ins.faultArgsWith blocked).isSome) :
     ∃ n ts, q.Invokes n ts ∧ blocked n ts := by
   have law := allows_site local_ seen read valid
-  unfold Instr.faultArgsWith at fault
-  split at fault
-  · exact (Bool.false_ne_true ((actual rfl).symm.trans law)).elim
-  · contradiction
-  · simp [allowed,Instr.faultArgs,Instr.faultArgsWith] at law fault
-    contradiction
-  · simp [allowed,Instr.faultArgs,Instr.faultArgsWith] at law fault
-    contradiction
-  · split at fault <;> try contradiction
-    exact ⟨_,_,.inl ⟨local_,pc,_,_,_,_,seen,read⟩,by assumption⟩
-  · contradiction
+  cases ins <;> try contradiction
+  case fault => exact (Bool.false_ne_true ((actual rfl).symm.trans law)).elim
+  case step op _ _ =>
+    cases op <;> try contradiction
+    case equal | compareKeys =>
+      dsimp only [allowed,Instr.faultArgs,Instr.faultArgsWith] at law fault
+      simp at law fault
+      contradiction
+    case call =>
+      dsimp only [Instr.faultArgsWith] at fault
+      split at fault <;> try contradiction
+      exact ⟨_,_,.inl ⟨local_,pc,_,_,_,_,seen,read⟩,by assumption⟩
 
 private theorem declaration_pc (hit : declarationIssue? policy native d = some issue) : issue.pc = none := by
   simp only [declarationIssue?,Id.run,Id,pure,bind] at hit
   repeat' first | (cases Option.some.inj hit; rfl) | contradiction | split at hit
 
 private theorem instruction_pc (hit : instructionIssue? policy native q ins pc = some issue) : issue.pc = some pc := by
-  unfold instructionIssue? at hit
-  repeat' first | (cases Option.some.inj hit; rfl) | contradiction | split at hit
+  cases ins <;> try contradiction
+  case' step op _ _ => cases op <;> try contradiction
+  all_goals dsimp only [instructionIssue?] at hit
+  all_goals split at hit <;> first | contradiction | (cases Option.some.inj hit; rfl)
 
 /-- A local refusal identifies a declaration issue or a feasible
     instruction of the body, including the original policy reason. -/

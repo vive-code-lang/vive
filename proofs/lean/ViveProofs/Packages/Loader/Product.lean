@@ -32,7 +32,7 @@ theorem admitted_product (run : Returned (admitSources r deps old overlay) u a v
   dsimp only [LoadedSources.admit] at run
   obtain ⟨value,produced,run⟩ := Returned.before.mp run
   repeat' first
-    | (cases (Returned.given.mp run).1; exact produced)
+    | (cases (Returned.given.mp run).1; exact Vive.Core.Result.of_mapError produced)
     | obtain ⟨_,_,_,run⟩ := Returned.then_.mp run
     | split at run
 

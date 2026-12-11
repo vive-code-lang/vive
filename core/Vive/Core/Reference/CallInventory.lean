@@ -1,6 +1,6 @@
 import Vive.Core.ReferenceFacts
 import Vive.Analysis.ListCounts
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Reference.Preparation
 import Vive.Core.Reference.Destruction.Inventory
 
@@ -52,8 +52,8 @@ theorem step (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
     (resolved : Machine.findProc program name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false) :
     ∃ next saved, Machine.advance program policy f stack mem = .ok (.next next (saved :: stack) mem) ∧
       Partition select f.slots next.slots saved.caller.slots args := by
-  refine ⟨Machine.frame callee actual, ⟨{ f with slots := moveArgs f.slots args }, args, parents, yes, no⟩, ?_, ?_⟩
-  · simp [Machine.advance, site, prepared, resolved, ordinary, bind, Except.bind, pure, Except.pure]
+  refine ⟨Machine.frame callee actual, f.save args parents yes no, ?_, ?_⟩
+  · exact Machine.advance_call site prepared resolved ordinary
   · constructor
     · intro j
       change Carries select (entrySlots callee actual) j ↔ _

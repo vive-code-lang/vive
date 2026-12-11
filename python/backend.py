@@ -87,6 +87,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         w.write(HERE / "vive/Vive.cmake", "vive/Vive.cmake")
         w.write(binary, "vive/libexec/vive/bin/compiler")
         w.writestr("vive/revision", revision + "\n")
+        w.writestr("vive/version", version + "\n")
         for path in sorted((ROOT / "surface/std").glob("*.vive")):
             w.write(path, "vive/surface/std/" + path.name)
         w.write(ROOT / "surface/std/vive.toml", "vive/surface/std/vive.toml")

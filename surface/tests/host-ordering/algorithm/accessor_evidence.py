@@ -245,8 +245,7 @@ def _validate(data, plan, old_plan, behavior):
     same(rt.git_read('diff', data['core_tools_built_from'], data['source_revision'], '--', 'core'), '', 'Core differs from actual build')
     relative = data['artifacts_relative']; path = Path(relative)
     require(type(relative) is str and not path.is_absolute() and path.as_posix() == relative and len(path.parts) > 1 and path.parts[0] == '.local' and '..' not in path.parts, 'invalid isolated artifacts')
-    same(sorted(data['source_objects']), sorted(DEPENDENCIES), 'wrong dependencies')
-    for path in DEPENDENCIES: same(rt.git_read('rev-parse', data['source_revision'] + ':' + path).strip(), data['source_objects'][path], 'wrong dependency object')
+    rt.check_source_objects(data, DEPENDENCIES)
     protection = data['protection']; same(sorted(protection), sorted([SOURCE, PROVIDER, HOST]), 'wrong protected implementation')
     for path, state in protection.items():
         same({key: state[key] for key in ('kind', 'canonical', 'text')}, dict(kind='regular-file', canonical='$VIVE_ROOT/' + path, text=frozen(path)), 'changed implementation bytes/kind')

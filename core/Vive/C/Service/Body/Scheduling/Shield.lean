@@ -58,6 +58,21 @@ def observing (p : Profile) (defs : Definitions) (predicate : State → Bool) (h
   | .fixed b => ⟨predicate,fun s => p.secure defs s b⟩
   | .either => (p.independent predicate).goal defs
 
+/-- Check a profile against the turns already collected for this node. -/
+def checks (p : Profile) (predicate : State → Bool) (how : Starts) (node : Node) :=
+  let s := node.state
+  match how with
+  | .fixed _ => !p.separate || (p.guard s &&
+      Edges.selected node (fun i _ => Edges.answers s (.fixed (p.protects s i))))
+  | .either => (p.independent predicate).checks node
+
+theorem checks_eq (p : Profile) (predicate : State → Bool) (how : Starts) (s : State) :
+    p.checks predicate how (Node.ofState defs how s) = (p.observing defs predicate how).always s := by
+  cases how
+  · simp only [checks,Edges.selected_fixed]
+    rfl
+  · exact Monitor.checks_eq _ _
+
 theorem creation {p : Profile} (ok : (p.observing defs predicate .either).always s) (b : Bool) :
     p.secure defs s b ∧ Failure.Rule defs s b := by
   obtain ⟨guarded,starts⟩ := Bool.and_eq_true_iff.mp ok

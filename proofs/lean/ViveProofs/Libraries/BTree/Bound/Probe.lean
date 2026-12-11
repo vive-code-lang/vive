@@ -32,7 +32,7 @@ private theorem same (tied : v.Tied x.needle (t.rank i)) (s : Bank) :
     · intro forward
       have eq : k = t.rank i+1 := by simpa [Query.equalLeft,strict,forward] using pos
       have match_ : t.inside_ (i+1) k := eq ▸ t.equalNext low
-      refine At.compute (g.body.site 17) 14 (inc i) rfl (At.jump (g.body.site 18) ?_)
+      refine At.bin (g.body.site 17) (inc i) rfl (At.jump (g.body.site 18) ?_)
       exact At.rebase (choose g down low match_ saved) rfl
     · intro back
       have eq : k = t.rank i := by simpa [Query.equalLeft,strict,back] using pos
@@ -56,7 +56,7 @@ private theorem test {r : UInt64} (tag : Rank v.order (v.key (t.rank i)) x.needl
     refine At.zero (g.body.site 20) r rfl ?_ ?_
     · intro eq
       have prior := t.moveRight (cut.lt inside (eq ▸ tag))
-      refine At.compute (g.body.site 21) 14 (inc i) rfl (At.jump (g.body.site 22) ?_)
+      refine At.bin (g.body.site 21) (inc i) rfl (At.jump (g.body.site 22) ?_)
       exact At.rebase (again prior) rfl
     · intro nz
       have eq : r = 2 := by rcases tag.values with z|e|two; exact (nz z).elim; exact (ne e).elim; exact two
@@ -65,9 +65,9 @@ private theorem test {r : UInt64} (tag : Rank v.order (v.key (t.rank i)) x.needl
 
 theorem probe (s : Bank) : PC p pol q m x k 11 (node x t i c s) := by
   obtain ⟨_,r,ran,cmp⟩ := Probe.worker (v:=v) (m:=m) (pol:=pol) g.pick x.valid (t.points low) (s 12)
-  refine At.compute (g.body.site 11) 15 (add (a+1) i) rfl ?_
+  refine At.bin (g.body.site 11) (add (a+1) i) rfl ?_
   refine At.call g.probe (g.body.site 12) (fun s => (s.set 4 (ref (v.pair (t.rank i)))).put 12 r)
-    ran rfl (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+    ran rfl (restore_pair rfl) ?_
   exact At.rebase (test g cut down saved low lo again cmp) rfl
 
 end Bound

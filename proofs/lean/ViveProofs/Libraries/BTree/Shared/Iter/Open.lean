@@ -49,8 +49,8 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
   have proof : ∃ n, Returns p pol n (Machine.frame q (args v none)) m s.isSome (args v s) mem := by
     apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=Bank.empty.set 0 (ref v.object)) ?_ rfl
-    refine At.call g.length (g.body.site 0) (·.set 3 (reg v.n)) read_ rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-    refine At.call g.both (g.body.site 1) (·.set 2 (Range.result v x s)) run_ rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+    refine At.call g.length (g.body.site 0) (·.set 3 (reg v.n)) read_ rfl (restore_set rfl) ?_
+    refine At.call g.both (g.body.site 1) (·.set 2 (Range.result v x s)) run_ rfl (restore_set rfl) ?_
     cases s with
     | none => exact At.finish (g.body.site 4) (args v none) rfl ⟨rfl,rfl,rfl⟩
     | some t =>

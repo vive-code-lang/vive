@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from surface.tools.native_frontend import BINARY
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component.test_mutable_bytes import interface as mutable_interface
+from surface.tests.fixtures.byte_views import mutable_interface
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/libraries/byte-reborrows'
 
 def interface():

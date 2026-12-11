@@ -22,7 +22,7 @@ private theorem store (done_ : Retired mode hooks w.n ks t true next_) (s : Bank
   rw [input.width] at ord room
   obtain ⟨_,ys,ran,post⟩ := Installing.worker (m := next_) (pol := pol) g.apply_ valid candidate room (Stable.Run.full ord).1
   refine At.call g.install (g.body.site 9) (fun s => (s.set 0 (w.root ys)).set (slot mode) none) ran
-    (by cases mode <;> rfl) (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) (by cases mode <;> rfl)) ?_
+    (by cases mode <;> rfl) (restore_pair (by cases mode <;> rfl)) ?_
   exact At.finish (g.body.site 10) (w.childArgs ys) (by cases mode <;> rfl) ⟨ys,rfl,.sorted input built done_ post⟩
 
 include g valid methods input built in
@@ -38,7 +38,7 @@ theorem prepared (s : Bank) : Work p pol q mode w hooks m t 8 (storage w mode ks
     have method_ := methods.settle
     rw [eq] at method_ body
     obtain ⟨_,rs,next_,ran,post⟩ := Settle.worker (m := t) (cap := w.n) impl method_ input.valid
-    refine At.call worker (body.site 8) (·.set 7 none) ran rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+    refine At.call worker (body.site 8) (·.set 7 none) ran rfl (restore_set rfl) ?_
     cases ok : rs.all id with
     | true =>
       exact At.rebase (store g valid input built ⟨rs,ok.symm,post⟩) rfl

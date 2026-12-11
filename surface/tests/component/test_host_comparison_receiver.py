@@ -9,9 +9,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.ordering import provider_interface, result_procedure
+from surface.tests.fixtures.receipts import revision_reader
+
 e = import_module('surface.tests.host-ordering.algorithm.comparison_evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_comparison')
-provider_helper = import_module('surface.tests.component.test_host_algorithm_receiver')
 PLAN, CONTROLLED, OLD, BEHAVIOR = e.contracts()
 BLOBS = {p: e.frozen(p) for p in e.FREEZES}
 # Helpers use their own fixed Git readers; warm their immutable blobs before
@@ -23,13 +25,10 @@ TOOLS = dict(lake='/test/lake', rustc='/test/rustc', target='x86_64-unknown-linu
 
 
 def interface(control=False):
-    value = provider_helper.interface()
+    value = provider_interface(OLD['host_schema'])
     if control:
         for name, roots in [('core_ordering', [('order', 'Order'), ('index', 'Index')]), ('core_order_count', [('order', 'Order')])]:
-            formals = [dict(name=n, ty={'kind': 'host-record', 'name': ty}, entry=True, ok=True, err=True,
-                valueInput=True, loanFrom=None) for n, ty in roots]
-            formals += [dict(name=n, ty={'kind': 'word'}, entry=False, ok=True, err=False, loanFrom=None) for n in ['tag', 'payload']]
-            value['procedures'].append(dict(name=name, params=[], keyParams=[], orderParams=[], formals=formals))
+            value['procedures'].append(result_procedure(name, roots))
     return value
 
 
@@ -76,19 +75,17 @@ def transcript(relative='.local/synthetic-Core-A', *, native=False):
     return data
 
 
+read_revision = revision_reader(REVISION, BUILD, OBJECTS)
+
+
 def synthetic_git(*argv):
     if argv == ('rev-parse', 'HEAD'): return REVISION + '\n'
-    if argv[:2] == ('rev-parse', '--verify'):
-        revision = argv[2].removesuffix('^{commit}')
-        if revision in (REVISION, BUILD): return revision + '\n'
-    if argv == ('diff', BUILD, REVISION, '--', 'core'): return ''
     if argv == ('status', '--porcelain', '--', *e.DEPENDENCIES, *e.INITIALIZERS): return ''
     if argv[0] == 'check-ignore': return argv[1] + '\n'
-    if argv[0] == 'rev-parse' and argv[1].startswith(REVISION + ':'): return OBJECTS[argv[1].split(':', 1)[1]] + '\n'
     if argv[0] == 'show':
         revision, path = argv[1].split(':', 1)
         if revision == e.FREEZES[path]: return BLOBS[path]
-    raise ValueError('unknown synthetic Core A Git request: ' + repr(argv))
+    return read_revision(*argv)
 
 
 class HostComparisonReceiver(unittest.TestCase):

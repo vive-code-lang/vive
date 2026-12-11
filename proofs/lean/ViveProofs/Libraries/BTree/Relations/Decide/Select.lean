@@ -29,7 +29,7 @@ private theorem search (active : Active t w) (unsettled : Boundary.cut t w none)
       exact eq.trans Trees.disjoint.symm
     have result : post t w pol m ans.isSome (args t w ans) mem := ⟨ans,rfl,rfl,proved,_,plan,cost⟩
     refine At.call g.choose (g.body.site 14) (fun u => ((u.set 7 (reg (count_ t.b i))).set 6 (reg (count_ t.a j))).set 3 (wordOf ans)) ran rfl
-      (by exact Nat.le_refl 6) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+      (Resident.restore_three rfl) ?_
     cases ans
     · refine erase (g.body.site 29) rfl ?_
       exact At.finish (g.body.site 22) _ (by rfl) result
@@ -40,7 +40,7 @@ private theorem search (active : Active t w) (unsettled : Boundary.cut t w none)
     have plan : Plan t w (Scan.widths t) := by simpa [smaller,flip] using Plan.search active unsettled
     have result : post t w pol m ans.isSome (args t w ans) mem := ⟨ans,rfl,rfl,claim,_,plan,cost⟩
     refine At.call g.choose (g.body.site 16) (fun u => ((u.set 6 (reg (count_ t.a i))).set 7 (reg (count_ t.b j))).set 3 (wordOf ans)) ran rfl
-      (by exact Nat.le_refl 6) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+      (Resident.restore_three rfl) ?_
     cases ans
     · refine erase (g.body.site 31) rfl ?_
       exact At.finish (g.body.site 22) _ (by rfl) result
@@ -50,7 +50,7 @@ private theorem search (active : Active t w) (unsettled : Boundary.cut t w none)
 theorem select (active : Active t w) (s : Bank) : PC p pol q t w m 9 (bank t w s) := by
   obtain ⟨_,res,ran,cut⟩ := Boundary.worker (m:=m) (pol:=pol) t g.boundsJob active.l active.r w
   refine At.call g.bounds (g.body.site 9) (·.put 8 (Boundary.encode res)) ran rfl
-    (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    (restore_set rfl) ?_
   cases res with
   | none =>
     refine Merge.test (g.body.site 10) true rfl ?_
@@ -58,7 +58,7 @@ theorem select (active : Active t w) (s : Bank) : PC p pol q t w m 9 (bank t w s
   | some b =>
     refine Merge.test (g.body.site 10) false (by cases b <;> rfl) ?_
     refine erase (g.body.site 27) rfl ?_
-    refine At.write (g.body.site 11) 3 (number b) rfl (At.jump (g.body.site 12) ?_)
+    refine At.set (g.body.site 11) (number b) rfl (At.jump (g.body.site 12) ?_)
     exact At.finish (g.body.site 21) (args t w (some b)) rfl
       ⟨_,rfl,rfl,Boundary.pick cut active.l active.r,[],.edge active cut,.done⟩
 

@@ -218,11 +218,23 @@ correctness on arbitrary programs. For a formal comparison use the
 
 From the repository root, run `make setup` for the documentation dependencies. `make docs-check` checks local files, images and heading fragments across the maintained guides. It also checks that both generated language references match their sources. The site and the checker discover Markdown guides throughout the repository, including component guides that a reader finds through search. Link a new guide from its parent so someone can browse to it as well. [Guide discovery](../scripts/documentation.py) · [Specification checks](spec/README.md#normal-commands)
 
+While editing, run `.venv/bin/python scripts/check_docs.py docs/first-program.md`
+to check links from that page, including fragments on other pages. Pass more
+filenames to check them together. After renaming a page or heading, run
+`make docs-check` to catch broken links from other guides.
+
 ### Run the examples
 
 `make docs-examples` builds the tools and runs the marked examples. Run the full set in a Git checkout with a Unix shell, the [pinned Lean toolchain](../core/README.md#try-it), C and C++ build tools (`cc`, `clang`, `clang++`, `ar`) and `rustc` 1.82 or later. The benchmark example reads the Git revision, and the server example uses a loopback connection. To run just one page, install its prerequisites, run `./dev build`, then use `.venv/bin/python scripts/check_doc_examples.py docs/first-program.md`. For an unmarked procedure, run the affected commands in order from the stated directory and inspect the result against the text. Verify steps that require a clean directory or an installed wheel in that environment.
 
 For a small, repeatable shell example, put `<!-- vive:run -->` immediately before a fenced `sh` block. Follow it with a fenced `json` or `text` block containing the expected standard output. The [first run in the README](../README.md#run-a-program) shows the rendered pair. The runner starts each block in a fresh shell at the repository root, in page order. Blocks on a page share a temporary directory through `$TMPDIR`. For a command that demonstrates a failure, give the expected exit status in the marker, such as `<!-- vive:run exit=1 -->`. Derive expected values from the example’s semantics, and review changes to them alongside the code.
+
+For a complete standalone program, put `<!-- vive:check -->` immediately
+before a fenced `vive` block. The runner copies the published code into
+a temporary file and calls `./vive check` on it. Include imports and
+type defaults, as in [this collection example](../core/std/map.md#copy-or-borrow-a-value).
+To check the result of calling a procedure, use a shell example with
+`./vive run` and the expected output.
 
 ### Check the local site
 

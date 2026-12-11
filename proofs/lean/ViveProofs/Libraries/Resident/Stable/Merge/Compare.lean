@@ -40,8 +40,8 @@ theorem both (cmp : Compares Window.sharedArgs p g.cmp.proc w)
   obtain ⟨fuel,r,ran,post⟩ := cmp pol m w.initial h.valid _ _ (Nat.lt_of_lt_of_le u h.below) (Nat.lt_of_lt_of_le v h.below)
   refine Indices.load (g.body.site 8) src rfl rfl (Nat.lt_of_lt_of_le below h.input) (Nat.lt_trans below h.sized) ?_
   refine Indices.load (g.body.site 9) src rfl rfl (Nat.lt_of_lt_of_le b h.input) (Nat.lt_trans b h.sized) ?_
-  refine At.call g.cmp (g.body.site 10) (·.set 7 (r.map Value.word)) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp (g.body.site 10) (·.set 7 (r.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases r with
   | some x => exact choose g h fits here more a b post s
   | none =>

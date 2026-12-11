@@ -13,6 +13,11 @@ open Lean.Order
 open scoped Vive.Analysis.IOOrder
 open _root_.System (FilePath)
 
+/-- Reusing the projected header for the provider catalog yields the
+    same admission as independently requesting the catalog and frame. -/
+theorem admit_frame (files : Files) (g : Vive.Surface.ModuleGraph) :
+    files.admitFrame g = (files.valueCatalog g >>= fun provider => frameGraph g provider) := rfl
+
 def FromGraph (g : Vive.Surface.ModuleGraph) (f : Vive.Surface.Frontend) :=
   ∃ provider file frame, frameGraph g provider = .ok (file,frame,some f)
 
@@ -64,6 +69,10 @@ private theorem admissible_safe (tab : Table) : admissible (Safe tab) := by
   intro s
   exact admissible_pi_apply (fun _ => Law tab key.toString s) (fun _ => admissible_law tab key.toString s)
 
+private theorem Update.retain {x y : Snapshot} (h : Update x y) (values) :
+    Update x {y with frontends? := values} :=
+  ⟨h.1,h.2.added,h.2.prepared,h.2.module_⟩
+
 private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun k s site => Snapshot.collect k s tab choices site) := by
   apply Snapshot.collect.fixpoint_induct tab choices (Safe tab) (admissible_safe tab)
   intro go ih path prior site u z v run valid
@@ -104,12 +113,12 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
     have final_ : Update out z ∧ Entry prior z.entryValues? := by
       simp only [proceed] at run
       split at run
-      · obtain ⟨m,_,_,done⟩ := then_.mp run
+      · obtain ⟨⟨m,front⟩,_,_,done⟩ := then_.mp run
         cases (given.mp done).1
-        exact ⟨Update.linked ⟨text,mem,preamble⟩ m,kept⟩
+        exact ⟨(Update.linked ⟨text,mem,preamble⟩ m).retain _,kept⟩
       · obtain ⟨⟨_,m,front⟩,loaded,done⟩ := Returned.before.mp run
         cases (given.mp done).1
-        refine ⟨Update.framed ⟨text,mem,preamble⟩ m _,?_⟩
+        refine ⟨(Update.framed ⟨text,mem,preamble⟩ m _).retain _,?_⟩
         change Entry prior (if prior.texts.isEmpty then front else out.entryValues?)
         split
         · rename_i first
@@ -121,6 +130,7 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
           rcases seed with bad | eq
           · cases bad
           cases Option.some.inj eq
+          rw [admit_frame] at loaded
           obtain ⟨provider,_,read⟩ := Result.bind_ok loaded
           exact ⟨provider,_,_,by simpa [hit] using read⟩
         · exact kept

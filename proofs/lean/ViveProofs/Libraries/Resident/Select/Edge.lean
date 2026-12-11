@@ -16,8 +16,8 @@ theorem endpoint (side : Side) (wanted : k = side.limit w.n) (s : Bank) :
   let body := g.body
   refine openSlice (body.site 9) valid rfl rfl rfl ?_
   obtain ⟨_,candidate,ran,edge⟩ := Endpoint.run g.edge accepts valid side (by omega)
-  refine At.call g.extreme (body.site 10) (·.set 5 (candidate.bind reg)) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.extreme (body.site 10) (·.set 5 (candidate.bind reg)) ran rfl
+    (restore_set rfl) ?_
   cases candidate with
   | none =>
     refine dropSlice (body.site 20) w w.initial rfl ?_

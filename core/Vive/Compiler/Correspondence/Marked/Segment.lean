@@ -88,7 +88,7 @@ inductive Started (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle �
       (fetch : q.code[pc]? = some (.step (.call name ts xs ws) y n))
       (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
       (found : findProc p name = .ok next) (local_ : next.decl.nativeLeaf.isSome = false) :
-      Started p policy oracle root args m₀ h₀ next actual m h (⟨⟨q,pc,moveArgs s xs⟩,xs,parents,y,n⟩ :: stack)
+      Started p policy oracle root args m₀ h₀ next actual m h (Machine.Frame.save ⟨q,pc,s⟩ xs parents y n :: stack)
 
 def Active (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (root : CheckedProc) (args : Slots) (m₀ : Memory) (h₀ : σ)

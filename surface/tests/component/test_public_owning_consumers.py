@@ -1,19 +1,18 @@
 """Public Source-only policy reuse keeps closed types and provider authority."""
 from contextlib import contextmanager
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
+from surface.tests.fixtures.sources import load_fixture
+from surface.tests.fixtures.writer import UNCERTAINTY, writer_interface
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component.test_consuming_variant_source import HERE, interface
 from surface.tools import context
 
 ROOT=Path(__file__).resolve().parents[3]
 PACKET=ROOT/'surface/tests/modules/public-owning-consumers'
-spec=importlib.util.spec_from_file_location('public_consumer_sources',PACKET/'sources.py')
-sources=importlib.util.module_from_spec(spec);spec.loader.exec_module(sources)
+sources = load_fixture('public_consumer_sources', PACKET / 'sources.py')
 CASES=json.loads((PACKET/'CASES.json').read_text())
 
 
@@ -30,7 +29,7 @@ class PublicOwningConsumers(unittest.TestCase):
                         old,new=mutation[key+'_replace'];self.assertEqual(text.count(old),1)
                         text=text.replace(old,new,1)
                     text+=mutation.get(key+'_append','');path.write_text(text)
-            provider=Provider.for_source(HERE/'provider.vive',interface())
+            provider=Provider.for_source(UNCERTAINTY/'provider.vive',writer_interface())
             yield load(work/'writer_policy.vive' if policy else entry,provider)
 
     def test_both_clients_keep_exact_scalar_apis_and_imported_call_identity(self):

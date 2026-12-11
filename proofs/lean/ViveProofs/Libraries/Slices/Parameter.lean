@@ -35,8 +35,8 @@ theorem Wrapped.forward {model : CheckedProc → Type} (g : Wrapped selector p q
   apply Produces.returns
   let s := (Bank.empty.set 0 x).set 1 y
   refine Produces.start g.body (s := s) (n := 4) ?_ rfl
-  refine At.write (g.body.site 0) 3 selector rfl ?_
-  refine At.call g.call_ (g.body.site 1) (·.set 2 out) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+  refine At.set (g.body.site 0) selector rfl ?_
+  refine At.call g.call_ (g.body.site 1) (·.set 2 out) ran rfl (restore_set rfl) ?_
   cases ok with
   | true => exact At.finish (g.body.site 2) (args x y out) rfl ⟨rfl,rfl,rfl⟩
   | false => exact At.finish (g.body.site 3) (args x y out) rfl ⟨rfl,rfl,rfl⟩

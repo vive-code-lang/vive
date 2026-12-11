@@ -128,10 +128,10 @@ For `visit_one`, each call of the generic `read` handler returns the shared cell
 
 ## Ownership at the provider boundary
 
-The [Lean fixture](Ownership.lean) runs the checked callback examples and the linked [key-value service](../../../../examples/durable-kv/README.md) in the reference interpreter. A scripted provider supplies OS responses and lock decisions. From the repository root, run `./dev check host` to build its proof dependencies and run the fixture with the host clients. After that build, rerun the Lean fixture alone from `core/`.
+The [Lean fixture](Ownership.lean) runs the checked callback examples and the linked [key-value service](../../../../examples/durable-kv/README.md) in the reference interpreter. A scripted provider supplies OS responses and lock decisions. From the repository root, run `./dev check host` to build its proof dependencies and run the fixture with the host clients. The `host` and `formal` suites share the compiled fixture. To run it alone, use `./dev check host --match Ownership.lean` or run the executable from `core/`.
 
 ```sh
-lake env lean --run tests/integration/foreign_callback/Ownership.lean
+lake exe callbackOwnership
 ```
 
 [`Provider.Step`](../../../Vive/Core/Reference/Provider/Call.lean) extends reference execution at a prepared native call. With no provider, it agrees with ordinary execution in both directions. A window that fails its bounds check prevents the provider call and leaves memory and provider state intact. Once the provider runs, its permitted edits can survive refusal. The caller recovers its parent view on either ordinary exit.

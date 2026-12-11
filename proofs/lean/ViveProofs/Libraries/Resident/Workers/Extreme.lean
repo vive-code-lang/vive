@@ -69,8 +69,8 @@ private theorem advance (good : Extreme edge w.order (w.read xs) i best) (low : 
   refine borrow (body.site 6) live previous rfl rfl ?_
   obtain ⟨_,r,ran,answer⟩ := cmp pol m x y (live.members i low) (live.members best previous)
   obtain ⟨answer,permit⟩ := allowedReply answer
-  refine At.call layout.cmp (body.site 7) (·.set 7 (tag r)) ran rfl (by exact Nat.le_refl 4)
-    (restore_set (by simp) rfl) ?_
+  refine At.call layout.cmp (body.site 7) (·.set 7 (tag r)) ran rfl
+    (restore_set rfl) ?_
   cases r with
   | none =>
     rw [permit rfl]
@@ -81,7 +81,7 @@ private theorem advance (good : Extreme edge w.order (w.read xs) i best) (low : 
     refine dropRef (body.site 8) y rfl ?_
     refine dropRef (body.site 9) x rfl ?_
     refine At.call layout.decode (body.site 10) (fun s => (s.set 7 none).put 8 r) (Natural.decode layout.decoder r)
-      rfl (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+      rfl (restore_pair rfl) ?_
     refine choose (body.site 11) (x := r) (v := edge.wanted) (i := i) (j := best) rfl rfl rfl rfl ?_
     refine At.drop (body.site 12) r rfl rfl ?_
     refine At.bin (body.site 13) (inc i) rfl ?_

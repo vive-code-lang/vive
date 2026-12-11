@@ -10,6 +10,7 @@ import ViveProofs.Packages.NativeLayout.Validated
 import ViveProofs.Packages.Retained.ScalarValues
 import ViveProofs.Packages.Pipeline
 import ViveProofs.Packages.Permission
+import ViveProofs.Packages.Resolution
 import ViveProofs.Packages.Resolution.Arity
 import ViveProofs.Packages.Resolution.Roles.Package
 import ViveProofs.Packages.Origins
@@ -29,10 +30,9 @@ import ViveProofs.Packages.Symbol
 import ViveProofs.Packages.Colocation
 import ViveProofs.Packages.Refinements.Public
 
-/-! VC-012/015/017. What can a linked entry observe? The decoded units
-    and retained sources are inputs to the production package linker.
-    A validated entry has a closed set of callees. Its finite reference
-    traces depend only on providers in the instantiated source call graph. -/
+/-! VC-012/015/017. The production package linker reads decoded units and retained sources.
+    A validated entry has a closed set of callees. Its finite reference traces
+    depend only on providers in the instantiated source call graph. -/
 namespace ViveProofs.Packages
 open Vive.Core Vive.Core.Reference
 

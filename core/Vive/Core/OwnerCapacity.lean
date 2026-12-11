@@ -19,19 +19,27 @@ theorem Holds.extent (holds : Holds cap i s) (read : readArg s (.reg cap) = .ok 
 
 def Valid (cap : Nat) (slots : Facts) (s : Slots) := ∀ i ∈ slots, Holds cap i s
 
-private theorem join_right (valid : Valid cap b s) : Valid cap (join a b) s := by
-  intro i member
-  exact valid i (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
-
 private theorem transported (old : Holds cap src s)
     (sameCap : readArg t (.reg cap) = readArg s (.reg cap))
     (sameOwner : ∀ h, OwnerHeaders.header t dst = some h → OwnerHeaders.header s src = some h) :
     Holds cap dst t := fun n h read seen => old n h (sameCap ▸ read) (sameOwner h seen)
 
+private theorem ordinary_eq (cap : Nat) (ok : Bool) (op : Op) (fs : Facts) :
+    ordinary cap ok op fs =
+      match Range.writtenSlots ok op, OwnerHeaders.written ok op with
+      | some words,some headers => if words.contains cap then [] else fs.filter fun i => !headers.contains i
+      | _,_ => [] := by
+  unfold ordinary
+  split
+  · rename_i empty
+    cases List.isEmpty_iff.mp empty
+    split <;> simp
+  · rfl
+
 private theorem ordinary_sound (valid : Valid cap fs s) (raw : runOp policy s m op = .ok out) :
     Valid cap (ordinary cap out.ok op fs) out.slots := by
   intro i member
-  unfold ordinary at member
+  rw [ordinary_eq] at member
   split at member <;> try contradiction
   rename_i words headers hw hh
   split at member <;> try contradiction
@@ -178,6 +186,16 @@ private theorem returning_sound (valid : Valid cap fs s)
 private def Step (p : Checked) (proc : CheckedProc) (cap pc : Nat) (s : Slots) (dst : Nat) (t : Slots) :=
   ∀ fs, Valid cap fs s → ∃ out, (dst,out) ∈ edges p proc cap pc fs ∧ Valid cap out t
 
+private theorem edges_eq (p : Checked) (proc : CheckedProc) (cap pc : Nat) (fs : Facts) :
+    edges p proc cap pc fs =
+      (proc.code[pc]?).elim [] fun ins => ins.mapEdges fs fun ok op => apply p cap ok fs op := by
+  unfold edges
+  cases proc.code[pc]? with
+  | none => rfl
+  | some i =>
+    simp only [Option.elim_some]
+    split <;> rfl
+
 private theorem return_step (atPC : proc.code[pc]? = some (.step (.call name types args windows) yes no))
     (prepared : prepareCall s args windows = .ok (some (values,parents)))
     (found : p.procs.find? (·.decl.name == name) = some callee)
@@ -190,37 +208,37 @@ private theorem return_step (atPC : proc.code[pc]? = some (.step (.call name typ
   | nil =>
     rw [prepare_empty] at prepared
     cases prepared
-    exact ⟨_,by cases ok <;> simp [edges,atPC,apply],returning_sound fit found body⟩
-  | cons _ _ => exact ⟨[],by cases ok <;> simp [edges,atPC,apply],by simp [Valid]⟩
+    exact ⟨_,by cases ok <;> simp [edges_eq,atPC,apply],returning_sound fit found body⟩
+  | cons _ _ => exact ⟨[],by cases ok <;> simp [edges_eq,atPC,apply],by simp [Valid]⟩
 
 private theorem denied (why : MayDeny op) (fit : Valid cap fs s) :
     Valid cap (apply p cap false fs op) s := by
   intro i h
   apply fit
-  cases why <;> simp [apply,alloc,ordinary,Range.writtenSlots,OwnerHeaders.written] at h
+  cases why <;> simp [apply,alloc,ordinary_eq,Range.writtenSlots,OwnerHeaders.written] at h
   all_goals exact h.2.1
 
 private theorem step_mem {ok : Bool} (site : proc.code[pc]? = some (.step op yes no)) :
     ((if ok then yes else no),apply p cap ok fs op) ∈ edges p proc cap pc fs := by
-  cases ok <;> simp [edges,site]
+  cases ok <;> simp [edges_eq,site]
 
 private theorem on_step (h : Provider.History p policy supplied proc start pc s) :
     Analysis.Visit (Step p proc cap) start pc s := by
   induction h with
   | entry => exact .entry
-  | jump _ site prior => exact .next prior (fun _ fit => ⟨_,by simp [edges,site],fit⟩)
+  | jump _ site prior => exact .next prior (fun _ fit => ⟨_,by simp [edges_eq,site],fit⟩)
   | op _ site raw prior =>
     apply Analysis.Visit.next prior
     intro _ fit
     exact ⟨_,step_mem site,op_sound (p := p) fit raw⟩
   | denied _ site eligible prior =>
-    exact .next prior (fun _ fit => ⟨_,by simp [edges,site],denied (p := p) (Provider.mayDeny eligible) fit⟩)
+    exact .next prior (fun _ fit => ⟨_,by simp [edges_eq,site],denied (p := p) (Provider.mayDeny eligible) fit⟩)
   | scheduled _ site obs prior =>
     apply Analysis.Visit.next prior
     intro fs _
     refine ⟨_,step_mem site,?_⟩
-    cases obs <;> simp [Valid,apply,ordinary,Range.writtenSlots]
-  | windowRefused _ site _ prior => exact .next prior (fun _ _ => ⟨[],by simp [edges,site,apply],by simp [Valid]⟩)
+    cases obs <;> simp [Valid,apply,ordinary_eq,Range.writtenSlots]
+  | windowRefused _ site _ prior => exact .next prior (fun _ _ => ⟨[],by simp [edges_eq,site,apply],by simp [Valid]⟩)
   | call _ site prepared found body _ prior _ =>
     exact .next prior (return_step site prepared found (.inl ⟨_,body.toRaw⟩) _)
   | native _ site prepared found leaf _ prior =>
@@ -230,7 +248,7 @@ theorem Certificate.provider_bound (c : Certificate p proc cap)
     (trace : Provider.History p policy supplied proc start pc s) (hit : c.admits pc i = true) : Holds cap i s := by
   have initial : Valid cap [] start := by simp [Valid]
   obtain ⟨fs,seen,valid⟩ := Analysis.facts_on_visit c.closed initial
-    (fun h fit => beq_iff_eq.mp h ▸ join_right fit) (fun fit step => step _ fit) (on_step trace)
+    Analysis.FactRules.joined (fun fit step => step _ fit) (on_step trace)
   change (c.table[pc]?).join = some fs at seen
   change (c.table[pc]?).join.any (fun fs => fs.contains i) = true at hit
   rw [seen] at hit

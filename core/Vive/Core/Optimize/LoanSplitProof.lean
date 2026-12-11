@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.ReturnBoundsProof
+import Vive.Core.Optimize.LoanSplit
+import Vive.Core.Optimize.ReturnBounds.Frame
+import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Native.Transfers.Separation.Views
 import Vive.Core.CallFrameProof
 import Vive.Core.Reference.ByteOrigin.Route

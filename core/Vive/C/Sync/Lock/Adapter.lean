@@ -50,13 +50,14 @@ private def copies (vs : Frame) (args : List Actual) (xs : Copies) : Option (Lis
 def adapter (l : Layout) (ds : List String) (ts : Tokens) : Option Code := do
   let decl := Callback.Workers.Parser.declarations false
   let r ← Scalar.Foreign.Parser.seen decl.signature decl.locals ts
-  guard (r.status :: r.symbol :: (r.params ++ r.locals).map (·.name)).Nodup
+  guard (allDistinct (r.status :: r.symbol :: (r.params ++ r.locals).map (·.name)))
   let modes ← Callback.Workers.modes l r.params
   let vars ← Callback.Workers.allocate l 0 (r.params ++ r.locals)
   let args ← r.args.mapM (Callback.Workers.actual vars)
   let proto ← Scalar.Foreign.declarationWith (mode l) ds r.symbol
   guard (args.map (·.mode) == proto && Callback.Workers.separate args)
-  guard (args.all fun a => a.mode.pointer == decide (a.start ≥ Callback.Workers.width modes))
+  let boundary := Callback.Workers.width modes
+  guard (args.all fun a => a.mode.pointer == decide (a.start ≥ boundary))
   let (a,b) ← Scalar.Foreign.Parser.exits (r.params.map variable_) r.args r.status r.rest
   let yes ← copies vars args a
   let no ← copies vars args b

@@ -2,11 +2,8 @@
 
 import ctypes
 import gzip
-import os
 from pathlib import Path
 import random
-import resource
-import signal
 import statistics
 import subprocess
 import sys
@@ -63,17 +60,6 @@ def word_function(path, name, arity=1):
     fn.argtypes = [ctypes.c_int64] * arity
     fn.restype = ctypes.c_int64
     return fn
-
-
-def must_trap(fn, *args):
-    pid = os.fork()
-    if pid == 0:
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-        fn(*args)
-        os._exit(0)
-    _, status = os.waitpid(pid, 0)
-    if not os.WIFSIGNALED(status) or os.WTERMSIG(status) not in (signal.SIGILL, signal.SIGTRAP):
-        raise RuntimeError(f"{fn.__name__}{args} did not execute an overflow trap (wait status {status})")
 
 
 def time_calls(calls, batch, samples):

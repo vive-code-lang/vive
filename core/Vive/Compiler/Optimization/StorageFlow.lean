@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.FactRules
 import Vive.Compiler.Optimization.Flow
 
 /-! A snapshot depends on selected slots. Keep it when those slots
@@ -71,13 +72,6 @@ private theorem transition (valid : Valid (Holds tracker.meaning) q fs s) (edge 
 
 variable [BEq α] [LawfulBEq α]
 
-private def meet (a b : List α) := a.filter b.contains
-
-private theorem joined (eq : meet old out == old) (h : Holds tracker.meaning out s) : Holds tracker.meaning old s := by
-  rw [←beq_iff_eq.mp eq]
-  intro x mem
-  exact h x (List.contains_iff_mem.mp (List.mem_filter.mp mem).2)
-
 def inferWith (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : List α) (join : List α → List α → List α) :=
   Analysis.forward q.code.size seed join (tracker.advance plan q.code q.decl.slotCount)
 
@@ -87,11 +81,11 @@ theorem onVisitWith (path : Analysis.Visit (CallFrame.SizedStep plan.get q polic
     Holds tracker.meaning (row (tracker.inferWith plan q seed join) pc) slots :=
   (Flow.onVisit (fun _ => by simp [Holds]) merge (fun _ h step => tracker.transition h step) path arity init).2
 
-def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) := tracker.inferWith plan q [] meet
+def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) := tracker.inferWith plan q [] Analysis.FactRules.join
 
 theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) : Holds tracker.meaning (row (tracker.infer plan q) pc) slots :=
-  tracker.onVisitWith path arity (by simp [Holds]) tracker.joined
+  tracker.onVisitWith path arity (by simp [Holds]) Analysis.FactRules.joined
 
 theorem knowledge (checked : CallFrame.validates p plan.get) (path : Provider.History p policy supplied q start pc slots)
     (arity : start.size = q.decl.slots.length) : Holds tracker.meaning (row (tracker.infer plan q) pc) slots :=

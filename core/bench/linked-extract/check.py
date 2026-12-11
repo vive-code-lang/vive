@@ -12,7 +12,7 @@ bins = issuer / ".lake/build/bin"
 src = here / "held.vive"
 forever = (1 << 64) - 1
 
-from replay import run, tape, unpack
+from replay import reference, run, tape, unpack
 
 rust = run([os.environ["RUSTC"], "--version"]).strip()
 assert rust.startswith("rustc 1.88.0 ")
@@ -76,16 +76,22 @@ for index, (case, row, expected) in enumerate(zip(fail_cases, denied, fail_expec
     assert ok == 0 and attempts == case[-1]+1 and (image,drops) == expected, (case,row,expected)
     if index % 9 == 0 or (image and index % 3 == 0):
         references.append((*case,0,len(image),*image))
-(out/"reference.tsv").write_text(tape(references))
-reference = run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
+observed = reference(issuer, src, "extract_case", out, references)
 
-body = src.read_text().replace("../../std/linked_list.vive",os.path.relpath(here.parents[1]/"std/linked_list.vive", out))
+borrowed = f"""import {os.path.relpath(here.parents[1] / "std/linked_list.vive", out)}
+resource Ticket payload:owner
+proc extract_case in visit:ListVisit<Ticket> scan?:ListExtractIf<Ticket> ok scan err visit
+  locals loan:ref<ListVisit<Ticket>>
+  ref.local loan visit
+  call list_extract_take<Ticket> visit scan ?
+  drop loan
+  return ok
+end
+"""
 refusals = {}
 for name, text, reason in (
     ("lost-ticket", "resource Ticket payload:owner\nproc extract_case in item:Ticket ok - err -\n  drop item\n  return ok\nend\n", "disposer"),
-    ("borrowed-visit", body.replace("cur:ListCursor<Ticket> item:Ticket", "cur:ListCursor<Ticket> loan:ref<ListVisit<Ticket>> item:Ticket")
-                          .replace("  call list_extract_take<Ticket> visit scan", "  ref.local loan visit\n  call list_extract_take<Ticket> visit scan"),
-     "live read span or reference"),
+    ("borrowed-visit", borrowed, "live read span or reference"),
 ):
     path = out/(name+".vive")
     path.write_text(text)
@@ -97,6 +103,6 @@ for name, text, reason in (
 summary = dict(source=run(["git","-C",here,"rev-parse","HEAD"]).strip(),
                issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(), checked=checked,rust=rust,
                histories=len(cases), predicate_panics=panics, yielded=yielded,
-               original_releases=released, allocation_denials=len(denied), reference=reference, refusals=refusals)
+               original_releases=released, allocation_denials=len(denied), reference=observed, refusals=refusals)
 (out/"qualification.json").write_text(json.dumps(summary,indent=2)+"\n")
 print(summary)

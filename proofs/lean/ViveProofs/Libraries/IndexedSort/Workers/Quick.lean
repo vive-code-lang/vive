@@ -76,8 +76,8 @@ theorem leaf (g : Kernel p q) (a : Access p pol g.h v) (ready : v.ready m) (band
     (safe : v.pos (lo+1) < UInt64.size) (b : Bank) :
     PC g pol 25 m (state v c d lo hi b) (result v c lo hi m) := by
   obtain ⟨fuel,st,t,ran,live,allow,inserted⟩ := g.insertRange a band ready safe false
-  refine At.call g.h.insertion (g.quick.site 25) (·.set 6 st.signal) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.h.insertion (g.quick.site 25) (·.set 6 st.signal) ran rfl
+    (restore_set rfl) ?_
   cases st with
   | refused => exact refused g live (allow rfl) inserted.edits rfl
   | stopped => have := inserted.stopped rfl; contradiction
@@ -201,8 +201,8 @@ private theorem divide (go : Loop g pol v d) (ready : v.ready m) (band : Band v 
     PC g pol 11 m (state v c d lo hi b) (result v c lo hi m) := by
   obtain ⟨fuel,_,_,t,ran,pivot,_,bounds,rfl,rfl,live,edits,split⟩ := Partition.run g a ready band.limit nonempty
   let update (s : Bank) := (s.set 4 (bounds.bind fun lr => reg (v.pos lr.1))).set 5 (bounds.bind fun lr => reg (v.pos lr.2))
-  refine At.call g.h.partition (g.quick.site 11) update ran rfl (by exact Nat.le_refl 5)
-    (restore_pair (by simp) (by simp) rfl) ?_
+  refine At.call g.h.partition (g.quick.site 11) update ran rfl
+    (restore_pair rfl) ?_
   cases bounds with
   | none => exact refused g live split edits rfl
   | some pair =>
@@ -217,7 +217,7 @@ private theorem start (ready : v.ready m) (band : Band v lo hi) (safe : v.pos (l
   have bound := v.sized
   have hi_ := band.limit
   obtain ⟨fuel,ran⟩ := Credit.small (pol := pol) (m := m) (i := hi-lo) g (by omega)
-  refine At.call g.h.leaf (g.quick.site 8) id ran rfl (by exact Nat.le_refl 1) (restore_keep rfl) ?_
+  refine At.call g.h.leaf (g.quick.site 8) id ran rfl (restore_keep rfl) ?_
   by_cases size : hi-lo ≤ 16
   · rw [decide_eq_true size,if_pos rfl]
     exact At.rebase (leaf g a ready band safe) rfl

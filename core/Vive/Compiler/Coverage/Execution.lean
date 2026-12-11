@@ -240,8 +240,9 @@ private def workerProgress (graph : Checked) (root : String) (checks : EntryChec
         else report (theorems ++ [proof ++ "Progress.execute"]) (claims ++
           ["The executable Reference scheduler returns an outcome or its fuel-exhaustion diagnostic"]) inputs
     match checks.tree, checks.arena with
-    | some (.ok (.ordinary c)), _ => certificate c.proc c.frame.names c.resolved "ordinary" localReport
-    | some (.ok (.unwind c)), _ => certificate c.proc c.frame.names c.resolved "unwind" localReport
+    | some (.ok w), _ =>
+      let c := w.certificate
+      certificate c.proc c.frame.names c.resolved w.route localReport
     | _, some (.ok a) => certificate a.arena.root a.arena.names a.arena.resolved
         (if a.linear.isOk then "linear" else if a.scoped.isOk then "scoped" else "destinations") a.report
     | _, _ => gap

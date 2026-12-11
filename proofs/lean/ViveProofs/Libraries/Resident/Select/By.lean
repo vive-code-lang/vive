@@ -18,7 +18,7 @@ private theorem interior (low : k < w.n) (s : Bank) :
   let req : Search.Request := ⟨0,w.n,k,credit.toNat⟩
   obtain ⟨_,ok,_,_,ran,ys,rfl,rfl,live,permit,selection⟩ :=
     Search.run (c := req) g.range accepts valid ⟨Nat.zero_le _,low⟩ (Nat.le_refl _) credit.toNat_lt
-  refine At.write (g.body.site 15) 10 0 rfl ?_
+  refine At.set (g.body.site 15) 0 rfl ?_
   refine At.write (g.body.site 16) 11 (count+count) rfl ?_
   refine At.write (g.body.site 17) 11 credit.toNat.toUInt64 ?_ ?_
   · rw [show credit.toNat.toUInt64 = credit from UInt64.ofNat_toNat]
@@ -29,8 +29,8 @@ private theorem interior (low : k < w.n) (s : Bank) :
     simp only [runOp,bind,Except.bind,a,n]
     unfold credit test
     cases IR.Cmp.lt.eval (count+count) count <;> rfl
-  refine At.call g.range.search (g.body.site 18) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 8)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.range.search (g.body.site 18) (·.set 0 (w.root ys)) ran rfl
+    (restore_set rfl) ?_
   have result := Result.inside low live permit selection
   cases ok with
   | false => exact At.finish (g.body.site 21) (args w ys k) rfl ⟨ys,rfl,rfl,result⟩
@@ -42,13 +42,13 @@ private theorem choose (low : k < w.n) (s : Bank) :
   have size := w.sized
   refine testEq (g.body.site 3) (i := k) (j := 0) rfl rfl (by omega) (by decide) ?_ ?_
   · intro first
-    refine At.write (g.body.site 6) 9 0 rfl (At.jump (g.body.site 7) ?_)
+    refine At.set (g.body.site 6) 0 rfl (At.jump (g.body.site 7) ?_)
     exact endpoint g accepts valid low .minimum first s
   · intro _
-    refine At.compute (g.body.site 4) 8 (Library.word_sub (a := w.n) (b := 1) (by omega)) rfl ?_
+    refine At.bin (g.body.site 4) (Library.word_sub (a := w.n) (b := 1) (by omega)) rfl ?_
     refine testEq (g.body.site 5) (i := k) (j := w.n-1) rfl rfl (by omega) (by omega) ?_ ?_
     · intro last
-      refine At.write (g.body.site 8) 9 2 rfl ?_
+      refine At.set (g.body.site 8) 2 rfl ?_
       exact At.rebase (endpoint g accepts valid low .maximum last) rfl
     · intro _
       exact At.rebase (interior g accepts valid low) rfl
@@ -61,8 +61,8 @@ theorem byOrder (fits : k < UInt64.size) :
   have call_ : Produces p pol (Machine.frame q (args w w.initial k)) m (post w k m) := by
     let b := (w.child w.initial Bank.empty).set 4 (reg k)
     refine Produces.start g.body (n := 13) (s := b) ?_ rfl
-    refine At.write (g.body.site 0) 12 k.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 7 w.n.toUInt64 rfl ?_
+    refine At.set (g.body.site 0) k.toUInt64 rfl ?_
+    refine At.set (g.body.site 1) w.n.toUInt64 rfl ?_
     refine At.lt (g.body.site 2) fits w.sized rfl rfl ?_ ?_
     · intro inside
       exact At.rebase (choose g accepts valid inside) rfl

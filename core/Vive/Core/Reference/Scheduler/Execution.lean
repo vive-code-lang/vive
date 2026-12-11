@@ -2,7 +2,7 @@
 import Vive.Model.Encoding
 import Vive.Runtime.Observation
 import Vive.Core.Check.Capabilities
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.Machine.Execution
 import Vive.Core.Reference.Scheduler.Sweep
 
 namespace Vive.Core.Reference

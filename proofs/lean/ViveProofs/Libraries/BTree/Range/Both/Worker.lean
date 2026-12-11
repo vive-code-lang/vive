@@ -20,22 +20,22 @@ def init (l h : Mark v) (u : Bank) := ((base l h u).set 6 none).set 7 none
 
 private theorem begin_ (yes : compatible l h) (u : Bank) : PC p q pol m l h x z 6 (init l h u) := by
   obtain ⟨_,out,mid,ran,got⟩ := Seek.worker (m:=m) (pol:=pol) g.lower (l.query false) cut.front tree
-  refine At.write (g.body.site 6) 10 0 rfl ?_
+  refine At.set (g.body.site 6) 0 rfl ?_
   refine At.call g.low (g.body.site 7) (fun b => (b.set 6 (out.map Tape.value)).set 7 (stored v 0 x.lo out))
-    ran rfl (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+    ran rfl (restore_pair rfl) ?_
   cases out with
   | none => exact At.finish (g.body.site 12) (args l h x none) rfl ⟨none,rfl,rfl,.accepted yes (miss got)⟩
   | some t =>
     obtain ⟨_,val,_,step,info⟩ := Upper.worker (a:=some h) g.upper tree cut.back got
     refine At.call g.high (g.body.site 8) (fun b => (b.set 6 none).set 5 (result v x val)) step rfl
-      (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     cases val with
     | none => exact At.finish (g.body.site 12) (args l h x none) rfl ⟨none,rfl,rfl,.accepted yes info⟩
     | some a => exact At.finish (g.body.site 9) (args l h x (some a)) rfl ⟨some a,rfl,rfl,.accepted yes info⟩
 
 private theorem invalid (no : compatible l h → v.n = 0) (u : Bank) : PC p q pol m l h x z 10 ((init l h u).set 9 none) := by
   obtain ⟨_,size⟩ := Length.worker (m:=m) (pol:=pol) g.count v
-  refine At.call g.len (g.body.site 10) (·.set 9 (reg v.n)) size rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call g.len (g.body.site 10) (·.set 9 (reg v.n)) size rfl (restore_set rfl) ?_
   refine testZero (g.body.site 11) v.toStore.fit rfl ?_ ?_
   · intro nil_; exact At.rebase (begin_ g tree cut (.inl nil_)) rfl
   · intro nz; exact At.finish (g.body.site 12) (args l h x none) rfl ⟨none,rfl,rfl,.invalid fun bad => nz (no bad)⟩
@@ -76,8 +76,8 @@ theorem worker : ∃ cost s mem, Returns p pol cost (Machine.frame q (args l h x
   obtain ⟨_,r,cmp,tag⟩ := g.rank pol m _ _ l.valid h.valid
   have proof : Produces p pol (Machine.frame q (args l h x none)) m (post l h x pol m (needed v z)) := by
     refine Produces.start g.body (n:=11) (s:=init l h Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 8 1 rfl ?_
-    refine At.call g.cmp (g.body.site 1) (·.put 8 r) cmp rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.set (g.body.site 0) 1 rfl ?_
+    refine At.call g.cmp (g.body.site 1) (·.put 8 r) cmp rfl (restore_set rfl) ?_
     exact guard_ g tree cut tag
   obtain ⟨cost,_,_,_,run_,out,rfl,rfl,post⟩ := proof
   exact ⟨cost,out,_,run_,post⟩

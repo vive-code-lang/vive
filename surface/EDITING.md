@@ -146,7 +146,7 @@ The reply in `applied.json` has `status: applied` and proof coverage for both pr
 
 1. Run `./dev edit inspect ROOT` to list loaded files and editable definitions. `ROOT` accepts a standalone `.vive` file, a package directory or a manifest. Repeat `--feature NAME` for selected package features on inspect, preview and apply.
 2. Run `./dev edit inspect ROOT SELECTOR …` to generate the `edits` object. A selector is `path::name` relative to the root directory. Inspection also accepts a unique unqualified name. Select a package interface and its implementation separately. For numeric instances, select the authored definition. Foreign bindings without bodies, generated instructions and archive contents have no editable source.
-3. Preserve each row's `expect`. It records the old header, body, resolved arithmetic, checked contract and direct callee contracts. A row containing only `expect` pins that definition. Include a callee this way if your change depends on its body. An unrelated private edit can coexist with the plan, and admission still checks any new callers.
+3. Preserve each row's `expect`. Inspection admits the whole program and reads contracts for your selections and their direct callees. Each `expect` includes those contracts, the old header and body, and the resolved arithmetic. For a numeric template, the contract covers every demanded instance. A row containing only `expect` pins that definition. Include a callee this way if your change depends on its body. An unrelated private edit can coexist with the plan, and admission still checks any new callers.
 4. Write the operations in a second plan using the same selectors, or add them directly to the inspected rows. Include optional `checks` as in the move example. Supply an independent expected observation for each input. Encode large integers as decimal strings to preserve precision across JSON clients.
 5. Preview and apply with the same plan files. Use `-` for a plan on standard input. Across all plans, each selector needs one `expect` and can have one set of operations. Keep paired operations such as `header` and `body` in the same row. Different revisions or different sets of operations for one selector produce `E_CONFLICT`.
 
@@ -333,7 +333,7 @@ Use `./vive package signature ROOT --entry MODULE.MEMBER` for a public logical S
 
 ## Concurrent work and interruption
 
-The editors share an advisory lock within a checkout. They stage and synchronize replacements, recheck captured sources, then rename files. External writers can race the final recheck. Each rename replaces one file atomically. A batch can be partially visible to another reader, and a crash can leave a partially installed batch.
+The editors share an advisory lock within a checkout. They stage and synchronize replacements, recheck captured sources and import paths, then rename files. If a bundled import relies on a missing local file, the batch editor rechecks that path. A new local override invalidates the edit with `E_STALE`. External writers can race the final recheck. Each rename replaces one file atomically. A batch can be partially visible to another reader, and a crash can leave a partially installed batch.
 
 | Event | Recovery |
 | --- | --- |

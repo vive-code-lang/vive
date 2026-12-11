@@ -25,27 +25,12 @@ private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph pr
       return ⟨.expanded plan safe ready step.down⟩
   none
 
-private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
+private def checkRule (graph : Checked) (proc : CheckedProc)
     (exit : Bool → Bool) (workers : List Worker) (positions : Positions) (views : Sites) (pc : Nat) (i j : Instr) :
     Option (PLift (Rule exit graph proc workers positions views pc (visible positions) i j)) :=
   let facts := views pc
   let mask := positions pc
   match i, j with
-  | .step (.call name ts args ws) y n, .step (.call target other actual windows) yes no => do
-    match found : workers.find? (·.name == target) with
-    | none => none
-    | some w =>
-      if h : w.source = name ∧ other = ts ∧ actual = args then
-        let src := Arm.mk ws y n
-        let dst := Arm.mk windows yes no
-        let valid ← invocation? graph hints read workers mask positions facts w (List.mem_of_find?_eq_some found) src dst ts args
-        return ⟨by
-          have selected := Rule.call (exit := exit) (proc := proc) (views := views) (pc := pc) w src dst valid.down
-          have named := List.find?_some found
-          simp only [beq_iff_eq] at named
-          obtain ⟨left,rfl,rfl⟩ := h
-          simpa only [left,named,Arm.ins,src,dst] using selected⟩
-      none
   | .step (.call name [] args []) y n,j => do
     let summary ← InlineAccess.expand? graph name args facts.shape.get.size
     checkExpansion views pc (.inlined (y := y) (n := n) summary) exit workers positions j
@@ -95,8 +80,7 @@ ordinary instruction checks its own consequences in the proposed table. -/
     | some d => [d]
     | none => Convergence.changed a views pc source target
   if omitted.all List.isEmpty then return none
-  let join := fun (s t : Hidden) => s ++ t.filter (!s.contains ·)
-  return Analysis.forward b.code.size [] join fun pc => maskEdges update omitted[pc]! b.code[pc]!
+  return Flow.propose b.code.size [] Flow.joinSlots fun pc => maskEdges update omitted[pc]! b.code[pc]!
 
 private inductive Pairing where
   | slots (positions : Positions)
@@ -118,7 +102,13 @@ private theorem Pairing.initial (pair : Pairing) (s : Slots) : pair.relation 0 s
 private theorem Pairing.agrees (pair : Pairing) (h : pair.relation pc s t) : Agree (pair.positions pc) s t := by
   cases pair with
   | slots _ => exact h
-  | array _ => exact h.1
+  | array _ => exact h.1.1
+
+private def Pairing.resumes? (pair : Pairing) (pc : Nat) (args : List Nat) (dst : Arm) :
+    Option (PLift (Resumes pair.positions pair.relation pc args dst)) :=
+  match pair with
+  | .slots _ => some ⟨fun _ _ _ h => h⟩
+  | .array t => t.resumes? pc args dst
 
 private def Pairing.check (pair : Pairing) (graph : Checked) (proc : CheckedProc)
     (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
@@ -127,23 +117,42 @@ private def Pairing.check (pair : Pairing) (graph : Checked) (proc : CheckedProc
   match i, j with
   | .ret x, .ret y => if h : x = y ∧ exit x then some ⟨by rw [←h.1]; exact .ret x h.2⟩ else none
   | .fault, .fault => some ⟨.fault⟩
+  | .step (.call name ts args ws) y n, .step (.call target other actual windows) yes no => do
+    match found : workers.find? (·.name == target) with
+    | none => none
+    | some w =>
+      if h : w.source = name ∧ other = ts ∧ actual = args then
+        let src := Arm.mk ws y n
+        let dst := Arm.mk windows yes no
+        let valid ← invocation? graph hints read workers (pair.positions pc) pair.positions (views pc)
+          w (List.mem_of_find?_eq_some found) src dst ts args
+        let resume ← pair.resumes? pc args dst
+        return ⟨by
+          have selected := Rule.call (exit := exit) (proc := proc) (views := views) (pc := pc) w src dst valid.down resume.down
+          have named := List.find?_some found
+          simp only [beq_iff_eq] at named
+          obtain ⟨left,rfl,rfl⟩ := h
+          simpa only [left,named,Arm.ins,src,dst] using selected⟩
+      none
   | i,j => match pair with
-    | .slots p => checkRule graph proc hints read exit workers p views pc i j
+    | .slots p => checkRule graph proc exit workers p views pc i j
     | .array t => (ScalarArray.check t pc (views pc) i j).map fun step => ⟨.local_ step.down⟩
 
-private def arrayPairing? (a b : CheckedProc) (pc : Nat) : Option Pairing := do
-  let i ← a.code[pc]?
-  let j ← b.code[pc]?
-  match i,j with
-  | .step (.object (.fill ..)) ..,.jump _
-  | .step (.exchange ..) ..,.step (.scalar ..) ..
-  | .step (.exchange ..) ..,.step (.set ..) .. =>
-    let table ← ScalarArray.infer a b fun pos =>
-      let src := a.code[pos]?.getD .fault
-      let dst := b.code[pos]!
-      maskEdges updated (erased src dst).toList dst
-    return .array table
-  | _,_ => none
+private def replacesArray (a b : CheckedProc) : Bool := Id.run do
+  unless a.decl.locals.any (fun s => s.ty matches .array ..) do return false
+  for h : pc in [:a.code.size] do
+    if let .step (.object (.fill ..)) .. := a.code[pc] then
+      if b.code[pc]? matches some (.jump _) | some (.step (.scalar _ (.copy _)) ..) | some (.step (.set ..) ..) then
+        return true
+  return false
+
+private def arrayPairing? (a b : CheckedProc) : Option Pairing := do
+  guard (replacesArray a b)
+  let table ← ScalarArray.infer a b fun pos =>
+    let src := a.code[pos]?.getD .fault
+    let dst := b.code[pos]!
+    maskEdges updated (erased src dst).toList dst
+  return .array table
 
 private structure Shared where
   frames : Thunk CallFrame.Plan
@@ -188,11 +197,13 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
             | _,_ => throw (bad "missing instruction in linked or optimized worker")
           return ⟨a,b,left,right,⟨pair.positions,pair.relation,pair.initial,pair.agrees,headers.1,headers.2,fun _ pc h =>
             all.down pc (((reachableFromRoots_exact found).2.1 pc).mpr (by rw [calculated]; exact h))⟩⟩
-        match check (.slots (Flow.row (differences a b views))) with
+        let slots := fun () => check (.slots (Flow.row (differences a b views)))
+        let some pair := arrayPairing? a b | return ← slots ()
+        match check pair with
         | .ok proof => return proof
         | .error bad =>
-          let some pair := bad.pc.bind (arrayPairing? a b) | throw bad
-          return ← check pair
+          if let .ok proof := slots () then return proof
+          throw bad
     throw (issue "frame or provider identity differs")
   | _,_ => throw (issue "missing linked or optimized worker")
 

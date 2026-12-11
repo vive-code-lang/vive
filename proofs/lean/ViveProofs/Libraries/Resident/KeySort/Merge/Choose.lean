@@ -39,8 +39,8 @@ theorem both (a : i < mid) (b : j < hi) (s : Bank) :
     (Nat.lt_of_lt_of_le x h.below) (Nat.lt_of_lt_of_le y h.below) (s 9)
   refine Indices.load (g.body.site 6) src rfl rfl (Nat.lt_of_lt_of_le low h.input) (Nat.lt_trans low h.sized) ?_
   refine Indices.load (g.body.site 7) src rfl rfl (Nat.lt_of_lt_of_le b h.input) (Nat.lt_trans b h.sized) ?_
-  refine At.call g.cmp (g.body.site 8) (·.put 9 r) ran rfl (by exact Nat.le_refl 4)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp (g.body.site 8) (·.put 9 r) ran rfl
+    (restore_set rfl) ?_
   exact choose g h fits here more a b rank s
 
 end Merge

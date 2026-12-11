@@ -64,15 +64,13 @@ private theorem explicit_ (match_ : Matches g s) (mem : q ∈ g.procs) (local_ :
 
 private theorem event {set_ : Typing.Faults.Set} (none_ : keyOperand? ins = none) (caused : (ins.faultArgsWith (fun n _=>set_.contains n)).isSome)
     : ins = .fault ∨ ∃ n ts args ws y z, ins = .step (.call n ts args ws) y z ∧ n ∈ set_ := by
-  unfold Instr.faultArgsWith at caused
-  split at caused
-  · exact .inl rfl
-  · cases none_
-  · cases none_
-  · cases none_
-  · split at caused <;> try contradiction
+  cases ins <;> try contradiction
+  case fault => exact .inl rfl
+  case step op _ _ =>
+    cases op <;> try contradiction
+    dsimp only [Instr.faultArgsWith] at caused
+    split at caused <;> try contradiction
     exact .inr ⟨_,_,_,_,_,_,rfl,Std.HashSet.mem_iff_contains.mpr (by assumption)⟩
-  cases caused
 
 theorem restricted {unit : Admission.Prepared} (src : Vive.Core.check raw = .ok unit.checked)
     (stage : Admission.Safety unit s supplied_) (keep : sourceGraph? unit.checked all = .ok (some g))

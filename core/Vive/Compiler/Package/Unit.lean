@@ -39,6 +39,9 @@ structure Member where
   workerSafe : Bool
   deriving Inhabited
 
+def Member.requirementsByName (members : List Member) : Std.HashMap String (List Requirements.Use) :=
+  Analysis.toMap members fun m => (m.signature.name,m.requirements)
+
 /-- The identifier installed by `imported`, using the retained body when present. -/
 def Member.workerName (m : Member) : String :=
   m.body.elim m.signature.name (·.decl.name)

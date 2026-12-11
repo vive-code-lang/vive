@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Provider
+from surface.tests.native import Provider, export
 
 BIN = Path(__file__).resolve().parents[3] / 'core/.lake/build/bin'
 
@@ -24,6 +24,10 @@ def collection_rows(path, cases):
     return [json.loads(line) for line in _run('collectionCases', path, *arguments).splitlines()]
 
 
+def provider_interface(path):
+    return json.loads(_run('declarations', '--snapshot', path))['interface']
+
+
 class CoreTestCase(unittest.TestCase):
     @staticmethod
     def core_admits(path):
@@ -32,8 +36,20 @@ class CoreTestCase(unittest.TestCase):
     @classmethod
     def provider(cls, path, directory):
         cls.core_admits(path)
-        snapshot = json.loads(_run('declarations', '--snapshot', path))
-        return Provider.for_source(path, snapshot['interface'], output_directory=directory)
+        return Provider.for_source(path, provider_interface(path), output_directory=directory)
+
+    def check_emitted(self, text, directory, label):
+        path = directory / f'{label}.vive'
+        path.write_text(text)
+        self.core_admits(path)
+
+    def check_exports(self, program, directory, label='run', *, entry='run', modes=('inline', 'shared')):
+        for mode in modes:
+            with self.subTest(entry=entry, calls=mode):
+                text, mapping = export(program, entry, calls=mode)
+                self.assertTrue(text)
+                self.assertTrue(mapping)
+                self.check_emitted(text, directory, f'{label}-{mode}')
 
 
 class ProviderTestCase(CoreTestCase):

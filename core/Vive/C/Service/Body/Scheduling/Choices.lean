@@ -32,17 +32,33 @@ private def target : Option Turn → Option State
   | some (.move s) => some s
   | _ => none
 
-/-- One frontier state with the deferred turns used for both option
-    discovery and expansion. -/
+/-- An offer records the worker and creation choice for its deferred
+    effect. Invariant checks inspect the exact turns being expanded. -/
+structure Offer where
+  lane : Nat
+  started : Bool
+  effect : Effect (Option Turn)
+
+def Offer.at (defs : Definitions) (how : Starts) (s : State) (i : Nat) : Offer :=
+  let choice := how.select i
+  ⟨choice.1,choice.2,visit defs choice.1 choice.2 s.2 s.1⟩
+
 structure Node where
   state : State
-  turns : List (Effect (Option Turn))
+  turns : List Offer
 
 def Node.ofState (defs : Definitions) (started : Starts) (s : State) : Node :=
-  ⟨s,offers defs started s⟩
+  ⟨s,(started.indices s.1).map (Offer.at defs started s)⟩
+
+def Node.events (node : Node) (cfg : RunOptions) :=
+  node.turns.map (fun o => o.effect.run cfg)
+
+private theorem events_at :
+    (Node.ofState defs started s).events cfg = (offers defs started s).map (Effect.run cfg) := by
+  simp [Node.events,Node.ofState,offers,Offer.at,look,Function.comp_def]
 
 def Node.expand (node : Node) (cfg : RunOptions) : Option (List State) :=
-  let events := node.turns.map (Effect.run cfg)
+  let events := node.events cfg
   if events.all Option.isSome then some (events.filterMap target) else none
 
 theorem offered : e ∈ offers defs started s ↔ ∃ i, look defs started s i = e := by
@@ -69,8 +85,7 @@ private theorem target_eq : target x = some s ↔ x = some (.move s) := by
 
 theorem expansion (ok : (Node.ofState defs started s).expand cfg = some children) :
     Valid defs cfg started s ∧ ∀ t, t ∈ children ↔ Advances defs cfg started s t := by
-  unfold Node.expand Node.ofState at ok
-  dsimp only at ok
+  simp only [Node.expand,events_at] at ok
   split at ok <;> try contradiction
   rename_i every
   cases Option.some.inj ok

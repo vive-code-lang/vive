@@ -21,7 +21,7 @@ theorem forward (t : Target p) (g : Body q (wrapper t.name) 0)
     ∃ cost, Returns p pol cost (Machine.frame q #[obj,none]) m true #[obj,val] m := by
   apply Produces.returns
   refine Produces.start g (n:=2) (s:=Bank.empty.set 0 obj) ?_ rfl
-  refine At.call t (g.site 0) (·.set 1 val) ran rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call t (g.site 0) (·.set 1 val) ran rfl (restore_set rfl) ?_
   exact At.finish (g.site 1) #[obj,val] rfl ⟨rfl,rfl,rfl⟩
 
 def args (v : Arena) (size : Option Value) := #[ref v.object,size]

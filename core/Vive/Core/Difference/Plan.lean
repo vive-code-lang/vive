@@ -244,7 +244,8 @@ def analyze (p : CheckedProc) (uses : Array Demand) : Plan p := analyzeDemands p
 /-- The caller knows every (pc, high, low) it will query. Widths can still
     vary, so keep the largest certified gap even when it comes from an
     overlapping slice. Queries outside these sites may lose precision. -/
-def forSites (p : CheckedProc) (uses : Array Demand) : Plan p := analyzeDemands p uses true
+def forSites (p : CheckedProc) (uses : Array Demand) : Plan p :=
+  (analyzeDemands p uses true).atSites uses
 
 def planAccesses (p : CheckedProc) (resolved : Nat → Bool := fun _ => false) : Plan p := Id.run do
   let mut uses := #[]

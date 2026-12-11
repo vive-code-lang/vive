@@ -17,8 +17,8 @@ From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners 
 ```sh
 export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
-lake env python3 bench/slice-join/check.py "$PWD" "$out/words"
-lake env python3 bench/slice-join/held_check.py "$PWD" "$out/owners"
+python3 bench/slice-join/check.py "$PWD" "$out/words"
+python3 bench/slice-join/held_check.py "$PWD" "$out/owners"
 ```
 
 ## Original join instructions

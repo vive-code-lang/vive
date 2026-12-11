@@ -99,9 +99,9 @@ def installed_wheel(store, binary, wheel):
 
 def source_request(p, deps, project, *, full):
     images = project.images
-    modules = {k: v for d in deps for k, v in project.index(d).items() if k.startswith("module/")}
-    return dict(p.source_request(), logicalImports=list(modules.values()),
+    return dict(p.source_request(),
                 templateImports=[t for d in deps for t in images.header(d).get("templates", ())],
+                logicalImports=list(images.logical_interfaces(deps).values()),
                 imports=[images.admission_path(d, full) for d in deps])
 
 

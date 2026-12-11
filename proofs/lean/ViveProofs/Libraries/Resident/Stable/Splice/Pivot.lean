@@ -24,10 +24,10 @@ private theorem left (wide : 2 ≤ mid-lo) (s : Bank) :
   have high : k < mid := by unfold k; omega
   obtain ⟨_,v,ran,post⟩ := Bound.worker (pol := pol) (m := m) (up := false) g.search h.valid h.size
     (show k < w.n by omega) cmp.search h.facing.right h.facing.upper
-  refine At.compute (g.body.site 24) 12 (shifted (show mid-lo < UInt64.size by omega) 1 (by decide)) rfl ?_
-  refine At.compute (g.body.site 25) 13 (add lo ((mid-lo)/2)) rfl ?_
-  refine At.call g.pivot (g.body.site 26) (·.set 14 (v.bind reg)) ran rfl (by exact Nat.le_refl 9)
-    (restore_set (by simp) rfl) ?_
+  refine At.bin (g.body.site 24) (shifted (show mid-lo < UInt64.size by omega) 1 (by decide)) rfl ?_
+  refine At.bin (g.body.site 25) (add lo ((mid-lo)/2)) rfl ?_
+  refine At.call g.pivot (g.body.site 26) (·.set 14 (v.bind reg)) ran rfl
+    (restore_set rfl) ?_
   cases v with
   | none => exact reject g h.valid post rfl
   | some j =>
@@ -44,10 +44,10 @@ private theorem right (wide : 2 ≤ hi-mid) (s : Bank) :
   have high : k < hi := by unfold k; omega
   obtain ⟨_,v,ran,post⟩ := Bound.worker (pol := pol) (m := m) (up := true) g.search h.valid (Nat.le_trans h.facing.upper h.size)
     (show k < w.n by omega) cmp.search h.facing.left h.facing.lower
-  refine At.compute (g.body.site 28) 12 (shifted (show hi-mid < UInt64.size by omega) 1 (by decide)) rfl ?_
-  refine At.compute (g.body.site 29) 14 (add mid ((hi-mid)/2)) rfl ?_
-  refine At.call g.pivot (g.body.site 30) (·.set 13 (v.bind reg)) ran rfl (by exact Nat.le_refl 9)
-    (restore_set (by simp) rfl) ?_
+  refine At.bin (g.body.site 28) (shifted (show hi-mid < UInt64.size by omega) 1 (by decide)) rfl ?_
+  refine At.bin (g.body.site 29) (add mid ((hi-mid)/2)) rfl ?_
+  refine At.call g.pivot (g.body.site 30) (·.set 13 (v.bind reg)) ran rfl
+    (restore_set rfl) ?_
   cases v with
   | none => exact reject g h.valid post rfl
   | some j =>

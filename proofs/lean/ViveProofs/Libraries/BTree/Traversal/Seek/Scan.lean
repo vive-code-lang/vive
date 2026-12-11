@@ -25,7 +25,7 @@ private theorem compare (tag : Rank v.order (v.key (t.rank i)) x.needle r) (lt :
   have valid := (t.points lt).rank
   refine At.zero (w.body.site 13) r rfl ?_ ?_
   · intro less
-    refine At.compute (w.body.site 14) 15 (inc i) rfl (At.jump (w.body.site 15) ?_)
+    refine At.bin (w.body.site 14) (inc i) rfl (At.jump (w.body.site 15) ?_)
     exact At.rebase (again (t.moveRight (cut.lt valid (less ▸ tag)))) rfl
   · intro nz
     refine At.eq (w.body.site 16) r rfl ?_ ?_
@@ -45,9 +45,9 @@ private theorem scan (i : Nat) (low : i ≤ t.count) (left : t.left i ≤ k) (u 
   · intro more
     obtain ⟨_,r,ran,cmp⟩ := Probe.worker (v:=v) (m:=m) (pol:=pol) w.run_.read x.valid (t.points more) (u 13)
     let value := v.pair (t.rank i)
-    refine At.compute (w.body.site 10) 16 (add (a+1) i) rfl ?_
+    refine At.bin (w.body.site 10) (add (a+1) i) rfl ?_
     refine At.call w.run_.probe (w.body.site 11) (fun b => (b.set 8 (ref value)).put 13 r) ran rfl
-      (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine Resident.dropRef (w.body.site 12) value rfl ?_
     exact At.rebase (compare w x cut links pos end_ down cmp more left (scan (i+1) more)) rfl
   · intro endRow
@@ -58,8 +58,8 @@ omit pos in
 private theorem node : Route p pol q m x orig k a l h z P := by
   intro lo hi s state_ u
   refine v.load (w.body.site 6) t.base t.header rfl rfl ?_
-  refine At.compute (w.body.site 7) 14 (inc a) rfl ?_
-  refine At.write (w.body.site 8) 15 0 rfl ?_
+  refine At.bin (w.body.site 7) (inc a) rfl ?_
+  refine At.set (w.body.site 8) 0 rfl ?_
   exact scan w x cut links state_ end_ down hi 0 (Nat.zero_le _) lo u
 
 omit pos links down in

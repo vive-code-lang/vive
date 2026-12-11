@@ -21,7 +21,7 @@ inductive Frames (c : Worker p q) (policy : RunPolicy) (args : Slots) (base : Sc
         (Point.mk parent pc row).resume xs y n r ∈ c.points) :
       Frames c policy args base f input (parent.child name callee (gatherArgs row xs)) callee
         (entrySlots callee (gatherArgs slots xs))
-        (⟨⟨caller,pc,moveArgs slots xs⟩,xs,[],y,n⟩ :: stack)
+        (Machine.Frame.save ⟨caller,pc,slots⟩ xs [] y n :: stack)
         (⟨plainCut,noGrants,banks,xs,tail⟩ :: saved)
 
 theorem Frames.found {c : Worker p q} (stack : Frames c policy args base f input k current start ks ss) :

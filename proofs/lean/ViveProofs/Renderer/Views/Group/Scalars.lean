@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ViewC.Group.Image
 import ViveProofs.Renderer.Views.Group.Expressions
+import ViveProofs.Renderer.WordHelpers
 
 /-! A typed activation supplies every operand of the C formula,
     including both branches of an eager value selection. Word
@@ -60,24 +62,6 @@ theorem scalarAtom (h : ScalarRule projection rows q pc vars (.step op y n) b) :
   | assigned w _ _ _ _ =>
     rw [←w.same]
     cases w.formula <;> rfl
-
-private theorem inputs (form : Formula) :
-    (Core.Typing.operands (form.source dst)).2 = form.args.reverse.flatMap Typed.registers := by
-  cases form with
-  | word x | zeros _ x => cases x <;> rfl
-  | binary _ x y => cases x <;> cases y <;> rfl
-  | select _ x y a b => cases x <;> cases y <;> cases a <;> cases b <;> rfl
-
-theorem formulaReadable (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
-    (form : Formula) (site : q.code[pc]? = some (.step (form.source dst) y n)) : Words.Readable s form := by
-  obtain ⟨types,req⟩ := Typed.local_operands typed here.position.reached site
-  have args := Typed.wordArgs types req (by cases form <;> rfl)
-  rw [Typed.WordArgs,inputs] at args
-  have held := (here.physical.retire (form.source dst)).forget.facts (args := #[])
-  intro x mem
-  apply held.word
-  apply Typed.word_registers.mp
-  exact fun j hj => args j (List.mem_flatMap.mpr ⟨x,List.mem_reverse.mpr mem,hj⟩)
 
 def FitsWrite (vars : C.Views.Vars) (c : C.Views.Slots) : C.Views.Block → Prop
   | .assign target e _ => ∀ (v : UInt64) i, C.Views.value (C.Views.lookup vars c) e = some v →

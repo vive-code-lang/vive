@@ -30,12 +30,16 @@ theorem Closed.called {pc : Nat} (ok : Closed code names)
 abbrev Paired (p q : Checked) (n m : String) (body : CheckedProc → CheckedProc → Prop) :=
   ∃ a b, p.findProc? n = some a ∧ q.findProc? m = some b ∧ body a b
 
+/-- Lookup returns the first declaration and the equation needed by the
+    selected worker's certificate. -/
+structure Workers (p : Checked) where
+  find : (n : String) → {q : Option CheckedProc // p.findProc? n = q}
+
 /-- Small selections avoid preparing a table for the whole program. -/
-@[inline] private def workers (p : Checked) (width : Nat) :
-    {read : String → Option CheckedProc // ∀ n, read n = p.findProc? n} :=
-  if width ≤ 32 then ⟨p.findProc?,fun _ => rfl⟩ else
+@[inline] def workers (p : Checked) (width : Nat) : Workers p :=
+  if width ≤ 32 then ⟨fun n => ⟨p.findProc? n,rfl⟩⟩ else
     let table := p.proceduresByName
-    ⟨fun n => table[n]?,p.proceduresByName_eq⟩
+    ⟨fun n => ⟨table[n]?,(p.proceduresByName_eq n).symm⟩⟩
 
 /-- Visit names in the proposed order. Each index selects the first worker
     in declaration order, including when a proposal repeats a name. -/
@@ -46,10 +50,10 @@ def checkPairs (p q : Checked) (names : List String) {body : CheckedProc → Che
   let left := workers p width
   let right := workers q width
   Certification.all (xs := names) fun n => do
-    match before : left.val n, after : right.val (rename n) with
-    | some a,some b =>
+    match left.find n, right.find (rename n) with
+    | ⟨some a,before⟩,⟨some b,after⟩ =>
       let one ← check a b
-      return ⟨a,b,(left.property n).symm.trans before,(right.property _).symm.trans after,one.down⟩
+      return ⟨a,b,before,after,one.down⟩
     | _,_ => throw (missing n)
 
 end Vive.Compiler.Correspondence.Link

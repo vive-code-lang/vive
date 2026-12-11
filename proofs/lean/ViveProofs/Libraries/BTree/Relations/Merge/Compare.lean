@@ -46,8 +46,8 @@ private theorem less (go : Compare p q pol m t w (i+1) j) (cmp : t.tieRank i j 0
   obtain ⟨_,u,read_,next_,same⟩ := Read.worker (pol:=pol) (m:=m) g.read_Job ca lt
   let val := path t.a (i+1+1) u
   refine At.call g.read_ (g.body.site 14) (fun x => (x.set 6 (some val)).set 8 (ref (t.a.key (i+1)))) read_ rfl
-    (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
-  refine At.compute (g.body.site 15) 2 (decrement lt) rfl (At.jump (g.body.site 16) ?_)
+    (restore_pair rfl) ?_
+  refine At.bin (g.body.site 15) (decrement lt) rfl (At.jump (g.body.site 16) ?_)
   refine At.weaken (At.rebase (go u b next_ cb) rfl) ?_
   exact fun _ _ _ => transport tail_ same (.refl _)
 
@@ -81,8 +81,8 @@ theorem pairStep (next_ : Follow p q pol m t w i j) : Compare p q pol m t w i j 
   have r : j < t.b.n := cb.bound
   obtain ⟨left_,right_,move_⟩ := next_ l r
   obtain ⟨_,tag,ran,cmp⟩ := g.rankJob pol m _ (t.b.key j) (t.a.valid i l) (by rw [t.order];exact t.b.valid j r)
-  refine At.write (g.body.site 9) 10 1 rfl ?_
-  refine At.call g.rank (g.body.site 10) (·.put 10 tag) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.set (g.body.site 9) 1 rfl ?_
+  refine At.call g.rank (g.body.site 10) (·.put 10 tag) ran rfl (restore_set rfl) ?_
   rcases cmp.values with rfl|rfl|rfl
   · exact At.rebase (less g ca cb left_ cmp) rfl
   · exact At.rebase (both g ca cb move_ cmp) rfl

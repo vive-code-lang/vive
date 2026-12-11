@@ -22,8 +22,8 @@ private theorem join {xs ys : Storage} (one : Completed w w.initial xs 0 r.cut t
     ⟨Nat.zero_le _,high,(one.sorted rfl).other two.motion.edits (.inr (Nat.le_refl _)),two.sorted rfl⟩
   obtain ⟨_,ok,zs,ran,post⟩ := Splice.worker (pol := pol) (m := m) g.joining cmp.joining _ _ _ ys
     ⟨two.valid,face,Nat.le_refl _⟩
-  refine At.call g.splice (g.body.site 34) (·.set 0 (w.root zs)) ran rfl (by exact Nat.le_refl 7)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.splice (g.body.site 34) (·.set 0 (w.root zs)) ran rfl
+    (restore_set rfl) ?_
   cases ok with
   | false => exact At.finish (g.body.site 41) (w.childArgs zs) rfl ⟨zs,rfl,rfl,post.prior motion⟩
   | true => exact At.finish (g.body.site 35) (w.childArgs zs) rfl ⟨zs,rfl,rfl,post.prior motion⟩
@@ -46,8 +46,8 @@ private theorem second {xs : Storage} (one : Completed w w.initial xs 0 r.cut tr
     rw [h] at other
     obtain ⟨_,ys,ran,ready,edits,change⟩ := Reverse.worker (pol := pol) (m := m) g.reverse_ one.valid
       (Nat.le_of_lt r.active) (Nat.le_refl _)
-    refine At.call g.rev (g.body.site 33) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 5)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.rev (g.body.site 33) (·.set 0 (w.root ys)) ran rfl
+      (restore_set rfl) ?_
     exact At.rebase (join g cmp r one (backward ready other edits change)) rfl
 
 include cmp terminal valid in
@@ -61,8 +61,8 @@ theorem normalize (s : Bank) : PC p pol q 30 m (parts w w.initial r s) (localRes
     rw [h] at initial
     obtain ⟨_,ys,ran,ready,edits,change⟩ := Reverse.worker (pol := pol) (m := m) g.reverse_ valid
       (Nat.zero_le _) (Nat.le_of_lt r.active)
-    refine At.call g.rev (g.body.site 31) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 5)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.rev (g.body.site 31) (·.set 0 (w.root ys)) ran rfl
+      (restore_set rfl) ?_
     exact At.rebase (second g cmp r terminal (backward ready initial edits change)) rfl
 
 end Sorting

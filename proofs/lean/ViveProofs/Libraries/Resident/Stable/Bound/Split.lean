@@ -38,8 +38,8 @@ theorem split (range : SearchAt w data lo hi pivot up l r) (index_ : Within l r 
     PC p pol q 10 m ((state w data lo hi pivot up l r s).set 12 (reg k)) (result w data lo hi pivot up m) := by
   have hit := Nat.lt_of_lt_of_le index_.2 (Nat.le_trans range.high size)
   obtain ⟨_,ans,ran,reply⟩ := comparison pol m data valid k pivot hit inside
-  refine At.call g.cmp (g.body.site 10) (·.set 9 (ans.map Value.word)) ran rfl (by exact Nat.le_refl 7)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp (g.body.site 10) (·.set 9 (ans.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases ans with
   | none =>
     exact At.finish (g.body.site 22) (args w data lo hi pivot up none) rfl ⟨none,rfl,rfl,rfl,reply⟩
@@ -47,11 +47,11 @@ theorem split (range : SearchAt w data lo hi pivot up l r) (index_ : Within l r 
     refine pick g (up := up) code rfl rfl ?_ ?_
     · intro pass_
       refine At.drop (g.body.site 14) code rfl rfl ?_
-      refine At.compute (g.body.site 15) 10 (inc k) rfl (At.jump (g.body.site 16) ?_)
+      refine At.bin (g.body.site 15) (inc k) rfl (At.jump (g.body.site 16) ?_)
       exact At.rebase (left (range.left sorted index_ (low reply pass_))) rfl
     · intro fail_
       refine At.drop (g.body.site 17) code rfl rfl ?_
-      refine At.write (g.body.site 18) 11 k.toUInt64 rfl (At.jump (g.body.site 19) ?_)
+      refine At.set (g.body.site 18) k.toUInt64 rfl (At.jump (g.body.site 19) ?_)
       exact At.rebase (right (range.right sorted index_ (high reply fail_))) rfl
 
 end Bound

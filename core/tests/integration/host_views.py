@@ -48,9 +48,12 @@ def main():
         fields = (FIXTURES / "members.txt").read_text()
         members.write_text(fields.replace("Row.label name", "Row.label previous_name"))
         run(mapped, check=True)
-        # Only the mapping changes. The Rust driver has the renamed field.
+        views = out / "libvive_mapped_views.rlib"
+        original = views.stat().st_mtime_ns
+        # A field rename changes the binding while the Rust layout probe stays the same.
         members.write_text(fields)
         run(mapped, check=True)
+        assert views.stat().st_mtime_ns == original
         compile_c = [cc, "-std=c11", "-pthread", "-I", runtime, "-I", FIXTURES]
         check_projection(binary / "nativeC", out, compile_c)
         check_invalidation(binary / "nativeC", out)

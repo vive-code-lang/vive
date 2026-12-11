@@ -49,12 +49,12 @@ theorem worker : ∃ fuel ok ys, Returns p pol fuel (Machine.frame q (args w src
     (args w src ys lo mid hi) m ∧ Response w dst ys lo hi ok := by
   have out : Produces p pol (Machine.frame q (args w src dst lo mid hi)) m (result w src dst lo mid hi m) := by
     refine Produces.start g.body (n := 16) (s := base w src dst lo mid hi Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 13 lo.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 14 mid.toUInt64 rfl ?_
-    refine At.write (g.body.site 2) 15 hi.toUInt64 rfl ?_
-    refine At.write (g.body.site 3) 8 lo.toUInt64 rfl ?_
-    refine At.write (g.body.site 4) 9 mid.toUInt64 rfl ?_
-    refine At.write (g.body.site 5) 10 lo.toUInt64 rfl ?_
+    refine At.set (g.body.site 0) lo.toUInt64 rfl ?_
+    refine At.set (g.body.site 1) mid.toUInt64 rfl ?_
+    refine At.set (g.body.site 2) hi.toUInt64 rfl ?_
+    refine At.set (g.body.site 3) lo.toUInt64 rfl ?_
+    refine At.set (g.body.site 4) mid.toUInt64 rfl ?_
+    refine At.set (g.body.site 5) lo.toUInt64 rfl ?_
     exact At.rebase (loop g h cmp lo lo mid dst fits (Progress.initial h.pair)) rfl
   obtain ⟨n,ok,_,_,ran,ys,rfl,rfl,post⟩ := out
   exact ⟨n,ok,ys,ran,post⟩

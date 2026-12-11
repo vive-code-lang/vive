@@ -8,6 +8,8 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 import zlib
 
+from .images import UNIT_FIELDS
+
 
 @dataclass(frozen=True, slots=True)
 class ArchivedWorker:
@@ -56,7 +58,7 @@ def read(path):
 def assemble(project, objects, requested, *, summaries, target, sources, data, source_members):
     pkg = project.packages[-1]
     images = [project.images.header(p) for p in project.packages]
-    unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
+    unit = {field: [] for field in UNIT_FIELDS}
     for image in images:
         for field in unit:
             if field != "members":
@@ -65,7 +67,7 @@ def assemble(project, objects, requested, *, summaries, target, sources, data, s
         unit["templates"] = templates
     if data.versions:
         unit["dataReads"] = {n: refs for image in images for n, refs in image.get("dataReads", {}).items()}
-    logical = {n:api for image in images for n,api in image.get("logical",{}).items()}
+    logical = project.images.logical_interfaces(project.packages)
     if logical:
         unit["logical"] = logical
         unit["clientSignatures"] = {n:s for image in images for n,s in image.get("clientSignatures",{}).items()}

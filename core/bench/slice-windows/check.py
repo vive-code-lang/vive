@@ -5,6 +5,7 @@ import os
 from itertools import product
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
@@ -12,9 +13,8 @@ CORE=HERE.parents[1]
 BIN=CORE/".lake/build/bin"
 MASK=2**64-1
 
-
-def rows(exe, cases, *args):
-    return sp.check_output([exe,*args],text=True,input="".join(" ".join(map(str,c))+"\n" for c in cases)).splitlines()
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 
 def refusals(tmp):
@@ -86,26 +86,22 @@ def check(tmp,sanitize):
     sp.run([os.getenv("CC","cc"),"-O2","-std=c11",*flags,"-I",tmp,"-I",CORE/"runtime",HERE/"audit.c","-o",tmp/"native"],check=True)
     cases=sorted({(n,f,l,w,bits) for n in (0,1,3,7,13) for f,l,w,bits in product(
         sorted({0,1,n//2,n,n+1,MASK}),sorted({0,1,2,n//2,n,n+1,MASK}),sorted({0,1,2,3,n,n+1,MASK}),(0,1,5,MASK))})
-    valid=dict(zip(cases,rows(tmp/"stock",cases),strict=True))
+    valid=dict(zip(cases,native_rows(tmp/"stock",cases),strict=True))
     histories=[(*a,-1) for a in cases]
     for a in ((7,0,7,2,5),(13,0,13,3,MASK),(3,0,3,1,0)):
         histories.extend((*a,i) for i in range(a[0]+2))
-    refs=0
-    for i,(c,line) in enumerate(zip(histories,rows(tmp/"native",histories),strict=True)):
+    refs = []
+    for c, line in zip(histories, native_rows(tmp / "native", histories), strict=True):
         n,f,l,w,bits,deny=c;calls=n+int(n>0);fail=0<=deny<calls
         expected=(0,0) if fail else tuple(map(int,valid[c[:-1]].split()))
-        ok,h,total,*ev=line.split()
-        assert (int(ok),int(h),int(total))==(*expected,deny+1 if fail else calls),(c,line,expected)
-        events=sorted(tuple(map(int,v.split(","))) for v in ev)
-        assert events==[(j+1,16,j) for j in range(n) if not fail or j+1<deny]
-        if i%89==0 or deny>=0:
-            policy=["--deny-allocation",str(deny)] if deny>=0 else []
-            got=json.loads(sp.check_output([BIN/"nativeC","reference",HERE/"probe.vive","windows_trace",*map(str,c[:-1]),*policy,"--fuel","3000000"]))
-            assert got==dict(status="ok" if expected[0] else "err",result=expected[1] if expected[0] else None)
-            refs+=1
-    summary,=rows(tmp/"native",histories,"--summary");views,addresses=map(int,summary.split())
+        ok, h, total, events = owner_trace(line)
+        assert (ok, h, total) == (*expected, deny+1 if fail else calls), (c, line, expected)
+        assert sorted(events) == [(j+1, 16, j) for j in range(n) if not fail or j+1 < deny]
+        refs.append(Call("windows_trace", c[:-1], h if ok else None, fuel=3_000_000, deny=deny))
+    check_calls(HERE / "probe.vive", refs, CORE)
+    summary,=native_rows(tmp/"native",histories,"--summary");views,addresses=map(int,summary.split())
     assert views and addresses
-    print(len(cases),"Rust windows;",len(histories),"native histories;",refs,"Reference;",negative,
+    print(len(cases),"Rust windows;",len(histories),"native histories;",len(refs),"Reference;",negative,
           "checker refusals;",views,"original windows;",addresses,"original payload addresses")
 
 

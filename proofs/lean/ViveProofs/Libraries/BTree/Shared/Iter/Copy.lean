@@ -39,14 +39,14 @@ theorem worker (g : Layout p q) (ok : Ready v x s) :
     apply Produces.returns
     refine Produces.start g.body (n:=7) (s:=(Bank.empty.set 0 (ref v.object)).set 1 (some (Iter.image v x s))) ?_ rfl
     refine Records.unpack (g.body.site 0) [a,.word i] rfl ?_
-    refine At.call g.target (g.body.site 1) (·.set 3 (Range.result v x out)) run_ rfl (by exact Nat.le_refl 3)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.target (g.body.site 1) (·.set 3 (Range.result v x out)) run_ rfl
+      (restore_set rfl) ?_
     cases out with
     | none =>
       refine Records.pack (g.body.site 6) [a,.word i] rfl ?_
       exact At.finish (g.body.site 7) (args v x s none) rfl ⟨rfl,rfl,rfl⟩
     | some t =>
-      refine At.write (g.body.site 2) 4 i rfl ?_
+      refine At.set (g.body.site 2) i rfl ?_
       refine Records.pack (g.body.site 3) [Range.image v x t,.word i] rfl ?_
       refine Records.pack (g.body.site 4) [a,.word i] rfl ?_
       exact At.finish (g.body.site 5) (args v x s (some t)) rfl ⟨rfl,rfl,rfl⟩

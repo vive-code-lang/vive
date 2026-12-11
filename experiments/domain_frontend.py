@@ -195,7 +195,7 @@ def infer_and_lower(source):
         for name in bindings:del env[name]
         return lowered
 
-    lowered=Program(guard_functions)
+    lowered = Program(domains, guard_functions)
     contracts=[]
     for name,entry in functions.items():
         f=entry['source'];params=[v.root().label for v in entry['params']];result=entry['result'].root().label
@@ -213,6 +213,5 @@ def infer_and_lower(source):
     lowered.manifest=dict(version=1,scope='monomorphic numeric-domain research subset',domains={k:list(v) for k,v in sorted(domains.items())},functions=contracts,
                           public_interface=interface,interface_fingerprint=fingerprint,inference_variables=len(variables),
                           limitations=['Signed 64-bit transport only; no automatic narrow storage or bigint fallback','No rank-1 polymorphism, branch range proofs, effects or resource inference'])
-    lowered.source_domains=domains
     lowered.public_exports=[f['name'] for f in contracts if f['public']]
     return lowered

@@ -1,7 +1,10 @@
 # Scalar return draft experiment
 
-[The preview](../../../tools/typed_draft.py) reads one authored `return` in
-an already checked root function. Pass its one-based Unicode keyword position.
+[The preview](../../../tools/typed_draft.py) reads a scalar return in an
+already checked root function. Pass the one-based Unicode position of
+`return` or the opening `=>` of an expression body. In
+`pub pick(x:Word) -> Word => if x > 0 then x else 1;`, column 26
+selects the whole conditional expression. Payloads with nested braces are unsupported.
 The reply identifies the exact half-open codepoint range of the existing
 payload and the pending result obligation (`Bool` or a declared numeric domain).
 It lexes the same captured source as the checked authoring-site query, rather

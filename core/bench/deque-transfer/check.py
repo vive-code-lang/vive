@@ -1,10 +1,10 @@
 """Compare VecDeque transfers against Rust and an independent allocation-failure model."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -12,6 +12,9 @@ CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 SOURCE = HERE / "transfer.vive"
 MASK = (1 << 64) - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls, native_rows
 
 
 def cases():
@@ -105,11 +108,6 @@ def model(case, deny):
     return True, h, attempts, events
 
 
-def invoke(program, cases, *args):
-    data = "".join(" ".join(map(str, row)) + "\n" for row in cases)
-    return sp.check_output([program, *args], input=data, text=True).splitlines()
-
-
 def refusals(tmp):
     lib = os.path.relpath(CORE / "std/owned_deque.vive", tmp)
     examples = {
@@ -140,23 +138,12 @@ def check(tmp, sanitize):
             HERE / "audit.c", "-o", exe], check=True)
     cube = list(cases())
     trials = []
-    for row,case in zip(invoke(rust,cube),cube,strict=True):
+    for case, row in zip(cube, native_rows(rust, cube), strict=True):
         ok, h, count, drops = model(case,-1)
         assert ok and list(map(int,row.split())) == [h,*(x[2] for x in drops)], (case,row,h,drops)
-        trials.extend((case,deny) for deny in range(-1,count+1))
-    refs = 0
-    for i,(row,(case,deny)) in enumerate(zip(invoke(exe,[(*case,d) for case,d in trials]),trials,strict=True)):
-        ok,h,count,drops = model(case,deny)
-        pieces = row.split()
-        assert list(map(int,pieces[:3])) == [int(ok),h,count], (case,deny,row,h,count)
-        assert [tuple(map(int,x.split(","))) for x in pieces[3:]] == drops, (case,deny,row,drops)
-        if i % 211 == 0 or (deny == -1 and case[1:3] == (0,0)):
-            extra = ["--deny-allocation",str(deny)] if deny >= 0 else []
-            ref = sp.check_output([BIN / "nativeC", "reference", SOURCE, "transfer_trace", *map(str,case),
-                                   *extra, "--fuel", "1500000"])
-            assert json.loads(ref) == {"status":"ok" if ok else "err","result":h if ok else None}, (case,deny,ref)
-            refs += 1
-    summary, = invoke(exe,[(*case,d) for case,d in trials],"--summary")
+        trials.extend((*case, deny) for deny in range(-1, count + 1))
+    refs = check_owner_calls(CORE, SOURCE, "transfer_trace", exe, trials, model, fuel=1_500_000)
+    summary, = native_rows(exe, trials, "--summary")
     initial, moved, read, grown, denied, reused = map(int,summary.split())
     assert initial and moved and read == initial + moved and grown and denied
     assert reused == 2 * sum(case[5] == 3 for case in cube)

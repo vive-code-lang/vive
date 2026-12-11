@@ -38,7 +38,8 @@ def ImportsUnit (owner child : String) (u : UnitSource) :=
   u.parsed.name.text = owner ∧ ∃ dep ∈ u.parsed.imports, dep.path.text = child
 
 theorem parents_iff (graph : ModuleGraph) (owner child : String) :
-    owner ∈ (parents graph).getD child [] ↔ ∃ u ∈ graph.modules, ImportsUnit owner child u := by
+    owner ∈ (parents graph).getD child [] ↔
+      ∃ u ∈ graph.modules, ¬graph.frames.contains u.parsed.name.text ∧ ImportsUnit owner child u := by
   let test := fun (edges : Vive.Source.Reachable.Imports) => owner ∈ edges.getD child []
   let add := fun (u : UnitSource) (edges : Vive.Source.Reachable.Imports) (dep : ImportDecl) =>
     edges.alter dep.path.text fun xs => some (u.parsed.name.text :: xs.getD [])
@@ -48,11 +49,16 @@ theorem parents_iff (graph : ModuleGraph) (owner child : String) :
     rw [HashMap.getD_alter]
     by_cases eq : dep.path.text = child <;>
       simp [eq,or_comm,eq_comm (b := owner),HashMap.getD_eq_getD_getElem?]
-  let link := fun (edges : Vive.Source.Reachable.Imports) (u : UnitSource) => u.parsed.imports.foldl (add u) edges
-  have unit (edges) (u : UnitSource) : test (link edges u) ↔ test edges ∨ ImportsUnit owner child u := by
+  let link := fun (edges : Vive.Source.Reachable.Imports) (u : UnitSource) =>
+    if graph.frames.contains u.parsed.name.text then edges else u.parsed.imports.foldl (add u) edges
+  have unit (edges) (u : UnitSource) : test (link edges u) ↔
+      test edges ∨ (¬graph.frames.contains u.parsed.name.text ∧ ImportsUnit owner child u) := by
     unfold link ImportsUnit
-    rw [folded _ _ test _ (each u)]
-    by_cases eq : u.parsed.name.text = owner <;> simp [eq]
+    by_cases hit : graph.frames.contains u.parsed.name.text
+    · simp [hit]
+    · simp only [hit,Bool.false_eq_true,↓reduceIte,not_false_eq_true,true_and]
+      rw [folded _ _ test _ (each u)]
+      by_cases eq : u.parsed.name.text = owner <;> simp [eq]
   change test (graph.modules.foldl link {}) ↔ _
   rw [folded _ _ test _ unit]
   simp [test]
@@ -69,14 +75,17 @@ theorem physical_iff : (visit (parents g) {} g.frames.keys).contains n ↔ Suppl
     induction path with
     | here => exact .direct (HashMap.mem_keys.mp source)
     | edge _ link ih =>
-      obtain ⟨u,mem,dep⟩ := (parents_iff ..).mp link
+      obtain ⟨u,mem,_,dep⟩ := (parents_iff ..).mp link
       exact .imported u mem dep ih
   · intro need
     induction need with
     | direct entry => exact ⟨_,HashMap.mem_keys.mpr entry,.here⟩
     | imported u source edge _ ih =>
-      obtain ⟨root,mem,path⟩ := ih
-      exact ⟨root,mem,path.edge ((parents_iff ..).mpr ⟨u,source,edge⟩)⟩
+      by_cases hit : g.frames.contains u.parsed.name.text
+      · rw [edge.1] at hit
+        exact ⟨_,HashMap.mem_keys.mpr (HashMap.mem_iff_contains.mpr hit),.here⟩
+      · obtain ⟨root,mem,path⟩ := ih
+        exact ⟨root,mem,path.edge ((parents_iff ..).mpr ⟨u,source,hit,edge⟩)⟩
 
 def DataOnly (u : UnitSource) :=
   (∀ d ∈ u.parsed.declarations, (d.value matches .domain .. | .record .. | .sum ..) = true) ∧
@@ -121,7 +130,7 @@ theorem pending_kept (source : g.frames[g.root]? = some pending)
     d ∈ (Vive.Source.frameRoot g).unit.declarations := by
   have projected : d ∈ (Vive.Surface.Frame.visibleProducts pending g.modules[0]!.parsed).unit.declarations :=
     Array.mem_append.mpr (.inl here)
-  simp only [Vive.Source.frameRoot,HashMap.getD_eq_getD_getElem?,source,Option.getD_some]
+  simp only [Vive.Source.frameRoot,source]
   split
   · exact projected
   split

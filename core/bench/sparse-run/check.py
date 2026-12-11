@@ -3,11 +3,13 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import struct
 import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_word_images
+
 issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 bins = issuer / ".lake/build/bin"
@@ -62,7 +64,8 @@ for index,(case,oracle,line) in enumerate(zip(cases,stock.splitlines(),replay("n
     overlaps=bool(result&1 and first!=dest and first<dest+stop-first and dest<stop)
     overlapping+=overlaps
     if index%617==0 or (overlaps and cap==4):
-        refs.append((*case,result,*b"".join(struct.pack("<Q",v) for v in items)))
+        assert len(items) == cap
+        refs.append((case, result, items))
     if index%1531==0 or (cap==4 and mask==15 and first==0 and dest==1 and stop in (0,1,3,4)):
         denials.extend((*case,deny) for deny in range(attempts))
 for row,line in zip(denials,replay("denied",denials),strict=True):
@@ -72,8 +75,8 @@ for row,line in zip(denials,replay("denied",denials),strict=True):
     assert not ok and result==maximum and attempts==deny+1
     assert events==[(i+1,tag) for i,tag in enumerate(tags) if i+1<deny],(row,line)
     tracked+=len(events)
-(out/"reference.tsv").write_text(tape(refs))
-reference=run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
+count = check_word_images(issuer, src, "shift_trace", out, refs, fuel=100_000)
+reference = f"{count} Reference shapes and balanced mandatory owners"
 errors={}
 for name,body,reason in (
     ("borrow","proc bad in cells:slots<word> ok = err =\n  locals ref:ref<word>\n  slots.borrow ref cells 0 ?\n  slots.move_within cells 0 1 1 -> done done\ndone:\n  drop ref\n  return ok","live read span or reference"),

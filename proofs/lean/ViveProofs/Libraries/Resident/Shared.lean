@@ -74,11 +74,11 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i <
   apply Produces.returns
   let body := g.body
   refine Produces.start body (n := 10) (s := w.sharedBank xs i j) ?_ rfl
-  refine At.write (body.site 0) 8 i.toUInt64 rfl ?_
-  refine At.write (body.site 1) 9 j.toUInt64 rfl ?_
+  refine At.set (body.site 0) i.toUInt64 rfl ?_
+  refine At.set (body.site 1) j.toUInt64 rfl ?_
   refine borrow (body.site 2) valid a rfl rfl ?_
   refine borrow (body.site 3) valid b rfl rfl ?_
-  refine At.call g.cmp (body.site 4) (·.set 7 (tag r)) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp (body.site 4) (·.set 7 (tag r)) ran rfl (restore_set rfl) ?_
   cases r with
   | none =>
     rw [permit rfl]
@@ -89,7 +89,7 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i <
     refine dropRef (body.site 5) y rfl ?_
     refine dropRef (body.site 6) x rfl ?_
     refine At.call g.decode (body.site 7) (fun s => (s.set 7 none).put 4 r) (Natural.decode g.decoder r)
-      rfl (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+      rfl (restore_pair rfl) ?_
     exact At.finish (body.site 8) (w.sharedArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
 
 theorem Layout.compares (g : Layout p q) (worker_ : Callable p g.cmp.proc w g.fallible) : Compares p q w := by

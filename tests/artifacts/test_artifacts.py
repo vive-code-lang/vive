@@ -1,6 +1,5 @@
 """Local synthetic archives only. No subprocess/download/real catalog access."""
 import argparse
-import ast
 from contextlib import contextmanager
 from copy import deepcopy
 import hashlib
@@ -17,7 +16,6 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 SUBJECT = HERE.parents[1]/"scripts/artifacts.py"
-LEGACY = HERE/"fixtures/legacy_artifacts.py"
 OUTPUT = None
 
 
@@ -71,7 +69,9 @@ class LocalRestore(unittest.TestCase):
             inventory='docs/artifacts/inventories/'+label+'.json',bytes=sum(len(raw) for raw,_ in contents.values()))
         inventory = dict(format='vive-evidence-cache-inventory/1',files=[
             dict(path=name,bytes=len(raw),mode=format(mode,'04o'),sha256=digest(raw)) for name,(raw,mode) in contents.items()])
-        self.write_inventory(entry,inventory); self.make_tar(label,[(name,raw,mode,tarfile.REGTYPE) for name,(raw,mode) in contents.items()])
+        self.write_inventory(entry, inventory)
+        self.make_tar(label, [(name, raw, mode, tarfile.REGTYPE)
+                              for name, (raw, mode) in reversed(contents.items())])
         return entry,inventory,contents
 
     def write_inventory(self, entry, inventory):
@@ -93,18 +93,19 @@ class LocalRestore(unittest.TestCase):
         for name,(raw,mode) in contents.items():
             path = root/name; self.assertEqual(path.read_bytes(),raw); self.assertEqual(stat.S_IMODE(path.stat().st_mode),mode)
 
-    def test_legacy_code_and_original_paths_are_preserved(self):
-        before = {n.name:n for n in ast.parse((LEGACY).read_bytes()).body if isinstance(n,ast.FunctionDef)}
-        after = {n.name:n for n in ast.parse((SUBJECT).read_bytes()).body if isinstance(n,ast.FunctionDef)}
-        for name in ('members','download','ensure','main'):
-            self.assertEqual(ast.dump(before[name]),ast.dump(after[name]),name)
+    def test_original_paths_require_the_whole_inventory_and_keep_existing_files(self):
         directory = self.root/'legacy/results'; directory.mkdir(parents=True)
         rules = '# synthetic-only/old.tar.gz\n/capture.bin\n/existing.bin\n# end\n'
         (directory/'.gitignore').write_text(rules); (directory/'existing.bin').write_bytes(b'leave old file unchanged')
         entry = dict(tag='synthetic-only',asset='old.tar.gz',directory='legacy/results',bytes=13,git_source='1'*40,
                      tracked_members=['tracked/fixture.txt'])
-        self.make_tar('old',[('legacy/results/capture.bin',b'old\0bytes',0o600,tarfile.REGTYPE),
-            ('legacy/results/existing.bin',b'archive version',0o644,tarfile.REGTYPE),('tracked/fixture.txt',b'tracked',0o644,tarfile.REGTYPE)])
+        records = [('legacy/results/capture.bin', b'old\0bytes', 0o600, tarfile.REGTYPE),
+                   ('legacy/results/existing.bin', b'archive version', 0o644, tarfile.REGTYPE)]
+        self.make_tar('old', records)
+        with self.assertRaisesRegex(ValueError, 'inventory'):
+            self.subject.restore(entry, 'git')
+        self.assertFalse((directory / 'capture.bin').exists())
+        self.make_tar('old', [*records, ('tracked/fixture.txt', b'tracked', 0o644, tarfile.REGTYPE)])
         self.assertEqual(self.subject.restore(entry,'git'),1)
         self.assertEqual((directory/'capture.bin').read_bytes(),b'old\0bytes')
         self.assertEqual(stat.S_IMODE((directory/'capture.bin').stat().st_mode),0o600)

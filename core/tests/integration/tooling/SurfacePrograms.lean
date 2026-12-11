@@ -1053,10 +1053,10 @@ private def poolRange : IO Unit := do
   let args := site.arguments.expanded.zip site.arguments.inputs
   let source := Frame.Expansion.source b
   let positions ← IO.ofExcept (Frame.Order.certify source wrong)
-  if (Framed.Grants.inputs site inv (.ofPositions positions) args).isOk then
+  if (Framed.Grants.inputs site inv (.ofPositions positions (.prepare source wrong)) args).isOk then
     throw (IO.userError "lost restoration of the full pool loan")
 
-def main : IO Unit := do
+def ProgramTests.programs : IO Unit := do
   poolRange
   octetEditor
   framedCalls

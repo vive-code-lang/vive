@@ -35,7 +35,7 @@ abbrev Expansion.source (t : Expansion commands ctx graph q) : Order.Program :=
 
 def certifyCommands (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
     (commands : Result Script) (bindings : Bindings ctx.linked graph := {}) :
-    Result ((body : Expansion commands ctx graph q) × Order.Positions body.source q) := do
+    Result ((body : Expansion commands ctx graph q) × Order.Positions body.source q × Lifetime.Checks body.source q) := do
   match commands with
   | .error e => throw e
   | .ok script =>
@@ -50,10 +50,11 @@ def certifyCommands (ctx : Selection.Context) (graph : Checked) (q : CheckedProc
       if valid : proc.decl.name = q.decl.name ∧
           proc.decl.nativeLeaf = none ∧ q.decl.nativeLeaf = none then
         let words ← certifyUses source.read q.decl.slots.length script.calculations
-        let held ← ReadUse.certify source q.decl.slots.length
+        let checks := Lifetime.Checks.prepare source q
+        let held ← ReadUse.certify checks
         let tests ← Predicate.certify source
         return ⟨⟨script,rfl,schedule,proc,by rwa [bindings.unique] at h,
-          order.valid,words.down,held.down,tests.down,valid.1,valid.2.1,valid.2.2⟩,order⟩
+          order.valid,words.down,held.down,tests.down,valid.1,valid.2.1,valid.2.2⟩,order,checks⟩
       else throw "expected a concrete framed definition"
 
 structure Translation (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)

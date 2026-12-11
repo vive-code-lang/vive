@@ -46,7 +46,7 @@ private theorem supplied (x : α) (k : α → Result β) : (Except.ok x >>= k) =
 
 theorem Matched.pack_out (h : Matched c g) (schema : Schema g) (types : HasOperands g (.pack dst ids))
     (ran : transfer c pc blocked s (.pack dst ids) = .ok out) : Output g s (.pack dst ids) out := by
-  refine ⟨?_,by simp [AccessFacts.Sources,Typing.writeRoots,Typing.loanSource]⟩
+  refine ⟨?_,fun _ _ _ _ hit => (List.not_mem_nil hit).elim⟩
   rw [pack_result]
   cases named : (c.slot dst).origins
   · rw [h.none_ _ named]
@@ -69,7 +69,7 @@ theorem Matched.pack_out (h : Matched c g) (schema : Schema g) (types : HasOpera
 
 theorem Matched.inject_out (h : Matched c g) (schema : Schema g) (types : HasOperands g (.inject dst tag ids))
     (ran : transfer c pc blocked s (.inject dst tag ids) = .ok out) : Output g s (.inject dst tag ids) out := by
-  refine ⟨?_,by simp [AccessFacts.Sources,Typing.writeRoots,Typing.loanSource]⟩
+  refine ⟨?_,fun _ _ _ _ hit => (List.not_mem_nil hit).elim⟩
   rw [inject_result]
   cases named : (c.slot dst).exactRoot?
   · have bare : g.roots dst = none := by

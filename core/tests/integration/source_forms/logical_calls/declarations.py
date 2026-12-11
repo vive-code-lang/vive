@@ -515,6 +515,27 @@ fn caller(Key:word) -> a b c:word
             path.write_text(source + "fn caller(key:Key) -> y:word = 1\n")
             self.assert_rejected([VIVE, "check", path], "Key")
 
+    def test_method_group_shadows_shorter_outer_path(self):
+        source = """signature Base box:word
+signature Loan data:ref<word>
+signature Inner ..box:Loan
+signature Pair ..left:Inner ..right:Loan
+interface Pick
+  fn get(self:ref<Self>, ..Pair) -> view:ref<word>@left.box.data
+fn caller(..left:Base) -> observed original other:word
+  using pick:Pick := fn =>
+    return &left.box.data
+  fn:word := 3
+  m := fn +% left.box
+  borrowed := pick.get(&left.box, &m)?
+  ref.word(observed, borrowed)
+  drop(borrowed)
+  return observed left.box m
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 7) == (7, 7, 10)
+        self.check_framed()
+
     def test_contextual_loan_source(self):
         source = """interface Pick
   fn get(self:ref<Self>, first second:ref<word>) -> view:ref<word>@first

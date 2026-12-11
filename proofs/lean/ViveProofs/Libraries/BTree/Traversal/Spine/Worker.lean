@@ -24,7 +24,7 @@ private theorem leaf (marker : t.child 0 = 0) (stop : ∀ i, i ≤ t.count → t
   have closed : rest g.r (t.left i) (t.right i) = first g.r (t.left i) (t.right i) := by rw [eq]; simp [first,rest]
   have first_ : g.at_ (t.rank (leading g.r t.count)) = g.first l h :=
     (begin_ t g.r nz).symm.trans (closed.trans (outer t g.r))
-  refine At.compute (w.body.site 7) 8 (add a 10) rfl ?_
+  refine At.bin (w.body.site 7) (add a 10) rfl ?_
   refine g.v.load (w.body.site 8) (t.links (Nat.zero_le _)) marker rfl rfl ?_
   refine At.zero (w.body.site 9) 0 rfl (fun _ => ?_) (by simp)
   exact At.rebase (done w g (after s (first_ ▸ ready) .refl)) rfl
@@ -37,7 +37,7 @@ private theorem branch (live : t.child 0 ≠ 0)
   have last : g.rest (t.left i) (t.right i) = g.at_ (t.rank (leading g.r t.count)) := begin_ t g.r nz
   have start_ : g.first (t.left i) (t.right i) = g.first l h := outer t g.r
   have next := more i (edge_low t g.r) s (last ▸ ready) (fun _ => room) (start_ ▸ after)
-  refine At.compute (w.body.site 7) 8 (add a 10) rfl ?_
+  refine At.bin (w.body.site 7) (add a 10) rfl ?_
   refine g.v.load (w.body.site 8) (t.links (Nat.zero_le _)) (show g.v.cell _ = t.child 0 from rfl) rfl rfl ?_
   refine testZero (w.body.site 9) (show t.child 0 < UInt64.size from g.v.nodes.sized _) rfl (fun hit => (live hit).elim) (fun _ => ?_)
   refine At.zero (w.body.site 10) g.r rfl ?_ ?_
@@ -46,7 +46,7 @@ private theorem branch (live : t.child 0 ≠ 0)
     exact At.rebase next rfl
   · intro right
     rw [show i = t.count by simp [i,edge,right]] at next
-    refine At.compute (w.body.site 11) 8 (add (a+10) t.count) rfl ?_
+    refine At.bin (w.body.site 11) (add (a+10) t.count) rfl ?_
     refine g.v.load (w.body.site 12) (t.links (Nat.le_refl _)) (show g.v.cell _ = t.child _ from rfl) rfl rfl
       (At.jump (w.body.site 13) ?_)
     exact At.rebase next rfl
@@ -71,7 +71,7 @@ theorem worker (s : Tape) (tree : Tree g.v a l h z ∨ (a = 0 ∧ l = h)) (ready
     have post : Expect g a (g.first l h) s m (result g a s (g.first l h) m) :=
       fun out valid edit => ⟨out,rfl,rfl,rfl,valid,edit⟩
     refine Produces.start w.body (n:=9) (s:=base g a s Bank.empty) ?_ rfl
-    refine At.write (w.body.site 0) 6 a.toUInt64 rfl ?_
+    refine At.set (w.body.site 0) a.toUInt64 rfl ?_
     rcases tree with yes | ⟨rfl,eq⟩
     · exact walk w g yes s ready room post Bank.empty
     · have same : g.rest l h = g.first l h := by simp [Region.first,Region.rest,first,rest,eq]

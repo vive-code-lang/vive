@@ -2,7 +2,7 @@
 import ViveProofs.Parser.Layout.Marks
 import ViveProofs.Parser.Family.Fragment.Resolve
 import ViveProofs.Text.Join
-import ViveProofs.Text.Prefix
+import ViveProofs.Parser.Family.Grammar.Private
 import ViveProofs.Wire.Decimal
 
 /-! The physical root position and the nested source line numbers identify
@@ -182,7 +182,7 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       obtain ⟨u,v,eq,_⟩ := List.lookup_eq_some_iff.mp found
       refine ⟨[],e,rest,rfl,inside.1,inside.2,name,entry,issued,registered,key,by simp [eq],?_,rfl⟩
       unfold LocalRow.annotate
-      split <;> rfl
+      repeat' first | split | rfl
     · have again : source.mark? rest (e.original i) = some mark := by
         by_cases left : i < e.start
         · simpa [left,Replacement.original] using hit
@@ -190,6 +190,17 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
           simpa [left,right] using hit
       obtain ⟨xs,k,ys,rfl,valid⟩ := ih again
       exact ⟨e::xs,k,ys,rfl,valid⟩
+
+/-- A colon after a private root can introduce its type or label an
+    operand. The label keeps the authored spelling and the place stays private. -/
+theorem private_label (t : Vive.Surface.Token) (name : String) (defer : Bool) :
+    let decl := Layout.Marks.renamed t {width := t.text.length, use := .label name} defer
+    decl.text = privateSymbol t.text ∧ decl.operandName.text = name := by
+  have hidden : Vive.Identifier.privateName (privateSymbol t.text) := by
+    apply (privateName_iff _).mpr
+    apply (Text.startsWith_iff ..).mpr
+    exact ⟨(t.text.drop privateStem.length ++ "i").toList, by simp [privateSymbol,String.append_assoc]⟩
+  simp [Layout.Marks.renamed,Vive.Surface.Token.operandName,hidden]
 
 theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)
     (out : (Logical.privateTokens sites tokens defer)[i]? = some result) (changed : result ≠ input) :
