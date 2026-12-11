@@ -121,6 +121,22 @@ def childNames (calls : Callables) (locals : Callables := {}) : ChildNames :=
 def reborrows (calls : Callables) (ty : String) : Bool :=
   calls.storageType? ty matches some (.ref _)
 
+def residentType? (calls : Callables) (ty : String) : Option String := do
+  match ← calls.storageType? ty with
+  | .array _ elem | .buf elem | .slots elem | .cell elem | .view true elem | .named "mutslice" [elem] =>
+    return elem.spelling
+  | _ => none
+
+/-- The resident has no named actual. Use the store's element type to
+    infer a generic output just as a regular input type would. -/
+def residentEvidence (calls : Callables) (callee : Callable)
+    (store : Option String) : Array (Source.Formal × String) := Id.run do
+  let some ty := store | return #[]
+  if callee.typeParams.isEmpty then return #[]
+  let some resident := callee.frame.formals.head? | return #[]
+  let some elem := calls.residentType? ty | return #[]
+  return #[(resident,elem)]
+
 end Callables
 
 end Vive.Surface.Frame

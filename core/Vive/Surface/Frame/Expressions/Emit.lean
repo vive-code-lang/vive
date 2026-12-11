@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.CallScope.Views
+import Vive.Surface.Frame.Parser
 
 /-! Lowering primitives for branches, typed result slots and scalar conversions. -/
 

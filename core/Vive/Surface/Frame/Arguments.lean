@@ -1,28 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.Forwarding
 
 /-! Supply operands for a logical or physical call before evaluation.
     Explicit operands keep their positions and their written modes. -/
 namespace Vive.Surface.Frame
-
-private def missingPlace (key : String) := s!"no visible place '{key}' to forward"
-
-private def requireVisible (site : Token) (key : String) : Compile Unit := do
-  unless (← get).cursor.hasPlace key do problem site (missingPlace key)
-
-def requireRole (site : Token) (key : String) (live : Bool) : Compile Unit :=
-  if key == anonymousResult then problem site "supply the anonymous result positionally"
-  else if live then requireVisible site key else pure ()
-
-/-- Physical forwarding can introduce vacant destinations in a logical fn.
-    A live input must be visible even when an internal slot has its name. -/
-def forwardActuals (site : Token) (args : List α) (fields : List (String × Bool))
-    (spelling : α → String) (supply : String → α) : Compile (List α) :=
-  expandRangeM site args fields (fun arg => spelling arg == "..") fun _ omitted =>
-    omitted.mapM fun (key,live) => do
-      requireRole site key (live || (← get).logical.isNone)
-      return supply key
 
 /-- A bare range uses a declared default for an absent lexical input.
     A field range resolves its members and any requested lexical fallback. -/
@@ -63,7 +45,7 @@ def suppliedOperand (s : State) (label : Token) : Option OperandRange → Except
         let selected := name.getD "selected field"
         throw s!"ambiguous '{label.text}' between '{selected}' and local '{label.text}', supply a named operand"
     return value
-  | _ => if s.cursor.hasPlace label.text then .ok (s.cursor.placeExpr label) else .error (missingPlace label.text)
+  | _ => if s.cursor.hasPlace label.text then .ok (s.cursor.placeExpr label) else .error (missingForwardedPlace label.text)
 
 def State.sourceFields (s : State) := s.shapes.shapeOf? (fun n => s.types[s.path n]?)
 
