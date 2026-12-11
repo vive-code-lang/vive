@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Layout.Line
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.TypePolicy
 
-/-! Expand a written member list before the ordinary typed statement
+/-! Normalize bindings and field updates before the typed statement
     reader and its independent correspondence reader. Each operand keeps
     its source tokens so name resolution happens at the individual write. -/
 namespace Vive.Surface.Frame.Logical.Updates
@@ -145,9 +145,19 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
+private def typedBinding? (ts : Array Token) (i : Nat) : Option Nat := do
+  guard (atHead ts i)
+  let name := if ts[i]!.text == "using" then Layout.Line.usingName ts i else i
+  typedInitializer? ts name
+
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
-    if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
+    if let some eq := typedBinding? ts i then
+      let acc := out ++ ts.extract copied i
+      let acc := if ts[i]!.text == "using" then acc else acc.push (ts[i]!.toSite.token "let")
+      let acc := (acc ++ ts.extract i eq).push (ts[eq]!.toSite.token "=")
+      scan path ts (max (i+1) (eq+1)) (eq+1) acc
+    else if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
       let start := statementStart ts i
       match callAssignment i {path,tokens:=ts,pos:=start,logicalFrame:=true} with
       | .error e _ => .error e

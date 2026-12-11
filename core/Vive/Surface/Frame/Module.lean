@@ -1,41 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Entry
-import Vive.Surface.Frame.Statements
 import Vive.Surface.Preamble
 
 namespace Vive.Surface.Frame
-
-def Declaration.lower (d : Declaration) (path : String) (file : Option String) : Except String Source.Declaration := do
-  return (← Frame.lower path file {header := d.header, procedure := some d.procedure} d.body)[0]!
-
-/-- The declaring module supplies the empty value through an ordinary checked constructor. -/
-def elaborateDeclaration (calls : Callables) (shapes : RecordShapes) (d : Source.Declaration) :
-    Except String (Array Source.Declaration) := do
-  let some (_,fields) := d.emptyValue? | Interface.elaborate calls d
-  let (_,_, kind :: ty :: tail) := Source.recordModifiers d.words | d.header.problem "expected a nominal declaration"
-  let file := d.header.file
-  let path := file.getD "<source>"
-  let (initializer,body) ← match kind with
-    | "record" =>
-      let defaults := String.join (fields.map fun (k,n) => ", " ++ k ++ ": " ++ toString n)
-      pure (" = .(..0" ++ defaults ++ ")","")
-    | "variant" =>
-      let arms := Core.Syntax.Variants.declaredArms (Source.recordMembers tail).fields
-      let some (tag :: payload) := arms.head?
-        | d.header.problem "derive zero needs a variant case"
-      let params ← if payload.isEmpty then pure [] else shapes.fields ty (some tag)
-      let args := params.zipIdx.map fun ((_,t),i) => (s!"item{i}",t)
-      let values := args.map fun (n,t) => s!"  using on fail {n}:{t} = ..0"
-      let inject := String.intercalate " " (["  inject result",tag] ++ args.map Prod.fst)
-      pure ("",String.intercalate "\n" (values ++ [inject]))
-    | _ => d.header.problem "expected a private product or variant"
-  let name := Callables.zeroFactory ty
-  let text := "fn " ++ name ++ "() -> result:" ++ ty ++ initializer
-  let tokens ← lexFrame path text d.header.number
-  let h ← Logical.parseTokens path file tokens {} {} ""
-  let h := {h with declaration := {h.declaration with emptyValue? := some (ty,fields)}}
-  let helper ← Logical.lower path file h body (d.header.number + 1) shapes calls
-  return #[d] ++ helper
 
 def headPosition (ts : Array Token) (start : Nat) :=
   if ts[start]!.text == "pub" then start+1 else start

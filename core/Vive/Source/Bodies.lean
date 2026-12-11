@@ -7,6 +7,7 @@ import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Module
+import Vive.Surface.Frame.Statements
 import Vive.Source.AssemblyText
 
 /-! Read the bodies of a Core module, including embedded Surface

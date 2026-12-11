@@ -186,7 +186,7 @@ private def nestedScopes (path : String) (h : Header) (braced : Bool)
       continue
     stack := stack.dropWhile (·.1 >= level)
     let visible := stack.head?.map Prod.snd |>.getD h.inputGroups
-    if token.text == "fn" && i > 0 && ["=","move"].contains ts[i-1]!.text then
+    if token.text == "fn" && i > 0 && ["=",":=","move"].contains ts[i-1]!.text then
       body := if braced then Calls.through ts.size (fun j => !["{",";","<eof>"].contains ts[j]!.text) (i+1)
               else (Layout.scan ts token.line false (i+1) false).1
       let params := ts.extract (i+1) body

@@ -46,8 +46,9 @@ def targets (row : String) : Array String := Id.run do
       return b.names
     return #[]
   if head == "using" then
-    let pos := if second == "on" && word (start+2) == "fail" then start+3 else start+1
+    let pos := Logical.Layout.Line.usingName ts start
     return if ["=",":=",":"].contains (word (pos+1)) then #[word pos] else #[]
+  if (Logical.typedInitializer? ts start).isSome then return #[head]
   if head == "place" then return if word (start+2) == "=" then #[second] else #[]
   if head != "let" && Logical.Calls.reserved.contains head then return #[]
   let first := if head == "let" then start+1 else start

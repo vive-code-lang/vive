@@ -84,6 +84,17 @@ def savePlaceIndex (position : Expr) : Compile PlaceIndex := do
   emit position.site ["set",saved,value]
   return .saved saved
 
+def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) (cells : Option Core.PackedFormat := none) : Compile Unit := do
+  let s ← get
+  let symbols := s.shapes.withSelections s.calls s.cursor.values? s.types s.bindings s.cursor.fieldNames s.cursor.procedureNames
+  let base := s.path (selectedPath symbols b.path)
+  let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices cells with
+    | .ok names => pure names
+    | .error why => problem b.target why
+  for (alias,path) in names do
+    if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
+    modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
+
 def operand : Compile String := do evaluator.word (← syntaxP valueExpression)
 
 /-- A named descriptor is already in place. Capture a computed element
