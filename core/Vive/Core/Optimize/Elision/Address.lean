@@ -42,6 +42,9 @@ def writes (inputs : Frames) (op : Op) (ok : Bool) : Option (List Nat) :=
       fun i => !addressKept inputs.payload.get i ok op)
   | .store .. | .choice => some []
   | .bank (.copy d ..) => some [d]
+  -- Keep a local loan as a boundary for indexed access optimization.
+  -- Carrying bounds across it can duplicate a lookup loop to guard a span.
+  | .borrow _ _ ⟨false,_⟩ => none
   | _ => ScalarInputs.written ok op
 
 end Vive.Core.Optimizer.Elision

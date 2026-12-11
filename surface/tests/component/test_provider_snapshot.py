@@ -11,6 +11,7 @@ from unittest.mock import patch
 from surface.tools import core_interface
 from surface.tools import provider_snapshot as snapshot
 from surface.tools.edit import EditError
+from surface.tools.native_frontend import request
 
 
 class ProviderSnapshots(unittest.TestCase):
@@ -25,6 +26,28 @@ class ProviderSnapshots(unittest.TestCase):
 
     def decode(self, value=None):
         return snapshot.decode(self.path, self.envelope if value is None else value)
+
+    def test_saved_integer_requirement_binds_like_a_direct_query(self):
+        self.path.write_text("""fn same<T>(left right:T) -> answer:word
+  let a:T[1] = [left]
+  let b:T[1] = [right]
+  let x y:T[]
+  slice.open x a 0 1 ?
+  slice.open y b 0 1 ?
+  slice.equal answer x y
+""")
+        client = """module client;
+pub domain Value = word;
+pub domain Empty = 0..0;
+compare(left:Value, right:Value)->Result[Value,Empty] = same[word];
+pub run(left:Value, right:Value)->Result[Value,Empty] { return compare(left,right); }
+"""
+        interface = core_interface.read_projection(self.path, engine='surface')
+        fields = dict(path='<source>', source=client, provider=str(self.path))
+        direct = request('inspect', **fields)['providers']['compare']
+        saved = request('inspect', **fields, providerInterface=interface)['providers']['compare']
+        self.assertEqual(direct['callee'], 'same<word>')
+        self.assertEqual(saved, direct)
 
     def test_exact_bytes_unknown_interface_facts_and_stable_identity(self):
         value = self.decode()

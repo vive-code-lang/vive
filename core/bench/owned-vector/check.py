@@ -46,7 +46,7 @@ REJECTED = {
         proc bad in x:SelectWord<MisspelledRecord> ok x err x
           return ok
         end"""),
-    "duplicate_field": ("duplicate slot in record transfer", """
+    "duplicate_field": ("duplicate slot in record transfer: 'source'", """
         proc bad in source:owner out?:Pair ok out err -
           pack out source source
           return ok

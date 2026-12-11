@@ -14,10 +14,7 @@ def describe (q : Proc) (s : Slot) : SSA.Formal :=
 def key (pc i : Nat) (ok live : Bool) := if live then Value.result pc i ok else .vacant
 
 def argument (pc : Nat) (e : SiteEffects) (x : Nat × SSA.Formal) :=
-  let (i,f) := x
-  let s := if f.input then e.read i else e
-  if f.sharedReference then s else
-    (s.write true i (.value (key pc i true f.success))).write false i (.value (key pc i false f.refusal))
+  e.argument pc x.1 x.2 x.2.sharedReference
 
 def formal (pc : Nat) (q : Proc) (e : SiteEffects) (x : Nat × Slot) := argument pc e (x.1,describe q x.2)
 
@@ -52,19 +49,18 @@ theorem formula (types : calls.get! name = signature q) (arity : args.length = q
   rw [convert _ (fun e x => argument pc e (fromIndex x)) (by
     rintro ⟨i,j⟩ e
     dsimp only [fromIndex,argument]
-    simp only [List.forIn_cons,List.forIn_nil,Id.bind_eq,Id.pure_eq]
-    cases ((signature q)[j]!).input <;> cases ((signature q)[j]!).sharedReference <;> rfl)]
+    cases ((signature q)[j]!).sharedReference <;> rfl)]
   rw [←List.foldl_map (f:=fromIndex),show args.zipIdx.map fromIndex = _ from args_eq arity,List.foldl_map]
   rfl
 
 theorem reads (e : SiteEffects) : (formal pc q e (i,s)).reads = if s.live then e.reads.insert i else e.reads := by
-  unfold formal argument describe
+  unfold formal argument SiteEffects.argument describe
   dsimp only
   cases s.live <;> cases s.sharedReferenceInput <;> rfl
 
 theorem entries (e : SiteEffects) : changes (formal pc q e (i,s)) (side ok) = if s.sharedReferenceInput then changes e (side ok)
     else (i,Definition.value (key pc i ok (q.liveOnExit ok s))) :: changes e (side ok) := by
-  unfold formal argument describe
+  unfold formal argument SiteEffects.argument describe
   dsimp only
   cases s.live <;> cases s.sharedReferenceInput <;> cases ok <;> rfl
 

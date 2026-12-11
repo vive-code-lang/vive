@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import Vive.Core.Check.Join
 import Vive.Core.Typing.Join
 
@@ -12,34 +13,8 @@ open Analysis (Domain)
 
 theorem ordered_unique {xs ys : List Nat} (a : xs.Pairwise (· ≤ ·)) (b : ys.Pairwise (· ≤ ·))
     (left : xs.Nodup) (right : ys.Nodup) (same : ∀ i, i ∈ xs ↔ i ∈ ys) : xs = ys := by
-  induction xs generalizing ys with
-  | nil =>
-    cases ys with
-    | nil => rfl
-    | cons y ys => have := (same y).mpr List.mem_cons_self; contradiction
-  | cons x xs ih =>
-    cases ys with
-    | nil => have := (same x).mp List.mem_cons_self; contradiction
-    | cons y ys =>
-      obtain ⟨leastA, ax⟩ := List.pairwise_cons.mp a
-      obtain ⟨leastB, bys⟩ := List.pairwise_cons.mp b
-      obtain ⟨freshA, dx⟩ := List.nodup_cons.mp left
-      obtain ⟨freshB, dy⟩ := List.nodup_cons.mp right
-      have xy := List.mem_cons.mp ((same x).mp List.mem_cons_self)
-      have yx := List.mem_cons.mp ((same y).mpr List.mem_cons_self)
-      have eq : x = y := by
-        rcases xy with eq | h
-        · exact eq
-        rcases yx with eq | k
-        · exact eq.symm
-        exact Nat.le_antisymm (leastA _ k) (leastB _ h)
-      subst y
-      congr 1
-      apply ih ax bys dx dy
-      intro i
-      by_cases e : i = x
-      · simp [e, freshA, freshB]
-      simpa [e] using same i
+  exact (Analysis.ListCounts.perm_of_mem left right same).eq_of_sorted
+    (fun _ _ _ _ => Nat.le_antisymm) a b
 
 private def indexed (n : Nat) (ps : List Nat) :=
   ((Std.HashSet.ofList ps).toList.filter (· < n)).mergeSort

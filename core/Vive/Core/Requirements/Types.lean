@@ -20,9 +20,16 @@ def Property.name : Property → String
   | .cObject => "cObject"
   | .integer => "integer"
 
+def Property.ofName? (name : String) : Option Property :=
+  [Property.duplicate, .forget, .dispose, .mobile, .sharedElement, .key, .order, .cObject, .integer].find?
+    (·.name == name)
+
+theorem Property.ofName?_name (p : Property) : ofName? p.name = some p := by
+  cases p <;> decide
+
 inductive Predicate where
   | property (kind : Property) (type : Ty)
-  | binding (method : String) (types : List Ty)
+  | binding (call : ProcInstance)
   | workerSafe (call : ProcInstance)
   | isolated (call : ProcInstance)
   | restricted (call : ProcInstance) (policy : Effects.Policy)
@@ -32,14 +39,18 @@ inductive Predicate where
   | bytePlain (type : Ty)
   deriving DecidableEq, Inhabited, Repr, Hashable
 
-def Predicate.subst (bindings : List (String × Ty)) : Predicate → Predicate
-  | .property kind type => .property kind (type.subst bindings)
-  | .bytePlain ty => .bytePlain (ty.subst bindings)
-  | .binding name types => .binding name (types.map (·.subst bindings))
-  | .workerSafe call => .workerSafe (call.subst bindings)
-  | .isolated call => .isolated (call.subst bindings)
-  | .restricted call policy => .restricted (call.subst bindings) policy
-  | .sharedBank call i => .sharedBank (call.subst bindings) i
-  | .disposeOnFault call ty => .disposeOnFault (call.subst bindings) (ty.subst bindings)
+/-- Transform the value types and procedure applications in a requirement. -/
+@[inline] def Predicate.map (type : Ty → Ty) (call : ProcInstance → ProcInstance) : Predicate → Predicate
+  | .property kind ty => .property kind (type ty)
+  | .bytePlain ty => .bytePlain (type ty)
+  | .binding app => .binding (call app)
+  | .workerSafe app => .workerSafe (call app)
+  | .isolated app => .isolated (call app)
+  | .restricted app policy => .restricted (call app) policy
+  | .sharedBank app i => .sharedBank (call app) i
+  | .disposeOnFault app ty => .disposeOnFault (call app) (type ty)
+
+def Predicate.subst (bindings : List (String × Ty)) (goal : Predicate) : Predicate :=
+  goal.map (·.subst bindings) (·.subst bindings)
 
 end Vive.Core.Requirements

@@ -47,6 +47,10 @@ theorem reference_writes (raw : runOp policy s m op = .ok out)
     split at done <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact Range.set_other dst _
+  case borrow dst source path =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok raw
+    cases done; cases known
+    exact Range.set_other dst _
   case openSlice dst source start count =>
     obtain ⟨_,_,next⟩ := Result.bind_ok raw
     dsimp only at next

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import ViveProofs.Scheduling.Scope.Usage.Registration
 
 namespace ViveProofs.Scheduling.Scope.Usage
@@ -27,18 +28,6 @@ theorem launched (p : Parsed group raw spec) (start : s.pending.isEmpty)
   refine ⟨(d.trans next.frame.depth).symm,fun x => ?_⟩
   rw [←next.retains placed,added,zero,Nat.zero_add]
 
-private theorem nodup {xs : List String} (bound : ∀ x, xs.count x ≤ 1) : xs.Nodup := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    have once := bound x
-    rw [List.count_cons_self] at once
-    refine List.nodup_cons.mpr ⟨List.count_eq_zero.mp (by omega),ih ?_⟩
-    intro y
-    have hy := bound y
-    rw [List.count_cons] at hy
-    omega
-
 /-- Every finite lexical path through the continuation consumes
     a permutation of precisely the distinct launch names. -/
 structure ExactlyOnce (spec : Concurrency.Scope) : Prop where
@@ -50,7 +39,8 @@ private theorem counts {spec : Concurrency.Scope} (init : depth s = (i,i))
     (end_ : t.pending.isEmpty) (flow : Follows false (ofBlock spec.tail) s t) : ExactlyOnce spec := by
   have at_ : accessible s := by unfold accessible; rw [init]
   have inside : entered s := Nat.le_of_eq at_.symm
-  refine ⟨nodup (fun x => ?_),fun path => List.perm_iff_count.mpr (fun x => ?_)⟩
+  refine ⟨Vive.Analysis.ListCounts.nodup_iff.mpr (fun x => ?_),
+    fun path => List.perm_iff_count.mpr (fun x => ?_)⟩
   · rw [←start]; unfold owed; split <;> omega
   · have eq := (flow.history inside).counts path (.inl at_) x
     simpa [start,owed_empty end_] using eq.symm
