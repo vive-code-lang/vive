@@ -1,10 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.IntegerOp
 import Vive.Source.Targets
 import Vive.Surface.Concurrency.Dispatch
 import Vive.Surface.Lanes
-import Vive.Surface.Lowering.Numeric
-import Vive.Surface.Lowering.Observe
+import Vive.Surface.Lowering.Arithmetic
 import Vive.Surface.Export.Span
 import Vive.Surface.Ownership.Lower
 import Vive.Surface.Provider.Emit
@@ -14,69 +12,6 @@ import Vive.Core.ByteLayout
 namespace Vive.Surface
 open Vive.Source (Line)
 open Lowering
-
-/-- Only physical snapshots and unassigned bindings may name reusable definitions.
-    A mutable source variable must never inherit a fact about its previous contents. -/
-private def stableOperand (operand : String) : Emit Bool := do
-  return !(← get).mutableHomes.contains operand
-
-private def forwardFacts (dest source : String) : Emit Unit := do
-  let b ← get
-  if let some v := b.differences[source]? then modify fun a => {a with differences := a.differences.insert dest v}
-  if let some v := b.quotients[source]? then modify fun a => {a with quotients := a.quotients.insert dest v}
-  if let some v := b.products[source]? then modify fun a => {a with products := a.products.insert dest v}
-
-private def arithmetic (t : Token) (left right : Value) : Emit Value := do
-  let s := t.toSite
-  let x := left.operand
-  let y := right.operand
-  if let some cmp := comparison? t.text then
-    unless left.kind == right.kind && (left.kind == .word || (left.kind == .boolean && (cmp.op matches .eq))) do
-      problem s "S_TYPE" "comparison requires compatible scalar operands"
-    let r ← slot
-    let (op,a,b) := cmp.operands x y
-    let inv := cmp.reversed
-    if (← get).observed.isSome then Observe.predicate t.text x y (.select r 1 0)
-    emit s ["select."++op,r,a,b,if inv then "0" else "1",if inv then "1" else "0"]
-    return {operand := r, kind := .boolean, upper := 1}
-  let some op := IntegerOp.parse? t.text | problem s "S_TYPE" "expected an integer operator"
-  discard <| typed s left .word; discard <| typed s right .word
-  let r ← slot
-  if op matches .div | .rem then
-    let unused ← slot
-    let (q,m) := if op == .div then (r,unused) else (unused,r)
-    emit s [op.wordOpcode,q,m,x,y,"else",← refusal]
-    if op == .div && (← stableOperand y) then
-      let cap := ⟨left.upper,(← get).differences[x]?⟩
-      modify fun b => {b with quotients := b.quotients.insert r ⟨y,cap⟩}
-    return {operand := r, upper := if op == .rem then min left.upper (right.upper-1) else left.upper}
-  if op == .sub then
-    if right.upper > left.lower && !(← get).bounds.ordered.contains (y,x) then emit s ["le",y,x,"else",← refusal]
-    if ← stableOperand y then modify fun b => {b with differences := b.differences.insert r (y,left.upper)}
-  if op matches .shiftL | .shiftR then
-    if right.upper ≥ 64 then emit s ["le",y,"63","else",← refusal]
-    if op == .shiftL && left.upper > limit >>> min right.upper 63 then
-      let bound ← slot
-      emit s ["shr",bound,toString limit,y]
-      emit s ["le",x,bound,"else",← refusal]
-  emit s [op.wordOpcode,r,x,y]
-  let b ← get
-  let cap := if op matches .mul | .wrapMul then b.bounds.capacity? x y else none
-  if let some known := cap then modify fun b => {b with products := b.products.insert r known}
-  let fitsSum := fun prod base => (b.products[prod]?.bind (·.base)).any (·.1 == base)
-  if op == .add && left.upper+right.upper > limit && !fitsSum x y && !fitsSum y x then emit s ["le",x,r,"else",← refusal]
-  if op == .mul && left.upper*right.upper > limit && cap.isNone then
-    let top ← slot
-    emit s ["mulhi",top,x,y]; emit s ["eq",top,"0","else",← refusal]
-  let upper := match op with
-    | .band => min left.upper right.upper
-    | .shiftR | .wrapShiftR => left.upper >>> (right.literal.getD 0 % 64)
-    | .shiftL | .wrapShiftL => min limit (left.upper <<< min right.upper 63)
-    | .add | .wrapAdd => min limit (left.upper+right.upper)
-    | .mul | .wrapMul => min (cap.map (·.available) |>.getD limit) (left.upper*right.upper)
-    | .sub => left.upper
-    | _ => limit
-  return {operand := r, upper}
 
 private def literalValue (s : Site) (n : Nat) : Emit Value := do
   if n > limit then problem s "S_CONSTANT" "literal exceeds the unsigned word range"
@@ -91,15 +26,6 @@ private def view (t : Token) : Emit Binding := do
   let v ← findVar t
   unless [.bytes,.mutableBytes,.words].contains v.kind do problem t.toSite "S_VIEW" "this read requires an incoming view"
   return v
-
-private def loweredArithmetic (op : Token) (leftTy : Option Ty) (a b : Value) : Emit Value := do
-  let env := (← read).types
-  if signed (leftTy.bind env.domain) then
-    if let some c := comparison? op.text then
-      if c.op matches .eq then return ← arithmetic op a b
-      return ← arithmetic op {operand := ← biased op.toSite a.operand} {operand := ← biased op.toSite b.operand}
-    return ← signedArithmetic op a.operand b.operand
-  Observe.operator op a b (arithmetic op a b)
 
 private def constrain (s : Site) (ty : Option Ty) (v : Value) : Emit Value := do
   if let some t := ty then guardResult s t v else pure v
@@ -209,12 +135,12 @@ mutual
       let left ← value a
       -- Core shifts already reduce their count modulo the word width. Preserve the Surface
       -- range for guarding overflow, and feed the shift its original count.
-      if (op.text == "<<" || op.text == ">>") && !signed (ty.bind c.types.domain) then
-        if let .binary mask base (.literal _ 63) := b then
-          if mask.text == "&" then
+      if let .binary mask base (.literal _ 63) := b then
+        if let some shift := IntegerOp.shift? op.text then
+          if mask.text == "&" && !shift.wraps && !signed (ty.bind c.types.domain) then
             let count ← typed mask.toSite (← Observe.hold left (value base)) .word
             let reduced := if let some n := count.literal then constant (n % 64) else {count with upper := min 63 count.upper}
-            return ← constrain op.toSite ty (← arithmetic op left reduced)
+            return ← constrain op.toSite ty (← unsignedArithmetic op.toSite shift left reduced)
       let operandTy ← if (comparison? op.text).isSome then typeOf? a else pure ty
       let raw ← loweredArithmetic op operandTy left (← Observe.hold left (value b))
       constrain op.toSite ty raw
@@ -328,11 +254,7 @@ mutual
           emit op.toSite ["eq",predicate.operand,"1","->",yes,no]
           return (before,before)
         let x ← value a; let y ← Observe.hold x (value b)
-        unless x.kind == y.kind && (x.kind == .word || (x.kind == .boolean && ["==","!="].contains op.text)) do
-          problem op.toSite "S_TYPE" "comparison requires compatible scalar operands"
-        let signedCompare := signed (lhsType.bind (← read).types.domain) && !(cmp.op matches .eq)
-        let lx ← if signedCompare then biased op.toSite x.operand else pure x.operand
-        let ry ← if signedCompare then biased op.toSite y.operand else pure y.operand
+        let (lx,ry,signedCompare) ← comparisonInputs op.toSite cmp lhsType x y
         let (test,l,r) := cmp.operands lx ry
         let inv := cmp.reversed
         Observe.test route op.text lx ry
