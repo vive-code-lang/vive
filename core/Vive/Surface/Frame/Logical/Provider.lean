@@ -157,8 +157,10 @@ def providerMode (tokens : Array Token) : Nat × List String :=
   | "transfer" => (3,[mode,"nounwind"])
   | _ => (2,["nounwind"])
 
+def assignment? (tokens : Array Token) := (bodyMarker? tokens).filter fun i => tokens[i]!.text == "="
+
 def cBinding? (tokens : Array Token) : Option (Nat × Token) := do
-  let i ← tokens.findIdx? (·.text == "=")
+  let i ← assignment? tokens
   let name ← tokens[i+1]?
   if Identifier.valid name.text then return (i,name)
   none
@@ -166,7 +168,7 @@ def cBinding? (tokens : Array Token) : Option (Nat × Token) := do
 def readProvider (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
   let site := tokens[0]!
   unless tokens[1]?.any (·.text == "c") do failAt path site.toSite "S_SIGNATURE" "expected extern c or extern region"
-  let some binding := tokens.findIdx? (·.text == "=") |
+  let some binding := assignment? tokens |
     failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol or function address"
   let (target,_) ← Pass.finish providerTarget {path,tokens,pos := binding+1}
   let (start,contract) := providerMode tokens

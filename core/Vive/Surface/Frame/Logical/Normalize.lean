@@ -116,6 +116,16 @@ def afterDefault? (ts : Array Token) (i : Nat) : Option String :=
 def bodyMarker (ts : Array Token) (i : Nat) (word : String) (results : Bool) :=
   (word == "=" && (!results || afterDefault? ts i != some "!")) || word == "=>"
 
+/-- Only a marker outside a parenthesized group or subscript can
+    introduce an inline body or bind a foreign declaration. -/
+def firstMarker? (ts : Array Token) (results : Bool) (i nested : Nat) : Option Nat :=
+  if h : i < ts.size then
+    let word := ts[i].text
+    if nested == 0 && bodyMarker ts i word results then some i
+    else firstMarker? ts results (i+1) (nesting nested word)
+  else none
+termination_by ts.size - i
+
 def completes (g : Group) (ts : Array Token) (i : Nat) (word : String) :=
   g.nesting == 0 && (bodyMarker ts i word (!g.inputs) || (g.inputs && ["->","!"].contains word))
 
@@ -138,6 +148,10 @@ def finish (ts : Array Token) (i : Nat) (acc : Array Token) : Array Token :=
   out ++ ts.extract j ts.size
 
 end Direct
+
+/-- Signature-only declarations reject top-level initializers.
+    The type reader includes the refusal after a result default. -/
+def bodyMarker? (ts : Array Token) (results := false) := Direct.firstMarker? ts results 0 0
 
 /-- A named type table has only typed groups. Mode words are ordinary names. -/
 def declarationGroups (s : Cursor) : Cursor :=

@@ -510,6 +510,11 @@ dependent packages.
 
 A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
 
+In `extern c add(x:word step:word=1) -> word = add_step`, the outer
+`=` binds the C symbol. A logical call `add(x)?` supplies one for
+`step`. The C function still receives both inputs and the result pointer.
+See the [typed provider example](../../core/tests/integration/object_providers/README.md).
+
 `calls lane: *` opens a procedure family for the file. For each unbound
 call name `n`, query each open prefix `p` for the visible procedure
 `p_n`. A single match selects that procedure with its type arguments.

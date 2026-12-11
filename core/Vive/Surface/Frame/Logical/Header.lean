@@ -4,15 +4,6 @@ import Vive.Surface.Frame.Logical.Provider
 
 namespace Vive.Surface.Frame.Logical
 
-/-- Signature-only declarations reject any top-level initializer.
-    When reading types, include refusal slots after a result default. -/
-def bodyMarker? (ts : Array Token) (results := false) : Option Nat := Id.run do
-  let mut depth := 0
-  for t in ts, i in [:ts.size] do
-    if depth == 0 && Direct.bodyMarker ts i t.text results then return some i
-    depth := Direct.nesting depth t.text
-  return none
-
 def hasBodyMarker (ts : Array Token) := (bodyMarker? ts).isSome
 
 def signatureHeader (path : String) (ts : Array Token) : Except String (Array Token) := do

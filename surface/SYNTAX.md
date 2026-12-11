@@ -136,6 +136,11 @@ is required. Both words default to one. A type, default, field selection
 or signature splice ends an input group. Keep a comma to end an untyped
 group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
 
+The same defaults work in C bindings. With
+`extern c add(x:word step:word=1) -> word = add_step`, `add(x)?`
+passes both `x` and one to `add_step`. See the
+[typed provider and C client](../core/tests/integration/object_providers/README.md).
+
 ### Give success results a default
 
 Put related results in the final group of the signature. For example,

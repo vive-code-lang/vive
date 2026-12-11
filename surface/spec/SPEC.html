@@ -440,6 +440,10 @@ Templates keep their source locations and expand in the caller’s scope.
 The package manifest still selects the files that publish templates to
 dependent packages.</p>
 <p>A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with <code>pub extern c</code> to let direct importers call the bound procedure. For example, <code>extern c parse(job) -&gt; width size ! failure = ff_parse</code> takes one live word and publishes width and size on success or failure on refusal when the module declares <code>places: word</code>. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional <code>noescape</code>, <code>threadsafe</code>, <code>threadsafe noescape</code> and <code>transfer</code> contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.</p>
+<p>In <code>extern c add(x:word step:word=1) -&gt; word = add_step</code>, the outer
+<code>=</code> binds the C symbol. A logical call <code>add(x)?</code> supplies one for
+<code>step</code>. The C function still receives both inputs and the result pointer.
+See the <a href="../../core/tests/integration/object_providers/README.md">typed provider example</a>.</p>
 <p><code>calls lane: *</code> opens a procedure family for the file. For each unbound
 call name <code>n</code>, query each open prefix <code>p</code> for the visible procedure
 <code>p_n</code>. A single match selects that procedure with its type arguments.
