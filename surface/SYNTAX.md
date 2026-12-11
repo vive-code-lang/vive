@@ -343,7 +343,8 @@ A physical invocation supplies its full frame. In a braced `proc`,
 `(val x y:word, low? high?:word)` passes two words by value and
 reserves two vacant words. Keep the comma between groups and put
 `?` on each vacant slot. `read x y:word` requires the procedure and
-its callees to leave both input words unwritten.
+its callees to leave both input words unwritten. Use `edit state:State`
+to update a retained object in the caller’s storage.
 [Physical frame example](spec/SPEC.md#physical-frame-procedures)
 
 In a logical call, you can name inputs after any positional inputs.

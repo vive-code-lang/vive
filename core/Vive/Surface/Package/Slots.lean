@@ -38,13 +38,12 @@ abbrev Group := Slots × Array String
 
 def lane (hint : String) (index : Nat) := if index == 0 then hint else s!"{hint}_{index}"
 
-def addLane (group : Group) (hint : String) (carrier : String) (live byValue : Bool) (index : Nat) : Group :=
-  let mode := if byValue && carrier == "word" then Source.SlotMode.value else .place
+def addLane (group : Group) (hint : String) (carrier : String) (live : Bool) (mode : Source.SlotMode) (index : Nat) : Group :=
   let (slots,name) := group.1.add ⟨lane hint index,some carrier,live,mode,none⟩ (live && index == 0)
   (slots,group.2.push name)
 
-def Slots.group (s : Slots) (hint carrier : String) (width : Nat) (live byValue : Bool) : Group :=
-  (Array.range width).foldl (fun g i => addLane g hint carrier live byValue i) (s,#[])
+def Slots.group (s : Slots) (hint carrier : String) (width : Nat) (live : Bool) (mode : Source.SlotMode) : Group :=
+  (Array.range width).foldl (fun g i => addLane g hint carrier live mode i) (s,#[])
 
 def resultLane (g : Group) (arg : String × Nat) : Group :=
   let (slot,name) := g.1.add ⟨s!"result{arg.2}",some arg.1,false,.place,none⟩

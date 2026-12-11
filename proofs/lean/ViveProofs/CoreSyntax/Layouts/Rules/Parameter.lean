@@ -48,7 +48,8 @@ theorem Hole.active (hole : Hole ms a k f) : infer ms = ms.map (annotated (colle
   rw [←Array.any_toList]
   refine List.any_eq_true.mpr ⟨d,List.mem_of_getElem? (by simpa using hd),?_⟩
   rw [hp]
-  exact List.any_eq_true.mpr ⟨Field.slot f,List.mem_of_getElem? hf,by simp [bare,empty]⟩
+  exact List.any_eq_true.mpr ⟨Field.slot f,List.mem_of_getElem? hf,
+    by simp [Vive.Source.Signature.declaredType,bare,empty]⟩
 
 private theorem mapped (source : Parameter ms a key f) (facts : Facts) :
     Parameter (ms.map (annotated facts)) a key {f with type := f.type.or facts[key]?} := by
