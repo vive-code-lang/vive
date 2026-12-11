@@ -4585,7 +4585,8 @@ representation</a> is a separate candidate.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The forwarding module MUST contain only private provider forwardings. It
+<p>Other modules cannot import the forwarding module.
+The forwarding module MUST contain only private provider forwardings. It
 cannot declare types, ordinary bodies or imports. In an ordinary Surface
 module, an explicit import named <code>core</code> resolves under
 <a href="#s-module-004">S-MODULE-004</a>. To select the provider, use <code>core.NAME</code> in the
