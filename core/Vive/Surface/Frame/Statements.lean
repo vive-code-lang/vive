@@ -189,7 +189,9 @@ mutual
       let s ← get
       let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")
       let labels := (n.text,aliases) :: s.labelPlaces
-      set {s with pastLabel := true, labelPlaces := labels}
+      let cleanup := if s.closing.isEmpty then s.labelCleanup
+        else (n.text,s.closing.map (fun step => (step.onSuccess,step.words))) :: s.labelCleanup
+      set {s with pastLabel := true, labelPlaces := labels, labelCleanup := cleanup}
       mark n.toSite n.text
     else if logical.isSome && ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence
