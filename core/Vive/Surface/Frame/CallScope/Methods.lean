@@ -109,7 +109,7 @@ private def physicalName (root name : String) : Bool :=
   Vive.Std.Library.all.any (·.name == root) ||
     ["call","edit","lock","ranges","split","table","type"].contains root ||
     ((Core.reservedTypeName root || ["borrow","fp","int","read","select","value"].contains root) &&
-      Source.StorageOp.isVerb name)
+      Source.StorageOp.isVerb (Source.Targets.name name))
 
 /-- A shared method list can include a sibling the caller cannot import
     or a spelling shadowed by a local declaration. -/
@@ -217,12 +217,9 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
     (indexedType : Expr → m (Option String)) (findCall : String → m (Option String))
     (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option (Receiver × String)) := do
-  let stem := Source.Targets.name t.text
-  let root :: rest := stem.splitOn "." | return none
-  if rest.isEmpty then return none
-  let fields := rest.dropLast
-  let key := ".".intercalate (root :: fields)
-  let method := t.text.drop (key.length + 1)
+  let some (key,member,args) := qualifiedMember? t.text | return none
+  let root :: fields := key.splitOn "." | return none
+  let method := member ++ args
   let start := cursor.placeExpr {t with text := root}
   let select := fun (owner : Expr) (name : String) =>
     let field := t.toSite.token name
@@ -234,7 +231,7 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let some ty ←
     if named.isNone && ((fieldPath place).1 matches .index ..) then indexedType place else pure named
     | return none
-  let allowFree := !s.package.any (·.qualifier root) && !physicalName root stem
+  let allowFree := !s.package.any (·.qualifier root) && !physicalName root t.text
   let some target ← s.methodTarget? cursor.path t.toSite ty method allowFree findCall observe | return none
   return some (⟨place,ty⟩,target)
 

@@ -75,7 +75,7 @@ def Inputs.signatures (k : Inputs) := SSA.signatures (k.calls.map Prod.fst)
 def build (k : Inputs) (d : Details) (f : SavedFrame) : Body :=
   let decl := restoreLocations k.decl d
   let code := (SSA.build decl k.code k.signatures).frame
-  ⟨{decl with isPrivate := d.hidden},code,f.unwind,f.occupied,f.forgets,d.fault⟩
+  ⟨f,{decl with isPrivate := d.hidden},code,d.fault⟩
 
 /-- Rebuild a typed package body from its two memo lines alone.
     The second line supplies the unallocated code and the observed

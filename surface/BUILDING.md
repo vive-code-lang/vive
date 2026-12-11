@@ -32,6 +32,8 @@ Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply ar
 
 `run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
 
+For an `f32` or `f64` procedure slot, both forms of `run` accept a decimal or `bits:WORD`. Results carry the unsigned IEEE bits. Write `-0.0` to pass negative zero. In a JSON array, quote `"-0.0"` or use a string such as `"bits:0x80000000"` for `f32`. [Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
+
 For example, the input 21 exceeds the [sum function’s domain](../docs/first-program.md#trace-the-loop). The typed call traps. Here is the same input at the Core boundary.
 
 <!-- vive:run -->
@@ -128,7 +130,7 @@ To pass a copyable record or alternative as an argument, give `--inputs` the sam
 
 ## Call a package function by its declared types
 
-Use `signature` to find the qualified name. This [package policy](../core/tests/integration/packages/mixed/policy.vive) returns a `Bool` after reading a word.
+Use `signature PROJECT` to find the qualified name. An unknown name reports `S_ENTRY` on stderr and exits 2. This [package policy](../core/tests/integration/packages/mixed/policy.vive) returns a `Bool` after reading a word.
 
 <!-- vive:run -->
 ```sh
@@ -138,6 +140,8 @@ Use `signature` to find the qualified name. This [package policy](../core/tests/
 ```json
 {"status":"ok","value":true}
 ```
+
+If a parameter or result carries an owner, a typed file or package call reports `S_ENTRY` at the declaration. Write a public function that keeps ownership inside Vive and returns a copyable result. The [vector client](../examples/stdlib/vector.vive) acquires and releases a vector in `run`.
 
 Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. A malformed value produces an `S_INPUT` diagnostic on stderr and exits 2. A packed header retains the implementation’s source location. Use `run PROJECT` for a physical frame or to inspect the raw carriers.
 
@@ -395,6 +399,8 @@ For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `m
 ```sh
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request
 ```
+
+The `emit-core`, `emit-core-export`, `emit-core-unit` and `export-group` requests return `mappings` by default. Set `"includeMap":false` to skip collecting them and omit that field. The Core text and selected entry stay the same.
 
 For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.
 

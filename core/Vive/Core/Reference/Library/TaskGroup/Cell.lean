@@ -6,7 +6,8 @@ import Vive.Core.Reference.Library.TaskGroup.Ports
     typed descriptor transferred by the selected specialization. -/
 namespace Vive.Core.Reference.Library.TaskGroup
 
-open SharedCell (acquired restored reveal full)
+open SharedCell (acquired restored full)
+open Dialogue (reveal)
 open SharedCell.Edit (Endpoint)
 open Provider (Oracle)
 open Provider.Shared (install)

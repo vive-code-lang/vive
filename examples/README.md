@@ -53,12 +53,14 @@ files unchanged.
 <!-- vive:run -->
 ```sh
 work=$(mktemp -d)
-./vive package run examples/stdlib --cache "$work/cache" --entry stdlib_search.run --inputs span:1,4,4,6 4
+./vive surface run examples/stdlib --cache "$work/cache" --entry stdlib_search.run --inputs span:1,4,4,6 4
 ./vive build examples/stdlib --cache "$work/cache" --kind shared -o "$work/clients.so" --header "$work/clients.h"
 ```
 
-The package run returns `[0,1,3]`, the tag for `Bounds` followed by its two
-indices. The generated header declares `vive_search` and the other five
+The Surface call returns the same `Bounds(1,3)` value as the standalone
+client. Replace `surface run` with `package run` to see the physical
+`result` of `[0,1,3]`, the tag followed by its two indices.
+The generated header declares `vive_search` and the other five
 exports. See [standard value modules in packages](../core/design/packages.md#select-standard-value-modules)
 for a smaller example.
 

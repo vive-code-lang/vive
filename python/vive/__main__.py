@@ -17,15 +17,22 @@ def main():
         print(USAGE)
         return
     if route == "package":
-        command, env = _package(*args)
-        os.execve(command[0], command, env)
+        if not sys.flags.isolated:
+            command, env = _package(*args)
+            os.execve(command[0], command, env)
+        from .tools.packages.build import main as package_main
+        return package_main(args, compiler_path=compiler)
     if route == "host":
-        script = _ROOT / "surface/tools/driver_host.py"
-        os.execv(sys.executable, [sys.executable, "-I", script, *args])
+        if not sys.flags.isolated:
+            script = _ROOT / "surface/tools/driver_host.py"
+            os.execv(sys.executable, [sys.executable, "-I", script, *args])
+        sys.path.insert(0, str(_ROOT))
+        from surface.tools.driver_host import main as host_main
+        return host_main(args)
     if route == "surface":
         args = ["surface", *args]
     os.execv(compiler, [compiler, *args])
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

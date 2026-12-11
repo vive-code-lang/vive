@@ -25,7 +25,8 @@ theorem Callee.recorded {callee : Callee} {value : List String}
   split at eq
   case isFalse => contradiction
   rename_i shape
-  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) frame.signature.frame arg.val results refused span.1 span.2
+  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) (callee.workerSignature ctx frame.signature.frame)
+    arg.val results refused span.1 span.2
   have record : done.program.calls = accepted.program.calls.push plan := by
     exact congrArg (fun p => p.2.program.calls) (Except.ok.inj eq).symm
   refine ⟨plan,by simp [record],rfl,rfl,arg.property.2.2,shape.1,shape.2,?_,arg.property.2.1,?_⟩

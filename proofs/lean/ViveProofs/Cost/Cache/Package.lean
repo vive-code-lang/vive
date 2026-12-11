@@ -58,6 +58,7 @@ theorem replay (h : Eligible r prev) (f : Refine) :
   apply common
   intro describe _
   dsimp only
+  simp only [Vive.Compiler.Package.publicationRows_eq]
   rw [published same]
   apply common
   rintro ⟨_,_,_⟩ _

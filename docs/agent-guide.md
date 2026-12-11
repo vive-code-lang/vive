@@ -218,9 +218,11 @@ fn from_wire(bits:word): word
   return y.bits
 ```
 
-`f32(n)` converts numerically. `f32.from_bits(raw)?` refuses nonzero upper bits. `f64.from_bits(raw)` accepts all 64. Match precision. `q:f32 := static(7 / 2)` gives 3.5, `f32(7 / 2)` gives 3. Multiply and add round separately. Use `fma(a, b, c)` for one rounding and `sqrt(x)` for a square root.
+`./vive run float.vive affine 1.5 2 1` returns 1082130432, the bits of 4.0. For exact inputs try `bits:0x3fc00000`.
 
-Default rounding is nearest, ties to even. IEEE division permits zero divisors. Arithmetic permits any quiet NaN for a NaN result. Reference canonicalizes it. Bit transport preserves signed zero and NaN payloads.
+`f32(n)` converts numerically. `f32.from_bits(raw)?` refuses nonzero upper bits. `f64.from_bits(raw)` accepts all 64. Match precision. `q:f32 := static(7 / 2)` gives 3.5, `f32(7 / 2)` gives 3. Multiply and add round separately. Use `fma(a, b, c)` for one rounding.
+
+By default, arithmetic including `sqrt(x)` rounds to nearest, ties to even. Division accepts zero. Any quiet arithmetic NaN is valid. Reference canonicalizes it. Copies preserve signed zero and NaN payloads.
 
 `fixed(raw, scale)?` takes two’s-complement words and returns bits for raw × 2^scale. Round once, ties to even. Overflow yields signed infinity. Subnormal results become signed zero **after rounding**.
 
@@ -1895,7 +1897,7 @@ int main() {
 - `[[module]]` separates interface and implementations. Quote dotted member names in `[exports]` as below.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
 - For **braced values** `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. For a scalar read `r.out_v0` if `r.ok` in `struct vive_f_result r = vive_f(7);`.
-- `./vive emit-core-export FILE --entry f -o lowered.vive` writes `surface_export`. `./vive export lowered.vive surface_export vive_f` prints C.
+- For either form, `./vive emit-core-export FILE --entry f --export-name e -o low.vive` names the Core entry `e`. Print C with `./vive export low.vive e vive_f`.
 - `./vive bind-rust sizes.vive ffi pages vive_pages` emits C and Rust. Link `ffi/vive_pages.c` compiled with `-Icore/runtime`. Use `include!("ffi/vive_pages.rs");`. `evaluate(123,10)` gives `Some(13)`, zero divisor `None`.
 
 ### Let Surface choose how to handle a Core refusal

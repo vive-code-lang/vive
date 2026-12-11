@@ -182,8 +182,19 @@ assigns the implementation a fresh symbol.
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
 In a file-based program, a procedure can call its own declarations and the
-public procedures in its transitive file imports. Importing two files from a
-third file gives each its own scope. To supply a procedure at composition
+public procedures in its transitive file imports. A file path opens the short
+names of public procedures in a typed module. A local declaration takes
+precedence, including a private one. Two paths to the same module count once.
+If two modules expose `value`, a short call is ambiguous in either import
+order. Write `import alpha as a` and call `a.value(x)?` to select one.
+A qualifier belongs to the file that declares it. A direct path
+can supply a short type name if it resolves to one identity. An exact
+type name declared locally or in a directly imported plain file takes
+precedence. If two typed modules offer `Cell`, write `a.Cell` or
+select that type locally with `private type Cell = a.Cell`.
+[Typed import examples](../tests/integration/typed_modules/check.py) · [Local target proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean)
+
+To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
 requires a public definition when the program is linked. For example, the
@@ -439,7 +450,7 @@ Surface storage-property reads resolve after Core type admission. The receiver s
 
 A copyable value record lowers to ordered scalar slots. An outcome uses a tag and storage for its widest alternative. Calls preserve independent snapshots, validate active fields and zero inactive padding. A transferred owning aggregate occupies one nominal Core place. Public entry transport depends on the selected signature. [Surface products](../../surface/spec/SPEC.md#s-record-001)
 
-Surface can infer a [private value signature](../../surface/spec/SPEC.md#s-infer-004) when calls and bodies agree on exact copyable types for the result and each input passed by value. Inputs marked `view`, `edit` or `take` must be typed when the result is inferred. The lowered Core declaration must supply concrete types, modes and exits. An ordinary logical input also requires verified read-only access, including through callees and linked workers. The permission check can reject writing a value and then restoring it. Package interfaces carry the required input positions. See [composition by procedure](../../surface/spec/SPEC.md#s-module-023) for the current rule and [private call inference](../../surface/tests/inference/private-call-graph/QUALIFIED.md) for the earlier word-only study.
+Surface can infer a [private value signature](../../surface/spec/SPEC.md#s-infer-004) when calls and bodies agree on exact copyable types for the result and each input passed by value. For an explicit [resource view](../../surface/spec/SPEC.md#s-infer-008), Surface can infer the nominal resource type independently. The helper must declare the type of each `edit` or `take` input. The lowered Core declaration must supply concrete types, modes and exits. An ordinary logical input also requires verified read-only access, including through callees and linked workers. The permission check can reject writing a value and then restoring it. Package interfaces carry the required input positions. See [composition by procedure](../../surface/spec/SPEC.md#s-module-023) for the current rule and [private call inference](../../surface/tests/inference/private-call-graph/QUALIFIED.md) for the earlier word-only study.
 
 #### Calls across package boundaries
 
@@ -1129,8 +1140,10 @@ argument.
   A trailing comma is optional. `()` is an empty entry.
 - `(read x y:word, out?:word)` requires both live inputs to pass
   the same readonly check as ordinary logical inputs. Core verifies
-  scalar effects on both exits, including calls. Non-scalar places
-  retain their resource and view rules.
+  scalar effects on both exits, including calls. A method's installed
+  implementations must declare each promised read position. Core checks
+  their bodies after substitution. Non-scalar places retain their
+  resource and view rules.
 - `(edit state:State)` binds a live input for updates to the
   caller's place. Native exports pass an edited inline object by
   address and require it to stay live on both exits. They reject
@@ -2733,7 +2746,7 @@ have an empty list, so inspect the status. `RunReport.word` returns
 `some w` for exactly one reported word and `none` for an empty list or
 multiple results. Before execution, `runWords` requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The positional CLI accepts integer and Boolean results in
+success. The positional CLI accepts integer, Boolean and floating results in
 declaration order. Every vacant formal must be live on success.
 On refusal the CLI publishes no results, even if a vacant formal
 is live on both exits.
@@ -4546,13 +4559,15 @@ have different options and observation formats.
 | Entry | Reference policy | Options |
 | --- | --- | --- |
 | [Service](../Vive/Compiler/Service.lean) | Alternates unfinished siblings, chooses the first external branch and allows 100,000 steps. Reports status, physical rows and any protocol observations. | `--branch-false`, `--allocation-fails`, `--lost-ack` and `--cancel` exercise environment choices. |
-| [Positional](../Vive/Compiler/HostCall/Command.lean) | Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, decoded integer results on success and any edited byte regions. | `--fuel N` sets the instruction budget, `--max-elements N` sets the allocation budget and `--deny-allocation N` refuses allocation attempt `N`, starting at zero. |
+| [Positional](../Vive/Compiler/HostCall/Command.lean) | Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, scalar results on success and any edited byte regions. | `--fuel N` sets the instruction budget, `--max-elements N` sets the allocation budget and `--deny-allocation N` refuses allocation attempt `N`, starting at zero. |
 
 For a positional call, pass the procedure name followed by its live
 arguments in declaration order. Use decimal integers, `true` or `false`
 for Booleans, `hex:0123` for a byte view and `span:10,20` for a
-read-only word span. `hex:` and
-`span:` denote empty views. The driver checks integer domains. Fuel exhaustion reports a tool error. A
+read-only word span. `hex:` and `span:` denote empty views. The driver
+checks integer domains. An `f32` or `f64` input accepts a decimal
+rounded once at the declared precision or `bits:WORD` with an
+unsigned decimal or hexadecimal bit pattern of that width. Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
 policy selects one schedule from those allowed by the formal model.
@@ -4587,6 +4602,8 @@ The Core `declarations` command writes the checked interface to standard output 
 
 A positional call with one result returns `{"status":"ok","result":N}`
 on success. Boolean `false` publishes 0 and `true` publishes 1.
+An `f32` or `f64` publishes its complete IEEE encoding as an unsigned
+integer, including the sign of zero and any NaN payload.
 With zero or several results, `result` is an array in declaration order.
 Ordinary refusal returns `{"status":"err","result":null}`.
 On either exit `mutableBytes` contains one byte array per editable

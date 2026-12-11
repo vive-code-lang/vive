@@ -21,28 +21,15 @@ structure Layout (p : Checked) (byLength : Bool) where
 def Layout.window (t : Layout p byLength) : ByteLayout :=
   if t.shape.width == 1 then .u8 else if t.shape.width == 2 then .u16le else .u32le
 
-def octets (xs : List UInt8) (pos : Nat) (l : ByteLayout) : UInt64 := Id.run do
-  let mut value := xs[pos]!.toUInt64 <<< (l.shiftAt 0).toUInt64
-  for lane in [1:l.bytes] do
-    value := value ||| (xs[pos+lane]!.toUInt64 <<< (l.shiftAt lane).toUInt64)
-  return value
+def octets (xs : List UInt8) (pos : Nat) (layout : ByteLayout) : UInt64 :=
+  loadLanes (fun lane => xs[pos+lane]!) layout
 
 theorem octets_eq (a : Input) (h : j+l.bytes ≤ a.len) :
     octets a.data j l = a.view.wordAt a.mem j l := by
   change j+l.bytes ≤ a.view.length at h
-  have lane (i : Nat) (inside : i < l.bytes) :
-      a.data[j+i]! = a.mem.regions[a.view.region]![a.view.start+j+i]! := by
-    unfold Input.data
-    rw [contents_at (by omega)]
-    simp [Library.Bytes.byte,Nat.add_assoc]
-  have first := lane 0 (by cases l <;> decide)
-  simp only [Nat.add_zero] at first
-  have lane_ (i : Nat) (inside : i < l.bytes) :
-      a.data[j+i]?.getD default = a.mem.regions[a.view.region]![a.view.start+j+i]! := by
-    simpa using lane i inside
-  cases l <;>
-    simp (disch := decide) [octets,ByteView.wordAt,ByteLayout.bytes,
-      Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure,first,lane_]
+  apply same_load
+  intro i live
+  exact contents_at (by omega)
 
 def read (xs : List UInt8) (pos : UInt64) (l : ByteLayout) :=
   if pos.toNat + l.bytes ≤ xs.length then some (octets xs pos.toNat l) else none

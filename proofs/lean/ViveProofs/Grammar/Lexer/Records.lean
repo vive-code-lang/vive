@@ -6,7 +6,7 @@ import ViveProofs.Grammar.Lexer.Boundaries
     Type, expression and payload positions determine which names count. -/
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Token)
-open Vive.Surface.Frame (TypeSite DataNames addDataName valueHeads sumTags knownTags? inferredBinding usesType recordHead hasValueTypes)
+open Vive.Surface.Frame (TypeSite DataNames addDataName valueHeads sumTags knownTags? inferredBinding typeUse visitTypes usesType recordHead hasValueTypes)
 
 def CandidateRecord (ts : Array Token) (i : Nat) :=
   spelling ts i = "record" ∧ RecordHead ts i (hasValueTypes ts) CoreType
@@ -53,11 +53,11 @@ private theorem added (ts : Array Token) (i : Nat) (seen : DataNames) (name : St
     · rw [if_neg (mt test.mp value)]
       simp [record,value]
 
-private theorem labels (ordinary : ValueModule ts) (set : DataNames → Std.HashSet String) (kind : Nat → Prop)
+private theorem labels (index : Indexed ts heads) (set : DataNames → Std.HashSet String) (kind : Nat → Prop)
     (each : ∀ seen i, (set (addDataName ts (hasValueTypes ts) seen i)).contains name ↔
       (set seen).contains name ∨ kind i ∧ spelling ts (keywordAt ts i+1) = name)
     (empty : set {} = {}) :
-    (set ((valueHeads ts).foldl (addDataName ts (hasValueTypes ts)) {})).contains name ↔ Label ts kind name := by
+    (set (heads.foldl (addDataName ts (hasValueTypes ts)) {})).contains name ↔ Label ts kind name := by
   have all (xs : List Nat) (seen : DataNames) :
       (set (xs.foldl (addDataName ts (hasValueTypes ts)) seen)).contains name ↔
         (set seen).contains name ∨ ∃ i ∈ xs, kind i ∧ spelling ts (keywordAt ts i+1) = name := by
@@ -65,15 +65,15 @@ private theorem labels (ordinary : ValueModule ts) (set : DataNames → Std.Hash
     | nil => simp
     | cons i xs ih => rw [List.foldl_cons,ih,each]; simp [or_assoc]
   rw [←Array.foldl_toList,all]
-  simp [Label,empty,valueHeads_iff,ordinary]
+  simp [Label,empty,index _]
 
-theorem recordNames_iff (ordinary : ValueModule ts) (name : String) :
-    ((valueHeads ts).foldl (addDataName ts (hasValueTypes ts)) {}).records.contains name ↔ RecordLabel ts name :=
-  labels ordinary DataNames.records _ (fun seen i => (added ts i seen name).1) rfl
+theorem recordNames_iff (index : Indexed ts heads) (name : String) :
+    (heads.foldl (addDataName ts (hasValueTypes ts)) {}).records.contains name ↔ RecordLabel ts name :=
+  labels index DataNames.records _ (fun seen i => (added ts i seen name).1) rfl
 
-theorem valueNames_iff (ordinary : ValueModule ts) (name : String) :
-    ((valueHeads ts).foldl (addDataName ts (hasValueTypes ts)) {}).values.contains name ↔ ValueLabel ts name :=
-  labels ordinary DataNames.values _ (fun seen i => (added ts i seen name).2) rfl
+theorem valueNames_iff (index : Indexed ts heads) (name : String) :
+    (heads.foldl (addDataName ts (hasValueTypes ts)) {}).values.contains name ↔ ValueLabel ts name :=
+  labels index DataNames.values _ (fun seen i => (added ts i seen name).2) rfl
 
 def tagDepth (ts : Array Token) : Nat → Nat
   | 0 => 0
@@ -166,21 +166,82 @@ private theorem use_step : TypeUse ts label site i depth ↔ i+1 < ts.size ∧
     · exact .here a b c
     · exact .later a b c
 
-theorem usesType_iff (ts : Array Token) (names : Std.HashSet String) (match_ : ∀ n, names.contains n ↔ label n)
-    (site : TypeSite) (i depth : Nat) :
-    usesType ts names (Thunk.mk fun _ => knownTags? ts) site i depth ↔
-      TypeUse ts label site i depth := by
-  rw [usesType,use_step]
+variable {label : String → Prop}
+
+private theorem typeUse_iff {names : Std.HashSet String} (match_ : ∀ n, names.contains n ↔ label n) :
+    typeUse ts names (Thunk.mk fun _ => knownTags? ts) site i depth ↔
+      TypeOrConstructor ts site i depth ∧ label (spelling ts i) := by
+  simp only [typeUse,←spelling_bang,Bool.and_eq_true,Bool.or_eq_true,Bool.not_eq_true',←Bool.not_eq_true,
+    bne_iff_ne,beq_iff_eq,Thunk.get,knownTags_iff,match_]
+  cases site <;>
+    simp [TypeOrConstructor,PlainCall,inferredBinding,←spelling_bang,and_assoc,or_assoc] <;>
+    simp only [and_comm,and_left_comm,and_assoc]
+
+private def Emits (present : α → Prop) (hit : Prop) : ForInStep α → Prop
+  | .done out => present out ∧ hit
+  | .yield out => present out ↔ hit
+
+private theorem visit_iff (ts : Array Token) (names : Std.HashSet String) (match_ : ∀ n, names.contains n ↔ label n)
+    (step : String → α → ForInStep α) (present : α → Prop) (wanted : String → Prop)
+    (emit : ∀ n s, Emits present (present s ∨ wanted n) (step n s)) (state : α) (site : TypeSite) (i depth : Nat) :
+    present (visitTypes ts names (Thunk.mk fun _ => knownTags? ts) site step state i depth) ↔
+      present state ∨ TypeUse ts (fun n => label n ∧ wanted n) site i depth := by
+  rw [visitTypes,use_step]
   split
-  · rename_i inside
-    have first : i < ts.size := by omega
-    simp only [inside,true_and,←spelling_at first,←spelling_at inside,←spelling_bang,
-      Bool.and_eq_true,Bool.or_eq_true,Bool.not_eq_true',←Bool.not_eq_true,bne_iff_ne,beq_iff_eq,
-      Thunk.get,knownTags_iff,match_,usesType_iff ts names match_ site (i+1)]
-    cases site <;>
-      simp [TypeOrConstructor,PlainCall,inferredBinding,←spelling_bang,nextDepth,and_assoc,or_assoc] <;>
-      simp only [and_comm,and_left_comm,and_assoc]
+  · rename_i live
+    rw [←spelling_at (ts := ts) (i := i) (by omega)]
+    simp only [live,true_and]
+    let t := spelling ts i
+    let test := typeUse ts names (Thunk.mk fun _ => knownTags? ts) site i depth
+    let here := TypeOrConstructor ts site i depth ∧ label t ∧ wanted t
+    let action := if test then step t state else .yield state
+    have progress : Emits present (present state ∨ here) action := by
+      have ok : test ↔ TypeOrConstructor ts site i depth ∧ label t := typeUse_iff match_
+      unfold action here
+      by_cases found : test
+      · simpa [found,(ok.mp found).1,(ok.mp found).2] using emit t state
+      · simp [found,←and_assoc,mt ok.mpr found,Emits]
+    have next : (if t == "{" || t == "(" then depth+1
+        else if t == "}" || t == ")" then depth-1 else depth) = nextDepth t depth := by simp [nextDepth]
+    rw [next]
+    change present (match (generalizing := false) action with
+      | .done result => result
+      | .yield state => if nextDepth t depth == 0 && (t == ";" || t == "}") then state
+          else visitTypes ts names (Thunk.mk fun _ => knownTags? ts) site step state (i+1) (nextDepth t depth)) ↔
+      present state ∨ here ∨ ((nextDepth t depth = 0 → t ∉ [";","}"]) ∧ _)
+    cases eq : action with
+    | done out =>
+      rw [eq] at progress
+      exact ⟨fun _ => progress.2.imp_right Or.inl,fun _ => progress.1⟩
+    | yield out =>
+      rw [eq] at progress
+      dsimp only [Emits] at progress
+      dsimp only
+      by_cases stop : nextDepth t depth == 0 && (t == ";" || t == "}")
+      · rw [if_pos stop,progress]
+        have closed : ¬(nextDepth t depth = 0 → t ∉ [";","}"]) := by
+          have hit : nextDepth t depth = 0 ∧ t ∈ [";","}"] := by simpa using stop
+          exact fun ok => ok hit.1 hit.2
+        rw [iff_false_intro closed]
+        simp only [false_and,or_false]
+      · rw [if_neg stop,visit_iff ts names match_ step present wanted emit out,progress]
+        have more : nextDepth t depth = 0 → t ∉ [";","}"] := by simpa using stop
+        rw [iff_true_intro more]
+        simp only [true_and,or_assoc,t]
   · simp [*]
 termination_by ts.size - i
+
+theorem usesType_iff (ts : Array Token) (names : Std.HashSet String) (match_ : ∀ n, names.contains n ↔ label n)
+    (site : TypeSite) (i depth : Nat) :
+    usesType ts names (Thunk.mk fun _ => knownTags? ts) site i depth ↔ TypeUse ts label site i depth := by
+  simpa [usesType] using visit_iff ts names match_ (fun _ _ => .done true) (· = true) (fun _ => True)
+    (by simp [Emits]) false site i depth
+
+theorem namesUsed_iff (ts : Array Token) (names : Std.HashSet String) (match_ : ∀ n, names.contains n ↔ label n)
+    (site : TypeSite) (i depth : Nat) (n : String) :
+    n ∈ visitTypes ts names (Thunk.mk fun _ => knownTags? ts) site (fun t xs => .yield (t::xs)) [] i depth ↔
+      TypeUse ts (fun t => label t ∧ t = n) site i depth := by
+  simpa using visit_iff ts names match_ (fun t xs => .yield (t::xs)) (n ∈ ·) (· = n)
+    (by simp [Emits,or_comm,eq_comm]) [] site i depth
 
 end ViveProofs.Grammar.Lexer

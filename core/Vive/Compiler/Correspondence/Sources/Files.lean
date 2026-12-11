@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Check
 import Vive.Compiler.Correspondence.Sources.Readers
 import Vive.Source.Module.Values
 import Vive.Surface.ModuleGraph.Traversal
@@ -42,6 +43,15 @@ def FileSource.of (files : Source.Files) : FileSource :=
 
 theorem FileSource.of_files (src : FileSource) : FileSource.of src.toFiles = src := by
   cases src with | mk files modules retained => cases retained; rfl
+
+def FileSource.check (src : FileSource) (configure : Program → Result Program := pure) : Result Checked :=
+  src.parsed.get.bind fun modules => Compiler.check modules configure
+
+theorem FileSource.check_eq (src : FileSource) (configure : Program → Result Program) :
+    src.check configure = Compiler.fromFiles src.toFiles configure := by
+  unfold FileSource.check
+  rw [src.retained]
+  rfl
 
 def FileSource.tables (src : FileSource) (p : Checked) : Tables.Pool :=
   {names := Definitions.index p,modules := src.parsed}
@@ -89,7 +99,7 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let some doc := docs[origin]?.bind Thunk.get | return none
-      directSource doc target (lookup.resolve names ∘ (files.names.getD origin {}).symbol)
+      directSource doc target (lookup.resolve names ∘ doc.snapshot.names.symbol)
 
 abbrev fileCatalog (files : Source.Files) (p : Checked) := (FileSource.of files).catalog p
 

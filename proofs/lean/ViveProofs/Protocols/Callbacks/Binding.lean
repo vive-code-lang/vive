@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import Vive.Compiler.Rendered.Callbacks.Binding
 
 /-! Capture one provider and its callback in the actual translation unit emitted for a checked source. Invocation preserves raw arguments, the worker journal, edits of the receiver and staged publication for every finite synchronous host dialogue. -/

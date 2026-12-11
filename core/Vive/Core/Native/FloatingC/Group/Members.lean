@@ -2,7 +2,7 @@
 import Vive.C.Scalar.DefinitionIndex
 import Vive.C.Floating.Program
 import Vive.Core.Native.FloatingC.Wiring
-import Vive.Core.Native.FloatingC.Flow
+import Vive.Core.Native.FloatingC.Flow.Image
 import Vive.Core.Native.Transfers.Retention
 
 /-!

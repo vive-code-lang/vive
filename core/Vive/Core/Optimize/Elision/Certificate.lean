@@ -30,6 +30,16 @@ private abbrev unchanged : Edge :=
 def edges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Edge) :=
   ins.mapEdges unchanged fun ok op => .ofOp len inputs op ok
 
+/-- Search tries reductions first. Delay each predecessor's frame
+    effects and rules together until its first use. -/
+@[inline] def pendingEdges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Thunk Edge) :=
+  ins.mapEdges (Thunk.pure unchanged) fun ok op =>
+    Thunk.mk fun _ => ⟨Elision.writes inputs op ok,Thunk.pure (Rule.instruction len op ok)⟩
+
+theorem pendingEdges_eq (len : Nat) (inputs : Frames) (ins : Instr) :
+    (pendingEdges len inputs ins).map (fun (dst,e) => (dst,e.get)) = edges len inputs ins := by
+  cases ins <;> rfl
+
 /-- Inspect both physical outcomes, even when they target the same instruction. -/
 @[inline] def allEdges (ins : Instr) (jump : Nat → Bool) (step : Nat → Bool → Op → Bool) : Bool :=
   match ins with
@@ -42,7 +52,7 @@ def Edge.alternatives (e : Edge) (g : Form) (hints : List Nat) : List Row :=
   | none => []
   | some slots =>
     let reduced := e.rules.flatMap fun r => (r.factors g hints).filterMap (r.reduce g slots)
-    if g.untouched slots then reduced ++ [[g]] else reduced
+    if g.Untouched slots then reduced ++ [[g]] else reduced
 
 def Edge.Justifies (e : Edge) (row : Row) (hints : List Nat) (g : Form) : Prop :=
   ∃ needs ∈ e.alternatives g hints, ∀ f ∈ needs, row.entails f
@@ -53,7 +63,7 @@ instance {e : Edge} : Decidable (e.Justifies row hints g) :=
   let checked : Bool := match e.writes with
     | none => false
     | some slots =>
-      (g.untouched slots && row.entails g) ||
+      (decide (g.Untouched slots) && row.entails g) ||
         e.rules.any fun r => (r.factors g hints).any fun k =>
           (r.reduce g slots k).any (fun (needs : Row) => needs.all row.entails)
   decidable_of_iff (checked = true) (by
@@ -61,7 +71,7 @@ instance {e : Edge} : Decidable (e.Justifies row hints g) :=
       cases source : e.writes with
       | none => simp [checked,Edge.alternatives,source]
       | some slots =>
-        cases keep : g.untouched slots <;>
+        by_cases keep : g.Untouched slots <;>
           simp [checked,Edge.alternatives,source,keep,Option.any,Bool.or_comm] <;> rfl
     simp only [Edge.Justifies,same,List.any_eq_true,List.all_eq_true])
 

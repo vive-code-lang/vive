@@ -51,7 +51,7 @@ class ExportSource(Graph):
 
 
 def prepare(source, entries, *, calls='inline', bundle=False, library=None,
-            allow_provider=False, output_dir=None):
+            allow_provider=False, output_dir=None, source_maps=True):
     validate_entries(entries)
     if calls not in ('inline', 'shared', 'auto'):
         raise ExportGroupError('S_EXPORT_GROUP', 'unknown export call strategy')
@@ -66,18 +66,22 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
         roots = library.roots if isinstance(library, ProviderSnapshot) else (str(library.entry),)
         provider = dict(providerFiles=roots, providerInterface=library.interface)
     response = request('export-group', path=str(logical), files=graph.source_files(),
-                       entries=entries, calls=calls, bundle=bundle, allowProvider=allow_provider,
+                       entries=entries, calls=calls, bundle=bundle, allowProvider=allow_provider, includeMap=source_maps,
                        **({'outputDir':str(output_dir)} if output_dir else {}), **provider)
     files, products = {}, []
     for index, product in enumerate(response['entries']):
         entry = product['entry']
         core = f'{index}-{entry}.vive'
-        mapping = f'{index}-{entry}.map.json'
+        item = dict(entry=entry, core=core)
         files[core] = product['core']
-        files[mapping] = json.dumps(dict(source=logical.name, mappings=product['mappings']),indent=2) + '\n'
-        products.append(dict(entry=entry, core=core, source_map=mapping,
-                             core_entry=product['core_entry'], api=product['api'],
-                             **({'call_selection': product['call_selection']} if 'call_selection' in product else {})))
+        if source_maps:
+            mapping = f'{index}-{entry}.map.json'
+            item['source_map'] = mapping
+            files[mapping] = json.dumps(dict(source=logical.name, mappings=product['mappings']), indent=2) + '\n'
+        item.update(core_entry=product['core_entry'], api=product['api'])
+        if 'call_selection' in product:
+            item['call_selection'] = product['call_selection']
+        products.append(item)
     manifest = dict(schema_version=1,status='emitted-core-exports',profile=response.get("profile",PROFILE),
                     source=logical.name,revision=source_revision(graph,graph.root),calls=calls,
                     core_admission=response.get('core_admission','not-run'),entries=products,**revision_scope(graph.root))

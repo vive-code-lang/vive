@@ -52,12 +52,8 @@ private def Files.nominalIndex (files : Files) (sources : List ExpandedSource) :
     Std.HashMap String (List String) := Id.run do
   let mut index : Std.HashMap String (List String) := {}
   for input in sources do
-    let names := if let some m := files.declaredModule? input.file then
-        m.declarations.filterMap Surface.Frame.TypeNames.declared?
-      else
-        let src := input.expansion?.elim input.source (·.source)
-        LocalNames.declared src (Comments.hidden src)
-    for n in names do index := index.insert n (input.file :: index.getD n [])
+    let names := files.typeInventory input.file (Thunk.mk fun _ => input.expansion?.elim input.source (·.source))
+    for n in names.nominal do index := index.insert n (input.file :: index.getD n [])
   return index
 
 private def nominalProvider? (seed : Surface.Frame.Callables)
@@ -181,7 +177,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
   let (providers,pending) ← drafts.foldlM (init := initial) fun (out,pending) (file,draft) => do
     let provider ← draft.provider
     let lexical := files.names[file]?
-    let rename := lexical.elim (symbol file) fun names => (symbol file) ∘ names.symbol
+    let rename := lexical.elim (symbol file) fun names => (symbol file) ∘ names.declarationSymbol
     let header := {provider with calls := {}, families := available.getD file {}}
     let groups := provider.calls.associated
     let (publicCalls,pending) :=
@@ -239,9 +235,11 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
   let rowOrigins := headers.fold RowOrigins.addProvider {}
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let deps := files.dependencies.getD file []
-    let scope : Surface.Frame.FileScope := ⟨paths,deps,plan.publicImports,!seed.own.isEmpty,seed.typeOrigins⟩
+    let ns := files.names[file]?
+    let scope : Surface.Frame.FileScope :=
+      ⟨paths,deps,plan.publicImports,!seed.own.isEmpty,seed.typeOrigins,(ns.map (·.opened)).getD {}⟩
     let calls := providers.calls.forFile file scope
-    let calls := (files.names[file]?).elim calls (·.calls calls)
+    let calls := ns.elim calls (·.calls calls)
     let calls := {calls with nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let env := FrameInterface.importProviders calls deps headers providers.codes paths
     let layouts := env.shapes.withChildNames names

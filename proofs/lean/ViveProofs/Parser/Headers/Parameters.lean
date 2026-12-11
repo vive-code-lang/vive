@@ -105,13 +105,13 @@ theorem Opened.root (h : Opened stop part m defaults s p t) :
 def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List Parameter) (t : Cursor) :=
   let written := (part = .inputs ∨ (part matches .suffix _) ∧ resultInitializer s) ∧ (token s).text = "="
   (¬written ∧ xs = ys ∧ s = t) ∨
-    (written ∧ ∃ v, Declarations.Signed (advance s) v t ∧
+    (written ∧ ∃ v, Declarations.DeclaredInteger (advance s) v t ∧
       (∀ p ∈ xs, p.acceptsDefault) ∧ (xs.map fun p => {p with defaultValue? := some v}) = ys)
 
 theorem default_iff : Reads (readDefault part xs) s ys t ↔ Defaulted part xs s ys t := by
   by_cases mark : (token s).text = "=" <;> by_cases init : resultInitializer s <;> cases part <;>
     simp [readDefault,Vive.Surface.Frame.Logical.integerDefault?,Defaulted,init,accept_bind,
-      Declarations.signed_iff,reads_ite,mark,and_assoc,exists_and_left]
+      Declarations.declared_iff,reads_ite,mark,and_assoc,exists_and_left]
   all_goals simp [exists_eq_left,exists_eq_right,and_left_comm,and_comm,and_assoc]
   all_goals
     constructor

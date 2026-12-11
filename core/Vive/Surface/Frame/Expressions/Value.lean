@@ -251,7 +251,8 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       if let some ty := (← placeType dst).filter s.shapes.narrowsWord then
         let arg := if let .name n := a then n.text else "value"
         conversionError t dst ty s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})?"
-    if integerAtom a then return ← eval.word a dest (some "word")
+    if integerAtom a || a matches .boolean .. then
+      return ← eval.word a (some (← resultPlace dest)) (some "word")
     let call ← expressionCall? a
     let convert ← if call.isSome then pure false
       else pure (s.shapes.convertsToWord s.calls.storageType? (← bindingType a))

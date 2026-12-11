@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Transfer.Body
+import Vive.Core.Reference.Library.Transfer.Segment
+import Vive.Core.Reference.Provider.Attempt
 import Vive.Core.Reference.Library.Dialogue.Visible
 
 /-! Exact provider runs of a checked transfer body. The last response
@@ -51,11 +53,6 @@ theorem Body.calls (c : Body e p q spec) (x : I) (stable : spec.stutters (e x) o
   rw [c.start.runs x,c.memory]
   exact Execution.attempt c.here prepared c.found c.external_ loop
 
-theorem visible_eq (h : Prefix out raw) :
-    visible out.size (.returned ok raw) = .returned ok out := by
-  change Machine.Stop.returned ok (raw.toList.take out.size).toArray = _
-  rw [h]
-
 theorem Body.answer (c : Body e p q spec) (t : spec.attempt (e x) oracle state n out h)
     (given : c.received x y out) :
     ∃ raw, visible q.decl.args.length raw = spec.result (e y) out.ok ∧
@@ -73,7 +70,7 @@ theorem Body.answer (c : Body e p q spec) (t : spec.attempt (e x) oracle state n
   refine ⟨.returned (spec.after out.ok).ok slots, ?_,fun _ _ _ => Execution.ordinary_iff done⟩
   have size : (b.slots (spec.after out.ok).outputs).size = q.decl.args.length := by simp [Env.slots,c.arity]
   rw [← size]
-  exact visible_eq values
+  exact Dialogue.visible_prefix values
 
 theorem Body.runs (c : Body e p q spec) (stable : spec.stutters (e x) oracle) (given : c.replies x y oracle h) :
     (∃ raw, Execution p (e x).policy oracle (entry e q spec.inputs x) [] ((e x).memory spec.initial) h raw mem k ∧

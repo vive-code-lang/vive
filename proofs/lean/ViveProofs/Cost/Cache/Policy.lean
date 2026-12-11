@@ -65,7 +65,7 @@ theorem walk (eq : choices d code old a = choices d code new b) :
     funext entry
     simp only [initial,c,t,setup]
   unfold c t at same seed
-  simp only [walkStates,dispatch_eq,same,seed]
+  simp only [walkStates_run,same,seed]
 
 theorem flow (eq : choices d code old a = choices d code new b) :
     Check.flow p d code old a = Check.flow p d code new b := by

@@ -80,7 +80,9 @@ theorem cloned (tokens : Headers p) (inst : ProcInstance) :
           (f:=reifyInstruction (.build p named key) (ValueInputs.bodyScope q.decl) bindings)
           (g:=reifyInstruction (.build (graph p) named key) (procedure (ValueInputs.bodyScope q.decl)) bindings)
           (fun xs ln i more => reify p _ ln)
-        simp only [reach,ident,scope,loop,map_then]
+        simp only [reach]
+        rw [ident,scope]
+        simp only [loop,map_then]
         simp [template,ext,at_,procedure,pure_map] <;> rfl
 
 end ViveProofs.Packages.Codec.Select

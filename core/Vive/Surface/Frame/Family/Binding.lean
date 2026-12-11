@@ -72,13 +72,22 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
   let stop := (elementClose? ts i).bind fun close => elementEnd? ts ts[i]!.line s.pos [close]
   return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner,stop⟩
 
+private def firstScope? (ts : Array Token) (env : Substitution.Bindings) : Option (Nat × Scope) := Id.run do
+  if env.isEmpty then return none
+  for h : i in [:ts.size] do
+    if ts[i].text == "static" then
+      if let some s := nestedScope ts i env then return some (i,s)
+  return none
+
+/-- Until a nested name overlaps the row, every token reads `outer`.
+    Materialize per-token environments only for rows that need them. -/
 def rowEnvironments (ts : Array Token) (outer : Substitution.Bindings) : Array Substitution.Bindings := Id.run do
-  if !ts.any (·.text == "static") then return #[]
-  let mut stack : List Scope := []
-  let mut scopes := #[]
-  for i in [:ts.size] do
+  let some (first,nested) := firstScope? ts outer | return #[]
+  let mut stack := [nested]
+  let mut scopes := Array.replicate (first+1) outer
+  for i in [first+1:ts.size] do
     let token := ts[i]!
-    if i > 0 && token.line != ts[i-1]!.line then
+    if token.line != ts[i-1]!.line then
       stack := stack.dropWhile fun s => i >= s.body && token.column <= s.column
     if stack.head?.any (fun s => s.end? == some i) then stack := stack.tail
     let env := match stack.head? with
