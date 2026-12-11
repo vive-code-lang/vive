@@ -267,7 +267,8 @@ it tries `i := n;` with the same check.
 
 A numeric update such as `count = count + step` can become `count += step`.
 Adding or subtracting one can become `count++` or `count--`.
-In a braced procedure the edit keeps the terminating semicolon.
+The edit keeps any enclosing loop or branch and the terminating semicolon.
+For example, `if active { count = count + 1; }` becomes `if active { count++; }`.
 An explicit wrapping addition keeps `+%=`. The tool leaves
 `count = count * 31 + step` alone because `count *= 31 + step` would
 add before multiplying.

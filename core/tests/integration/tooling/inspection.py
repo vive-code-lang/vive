@@ -192,11 +192,19 @@ x = x + n;
 x += 1;
 return x;
 }
+pub accumulate(n:Count) -> Count {
+  x := 0;
+  for i in 0..n { x = x + i; }
+  if n > 3 { x = x - 1; }
+  return x;
+}
 """)
     expect("step", 3, "n--;")
     expect("odd", 6, "pub odd(n:Count) -> Count { x := n;")
     expect("odd", 7, "x += n;")
     expect("odd", 8, "x++;")
+    expect("accumulate", 13, "for i in 0..n { x += i; }")
+    expect("accumulate", 14, "if n > 3 { x--; }")
 
 
 def check():

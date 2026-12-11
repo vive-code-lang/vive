@@ -134,21 +134,22 @@ private def unitStep? (ts : Array Surface.Token) (last op : Surface.Token) (rhs 
   guard (one.text == "1" && ts[rhs+1]?.any fun t => t.text == "<eof>" || t.text == ";")
   return ⟨last.endColumn - 1, one.endColumn - 1, op.text ++ op.text⟩
 
-/-- The repeated destination must be the left operand of the outermost
-    binary expression. Keep explicit wrapping operators on the update. -/
+/-- The outer operator delimits the repeated place on the right.
+    Matching it immediately before the equals sign keeps an enclosing
+    branch or loop intact, even when both share a line. -/
 private def updateEdit? (ts : Array Surface.Token) : Option RangeEdit := do
   let eq ← ts.findIdx? (·.text == "=")
   let last ← ts[eq-1]?
   if (Surface.IntegerOp.parse? last.text).isSome then
     return ← unitStep? ts (← ts[eq-2]?) last (eq+1)
   let rhs := eq+1
-  let op ← ts[rhs+eq]?
+  let (.binary op ..,_) ← ((Surface.expression 1).finish {path:="",tokens:=ts,pos:=rhs,logicalFrame:=true}).toOption | none
   guard (Surface.IntegerOp.parse? op.text).isSome
-  let place := fun i => (ts.extract i (i+eq)).map (·.text)
-  guard (place 0 == place rhs)
-  let (.binary outer ..,_) ← ((Surface.expression 1).finish {path:="",tokens:=ts,pos:=rhs,logicalFrame:=true}).toOption | none
-  guard (outer.column == op.column)
-  return (unitStep? ts last op (rhs+eq+1)).getD ⟨ts[eq]!.column-1, op.endColumn-1, op.text ++ "="⟩
+  let at_ ← ts.findIdx? (·.column == op.column)
+  let width := at_ - rhs
+  let place := fun i => (ts.extract i (i+width)).map (·.text)
+  guard (width ≤ eq && place (eq-width) == place rhs)
+  return (unitStep? ts last op (at_+1)).getD ⟨ts[eq]!.column-1, op.endColumn-1, op.text ++ "="⟩
 
 def spellingEdits (row : String) (tokens : Array Surface.Token)
     (inputs? : Option (List String)) (conversion : Bool) : List RangeEdit :=
