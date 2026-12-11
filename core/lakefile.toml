@@ -1,6 +1,6 @@
 name = "vive"
 version = "0.1.0"
-defaultTargets = ["Vive", "vive", "nativeC", "nativeOwn", "packageCore", "surfaceCompiler"]
+defaultTargets = ["Vive", "vive", "viveCoverage", "nativeC", "nativeOwn", "packageCore", "surfaceCompiler"]
 
 [[require]]
 name = "viveSourceIO"
@@ -90,6 +90,10 @@ name = "vive"
 root = "FrontendMain"
 
 [[lean_exe]]
+name = "viveCoverage"
+root = "CoverageMain"
+
+[[lean_exe]]
 name = "nativeC"
 root = "NativeMain"
 
@@ -136,6 +140,20 @@ name = "CoreUnits"
 srcDir = "tests"
 roots = ["unit"]
 globs = ["unit.+"]
+
+# The runner builds +<client>:deps together, then executes each client afresh.
+[[lean_lib]]
+name = "CoreClients"
+globs = ["tests.integration.+", "std.tests.+"]
+
+[[lean_lib]]
+name = "CoreExampleChecks"
+roots = [
+  "bench.declarations.Visibility",
+  "bench.concurrency.«network-effects».Cases",
+  "bench.optimizer.«fixed-byte-bounds».Reference",
+  "examples.«check-service»", "examples.«check-interleaving»",
+]
 
 [[lean_exe]]
 name = "viveLsp"
