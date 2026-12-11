@@ -14,6 +14,7 @@ structure SignatureRequest where
   entry : Option String := none
   templates : Option Surface.Package.Templates := none
   frames : Option (Array Source.Declaration) := none
+  valueSites : Option (List (String × Source.Line)) := none
   deriving FromJson
 
 /-- Use published source names for physical members. Logical functions and
@@ -59,7 +60,12 @@ def SignatureRequest.report (r : SignatureRequest) : Result Json := do
     else do
       let selection := if frames.isEmpty then r.entry else none
       let infos ← modules.foldlM (Surface.Package.appendSignatures r.identity selection) frames
-      Surface.Driver.signatureReport r.identity r.entry infos
+      let sites := Std.HashMap.ofList (r.valueSites.getD [])
+      let located := infos.map fun info =>
+        match sites[info.name]? with
+        | none => info
+        | some site => {info with file := site.file.getD info.file, line := site.number, column := site.column}
+      Surface.Driver.signatureReport r.identity r.entry located
   return Surface.Driver.withTemplates report rows (fun _ => "package")
 
 end Vive.Compiler.Package

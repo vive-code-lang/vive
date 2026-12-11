@@ -78,10 +78,10 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "signature":
         header = images.header(root)
-        frames = signature_frames(root.identity, header, args.entry)
+        frames, sites = signature_headers(root.identity, header, args.entry)
         logical = images.logical_interfaces(packages) if frames else header.get("logical", {})
         query = dict(identity=root.identity, logical=logical, entry=args.entry,
-                     templates=header.get("templates", []), frames=frames)
+                     templates=header.get("templates", []), frames=frames, valueSites=sites)
         return session.query("signature", query), None
     if args.action == "interface":
         header = images.header(root)
@@ -121,9 +121,11 @@ def procedure_headers(identity, header):
             for d in file["declarations"] if d["procedure"])
 
 
-def signature_frames(identity, header, entry):
-    """Select admitted physical headers by their public source names."""
+def signature_headers(identity, header, entry):
+    """Select frames and value implementation sites by their public source names."""
     modules = [m for m in header.get("logical", {}).values() if m["package"] == identity]
+    values = {f["symbol"]: m["module"] + "." + f["name"] for m in modules for f in m["functions"]
+              if not entry or entry == m["module"] + "." + f["name"]}
     if modules:
         selected = {symbol for m in modules for name, symbol in m["core"].items()
                     if not entry or entry == m["module"] + "." + name}
@@ -131,10 +133,17 @@ def signature_frames(identity, header, entry):
         signatures = (m["signature"] for m in header["members"])
         selected = {s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
                     and (not entry or s["name"] == entry)}
-    if not selected:
-        return []
-    return [d for d in procedure_headers(identity, header)
-            if declaration_name(d["procedure"]["name"]) in selected]
+    if not selected and not values:
+        return [], []
+    frames, sites = [], []
+    for d in procedure_headers(identity, header):
+        symbol = declaration_name(d["procedure"]["name"])
+        if symbol in selected:
+            frames.append(d)
+        if symbol in values:
+            # The value contract is in the logical API. Only send the worker's coordinates.
+            sites.append((values[symbol], dict(d["header"], words=[])))
+    return frames, sites
 
 
 def build_target(args, root, name, entry):

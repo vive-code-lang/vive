@@ -41,15 +41,18 @@ class PackageSignatures(PackageCase):
             source = shutil.copytree(ROOT / 'core/tests/integration/packages/mixed', folder / 'packet')
             rows = self.invoke(folder, 'signature', source)['signatures']
             self.assertEqual([r['name'] for r in rows], ['packet.accept', 'packet.valid'])
-            physical, _ = rows
+            physical, logical = rows
             self.assertEqual(physical['declaration']['file'], 'packets@1/client.vive')
             self.assertEqual(physical['frame']['err'], ['input:bytes', 'index:word'])
+            self.assertEqual(logical['declaration'], {'file': 'packets@1/policy.vive', 'line': 2, 'column': 12})
             valid = self.invoke(folder, 'contract', source, '--entry', 'packet.valid')
             archive = folder / 'packet.vpkg'
             self.invoke(folder, 'pack', source, '-o', archive)
             shutil.rmtree(source)
             report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
             self.assertEqual(report['signatures'], [physical])
+            report = self.invoke(folder, 'signature', archive, '--entry', 'packet.valid')
+            self.assertEqual(report['signatures'], [logical])
             self.assertEqual(self.invoke(folder, 'contract', archive, '--entry', 'packet.valid'),
                              valid)
             missing = self.invoke(folder, 'run', archive, '--entry', 'packet.valid',
@@ -465,6 +468,8 @@ class PackageSignatures(PackageCase):
 
     def test_source_and_root_artifact_queries_match_after_source_removal(self):
         expected = json.loads((PACKET / 'EXPECTED.json').read_text())
+        # The full image also retains the header of the concrete implementation.
+        expected['signatures'][0]['declaration'] = {'file': 'scheme_library@1/source.vive', 'line': 7, 'column': 5}
         with workspace() as folder:
             library = folder / 'library'
             library.mkdir()
