@@ -9,15 +9,20 @@ import sys
 import tempfile
 import time
 
-from native_build_inputs import compiler_environment, current, read_dependencies, remember, response_inputs, stamp
+from native_build_inputs import (
+    compiler_environment, current, linker_environment, read_dependencies, remember, response_inputs, stamp,
+)
 
 
-def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None):
+def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None, linking=False):
     output = Path(output).absolute()
     cwd = Path(cwd or ".").absolute()
     argv = list(map(str, command(output)))
     executable = shutil.which(argv[0]) or argv[0]
-    recipe = [str(cwd), executable, argv, compiler_environment()]
+    environment = compiler_environment()
+    if linking:
+        environment.update(linker_environment())
+    recipe = [str(cwd), executable, argv, environment]
     receipt = output.parent / ".vive" / (output.name + ".build.json")
     started = time.time_ns()
     responses = response_inputs(argv, cwd)
@@ -145,7 +150,7 @@ def build_client(output, command, *, cwd):
     def dependencies(binary):
         return [*read_dependencies(Path(f"{binary}.d")), *_link_dependencies(binary, cwd)]
 
-    return _build(output, compile_and_link, dependencies, cwd=cwd,
+    return _build(output, compile_and_link, dependencies, cwd=cwd, linking=True,
                   stdout=None if darwin else lambda binary: Path(f"{binary}.trace"))
 
 
@@ -159,4 +164,4 @@ def assemble_archive(output, objects):
 def link_executable(output, objects, cc):
     """Link a consumer of generated objects and archives."""
     objects = tuple(objects)
-    return _build(output, lambda binary: [cc, *objects, '-o', binary], lambda _: objects)
+    return _build(output, lambda binary: [cc, *objects, '-o', binary], lambda _: objects, linking=True)
