@@ -135,7 +135,7 @@ class Images:
             if body is not None:
                 key = encode([pkg.key, m["signature"]["name"]])
                 value = encode(body)
-                if self.store.get("body", key) != value:
+                if self.encoded_body(key) != value:
                     self.store.save("body", key, value)
             members.append(head)
         header = dict(image, members=members)
@@ -149,7 +149,11 @@ class Images:
             self.units[pkg.key] = self.store.json("header", pkg.key)
         return self.units[pkg.key]
 
+    def encoded_body(self, key):
+        return self.store.get("body", key)
+
     def members(self, pkg, names=None, required=None):
+        """Yield declarations and the keys of any selected checked bodies."""
         for m in self.header(pkg)["members"]:
             name = m["signature"]["name"]
             if names is not None and name not in names:
@@ -157,11 +161,6 @@ class Images:
             item = dict(m)
             keep = item.pop("hasBody") and (required is None or name in required)
             yield item, encode([pkg.key, name]) if keep else None
-
-    def unit(self, pkg):
-        members = [dict(m, body=self.store.json("body", key) if key else None)
-                   for m, key in self.members(pkg)]
-        return dict(self.header(pkg), members=members)
 
     def write_unit(self, path, pkg, *, names=None, required=None, shared_files=None):
         """Stream cached bodies in their original JSON encoding to Core."""
@@ -181,7 +180,7 @@ class Images:
                 if i:
                     out.write(",")
                 out.write('{"body":')
-                out.write(self.store.get("body", key) if key else "null")
+                out.write(self.encoded_body(key) if key else "null")
                 out.write("," + encode(member)[1:])
             out.write("]," + encode(header)[1:])
         return True

@@ -177,12 +177,10 @@ class NativeBuild:
             # Store lenders need the final link's disposer address. Re-emit their adapters.
             if not unit.spec["host"] and not unit.spec["states"]:
                 artifacts[unit.symbol] = (self.session.store.get("object", unit.key), unit.spec)
-        project = self.project
-        images = [project.images.unit(p) for p in project.packages]
         # Downstream table evaluation can call separately compiled helpers.
         bodies = index.reachable(index.tables).union(self.args.body)
-        return distribution.assemble(self.root, images, artifacts, bodies, summaries=not self.args.no_summaries,
-                                     target=self.tools.target, sources=lock(project.packages), data=self.data,
+        return distribution.assemble(self.project, artifacts, bodies, summaries=not self.args.no_summaries,
+                                     target=self.tools.target, sources=lock(self.project.packages), data=self.data,
                                      source_members=self.source_members)
 
     def headers(self, rendered, origin_of=None):
