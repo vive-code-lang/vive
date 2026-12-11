@@ -67,7 +67,7 @@ structure Restoration (before : Slots) (args : List Nat) (fields after : Slots) 
 
 theorem At.call (target : Target p) (site : q.code[pc]? = some (.step (.call target.name [] args []) yes no))
     (edit : Bank → Bank) (ran : Returns p pol cost (Machine.frame target.proc values) m ok fields after)
-    (passed : (args.map fun i => (packed n s)[i]!).toArray = values)
+    (passed : gatherArgs (packed n s) args = values)
     (reply : Restoration (packed n s) args fields (packed n (edit s)))
     (rest : At p pol q n (if ok then yes else no) after (edit s) P) : At p pol q n pc m s P := by
   obtain ⟨fuel,good,out,final_,next,post⟩ := rest
@@ -153,17 +153,17 @@ theorem packed_set (s : Bank) (i : Nat) (v) : (packed n s).set! i v = packed n (
 /-- A caller bank after a call is determined by the returned actuals
     and the values at all positions omitted from the argument list. -/
 theorem restore_bank {s t : Bank} {args : List Nat}
-    (returned : (args.map fun i => (packed n t)[i]!).toArray = fields)
+    (returned : gatherArgs (packed n t) args = fields)
     (other : ∀ i, i ∉ args → s i = t i) :
     Restoration (packed n s) args fields (packed n t) := by
-  refine ⟨by simp [←returned],?_⟩
+  refine ⟨by simp only [←returned,gatherArgs_size,Nat.le_refl],?_⟩
   rw [←returned,Range.restore_moved]
   apply Range.restore_gathered (by simp)
   intro i inside away
   have bound : i < n := by simpa using inside
   rw [packed_get _ bound,packed_get _ bound,other i away]
 
-theorem restore_keep {args : List Nat} (passed : (args.map fun i => (packed n s)[i]!).toArray = fields) :
+theorem restore_keep {args : List Nat} (passed : gatherArgs (packed n s) args = fields) :
     Restoration (packed n s) args fields (packed n s) :=
   restore_bank passed fun _ _ => rfl
 
@@ -172,14 +172,14 @@ theorem Bank.set_away {args : List Nat} (member : i ∈ args) (absent : j ∉ ar
   if_neg (fun (same : i = j) => absent (same ▸ member))
 
 theorem restore_set {args : List Nat}
-    (received : (args.map fun i => (packed n (s.set j v))[i]!).toArray = fields)
+    (received : gatherArgs (packed n (s.set j v)) args = fields)
     (member : j ∈ args := by simp) :
     Restoration (packed n s) args fields (packed n (s.set j v)) :=
   restore_bank received fun i absent => by
     simp only [Bank.set_away member absent]
 
 theorem restore_pair {s : Bank} {args : List Nat}
-    (received : (args.map fun k => (packed n ((s.set i first).set j second))[k]!).toArray = fields)
+    (received : gatherArgs (packed n ((s.set i first).set j second)) args = fields)
     (a : i ∈ args := by simp) (b : j ∈ args := by simp) :
     Restoration (packed n s) args fields (packed n ((s.set i first).set j second)) :=
   restore_bank received fun k absent => by

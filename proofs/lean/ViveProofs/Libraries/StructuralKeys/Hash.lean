@@ -81,12 +81,12 @@ def pipeline (first fold finish : String) : List Instr :=
 private theorem stage (t : Target p) (site : q.code[pc]? = some (.step (.call t.name [] [1] []) next next))
     (worker : Returns p pol fuel (Machine.frame t.proc (unary r)) m true (unary out_) m)
     (rest : At p pol q 2 next m (bank x out_) P) : At p pol q 2 pc m (bank x r) P :=
-  At.call t site (fun _ => bank x out_) worker rfl ⟨Nat.le_refl _,rfl⟩ rest
+  At.call t site (fun _ => bank x out_) worker rfl (restore_set rfl) rest
 
 private theorem call (t : Target p) (site : q.code[pc]? = some (.step (.call t.name [] [0,1] []) next next))
     (worker : Returns p pol fuel (Machine.frame t.proc (single x r)) m true (single x out_) m)
     (rest : At p pol q 2 next m (bank x out_) P) : At p pol q 2 pc m (bank x r) P :=
-  At.call t site (fun _ => bank x out_) worker rfl ⟨Nat.le_refl _,rfl⟩ rest
+  At.call t site (fun _ => bank x out_) worker rfl (restore_set rfl) rest
 
 private theorem last (site : q.code[3]? = some (.ret true)) (x : Value) (v : UInt64) :
     At p pol q 2 3 m (bank x v) (post x v m) := At.finish site (single x v) rfl ⟨rfl,rfl,rfl⟩

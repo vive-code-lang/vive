@@ -114,8 +114,8 @@ theorem finish {t : Trees} {c : State} (g : Layout p q pr) (d : State) (out : Op
     exact At.finish (g.body.site 26) (args t d (some v)) rfl
       ⟨d,some v,rfl,rfl,rfl,ok,same,effect,by simp⟩
 
-theorem restore_five
-    (received : (args_.map fun t => (packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z))[t]!).toArray = out)
+theorem restore_five {out : Slots} {args_ : List Nat} {i j k l n width_ : Nat} {s : Bank} {v w x y z : Option Value}
+    (received : gatherArgs (packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z)) args_ = out)
     (a : i ∈ args_ := by simp) (b : j ∈ args_ := by simp) (c : k ∈ args_ := by simp)
     (d : l ∈ args_ := by simp) (e : n ∈ args_ := by simp) :
     Restoration (packed width_ s) args_ out (packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z)) :=

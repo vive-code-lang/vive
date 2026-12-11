@@ -33,7 +33,7 @@ theorem budget (width : i < UInt64.size) :
     exact ⟨fuel,ran⟩
   refine Produces.start g.credit_ (s := Bank.empty.set 0 (reg i)) (n := 7) ?_ rfl
   refine At.set (g.credit_.site 0) i.toUInt64 rfl ?_
-  refine At.call g.scale (g.credit_.site 1) (·.put 2 4) (scale g) rfl ⟨Nat.le_refl _,rfl⟩ ?_
+  refine At.call g.scale (g.credit_.site 1) (·.put 2 4) (scale g) rfl (restore_set rfl) ?_
   refine At.write (g.credit_.site 2) 3 16 rfl ?_
   refine At.write (g.credit_.site 3) 4 8 rfl ?_
   refine At.bin (g.credit_.site 4) (shiftedFour width) rfl ?_
@@ -48,7 +48,7 @@ theorem threshold (width : i < UInt64.size) :
     exact ⟨fuel,ran⟩
   refine Produces.start g.leaf_ (s := Bank.empty.set 0 (reg i)) (n := 4) ?_ rfl
   refine At.set (g.leaf_.site 0) i.toUInt64 rfl ?_
-  refine At.call g.scale (g.leaf_.site 1) (·.put 1 4) (scale g) rfl ⟨Nat.le_refl _,rfl⟩ ?_
+  refine At.call g.scale (g.leaf_.site 1) (·.put 1 4) (scale g) rfl (restore_set rfl) ?_
   refine At.write (g.leaf_.site 2) 2 16 rfl ?_
   refine At.branch (g.leaf_.site 3) (i ≤ 16) ?_ ?_ ?_
   · rw [←Library.cmp_le width (b := 16) (by decide)]; rfl
