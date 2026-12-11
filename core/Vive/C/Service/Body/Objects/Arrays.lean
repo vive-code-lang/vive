@@ -125,22 +125,29 @@ def slice (ts : Types) (w : World) (values : List Value) : Outcome := do
   let result ← Value.record ts "vv_slice" [.pointer ⟨.void,addr,true⟩,.nat count]
   answer (← store ts w dst result) true
 
-def occupancy (ts : Types) (w : World) (name : String) (ptr : Location) (index : Nat) (put : Bool) : Outcome := do
+/-- Queries and conditional changes refuse an out-of-range index.
+    The unchecked setters require an addressable slot. -/
+inductive SlotOp where
+  | has | vacant | change (put : Bool) | set (put : Bool)
+
+private def updateSlot (ts : Types) (w : World) (obj : Value) (ptr used : Location) (put : Bool) : Outcome := do
+  let n ← (obj.field ts "len").bind Value.asWord
+  let w ← store ts w used (.bool put)
+  let len ← ptr.member ts "len"
+  answer (← store ts w len (.word (if put then n+1 else n-1))) true
+
+def occupancy (ts : Types) (w : World) (ptr : Location) (index : Nat) (op : SlotOp) : Outcome := do
   let obj ← load ts w ptr
   let cap ← numeric ts obj "cap"
   if index ≥ cap then
-    guard (name != "vv_slots_occupy" && name != "vv_slots_vacate")
-    return ← answer w false
-  let where_ ← (← address ts obj "used").index ts index
-  let marked ← (← load ts w where_).truth
-  match name with
-  | "vv_slots_has" => answer w marked
-  | "vv_slots_vacant" => answer w !marked
-  | "vv_slots_change_one" | "vv_slots_occupy" | "vv_slots_vacate" =>
-    if name == "vv_slots_change_one" && marked == put then return ← answer w false
-    let n ← (← obj.field ts "len").asWord
-    let w ← store ts w where_ (.bool put)
-    answer (← store ts w (← ptr.member ts "len") (.word (if put then n+1 else n-1))) true
-  | _ => none
+    if op matches .set _ then none else answer w false
+  else
+    let used ← (address ts obj "used").bind (·.index ts index)
+    let marked ← (load ts w used).bind Value.truth
+    match op with
+    | .has => answer w marked
+    | .vacant => answer w !marked
+    | .change put => if marked == put then answer w false else updateSlot ts w obj ptr used put
+    | .set put => updateSlot ts w obj ptr used put
 
 end Vive.C.Service.Body.Objects

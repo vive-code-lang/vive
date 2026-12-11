@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Scheduled.Replay.Trace
-import Vive.Core.Reference.Interleaving.Runnable.Certificate
+import Vive.Core.Reference.Interleaving.Runnable.Reader
 
 /-! Transfer a prepared execution to the original scheduler, including
 the public slots, memory, protocol state and bank identities. -/

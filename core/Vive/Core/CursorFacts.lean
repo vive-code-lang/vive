@@ -96,15 +96,19 @@ def Event.rules : (e : Event) → List (Rule e)
 abbrev Facts := List Fact
 def Valid (fs : Facts) (s : State) := ∀ f ∈ fs, f.holds s
 
-private def allFacts : Facts :=
-  [.measured, .sourceBound, .cursorBound, .readZero, .wordZero, .equal, .ahead, .active]
-
 def Event.apply (e : Event) (fs : Facts) : Facts :=
-  (Analysis.FactRules.transfer allFacts e.keeps e.rules fs)
+  match e with
+  | .keep => fs
+  | .forget => []
+  | _ => Analysis.FactRules.transfer e.keeps e.rules fs
 
 theorem Event.apply_sound {e : Event} (good : Valid fs s) (step : e.permits s t) :
     Valid (e.apply fs) t := by
-  exact Analysis.FactRules.transfer_sound e.keeps_sound good step
+  unfold Event.apply
+  split
+  · cases step; exact good
+  · simp [Valid]
+  · exact Analysis.FactRules.transfer_sound e.keeps_sound good step
 
 abbrev join (l r : Facts) := Analysis.FactRules.join l r
 

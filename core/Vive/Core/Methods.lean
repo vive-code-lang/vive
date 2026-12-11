@@ -1,5 +1,6 @@
 import Vive.Core.IR.Program
-import Vive.Core.Methods.Frame
+import Vive.Core.Methods.Diagnostic
+import Vive.Core.Methods.Promises
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.SlotType
 import Vive.Core.SourceScope
@@ -80,7 +81,7 @@ def checkTarget (p : Program) (b : MethodBinding) (m dest : Proc) : Result Unit 
   b.types.forM (Check.validTy p b.params false)
   Requirements.checkArguments p.records m bindings
   unless sameFrame m bindings dest do
-    throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
+    throw (frameMismatch m bindings dest)
 
 def checkInterface (b : MethodBinding) (m dest : Proc) (current : ProcedureBindings) : Result Unit := do
   let family := !b.params.isEmpty
@@ -125,9 +126,13 @@ def bindImplementation (p : Program) (scope : ProcedureScope) (table : MethodTab
   let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
   install b m dest receiver? current
 
+/-- Register a local method signature only when no import already supplies its row. -/
+@[inline] def localSignatures (decls : List Proc) (imported : MethodTable) : MethodTable :=
+  decls.filterMap fun d =>
+    if d.isMethod && (imported.lookup d.name).isNone then some (d.name, {hasDefault := false}) else none
+
 def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) : Result MethodTable := do
-  let mut table : MethodTable := imported ++ scope.procs.filterMap fun d =>
-    if d.isMethod && (imported.lookup d.name).isNone then some (d.name, { hasDefault := false }) else none
+  let mut table := imported ++ localSignatures scope.procs imported
   for b in p.bindings do
     let (name, implementations) ← problemAt b.location do
       let m ← scope.resolve b.origin b.method "procedure"
@@ -135,23 +140,5 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
     table := (name, implementations) :: table.filter (fun row => row.1 != name)
   unless table.isEmpty do checkGroups scope table
   return table
-
-/-- A promised method applies to each implementation, including generated
-    closures and receivers that are specialized after the binding is linked. -/
-def inheritPromises (p : Checked) : Checked := Id.run do
-  if p.methods.isEmpty then return p
-  let mut todo := p.procs.filterMap fun q => if q.decl.deadlockFree then some q.decl.name else none
-  if todo.isEmpty then return p
-  let mut promised := Std.HashSet.ofList todo
-  repeat
-    let name :: rest := todo | break
-    todo := rest
-    let some b := p.methods.lookup name | continue
-    for target in b.implementations do
-      unless promised.contains target do
-        promised := promised.insert target
-        todo := target :: todo
-  return {p with procs := p.procs.map fun q =>
-    if promised.contains q.decl.name then {q with decl := {q.decl with deadlockFree := true}} else q}
 
 end Vive.Core.Methods

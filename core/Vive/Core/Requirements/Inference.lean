@@ -1,11 +1,42 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Closure
+import Vive.Core.CallEffects.Permissions.Proof
 
 /-! Recover the exact effects context, prepared bodies and residual facts
     for a successful requirement inference. -/
 namespace Vive.Core.Requirements
 
 open Analysis.Reachable
+
+def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
+  if needsWorkers p seeds then some <$> p.callRestrictions instances .concurrent else pure none
+
+private theorem instances_eq {p : Checked} (run : p.callRestrictions instances policy = .ok r) :
+    r.instances.map Prod.fst = instances := by
+  obtain ⟨_,_,_,_,_,_,decisions,_⟩ := Checked.restrictions_graph run
+  unfold CallPolicy.decisions at decisions
+  split at decisions
+  · rename_i empty
+    rw [← Except.ok.inj decisions]
+    exact (List.isEmpty_iff.mp empty).symm
+  repeat' obtain ⟨_,_,decisions⟩ := Result.bind_ok decisions
+  rw [← Except.ok.inj decisions]
+  simp [List.map_map, Function.comp_def]
+
+theorem Context.forInference_eq (p : Checked) (instances : List ProcInstance) (seeds : List Fact) :
+    Context.forInference p instances seeds = (do
+      let faults ← p.callRestrictions instances .noFault
+      let workers ← workerRestrictions p instances seeds
+      return Context.ofProgram p faults workers) := by
+  unfold Context.forInference workerRestrictions
+  by_cases needed : needsWorkers p seeds
+  · simp only [needed, if_true, Checked.withCallPolicies_eq]
+    cases first : p.callRestrictions instances .noFault with
+    | error _ => rfl
+    | ok f =>
+      cases p.callRestrictions instances .concurrent <;>
+        simp only [Context.ofProgram, instances_eq first, bind, Except.bind] <;> rfl
+  · simp only [needed, Bool.false_eq_true, if_false, pure_bind]
 
 def prep (ctx : Context) := prepare ctx (select ctx.procs ctx.faults)
 
@@ -26,7 +57,7 @@ def Inference.graph (r : Inference p instances seeds table) := Graph.seeded r.bo
 
 theorem inference_iff (active : needsInference p) :
     infer p instances seeds = .ok table ↔ Nonempty (Inference p instances seeds table) := by
-  simp only [infer,active,if_true,Graph.solve]
+  simp only [infer,active,if_true,Context.forInference_eq,bind_assoc,pure_bind,Graph.solve]
   constructor
   · intro ok
     obtain ⟨faults,read_,ok⟩ := Result.bind_ok ok

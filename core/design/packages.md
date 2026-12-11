@@ -2697,8 +2697,12 @@ fn deadline(body:ref<Payload>) -> tick:word
       choice(item) => return item.field
 ```
 
-The compiler checks the generated arms together. If you add another
-kind of work, it names the case that still needs a deadline.
+In `unpack job key body`, each field moves to its own destination.
+All operands of a physical `pack` or `unpack` must name distinct
+slots. If you repeat a slot, the diagnostic names it.
+
+The compiler checks the generated arms of `deadline` together. If you
+add another kind of work, it names the case that still needs a deadline.
 
 In the [C++ client](../tests/integration/packages/queue/client.cc),
 the snapshot lives on the stack. It needs no allocator or destructor.
@@ -3834,6 +3838,11 @@ archive=$(mktemp -d)
 ```
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
+
+Each saved source slot carries a `mode` of `place`, `read` or `value`.
+Core derives the required readonly positions from those slots after
+expanding the layout. Repack older archives that lack slot modes from
+source with `vive package pack`.
 
 An [archive](../Vive/Compiler/Package/Image.lean) carries its dependencies' declarations and native workers,
 including a worker first called by a later client. For example, two

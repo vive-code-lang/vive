@@ -1,5 +1,8 @@
 import Lean.Data.Json
+import Vive.Compiler.Load
 import Vive.Compiler.Scheduler
+import Vive.Language
+import Vive.Runtime.State
 import Vive.Compiler.RowAdapter
 
 namespace Vive.ForkPlan

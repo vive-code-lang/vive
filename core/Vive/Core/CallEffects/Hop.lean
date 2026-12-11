@@ -13,7 +13,11 @@ private def pick (h : Hop) (ins : Instr) (pc : Nat) : Option Nat :=
   | _ => none
 
 def pc (h : Hop) : Option Nat :=
-  (h.worker.filterMapReachable h.pick).toOption.bind List.head?
+  (h.worker.firstReachable? h.pick).toOption.join
+
+private theorem pc_eq (h : Hop) : h.pc = (h.worker.filterMapReachable h.pick).toOption.bind List.head? := by
+  rw [pc,CheckedProc.firstReachable?_eq]
+  cases h.worker.filterMapReachable h.pick <;> rfl
 
 def Call (h : Hop) (i : Nat) :=
   ∃ n ts xs ys a b, ProcFlow.Visited h.worker.code i ∧
@@ -52,17 +56,16 @@ theorem located (h : Hop) (ok : h.worker.violation? policy native = .ok none)
     split at ok
     · cases ok
     simp only [pure_bind] at ok
-    obtain ⟨_,sites,_⟩ := Result.bind_ok ok
-    obtain ⟨f,flow,_⟩ := Result.bind_ok sites
+    obtain ⟨f,flow,_⟩ := Result.bind_ok ok
     rw [CheckedProc.bodyFlow_local local_] at flow
     have mem := (points flow).mpr some_
     cases rows : ProcFlow.selectLive h.worker.code f.live h.pick with
     | nil => simp [rows] at mem
     | cons i rest =>
       refine .inl ⟨i,?_,local_,(points flow).mp (by simp [rows])⟩
-      simp [pc,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_local local_,flow,bind,Except.bind,rows,pure,Except.pure,Except.toOption]
+      simp [pc_eq,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_local local_,flow,bind,Except.bind,rows,pure,Except.pure,Except.toOption]
   refine .inr ⟨?_,foreign,n,ts,cb,dst.symm⟩
-  rw [pc,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_callback foreign]
+  rw [pc_eq,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_callback foreign]
   simp [bind,Except.bind,Except.toOption,pure,Except.pure,ProcFlow.selectLive,Id.run]
 
 end Vive.Core.CallRestrictions.Hop

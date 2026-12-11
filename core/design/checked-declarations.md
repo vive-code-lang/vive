@@ -117,6 +117,13 @@ declaration order. The
 exclusive views a shared formal may borrow. For projected arguments, the
 [window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
 successful sweep admits only pairwise compatible operands in source order.
+`conflict_sorted` shows that skipping the sort when starts are already in
+order preserves the result of the full, stable sort and sweep.
+
+A scoped position also needs its original descriptor. For multiple windows,
+the checker indexes projected formal names only if the callee has a
+position holder. `Proc.projectsPosition_eq` proves this finds exactly the
+same conflict as checking each window against every formal.
 
 A trap has its own unwind path. Error pairing, cleanup before an early
 return and the choice of finalizer belong to the frontend and library.
@@ -476,7 +483,8 @@ one row. The scheduling check compares the actual worker actions and edges.
 For a service `main`, `serviceExecution` compares the public Reference reports
 before and after preparing the native workers. `serviceWorker` compares the
 Reference outcome with the parsed C worker. Check `pendingProfiles` for
-launches still pending at the 100,000-tick budget. The [Reference](../Vive/Compiler/Service/Trace.lean)
+launches still pending at the [100,000-tick budget](../Vive/Compiler/Service/Launch.lean).
+The [Reference](../Vive/Compiler/Service/Trace.lean)
 and [parsed C](../Vive/Compiler/Service/Worker/Waiting.lean) readers can finish
 a profile early when every selectable worker is waiting and all options those
 waits observe are fixed. Each reader proves that every remaining tick
@@ -488,6 +496,10 @@ next turn, it proves that both choices give the same transition and
 checks it once. The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
 checks sibling storage, publication and required launch failure against
 the same successor state.
+The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
+shares native turns across launches until a quiet worker needs a Reference
+response. It proves that resuming at that layer preserves the result and
+selector budget of a fresh search for each configuration.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
@@ -614,7 +626,16 @@ requires typed inputs. Its provider obligations are listed with the
 claim. Try `./dev coverage surface/spec/examples/checked-division.vive quotient`.
 
 `nativeTransfers` checks the actual call operands, window preflight,
-alias handling, both exits and symbolic cleanup. `nativeBounds` reports
+alias handling, both exits and symbolic cleanup. The
+[argument planner](../Vive/Core/Native/Arguments.lean) handles single
+windows and pairs directly. For larger groups it indexes ranges by
+formal position. Several prefixes share an index of nonzero starts
+by parent slot. A prefix can use a sibling's bounds check only when
+that sibling starts at the prefix's end on the same parent.
+The [lookup proof](../Vive/Core/Native/Transfers/Windows.lean) equates
+each emitted descriptor and guard with a direct search.
+
+`nativeBounds` reports
 [validated access sites](loop-optimizer.md#when-a-check-can-disappear)
 by origin, including those that retain a check. `scheduledBounds`
 checks the transformed graph at live workers, even when the right worker
@@ -864,6 +885,11 @@ each retain textual order within a module.
 | `nominals[]` | Type parameters, resource and host classification, `constructible` for access to the representation, and readable `fields`. A private representation can expose a `read` field. Optional fields describe anchors, variants, derived operations and native layout. |
 | `byteLayouts[]` | Named byte layouts in declaration order, including imports. Each has `name`, `sizeBytes` and ordered `fields` with `name`, `offsetBytes`, `widthBytes`, `layout` and `byteOrder` (`big`, `little` or `null` for one byte). |
 
+In Lean, import [`Vive.Core.Declarations.Reader`](../Vive/Core/Declarations/Reader.lean)
+to read a saved row. In the `Vive.Core.Declarations` namespace,
+`Procedure.ofJson` and `Nominal.ofJson` return the published signature or
+a diagnostic. A saved signature does not establish admission of a linked body.
+
 For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8`
 places `Form.kind` at offset 8. `bytes.read kind view Form.kind ?` still
 needs a valid view and checks that the field fits. The layout describes
@@ -897,7 +923,10 @@ checks the layout after substituting the caller's type arguments.
 - When a worker’s safety depends on its type arguments, `workerSafe` names
   the visible procedure and the types to check. In the [two-worker example](../tests/integration/requirements/workers.vive),
   the public interface names `inspect` and reports `selectedCall` on `pair`
-  for the private worker. `--within` names both workers.
+  for the private worker. `--within` names both workers. When a local
+  procedure [shadows an imported worker](../tests/integration/requirements/shadow.vive),
+  only the local worker can be named. The imported launch reports
+  `selectedCall` on its own procedure.
 - A `selectedCall` names an application to check once its types are known.
   An exact override can replace a receiver or default and remove its duties.
   For a private choice, the public row names the enclosing public procedure.
