@@ -4090,8 +4090,11 @@ reuse its key workers without loading unrelated exports to recover
 their names. A host that needs no shared disposer or saved stack can
 keep a single-callee body even when an edit adds work after the call.
 The staging report counts the workers visited across plans
-in `plan_workers`. Lean sends the driver an ordered list of native recipes
-and a shared table of record and worker definitions. Two workers with the
+in `plan_workers`. After [placing the workers](../Vive/Compiler/Package/Placement.lean),
+Lean builds an ordered list of [native recipes](../Vive/Compiler/Package/Recipes.lean).
+The [link plan](../Vive/Compiler/Package/Plan.lean) records the inputs to each
+object. The [plan writer](../Vive/Compiler/Package/PlanFile.lean) sends the recipes
+and a shared table of record and worker definitions to the driver. Two workers with the
 same symbol can have different bodies. They share a table entry only if
 their encodings agree. The [index proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Intern.lean)
 covers lookup and order. The [publication proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Plan.lean)
