@@ -45,6 +45,9 @@ class PackageSignatures(unittest.TestCase):
             shutil.rmtree(source)
             report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
             self.assertEqual(report['signatures'], [physical])
+            missing = self.invoke(folder, 'run', archive, '--entry', 'packet.valid',
+                                  '--inputs', 'hex:01', '0', expected=1)
+            self.assertIn("--body 'packet.valid'", missing)
 
     def test_package_frames_show_local_and_imported_nominals_with_their_anchors(self):
         with tempfile.TemporaryDirectory() as temporary:

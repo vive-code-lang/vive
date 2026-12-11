@@ -300,6 +300,9 @@ to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../sur
 and uses the public declaration to decode results and split exits. To run
 a packed copy, include the reachable bodies with `pack --body '*'`.
 Both `run` forms accept the same qualified names in the archive.
+If a checked body is missing, Reference names the procedure, its
+origin and the `--body` selection to use in the declaring package.
+A private worker can have a longer selector than its source name.
 
 `calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
 `roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
