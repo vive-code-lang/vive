@@ -4156,6 +4156,18 @@ A match can appear alongside live resources, in a marked scope, inside an iterat
 <a id="s-record-005"></a>
 **S-RECORD-001 through S-RECORD-005 - Copyable products.** A record declaration gives the type its identity and names its fields in order. Construct a value by supplying all fields in that order. Nesting must be acyclic. Two declarations with identical layouts are distinct types. Every copy has its own logical field values. Every type reachable through a public record's fields must be public. A private record can be used inside its defining module and behind a wrapper that returns copies.
 
+In a braced module, records can use built-in integer and Boolean
+fields directly when an ordinary value function names such a record
+in a type or constructor and no declaration requires places.
+The [interval example](examples/value-record.vive) constructs
+`Interval(lo, hi)` and reads `limits.lo` and `limits.hi`.
+Place declarations such as `fn` retain the [typed layout](#vc-007).
+A library that declares a physical record with a `word`, `bool`
+or fixed-width field also keeps that layout when it adds an
+unrelated value function.
+For a value record in a data-only library, use a named field type
+such as `pub domain Byte = u8;`.
+
 `(left,ready) := expression;` evaluates the expression once and binds its fields in order. Use a trailing comma for a one-field pattern. A pattern must have the exact arity. Distinct names bind independent values. An underscore discards a copyable field. A copyable record can be used alongside retained views, hosts and resources. Its metadata identifies the defining types and field order. [Declarations and records](../tests/records/README.md)
 
 [Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-001)

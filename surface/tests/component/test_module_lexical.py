@@ -42,6 +42,37 @@ pub fn report(n:word) -> result:word {
         result = request('run', path='<source>', source=source, entry='report', inputs=[9])
         self.assertEqual(result['observation']['value'], 9)
 
+    def test_value_functions_can_construct_records_with_builtin_fields(self):
+        source = """module counters;
+pub record Count { value:word; active:bool; }
+pub make(n:u8)->Count => Count(word(n), n > 0);
+pub report(n:u8)->word {
+    count := make(n);
+    if count.active { return count.value; }
+    return 1;
+}
+"""
+        for n, expected in ((9, 9), (0, 1)):
+            result = request('run', path='<source>', source=source, entry='report', inputs=[n])
+            self.assertEqual(result['observation']['value'], expected)
+
+    def test_unrelated_helpers_preserve_a_physical_record_import(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'app.vive').write_text("""module app;
+import types as t;
+pub fn read(n:word) -> out:word {
+    let c:t.Count = t.Count(n);
+    unpack(c, out);
+}
+""")
+            for helper in ('', 'pub ready() -> Bool { return true; }',
+                           'domain N = 0..1; record Mark { flag:N; } '
+                           'pub ready() -> Bool { m := Mark(1); return m.flag == 1; }'):
+                (root/'types.vive').write_text('module types; pub record Count { value:word; } ' + helper)
+                result = request('run', path=str(root/'app.vive'), entry='read', inputs=[9])
+                self.assertEqual(result['observation']['value'], 9)
+
     def test_dependency_scalar_names_remain_lexical(self):
         for root in ('entry.vive','clean.vive'):
             checked=load(HERE/root)

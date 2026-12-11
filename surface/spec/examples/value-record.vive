@@ -1,0 +1,7 @@
+module interval;
+
+pub record Interval { lo:u8; hi:u8; }
+
+pub contains(x:u8, limits:Interval) -> bool => limits.lo <= x && x <= limits.hi;
+
+pub between(x lo hi:u8) -> bool => contains(x, Interval(lo, hi));
