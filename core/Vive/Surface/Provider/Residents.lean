@@ -5,12 +5,18 @@ import Vive.Surface.Resident.Syntax
 
 namespace Vive.Surface.Provider
 
-private def lentBy (item parent : Formal) :=
+/-- Parent, resident and result each need one unambiguous slot. Keep
+    the guarded read out of line. Lean can otherwise hoist a read from
+    an empty array into native module initialization. -/
+def requireSlot (slots : Array α) (why : String) : Except String α :=
+  if h : slots.size = 1 then .ok slots[0] else .error why
+
+def lentBy (item parent : Formal) :=
   item.loanFrom == some parent.name && item.loanFromAny?.isNone && item.pairedFrom?.isNone
 
 /-- Only an instantiated nominal anchored to this exact parent and its
     reference can give several acquisitions the same role. -/
-private def anchored (c : Catalog) (parent item : Core.Ty) : Bool := Id.run do
+def anchored (c : Catalog) (parent item : Core.Ty) : Bool := Id.run do
   let .named name args := item | return false
   let .ok n := c.findNominal name | return false
   let some root := n.anchor | return false
@@ -26,12 +32,12 @@ private def refusal (env : TypeEnv) (bad : Ty) : Except String EdgePlan := do
 
 /-- A producer opens a reference to its finalized parent and lends a fresh
     result. Only a private word resident can also borrow a scalar snapshot. -/
-private def acquire (c : Catalog) (env : TypeEnv) (owners : Owners) (role d : Decl)
+def acquire (c : Catalog) (env : TypeEnv) (owners : Owners) (role d : Decl)
     (fn : FunctionDecl) (sig : FunctionType) (bad : Ty) (previous : Option ResidentRole) :
     Except String (Option (ResidentRole × CallPlan)) := do
   let good := role.name.text
-  let #[((_,parent),sourceIndex)] := sig.params.zipIdx.filter (fun ((_,ty),_) => env.isResource ty)
-    | throw "resident producer requires one ordinary Source parent"
+  let ((_,parent),sourceIndex) ← requireSlot (sig.params.zipIdx.filter (fun ((_,ty),_) => env.isResource ty))
+    "resident producer requires one ordinary Source parent"
   unless (env.resources[parent.spelling]?).any Option.isSome && sig.modes[sourceIndex]? == some .view do
     throw "resident parent requires an ordinary finalized Source view"
   for ((_,ty),i) in sig.params.zipIdx do
@@ -40,8 +46,8 @@ private def acquire (c : Catalog) (env : TypeEnv) (owners : Owners) (role d : De
   let carrier ← physical env owners parent
   let (callee,procedure) ← c.target d fn.body
   let fs := procedure.formals.toArray
-  let #[(item,itemAt)] := fs.zipIdx.filter (fun (f,_) => !f.entry)
-    | throw "resident producer requires one fresh output"
+  let (item,itemAt) ← requireSlot (vacantSlots fs)
+    "resident producer requires one fresh output"
   let isAnchor := anchored c carrier item.ty
   if isAnchor then
     unless fn.body matches .provider .. do throw "anchored producers require an explicit provider target"
@@ -55,9 +61,9 @@ private def acquire (c : Catalog) (env : TypeEnv) (owners : Owners) (role d : De
         fn.typeParameters.isEmpty && fn.effects.isNone && sig.params.size == fn.params.size do
       throw "resident producers require one private explicit provider prototype"
     unless procedure.requirements.isEmpty do throw "resident producer requires no protocol authority"
-  let #[(reference,referenceAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref carrier)
-    | throw (if isAnchor then "anchored producers require one exact incoming parent reference"
-              else "resident producer requires one exact incoming reference")
+  let (reference,referenceAt) ← requireSlot (liveSlots fs (.ref carrier))
+    (if isAnchor then "anchored producers require one exact incoming parent reference"
+     else "resident producer requires one exact incoming reference")
   unless item.ok && !item.err && lentBy item reference && (isAnchor || item.ty == .ref .word) do
     throw (if isAnchor then "anchored outputs require one fresh success-only nominal loaned by the parent"
            else "resident output requires one fresh success-only ref<word> of the exact parent")
@@ -100,7 +106,8 @@ private def operation? (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl
   if residents.isEmpty then return none
   unless fn.typeParameters.isEmpty && fn.effects.isNone do
     throw "anchored operations require one explicit provider target"
-  let #[(residentInput,role)] := residents | throw "anchored operations require exactly one anchored resident input"
+  let (residentInput,role) ← requireSlot residents
+    "anchored operations require exactly one anchored resident input"
   unless sig.params.size == 2 do throw "anchored operations require one parent view and one resident edit"
   let parentInput := 1 - residentInput
   unless sig.params[parentInput]!.2 == role.parent do throw "anchored operations require the role's exact parent view"
@@ -110,15 +117,15 @@ private def operation? (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl
   let (callee,procedure) ← c.target d fn.body
   unless procedure.requirements.isEmpty do throw "anchored operations require no protocol authority"
   let fs := procedure.formals.toArray
-  let #[(reference,referenceAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref carrier)
-    | throw "anchored operations require one exact incoming parent reference"
-  let #[held] := fs.filter (fun f => f.entry && f.ty.spelling == role.carrier)
-    | throw "anchored operations require one exact incoming resident"
+  let (reference,referenceAt) ← requireSlot (liveSlots fs (.ref carrier))
+    "anchored operations require one exact incoming parent reference"
+  let held ← requireSlot (fs.filter (fun f => f.entry && f.ty.spelling == role.carrier))
+    "anchored operations require one exact incoming resident"
   unless fs.all (fun f => !f.entry || (f.ok && f.err)) do throw "anchored operation inputs must be retained on both exits"
   if hasLoan reference then throw "anchored operations must retain the parent reference loan-free"
   unless lentBy held reference do throw "anchored operations must retain the resident on the parent reference"
-  let #[(item,itemAt)] := fs.zipIdx.filter (fun (f,_) => !f.entry)
-    | throw "anchored operations require one fresh output"
+  let (item,itemAt) ← requireSlot (vacantSlots fs)
+    "anchored operations require one fresh output"
   unless item.ok && !item.err do throw "anchored operations require one success-only output"
   match item.ty with
   | .word => if hasLoan item then throw "anchored word outputs must be loan-free"

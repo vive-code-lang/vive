@@ -3,6 +3,14 @@ import Vive.Surface.Provider.Plans
 
 namespace Vive.Surface.Provider
 
+/-- Physical indices are stable even when the prototype renames or
+    reorders inputs. A loan needs an exact carrier and a fresh result. -/
+def liveSlots (fs : Array Formal) (ty : Core.Ty) :=
+  fs.zipIdx.filter fun (f,_) => f.entry && f.ty == ty
+
+def vacantSlots (fs : Array Formal) :=
+  fs.zipIdx.filter fun (f,_) => !f.entry
+
 /-- Match against the entire argument list, including later arguments.
     Report the missing names in declaration order. -/
 private def unmatched (formals : Array Formal) (args : Array (String × Core.Ty)) : String :=
@@ -36,7 +44,7 @@ def Inputs.wordReference? (inputs : Inputs) (name : String) : Option (Formal × 
 def Inputs.owner (inputs : Inputs) (callee : String) (name : String)
     (ty : Core.Ty) : Except String (Formal × Nat) := do
   if let some f := inputs.live[name]?.filter (·.1.ty == ty) then return f
-  match inputs.formals.zipIdx.filter (fun (f,_) => f.entry && f.ty == ty) with
+  match liveSlots inputs.formals ty with
   | #[] => throw s!"{callee}: no incoming {ty.spelling} for '{name}'"
   | #[one] => return one
   | several =>
