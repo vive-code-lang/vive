@@ -1,38 +1,18 @@
-import Vive.Compiler.Reference
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.FileCommand
 import Vive.Compiler.Opt.Command
-import Vive.Compiler.Coverage.File
-import Vive.Core.SSA.Print
+import Vive.Compiler.Coverage.Command
 
 open Vive
 
-def main (args : List String) : IO UInt32 := do
-  if let "package" :: rest := args then
+private def checkoutCommand : List String → IO UInt32
+  | "package" :: args => do
     let driver := (← IO.appDir) / "../../.." / "tools/packages/build.py"
-    let child ← IO.Process.spawn {cmd := "python3", args := #[driver.toString] ++ rest.toArray}
-    return ← child.wait
-  if let "opt" :: rest := args then return ← Compiler.Opt.run rest
-  if let "loops" :: rest := args then return ← Compiler.LoopReport.command rest
-  if let "inspect" :: rest := args then return ← Compiler.Inspect.command rest
-  let usage := "usage: " ++ String.intercalate "\n       "
-    ["vive (check | check-exe | run | ssa) FILE [flags or procedure]",
-     Compiler.Inspect.usage, Compiler.Coverage.usage, Compiler.LoopReport.usage,
-     "vive package (check|build|pack|interface|contract|lock) MANIFEST", Compiler.Opt.usage]
-  let cmd :: path :: flags := args | IO.eprintln usage; return 2
-  unless cmd == "run" || (cmd == "ssa" && flags.length == 1) || ((cmd == "check" || cmd == "check-exe") && flags.isEmpty) ||
-      cmd == "coverage" do
-    IO.eprintln usage; return 2
-  try
-    if cmd == "coverage" then return ← Compiler.Coverage.file path flags
-    let files ← Source.load path
-    let program ← IO.ofExcept (Compiler.fromFiles files)
-    let result : Frontend.Result String := do
-      match cmd with
-      | "check" => pure s!"checked {program.procs.length} procedures"
-      | "ssa" =>
-        let p ← program.entry flags.head!
-        return p.graph.format p.decl
-      | "check-exe" => Compiler.checkExecutable program; return "checked executable entry and exits"
-      | _ => Compiler.reference program flags
-    IO.println (← IO.ofExcept result)
-    return 0
-  catch err => IO.eprintln (toString err); return 1
+    let child ← IO.Process.spawn {cmd := "python3", args := #[driver.toString] ++ args.toArray}
+    child.wait
+  | "opt" :: args => Compiler.Opt.run args
+  | "coverage" :: path :: flags => Compiler.Coverage.launch (path :: flags)
+  | _ => Compiler.FileCommand.usage [Compiler.Coverage.usage,
+      "vive package (check|build|pack|interface|contract|lock) MANIFEST", Compiler.Opt.usage]
+
+def main := Compiler.FileCommand.run checkoutCommand

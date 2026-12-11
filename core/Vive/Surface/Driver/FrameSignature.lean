@@ -2,7 +2,7 @@
 import Vive.Identifier.Fresh
 import Vive.Frontend.Header
 import Vive.Source.Targets
-import Vive.Source.Module
+import Vive.Source.Module.Binding
 import Vive.Surface.Driver.SignatureJson
 import Vive.Surface.Driver.Origins
 

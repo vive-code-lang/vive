@@ -954,8 +954,10 @@ fragment Install dst
       dst = dst +% seed +% amount
     ..body
 fragment Twice dst amount
-  plus dst amount
+  plus(dst, amount)
   expand plus dst amount
+fragment Finish
+  return result, left, right
 private step dst amount
   guard amount != 0
 
@@ -972,19 +974,19 @@ fn caller val n -> final used good
     result += 1
   left := 1
   right := 1
-  expand nested left right n
-  Install left
+  nested(left, right, n)
+  Install(left)
     plus right n
     Twice right n
   plus right n
   let Twice = fn(a b:word) /* This binding shadows
                               the earlier fragment. */
     result = result +% a +% b
-  Twice left right
+  Twice(left, right)
   Rows [3 9, 4 1, 4 2] (key, increment)
     if key == n
       result += increment
-  return result, left, right
+  Finish()
 """
     fn = export(work, source, [WORD])
     assert observe(fn, 4) == (58, 19, 9)
@@ -3348,8 +3350,10 @@ private fn tick(edit x) -> v
 fn caller(val x) -> a b c
   outer, inner = 0, 0
   if x
-    let x:word = tick(edit x)?
+    x:word := tick(edit x)?
     if x
+      goto next
+      next:
       x := x + 2
       inner = x
     outer = x

@@ -57,7 +57,7 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
 def returnPlaces? (callee : Token) : Emit (Option (Array String)) := do
   let c ← read
   let some other := c.links[callee.text]? | return none
-  if c.layout.exits.isSome || other.exits.isSome || (← get).ownerFailure.isSome ||
+  if c.layout.exits.isSome || other.exits.isSome || !(← get).owners.isEmpty ||
       !(← get).hostCaptures.isEmpty then return none
   if c.layout.outputs.size != other.outputs.size then return none
   let retained := c.layout.frame.formals.any fun f => f.live && c.layout.outputs.contains f.name

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Provider.Json
+import Vive.Surface.Provider.Options
 import Vive.Surface.Provider
 import Vive.Surface.Host
 
@@ -50,14 +51,9 @@ def inquiry (r : Json) : Except String Json := do
     let name ← r.getObjValAs? String "callee"
     let rows ← r.getObjValAs? (Array (String × Json)) "arguments"
     let args ← rows.mapM fun (n,t) => do pure (n,← typeOfJson t)
-    let opts := (r.getObjVal? "providerOptions").toOption.getD .null
-    let on := fun o => (opts.getObjValAs? Bool o).toOption.getD false
-    if !on "experimentalWordOutcomes" then throw "structured word outcomes require the internal provider option"
-    for (_,ty) in args do
-      if ty == .span && !on "sourceSpanBindings" then throw "word spans require the Source span binding option"
-      if ty == .bytes && !on "sourceByteBindings" && !on "experimentalByteViews" then throw "byte views require the internal provider option"
-      if ty == .mutbytes && !on "sourceByteBindings" then throw "mutable bytes require normal Source provider bindings"
-      if ty.isHostBorrow && !on "sourceHostBindings" then throw "host records require the Source host binding option"
+    let access := Access.ofFlags ((r.getObjVal? "providerOptions").toOption.getD .null)
+    unless access.outcomes do throw "structured word outcomes require the internal provider option"
+    for (_,ty) in args do access.checkView ty
     let hostRoots := args.filterMap (fun (_,t) => match t with | .host (.record n) => some n | _ => none)
     unless hostRoots.isEmpty do discard <| Host.schemas c hostRoots
     let typeArgs ← ((r.getObjValAs? (Array Json) "typeArguments").toOption.getD #[]).mapM typeOfJson

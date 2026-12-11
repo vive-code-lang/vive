@@ -9,12 +9,13 @@ import time
 
 
 TOOLS = ['vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations']
-# Keep the edit the same when its declaration moves to a narrower module.
+# Match the same declaration across module moves and visibility changes.
 EDITS = {
     'call': (['Source/Call', 'Source/Instruction'], "expected '-> success", "require '-> success"),
-    'ssa': (['Core/SSA/Build'], 'private def footprint', '@[noinline] private def footprint'),
+    'ssa': (['Core/SSA/Builder', 'Core/SSA/Build'], r'^(?:private )?def footprint\b', r'@[noinline] \g<0>'),
     'protocol': (['ProtocolLibrary'], 'def primRule', '@[noinline] def primRule'),
-    'expression': (['Surface/Frame/Expressions'], " declares '{formal}' at", " declared '{formal}' at"),
+    'expression': (['Surface/Frame/Expressions/Calls', 'Surface/Frame/Expressions'],
+                   r" declares '\{formal\}' at", " declared '{formal}' at"),
     'shared': (['Source/Instruction'], 'structure Invocation where', 'structure Invocation where\n  -- shared declaration'),
 }
 
@@ -44,19 +45,24 @@ def build(core, lake, module=None):
                 linked=[t for t in TOOLS if t in targets])
 
 
+def edit(core, name):
+    paths, pattern, replacement = EDITS[name]
+    for relative in paths:
+        source = core / 'Vive' / (relative + '.lean')
+        if not source.is_file():
+            continue
+        text, count = re.subn(pattern, replacement, source.read_text(), count=1, flags=re.MULTILINE)
+        if count:
+            source.write_text(text)
+            return 'Vive.' + relative.replace('/', '.')
+    raise ValueError(f'{name}: no edit site matching {pattern!r}')
+
+
 def measure(core, lake, cases):
     print(json.dumps(dict(case='initial', **build(core, lake))), flush=True)
     print(json.dumps(dict(case='unchanged', **build(core, lake))), flush=True)
     for name in cases:
-        paths, old, new = EDITS[name]
-        for relative in paths:
-            source = core / 'Vive' / (relative + '.lean')
-            if source.is_file() and old in source.read_text():
-                break
-        else:
-            raise ValueError(f'{name}: no edit site matching {old!r}')
-        source.write_text(source.read_text().replace(old, new, 1))
-        result = build(core, lake, 'Vive.' + relative.replace('/', '.'))
+        result = build(core, lake, edit(core, name))
         print(json.dumps(dict(case=name, **result)), flush=True)
 
 

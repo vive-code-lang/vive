@@ -103,6 +103,17 @@ class ContextFormats(unittest.TestCase):
                     diagnostic=json.loads(result.stderr)['diagnostic']
                     self.assertEqual(diagnostic['code'],'S_NAME');self.assertEqual(diagnostic['source'],'extra.vive')
 
+    def test_value_selection_still_checks_frame_bodies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = ("module mixed;\ndomain N=0..7;\npub value(n:N)->N { return n; }\n"
+                      "pub fn copy_word(x:word) -> y:word { y = x; }\n")
+            path = write_files(Path(directory), {'entry.vive': source})
+            selected = context.inspect(path, 'value')
+            self.assertEqual(selected['functions']['value']['body'], '{ return n; }')
+            path.write_text(source.replace('y = x;', 'y = missing;'))
+            with self.assertRaisesRegex((RuntimeError, context.Diagnostic), 'missing'):
+                context.inspect(path, 'value', output_format='source')
+
     def test_private_dependency_edit_binds_revision_without_changing_api(self):
         with tempfile.TemporaryDirectory() as directory:
             path=write_files(Path(directory));api=load(path).api('run')

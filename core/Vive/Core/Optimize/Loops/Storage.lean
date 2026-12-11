@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
-import Vive.Core.Optimize.Loops.Storage.Reference
 import Vive.Core.Optimize.Loops.Storage.Carry
 import Vive.Core.Optimize.Loops.Storage.Producers
-import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.EffectPlan
 
 namespace Vive.Core.Loops.Storage
 

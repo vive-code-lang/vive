@@ -2,7 +2,7 @@
 #ifndef VIVE_BORROWED_H
 #define VIVE_BORROWED_H
 
-#include "vive_core.h"
+#include "vive_abi.h"
 #include "vive_callbacks.h"
 #include "vive_shared.h"
 #include <array>

@@ -1,4 +1,4 @@
-import Vive.Core.IR.Program
+import Vive.Core.Optimize.PatternSteps
 
 /-! A same-view byte scan may read its earlier writes. Match every successful
     instruction and successor in the loop; the native guard separately checks
@@ -28,17 +28,9 @@ private def decode : (op : Op) → Option {a : Action // a.op = op}
   | .byteStore data (.reg i) (.reg v) .u8 => some ⟨.write data i v,rfl⟩
   | _ => none
 
-private def Edge (p : CheckedProc) (fromPC toPC : Nat) :=
-  fromPC = toPC ∨ p.code[fromPC]? = some (.jump toPC)
-
-private def target (p : CheckedProc) (pc : Nat) : {j // Edge p pc j} :=
-  match atPC : p.code[pc]? with
-  | some (.jump dst) => ⟨dst,Or.inr atPC⟩
-  | _ => ⟨pc,Or.inl rfl⟩
-
 private inductive Path (p : CheckedProc) : Nat → List Action → Nat → Prop where
   | done : Path p pc [] pc
-  | step (edge : Edge p pc j) (hit : p.code[j]? = some (.step a.op yes no))
+  | step (edge : p.DirectOrJump pc j) (hit : p.code[j]? = some (.step a.op yes no))
       (rest : Path p yes steps last) : Path p pc (a::steps) last
 
 private structure Seen (p : CheckedProc) (pc : Nat) where
@@ -49,13 +41,11 @@ private structure Seen (p : CheckedProc) (pc : Nat) where
 private def trace (p : CheckedProc) (pc : Nat) : Nat → Option (Seen p pc)
   | 0 => some ⟨[],pc,.done⟩
   | n+1 => do
-    let j := target p pc
-    match h : p.code[j.val]? with
-    | some (.step op yes _) =>
-      let a ← decode op
-      let more ← trace p yes n
-      return ⟨a.val :: more.actions,more.last,.step j.property (a.property.symm ▸ h) more.path⟩
-    | _ => none
+    let j := p.followJump pc
+    let ⟨.step op yes _, hit⟩ ← p.instruction? j.val | none
+    let a ← decode op
+    let more ← trace p yes n
+    return ⟨a.val :: more.actions,more.last,.step j.property (a.property.symm ▸ hit) more.path⟩
 
 structure Scan where
   direction : Direction
@@ -86,24 +76,20 @@ structure Loop (p : CheckedProc) (head : Nat) extends Scan where
   last : Nat
   test : p.code[head]? = some (.step (.cmp .eq (.reg left) (.lit 0)) finish first)
   private path : Path p first toScan.actions last
-  private back : Edge p last head
+  private back : p.DirectOrJump last head
   distinct : [data,src,dst,left,value].Nodup
   private mutableView : (p.decl.slots[data]?).any (·.ty.byteCarrier == .mutbytes) = true
 
 def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
-  match test : p.code[head]? with
-  | some (.step (.cmp .eq (.reg left) (.lit z)) finish first) =>
-    if hz : z = 0 then
-      let seen ← trace p first 5
-      let scan ← candidate left seen.actions
-      let last := target p seen.last
-      if h : scan.left = left ∧ seen.actions = scan.actions ∧ last.val = head ∧
-          [scan.data,scan.src,scan.dst,scan.left,scan.value].Nodup ∧
-          (p.decl.slots[scan.data]?).any (·.ty.byteCarrier == .mutbytes) = true then
-        return ⟨scan, finish, first, seen.last, by simpa [hz,h.1] using test,
-          h.2.1 ▸ seen.path, h.2.2.1 ▸ last.property, h.2.2.2.1, h.2.2.2.2⟩
-      else none
-    else none
-  | _ => none
+  let ⟨.step (.cmp .eq (.reg left) (.lit 0)) finish first, test⟩ ← p.instruction? head | none
+  let seen ← trace p first 5
+  let scan ← candidate left seen.actions
+  let last := p.followJump seen.last
+  if h : scan.left = left ∧ seen.actions = scan.actions ∧ last.val = head ∧
+      [scan.data,scan.src,scan.dst,scan.left,scan.value].Nodup ∧
+      (p.decl.slots[scan.data]?).any (·.ty.byteCarrier == .mutbytes) = true then
+    return ⟨scan, finish, first, seen.last, by simpa only [h.1] using test,
+      h.2.1 ▸ seen.path, h.2.2.1 ▸ last.property, h.2.2.2.1, h.2.2.2.2⟩
+  none
 
 end Vive.Core.ByteMoveRuns

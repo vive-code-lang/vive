@@ -46,7 +46,7 @@ theorem syntax_iff (schema : Schema g) : Packed g (ref "storage-window") source 
     exact ⟨w.parts,(form_iff schema).mpr ⟨_,rfl,valid⟩,(parse_iff.mp h).1⟩
 
 theorem Resolved.form (h : Resolved d w pos i v) (names : NamedSlots d) : Form w :=
-  ⟨names.named h.1,(bound_iff.mp h.2.2.2.1).index names,(bound_iff.mp h.2.2.2.2).index names⟩
+  ⟨names.named h.1,h.2.2.2.1.index names,h.2.2.2.2.index names⟩
 
 theorem checked_iff (schema : Schema g) (names : NamedSlots d) :
     (OperandScope.ofProc d).callActual word pos = .ok (i,some v) ↔ ∃ w, word = pack w.parts ∧

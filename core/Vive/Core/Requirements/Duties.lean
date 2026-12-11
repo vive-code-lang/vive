@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEffects.Closure
 import Vive.Core.Requirements.Captures
 
 /-! Structural permissions for the declarations and feasible instructions
