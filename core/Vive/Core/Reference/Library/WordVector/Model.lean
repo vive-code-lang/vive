@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Parameters
+import Vive.Core.IR.Program
 
 /-! The public word vector denotes its live words in order and a
     backing capacity. Spare cells are outside the live prefix. -/

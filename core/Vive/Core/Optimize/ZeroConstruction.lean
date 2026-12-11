@@ -5,6 +5,12 @@ import Vive.Core.IR.Program
     A repeated element is worth folding even when its layout has padding. -/
 namespace Vive.Core.ZeroConstruction
 
+/-- Capacity zero creates only a descriptor. Even with a custom allocator
+    the runtime neither visits a resident nor requests storage. -/
+def emptyStore? : Op → Option Nat
+  | .init dst (.lit 0) | .sinit dst (.lit 0) => some dst
+  | _ => none
+
 private inductive Zero where
   | simple | repeated
   deriving BEq

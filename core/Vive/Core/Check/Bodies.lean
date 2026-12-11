@@ -2,6 +2,7 @@
 import Vive.Core.Requirements.Structural
 import Vive.Core.SSA.Build
 import Vive.Core.Check.Admission
+import Vive.Core.Check.Continuation
 import Vive.Core.Check.Dispatch
 import Vive.Core.Check.Flow
 import Vive.Core.Check.LoanLiveness

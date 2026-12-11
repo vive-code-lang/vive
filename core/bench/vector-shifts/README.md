@@ -17,7 +17,7 @@ The 710 schedules cover empty, full and spare-capacity vectors, front, middle an
 
 The native planner recognizes the ascending carried exchange in the checked loop.
 For a complete nonempty interval it emits an overlapping move and publishes the
-last resident in the carrier. The [Reference history theorem](../../Vive/Core/Optimize/ExchangeRuns.lean)
+last resident in the carrier. The [Reference history theorem](../../Vive/Core/Optimize/ExchangeRunsProof.lean)
 identifies all the resulting slots. Individual swaps and exchanges transfer record
 and descriptor fields separately. The 30 nested-aggregate cases verify differing
 buffer and sparse storage lengths, capacities, resident identities, self-swaps and

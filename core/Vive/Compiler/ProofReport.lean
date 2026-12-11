@@ -41,10 +41,10 @@ def unsupported (graph : Checked) (name : String) (pc : Option Nat) (reason : St
   unsupportedAt name ((graph.findProc? name).map (·.decl)) pc reason
 
 abbrev TypeProof (graph : Checked) (root : String) :=
-  Except Typing.Failure { notes // Typing.WellTyped graph root notes }
+  Certification.Result { notes // Typing.WellTyped graph root notes }
 
 abbrev FrameProof (graph : Checked) (root : String) (hosted := false) :=
-  Except Reference.FrameOccupancy.Composition.Failure
+  Certification.Result
     (Reference.FrameOccupancy.Composition.Certificate (Inspect.declarations graph) graph root hosted)
 
 open Reference.Interleaving in
@@ -53,7 +53,7 @@ inductive Workers (graph : Checked) (root : String)
   | unwind (cert : Hosted.Unwind (Inspect.declarations graph) graph root)
 
 abbrev TreeProof (graph : Checked) (root : String) :=
-  Except Reference.FrameOccupancy.Composition.Failure (Workers graph root)
+  Certification.Result (Workers graph root)
 
 open Reference.Interleaving in
 def workers (frame : Reference.FrameOccupancy.Composition.Certificate

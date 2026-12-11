@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.RecordValidation
-import Vive.Core.Native.Target
+import Vive.Core.Native.Emitter
 import Vive.Core.Optimize.ArithmeticRegion.Plan
 
 namespace Vive.Core.Native
@@ -22,13 +21,13 @@ def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := n
   w.bodies.any (·.uses kind head)
 
 structure SelectedWorkers where
-  read : LinearByteFold.ReadTable
+  read : TableReader
   workers : List WorkerPlan
   fpEnvironment : Bool
   protectedWorkers : List WorkerPlan := []
 
 /-- Materialize the optimizer's selected frames in this translation unit. -/
-def Lowering.planWorkers (l : Lowering) (tableWords : LinearByteFold.ReadTable)
+def Lowering.planWorkers (l : Lowering) (tableWords : TableReader)
     (prepared : LinearByteFold.PreparedKernels) : SelectedWorkers :=
   let read := LinearByteFold.reader l.graph tableWords
   let plans := Optimizer.Workers.select l.graph l.effects l.workerFrames read prepared

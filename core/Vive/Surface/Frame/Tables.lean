@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.IEEE.Format
-import Vive.Core.ByteLayout
+import Vive.Core.IR.ByteLayout
 
 namespace Vive.Surface.Frame
 

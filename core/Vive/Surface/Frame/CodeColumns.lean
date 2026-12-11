@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.Codes
 import Vive.Surface.Frame.Tables
 import Vive.IEEE
-import Vive.Core.ByteLiterals
+import Vive.Core.ByteLiterals.Decode
 import Vive.Source.Word
 
 namespace Vive.Surface.Frame.CodeColumns

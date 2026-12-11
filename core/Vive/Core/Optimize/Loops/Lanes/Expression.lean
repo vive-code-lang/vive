@@ -5,6 +5,7 @@ import Vive.Core.SSA.WordFacts.Definitions
 import Vive.Core.StoredWordPlan
 import Vive.Core.IR.Operands
 import Vive.Core.Optimize.Loops.Lanes.Access
+import Vive.Core.Optimize.Loops.Lanes.Combine
 
 namespace Vive.Core.Loops.Lanes
 
@@ -46,49 +47,6 @@ inductive Term where
   | zeros (side : BitEnd) (word : Value)
   | select (test : Test) (yes no : Value)
   deriving Inhabited, Repr
-
-inductive Combine where
-  | add | mul | xor | bor | band | least | greatest
-  deriving BEq, Repr
-
-/-- Associative updates carried by a single binary word operation. -/
-def Combine.ofBin? : Bin → Option Combine
-  | .add => some .add
-  | .xor => some .xor
-  | .bor => some .bor
-  | .band => some .band
-  | _ => none
-
-/-- Subtraction scans the additive inverses at the width of the cell.
-    A packed product keeps that width throughout its shuffle network. -/
-def Combine.forScan? : Bin → Option Combine
-  | .sub => some .add
-  | .mul => some .mul
-  | op => Combine.ofBin? op
-
-/-- Extrema use a comparison and selection in the checked program. -/
-@[inline] def Combine.apply (op : Combine) (binary : Bin → α) (less greater : α) : α :=
-  match op with
-  | .mul => binary .mul
-  | .add => binary .add | .xor => binary .xor | .bor => binary .bor | .band => binary .band
-  | .least => less
-  | .greatest => greater
-
-def Combine.eval (op : Combine) (a b : UInt64) :=
-  op.apply (fun bin => bin.eval a b) (if a < b then a else b) (if a < b then b else a)
-
-def Combine.identity : Combine → UInt64
-  | .mul => 1
-  | .band | .least => ~~~0
-  | _ => 0
-
-def Combine.packsFlags : Combine → Bool
-  | .add | .xor | .bor => true
-  | .mul | .band | .least | .greatest => false
-
-def Combine.isBitwise : Combine → Bool
-  | .xor | .bor | .band => true
-  | _ => false
 
 structure Reduction where
   slot : Nat

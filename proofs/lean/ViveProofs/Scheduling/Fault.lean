@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Fault.Tree
 import Vive.Core.Reference.Interleaving.Execute
+import Vive.Core.Reference.Scheduler
 
 /-!
 VC-018. A terminal scheduler fault has a witness at an earlier visit.

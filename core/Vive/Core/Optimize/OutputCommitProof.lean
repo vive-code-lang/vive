@@ -1,6 +1,6 @@
 import Vive.Core.Optimize.OutputCommit
 import Vive.Core.Reference.Machine
-import Vive.Core.Foreign
+import Vive.Core.Foreign.SlotEffects
 
 namespace Vive.Core.OutputCommit
 open Reference

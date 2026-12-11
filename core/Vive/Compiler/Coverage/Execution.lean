@@ -212,7 +212,7 @@ private def dequeRead (graph : Checked) (root : String) : Option Value := do
      s!"At least {cert.kind.steps} Reference steps"]
 
 open Reference.Interleaving in
-private def workerGrants (checks : EntryChecks graph root) : Except Typing.Failure (Authority.Plan graph) := do
+private def workerGrants (checks : EntryChecks graph root) : Certification.Result (Authority.Plan graph) := do
   if enabled : Typing.protocols graph then
     if let .ok notes := checks.types then return Authority.Plan.ofTyping notes.property enabled
   Authority.certify graph

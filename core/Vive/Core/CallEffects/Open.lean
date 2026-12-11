@@ -1,20 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Closure
 
 /-! Open method effects distinguish fixed exclusions from choices
     that may change when supplied with concrete type arguments. -/
 namespace Vive.Core
 
-private theorem contains_seed {α : Type} [BEq α] [Hashable α] [LawfulBEq α] {x : α}
-    {edges : List (α × α)} {seeds found : List α} (run : dependents edges seeds = .ok found) (seed : x ∈ seeds) : x ∈ found :=
-  Classical.byContradiction (fun h => (unaffected_calls run h).1 seed)
-
 private theorem subgraph {α : Type} [BEq α] [Hashable α] [LawfulBEq α] {edges es : List (α × α)} {roots seeds found xs : List α}
     (full : dependents edges seeds = .ok found) (limited : dependents es roots = .ok xs)
     (sources : roots ⊆ seeds) (steps : es ⊆ edges) : xs ⊆ found := by
-  intro x mem
-  refine dependents_generated limited (· ∈ found) (fun _ m => contains_seed full (sources m)) ?_ x mem
-  exact fun a b edge bad => Classical.byContradiction (fun h => (unaffected_calls full h).2 b (steps edge) bad)
+  obtain ⟨includes,follows⟩ := dependents_closed full
+  exact fun x mem => dependents_generated limited (· ∈ found)
+    (fun _ m => includes (sources m)) (fun a b e => follows a b (steps e)) x mem
 
 structure OpenCallEffects.Routes (f : OpenCallEffects) (m : MethodTable) (blocked : Std.HashSet String) : Prop where
   table : f.methods = .ofList (m.filter fun (n,_) => f.dependent.contains n)
@@ -53,7 +49,7 @@ theorem Checked.restrictions_routes {p : Checked} (issued : p.callRestrictions i
   refine ⟨rfl,?_,?_⟩
   · intro n k dispatch denied
     have set := Std.HashSet.mem_iff_contains.mp denied
-    have hit : n ∈ ys := contains_seed dependent (List.mem_filter.mpr ⟨dispatch.choice,by simp [set]⟩)
+    have hit : n ∈ ys := (dependents_closed dependent).1 (List.mem_filter.mpr ⟨dispatch.choice,by simp [set]⟩)
     simpa [Std.HashSet.mem_iff_contains] using hit
   · intro n mem
     rw [names]

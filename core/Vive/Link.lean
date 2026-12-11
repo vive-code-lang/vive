@@ -1,4 +1,5 @@
 import Vive.Language
+import Vive.Language.Composition
 
 /-!
 Two independently verified primitive families can inhabit the same recursive,
@@ -11,28 +12,6 @@ namespace Vive.Link
 open Language
 
 variable {T A C X E D G U B K Y F H W : Type}
-
-/-- The two result arms independently retain or rule out reachability. -/
-private def frame (pack : α → β) (arms : Option α × Option α) : Option β × Option β :=
-  (arms.1.map pack, arms.2.map pack)
-
-/-- Split each component, then group states by side of the split. -/
-private def splitBoth (sa : Option (α × α)) (sb : Option (β × β)) :
-    Option ((α × β) × (α × β)) := do
-  let (al, ar) ← sa
-  let (bl, br) ← sb
-  return ((al, bl), (ar, br))
-
-private def joinBoth (ja : Option α) (jb : Option β) : Option (α × β) := do
-  return (← ja, ← jb)
-
-def rules (a : Rules T A C) (b : Rules U B K) : Rules (T × U) (Sum A B) (C × K) where
-  prim
-    | .inl op, (t, u) => (a.prim op t).map (frame (·, u))
-    | .inr op, (t, u) => (b.prim op u).map (frame (t, ·))
-  split cut s := splitBoth (a.split cut.1 s.1) (b.split cut.2 s.2)
-  join cut l r := joinBoth (a.join cut.1 l.1 r.1) (b.join cut.2 l.2 r.2)
-  fits s t := a.fits s.1 t.1 && b.fits s.2 t.2
 
 private def frameEffect (packLocal : α → β) (packGlobal : γ → δ) : Effect α γ → Effect β δ
   | .wait => .wait
@@ -53,9 +32,6 @@ def model (a : Model D T X C G) (b : Model H U Y K W) :
   family c parent l r := a.family c.1 parent.1 l.1 r.1 ∧ b.family c.2 parent.2 l.2 r.2
   acts d g g' := a.acts d.1 g.1 g'.1 ∧ b.acts d.2 g.2 g'.2
   tolerates d g g' := a.tolerates d.1 g.1 g'.1 ∧ b.tolerates d.2 g.2 g'.2
-
-private theorem frame_pick (f : α → β) (arms : Option α × Option α) (b : Bool) :
-    pick (frame f arms) b = (pick arms b).map f := by cases b <;> rfl
 
 private theorem split_spec {sa : Option (α × α)} {sb : Option (β × β)} {l r : α × β}
     (h : splitBoth sa sb = some (l, r)) :
@@ -107,22 +83,22 @@ theorem laws (al : Laws a ar am) (bl : Laws b br bm) :
       cases ha : a.prim op ta with
       | none => simp [rules, ha] at rule
       | some arms =>
-        have eq : frame (·,tb) arms = outs := by simpa [rules, ha] using rule
+        have eq : mapArms (·,tb) arms = outs := by simpa [rules, ha] using rule
         subst outs
         rcases al.primitive (e := e) ha rep.1 world.1 with wait | ⟨q,x',g',u,hr,arm,ok,valid,own⟩
         · exact Or.inl (by simp [runtime, frameEffect, wait])
         · exact Or.inr ⟨q, (x',y), (g',w), (u,tb), by simp [runtime, frameEffect, hr],
-            by simp [frame_pick, arm], ⟨ok, rep.2⟩, ⟨valid, world.2⟩, ⟨own, bl.refl db w⟩⟩
+            by simp [pick_mapArms, arm], ⟨ok, rep.2⟩, ⟨valid, world.2⟩, ⟨own, bl.refl db w⟩⟩
     | inr op =>
       cases hb : b.prim op tb with
       | none => simp [rules, hb] at rule
       | some arms =>
-        have eq : frame (ta,·) arms = outs := by simpa [rules, hb] using rule
+        have eq : mapArms (ta,·) arms = outs := by simpa [rules, hb] using rule
         subst outs
         rcases bl.primitive (e := f) hb rep.2 world.2 with wait | ⟨q,y',w',u,hr,arm,ok,valid,own⟩
         · exact Or.inl (by simp [runtime, frameEffect, wait])
         · exact Or.inr ⟨q, (x,y'), (g,w'), (ta,u), by simp [runtime, frameEffect, hr],
-            by simp [frame_pick, arm], ⟨rep.1, ok⟩, ⟨world.1, valid⟩, ⟨al.refl da g, own⟩⟩
+            by simp [pick_mapArms, arm], ⟨rep.1, ok⟩, ⟨world.1, valid⟩, ⟨al.refl da g, own⟩⟩
   partition := by
     intro k d t l r x g split rep world
     have s := split_spec split
@@ -141,11 +117,11 @@ theorem laws (al : Laws a ar am) (bl : Laws b br bm) :
     frame the other library's local and shared state in exactly the same way. -/
 theorem left_arm {op : A} (arm : a.prim op t = some arms) (u : U) (q : Bool) :
     ((rules a b).prim (.inl op) (t,u)).bind (pick · q) =
-    (pick arms q).map (·,u) := by simp [rules, arm, frame_pick]
+    (pick arms q).map (·,u) := by simp [rules, arm, pick_mapArms]
 
 theorem right_arm {op : B} (arm : b.prim op u = some arms) (t : T) (q : Bool) :
     ((rules a b).prim (.inr op) (t,u)).bind (pick · q) =
-    (pick arms q).map (t,·) := by simp [rules, arm, frame_pick]
+    (pick arms q).map (t,·) := by simp [rules, arm, pick_mapArms]
 
 theorem left_effect {op : A} (y : Y) (w : W) (f : F) :
     (runtime ar br).prim (.inl op) (x,y) (g,w) (e,f) =

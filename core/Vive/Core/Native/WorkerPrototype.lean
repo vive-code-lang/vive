@@ -1,5 +1,6 @@
 import Vive.Core.SSA.ArrayLength
 import Vive.Core.Optimize.Entries
+import Vive.Core.Native.Arguments
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.HostABI.Adapters
 import Vive.Core.Native.Operands
@@ -19,15 +20,6 @@ structure DirectWorker extends HostABI.Prototype where
   operands : List String
 
 def DirectWorker.prototype (w : DirectWorker) := w.toPrototype.declare false
-
-def rawValue (retained : Bool) (s : Slot) :=
-  retained && (s.ty.isScalar || (s.ty matches .ref _))
-
-def inheritedControls (w : LinkedWorker) := w.clobbersFP && !w.fp
-
-/-- The caller selects a worker statically. Its frame is identical in either context. -/
-def workerLink (w : LinkedWorker) (strict : Bool) : LinkedWorker :=
-  if strict && inheritedControls w then {w with symbol := protectedSymbol w.symbol} else w
 
 def directWorker (w : LinkedWorker) (l : Layout) (slots : List Slot)
     (localInputs : List Nat) (caller : Bool) (binder := "a")

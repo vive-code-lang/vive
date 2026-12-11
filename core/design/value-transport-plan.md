@@ -51,7 +51,7 @@ The graph shows `borrow &copy` followed by `bind raw = %mode`. In C, follow the 
 | --- | --- |
 | Can a caller supply a literal, repeated word or projected field? | [Scalar input checking](../Vive/Core/ScalarInputs.lean) applies the read-only requirement at the call. [Preservation analysis](../Vive/Core/ScalarInputs/Forwarding.lean) follows writes and forwarded arguments in the checked graph. |
 | Which value is visible through a shared reference? | [Borrow lowering](../Vive/Core/Optimize/Borrows.lean) follows the contents at the use and the place from which a returned loan originates. |
-| What does the C worker receive? | [Call operands](../Vive/Core/Native/CallOperands.lean) selects an address, a value, a distinct scalar temporary or a view descriptor. Compare the actual argument with the formal in the [worker prototype](../Vive/Core/Native/WorkerPrototype.lean). |
+| What does the C worker receive? | The [argument plan](../Vive/Core/Native/Arguments.lean) selects an address, a value, a distinct scalar temporary or a view descriptor. Compare the [emitted argument](../Vive/Core/Native/CallOperands.lean) with the formal in the [worker prototype](../Vive/Core/Native/WorkerPrototype.lean). |
 | How does that plan relate to the checked call? | [Transfer certificates](../Vive/Core/Native/Transfers/Check.lean) relate the selected operands to the modeled entry, refusal, return and caller slots under the stated premises. C execution and downstream compilation remain trusted. |
 | What does the host see? | [Wrapper selection](../Vive/Core/Native.lean) chooses the callable entry. [Host ABI lowering](../Vive/Core/Native/HostABI.lean) checks host ranges and publishes selected outputs. |
 

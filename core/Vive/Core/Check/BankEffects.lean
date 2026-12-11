@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
+import Vive.Core.Dependents
+import Vive.Core.Instantiation.Callees
+import Vive.Core.TypeBindings
 
 /-! Byte windows can be disjoint while sharing one auxiliary bank. -/
 namespace Vive.Core.BankEffects

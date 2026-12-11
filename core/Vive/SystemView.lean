@@ -1,4 +1,5 @@
 import Vive.SystemBank
+import Vive.SystemViewCheck
 import Vive.Memory
 
 /-! Scoped forks over a single owned row. Allocation zero in a view program is
@@ -9,8 +10,6 @@ import Vive.Memory
 namespace Vive.System
 
 open Vive.Memory
-
-def rootView (n : Nat) : Loan := ⟨⟨0, 0, n⟩, .write⟩
 
 private def weave (rightFirst : Bool) : List α → List α → List α
   | [], ys => ys

@@ -13,10 +13,7 @@ open Native.ByteAccess (Index)
 open Renderer.Statement (plain)
 open Reference
 
-def index (e : Emitter) (pc : Nat) (op : Op) (arg : Arg) (body : Optimizer.Body)
-    (gate : Option (GuardedAccess e.proc e.elisions.descriptors)) : Index :=
-  let resolved := Native.GuardedAccess.resolve e.toProcedure pc op body gate
-  ⟨arg,resolved.2.getD (e.arg arg),resolved.1⟩
+export Native.Instructions (index)
 
 theorem expression (e : Emitter) (body : Optimizer.Body) (op : Op) (idx : Arg) (pc : Nat) :
     (index e pc op idx body none).expression = e.arg idx := by
@@ -34,19 +31,15 @@ theorem read_emission :
       (owner e src l).map (fun view =>
         Native.ByteAccess.read (e.place dst) view (index e pc op idx body gate)
           (e.toProcedure.readField pc l) false yes no) := by
-  dsimp only [Native.Instructions.emitOp,index,owner]
+  dsimp only [Native.Instructions.emitOp,owner]
   simp only [Bool.not_false,Bool.true_and]
-  cases Native.GuardedAccess.resolve _ _ _ _ _
   cases (l == .u8) <;> cases e.contents src <;> rfl
 
 theorem write_emission :
     let op : Op := .byteStore dst idx val l
     Native.Instructions.emitOp e plans pc op yes no body gate fits win =
       .ok (Native.ByteAccess.write (e.place dst) (index e pc op idx body gate)
-        l (e.arg val) (e.storedWords.admits pc val l) yes no) := by
-  dsimp only [Native.Instructions.emitOp,index]
-  cases Native.GuardedAccess.resolve _ _ _ _ _
-  rfl
+        l (e.arg val) (e.storedWords.admits pc val l) yes no) := rfl
 
 theorem read_instruction
     (made : Native.Instructions.emitOp e plans pc (.byteLoad dst src idx l) yes no body gate fits win = .ok stmt) :

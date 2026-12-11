@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification
 import Vive.Core.Typing.Rules
 
 /-! A terminating decision procedure for explicit annotations. It checks
@@ -6,11 +7,7 @@ import Vive.Core.Typing.Rules
     bound on the number of times an instruction can execute. -/
 namespace Vive.Core.Typing
 
-structure Failure where
-  procedure : String
-  pc : Option Nat
-  reason : String
-  deriving Repr
+export Certification (Failure)
 
 private abbrev Verdict := Except Failure Unit
 
@@ -44,7 +41,7 @@ theorem preflight_edge (refusal : preflight op = true) :
   · contradiction
 
 private def checkInstruction (g : Env) (notes : Notes) (size pc : Nat) (s : Point) (ins : Instr) : Verdict :=
-  let fault := Failure.mk g.caller.name (some pc)
+  let fault := Certification.Failure.mk g.caller.name (some pc)
   let fits := fun k t => k < size ∧ Flows g notes k t
   match ins with
   | .fault => .ok ()
@@ -99,7 +96,7 @@ private theorem checkSite_iff :
 
 private def checkProc (p : Checked) (notes : Notes) (q : CheckedProc) : Verdict := do
   let g := env p q.decl notes.plan
-  let issue := Failure.mk q.decl.name none
+  let issue := Certification.Failure.mk q.decl.name none
   require (issue "ill-formed slot or signature") (Boundary g notes)
   if body q then
     require (issue "missing or incompatible entry context") (0 < q.code.size ∧ Flows g notes 0 ⟨entry g,none⟩)

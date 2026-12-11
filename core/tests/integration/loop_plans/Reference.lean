@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Loops.Lanes
 import Vive.Core.Optimize.Loops.Lanes.Proof
@@ -146,7 +147,8 @@ end")
     "parallel parameter reconstruction lost a value"
 
 private def planAt (graph : Checked) (p : CheckedProc) (r : Loops.Region) :=
-  Loops.Lanes.plan? (EffectPlan.build graph (InputPlan.analyze graph)) p r (Loops.facts p r)
+  let effects := EffectPlan.build graph (InputPlan.analyze graph)
+  Loops.Lanes.plan? effects p r ((Loops.Definitions.build p effects).facts r)
 
 /-- Allocation attempts and releases are observable even though the temporary
     owner never escapes its callee. Replaying an already executed callee would

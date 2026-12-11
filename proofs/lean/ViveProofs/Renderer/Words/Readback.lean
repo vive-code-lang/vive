@@ -16,13 +16,13 @@ variable {e : Emitter} {a b : Arg} {env : Lookup}
 
 theorem operands (prefix_ : Prefix n) (op : Bin) (e : Emitter) (a b : Arg) :
     ∃ x y, (homes e).arg a = some x ∧ (homes e).arg b = some y ∧
-      Phrase (precedence op) (Instructions.binExpr n op (e.arg a) (e.arg b)) (wordBinary op x y) := by
+      Phrase (precedence op) (Vive.C.binary op (e.arg a) (e.arg b) n) (wordBinary op x y) := by
   obtain ⟨_,x,toX,readX⟩ := Operands.arg_present e a
   obtain ⟨_,y,toY,readY⟩ := Operands.arg_present e b
   exact ⟨x,y,readX,readY,binary toX.simple toY.simple prefix_ op⟩
 
 theorem parses (prefix_ : Prefix n) (op : Bin) (e : Emitter) (a b : Arg) :
-    parseExpr (Instructions.binExpr n op (e.arg a) (e.arg b)) =
+    parseExpr (Vive.C.binary op (e.arg a) (e.arg b) n) =
       Formula.targetAt (homes e) (.binary op a b) := by
   obtain ⟨x,y,x_,y_,text⟩ := operands prefix_ op e a b
   rw [text.complete (positive op)]
@@ -34,7 +34,7 @@ def evaluate (env : Lookup) (text : String) : Option Number :=
 theorem evaluates (prefix_ : Prefix n) (op : Bin) (x y : UInt64)
     (a_ : evaluate env (e.arg a) = some ⟨.u64,x.toNat⟩)
     (b_ : evaluate env (e.arg b) = some ⟨.u64,y.toNat⟩) :
-    ∃ t, evaluate env (Instructions.binExpr n op (e.arg a) (e.arg b)) = some ⟨t,(op.eval x y).toNat⟩ := by
+    ∃ t, evaluate env (Vive.C.binary op (e.arg a) (e.arg b) n) = some ⟨t,(op.eval x y).toNat⟩ := by
   obtain ⟨_,_,x_,y_,text⟩ := operands prefix_ op e a b
   simp only [evaluate,Operands.parsed_arg,x_,y_,Option.some_bind] at a_ b_
   unfold evaluate

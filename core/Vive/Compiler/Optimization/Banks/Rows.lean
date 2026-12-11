@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Scheduler
+import Vive.Core.Reference.Scheduler.Execution
 
 /-! The scheduler materializes a bank's current value from its frame
 slot before every bank operation. Across scheduler steps compare the

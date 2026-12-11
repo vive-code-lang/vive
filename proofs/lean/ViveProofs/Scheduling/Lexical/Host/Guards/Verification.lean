@@ -60,7 +60,7 @@ def rejected (ranges : List WordContract) (abi : ProbeABI) :=
   ranges.any (!·.accepts (abi.arguments.toArray.map (·.word?)))
 
 include c in
-theorem rejected_eq (prep : ProbeABI.prepare p {root := name,inputs := values_} = .ok abi) :
+theorem rejected_eq (prep : ProbeABI.prepare p name values_ = .ok abi) :
     rejected ranges abi = !permits src name (inputs abi) := by
   have eq := validates_iff c.guards (prepared c.selected prep)
   rw [scalars] at eq

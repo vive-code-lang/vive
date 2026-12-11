@@ -6,6 +6,8 @@ import Vive.Core.IR.ObjectQueries
 /-! Host entries and method tables use the same C handles and C++ owners. -/
 namespace Vive.Core.Native.HostABI
 
+def hostInclude := "#include \"vive_abi.h\""
+
 def cppSpans := "#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L"
 
 def wrappedDeclarations (aliases : List String) : String :=
@@ -140,7 +142,7 @@ def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) (result :
     else if ty matches .buf _ then
       ["typedef struct " ++ name ++ " {","  vv_buffer_state state;"] ++ typed ++ ["} " ++ name ++ ";"]
     else []
-  String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_, "#include \"vive_core.h\""] ++
+  String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_, hostInclude] ++
     [wrappedDeclarations []] ++ decl ++ fields ++ ["#endif"]
 
 end Vive.Core.Native.HostABI

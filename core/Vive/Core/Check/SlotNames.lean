@@ -1,11 +1,73 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ScopedRecords
+import Vive.Core.IR.Declarations
+import Std.Data.HashMap.Lemmas
 
-namespace Vive.Core
+/-! Read a slot by ordinal or look up the first declaration of its name.
+    The operand table preserves earlier positions as the frame grows. -/
+namespace Vive.Core.Check
 
-/- Number each name at its first declaration. Extending an open frame
-    leaves the positions of earlier slots unchanged. -/
-namespace Check.SlotNames
+@[inline] def requireSlot (name : String) : Option Nat → Result Nat
+  | some i => .ok i
+  | none => .error s!"unknown slot '{name}'"
+
+/-- Look up a name without building an operand table for a single query. -/
+def slotIndex (d : Proc) (name : String) : Result Nat :=
+  let named := fun (s : Slot) => s.name == name
+  requireSlot name (d.args.findIdx? named <|> (d.locals.findIdx? named).map (· + d.args.length))
+
+theorem slotIndex_names (d : Proc) (name : String) :
+    slotIndex d name = requireSlot name ((d.slots.map (·.name)).findIdx? (· == name)) := by
+  simp only [slotIndex,Proc.slots,List.findIdx?_map,Function.comp_def,List.findIdx?_append]
+  cases d.args.findIdx? (fun s => s.name == name) <;> rfl
+
+theorem slotIndex_iff (d : Proc) (name : String) (i : Nat) :
+    slotIndex d name = .ok i ↔ name ∈ d.slots.map (·.name) ∧ i = (d.slots.map (·.name)).idxOf name := by
+  rw [slotIndex_names]
+  generalize d.slots.map (·.name) = names
+  by_cases h : name ∈ names
+  · have found : names.findIdx? (· == name) = some (names.idxOf name) :=
+      List.findIdx?_eq_some_iff_findIdx_eq.mpr ⟨List.idxOf_lt_length h,rfl⟩
+    simp [requireSlot,found,h,eq_comm]
+  · have missing : names.findIdx? (· == name) = none := List.idxOf?_eq_none_iff.mpr h
+    simp [requireSlot,missing,h]
+
+def slotAt (d : Proc) (i : Nat) : Slot := search d.args i
+where
+  search : List Slot → Nat → Slot
+    | [], i => d.locals[i]!
+    | slot :: _, 0 => slot
+    | _ :: rest, i + 1 => search rest i
+
+theorem slotAt_eq (d : Proc) (i : Nat) : slotAt d i = d.slots[i]! := by
+  have search_eq (xs : List Slot) (j : Nat) :
+      slotAt.search d xs j = (xs ++ d.locals)[j]! := by
+    induction xs generalizing j with
+    | nil => rfl
+    | cons slot xs ih =>
+      cases j with
+      | zero => simp [slotAt.search]
+      | succ j => simpa [slotAt.search] using ih j
+  exact search_eq d.args i
+
+theorem indexedSlot (d : Proc) (i : Nat) : d.slots.toArray[i]! = slotAt d i := by
+  rw [slotAt_eq]
+  simp [getElem!_def]
+
+/-- All ordinal reads agree with the caller's declared slots. -/
+abbrev Ordinals (d : Proc) := {get : Nat → Slot // get = slotAt d}
+
+namespace Ordinals
+
+abbrev direct (d : Proc) : Ordinals d := ⟨slotAt d,rfl⟩
+
+def ofArray (d : Proc) (slots : Array Slot) (h : slots = d.slots.toArray) : Ordinals d :=
+  ⟨fun i => slots[i]!, by subst slots; exact funext (indexedSlot d)⟩
+
+theorem eq_direct (r : Ordinals d) : r = direct d := Subtype.ext r.property
+
+end Ordinals
+
+namespace SlotNames
 
 abbrev Table := Std.HashMap String Nat
 
@@ -27,11 +89,11 @@ theorem first (xs : List (String × Nat)) (t : Table) (key : String) :
       cases hit : t[key]? <;> simp [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,hit]
     · simp [h, beq_eq_false_iff_ne.mpr (Ne.symm h)]
 
-end Check.SlotNames
+end SlotNames
 
-abbrev Check.SlotNames (slots : Array Slot) := {t : SlotNames.Table // t = SlotNames.build slots}
+abbrev SlotNames (slots : Array Slot) := {t : SlotNames.Table // t = SlotNames.build slots}
 
-namespace Check.SlotNames
+namespace SlotNames
 
 def ofSlots (slots : Array Slot) : SlotNames slots := ⟨build slots, rfl⟩
 
@@ -56,5 +118,5 @@ def update (t : SlotNames slots) (i : Nat) (f : Slot → Slot) (keep : ∀ s, (f
     SlotNames (slots.modify i f) :=
   ⟨t.val, by simp only [t.property,build,projected_modify slots i f (·.name) keep]⟩
 
-end Check.SlotNames
-end Vive.Core
+end SlotNames
+end Vive.Core.Check

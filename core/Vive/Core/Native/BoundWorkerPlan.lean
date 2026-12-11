@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.CallOperands
-import Vive.Core.Native.WorkerPrototype
+import Vive.Core.Native.Arguments
+import Vive.Core.Native.WorkerControls
+import Vive.Core.Optimize.CallPlacement
+import Vive.Core.Optimize.Loops.Info
 
 /-! Find repeated calls whose operands can be transported through a chain
     of adapters in a single frame. Package planning proposes positions using
@@ -39,9 +41,6 @@ structure Source where
   slot : Nat
   value : Bool
   deriving Inhabited, Ord
-
-def Source.expression (s : Source) (e : Emitter) :=
-  if s.value then e.place s.slot else "&" ++ e.place s.slot
 
 def Source.usable (src : Source) (arg : Argument) (caller : Caller) (through : Bool) :=
   let input := arg.slot < caller.arity && caller.values.contains arg.slot == src.value

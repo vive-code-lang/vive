@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.ByteScan
-import Vive.Core.Optimize.Loops.WordPath
 
 namespace Vive.Core.PackedPredicate
 
@@ -99,14 +98,11 @@ private def takeTest? (p : CheckedProc) (head cursor finish : Nat) (limit : Arg)
   -- A plain equality scan already has competing copy and search plans.
   let .step (.bin .band masked (.reg slot) (.lit mask)) next _ ← p.code[pc]? | none
   guard (slot == field)
-  let (t,yes,no) ← ByteScan.testAt? p (← p.followJumps? next) masked
-  let .lit bound := t.bound | none
-  let onTrue := bumps p head cursor no
-  guard (onTrue != bumps p head cursor yes)
+  let (test,found,_) ← ByteScan.literalTest? p (← p.followJumps? next) masked
+    (fun dst => !bumps p head cursor dst)
   let address : Address := ⟨cursor, setup, offset, layout, field, masked⟩
   let ⟨valid,fixed⟩ ← address.check? limit
-  return ⟨address,valid,limit,fixed,view,mask,⟨t.cmp,bound,t.byteOnLeft,onTrue⟩,
-    if onTrue then yes else no,short,finish⟩
+  return ⟨address,valid,limit,fixed,view,mask,test,found,short,finish⟩
 
 /-- Count consecutive fields until a comparison exits. Only
     source-word calculations and a single checked read precede the test. -/

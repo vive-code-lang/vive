@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
+import Vive.Core.Dependents
 import Vive.Core.CallEnvironment
 import Vive.Core.Optimize.Entries
 
@@ -55,5 +55,11 @@ def WorkerControls.plan (g : Checked) (root : String) (entryFP inherited : Bool)
   return ⟨protectedOnly,shared⟩
 
 def protectedSymbol (name : String) := "vv_protected_" ++ name
+
+def inheritedControls (w : LinkedWorker) := w.clobbersFP && !w.fp
+
+/-- The caller selects a worker statically. Its frame is identical in either context. -/
+def workerLink (w : LinkedWorker) (strict : Bool) : LinkedWorker :=
+  if strict && inheritedControls w then {w with symbol := protectedSymbol w.symbol} else w
 
 end Vive.Core.Native
