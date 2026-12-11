@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Delimited
 import Vive.Source.Signature.Modes
 import Vive.Source.Clauses
 import Vive.SourceSlots
@@ -9,9 +10,9 @@ namespace Vive.Source.Signature
 private abbrev Result := Except String
 
 def field (token : String) (mode : SlotMode) : Result Field := do
-  if mode == .place && token.startsWith "@" then return .capability token
-  if mode == .place && token.startsWith "%" then return .group token
-  match token.splitOn ":" with
+  if mode == .place && hasMarker token '@' then return .capability token
+  if mode == .place && hasMarker token '%' then return .group token
+  match splitFields token ':' with
   | [name] => return .slot ⟨← SourceSlots.identifier name, none, false, mode, none⟩
   | [raw, type] =>
     let (name, vacant) ← SourceSlots.storageSlotName raw

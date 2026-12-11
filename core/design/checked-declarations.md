@@ -109,6 +109,15 @@ Layout inference and header checking share this rule. Signature display
 also uses the header reader to infer loan origins.
 When several slots need a lookup, the reader indexes the annotations once
 per pass. Lean proves that the index preserves the direct search result.
+The [delimiter reader](../Vive/Source/Delimited.lean) compares individual
+Unicode scalars. Its proofs establish the same fields and leading markers
+as string splitting and prefix comparison, including empty fields.
+
+When displaying a bare exit name, `Signature.exitFields` takes the type
+from the first matching formal. A named return can read the destination
+names directly from the chosen exit. The
+[`exit_names` proof](../../proofs/lean/ViveProofs/CoreSyntax/Protocol/Signature.lean)
+shows that filling in the types leaves this list of names unchanged.
 
 When [field resolution](../Vive/Core/Check/PlaceOperands.lean) opens a
 product, the [plan](../Vive/Core/Check/PlaceOperands/Plan.lean) records
