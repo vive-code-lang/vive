@@ -1132,7 +1132,7 @@ selected value, a snapshot requires copy permission.</p>
 <code>place row = right[0]</code> with <code>right:mutslice&lt;Row&gt;</code>, the index is relative
 to the child. A call such as <code>append(edit row.values, &amp;row.count)?</code>
 selects the row once and lends its disjoint mutable and shared fields.
-<a href="../../core/tests/integration/source_forms/logical_calls/native_data.py">Child-place example</a></p>
+<a href="../../core/tests/integration/source_forms/logical_calls/windows.py">Child-place example</a></p>
 <p>Selected operands can include windows of the same element. In
 <code>mark(rows[i][..cut], edit rows[i][cut..], step(edit i)?)?</code>
 the read and the edit refer to one row, selected before <code>step</code>.

@@ -6,6 +6,20 @@ from caller import BYTE, CORE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Families(Caller):
+    def test_layout_queries(self):
+        fn = self.export("""struct Cell key:word mark:u8
+
+fn block_size<T>() -> n:word
+  size = sizeof<T>()
+  if size > alignof<T>() return size
+  return 0
+
+fn caller() -> compound scalar nested:word
+  return block_size<Cell>()?, block_size<u16>()?, block_size<array<u32,2>>()?
+""", [])
+        assert observe(fn) == (16, 0, 8)
+        self.check_framed()
+
     def test_named_literal_rows(self):
         rows = self.work / 'rows.vive'
         rows.write_text("""static table Measures

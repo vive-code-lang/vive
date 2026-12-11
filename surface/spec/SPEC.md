@@ -1361,7 +1361,7 @@ A `place` can select a resident from an exclusive child. In
 `place row = right[0]` with `right:mutslice<Row>`, the index is relative
 to the child. A call such as `append(edit row.values, &row.count)?`
 selects the row once and lends its disjoint mutable and shared fields.
-[Child-place example](../../core/tests/integration/source_forms/logical_calls/native_data.py)
+[Child-place example](../../core/tests/integration/source_forms/logical_calls/windows.py)
 
 Selected operands can include windows of the same element. In
 `mark(rows[i][..cut], edit rows[i][cut..], step(edit i)?)?`

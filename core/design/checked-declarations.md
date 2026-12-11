@@ -363,10 +363,30 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+An exclusive child such as `right` in a `split.call` has a shared
+backing owner and its own start and count. For `right[i].count += n`,
+`sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
+It follows the same bounds, saved index and replacement through the
+[bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
+on both exits. A call such as `append(edit row.values, &row.count)?`
+selects both fields of the same row in its handler.
+
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store
 that uses the destination of the move for both the index and the value.
+
+The [SSA builder](../Vive/Core/SSA/Builder.lean) preserves the identity
+of each size, alignment and view-stride query when it specializes a
+procedure. For instance, `sizeof<T>()` and `alignof<T>()` both yield
+2 for `u16`. `selectedLink` can still match a comparison of those
+two results to the comparison in the generic body.
+
+A private `product<T:float>` can appear twice in the selected graph.
+`sourceProgram` binds its original signature to each requested precision,
+whether the call spells `product<f32>(x, y)?` or infers the precision
+from the operands. Its `workers.framed` count includes both bodies
+when the entry reaches both binary32 and binary64 implementations.
 
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
