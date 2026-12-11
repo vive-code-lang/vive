@@ -3849,7 +3849,7 @@ show the logical interface.
 
 A host entry can use a summary to skip a call that would do nothing.
 For example, a disposer might return immediately when its handle is zero.
-The [compiler](../Vive/Core/Optimize/EffectSummary.lean) looks for an entry
+The [compiler](../Vive/Core/Optimize/EarlySuccess.lean) looks for an entry
 comparison of word inputs or literals with a direct success exit. Only
 assignments to scratch words may precede it. A status-only entry checks
 the host arguments first. On that exit it can return without changing

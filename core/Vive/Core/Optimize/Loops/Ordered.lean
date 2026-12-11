@@ -2,7 +2,6 @@
 import Vive.Core.Optimize.Elision.Stream
 import Vive.Core.Optimize.Loops.Arithmetic
 import Vive.Core.Optimize.Loops.FieldRanges
-import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Loops.Elements
 import Vive.Core.Optimize.Loops.Bulk
 import Vive.Core.Optimize.Loops.Objects

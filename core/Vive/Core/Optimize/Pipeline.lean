@@ -13,6 +13,7 @@ import Vive.Core.Optimize.BitDemand.Calls
 import Vive.Core.Optimize.Loops.ReadWidths
 import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.Optimize.Elision
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.BytePrefix
 import Vive.Core.Optimize.Compaction.Vacancy
 import Vive.Core.Optimize.ElementCheck

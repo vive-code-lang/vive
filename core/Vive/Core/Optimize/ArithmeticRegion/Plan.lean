@@ -2,7 +2,7 @@
 import Vive.ControlFlow
 import Vive.Core.Optimize.ArithmeticRegion.Window
 import Vive.Core.Optimize.ArithmeticRegion.Ordered
-import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.EffectPlan
 
 /-! Plan a structured worker whose arithmetic explicitly permits evaluation in
     the enclosing loop. Shapes are checked before execution, so a refusal
