@@ -4203,7 +4203,7 @@ matching interfaces, even if the set is empty. Adding one can
 select a different procedure. Adding two with the same method
 can make the call ambiguous. In either case Vive rechecks the
 caller. Aliases use the underlying type, including type arguments.
-[Example and edit test](../tests/integration/packages/scoped_imports.py)
+[Example and edit test](../tests/integration/packages/import_methods.py)
 
 The disk cache stores each procedure's checked frame and inputs together.
 A rebuild reads the frames in declaration order and writes only changed rows.
