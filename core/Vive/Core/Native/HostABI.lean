@@ -121,10 +121,12 @@ structure Wrapper extends Interface where
   inlineBorrowed : String := ""
   snapshots : List Ty := []
 
-def bankFrame (n : Nat) : List String × String :=
+/-- Bank setup and its optional leading argument must agree on every entry. -/
+def bankFrame (banked : Bool) (n : Nat) : List String × List String :=
+  if !banked then ([],[]) else
   let banks := if n == 0 then "NULL" else "(struct vive_row *[]){" ++
     String.intercalate ", " ((List.range n).map fun i => s!"&rows[{i}]") ++ "}"
-  ([s!"  struct vive_row rows[{max 1 n}];",s!"  vive_init(rows, {n});"], banks)
+  ([s!"  struct vive_row rows[{max 1 n}];",s!"  vive_init(rows, {n});"], [banks])
 
 private def acquisition (banked workspace : Bool) : String × List String :=
   let acquire := if workspace then "vv_workspace_snapshot(&x0, workspace, data, count)" else "vv_owner_from(&x0, data, count)"
@@ -166,10 +168,7 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
     unless entry.liveOnExit ok owner && entry.liveOnExit ok result && scratch.all (!entry.liveOnExit ok ·) do
       throw "both exits of a buffer export must return its owner and result with vacant scratch"
   let args := entry.args.zipIdx
-  let (bankInit, bankArgs) := if banked then
-      let (init, banks) := bankFrame args.length
-      (init, [banks])
-    else ([], [])
+  let (bankInit, bankArgs) := bankFrame banked args.length
   let actuals := bankArgs ++ args.map (fun (_,i) => s!"&x{i}")
   let invoke := target ++ "(" ++ String.intercalate ", " actuals ++ ")"
   let dispose := if banked then frames.dispose entry.name "rows" 0 args.length else []
@@ -195,7 +194,7 @@ def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
     if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
 
 def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
-    (banks : String) (prepared := false) (loans : Std.HashSet String := {}) : String :=
+    (bankArgs : List String) (prepared := false) (loans : Std.HashSet String := {}) : String :=
   let values := Std.HashSet.ofList (m.inputs.getD name [])
   let slots := formals.map fun (s, i) =>
     if isState s.ty then stateArgument s.ty i (values.contains i)
@@ -205,7 +204,7 @@ def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
       let bound := prepared && s.live && hasDescriptor s.ty && !loans.contains arg
       let place := if bound then "frame->" ++ arg else arg
       if Object.edited s || values.contains i then place else "&" ++ place
-  let args := (if m.frames.banked name then [banks] else []) ++ slots
+  let args := bankArgs ++ slots
   m.symbol name ++ "(" ++ String.intercalate ", " args ++ ")"
 
 /-- Admission precedes every handoff. A taken carrier lends its storage
@@ -254,12 +253,12 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let host ← Arguments.prepare module.graph layout entry publication form reborrow
   let snapshotStates := host.snapshotStates layout
   let descriptors := host.descriptors layout false
-  let (bankInit,banks) := bankFrame args.length
+  let (bankInit,bankArgs) := bankFrame banked args.length
   -- Dispatch validates the frame. Execution masks cancellation through publication.
   let dispatch := form == .bound .dispatch
   let execute := form == .bound .execute
   let part := if dispatch || sharedFrame then BoundPart.dispatch else if execute then .execute else .whole
-  let invocation := workerCall module entry.name args banks form.prepared host.loans
+  let invocation := workerCall module entry.name args bankArgs form.prepared host.loans
   let state := frameBinding module entry part
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
   let locals := args.flatMap fun (s,i) => Snapshot.localArg layout host.owned s i
@@ -288,7 +287,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let finish := publication.finish status invocation protectCancellation banked leave enter
   let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
-  let binding := state.prepare ++ (if banked then bankInit else [])
+  let binding := state.prepare ++ bankInit
   let frame := fun (_ : Unit) =>
     let slots := entry.args.toArray
     BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) host.loans

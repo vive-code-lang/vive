@@ -198,8 +198,8 @@ private def slotJson (d : Proc) (arg : ABIArg) : JsonOutput.Value :=
 private def wrapperBody (l : Lowering) (name : String) (args : List ABIArg) (placed : List Nat := []) : String :=
   let layout := l.layout
   let valueInputs := l.inputs.getD name []
-  let (bankInit, banks) := HostABI.bankFrame args.length
   let banked := l.frames.banked name
+  let (bankInit, bankArgs) := HostABI.bankFrame banked args.length
   let locals := (args.filter fun a => !placed.contains a.index).map fun arg =>
     let s := arg.slot
     let n := toString arg.index
@@ -222,9 +222,9 @@ private def wrapperBody (l : Lowering) (name : String) (args : List ABIArg) (pla
     if placed.contains a.index then "(" ++ layout.ctype a.slot.ty ++ " *)p" ++ toString a.index
     else (if valueInputs.contains a.index then "x" else "&x") ++ toString a.index
   let target := l.toModule.symbol name
-  let call := "  bool ok = " ++ target ++ "(" ++ String.intercalate ", " ((if banked then [banks] else []) ++ actuals) ++ ");"
+  let call := "  bool ok = " ++ target ++ "(" ++ String.intercalate ", " (bankArgs ++ actuals) ++ ");"
   let dispose := if banked then l.frames.dispose name "rows" 0 args.length else []
-  String.intercalate "\n" ((if banked then bankInit else []) ++ locals ++ [call] ++ dispose ++ writes ++ ["  return ok ? 2 : 1;\n"])
+  String.intercalate "\n" (bankInit ++ locals ++ [call] ++ dispose ++ writes ++ ["  return ok ? 2 : 1;\n"])
 
 
 /-- The worker receives a local receiver snapshot. These operations access
