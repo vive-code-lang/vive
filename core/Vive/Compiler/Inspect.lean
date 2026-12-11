@@ -30,20 +30,35 @@ private def select (q : CheckedProc) (selector : String) : Result (List Nat) := 
       throw s!"no instruction in '{q.decl.name}' at {loc}"
   throw "expected a zero-based PC or line:N"
 
-def replaceLine (sources : Source.Texts) (loc replacement : String) : Result (String × String) := do
-  if replacement.contains '\n' then throw "expected one replacement line"
+private def rowAt? (text : String) (number : Nat) : Option Source.Rows.Row :=
+  (Source.Rows.seekBy text (fun row _ => if row.number == number then none else some ()) {} ()).2
+
+private def authored (sources : Source.Texts) (loc : String) : Result (String × Source.Rows.Row) := do
   let some (path,n) := sourceLine? loc | throw s!"no authored line at {loc}"
   let some text := sources.lookup path | throw s!"no captured source for {loc}"
-  let lines := (text.splitOn "\n").toArray
-  let some original := lines[n-1]? | throw s!"no authored line at {loc}"
-  let indent := original.takeWhile Char.isWhitespace
-  let changed := String.intercalate "\n" (lines.set! (n-1) (indent ++ replacement.trimLeft)).toList
-  return (path,changed)
+  let some row := rowAt? text n | throw s!"no authored line at {loc}"
+  return (path,row)
 
 structure Point where
   original : CheckedProc
   location : String
+  source : Result (String × Source.Rows.Row)
   fields : List (String × Value)
+
+/-- Retain indentation and the rest of the captured file across independent trials. -/
+def Point.replaceLine (point : Point) (replacement : String) : Result (String × String) := do
+  if replacement.contains '\n' then throw "expected one replacement line"
+  let (path,row) ← point.source
+  let src := row.slice.str
+  return (path,src.extract 0 row.slice.trimLeft.startPos ++ replacement.trimLeft ++
+    src.extract row.slice.stopPos src.endPos)
+
+def Point.header? (point : Point) : Option Source.Rows.Row := do
+  let (file,row) ← point.source.toOption
+  let (origin,head) ← sourceLine? point.original.decl.location
+  guard (origin == file && head ≤ row.number)
+  if head == row.number then return row
+  rowAt? row.slice.str head
 
 /-- Compare the selected procedure. An edit to a fragment can also
     affect other procedures, which the package-level query compares. -/
@@ -73,9 +88,9 @@ def point (sources : Source.Texts) (p : Checked) (name selector : String) : Resu
   let e ← Effects.ofChecked p
   let sites ← siteReports p q e pcs
   let loc := q.decl.body[pcs.head!]!.location
-  let line := (sourceLine? loc).bind fun (file,n) =>
-    (sources.lookup file).bind fun src => (src.splitOn "\n")[n-1]?
-  return ⟨q,loc,[("procedure",encode name),("sourceName",encode q.decl.sourceName),
+  let source := authored sources loc
+  let line := source.toOption.map (·.2.slice.toString)
+  return ⟨q,loc,source,[("procedure",encode name),("sourceName",encode q.decl.sourceName),
     ("location",encode loc),("source",encode line),("effects",e.report q (q.decl.params.map Ty.var)),
     ("sites",encode sites)]⟩
 
@@ -189,26 +204,21 @@ private def bareRead? (row : String) (ts : Array Surface.Token) : Option RangeEd
 
 /-- Keep token columns relative to the authored line. For an inline
     body, the signature can have its own parentheses. -/
-private def inputLine? (sources : Source.Texts) (header location : String) :
-    Option (String × Array Surface.Token) := do
-  let (file,line) ← sourceLine? location
-  let (origin,head) ← sourceLine? header
-  guard (origin == file && head ≤ line)
-  let src ← sources.lookup file
-  let rows := Source.Rows.all src
-  let h ← rows[head-1]?
-  guard (Source.Bodies.logicalHead h.slice && line ≤ (Source.Rows.endIndented src h.after).number)
-  let row := (← rows[line-1]?).slice.toString
-  let tokens ← (Surface.lexFrame "" row line).toOption
-  if head == line then
+private def Point.inputLine? (site : Point) : Option (String × Array Surface.Token) := do
+  let (_,line) ← site.source.toOption
+  let h ← site.header?
+  guard (Source.Bodies.logicalHead h.slice && line.number ≤ (Source.Rows.endIndented h.slice.str h.after).number)
+  let row := line.slice.toString
+  let tokens ← (Surface.lexFrame "" row line.number).toOption
+  if h.number == line.number then
     let eq ← tokens.findIdx? (·.text == "=")
     return (row, tokens.extract (eq+1) tokens.size)
   return (row,tokens)
 
-private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked) :
+private def Point.proposal? (site : Point) (p : Checked) :
     Option (RangeEdit × String) := do
   let q := site.original
-  let (row,tokens) ← inputLine? sources q.decl.location site.location
+  let (row,tokens) ← site.inputLine?
   let atLine ← (q.filterMapReachable fun op pc =>
     if q.decl.body[pc]!.location == site.location then some op else none).toOption
   let forward := do
@@ -222,9 +232,9 @@ private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked
 
 /-- Admission alone cannot show that the edit preserves arithmetic width,
     argument order, projected loans or exits. Compare the checked bodies. -/
-def Point.shorten [Monad m] (site : Point) (sources : Source.Texts) (p : Checked)
+def Point.shorten [Monad m] (site : Point) (p : Checked)
     (admit : String → m (Result Checked)) : m Point := do
-  let some (edit,line) := site.proposal? sources p | return site
+  let some (edit,line) := site.proposal? p | return site
   let .ok next ← admit line | return site
   let .ok (true,row) := site.accepted line next | return site
   let shorter := object [("start",encode edit.start),("stop",encode edit.stop),
@@ -236,11 +246,11 @@ def atSite (files : Source.Files) (p : Checked) (name selector : String)
   let sources := files.sourceTexts
   let site ← point sources p name selector
   let admit : String → Result Checked := fun line => do
-    let (path,changed) ← replaceLine sources site.location line
+    let (path,changed) ← site.replaceLine line
     let texts := files.texts.map fun (f,t) => (f, if f == path then changed else t)
     let input : Source.Files := {texts, dependencies := files.dependencies, lexicalTexts := files.lexicalTexts.insert path changed}
     fromFiles (← input.restore files.surfaceCaptures.toList.toArray)
-  let site := if shorten then Id.run (site.shorten sources p admit) else site
+  let site := if shorten then Id.run (site.shorten p admit) else site
   return site.report (trials.map fun line => site.trial line (admit line))
 
 def command (args : List String) : IO UInt32 := do
