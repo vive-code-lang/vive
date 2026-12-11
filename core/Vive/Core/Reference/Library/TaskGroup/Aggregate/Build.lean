@@ -7,7 +7,7 @@ import Vive.Core.Reference.Library.TaskGroup.Aggregate.Visit
     method before crossing the group boundary. -/
 namespace Vive.Core.Reference.Library.TaskGroup.Aggregate
 
-open Interleaving.CallTree (cut projectedOracle Waiting boundary)
+open Interleaving.CallTree (Boundary cut projectedOracle Waiting boundary)
 open Interleaving.Hosted (Driver)
 variable {c : Config} {x : Request c} {d : Driver σ} {load : σ → Store} {h k : Store}
 
@@ -24,14 +24,14 @@ def branches? {α : Bool → Prop} (f : ∀ b, Option (PLift (α b))) : Option (
   let no ← f false
   return ⟨fun | true => yes.down | false => no.down⟩
 
-def build? (c : Config) (p : Checked) (q : CheckedProc) (pt : Point) (signal : String) (l : Layout) (pc : Nat)
+def build? (c : Config) (view : Boundary p) (q : CheckedProc) (pt : Point) (signal : String) (l : Layout) (pc : Nat)
     (head : Head) : Option (Build c p q pt signal l pc) := do
-  let start ← path? c p q (.allocate true) pt (head.make c (num 0) (o .empty)) 1
+  let start ← path? c view q (.allocate true) pt (head.make c (num 0) (o .empty)) 1
   let step ← branches? fun a => branches? fun b =>
-    path? c p q (.building a b) (head.build c) (head.make c (w .next) (o .inserted)) (again := true)
-  let bypass ← path? c p q (.built false) (head.build c) (l.submit pc)
-  let set_ ← visit? c p q (.built true) (head.build c) signal live
-  let done_ ← path? c p q (.built true) (set_.next true live) (l.submit pc)
+    path? c view q (.building a b) (head.build c) (head.make c (w .next) (o .inserted)) (again := true)
+  let bypass ← path? c view q (.built false) (head.build c) (l.submit pc)
+  let set_ ← visit? c view q (.built true) (head.build c) signal live
+  let done_ ← path? c view q (.built true) (set_.next true live) (l.submit pc)
   return ⟨head,start.down,step.down,bypass.down,set_,done_.down⟩
 
 theorem Build.construct (b : Build c p q pt signal l pc) (count : i + n = c.size)
