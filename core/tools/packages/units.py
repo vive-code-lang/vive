@@ -6,15 +6,11 @@ from pathlib import Path
 import time
 
 import c_abi
-from cache import file_stamps, stamp
-from compiler import execute, write
+from cache import stamp
+from compiler import write
 from manifest import encode
-from native_build_inputs import read_dependencies
 import planning
-
-# A worker can occupy different positions in different archives. Do not embed
-# its temporary unit number in the object file.
-GENERATED_INPUT = ("-x", "c", "-")
+from toolchain import GENERATED_INPUT
 
 
 def headers_changed(inputs):
@@ -148,15 +144,6 @@ def prepare(session, tools, exports, plan, source_members, recipes, recent):
     return units, jobs
 
 
-def compile_object(tools, obj, quote_dir):
-    depfile = obj.with_suffix(".d")
-    includes = ["-iquote", quote_dir, "-MD", "-MF", depfile, "-MT", "unit"] if quote_dir else []
-    with obj.with_suffix(".c").open("rb") as source:
-        execute([tools.cc, *tools.flags, *includes, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
-    if includes:
-        return file_stamps(p.absolute() for p in read_dependencies(depfile))
-
-
 def render(session, tools, exports, jobs, plan_key, previous):
     """Render a batch in Core, then compile its changed C files in parallel."""
     if not jobs:
@@ -185,7 +172,7 @@ def render(session, tools, exports, jobs, plan_key, previous):
             if tools.cc:
                 if job.declarations or unit.adapters:
                     c.write_text(code)
-                dependencies = compile_object(tools, unit.path, job.quote_dir)
+                dependencies = tools.compile(unit.path, job.quote_dir)
                 store.save("object", key, unit.path.read_bytes())
             store.save("c", key, code)
 

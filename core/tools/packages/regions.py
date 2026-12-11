@@ -2,7 +2,7 @@
 from graphlib import TopologicalSorter, CycleError
 import json
 
-from compiler import execute, write
+from compiler import write
 from manifest import closure, encode, exported_member
 import distribution
 
@@ -159,17 +159,16 @@ class Regions:
                 lines.append(f"extern const size_t {name}[{count}][3];")
         return "\n".join([*lines, '#ifdef __cplusplus', '}', '#endif', '']).encode()
 
-    def objects(self, cc, flags, config, stats):
+    def objects(self, tools, stats):
         for i, (name, revision) in enumerate(self.versions.items()):
-            key = encode([name, config])
+            key = encode([name, tools.config])
             obj = self.work / f"data{i}.o"
             if self.store.json("data-version", key) == revision:
                 obj.write_bytes(self.store.get("data-object", key))
             else:
                 source = obj.with_suffix(".c")
                 source.write_text(self.store.get("data-c", name))
-                with source.open("rb") as stream:
-                    execute([cc, *flags, "-c", "-x", "c", "-", "-o", obj], stdin=stream)
+                tools.compile(obj)
                 self.store.save("data-object", key, obj.read_bytes())
                 self.store.save("data-version", key, encode(revision))
                 stats["objects"].append(name)

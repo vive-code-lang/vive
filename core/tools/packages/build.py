@@ -1,14 +1,11 @@
 """Incremental Core package admission, native compilation and linking."""
 import argparse
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import platform
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -22,10 +19,11 @@ import planning
 from admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
 from cache import CacheRace, Store, file_stamps, publish, stamp
 from native_build_inputs import publish_if_changed
-from compiler import execute, package_compiler, write
-from manifest import SDK_ROOT, STDLIB, encode, exported_member, lock, manifest_path, resolve
+from compiler import package_compiler, write
+from manifest import SDK_ROOT, encode, exported_member, lock, manifest_path, resolve
 from regions import Regions
 from placement import select
+import toolchain
 import units
 
 CORE = SDK_ROOT
@@ -39,27 +37,6 @@ class Session:
     compiler: Callable
     identity: str | list
     stats: dict
-
-
-@dataclass
-class Toolchain:
-    cc: str | None
-    flags: list[str]
-    config: list | None
-    headers: dict[str, str]
-    quote_dir: str | None
-
-
-def apple_target(target):
-    return ("apple" in target or "darwin" in target) if target else sys.platform == "darwin"
-
-
-def dylib_flags(path, flags):
-    # The linker otherwise records the temporary staging path in LC_ID_DYLIB.
-    overrides = {"-install_name", "-dylib_install_name"}
-    if any(overrides.intersection(flag.split(",")) for flag in flags):
-        return flags
-    return ["-Xlinker", "-install_name", "-Xlinker", "@rpath/" + path.name, *flags]
 
 
 def unit_filename(symbol):
@@ -125,42 +102,6 @@ def loop_report(link, plan, recipes, entry, packages, images, linked, store, wor
         if blocked:
             unit["separateCalls"] = blocked
     return dict(units=units, sources=sources)
-
-
-def boot_session():
-    try:
-        if sys.platform == "linux":
-            return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
-        if sys.platform == "darwin":
-            return subprocess.check_output(
-                ["/usr/sbin/sysctl", "-n", "kern.bootsessionuuid"], text=True).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return None
-
-
-def native_toolchain(args, sdk_headers, wheel):
-    cc = shutil.which(args.cc)
-    if not cc:
-        raise ValueError(f"C compiler {args.cc!r} was not found")
-    base = ["-std=c11", "-fPIC", "-O3" if args.profile == "release" else "-O0"]
-    flags = []
-    if args.thinlto:
-        flags.append("-flto=thin")
-    if args.target:
-        flags.append("--target=" + args.target)
-    if sdk_headers:
-        flags.extend(["-iquote", str(CORE)])
-    flags.extend(args.cflag)
-    native_flags = [*base, "-I", str(CORE / "runtime"), *flags]
-    flag_key = base + flags if wheel else native_flags
-    native_config = [cc, stamp(cc), flag_key, platform.system(), platform.machine(),
-                     os.environ.get("MACOSX_DEPLOYMENT_TARGET"), os.environ.get("SDKROOT"),
-                     wheel or file_stamps(sorted((CORE / "runtime").glob("*.h")))]
-    # The same compiler and flags can target different CPUs on two hosts.
-    if any(f.partition("+")[0] in ("-march=native", "-mcpu=native", "-mtune=native")
-           for f in (*args.cflag, *args.ldflag)):
-        native_config.append(boot_session() or os.urandom(16).hex())
-    return cc, native_flags, native_config
 
 
 def build(args, packages, store, work, compiler, compiler_id, wheel):
@@ -229,25 +170,9 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         compiler(args.action, write(work / "inspection-request", query), dest)
         return json.loads(dest.read_bytes()), None
     exports, workers = select(args, packages, images, installed, data)
-    sources = {Path(name).name: [] for name in ("os", "sync", "owned_channel", "native/host_storage")
-               if f"std@1/{name}.vive" in root.trusted}
-    if args.program:
-        name = exports.roots[0]["name"]
-        signature = indices[root.key].get("proc/" + name)
-        if not signature:
-            raise ValueError(f"unknown public program entry {args.program!r}")
-        formals = signature[0]["args"]
-        if (any(slot["live"] or slot["ty"] != "word" for slot in formals)
-                or len(formals) > 1 or len(signature[0]["yes"]) != len(formals)):
-            raise ValueError(f"{args.program}: a program takes no inputs and returns at most one word")
-        sources["program"] = (["-DVV_STATUS"] if formals else []) + (["-DVV_OS"] if "os" in sources else [])
-    runtime = CORE / "runtime"
+    sources = toolchain.runtime_sources(root, args.program, exports, indices)
+    tools = toolchain.Toolchain(args, packages, wheel)
     emit_only = args.action == "emit"
-    sdk_headers = [path for pkg in packages if pkg.sdk and pkg.path != STDLIB
-                   for path in pkg.path.parent.rglob("*.h")]
-    # Debug locations and provider header searches can depend on the SDK path.
-    portable = None if root.headers or sdk_headers or args.debug_info or any(f.startswith("-g") for f in args.cflag) else wheel
-    cc, flags, native_config = (None, [], None) if emit_only or args.action == "loops" else native_toolchain(args, sdk_headers, portable)
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
     if root.reborrow and not installed and args.action != "pack" and args.profile == "release":
@@ -255,7 +180,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     source_dirs = [[p.identity, str(p.path.parent)] for p in packages if not p.binary] if args.debug_info else []
     plan_base = [compiler_id, args.debug_info, source_dirs, [[k, structure[k]] for k in sorted(structure)],
                  exports.roots + workers.roots, root.trusted, args.profile, archive_workers, workers.separate]
-    output_key = encode([root.key, native_config, args.kind, args.program, args.ldflag, [str(p) for p in args.provider_object]])
+    output_key = encode([root.key, tools.config, args.kind, args.program, args.ldflag, [str(p) for p in args.provider_object]])
     provider_stamps = file_stamps(args.provider_object)
     # Persist the exact reachable definitions from the preceding successful link.
     plan_key = encode([root.key, planning.Recipes.kind, args.action == "pack",
@@ -276,11 +201,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     shared = prior.get("base") == plan_base and observed is not None
     current = reads(observed, args.debug_info or report_sites) if shared else {}
     valid_plan = shared and observed == current
-    # Identical includes can resolve to different providers after a checkout moves.
-    quote_dir = str(root.path.parent) if root.headers else None
-    runtime_names = [*sources, "runtime"]
-    runtime_inputs = runtime_names if portable else file_stamps(runtime / (name + ".c") for name in runtime_names)
-    selection = [plan_base, prior.get("versions"), provider_stamps, runtime_inputs, root.headers, quote_dir]
+    selection = [plan_base, prior.get("versions"), provider_stamps, tools.runtime_inputs(sources),
+                 root.headers, tools.quote_dir]
     if data.versions:
         selection.append(data.versions.copy())
     if exports.signatures:
@@ -351,7 +273,6 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         return loop_report(link, plan, recipes, exports.symbols.get(args.entry), packages, images, linked, store, work, compiler,
                            root.identity, workers.separate), None
     session = Session(store, work, compiler, compiler_id, stats)
-    tools = Toolchain(cc, flags, native_config, root.headers, quote_dir)
     object_plan = units.ObjectPlan(link, plan, linked, workers, pack=args.action == "pack")
     rendered, jobs = units.prepare(session, tools, exports, object_plan, source_members, recipes, recent)
     del recipes
@@ -363,8 +284,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             (args.emit_dir / f"{i}.c").write_text(store.get("c", unit.key))
         write(args.emit_dir / "units.json", [unit.symbol for unit in rendered])
         write(args.emit_dir / "bounds.json", [row for unit in rendered for row in store.json("remarks", unit.key)])
-    target = dict(triple=args.target or f"{platform.machine()}-{platform.system().lower()}",
-                  flags=args.cflag, deployment=os.environ.get("MACOSX_DEPLOYMENT_TARGET"))
+    target = tools.target
     native_deps = {}
     for name, (path, built, record) in linked.items():
         if emit_only:
@@ -398,7 +318,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
 
     if emit_only:
         inputs = images.files | {str(p.path) for p in packages}
-        inputs.update(str(p) for p in sdk_headers)
+        inputs.update(str(p) for p in tools.sdk_headers)
         for p in packages:
             if p.contract:
                 inputs.add(str(p.path.parent / p.contract))
@@ -438,73 +358,27 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
                 origins[filename] = origin_of(r["symbol"])
         stats.update(sources=sorted(inputs), units=sorted(files, key=order.__getitem__), origins=origins,
                      unit_exports=unit_exports, runtime=[name + ".c" for name in sources])
-        for path in sdk_headers:
+        for path in tools.sdk_headers:
             files["runtime/" + path.relative_to(CORE).as_posix()] = headers.GENERATED_HEADER + path.read_bytes()
         files.update(public_headers(origin_of))
         return stats, files
 
-    objects = [unit.path for unit in rendered]
-    object_keys = [unit.object_key for unit in rendered]
+    objects = [(unit.path, unit.object_key) for unit in rendered]
     for i, (name, (payload, _, _)) in enumerate(sorted(native_deps.items())):
         member = work / f"installed{i}.o"
         member.write_bytes(payload)
-        objects.append(member)
-        object_keys.append([name, file_stamps([installed[name][0]])])
+        objects.append((member, [name, file_stamps([installed[name][0]])]))
     header = public_headers()["package.h"]
-    for obj, key in data.objects(cc, flags, native_config, stats):
-        objects.append(obj)
-        object_keys.append(key)
-    if args.program:
-        (work / "program-entry.h").write_bytes(header)
-
-    def compile_runtime(item):
-        name, options = item
-        source = runtime / (name + ".c")
-        runtime_key = encode([native_config, name if portable else stamp(source), options, header.decode() if name == "program" else None])
-        obj = work / (name + ".o")
-        cached = store.get("runtime", runtime_key)
-        if cached is None:
-            execute([cc, *flags, "-pthread", "-I", work, *options, "-c", source, "-o", obj])
-            store.save("runtime", runtime_key, obj.read_bytes())
-        else:
-            obj.write_bytes(cached)
-        return obj, [name, runtime_key]
-
-    with ThreadPoolExecutor() as pool:
-        for obj, runtime_key in pool.map(compile_runtime, sources.items()):
-            objects.append(obj)
-            object_keys.append(runtime_key)
-    inputs = [object_keys, args.kind, args.ldflag, file_stamps(args.provider_object)]
+    objects.extend(data.objects(tools, stats))
+    objects.extend(tools.runtime_objects(session, sources, header))
+    inputs = [[key for _, key in objects], args.kind, args.ldflag, file_stamps(args.provider_object)]
     if store.json("link-inputs", output_key) != inputs:
         for unit in rendered:
             if not unit.path.exists():
                 unit.path.write_bytes(store.get("object", unit.key))
-        dest = work / "library"
-        if args.kind == "static":
-            execute(["ar", "rcs", dest, *objects, *args.provider_object])
-        else:
-            linker_flags = [x for x in flags if x.startswith(("-flto", "--target="))]
-            linux = "linux" in args.target if args.target else platform.system() == "Linux"
-            if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
-                linker_flags.append("-fuse-ld=lld")
-            if args.kind == "shared" and (not args.target or linux or apple_target(args.target)):
-                public = exports.public_symbols(link["units"], object_plan.public_rows, data)
-                symbols = work / "exports"
-                if apple_target(args.target):
-                    symbols.write_text("".join("_" + name + "\n" for name in public))
-                    linker_flags.extend(["-Wl,-dead_strip", "-Xlinker", "-exported_symbols_list", "-Xlinker", str(symbols)])
-                elif platform.system() == "Linux" or args.target:
-                    symbols.write_text("{ global: " + " ".join(name + ";" for name in public) + " local: *; };\n")
-                    linker_flags.append("-Wl,--version-script=" + str(symbols))
-            if args.kind == "shared":
-                linker_flags.append("-shared")
-            execute([cc, *linker_flags, *objects, *args.provider_object, "-pthread", "-lm", *args.ldflag, "-o", dest])
-            if args.debug_info and apple_target(args.target):
-                dsym = work / "symbols.dSYM"
-                execute(["dsymutil", dest, "-o", dsym])
-                store.save("dwarf", output_key, (dsym / "Contents/Resources/DWARF" / dest.name).read_bytes())
-                store.save("dsym-info", output_key, (dsym / "Contents/Info.plist").read_bytes())
-        store.save("executable" if args.program else "library", output_key, dest.read_bytes())
+        public = exports.public_symbols(link["units"], object_plan.public_rows, data)
+        for kind, product in tools.link(work, [path for path, _ in objects], public).items():
+            store.save(kind, output_key, product.read_bytes())
         store.save("link-inputs", output_key, encode(inputs))
         stats["linked"] = True
     if header != store.get("public-header", output_key):
@@ -528,7 +402,7 @@ def build_target(args, root, name, entry):
         kind = "executable"
     else:
         kind = args.kind or "shared"
-        suffix = ".a" if kind == "static" else (".dylib" if apple_target(args.target) else ".so")
+        suffix = ".a" if kind == "static" else (".dylib" if toolchain.apple_target(args.target) else ".so")
         out = args.output or destination / ("lib" + root.name + suffix)
         products = {"library": out}
         if args.header:
@@ -536,11 +410,10 @@ def build_target(args, root, name, entry):
                 raise ValueError("the C header and library need distinct output paths")
             products["public-header"] = args.header
     flags = args.ldflag
-    if kind == "shared" and apple_target(args.target):
-        flags = dylib_flags(out, flags)
-    if kind != "static" and args.debug_info and apple_target(args.target):
-        dsym = out.parent / (out.name + ".dSYM") / "Contents"
-        products.update({"dsym-info": dsym / "Info.plist", "dwarf": dsym / "Resources/DWARF" / out.name})
+    if kind == "shared" and toolchain.apple_target(args.target):
+        flags = toolchain.dylib_flags(out, flags)
+    if kind != "static" and args.debug_info and toolchain.apple_target(args.target):
+        products.update(toolchain.dsym_files(out.with_name(out.name + ".dSYM"), out.name))
     return argparse.Namespace(**{**vars(args), "action": "build", "kind": kind, "program": entry, "ldflag": flags}), products
 
 
