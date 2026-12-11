@@ -2442,8 +2442,11 @@ After its parameters, a statement fragment may list private names
 separated by spaces or commas. Each expansion gets fresh names. A
 `local key` declaration replaces `key` and `{key}` in the fragment's
 own lines. When `key` names a private place, the bare member in
-`row.key` or `Code::key` keeps its literal spelling. This rule
-excludes parameters and explicitly composed names. An enclosing
+`row.key` or `Code::key` keeps its literal spelling. In a call,
+`key: key` labels the private value with its authored name. In a
+declaration, `key:word` types the private place.
+[Private names and labels](../../proofs/lean/ViveProofs/Parser/Family/Fragment/Locals.lean)
+This rule excludes parameters and explicitly composed names. An enclosing
 static binder of that same private name can supply a member name in its
 scope. The `..` in a range or forwarded input does not
 introduce a member. With `local {key}`, bare `key` retains its

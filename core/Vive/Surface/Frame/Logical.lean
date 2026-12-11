@@ -257,10 +257,11 @@ def privateTokens (sites : Array RowOrigin) (ts : Array Token) (defer := false) 
     | some mark =>
       if mark.width != t.text.length then
         {t with text := privateSymbol (t.text.take mark.width) ++ t.text.drop mark.width}
-      else match mark.member? with
-        | none => {t with text := privateSymbol t.text}
-        | some key => if defer then {t with text := key,role := .member (privateSymbol t.text)}
-                      else {t with text := key}
+      else match mark.use with
+        | .place => {t with text := privateSymbol t.text}
+        | .label key => {t with text := privateSymbol t.text,role := .spelling key}
+        | .member key => if defer then {t with text := key,role := .member (privateSymbol t.text)}
+                         else {t with text := key}
 
 def Header.anonymousOutput (h : Header) := h.outputs.any (·.name == anonymousResult)
 

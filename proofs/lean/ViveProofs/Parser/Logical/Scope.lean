@@ -2,6 +2,7 @@
 import ViveProofs.Parser.Logical.Shapes
 import ViveProofs.Parser.Application.Syntax
 import ViveProofs.Parser.WholeBody
+import ViveProofs.Parser.Family.Grammar.Private
 
 /-! Facts needed by the logical EBNF projection. Name and byte classes
     describe the spellings interpreted by physical lowering. Type
@@ -43,13 +44,15 @@ def SpawnForm (g : Rules) (body : BlockRule) (s : Cursor) :=
     within it and a syntax judgment for each spawned body. -/
 structure Scope (g : Rules) (body : BlockRule) (s : Cursor) : Prop where
   decimals : Decimals s.tokens
+  labels : ∀ {u}, Span s u → (token u).operandName = token u
   names : ∀ {u}, Span s u → Named u (token u).text → vocabulary.token "CORE-NAME" (token u)
   bytes : ∀ {u}, Span s u → (token u).text.startsWith "\"" → vocabulary.token "BYTE-STRING" (token u)
   args : ∀ {u stop}, Span s u → Applications.Candidate u stop → AngleSyntax g spec u {u with pos := stop}
   spawned : ∀ {u}, Span s u → SpawnForm g body u
 
 theorem Scope.next (h : Scope g body s) (before : Span s t) : Scope g body t :=
-  ⟨before.tokens.symm ▸ h.decimals, fun a => h.names (before.trans a), fun a => h.bytes (before.trans a),
+  ⟨before.tokens.symm ▸ h.decimals, fun a => h.labels (before.trans a),
+    fun a => h.names (before.trans a), fun a => h.bytes (before.trans a),
     fun a => h.args (before.trans a),fun a => h.spawned (before.trans a)⟩
 
 theorem Scope.advance (h : Scope g body s) : Scope g body (Parser.advance s) := h.next .advance
@@ -60,7 +63,11 @@ theorem Scope.of_mixed (scanned : lexMixed path text line = .ok s.tokens) (lexic
     have last : Terminal u.tokens := span.tokens.symm ▸ mixed_terminal scanned
     rw [←span.tokens]
     exact last.member
-  refine ⟨lexMixed_decimals scanned, ?_, ?_, ?_, spawned⟩
+  refine ⟨lexMixed_decimals scanned, ?_, ?_, ?_, ?_, spawned⟩
+  · intro u span
+    have plain : ¬Vive.Identifier.privateName (token u).text :=
+      Family.private_inaccessible (Grammar.Lexer.lexMixed_member scanned (member span))
+    cases role : (token u).role <;> simp [Token.operandName,role,plain]
   · intro u span n
     exact lexical.names _ (member span) (span.named.mp n)
   · exact fun span => lexical.bytes _ (member span)

@@ -2049,8 +2049,11 @@ scope supplies the names in each expression after static substitution.</p>
 separated by spaces or commas. Each expansion gets fresh names. A
 <code>local key</code> declaration replaces <code>key</code> and <code>{key}</code> in the fragment's
 own lines. When <code>key</code> names a private place, the bare member in
-<code>row.key</code> or <code>Code::key</code> keeps its literal spelling. This rule
-excludes parameters and explicitly composed names. An enclosing
+<code>row.key</code> or <code>Code::key</code> keeps its literal spelling. In a call,
+<code>key: key</code> labels the private value with its authored name. In a
+declaration, <code>key:word</code> types the private place.
+<a href="../../proofs/lean/ViveProofs/Parser/Family/Fragment/Locals.lean">Private names and labels</a>
+This rule excludes parameters and explicitly composed names. An enclosing
 static binder of that same private name can supply a member name in its
 scope. The <code>..</code> in a range or forwarded input does not
 introduce a member. With <code>local {key}</code>, bare <code>key</code> retains its

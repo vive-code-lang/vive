@@ -101,7 +101,9 @@ private def argumentCell (site : RowOrigin) (key value : String) : String :=
   | some local_ =>
     let marks := local_.marks.mergeSort fun a b => a.1 >= b.1
     marks.foldl (fun s (offset,mark) =>
-      let name := mark.member?.getD (privateSymbol ((s.drop offset).take mark.width))
+      let name := match mark.use with
+        | .member key => key
+        | _ => privateSymbol ((s.drop offset).take mark.width)
       s.take offset ++ name ++ s.drop (offset + mark.width)) value
 
 /-- Resolve the caller's private places once per selection. An argument

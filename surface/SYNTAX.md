@@ -3810,8 +3810,10 @@ Each call inside `static expand` gets its own locals and typed inputs,
 even when two rows have the same value. Pass an enclosing accumulator
 by name to update the same place on every row.
 Inside the fragment, `saved = row.saved` reads the field into a
-private place. `Code::saved` also keeps its member name. A template
-parameter or an enclosing static binding still supplies its value
+private place. `Code::saved` also keeps its member name. In
+`value(saved: saved)?`, the first `saved` names the callee's input and
+the second reads the private place. A template parameter or an
+enclosing static binding still supplies its value
 in a selector. To keep bare `saved` literal everywhere,
 list `local .. {saved}` and use `{saved}` for the private name.
 Inside `static expand {i} in ..count`, use `{saved}{i}` to name one

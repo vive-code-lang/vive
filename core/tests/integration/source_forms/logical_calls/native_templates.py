@@ -408,8 +408,9 @@ private fn exchange(edit data:mutbytes, x) -> previous
   before = data[0]
   data[0] = x
   return before
-fragment Latch(dst, input:expr)
-  dst = maskof(Signal, Read, Last: input != 0, # )
+fragment Latch(dst, input:expr) local Last
+  Last:word := input
+  dst = maskof(Signal, Read, Last: Last != 0, # )
     Read: exchange(edit data, input +% 1)?)
 fn caller(edit data:mutbytes, Read) -> selected latched seen
   mask = maskof(Signal, Read: exchange(edit data, Read)?, /* ( */
@@ -430,7 +431,7 @@ fn caller(edit data:mutbytes, Read) -> selected latched seen
         file = self.source
         for text, reason in [
             (source.replace("Last=63", "Last=64").replace("Last: data[1]", "Last: 0"), "Signal::Last"),
-            (source.replace("Write: data[0]", "Missing: data[0]"), "caller.vive:14:5:"),
+            (source.replace("Write: data[0]", "Missing: data[0]"), "caller.vive:15:5:"),
         ]:
             file.write_text(text)
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], reason)
