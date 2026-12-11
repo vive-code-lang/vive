@@ -89,11 +89,14 @@ def Available (f : Frame) (i : Nat) (window : Option (List Nat) := none) : Prop 
 
 /-- An ordinary access only needs the direct loan test used at admission.
     A scoped window can also coexist with disjoint child intervals. -/
-instance : Decidable (Available f i w) := by
+@[inline] private def decideAvailable (f : Frame) (roots : LoanRoots) (exact_ : roots.contains = SlotState.hasLoan f)
+    (i : Nat) (w : Option (List Nat)) : Decidable (Available f i w) := by
   cases w
-  · exact decidable_of_iff (SlotState.hasLoan f i = false) (by
-      simp [Available,Found,SlotState.hasLoan,← Array.any_toList,SlotState.mem_parents])
+  · exact decidable_of_iff (roots.contains i = false) (by
+      simp [Available,Found,exact_,SlotState.hasLoan,← Array.any_toList,SlotState.mem_parents])
   · unfold Available; infer_instance
+
+instance : Decidable (Available f i w) := decideAvailable f ⟨SlotState.hasLoan f⟩ rfl i w
 
 /-- Unlike a union of possible read roots, a scoped position carries a
     specific view or an ordered pair of views. -/
@@ -111,6 +114,25 @@ def capture (g : Env) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) (ok : Bo
   else match formalRoots q args s with
     | some src => some (issued g i src)
     | none => if s.ty.isBorrowed then none else some .live
+
+def callWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :=
+  (args.zip d.args).filterMap fun (i,s) => (capture g d args i s ok).map (i,·)
+
+/-- In the call batch, use one exact exit membership query in place of the
+    scalar test in each capture. -/
+private def maskedWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :
+    {xs // xs = callWrites g d args ok} := by
+  let mask := indexedMembers args.length (if ok then d.yes else d.no)
+  unfold callWrites capture Proc.liveOnExit
+  rw [← mask.property]
+  exact ⟨_,rfl⟩
+
+private def exitWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :=
+  (maskedWrites g d args ok).val
+
+@[csimp] private theorem callWrites_eq : callWrites = exitWrites := by
+  funext g d args ok
+  exact (maskedWrites g d args ok).property.symm
 
 def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) : Prop :=
   Holds f i s.live ∧
@@ -239,8 +261,7 @@ def takeState (g : Env) (f : Frame) (op : Op) : SlotState :=
 def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState) :=
   match op with
   | .call name _ args _ =>
-    let q := (g.callee name).getD default
-    (args.zip q.args).filterMap fun (i,s) => (capture g q args i s ok).map (i,·)
+    callWrites g ((g.callee name).getD default) args ok
   | .returnOctets .. | .object (.restore ..) => []
   | .bank .cleanup => if ok then ((List.range f.size).filter (cleanSlot g)).map (·,.vacant) else []
   | _ => if !ok then [] else (operands op).1.filterMap fun (role,i) =>
@@ -359,7 +380,23 @@ def Obligations (g : Env) (f : Frame) : Op → Prop
   | .unpack a ids | .caseOf a _ ids false => Product g f a ids false
   | _ => True
 
-instance : Decidable (Obligations g f op) := by unfold Obligations; split <;> infer_instance
+instance : Decidable (Obligations g f op) := by
+  unfold Obligations
+  split
+  · rename_i name ts args windows
+    let roots := deferredIndex fun _ => SlotState.loanRoots f args
+    letI := decideAvailable f ⟨fun i => roots.get.contains i⟩ rfl
+    letI : ∀ q i s, Decidable (Formal g f q args i s) := by
+      intro q i s
+      unfold Formal
+      infer_instance
+    infer_instance
+  · rename_i ids
+    generalize result g f (.endLoans ids) true = after
+    let roots := SlotState.loanRoots after ids
+    letI := decideAvailable after roots rfl
+    infer_instance
+  all_goals infer_instance
 
 def Reads (g : Env) (f : Frame) (op : Op) : Prop :=
   (∀ i ∈ (operands op).2, Holds f i true) ∧
