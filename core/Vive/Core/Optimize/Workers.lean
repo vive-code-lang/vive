@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Workers.Frame
 import Vive.Core.Optimize.Loops.Offers
 import Vive.Core.Parallel.Site
 import Vive.Core.Optimize.RecordFields
@@ -6,16 +7,6 @@ import Vive.Core.Optimize.Loops.Worker
 import Vive.Core.CallBounds.Plan
 
 namespace Vive.Core.Optimizer.Workers
-
-/-- The host layout determines how arguments are observed and whether a worker
-    carries banks. All algorithm and call-routing choices use these facts. -/
-structure Frame extends Procedure where
-  banked : Bool
-  valueInputs : List Nat
-  recordFields : RecordFields.Mapping
-  direct : List Nat
-  finiteRow : Option FiniteFma.Row
-  finiteCaller : Option FiniteFma.Caller
 
 def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
     (banked : String → Bool) (faulty : List String) (finiteInputs : Bool) : List Frame :=
@@ -30,59 +21,12 @@ def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
      recordFields := if Parallel.hasGate w.proc || banked name then {} else RecordFields.plans graph products w.proc w.lowCandidates,
      finiteCaller := finite.callers.find? (·.name == name), finiteRow := finite.rows.find? (·.name == name)}
 
-/-- A cloned instruction may reuse this direct entry only for the same
-    arguments, with no windows to change their extents. -/
-def Frame.usesDirect (w : Frame) (pc : Nat) (name : String) (args : List Nat) (windows : List CallWindow) :=
-  w.direct.contains pc && windows.isEmpty && match w.proc.code[pc]? with
-    | some (.step (.call callee _ actual []) ..) => callee == name && actual == args
-    | _ => false
-
-inductive WorkerVariant where
-  | ordinary | range | checked | full | finite
-  deriving BEq, Repr
-
-def Frame.variants (e : Frame) : List WorkerVariant :=
-  if e.ranges.guarded.isEmpty then
-    if e.finiteRow.isSome then [.ordinary,.finite] else [.ordinary]
-  else if e.checkedInputs.isNone then [.range,.ordinary]
-  else if !e.banked && e.stores.isSome then [.range,.checked,.full] else [.range,.checked]
-
-def WorkerVariant.inputs (v : WorkerVariant) (e : Frame) :=
-  if v == .checked then e.valueInputs ++ e.checkedInputs.getD [] else e.valueInputs
-
-def WorkerVariant.mode : WorkerVariant → Optimizer.Body
-  | .range => .guarded
-  | .full => .full
-  | _ => .ordinary
-
-def WorkerVariant.name : WorkerVariant → String
-  | .ordinary => "ordinary" | .range => "range" | .checked => "checked"
-  | .full => "full" | .finite => "finite"
-
-def goalName : Loops.Goal → String
-  | .size => "size" | .speed => "speed"
-
 private def Frame.profileSelections (e : Frame) (offers : Array (Loops.Offer e.proc e.storedWords)) (v : WorkerVariant) :=
   let policy := e.loops.policy
   ([.size,.speed] : List Loops.Goal).map fun t =>
     (t, if e.loopLowering then Loops.choose e.loops.info.ranks t offers
       (Loops.Worker.available e.toProcedure v.mode e.banked) policy.prices policy.growthBytes
       (some e.loops.sourceInstructions) policy.histories else {})
-
-structure SelectedFrame (p : CheckedProc) (stored : StoredWord.Plan p) where
-  variant : WorkerVariant
-  targets : List (Loops.Goal × Loops.Selection p stored)
-
-def SelectedFrame.uses (f : SelectedFrame p stored) (kind : Loops.Kind) (head : Option Nat := none) :=
-  f.targets.any fun (_,s) => match head with
-    | some pc => s.kindAt? pc == some kind
-    | none => s.chosen.any (·.kind == kind)
-
-structure WorkerPlan extends Frame where
-  bodies : List (SelectedFrame proc storedWords)
-
-def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := none) :=
-  w.bodies.any (·.uses kind head)
 
 /-- Frame-sensitive selection is performed once before prototypes, helper
     declarations, diagnostics and worker bodies consume the same choices. -/
@@ -112,12 +56,6 @@ def select (graph : Checked) (effects : EffectPlan) (frames : List Frame) (read 
       let calls := c.calls.filter (fun (_,name) => finite.contains name)
       if calls.isEmpty then none else some {c with calls}
     {w with finiteCaller := caller}
-
-def WorkerPlan.loopSelections (w : WorkerPlan) (goal : Loops.Goal) : List (String × Loops.Selection w.proc w.storedWords) :=
-  w.bodies.flatMap fun frame =>
-    frame.targets.filterMap fun (target,selection) =>
-      if target == goal then some (frame.variant.name ++ "/" ++ goalName target,selection) else none
-
 
 theorem frames_member (member : w ∈ frames graph procedures inputs banked faulty finite) :
     w.toProcedure ∈ procedures := by
