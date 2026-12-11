@@ -29,7 +29,7 @@ structure Emission (r : Request) (source graph : Checked) (root : String)
 
   declarations : ∃ body, entry.lowering.layout.emit entry.lowering.graph entry.wrapper.snapshots = .ok body ∧
     product.unit.declarations = entry.includes ++ ([body] ++ entry.lowering.wordHelpers) ++
-      (if r.embedded then [] else entry.providers.map fun (n,p) => Native.foreignPrototype n p)
+      (if r.embedded then [] else Native.foreignPrototypes entry.providers)
   providerTypes : Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers = .ok product.providerObjects
 
 /-- Erasing the public type positions keeps both parts of the unit. -/

@@ -1,4 +1,5 @@
 """Call typed, explicitly granted C providers through generated headers."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -69,6 +70,20 @@ end
                     '-x', 'c', '-c', '-', '-o', root / 'bare.o'], input=bare.stdout, text=True, check=True)
 
 
+def observed_provider(root):
+    source, unit, provider = (root / name for name in ('main.vive', 'main.c', 'provider.c'))
+    source.write_text('extern c receive() -> value:word = host_reply\n'
+                      'fn main() -> value:word = receive()?\n')
+    provider.write_text('#include <stdbool.h>\n#include <stdint.h>\n'
+                        'bool host_reply(uint64_t *out) { *out = 73; return true; }\n')
+    unit.write_bytes(subprocess.check_output([NATIVE, '--observe', source, '--trust-foreign-module', source]))
+    program = root / 'observe'
+    subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-pthread', '-DVIVE_OBSERVE=1',
+                    '-I', CORE / 'runtime', unit, provider, CORE / 'runtime/runtime.c', '-o', program], check=True)
+    result = json.loads(subprocess.check_output([program]))
+    assert result['status'] == 'ok' and result['rows'][0]['word'] == 73, result
+
+
 def check_headers(root, driver, flags):
     source = root / 'headers.c'
     cmd = [*driver, *flags, '-fsyntax-only', source]
@@ -86,6 +101,7 @@ def main():
         root = Path(tmp)
         header_examples(root)
         frame_symbols(root)
+        observed_provider(root)
         entries = ('twice', 'advance', 'revise', 'observe', 'split', 'at_row')
         export = [NATIVE, 'export-many', '--interface', root / 'api.json', SOURCE, root]
         for name in entries:

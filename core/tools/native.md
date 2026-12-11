@@ -35,6 +35,11 @@ clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime \
 
 Both JSON observations should have `status` equal to `"ok"`, `channel.received` equal to `[713]` and `transaction.applied` equal to `1`. Reconciliation finds the applied transaction and finishes it. The [native harness](../bench/native/check.py) checks the full observations, including receipts.
 
+For a service that calls a C provider, pass `--trust-foreign-module FILE`
+for its declaring module. The generated C includes the
+[checked provider declarations](../../proofs/lean/ViveProofs/Renderer/Objects/Providers/Published.lean).
+Link the provider’s implementation alongside `runtime/runtime.c`.
+
 `nativeC` checks the linked program and emits the procedures reachable from `main`. The generated service uses the [runtime adapters](../runtime/README.md) for thread launch, publication and transaction settlement. A call transfers a prefix of the caller's rows and machine words. A fork splits both arrays at the same index and joins the children. Self tail calls use a jump, and mutually recursive tails use Clang’s `musttail`.
 
 ## Calling a Core procedure from C or Rust

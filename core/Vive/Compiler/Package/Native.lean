@@ -255,7 +255,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let concurrent := Native.Mask.required graph
   if concurrent || !options.masked.isEmpty then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol runtime
-  let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
+  let prototypes := Native.foreignPrototypes providers
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
     let q := if cleanup then {q with decl := {q.decl with isPrivate := false}} else q
