@@ -85,10 +85,7 @@ theorem blocked_hosted (ready : Ready plan id w.protocols d q t) (wait : blocked
   have step := blocked_active (p := p) (policy := policy) rows blocked_
   obtain ⟨_,_,_,_,site,_⟩ := action_wait blocked_
   simp only [Hosted.select,site,Bool.false_and,Bool.false_eq_true,↓reduceIte]
-  unfold Hosted.advance Hosted.observe
-  split <;> rename_i eq
-  · cases step.symm.trans eq; rfl
-  · cases step.symm.trans eq
+  exact Hosted.Invocation.ordinary step
 
 theorem Deadlocked.unfinished (stuck : Deadlocked cfg g task) : ∀ stop held banks, task ≠ .returned stop held banks := by
   intro _ _ _ eq
