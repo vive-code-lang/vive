@@ -2,6 +2,7 @@ import Vive.Core.SSA.Build
 import Vive.Core.SSA.Arguments
 import Vive.Core.SSA.Retained
 import Vive.Core.SSA.ArrayLength
+import Vive.Core.SSA.Dependencies
 
 open Vive.Core
 
@@ -174,3 +175,12 @@ private def carriesLength (key : Nat) : Bool :=
 
 #guard carriesLength 1
 #guard !carriesLength 2
+
+-- Repeating an earlier guard must not displace the most recently
+-- discovered neighbor from a bounded difference projection.
+#guard Id.run do
+  let args := (List.range 5).map fun i => slot (toString i)
+  let code := #[1,2,3,4,1].mapIdx fun pc i => step pc (.cmp .lt (.reg 0) (.reg i))
+  let g := SSA.build {(default : Proc) with args} (code.push (.ret true))
+  let (words,complete) := (SSA.Dependencies.build g).slice {} [.value (.input 0)] {} 2
+  return !complete && words.contains 0 && words.contains 4
