@@ -131,7 +131,7 @@ private theorem contextual (scope : Vive.Surface.Frame.Family.Scope) (plain : sc
     ∀ vs ∈ (scope.contextualRows key rows).toList, Written vs.toList := by
   unfold Vive.Surface.Frame.Family.Scope.contextualRows
   dsimp only
-  simp only [plain,Array.getElem?_empty,Option.filter,Option.elim]
+  simp only [Vive.Surface.Frame.Family.Scope.bindings,plain,Array.getElem?_empty]
   split
   · split
     · exact clean
@@ -141,6 +141,9 @@ private theorem contextual (scope : Vive.Surface.Frame.Family.Scope) (plain : sc
     rw [Array.toList_map]
     intro x hx
     obtain ⟨v,has,rfl⟩ := List.mem_map.mp hx
+    unfold Vive.Surface.Frame.Family.contextualCell
+    split
+    · exact substituted_text (clean raw from_ v has) bounds
     rw [Std.HashMap.getD_eq_getD_getElem?]
     cases hit : scope.rowBindings.get[v]? with
     | none => exact clean raw from_ v has

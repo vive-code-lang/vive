@@ -2227,8 +2227,10 @@ and an inline operand selection receive 3. Outside that scope the same
 cell can refer to a runtime place named `amount`. In a fragment or
 generated procedure a cell can name a template parameter. The selector
 uses that invocation's argument, retaining any private places, before
-applying the active static bindings. A forwarded list, grouped
-expression or projected path occupies one cell.
+applying the active static bindings. In the table cells `T.len`,
+`T::member` and `items[i]`, the names resolve as they do in a
+literal list at the selector. A forwarded list, grouped expression
+or projected path occupies one cell.
 For example, `.(static for field in [p.y p.x] => field)` supplies
 `p.y` followed by `p.x` as constructor operands.
 Code-family members keep their spelling even if an outer parameter
@@ -2365,10 +2367,11 @@ acquisition fails, the first pin is released.
 
 A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. [Row binding](../../core/Vive/Surface/Frame/Family/Binding.lean)
 
-In a procedure, static substitution accepts a symbolic cell or wildcard
+Static substitution accepts a symbolic cell or wildcard
 for a bare member in `row.field` or `Code::field`. Other cells leave
 that selector as written. In `static for bits in [4]`, `value.bits[..bits]`
-reads the low four bits. This also holds inside an expanded fragment.
+reads the low four bits. The same rule applies to static directives,
+generated procedures and expanded fragments.
 `row.{field}` explicitly substitutes the cell.
 [Member substitution](../../proofs/lean/ViveProofs/Parser/Layout/Template/Binding.lean)
 
@@ -2452,10 +2455,8 @@ code family. The count is independent of their assigned integers.
 For `codes Level = First=8 Last=3`, `static n := Level.len` binds 2.
 Static rows can supply the whole property. Inside
 `static for prop in [Level.len u8.max]`, `static n := prop` binds 2
-in the first copy and 255 in the second. In a logical expression or a
-static directive, a number bound to `len` leaves `Level.len` unchanged.
-A bare member after `.` or `::` accepts a symbolic alias. Use explicit
-interpolation to include a number in its spelling, as in `Level::Item{i}`.
+in the first copy and 255 in the second. A number bound to `len`
+leaves `Level.len` unchanged.
 
 The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. A runtime value or a call on an evaluated path is an error.
 

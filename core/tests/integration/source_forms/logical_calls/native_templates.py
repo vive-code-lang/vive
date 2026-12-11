@@ -50,11 +50,16 @@ fn caller(x:word) -> a b c:word
 
     def test_selected_fields(self):
         fn = self.export("""struct Point x y:word
+static table Inputs
+  item.x, T.max
+fragment add_fields(item:Point, sum)
+  static for T in [u8]
+    static for value in Inputs
+      sum +%= word(value)
 fn caller(n:word) -> x y total:word
   let p:Point = .(n, 7)
   sum := 0
-  static for value in [p.x u8.max]
-    sum +%= word(value)
+  add_fields(p, sum)
   let q:Point = .(static for field in [p.y p.x] => field)
   return q.x, q.y, sum
 """, [WORD])
