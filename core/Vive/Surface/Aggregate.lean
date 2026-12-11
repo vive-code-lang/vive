@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Layout
 import Vive.Surface.Lowering.Emit
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Lowering.Aggregate
 
@@ -117,6 +118,7 @@ private def dispatch (s : Site) (tag : String) (labels : Array String) : Emit Un
 /-- Every join lane is vacant until the selected arm writes its complete vector.
     No default value (especially an invalid zero record) is fabricated. -/
 def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → Emit Value)
+    (test : Expr → String → String → Emit (Bounds × Bounds))
     (keyword : Token) (value : Expr) (branches : Array (Token × Array Token × Token × Expr))
     (resultTy : Ty) : Emit Value := do
   let types ← env
@@ -124,8 +126,8 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
   unless Ownership.copyableMatchResult types resultTy do
     problem keyword.toSite "S_TYPE" "expected a closed copyable match result"
   let inputTy ← typeOf value
-  let variants := arms types inputTy
-  unless types.isOutcome inputTy && !variants.isEmpty &&
+  let variants := caseLayouts types (types.matchCases inputTy)
+  unless !variants.isEmpty &&
       variants.all (fun arm => arm.fields.all (fun f => copyable f.type)) do
     problem keyword.toSite "S_MATCH" "expected a checked copyable outcome"
   let width := types.width resultTy
@@ -134,18 +136,26 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
   let labels ← variants.mapM fun _ => fresh
   let done_ ← fresh
   let owners := (← get).toCleanup
-  let input := (← eval value).operands
-  unless input.size == types.width inputTy do
-    problem value.site "S_TYPE" "match scrutinee word width differs from its checked contract"
+  -- A Boolean has no payload. Branch on the predicate directly and
+  -- keep the interval facts it establishes for each continuation.
+  let (input,edges) ←
+    if inputTy == .named "Bool" then do
+      let (yes,no) ← test value labels[1]! labels[0]!
+      pure (#[],#[no,yes])
+    else do
+      let words := (← eval value).operands
+      unless words.size == types.width inputTy do
+        problem value.site "S_TYPE" "match scrutinee word width differs from its checked contract"
+      dispatch keyword.toSite words[0]! labels
+      pure (words,#[])
   unless owners == (← get).toCleanup do
     problem value.site "S_RESOURCE" "scalar match scrutinee changed cleanup state"
   let before := (← get).bounds
-  dispatch keyword.toSite input[0]! labels
   for (tag,names,arrow,expression) in branches do
     let some arm := variants.find? (·.tag == tag.text)
       | problem tag.toSite "S_MATCH" s!"unknown alternative {tag.text}"
     mark arrow.toSite labels[arm.ordinal]!
-    modify fun b => {b with bounds := before, toCleanup := owners}
+    modify fun b => {b with bounds := (edges[arm.ordinal]?).getD before, toCleanup := owners}
     discard <| withScope do
       bindFields names arm.fields input
       let raw ← eval expression

@@ -384,7 +384,7 @@ place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
 named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME
             | "..", CORE-NAME, ":", CORE-NAME ;
-logical-error = CORE-NAME, [ ":", frame-word ] ;
+logical-error = CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;

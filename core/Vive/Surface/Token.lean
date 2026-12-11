@@ -31,6 +31,8 @@ inductive TokenRole where
   | spelling (name : String)
   | member (key : String)
   | column (name : ColumnName)
+  /-- A resolved numeric type, including a specialized lexical binder. -/
+  | numeric
   deriving Inhabited, Repr, DecidableEq
 
 structure Token extends Site where

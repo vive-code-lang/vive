@@ -289,4 +289,11 @@ end Expressions
 
 def bindingType := bindingHint false
 
+/-- An implicit assignment can give a slot its type even when an earlier
+    raw instruction writes it. Core checks occupancy at each use. -/
+def assignmentPlace (n : Token) (e : Expr) : Compile String := do
+  let s ← get
+  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType e)
+  else writablePlace n
+
 end Vive.Surface.Frame

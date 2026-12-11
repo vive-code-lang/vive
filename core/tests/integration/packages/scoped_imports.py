@@ -39,6 +39,8 @@ def sibling_files(work):
     pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
     # Code names and instruction labels can spell directives at the left margin.
     (pkg / "channel.vive").write_text("""codes Width = echo
+codes Aliased =
+  import Missing as Name
 codes Plain
 codes Width
 imports Next echo

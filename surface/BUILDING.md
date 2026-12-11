@@ -202,6 +202,12 @@ call forms. Use `./vive signature` in a checkout.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
+A [mixed module](../core/tests/integration/typed_modules/mixed.vive) can call
+value functions and logical procedures in the same file. Run
+`./vive signature core/tests/integration/typed_modules/mixed.vive` to see
+`round(x)` with its checked `Temp` input and result, and `y = next(x)` with
+its logical `word` places. Imported values use their visible qualifiers.
+
 An optional input has a `default` field with its exact decimal value as a
 string. The positional call example omits optional trailing inputs. Run
 `./vive signature core/std/leb128_read.vive --entry uleb64_prefix` to see

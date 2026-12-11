@@ -7,6 +7,7 @@ import Vive.Surface.Provider.Model
 namespace Vive.Surface.Provider
 
 open Lean (Json toJson)
+export Core.Declarations (typeOfJson)
 
 def typeJson (t : Core.Ty) : Json := toJson (Core.Declarations.typeJson t)
 
@@ -19,46 +20,6 @@ private def opt [Lean.FromJson α] (j : Json) (k : String) : Except String (Opti
   match optionalField j k with
   | none | some .null => pure none
   | some v => some <$> Lean.fromJson? v
-
-partial def typeOfJson (j : Json) : Except String Core.Ty := do
-  let k : String ← field j "kind"
-  let child := fun _ : Unit => do typeOfJson (← j.getObjVal? "element")
-  match k with
-  | "word" => return .word
-  | "bool" => return .boolean
-  | "u8" => return .octet
-  | "f32" => return .fp .binary32
-  | "f64" => return .fp .binary64
-  | "owner" => return .owner
-  | "span" => return .span
-  | "bytes" => return .bytes
-  | "mutbytes" => return .mutbytes
-  | "str" => return .host .text
-  | "host-record" => return .host (.record (← field j "name"))
-  | "host-slice" =>
-    match ← child () with
-    | .host .text => return .host (.slice .text)
-    | .host (.record n) => return .host (.slice (.record n))
-    | _ => throw "invalid checked host slice element"
-  | "parameter" => return .var (← field j "name")
-  | "nominal" =>
-    let args : List Json ← field j "arguments"
-    return .named (← field j "name") (← args.mapM typeOfJson)
-  | "view" | "mutview" => return .view (k == "mutview") (← child ())
-  | "array" => return .array (← field j "count") (← child ())
-  | "buffer" => return .buf (← child ())
-  | "ref" => return .ref (← child ())
-  | "slots" => return .slots (← child ())
-  | "destinations" => return .destinations (← child ())
-  | "destination" => return .destination (← child ())
-  | "cell" => return .cell (← child ())
-  | "compact" => return .compact (← child ())
-  | "slice" => return .slice (← child ())
-  | "mutslice" => return .named "mutslice" [← child ()]
-  | _ =>
-    if k.startsWith "range<" then return .ofIntDomain (← Core.IntDomain.parseRange (((k.drop 6).dropRight 1).splitOn ","))
-    if let some r := Core.IntRep.ofName? k then return .ofIntDomain (.full r)
-    throw s!"unknown checked Core kind '{k}'"
 
 private def formal (j : Json) : Except String Formal := do
   let raw ← j.getObjVal? "ty"

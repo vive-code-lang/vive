@@ -13,6 +13,8 @@ def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO
 
 structure Snapshot extends Files where
   seen : Std.HashSet String := {}
+  /-- Authored value contracts for the first root, before lowering to frames. -/
+  entryValues? : Option Surface.Frontend := none
 
 def Snapshot.resolve (input : Snapshot) (choices : Implementations)
     (requested : System.FilePath) (site : Option String) (bundled : Option System.FilePath := none) :
@@ -73,8 +75,9 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
       let imports := roots.toArray.map fun file => (⟨file.toString,none,1,false⟩ : FileImport)
       return ({input with lexicalTexts := docs, localImports := input.localImports && imports.isEmpty,
                           surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture},imports,some graph)
-    let (_,m,_) ← IO.ofExcept (frameGraph graph)
-    input := {input with frames := input.frames.insert path.toString m}
+    let (_,m,values?) ← IO.ofExcept (frameGraph graph)
+    let entryValues? := if input.texts.tail.isEmpty then values? else input.entryValues?
+    input := {input with frames := input.frames.insert path.toString m,entryValues?}
     if graph.modules.size > 1 then
       input := {input with lexicalTexts := docs, surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
   let imports := fileImports source (input.frames[path.toString]?.map (·.unit))
@@ -92,7 +95,7 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   let mut input := initial
   for dep in imports do
     let request := importPath path (frame.bind (·.sourceModule)) dep.name
-    let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied
+    let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied (!FileImport.isPath dep.name)
     let atLine := some s!"{path}:{dep.line}"
     let (resolved,child) ← input.resolve choices request.2 atLine bundled
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
@@ -104,15 +107,19 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   return input
 partial_fixpoint
 
-def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
-    (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Files := do
+def Snapshot.capture (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
+    (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Snapshot := do
   let overlay := Std.HashMap.ofList supplied.reverse
   let mut snapshot : Snapshot := {frames}
   let dir ← IO.currentDir
   for path in paths do
     let (resolved, root) ← snapshot.resolve choices (dir / path) none
     snapshot ← Snapshot.visit root resolved overlay choices
-  return {snapshot.toFiles with texts := snapshot.texts.reverse}
+  return {snapshot with texts := snapshot.texts.reverse}
+
+def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
+    (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Files := do
+  return (← Snapshot.capture paths supplied choices frames).toFiles
 
 /-- Keep canonical origins and source order, even around an import cycle. -/
 def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices : Implementations := {})

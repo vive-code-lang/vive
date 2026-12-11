@@ -63,13 +63,18 @@ class CapturedFiles:
         self.files, self._sources = {}, {}
         self._bundled = {}
         for row in rows:
-            logical, actual = self.entry.parent/row['logical'], Path(row['path'])
+            requested, actual = self.entry.parent/row['logical'], Path(row['path'])
             text = row['source']
+            # A named value import and a file import can share the local
+            # override path but select different files in the installation.
+            logical = requested
+            if logical in self.files and self.files[logical][0] != actual:
+                logical = self.entry.parent / relpath(actual, self.entry.parent)
             self.files[logical] = (actual, original if actual == self.entry else text.encode('utf-8'))
             self._sources[actual] = text
-            if 'fallbacks' in row and not logical.exists():
+            if 'fallbacks' in row and not requested.exists():
                 root = self.entry.parent/row['moduleRoot'] if row['moduleRoot'] is not None else None
-                self._bundled[logical] = (tuple(map(Path, row['fallbacks'])), root)
+                self._bundled[logical] = (requested, tuple(map(Path, row['fallbacks'])), root)
 
     def sources(self):
         return {relpath(logical if logical in self._bundled else actual, self.entry.parent):
@@ -84,10 +89,10 @@ class CapturedFiles:
             requested = self.requested_entry if logical == self.entry else logical
             try:
                 if logical in self._bundled:
-                    paths, root = self._bundled[logical]
-                    if logical.exists() or (root and not logical.resolve().is_relative_to(root)):
+                    local, paths, root = self._bundled[logical]
+                    if local.exists() or (root and not local.resolve().is_relative_to(root)):
                         return False
-                    requested = next((p for p in paths if p.exists()), logical)
+                    requested = next((p for p in paths if p.exists()), local)
                 if requested.resolve(strict=True) != actual:
                     return False
                 with open_regular(actual) as (source, _):
@@ -119,12 +124,13 @@ def _provider(library):
     return fields
 
 
-def checked_context(path, data, entry, library, expand, dependencies, full_source, *,
+def checked_context(path, data, entry, library, expand, dependencies, output_format, *,
                     experimental_lexical, experimental_failure_scopes):
     """Select checked bodies and capture their sources in one compiler request."""
     source = data.decode('utf-8')
     result = request('authoring-context', path=Path(path).absolute(), source=source, entry=entry, snapshot=True,
-                     expand=list(expand), context=True, dependencies=dependencies, full_source=full_source,
+                     expand=list(expand), dependencies=dependencies, context=output_format != 'source',
+                     full_source=output_format != 'structured',
                      **_options(experimental_lexical, experimental_failure_scopes), **_provider(library))
     files = CapturedFiles(path, data, result['files'])
     files.require_current()

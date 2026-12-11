@@ -253,7 +253,7 @@ private fn validate_byte_vector(edit vec:ref<ByteVector>) -> valid ! valid, erro
 
 namespace utf8_string
 
-fn from_byte_vector take vec:ByteVector -> text ! vec, valid:word, error:word
+fn from_byte_vector take vec:ByteVector -> text ! vec, valid error:word
   source = &vec
   if try validate_byte_vector(source, ..)
     drop valid

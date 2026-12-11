@@ -41,10 +41,8 @@ private theorem lane (hit : Lanes.resolve? t alias = some u) : t.toSite = u.toSi
 
 private theorem call (done_ : Resolve.callName names scope_ t = .ok u) : t.toSite = u.toSite := by
   unfold Resolve.callName at done_
-  split at done_
-  · rename_i found
-    cases done_
-    exact lane found
+  cases found : Lanes.resolve? t (scope_.imports.contains "lane") <;> simp only [found] at done_
+  case some => cases done_; exact lane found
   simp only [pure_bind] at done_
   obtain ⟨⟨mod,n,d⟩,_,done_⟩ := Vive.Core.Result.bind_ok done_
   dsimp only at done_
