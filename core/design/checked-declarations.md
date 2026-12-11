@@ -920,9 +920,11 @@ For private inline arrays, the [serial graph reader](../Vive/Compiler/Optimizati
 can check that a scalar slot holds the value of a particular array cell.
 It follows literal-index exchanges, loans and projections, keeping an
 equality at a join only if it holds on every incoming path. A cell
-can keep its initial value or reuse a previously copied value. Across
-a call, the checker retains these equalities only for slots that the
-caller does not pass. Omitted writes must leave fault cleanup unchanged.
+can keep its initial value or reuse a previously copied value. When a
+loop updates a cell, a visible copy can justify a later read of the
+private slot. Across a call, the checker retains these equalities only
+for slots the caller does not pass. Omitted writes must leave fault
+cleanup unchanged.
 Try `./dev coverage core/tests/integration/typed_lanes/maps.vive paired_taps`.
 
 The [call check](../Vive/Compiler/Optimization/Dispatch.lean) compares the

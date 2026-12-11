@@ -184,6 +184,37 @@ private theorem Table.copied (table : Table) (known : Optimization.Holds facts s
     exact copiedAt pair.2 right
   next _ => simp [Homes.Holds]
 
+/-- A loop can leave the latest cell value in a hidden target slot.
+    Prefer a visible copy for the frame comparison after the loop. -/
+private def prefer (m : Hidden) : Nat × Arg → Nat × Arg
+  | (d,.reg src) => if m.visible d && !m.visible src then (src,.reg d) else (d,.reg src)
+  | pair => pair
+
+private theorem preferred (held : Homes.Holds aliases t) :
+    Homes.Holds (aliases.map (prefer m)) t := by
+  intro _ hit
+  obtain ⟨⟨d,a⟩,mem,rfl⟩ := List.mem_map.mp hit
+  have eq := held _ mem
+  cases a <;> try exact eq
+  simp only [prefer]
+  split <;> first | exact eq.symm | exact eq
+
+private def Table.places (table : Table) (pc : Nat) (facts : Point) (i j : Instr) :
+    Option (PLift (Action (table.relation pc) (visible table.positions) facts i j)) := do
+  let r := table.get pc
+  let source := extend facts r.copies r.hidden
+  if let some h := checkPlaces r.hidden table.positions source i j then
+    return ⟨h.down.left,h.down.right,fun known pair => h.down.step (extended known pair.1.1 pair.2) pair.1.1⟩
+  match j with
+  | .step op y n =>
+    if ord : ordinary (.step op y n) then
+      let aliases := r.copies.map (prefer r.hidden)
+      let h ← checkPlaces r.hidden table.positions source i (.step (redirect aliases op) y n)
+      return ⟨h.down.left,ord,fun known pair =>
+        (h.down.step (extended known pair.1.1 pair.2) pair.1.1).results rfl (redirected (preferred pair.2)).symm⟩
+    none
+  | _ => none
+
 def check (table : Table) (pc : Nat) (facts : Point) (i j : Instr) :
     Option (PLift (Action (table.relation pc) table.relation facts i j)) := do
   let r := table.get pc
@@ -195,12 +226,12 @@ def check (table : Table) (pc : Nat) (facts : Point) (i j : Instr) :
         obtain ⟨_,_,left,right,same,held⟩ := e.runs ok.1 pair.2 known pair.1
         rw [left,right]
         exact .done (table.arrival ok.2.2 (same.widen ok.2.1) held (table.copied known pair right))⟩
-  let step ← checkPlaces r.hidden table.positions (extend facts r.copies r.hidden) i j
+  let step ← table.places pc facts i j
   let kept := retained r.bindings i j
   if ok : ∀ k ∈ j.successors, (table.get k).accepts kept copies then
     return ⟨step.down.left,step.down.right,by
       intro s t mem policy known pair
-      have both := step.down.step (mem := mem) (policy := policy) (extended known pair.1.1 pair.2) pair.1.1
+      have both := step.down.step (mem := mem) (policy := policy) known pair
       generalize left : perform i policy s mem = x at both ⊢
       generalize right : perform j policy t mem = y at both ⊢
       cases both with
