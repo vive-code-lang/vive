@@ -201,7 +201,7 @@ def handle (r : Json) (authoring : String → Json → IO Json)
   | "emit-core" | "run" | "build" =>
     let fn ← IO.ofExcept <| api.hostEntry entry
     let types := p.checked.types
-    let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
+    let args ← IO.ofExcept <| inputResult fn.path fn.decl.name.toSite (requestInputs r)
     let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t
     if !scalar then
       if op == "run" && fn.params.all (fun (_,t) => Ownership.copyableMatchField types t || (t matches .view _)) then

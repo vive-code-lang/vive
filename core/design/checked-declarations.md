@@ -222,6 +222,12 @@ For `let count:word = row.count`, the tool tries `count := row.count`.
 If inference would give `count` the field’s narrower type, it tries
 `count:word := row.count` to keep the widening.
 
+A numeric update such as `count = count + step` can become `count += step`.
+Adding or subtracting one can become `count++` or `count--`.
+An explicit wrapping addition keeps `+%=`. The tool leaves
+`count = count * 31 + step` alone because `count *= 31 + step` would
+add before multiplying.
+
 When the replacement passes admission and preserves the caller’s checked
 frame and instructions, `shorter` gives the replacement `text`, its span in
 `source` and the full `trial`. The offsets `start` and `stop` count Unicode
