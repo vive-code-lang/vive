@@ -209,7 +209,12 @@ returns `choose(pair(a,b))` as `Result[Digit,Digit]`. That contract lets
 {"value":3,"status":"ok"}
 ```
 
-With inputs `[3,8]`, the result is 8. An annotation is useful if the result has no typed caller and its body only returns a tag or a number. Keep explicit types and modes when ownership crosses the call. See [private value inference](spec/SPEC.md#s-infer-004).
+With inputs `[3,8]`, the result is 8. An annotation is useful if the result has no typed caller and its body only returns a tag or a number.
+
+Keep the type on each `view`, `edit` or `take` input when omitting a result.
+For example, `first(view data:bytes) => u8(data[0]);` returns a byte by value.
+Returning ownership requires an explicit result type.
+See [private value inference](spec/SPEC.md#s-infer-004).
 
 ## Read both exits of a procedure
 
