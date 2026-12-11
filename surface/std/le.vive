@@ -1,8 +1,8 @@
 module std.le;
 pub domain Width = 1..8;
-pub domain Word = 0..18446744073709551615;
+pub domain Word = word;
 pub domain Error = 0..1;
-domain Byte = 0..255;
+domain Byte = u8;
 
 pub read(view input:Bytes,width:Width)->Result[Word,Error] {
     end := Word(width);
