@@ -583,6 +583,11 @@ success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)
 a visible `scale` takes precedence over 2. The same defaults and labels
 work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
 
+For `fn process(take msg:Packet) -> msg ! msg`, both exits give the
+owner back. Test the call with `if try process(move msg)`. In the
+callee, `return msg` and `return move msg` both keep the original
+slot live. Use `fail msg` or `fail move msg` on refusal.
+
 Pass scalar literals directly to typed inputs. For a procedure that
 takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
 value, write `if try decode(0xff, 2.5, true, result)`.
@@ -878,7 +883,9 @@ caller needs different names.
 
 With `=`, different branches can fill the same procedure-local places.
 With `:=`, the names belong to the current block. Spaces can separate
-simple destination names. On the right, and after `return` or `fail`,
+simple destination names in both braced and indented functions. In a
+braced body, write `a b := pair(x 3)?;` to bind two fresh results.
+On the right, and after `return` or `fail`,
 use the same positional groups as in calls. For example, `a b = b a`
 reads both values before swapping them. This works for [records with
 `copy` and `forget`](../core/tests/integration/objects/storage.vive) too.
@@ -3699,6 +3706,11 @@ transfers the callable and refusal leaves it live for cleanup.
 For one expression, use `using task:Read := fn => saved`. The method
 supplies the input names and result type. A single fresh result stays
 anonymous, so a method result named `saved` cannot hide the capture.
+To rename the inputs of a method with one fresh result, write
+`fn(x, y) => expression`. Their types follow the method's input order.
+Write `edit` or `take` on inputs that need those modes.
+The [loan example](../core/tests/integration/source_forms/logical_calls/declarations.py)
+uses `fn(x, y) => &x` to borrow the first input.
 Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.

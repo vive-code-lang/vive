@@ -44,7 +44,7 @@ def groupResult (known : PlaceTable) (s : Cursor) : Bool :=
 def results (types : ExitTypes) : Parse (List Parameter) := do
   let t ← Surface.peek
   if t.text == "=>" then
-    let some ty := types.defaults.defaultType | Surface.syntaxError t "an anonymous result needs a default place type"
+    let some ty := types.defaults.lookup anonymousResult | Surface.syntaxError t "an anonymous result needs a default place type"
     return [{name := anonymousResult, ty}]
   let arrow ← Surface.accept "->"
   let stop := ["!","=","<eof>"]

@@ -163,7 +163,12 @@ private def stageReturn (destinations : List String) (values : List Expr) :
     Compile (Array (String × String)) := Observe.group do
   let single := destinations.length == 1
   let prepare := stageValues destinations values fun dst e later => do
-    if let .name src := e then
+    -- A sole result can transfer a taken input in its original slot.
+    -- In a tuple, a move must still vacate its source before later reads.
+    let source? := match e with
+      | .name src => some src
+      | _ => if single then movedField? e else none
+    if let some src := source? then
       if (← resolve src.text) == dst then return ← hold e dst later
     let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
     let place ← if single || slot.direct then pure dst else freshSlot slot.ty
