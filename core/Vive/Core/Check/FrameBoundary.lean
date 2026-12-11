@@ -41,9 +41,9 @@ theorem Check.requireState_iff : requireState d s i want = .ok () ↔ s[i]!.pres
         for j in s[i]!.parents do
           let parent := names.slot j
           if parent.ty.isExclusiveView && parent.origins.isSome then
-            throw s!"result '{arg.name}' still borrows mutable result '{parent.name}'"
+            throw s!"{resultLabel arg} still borrows mutable {resultLabel parent}"
       else
-        throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"
+        throw (wrongOrigin arg named)
 
 /-- Frame positions of locals that must be vacant on either return, in declaration order. -/
 def Check.returnLocals (d : Proc) : List Nat :=

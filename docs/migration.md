@@ -48,7 +48,8 @@ Check `success` and `failure` in `./vive signature FILE --entry NAME` before
 relying on named arguments or forwarding. With the old [bit writer](../core/std/bit_packer.vive)
 header, the checker reports an unnamed `bytes` result at `return next` and
 suggests `-> bytes:word`. Write `-> bytes:word ! writer` to return the count
-on success and the writer on refusal.
+on success and the writer on refusal. For a borrowed result, `-> bytes@src`
+requires the returned bytes to come from the input `src`.
 
 <!-- vive:run -->
 ```sh
