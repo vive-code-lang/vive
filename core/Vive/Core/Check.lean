@@ -7,6 +7,7 @@ import Vive.Core.ExclusiveSlices
 import Vive.Core.ScalarInputs
 import Vive.Core.Requirements
 import Vive.Core.TableCheck
+import Vive.Core.Instantiation
 import Vive.Core.AdmissionInstances
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
