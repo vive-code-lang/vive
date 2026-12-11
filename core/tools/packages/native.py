@@ -1,4 +1,5 @@
 """Plan a native package and assemble the products requested by the caller."""
+from functools import cached_property
 from hashlib import sha256
 from itertools import chain
 import time
@@ -180,11 +181,15 @@ class NativeBuild:
                                      target=self.tools.target, sources=lock(self.project.packages), data=self.data,
                                      source_members=self.source_members)
 
+    @cached_property
+    def catalogs(self):
+        return [(p.identity, self.project.images.native_catalog(p)) for p in self.project.packages]
+
     def headers(self, rendered, origin_of=None):
-        modules = (m for p in self.project.packages for m in self.project.images.header(p)["headers"])
+        codes = (d for _, catalog in self.catalogs for d in catalog["codes"])
         entries = (u.header for u in rendered if u.spec["host"])
         preamble = self.data.header() + self.exports.declarations.encode()
-        return headers.render(self.root, self.exports.symbols, self.session.store, entries, modules, preamble, origin_of)
+        return headers.render(self.root, self.exports.symbols, self.session.store, entries, codes, preamble, origin_of)
 
     def emit(self, link, rendered):
         packages, images = self.project.packages, self.project.images
@@ -198,11 +203,8 @@ class NativeBuild:
             inputs.add(str(self.root.path.with_name("vive.lock")))
         # Generic worker symbols can exceed the filename limit. Name each unit
         # by its linkage identity so edits and plan reorderings keep its path.
-        declarations = {}
-        for p in packages:
-            for member in images.header(p)["members"]:
-                sig = member["signature"]
-                declarations[sig["name"]] = (p.identity, sig["origin"], sig["sourceName"] or sig["name"])
+        declarations = {name: (package, origin, procedure)
+                        for package, catalog in self.catalogs for name, origin, procedure in catalog["origins"]}
 
         def origin_of(symbol):
             source = link["nodes"][link["units"][symbol]["root"]]["source"]

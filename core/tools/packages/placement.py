@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 
 from . import c_abi
-from .images import code_rows
+from .images import code_declarations, code_rows
 from .manifest import exported_member
 
 
@@ -88,11 +88,10 @@ def expand_exports(root, images):
     image = images.header(root)
     public = {m["signature"]["name"] for m in image["members"] if not m["signature"]["isPrivate"]}
     catalogs = {}
-    for module in image["headers"]:
-        for decl in module["declarations"]:
-            words = decl["header"]["words"]
-            if words[0] == "codes" and words[1] in wanted:
-                catalogs[words[1]] = [row[0] for row in code_rows(decl["body"])]
+    for decl in code_declarations(image):
+        name = decl["header"]["words"][1]
+        if name in wanted:
+            catalogs[name] = [row[0] for row in code_rows(decl["body"])]
     if missing := wanted - catalogs.keys():
         raise ValueError(f"{root.path}: unknown export catalog {min(missing)!r}")
     exports, expanded = {}, {}

@@ -4069,6 +4069,11 @@ manifest and compiler paths has its own database and writer lock. A
 long build in one checkout does not delay a commit in another or keep
 that checkout's write-ahead log open.
 
+On first use, the driver caches worker source names and public `codes`
+tables from each package's checked declarations. Repeated C generation
+can read these records without loading every procedure signature.
+Replacing a package's checked declarations invalidates its records.
+
 To share work across checkouts, use the same compiler installation and cache.
 Stage the base once. Choose `--seed-from` for a checkout that will serve as
 a baseline and `--reuse-from` for a temporary experiment.

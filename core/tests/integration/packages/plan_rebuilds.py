@@ -442,6 +442,7 @@ def checkouts(work):
                 (src / f.name).symlink_to(f)
         redirected = emit(d, "shared", *named)
         assert str(actual / "family.vive") in redirected["sources"]
+        assert {row["path"] for row in redirected["origins"].values()} == {"actual/lib.vive"}
 
     # A relative C include can differ even when the Vive files are identical.
     before = shutil.copytree(Path(__file__).with_name("header"), work / "before")
