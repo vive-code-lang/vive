@@ -251,6 +251,16 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 | `--core-library FILE` | Check provider declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
 | `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
 
+To follow a standard library call into its provider, use the same module
+and file spellings as [`signature`](BUILDING.md#inspect-a-call). A local
+`std/search.vive` takes precedence. With the bundled library, the first
+command shows the value function and the second shows its Core provider.
+
+```sh
+./vive context std.search --entry lower
+./vive context std/search.vive --entry lower_bound
+```
+
 The context query uses the same source snapshot for the selected bodies and the revision. When a Core file imports a value module, the snapshot includes the Core providers selected by that module. If the query reports `S_STALE`, a file or an import changed during the query. For example, a new local library can take precedence over a bundled one. Inspect again to read the new source.
 
 Use the names in the report with `--entry` and `--expand`. The query also

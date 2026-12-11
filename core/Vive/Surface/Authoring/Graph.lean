@@ -43,6 +43,7 @@ def parseRequest (op : String) (obj : Json) : IO Json := do
   | "authoring-fragment" =>
     let openLine ← IO.ofExcept <| fragmentBoundary path (← Driver.stringField obj "source")
     return if (obj.getObjValAs? Bool "reportBoundary").toOption.getD false then .bool openLine else Json.null
+  | "authoring-entry" => return toJson (← ModuleGraph.entryPath path).toString
   | "authoring-parse" =>
     return outline (← IO.ofExcept <| parseModule path (← Driver.stringField obj "source"))
   | _ => throw <| IO.userError s!"unknown authoring request {op}"

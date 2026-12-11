@@ -124,6 +124,18 @@ class ContextFormats(unittest.TestCase):
             self.assertEqual(helper['revision'], result['revision'])
             self.assertEqual(context.inspect(path, 'go', output_format='source')['files'], sources)
 
+    def test_standard_module_and_provider_keep_distinct_body_queries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            def inspect(path, name):
+                output = subprocess.check_output([ROOT/'vive', 'context', path, '--entry', name], cwd=directory)
+                return json.loads(output)['functions'][name]
+            self.assertIn('lower_bound', inspect('std.search', 'lower')['calls'])
+            self.assertIn('search_bound', inspect('std/search.vive', 'lower_bound')['calls'])
+            local = Path(directory)/'std/search.vive'
+            local.parent.mkdir()
+            local.write_text('module std.search; pub lower(x:Bool)->Bool {return x;}')
+            self.assertEqual(inspect('std.search', 'lower')['result'], 'Bool')
+
     def test_visible_alias_selects_the_same_body_as_the_reported_callee(self):
         framed = {
             'entry.vive': 'module entry; import units as u; pub fn run(n:word) -> r:word = u.inc(n)?;',
