@@ -89,10 +89,8 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
     spelling, breaking ties by name when two aliases refer to the same type. -/
 def sourceTypeNames (scope : Callables) : TypeNames :=
   scope.nominals.bindings.fold (init := {}) fun names source target =>
-    if let some n := names.bindings[target]? then
-      if n.length < source.length || (n.length == source.length && n ≤ source) then names
-      else names.insert target source
-    else names.insert target source
+    let spelling := (names.bindings[target]?).elim source (preferredSpelling source)
+    names.insert target spelling
 
 def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
     (types : TypeNames := {}) : SignatureInfo :=

@@ -198,6 +198,13 @@ call forms. Use `./vive signature` in a checkout.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
+For value functions, the file query uses local type names and the shortest
+visible qualifier for imported types. In [the module fixture](tests/modules/fixtures/entry.vive),
+`again.bump` takes `u.N` and returns `Result[u.N,u.E]`. Both imports name the
+same module. The value API and structured context retain qualified nominal
+identities. If the caller has no visible spelling for a type, the signature
+also keeps that identity.
+
 A [mixed module](../core/tests/integration/typed_modules/mixed.vive) can call
 value functions and logical procedures in the same file. Run
 `./vive signature core/tests/integration/typed_modules/mixed.vive` to see
