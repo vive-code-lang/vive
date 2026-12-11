@@ -192,11 +192,16 @@ private def Search.refuted (c : Search) (pc : Nat) (g : Form) : Bool := Id.run d
     return pc == site && j == owner && g.offset + x.low k + size < 0
   | _ => return false
 
+private structure Query (α : Type) where
+  pc : Nat
+  demand : α
+  deriving Ord
+
 /-- Failed searches share an antichain by program counter and linear
     part. If we could not establish an inequality, trying a stronger
     offset on the same path cannot justify the weaker one. Keep only
     the weakest missed offset. Positive evidence always takes priority. -/
-private abbrev Misses := Std.TreeMap (Nat × Terms) Int
+private abbrev Misses := Std.TreeMap (Query Terms) Int
 
 /-- Retain the strongest established offset for a shared linear part.
     A later, weaker demand can reuse it without walking the path again. -/
@@ -231,19 +236,19 @@ private inductive Demand where
 
 private structure Attempt where
   seen : Misses := {}
-  saved : Std.TreeMap (Nat × Demand) Form := {}
+  saved : Std.TreeMap (Query Demand) Form := {}
   /-- All rows and transient misses added by this attempt are at or above this PC. -/
   first : Nat := 0
 
 /-- Retain one index, extent and index/extent relation per site. A miss
     can be shared only when no earlier site has provisional facts from
     this attempt. -/
-private def Attempt.key? (m : Attempt) (pc : Nat) (g : Form) : Option (Nat × Demand) := do
+private def Attempt.key? (m : Attempt) (pc : Nat) (g : Form) : Option (Query Demand) := do
   guard (0 < pc && pc ≤ m.first)
   match g.terms with
-  | [(.word _,_)] => some (pc,.word)
-  | [(.size _,_)] => some (pc,.extent)
-  | [(.word _,_),(.size _,_)] => some (pc,.bound)
+  | [(.word _,_)] => some ⟨pc,.word⟩
+  | [(.size _,_)] => some ⟨pc,.extent⟩
+  | [(.word _,_),(.size _,_)] => some ⟨pc,.bound⟩
   | _ => none
 
 /-- Return the largest PC visited, including failed alternatives. A miss
@@ -255,7 +260,7 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
   if known.entails goal then return (some rows,pc)
   if pc == c.scope.start && !c.scope.entry.entails goal then return (none,pc)
   if c.refuted pc goal then return (none,pc)
-  let key := (pc,goal.terms)
+  let key := Query.mk pc goal.terms
   if ((← get).seen[key]?).any (goal.offset ≤ ·) then return (none,pc)
   let mut active := active
   if c.headers.contains pc then
@@ -314,17 +319,17 @@ def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
       saved := m.saved
       -- A failure adds only this root. A success may change earlier
       -- rows and forget earlier root misses. Keep only unchanged prefixes.
-      if let some ((last,_),_) := saved.maxEntry? then
+      if let some (last,_) := saved.maxEntry? then
         let changed := if out.isNone then pc else
-          min m.first ((roots.minEntry?.map (·.1.1)).getD m.first)
-        if changed < last then saved := {}
+          min m.first ((roots.minEntry?.map (·.1.pc)).getD m.first)
+        if changed < last.pc then saved := {}
       match out with
       | some more =>
         rows := more
         -- Only a cycle can use a provisional fact from its own path.
         -- On forward edges an earlier failure is independent of that path.
         if !c.headers.isEmpty then roots := {}
-      | none => roots := roots.insert (pc,g.terms) g.offset
+      | none => roots := roots.insert ⟨pc,g.terms⟩ g.offset
   verify p inputs scope hints rows
 
 def selectSites (p : CheckedProc) (frames : Frames) (scope : Scope) (hints : Hints)
