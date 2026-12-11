@@ -65,6 +65,14 @@ end
                                     ('read', 'vive_read', 'vive_reserve_private')]:
         result = export(entry, symbol)
         assert result.returncode == 1 and f"'{conflict}' is reserved" in result.stderr, result.stderr
+    # A second root can bring runtime declarations into the shared namespace.
+    out = root / 'mixed'
+    for batch, symbol, conflict in [(['export-many', source, out], 'vive_pair_first', 'vive_pair_first'),
+                                    (['export-local', source], 'vive_read', 'vive_reserve_private')]:
+        result = subprocess.run([NATIVE, *batch, 'receive', symbol, 'flip', 'vive_flip',
+                                 '--trust-foreign-module', source], text=True, capture_output=True)
+        assert result.returncode == 1 and f"'{conflict}' is reserved" in result.stderr, result.stderr
+        assert not out.exists() and not result.stdout
     # Selecting the provider alone omits the runtime and frees both names.
     bare = export('receive', 'vive_pair_first')
     bare.check_returncode()
