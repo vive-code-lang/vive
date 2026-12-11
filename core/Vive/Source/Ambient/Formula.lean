@@ -83,6 +83,8 @@ def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE.Express
     unless t.isBase10 do throw "use bits(integer) for a hexadecimal floating representation"
     return .bits (IEEE.ofDecimal p t.text).toNat.toUInt64
   | _ => throw "expected an arithmetic expression over positional floating inputs"
+-- The size measure keeps the grammar proofs from unfolding Expr.below for nested argument lists.
+termination_by e => sizeOf e
 
 def moreTerms : Surface.Parse (List Surface.Expr) := do
   if ← Surface.accept "," then return (← Surface.Parser.commaList Surface.expression).toList
