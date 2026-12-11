@@ -169,8 +169,9 @@ Within a procedure, `Locals.bind_eq` proves that equal decoded bytes
 reuse the first unlinked descriptor, including its source location.
 After checking, [`intern_eq`](../Vive/Core/ByteLiterals/Order.lean)
 proves that shared region numbers follow first occurrence in procedure
-and local-slot order. Both lookups compare whole byte sequences,
-even when the hashes agree.
+and local-slot order. Each index stores one payload directly until
+a second distinct sequence needs a table. Table lookups compare whole
+byte sequences, even when the hashes agree.
 
 The [storage decision](../Vive/Core/Check/Elaboration/Calls.lean) for
 an omitted output contains its scalar type. A supplied place can keep
