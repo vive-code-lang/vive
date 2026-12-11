@@ -14,10 +14,6 @@ private theorem effects (both : Together masks (.ok l) (.ok r)) :
   cases both
   exact ⟨rfl,rfl,by assumption⟩
 
-private theorem size (i : Nat) : (Banks.issue ls i w s).1.size = ls.size := by
-  unfold Banks.issue
-  split <;> simp
-
 theorem allocation (path : Chain p policy names total a b) (live : Live p policy a.proc b.proc pc s t ls rs)
     (site₁ : a.proc.code[pc]? = some (.step op y n)) (site₂ : b.proc.code[pc]? = some (.step op' y n))
     (lhs : Banks.Allocates a.proc.decl op d true) (rhs : Banks.Allocates b.proc.decl op' d true)
@@ -48,6 +44,7 @@ theorem allocation (path : Chain p policy names total a b) (live : Live p policy
   have next := live.here.next site₂ (runOp_successor two)
   rw [←go] at next
   simp only [Except.toOption,Option.bind,←mem,←go,←labels.2]
-  exact .next path ⟨live.past.next (.op site₁ one),next,agree,(size d).trans live.width,labels.1⟩
+  exact .next path ⟨live.past.next (.op site₁ one),next,agree,
+    Scheduler.issueOwner_size.trans live.width,labels.1⟩
 
 end Vive.Compiler.Optimization.Scheduled
