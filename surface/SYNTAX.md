@@ -2985,7 +2985,9 @@ and bitwise operations. In `(raw + 1) + base`, if `raw` is a `u8`
 and `base` an `i16`, the inner addition still refuses at 255.
 Its result then widens to `i16` for the outer addition. A literal,
 a shift count or a wider assignment target leaves the operand’s
-domain unchanged. For equal bounds with different representations,
+domain unchanged. A call with a literal argument still supplies its
+result type. For `v:u8` equal to 255, `1 +% v` yields 0 and `word(1) +% v`
+yields 256. For equal bounds with different representations,
 arithmetic keeps the left operand’s type. Wrapping and bitwise
 operations still require an unrestricted result.
 

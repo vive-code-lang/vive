@@ -3983,6 +3983,9 @@ and bitwise operations still require an unrestricted result. An integer
 literal, a code member used as a literal, a shift count or the assignment
 destination MUST NOT widen the arithmetic domain. Each inner operation
 keeps its own domain and refusal behavior.
+A conversion or procedure call supplies its resolved result type even
+when its argument is a literal. At `v:u8` equal to 255, `1 +% v`
+wraps to 0 and `word(1) +% v` widens `v` and yields 256.
 For example, comparing a `u8` with an `i16` uses signed 16-bit order
 because every byte fits an `i16`. To compare a `u8` with an `i8`,
 choose a common type explicitly. Transparent integer aliases follow
