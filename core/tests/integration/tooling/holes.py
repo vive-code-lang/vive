@@ -264,6 +264,23 @@ fn choose(x:word) -> y:word = ??here
     assert all(c["textEdit"]["range"]["start"] == pos for c in choices)
 
 
+def provider(work):
+    library = work / "library.vive"
+    library.write_text("import leaf.vive\n")
+    leaf = dict(uri=(work / "leaf.vive").as_uri(), version=1, languageId="vive",
+                text="fn read(n:word) -> out:word = n\n")
+    doc = dict(uri=(work / "client.vive").as_uri(), version=1)
+    draft = "module client; domain N=0..0; read(n:N)->Result[N,N]; pub run(n:N)->Result[N,N] => read(??arg);"
+    pos = at(0, draft.index("??arg"))
+    results = session(doc, draft, [
+        message("textDocument/didOpen", dict(textDocument=leaf)),
+        message("textDocument/completion", dict(textDocument=doc, position=pos), 2),
+        message("vive/holes", dict(textDocument=doc, fills={"arg": "n"}), 3),
+    ], "--core-library", library)
+    assert any(choice["label"] == "n" for choice in results[2]["result"])
+    assert results[3]["result"]["admitted"]
+
+
 def project(work):
     shutil.copytree(HERE.parent / "packages/mixed", work)
     path = work / "policy.vive"
@@ -307,5 +324,6 @@ if __name__ == "__main__":
         local_places(path)
         scalar(path)
         cursor_completion(path)
+        provider(root)
         project(root / "packet")
     print("Hole completions, split duties, loan origins, grants, executable rejection and package overlays passed")

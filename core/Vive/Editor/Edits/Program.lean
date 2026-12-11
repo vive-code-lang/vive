@@ -80,8 +80,8 @@ def Program.project? (p : Program) : Option Project :=
   | .project linked => some linked.project
   | .file .. => none
 
-private def standalone (r : Input) : IO Program := do
-  let files ← Source.load r.file r.texts
+private def standalone (r : Input) (providers : List System.FilePath) : IO Program := do
+  let (files,_) ← Source.loadEntry r.file r.texts none providers
   let modules ← IO.ofExcept files.modules
   let source ← IO.ofExcept (Frontend.declarations modules)
   let (checked,requirements) ← IO.ofExcept <| Core.withRequirements source.program fun _ _ c rows => (c,rows)
@@ -137,8 +137,8 @@ private def packages (r : Input) : IO Program := do
   let requirements := Std.HashMap.ofList (rows.map fun m => (m.signature.name,m.requirements))
   return ⟨.project linked,requirements,modules.toList,linked.documents,paths,x⟩
 
-def load (r : Input) : IO Program :=
-  if r.packages.isEmpty then standalone r else packages r
+def load (r : Input) (providers : List System.FilePath := []) : IO Program :=
+  if r.packages.isEmpty then standalone r providers else packages r
 
 def Program.declarations (input : Program) : Std.HashMap (String × Nat × String) Source.Declaration := Id.run do
   let mut sites := {}
