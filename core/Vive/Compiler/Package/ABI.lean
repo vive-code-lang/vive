@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unique
 import Vive.Core.CallEnvironment
 import Vive.Core.CallEffects.Permissions
 import Vive.Core.Optimize.Inputs
@@ -47,7 +48,7 @@ def providerSite (p : Checked) (procedures : Std.HashMap String CheckedProc)
     let chosen ← p.selectMethod call
     let own := if call == chosen then own else workerSymbol p.records procedures[chosen.name]! chosen :: own
     return (symbols[chosen]! :: callees,own)
-  return ⟨name,callees,own.eraseDups⟩
+  return ⟨name,callees,Analysis.unique own⟩
 
 /-- Bindings selected by an instance participate in its linkage identity,
     including selections forwarded by another generic. The common case
@@ -89,7 +90,7 @@ abbrev StorageLookup := Option (List Ty → Result (List (Record × StorageProvi
 def grantSite (policies : StorageLookup) (q : CheckedProc) : Result (Dependencies.Row (List String)) := do
   let storage ← policies.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
   let targets := storage.filterMap (·.2.callee?)
-  return ⟨q.decl.name,calls q ++ targets,(q.providerGrants ++ StorageProvider.hostOrigins storage).eraseDups⟩
+  return ⟨q.decl.name,calls q ++ targets,Analysis.unique (q.providerGrants ++ StorageProvider.hostOrigins storage)⟩
 
 /-- An ABI exposes a set of provider grants. Its serialized order
     is independent of root traversal and dependency order. -/
