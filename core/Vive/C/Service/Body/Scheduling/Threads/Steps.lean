@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.EraseDups
 import Vive.C.Service.Body.Parser.Pthreads.Verify
 import Vive.C.Service.Body.Scheduling.Threads.Changes
 import Vive.C.Service.Body.Scheduling.Threads.Borrowing
@@ -29,7 +30,8 @@ def boundTo (defs : Definitions) : Action → Bool
 
 def check (defs : Definitions) (s : State) (path : Path) (started : Bool) (t : State) :=
   let e := choose s path started
-  boundTo defs e.action && response defs s e t && (e.path :: paths s.1 ++ paths t.1).all fun p => decide (validates s e t p)
+  boundTo defs e.action && response defs s e t &&
+    (e.path :: paths s.1 ++ paths t.1).eraseDups.all fun p => decide (validates s e t p)
 
 def monitor (defs : Definitions) : Goal :=
   ⟨fun _ => true,fun s => alive s && (s.1.stopped || Edges.all .creation (check defs) defs s)⟩
@@ -83,7 +85,7 @@ theorem follows (ok : (monitor defs).always s) (live_ : s.1.stopped = false) (ra
   obtain ⟨decl,ret⟩ := Bool.and_eq_true_iff.mp ret
   refine ⟨intact ok,⟨_,_,rfl⟩,decl,ret,fun p => ?_⟩
   by_cases h : p ∈ e.path :: paths s.1 ++ paths t.1
-  · exact of_decide_eq_true (List.all_eq_true.mp paths_ p h)
+  · exact of_decide_eq_true (List.all_eq_true.mp paths_ p ((mem_eraseDups ..).mpr h))
   · simp only [List.mem_append,List.mem_cons,not_or] at h
     rw [absent h.1.2,absent h.2]
     exact vacant (Ne.symm h.1.1)
