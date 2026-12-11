@@ -245,7 +245,10 @@ to the same imported module count once. Without a local declaration, a
 short call to <code>value</code> offered by two files is ambiguous in either import
 order. Write <code>import alpha as a</code> and call <code>a.value(x)?</code> to select one.
 A qualifier is one identifier, even when the imported module name has
-several parts. It belongs to the file that declares it. If <code>a.value</code> is
+several parts. It belongs to the file that declares it. For example,
+<code>import alpha</code> and <code>import tools as alpha</code> conflict even if <code>tools</code> is
+registered in the package and <code>alpha</code> is a file module. Give one of
+them a different alias. If <code>a.value</code> is
 unexpected, check that this file declares the import and that <code>alpha</code>
 exports <code>value</code>. A direct path can supply a short type name if it
 resolves to one identity. An exact type name declared locally or in

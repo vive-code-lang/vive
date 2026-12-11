@@ -582,7 +582,10 @@ to the same imported module count once. Without a local declaration, a
 short call to `value` offered by two files is ambiguous in either import
 order. Write `import alpha as a` and call `a.value(x)?` to select one.
 A qualifier is one identifier, even when the imported module name has
-several parts. It belongs to the file that declares it. If `a.value` is
+several parts. It belongs to the file that declares it. For example,
+`import alpha` and `import tools as alpha` conflict even if `tools` is
+registered in the package and `alpha` is a file module. Give one of
+them a different alias. If `a.value` is
 unexpected, check that this file declares the import and that `alpha`
 exports `value`. A direct path can supply a short type name if it
 resolves to one identity. An exact type name declared locally or in
