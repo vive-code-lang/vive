@@ -4249,6 +4249,11 @@ therefore stay in a separate object.
 
 Use `--emit-dir DIR` with `build` to inspect generated C, the symbol index and byte-access remarks in `bounds.json`. `--profile dev` skips body imports and expensive Core passes and selects Clang `-O0`. Release uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. The [package planning code](../tools/packages/planning.py) tracks dependency changes, and the [compiler export study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) describes the measured tradeoffs.
 
+Within one caller, the [body planner](../Vive/Core/Optimize/ImportBody.lean)
+classifies each callee once. It projects the callee's indexed accesses
+onto the arguments at each call site. Each site must justify its own
+body import. Core rechecks the composed frame before using it.
+
 Several units may import the same helper. The planner folds calls and
 checks the helper once when those units can see the same definitions.
 Units in a separately compiled file can see its own helpers, so the
