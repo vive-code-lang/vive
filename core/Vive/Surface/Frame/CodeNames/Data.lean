@@ -102,4 +102,8 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
   let some kind ← group.columnKind? target.text | throw s!"unknown column '{field}' in code family '{root.text}'"
   return some {target,kind,cache? := some key}
 
+/-- Use the same table and column names in type-argument lookahead as in indexed reads. -/
+def Codes.isTable (codes : Codes) (tables : Tables) (root : Token) (field : Option String) :=
+  (codes.indexedTable? (fun key => tables[key]?) root field).toOption.join.isSome
+
 end Vive.Surface.Frame
