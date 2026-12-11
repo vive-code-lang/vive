@@ -2,7 +2,7 @@
 import Vive.ControlFlow
 import Vive.Core.Optimize.EffectPlan
 import Vive.Core.Optimize.Loops.AccessControl
-import Vive.Core.StoredWordPlan
+import Vive.Core.StoredWord.Scalar
 
 namespace Vive.Core.Loops.AccessSummary
 

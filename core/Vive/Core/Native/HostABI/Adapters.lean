@@ -136,7 +136,7 @@ def projection (symbol : String) (inputs outputs : List Parameter) (body : Optio
        "  }"]
   return String.intercalate "\n" ([
     cppSpans ++ " && !defined(" ++ unique ++ ")", "#define " ++ unique,
-    "extern \"C++\" {", "#include \"vive_borrowed.h\"", "namespace vive::borrowed {"] ++
+    "extern \"C++\" {", "#include \"vive_results.h\"", "namespace vive::borrowed {"] ++
     reader ++ ["};", "} }", "#endif", ""])
 
 /-- Fields saved by the binder. For a fresh loan these contain integers only. -/

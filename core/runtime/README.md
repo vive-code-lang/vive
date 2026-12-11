@@ -6,7 +6,9 @@ Generated workers call the runtime for storage, host services and platform opera
 
 A generated C or C++ declaration that uses host state includes [vive_abi.h](vive_abi.h). This supplies the view and storage layouts, typed loans and disposers. A host that also calls worker helpers directly should include [vive_core.h](vive_core.h) itself. When shipping generated C, keep the runtime headers together. The [Python staging command](../../python/README.md) copies the full set.
 
-The worker header lists each implementation in dependency order. The [Lean proof clients](../../proofs/lean/ViveProofs/Renderer/Header/Input.lean) read that list and expand its local includes before checking layouts, conditional macros and function bodies.
+With C++20, define `VIVE_CPP_SPANS` before including a generated header to use [`get_if` for fresh results](vive_results.h). Entries that adapt ranges, loans or callbacks also include [vive_borrowed.h](vive_borrowed.h). Include that header directly when you need its adapters independently of an exported signature.
+
+The [worker preamble](../Vive/Core/Native/HostABI/Interface.lean) selects view, dense or sparse storage helpers from the reachable layout types. These headers all include the word and host declarations. [vive_core.h](vive_core.h) lists all worker helpers in dependency order. The [Lean proof clients](../../proofs/lean/ViveProofs/Renderer/Header/Input.lean) read that list and expand its local includes before checking layouts, conditional macros and function bodies.
 
 ## Find the implementation
 

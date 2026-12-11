@@ -1114,7 +1114,7 @@ read, so the scalar loop handles that overlap. Both paths restore the
 last successful value before a short read or write refuses.
 
 For a map that writes directly to fields of one width, the
-[emitter](../Vive/Core/Native/LoopLanes.lean) works back from
+[group emitter](../Vive/Core/Native/LoopLanes/Group.lean) works back from
 full-width expressions. Suppose a rounding operation adds one
 bit from a 32-bit field to another 32-bit value. Keeping the masked
 bit in a 32-bit temporary avoids packing bytes and widening them
@@ -1526,7 +1526,7 @@ also orders it against stores. Clang uses constrained arithmetic and
 hides constant operands that could fold under the wrong rounding mode.
 An outlined ambient expression executes in its caller's controls.
 
-A fitted group [captures](../Vive/Core/Native/PackedLanes.lean) its
+A fitted group [captures](../Vive/Core/Native/LaneInputs.lean) its
 scalar inputs and view bases before the lane loop. A fresh zero supplied
 by the [runtime](../runtime/ieee.h) distinguishes its evaluation from
 an earlier one across a provider call. It also prevents an identity
@@ -1622,7 +1622,7 @@ in all four rounding modes. One row writes a zero quotient over a
 later divisor in the same bank. Its first refusing division must raise
 divide-by-zero and stop before the following 0/0.
 [Packed emitter](../Vive/Core/Native/PackedLanes.lean),
-[C emitter](../Vive/Core/Native/LoopLanes.lean),
+[scalar group emitter](../Vive/Core/Native/LoopLanes/Group.lean),
 [boundary test](../tests/integration/ambient_f32/wide.c)
 
 After an operation that uses the caller's floating-point controls, a

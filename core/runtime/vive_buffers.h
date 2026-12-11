@@ -95,12 +95,6 @@ static inline bool vv_owner_overwrite(vv_owner *out, uint64_t words) {
     return vv_owner_allocate(out, words, true);
 }
 
-/* An in-bounds offset fits size_t. Keep the conversion in a function so
-   even an unreachable access with a huge word literal compiles in C. */
-static inline size_t vv_word_index(uint64_t offset) {
-    return (size_t)offset;
-}
-
 /* Copy all initializer words before publishing the owner. */
 static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
     uint64_t *data = NULL;
