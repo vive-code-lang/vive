@@ -1,5 +1,6 @@
 import Vive.ControlFlow
 import Vive.Core.CLayout.Types
+import Vive.Core.IR.CaseFields
 
 /-! Allocation-free, bounded-stack native destruction of cyclic owning stores.
 
@@ -52,8 +53,8 @@ private partial def parts (p : Checked) (l : Layout) (stores : Ty → Option Nat
   if let .named name args := t then
     if let some r := structuralRecord p name then
       if !r.cases.isEmpty then
-        let arms ← r.cases.zipIdx.mapM fun (_,tag) => do
-          let actions ← (r.caseFields args tag).reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [l.field t i])
+        let arms ← (r.casesAt args).zipIdx.mapM fun ((_,fields),tag) => do
+          let actions ← fields.reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [l.field t i])
           return if actions.isEmpty then [] else [.arm t path tag] ++ actions ++ [.endArm]
         return arms.flatten
       let fields := (r.fieldsAt args).zipIdx.reverse
