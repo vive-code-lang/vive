@@ -1,5 +1,6 @@
 """Plan a native package and assemble the products requested by the caller."""
 from hashlib import sha256
+from itertools import chain
 import time
 
 from cache import file_stamps, files_current
@@ -90,7 +91,7 @@ class NativeBuild:
                            selection=scope, separate=list(self.workers.separate), trusted=self.root.trusted,
                            optimize=args.profile == "release", archiveWorkers=archive_workers,
                            debugInfo=args.debug_info, sourceDirs=source_dirs, executable=bool(args.program),
-                           objectCalls=[(n, r["calls"]) for n, (_, _, r) in project.installed.items() if r["calls"]])
+                           objectCalls=[(n, w.calls) for n, w in project.installed.items() if w.calls])
             # Each refresh round needs a distinct identity in the Core process.
             requests += 1
             previous = write(session.work / f"link-request-{requests}", request)
@@ -149,11 +150,11 @@ class NativeBuild:
             emit_remarks(store, args.emit_dir, rendered)
         self.require_target(linked)
         if pack:
-            return stats, self.archive(rendered, linked, objects.cleanup, index)
+            return stats, self.archive(rendered, linked, index)
         if self.exports.signatures:
             self.data.signatures(self.exports.signatures,
                                  {u.key: u.receipt["signatures"] for u in rendered if u.spec["host"]})
-        if any(u.spec["runtime"] for u in rendered) or any(r["runtime"] for _, _, r in linked.values()):
+        if any(worker.spec["runtime"] for worker in chain(rendered, linked.values())):
             self.sources["runtime"] = []
         if args.action == "emit":
             return stats, self.emit(link, rendered)
@@ -164,28 +165,23 @@ class NativeBuild:
 
     def require_target(self, linked):
         target = self.tools.target
-        for name, (path, built, _) in linked.items():
+        for name, worker in linked.items():
             if self.args.action == "emit":
-                raise ValueError(f"{path}: cannot emit C for prebuilt worker {name}")
-            if built != target:
-                raise ValueError(f"{path} provides {built} objects, requested {target}")
+                raise ValueError(f"{worker.archive}: cannot emit C for prebuilt worker {name}")
+            if worker.target != target:
+                raise ValueError(f"{worker.archive} provides {worker.target} objects, requested {target}")
 
-    def archive(self, rendered, linked, cleanup, index):
-        artifacts = {}
-        for name, payload in distribution.objects(linked):
-            record = linked[name][2]
-            artifacts[name] = (payload, record["calls"], record["runtime"])
+    def archive(self, rendered, linked, index):
+        artifacts = {name: (payload, linked[name].spec) for name, payload in distribution.objects(linked)}
         for unit in rendered:
-            r = unit.spec
             # Store lenders need the final link's disposer address. Re-emit their adapters.
-            if not r["host"] and not r["states"]:
-                artifacts[unit.symbol] = (self.session.store.get("object", unit.key), r["calls"], r["runtime"])
-        project = self.project
-        images = [project.images.unit(p) for p in project.packages]
+            if not unit.spec["host"] and not unit.spec["states"]:
+                artifacts[unit.symbol] = (self.session.store.get("object", unit.key), unit.spec)
         # Downstream table evaluation can call separately compiled helpers.
         bodies = index.reachable(index.tables).union(self.args.body)
-        return distribution.assemble(self.root, images, artifacts, bodies, not self.args.no_summaries,
-                                     self.tools.target, lock(project.packages), self.data, self.source_members, cleanup)
+        return distribution.assemble(self.project, artifacts, bodies, summaries=not self.args.no_summaries,
+                                     target=self.tools.target, sources=lock(self.project.packages), data=self.data,
+                                     source_members=self.source_members)
 
     def headers(self, rendered, origin_of=None):
         modules = (m for p in self.project.packages for m in self.project.images.header(p)["headers"])
@@ -248,9 +244,9 @@ class NativeBuild:
         store, work = session.store, session.work
         objects = [(unit.path, unit.object_key) for unit in rendered]
         installed = {name: work / f"installed{i}.o" for i, name in enumerate(sorted(linked))}
-        archives = {path for path, _, _ in linked.values()}
+        archives = {worker.archive for worker in linked.values()}
         stamps = {path: file_stamps([path]) for path in archives}
-        objects.extend((obj, [name, stamps[linked[name][0]]]) for name, obj in installed.items())
+        objects.extend((obj, [name, stamps[linked[name].archive]]) for name, obj in installed.items())
         header = self.headers(rendered)["package.h"]
         objects.extend(self.data.objects(self.tools, session.stats))
         objects.extend(self.tools.runtime_objects(session, self.sources, header))
@@ -301,8 +297,8 @@ class NativeBuild:
                 relevant.update(unit["uses"]["bodies"])
                 relevant.update(unit["imports"])
             else:
-                archive, _, record = linked[name]
-                units[name] = dict(archive=str(archive), calls=record["calls"])
+                worker = linked[name]
+                units[name] = dict(archive=str(worker.archive), calls=worker.calls)
                 relevant.add(name)
             pending.extend(units[name]["calls"])
         for name, profiles in self.session.query("loops", paths).items():
