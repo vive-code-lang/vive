@@ -713,6 +713,12 @@ coefficients. A one-sided coordinate needs no combinations. If both
 attempts fail, the report gives the first refusal. The renderer consumes
 the plan without importing the elimination algorithm.
 
+The [point checker](../Vive/Core/Optimize/Loops/Affine/Point.lean)
+builds each stage’s instruction sequence once. It collects the changed
+slots, then replays the sequence to check that every address has a
+matching guard. It treats calls as opaque. Under that rule, the
+[success footprint covers both exits](../Vive/Core/Optimize/Loops/Affine/PointFrame.lean).
+
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The
 backend then clips the count to the shortest such view and retains
