@@ -53,7 +53,7 @@ theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d layout = .o
   · rename_i inside
     let row := c.row text
     let ws := lineTokens row.slice
-    change (if CoreSyntax.Headers.closing layout row ws then .ok ((if layout then c else row.after),d) else
+    change (if Vive.Source.codeBoundary layout row.slice then .ok ((if layout then c else row.after),d) else
       codeBody text row.after (CoreSyntax.Headers.codeLine d row ws) layout) = .ok (stop,result) at read
     split at read
     · cases read; exact input

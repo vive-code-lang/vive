@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Headers
+import Vive.Source.Headers.Rows
 import ViveProofs.CoreSyntax.File.Cursor
 
 /-! The preliminary code-group reader consumes nonempty token
@@ -21,6 +21,30 @@ theorem remaining_trace (h : CursorAt text c) :
   simpa [remaining,doc.all,eq,←n] using t
 
 def marker (r : Row) (words : List String) := !r.slice.front.isWhitespace && words == ["end"]
+
+private theorem codeEnd_eq (h : Authored text r) :
+    Vive.Source.codeEnd r.slice = marker r (lineTokens r.slice) := by
+  unfold Vive.Source.codeEnd marker
+  by_cases hit : lineTokens r.slice = ["end"]
+  · simp only [hit,beq_self_eq_true,Bool.and_true]
+    have lex := (h.words _).mp hit
+    obtain ⟨_,pos⟩ := h.spelling
+    rw [←h.window]
+    generalize r.slice.toString.toList = chars at lex pos ⊢
+    generalize e : ["end"] = words at lex
+    cases lex with
+    | eof | comment | left | right => simp at e
+    | gap space _ =>
+      rw [pos.front_window]
+      rcases space with rfl | rfl | rfl | rfl <;> rfl
+    | word w _ =>
+      have token := congrArg String.toList (List.cons.inj e).1
+      change ['e','n','d'] = _ :: _ at token
+      rw [w.split,←token] at pos ⊢
+      simp only [List.cons_append,List.nil_append] at pos ⊢
+      rw [pos.front_window]
+      rfl
+  · simp [beq_eq_false_iff_ne.mpr hit]
 
 def codeLine (d : Declaration) (r : Row) (words : List String) : Declaration :=
   if words.isEmpty then d else {d with body := d.body.push ⟨r.number,.text words,d.header.file,1⟩}
@@ -54,8 +78,11 @@ private theorem code_iff (read : Trace text c rows last) (h : CursorAt text c) :
     have auth : Authored text r := eq ▸ h.authored inside
     have lex := (auth.words ws).mp rfl
     have at_ : CursorAt text r.after := eq ▸ h.next inside
-    change (if closing layout r ws then .ok ((if layout then c else r.after),d)
+    have boundary : Vive.Source.codeBoundary layout r.slice = closing layout r ws := by
+      rw [Vive.Source.codeBoundary,closing,codeEnd_eq auth]
+    change (if Vive.Source.codeBoundary layout r.slice then .ok ((if layout then c else r.after),d)
       else codeBody text r.after (codeLine d r ws) layout) = .ok (stop,result) ↔ _
+    rw [boundary]
     constructor
     · intro run
       by_cases done_ : closing layout r ws

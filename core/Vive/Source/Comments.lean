@@ -21,12 +21,16 @@ def generatedTable (row : Substring) :=
 
 def projectedCollection (row : Substring) := staticCodes row || generatedTable row
 
+/-- An unindented closing marker. Most rows are data or instructions
+    and need no tokenization to rule out the marker. -/
+@[inline] def codeEnd (row : Substring) := row.front == 'e' && lineTokens row == ["end"]
+
 /-- At the left margin, a physical instruction label can use any
     directive name. A braced Surface body replaces the instruction body. -/
 def procedureRow (body : Bool) (row : Substring) : Bool :=
   if body then
     let s := row.trimLeft
-    !(Braced.starts s || (s.front == 'e' && lineTokens s == ["end"]))
+    !(Braced.starts s || codeEnd s)
   else
     row.front == 'p' && [["proc"], ["private","proc"], ["policy","proc"]].any (RowHead.begins row)
 
@@ -173,8 +177,6 @@ def Catalog.schema? : Catalog → Option (List String)
 def codeGroup (row : Substring) : Bool := Id.run do
   if staticCodes row then return (catalog (lineTokens row).tail!).schema?.isNone
   return RowHead.begins row ["codes"] && (catalog (lineTokens row) matches .block)
-
-@[inline] def codeEnd (row : Substring) := !row.front.isWhitespace && lineTokens row == ["end"]
 
 @[inline] def codeBoundary (layout : Bool) (row : Substring) :=
   if layout then Rows.topLevel row else codeEnd row

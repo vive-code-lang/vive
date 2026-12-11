@@ -32,7 +32,7 @@ def header (row : Rows.Row) (line : Line) : Except String Declaration := do
 /-- Stop after the first marker, scanning data rows without tokenizing cells. -/
 def stop (text : String) (start : Rows.Cursor) :=
   (Rows.seekBy text (fun current done_ =>
-    if done_ then none else some (current.slice.front == 'e' && codeEnd current.slice)) start false).1
+    if done_ then none else some (codeEnd current.slice)) start false).1
 
 private def columns (decl : Declaration) : Except String (Array Column) := do
   let ["table",name] := decl.words | do
