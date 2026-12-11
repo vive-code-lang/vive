@@ -187,10 +187,11 @@ The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. A file path opens the short
 names of public procedures in a typed module. A local declaration takes
-precedence, including a private one. Two paths to the same module count once.
-If two imported files expose `value`, a short call is ambiguous in either
-order, including in a registered package module. Write `import alpha as a`
-and call `a.value(x)?` to select one.
+precedence, including a private one. In a registered package module, its
+public procedures can be declared in another file of that module. Two paths
+to the same imported module count once. Without a local declaration, a
+short call to `value` offered by two files is ambiguous in either import
+order. Write `import alpha as a` and call `a.value(x)?` to select one.
 A qualifier is one identifier, even when the imported module name has
 several parts. It belongs to the file that declares it. If `a.value` is
 unexpected, check that this file declares the import and that `alpha`

@@ -45,15 +45,18 @@ def physical_import_qualifiers(work):
     with (pkg / "vive.toml").open("a") as manifest:
         manifest.write('[[module]]\nname="low"\ncore=["lib.vive"]\n'
                        '[[module]]\nname="high"\ncore=["high.vive"]\n'
-                       '[[module]]\nname="reader"\ncore=["reader.vive"]\n')
+                       '[[module]]\nname="reader"\ncore=["reader.vive","peer.vive"]\n')
     (pkg / "high.vive").write_text("fn value(): word = 42\n")
+    (pkg / "peer.vive").write_text("fn pick(x:word) -> word = x +% 50\n")
     caller = pkg / "reader.vive"
     body = "fn get(): word = p.value()?\n"
     caller.write_text("import ports.low as p\n" + body)
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 7
     caller.write_text("import ports.low as 99\nfn get(): word = 7\n")
     invoke(pkg, error="invalid import qualifier '99'")
-    (pkg / "disk.vive").write_text("module disk; pub record Cell { n:word; } pub fn value(): word { return 17; }")
+    (pkg / "disk.vive").write_text("module disk; pub record Cell { n:word; }\n"
+                                   "pub fn value(): word { return 17; }\n"
+                                   "pub fn pick(x:word) -> word = x +% 2;\n")
     for target in ("low", "disk.vive"):
         caller.write_text(f"import {target} as p\nimport high as p\n" + body)
         invoke(pkg, error="ambiguous import qualifier 'p'")
@@ -61,6 +64,9 @@ def physical_import_qualifiers(work):
     caller.write_text("import disk.vive as d\nfn get(): word\n"
                       "  cell := d.Cell(17)\n  n := cell.n\n  drop(cell)\n  return n\n")
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 17
+
+    caller.write_text("imports disk\nimport disk as d\nfn get(): word = pick(1)? +% d.pick(1)?\n")
+    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 54
 
     plain = pkg / "plain.vive"
     plain.write_text("fn other(): word = 3\n")
