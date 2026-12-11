@@ -44,7 +44,7 @@ def resolution (p : Program) (scope : ProcedureScope) (prepared : Elaboration.Bo
   let input := ValueInputs.bodyScope decl
   let projected := input.locals.any (FieldProjection.isActual ·.name)
   let operands := Check.OperandScope.ofProc input
-  let labels := input.labels.foldr (fun (name,pc) table => table.insert name pc) ({} : Std.HashMap String Nat)
+  let labels := Analysis.Associations.table input.labels
   ⟨p,scope,prepared,decl,input,projected,operands,labels⟩
 
 def Resolution.readOnly? (r : Resolution) (line : Line) (ins : Instr) : Option String := do
