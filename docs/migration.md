@@ -12,7 +12,7 @@ Check logical `fn` and `signature` headers with **one bare name after `->`**.
 A built-in type or capitalized name now denotes an unnamed result of that type,
 unless the name already denotes an input, a vacant parameter or a place with
 a named default. A compound type such as `&Row@src` also denotes one unnamed
-result. Lists of results, explicit `name:T` annotations and `!` exits keep
+result. Lists of success results and explicit `name:T` annotations keep
 their meaning.
 
 | Intent under `places: word` | Draft 490 | Write now |
@@ -44,6 +44,26 @@ for outcome in ("success", "failure"):
 success [('bytes', 'word')]
 failure [('writer', 'LEBitWriter')]
 ```
+
+### Check shared types after `!`
+
+With `places: word`, `! tag code:u8` used to give a fresh `tag` type
+`word`. Both fresh places now have type `u8`. To preserve the old
+types, write `! tag:word, code:u8` or `! tag, code:u8`.
+A place already declared by name keeps its type. In
+`-> count:word ! count tag code:u8`, `count` is a word on both exits.
+
+### Keep nominal types when adopting built-in names
+
+Braced value modules accept `word`, `bool`, the signed and unsigned
+integer widths, `view src:bytes`, `edit dst:bytes` and `view data:words`.
+`Word`, `Bool`, `Bytes` and `Words` also work.
+
+Keep existing public domains. Even `domain Word = word;` declares a
+distinct type. A declared type shadows its exact spelling. With
+`domain Word = 0..7;`, `Word(n)` checks 0–7 while `word(n)` uses the
+full unsigned range. A local helper named `u8` takes precedence over
+the built-in conversion.
 
 ### Put a jump label on a separate line
 
