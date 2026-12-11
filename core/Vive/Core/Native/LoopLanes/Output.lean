@@ -1,9 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.LaneAccess
-import Vive.Core.Native.LaneInputs
-import Vive.Core.Native.LaneSchedule
-import Vive.Core.Optimize.Loops.Lanes.Render
-import Vive.Core.CByteIO
+import Vive.Core.Native.LoopLanes.Bindings
 
 namespace Vive.Core.Native.LoopLanes
 
@@ -30,8 +26,9 @@ private def flagCell? (body : Body) (v : Value) : Option (Span × Option UInt64)
 /-- A fitted flag fold reads a full row. Compare at its unsigned cell
     width before narrowing the predicates to bytes for the mask pack.
     Larger batches keep the host's ordinary lane tiling. -/
-def comparisonFlags? (plan : Plan p) (mask : Option (Nat × FlagFold))
-    (source : Nat → String) (arg : Arg → String) : Option (Array String) := do
+def comparisonFlags? (b : Bindings p) (mask : Option (Nat × FlagFold)) : Option (Array String) := do
+  let plan := b.plan
+  let arg := b.arg
   let (n, .pack (.term i)) ← mask | none
   guard (n ≤ 32 && !plan.hasFloat)
   let .select test (.literal yes) (.literal no) ← plan.body.terms[i]? | none
@@ -61,7 +58,7 @@ def comparisonFlags? (plan : Plan p) (mask : Option (Nat × FlagFold))
     s!"        typedef uint8_t octets __attribute__((ext_vector_type({n})));",
     s!"        const uint64_t key = {arg key};",
     "        cells values;",
-    s!"        (memcpy)(&values, {span.cAddress source arg}, sizeof values);",
+    s!"        (memcpy)(&values, {span.cAddress b.inputs.source arg}, sizeof values);",
     s!"        octets truth = {truth};",
     "        (memcpy)(flags, &truth, sizeof truth);"]
 
@@ -69,13 +66,12 @@ private def combine (op : Combine) (a b : String) :=
   op.apply (fun bin => C.binary bin a b)
     s!"(({a}) < ({b}) ? ({a}) : ({b}))" s!"(({a}) < ({b}) ? ({b}) : ({a}))"
 
-def registers (frame : LaneFrame p) (exprs : Syntax) (fitted : Bool)
-    (mask : Option (Nat × FlagFold)) : Output := Id.run do
-  let mut init := frame.writes.map fun (i,_) => s!"      uint64_t last{i} = 0;"
-  let mut finish := frame.writes.map fun (i,_) => s!"      {frame.place i} = last{i};"
+def registers (b : Bindings p) (mask : Option (Nat × FlagFold)) : Output := Id.run do
+  let mut init := b.writes.map fun (i,_) => s!"      uint64_t last{i} = 0;"
+  let mut finish := b.writes.map fun (i,_) => s!"      {b.place i} = last{i};"
   let mut lap := #[]
-  for r in frame.plan.reductions do
-    let dst := frame.place r.slot
+  for r in b.plan.reductions do
+    let dst := b.place r.slot
     let part := s!"part{r.slot}"
     match mask with
     | some (_, .zero) =>
@@ -83,28 +79,29 @@ def registers (frame : LaneFrame p) (exprs : Syntax) (fitted : Bool)
       continue
     | some (bits, .pack flag) =>
       init := init.push s!"      uint8_t flags[{bits}];"
-      lap := lap.push s!"        flags[lane] = {exprs.value frame.plan flag};"
+      lap := lap.push s!"        flags[lane] = {b.exprs.value b.plan flag};"
       finish := finish ++ #[s!"      uint{bits}_t {part};", s!"      VV_PACK_FLAGS({bits}, flags, {part});"]
     | none =>
-      let bits := r.partialBits frame.plan fitted
+      let bits := r.partialBits b.plan b.schedule.direct
       let value := r.op.identity.toNat % 2^bits
       let seed := if value == 0 then "0" else s!"UINT64_C({value})"
       init := init.push s!"      uint{bits}_t {part} = {seed};"
-      lap := lap.push s!"        {part} = {combine r.op part (exprs.value frame.plan r.value)};"
-    finish := finish.push s!"      {dst} = {combine r.op (frame.arg (.reg r.slot)) part};"
+      lap := lap.push s!"        {part} = {combine r.op part (b.exprs.value b.plan r.value)};"
+    finish := finish.push s!"      {dst} = {combine r.op (b.arg (.reg r.slot)) part};"
   return {init, lap, finish}
 
 /-- Staged floating results are observed before checking for refusal.
     Each table result gets its own barrier to preserve row independence. -/
-def observations (plan : Plan p) (schedule : Grouping) (minBits : Nat) : Output := Id.run do
+def observations (b : Bindings p) : Output := Id.run do
+  let schedule := b.schedule
   let terms := schedule.effects.observe
   if terms.isEmpty then return {}
   if schedule.direct then
     return {lap := terms.map fun i => s!"        VV_IEEE_OBSERVE(lv{i});"}
-  let rows := if plan.tables.isEmpty then terms.size else 1
+  let rows := if b.plan.tables.isEmpty then terms.size else 1
   let name := fun (i : Nat) => if i == 0 then "observed" else s!"observed{i}"
-  let bounds := plan.wordBounds.get
-  let bits := terms.foldl (fun w i => max w (storageBits (StoredWord.decode bounds[i]!))) minBits
+  let bounds := b.plan.wordBounds.get
+  let bits := terms.foldl (fun w i => max w (storageBits (StoredWord.decode bounds[i]!))) schedule.predicateBits
   let field := s!"uint{bits}_t bits[{rows}][{schedule.batch.capacity}]"
   let zero := if schedule.batch matches .checked _ then " = {0}" else ""
   let mut init := #[]
@@ -118,14 +115,16 @@ def observations (plan : Plan p) (schedule : Grouping) (minBits : Nat) : Output 
 
 /-- Stage adjacent fields in source order when a group can refuse.
     A fitted, guarded or prechecked group writes directly. -/
-def stores (plan : Plan p) (schedule : Grouping) (fields : Array (Span × Value))
-    (exprs : Syntax) (source : Nat → String) (paired : Bool) (move : Option FieldMove) : Output := Id.run do
+def stores (b : Bindings p) (move : Option FieldMove) : Output := Id.run do
+  let fields := b.fields
+  let source := b.inputs.source
+  let schedule := b.schedule
   let some (first,_) := fields[0]? | return {}
   let direct := schedule.direct || (schedule.batch matches .checked _ | .guarded)
   -- When arithmetic needs a separate observer, leave the stores at their
   -- element width so both live vectors can stay in registers.
   let bulk := fields.size == 1 && first.contiguous && schedule.effects.observe.isEmpty
-  let address := fun (s : Span) => s.cAddress source exprs.word (some "lane")
+  let address := fun (s : Span) => s.cAddress source b.arg (some "lane")
   let mut width := 0
   let mut lap := #[]
   let mut copies := #[]
@@ -134,17 +133,17 @@ def stores (plan : Plan p) (schedule : Grouping) (fields : Array (Span × Value)
     width := width + span.layout.bytes
     if !direct && !bulk then
       copies := copies.push s!"        (memcpy)({address span}, lane_bytes[lane] + {offset}, {span.layout.bytes});"
-    let out := exprs.value plan v
+    let out := b.exprs.value b.plan v
     if let some (.descending t) := move then
       -- The streams are disjoint and the layouts match, even for partial words.
       lap := lap.push s!"        (memcpy)({address span}, {address t.source}, {span.layout.bytes});"
     else if span.layout == .u8 then
-      let dst := if direct then s!"{source span.view}[{exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
+      let dst := if direct then s!"{source span.view}[{b.exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
       lap := lap.push s!"        {dst} = (uint8_t){out};"
     else
       let dst := if direct then address span else s!"lane_bytes[lane] + {offset}"
       if fields.size > 1 then lap := lap.push "        {"
-      if schedule.direct && paired && span.layout != span.paired.layout then
+      if schedule.direct && b.paired && span.layout != span.paired.layout then
         -- The prefix fits a full little-endian pair. Replace only its low field.
         let pair := span.paired.layout
         let bits := span.layout.bytes * 8
@@ -159,7 +158,7 @@ def stores (plan : Plan p) (schedule : Grouping) (fields : Array (Span × Value)
   -- Keep vector-sized transfers aligned on alternate stacks as well.
   let init := #[s!"      alignas({count} * {width} >= 64 ? 64 : 1) uint8_t lane_bytes[{count}][{width}];"]
   let finish := if bulk then
-    #[s!"      (memcpy)({first.cAddress source exprs.word}, lane_bytes, sizeof lane_bytes);"]
+    #[s!"      (memcpy)({first.cAddress source b.arg}, lane_bytes, sizeof lane_bytes);"]
     else #[s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {"] ++ copies ++ #["      }"]
   return {init, lap, finish}
 
