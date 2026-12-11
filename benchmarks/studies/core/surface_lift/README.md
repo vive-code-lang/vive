@@ -59,6 +59,9 @@ name index when resolving declared origins during transfers and returns.
 With `--loans nested`, two intermediate references lead from the lender
 to the record containing the field. The [loan search](../../../../core/Vive/Core/Loans/Search.lean)
 can follow those exact projections without indexing every slot.
+With `--loans guarded`, the procedure checks each word input with
+`?` before issuing one loan. Each possible refusal checks the same
+result declaration, even while the result slot is vacant.
 
 ```sh
 work=$(mktemp -d)

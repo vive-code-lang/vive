@@ -164,7 +164,12 @@ def loans(area, width, rounds, compiler, shape):
         setup = '  locals x:word\n'
     projection = f'  ref.field held {source} item\n'
     read = projection + '  ref.word x held\n  xor total total x\n  drop held\n'
-    body = setup + '  set total 0\n' + read * width + projection + '  return ok\nend\n'
+    if shape == 'guarded':
+        setup = ''.join(f'  lt 0 x{i} ?\n' for i in range(width - 1))
+        repeats = 0
+    else:
+        repeats = width
+    body = setup + '  set total 0\n' + read * repeats + projection + '  return ok\nend\n'
     files = {}
     for position, args in [('first', [lender, *words]), ('last', [*words, lender])]:
         path = area / f'loan-{position}.vive'
@@ -177,7 +182,7 @@ def loans(area, width, rounds, compiler, shape):
     for i in range(rounds):
         for position in reversed(files) if i % 2 else files:
             times[position].append(measure(lambda: check(compiler, files[position], 1)))
-    return dict(shape=shape, inputs=width, projections=width + 1, check=times)
+    return dict(shape=shape, inputs=width, projections=repeats + 1, check=times)
 
 
 def main():
@@ -192,7 +197,7 @@ def main():
     cases.add_argument('--body-only',action='store_true',help='vary operations inside one procedure')
     cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch', 'guards'],
                        help='check a procedure with many branch joins')
-    cases.add_argument('--loans', choices=['direct', 'nested'], nargs='?', const='direct',
+    cases.add_argument('--loans', choices=['direct', 'nested', 'guarded'], nargs='?', const='direct',
                        help='compare lender lookup at either end of a wide signature')
     a = p.parse_args()
     compiler = a.compiler.resolve()
