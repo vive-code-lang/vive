@@ -7,6 +7,7 @@ import Vive.Source.Syntax
 import Vive.Surface.Frame.TypePolicy
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Frame.Tables
+import Vive.Surface.Frame.Scalar
 import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame
