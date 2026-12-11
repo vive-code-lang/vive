@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Family.Named
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Rows
 import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.Projection
+import Vive.Surface.Frame.Scalar
 import Vive.Surface.IntegerConstant
 
 /-! Check an unsigned constant after applying the enclosing row bindings.

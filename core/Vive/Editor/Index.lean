@@ -3,7 +3,7 @@ import Lean.Data.Lsp.LanguageFeatures
 import Init.System.Uri
 import Vive.Editor.Changes
 import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.CallScope.Views
 
 namespace Vive.Editor
 
