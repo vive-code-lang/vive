@@ -286,9 +286,14 @@ For ordinary loads and stores, the solver starts at each final access.
 It indexes the control-flow edges first. Two exits of an assignment can
 share a predecessor when the destination, write set and rules are identical.
 The search computes the frame effects and arithmetic rules when it first
-visits the edge. Suppose `src[j]` succeeded. That tells us the view
-contains at least one byte. It gives no upper
-bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
+visits the edge. It tries each reduction until one succeeds. If none
+succeeds and the edge leaves the goal unchanged, it tries the goal itself.
+[The traversal proof](../Vive/Core/Optimize/Elision/Alternatives.lean)
+shows this has the same result as visiting the full list in order, even
+when a failed attempt changes the search state.
+
+Suppose `src[j]` succeeded. That tells us the view contains at least
+one byte. It gives no upper bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
 use a small value for `i`, its neighbor and a large value. The neighbor helps when
 wrapping sends the largest input back to a small index. The solver
 propagates all three values through binary operations with one varying
