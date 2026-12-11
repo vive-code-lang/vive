@@ -9,9 +9,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.ordering import provider_interface, result_procedure
+
 e = import_module('surface.tests.host-ordering.algorithm.comparison_evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_comparison')
-provider_helper = import_module('surface.tests.component.test_host_algorithm_receiver')
 PLAN, CONTROLLED, OLD, BEHAVIOR = e.contracts()
 BLOBS = {p: e.frozen(p) for p in e.FREEZES}
 # Helpers use their own fixed Git readers; warm their immutable blobs before
@@ -23,13 +24,10 @@ TOOLS = dict(lake='/test/lake', rustc='/test/rustc', target='x86_64-unknown-linu
 
 
 def interface(control=False):
-    value = provider_helper.interface()
+    value = provider_interface(OLD['host_schema'])
     if control:
         for name, roots in [('core_ordering', [('order', 'Order'), ('index', 'Index')]), ('core_order_count', [('order', 'Order')])]:
-            formals = [dict(name=n, ty={'kind': 'host-record', 'name': ty}, entry=True, ok=True, err=True,
-                valueInput=True, loanFrom=None) for n, ty in roots]
-            formals += [dict(name=n, ty={'kind': 'word'}, entry=False, ok=True, err=False, loanFrom=None) for n in ['tag', 'payload']]
-            value['procedures'].append(dict(name=name, params=[], keyParams=[], orderParams=[], formals=formals))
+            value['procedures'].append(result_procedure(name, roots))
     return value
 
 

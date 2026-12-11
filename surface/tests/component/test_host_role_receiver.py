@@ -8,9 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.ordering import provider_interface
+
 e = import_module('surface.tests.host-ordering.algorithm.role_evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_roles')
-provider_fixture = import_module('surface.tests.component.test_host_algorithm_receiver')
 PLAN, WRAPPERS, OLD = e.contracts()
 REVISION, BUILD = '1' * 40, '2' * 40
 TOOLS = dict(python='/test/python', lake='/test/lake', rustc='/test/rustc', target='x86_64-unknown-linux-gnu')
@@ -30,14 +31,8 @@ end
 
 
 def interface(item=None):
-    result = provider_fixture.interface()
-    if item is not None:
-        roles, _, _ = e.a.observer._roles(item['wrapper'])
-        formals = [dict(name=n, ty={'kind': 'word'} if k == 'word' else {'kind': 'host-record', 'name': k},
-                        entry=True, ok=True, err=True, valueInput=k != 'word', loanFrom=None) for n, k in roles]
-        formals += [dict(name=n, ty={'kind': 'word'}, entry=False, ok=True, err=False, loanFrom=None) for n in ('tag', 'payload')]
-        result['procedures'].append(dict(name='surface_export', params=[], keyParams=[], orderParams=[], formals=formals))
-    return result
+    roles = e.a.observer._roles(item['wrapper'])[0] if item is not None else None
+    return provider_interface(OLD['host_schema'], roles)
 
 
 def context():
