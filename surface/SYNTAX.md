@@ -99,9 +99,9 @@ function `count` packs and unpacks a separate `Counter`.
 You can import value types from a module that only declares domains,
 records or sums. A public record of built-in widths, such as
 `pub record Count { value:word; }`, works in both kinds of function.
-After `import types as t;`, a value function can write
-`c := t.Count(n); return c.value;`. A place function can write
-`let c:t.Count = t.Count(n); unpack(c, out);`.
+After `import types as t;`, write `c := t.Count(n);` in either
+function. A value function can `return c.value;`. A place function
+can consume `c` with `unpack(c, out);`.
 
 <!-- vive:run -->
 ```sh

@@ -4196,9 +4196,9 @@ the record. Construct it with <code>Interval(lo, hi)</code> and read
 <p>A public, unmarked record whose fields all use unshadowed <code>word</code>,
 <code>bool</code> or integer widths is available to both value and place
 functions. For example, if <code>types</code> exports
-<code>pub record Count { value:word; }</code>, a client of <code>import types as t;</code>
-can read <code>c.value</code> from <code>c := t.Count(n);</code> in a value function.
-In a place function, write <code>let c:t.Count = t.Count(n);</code> and
+<code>pub record Count { value:word; }</code>, import it with <code>import types as t;</code>
+and construct it with <code>c := t.Count(n);</code>. A value function can
+<code>return c.value;</code>. A place function can consume <code>c</code> with
 <code>unpack(c, out);</code>. The place declaration preserves field order and
 has the ordinary record permissions. The rule also applies through
 a package interface. Layout modifiers, field markers and nominal
