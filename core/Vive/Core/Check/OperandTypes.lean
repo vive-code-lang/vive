@@ -2,50 +2,12 @@
 import Vive.Core.Typing.Operands
 import Vive.Core.IR.Traversal
 import Vive.Core.Result
-import Std.Data.HashMap.Lemmas
 
-/-! Resolution uses a single index over the lexical slots. A resolved
-    name identifies its first declaration. Operand tests give the
-    index bound and the type at its eventual physical position. -/
+/-! Operand tests give the index bound and the type at the
+    eventual physical position of each lexical slot. -/
 namespace Vive.Core.Check.OperandScope
 
 open Result
-
-private theorem lookup (xs : List String) (i : Nat) (w : String) :
-    (xs.zipIdx i).lookup w = (xs.findIdx? (· == w)).map (i + ·) := by
-  induction xs generalizing i with
-  | nil => simp
-  | cons x xs ih =>
-    rw [List.zipIdx_cons,List.lookup,ih,List.findIdx?_cons]
-    by_cases h : x = w
-    · simp [h]
-    · cases xs.findIdx? (· == w) <;> simp [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr (Ne.symm h)] <;> omega
-
-theorem index_lookup (d : Proc) (name : String) :
-    (ofProc d).index name = requireSlot name ((d.slots.map (·.name)).zipIdx.lookup name) := by
-  change requireSlot name (SlotNames.add (d.slots.map (·.name)).zipIdx {})[name]? = _
-  rw [SlotNames.first]
-  simp
-
-theorem index_eq (d : Proc) (name : String) :
-    (ofProc d).index name = slotIndex d name := by
-  rw [index_lookup,lookup,slotIndex_names]
-  simp
-
-theorem index_iff (d : Proc) (name : String) (i : Nat) :
-    (ofProc d).index name = .ok i ↔ slotIndex d name = .ok i := by
-  rw [index_eq]
-
-theorem located (d : Proc) (found : (ofProc d).index name = .ok i) : ∃ slot, d.slots[i]? = some slot ∧ slot.name = name := by
-  rw [index_lookup] at found
-  cases hit : (d.slots.map (·.name)).zipIdx.lookup name <;> rw [hit] at found
-  · contradiction
-  cases Except.ok.inj found
-  obtain ⟨xs,ys,eq,_⟩ := List.lookup_eq_some_iff.mp hit
-  have mem : (name,i) ∈ (d.slots.map (·.name)).zipIdx := by rw [eq]; simp
-  have cell := List.mem_zipIdx_iff_getElem?.mp mem
-  rw [List.getElem?_map] at cell
-  exact Option.map_eq_some'.mp cell
 
 /-- The public context may expose private copies under new names,
     while preserving the indexed types and declared origins. -/

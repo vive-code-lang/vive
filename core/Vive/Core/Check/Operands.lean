@@ -71,6 +71,23 @@ theorem fromNames_eq {slots : Array Slot} {d : Proc} (names : SlotNames slots) (
 def index (scope : OperandScope) (name : String) : Result Nat :=
   requireSlot name scope.names[name]?
 
+theorem index_eq (d : Proc) (name : String) :
+    (ofProc d).index name = slotIndex d name :=
+  SlotNames.index_eq d name
+
+theorem index_iff (d : Proc) (name : String) (i : Nat) :
+    (ofProc d).index name = .ok i ↔ slotIndex d name = .ok i := by
+  rw [index_eq]
+
+theorem located (d : Proc) (found : (ofProc d).index name = .ok i) : ∃ slot, d.slots[i]? = some slot ∧ slot.name = name := by
+  rw [index_eq,slotIndex_names,List.findIdx?_map] at found
+  change requireSlot name (d.slots.findIdx? (fun s => s.name == name)) = .ok i at found
+  cases hit : d.slots.findIdx? (fun s => s.name == name) <;> rw [hit] at found
+  · contradiction
+  cases Except.ok.inj found
+  obtain ⟨bound,named,_⟩ := List.findIdx?_eq_some_iff_getElem.mp hit
+  exact ⟨_,getElem?_pos d.slots _ bound,eq_of_beq named⟩
+
 def slot (scope : OperandScope) (i : Nat) := scope.slots[i]!
 
 def typed (scope : OperandScope) (name : String) (ty : Ty) : Result Nat := do
