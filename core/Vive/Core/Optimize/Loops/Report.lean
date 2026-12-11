@@ -306,35 +306,32 @@ def affineText (a : Affine.Assessment) : String :=
   let fusion := a.fusion.map fun f => s!"fusion with ^{f.nextHeader}: " ++ (if f.legal then "proved" else f.reason)
   s!"  affine ^{a.header}: " ++ String.intercalate ", " (([proved,reason] ++ fusion.toList).filter (!·.isEmpty))
 
-def json (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Nat → Facts p) (s : Selection p stored)
+def json (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Array (Facts p)) (s : Selection p stored)
     (describe : Array Slot → Offer p stored → Recipe) : JsonOutput.Value := Id.run do
   let slots := p.decl.slots.toArray
   let slot := SSA.slotName slots
   let describe := describe slots
-  let regions := info.regions.map fun r =>
-    let f := facts r.header
-    object [
+  let regions := info.regions.zipWith (fun r f => object [
     ("header", encode r.header), ("location", encode (location p r.header)),
     ("members", encode r.members), ("parent", encode r.parent),
     ("children", encode r.children), ("latches", encode r.latches),
     ("entries", encode (r.entries.map (edgeJSON slot))), ("exits", encode (r.exits.map (edgeJSON slot))),
     ("backedges", encode (r.backedges.map (edgeJSON slot))), ("facts", factsJSON slot f),
     ("unknownAffineAccesses", encode (missingSpans p f)),
-    ("selectedEntries", encode (coverage r s))]
+    ("selectedEntries", encode (coverage r s))]) facts
   return object [("instance", encode p.decl.name), ("regions", encode regions),
     ("irreducible", encode info.irreducible), ("offers", encode (s.offers.mapIdx (offerJSON p slot s describe)))]
 
 private def pcList (pcs : Array Nat) : String :=
   String.intercalate ", " (pcs.toList.map fun pc => s!"^{pc}")
 
-def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Nat → Facts p) (s : Selection p stored)
+def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Array (Facts p)) (s : Selection p stored)
     (describe : Array Slot → Offer p stored → Recipe) : String := Id.run do
   let slots := p.decl.slots.toArray
   let slot := SSA.slotName slots
   let describe := describe slots
   let mut lines := #[s!"proc {p.decl.name} ({info.regions.size} natural loops)"]
-  for r in info.regions do
-    let f := facts r.header
+  for r in info.regions, f in facts do
     let chosen := coverage r s
     let schedule := if chosen.isEmpty then "original header" else "covered by " ++ pcList chosen
     lines := lines.push s!"  loop ^{r.header} ({location p r.header}), {r.size} sites, latches {pcList r.latches}, {schedule}"

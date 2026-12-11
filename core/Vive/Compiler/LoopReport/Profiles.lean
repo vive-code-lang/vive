@@ -20,10 +20,6 @@ def workerViews (plan : Native.SelectedWorkers) (goal : Goal) : List WorkerView 
   plan.workers.flatMap fun w =>
     (w.loopSelections goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.arithmetic,w.layout.runStores⟩
 
-private def factLookup (w : Optimizer.Procedure) : Nat → Facts w.proc :=
-  let table := Std.HashMap.ofList (w.loops.info.regions.toList.zip w.loops.facts.toList |>.map fun (r,f) => (r.header,f))
-  fun header => table[header]!
-
 private def accessFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
   let sites := (w.loops.info.cyclicPCs.toList ++ w.loops.entryBounds.toList).eraseDups.mergeSort (· < ·)
   encode (sites.filterMap fun pc => do
@@ -60,10 +56,10 @@ def WorkerView.json (v : WorkerView) (source : Option String) : JsonOutput.Value
     ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
     ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
     ("plan", Report.json v.worker.proc v.worker.loops.info
-      (factLookup v.worker) v.selection (describe v.admittedByteLoans))]
+      v.worker.loops.facts v.selection (describe v.admittedByteLoans))]
 
 def WorkerView.write (v : WorkerView) (origin : String) (write : String → IO Unit) : IO Unit := do
-  write s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe v.admittedByteLoans)}"
+  write s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info v.worker.loops.facts v.selection (describe v.admittedByteLoans)}"
   if let some reason := v.arithmetic.report? then
     let status := if v.arithmetic.plan?.isSome then "eligible" else "declined"
     let sites := v.arithmetic.sites
