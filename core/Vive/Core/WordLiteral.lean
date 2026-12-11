@@ -1,4 +1,5 @@
-import Vive.Core.ByteLiterals
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
 
 namespace Vive.Core
 

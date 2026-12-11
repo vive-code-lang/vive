@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals
 import ViveProofs.Grammar.ByteLiterals
 
 /-! A source spelling enters a procedure through a local byte descriptor.

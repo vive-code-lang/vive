@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Floating.Control.Model
 import Vive.C.Floating.Header.Cast
-import Vive.Core.ByteLiterals
+import Vive.Core.ByteLiterals.Decode
 
 /-!
 # Reading the active IEEE control helper definitions
