@@ -299,12 +299,14 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 | --- | --- |
 | `referenceNs` | Reference execution and result collection after argument decoding |
 | `coreAdmissionNs` | Core loading and admission |
-| `coreExportNs` | Checked program optimization and C export |
+| `coreExportNs` | Worker selection if needed, optimization and C export |
 | `cCompileAndLinkNs` | C compilation and linking |
 | `nativeCallNs` | One call inside the native process |
 | `nativeProcessNs` | Process launch through output collection, including the call |
 
 The [host call](../Vive/Compiler/HostCall.lean) binds the same arguments and result slots for the typed file runner, packages, the editor and probes. A native probe also [renders a C caller](../Vive/Compiler/Opt/ProbeCaller.lean) and [compares its outputs](../Vive/Compiler/Opt/ProbeResult.lean) with Reference. The timers above exclude argument decoding and writing the caller.
+
+For an unedited snapshot, Core selects the concrete workers during admission. A block edit can change which workers are reachable. With `--save-case` on a source file, it selects them while creating the snapshot. C export reuses that selection and checks the native grants. Snapshot I/O and the optional guard report fall outside the timing fields.
 
 A single native call can be shorter than the clock resolution. For a calibrated comparison, follow the [benchmark guide](../../benchmarks/README.md). Add `--benchmark CASE` to `./dev probe` to run a named workload with C++ and Rust controls. With `--without PASS`, the driver also builds a normal Vive arm from the same checkout. Compare each arm's emitted C and check the manifest for the disabled passes.
 

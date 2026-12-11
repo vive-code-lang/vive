@@ -22,7 +22,7 @@ private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO
 private def observation (entry : Root) (r : Request) : IO (Optimizer.Options → IO String) := do
   let p := entry.program
   if r.emit == "c" || r.stage == "c" then
-    return fun options => IO.ofExcept ((cExport p {r with options}).map (·.code))
+    return fun options => IO.ofExcept ((entry.cExport {r with options}).map (·.code))
   if r.emit == "reference" then
     let result ← IO.ofExcept do
       if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
@@ -52,7 +52,7 @@ private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot
       if result.exitCode > 1 then throw (IO.userError s!"oracle failed ({result.exitCode}): {result.stderr}")
       return if result.exitCode == 0 then some s else none
   if r.predicate == "mismatch" then
-    let some failure ← reproduce? entry.program r (s.probe?.bind (·.failure)) | return none
+    let some failure ← entry.reproduce? r (s.probe?.bind (·.failure)) | return none
     return some (s.withProbe r.toProbeInput (some failure))
   let .ok rows := entry.boundDecisions r | return none
   let keep := rows.any fun row => row.proved == (r.predicate == "proved") &&
@@ -121,7 +121,6 @@ def run (args : List String) : IO UInt32 := do
       return (0 : UInt32)
     unless ["inspect","compare","replay","probe"].contains mode do throw (IO.userError usage)
     let (r,entry) ← IO.ofExcept (input.admit r)
-    let p := entry.program
     let result ← if mode == "probe" then do
       let admissionNs := (← IO.monoNanosNow) - start
       let capture ← if let some out := r.saveCase then do
@@ -129,7 +128,7 @@ def run (args : List String) : IO UInt32 := do
         writeSnapshot snapshot out
         pure (some (out,snapshot))
       else pure none
-      let (run,failure) ← probe p r
+      let (run,failure) ← entry.probe r
       let mut result := run.setObjVal! "coreAdmissionNs" (toJson admissionNs)
       if let some (out,snapshot) := capture then
         if failure.isSome then writeSnapshot (snapshot.withProbe r.toProbeInput failure) out
