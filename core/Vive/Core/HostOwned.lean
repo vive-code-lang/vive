@@ -24,15 +24,16 @@ def Grant.check (g : Grant) (declaration : Option Record) : Result Unit := do
     order. Only the opaque type's declaring module can receive drop authority. -/
 def bind (p : Program) (grants : List Grant) : Result Program := do
   unless allDistinct (grants.map Grant.declaration) do throw "duplicate opaque host grant"
-  let width := grants.length
-  Analysis.NameIndex.withFirst width Record.name p.records fun lookup =>
-    grants.forM fun g => g.check (lookup g.declaration)
+  let lookup := if grants.tail.isEmpty then fun name => p.records.find? (·.name == name)
+    else (Analysis.NameIndex.first Record.name p.records).get
+  grants.forM fun g => g.check (lookup g.declaration)
   let records := match grants with
     | [] => p.records
     | [g] => p.records.map fun r =>
       if g.declaration == r.name then { r with hostBinding := some g.binding } else r
-    | _ :: _ :: _ => Analysis.NameIndex.withFirst width Grant.declaration grants fun lookup =>
-      p.records.map fun r => (lookup r.name).elim r fun g => { r with hostBinding := some g.binding }
+    | _ :: _ :: _ =>
+      let bindings := Analysis.NameIndex.first Grant.declaration grants
+      p.records.map fun r => (bindings.get r.name).elim r fun g => { r with hostBinding := some g.binding }
   return { p with records }
 
 def bindMetadata (source : String) (p : Program) : Result Program := do

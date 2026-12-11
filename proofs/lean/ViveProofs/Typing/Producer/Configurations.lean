@@ -27,6 +27,7 @@ theorem granted_records {p raw : Program} {gs : List HostOwned.Grant}
     obtain ⟨_, all, result⟩ := Result.bind_ok bound
     refine ⟨(Vive.allDistinct_iff _).mp distinct, ?_, ?_⟩
     · intro g member
+      simp only [Vive.Analysis.NameIndex.first, ite_self] at all
       have hit := Check.forM_ok all member
       change g.check (p.records.find? (·.name == g.declaration)) = .ok () at hit
       cases found : p.records.find? (·.name == g.declaration) with
