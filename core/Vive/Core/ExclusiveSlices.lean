@@ -1,5 +1,5 @@
 import Vive.Core.SourceScope
-import Vive.Core.Aliases
+import Vive.Core.TypeSyntax
 import Vive.Core.ExclusiveSlices.Resident
 import Vive.Core.ExclusiveSlices.ChildFrame
 import Vive.Core.BufferRepeat

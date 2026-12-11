@@ -2,7 +2,7 @@
 import Vive.Core.Check.PlaceOperands.Plan
 import Vive.Core.DeferredIndex
 import Vive.Core.Requirements.Structural
-import Vive.Core.Aliases
+import Vive.Core.SourceScope
 import Vive.Core.FieldProjection
 import Vive.Core.IR.Operands
 import Vive.Core.Check.Operands
