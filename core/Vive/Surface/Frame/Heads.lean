@@ -42,27 +42,40 @@ def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool)
 def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) :=
   placeHead ts start scalarRecords true
 
-/-- Inspect declarations after the module header, skipping tokens inside bodies. -/
-def hasDeclarationHead (ts : Array Token) (test : Nat → Bool) : Bool :=
-  walk 0 0 false
-where
-  walk (i depth : Nat) (head : Bool) : Bool :=
-    if h : i + 1 < ts.size then
-      if head && test i then true
-      else
-        let t := ts[i].text
-        let next := if t == "{" then depth+1 else if t == "}" then depth-1 else depth
-        walk (i+1) next (next == 0 && (t == ";" || t == "}"))
-    else false
-  termination_by ts.size - i
+/-- Visit declaration heads after the module header in source order.
+    The caller can stop at the first match or collect the positions. -/
+@[specialize] def visitHeads (ts : Array Token) (step : Nat → α → ForInStep α) (state : α)
+    (i depth := 0) (head := false) : α :=
+  if h : i+1 < ts.size then
+    match if head then step i state else .yield state with
+    | .done result => result
+    | .yield state =>
+      let t := ts[i].text
+      let next := if t == "{" then depth+1 else if t == "}" then depth-1 else depth
+      visitHeads ts step state (i+1) next (next == 0 && (t == ";" || t == "}"))
+  else state
+termination_by ts.size - i
 
-/-- A value type declaration selects scalar records. A local or a field
-    named sum has no bearing on the interpretation of a record. -/
-def hasValueTypes (ts : Array Token) : Bool :=
-  hasDeclarationHead ts fun start =>
-    let i := headPosition ts start
-    let name := ts[i]!.text
-    name == "domain" || startsSum name ((ts[i+1]?.map (·.text)).getD "")
+def hasDeclarationHead (ts : Array Token) (test : Nat → Bool) : Bool :=
+  visitHeads ts (fun i _ => if test i then .done true else .yield false) false
+
+def valueTypeHead (ts : Array Token) (start : Nat) : Bool :=
+  let i := headPosition ts start
+  let name := ts[i]!.text
+  name == "domain" || startsSum name ((ts[i+1]?.map (·.text)).getD "")
+
+/-- Only declarations introduce value types. A field named sum
+    has no bearing on the interpretation of a record. -/
+def hasValueTypes (ts : Array Token) := hasDeclarationHead ts (valueTypeHead ts)
+
+/-- Collect the positions once when a record field can have either
+    layout. An independent place declaration settles the choice. -/
+def valueHeads (ts : Array Token) : Array Nat :=
+  visitHeads ts step #[]
+where
+  step (start : Nat) (heads : Array Nat) : ForInStep (Array Nat) :=
+    if ts[headPosition ts start]!.text != "record" && placeDeclaration ts start then .done #[]
+    else .yield (heads.push start)
 
 /-- Names that the mixed reader would interpret as place records
     and names supplied exclusively by local value declarations. -/
@@ -70,21 +83,15 @@ structure DataNames where
   records : Std.HashSet String := {}
   values : Std.HashSet String := {}
 
-/-- A value field can select the layout of its containing record.
-    A field named sum does not introduce a type. A primitive spelling
-    can still name a place type when a value declaration shadows it. -/
-def dataNames (ts : Array Token) (scalarRecords : Bool) (i := 0) (found : DataNames := {}) : DataNames :=
-  if h : i+1 < ts.size then
-    let t := ts[i].text
-    let name := ts[i+1].text
-    let record := t == "record" && recordHead ts i false scalarRecords Core.reservedTypeName
-    let data := t == "record" || t == "domain" || (startsSum t name && ts[i+2]?.any (·.text == "{"))
-    let names := if record then {found with records := found.records.insert name}
-      else if data && !Core.reservedTypeName name then {found with values := found.values.insert name}
-      else found
-    dataNames ts scalarRecords (i+1) names
+def addDataName (ts : Array Token) (scalarRecords : Bool) (found : DataNames) (start : Nat) : DataNames :=
+  let i := headPosition ts start
+  let t := ts[i]!.text
+  let name := (ts[i+1]?.map (·.text)).getD ""
+  if t == "record" && recordHead ts i false scalarRecords Core.reservedTypeName then
+    {found with records := found.records.insert name}
+  else if (t == "record" || valueTypeHead ts start) && !Core.reservedTypeName name then
+    {found with values := found.values.insert name}
   else found
-termination_by ts.size - i
 
 /-- An outcome tag can also be written as a call. Such a call
     alone cannot choose the layout of a record with the same name. -/
@@ -138,15 +145,17 @@ termination_by ts.size - i
     two types when the containing record or the field itself requires
     a value layout. -/
 def hasValueRecord (ts : Array Token) : Bool :=
-  let names := Thunk.mk fun _ => dataNames ts (hasValueTypes ts)
+  let heads := valueHeads ts
+  let scalar := heads.any (valueTypeHead ts)
+  let names := Thunk.mk fun _ => heads.foldl (addDataName ts scalar) {}
   let tags := Thunk.mk fun _ => knownTags? ts
-  hasDeclarationHead ts fun start =>
+  heads.any fun start =>
     let i := headPosition ts start
     let head := ts[i]!.text
     let after := (ts[i+1]?.map (·.text)).getD ""
     (after == "(" && validName head && usesType ts names.get.records tags .function (i+1) 0) ||
       (startsSum head after && usesType ts names.get.records tags .payload (i+2) 0) ||
-      (head == "record" && usesType ts
+      (head == "record" && scalar && usesType ts
         (if names.get.records.contains after then names.get.values else names.get.records) tags .field (i+2) 0)
 
 /-- A bare record of integers or Booleans can serve a value declaration.
