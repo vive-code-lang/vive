@@ -3,6 +3,7 @@
 from collections import defaultdict
 import ast
 import re
+from typing import NamedTuple
 
 EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT'}
 GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
@@ -16,7 +17,23 @@ META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-
 SOURCE = re.compile(r'\s+|#[^\n]*|`(?:[^`\\\n]|\\[^\n])*`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
 
 
-def string_kind(word):
+class SourceError(ValueError):
+    def __init__(self, offset, message):
+        super().__init__(message)
+        self.offset = offset
+
+
+class Token(NamedTuple):
+    line_start: int
+    offset: int
+    kind: str
+    text: str
+
+    def newline(self):
+        return Token(self.line_start, self.offset + len(self.text), 'NEWLINE', '')
+
+
+def string_kind(word, offset):
     """Classify a quoted spelling after SOURCE checks each escape's shape."""
     has_bytes = False
     has_scalars = False
@@ -24,12 +41,12 @@ def string_kind(word):
         if digits:
             scalar = int(digits, 16)
             if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
-                raise ValueError('invalid Unicode scalar in source string')
+                raise SourceError(offset, 'invalid Unicode scalar in source string')
             has_scalars = True
         elif escape == 'x':
             has_bytes = True
     if has_bytes and has_scalars:
-        raise ValueError('mixed byte and scalar escapes in source string')
+        raise SourceError(offset, 'mixed byte and scalar escapes in source string')
     if has_bytes:
         return 'BYTE-STRING'
     if has_scalars:
@@ -42,7 +59,7 @@ def pieces(pattern, text):
     while at < len(text):
         match = pattern.match(text, at)
         if not match:
-            raise ValueError(f'unrecognized token at offset {at}: {text[at:at+24]!r}')
+            raise SourceError(at, f'unrecognized token at offset {at}: {text[at:at+24]!r}')
         yield at, match.group()
         at = match.end()
 
@@ -52,61 +69,63 @@ def scan(pattern, text, skip):
 
 
 def table_start(tokens, index):
-    line, indent, (_, word) = tokens[index]
-    if word != 'static':
+    token = tokens[index]
+    if token.text != 'static':
         return False
-    head = [t[2][1] for t in tokens[index:index+5]]
-    if len(head) < 3 or head[1] != 'for':
+    head = tokens[index:index+3]
+    if len(head) < 3 or head[1].text != 'for':
         return False
     source = index + 4
-    if head[2] == '(':
+    if head[2].text == '(':
         close = index + 3
-        while close < len(tokens) and tokens[close][2][1] != ')':
+        while close < len(tokens) and tokens[close].text != ')':
             close += 1
         source = close + 2
-    if source >= len(tokens) or tokens[source - 1][2][1] != 'in' or tokens[source][2][1] != '[':
+    if source >= len(tokens) or tokens[source - 1].text != 'in' or tokens[source].text != '[':
         return False
-    if indent:
+    if token.offset > token.line_start:
         return True
-    while index + 1 < len(tokens) and tokens[index + 1][0] == line:
+    while index + 1 < len(tokens) and tokens[index + 1].line_start == token.line_start:
         index += 1
-    return tokens[index][2][1] == '['
+    return tokens[index].text == '['
 
 
 def layout(tokens):
     words, levels = [], [0]
     table = False
-    for index, (line, indent, token) in enumerate(tokens):
-        if not index or line != tokens[index-1][0]:
+    for index, token in enumerate(tokens):
+        if not index or token.line_start != tokens[index-1].line_start:
             # Table items can cross physical lines. The two bracket
             # boundaries determine whether a final comma is possible.
-            if index and (not table or words[-1][1] == '[' or token[1] == ']'):
-                words.append(('NEWLINE', ''))
+            if index and (not table or words[-1].text == '[' or token.text == ']'):
+                words.append(words[-1].newline())
             if not table:
+                indent = token.offset - token.line_start
                 if indent > levels[-1]:
                     levels.append(indent)
-                    words.append(('INDENT', ''))
+                    words.append(Token(token.line_start, token.offset, 'INDENT', ''))
                 while indent < levels[-1]:
                     levels.pop()
-                    words.append(('DEDENT', ''))
+                    words.append(Token(token.line_start, token.offset, 'DEDENT', ''))
                 if levels[-1] != indent:
-                    raise ValueError('inconsistent indentation')
+                    raise SourceError(token.offset, 'inconsistent indentation')
                 table = table_start(tokens, index)
         words.append(token)
-        if token[1] == ']':
+        if token.text == ']':
             table = False
     if tokens:
-        words.append(('NEWLINE', ''))
-    words.extend(('DEDENT', '') for level in levels[1:])
+        end = tokens[-1].newline()
+        words.append(end)
+        words.extend(Token(end.line_start, end.offset, 'DEDENT', '') for _ in levels[1:])
     return words
 
 
 def terminals(words, position):
     """Map each terminal matching this token to the position after it."""
-    kind, value = words[position]
+    _, _, kind, value = words[position]
     end = position + 1
     matches = {kind: end, ('literal', value): end}
-    if value == '>' and end < len(words) and words[end] == ('shift-tail', '>'):
+    if value == '>' and end < len(words) and words[end].kind == 'shift-tail':
         matches['literal', '>>'] = end + 1
     if kind == 'quoted':
         matches['STRING'] = matches['BYTE-STRING'] = end
@@ -208,15 +227,14 @@ class Grammar:
                     first = pos + newline + 1
                 continue
             if word == '/' and source.startswith('/*', pos):
-                raise ValueError(f'unterminated block comment at offset {pos}')
-            column = pos - first
+                raise SourceError(pos, f'unterminated block comment at offset {pos}')
             if word == '>>':
                 # The same spelling closes nested type arguments or shifts.
-                yield first, column, ('literal', '>')
-                yield first, column, ('shift-tail', '>')
+                yield Token(first, pos, 'literal', '>')
+                yield Token(first, pos + 1, 'shift-tail', '>')
                 continue
             if word.startswith('"'):
-                kind = string_kind(word)
+                kind = string_kind(word, pos)
             elif re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', word) and word not in self.keywords:
                 kind = 'IDENT'
             elif re.fullmatch(r'0x[0-9A-Fa-f_]+|[0-9][0-9_]*', word):
@@ -225,17 +243,26 @@ class Grammar:
                 kind = 'FLOAT'
             else:
                 kind = 'literal'
-            yield first, column, (kind, word)
+            yield Token(first, pos, kind, word)
 
     def lex(self, source):
-        return [token for _, _, token in self.located(source)]
+        return [(token.kind, token.text) for token in self.located(source)]
+
+    def check_example(self, source, name, first_line=1):
+        """Locate syntax errors in a source file or an embedded example."""
+        try:
+            return self.accepts(source)
+        except SourceError as error:
+            line = first_line + source.count('\n', 0, error.offset)
+            column = error.offset - source.rfind('\n', 0, error.offset)
+            raise ValueError(f'{name}:{line}:{column}: {error}') from error
 
     def accepts(self, source):
         """Earley recognition over the EBNF and located tokens."""
         tokens = list(self.located(source))
-        head = [t[2][1] for t in tokens[:2]]
+        head = [token.text for token in tokens[:2]]
         braced = head[:1] == ['module'] or head == ['frame', 'module']
-        words = [t for _, _, t in tokens] if braced else layout(tokens)
+        words = tokens if braced else layout(tokens)
         queues = [[] for _ in range(len(words) + 1)]
         queues[0].append(('@start', ('program',), 0, 0))
         waiting = []
@@ -248,6 +275,7 @@ class Grammar:
             if not pending:
                 continue
             furthest = position
+            offset = words[position].offset if position < len(words) else len(source)
             matches = terminals(words, position) if position < len(words) else {}
 
             while pending:
@@ -257,7 +285,7 @@ class Grammar:
                 chart.add(state)
                 processed += 1
                 if processed > 1_000_000:
-                    raise ValueError('spec grammar probe exceeded its state budget')
+                    raise SourceError(offset, 'spec grammar probe exceeded its state budget')
                 lhs, rhs, dot, origin = state
                 if dot == len(rhs):
                     if origin < position:
@@ -277,6 +305,6 @@ class Grammar:
                 elif symbol in matches:
                     queues[matches[symbol]].append((lhs, rhs, dot + 1, origin))
         if ('@start', ('program',), 1, 0) not in chart:
-            near = words[furthest:furthest+4]
-            raise ValueError(f'Surface candidate syntax rejected near token {furthest}: {near}')
+            near = [(token.kind, token.text) for token in words[furthest:furthest+4]]
+            raise SourceError(offset, f'Surface candidate syntax rejected near token {furthest}: {near}')
         return {'tokens': len(words), 'states': processed}

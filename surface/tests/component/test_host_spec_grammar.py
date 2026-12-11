@@ -74,6 +74,11 @@ fn convert(x) -> y
   return get()?
 """)
 
+    def test_embedded_location_after_indentation_and_shift(self):
+        text = "places: word\nfn convert(x) -> y\n  return x >> )"
+        with self.assertRaisesRegex(ValueError, r"SPEC\.md:42:15:"):
+            self.grammar.check_example(text, "SPEC.md", first_line=40)
+
     def test_fragment_transfers_and_variant_bindings(self):
         self.grammar.accepts("""places: word
 variant Choice = Left x:word | Right

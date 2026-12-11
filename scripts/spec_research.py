@@ -257,10 +257,11 @@ def check_evidence(manifest, grammar):
     check_scalar(profile)
     check_owners(profile)
     check_scopes(profile)
-    for case in read(profile['operation_body_corpus'])['positive']:
-        grammar.accepts(case['source'])
+    corpus = profile['operation_body_corpus']
+    for case in read(corpus)['positive']:
+        grammar.check_example(case['source'], f"{corpus}#{case['id']}")
     for key in ('private_unit_corpus', 'structured_outcome_corpus', 'propagation_corpus',
                 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus',
                 'outcome_parameter_corpus', 'owner_transition_corpus', 'retained_owner_corpus',
                 'owner_helper_corpus', 'owner_loop_corpus'):
-        grammar.accepts((ROOT / profile[key]).read_text())
+        grammar.check_example((ROOT / profile[key]).read_text(), profile[key])
