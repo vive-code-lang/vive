@@ -1,10 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Object.Selection
-import ViveProofs.CoreSyntax.StorageOp.Nominals
 
-/-! The typed frontend accepts only power-of-two declared
-    alignments. Every finite object description in its record
-    environment therefore has recursively positive alignments. -/
+/-! If the record table has positive alignment, so does each
+    nested component of an object described by that table. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Object
 open Vive.Core
 open Vive.Core.Reference
@@ -12,16 +10,6 @@ open ObjectShape (describes)
 open ObjectCodec (aligned)
 
 def Positive (rs : List Record) := ∀ r ∈ rs, 0 < r.alignment.getD 1
-
-theorem positive (h : Vive.Frontend.declarations ms = .ok out) : Positive out.program.records := by
-  obtain ⟨_,scope⟩ := Physical.Nominal.collection h
-  intro r m
-  obtain ⟨_,_,_,_,_,_,read⟩ := scope.member_iff.mp m
-  cases e : r.alignment with
-  | none => decide
-  | some n =>
-    obtain ⟨_,_,_,_,_,k,rfl⟩ := read.alignment e
-    exact Nat.two_pow_pos k
 
 theorem alignment (table : Positive rs) (ok : describes rs obj t) : aligned obj := by
   rw [describes.eq_def] at ok

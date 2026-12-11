@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Operands.Procedure
-import ViveProofs.Parser.Declarations.Lists
+import ViveProofs.Parser.Lists.Syntax
 import ViveProofs.Parser.Declarations.Sentinel
 
 /-! The mixed lexer places one final marker after the input. Physical
@@ -9,7 +9,7 @@ import ViveProofs.Parser.Declarations.Sentinel
 namespace ViveProofs.Parser.Frames
 open Vive.Surface (Cursor Token Parse)
 open Operands (Ended input Word Header Placement)
-open Declarations (Terminated Commas Parens)
+open Declarations (Terminated)
 
 abbrev Live (s : Cursor) := Ended (input s)
 

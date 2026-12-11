@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module text;
+import std.order;
+import std.utf8;
+
+pub domain Limit = word;
+
+pub length(view src:Bytes, limit:Limit) -> Limit {
+  if utf8.valid(src) { return order.min(Limit(src.len),limit); }
+  return Limit(0);
+}

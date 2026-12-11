@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.SystemOp.Command
 import ViveProofs.CoreSyntax.SystemOp.Scope
-import ViveProofs.CoreSyntax.View.Resolve
+import ViveProofs.CoreSyntax.View.Dispatch
 
 /-! System opcodes take the ordinary word or bank route. Each
     spelling avoids the qualified integer, lane, floating and

@@ -1,15 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Native
-import Vive.Compiler.Package.Recipes
+import Vive.Compiler.Package.Link
 import Vive.Compiler.Package.Together
 import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
-import Vive.Compiler.Package.Reference
+import Vive.Compiler.Package.ValueCall
 import Vive.Compiler.LoopReport.Profiles
-import Vive.Compiler.Opt.Inspect
+import Vive.Compiler.Opt.Input
 import Vive.Core.Declarations.Encoding
 import Vive.JsonInput
 import Vive.Compiler.Package.Signature
+import Vive.JsonOutput
 
 namespace Vive.Compiler.Package
 open Lean Core
@@ -25,6 +26,7 @@ structure RunRequest where
   root : String
   inputs : List String
   entryRanges : List WordContract := []
+  valueCall : Option ValueCall := none
   byteFiles : Option (List (String × String)) := none
   deriving FromJson
 
@@ -38,7 +40,7 @@ structure DataRequest where
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
 
-private def decodeImage (json : Json) : IO Unit :=
+private def decodeImage [FromJson α] (json : Json) : IO α :=
   match fromJson? json with
   | .ok image => pure image
   | .error cause =>
@@ -250,7 +252,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       inspectReplacements request.toSourceRequest deps edits request.allowLocalRenaming request.explain
     | "contract" => do
       let j ← JsonInput.readFile input
-      let image ← decodeImage (← IO.ofExcept (j.getObjVal? "image"))
+      let image : Unit ← decodeImage (← IO.ofExcept (j.getObjVal? "image"))
       let logical ← IO.ofExcept (j.getObjVal? "logical")
       let entry ← IO.ofExcept (j.getObjValAs? (Option String) "entry")
       IO.ofExcept (Promises.describe image logical (entry.map (fun n => [n])))
@@ -261,7 +263,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let prepared ← IO.ofExcept (Surface.Package.prepare ⟨scope,#[],#[],#[],{}⟩ none)
       pure (toJson (editPositions prepared).toList)
     | "signature" => do
-      let r : SignatureRequest ← read input
+      let r : SignatureRequest ← decodeImage (← JsonInput.readFile input)
       IO.ofExcept r.report
     | "refresh" => do
       let paths : List String ← read input
@@ -277,7 +279,11 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let r : RunRequest ← read input
       let units ← r.packages.mapM readImage
       let bytes ← readByteFiles r.byteFiles
-      IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges (bytes := bytes))
+      if let some call := r.valueCall then
+        match call.invoke units r.inputs r.entryRanges bytes with
+        | .ok result => pure result
+        | .error why => pure (Surface.Driver.failure (IO.userError why)).2
+      else IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges (bytes := bytes))
     | "data-reads" => do
       let r : DataRequest ← read input
       let units ← r.packages.mapM readImage
@@ -292,7 +298,8 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let r : RunRequest ← read input
       let units ← r.packages.mapM readImage
       let checked ← IO.ofExcept (link units)
-      IO.ofExcept (Opt.report checked {root := r.root, stage := "input", emit := "ssa", json := true})
+      let selected ← IO.ofExcept ({program := checked, name := r.root} : Opt.Root).select
+      pure (toJson (← IO.ofExcept selected.input))
     | "plan" => return ← discard (planRequest input output)
     | "loops" => do
       let paths : List String ← read input

@@ -33,6 +33,13 @@ tool, pass `--core-query interpreted` for the Lean script or
 See the [query timing study](../../authoring/declaration-query/README.md)
 for historical measurements of those two external engines.
 
+You can also name a standard library as you would in an import. For example,
+`./vive core-api std.search --select lower` selects the value module, and
+`./vive core-api std/search.vive --select lower_bound` selects the Core file.
+The running frontend resolves these names before the selected query engine
+checks the file. A project copy of `std/search.vive` takes precedence.
+Use `./std/search.vive` to require that local copy.
+
 ## Selected declarations
 
 Repeat `--select NAME` to retrieve just the named procedures and the

@@ -43,7 +43,7 @@ private theorem arguments (slots : List Slot) (values : List String) :
 
 theorem Codec.prepare (hit : p.entry name = .ok q) :
     HostCall.prepare p name xs = (ofHeader q.decl >>= fun form => form.bind name xs) := by
-  simp only [HostCall.prepare,hit,ofHeader,Codec.bind,Bind.bind,Except.bind,pure,Except.pure]
+  simp only [HostCall.prepare,HostCall.prepareWith,hit,ofHeader,Codec.bind,Bind.bind,Except.bind,pure,Except.pure]
   cases q.decl.hostSuccessResults
   · rfl
   · dsimp only

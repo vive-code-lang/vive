@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Ebnf.FrameSequence
+import ViveProofs.CoreSyntax.Ebnf.Words
 import ViveProofs.CoreSyntax.Ebnf.StorageOp.Roles
 
 /-! An alternative of operator families derives precisely the

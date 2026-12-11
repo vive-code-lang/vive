@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Tuple.Parser
 import Vive.C.Scalar.Shared.Entry
-import Vive.Core.ByteRanges
+import Vive.Core.ByteRanges.View
 
 /-!
 # Execution of a parsed public word wrapper

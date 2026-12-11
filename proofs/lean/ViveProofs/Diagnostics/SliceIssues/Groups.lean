@@ -7,7 +7,7 @@ open Vive.Core
 
 open ExclusiveSlices
 
-def lowerAt (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets)
+def lowerAt (records : List Record) (scope : ProcedureScope) (ids : ChildTargets) (edits : EditTargets)
     (n : Names) (d : Proc) (spans : List Child) (line : Line) :=
   Check.atSource line.location (lowerLine records scope ids edits n d spans line)
 

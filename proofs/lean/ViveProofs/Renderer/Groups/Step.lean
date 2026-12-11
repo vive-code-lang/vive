@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Renderer.Groups.States
 
 /-! Lift paired worker blocks to arbitrary suspended callers. A call
@@ -13,17 +14,12 @@ variable {img : Image p root symbol u notes} {f : Member p u.definitions} {q : C
 variable {s initial : Slots} {store : Store} {pc : Nat} {policy : RunPolicy} {m m' : Memory}
 variable {w : Worker} {current : Vive.C.Scalar.Exit}
 
-private theorem primitive (site : q.code[pc]? = some (.step op yes no))
-    (step_ : runOp policy s m op = .ok e) :
-    advance p policy ⟨q,pc,s⟩ stack m = .ok (.next ⟨q,if e.ok then yes else no,e.slots⟩ stack e.mem) := by
-  cases op <;> first | contradiction | simp [advance,site,step_,pure,Except.pure,bind,Except.bind]
-
 private theorem lift_source (path : Provider.History p policy supply q initial pc s)
     (step_ : advance p policy ⟨q,pc,s⟩ [] m = .ok (.next ⟨q,k,s'⟩ [] m')) :
     advance p policy ⟨q,pc,s⟩ stack m = .ok (.next ⟨q,k,s'⟩ stack m') ∧ Provider.History p policy supply q initial k s' := by
   cases InstructionStep.observed step_ with
   | jump site => exact ⟨by simp [advance,site,pure,Except.pure],.jump path site⟩
-  | op site taken => exact ⟨primitive site taken,.op path site taken⟩
+  | op site taken => exact ⟨advance_of_runOp site taken,.op path site taken⟩
   | refused site refused =>
     exact ⟨by simp [advance,site,refused,pure,Except.pure,bind,Except.bind],.windowRefused path site refused⟩
 

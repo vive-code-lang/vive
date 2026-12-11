@@ -1,19 +1,39 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Grammar.Read
+import Vive.Source.Module.Reader
+import ViveProofs.Grammar.Edition
+import ViveProofs.Parser.Declarations.Source
 import ViveProofs.Grammar.Modules
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Layout.Emission.InlineSyntax
 import ViveProofs.Parser.Layout.Emission.Update
 import ViveProofs.Parser.Family.Grammar.Checked
 
-/-! Replay the source, AST and EBNF certificates on logical expressions.
+/-! Check each maintained program and the productions used by the parser.
+    Replay the source, AST and EBNF certificates on logical expressions.
     The two uses of a double angle distinguish a type close from a shift. -/
 open ViveProofs
 
+private def grammarCases : IO (Array System.FilePath) := do
+  let root : System.FilePath := "../.."
+  let mut files := #[]
+  for f in ← System.FilePath.readDir (root / "surface/spec/examples") do
+    if f.path.extension == some "vive" then files := files.push f.path
+  let manifest ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile (root / "docs/spec/compatibility.json")))
+  for fixture in ← IO.ofExcept (manifest.getObjValAs? (Array Lean.Json) "fixtures") do
+    if (fixture.getObjValAs? Bool "grammar").toOption == some true then
+      files := files.push (root / (← IO.ofExcept (fixture.getObjValAs? String "path")))
+  return files
+
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
-  let grammar ← IO.ofExcept (Grammar.read text)
+  let grammar := (← IO.ofExcept (Grammar.readEdition text)).rules
+  discard <| IO.ofExcept (Parser.Declarations.checkProgramRules grammar)
+  let cases ← grammarCases
+  for path in cases do
+    discard <| IO.ofExcept (Grammar.recognize grammar "program" path.toString (← IO.FS.readFile path))
+  IO.println s!"Checked Surface syntax for {cases.size} sources using {grammar.length} EBNF productions."
+
   let capture := "extern c noescape walk(src:bytes, edit dst:mutbytes) = scan via visit"
   for (rule,profile,end_) in [("logical-provider",Grammar.Profile.logical,"\n"), ("braced-provider",.mixed,";")] do
     let parse := fun args => Grammar.recognize grammar rule "callback" (capture ++ args ++ end_) profile

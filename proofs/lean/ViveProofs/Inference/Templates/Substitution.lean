@@ -25,7 +25,7 @@ theorem replaces_iff (binder : String) (arg : Ty) (t u : Token) :
   by_cases eq : t.text = binder <;> simp [Replaces, substitute, eq, Site.token] <;> exact eq_comm
 
 def substitution (binder : String) (arg : Ty) : Rewrite.Policy :=
-  ⟨Replaces binder arg, Replaces binder arg, fun _ _ => True⟩
+  ⟨Replaces binder arg, Replaces binder arg⟩
 
 theorem sites (binder : String) (arg : Ty) : Rewrite.Sites (substitution binder arg) := by
   rintro a b (⟨_,rfl⟩ | ⟨_,rfl⟩) <;> rfl
@@ -35,7 +35,7 @@ theorem implemented (binder : String) (arg : Ty) :
   constructor <;> simp [Elaboration.Templates.rewrite, substitution, replaces_iff, pure_ok]
 
 theorem total (binder : String) (arg : Ty) : Rewrite.Total (Elaboration.Templates.rewrite binder arg) :=
-  ⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩, fun _ _ => ⟨_, rfl⟩⟩
+  ⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩⟩
 
 def Reference (binder : String) (arg : Ty) : TypeRef → TypeRef → Prop
   | .named t, .named u => Replaces binder arg t u
@@ -45,7 +45,7 @@ def Reference (binder : String) (arg : Ty) : TypeRef → TypeRef → Prop
 
 theorem reference_iff (binder : String) (arg : Ty) (r s : TypeRef) :
     Reference binder arg r s ↔ Elaboration.Templates.typeRef binder arg r = s := by
-  cases r <;> cases s <;> simp [Reference, Elaboration.Templates.typeRef, replaces_iff]
+  cases r <;> cases s <;> simp [Reference, Elaboration.Templates.typeRef, TypeRef.mapNamesM, replaces_iff]
 
 theorem optional_iff (binder : String) (arg : Ty) (r s : Option TypeRef) :
     Optional (Reference binder arg) r s ↔ r.map (Elaboration.Templates.typeRef binder arg) = s := by

@@ -66,17 +66,17 @@ def formalSlots : Parse (List String) := do
   let ty ← parseWord [",",")"]
   return names.toList.map (fun name => name ++ ":" ++ ty)
 
-/-- A by-value marker applies to the whole group. A field named
-    `val` keeps its own spelling before a type, vacancy, or delimiter. -/
-def formalWords : Parse (List String) := do
-  let t ← Surface.peek
-  let next ← Surface.peekAt 1
-  if t.text == "val" && !(["?",":",",",")"].contains next.text) then
-    discard Surface.take
-    return (← formalSlots).flatMap fun field => ["val",field]
-  formalSlots
+/-- A field named `read` or `val` keeps its own spelling when the
+    next token gives it a type, vacancy or delimiter. -/
+def formalMode? (word next : String) : Option Source.SlotMode :=
+  if ["?",":",",",")"].contains next then none else Source.SlotMode.marker? word
 
-def readFormals : Parse (List String) := do
+def formalWords : Parse (List (Source.SlotMode × String)) := do
+  let mode := formalMode? (← Surface.peek).text (← Surface.peekAt 1).text
+  if mode.isSome then discard Surface.take
+  return (← formalSlots).map (mode.getD .place, ·)
+
+def readFormals : Parse (List (Source.SlotMode × String)) := do
   return (← Surface.Parser.parens formalWords).toList.flatten
 
 open scoped Pass.Recursion in
@@ -102,7 +102,8 @@ def parseDeclaration (path : String) (file : Option String) : Parse Declaration 
   let yes ← parseArguments
   Surface.expect "err"
   let no ← parseArguments
-  let words := Source.Signature.words args yes no
+  let inputs := args.flatMap fun (mode,slot) => mode.words slot
+  let words := Source.Signature.words inputs yes no (args.any (·.1 == .read))
   let words := words.map (TypeNames.mapSlot TypeNames.expandNotation)
   let frame ← liftM <| (Source.Signature.parse words).mapError fun e => s!"{path}:{site.line}:{site.column}: S_SIGNATURE: {name}: {e}"
   let body ← bracedBody name

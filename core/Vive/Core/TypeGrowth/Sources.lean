@@ -5,37 +5,19 @@ import Vive.Core.TypeGrowth.Rank
     constraint to the corresponding parameter of the callee. -/
 namespace Vive.Core.TypeGrowth
 
-def link (caller callee : String) (param : String) (v : String × Bool) : Edge :=
-  ⟨(caller,v.1),(callee,param),v.2⟩
-
 def arcs (caller callee : String) (params : List String) (types : List Ty) :=
   (types.zip params).flatMap fun (t,param) => (variables t).map (link caller callee param)
 
-private theorem push (xs : List α) (f : α → β) (initial : List β) :
-    (forIn (m := Id) xs initial fun x s => .yield (f x :: s)) = (xs.map f).reverse ++ initial := by
-  induction xs generalizing initial with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [List.forIn_cons]
-    change (forIn (m := Id) xs (f x::initial) _) = _
-    rw [ih]
-    simp
-
-private theorem emit (xs : List α) (values : α → List β) (f : α → β → γ) (initial : List γ) :
-    (forIn (m := Id) xs initial fun x s => .yield (forIn (m := Id) (values x) s fun y s => .yield (f x y :: s))) =
-      (xs.flatMap fun x => (values x).map (f x)).reverse ++ initial := by
-  induction xs generalizing initial with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [List.forIn_cons,push]
-    change (forIn (m := Id) xs (((values x).map (f x)).reverse++initial) _) = _
-    rw [ih]
-    simp
-
 theorem add_eq (initial caller callee params ts) :
     add initial caller callee params ts = (arcs caller callee params ts).reverse ++ initial := by
-  simp only [add,arcs,Id.run,bind,pure]
-  exact emit (ts.zip params) (fun x => variables x.1) (fun x => link caller callee x.2) initial
+  induction params generalizing initial ts with
+  | nil => simp [add,arcs]
+  | cons name ps ih =>
+    cases ts with
+    | nil => simp [add,arcs]
+    | cons ty args =>
+      rw [add,ih]
+      simp [arcs]
 
 theorem emits (pair : (t,param) ∈ ts.zip params) (v : (name,grow) ∈ variables t) :
     link caller callee param (name,grow) ∈ arcs caller callee params ts :=

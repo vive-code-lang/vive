@@ -33,10 +33,7 @@ private theorem guarded (ok : Preflight policy f m)
     obtain ⟨rfl,_⟩ := Specification.step_of_advance ran step
     simp [h,action,Guarded,next]
   | @step pc op slots _ tag output mem q yes no site allowed effect rest =>
-    have ran : advance p policy ⟨q,pc,slots⟩ [] m =
-        .ok (.next ⟨q,if tag then yes else no,output⟩ [] mem) := by
-      cases op <;> first | contradiction | simp [advance,site,effect,bind,Except.bind,pure,Except.pure]
-    obtain ⟨rfl,_⟩ := Specification.step_of_advance ran step
+    obtain ⟨rfl,_⟩ := Specification.step_of_advance (advance_of_runOp site effect) step
     simp [site,action,checksInput,allowed,Guarded,rest]
 
 private theorem guards (path : Path p policy oracle node host trace last final) (ok : Guarded policy node) :

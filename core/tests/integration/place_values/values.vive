@@ -208,6 +208,24 @@ absent:
   return err
 end
 
+private proc classify<T> in marker:bytes reply?:Reply<T> value:T byte?:word ok = reply byte err =
+  locals copy:T
+  bytes.load byte marker 0 ?
+  dup copy value
+  eq byte 65 -> first other
+first: return reply Kept copy
+other: return reply Refused copy
+end
+
+proc classified in offset:word result?:word ok = result err =
+  match call classify "A["[offset,1] offset _ with Empty -> absent | Kept result -> yes | Refused result -> no
+absent: return err
+yes: return ok
+no:
+  add result result 1
+  return ok
+end
+
 private proc copy_if<T> in value:T enabled:word mark:word copied?:T marker?:word ok = copied marker err =
   eq enabled 1 ?
   dup copied value

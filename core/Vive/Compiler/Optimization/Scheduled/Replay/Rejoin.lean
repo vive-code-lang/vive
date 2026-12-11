@@ -24,7 +24,7 @@ theorem joined (old : Live p policy a.proc b.proc pc s s ls rs)
   have agrees : Banks.joinedSlots s f x z = Banks.joinedSlots s f x' z' := by
     unfold Banks.joinedSlots
     rw [restored us,restored vs]
-  refine ⟨?_,?_,by rw [agrees]; rfl,by simp [Banks.joinedRows,Banks.reassign_size,old.width],Banks.reassign_keys (Banks.reassign_keys old.banks ms) ns⟩
+  refine ⟨?_,?_,by rw [agrees]; rfl,by simp [Banks.joinedRows,restoreArgs_size,old.width],Banks.reassign_keys (Banks.reassign_keys old.banks ms) ns⟩
   · refine Interleaving.replayJoin (trace := Prior p policy a.proc) left ?_ ?_ ?_
     · intro _ _ gate
       exact old.past.scheduled gate .gate

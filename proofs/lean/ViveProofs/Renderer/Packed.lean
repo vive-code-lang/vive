@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes
 import Vive.C.Word
 import ViveProofs.Renderer.WordHelpers
 import ViveProofs.Renderer.Packed.Helper

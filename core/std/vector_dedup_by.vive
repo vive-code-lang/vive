@@ -65,17 +65,17 @@ bind settle_vector_dedup_value<ImplicitDedupSettlement,_> drop_dedup_value
 
 private fn vector_equal_projected_keys<P,S,T,K> edit policy edit settlement edit later earlier -> same
   let a b:K, equal
-  invoke project_vector_dedup_key policy later a ?
-  invoke project_vector_dedup_key policy earlier b else first_only
+  project_vector_dedup_key policy later a ?
+  project_vector_dedup_key policy earlier b else first_only
   left = &a
   right = &b
   if try invoke equal_vector_dedup_keys(settlement, left, right, equal)
-    invoke settle_vector_dedup_value settlement b else first_only
-    invoke settle_vector_dedup_value settlement a ?
+    settle_vector_dedup_value settlement b else first_only
+    settle_vector_dedup_value settlement a ?
     return equal
-  invoke settle_vector_dedup_value settlement b -> first_only, first_only
+  settle_vector_dedup_value settlement b -> first_only, first_only
   first_only:
-  invoke settle_vector_dedup_value settlement a either
+  settle_vector_dedup_value settlement a either
   fail
 
 # The comparison borrows neither resident across the next iteration. Its ordinary
@@ -90,7 +90,7 @@ private record ProjectedDedupComparison
 private method decide_vector_dedup_pair<D,P,S,T,K>(policy:P settlement:S later earlier:T same?:word) ok = same err =
 
 private fn compare_vector_dedup_items<P,S,T,K> edit policy, settlement edit later earlier -> same
-  invoke same_vector_dedup_items policy later earlier same ?
+  same_vector_dedup_items .. ?
 bind decide_vector_dedup_pair<MutableDedupComparison,_,_,_,_> compare_vector_dedup_items
 bind decide_vector_dedup_pair<ProjectedDedupComparison,_,_,_,_> vector_equal_projected_keys
 
@@ -106,7 +106,7 @@ private fn adjacent<D,P,S,T,K> edit vec edit policy edit settlement
   compact.next cursor earlier else finish
   next:
   compact.next cursor later else keep_last
-  invoke decide_vector_dedup_pair<D,P,S,T,K> policy settlement later earlier same else restore
+  decide_vector_dedup_pair<D,P,S,T,K> .. else restore
   if !same
     drop(same)
     keep_earlier:
@@ -114,7 +114,7 @@ private fn adjacent<D,P,S,T,K> edit vec edit policy edit settlement
     move later earlier
     goto next
   drop(same)
-  invoke settle_vector_dedup_value settlement later -> next, keep_interrupted
+  settle_vector_dedup_value settlement later -> next, keep_interrupted
   keep_last:
   compact.keep cursor earlier -> finish, keep_last
   finish:
@@ -167,13 +167,13 @@ private fn first_shared_duplicate<P,T> edit data:ref<Vector<T>> edit policy -> s
   pos = 1
   read_right:
   buffer.borrow right data pos else end_left
-  invoke same_vector_neighbors policy right left same else refused
+  same_vector_neighbors policy right left same else refused
   drop(left)
   if !same
     drop(same)
     pos +%= 1
     buffer.borrow left data pos else end_right
-    invoke same_vector_neighbors policy left right same else refused
+    same_vector_neighbors policy left right same else refused
     drop(right)
     guard same == 0 else found_left
     drop(same)
@@ -199,7 +199,7 @@ private fn first_shared_duplicate<P,T> edit data:ref<Vector<T>> edit policy -> s
 
 private fn match_shared_resident<P,T> edit policy edit later edit earlier:ref<T> -> same
   view = &later
-  invoke same_vector_neighbors policy view earlier same ?
+  same_vector_neighbors policy view earlier same ?
 
 # Hold the survivor outside the cursor while comparing a run. Both read sites
 # borrow that same survivor. A distinct resident starts the next run.
@@ -222,13 +222,13 @@ fn vector_dedup_by_ref<P,T> edit vec edit policy
   match_shared_resident .. earlier_view same else failed_comparison
   guard same != 0 else changed
   drop(same)
-  invoke settle_vector_dedup_value policy later else failed_disposal
+  settle_vector_dedup_value policy later else failed_disposal
   compact.next cursor later else last
   match_shared_resident .. earlier_view same else failed_comparison
   guard same != 0 else changed
   drop(same)
   first_discard:
-  invoke settle_vector_dedup_value policy later -> read_first, failed_disposal
+  settle_vector_dedup_value policy later -> read_first, failed_disposal
   changed:
   drop same, earlier_view
   keep:

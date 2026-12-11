@@ -16,7 +16,8 @@ def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name
   let counts ← s.resolveCounts (p.ranges.map RangeSite.count)
   let script ← Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
     p.calculations {} p.reads p.predicates counts
-  return {script with loans := ← outstanding script p.calls}
+  let children := (s.slice?.bind (·.original?)).elim [] (fun d => (Core.ExclusiveSlices.children d).map (·.name))
+  return {script with loans := ← outstanding script p.calls, children}
 
 def shapeOf (l : CountLoop) : CountLoop := {l with tables := none}
 

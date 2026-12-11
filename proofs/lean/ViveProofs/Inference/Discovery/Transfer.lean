@@ -25,10 +25,7 @@ abbrev bounded (q : Data) := Bounded q.forest.nodes
 abbrev fits (q : Data) (σ : Assignment) := Fits q.forest.nodes σ
 
 theorem subscribe_todo (p : Pending old) (i : Var) :
-    (p.subscribe i).queue.todo = p.queue.todo := by
-  unfold Pending.subscribe
-  dsimp only
-  split <;> rfl
+    (p.subscribe i).queue.todo = p.queue.todo := rfl
 
 theorem join_todo (p : Pending old) (i j : Var) :
     (p.join i j).queue.todo = p.queue.todo := by

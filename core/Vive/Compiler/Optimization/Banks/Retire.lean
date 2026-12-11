@@ -6,7 +6,6 @@ a close. The slot, memory and final receipt derive from the ordinary
 release step. The saved stack and bank identity survive the close. -/
 namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
-private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
 
 def close (r : System.Row) := r.close?.getD r
 def changes (proc : CheckedProc) (rows : Rows) : Op → Rows

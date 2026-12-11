@@ -184,4 +184,4 @@ pub run(cap:Count,item:Value,index:Count,replacement:Value)->Result[Value,Empty]
         direct = self.replace_one(self.source, 'saved=Value(cell.value);', 'saved=cell.value;')
         direct = self.replace_one(direct, 'checked:=Small(cell.value);', 'checked:Small:=cell.value;')
         self.assertEqual(export(self.checked(direct), 'run')[0], export(self.checked(), 'run')[0])
-        self.refused(direct.replace('checked:Small:=', 'checked:='), code='S_UNSUPPORTED')
+        self.refused(direct.replace('checked:Small:=', 'checked:='), code='S_INFERENCE')

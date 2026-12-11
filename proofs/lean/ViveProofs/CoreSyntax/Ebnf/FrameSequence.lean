@@ -1,33 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.FrameClause
 
-/-! Expand a physical field word into EBNF terminals at its colon.
-    Repetition then corresponds to concatenating the terminal blocks
-    of consecutive source words or complete clauses. -/
+/-! Expand a physical field word into EBNF terminals at its colon. -/
 namespace ViveProofs.CoreSyntax.Ebnf
-open Grammar.Rule (ref many)
-
-theorem series {P : α → Prop} {emit : α → List String}
-    (one : ∀ ws, Accepts g shape ws ↔ ∃ a, P a ∧ ws = emit a) :
-    Accepts g (many shape) ws ↔ ∃ xs, (∀ x ∈ xs, P x) ∧ ws = List.flatMap emit xs := by
-  constructor
-  · intro h
-    generalize eq : many shape = t at h
-    induction h with
-    | nil => exact ⟨[],by simp,rfl⟩
-    | more first _ _ ih =>
-      cases eq
-      obtain ⟨a,ok,rfl⟩ := (one _).mp first
-      obtain ⟨tail,all,rfl⟩ := ih rfl
-      exact ⟨a::tail,List.forall_mem_cons.mpr ⟨ok,all⟩,by simp⟩
-    | _ => cases eq
-  · rintro ⟨xs,all,rfl⟩
-    induction xs with
-    | nil => exact .nil
-    | cons x xs ih =>
-      obtain ⟨ok,rest⟩ := List.forall_mem_cons.mp all
-      rw [List.flatMap_cons]
-      exact .more ((one _).mpr ⟨x,ok,rfl⟩) (ih rest)
+open Grammar.Rule (ref)
 
 namespace FrameRules
 

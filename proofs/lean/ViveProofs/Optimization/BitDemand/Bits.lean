@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.BitDemand
+import Vive.Core.Optimize.BitDemand.Masks
 
 /-! Agreement on the observed bits of a pair of logical and physical words. -/
 namespace ViveProofs.Optimization.BitDemand

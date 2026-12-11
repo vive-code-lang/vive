@@ -23,7 +23,7 @@ fn set_len<K>(&set) -> n
   len set.map n?
 
 fn set_read_len<K>(&set) -> n
-  return set_len<K>(set)?
+  return set_len(set)?
 
 fn set_is_empty<K>(&set) -> empty
   set_read_len .. ?
@@ -61,7 +61,7 @@ namespace
 static for kind in [first, last]
   fn btree_set_pop_{kind}<K>(edit set) -> key:K
     let pair:KeyValue<K,word>
-    invoke btree_pop_{kind}<K,word>(set.map, pair) ?
+    btree_pop_{kind}(set.map, pair)?
     move pair.key key
 
 fn btree_set_drop<K>(take set)
@@ -144,7 +144,7 @@ static for (kind, variant) in [(from, lower), (to, upper)]
   fn btree_set_range_{kind}<K> ..Reader edit variant:ref<K> strict -> range
     let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map
     ref.field map set map
-    invoke btree_range_{kind}<K,word>(map, variant, strict, inner) ?
+    btree_range_{kind}(map, variant, strict, inner)?
     pack range inner
 
 fn btree_set_range<K> ..Reader edit lower:ref<K> lower_strict edit upper:ref<K> upper_strict -> range
@@ -158,7 +158,7 @@ static for step _ in IterSteps
     let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
     map = &set.map
     with edit range as ..
-      invoke btree_range_{step} map inner pair ?
+      btree_range_{step} map inner pair ?
       key = &pair.key
 
 namespace btree
@@ -382,7 +382,7 @@ static for step _ in IterSteps
   fn btree_set_into_{step}<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
     let pair:KeyValue<K,word>, unit
     with edit iter as ..
-      invoke btree_into_{step} inner pair ?
+      btree_into_{step} inner pair ?
       unpack pair key unit
 
 namespace btree
@@ -705,7 +705,7 @@ private record SetRetainVisit<K> pos:BTreeReadVisit<K,word>
 fn retain<K>(take set) -> scan ! set
   let tree:BTreeMap<K,word>, inner:BTreeRetain<K,word>
   with move set as tree
-    invoke btree_retain tree inner ?
+    btree_retain tree inner ?
     pack scan inner
 
 namespace btree_set_retain
@@ -713,7 +713,7 @@ namespace btree_set_retain
 fn next<K> take scan -> visit ! scan
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
   with move scan as inner
-    invoke btree_retain_read_next inner pos ?
+    btree_retain_read_next inner pos ?
     pack visit pos
 
 fn key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>
@@ -723,13 +723,13 @@ fn key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>
 fn keep<K> take visit -> scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
   with move visit as ..
-    invoke btree_retain_read_keep pos inner ?
+    btree_retain_read_keep pos inner ?
     pack scan inner
 
 fn remove<K> take visit -> key:K, scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>, pair:KeyValue<K,word>, unit
   with move visit as ..
-    invoke btree_retain_read_take pos pair inner ?
+    btree_retain_read_take pos pair inner ?
     unpack pair key unit
     drop(unit)
     pack scan inner
@@ -739,7 +739,7 @@ namespace btree
 fn set_retain_finish<K> take scan -> set ! scan
   let inner:BTreeRetain<K,word>, tree:BTreeMap<K,word>
   with move scan as inner
-    invoke retain_finish inner tree ?
+    retain_finish inner tree ?
     pack set tree
 
 fn set_split_off<K>(edit set, edit query:ref<K>) -> upper:BTreeSet<K>

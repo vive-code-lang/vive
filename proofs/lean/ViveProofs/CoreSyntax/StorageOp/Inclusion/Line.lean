@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.StorageOp.Inclusion.Request
 import ViveProofs.CoreSyntax.StorageOp.Inclusion.Private
 import ViveProofs.CoreSyntax.StorageOp.Resolver.Line
-import ViveProofs.CoreSyntax.StorageOp.Data.Nominals
+import ViveProofs.CoreSyntax.StorageOp.Nominals
 
 /-! Complete lexical inclusion for physical instruction resolution.
     A source spelling resolved directly in a linked worker derives

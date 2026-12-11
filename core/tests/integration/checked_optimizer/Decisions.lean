@@ -19,7 +19,7 @@ private def bounds (source : Checked) (name : String) : Result (List Bool) := do
 private def projections (path : System.FilePath) : IO Unit := do
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("shared",1),("adjacent",2),("delegated",2),("mutable",0),("escaped",0),("observed",0),
-                        ("sibling",0),("joined",0),("fields",0)] do
+                        ("shared_twice",1),("observed_after_read",0),("sibling",0),("joined",0),("fields",0)] do
     let graph ← IO.ofExcept (lowerKeys source name)
     let q ← IO.ofExcept (graph.procedure name)
     let kept := Optimizer.retainedInputs graph
@@ -77,7 +77,7 @@ def main (args : List String) : IO Unit := do
   predicates source
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("ordered_reads",[true,false]), ("interval_reads",[false,true]),
-                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),
+                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("move_reads",[false,false]), ("record_margin",[false,true]),
                         ("record_field",[true,true,true]), ("record_copy_join",[true]), ("record_mixed_join",[false]), ("copied_call",[false,false]), ("chained_field",[true]), ("reused_extent",[true]), ("repainted",[true,true]), ("register_guard",[true]), ("weakening_loop",[false]),
                         ("read_field",[true]), ("read_sized",[true]), ("rebound_window",[true,false])] do
     let decisions ← IO.ofExcept (bounds source name)

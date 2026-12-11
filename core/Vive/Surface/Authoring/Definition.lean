@@ -33,7 +33,7 @@ private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token
 
 /-- A parameter default stays inside the input group. A trailing result
     default can precede a second equals sign introducing the inline body. -/
-private def inlineMarker? (tokens : Array Token) : Option Token := do
+def inlineMarker? (tokens : Array Token) : Option Token := do
   let i ← Frame.Logical.bodyMarker? tokens true
   if Frame.Logical.Direct.afterDefault? tokens i == some "=" then
     (tokens.extract (i+1) tokens.size).find? (·.text == "=")

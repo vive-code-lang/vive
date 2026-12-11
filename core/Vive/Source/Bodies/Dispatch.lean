@@ -35,6 +35,7 @@ inductive Directive where
   | interface (until_ : Rows.Cursor) (declarations : Array Declaration)
   | logical
   | fileGroup
+  | quotedImport
 
 def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
@@ -48,6 +49,7 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
       if let some count := Surface.Lexer.noteRows? slice then return some (.note count)
     if RowHead.begins slice ["arithmetic"] then return some .arithmetic
     if fileGroupDirective slice then return some .fileGroup
+    if (RowHead.after? slice.trimLeft "import").any (·.front == '"') then return some .quotedImport
     if RowHead.begins slice ["import","proc"] then return some .metadata
     if isNamespace slice then return some .namespace_
     if isPlaceDeclaration slice then return some .places
