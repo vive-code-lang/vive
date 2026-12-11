@@ -44,15 +44,11 @@ def main(argv=None):
                 extra['include_context'] = True
             result = implementation.inspect(args.source, args.entry, **extra)
         else:
-            with args.body_file.open('rb') as stream:
-                data = stream.read()
-            result = implementation.apply(args.source, args.entry, args.expect,
-                                          data.decode('utf-8'), **extra)
+            body = args.body_file.read_bytes().decode('utf-8')
+            result = implementation.apply(args.source, args.entry, args.expect, body, **extra)
         print(json.dumps(encode(result), separators=(',', ':'), ensure_ascii=False))
         return 0
-    except CoreSourceRejected as error:
-        result = dict(status='rejected', diagnostic=error.record())
-    except Diagnostic as error:
+    except (CoreSourceRejected, Diagnostic) as error:
         result = dict(status='rejected', diagnostic=error.record())
     except edit.EditError as error:
         result = dict(status='rejected', code=error.code, message=str(error))

@@ -25,7 +25,7 @@ def main(argv):
         parser.add_argument('source', type=Path)
         parser.add_argument('--entry')
         parser.add_argument('--entries', nargs='+')
-        parser.add_argument('--output', type=Path)
+        parser.add_argument('-o', '--output', type=Path)
         parser.add_argument('--export-name')
         parser.add_argument('--calls', choices=('inline','shared','auto'), default='inline')
         parser.add_argument('--within', action='store_true')

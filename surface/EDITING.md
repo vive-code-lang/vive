@@ -187,6 +187,8 @@ The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 
 
 Use `./surface/vive edit` to keep the declaration and replace one brace-delimited body. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
 
+If inspection reports `E_ENTRY` for a framed `fn` or `proc`, use [`./dev edit inspect FILE NAME`](#edit-several-definitions-together). A binding declaration without a body has nothing to replace.
+
 This example repairs a module whose body refers to an unknown name. Inspection can recover the body and revision because the source parses. Pass the returned revision to `apply` with a UTF-8 file containing the complete replacement block, then run the repaired program.
 
 <!-- vive:run -->

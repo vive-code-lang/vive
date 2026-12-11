@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Editor.Index
+import Vive.Editor.Document
 
 /-! The indexed scan sees the same ordered sequence as flattening the remaining lexical rows. -/
 namespace ViveProofs.Diagnostics.Editor

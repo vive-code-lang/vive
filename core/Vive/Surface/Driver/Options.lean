@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Data.Json
+import Vive.Surface.Driver.Wire
 
 namespace Vive.Surface.Driver
 open Lean
 
-def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs JSON] [--output PATH] [--map FILE] [--core-library FILE]"
+def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--map FILE] [--core-library FILE]"
 
 structure Options where
   operation : String
@@ -30,18 +30,33 @@ structure Options where
 def commands := ["check","api","signature","core-api","emit-core","emit-core-export","emit-core-unit",
   "emit-core-exports","run","build","build-lib"]
 
+private def argument (text : String) : Bool := !text.startsWith "--" && text != "-o"
+
+/-- Accept the same unquoted inputs as package calls, or one JSON array. -/
+private def inputArray (args : List String) : Except String (Array Json) := do
+  let values : List Json ← args.mapM fun arg => do
+    if let some n := arg.toInt? then return integerJson n
+    if arg.startsWith "hex:" || arg.startsWith "span:" then return .str arg
+    Json.parse arg
+  match values with
+  | [.arr xs] => return xs
+  | _ => return values.toArray
+
 private partial def flags (o : Options) : List String → Except String Options
   | [] => return o
   | "--within" :: rest => flags {o with within_ := true} rest
   | "--bundle" :: rest => flags {o with bundle := true} rest
+  | "--inputs" :: rest => do
+    let (values,rest) := rest.span argument
+    flags {o with inputs := ← inputArray values} rest
   | "--entries" :: rest => do
-    let (names,rest) := rest.span (!·.startsWith "--")
+    let (names,rest) := rest.span argument
     if names.isEmpty then throw "--entries requires at least one entry name"
     flags {o with entries := o.entries ++ names.toArray} rest
   | key :: v :: rest => do
     let o ← match key with
       | "--entry" => pure (if o.operation == "emit-core-exports" then {o with entries := o.entries.push v} else {o with entry := some v})
-      | "--output" => pure {o with output := some ⟨v⟩}
+      | "-o" | "--output" => pure {o with output := some ⟨v⟩}
       | "--output-dir" => pure {o with outputDir := some ⟨v⟩}
       | "--map" => pure {o with sourceMap := some ⟨v⟩}
       | "--export-name" => pure {o with exportName := some v}
@@ -49,10 +64,6 @@ private partial def flags (o : Options) : List String → Except String Options
       | "--calls" => do
         unless ["inline","shared","auto"].contains v do throw "expected --calls inline, shared or auto"
         pure {o with calls := v}
-      | "--inputs" => do
-        let val ← Json.parse v
-        let .arr a := val | throw "--inputs must be a JSON array"
-        pure {o with inputs := a}
       | "--opt" => do
         unless ["0","2","s"].contains v do throw "expected --opt 0, 2 or s"
         pure {o with opt := v}
