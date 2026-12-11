@@ -2,16 +2,18 @@
 import Vive.Editor.Edits.Session
 import Vive.Compiler.Coverage
 
-namespace Vive.Editor.Edits
+namespace Vive.Editor
+
+def Project.Linked.evidence (p : Project.Linked) : Compiler.Coverage.Evidence :=
+  .package (p.images.map (·.2.unit)) (p.images.filterMap (·.2.admitted))
+
+namespace Edits
 open Lean (Json toJson)
 
 def Program.evidence (input : Program) : Compiler.Coverage.Evidence :=
-  match input.project? with
-  | none => .standalone input.files?
-  | some project =>
-    let images := project.packages.toList.filterMap fun spec =>
-      (project.images.get! spec.request.identity).toOption
-    .package (images.map (·.unit)) (images.filterMap (·.admitted))
+  match input.admission with
+  | .file _ files => .standalone (some files)
+  | .project linked => linked.evidence
 
 private def reports (input : Program) (names : List String) : Json :=
   if names.isEmpty then Json.mkObj [] else
@@ -23,4 +25,5 @@ private def reports (input : Program) (names : List String) : Json :=
 
 def run : IO UInt32 := serve (some reports)
 
-end Vive.Editor.Edits
+end Edits
+end Vive.Editor

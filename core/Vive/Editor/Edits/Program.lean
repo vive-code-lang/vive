@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Editor.Project
+import Vive.Editor.Project.Linked
 import Vive.Core.Declarations
 import Vive.Surface.Authoring.Definition
 
@@ -58,15 +58,27 @@ private def Syntax.addValue (x : Syntax) (file : String) (f : Surface.CheckedFun
   let row : Value := ⟨f,types.domain f.result,value⟩
   {x with values := x.values.alter site fun vs => some ((vs.getD #[]).push row)}
 
+inductive Admission where
+  | file (checked : Core.Checked) (files : Source.Files)
+  | project (linked : Project.Linked)
+
 structure Program where
-  checked : Core.Checked
+  admission : Admission
   requirements : Core.Requirements.Table
   modules : List Source.Module
   docs : Std.HashMap String Document
   paths : Array String
   authored : Syntax
-  files? : Option Source.Files
-  project? : Option Project
+
+def Program.checked (p : Program) : Core.Checked :=
+  match p.admission with
+  | .file checked _ => checked
+  | .project linked => linked.checked
+
+def Program.project? (p : Program) : Option Project :=
+  match p.admission with
+  | .project linked => some linked.project
+  | .file .. => none
 
 private def standalone (r : Input) : IO Program := do
   let files ← Source.load r.file r.texts
@@ -87,21 +99,17 @@ private def standalone (r : Input) : IO Program := do
     for u in graph.modules do x := x.addModule u.path u.source u.parsed
     if let some f := frontend then
       for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
-  return ⟨checked,requirements,modules,docs,files.sourcePaths,x,some files,none⟩
+  return ⟨.file checked files,requirements,modules,docs,files.sourcePaths,x⟩
 
 private def packages (r : Input) : IO Program := do
   let project ← Project.refresh {packages := r.packages} (.ofList r.texts) none
-  let mut units := #[]
+  let linked ← IO.ofExcept project.link
   let mut modules := #[]
-  let mut docs := {}
   let mut paths := #[]
   let mut x : Syntax := {}
-  for spec in project.packages do
+  for (spec,img) in linked.images do
     let id := spec.request.identity
-    let img ← IO.ofExcept (project.images.get! id)
-    units := units.push img.unit
     let some a := img.admitted | continue
-    docs := docs.insertMany img.docs
     paths := paths ++ a.paths.toArray
     modules := modules ++ a.modules.toArray
     let label := fun disk => id ++ "/" ++ disk
@@ -125,10 +133,9 @@ private def packages (r : Input) : IO Program := do
           let target := Surface.Package.memberName id s.name d.name.text
           x := {x with interfaces := x.interfaces.push <| Json.mkObj [
             ("file",toJson doc.path),("target",toJson target),("range",toJson (chars.valueRange d))]}
-  let checked ← IO.ofExcept (Compiler.Package.link units.toList)
-  let rows := units.toList.flatMap (·.members)
+  let rows := linked.images.flatMap (·.2.unit.members)
   let requirements := Std.HashMap.ofList (rows.map fun m => (m.signature.name,m.requirements))
-  return ⟨checked,requirements,modules.toList,docs,paths,x,none,some project⟩
+  return ⟨.project linked,requirements,modules.toList,linked.documents,paths,x⟩
 
 def load (r : Input) : IO Program :=
   if r.packages.isEmpty then standalone r else packages r

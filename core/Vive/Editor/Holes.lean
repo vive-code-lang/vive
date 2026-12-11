@@ -16,7 +16,7 @@ private def headSite (d : Source.Declaration) :=
     ordinary navigation. An unrelated private helper is never a candidate. -/
 private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) : Result (Std.HashMap (String × Nat × String) String) := do
   let mut names := {}
-  if let some files := p.files? then
+  if let .file _ files := p.admission then
     let scope ← files.callScope doc.path
     for (n,c) in scope.toList do
       if let some path := c.modulePath then
