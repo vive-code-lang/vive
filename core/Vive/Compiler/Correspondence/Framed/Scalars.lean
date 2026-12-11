@@ -49,10 +49,6 @@ def decimal (site : Site) (e : Expr) (dst : Option String) : Read String := do
   effect site "fp.from_bits" [slot, toString bits.toNat]
   return slot
 
-def negative? : Expr → Option String
-  | .unary sign (.literal _ n) => if sign.text == "-" then some ("-" ++ toString n) else none
-  | _ => none
-
 private def intOp (wrapping : Bool) : String → Option String
   | "+" => some (if wrapping then "int.wrap_add" else "int.add")
   | "-" => some (if wrapping then "int.wrap_sub" else "int.sub")

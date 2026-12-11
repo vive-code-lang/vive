@@ -247,7 +247,7 @@ theorem prepared_alias_lookup {p safe : Checked} {sources origins : List Proc}
 theorem prepared_enumerated_default {p safe : Checked} {sources origins : List Proc}
     (prepared : prepare p instances sources = .ok (safe,visits,origins))
     (row : p.methods.lookup callee = some implementations) (defaultBody : implementations.hasDefault = true)
-    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
+    (miss : implementations.targets.lookup (TypeBindings.substTuple types bindings) = none)
     (member : ProcInstance.ofCall callee types bindings ∈ instances)
     (typed : (ProcInstance.ofCall callee types bindings).types.isEmpty = false)
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == callee) = some (proc,original)) :
@@ -259,18 +259,12 @@ theorem prepared_enumerated_default {p safe : Checked} {sources origins : List P
       ∀ {i : Nat} {slot : Slot}, proc.decl.slots[i]? = some slot → (copy.decl.slots[i]?).map (·.ty) =
         some (slot.ty.subst (proc.decl.params.zip (ProcInstance.ofCall callee types bindings).types)) := by
   obtain ⟨symbol,alias⟩ := enumerated_instance_named (p := p) member typed
-  have tuple : ProcInstance.ofCall callee types bindings = ⟨callee,actualTypes bindings types⟩ := by
-    rw [actual_call_types callee]
-    rfl
   obtain ⟨selected,rewrite⟩ := default_call (named := .ofList (nameInstances p instances))
-    (args := args) (windows := windows) (yes := yes) (no := no) row defaultBody miss (tuple ▸ alias)
-  have covered : (ProcInstance.ofCall callee types bindings,symbol) ∈ nameInstances p instances := by
-    obtain ⟨before,after,joined,_⟩ := List.lookup_eq_some_iff.mp alias
-    rw [joined]
-    simp
+    (args := args) (windows := windows) (yes := yes) (no := no) row defaultBody miss alias
+  have covered := alias_member alias
   obtain ⟨_,records⟩ := prepared_instance prepared covered source
   have actual := prepared_alias_lookup prepared covered source
-  refine ⟨symbol,_,alias,tuple ▸ checked_default_dispatch selected,rewrite,actual,rfl,records,?_⟩
+  refine ⟨symbol,_,alias,checked_default_dispatch selected,rewrite,actual,rfl,records,?_⟩
   intro i slot found
   exact instantiate_slot found
 
@@ -279,7 +273,7 @@ theorem prepared_enumerated_default {p safe : Checked} {sources origins : List P
 theorem resolved_default_disposal {p safe : Checked} {i : Nat} {slot : Slot} (image : SafetyImage p safe visits)
     (prepared : prepare p instances sources = .ok (safe,visits,origins))
     (row : p.methods.lookup callee = some implementations) (defaultBody : implementations.hasDefault = true)
-    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
+    (miss : implementations.targets.lookup (TypeBindings.substTuple types bindings) = none)
     (member : ProcInstance.ofCall callee types bindings ∈ instances)
     (typed : (ProcInstance.ofCall callee types bindings).types.isEmpty = false)
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == callee) = some (proc,original))

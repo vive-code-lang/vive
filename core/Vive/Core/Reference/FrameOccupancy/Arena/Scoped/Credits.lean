@@ -23,18 +23,6 @@ abbrev Counts := Credit → Nat
 def plus (a b : Counts) : Counts := fun k => a k + b k
 def nothing : Counts := fun _ => 0
 
-def itemType (d : Proc) (i : Nat) :=
-  match (Check.slotAt d i).ty with
-  | .destinations t | .ref (.destinations t) | .destination t => t
-  | _ => .word
-
-/-- Look up the exact view named by an authored ticket declaration. -/
-def parent (d : Proc) (i : Nat) : Option Nat :=
-  let src := (Check.slotAt d i).exactRoot?.bind (fun name => (Check.slotIndex d name).toOption)
-  match src with
-  | some j => if role d i = some .ticket ∧ Kind d j .view then some j else none
-  | none => none
-
 theorem parent_view (hit : parent d i = some j) : Kind d j .view := by
   unfold parent at hit
   dsimp only at hit

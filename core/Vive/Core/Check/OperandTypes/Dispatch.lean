@@ -152,4 +152,22 @@ macro "typedReads" m:ident rules:readRule* : tactic => `(tactic| (
     (OperandScope.ref => apply through (Matched.checkedRef $m); rintro _ ⟨_,_⟩)
 ))
 
+/-- Interpret local slot facts in the final typing environment. -/
+macro "operandsOf" m:ident rules:readRule* : tactic => `(tactic| (
+  typedReads $m $rules*
+    (expectTy => apply through (Matched.checksType $m); intro _ _)
+    (Check.refElem => apply through (Matched.refElem $m); intro _ _)
+  all_goals try contradiction
+  all_goals try simp only [Matched.ty $m,Matched.origins $m,Matched.args $m] at *
+  all_goals try split
+))
+
+/-- Direct operations have a shape determined by their slot types. -/
+macro "directOperands" : tactic => `(tactic| (
+  operandShape
+  try dsimp only [Typing.Shape,Typing.Object,Typing.Host,Typing.Scalar]
+  try simp_all [Ty.isExclusiveView,Ty.isBorrowed,show (Ty.slice .word).isIntegerSlice = true from rfl]
+  repeat' first | assumption | rfl | constructor
+))
+
 end Vive.Core.Check.OperandScope

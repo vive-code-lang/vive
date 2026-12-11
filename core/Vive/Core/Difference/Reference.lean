@@ -333,7 +333,7 @@ theorem Plan.reference_load {layout : ByteLayout} (p : Plan proc)
     runOp policy s m (.byteLoad dst owner index layout) =
       .ok ⟨true,s.set! dst (some (.word (bytes.wordAt m v.toNat layout))),m⟩ := by
   have get : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
-  simp [runOp,get,read,Nat.not_lt.mpr (p.byte_fits reach admit view read),bind,Except.bind,pure,Except.pure]
+  exact EqualFields.run_field get read (p.byte_fits reach admit view read)
 
 theorem Plan.reference_store {layout : ByteLayout} (plan : Plan proc)
     (reach : Reachable prog policy root args initial proc pc s)

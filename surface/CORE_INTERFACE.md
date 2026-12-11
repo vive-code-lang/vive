@@ -42,9 +42,25 @@ Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on 
 
 A logical header [builds its typed frame](../core/Vive/Surface/Frame/Logical/Schema.lean) directly. For example, `fn status n:word -> err:word = n` returns a word on success. The [physical header](../core/Vive/Source/Signature/Render.lean) says `ok = err:word err =` so the result name and the refusal delimiter are distinct.
 
+Physical and logical procedures share [local declarations](spec/SPEC.md#update-places-and-branch-on-a-condition).
+In a braced body, `a b:u8 := 0;` initializes two bytes, and `let a b:u8;`
+declares them vacant. End a jump label's line at the colon before a fresh binding.
+
+In a physical body, each expression in `return ok(…)` or `return err(…)`
+uses its destination's type. In [the two-byte example](../core/tests/integration/source_forms/frame_places.vive),
+`return ok(a = b, b = u8(n)?);` copies the old `b` into `a` only
+after the conversion succeeds. If it refuses, both bytes are unchanged.
+To swap two owners, write `return ok(first = move second, second = move first);`.
+Each move consumes its source before either destination receives a value.
+
 Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
 
 An emitted `codes` declaration keeps its source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
+
+A saved provider interface carries the same named type properties as a direct
+Core query. For example, `slice.equal` on elements of type `T` can require
+`integer`. Selecting that procedure with `[word]` discharges the property
+through the Core integer check.
 
 For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
 
@@ -119,6 +135,9 @@ If the provider exports `surface_export`, pass another name with `--export-name`
 The default name and generated helpers cannot overlap public procedures imported
 into the unit. A saved interface reserves each public name even if Surface
 cannot read its signature. You can still select another procedure.
+
+In a mixed source file, generated value helpers also avoid every local
+`fn` and `proc` name, including declarations the value entry never calls.
 
 Fixed-input execution generates `main`. If an imported provider already exports
 `main`, rename that procedure or declare it `private` in the provider.

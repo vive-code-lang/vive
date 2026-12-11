@@ -34,6 +34,7 @@ structure RegionEffects where
 def RegionEffects.stableExtent (e : RegionEffects) (slot : Nat) :=
   e.continuing.stableExtent slot
 
+/-- Values with one definition outside the given natural loop. -/
 def invariant (r : Region) : SSA.Value → Bool
   | .input _ | .literal _ | .boolean _ => true
   | .result pc .. | .param pc _ => !r.contains pc

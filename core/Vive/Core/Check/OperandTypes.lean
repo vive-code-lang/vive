@@ -132,6 +132,15 @@ theorem operands (shape : Typing.Shape g op) (ok : Indices g op) : Typing.HasOpe
       case reg => exact ⟨a,List.forall_mem_cons.mpr ⟨ok.2,b⟩⟩
   exact ⟨shape,ready.1,fun i hi => ⟨(ready.2 i hi).1,.inr (ready.2 i hi).2⟩⟩
 
+/-- The fold conjoins one bound per slot or word. Discharge those
+    witnesses first and leave the operation's shape as the only goal. -/
+macro "operandShape" : tactic => `(tactic| (
+  apply operands
+  case ok =>
+    repeat' apply And.intro
+    all_goals first | assumption | exact True.intro
+))
+
 theorem through {run : Result α} {next_ : α → Result β} (checked : Ensures Q run) (after : ∀ i, Q i → Ensures P (next_ i)) :
     Ensures P (run >>= next_) := by
   unfold Ensures at checked
@@ -151,6 +160,9 @@ theorem Matched.checkedLoan (m : Matched d g) : Ensures (fun i => Typed g i t) (
 
 theorem Matched.checkedRef (m : Matched d g) : Ensures (fun i => Typed g i (.ref t)) (d.ref n t) := by
   unfold Ensures; exact fun _ h => m.ref h
+
+theorem Matched.checksType (m : Matched d g) : Ensures (fun _ => g.ty i = t) (expectTy (d.slot i) t) := by
+  unfold Ensures; exact fun _ h => m.expected h
 
 theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (Check.refElem d i) := by
   simp only [Check.refElem,m.ty]

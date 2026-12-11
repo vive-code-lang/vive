@@ -6,7 +6,6 @@ import ViveProofs.Parser.Frames.Slots
 namespace ViveProofs.Parser.Frames
 open Vive.Surface (Cursor)
 open Vive.Surface.Frame (formalWords readFormals formalSlots)
-open Declarations (Parens parens_iff)
 
 def Valued (s : Cursor) := (token s).text = "val" ∧ (token s 1).text ∉ ["?",":",",",")"]
 

@@ -59,33 +59,18 @@ private def param (ts : Tokens) : Option (Variable × Tokens) := do
   let tail := match ts with | .name "const" :: rest => rest | _ => ts
   let .name ty :: rest := tail | none
   if ty.startsWith "vv_ref_" then
-    let .name id :: rest := rest | none
-    guard (Scalar.Lexer.identifier id)
+    let ((id,_),rest) ← Scalar.Parser.declarator .valueOnly rest
     return ({name := id, mode := ⟨.loan,false⟩, alias := some ty},rest)
   let edit := ty == descriptor true
   guard (edit || ty == descriptor false)
-  let (pointer,rest) := match rest with
-    | .symbol "*" :: .name "restrict" :: rest | .symbol "*" :: .name "VV_RESTRICT" :: rest => (true,rest)
-    | .symbol "*" :: rest => (true,rest)
-    | _ => (false,rest)
-  let .name id :: rest := rest | none
-  guard (Scalar.Lexer.identifier id)
+  let ((id,pointer),rest) ← Scalar.Parser.declarator .restricted rest
   return ({name := id, mode := ⟨.bytes edit,pointer⟩},rest)
-
-private def locals : Nat → Tokens → Vars × Tokens
-  | 0,ts => ([],ts)
-  | n+1,ts => match param ts with
-    | some (v,.symbol ";" :: tail) =>
-      if v.mode.pointer then ([],ts) else
-      let (more,tail) := locals n tail
-      (v::more,tail)
-    | _ => ([],ts)
 
 def declarations : Scalar.Parser.Declarations Variable where
   signature
     | .name "bool" :: ts => Scalar.Parser.functionHeadWith param ts
     | _ => none
-  locals ts := locals ts.length ts
+  locals := Scalar.Parser.localDeclsWith fun ts => (param ts).filter fun (v,_) => !v.mode.pointer
   name := Variable.name
 end Parser
 

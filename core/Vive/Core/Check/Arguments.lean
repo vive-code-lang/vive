@@ -66,8 +66,22 @@ def Proc.positionUses (d : Proc) (root : String) : Bool :=
     !s.ty.isWindow && s.roots.contains root &&
       (s.live || d.liveOnExit true s || d.liveOnExit false s)
 
+/-- A single projection needs one slot lookup. For sibling windows, visit
+    each position holder once, looking up its roots among the projected names. -/
+def Proc.projectsPosition (d : Proc) (ws : List CallWindow) : Bool :=
+  match ws with
+  | [] => false
+  | [w] => d.args[w.position]?.any (fun root => d.positionUses root.name)
+  | _ =>
+    let holders := d.args.filter (fun s => s.origins.isSome && !s.ty.isWindow)
+    if holders.isEmpty then false else
+      let slots := d.args.toArray
+      let names := Std.HashSet.ofList (ws.filterMap fun w => slots[w.position]?.map (·.name))
+      holders.any fun s =>
+        s.roots.any names.contains && (s.live || d.liveOnExit true s || d.liveOnExit false s)
+
 def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=
-  if ws.any (fun w => d.args[w.position]?.any (fun root => d.positionUses root.name)) then
+  if d.projectsPosition ws then
     throw "a scoped position requires its original byte view across the call"
   else pure ()
 

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Environment
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Problem
 import Vive.Surface.Ownership.Signatures
 
 /-! Allocate shared signature cells and decide when a body can use them. -/

@@ -72,12 +72,14 @@ class NamedExports(unittest.TestCase):
 
     def test_option_rejects_other_commands_before_source_or_tool_work(self):
         for command in ('check', 'api', 'core-api', 'emit-core', 'run', 'build'):
-            with self.subTest(command=command):
-                run = subprocess.run([ROOT / 'surface/vive', command, '/nonexistent/named.vive',
-                                      '--export-name', 'chosen'], capture_output=True, text=True)
-                self.assertEqual(run.returncode, 3, run.stderr)
-                self.assertIn('only by emit-core-export', json.loads(run.stderr)['message'])
-                self.assertEqual(run.stdout, '')
+            for flag, value, hint in (('--export-name', 'chosen', 'only by emit-core-export'),
+                                      ('--calls', 'shared', 'emit-core-exports')):
+                with self.subTest(command=command, flag=flag):
+                    run = subprocess.run([ROOT / 'surface/vive', command, '/nonexistent/named.vive',
+                                          flag, value], capture_output=True, text=True)
+                    self.assertEqual(run.returncode, 3, run.stderr)
+                    self.assertIn(hint, json.loads(run.stderr)['message'])
+                    self.assertEqual(run.stdout, '')
 
 
 if __name__ == '__main__': unittest.main()

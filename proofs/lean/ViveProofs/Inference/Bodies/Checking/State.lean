@@ -23,7 +23,7 @@ def Keeps (p : Ty → Prop) (lang : Language) (m : Discover a α) :=
 
 namespace Keeps
 
-variable {p : Ty → Prop} {lang : Language} {old : Agenda}
+variable {p : Ty → Prop} {lang : Language} {old : Agenda → Prop}
 
 theorem pure (x : α) : Keeps p lang (pure x : Discover old α) := fun _ h => h
 theorem get : Keeps p lang (get : Discover old (Snapshot old)) := fun _ h => h

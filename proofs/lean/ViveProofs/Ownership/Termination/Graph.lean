@@ -15,7 +15,7 @@ allows arbitrary native responses and every initial store.
 namespace ViveProofs.Ownership.Termination
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names memo)
+open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names Level)
 
 def edges (q : CheckedProc) (pc : Nat) := (q.code[pc]?.map Instr.successors).getD []
 
@@ -81,24 +81,21 @@ abbrev Rule (g : Checked) := (names : Names (Quiet g)) → (q : CheckedProc) →
 
 def acyclic : Rule g := fun names q => (graph names q (q.code.size+1) 0).run' {}
 
-def hierarchy (keys : List String) (rule : Rule g) : Nat → Names (Quiet g)
-  | 0 => fun n => .error s!"{n}: possible recursive supply"
-  | d+1 =>
-    let lower := Thunk.mk fun _ => hierarchy keys rule d
-    memo keys fun n => do
-      match found : Machine.findProc g n with
-      | .error _ => return ⟨by rintro _ _ _ _ _ _ ⟨_,hit,_⟩; simp [found] at hit⟩
-      | .ok q =>
-        if native : q.decl.nativeLeaf.isSome then
-          return ⟨by
-            rintro _ _ _ _ _ _ ⟨_,hit,local_,_⟩
-            cases Except.ok.inj (hit.symm.trans found)
-            rw [native] at local_
-            contradiction⟩
-        let ⟨ok⟩ ← rule (fun n => lower.get n) q
-        return ⟨stable found ok⟩
-
 def supplied (g : Checked) (rule : Rule g := acyclic) : Names (Quiet g) :=
-  hierarchy (g.procs.map (·.decl.name)) rule (g.procs.length+1)
+  let keys := g.procs.map (·.decl.name)
+  let base : Names (Quiet g) := fun n => .error s!"{n}: possible recursive supply"
+  let step : Names (Quiet g) → Names (Quiet g) := fun lower n => do
+    match found : Machine.findProc g n with
+    | .error _ => return ⟨by rintro _ _ _ _ _ _ ⟨_,hit,_⟩; simp [found] at hit⟩
+    | .ok q =>
+      if native : q.decl.nativeLeaf.isSome then
+        return ⟨by
+          rintro _ _ _ _ _ _ ⟨_,hit,local_,_⟩
+          cases Except.ok.inj (hit.symm.trans found)
+          rw [native] at local_
+          contradiction⟩
+      let ⟨ok⟩ ← rule lower q
+      return ⟨stable found ok⟩
+  (Level.hierarchy keys ⟨base⟩ step (keys.length+1)).read
 
 end ViveProofs.Ownership.Termination

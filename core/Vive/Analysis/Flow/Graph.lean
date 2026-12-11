@@ -10,6 +10,13 @@ inductive Visit (step : Nat → σ → Nat → σ → Prop) (initial : σ) : Nat
 /-- Each outgoing edge carries the event observed on that outcome. -/
 abbrev FlowGraph (ε : Type) := Array (List (Nat × ε))
 
+/-- A repeated destination can still carry two different transitions.
+    Combine the outcomes only if their labels agree as well. -/
+@[inline] def FlowGraph.coalesce [DecidableEq ε] (edges : List (Nat × ε)) :=
+  match edges with
+  | [a,b] => if a = b then [a] else edges
+  | _ => edges
+
 abbrev FlowGraph.Step (g : FlowGraph ε) (permits : ε → σ → σ → Prop) (pc : Nat) (x : σ) (dst : Nat) (y : σ) :=
   ∃ e, (dst,e) ∈ g[pc]?.getD [] ∧ permits e x y
 

@@ -18,7 +18,7 @@ formals. Control flow and the body still need to satisfy the contract.
 namespace ViveProofs.CoreSyntax.Resolved
 open Vive.Core
 open Vive.Source (Signature Formal)
-open Vive.Frontend.Header (Resolve distinct)
+open Vive.Frontend.Header (Resolve)
 open CoreSyntax.Header (bind_iff)
 
 private def table (args : List Slot) :=
@@ -92,10 +92,6 @@ structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc fi
     valueInputs := (s.formals.filter (·.byValue)).map (·.name), requiredReadOnly := s.requiredReadOnly,
     imports, capabilities := p.capabilities, args := p.args, yes := p.yes, no := p.no,
     locals := [], labels := [], body := #[] }
-
-theorem distinct_iff : distinct kind names = .ok () ↔ names.Nodup := by
-  rw [← allDistinct_iff]
-  cases eq : Vive.allDistinct names <;> simp [distinct, eq, pure, Except.pure, throw]
 
 theorem read_iff : Vive.Frontend.Header.read resolve imports loc file name private_ s = .ok p ↔
     ∃ n, Contract resolve imports loc file name private_ s n p := by

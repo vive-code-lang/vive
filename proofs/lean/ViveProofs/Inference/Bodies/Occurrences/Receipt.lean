@@ -67,7 +67,7 @@ theorem overwrite (tok : Token) (t u : Ty) : label tok u ++ label tok t = label 
 
 def reference (t : Token) (ty : Ty) := label t ty ++ record t.toSite ty
 def proc (t : Token) (ty : Ty) := record t.toSite ty (some (.procedure t.text))
-def conversion (n : Token) (dest t : Ty) := demand t ++ record n.toSite dest (some (.convert dest))
+def conversion (n : Token) (dest t : Ty) := demand t ++ record n.toSite dest (some .convert)
 
 def unaryTail (t : Token) (ty : Ty) := (if t.text = "!" then skip else demand ty) ++ record t.toSite ty
 

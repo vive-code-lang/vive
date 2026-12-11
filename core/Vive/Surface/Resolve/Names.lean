@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Source.Targets
 import Vive.Surface.Intrinsic
 import Vive.Surface.Lanes
@@ -58,22 +59,21 @@ def Scope.problem (s : Scope) (t : Token) (code msg : String) : Except String α
 /-- Resolve an imported member against the named import, never by searching the
     global declaration table. A local missing spelling can still be an outcome tag. -/
 def member (names : Names) (scope : Scope) (t : Token) : Except String (Scope × String × Option Decl) := do
-  match t.text.splitOn "." with
-  | [n] => return (scope,n,scope.declarations[n]?)
-  | [alias,n] =>
-    -- A caller-local projection carries this module's full-word domain.
-    if let some d := scope.declarations[t.text]? then return (scope,t.text,some d)
-    let some target := scope.imports[alias]? | scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
-    let some target := names.modules[target]? |
-      scope.problem t "S_IMPORT" s!"imported module '{target}' is unavailable"
-    let some d := target.declarations[n]? |
-      scope.problem t "S_VISIBILITY" s!"member '{n}' is unavailable in module '{target.unit.parsed.name.text}' ({target.unit.label})"
-    unless d.isPublic do
-      let location := s!"{target.unit.label}:{d.name.line}:{d.name.column}"
-      scope.problem t "S_VISIBILITY" <| Source.privateMemberMessage "member" t.text location
-        "Mark the declaration 'pub' to export it or use a public member of that module."
-    return (target,n,some d)
-  | _ => scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
+  let some (alias,n) := Identifier.qualified t.text | return (scope,t.text,scope.declarations[t.text]?)
+  let missing := "qualified name requires an imported qualifier and member"
+  if alias.contains '.' then scope.problem t "S_IMPORT" missing
+  -- A caller-local projection carries this module's full-word domain.
+  if let some d := scope.declarations[t.text]? then return (scope,t.text,some d)
+  let some target := scope.imports[alias]? | scope.problem t "S_IMPORT" missing
+  let some target := names.modules[target]? |
+    scope.problem t "S_IMPORT" s!"imported module '{target}' is unavailable"
+  let some d := target.declarations[n]? |
+    scope.problem t "S_VISIBILITY" s!"member '{n}' is unavailable in module '{target.unit.parsed.name.text}' ({target.unit.label})"
+  unless d.isPublic do
+    let location := s!"{target.unit.label}:{d.name.line}:{d.name.column}"
+    scope.problem t "S_VISIBILITY" <| Source.privateMemberMessage "member" t.text location
+      "Mark the declaration 'pub' to export it or use a public member of that module."
+  return (target,n,some d)
 
 def typeName (names : Names) (s : Scope) (t : Token) : Except String Token := do
   let declared := fun n => s.declarations[n]?.any (fun d => isType d.value)
@@ -82,10 +82,8 @@ def typeName (names : Names) (s : Scope) (t : Token) : Except String Token := do
   unless d.any (fun d => isType d.value) do s.problem t "S_TYPE" s!"unknown type {t.text}"
   return {t with text := names.canonical owner.unit.parsed.name.text n true}
 
-def typeRef (names : Names) (s : Scope) : TypeRef → Except String TypeRef
-  | .named t => .named <$> typeName names s t
-  | .host t => pure (.host t)
-  | .result ok err => do return .result (← typeName names s ok) (← typeName names s err)
+def typeRef (names : Names) (s : Scope) (ref : TypeRef) : Except String TypeRef :=
+  ref.mapNamesM (typeName names s)
 
 /-- A template binder is lexical type syntax, never a global domain declaration.
     Free references still pass through the ordinary visibility/name authority. -/
@@ -93,24 +91,8 @@ def scopedTypeName (names : Names) (s : Scope) (parameters : Array Token)
     (t : Token) : Except String Token :=
   if parameters.any (·.text == t.text) then pure t else typeName names s t
 
-def scopedTypeRef (names : Names) (s : Scope) (parameters : Array Token) :
-    TypeRef → Except String TypeRef
-  | .named t => .named <$> scopedTypeName names s parameters t
-  | .host t => pure (.host t)
-  | .result ok err => do
-    let ok ← scopedTypeName names s parameters ok
-    let err ← scopedTypeName names s parameters err
-    return .result ok err
-
-private def annotation (names : Names) (s : Scope) (parameters : Array Token)
-    (t : Token) : Except String Token := do
-  -- Syntax retains the structured spelling for local annotations as a single token.
-  if t.text.startsWith "Result[" then
-    if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then
-      let ty ← scopedTypeRef names s parameters (.result {t with text := ok} {t with text := err})
-      return {t with text := ty.spelling}
-  if t.text.startsWith "host " then return t
-  scopedTypeName names s parameters t
+def scopedTypeRef (names : Names) (s : Scope) (parameters : Array Token) (ref : TypeRef) : Except String TypeRef :=
+  ref.mapNamesM (scopedTypeName names s parameters)
 
 def functionName (names : Names) (s : Scope) (t : Token) : Except String Token := do
   let (owner,n,d) ← member names s t
@@ -133,10 +115,7 @@ def rewrite (ns : Names) (s : Scope) (parameters : Array Token) : NameRewrite wh
   call := fun t =>
     if parameters.any (·.text == t.text) then pure {t with role := .spelling t.text}
     else callName ns s t
-  annotation := annotation ns s parameters
-  field e _ := do
-    if let .name t := e then
-      if s.imports.contains t.text then s.problem t "S_UNSUPPORTED" "imported members are types or direct calls in this profile"
+  annotation := NameRewrite.localType (scopedTypeName ns s parameters) (scopedTypeRef ns s parameters)
 
 def declaration (ns : Names) (s : Scope) (d : Decl) : Except String Decl := do
   let key := fun (t : Token) (type : Bool) => {t with text := ns.canonical s.unit.parsed.name.text t.text type}

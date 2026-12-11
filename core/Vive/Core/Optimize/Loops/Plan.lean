@@ -127,7 +127,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     (descriptors : Thunk CallFrame.Plan) (proved : Nat → Bool)
     (localWords : Region → List (Nat × UInt64) := fun _ => []) : Plans p stored := Id.run do
   let ⟨info,defs,facts,ordinary,entryBounds,entry,words⟩ := analysis
-  let work := Thunk.mk fun _ => Work.regions p info.directOwners (info.regions.map (·.parent))
+  let work := deferredIndex fun _ => Work.regions p info.directOwners (info.regions.map (·.parent))
   let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
   let inputWords := fun (r : Region) => words.getD r.header []
   let replay := Thunk.mk fun _ => Definitions.build p effects info
