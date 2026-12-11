@@ -347,8 +347,8 @@ def evidence(project, before, after, targets, moves, checks, proc, *, coverage):
     for case, observed in zip(checks, observations['checks'], strict=True):
         matches = json.dumps(observed, sort_keys=True) == json.dumps(case['expect'], sort_keys=True)
         results.append(dict(case, actual=observed, passed=matches and 'error' not in observed))
-    proofs = {s: dict(selector=after.symbols[s], **r.get('exports', [r])[0])
-              for s, r in observations['proofs'].items()} if coverage else None
+    proofs = {name: dict(selector=after.symbols[name], **row)
+              for name, row in observations['proofs'].items()} if coverage else None
     modes = {k: after.arithmetic(k) for k in targets if k in after.spans and after.arithmetic(k)}
     result = dict(checked=dict(files=sorted(after.texts), procedures=len(after.symbols)),
                   changed_contracts=changes, changed_calls=bindings, affected_callers=callers,

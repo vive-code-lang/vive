@@ -37,8 +37,7 @@ private def FileInput.external (input : FileInput) (name : String) (passes : Lis
     (renderedViews src.catalog src.input graph q types units named).toList.map ("renderedViews", ·) ++
     (renderedHost p graph q units).toList.map ("renderedHost", ·)
   if claims.isEmpty then throw s!"no public export reader for '{name}'"
-  let row := JsonOutput.object [("procedure",.string key),("sourceName",.string q.decl.sourceName),
-    ("location",.string q.decl.location),("proofs",JsonOutput.object claims)]
+  let row := JsonOutput.object (entryLabel q.decl ++ [("proofs",JsonOutput.object claims)])
   return JsonOutput.object [("symbol",.string units.request.symbol),("without",JsonOutput.encode passes),
     ("exports",JsonOutput.encode [row])]
 
