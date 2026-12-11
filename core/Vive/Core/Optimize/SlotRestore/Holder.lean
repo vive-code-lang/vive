@@ -46,4 +46,11 @@ def stableIndex (idx : Arg) (op : Op) (ok : Bool) : Bool :=
 @[inline] def Holder.indexedAfter? (table : Holder) (idx : Arg) (op : Op) (ok : Bool) : Option Holder :=
   if stableIndex idx op ok then table.after? op ok else none
 
+/-- Writes that simply invalidate a key or a location. Transfers into
+    products and octet loan returns must follow the individual holder. -/
+@[inline] def overwrites? (op : Op) (ok : Bool) : Option (List Nat) :=
+  match op with
+  | .pack .. | .unpack .. | .returnOctets .. => none
+  | _ => inline (ScalarInputs.written ok op)
+
 end Vive.Core.SlotRestore

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallFrameProof
+import Vive.Core.Optimize.SlotRestore.Location
 import Vive.Core.Optimize.SlotRestore.Projection
 
 namespace Vive.Core.SlotRestore
@@ -74,33 +74,28 @@ private theorem unpack_eq (src : Nat) (fs : List Nat) (h : Holder) :
       next dst => simp [final_write hit]
   · simp [unpacked,Holder.relocated?,guard,failure,covers,same,Ne.symm same]
 
-private theorem known_writes (known : Range.writtenSlots ok op = some writes) :
-    ScalarInputs.written ok op = some writes := by
-  unfold ScalarInputs.written
-  split <;> first | exact known | contradiction
-
 theorem project_eq (op : Op) (ok : Bool) (origins : Array (Option Holder)) :
     project op ok origins = origins.map (fun place => place.bind (·.payload? op ok)) := by
+  have saved (writes : List Nat) (known : overwrites? op ok = some writes) :
+      (fun place : Option Holder => place.bind (·.payload? op ok)) =
+        fun place => place.filter fun h => !writes.contains h.slot := by
+    funext place
+    cases place with
+    | none => rfl
+    | some h =>
+      obtain ⟨payload,after_⟩ := holder_overwrites known h
+      simp [Option.filter,payload,after_]
   unfold project
   split
-  · split <;> first | rfl | rw [funext (pack_eq _ _)]
-  · split <;> first | rfl | rw [funext (unpack_eq _ _)]
-  · rfl
-  · have saved (writes : List Nat) (known : Range.writtenSlots ok op = some writes) :
-        (fun place : Option Holder => place.bind (·.payload? op ok)) =
-          fun place => place.filter fun h => !writes.contains h.slot := by
-      funext place
-      cases place with
-      | none => rfl
-      | some h =>
-        simp [Option.filter,Holder.payload?,Holder.after?,Holder.relocated?,
-          CallFrame.keeps_empty,ScalarInputs.clobbers,known_writes known, *]
+  · rw [saved [] (by assumption)]
+    ext i <;> simp [Option.filter]
+    split <;> simp_all
+  · rw [saved _ (by assumption)]
+    rfl
+  · unfold transfer
     split
-    · rw [saved [] (by assumption)]
-      ext i <;> simp [Option.filter]
-      split <;> simp_all
-    · rw [saved _ (by assumption)]
-      rfl
+    · split <;> first | rfl | rw [funext (pack_eq _ _)]
+    · split <;> first | rfl | rw [funext (unpack_eq _ _)]
     · rfl
 
 end Vive.Core.SlotRestore

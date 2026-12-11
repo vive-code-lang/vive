@@ -159,8 +159,34 @@ private theorem derived (old : Known facts out.slots) (raw : runOp policy s m op
     obtain ⟨size,measured,narrow⟩ := value n word
     exact ⟨size,measured,Nat.lt_of_lt_of_le lt (by rw [narrow]; exact Nat.mod_le size _)⟩
 
+private theorem carried (known : SlotRestore.overwrites? op ok = some writes) :
+    carry op ok = Option.guard (survives writes ·) := by
+  funext f
+  obtain ⟨table,idx,claim⟩ := f
+  have kept := SlotRestore.keeps_overwrites known
+  have after_ := (SlotRestore.holder_overwrites known table).2
+  by_cases changed : table.slot ∈ writes <;> cases idx <;>
+    simp [carry,Holder.indexedAfter?,SlotRestore.stableIndex,IR.Arg.onRegister,
+      Option.guard,survives,kept,after_,changed]
+  all_goals split <;> simp_all
+
+theorem carryAll_eq (op : Op) (ok : Bool) (facts : List Fact) :
+    carryAll op ok facts = facts.filterMap (carry op ok) := by
+  unfold carryAll
+  split
+  · simp_all
+  split
+  · have all : survives [] = fun _ => true := by
+      funext f
+      unfold survives
+      cases f.index <;> rfl
+    simp [carried (by assumption : SlotRestore.overwrites? op ok = some []),all]
+  · rw [carried (by assumption),List.filterMap_eq_filter]
+  · rfl
+
 private theorem moved (old : Known facts s) (keep : Unchanged op ok s t) (move : Relocation op s t) :
-    Known (facts.filterMap (carry op ok)) t := by
+    Known (carryAll op ok facts) t := by
+  rw [carryAll_eq]
   intro f mem
   obtain ⟨prev,at_,hit⟩ := List.mem_filterMap.mp mem
   obtain ⟨_,there,eq⟩ := Option.bind_eq_some.mp hit

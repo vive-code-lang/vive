@@ -36,24 +36,25 @@ def invalidate (origins : Array (Option Holder)) (slots : List Nat) :=
 def ordinary (op : Op) (ok : Bool) (origins : Array (Option Holder)) :=
   origins.map fun place => place.bind (·.payload? op ok)
 
+def transfer (op : Op) (ok : Bool) (origins : Array (Option Holder)) :=
+  let run (step : Holder → Option Holder) := origins.map fun h => h.bind step
+  match op with
+  | .pack dst fields =>
+    if origins.size == 1 then ordinary op ok origins
+    else run (packed dst ok (Analysis.Indexed.firstPositions fields id))
+  | .unpack src fields =>
+    if origins.size == 1 then ordinary op ok origins
+    else run (unpacked src ok (last fields) fields.toArray)
+  | _ => ordinary op ok origins
+
 end Fields
 
 /-- For a product, share the lookup over all fields. A pack follows
     the first use of each input, an unpack follows the last output. -/
 def project (op : Op) (ok : Bool) (origins : Array (Option Holder)) :=
-  let run (step : Holder → Option Holder) := origins.map fun h => h.bind step
-  match op with
-  | .pack dst fields =>
-    if origins.size == 1 then Fields.ordinary op ok origins
-    else run (Fields.packed dst ok (Analysis.Indexed.firstPositions fields id))
-  | .unpack src fields =>
-    if origins.size == 1 then Fields.ordinary op ok origins
-    else run (Fields.unpacked src ok (Fields.last fields) fields.toArray)
-  | .returnOctets .. => Fields.ordinary op ok origins
-  | _ =>
-    match Range.writtenSlots ok op with
-    | some [] => origins
-    | some writes => Fields.invalidate origins writes
-    | none => Fields.ordinary op ok origins
+  match overwrites? op ok with
+  | some [] => origins
+  | some writes => Fields.invalidate origins writes
+  | none => Fields.transfer op ok origins
 
 end Vive.Core.SlotRestore
