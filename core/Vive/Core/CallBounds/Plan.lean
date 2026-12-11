@@ -1,7 +1,7 @@
 import Vive.Core.Clamped.Plan
 import Std.Data.HashMap.Lemmas
 import Vive.Core.OwnerCapacity.Plan
-import Vive.Core.CallArity
+import Vive.Core.Optimize.IncomingArity
 import Vive.Core.ConservedBounds
 import Vive.Core.Range.Select
 
@@ -24,7 +24,7 @@ structure Site (p : Checked) (caller : CheckedProc) (pc : Nat) (args : List Nat)
   stop : args[cfg.stop]? = some cut.right.dst
   covers : (cfg.fullGuards guards).all (covered cut capacity args) = true
 
-def certify (p : Checked) (caller : CheckedProc) (pc : Nat) (args : List Nat)
+def certify (p : Checked) (caller : CheckedProc) (arity : incomingArity p caller) (pc : Nat) (args : List Nat)
     (cut : Clamped.Split caller pc) (cfg : Conserved.Config) (guards : List (Nat × Nat)) :
     Option (Site p caller pc args cfg guards) := do
   if bounded : cut.right.dst < caller.decl.slots.length then
@@ -33,8 +33,8 @@ def certify (p : Checked) (caller : CheckedProc) (pc : Nat) (args : List Nat)
       match done : OwnerCapacity.solve p caller cut.left.cap with
       | some table =>
         let capacity : OwnerCapacity.Certificate p caller cut.left.cap := ⟨table,done⟩
-        if safe : (cfg.fullGuards guards).all (covered cut capacity args) = true ∧ incomingArity p caller = true then
-          return ⟨cut,bounded,safe.2,capacity,roles.1,roles.2.1,roles.2.2,safe.1⟩
+        if safe : (cfg.fullGuards guards).all (covered cut capacity args) then
+          return ⟨cut,bounded,arity,capacity,roles.1,roles.2.1,roles.2.2,safe⟩
         else none
       | none => none
     else none
@@ -44,12 +44,14 @@ def certify (p : Checked) (caller : CheckedProc) (pc : Nat) (args : List Nat)
 private structure Call (p : Checked) (name : String) where
   caller : CheckedProc
   member : caller ∈ p.procs
+  arity : incomingArity p caller
   pc : Nat
   args : List Nat
   cut : Clamped.Split caller pc
   source : ∃ types yes no, caller.code[pc]? = some (.step (.call name types args []) yes no)
 
 private def clampedCalls (p : Checked) : Std.DHashMap String (fun name => List (Call p name)) := Id.run do
+  let arities := incomingArities p
   let mut calls := {}
   for member : caller in p.procs do
     unless Range.Search.eligible caller do continue
@@ -58,8 +60,9 @@ private def clampedCalls (p : Checked) : Std.DHashMap String (fun name => List (
       match atPC : caller.code[pc]? with
       | some (.step (.call name types args []) yes no) =>
         if let some cut := Clamped.split? caller pc then
-          let call := ⟨caller,member,pc,args,cut,types,yes,no,atPC⟩
-          calls := calls.insert name (call :: calls.getD name [])
+          if agrees : arities.agrees caller then
+            let call := ⟨caller,member,(incomingArities_eq p caller) ▸ agrees,pc,args,cut,types,yes,no,atPC⟩
+            calls := calls.insert name (call :: calls.getD name [])
       | _ => pure ()
   return calls
 
@@ -78,7 +81,7 @@ private def planWorker (p : Checked) (proc : CheckedProc) (calls : List (Call p 
   if calls.isEmpty then return base
   let some full := Conserved.select proc ranges | return base
   let sites := calls.filterMap fun c =>
-    if (certify p c.caller c.pc c.args c.cut full.config ranges.guards).isSome then
+    if (certify p c.caller c.arity c.pc c.args c.cut full.config ranges.guards).isSome then
       some (c.caller.decl.name,c.pc) else none
   if sites.isEmpty then return base
   return ⟨proc,ranges,some full,sites⟩
