@@ -21,9 +21,10 @@ theorem metadata_bound {e : Emitter} (chosen : e.storageSite? pc (.load d view i
         .ok ⟨true,s.set! d (some (.word value)),memory⟩ := by
   obtain ⟨picked,match_⟩ := filtered chosen
   have checked := e.loops.storage.checked site (Array.mem_of_find?_eq_some picked)
-  split at match_ <;> try contradiction
-  rename_i code emitted
-  cases emitted
+  cases code : e.proc.code[pc]? <;> rw [code] at match_
+  · contradiction
+  cases ‹Instr› <;> try exact (Bool.false_ne_true match_).elim
+  cases ‹Op› <;> try exact (Bool.false_ne_true match_).elim
   simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at match_
   obtain ⟨⟨rfl,rfl⟩,rfl⟩ := match_
   obtain ⟨offset,read,store,within⟩ := Cursor.read_at checked gate shape root path code
@@ -33,7 +34,11 @@ theorem metadata_bound {e : Emitter} (chosen : e.storageSite? pc (.load d view i
 /-- Collection probes keep the original sparse-cell check. Publication
     diagnostics and the directory flag cannot authorize a borrow. -/
 theorem cell_checked (e : Emitter) : e.storageSite? pc (.borrowCell d view i) = none := by
-  cases selected : e.loops.storage.guardAt? pc <;> simp [storageSite?,selected,Option.filter]
+  dsimp only [storageSite?]
+  cases e.loops.storage.guardAt? pc <;> try rfl
+  cases e.proc.code[pc]? <;> try rfl
+  cases ‹Instr› <;> try rfl
+  cases ‹Op› <;> rfl
 
 /-- The emitter can queue one word after a successful borrow. Even if
     the loop terminates before consuming it, the read is in bounds. -/
@@ -52,13 +57,15 @@ theorem next_link {e : Emitter} (chosen : e.storageNext? pc (.borrowCell d v (.r
   have pc_ : site.cell = pc := by simpa using Array.find?_some pick
   obtain ⟨enabled,same⟩ := Bool.and_eq_true_iff.mp ok
   rw [e.loops.storage.carries site member] at enabled
-  split at same <;> try contradiction
-  rename_i checked emitted
-  cases emitted
+  cases checked : e.proc.code[pc]? <;> rw [checked] at same
+  · contradiction
+  cases ‹Instr› <;> try exact (Bool.false_ne_true same).elim
+  cases ‹Op› <;> try exact (Bool.false_ne_true same).elim
+  cases ‹Arg› <;> try exact (Bool.false_ne_true same).elim
   simp only [Bool.and_eq_true,beq_iff_eq] at same
   obtain ⟨⟨rfl,rfl⟩,rfl⟩ := same
   subst pc
-  exact ⟨_,_,checked,Cursor.read_ahead (e.loops.storage.checked _ member) enabled gate shape root visit checked raw success read⟩
+  exact ⟨_,_,rfl,Cursor.read_ahead (e.loops.storage.checked _ member) enabled gate shape root visit checked raw success read⟩
 
 /-- A valid entry directory would also make the sparse borrow succeed.
     The gate alone does not establish this stronger invariant. -/
