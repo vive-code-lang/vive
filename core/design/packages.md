@@ -86,7 +86,9 @@ guarded_read = "vive_guarded_read"
   can grant one sibling access to its layout or calls. Both files must
   belong to the same package. In a source label such as `parser@1/src/row.vive`, the
   package name and version each escape percent signs, `@` and path
-  separators. A compiled dependency retains the identities of the
+  separators. Proof coverage uses these same labels for a sibling’s own
+  declarations, including instances of families defined in that file.
+  A compiled dependency retains the identities of the
   packages it contains. The importing package cannot reuse one of them.
 - **Standard modules.** `std = { modules = ["ascii"] }` selects modules from the [Core library](../std/README.md). When moving a standalone file into the package, remove `import std/ascii.vive` and keep the call to `ascii_decimal`. The driver combines the selections across packages and admits each module once.
 - **SDK packages.** A dependency such as `adjust = { sdk = true }` resolves `packages/adjust/vive.toml` in the installed toolchain. The package uses the ordinary source, feature and provider selection. The lock records `std` and standalone SDK packages by identity and toolchain revision, so the same wheel can move between virtual environments. Refresh an older lock containing the physical `std` path with `vive lock DIR`. The [installed toolchain example](../../python/smoke.py) creates a small package, moves the SDK, edits the provider and builds the client again.

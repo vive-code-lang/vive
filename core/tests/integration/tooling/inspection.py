@@ -42,6 +42,17 @@ def package_selectors(root):
     assert query("coverage", root, "first_call") == query("coverage", root, "first.first_call")
 
 
+def sibling_layout(root):
+    root.mkdir()
+    (root / "vive.toml").write_text('[package]\nname = "layout"\nversion = "1"\nsources = ["read.vive"]\n')
+    (root / "row.vive").write_text("private record Row open in read.vive value:word\n")
+    (root / "read.vive").write_text(
+        "imports row\nfamily Readers\n  fn first(item:&Row) -> n:word = item.value\n"
+        "instantiate Readers\nfn twice(item:&Row) -> n:word = first(item)? +% item.value\n")
+    row, = query("coverage", root, "twice")["exports"]
+    assert row["proofs"]["sourceProgram"]["status"] == "proved", row
+
+
 def policy_loan(path):
     default = """places: word
 policy fn digest<T>(key:T) -> result
@@ -223,6 +234,7 @@ pub first(view src:bytes) -> word {
 def check():
     with tempfile.TemporaryDirectory() as directory:
         package_selectors(Path(directory))
+        sibling_layout(Path(directory) / "layout")
         policy_loan(Path(directory) / "fallback.vive")
         compact_bindings(Path(directory))
     # Both files instantiate DequeScope. Only the root's private wrap is visible.
