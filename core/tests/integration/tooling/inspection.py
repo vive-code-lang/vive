@@ -160,16 +160,22 @@ struct Row count:u8
 fn plus(row:Row, offset:word) -> size
   let count:word = row.count
   let extra:word = offset
+  extra = extra +% 1
+  count += 1
+  extra = extra *% 31 + offset
   return count + extra
 fn inline(row:Row, offset:word) => plus(row, offset)?
 """)
     for entry, n, expected in [
         ("plus", 4, "count:word := row.count"),
         ("plus", 5, "extra := offset"),
-        ("inline", 7, "fn inline(row:Row, offset:word) => plus(..)?"),
+        ("plus", 6, "extra +%= 1"),
+        ("plus", 7, "count++"),
+        ("inline", 10, "fn inline(row:Row, offset:word) => plus(..)?"),
     ]:
         edit = query("inspect", path, entry, f"line:{n}", "--shorten")["shorter"]
         assert edit["trial"]["sameBody"] and edit["trial"]["line"].strip() == expected
+    assert "shorter" not in query("inspect", path, "plus", "line:8", "--shorten")
 
 
 def check():

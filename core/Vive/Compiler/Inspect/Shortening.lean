@@ -125,11 +125,33 @@ private def localEdits (row : String) (ts : Array Surface.Token) : List RangeEdi
     return [{compact with text := name.text ++ " :="},compact]
   return [compact]
 
+private def unitStep? (ts : Array Surface.Token) (last op : Surface.Token) (rhs : Nat) : Option RangeEdit := do
+  guard (op.text == "+" || op.text == "-")
+  let one ← ts[rhs]?
+  guard (one.text == "1" && ts[rhs+1]?.any (·.text == "<eof>"))
+  return ⟨last.endColumn - 1, one.endColumn - 1, op.text ++ op.text⟩
+
+/-- The repeated destination must be the left operand of the outermost
+    binary expression. Keep explicit wrapping operators on the update. -/
+private def updateEdit? (ts : Array Surface.Token) : Option RangeEdit := do
+  let eq ← ts.findIdx? (·.text == "=")
+  let last ← ts[eq-1]?
+  if (Surface.IntegerOp.parse? last.text).isSome then
+    return ← unitStep? ts (← ts[eq-2]?) last (eq+1)
+  let rhs := eq+1
+  let op ← ts[rhs+eq]?
+  guard (Surface.IntegerOp.parse? op.text).isSome
+  let place := fun i => (ts.extract i (i+eq)).map (·.text)
+  guard (place 0 == place rhs)
+  let (.binary outer ..,_) ← ((Surface.expression 1).finish {path:="",tokens:=ts,pos:=rhs,logicalFrame:=true}).toOption | none
+  guard (outer.column == op.column)
+  return (unitStep? ts last op (rhs+eq+1)).getD ⟨ts[eq]!.column-1, op.endColumn-1, op.text ++ "="⟩
+
 def spellingEdits (row : String) (tokens : Array Surface.Token)
     (inputs? : Option (List String)) (conversion : Bool) : List RangeEdit :=
   let value := inputs?.bind (inputRange? tokens) <|> tupleRange? tokens <|> do
     guard conversion
     bareRead? row tokens
-  value.toList ++ localEdits row tokens
+  value.toList ++ localEdits row tokens ++ (updateEdit? tokens).toList
 
 end Vive.Compiler.Inspect
