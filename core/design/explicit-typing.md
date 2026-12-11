@@ -197,3 +197,12 @@ default body cannot justify omitting a refusal edge for every implementation.
 guarantee to the body selected at a concrete call. The result checks the
 mask producer's output on this graph. Resolver completeness, execution
 behavior and machine code require their own evidence.
+
+To trace an operation before graph typing, start with the
+[operand catalog](../Vive/Source/StorageOps.lean). The framed frontend
+and [Core instruction dispatch](../Vive/Core/Check/Resolve/Opcode.lean)
+share its name index. For example, `slice.read` selects the
+[byte reader](../Vive/Core/Check/Resolve/Bytes.lean), which binds the
+destination, slice and index and decodes the byte layout.
+[`resolve_iff`](../../proofs/lean/ViveProofs/CoreSyntax/StorageOp/Resolver/Complete.lean)
+relates successful resolution to the specified operation on those slots.

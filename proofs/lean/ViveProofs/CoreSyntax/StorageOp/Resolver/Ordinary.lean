@@ -17,9 +17,12 @@ private theorem avoids (h : ¬Claims k) (yes : Claims n) : k ≠ n := fun e => h
 
 private theorem tail (h : ¬Claims k) :
     resolveOrdinaryOp p s (k::args) = resolveKeyOrWordOp p s (k::args) := by
-  expose_ordinary
-  dsimp only
-  repeat' rw [dif_neg (avoids h (by decide))]
+  unfold resolveOrdinaryOp
+  split
+  all_goals try rfl
+  all_goals conv => lhs; expose_reader
+  all_goals dsimp only
+  all_goals repeat' rw [dif_neg (avoids h (by decide))]
 
 def Physical (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :=
   Inline rs s ws op ∨ Key.Meaning rs s ws op
