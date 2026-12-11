@@ -133,7 +133,9 @@ A loop that skips identical bytes can test several at once. The
 [predicate planner](../Vive/Core/Optimize/BytePredicates.lean) keeps
 three exits distinct. A mismatch leaves the cursor on the first byte
 that differed. A short view preserves the last byte read. An empty
-range loads nothing. The [byte search library](../std/byte_search.vive)
+range loads nothing. The [scan proofs](../Vive/Core/Optimize/ByteScanProof.lean)
+show how the scalar traversal resumes after a matching prefix and how
+a packed mask tests each byte. The [byte search library](../std/byte_search.vive)
 uses this for `byte_trim_start`. Sparse storage looks for a nonzero
 occupancy byte, starting at an absolute index. Both searches use
 the first differing bit in memory order to locate the byte.

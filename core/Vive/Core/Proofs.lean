@@ -58,7 +58,7 @@ import Vive.Core.ByteRanges.Sorted
 import Vive.Core.FloatFamilyProof
 import Vive.Core.Optimize.MaskedRotateProof
 import Vive.Core.StridePhaseBounds
-import Vive.Core.Optimize.BytePredicates
+import Vive.Core.Optimize.ByteScanProof
 import Vive.Core.Optimize.PackedPredicate.Range
 import Vive.Core.Optimize.StructuredLoop
 import Vive.Core.RecordReplayBounds
