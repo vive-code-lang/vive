@@ -7,6 +7,10 @@ HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 MASK=2**64-1
 
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import worker_symbol
+from core.tests.integration.reference_cases import check_owner_rows
+
 
 def rows():
     for cap in (0,1,2,4,8,16,32):
@@ -35,6 +39,12 @@ def model(case,denied):
     return complete,h if complete else 0,count if complete else denied+1,valid,original
 
 
+def expected_trace(case, deny):
+    ok, digest, attempts, _, items = model(case, deny)
+    base = int(case[0] != 0)
+    return ok, digest, attempts, [(i + base, 16, i & 3) for i in items]
+
+
 def tape(rows):
     return ''.join(' '.join(map(str,row))+'\n' for row in rows)
 
@@ -59,7 +69,7 @@ def run(out,issuer):
     out.mkdir();bins=issuer/'.lake/build/bin';source=HERE/'resident_swap.vive'
     (out/'checked.stdout').write_bytes(sp.check_output([bins/'vive','check',source]))
     unit=sp.check_output([bins/'nativeC','export',source,'swap_trace','vive_swap'],text=True)
-    name=sp.check_output(['lean','--run',HERE.parent/'slice-match/query-only/Worker.lean',source,'swap_trace','deque_swap'],text=True).strip()
+    name = worker_symbol(issuer, source, "swap_trace", "deque_swap")
     for role,code in [('pristine',unit),('observed',observe(unit,name))]:
         d=out/role;d.mkdir();(d/'unit.c').write_text(code)
         flags=['-DPRISTINE'] if role=='pristine' else []
@@ -82,17 +92,10 @@ def run(out,issuer):
         (out/(arm+'.tsv')).write_text(p.stdout);outcomes[arm]=p.stdout
     assert outcomes['pristine']==outcomes['observed']
     wrapped,distinct,same,refused=map(int,(out/'observed.stderr').read_text().split())
-    refs=[];owned=denials=0
-    for index,((*case,d),row) in enumerate(zip(trials,outcomes['pristine'].splitlines(),strict=True)):
-        ok,h,attempts,_,items=model(case,d)
-        base=int(case[0]!=0)
-        assert row.split()==[str(int(ok)),str(h),str(attempts),*[f'{i+base},16,{i&3}' for i in items]],(case,d,row)
-        denials+=not ok;owned+=len(items) if ok else 0
-        if index%83==0 or d==case[1] and case[0]==4:
-            flags=[] if d<0 else ['--deny-allocation',str(d)]
-            ans=json.loads(sp.check_output([bins/'nativeC','reference',source,'swap_trace',*map(str,case),*flags]))
-            assert ans==dict(status='ok' if ok else 'err',result=h if ok else None),(case,d,ans)
-            refs.append(dict(case=[*case,d],result=ans))
+    answers = check_owner_rows(issuer, source, "swap_trace", outcomes["pristine"].splitlines(), trials, expected_trace)
+    refs = [dict(case=case, result=answer) for case, answer in zip(trials, answers, strict=True)]
+    denials = sum(answer["status"] == "err" for answer in answers)
+    owned = sum(case[1] for case, answer in zip(trials, answers, strict=True) if answer["status"] == "ok")
     (out/'reference.json').write_text(json.dumps(refs)+'\n')
     rel=os.path.relpath(CORE/'std/owned_deque.vive',out)
     bad=out/'borrowed-source.vive'
@@ -102,6 +105,7 @@ def run(out,issuer):
   call deque_get<word> r left item else empty
   call deque_swap<word> q left right -> broken broken
 broken:
+  drop item
   fault
 empty:
   drop r

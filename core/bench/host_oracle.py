@@ -35,16 +35,22 @@ def rust_profiles(output, oracle, sources, includes, cc, rustc):
     return profiles
 
 
+def worker_symbol(issuer, source, entry, callee):
+    """Find a uniquely specialized C worker by its source procedure."""
+    # nativeC numbers C workers in the same plan order as the instance report.
+    vive = issuer / ".lake/build/bin/vive"
+    report = subprocess.check_output([vive, "loops", source, entry, "--proc", callee, "--json"])
+    instances = json.loads(report)["sourceInstances"]
+    worker, = (f"vv_p_{i}" for i, item in enumerate(instances) if item["source"] == callee)
+    return worker
+
+
 def observed_export(issuer, source, entry, symbol, callee, observer, *, args="a0", resolver=None):
     """Return pristine C and a copy that observes the original arguments at callee entry."""
     native = issuer / ".lake/build/bin/nativeC"
     original = subprocess.check_output([native, "export", source, entry, symbol], text=True)
     if resolver is None:
-        # nativeC numbers C workers in the same plan order as the instance report.
-        report = subprocess.check_output([native.with_name("vive"), "loops", source, entry,
-                                          "--proc", callee, "--json"])
-        instances = json.loads(report)["sourceInstances"]
-        worker, = (f"vv_p_{i}" for i, item in enumerate(instances) if item["source"] == callee)
+        worker = worker_symbol(issuer, source, entry, callee)
     else:
         worker = run_lean(issuer, resolver, source, entry, callee)
     signature = rf"(\b{worker}\([^()\n]+\) \{{)"
