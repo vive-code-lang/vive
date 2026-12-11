@@ -69,7 +69,7 @@ private theorem live (d : Proc) (xs : List (Slot × Nat)) (out : List (Slot × N
 
 private theorem eligible (ok : d.hostSuccessResults objects = .ok xs) :
     xs = vacantParams d.args.zipIdx ∧ ∀ x ∈ xs, d.liveOnExit true x.1 = true := by
-  unfold Proc.hostSuccessResults at ok
+  simp only [Proc.hostSuccessResults, Proc.withHostExit_eq] at ok
   obtain ⟨out, slots, checked⟩ := Result.bind_ok ok
   obtain ⟨rfl, held⟩ := live _ _ _ checked
   exact ⟨vacant slots, held⟩

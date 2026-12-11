@@ -167,7 +167,7 @@ theorem reported (make : prepareHostEntry p name = .ok entry) :
   generalize graph : entry.program = graph' at prep
   generalize decl : entry.proc = proc at prep
   obtain ⟨⟨g, lower, rfl⟩, closed, hit, caps, results⟩ := prep
-  simp only [prepareHostEntry, lower, closed, Machine.findProc, hit, caps, results,
+  simp only [prepareHostEntry, Proc.withHostExit_eq, lower, closed, Machine.findProc, hit, caps, results,
     bind, Except.bind, pure, Except.pure] at make
   cases make
   simp only [Vive.Core.HostEntry.report]
