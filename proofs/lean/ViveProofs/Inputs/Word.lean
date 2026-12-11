@@ -6,16 +6,6 @@ import ViveProofs.Inputs.Actuals
 namespace ViveProofs.Inputs.Word
 open Vive.Core ScalarInputs
 
-private def write (xs : WordSlots) (op : Op) :=
-  match written true op with
-  | some changed => changed.foldl (fun (rows : WordSlots) i => rows.setIfInBounds i none) xs
-  | none => restrictAll op xs
-
-private theorem ordinary (xs : WordSlots) (op : Op) :
-    Ready p (write xs op) i ↔ Ready p xs i ∧ primitiveKeeps i op := by
-  unfold write primitiveKeeps
-  cases written true op <;> simp [kept,drop]
-
 private theorem actual (args : List Nat) :
     (∀ a ∈ args.zipIdx, Send p i name w a) ↔ ∀ j, args[j]? = some i → p (name,j) ∧ w j = false := by
   refine ⟨fun h j m => h (i,j) (List.mk_mem_zipIdx_iff_getElem?.mpr m) rfl,?_⟩
@@ -33,7 +23,10 @@ private theorem step (xs : WordSlots) (op : Instr) :
     simp [Kind.permits]
   · rename_i op yes no other
     rw [Kind.permits.eq_3]
-    · exact ordinary xs op
+    · simp only [primitiveKeeps_eq]
+      cases clobbers true op with
+      | none => simp [Ready]
+      | some ds => simp [drop]
     · assumption
   · rw [Kind.permits.eq_4] <;> first | assumption | simp
 

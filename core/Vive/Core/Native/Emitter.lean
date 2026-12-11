@@ -34,8 +34,7 @@ private def operandCounts (p : CheckedProc) : Option (Array Nat) := do
   for ins in p.code do
     let .step op .. := ins | continue
     guard (!op.implicitFrame)
-    counts := op.foldOperands counts (fun ns _ i => ns.modify i (· + 1)) fun ns a =>
-      match a with | .reg i => ns.modify i (· + 1) | .lit _ => ns
+    counts := SlotUse.count op counts
   return counts
 
 structure Emitter extends Optimizer.Workers.Frame, Module where
