@@ -6,7 +6,7 @@ templates = """
   acquire bit_indices bit_unpack bitmap block_steps byte_layouts byte_lookup_api byte_ranges byte_views
   catalog_rows compact_float_bits empty_value float_int fold format_numbers ieee_order indexed_heap insertion_sort native/default_fp native/flushed_f32
   owned_map_storage owned_vector pairwise_sum partition_point radix_rows radix_sort record_fields resident scratch segments slot_links slot_pool
-  slot_state small_buffer splitmix64 strided_layout strided_range transpose_api view_fold
+  slot_state small_buffer splitmix64 strided_layout strided_range transpose_api view_fold word_byte_lanes
 """
 
 [[module]]
