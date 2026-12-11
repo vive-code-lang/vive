@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Delimited
 import Vive.Source.Signature.Types
 import Vive.Analysis.NameIndex
 
@@ -13,7 +14,7 @@ abbrev withTypes (s : Signature) (visit : (Formal → Option String) → α) : �
   visit s.declaredType
 
 private def annotation (token : String) : Option (String × String) :=
-  match token.splitOn ":" with
+  match splitFields token ':' with
   | [name,ty] => if ty == "vacant" then none else some (name,ty)
   | _ => none
 
@@ -28,7 +29,7 @@ private theorem lookup (s : Signature) (name : String) :
   induction xs with
   | nil => rfl
   | cons tok xs ih =>
-    simp only [List.filterMap_cons,List.findSome?_cons,annotation]
+    simp only [List.filterMap_cons,List.findSome?_cons,annotation,splitFields]
     generalize tok.splitOn ":" = parts
     match parts with
     | [key,ty] => by_cases vacant : ty = "vacant" <;> by_cases same : key = name <;> simp_all

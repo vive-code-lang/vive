@@ -8,16 +8,17 @@ import Vive.Core.Foreign.Parameters
 /-! Resolve the physical inputs and both exit contracts of a procedure. -/
 namespace Vive.Frontend.Header
 open Vive.Core
+open Vive.Source (splitFields hasMarker)
 open Vive.SourceSlots (identifier)
 
 abbrev Resolve := List String → String → Result Ty
 
 def annotation (name spelling : String) : Result (String × Option (LoanOrigin String)) :=
-  match spelling.splitOn "@" with
+  match splitFields spelling '@' with
   | [ty] => pure (ty, none)
-  | [ty, roots] => match roots.splitOn "&" with
+  | [ty, roots] => match splitFields roots '&' with
     | [names] => do
-      let first :: rest ← (names.splitOn "|").mapM identifier | throw "expected a borrow source"
+      let first :: rest ← (splitFields names '|').mapM identifier | throw "expected a borrow source"
       pure (ty, some (LoanOrigin.choices first rest ()))
     | [a,b] => do pure (ty, some (.product (← identifier a) (← identifier b)))
     | _ => throw "a paired position requires two view names"
@@ -29,7 +30,7 @@ def slotType (resolve : Resolve) (params : List String) (location name spelling 
   return { name, ty := ← resolve params spelling, live, origins, location := some location }
 
 def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
-  let [raw, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
+  let [raw, spelling] := splitFields token ':' | throw s!"expected name:type, got '{token}'"
   let (name, vacant) ← SourceSlots.storageSlotName raw
   slotType resolve params location name spelling (!vacant)
 
@@ -44,7 +45,7 @@ def arguments (resolve : Resolve) (params : List String) (loc : String)
   signature.withTypes fun typeOf => signature.formals.mapM (argument resolve params loc typeOf edits)
 
 def exitSlot (token : String) : Result (String × Option String) :=
-  match token.splitOn ":" with
+  match splitFields token ':' with
   | [name] => pure (name, none)
   | [name, type] => pure (name, some type)
   | _ => throw s!"invalid exit slot '{token}'"
@@ -75,14 +76,14 @@ def exitNames (resolve : Resolve) (params : List String) (find : Lookup)
 where
   collect : List String → Std.HashSet String → List String → Result (List String)
     | [], _, names => pure names.reverse
-    | token :: more, mentioned, names => do
-      if token.startsWith "@" then return ← collect more mentioned names
-      let (name, kind) ← exitSlot token
-      let some arg := find name | throw s!"unknown exit slot '{name}'"
-      let (present, mentioned) := mentioned.containsThenInsert name
-      if present then throw s!"duplicate exit slot '{name}'"
-      let live ← liveOnExit resolve params exit token name kind arg
-      collect more mentioned (if live then name :: names else names)
+    | token :: more, mentioned, names =>
+      if hasMarker token '@' then collect more mentioned names else do
+        let (name, kind) ← exitSlot token
+        let some arg := find name | throw s!"unknown exit slot '{name}'"
+        let (present, mentioned) := mentioned.containsThenInsert name
+        if present then throw s!"duplicate exit slot '{name}'"
+        let live ← liveOnExit resolve params exit token name kind arg
+        collect more mentioned (if live then name :: names else names)
 
 /-- Resolve declared input names before testing literal ranges. A lifted
     closure may append captures after the defaulted inputs. -/

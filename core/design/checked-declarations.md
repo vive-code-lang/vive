@@ -109,6 +109,9 @@ Layout inference and header checking share this rule. Signature display
 also uses the header reader to infer loan origins.
 When several slots need a lookup, the reader indexes the annotations once
 per pass. Lean proves that the index preserves the direct search result.
+The [delimiter reader](../Vive/Source/Delimited.lean) compares individual
+Unicode scalars. Its proofs establish the same fields and leading markers
+as string splitting and prefix comparison, including empty fields.
 
 When a call expands a field group, each argument still names one slot.
 The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
