@@ -117,6 +117,8 @@ structure Replay (p : CheckedProc) where
   certificates : Value → Value → List (Certificate p)
   query : Array Demand → Answers p → Answers p
   known : Std.HashSet (Nat × Value × Value) := {}
+  /-- No replayed slice can supply a positive width to these extents. -/
+  noExtentBound : Std.HashSet Nat := {}
 
 structure Plan (p : CheckedProc) where
   certificates : List (Certificate p) := []
@@ -128,7 +130,6 @@ structure Plan (p : CheckedProc) where
       erased after certification and can be replayed for inspection. -/
   answers : Answers p := {}
   replayCount : Nat := 0
-  unobserved : Std.HashSet Nat := {}
 
 def Plan.certificatesFor (plan : Plan p) (hi lo : Value) :=
   plan.certificates ++ (plan.additional.map (·.certificates hi lo)).getD []
@@ -136,16 +137,17 @@ def Plan.certificatesFor (plan : Plan p) (hi lo : Value) :=
 private def established (c : Certificate p) (pc : Nat) (high low : Value) (width : Nat) :=
   (c.width? pc high low).any (width ≤ ·)
 
-/-- A positive gap to an extent which no slice can observe is absent from
-    the inductive relation. Zero-width/reflexive queries still use the solver. -/
-private def lacksExtent (plan : Plan p) (high : Value) (width : Nat) := match high with
-  | .extent i => width != 0 && plan.unobserved.contains i
-  | _ => false
+/-- Zero-width queries can use implicit bounds even without an explicit gap. -/
+private def Replay.needed (r : Replay p) (pc : Nat) (high low : Value) (width : Nat) :=
+  let possible := match high with
+    | .extent i => width == 0 || !r.noExtentBound.contains i
+    | _ => true
+  possible && !r.known.contains (pc,high,low)
 
 def Plan.proveGap (plan : Plan p) (pc : Nat) (high low : Value) (width : Nat) : Bool :=
   (plan.answers.facts[(pc,high,low)]?).any (width ≤ ·) || plan.certificates.any (established · pc high low width) ||
-    (!lacksExtent plan high width && !(plan.additional.any (·.known.contains (pc,high,low))) &&
-      plan.additional.any (fun extra => (extra.certificates high low).any (established · pc high low width)))
+    plan.additional.any fun extra =>
+      extra.needed pc high low width && (extra.certificates high low).any (established · pc high low width)
 
 theorem Plan.witness (plan : Plan p) (hit : plan.proveGap pc high low width = true) :
     ∃ c : Certificate p, (c.width? pc high low).any (width ≤ ·) := by
@@ -158,11 +160,11 @@ theorem Plan.witness (plan : Plan p) (hit : plan.proveGap pc high low width = tr
         exact ⟨c, by simpa [found,h] using saved⟩
     · obtain ⟨c,_,h⟩ := List.any_eq_true.mp direct
       exact ⟨c,h⟩
-  · have other := (Bool.and_eq_true_iff.mp other).2
-    cases h : plan.additional with
+  · cases h : plan.additional with
     | none => simp [h] at other
     | some extra =>
-      obtain ⟨c,_,proof⟩ := List.any_eq_true.mp (show (extra.certificates high low).any _ = true by simpa [h] using other)
+      simp only [h,Option.any_some,Bool.and_eq_true] at other
+      obtain ⟨c,_,proof⟩ := List.any_eq_true.mp other.2
       exact ⟨c,proof⟩
 
 def Plan.proves (plan : Plan p) (q : Demand) := plan.proveGap q.pc q.high q.low q.width
@@ -175,8 +177,7 @@ def Replay.record (extra : Replay p) (uses : Array Demand) : Replay p :=
 def Plan.atSites (plan : Plan p) (uses : Array Demand) : Plan p := Id.run do
   let some extra := plan.additional | return plan
   let basic := {plan with additional := none}
-  let needed := uses.filter fun u => !extra.known.contains (u.pc,u.high,u.low) &&
-    !lacksExtent plan u.high u.width && !basic.proves u
+  let needed := uses.filter fun u => extra.needed u.pc u.high u.low u.width && !basic.proves u
   if needed.isEmpty then return plan
   return {plan with answers := extra.query needed plan.answers, additional := some (extra.record needed)}
 

@@ -113,7 +113,8 @@ private def replaySlices (p : CheckedProc) (slices : Array DemandSlice) (hi lo :
   slices.toList.reverse.flatMap fun batch =>
     if batch.basis.tracks hi && batch.basis.tracks lo then (solve p batch.uses batch.basis).certificates else []
 
-private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) : Replay p where
+private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) (noExtentBound : Std.HashSet Nat) : Replay p where
+  noExtentBound
   certificates hi lo := replaySlices p slices.get hi lo
   query uses answers := Id.run do
     let mut result := answers
@@ -124,6 +125,18 @@ private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) : Repl
           result := relevant.foldl (fun a u => a.remember c u) result
     return result
 
+/-- A positive width must occur explicitly in a compressed incoming row.
+    Stop searching once every requested extent has such a witness. -/
+private def Certificate.observeExtents (c : Certificate p) (unseen : Std.HashSet Nat) : Std.HashSet Nat := Id.run do
+  let mut remaining := unseen
+  for (_,state) in c.states.changes do
+    if remaining.isEmpty then break
+    let some row := state | continue
+    for g in row.gaps do
+      if let .extent i := g.high then
+        if g.width > 0 then remaining := remaining.erase i
+  return remaining
+
 /-- For a fixed set of query sites, remember the strongest answer from
     every slice tracking each pair. A missing or narrower answer then
     needs no replay. The dense certificate is discarded after each slice. -/
@@ -131,6 +144,10 @@ private def relational (p : CheckedProc) (uses : Array Demand) (closedDemands : 
   let slices := demandSlices p uses
   if slices.isEmpty then return {}
   if let [single] := slices.toList then return solve p single.uses single.basis
+  let mut unobserved : Std.HashSet Nat := {}
+  unless closedDemands do
+    for u in uses do
+      if let .extent i := u.high then unobserved := unobserved.insert i
   let mut answers : Answers p := {}
   let mut edges := 0
   let mut visits := 0
@@ -139,13 +156,14 @@ private def relational (p : CheckedProc) (uses : Array Demand) (closedDemands : 
     edges := edges+part.projectedEdges
     visits := visits+part.visits
     for c in part.certificates do
+      unobserved := c.observeExtents unobserved
       answers := uses.foldl (fun a u => a.remember c u) answers
   return {
     answers
     replayCount := slices.size
     projectedEdges := edges
     visits := visits
-    additional := if closedDemands then none else some ((replay p (Thunk.pure slices)).record uses)}
+    additional := if closedDemands then none else some ((replay p (Thunk.pure slices) unobserved).record uses)}
 
 /-- Propagate on the single forward incoming edge of a block, retaining facts
     about values its consumer needs. Joins start from the empty conjunction.
@@ -203,15 +221,15 @@ private def analyzeDemands (p : CheckedProc) (uses : Array Demand) (closedDemand
   let unobserved := missing.foldl (fun (set : Std.HashSet Nat) u => match u.high with
     | .extent i => if !dependencies.observes (({} : Std.HashSet Nat).insert i) then set.insert i else set
     | _ => set) {}
-  let rest := relational p (missing.filter fun u => match u.high with
-    | .extent i => !unobserved.contains i | _ => true)
+  let remaining := missing.filter fun u => match u.high with
+    | .extent i => !unobserved.contains i | _ => true
+  let rest := relational p remaining (closedDemands := true)
   let original := Thunk.mk fun _ => demandSlices p uses
   return {
-    unobserved
     certificates := direct.certificates ++ rest.certificates
     projectedEdges := direct.projectedEdges + rest.projectedEdges
     visits := direct.visits + rest.visits
-    additional := some (replay p original)
+    additional := some (replay p original unobserved)
     answers := rest.answers
     replayCount := rest.replayCount}
 
