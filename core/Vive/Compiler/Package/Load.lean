@@ -68,6 +68,19 @@ private structure PhysicalSources where
   lexical : Std.HashMap String Source.FrameInterface
   templates : Templates
 
+private def outsideSource (identity path : String) : IO PUnit := do
+  let lib ← Surface.ModuleGraph.libraries
+  let moduleIn := fun (base : System.FilePath) =>
+    let dir := (base / "std").toString ++ "/"
+    if path.startsWith dir && path.endsWith ".vive" then some ((path.drop dir.length).dropRight ".vive".length)
+    else none
+  let reason := s!"{path}: source lies outside package '{identity}'."
+  if let some name := moduleIn lib.surface then
+    throw (IO.userError s!"{reason} In vive.toml, list the caller in the surface field of a named [[module]] and select \"std.{name}\" in std.modules under [dependencies].")
+  if let some name := moduleIn lib.core then
+    throw (IO.userError s!"{reason} Remove the file import and select \"{name}\" in std.modules under [dependencies] in vive.toml.")
+  throw (IO.userError s!"{reason} Declare the dependency in vive.toml.")
+
 private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String))
     (root : System.FilePath) (choices : Source.Implementations) (dependencies : Surface.Frame.Callables)
     (prepared : Surface.Package.Prepared) (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) : IO PhysicalSources := do
@@ -143,12 +156,10 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     {d with header := site d.header,body := d.body.map site}
   let rows ← IO.ofExcept (files.mapModules (some origin) fun src result => pure (src,result))
   for ((path,src),result) in rows do
-    unless path.startsWith dir do
-      let std := ((← Surface.ModuleGraph.libraries).core / "std").toString ++ "/"
-      if path.startsWith std && path.endsWith ".vive" then
-        let name := (path.drop std.length).dropRight ".vive".length
-        throw (IO.userError s!"{path}: source lies outside package '{r.identity}'. Remove the file import and select \"{name}\" in std.modules under [dependencies] in vive.toml.")
-      throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
+    unless path.startsWith dir do outsideSource r.identity path
+    if let some capture := files.surfaceCaptures[path]? then
+      for (_,target) in capture.logicalFiles do
+        unless target.startsWith dir do outsideSource r.identity target
     if !wanted.isEmpty && wanted.contains path then
       let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies path src)
       let groups := (files.frameImports.getD path {}).ownInputs.map fun _ d =>

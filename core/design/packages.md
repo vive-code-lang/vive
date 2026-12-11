@@ -155,9 +155,9 @@ updates the unit even if the prototypes stay the same. Omit
 
 ### Select standard value modules
 
-In a Surface package unit, keep the same dotted imports as in a
-standalone file. Select those names under `[dependencies]` in
-`vive.toml`.
+List the caller in the `surface` field of a named `[[module]]` in
+`vive.toml`. Keep its dotted imports and select those names under
+`[dependencies]`.
 
 ```toml
 [dependencies]

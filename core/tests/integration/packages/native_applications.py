@@ -58,8 +58,14 @@ def platform_programs(work):
 
 
 def value_imports(work):
-    project = HERE / "value_imports"
+    project = shutil.copytree(HERE / "value_imports", work / "text")
     cache = work / "cache"
+    manifest = project / "vive.toml"
+    source = manifest.read_text()
+    manifest.write_text(source.partition("[[module]]")[0])
+    error = invoke(project, cache, "check", success=False)
+    assert '"std.order"' in error and '[[module]]' in error, error
+    manifest.write_text(source)
     built = invoke(project, cache, "build", "--kind", "shared", "-o", work / "text.so")
     length = ctypes.CDLL(built["output"]).vive_length
     word = ctypes.c_uint64
