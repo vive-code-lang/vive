@@ -11,12 +11,22 @@ def fileOverrides (obj : Json) : Except String (Std.HashMap String String) := do
   (← fileData.getObj?).foldM (fun (files : Std.HashMap String String) name value =>
     return files.insert name (← value.getStr?)) {}
 
-/-- Every logical path is kept, including distinct spellings that resolve to the same file. -/
-def graphJson (g : ModuleGraph) : Json := Id.run do
-  let sources := Std.HashMap.ofList (g.modules.toList.map fun u => (u.path,u.source))
-  let files := g.logicalFiles.map fun (logical,path) => Json.mkObj [
-    ("logical",toJson logical),("path",toJson path),("source",toJson (sources.get! path))]
-  return Json.mkObj [("root",outline g.modules[0]!.parsed),("files",toJson files),("capture",toJson g.capture)]
+/-- Source bytes and all the logical paths that resolved to them. -/
+structure CapturedSources where
+  capture : ModuleCapture
+  texts : Std.HashMap String String
+  imports : Json
+
+def CapturedSources.ofGraph (g : ModuleGraph) : CapturedSources :=
+  ⟨g.capture, Std.HashMap.ofList (g.modules.toList.map fun u => (u.path,u.source)), importsJson g.modules[0]!.parsed⟩
+
+def CapturedSources.filesJson (s : CapturedSources) : Json :=
+  .arr <| s.capture.logicalFiles.map fun (logical,path) => Json.mkObj [
+    ("logical",toJson logical),("path",toJson path),("source",toJson (s.texts.get! path))]
+
+def graphJson (g : ModuleGraph) : Json :=
+  Json.mkObj [("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson),
+              ("capture",toJson g.capture)]
 
 def parseRequest (op : String) (obj : Json) : IO Json := do
   let path ← Driver.stringField obj "path"
