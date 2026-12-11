@@ -2,6 +2,7 @@
 import Vive.Analysis.Flow
 import Vive.Core.Optimize.SlotRestore
 import Vive.Core.Optimize.SlotRestore.Location
+import Vive.Core.Optimize.SlotRestore.ProjectionProof
 import Vive.Core.ReferenceHistory
 import Vive.Core.Reference.ElementLoan
 
