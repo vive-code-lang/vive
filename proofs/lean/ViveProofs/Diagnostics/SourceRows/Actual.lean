@@ -45,7 +45,7 @@ private theorem fieldRows (source : Accepts holds site.location) (start : All ho
 theorem actualRows (source : Accepts holds site.location) (start : All holds b.before)
     (ok : PlaceOperands.actual records d site b token formal copy = .ok pair) :
     All holds pair.1.before := by
-  unfold PlaceOperands.actual at ok
+  simp only [PlaceOperands.actual,pure_bind] at ok
   repeat' first
     | exact fieldRows source start ok
     | (cases Except.ok.inj ok

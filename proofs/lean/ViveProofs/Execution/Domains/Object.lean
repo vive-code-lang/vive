@@ -4,6 +4,7 @@ import ViveProofs.Execution.Domains.State
 import Vive.Core.Reference.ElementLoan
 import Vive.Core.Reference.ObjectCodec.Declarations
 import Vive.Core.IR.Object.Proof
+import Vive.Core.Reference.ObjectCodec.Parts
 
 /-! The typed object reader accepts only bytes encoding valid values at every scalar leaf of the declared C layout. -/
 namespace ViveProofs.Execution.Domains
