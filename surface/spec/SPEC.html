@@ -4035,8 +4035,8 @@ arguments with commas.</p>
 <a id="s-record-004"></a>
 <a id="s-record-005"></a>
 <strong>S-RECORD-001 through S-RECORD-005 - Copyable products.</strong> A record declaration gives the type its identity and names its fields in order. Construct a value by supplying all fields in that order. Nesting must be acyclic. Two declarations with identical layouts are distinct types. Every copy has its own logical field values. Every type reachable through a public record's fields must be public. A private record can be used inside its defining module and behind a wrapper that returns copies.</p>
-<p>In a braced module without place declarations, a value record can
-use built-in integer and Boolean fields. Name the record in a value
+<p>In a braced module, a value record can use built-in integer and
+Boolean fields. Name the record in a value
 function, as a field of another value record or as a sum payload,
 as in <code>sum Range { Empty, Limits(Interval) }</code>. A fresh binding
 such as <code>r := Interval(lo, hi);</code> also selects the value layout.</p>
@@ -4052,11 +4052,15 @@ a local sum tag nor one of the Result tags <code>Ok</code> and <code>Err</code>.
 <code>lo:u8; hi:u8;</code> in that order. All names must be distinct across
 the record. Construct it with <code>Interval(lo, hi)</code> and read
 <code>limits.lo</code> and <code>limits.hi</code>.</p>
-<p>Place declarations such as <code>fn</code> retain the <a href="#vc-007">typed layout</a>.
-A library that declares a physical record with a <code>word</code>, <code>bool</code>
-or fixed-width field also keeps that layout when it adds an
-unrelated value function.
-A field that names a local domain, sum or value record can select
+<p>In a <a href="examples/mixed-records.vive">mixed module</a>, each bare record
+has its own layout. A value use also selects the records reached
+through that record’s fields. Declaration order does not affect
+the choice. Place records with explicit layout markers, type
+parameters or place-only fields retain the <a href="#vc-007">typed layout</a>.
+An unrelated value function leaves a physical record available
+to local place functions and their clients.
+<a href="../../proofs/lean/ViveProofs/Grammar/Lexer/Mixed.lean">Record selection proof</a></p>
+<p>A field that names a local domain, sum or value record can select
 the value layout in a data-only library. For example, after
 <code>pub domain Channel = u8;</code>, the declaration
 <code>pub record Sample { channel:Channel; reading:u16; }</code> exports

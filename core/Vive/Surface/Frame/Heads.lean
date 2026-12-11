@@ -68,14 +68,13 @@ def valueTypeHead (ts : Array Token) (start : Nat) : Bool :=
     has no bearing on the interpretation of a record. -/
 def hasValueTypes (ts : Array Token) := hasDeclarationHead ts (valueTypeHead ts)
 
-/-- Collect the positions once when a record field can have either
-    layout. An independent place declaration settles the choice. -/
+def indexHeads (ts : Array Token) (blocked : Nat → Bool := fun _ => false) : Array Nat :=
+  visitHeads ts (fun start heads => if blocked start then .done #[] else .yield (heads.push start)) #[]
+
+/-- An independent place declaration settles the module-wide
+    choice. The mixed reader then resolves each record separately. -/
 def valueHeads (ts : Array Token) : Array Nat :=
-  visitHeads ts step #[]
-where
-  step (start : Nat) (heads : Array Nat) : ForInStep (Array Nat) :=
-    if ts[headPosition ts start]!.text != "record" && placeDeclaration ts start then .done #[]
-    else .yield (heads.push start)
+  indexHeads ts fun start => ts[headPosition ts start]!.text != "record" && placeDeclaration ts start
 
 /-- Names that the mixed reader would interpret as place records
     and names supplied exclusively by local value declarations. -/
@@ -123,48 +122,72 @@ inductive TypeSite where
 /-- In a record, parentheses after a label can select nested fields.
     In a sum, the type names appear inside case parentheses.
     Only a function can use a constructor as an expression. -/
-def usesType (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (Option (Std.HashSet String)))
+@[inline] def typeUse (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (Option (Std.HashSet String)))
     (site : TypeSite) (i depth : Nat) : Bool :=
+  let t := ts[i]!.text
+  let before := ts[i-1]!.text
+  let after := ts[i+1]!.text
+  let call := site == .function && after == "("
+  let reference := before != "." && after != "." &&
+    (if site == .payload then depth > 1 else before == ":" || before == "->" || call ||
+      (before == "[" && ts[i-2]!.text == "Result") || (before == "," && after == "]"))
+  reference && names.contains t && (!call || inferredBinding ts i ||
+    tags.get.any (fun labels => !labels.contains t))
+
+@[specialize] def visitTypes (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (Option (Std.HashSet String)))
+    (site : TypeSite) (step : String → α → ForInStep α) (state : α) (i depth : Nat) : α :=
   if h : i+1 < ts.size then
     let t := ts[i].text
-    let before := ts[i-1]!.text
-    let after := ts[i+1].text
-    let call := site == .function && after == "("
-    let reference := before != "." && after != "." &&
-      (if site == .payload then depth > 1 else before == ":" || before == "->" || call ||
-        (before == "[" && ts[i-2]!.text == "Result") || (before == "," && after == "]"))
-    let next := if t == "{" || t == "(" then depth+1
-      else if t == "}" || t == ")" then depth-1 else depth
-    (reference && names.contains t && (!call || inferredBinding ts i ||
-      tags.get.any (fun labels => !labels.contains t))) ||
-      (!(next == 0 && (t == ";" || t == "}")) && usesType ts names tags site (i+1) next)
-  else false
+    match if typeUse ts names tags site i depth then step t state else .yield state with
+    | .done result => result
+    | .yield state =>
+      let next := if t == "{" || t == "(" then depth+1
+        else if t == "}" || t == ")" then depth-1 else depth
+      if next == 0 && (t == ";" || t == "}") then state
+      else visitTypes ts names tags site step state (i+1) next
+  else state
 termination_by ts.size - i
 
-/-- A function or a sum can name a value record. A field also links
-    two types when the containing record or the field itself requires
-    a value layout. -/
+def usesType (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (Option (Std.HashSet String)))
+    (site : TypeSite) (i depth : Nat) : Bool :=
+  visitTypes ts names tags site (fun _ _ => .done true) false i depth
+
+/-- Most references identify the record being used. A value-only
+    field instead identifies its containing record. -/
+structure RecordQuery where
+  names : Std.HashSet String
+  site : TypeSite
+  first : Nat
+  owner? : Option String := none
+
+@[inline] def recordQuery? (ts : Array Token) (scalar : Bool) (names : Thunk DataNames)
+    (start : Nat) : Option RecordQuery :=
+  let i := headPosition ts start
+  let head := ts[i]!.text
+  let after := (ts[i+1]?.map (·.text)).getD ""
+  if after == "(" && validName head then some ⟨names.get.records,.function,i+1,none⟩
+  else if startsSum head after then some ⟨names.get.records,.payload,i+2,none⟩
+  else if head == "record" && scalar then
+    if names.get.records.contains after then some ⟨names.get.values,.field,i+2,some after⟩
+    else some ⟨names.get.records,.field,i+2,none⟩
+  else none
+
 def hasValueRecord (ts : Array Token) : Bool :=
   let heads := valueHeads ts
   let scalar := heads.any (valueTypeHead ts)
   let names := Thunk.mk fun _ => heads.foldl (addDataName ts scalar) {}
   let tags := Thunk.mk fun _ => knownTags? ts
-  heads.any fun start =>
-    let i := headPosition ts start
-    let head := ts[i]!.text
-    let after := (ts[i+1]?.map (·.text)).getD ""
-    (after == "(" && validName head && usesType ts names.get.records tags .function (i+1) 0) ||
-      (startsSum head after && usesType ts names.get.records tags .payload (i+2) 0) ||
-      (head == "record" && scalar && usesType ts
-        (if names.get.records.contains after then names.get.values else names.get.records) tags .field (i+2) 0)
+  heads.any fun start => (recordQuery? ts scalar names start).any fun q =>
+    usesType ts q.names tags q.site q.first 0
+
+def sharedField (name : String) := Intrinsic.boolean name || (Intrinsic.integer? name).isSome
 
 /-- A bare record of integers or Booleans can serve a value declaration.
     Other place syntax still selects the mixed reader. Without a local
     value use, these records keep their physical layout for importers. -/
 def hasPlaceHead (ts : Array Token) (places : Bool) : Bool :=
   let values := Thunk.mk fun _ => hasValueRecord ts
-  let field := fun n => Core.reservedTypeName n &&
-    (!(Intrinsic.boolean n || (Intrinsic.integer? n).isSome) || !values.get)
+  let field := fun n => Core.reservedTypeName n && (!sharedField n || !values.get)
   hasDeclarationHead ts (placeHead ts · true places field)
 
 def typedHeads (ts : Array Token) := hasPlaceHead ts true
