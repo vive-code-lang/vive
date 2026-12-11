@@ -4204,7 +4204,9 @@ it remembers which procedures the entire graph calls. An
 can restore the worker's ordinary entry.
 
 An edit can take time even when every procedure appears under `reused`.
-Vive still reads the changed package and compares its resolved inputs.
+The [source loader](../Vive/Compiler/Package/Sources.lean) reads the changed
+package and resolves its [imported calls and templates](../Vive/Compiler/Package/Scope.lean).
+The [checker](../Vive/Compiler/Package/Load.lean) compares the new inputs with the saved ones.
 An editor compares the normalized inputs in memory. The build cache stores
 the same inputs as text. Both keep one copy of the procedure after slot
 placement and loan cleanup. When a body needs checking, Vive derives the

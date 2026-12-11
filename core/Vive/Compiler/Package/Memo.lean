@@ -23,9 +23,6 @@ structure Previous extends SavedFrame where
 def InputKey.record (r : Record) : Record :=
   {r with fields := r.fields.map fun (f : Field) => {f with location := none}}
 
-/-- Complete normalized declarations belonging to the persisted frames. -/
-abbrev RecordTerms := List (String × String)
-
 structure MemoSnapshot where
   rows : List (String × Previous) := []
   records : Option RecordTerms := none
