@@ -1,5 +1,6 @@
 import Vive.Core.ByteCalls
 import Vive.Core.Reference.Machine
+import Vive.Core.Reference.Operations
 import Vive.Core.Range.Restoration
 
 /-! Transfer of a live resource from a caller into an ordinary call frame. -/
