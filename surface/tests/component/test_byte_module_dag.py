@@ -191,13 +191,7 @@ class ProviderGraphs(ProviderTestCase):
             yield root, entry, Provider.for_source(self.provider_path, projection, output_directory=root)
 
     def admits_both_routes(self, checked, entry='run'):
-        for calls in ('inline', 'shared'):
-            text, mapping = export(checked, entry, calls=calls)
-            self.assertTrue(text)
-            self.assertTrue(mapping)
-            target = Path(checked.fields['path']).parent / f'{entry}-{calls}-core.vive'
-            target.write_text(text)
-            self.core_admits(target)
+        self.check_exports(checked, Path(checked.fields['path']).parent, f'{entry}-core', entry=entry)
 
     def refused(self, code, message=None, **project):
         with self.project(**project) as (_, entry, library):

@@ -1,8 +1,8 @@
 """Private exact envelope returns; independent runtime replay is separate."""
 import json
-import subprocess
 import unittest
 
+from surface.tests.fixtures.core import provider_interface
 from surface.tests.native import Diagnostic, Provider, check, export
 from surface.tests.component.test_optional_owning_consumers import ROOT, PROVIDER, module
 
@@ -13,9 +13,7 @@ sources = module('private_envelope_return_sources', PACKET/'sources.py')
 class PrivateEnvelopeReturns(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        result = subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',PROVIDER],
-                                capture_output=True,text=True,check=True)
-        cls.provider = Provider.for_source(PROVIDER,json.loads(result.stdout)['interface'])
+        cls.provider = Provider.for_source(PROVIDER, provider_interface(PROVIDER))
 
     def checked(self, source):
         # Preserve authored root text for subsequent API and both emit requests.

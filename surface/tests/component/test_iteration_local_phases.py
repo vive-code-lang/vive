@@ -3,11 +3,11 @@ from contextlib import contextmanager
 import importlib.util
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.native import Diagnostic, Provider, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -27,19 +27,11 @@ CASES = json.loads((PACKET/'CASES.json').read_text())
 ADOPTION = json.loads((PACKET/'ADOPTION.json').read_text())
 
 
-class IterationLocalPhases(unittest.TestCase):
-    @staticmethod
-    def interface(path):
-        result = subprocess.run([ROOT/'core/.lake/build/bin/declarations', '--snapshot', path],
-                                capture_output=True, text=True, timeout=120)
-        if result.returncode:
-            raise RuntimeError('declarations actual exit '+str(result.returncode)+'\n'+result.stdout+result.stderr)
-        return json.loads(result.stdout)['interface']
-
+class IterationLocalPhases(CoreTestCase):
     @classmethod
     def setUpClass(cls):
         cls.provider_text = sources.native_provider()
-        cls.provider_interface = cls.interface(PACKET/'provider-native.vive')
+        cls.provider_interface = provider_interface(PACKET/'provider-native.vive')
 
     @contextmanager
     def checked(self, text, *, bad_provider=False):
@@ -47,7 +39,7 @@ class IterationLocalPhases(unittest.TestCase):
             graph = Path(directory)
             library = graph/'provider.vive'
             library.write_text(finalizers.provider(repo=ROOT) if bad_provider else self.provider_text)
-            interface = self.interface(library) if bad_provider else self.provider_interface
+            interface = provider_interface(library) if bad_provider else self.provider_interface
             provider = Provider.for_source(library, interface, output_directory=graph)
             entry = graph/'source.vive'
             entry.write_text(text)
@@ -62,17 +54,6 @@ class IterationLocalPhases(unittest.TestCase):
         self.assertNotIn('resources', api)
         self.assertNotIn('sums', api)
         return api
-
-    def core_admits(self, checked, graph):
-        for mode in ('inline','shared'):
-            core, mappings = export(checked, 'run', calls=mode)
-            self.assertTrue(mappings)
-            path = graph/(mode+'.vive')
-            path.write_text(core)
-            result = subprocess.run([ROOT/'core/.lake/build/bin/vive', 'check', path],
-                                    capture_output=True, text=True, timeout=120)
-            self.assertEqual(result.returncode, 0,
-                'Core actual exit '+str(result.returncode)+'\n'+result.stdout+result.stderr)
 
     def test_count_while_and_unrolled_preserve_exact_api_transfer_and_core(self):
         apis = []
@@ -89,7 +70,7 @@ class IterationLocalPhases(unittest.TestCase):
                 for resource, terminal in (('WriterClean','close_clean'),('WriterDirty','discard_dirty'),
                                            ('WriterUncertain','release_uncertain')):
                     self.assertEqual(details['resources'][resource]['trap_finalizer'], terminal)
-                self.core_admits(checked, graph)
+                self.check_exports(checked, graph)
         self.assertEqual(apis[0], apis[1])
         self.assertEqual(apis[0], apis[2])
 

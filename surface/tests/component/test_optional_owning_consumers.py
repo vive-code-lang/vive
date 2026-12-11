@@ -2,9 +2,9 @@
 import importlib.util
 import json
 from pathlib import Path
-import subprocess
 import unittest
 
+from surface.tests.fixtures.core import provider_interface
 from surface.tests.native import Diagnostic, Provider, check, export
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -24,9 +24,7 @@ public=module('optional_owner_public',PACKET/'public.py')
 class OptionalOwningConsumers(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        result=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',PROVIDER],
-                              capture_output=True,text=True,check=True)
-        cls.provider=Provider.for_source(PROVIDER,json.loads(result.stdout)['interface'])
+        cls.provider = Provider.for_source(PROVIDER, provider_interface(PROVIDER))
 
     def checked(self,source):
         # Keep the authored root in the request for later API/export operations.

@@ -3,10 +3,10 @@ from contextlib import contextmanager
 import importlib.util
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
+from surface.tests.fixtures.core import CoreTestCase, provider_interface
 from surface.tests.native import Diagnostic, Provider, check, export, load
 from surface.tools import context
 
@@ -27,14 +27,10 @@ CASES = json.loads((PACKET/'CASES.json').read_text())
 NEGATIVES = json.loads((PACKET/'NEGATIVES.json').read_text())['rows']
 
 
-class PublicEnvelopeCallReturns(unittest.TestCase):
+class PublicEnvelopeCallReturns(CoreTestCase):
     @classmethod
     def setUpClass(cls):
-        result = subprocess.run([ROOT/'core/.lake/build/bin/declarations', '--snapshot', PROVIDER],
-                                capture_output=True, text=True, timeout=120)
-        if result.returncode:
-            raise RuntimeError('declarations actual exit '+str(result.returncode)+'\n'+result.stderr)
-        cls.interface = json.loads(result.stdout)['interface']
+        cls.interface = provider_interface(PROVIDER)
 
     @contextmanager
     def checked(self, treatment='candidate', client='a', *, caller='public',
@@ -48,14 +44,6 @@ class PublicEnvelopeCallReturns(unittest.TestCase):
                 entry = sources.materialize_neighbor(graph, repo=ROOT, row=row)
             provider = Provider.for_source(PROVIDER, self.interface, output_directory=graph)
             yield load(graph/'writer_forward.vive' if forward_root else entry, provider), graph
-
-    def core_admits(self, core, graph, label):
-        target = graph/(label+'.vive')
-        target.write_text(core)
-        result = subprocess.run([ROOT/'core/.lake/build/bin/vive', 'check', target],
-                                capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0,
-                         'Core actual exit '+str(result.returncode)+'\n'+result.stdout+result.stderr)
 
     def test_four_source_profiles_keep_scalar_client_apis_and_admitted_core(self):
         for profile in CASES['source_profiles']:
@@ -83,7 +71,7 @@ class PublicEnvelopeCallReturns(unittest.TestCase):
                         for mode in ('inline', 'shared'):
                             core, mappings = export(checked, 'run', calls=mode)
                             self.assertTrue(mappings)
-                            self.core_admits(core, graph, mode)
+                            self.check_emitted(core, graph, mode)
 
     def test_public_wrapper_api_is_closed_source_only_and_native_entry_refuses(self):
         expected = CASES['public_forward_api']
@@ -114,7 +102,7 @@ class PublicEnvelopeCallReturns(unittest.TestCase):
                 for mode in ('inline', 'shared'):
                     core, mappings = export(checked, 'run', calls=mode)
                     self.assertTrue(mappings)
-                    self.core_admits(core, graph, 'chain-'+mode)
+                    self.check_emitted(core, graph, 'chain-'+mode)
 
     def test_defining_finalizers_and_private_native_boundary_remain(self):
         for profile in CASES['source_profiles']:
@@ -161,10 +149,7 @@ class PublicEnvelopeCallReturns(unittest.TestCase):
         row = next(r for r in rows if r['id']=='public-return-helper')
         text = sources.replace_once(private.source(ROOT, 'candidate'), *row['replace'])
         provider = ROOT/'surface/tests/libraries/variant-results/provider.vive'
-        result = subprocess.run([ROOT/'core/.lake/build/bin/declarations', '--snapshot', provider],
-                                capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-        library = Provider.for_source(provider, json.loads(result.stdout)['interface'])
+        library = Provider.for_source(provider, provider_interface(provider))
         with self.assertRaises(Diagnostic) as caught:
             check(text, library, source_profile='readonly-bytes')
         self.assertIn(caught.exception.code, ('S_VISIBILITY', 'S_UNSUPPORTED'))
