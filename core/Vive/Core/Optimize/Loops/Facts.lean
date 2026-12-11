@@ -29,6 +29,18 @@ private def Sites.within (sites : Sites) (r : Region) : Array Nat :=
     let slice := sites.extract (sites.start r.first) (sites.start r.stop)
     (slice.map Prod.snd).qsort (· < ·)
 
+/-- Ordinary and translated spans keep the source order of their access sites. -/
+def spanAt? (spans : Array Span) (pc : Nat) : Option Span :=
+  let i := Analysis.partitionPoint spans (·.pc < pc)
+  (spans[i]?).filter (·.pc == pc)
+
+theorem spanAt?_of_sorted {spans : Array Span} {i : Nat} (h : i < spans.size)
+    (sorted : ∀ j (ok : j < spans.size), spans[j].pc < spans[i].pc ↔ j < i) :
+    spanAt? spans spans[i].pc = some spans[i] := by
+  unfold spanAt?
+  rw [Analysis.partitionPoint_eq (Nat.le_of_lt h) (by simpa using sorted)]
+  simp [h]
+
 /-- Share effects, resolved comparisons and access sites across loop regions. -/
 structure Definitions (p : CheckedProc) where
   effects : Nat → RegionEffects := fun _ => {}
@@ -289,49 +301,6 @@ private def Projection.span? (q : Projection p) (recurs : Array Recurrence) (pc 
   let some (base,step) := location | return none
   let offset := if x.atom.isNone then Int.ofNat x.offset.toNat else Linear.signed x.offset
   return some ⟨pc,a.owner,a.width,base,Linear.signed x.scale,offset,step⟩
-
-abbrev StepCache := Std.HashMap (Nat × SSA.Value) (Option Linear)
-
-/-- Project only the rate relative to the counted column. Every nonliteral
-    origin stays symbolic, even at rate zero, so a varying column times an
-    unknown pitch cannot masquerade as a known stride. -/
-private partial def column? (p : CheckedProc) (r : Region) (counter v : SSA.Value) :
-    StateM StepCache (Option Linear) := do
-  let moving := fun n => ({atom := some counter,scale := n,offset := 0} : Linear)
-  if let .literal n := v then return some ⟨none,0,n⟩
-  if invariant r v then return some (moving 0)
-  if v == counter then return some (moving 1)
-  let .result pc home true := v | return none
-  let key := (r.header,v)
-  if let some previous := (← get)[key]? then return previous
-  modify (·.insert key none)
-  let .step (.bin op dst left right) .. := p.graph.sites[pc]!.instruction | return none
-  unless dst.home == home do return none
-  let some a := left.value? | return none
-  let some b := right.value? | return none
-  let some x ← column? p r counter a | return none
-  let some y ← column? p r counter b | return none
-  let rate :=
-    if x.atom.isNone && y.atom.isNone then x.binary op y
-    else if x.scale == 0 && y.scale == 0 then some (moving 0)
-    else (x.binary op y).map (fun z => moving z.scale)
-  modify (·.insert key rate)
-  return rate
-
-/-- An independent row origin may prevent a one-base span. For load width
-    decisions the change per lap still suffices. -/
-def Facts.readStep? {p : CheckedProc} (f : Facts p) (r : Region) (pc : Nat) :
-    StateM StepCache (Option Int) := do
-  if let some span := f.accesses.binSearch {(default : Span) with pc} (fun x y => x.pc < y.pc) then
-    return some span.step
-  let some trip := f.trip | return none
-  let .step op .. := p.graph.sites[pc]!.instruction | return none
-  let index := match op with
-    | .byteLoad _ _ i _ | .octetLoad _ _ i _ => i.value?
-    | _ => none
-  let some index := index | return none
-  let rate ← column? p r (.param r.header trip.counter) index
-  return rate.map fun x => Linear.signed x.scale * trip.step
 
 /-- Guarded specialization substitutes only values defined outside this loop
     and available in the nominated frame home at the header. -/
