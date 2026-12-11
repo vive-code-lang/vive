@@ -86,7 +86,7 @@ try:
     stale = json.loads(run('stale-apply', [*cli, 'edit', 'apply', source, '--entry', 'literal',
         '--expect', inspected['revision'], '--body-file', body], 2))
     require(stale['code'] == 'E_STALE' and source.read_bytes() == changed, 'stale edit refused atomically')
-    body.write_text('{return input[0];}')
+    body.write_text('{return input[0] + 1;}')
     invalid = json.loads(run('invalid-apply', [*cli, 'edit', 'apply', source, '--entry', 'literal',
         '--expect', applied['revision'], '--body-file', body], 2))
     require(invalid['diagnostic']['code'] == 'S_UNSUPPORTED' and

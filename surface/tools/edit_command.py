@@ -20,7 +20,7 @@ def main(argv=None):
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', required=True)
     parser.add_argument('--expect', help='exact source-scope revision returned by inspection')
-    parser.add_argument('--body-file', type=Path, help='one UTF-8 brace-delimited replacement body')
+    parser.add_argument('--body-file', type=Path, help='UTF-8 file containing one block or => expression;')
     parser.add_argument('--core-library', type=Path, help='explicit checked Core provider')
     parser.add_argument('--lake', help="path to Core's pinned Lake")
     parser.add_argument('--core-query', choices=('interpreted', 'compiled'))

@@ -5,7 +5,7 @@ import Vive.Source.Syntax
 import Vive.Surface.Types
 import Vive.Surface.Frame.Observations
 import Vive.Surface.Layout
-import Vive.Surface.Provider.Model
+import Vive.Surface.Provider.Plans
 import Vive.Surface.Bounds
 import Vive.Surface.Ownership.Model
 
@@ -37,6 +37,9 @@ open Vive.Source (Line Signature Formal)
 inductive Kind where
   | word | boolean | bytes | mutableBytes | words | composite | place
   deriving BEq, Inhabited, Repr
+
+/-- Copyable Surface values are transported in one or more word slots. -/
+def Kind.isWordValue (k : Kind) := k matches .word | .boolean | .composite
 
 structure Binding where
   name : String

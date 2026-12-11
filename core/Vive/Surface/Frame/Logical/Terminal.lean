@@ -35,7 +35,7 @@ def value (ts : Array Token) (i stop : Nat) (clause := false) (call := false) : 
   if statementTokens ts i stop then return false
   if clause && first == "try" then return true
   if first == "." then return ts[i+1]!.text == "("
-  if ["(","!","~","-","::"].contains first then return true
+  if ["(","[","!","~","-","::"].contains first then return true
   if !(Calls.atom ts i) then return first == ":" && ts[i+1]!.text == ":"
   if j >= stop then return j == stop
   let op := ts[j]!.text

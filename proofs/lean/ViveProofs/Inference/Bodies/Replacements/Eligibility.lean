@@ -2,9 +2,9 @@
 import ViveProofs.Inference.Bodies.Replacements.Bounds
 import ViveProofs.Inference.Bodies.Checking.Policy
 
-/-! Eligible scalar positions fixed across the source
+/-! Eligible copyable positions fixed across the source
     families are available on entry. A missing
-    result and its inputs obey the scalar policies. -/
+    result and its inputs obey the value policies. -/
 namespace ViveProofs.Inference.Bodies.Replacements
 open Vive.Surface Vive.Surface.Elaboration Unification
 
@@ -19,13 +19,14 @@ def AnnotatedViews (work : Array Work) :=
 variable {work : Array Work} {env : TypeEnv} {ts : Headers.Templates} {checker : BodyChecker}
 variable (prep : prepare work env ext ts = .ok checker) (form : Covers plan work checker.problem)
 variable (read : privateInputs (declarations work) checker.problem = .ok () z)
-variable (copy : Checking.Scalars env) (views : AnnotatedViews work)
+variable (views : AnnotatedViews work)
 variable (compatible : ∃ w, Family plan (specification work env ts) work w)
-include prep form read copy compatible
+include prep form read compatible
 
 private theorem supplies (req : Needs plan (specification work env ts) work a t)
-    (scalar : Headers.slot (specification work env ts).plans a = some none → env.isScalar t) : Known z a t :=
-  supplied_with prep form read compatible (proposal_of compatible req (fun k => .inl (copy t (scalar k)))) scalar
+    (value : Headers.slot (specification work env ts).plans a = some none → Discovery.Copyable env t) : Known z a t :=
+  supplied_with prep form read compatible (proposal_of compatible req (fun k => .inl (value k)))
+    (fun k => Bool.or_eq_true_iff.mpr (.inr ((Discovery.inferred_value env t).mpr (value k))))
 
 include views
 
@@ -34,7 +35,7 @@ theorem policies_with (distinct : Setup.Distinct work) (policy : Policies env wo
   obtain ⟨t,result_,_,params_⟩ := policy w present
   have row : (specification work env ts).plans w.decl.name.text = some (Headers.source env w) := by
     simp [specification,Headers.planned,Headers.authored_name distinct.unique present]
-  refine ⟨t,supplies prep form read copy compatible result_ (fun hole => (params_ (Checking.open_decl row hole)).1),?_,?_⟩
+  refine ⟨t,supplies prep form read compatible result_ (fun hole => (params_ (Checking.open_decl row hole)).1.1),?_,?_⟩
   · intro src i bound _ missing mode
     have h := views w present src w.function.params[i] (Array.getElem_mem bound) mode
     simp [missing] at h
@@ -43,6 +44,6 @@ theorem policies_with (distinct : Setup.Distinct work) (policy : Policies env wo
     refine ⟨result_,?_⟩
     intro i b
     obtain ⟨ty,hit,s⟩ := slots i b
-    exact ⟨ty,supplies prep form read copy compatible hit (fun _ => s),s⟩
+    exact ⟨ty,supplies prep form read compatible hit (fun _ => s),s⟩
 
 end ViveProofs.Inference.Bodies.Replacements

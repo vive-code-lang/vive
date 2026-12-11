@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Lowering.Emit
+import Vive.Source.Signature.Render
 
 namespace Vive.Surface
 open Source
@@ -58,18 +59,9 @@ def ProcedureLayout.sourceSlots (layout : ProcedureLayout) (f : CheckedFunction)
   let args := (f.params.toList.zip layout.inputs.toList).flatMap fun ((name,_),slots) => names name slots
   args ++ names "result" layout.outputs
 
-private def fieldWords : Field → List String
-  | .slot f => (if f.byValue then ["val"] else []) ++
-    [f.name ++ (if f.live then "" else "?") ++ (f.type.map (":" ++ ·)).getD ""]
-  | .capability s | .group s => [s]
-
-private def exitWords (e : Exit) := if e.inheritEntry then "=" :: e.fields else if e.fields.isEmpty then ["-"] else e.fields
-
 def ProcedureLayout.declaration (layout : ProcedureLayout) (path : String) (s : Site)
     (body : Array Line) : Declaration :=
-  let args := layout.frame.entry.flatMap fieldWords
-  let header := (if layout.isPrivate then ["private"] else []) ++ ["proc",layout.name,"in"] ++
-    (if args.isEmpty then ["-"] else args) ++ ["ok"] ++ exitWords layout.frame.ok ++ ["err"] ++ exitWords layout.frame.err
+  let header := (if layout.isPrivate then ["private"] else []) ++ ["proc",layout.name] ++ layout.frame.render
   {header := ⟨s.line,header,some path,s.column⟩, body, procedure := some ⟨layout.name,layout.frame,false⟩}
 
 end Vive.Surface

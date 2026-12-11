@@ -14,8 +14,9 @@ open Surface (Decl Token UnitSource)
 private def argumentLabels (s : Surface.Driver.SignatureInfo) : List String :=
   if let some frame := s.frame then frame.entry else
     let implicit := if s.kind == "logical" then "read" else "val"
-    s.parameters.map fun (n,ty,mode) =>
-      (if mode == implicit then "" else mode ++ " ") ++ n ++ ": " ++ ty
+    s.parameters.map fun p =>
+      let mode := if p.mode == implicit then "" else p.mode ++ " "
+      mode ++ p.name ++ ": " ++ p.type ++ (p.default?.map (fun n => " = " ++ toString n)).getD ""
 
 def signatureText (s : Surface.Driver.SignatureInfo) : String := Id.run do
   let params := if s.typeParams.isEmpty then "" else "<" ++ String.intercalate "," s.typeParams ++ ">"
@@ -100,7 +101,9 @@ private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
     let start := if sep.toSite.key == t.toSite.key then d.start t else d.stop sep
     return (start,← Surface.Parser.argument true)
   let (args,_) ← ((Surface.Parser.arguments read).finish cursor).toOption
-  let (point,_) ← args.findRev? fun pair => pair.1 ≤ p
+  let (point,active) ← args.findRev? fun pair => pair.1 ≤ p
+  if let some (label,_) := Frame.namedArgument? active then
+    return ← fields.findIdx? (·.name == label.text)
   let named := fun (arg : Position × Surface.Expr) => (Frame.namedArgument? arg.2).map fun (t,_) => (t,arg)
   let expand := Frame.namedRange site.paren args.toList fields (fun arg => Frame.rangeArgument arg.2) named
     fun gap omitted labels => Frame.placeOverrides omitted labels (·.name) (fun _ => pure gap)
