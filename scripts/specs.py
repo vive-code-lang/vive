@@ -265,7 +265,10 @@ def main():
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--readers', action='store_true',
                         help='check the paired Markdown and HTML using the checkout alone, skipping archived evidence')
-    parser.add_argument('--conformance', action='store_true')
+    parser.add_argument('--conformance', action='store_true',
+                        help='run the full Core conformance harness and save its report')
+    parser.add_argument('--fixture', metavar='ID', nargs='+',
+                        help='replay selected Core fixtures from docs/spec/compatibility.json')
     parser.add_argument('--cpu-conformance', metavar='REPORT', type=Path,
                         help='run the current CPU clients and write their observations to REPORT')
     parser.add_argument('--lake')
@@ -291,11 +294,14 @@ def main():
         changes = SHARED / 'CHANGES.md'
         changes.write_text(changes.read_text() + f'\nInterface review at `{revision}`: {args.reason.strip()}\n')
         print('Recorded explicit interface review. Rebuild both specs and run checks.')
-    if args.check or args.write or args.conformance or args.readers or not (args.refresh_lock or args.cpu_conformance):
+    check_pair = args.check or args.write or args.readers or args.conformance
+    if check_pair or not (args.refresh_lock or args.fixture or args.cpu_conformance):
         check(readers_only=args.readers, write=args.write)
-    if args.conformance or args.cpu_conformance:
-        from spec_conformance import conformance, cpu_conformance
+    if args.conformance or args.fixture or args.cpu_conformance:
+        from spec_conformance import conformance, cpu_conformance, replay_fixtures
         manifest = read_json(SHARED / 'compatibility.json')
+        if args.fixture:
+            replay_fixtures(manifest, args.fixture, args.lake)
         if args.conformance:
             conformance(manifest, args.lake)
         if args.cpu_conformance:
