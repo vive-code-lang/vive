@@ -52,6 +52,24 @@ fn adjusted(val x:word) -> err:word
     run_cases(physical, 'adjusted', work, [(0, 17), (2**64 - 1, 16)])
 
 
+def named_exits(work):
+    path = work / 'named.vive'
+    path.write_text("""defaults word wrapping
+private fn read(x) -> value ! code
+  if !x fail 9
+  return 2 * x
+fn named seed -> out
+  if !try read(seed, value: doubled, code: reason)
+    return reason
+  read(doubled, value: result, code: reason)?
+  return result
+""")
+    run_cases(path, 'named', work, [(0, 9), (4, 16)])
+    report = subprocess.check_output([BIN/'vive', 'coverage', path, 'named'])
+    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+    assert proof['status'] == 'proved', proof['firstUnsupported']
+
+
 def imported_split(work):
     bridge = work/'bridge.vive'
     bridge.write_text("""import frame_places.vive
@@ -456,6 +474,7 @@ def main():
         converted_calls(work)
         declared_properties(work)
         emitted_result(work)
+        named_exits(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

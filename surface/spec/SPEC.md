@@ -812,6 +812,13 @@ For example, `if try invoke byte_limits(.., code: status)` binds the
 callee's refusal output `code` to `status`. Only live positions without
 an override need a matching name in scope.
 
+In a logical procedure, an expanded frame call without a range can name
+its trailing operands. Supply every input and destination, even if a
+logical input has a default. The names must be unique and in declaration
+order. For `fn read(x:word) -> value:word ! code:word`,
+`if try read(x, value: n, code: reason)` binds the same frame as
+`if try read(x, n, reason)`. [Both exits](../../core/tests/integration/source_forms/frame_places.py)
+
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. `select.nz tag mode hot cold` expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
 
 In a logical call or constructor, spaces can separate a group of names, literals and paths such as `rows[i].value`. For example, `Point(x y)` initializes two fields, `max(p.x p.y)` reads the larger one and `if try ordered(a b)` tests a call with two operands. Commas separate these groups from other arguments, as in `update(edit dst, x y, count + 1)?`. An operator keeps its expression together, so `max(x -y, 0)` compares the difference with zero. The reader uses the static row syntax after substituting values, so a template can supply an argument mode. The callee’s signature then checks the operand count. [Call examples](../../core/tests/integration/source_forms/logical_calls.py)
@@ -1003,7 +1010,7 @@ fn decode tag -> kind, width flags=0
   return 7 32 1
 ```
 
-Separate the required prefix and the initialized group with a comma. A type annotation also ends a group, so `kind:word width flags=0` has the same boundary. Supply all of `width flags` together when either needs an explicit value. Use `..0` at the site when it initializes a typed aggregate. A constructor can group related fields into a nominal result when the caller works with that type.
+Separate the required prefix and the initialized group with a comma. A type annotation also ends a group, so `kind:word width flags=0` has the same boundary. Use `..0` at the site when it initializes a typed aggregate. A constructor can group related fields into a nominal result when the caller works with that type.
 
 For one destination, `count := ..row` infers the type of `row.count`.
 `count = ..row` uses the destination type, or `word` for a fresh name,
