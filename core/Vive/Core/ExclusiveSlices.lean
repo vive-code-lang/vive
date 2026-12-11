@@ -39,13 +39,29 @@ private def names (stem : String) : Names :=
   ⟨stem++"root",stem++"first",stem++"count",stem++"cut",stem++"size",stem++"right",
    stem++"refused",stem++"exchange",stem++"swap"⟩
 
-private partial def freshPrefix (procs : List Proc) (n := 0) : String :=
-  let stem := s!"vive_exclusive_{n}_"
-  let occurs := fun (w : String) => w.utf8ByteSize ≥ stem.utf8ByteSize && (w.splitOn stem).length > 1
-  let used := procs.any fun d =>
-    occurs d.name || d.slots.any (fun s => occurs s.name) || d.labels.any (fun label => occurs label.1) ||
-      d.body.any (fun ln => ln.words.any occurs)
-  if used then freshPrefix procs (n+1) else stem
+/-- Reserve every generated namespace embedded in a source spelling.
+    Source and imported helpers can occupy several consecutive prefixes. -/
+private def freshPrefix (procs : List Proc) : String := Id.run do
+  let base := "vive_exclusive_"
+  let reserve := fun (used : Std.HashSet String) (word : String) =>
+    if word.utf8ByteSize < base.utf8ByteSize + 2 then used else reserveName base word used
+  let mut used := {}
+  for d in procs do
+    used := reserve used d.name
+    for slot in d.slots do used := reserve used slot.name
+    for (label,_) in d.labels do used := reserve used label
+    for row in d.body do
+      for word in row.words do used := reserve used word
+  -- The first gap among distinct spellings is at most the size of the set.
+  for i in [:used.size] do
+    let name := toString i
+    if !used.contains name then return base ++ name ++ "_"
+  return base ++ toString used.size ++ "_"
+where
+  reserveName (base word : String) (used : Std.HashSet String) : Std.HashSet String :=
+    (word.splitOn base).tail.foldl (init := used) fun seen suffix =>
+      let stop := suffix.posOf '_'
+      if stop == suffix.endPos then seen else seen.insert (suffix.extract 0 stop)
 
 /-- Adapter discovery checks instructions in declaration order. All failures
     belong to the source operation requesting the adapter. -/
