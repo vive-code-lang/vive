@@ -23,10 +23,8 @@ structure Edge where
 def Edge.ofOp (len : Nat) (inputs : Frames) (op : Op) (ok : Bool) : Edge :=
   ⟨Elision.writes inputs op ok,Thunk.mk fun _ => Rule.instruction len op ok⟩
 
-def edges (len : Nat) (inputs : Frames) : Instr → List (Nat × Edge)
-  | .jump dst => [(dst,⟨some [],Thunk.mk fun _ => []⟩)]
-  | .step op yes no => [(yes,.ofOp len inputs op true),(no,.ofOp len inputs op false)]
-  | _ => []
+def edges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Edge) :=
+  ins.mapEdges ⟨some [],Thunk.mk fun _ => []⟩ fun ok op => .ofOp len inputs op ok
 
 def Edge.alternatives (e : Edge) (g : Form) (hints : List Nat) : List Row :=
   match e.writes with
