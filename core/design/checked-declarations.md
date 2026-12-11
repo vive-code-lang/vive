@@ -397,7 +397,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `typing` | Do the recorded occupancy, loans, permissions, obligations and grants agree with an independent, terminating [Core type checker](explicit-typing.md)? |
 | `sourceTyping`, `sourceContract` | Do the [resolved value annotations](../../surface/design/inference-proof.md) or the framed signature agree with the checked types and exits? |
 | `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
-| `sourceFramed` | Does the [framed reader](../Vive/Compiler/Correspondence/Framed/Storage.lean) recover the operations of the selected procedure and its helpers from their lexical bodies? For an indexed read it follows each loan or snapshot. For a packed write it checks the editor, including which row, window, layout and value it uses, and the arguments retained on both exits. |
+| `sourceFramed` | Does the [framed reader](../Vive/Compiler/Correspondence/Framed/Storage.lean) recover the operations of the selected procedure and its helpers from their lexical bodies? For an [indexed read](../Vive/Compiler/Correspondence/Framed/Indexed/Recording.lean) it follows each loan or snapshot. For a packed write it checks the editor, including which row, window, layout and value it uses, and the arguments retained on both exits. |
 | `sourceTables` | Does each selected literal table have the width and elements decoded from its declaration? A lookup returns the element at a valid index and refuses with the original index outside the table. The report counts table workers and words. [Lookup theorem](../../proofs/lean/ViveProofs/Tables.lean) |
 | `sourceTraversal` | Does each recorded `for` range deliver consecutive indices, bytes, span elements or the decoded source line at the selected table key to its body? The report counts the sites and the selected workers containing them. An interruption visits a prefix. A false guard exhausts the half-open interval. In a typed [scheduled worker tree](../../proofs/lean/ViveProofs/Traversal/Scheduled.lean), the range history applies to each active frame, suspended caller and completed child. [Traversal theorem](../../proofs/lean/ViveProofs/Traversal.lean) |
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
@@ -454,6 +454,10 @@ from the operands. This also applies to a `proc` with an embedded
 `surface frame` body. The `workers.framed` count includes both bodies
 when the entry reaches both binary32 and binary64 implementations.
 
+In [`next_step`](../tests/integration/integers/kernels.vive),
+`guard step` accepts a negative `i16`. `sourceFramed` checks the
+signed comparison with zero and the refusal when they are equal.
+
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
 with `fp.of_word`, then restore the sign. This order also handles the
@@ -465,6 +469,11 @@ byte view. `sourceFramed` follows that view across
 [consecutive fields](../Vive/Compiler/Correspondence/Framed/Sequences.lean).
 For `row.u32(endian)[4] = row.u32be[0]`, it checks that the value is read
 before the mutable loan opens and that `endian` selects the write order.
+
+In [`byte_copy_range`](../std/byte_copy.vive), the byte map has no
+logical procedure header. `sourceFramed` checks the source and destination
+windows and the single word result at the call. `sourceProgram.workers.core`
+lists `byte_copy_bulk` because the map loop is a Core definition.
 
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and the view passed to the callee. In the slot pool,

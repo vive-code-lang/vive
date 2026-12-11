@@ -47,12 +47,13 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
   simp only [Bool.true_and,beq_iff_eq] at h
   have explicit := forms.get "frame-value-argument" labeled (by simp [shapes])
   split at h
-  · rename_i colon
-    obtain ⟨key,_,value,_⟩ := h
-    obtain ⟨span,val⟩ := read.full forms scope.advance.advance value
+  · obtain ⟨_,_,label,_,value,_⟩ := h
+    have step := label.span
+    obtain ⟨span,val⟩ := read.full forms (scope.next step) value
+    obtain ⟨_,_,key,fields,mark,_,rfl⟩ := label
     have name : AngleSyntax g core s (advance s) := lexicalName key
-    have mark : (token (advance s)).text = ":" := by rw [token_advance]; exact colon
-    exact ⟨(Span.advance.trans .advance).trans span,((name.seq (.literal mark)).present.seq val).grant explicit⟩
+    have path := (name.seq (links scope.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
+    exact ⟨step.trans span,((path.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
   · rename_i dots
     have start : AngleSyntax g (literal "..") s (advance s) := .literal dots

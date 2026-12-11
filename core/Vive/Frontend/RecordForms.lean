@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Frontend
+import Vive.Frontend.Linked
 import Vive.Core.Result
 import Vive.Core.IR.RecordForms
 

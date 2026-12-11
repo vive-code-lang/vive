@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Intrinsic
+import ViveProofs.Arithmetic.Admission
 
 /-! Exactly the unshadowed names in the value prelude are available.
     Its finite numeric part bounds the set of possible specializations. -/
@@ -14,6 +15,32 @@ def names := ["Bool","bool","Bytes","bytes","Words","words"] ++ integers
 theorem fixed_width : (IntRep.ofName? n).isSome ↔ n ∈ widths := by
   unfold IntRep.ofName?
   split <;> simp_all [widths]
+
+theorem spelling_width (r : IntRep) : r.spelling ∈ widths := by
+  exact fixed_width.mp (by simp [(Arithmetic.intRep_name_iff _ r).mpr rfl])
+
+theorem integer_interval :
+    integer? n = some d ↔ (n = "word" ∧ d = .word) ∨ ∃ r, n = r.spelling ∧ d = .full r := by
+  constructor
+  · unfold integer?
+    split
+    · rename_i word
+      intro hit
+      exact .inl ⟨eq_of_beq word,(Option.some.inj hit).symm⟩
+    · rw [Option.map_eq_some']
+      rintro ⟨r,rep,rfl⟩
+      exact .inr ⟨r,(Arithmetic.intRep_name_iff _ _).mp rep,rfl⟩
+  · rintro (⟨rfl,rfl⟩|⟨r,rfl,rfl⟩)
+    · rfl
+    · rcases r with ⟨s,w⟩
+      cases s <;> cases w <;> rfl
+
+theorem width_lookup (r : IntRep) (free : declared r.spelling = false) :
+    lookup? r.spelling declared = some (.integer (.full r)) := by
+  unfold lookup?
+  simp only [free, Bool.false_eq_true, ↓reduceIte]
+  rcases r with ⟨s,w⟩
+  cases s <;> cases w <;> rfl
 
 theorem integer_name : (integer? n).isSome ↔ n = "word" ∨ n ∈ widths := by
   unfold integer?
@@ -67,13 +94,9 @@ theorem interval (hit : lookup? n declared = some (.integer d)) :
   · rename_i name
     exact ⟨by simp [integers,eq_of_beq name],_,rfl⟩
   · rename_i integer
-    have mem := (integer_name (n := n)).mp (by simp [integer])
-    refine ⟨by simp [integers,mem],?_⟩
-    unfold integer? at integer
-    split at integer
-    · cases Option.some.inj integer; exact ⟨_,rfl⟩
-    · obtain ⟨r,_,rfl⟩ := Option.map_eq_some.mp integer
-      exact ⟨r,rfl⟩
+    rcases integer_interval.mp integer with ⟨rfl,rfl⟩|⟨r,rfl,rfl⟩
+    · exact ⟨by simp [integers],_,rfl⟩
+    · exact ⟨by simp [integers,spelling_width],r,rfl⟩
 
 theorem nonzero (hit : lookup? n declared = some (.integer d)) : d.hi ≠ 0 := by
   obtain ⟨⟨s,w⟩,rfl⟩ := (interval hit).2

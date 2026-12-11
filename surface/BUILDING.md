@@ -271,6 +271,10 @@ why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
 A [result default](SYNTAX.md#give-success-results-a-default) shortens a
 `return` inside the body. The caller still receives every success role.
 
+For a qualified signature splice such as `..right:Point`, the inputs and
+both exit lists use the member names you can write in a call, such as
+`right.x` and `right.y`.
+
 For a physical module, `api` includes the entry slots and both exit clauses
 of each public procedure and method. Equivalent grouped and individually
 typed slots contribute the same frame to the fingerprint.
@@ -283,7 +287,7 @@ over `Words` and the Core procedure over a `span`, respectively.
 <!-- vive:run -->
 ```sh
 ./vive signature std.search --entry lower
-./vive signature std/search.vive --entry lower_bound
+./vive signature std/search --entry lower_bound
 ```
 
 `check`, `core-api`, `run` and the export commands use the same lookup.
