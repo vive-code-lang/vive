@@ -220,9 +220,22 @@ private theorem Guards.destination_eq (ok : fixed.Fixed s) (step : RawStep p pol
     rw [test,Guards.agrees ok hx left,Guards.agrees ok hy right]
     exact Option.some.inj done
 
+theorem mem_distinctArcs : edge ∈ distinctArcs len ins inputs ↔ edge ∈ arcs len ins inputs := by
+  cases ins with
+  | ret _ | fault | jump _ => rfl
+  | step op y n =>
+    simp only [distinctArcs,arcs,Instr.mapEdges,IR.Instruction.mapEdges]
+    split
+    · rename_i same
+      simp only [Bool.and_eq_true,beq_iff_eq,Arc.ofOp] at same
+      obtain ⟨rfl,changed⟩ := same
+      simp [Arc.ofOp,changed]
+    · rfl
+
 private theorem admitted_arc (step : RawStep p policy pc s dst t) (site : p.code[pc]? = some ins)
     (hit : (dst,e) ∈ arcs len ins inputs) (guarded : Guards.Fixed given s) :
     (dst,e) ∈ guardedArcs len ins given inputs := by
+  have hit := mem_distinctArcs.mpr hit
   unfold guardedArcs; dsimp only; split
   · exact hit
   cases found : given.destination ins with
