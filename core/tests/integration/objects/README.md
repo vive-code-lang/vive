@@ -22,7 +22,9 @@ core/.lake/build/bin/vive run core/tests/integration/objects/packets.vive roundt
 {"status":"ok","result":-13}
 ```
 
-`roundtrip` constructs a packet whose first sample is −13. It boxes the packet, moves the box descriptor, borrows the packet through the new descriptor and copies the first sample before dropping the box. Run `python3 core/tests/integration/objects/check.py` from the root after the build. The [runner](check.py) compiles an independent [C caller](client.c) that declares the packet with an ordinary C array and checks size, alignment and offsets against the generated header.
+`roundtrip` constructs a packet whose first sample is −13. It boxes the packet, moves the box descriptor, borrows the packet through the new descriptor and copies the first sample before dropping the box. Run `./dev check source --match objects/execution.py` from the root. The [execution client](execution.py) replays the packet and storage calls in Reference and compiles an independent [C caller](client.c) that declares the packet with an ordinary C array and checks size, alignment and offsets against the generated header.
+
+Use `./dev check source --test core/tests/integration/objects/check.py` for the [complete suite](check.py), including [layout diagnostics](admission.py) and [proof coverage](proofs.py). Only the proof client needs `viveCoverage`.
 
 ## Edit a boxed store
 

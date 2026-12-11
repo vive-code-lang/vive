@@ -62,6 +62,16 @@ def package_clients(script, pattern):
     return [python(p, 'packageCore', replay=replay) for p in sorted(replay.parent.glob(pattern))]
 
 
+def object_clients(directory, *execution_tools):
+    root = INTEGRATION / directory
+    replay = root / 'check.py'
+    return [
+        python(root / 'admission.py', 'vive', replay=replay),
+        python(root / 'execution.py', 'nativeC', REFERENCE_CASES, *execution_tools, replay=replay),
+        python(root / 'proofs.py', 'vive', 'viveCoverage', replay=replay),
+    ]
+
+
 def logical_clients():
     replay = INTEGRATION / 'source_forms/logical_calls.py'
     for script in sorted(replay.with_suffix('').glob('*.py')):
@@ -91,8 +101,6 @@ CORRESPONDENCE = [
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
-OBJECT_VIEWS = INTEGRATION / 'object_views/check.py'
-PLACE_VALUES = INTEGRATION / 'place_values/check.py'
 FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
 DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
 
@@ -159,10 +167,8 @@ SUITES = {
         python('integers/scalars.py', 'nativeC', REFERENCE_CASES, replay=INTEGERS),
         python('integers/storage.py', 'nativeC', replay=INTEGERS),
         python('integers/proofs.py', 'vive', 'viveCoverage', replay=INTEGERS),
-        python('objects/check.py', 'vive', 'nativeC'),
-        python('object_views/admission.py', 'vive', replay=OBJECT_VIEWS),
-        python('object_views/execution.py', 'nativeC', 'vive', REFERENCE_CASES, replay=OBJECT_VIEWS),
-        python('object_views/proofs.py', 'vive', 'viveCoverage', replay=OBJECT_VIEWS),
+        *object_clients('objects'),
+        *object_clients('object_views', 'vive'),
         python('object_providers/check.py', 'vive', 'nativeC'),
         python('foreign_callback/check.py', 'vive', 'nativeC', 'packageCore'),
         python('open_interface/check.py', 'vive', 'nativeC', 'packageCore'),
@@ -182,9 +188,7 @@ SUITES = {
     'core-linked-calls': [
         lean(CORE / 'std/tests/sync/Projection.lean'), NETWORK_CHECK, *LINKED_CALLS,
         python('requirements/check.py', 'vive', 'nativeC', 'declarations'),
-        python('place_values/admission.py', 'vive', replay=PLACE_VALUES),
-        python('place_values/execution.py', 'nativeC', REFERENCE_CASES, replay=PLACE_VALUES),
-        python('place_values/proofs.py', 'vive', 'viveCoverage', replay=PLACE_VALUES),
+        *object_clients('place_values'),
         *(python(CORE / f'std/tests/sync/{name}.py', tool, replay=CORE / 'std/tests/sync/check.py')
           for name, tool in [('ownership', 'vive'), ('policies', 'vive'), ('workers', 'nativeC')]),
     ],
