@@ -48,11 +48,20 @@ with tempfile.TemporaryDirectory() as temp:
                   for symbol in ('vive_host_Queue_new', 'vive_typed_Queue_new', 'vive_host_drop_Queue', 'main')]
     collisions.append((branch, api, 'vive_init_private_at'))
     word = ctypes.c_uint64
+    geometry = f'{ctypes.sizeof(word)} {ctypes.alignment(word)}'
     refused = Path(temp)/'refused'
     for source, config, symbol in collisions:
-        metadata.write_text(f'HostValue {source} ::std::primitive::u64 '
-                            f'{ctypes.sizeof(word)} {ctypes.alignment(word)} {symbol}\n')
+        metadata.write_text(f'HostValue {source} ::std::primitive::u64 {geometry} {symbol}\n')
         run = subprocess.run([compiler, source, config, metadata, refused],
                              capture_output=True, text=True)
         if run.returncode != 1 or symbol not in run.stderr or refused.exists():
             raise AssertionError((symbol, run.returncode, run.stderr))
+
+    # Two names for one worker can request different receivers. Only the
+    # shared receiver authorizes queue_front's returned loan.
+    source = here/'owners.vive'
+    metadata.write_text(f'HostValue {source} ::std::primitive::u64 {geometry} drop_item\n')
+    api.write_text((here/'owners.api').read_text() + 'method Queue alias queue_front -\n')
+    run = subprocess.run([compiler, source, api, metadata, refused], capture_output=True, text=True)
+    assert run.returncode == 1 and 'returned loan requires a shared receiver' in run.stderr, run.stderr
+    assert not refused.exists()

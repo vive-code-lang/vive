@@ -110,10 +110,13 @@ structure ABISlot where
   ok : Bool
   err : Bool
 
-structure Root where
-  method : Method
+/-- One checked procedure can back methods with different receivers. -/
+structure Signature where
   program : Checked
   args : List ABISlot
+
+structure Root extends Signature where
+  method : Method
   receiver : Option (Nat × ReceiverMode)
 
 private def admitSlot (p : Checked) (owners : Owners) (name : String)
@@ -141,23 +144,25 @@ private def admitSlot (p : Checked) (owners : Owners) (name : String)
         else if s.live then .controlInput else .controlOutput)
   return ⟨s, i, apiType, caller, ok, err⟩
 
-private def admit (p : Checked) (owners : Owners) (method : Method) : Result Root := do
-  let some owner := owners.byName[method.owner]? | throw "unknown API owner"
-  if owner.isHost then throw "methods belong to generated native owners; Rust T remains its original type"
-  let lowered ← lowerKeys p method.proc
+private def signature (p : Checked) (owners : Owners) (proc : String) : Result Signature := do
+  let lowered ← lowerKeys p proc
   let faulty ← lowered.faultingProcs
-  if faulty.contains method.proc then
-    throw s!"{method.proc}: reachable post-lowering Fault path (including callees); owning export refused"
+  if faulty.contains proc then
+    throw s!"{proc}: reachable post-lowering Fault path (including callees); owning export refused"
   for f in lowered.procs do
     if f.decl.nativeLeaf.isSome then
-      throw s!"{method.proc}: reachable foreign leaf '{f.decl.name}' is outside first owning profile"
-  let d := (← lowered.procedure method.proc).decl
+      throw s!"{proc}: reachable foreign leaf '{f.decl.name}' is outside first owning profile"
+  let d := (← lowered.procedure proc).decl
   unless !d.isPrivate && d.params.isEmpty do throw "owning entry must be public and concrete"
   let args ← d.withExitMasks d.args.length fun ok err =>
     d.args.mapIdxM fun i s => admitSlot p owners d.name s i (ok s.name) (err s.name)
+  return ⟨lowered,args⟩
+
+private def Signature.bind (sig : Signature) (owner : Owner) (method : Method) : Result Root := do
+  let args := sig.args
   let receiver ← if method.receiver == "-" then pure none else do
     let some arg := args.find? (·.slot.name == method.receiver)
-      | throw s!"{d.name}: no formal '{method.receiver}'"
+      | throw s!"{method.proc}: no formal '{method.receiver}'"
     unless arg.slot.live do throw "receiver must be live on entry"
     if arg.slot.ty == .ref owner.ty then pure (some (arg.index, ReceiverMode.shared)) else do
       unless arg.slot.ty == owner.ty do throw "receiver type differs from API owner"
@@ -167,11 +172,25 @@ private def admit (p : Checked) (owners : Owners) (method : Method) : Result Roo
       let some (_, mode) := receiver | throw "returned loan requires a shared receiver"
       unless mode == .shared && arg.slot.exactRoot? == some method.receiver do
         throw "returned loan must derive from the shared receiver"
-  return ⟨method, lowered, args, receiver⟩
+  return ⟨sig,method,receiver⟩
 
-/-- Resolve the owners first. A method may precede its owner in the API file. -/
+/-- Resolve owners first, then check methods in declaration order. Aliases
+    share key lowering and slot checks but select their receivers separately. -/
 def select (p : Checked) (config : String) : Result (List Owner × List Root) := do
   let (owners, methods) ← parseConfig p config
-  return (owners.ordered.toList, ← methods.mapM (admit p owners))
+  return (owners.ordered.toList, ← resolve owners methods {} #[])
+where
+  resolve (owners : Owners) : List Method → Std.HashMap String Signature → Array Root → Result (List Root)
+    | [], _, roots => pure roots.toList
+    | method :: rest, known, roots => do
+      let some owner := owners.byName[method.owner]? | throw "unknown API owner"
+      if owner.isHost then throw "methods belong to generated native owners; Rust T remains its original type"
+      let (sig,known) ← match known[method.proc]? with
+        | some sig => pure (sig,known)
+        | none => do
+          let sig ← signature p owners method.proc
+          pure (sig,known.insert method.proc sig)
+      let root ← sig.bind owner method
+      resolve owners rest known (roots.push root)
 
 end Vive.Core.Native.HostOwning
