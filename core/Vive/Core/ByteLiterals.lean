@@ -26,26 +26,63 @@ def bind (slots : Array Slot) (data : Payload) (location : String) : String × A
 local instance : Hashable Payload where
   hash bytes := bytes.foldl (fun h b => (h ^^^ b.toUInt64) * 1099511628211) 14695981039346656037
 
+/-- A procedure with one distinct literal needs no hash table. -/
+inductive Ordinals where
+  | empty
+  | single (bytes : Payload) (index : Nat)
+  | table (positions : Std.HashMap Payload Nat)
+
+private def Ordinals.get? (t : Ordinals) (bytes : Payload) : Option Nat :=
+  match t with
+  | .empty => none
+  | .single x i => if x == bytes then some i else none
+  | .table positions => positions[bytes]?
+
+@[inline] private def Ordinals.offer (t : Ordinals) (bytes : Payload) (n : Nat) : Option Nat × Ordinals :=
+  match t with
+  | .empty => (none, .single bytes n)
+  | .single x i =>
+    if x == bytes then (some i, t) else
+      (none, .table ((({} : Std.HashMap Payload Nat).insert x i).insert bytes n))
+  | .table positions =>
+    let (found, next) := positions.getThenInsertIfNew? bytes n
+    (found, .table next)
+
+private theorem Ordinals.offered (t : Ordinals) (bytes : Payload) (n : Nat) :
+    let next := t.offer bytes n
+    next.1 = t.get? bytes ∧ ∀ x,
+      next.2.get? x = if bytes == x ∧ ¬(t.get? bytes).isSome then some n else t.get? x := by
+  cases t with
+  | empty => simp [offer, get?]
+  | single x i =>
+    by_cases same : x = bytes
+    · simp [offer, get?, same]
+    · simp [offer, get?, same, Std.HashMap.getElem?_insert]
+  | table positions =>
+    simp only [offer, get?, Std.HashMap.getThenInsertIfNew?_snd,
+      Std.HashMap.getElem?_insertIfNew, Std.HashMap.getThenInsertIfNew?_fst,
+      Std.HashMap.get?_eq_getElem?, Std.HashMap.mem_iff_contains, Std.HashMap.contains_eq_isSome_getElem?]
+    simp
+
 /-- Entries are numbered in order of first use. The same index locates
     local descriptors and linked regions by their decoded bytes. -/
 structure Registry (carries : α → Payload → Bool) where
   data : Array α
-  first : Std.HashMap Payload Nat
-  located : ∀ b, first[b]? = data.findIdx? (fun x => carries x b)
+  first : Ordinals
+  located : ∀ b, first.get? b = data.findIdx? (fun x => carries x b)
 
 variable {α : Type} {carries : α → Payload → Bool}
 
-def Registry.empty : Registry carries := ⟨#[], {}, by simp⟩
+def Registry.empty : Registry carries := ⟨#[], .empty, by simp [Ordinals.get?]⟩
 
 private theorem Registry.recorded (r : Registry carries) (bytes : Payload) (item : α)
     (same : ∀ x, carries item x = (bytes == x)) (x : Payload) :
-    let next := r.first.getThenInsertIfNew? bytes r.data.size
-    next.2[x]? = (if next.1.isSome then r.data else r.data.push item).findIdx? (fun y => carries y x) := by
+    let next := r.first.offer bytes r.data.size
+    next.2.get? x = (if next.1.isSome then r.data else r.data.push item).findIdx? (fun y => carries y x) := by
   dsimp only
-  simp only [Std.HashMap.getThenInsertIfNew?_snd, Std.HashMap.getElem?_insertIfNew,
-    Std.HashMap.getThenInsertIfNew?_fst, Std.HashMap.get?_eq_getElem?,
-    Std.HashMap.mem_iff_contains, Std.HashMap.contains_eq_isSome_getElem?]
-  cases e : r.first[bytes]? with
+  obtain ⟨prior, lookup⟩ := r.first.offered bytes r.data.size
+  rw [lookup, prior]
+  cases e : r.first.get? bytes with
   | some i => simp [r.located]
   | none =>
     simp only [Option.isSome_none, Bool.false_eq_true, not_false_eq_true, and_true, if_false,
@@ -57,7 +94,7 @@ private theorem Registry.recorded (r : Registry carries) (bytes : Payload) (item
 
 @[inline] def Registry.record (r : Registry carries) (bytes : Payload) (make : Nat → α)
     (same : ∀ i x, carries (make i) x = (bytes == x)) : Nat × Registry carries :=
-  let next := r.first.getThenInsertIfNew? bytes r.data.size
+  let next := r.first.offer bytes r.data.size
   let data := if next.1.isSome then r.data else r.data.push (make r.data.size)
   (next.1.getD r.data.size, ⟨data, next.2, r.recorded bytes _ (same _)⟩)
 
@@ -66,7 +103,7 @@ theorem Registry.record_eq (r : Registry carries) (bytes : Payload) (make : Nat 
     let prior := r.data.findIdx? (fun s => carries s bytes)
     (out.1, out.2.data) =
       (prior.getD r.data.size, if prior.isSome then r.data else r.data.push (make r.data.size)) := by
-  simp only [Registry.record, Std.HashMap.getThenInsertIfNew?_fst, Std.HashMap.get?_eq_getElem?, r.located]
+  simp only [Registry.record, (r.first.offered bytes r.data.size).1, r.located]
 
 abbrev Locals := Registry localMatch
 
