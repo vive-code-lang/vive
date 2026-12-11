@@ -164,6 +164,13 @@ Physical declarations use Core's existing carrier types, ownership and requireme
 
 A physical module can define an indented logical procedure using `fn`. A parameter group gives several places one type and mode. An ordinary input retains its place on both exits. `edit` allows an in-place update, `val` requests value transport and `take` consumes the place on success. The ordered list after `->` names the values returned on success. An output declared there is vacant on entry. A previously declared `take` parameter may also be returned.
 
+A leading `view` in a logical input group requests ordinary read access
+for each place. This also overrides a mode inherited from `signature edit:`.
+The type stays the same. For example, `view g:Group` and `g:Group` each
+declare one input. `view:Group` names a place, and `g view x:Group`
+names three. To declare two inputs named `view` and `g` in that order,
+write `view:Group, g:Group`.
+
 In parenthesized inputs, `=integer` gives every name in the group
 the same default. The group must hold ordinary or `val` integers
 and the literal must fit every resolved type. Transparent aliases

@@ -121,7 +121,10 @@ def consume (g : Group) (prior t : Token) : Group :=
     {g with nesting,closed := true}
   else if [",","->","!"].contains t.text then g.restart
   else
-    let starts := !g.closed && (!mode t.text || mode prior.text)
+    -- A leading `view` keeps an opening in its group. Inside a group
+    -- it remains a name, as in `text view pattern`.
+    let shared := g.inputs && t.text == "view"
+    let starts := !g.closed && ((!mode t.text && !shared) || mode prior.text)
     {g with nesting,names := g.names || starts}
 
 /-- Look past a signed literal without consuming it. The parameter

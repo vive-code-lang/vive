@@ -282,6 +282,11 @@ fn pair(?low, val x, ?high) -> low high ! low high
 
 `+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls/native_calls.py) reads both outputs on each exit.
 
+In a logical signature, `view x:word` and `x:word` both give read access
+to one word. Use `view x` to read a place whose role would normally
+allow edits. For a borrowed host schema, `view row:Row` keeps the host
+type of `row`. To name the input itself `view`, write `view:Row`.
+
 You can keep `?` when a helper has no refusal path. In
 [`adjacent`](../core/tests/integration/source_forms/propagate.vive),
 `left` is already initialized when `next_entry(n)?` calls `advance(n)?`.
