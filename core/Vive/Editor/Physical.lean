@@ -316,15 +316,14 @@ def Index.importSites (idx : Index) (entries : Array Surface.ImportDecl) : Array
 
 /-- Flat Core and frame-only modules delegate their named imports to
     the file loader. Follow its resolved paths when binding qualifiers. -/
-private def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap String Document)
-    (braced : Bool) : Array Binding := Id.run do
-  let edges := input.importsAt doc.path doc.map.source
+def fileModules (doc : Document) (edges : Array (Source.FileImport × String))
+    (document? : String → Option Document) (braced : Bool) : Array Binding := Id.run do
   let mut idx : Index := {doc}
   let header := if braced then doc.frameHeader? else none
   if let some (name,_) := header then idx := idx.bind (doc.moduleSymbol name) (doc.span (name,name))
   for (entry,path) in edges do
     let some alias := entry.alias | continue
-    let some other := docs[path]? | continue
+    let some other := document? path | continue
     let some (name,_) := other.frameHeader? | continue
     idx := idx.qualifier alias (some (other.moduleSymbol name))
   let imports := (header.map Prod.snd).getD (doc.coreImports (edges.map Prod.fst))
@@ -337,7 +336,8 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}
-  let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then fileModules doc input docs graph.isSome else #[]
+  let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then
+    fileModules doc (input.importsAt doc.path doc.map.source) (fun path => docs[path]?) graph.isSome else #[]
   let idx : Index := {doc,locals,files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
   let calls ← IO.ofExcept (input.callScope doc.path)
   let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls

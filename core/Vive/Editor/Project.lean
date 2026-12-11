@@ -28,12 +28,22 @@ structure SymbolCatalog where
   symbols : Symbols := {}
   origins : Std.HashMap String ModuleSource := {}
 
+/-- Named file imports are lexical even inside a manifest module. Keep the
+    loader's selected paths and public symbols, including for raw procedures. -/
+structure FileScope where
+  names : Source.FileNames
+  imports : Array (Source.FileImport × String)
+  calls : Surface.Frame.Callables
+  braced : Bool
+
 structure PackageImage extends SymbolCatalog where
   unit : Compiler.Package.Unit
   api : List Json
   templates : Surface.Package.Templates := []
   admitted : Option Admitted := none
   docs : Std.HashMap String Document := {}
+  fileScopes : Std.HashMap String FileScope := {}
+  fileTypes : Surface.Frame.TypeNames := {}
 
 structure Project where
   packages : Array PackageInput
@@ -164,6 +174,16 @@ private def archiveSymbols (unit : Compiler.Package.Unit) : Symbols := Id.run do
       symbols := symbols.insert id (sym.signature (Surface.Driver.frameSignatureInfo {} name c))
   return symbols
 
+private def fileScopes (r : SourceRequest) (files : Source.Files) : Std.HashMap String FileScope := Id.run do
+  if files.names.isEmpty then return {}
+  let mut scopes := {}
+  for (path,text) in files.texts do
+    let some names := files.names[path]? | continue
+    let imports := if names.imports.isEmpty then #[] else files.importsAt path text
+    let calls := (files.frameImports.getD path {}).calls
+    scopes := scopes.insert (documentKey r path) ⟨names,imports,calls,(files.declaredModule? path).isSome⟩
+  return scopes
+
 /-- Load an archive or check a source package under the active overlays. -/
 def check (spec : PackageInput) (deps : List PackageImage) (old : Option PackageImage)
     (texts : Std.HashMap String String) : IO PackageImage := do
@@ -176,7 +196,9 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
   let r := {spec.request with logicalImports := some (deps.flatMap (·.api)),
                               templateImports := some (deps.flatMap (·.templates))}
   let previous := ((old.bind (·.admitted)).map (·.product.cache)).getD []
-  let a ← Compiler.Package.admitSources r (deps.map (·.unit)) previous (some texts)
+  let units := deps.map (·.unit)
+  let loaded ← Compiler.Package.loadSources r units (some texts)
+  let a ← loaded.admit r units previous
   let mut docs := {}
   for path in a.paths do
     let canonical := (← Surface.ModuleGraph.overlayPath path).toString
@@ -187,7 +209,8 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     docs := docs.insert key doc
   return {
     unit := a.product.image, api := modules a.sources.logical, templates := a.sources.templates, admitted := some a, docs
-    toSymbolCatalog := catalog r a docs }
+    toSymbolCatalog := catalog r a docs, fileScopes := fileScopes r loaded.files
+    fileTypes := Surface.Driver.fileTypeNames loaded.files loaded.files.publicCalls }
 
 /-- A provider edit rechecks downstream packages. The compiler can reuse
     unchanged admission results from each package's preceding snapshot. -/
@@ -233,7 +256,7 @@ private def context (r : SourceRequest) (img : PackageImage) (a : Admitted) (pat
 
 def qualified (idx : Index) (ctx : Surface.Package.Names) (catalog : SymbolCatalog) : Index := Id.run do
   let calls := idx.calls
-  let shown := (Surface.Package.frameTypeNames ctx.scope ctx.owner).insertMany (Surface.Driver.sourceTypeNames calls)
+  let shown := (Surface.Package.frameTypeNames ctx.scope ctx.owner).insertMany idx.typeNames
   let mut idx := {idx with typeNames := shown.bindings}
   let aliases := ("",ctx.owner.name) :: (ctx.owner.name,ctx.owner.name) :: ctx.owner.imports.toList
   for (alias,key) in aliases do
@@ -274,11 +297,31 @@ def privateHeaders (idx : Index) (img : PackageImage) : Index :=
     if let some (n,s) := privateHeader? idx.doc img member.signature then tab.insert n s else tab
   {idx with globals}
 
+/-- A linked module member has a short spelling only in its own module
+    or a file that opened it. An unrelated provider cannot shadow it. -/
+private def moduleMember (img : PackageImage) (p : Core.Proc) :=
+  p.linkageOrigin.isSome || (p.name != p.sourceName && (img.fileScopes[p.origin]?).any (·.braced))
+
+private def fileIndex (doc : Document) (r : SourceRequest) (img : PackageImage)
+    (scope : Option FileScope) (calls : Surface.Frame.Callables) : Index :=
+  let locals := scope.elim #[] fun sc =>
+    fileModules doc sc.imports (fun path => img.docs[documentKey r path]?) sc.braced
+  let types := img.fileTypes.insertMany (Surface.Driver.sourceTypeNames calls)
+  let bind := fun (tab : Symbols) n id =>
+    match img.symbols[id]?, calls.find? n with
+    | some sym, some c => tab.insert n (sym.signature (Surface.Driver.frameSignatureInfo calls n c types))
+    | _, _ => tab
+  let globals := scope.elim {} fun sc =>
+    let opened := sc.names.opened.fold (fun tab n target => target.symbol?.elim tab (bind tab n)) {}
+    sc.names.procedures.fold bind opened
+  {doc,calls,locals,globals,typeNames := types.bindings}
+
 def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
     (a : Admitted) (disk : String) : Index := Id.run do
   let file := label spec.request disk
-  let calls := (a.sources.lexical.getD file {}).calls
-  let mut idx : Index := {doc,calls}
+  let scope := img.fileScopes[file]?
+  let calls := (a.sources.lexical[file]?.map (·.calls) <|> scope.map (·.calls)).getD {}
+  let mut idx := fileIndex doc spec.request img scope calls
   let mut names : SymbolCatalog := {}
   let all := deps ++ [img]
   for dep in all do
@@ -289,7 +332,7 @@ def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps
       if p.isPrivate then
         let name := short p.sourceName
         unless p.grants ⟨file,some file⟩ && (calls.find? name).any (·.modulePath == some p.origin) do continue
-      else if p.linkageOrigin.isSome && !ownsProcedure doc dep p then continue
+      else if moduleMember dep p && !ownsProcedure doc dep p then continue
       let some s := dep.symbols[p.name]? <|> dep.symbols[p.sourceName]? | continue
       idx := idx.add (short p.sourceName) s
   if let some ctx := context spec.request img a doc.path then idx := qualified idx ctx names
