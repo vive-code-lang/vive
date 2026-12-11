@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Ready.Loans
 import Vive.Core.Reference.FrameOccupancy.Ready.Objects
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 /-! Readiness of byte and octet instructions. A range or value outside
     the permitted interval takes an ordinary refusal edge. -/

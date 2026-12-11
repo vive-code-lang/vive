@@ -26,29 +26,29 @@ def Codec.ofHeader (d : Proc) : Result Codec := do
   return ⟨(d.args.filter (·.live)).map parameter,outputs.toArray.map fun (s,_) => (s.name,s.ty.intDomain?.get!.rep)⟩
 
 def Codec.bind (abi : Codec) (name : String) (values : List String) : Result ProbeABI := do
-  unless abi.inputs.length == values.length do throw s!"{name} expects {abi.inputs.length} inputs"
-  let args ← (abi.inputs.zip values).zipIdx.mapM fun ((s,text),i) => ProbeArgument.prepare (slot s) text i
+  unless abi.inputs.length == values.length do throw (Vive.inputArityError name (abi.inputs.map Prod.fst) values.length)
+  let args ← (abi.inputs.zip values).mapM fun (s,text) => ProbeArgument.prepare (slot s) text
   return ⟨args,abi.outputs⟩
 
-private theorem arguments (slots : List Slot) (values : List String) (i : Nat) :
-    (((slots.map parameter).zip values).zipIdx i).mapM (fun ((s,text),k) => ProbeArgument.prepare (slot s) text k) =
-      ((slots.zip values).zipIdx i).mapM (fun ((s,text),k) => ProbeArgument.prepare s text k) := by
-  have one (s : Slot) (v : String) (k : Nat) : ProbeArgument.prepare (slot (parameter s)) v k = ProbeArgument.prepare s v k := rfl
-  induction slots generalizing values i with
+private theorem arguments (slots : List Slot) (values : List String) :
+    ((slots.map parameter).zip values).mapM (fun (s,text) => ProbeArgument.prepare (slot s) text) =
+      (slots.zip values).mapM (fun (s,text) => ProbeArgument.prepare s text) := by
+  have one (s : Slot) (v : String) : ProbeArgument.prepare (slot (parameter s)) v = ProbeArgument.prepare s v := rfl
+  induction slots generalizing values with
   | nil => rfl
   | cons s slots ih =>
     cases values with
     | nil => rfl
-    | cons v values => simp only [List.map_cons,List.zip_cons_cons,List.zipIdx_cons,List.mapM_cons,one,ih]
+    | cons v values => simp only [List.map_cons,List.zip_cons_cons,List.mapM_cons,one,ih]
 
 theorem Codec.prepare (hit : p.entry name = .ok q) :
-    ProbeABI.prepare p {root := name,inputs := xs} = (ofHeader q.decl >>= fun form => form.bind name xs) := by
+    ProbeABI.prepare p name xs = (ofHeader q.decl >>= fun form => form.bind name xs) := by
   simp only [ProbeABI.prepare,hit,ofHeader,Codec.bind,Bind.bind,Except.bind,pure,Except.pure]
   cases q.decl.hostSuccessResults
   · rfl
   · dsimp only
     split
-    · simp only [List.length_map,arguments]
+    · simp only [List.length_map,arguments,List.map_map,Function.comp_def,parameter]
     · rfl
 
 /-- Read the header declared in the source interface. Its
@@ -98,7 +98,7 @@ theorem unlinked (failed : referenceProgram units = .error why) :
   simp [invokeReference,failed,bind,Except.bind]
 
 theorem Interface.prepared (c : Interface t units name) :
-    ProbeABI.prepare c.input {root := name,inputs := args} = parse t name args := by
+    ProbeABI.prepare c.input name args = parse t name args := by
   rw [Codec.prepare c.hit,←c.fields]
   simp [parse,c.read,bind,Except.bind]
 

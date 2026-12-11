@@ -1,37 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Permissions
+import Vive.Core.Typing.Nominals.Terms
 import Vive.Core.TypeGrowth
 
 /-! Finiteness of structural permission demand, including recursive
     generic records. A parameter may flow around a cycle unchanged.
     Putting another constructor around it must increase its rank. -/
 namespace Vive.Core.Typing.Nominals
-
-def parts : Ty → List Ty
-  | .named _ ts => ts
-  | .view _ t | .array _ t | .arrayPrefix _ t | .destinations t | .destination t | .cell t | .buf t
-  | .slots t | .compact t | .ref t | .slice t => [t]
-  | _ => []
-
-theorem smaller (h : u ∈ parts t) : sizeOf u < sizeOf t := by
-  cases t <;> simp [parts] at h
-  case named n ts => have := List.sizeOf_lt_of_mem h; simp; omega
-  all_goals subst u; simp <;> omega
-
-def terms (t : Ty) : List Ty := t :: (parts t).attach.flatMap (fun c => terms c.val)
-termination_by sizeOf t
-decreasing_by exact smaller c.property
-
-theorem mem_terms : u ∈ terms t ↔ u = t ∨ ∃ c ∈ parts t, u ∈ terms c := by
-  rw [terms,List.mem_cons,List.mem_flatMap]; simp
-
-theorem self (t) : t ∈ terms t := mem_terms.mpr (.inl rfl)
-theorem nested (h : u ∈ terms t) : terms u ⊆ terms t := by
-  rcases mem_terms.mp h with rfl | ⟨c,hc,k⟩
-  · simp
-  exact fun _ hu => mem_terms.mpr (.inr ⟨c,hc,nested k hu⟩)
-termination_by sizeOf t
-decreasing_by exact smaller hc
 
 private abbrev Binding := List (String × Ty)
 
@@ -46,10 +21,6 @@ private theorem isVar : name ∈ variables t ↔ Ty.var name ∈ terms t := by
     · cases Option.some.inj eq; exact hu
     · contradiction
   · exact fun hit => ⟨_,hit,rfl⟩
-
-theorem subst_parts (h : ∀ n, t ≠ .var n) :
-    parts (t.subst bindVars) = (parts t).map (·.subst bindVars) := by
-  cases t <;> simp_all [parts,Ty.subst]
 
 private theorem subst_agrees (t : Ty) (a b : Binding)
     (agree : ∀ v ∈ variables t, (Ty.var v).subst a = (Ty.var v).subst b) : t.subst a = t.subst b := by

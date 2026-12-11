@@ -35,7 +35,7 @@ private fn three(data:bytes) -> bases:buffer<u8>
     start = stop
   fail
 
-private fn frequency(counts:ref<Counts>, val key) -> count
+private fn frequency(counts:&Counts, val key) -> count
   query = &key
   if try invoke map_get<word,word>(counts,query,resident)
     dup count resident
@@ -44,7 +44,7 @@ private fn frequency(counts:ref<Counts>, val key) -> count
 
 private record Sum
 
-private fn add_count(resident:ref<word>, edit proposal)
+private fn add_count(resident:&word, edit proposal)
   let current
   dup current resident
   proposal += current
@@ -125,9 +125,6 @@ fn k_nucleotide(edit out:Stream, input:bytes)
   on fail drop(bases)
   frequencies(edit out, bases, 1, "ACGT")?
   frequencies(edit out, bases, 2, "ACGT")?
-  occurrences(edit out, bases, "GGT")?
-  occurrences(edit out, bases, "GGTA")?
-  occurrences(edit out, bases, "GGTATT")?
-  occurrences(edit out, bases, "GGTATTTTAATT")?
-  occurrences(edit out, bases, "GGTATTTTAATTTATAGT")?
+  static for query in ["GGT", "GGTA", "GGTATT", "GGTATTTTAATT", "GGTATTTTAATTTATAGT"]
+    occurrences(edit out, bases, query)?
   drop bases

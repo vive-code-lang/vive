@@ -37,11 +37,11 @@ def table (q : CheckedProc) : Array (List Nat) :=
       let op := q.code[pc]!
       let mask := op.successors.foldl (fun b i => b ||| state[i]!) 0
       match op with
-      | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. => mask ^^^ (mask &&& (1 <<< i))
-      | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => mask ||| (1 <<< i)
+      | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. => BitMask.without mask (BitMask.bit i)
+      | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => mask ||| BitMask.bit i
       | _ => mask
     let indices := List.range q.decl.slots.length
-    masks.map (fun mask => if mask == 0 then [] else indices.filter mask.testBit)
+    masks.map (fun mask => BitMask.select mask indices)
 
 def atSite (ids : Array (List Nat)) (i : Nat) := ids[i]?.getD []
 def active (q : CheckedProc) := atSite (table q)
@@ -123,7 +123,7 @@ theorem active_nodup (q : CheckedProc) (pc : Nat) : (active q pc).Nodup := by
     | none => simp
     | some value =>
       simp only [Option.map_some',Option.getD_some]
-      split <;> first | exact List.nodup_nil | exact List.Pairwise.filter _ List.nodup_range
+      exact List.Pairwise.filter _ List.nodup_range
 
 
 theorem Covers.body (all : Covers p) (found : p.findProc? name = some q) : Body p q :=

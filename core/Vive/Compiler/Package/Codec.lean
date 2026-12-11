@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
 import Vive.Compiler.Package.Codec.Value
 import Vive.Core.IR.Operation
 import Vive.Source.Syntax
@@ -189,6 +190,17 @@ deriving instance ToJson, FromJson for Core.ExpressionPolicy
 deriving instance ToJson, FromJson for Core.AmbientOp
 deriving instance ToJson, FromJson for Core.LinkedWorker
 deriving instance ToJson, FromJson for Core.LinkedCall
+
+-- A region leaf stores the physical declaration directly under its tag.
+instance : ToJson Core.RegionOp where
+  toJson op :=
+    let (address,extent) := op.fields
+    Json.mkObj [("address",toJson address),("extent",toJson extent)]
+
+instance : FromJson Core.RegionOp where
+  fromJson? j := do
+    return .ofFields (← j.getObjValAs? _ "address") (← j.getObjValAs? _ "extent")
+
 deriving instance ToJson, FromJson for Core.NativeLeaf
 deriving instance ToJson, FromJson for Core.IR.InterfaceMember
 deriving instance ToJson, FromJson for Core.InterfaceImpl

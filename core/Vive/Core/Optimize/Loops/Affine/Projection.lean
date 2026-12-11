@@ -2,10 +2,15 @@
 import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.AccessSummary
-import Vive.Core.Optimize.Loops.Facts
-import Vive.Core.StoredWordPlan
+import Vive.Core.Optimize.Loops.Summary
+import Vive.Core.StoredWord.Scalar
 
 namespace Vive.Core.Loops.Affine
+
+/-- Keep the ordinary successor path shared across all non-comparison operations. -/
+private def comparison? : Op → Option (Cmp × Arg × Arg)
+  | .cmp cmp a b => some (cmp,a,b)
+  | _ => none
 
 /-- Follow the ordinary path by CFG edges, including relocated blocks. Side
     exits are preserved by an ordered strip and must be discharged before
@@ -23,22 +28,24 @@ private def walk (p : CheckedProc) (loop : Loops.Region) (start stop : Nat)
     seen := seen.insert pc
     match p.code[pc]! with
     | .jump dst => pc := dst
-    | .step (.cmp cmp a b) yes no =>
-      let value := fun arg => match arg with
-        | .lit n => some n
-        | .reg i => (if stable i then known.lookup i else none).orElse fun _ => match p.graph.valueAt? pc i with
-          | some (.literal n) => some n
-          | some v =>
-            known.findSome? fun (home,n) =>
-              if p.graph.valueAt? anchor home == some v then some n else none
-          | _ => none
-      pc := if cmp.eval (← value a) (← value b) then yes else no
     | .step op yes no =>
-      guard (!op.canTakeFailure || yes == no || !loop.contains no)
-      sites := sites.push pc
-      pc := yes
+      if let some (cmp,a,b) := comparison? op then
+        pc := if cmp.eval (← valueAt? pc a) (← valueAt? pc b) then yes else no
+      else
+        guard (!op.canTakeFailure || yes == no || !loop.contains no)
+        sites := sites.push pc
+        pc := yes
     | _ => return ← none
   return sites
+where
+  valueAt? (pc : Nat) : Arg → Option UInt64
+    | .lit n => some n
+    | .reg i => (if stable i then known.lookup i else none).orElse fun _ => match p.graph.valueAt? pc i with
+      | some (.literal n) => some n
+      | some v =>
+        known.findSome? fun (home,n) =>
+          if p.graph.valueAt? anchor home == some v then some n else none
+      | _ => none
 
 private def counterTrip (region : Loops.Region) (f : Facts p) : Option Trip := do
   let t ← f.trip
@@ -433,11 +440,6 @@ private def order? (r : Region) : Option Kind := do
   guard (r.dimensions.size > 2 && accesses.size ≥ 2 && (r.dimensions[2]!.maximum).any (· ≥ 4))
   return .strip
 
-private def invariant (r : Loops.Region) : SSA.Value → Bool
-  | .input _ | .literal _ | .boolean _ => true
-  | .param pc _ | .result pc .. => !r.contains pc
-  | .vacant => false
-
 /-- Version an invariant mode switch only when it divides the loop body.
     The original edge still decides the mode on a miss. Keep the ordinary
     input context first, and spend at most two extra projections per nest. -/
@@ -499,12 +501,6 @@ private def outerStage (p : CheckedProc) (effects : EffectPlan) (loops : Std.Has
   (project p effects l.region none l.trip.counter #[] (Action.sites body) dims known
     (if dims.size > 1 then body else [])).toOption
 
-structure FusionAssessment where
-  nextHeader : Nat
-  projection : Region
-  legal : Bool
-  reason : String
-
 /-- Fuse the outer iterations of adjacent stages. Each stage executes its
     complete ordered point program, including any inner reductions. Thus
     the only cross-stage reversal has a later producer outer coordinate. -/
@@ -541,18 +537,6 @@ private def sibling? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashM
         if disjointSlots p effects l r then return some (⟨b.region.header,region,true,""⟩,some plan)
         if refusal.isNone then refusal := some (⟨b.region.header,region,false,"a stage reads a scalar carried by the other"⟩,none)
   return refusal
-
-/-- Opt-in scheduling diagnostics can also establish legality for a nest
-    whose current traversal is already contiguous. Ordinary compilation
-    skips the dependence solve when the cost decision keeps source order. -/
-structure Assessment where
-  header : Nat
-  projection : Option Region := none
-  legalInterchange : Bool := false
-  legalTile : Bool := false
-  preferred : Option Kind := none
-  reason : String := ""
-  fusion : Option FusionAssessment := none
 
 def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
     (effects : EffectPlan) (constantsAt : Loops.Region → List (Nat × UInt64) := fun _ => []) :

@@ -58,8 +58,9 @@ private def dispatch (o : Options) : IO UInt32 := do
   if let some dest := o.sourceMap then
     let mappings ← IO.ofExcept <| result.getObjVal? "mappings"
     let filename := (FilePath.mk o.path).fileName.getD o.path
-    let record := json ([("source",toJson filename),("mappings",mappings)] ++
-      (field? result "call_selection").toList.map (fun s => ("call_selection",s)))
+    let metadata := ["core_entry","call_selection"].filterMap fun name =>
+      (field? result name).map fun value => (name,value)
+    let record := json ([("source",toJson filename),("mappings",mappings)] ++ metadata)
     IO.FS.writeFile dest (record.pretty ++ "\n")
   match o.operation with
   | "emit-core" | "emit-core-export" | "emit-core-unit" =>
@@ -78,15 +79,14 @@ def run (args : List String) : IO UInt32 := do
   | ["request"] => return ← protocol request false
   | ["serve"] => return ← protocol request true
   | [] | ["--help"] | ["-h"] => IO.println usage; return 0
-  | "edit" :: _ => return ← host args
+  | "edit" :: _ | "context" :: _ | "core-api" :: _ | "emit-core-exports" :: _ | "build-lib" :: _ =>
+    return ← host args
   | _ =>
     unless args.head?.any commands.contains do
       (← IO.getStderr).putStrLn usage
       return 2
     try
-      let opts ← IO.ofExcept <| options args
-      if ["core-api","emit-core-exports","build-lib"].contains opts.operation then return ← host args
-      return ← dispatch opts
+      return ← dispatch (← IO.ofExcept <| options args)
     catch e =>
       let (code,record) := failure e
       (← IO.getStderr).putStrLn record.compress

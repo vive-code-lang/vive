@@ -32,7 +32,12 @@ To observe an intermediate failure, run the following separately. It prints
 
 ## Replay the scalar cases
 
-Use a checkout with the [pinned inputs](check.py) in Git history, the
+For a quick check of the public JSON values and traps, run
+`./dev check surface --test component.test_signed_domains`. It submits each
+of the [20 mathematical input cases](CASES.json) to the Surface frontend,
+which binds the Core words, runs Reference and decodes the result.
+
+To check the C calling conventions too, use a checkout with the [pinned inputs](check.py) in Git history, the
 [Core toolchain](../../../../core/lean-toolchain) on `PATH` and a system C
 compiler. `./dev build` prepares the tools at the checked-out revision. Run the
 receiver against a fresh output directory after the build completes.

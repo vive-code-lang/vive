@@ -74,7 +74,7 @@ def main (args : List String) : IO UInt32 := do
     "{\"kind\":\"binding\",\"method\":\"map_insert\",\"types\":[{\"kind\":\"parameter\",\"name\":\"K\"},{\"kind\":\"parameter\",\"name\":\"V\"}],\"operation\":\"ref.hash\",\"location\":\"authority.vive:13\"}",
     "{\"kind\":\"dispose\",\"type\":{\"kind\":\"parameter\",\"name\":\"V\"},\"ifFault\":{\"procedure\":\"map_insert\",\"types\":[{\"kind\":\"parameter\",\"name\":\"K\"},{\"kind\":\"parameter\",\"name\":\"V\"}]},\"operation\":\"call 'hm_write'\",\"location\":\"authority.vive:14\"}",
     "{\"kind\":\"key\",\"type\":{\"kind\":\"nominal\",\"name\":\"HashMap\",\"arguments\":[{\"kind\":\"parameter\",\"name\":\"K\"},{\"kind\":\"parameter\",\"name\":\"V\"}]},\"operation\":\"ref.hash\",\"location\":\"authority.vive:15\"}"]
-  let application : Application := .mk "map_insert" [.var "K",.var "V"]
+  let application : Vive.Core.ProcInstance := .mk "map_insert" [.var "K",.var "V"]
   let retained : List Use := [
     .mk (.binding application.name application.types) "authority.vive:12" (.call "hm_write") (some application),
     .mk (.binding application.name application.types) "authority.vive:13" (.direct "ref.hash") none,

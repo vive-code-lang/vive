@@ -1,16 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Expression.Actions
 import Vive.Compiler.Correspondence.Run
 
 /-! Source inputs and earlier expression results are numbered in evaluation
 order. Tracking their positions avoids expanding shared subexpressions. -/
 namespace Vive.Compiler.Correspondence
 open Core Reference
-
-inductive Symbol where
-  | vacant
-  | word (w : UInt64)
-  | value (event position : Nat)
-  deriving Inhabited, DecidableEq
 
 abbrev Shape := Array Symbol
 abbrev Env := Array Slots

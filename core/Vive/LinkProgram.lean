@@ -1,3 +1,4 @@
+import Vive.Std.Runtime
 import Vive.Link
 import Vive.Channel
 import Vive.System
@@ -13,53 +14,7 @@ namespace Vive.LinkProgram
 
 open Language
 
-abbrev Ctx := System.Ctx × Channel.Rights
-abbrev Local := System.State × Channel.Local
-abbrev Shared := Unit × Channel.Queue
-abbrev Cut := System.Cut × Channel.Rights
-abbrev Event := Bool × Bool
-
-inductive Op where
-  | system (op : System.Op)
-  | channel (op : Channel.Op)
-  | sendWord (blocking : Bool) (source : Nat)
-  | recvWord (blocking : Bool) (destination : Nat)
-  deriving Repr
-
-private abbrev baseRules := Link.rules System.rules (Channel.rules .word)
-private abbrev baseRuntime (capacity : Nat) := Link.runtime System.runtime (Channel.runtime capacity)
 abbrev model (capacity : Nat) := Link.model System.model (Channel.model .word capacity)
-
-def rules : Rules Ctx Op Cut where
-  split := baseRules.split
-  join := baseRules.join
-  fits := baseRules.fits
-  prim
-    | .system op, t => baseRules.prim (.inl op) t
-    | .channel op, t => baseRules.prim (.inr op) t
-    | .sendWord _ i, (hs, ch) =>
-      if hs[i]? == some .word && ch.tx then some (some (hs,ch), some (hs,ch)) else none
-    | .recvWord _ i, (hs, ch) =>
-      if System.writable hs i && ch.rx then some (some (hs.set i .word,ch), some (hs,ch)) else none
-
-private def received (i : Nat) : Effect Local Shared → Option (Effect Local Shared)
-  | .wait => some .wait
-  | .next false x g => some (.next false x g)
-  | .next true (heap, loc) g => do
-    let .word v ← loc.last | none
-    return .next true (System.putWord heap i v, loc) g
-
-def runtime (capacity : Nat) : Runtime Local Op Cut Event Shared where
-  split := (baseRuntime capacity).split
-  join := (baseRuntime capacity).join
-  prim
-    | .system op, x, g, e => (baseRuntime capacity).prim (.inl op) x g e
-    | .channel op, x, g, e => (baseRuntime capacity).prim (.inr op) x g e
-    | .sendWord block i, (heap,ch), g, e => do
-      let word ← System.getWord? heap i
-      (baseRuntime capacity).prim (.inr (.send block (.word word))) (heap,ch) g e
-    | .recvWord block i, x, g, e =>
-      ((baseRuntime capacity).prim (.inr (.recv block .word)) x g e).bind (received i)
 
 private theorem checked_send {ch : Channel.Rights} (tx : ch.tx) (block : Bool) (v : UInt64) :
     (Channel.rules .word).prim (.send block (.word v)) ch = some (some ch,some ch) := by

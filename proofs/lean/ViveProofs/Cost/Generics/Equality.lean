@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.ValueType
 
 /-! Charge one unit per pair of type constructors examined by equality
     and one per pair of nonempty nominal argument lists. A differing
@@ -47,19 +47,30 @@ mutual
     | _, _ => (false,0)
 end
 
-private theorem measured :
-    (∀ p t, (compareTypes p t).1 = Ty.beq p t ∧ (compareTypes p t).2 ≤ volume t) ∧
-    (∀ ps ts, (compareArgs ps ts).1 = Ty.beqArgs ps ts ∧ (compareArgs ps ts).2 ≤ ts.length + volumes ts) := by
-  apply compareTypes.mutual_induct
-  all_goals intros
-  all_goals simp_all (config := {zetaDelta := true}) [compareTypes,compareArgs,Ty.beq,Ty.beqArgs,parent,volume,volumes]
-  all_goals first | omega | exact positive _ | (split <;> simp_all <;> omega)
-
-theorem equality (p t : Ty) : (compareTypes p t).1 = (p == t) ∧ (compareTypes p t).2 ≤ volume t :=
-  measured.1 p t
+theorem equality (p t : Ty) : (compareTypes p t).1 = (p == t) ∧ (compareTypes p t).2 ≤ volume t := by
+  change (compareTypes p t).1 = Ty.beq p t ∧ _
+  induction t using Ty.rec (motive_2 := fun ts => ∀ ps,
+    (compareArgs ps ts).1 = Ty.beqArgs ps ts ∧ (compareArgs ps ts).2 ≤ ts.length + volumes ts) generalizing p
+  case nil ps => cases ps <;> exact ⟨rfl, Nat.zero_le _⟩
+  case cons t ts ht hs ps =>
+    cases ps with
+    | nil => exact ⟨rfl, Nat.zero_le _⟩
+    | cons p ps =>
+      specialize ht p
+      specialize hs ps
+      dsimp only [compareArgs, Ty.beqArgs]
+      split <;> simp_all [volumes] <;> omega
+  all_goals cases p <;> first
+    | exact ⟨rfl, positive _⟩
+    | dsimp only [compareTypes, Ty.beq]
+      simp_all [parent, volume] <;> split <;> simp_all <;> omega
 
 theorem equality_many (ps ts : List Ty) :
-    (compareArgs ps ts).1 = Ty.beqArgs ps ts ∧ (compareArgs ps ts).2 ≤ ts.length + volumes ts :=
-  measured.2 ps ts
+    (compareArgs ps ts).1 = Ty.beqArgs ps ts ∧ (compareArgs ps ts).2 ≤ ts.length + volumes ts := by
+  -- A matching nominal constructor adds one visit to the argument comparison.
+  have h := equality (.named "" ps) (.named "" ts)
+  change (compareTypes _ _).1 = Ty.beq _ _ ∧ _ at h
+  dsimp only [compareTypes, Ty.beq] at h
+  simpa [volume, parent] using h
 
 end ViveProofs.Cost.Generics

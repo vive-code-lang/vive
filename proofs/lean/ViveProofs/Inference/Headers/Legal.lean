@@ -56,6 +56,16 @@ private theorem name_free (tags : Array (String × α)) (name : String) :
     exact h i b
   · exact fun h i b => h _ (Array.getElem_mem b)
 
+theorem result_name (w : Work) (env : TypeEnv) (path : String) (t : Ty) :
+    w.checkResultName env path t = .ok () ↔ ∀ tag ∈ env.alternatives t, tag.1 ≠ w.decl.name.text := by
+  rw [← name_free]
+  unfold Work.checkResultName
+  cases (env.alternatives t).any (·.1 == w.decl.name.text) <;> simp [failAt] <;> rfl
+
+private theorem checked (op : Except String Unit) (x : α) :
+    Succeeds (op >>= fun _ => pure x) ↔ op = .ok () := by
+  cases op <;> simp [Succeeds, Bind.bind, Except.bind, Pure.pure, Except.pure]
+
 private theorem descriptor (t : Ty) :
     (t matches .view _ | .host _) = false ↔ Transportable t := by cases t <;> simp [Transportable]
 
@@ -68,8 +78,8 @@ theorem result_iff (env : TypeEnv) (w : Work) (path : String) :
     all_goals cases w.function.body <;> simp
   · rename_i ty
     unfold DeclaredResult
-    rw [← descriptor, ← name_free]
-    simp only [pure_bind, fail_bind, denies, succeeds_pure, and_true, Bool.not_eq_true]
+    rw [← descriptor, ← result_name w env path]
+    simp only [pure_bind, fail_bind, denies, checked, Bool.not_eq_true]
     cases env.resolve ty <;> rfl
 
 end ViveProofs.Inference.Headers

@@ -41,11 +41,9 @@ theorem Arrival.size {root : CheckedProc} (h : Arrival p policy grant root initi
   cases h with
   | root => exact shape
   | called outer _ _ site prepared found =>
-    obtain ⟨bound,code⟩ := Array.getElem?_eq_some_iff.mp site
-    have checked := Array.all_eq_true.mp (List.all_eq_true.mp arity _ (outer.member member)) _ bound
-    have match_ := List.find?_some found
-    have name : proc.decl.name = _ := beq_iff_eq.mp match_
-    simp [code,name] at checked
+    have hit := List.find?_some found
+    have named : proc.decl.name = _ := beq_iff_eq.mp hit
+    have checked := arity_at_call arity (outer.member member) site named
     simp [entrySlots,Proc.slots,prepare_size prepared,checked]
 
 end Vive.Core.Reference.Provider

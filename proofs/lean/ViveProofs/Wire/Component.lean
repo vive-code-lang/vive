@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
-import Std
+import ViveProofs.Text.Cursor
 
 /-! Native symbol components combine a decimal length with an escaped
     sequence of Unicode scalar values. Each stage is prefix-decodable. -/
@@ -104,29 +104,28 @@ theorem payload_unique (eq : payload xs = payload ys) : xs = ys := by
       obtain ⟨rfl,same⟩ := piece parts
       rw [ih same]
 
-private def push (c : Char) (out : String) : Id (ForInStep String) :=
-  if plain c then pure (.yield (out.push c))
-  else pure (.yield (out ++ "_" ++ String.mk (Nat.toDigits 16 c.toNat) ++ "_"))
+private def push (out : String) (c : Char) :=
+  if plain c then out.push c
+  else out ++ ("_" ++ String.mk (Nat.toDigits 16 c.toNat) ++ "_")
 
 private theorem collect (cs : List Char) (start : String) :
-    (forIn cs start push).toList = start.toList ++ payload cs := by
+    (cs.foldl push start).toList = start.toList ++ payload cs := by
   induction cs generalizing start with
   | nil => simp [payload]
   | cons c cs ih =>
-    have row : push c start = .yield (start ++ String.mk (part c)) := by
+    have row : push start c = start ++ String.mk (part c) := by
       unfold push part
-      split
-      · rfl
-      · simp only [String.append_assoc]; rfl
-    rw [List.forIn_cons,row]
-    change (forIn cs _ push).toList = _
-    rw [ih]
-    simp [payload,List.append_assoc]
+      split <;> rfl
+    rw [List.foldl_cons, row, ih]
+    simp [payload, List.append_assoc]
 
 theorem encoded (s : String) :
     (component s).toList = Nat.toDigits 10 (payload s.toList).length ++ '_' :: payload s.toList := by
-  let raw : String := forIn s.toList "" push
-  have body : raw.toList = payload s.toList := collect _ _
+  let raw := s.foldl push ""
+  have body : raw.toList = payload s.toList := by
+    unfold raw String.foldl
+    rw [Text.Suffix.foldl (i := 0) (Text.Suffix.start s)]
+    exact collect _ _
   change (toString raw.length ++ "_" ++ raw ++ "").toList = _
   rw [String.append_empty]
   change (Nat.toDigits 10 raw.toList.length ++ ['_']) ++ raw.toList = _

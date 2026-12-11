@@ -1,5 +1,8 @@
+import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Elision
+import Vive.Core.Optimize.Loops.EntrySpan
 import Vive.Core.Optimize.Loops.Ordered
 
 open Vive.Core Vive.Core.Loops
@@ -22,7 +25,7 @@ private def frame (owner : Bool) : Proc :=
     .jump 1, .ret true, .ret false]
   let p := CheckedProc.ofCode slots code (occupied := Array.replicate code.size (2^slots.args.length-1))
   let r := (discover p).regions[0]!
-  let defs := Definitions.build p
+  let defs := Definitions.build p (.standalone p)
   let f := defs.facts r
   let plan := Ordered.select {records := [],procs := [p]} p r f defs (.pure f) (fun _ => false)
     (.pure (SSA.WordFacts.contextOf p #[])) (.pure {}) none
@@ -30,6 +33,23 @@ private def frame (owner : Bool) : Proc :=
   let some c := variants[0]? | return false
   let some w := c.fit.windows[0]? | return false
   return w.fixed + w.rate * 64 == 128
+
+-- Each lap reads two adjacent fields, starting one byte into the view.
+-- A gate short by one byte covers the first field but misses the last.
+#guard Id.run do
+  let code := #[
+    step 0 (.set 6 (.lit 0)), step 1 (.set 7 (.lit 1)), .step (.cmp .lt (.reg 6) (.reg 2)) 3 9,
+    .step (.byteLoad 8 0 (.reg 7) .u16le) 4 10, step 4 (.bin .add 9 (.reg 7) (.lit 2)),
+    .step (.byteLoad 1 0 (.reg 9) .u16le) 6 10, step 6 (.bin .add 7 (.reg 7) (.lit 4)),
+    step 7 (.bin .add 6 (.reg 6) (.lit 1)), .jump 2, .ret true, .ret false]
+  let p := CheckedProc.ofCode (frame false) code
+  let r := (discover p).regions[0]!
+  let trip : Trip := ⟨2,6,1,0,.reg 2,.less,3,9,false,.exact⟩
+  let spans : Array Span := #[⟨3,0,2,.reg 7,1,0,4⟩,⟨5,0,2,.reg 7,1,2,4⟩]
+  let propose := fun fixed => ({trip,spans,fit := {windows := #[⟨0,fixed,4⟩]}} : Ordered.Counted).approve? p r
+  let some full := propose 1 | return false
+  let some short := propose 0 | return false
+  return full.fit.windows.size == 1 && short.fit.windows.isEmpty && short.fit.separate == spans
 
 -- The two preheaders check different initial offsets. Each overwrites its
 -- length word with the exact subtraction before initializing the loop phi.
@@ -55,7 +75,7 @@ private def proved (p : CheckedProc) (others : List CheckedProc := []) : Array N
   let effects := EffectPlan.build graph (InputPlan.analyze graph)
   let info := discover p
   let region := info.regions[0]!
-  let f := (Definitions.build p {} info effects).facts region
+  let f := (Definitions.build p effects info).facts region
   let claimed := EntrySpan.covered (EntrySpan.prepare p effects) #[(region, f)] fun _ => false
   let base := Optimizer.Elision.start p graph (InputPlan.analyze graph) false
   let sites := Optimizer.Elision.selectSites p base.frames {} (Optimizer.Elision.hintsOf #[f]) (f.accesses.map (·.pc))
@@ -116,7 +136,7 @@ private def separateEntries : Std.HashSet Nat :=
   let graph : Checked := {records := [], procs := [p]}
   let effects := EffectPlan.build graph (InputPlan.analyze graph)
   let info := discover p
-  let defs := Definitions.build p {} info effects
+  let defs := Definitions.build p effects info
   EntrySpan.covered (EntrySpan.prepare p effects (GapPlan.planAccesses p)) (info.regions.map fun r => (r,defs.facts r)) (fun _ => false)
 
 #guard separateEntries.contains 3 && !separateEntries.contains 9

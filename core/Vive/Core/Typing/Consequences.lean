@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Instantiation.Callees
 import Vive.Core.Typing.Check
 
 namespace Vive.Core.Typing
@@ -31,10 +32,10 @@ theorem selected_exit (guarantee : (env p d plan).withoutErr name)
       simp only [b,Option.all_some,ProcedureBindings.fixedExits,Bool.and_eq_true] at others
       cases binding : bindings.targets.lookup types with
       | some n =>
-        simp [MethodTable.select,b,binding,pure,Except.pure] at chosen
+        simp [MethodTable.select,ProcedureBindings.choose,b,binding,pure,Except.pure] at chosen
         cases chosen; exact exact_binding binding others.2
       | none =>
-        simp [MethodTable.select,b,binding,ProcedureBindings.receiverTarget?,others.1,pure,Except.pure] at chosen
+        simp [MethodTable.select,ProcedureBindings.choose,b,binding,ProcedureBindings.receiverTarget?,others.1,pure,Except.pure] at chosen
         cases chosen; exact base
   unfold quiet at ready
   cases hit : p.findProc? target.name <;> rw [hit] at ready

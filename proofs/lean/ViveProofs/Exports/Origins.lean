@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Except
-import Vive.Core.Foreign
+import Vive.Core.Foreign.Origins
 
 /-! Host grants required by the native exporter. The obligations follow
     the declaration origin or the transitive grants of a linked worker. -/
@@ -60,10 +60,10 @@ private theorem grants (trusted needs : List String) :
 theorem nativeOrigins_iff (trusted : List String) (p : Checked) :
     checkNativeOrigins p trusted = .ok () ↔
       StorageGrants trusted p ∧ ∀ q ∈ p.procs, LeafGrants trusted q := by
-  unfold checkNativeOrigins
+  unfold checkNativeOrigins Checked.storageProviders
   cases h : StorageProvider.required? p.records <;>
     simp only [StorageGrants, h, reduceCtorEq, false_implies, implies_true, true_and,
-      Option.some.injEq, forall_eq', pure_bind]
+      Option.some.injEq, forall_eq', List.forIn_nil, pure_bind]
   case' some select =>
     rw [except_bind_ok_iff, ← exists_and_right]
     apply exists_congr
@@ -81,14 +81,18 @@ theorem nativeOrigins_iff (trusted : List String) (p : Checked) :
     intro q z
     simp only [LeafGrants]
     cases k : q.decl.nativeLeaf with
-    | none => simp [Proc.isRegion, k, pure, Except.pure, bind, Except.bind, eq_comm]
+    | none => simp [CheckedProc.providerGrants, k, pure, Except.pure, bind, Except.bind, eq_comm]
     | some leaf =>
-      cases leaf <;> simp [Proc.isRegion, k, pure, Except.pure, bind, Except.bind, eq_comm]
-
+      cases leaf <;> simp only [CheckedProc.providerGrants, k]
       case linked worker =>
         rw [← grants]
-        cases worker.grants.find? (fun x => !decide (x ∈ trusted)) <;> simp
-      all_goals split <;> simp_all
+        simp only [List.contains_eq_mem]
+        cases worker.grants.find? (fun x => !decide (x ∈ trusted)) <;>
+          simp [pure, Except.pure, bind, Except.bind, eq_comm]
+      case' assembly => by_cases has : "asm:" ++ q.decl.origin ∈ trusted
+      case' region => by_cases has : "region:" ++ q.decl.origin ∈ trusted
+      case' ambient => by_cases has : q.decl.origin ∈ trusted
+      all_goals simp [*, pure, Except.pure, bind, Except.bind, eq_comm]
 
 theorem authorized_iff (p : Checked) (trusted : List String) :
     Authorized p trusted ↔ checkForeignOrigins p trusted = .ok () ∧ checkNativeOrigins p trusted = .ok () := by

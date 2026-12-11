@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Dependents.Closure
 import Vive.Core.CallEffects
 import Vive.Core.CallEffects.Storage.Terms
 
@@ -23,19 +24,14 @@ private theorem provided_iff : provided r ↔ Provider r := by
 private theorem seeds_iff : name ∈ seeds records ↔ ∃ r ∈ records, Provider r ∧ r.name = name := by
   simp [seeds,List.mem_filterMap,provided_iff]
 
-private theorem folded {step : List β → α → List β} {P : α → Prop} (xs : List α) (acc : List β)
-    (site : ∀ acc a, x ∈ step acc a ↔ x ∈ acc ∨ P a) :
-    x ∈ xs.foldl step acc ↔ x ∈ acc ∨ ∃ a ∈ xs, P a := by
-  induction xs generalizing acc <;> simp_all [or_assoc]
-
 private theorem edges_iff :
     (a,b) ∈ edges records ↔ ∃ r ∈ records, ∃ f ∈ r.fields, a = r.name ∧ Names f.ty b := by
   have fields (acc : List (String × String)) (r : Record) :
       (a,b) ∈ r.fields.foldl (fun es f => collect r.name es f.ty) acc ↔
         (a,b) ∈ acc ∨ ∃ f ∈ r.fields, a = r.name ∧ Names f.ty b :=
-    folded _ _ (fun es f => collect_iff r.name f.ty es)
+    mem_foldl _ _ (fun es f => collect_iff r.name f.ty es)
   unfold edges
-  rw [folded records [] fields]
+  rw [mem_foldl records [] fields]
   simp
 
 private theorem reachable (ran : dependents (edges records) (seeds records) = .ok names) :
@@ -51,12 +47,9 @@ private theorem reachable (ran : dependents (edges records) (seeds records) = .o
   · intro source
     induction source with
     | direct member origin =>
-      apply Classical.byContradiction
-      exact fun h => (unaffected_calls ran h).1 (seeds_iff.mpr ⟨_,member,origin,rfl⟩)
+      exact (dependents_closed ran).1 (seeds_iff.mpr ⟨_,member,origin,rfl⟩)
     | field member field ref _ ih =>
-      apply Classical.byContradiction
-      intro h
-      exact (unaffected_calls ran h).2 _ (edges_iff.mpr ⟨_,member,_,field,rfl,ref⟩) ih
+      exact (dependents_closed ran).2 _ _ (edges_iff.mpr ⟨_,member,_,field,rfl,ref⟩) ih
 
 /-- The nominal storage set is the least one containing the explicit
     providers and closed under field dependencies. -/

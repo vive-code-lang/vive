@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Lanes.Separation
 import Vive.Compiler.Load
 import Vive.Core.Native.GuardedAccess
 import Vive.Core.Native.ByteTable
@@ -133,7 +136,7 @@ private def guarded (g : Checked) : IO Unit := do
   let info := Loops.discover p
   let r := info.regions[0]!
   let effects := EffectPlan.build g inputs
-  let defs := Loops.Definitions.build p {} info effects
+  let defs := Loops.Definitions.build p effects info
   let f := defs.facts r
   let some t := f.trip | throw (IO.userError "no trip")
   let s := f.accesses[0]!

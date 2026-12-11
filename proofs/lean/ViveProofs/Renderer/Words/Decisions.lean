@@ -62,7 +62,8 @@ theorem emits {e : Emitter} {gate : Option (GuardedAccess e.proc e.elisions.desc
     (fixed : e.toProcedure.wordDecision? pc cmp x y = some take) :
     Instructions.emitOp e plans pc (.cmp cmp x y) yes no body gate fp window =
       .ok (C.go (if take then yes else no)) := by
-  simp only [Instructions.emitOp,fixed]
+  dsimp only [Instructions.emitOp, Emitter.wordComparison]
+  rw [fixed]
   rfl
 
 theorem target {l : Lowering} {w : WorkerPlan} {mode : Assumptions}

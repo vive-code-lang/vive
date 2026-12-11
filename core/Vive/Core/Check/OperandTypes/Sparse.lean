@@ -51,22 +51,16 @@ private theorem member_type {g : Typing.Env} {k : Nat} (same : SameLookup record
   rw [same] at known
   simp [Typing.Env.fields,Typing.Env.record,known,valid.1.1,valid.2,cell,guard,Option.bind]
 
-set_option maxHeartbeats 0 in
 theorem Matched.sparse (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.layoutSite = g.caller.layoutSite)
     (found : SameLookup records g.records) : Ensures (Typing.HasOperands g) (resolveSparseOp records d words) := by
   opcodeCases resolveSparseOp
-  all_goals try simp only [bind_assoc,pure_bind]
-  all_goals
-    repeat' first
-      | exact ensures_throw _
-      | apply through (m.destination tickets); rintro ⟨v,j,t⟩ ⟨hv,hj,ty,loan⟩
-      | apply through m.slotElem; intro t eq
-      | apply through m.checksType; intro _ eq
-      | resolvedTerm m
-      | (split <;> try simp only [bind_assoc,pure_bind])
-      | apply (ensures_pure _).mpr
+  all_goals typedReads m
+    (OperandScope.destination => apply through (m.destination tickets); rintro ⟨_,_,_⟩ ⟨_,_,_,_⟩)
+    (Check.slotsElem => apply through m.slotElem; intro _ _)
+    (expectTy => apply through m.checksType; intro _ _)
   all_goals apply operands
-  all_goals try simp_all [Typing.Shape,Typing.Destination,m.ty]
+  all_goals try dsimp only [Typing.Shape]
+  all_goals try simp_all [Typing.Destination,m.ty]
   all_goals repeat' first | assumption | rfl | constructor
   exact member_type found (by assumption) (by assumption) (by assumption)
 

@@ -14,22 +14,11 @@ open Vive.Frontend (locatedLine Inputs)
 open Vive.Frontend.Inputs (worker)
 open Header (Name identifier_iff bind_iff)
 
-def spelling : WordWidth → String
-  | .u8 => "u8" | .u16 => "u16" | .u32 => "u32" | .u64 => "u64"
-
-theorem width_iff : tableWidth s = .ok wd ↔ s = spelling wd := by
-  constructor
-  · intro h
-    unfold tableWidth at h
-    split at h <;> cases h <;> rfl
-  · intro e; subst s
-    cases wd <;> rfl
-
 def raw (ln : Line) (hidden : Bool) (n : String) (w : WordWidth) : RawProc :=
   {header := ln,name := n,sig := [],isPrivate := hidden,tableWidth := some w}
 
 theorem raw_iff : RawProc.table ln hidden args = .ok result ↔
-    ∃ n wd, args = [n,spelling wd] ∧ Name n ∧ result = raw ln hidden n wd := by
+    ∃ n wd s, args = [n,s] ∧ Spells s wd ∧ Name n ∧ result = raw ln hidden n wd := by
   constructor
   · intro h
     unfold RawProc.table at h
@@ -37,16 +26,27 @@ theorem raw_iff : RawProc.table ln hidden args = .ok result ↔
     · obtain ⟨n,hit,more⟩ := bind_iff.mp h
       obtain ⟨valid,rfl⟩ := identifier_iff.mp hit
       obtain ⟨wd,w,last⟩ := bind_iff.mp more
-      rw [width_iff.mp w]
-      exact ⟨_,wd,rfl,valid,(Except.ok.inj last).symm⟩
+      exact ⟨_,wd,_,rfl,width_iff.mp w,valid,(Except.ok.inj last).symm⟩
     · cases h
-  · rintro ⟨n,wd,rfl,valid,rfl⟩
-    simp [RawProc.table,identifier_iff.mpr ⟨valid,rfl⟩,width_iff.mpr (rfl : spelling wd = spelling wd),
+  · rintro ⟨n,wd,s,rfl,label,valid,rfl⟩
+    simp [RawProc.table,identifier_iff.mpr ⟨valid,rfl⟩,width_iff.mpr label,
       raw,pure,Except.pure,bind,Except.bind]
 
 def Tag (ws args : List String) := ws = "table"::args ∨ ws = "private"::"table"::args
 def Head (ws : List String) := ∃ args, Tag ws args
-def HeaderForm (ws : List String) (n : String) (w : WordWidth) := Tag ws [n,spelling w] ∧ Name n
+def HeaderForm (ws : List String) (n : String) (w : WordWidth) :=
+  ∃ s, Tag ws [n,s] ∧ Spells s w ∧ Name n
+
+theorem HeaderForm.head (h : HeaderForm ws n w) : Head ws := by
+  obtain ⟨_,tag,_⟩ := h
+  exact ⟨_,tag⟩
+
+theorem HeaderForm.unique (a : HeaderForm ws n w) (b : HeaderForm ws m v) : n = m ∧ w = v := by
+  obtain ⟨x,tx,wx,_⟩ := a
+  obtain ⟨y,ty,wy,_⟩ := b
+  have same : n = m ∧ x = y := by rcases tx with rfl | rfl <;> simpa [Tag] using ty
+  rw [same.2] at wx
+  exact ⟨same.1,Except.ok.inj ((width_iff.mpr wx).symm.trans (width_iff.mpr wy))⟩
 
 def body (path : String) (d : Declaration) := d.body.map (locatedLine path)
 def pending (path : String) (d : Declaration) (n : String) (wd : WordWidth) :=
@@ -68,9 +68,9 @@ theorem classify_iff (head : Head d.header.words) : Inputs.classify path d = .ok
   · obtain ⟨args,tag⟩ := head
     intro ok
     obtain ⟨_,read,rfl⟩ := (branch tag).mp ok
-    obtain ⟨n,w,rfl,valid,rfl⟩ := raw_iff.mp read
-    exact ⟨n,w,⟨tag,valid⟩,rfl⟩
-  · rintro ⟨n,w,⟨tag,valid⟩,rfl⟩
-    exact (branch tag).mpr ⟨_,raw_iff.mpr ⟨n,w,rfl,valid,rfl⟩,rfl⟩
+    obtain ⟨n,w,s,rfl,label,valid,rfl⟩ := raw_iff.mp read
+    exact ⟨n,w,⟨s,tag,label,valid⟩,rfl⟩
+  · rintro ⟨n,w,⟨s,tag,label,valid⟩,rfl⟩
+    exact (branch tag).mpr ⟨_,raw_iff.mpr ⟨n,w,s,rfl,label,valid,rfl⟩,rfl⟩
 
 end ViveProofs.CoreSyntax.Physical.Tables

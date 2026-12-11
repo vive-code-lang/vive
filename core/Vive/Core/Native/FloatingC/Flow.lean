@@ -4,7 +4,7 @@ import Vive.Core.Native.FloatingC.Flow.Locations
 import Vive.Core.Native.ScalarC.Low
 import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Native.ScalarC.Tables
-import Vive.Core.WordNarrow
+import Vive.Core.WordNarrow.Plan
 import Vive.Core.Typing
 
 /-!
@@ -228,7 +228,7 @@ def inspect (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) : Result 
 structure Plan (q : CheckedProc) (w : Worker) (pcs : List Nat) : Prop where
   private_ : ¬Workers.Signature q w
   closed : ScalarC.Workers.hasCalls q = false
-  valid : (List.range q.code.size).all (fun pc => WordDemand.valid (mask q (locations q w)) (StoredWord.analyze q true) pc q.code[pc]!) = true
+  valid : WordDemand.ValidMask (mask q (locations q w)) (StoredWord.analyze q true)
   points : ∀ pc ∈ pcs, Point q w pcs pc
 
 def Plan.demand (s : Plan q w pcs) : WordDemand.Certificate q (StoredWord.analyze q true) :=
@@ -238,8 +238,8 @@ def read (q : CheckedProc) (w : Worker) (pcs : List Nat) : Option (PLift (Plan q
   if h : ¬Workers.Signature q w ∧ ScalarC.Workers.hasCalls q = false then
     let m := mask q (locations q w)
     let bounds := StoredWord.analyze q true
-    if valid : (List.range q.code.size).all (fun pc => WordDemand.valid m bounds pc q.code[pc]!) then
-      let checks ← (ScalarC.Workers.each (inspect q w pcs) pcs).toOption
+    if valid : WordDemand.ValidMask m bounds then
+      let checks ← (Certification.all (inspect q w pcs) pcs).toOption
       return ⟨h.1,h.2,valid,checks.down⟩
   none
 

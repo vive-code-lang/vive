@@ -2,7 +2,7 @@
 import Vive.ControlFlow
 import Vive.Core.Optimize.ArithmeticRegion.Window
 import Vive.Core.Optimize.ArithmeticRegion.Ordered
-import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.EffectPlan
 
 /-! Plan a structured worker whose arithmetic explicitly permits evaluation in
     the enclosing loop. Shapes are checked before execution, so a refusal
@@ -332,13 +332,11 @@ private def admit (p : CheckedProc) (ctx : Context) (effects : EffectPlan)
   let forest := Vive.ControlFlow.LoopForest.discover succ
   check forest.irreducible.isEmpty .unstructured
   check (!forest.loops.isEmpty) .noLoop
-  let mut parameters := Array.replicate p.code.size []
-  for param in p.graph.parameters do
-    if let .param pc i := param.value then parameters := parameters.modify pc (i :: ·)
   let mut loops := Array.replicate p.code.size none
   let mut regions := Array.replicate p.code.size none
   for r in forest.loops do
-    let some loop := loopShape? p r forest.rank parameters[r.header]! slots | throw ⟨.loopShape, r.header⟩
+    let parameters := (p.graph.parametersAt r.header).filterMap (·.value.home?)
+    let some loop := loopShape? p r forest.rank parameters slots | throw ⟨.loopShape, r.header⟩
     loops := loops.set! r.header (some loop)
     regions := regions.set! r.header (some r)
   for pc in forest.reachable do

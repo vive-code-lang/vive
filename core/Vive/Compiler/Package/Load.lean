@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Refinements
-import Vive.Core.Declarations.Projection
+import Vive.Core.Declarations.Checked
 import Vive.Surface.Package.Sources
 
 namespace Vive.Compiler.Package
@@ -189,6 +190,10 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let rows ← IO.ofExcept (files.mapModules (some origin) fun src result => pure (src,result))
   for ((path,src),result) in rows do
     unless path.startsWith dir do
+      let std := ((← Surface.ModuleGraph.libraries).core / "std").toString ++ "/"
+      if path.startsWith std && path.endsWith ".vive" then
+        let name := (path.drop std.length).dropRight ".vive".length
+        throw (IO.userError s!"{path}: source lies outside package '{r.identity}'. Remove the file import and select \"{name}\" in std.modules under [dependencies] in vive.toml.")
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
     if !wanted.isEmpty && wanted.contains path then
       let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies path src)
@@ -385,6 +390,21 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
 
 abbrev OpenTables := List String → IO (List Member)
 
+/-- Spawn permissions depend on the published ABI. Only hand-written Core
+    needs to reconstruct SSA to prove its entry and return ranges. -/
+private def checkModuleContracts (image : Unit) (deps : List Unit)
+    (surface : Std.HashSet String) (contracts : Refinement.Contracts) : Result _root_.Unit := do
+  let sigs := Thunk.mk fun _ =>
+    SSA.signatures ((image.members ++ deps.flatMap (·.members)).map (·.signature))
+  for m in image.members do
+    let some body := m.body | continue
+    let d := body.decl
+    if m.abi.parallel then
+      if let some c := contracts[d.name]? then
+        unless c.spawn do throw s!"{d.location}: {c.site} requires a spawn effect"
+    unless surface.contains d.name do
+      checkRefinements (body.open sigs.get) contracts
+
 /-- The package builder and editor admit the same units and check the same
     refinements. Only an editor supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
@@ -411,12 +431,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
         IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[]⟩]))
       IO.ofExcept (check dep source headers)
   unless rules.isEmpty do
-    let members := result.image.members ++ deps.flatMap (·.members)
-    let sigs := SSA.signatures (members.map (·.signature))
-    for m in result.image.members do
-      if let some body := m.body then
-        let p := body.open sigs
-        IO.ofExcept (checkRefinements p contracts (!surface.contains p.decl.name) m.abi.parallel)
+    IO.ofExcept (checkModuleContracts result.image deps surface contracts)
   if let some contract := r.contract then
     let path := System.FilePath.mk r.directory / contract
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))

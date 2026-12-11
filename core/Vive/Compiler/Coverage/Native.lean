@@ -21,42 +21,6 @@ namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode object)
 
-private def nativeLeaf (q : CheckedProc) : Option Value := do
-  let leaf ← q.decl.nativeLeaf
-  let (kind,symbol) := match leaf with
-    | .external s => ("external",some s) | .indirect s => ("indirect",some s)
-    | .linked w => ("linked",some w.symbol) | .assembly _ => ("assembly",none)
-    | .ambient _ => ("ambient",none) | .region .. => ("region",none)
-  let obligations := match leaf with
-    | .linked w => [("grants",encode w.grants)]
-    | .region addr size => [("addressField",encode addr),("extentField",encode size),
-        ("grants",encode ["region:" ++ q.decl.origin])]
-    | .external _ | .indirect _ =>
-      [("threadSafe",encode q.decl.threadSafeForeign),("noescape",encode q.decl.foreignMode.borrowsBytes)]
-    | _ => []
-  return object <| [("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),
-    ("location",encode q.decl.location),("kind",encode kind),("symbol",encode symbol),
-    ("callback",encode (q.decl.callback.map Prod.fst))] ++ obligations
-
-def nativeTrust (graph : Checked) : Result Value := do
-  let records := Std.HashMap.ofList (graph.records.map fun r => (r.name,r))
-  let types ← Ty.storedTypes records (graph.procs.flatMap fun q => q.decl.slots.map (·.ty))
-  let hosts := types.filterMap fun ty => match ty with
-    | .host _ => some (object [("type",encode ty.spelling)])
-    | .named name _ => do
-      let r ← records[name]?
-      guard (r.isHostOwned || r.isHostView || r.allocator.isSome || r.disposer.isSome || !r.vtable.isEmpty)
-      return object [("type",encode ty.spelling),("allocator",encode r.allocator),
-        ("destructor",encode (r.disposer <|> r.hostBinding.map (·.dropSymbol))),("methods",encode (r.vtable.map Prod.fst))]
-    | _ => none
-  let dispatch := graph.procs.filterMap fun q =>
-    if q.decl.isMethod || (graph.methods.lookup q.decl.name).isSome then some q.decl.name else none
-  return object [("proved",encode false),
-    ("trusted",encode ["lexical resolution and uncertified lowering","unverified optimizations and C rendering","C compiler and linker",
-                       "runtime, host ABI and OS adapters","provider implementations and declared effects"]),
-    ("leaves",encode (graph.procs.filterMap nativeLeaf)),("hostTypes",encode hosts),
-    ("openDispatch",encode dispatch)]
-
 /-- One default source export. Independent object files carry their own
     input plans and need to be inspected at their own lowering boundary. -/
 private def transfers (l : Native.Lowering) (root : String) : Value :=
@@ -137,7 +101,7 @@ private def scheduledBounds (l : Native.Lowering) (root : String) (report : Nati
         "Vive.Core.Reference.Ownership.Arena.Certificate.parallel","Vive.Core.Native.Bounds.noExtraFacts"]
         ["The selected worker table fits the actual index and storage at each reached access"]
         ["Successful steps and the matching specialization gate"]
-  match Reference.FrameOccupancy.Composition.certifySupplied (Inspect.declarations l.graph) l.graph root >>= workers with
+  match Reference.FrameOccupancy.Composition.certifySupplied l.graph.declarations l.graph root >>= workers with
   | .error e => return unsupported l.graph e.procedure e.pc e.reason
   | .ok proof =>
     let visit := match proof with
@@ -168,7 +132,7 @@ private def describeSchedule (p q : Checked) (lemmas : List String) (ticks input
   let v := withField (withField v "semantics" (encode "scheduler")) "preparedSemantics" (encode model)
   withField v "callableComparison" (encode permit)
 
-private def scheduledGraph (p q : Checked) (root : String) (error : Reference.FrameOccupancy.Composition.Failure) : Value :=
+private def scheduledGraph (p q : Checked) (root : String) (error : Certification.Failure) : Value :=
   match Optimization.Banks.select p q root with
   | some c =>
     let exact := c.methods.fixed
@@ -267,7 +231,7 @@ private def tagDecisions (l : Native.Lowering) (root : String) : Option Value :=
   let n := l.workerFrames.foldl (init := 0) fun n f => f.caseDecisions.foldl (fun k t => k + t.isSome.toNat) n
   if n == 0 then return none
   let g := l.graph
-  let source := Inspect.declarations g
+  let source := g.declarations
   let claims := ["The selected worker gets its tag decisions from the solver on the optimized graph",
     "At each fixed case, a successful Reference step and the ordinary emitter agree on whether to copy the payload or take the refusal edge"]
   let inputs := ["Typed entry arguments in the graph prepared for native lowering"]

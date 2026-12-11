@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Export
+import Vive.Compiler.Rendered.Request
 import Vive.Core.Native.ObjectC.Unit
 import Vive.C.Preprocessor.Projection
 
@@ -17,7 +17,7 @@ structure Artifact (r : Request) (p : Checked) (name : String) (action : Result 
   captures : Covers callable.lowering product.unit
 
 def readArtifact (r : Request) (p : Checked) (name : String) (action : Result C.Export) :
-    Native.ObjectC.Check (Artifact r p name action) := do
+    Certification.Result (Artifact r p name action) := do
   match action with
   | .error why => .error ⟨name,none,why⟩
   | .ok export_ =>
@@ -35,7 +35,7 @@ structure Issued (r : Request) (input : Checked) (name : String) where
   selected : specialize r input name = .ok source
   artifact : Artifact r source name (r.emit input name)
 
-def verify (r : Request) (input : Checked) (name : String) : Native.ObjectC.Check (Issued r input name) :=
+def verify (r : Request) (input : Checked) (name : String) : Certification.Result (Issued r input name) :=
   match sel : specialize r input name with
   | .error why => .error ⟨name,none,why⟩
   | .ok graph => do return ⟨graph,sel,← readArtifact r graph name (r.emit input name)⟩
@@ -69,7 +69,7 @@ def Configured (l : Native.Lowering) (raw : C.TranslationUnit) :=
   ∀ cfg defs, ∃ u, C.Preprocessor.Projection.source cfg defs raw = some u ∧ Covers l u
 
 def inspectProfiles (l : Native.Lowering) (root : String) (raw : C.TranslationUnit) :
-    Native.ObjectC.Check (PLift (Configured l raw)) := do
+    Certification.Result (PLift (Configured l raw)) := do
   match lo : C.Preprocessor.Projection.specialize false raw, hi : C.Preprocessor.Projection.specialize true raw with
   | some plain, some fast =>
     let baseline ← validate l plain

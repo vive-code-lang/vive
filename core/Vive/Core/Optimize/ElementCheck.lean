@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow.Solver
 import Vive.Core.Optimize.SlotRestore
 
 namespace Vive.Core.ElementCheck
@@ -57,7 +58,7 @@ structure Demand where
 /-- Look for another lookup at the same index or a comparison of the
     index against a register written by len. Holder names can change. -/
 def demand (p : CheckedProc) : Demand := Id.run do
-  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  let slots := p.decl.indexedSlots
   let dense := fun i => denseStore slots.get[i]!.ty
   let mut seen : Indices := {}
   let mut lengths : Indices := {}

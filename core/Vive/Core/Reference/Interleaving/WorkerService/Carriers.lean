@@ -31,6 +31,9 @@ private def sending (p : Checked) (contracts : Contracts) (t : Thread) : Option 
     validates the proposals against the real queue protocol. -/
 def candidates (p : Checked) (name : String) (contracts : Contracts := Proc.providerEffect) : Result (List (String × Control.Name)) := do
   let q ← p.procedure name
+  -- Only a sending provider can propose a payload name. The real network
+  -- is still checked with the empty set of names in this case.
+  unless p.procs.any (fun q => (contracts q.decl).any (·.wait == .send)) do return []
   let contracts := {contracts with batches := some []}
   let base := Control.network p q contracts
   let scout := {base with head := passive base p contracts}

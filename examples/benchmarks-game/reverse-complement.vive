@@ -5,7 +5,7 @@ places: word
 
 # Low five bits fold uppercase and lowercase ASCII letters onto 1..26.
 # Skip input line breaks, then wrap the reversed sequence at 60 columns.
-private fn reverse(edit out:Stream, data:bytes, codes:bytes, edit rows:mutbytes)
+private fn reverse(edit out:Stream, data codes:bytes, edit rows:mutbytes)
   i = data.len
   used = col = 0
   while i

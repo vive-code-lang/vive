@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.TokenReader
 import Vive.C.Storage.Layout
 
 /-! Read the typedef prefix of a group of C declarations. A worker's
@@ -7,7 +8,7 @@ own translation unit. Type aliases are processed in source order. -/
 namespace Vive.C.Storage.Parser
 open Scalar (Tokens)
 
-abbrev Read (α : Type) := Tokens → Option (α × Tokens)
+abbrev Read := Scalar.TokenReader
 
 def ctype : Read Ty := fun ts => do
   let (ro,ts) := match ts with | .name "const" :: rest => (true,rest) | _ => (false,ts)

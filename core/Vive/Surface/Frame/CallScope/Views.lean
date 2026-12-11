@@ -1,0 +1,399 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallAccess
+import Vive.Surface.Frame.CallScope.Storage
+
+/-! Select layouts, compare sequences and borrow windows from stored places. -/
+namespace Vive.Surface.Frame
+
+namespace Callables
+
+/-- Bare indices and single-item loops over these carriers both read words. -/
+def wordView? (calls : Callables) (ty : String) : Option String :=
+  match calls.storageType? ty with
+  | some .bytes | some .mutbytes => some "bytes"
+  | some .span => some "span"
+  | some .owner => some "owner"
+  | some (.ref .owner) => some "ref"
+  | _ => none
+
+private structure WindowSources where
+  names : Array String := #[]
+  roots : Std.HashSet String := {}
+  projected : Bool := false
+
+private def windowSources? (place : String → String) : Expr → WindowSources → Option WindowSources
+  | .call {text := "if word", ..} ⟨[_,yes,no]⟩, acc => do
+    windowSources? place no (← windowSources? place yes acc)
+  | .window e .., acc => windowSources? place e acc
+  | .index e .., acc | .field e _, acc => windowSources? place e {acc with projected := true}
+  | .name n, acc =>
+    let path := place n.text
+    let name := path.takeWhile fun c => c != '.' && c != '['
+    let acc := {acc with projected := acc.projected || name != path}
+    if acc.roots.contains name then some acc else
+      some {acc with names := acc.names.push name, roots := acc.roots.insert name}
+  | _, _ => none
+
+/-- Collect the distinct lenders in arm order, then check the live inputs once.
+    Issuance checks the actual projection without executing the other arms. -/
+def initialType (calls : Callables) (sig : Source.Signature) (place : String → String)
+    (lookup : String → Option String) (ty : String) (e : Expr) : String := Id.run do
+  unless (e matches .call {text := "if word", ..} _) && !ty.contains '@' do return ty
+  let some target := calls.storageType? ty | return ty
+  unless target matches .bytes | .slice _ do return ty
+  let some sources := windowSources? place e {} | return ty
+  let mut pending := sources.roots
+  let mut anchor := target != .bytes && sources.projected
+  for f in sig.entry do
+    if pending.isEmpty then break
+    let .slot input := f | continue
+    unless input.live && pending.contains input.name do continue
+    let some src := input.type.bind calls.storageType? | return ty
+    if target == .bytes then
+      unless src == .bytes || src.storedByteRoot do return ty
+      anchor := anchor || src.storedByteRoot
+    else unless target.acceptsLoanOrigin src do return ty
+    pending := pending.erase input.name
+  for name in pending do
+    unless target == .bytes && ((lookup name).bind calls.storageType? matches some (.ref _)) do return ty
+    anchor := true
+  return if anchor then ty ++ "@" ++ String.intercalate "|" sources.names.toList else ty
+
+def packetField? (s : Callables) (fmt : Core.PackedFormat) (key : String) : Option Core.PackedField := do
+  let .packet id := fmt | none
+  let fields ← s.packets[id.val]?
+  fields[key]?
+
+/-- Reinterpretation first forgets the old layout through a raw byte
+    reborrow. The following window has the requested layout. -/
+def rawBridge? (s : Callables) (parent : Option String) (dst : Core.Ty) : Option Core.Ty := do
+  guard dst.packedFormat?.isSome
+  let source ← s.storageType? (← parent)
+  guard (source.packedFormat?.isSome && !dst.acceptsByteWindow source)
+  return dst.byteCarrier
+
+def namedLayout? (s : Callables) (label : String) : Option Core.PackedFormat := do
+  if s.aliases.isEmpty then none else
+  let name := s.nominals.getD label label
+  guard (s.knowsType name)
+  (← s.storageType? name).packedFormat?
+
+/-- A fixed member denotes a value. A stream or layout selector
+    denotes a view and takes its entire extent from the receiver. -/
+inductive ByteSelection where
+  | member (field : Core.PackedField)
+  | layout (format : Option Core.PackedFormat)
+
+def ByteSelection.view? (edit : Bool) : ByteSelection → Option Core.Ty
+  | .member f => if f.offset.isNone then some (.packedBytes edit f.format) else none
+  | .layout fmt => some (.bytesOf edit fmt)
+
+def octetView (ty : Core.Ty) : Bool :=
+  ty.isByteView || (ty matches .view _ .octet)
+
+def byteStorage (ty : Core.Ty) : Bool :=
+  octetView ty || ty.sliceElement? == some .octet
+
+def octetSequence (ty : Core.Ty) : Bool :=
+  !ty.isByteView && byteStorage ty
+
+/-- A compaction cursor exposes its live interval through a slice. -/
+def needsSlice (src dst : Option Core.Ty) : Bool :=
+  dst.any (fun ty => ty.isByteView && !ty.isExclusiveView) &&
+    src.any (·.referent == .compact .octet)
+
+def projectedWindow (ty : Option Core.Ty) (op := "bytes.window") : String :=
+  if op == "bytes.window" && ty.any octetSequence then "view.open" else op
+
+/-- A packed access on a descriptor is direct. Other owners lend
+    their whole contiguous extent for the duration of this access. -/
+def directPacked (ty : Core.Ty) : Bool :=
+  ty.isByteView || ty == .slice .octet
+
+def packedCarrier (ty : Core.Ty) (editing : Bool) : String × String :=
+  if editing then ("mutbytes","bytes.write")
+  else if octetView ty then ("bytes","bytes.read")
+  else ("slice<u8>","slice.read")
+
+def lengthOp (read_ : String) := if read_ == "slice.read" then "slice.len" else "bytes.len"
+
+def layoutKey (s : Callables) (key : String) : Bool :=
+  key.startsWith "bytes<" || s.packetKeys.contains key || (!s.aliases.isEmpty && s.typeOrigins.contains (s.nominals.getD key key))
+
+def byteSelection? (s : Callables) (ty : Core.Ty) (name : String) : Option ByteSelection := do
+  -- The resolved member on a selected cell carries its canonical view type.
+  if name.startsWith "bytes<" && byteStorage ty then
+    return .member ⟨← (← s.storageType? name).packedFormat?,none⟩
+  if let some fmt := ty.packedFormat? then
+    if name == "bytes" then return .layout none
+    if fmt.isPacket then return .member (← s.packetField? fmt name)
+  guard (byteStorage ty)
+  if let some fmt := Core.PackedFormat.scalar? name then return .layout (some fmt)
+  let fmt ← s.namedLayout? name
+  if fmt.isPacket then return .layout (some fmt)
+  return .member ⟨fmt,none⟩
+
+private def byteName (s : Callables) (key : String) :=
+  key == "bytes" || (Core.PackedFormat.scalar? key).isSome || s.layoutKey key
+
+def byteProperty (s : Callables) (field : String) :=
+  field == "stride" || s.byteName field
+
+/-- Selectors preserve the extent. Each cut becomes the receiver of
+    the following selector, with bounds in the preceding layout's units.
+    The client supplies lexical types. No coordinates are evaluated here. -/
+def byteReceiver? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty)) :
+    Expr → m (Option (Expr × Core.Ty))
+  | e@(.window parent ..) => do
+    return (← s.byteReceiver? declared parent).map fun (_,ty) => (e,ty)
+  | e@(.call {text := "if word", ..} ⟨[_,yes,no]⟩) => do
+    let some (_,a) ← s.byteReceiver? declared yes | return none
+    let some (_,b) ← s.byteReceiver? declared no | return none
+    if (a.isByteView || b.isByteView) && a.packedFormat? == b.packedFormat? then
+      return some (e,Core.Ty.bytesOf false a.packedFormat?)
+    return none
+  | e@(.field parent key) => do
+    if s.byteName key.text then
+      if let some (root,ty) ← s.byteReceiver? declared parent then
+        let role := s.byteSelection? ty key.text
+        return (role.bind (ByteSelection.view? false)).map (root,·)
+    return ((← declared e).filter byteStorage).map (e,·)
+  | e => do return ((← declared e).filter byteStorage).map (e,·)
+
+private def sliceChoice? {m} [Monad m] (declared : Expr → m (Option Core.Ty)) :
+    Expr → m (Option Core.Ty)
+  | .call {text := "if word", ..} ⟨[_,yes,no]⟩ => do
+    let some elem ← sliceChoice? declared yes | return none
+    return if (← sliceChoice? declared no) == some elem then some elem else none
+  | .window place .. => do return (← declared place).bind Core.Ty.sliceElement?
+  | e@(.name _) => do
+    let some (.slice elem) ← declared e | return none
+    return some elem
+  | _ => pure none
+
+/-- The selected arm produces one descriptor. Check only the place types
+    here, leaving both sets of bounds in their respective branches. -/
+def heldDescriptor? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (e : Expr) : m (Option Core.Ty) := do
+  unless e matches .index .. | .call {text := "if word", ..} _ do return none
+  if let some (_,ty) ← s.byteReceiver? declared e then
+    if ty.byteCarrier == .bytes then return some ty
+  return (← sliceChoice? declared e).map Core.Ty.slice
+
+/-- Resolve a packed traversal to the underlying byte storage and its
+    selected cell type. This only describes a place, without reading it. -/
+def cellPlace? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (src : Expr) : m (Option (Expr × Core.PackedFormat)) := do
+  let .field base key := src | return none
+  let some fmt := Core.PackedFormat.scalar? key.text | return none
+  let some (root,_) ← s.byteReceiver? declared base | return none
+  return some (root,fmt)
+
+def byteField? {m} [Monad m] (s : Callables) (declared : Expr → m (Option Core.Ty))
+    (base : Expr) (name : String) (hint : Option String := none) : m (Option (Expr × ByteSelection)) := do
+  unless s.byteName name do return none
+  let source := hint.bind s.storageType?
+  let some (root,ty) ← source.elim (s.byteReceiver? declared base) (fun ty => pure (some (base,ty))) | return none
+  return (s.byteSelection? ty name).map (root,·)
+
+/-- Structural equality visits only complete products visible at the comparison site. -/
+private def nominalType? (calls : Callables) (ty : String) : Option Core.Ty := do
+  if ty == "word" then none else
+    let t := (← calls.storageType? ty).referent
+    if t matches .named .. then some t else none
+
+def comparableProduct? (calls : Callables) (shapes : RecordShapes) (ty : String) :
+    Option Core.Ty := do
+  let nominal ← nominalType? calls ty
+  let _ ← (← shapes.referent? ty).product
+  return nominal
+
+def productFields (calls : Callables) (shapes : RecordShapes) (ty : String) :=
+  shapes.comparisonLeaves ty (fun field => (nominalType? calls field).isSome)
+
+/-- The storage shape selects the borrowing operation for sequence equality. -/
+def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
+  if ty == "word" then none else
+    let t ← s.storageType? ty
+    match t with
+    | .bytes | .mutbytes | .slice _ | .array .. | .ref (.array ..) | .view .. => return t.referent
+    | _ => none
+
+private def octets : Core.Ty → Bool
+  | .bytes | .mutbytes | .array _ .octet | .slice .octet | .view _ .octet => true
+  | _ => false
+
+/-- A byte projection must preserve the meaning of equality. In particular the
+    two windows must have the same integer domain before we erase their types. -/
+def comparisonOp? (left right : Core.Ty) : Option String :=
+  let mixed := if octets left && octets right then some "bytes.equal" else none
+  match left, right with
+  | .view _ a, .view _ b =>
+    if a == b && left.isIntegerView then some "bytes.equal" else none
+  | .view .., _ | _, .view .. => mixed
+  | _, _ =>
+    if left.isByteView != right.isByteView then mixed
+    else some (if left.isByteView then "bytes.equal" else "slice.equal")
+
+/-- A mixed octet comparison borrows the full row until the predicate
+    consumes it. Its element count is already measured in bytes. -/
+def comparisonView? (op : String) (ty : Core.Ty) : Option (String × String) :=
+  if op != "bytes.equal" then none else
+    match ty with
+    | .view .. => some ("view.int_bytes", "view.len")
+    | .slice .octet => some ("view.open", "slice.len")
+    | .array _ .octet => some ("view.open", "array.len")
+    | _ => none
+
+/-- The parent determines the element and unit of the bounds. A fresh
+    window is shared. Core checks any explicitly requested edit. -/
+def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option String := none) :
+    Option (String × String) := do
+  let target := dest.bind s.storageType?
+  guard (!edit || target.all Core.Ty.isExclusiveView)
+  let writable := edit || target.any Core.Ty.isExclusiveView
+  let view := fun elem => ("view.open",(Core.Ty.view writable elem).spelling)
+  match ← s.storageType? parent with
+  | .bytes | .mutbytes => return ("bytes.window", if writable then "mutbytes" else "bytes")
+  | .packedBytes _ layout => return ("bytes.window",(Core.Ty.packedBytes writable layout).spelling)
+  | .view _ elem => return view elem
+  | .owner | .ref .owner | .span =>
+    guard (!writable)
+    return ("span.open","span")
+  | t =>
+    let elem ← t.sliceElement?
+    if edit || target.any Core.Ty.isTypedView || (elem == .octet && target.any Core.Ty.isByteView) then return view elem
+    return ("slice.open",(Core.Ty.slice elem).spelling)
+
+def fullWindow (arg : Expr) : Expr :=
+  .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
+
+/-- A complete stored row in a byte table is a shared window. -/
+def byteRow (e : Expr) (ty : Option Core.Ty) : Expr :=
+  match ty.map Core.Ty.referent with
+  | some (.cell item) => if octetSequence item then fullWindow (.index e e.site (.literalAt e.site 0)) else e
+  | some item => if octetSequence item then fullWindow e else e
+  | none => e
+
+/-- The selected descriptor has one common opening after either arm.
+    An argument keeps this loan while later operands run. -/
+def selectedWindow? (e : Expr) : Option Expr :=
+  if e matches .call {text := "if word", ..} _ then some (fullWindow e) else none
+
+/-- Surface signatures store T[] as slice<T>. Only an alias can hide a
+    shared slice behind another constructor. -/
+private def sliceInput (s : Callables) (ty : String) : Bool := Id.run do
+  if ty.startsWith "slice<" then return true
+  if ty == "word" || s.aliases.isEmpty then return false
+  let some scope := s.aliasScope.bind (·.get.toOption) | return false
+  let head := ty.takeWhile fun c => c != '<' && c != '@'
+  return (scope.alias? head).isSome && (s.storageType? ty matches some (.slice _))
+
+structure BufferWindows where
+  slice : String → Bool := fun _ => false
+  buffer : Expr → Bool := fun _ => false
+
+def bufferWindows (s : Callables) (shapes : RecordShapes) (lookup : String → Option String) : BufferWindows :=
+  ⟨s.sliceInput, fun e =>
+    ((shapes.placeEvidence lookup e).bind s.storageType?).any fun ty => ty.referent matches .buf _⟩
+
+/-- Assigning a shared descriptor borrows its full range. -/
+def wholeRead? (s : Callables) (ty : String) : Option (String × String) :=
+  if ty == "word" then none else
+    match s.storageType? ty with
+    | some .bytes => some ("bytes.len","bytes.window")
+    | some (.slice _) => some ("slice.len","slice.open")
+    | _ => none
+
+/-- A bare or explicitly shared buffer place supplies its initialized
+    elements. Work through the ordinary window so its length is read here. -/
+def BufferWindows.cut? (windows : BufferWindows) (formal : Option String) (arg : Expr) : Option Expr := do
+  guard (formal.any windows.slice)
+  let src := match arg with | .unary {text := "&", ..} place => place | _ => arg
+  guard (src matches .name .. | .field .. | .index ..)
+  guard (windows.buffer src)
+  return fullWindow src
+
+structure ViewReads where
+  first : Std.HashMap String Source.Formal := {}
+  windows : Array (Nat × String × String) := #[]
+
+/-- Reopen whole typed descriptors only at repeated shared positions.
+    Resolve aliases and the caller's element type only on a repeat. -/
+def ViewReads.add (reads : ViewReads) (s : Callables) (c : Callable) (f : Source.Formal)
+    (types : Std.HashMap String String) (src : String) (pos : Nat) : ViewReads := Id.run do
+  let formal := f.type.getD "word"
+  if formal == "word" || formal == "bytes" then return reads
+  let some prior := reads.first[src]? | return {reads with first := reads.first.insert src f}
+  let some (.view _ elem) := types[src]?.bind s.storageType? | return reads
+  let shared := fun x => c.mode x == .read && (x.type.bind s.storageType? matches some (.view false _))
+  unless shared prior && shared f do return reads
+  return {reads with windows := reads.windows.push (pos,f.name,(Core.Ty.view false elem).spelling)}
+
+/-- Keep these arguments as places. Core checks the layout and access mode. -/
+def viewStorage (s : Callables) (ty : String) : Bool :=
+  (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _
+
+end Callables
+
+/-- Resolve child selections using the same place and index types as calls.
+    The closure holds the lexical names visible when this statement starts. -/
+def RecordShapes.withSelections (shapes : RecordShapes) (calls : Callables) (symbols : Option ValueNames)
+    (types bindings : Std.HashMap String String) (aliases : NamedPlaces := {})
+    (procedure : Std.HashMap String String := {}) : Option ValueNames :=
+  let find := fun root =>
+    shapes.placeType? types ((boundPlace? bindings procedure root).getD root) <|>
+      shapes.indexedAliasType? aliases root
+  let select : Expr → MemberAccess → Option MemberOwner := fun base access => do
+    if let .field name := access then guard (shapes.selectedNames.contains name)
+    let ty ← shapes.placeEvidence find base
+    if let .field name := access then
+      if let some child := shapes.selected? ty name then return .child child
+    guard (shapes.payload? ty access).isSome
+    return .payload
+  let declared := fun e => (shapes.placeEvidence find e).bind calls.storageType?
+  let address : Expr → Option Expr := fun e => do
+    let (root,ty) ← calls.byteReceiver? (m := Id) declared e
+    let format ← ty.referent.packedFormat?
+    guard (!format.isPacket)
+    return .field root (e.site.token format.spelling)
+  some {(symbols.getD {}) with selected? := some select, byteAddress? := address}
+
+/-- A resident worker forms the window when it receives the selected
+    element. Its bounds were evaluated in the caller's argument order. -/
+structure ResidentWindows where
+  suffixes : List (String × String) := []
+  operands : List (String × String) := []
+
+private def ResidentWindows.bound (w : ResidentWindows) (c : Callable) (v : String) : String × ResidentWindows := Id.run do
+  if v.toNat?.isSome then return (v,w)
+  if let some (key,_) := w.operands.find? (·.2 == v) then return (key,w)
+  let mut key := "bound" ++ toString w.operands.length
+  for _ in c.frame.formals do
+    unless c.frame.formals.any (·.name == key) do break
+    key := key ++ "_"
+  return (key,{w with operands := w.operands ++ [(key,v)]})
+
+def ResidentWindows.add (w : ResidentWindows) (c : Callable) (field first count : String) : ResidentWindows :=
+  let (a,w) := w.bound c first
+  let (n,w) := w.bound c count
+  {w with suffixes := (field,"[" ++ a ++ "," ++ n ++ "]") :: w.suffixes}
+
+def ResidentWindows.address (w : ResidentWindows) (field parent : String) :=
+  parent ++ (w.suffixes.lookup field).getD ""
+
+def ResidentWindows.input (w : ResidentWindows) (calls : Callables) (name ty : String) (edit : Bool) :=
+  if (w.suffixes.lookup name).isSome then ((calls.window? ty edit).map Prod.snd).getD ty else ty
+
+/-- The bounds may need the parent's extent. Its subscripts are already
+    captured in leaf-to-root order, even if reading one had an effect. -/
+def capturedParent (e : Expr) (slots : List String) : Expr :=
+  match e with
+  | .field base k => .field (capturedParent base slots) k
+  | .index base site i =>
+    match slots with
+    | [] => e
+    | name :: outer => .index (capturedParent base outer) site (.name (i.site.token name))
+  | _ => e
+
+end Vive.Surface.Frame
