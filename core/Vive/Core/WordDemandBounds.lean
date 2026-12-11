@@ -2,7 +2,7 @@ import Vive.Core.WordDemand
 import Vive.Core.StoredWordBounds
 import Vive.Core.LowWordBounds
 import Vive.Core.FieldSlice
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.WordDemand
 open Reference
