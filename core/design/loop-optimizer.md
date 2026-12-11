@@ -1315,7 +1315,8 @@ The [instruction counts](../Vive/Core/Optimize/Loops/Work.lean) used
 for code growth charge at least one unit per site for both loops and
 specialized calls. The estimate of execution work omits moves and
 jumps. Each site contributes to its innermost loop, then each child
-loop adds its total to its parent.
+loop adds its total to its parent. Offers for one worker share this table
+from the first query onward.
 
 The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
 the work of a partial group according to the schedule. A direct map
