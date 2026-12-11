@@ -66,11 +66,12 @@ def follow (b : Case) (p : Checked) (q : CheckedProc) : Nat → (pc : Nat) → (
   | 0,_,_,_ => none
   | fuel+1,pc,s,m =>
     match site : q.code[pc]? with
-    | some (.ret _) | some (.step (.call ..) ..) => some here
+    | some (.ret _) => some here
     | some (.jump dst) => do
       let next ← follow b p q fuel dst s m
       return ⟨_,_,_,next.count+1,fun u => .jump site (next.run u)⟩
     | some (.step op y n) => do
+      if op matches .call .. then return here
       if let some effect := (b.reader p).effect? op s m then
         let next ← follow b p q fuel (if effect.ok then y else n) effect.out effect.final
         return ⟨_,_,_,next.count+1,fun u => .step site (effect.sound u) (next.run u)⟩

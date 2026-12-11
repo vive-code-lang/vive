@@ -31,11 +31,11 @@ private def walk (p : Checked) (invoke : Invoke) (proc : CheckedProc) :
     | some .fault => fail proc pc "fault edge"
     | some (.ret ok) => .ok (.leaf ⟨⟨ok,f,trace⟩,tests⟩)
     | some (.jump dst) => next dst f trace tests
-    | some (.step (.call name _ slots []) yes no) => do
-      let sub ← p.procedure name
-      let d ← invoke sub (f.gather slots) trace tests
-      follow d fun x => next (if x.ok then yes else no) (f.restore slots x.out) x.trace x.tests
     | some (.step op yes no) => do
+      if let .call name _ slots [] := op then
+        let sub ← p.procedure name
+        let d ← invoke sub (f.gather slots) trace tests
+        return ← follow d fun x => next (if x.ok then yes else no) (f.restore slots x.out) x.trace x.tests
       let step (x : Step) := next (if x.ok then yes else no) x.out (trace++x.trace)
       let some t := analyze p op f trace tests | fail proc pc s!"unsupported {repr op}"
       match t with
