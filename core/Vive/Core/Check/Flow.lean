@@ -9,7 +9,6 @@ import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Join
 import Vive.Core.Check.SlotEffects
 import Vive.Core.Check.LoanLiveness
-import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
 import Vive.Core.VacantSuffix
 
@@ -144,12 +143,6 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
       exact v.property
     · rfl
   · rfl
-
-/-- In-place partitions keep the same storage. Check reads of their fields,
-    including words used as register operands. -/
-def inspectionInputs (op : Op) := op.foldOperands [] (fun xs role i => match role with
-  | .read | .update | .address | .actual => i :: xs
-  | _ => xs) (fun xs w => match w with | .reg i => i :: xs | .lit _ => xs)
 
 @[inline] def checkAnchors (c : Config) (pc : Nat) (s : Live) (op : Op) : Result Unit := do
   if c.returnedWindows.isEmpty then return

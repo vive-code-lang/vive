@@ -3,7 +3,7 @@ import Vive.Analysis.Indexed
 import Vive.Core.Check.Live
 import Vive.Core.IR.Declarations
 import Vive.Core.IR.Cleanup
-import Vive.Core.IR.Operands
+import Vive.Core.Check.Flow.Operands
 
 /-! Construct the occupancy and exceptional cleanup masks recorded at a
     source flow site. Incremental updates visit the affected operands. -/
@@ -23,6 +23,8 @@ namespace Flow
 @[inline] def bit (includePartitions : Bool) (s : SlotState) : Bool :=
   (inline s.present).getD false || (includePartitions && (s matches .partitioned _ true))
 
+def Agrees (partitions : Bool) (mask : Occupancy) (s : Live) := ∀ i, mask.contains i = bit partitions s[i]!
+
 @[inline] def shiftIn (p : Bool) (slot : SlotState) (bits : UInt64) :=
   bits <<< 1 ||| (if bit p slot then 1 else 0)
 
@@ -39,15 +41,13 @@ def occupancyOf (live : Live) (includePartitions := false) : Occupancy :=
       words := if bits == 0 then words else words.insert i bits
     return words
 
-@[inline] def refreshAll (op : Op) := op matches .bank .cleanup
-
 /-- A primitive can change occupancy only at its destination, transferred
     actuals or an explicitly cleared slot. Bulk cleanup visits the frame. -/
 def afterOccupancy (before : Occupancy) (state : Live) (op : Op) (includePartitions := false) : Occupancy :=
   if refreshAll op then occupancyOf state includePartitions else
-    op.foldOperands before (fun current role i => match role with
-      | .read | .address => current
-      | _ => current.set i (bit includePartitions state[i]!)) (fun current _ => current)
+    op.foldOperands before (fun current role i =>
+      if changed role then current.set i (bit includePartitions state[i]!) else current)
+      (fun current _ => current)
 
 structure Snapshot where
   cleanup : Occupancy
