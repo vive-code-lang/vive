@@ -319,10 +319,10 @@ partial_fixpoint
 
 abbrev Entries := Std.HashMap Nat Active
 
-/-- Symbols inside a literal table can spell fragment keywords. -/
+/-- Code members and literal table cells can spell fragment keywords. -/
 def tableMask (p : FamilyPass.Prepared) (comments : Std.HashSet Nat) : List Nat := Id.run do
   let mut inside := false
-  let mut rows := []
+  let mut rows := Source.Catalog.literalRows p.rows ExpandedRow.text comments
   for h : i in [:p.rows.size] do
     if comments.contains (i+1) then continue
     let r := p.rows[i]
