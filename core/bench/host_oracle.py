@@ -1,5 +1,6 @@
 """Run an independent Rust oracle against generated C and replay saved inputs in Core."""
 import os
+import re
 import struct
 import subprocess
 
@@ -31,6 +32,18 @@ def rust_profiles(output, oracle, sources, includes, cc, rustc):
     if profiles["release"] != profiles["fatal"]:
         raise AssertionError(profiles)
     return profiles
+
+
+def borrowed_export(issuer, source, entry, symbol, callee, observer, *, resolver=None):
+    """Return pristine C and a copy that reports the first borrowed argument at callee entry."""
+    native = issuer / ".lake/build/bin/nativeC"
+    original = subprocess.check_output([native, "export", source, entry, symbol], text=True)
+    worker = run_lean(issuer, resolver or issuer / "bench/slice-match/query-only/Worker.lean",
+                      source, entry, callee)
+    signature = rf"(\b{worker}\([^()\n]+\) \{{)"
+    observed, count = re.subn(signature, rf"\1\n  {observer}(a0);", original)
+    assert count == 1, (entry, callee, worker)
+    return original, observed
 
 
 def run_lean(issuer, driver, *inputs):

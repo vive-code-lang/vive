@@ -4,14 +4,18 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import re
 import subprocess as sp
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 BIN=CORE/'.lake/build/bin'
 MASK=2**64-1
+
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import borrowed_export
+
 
 def run(exe,rows,*args):
     return sp.check_output([exe,*args],input=''.join(' '.join(map(str,r))+'\n' for r in rows),text=True).splitlines()
@@ -24,7 +28,7 @@ def negative(tmp):
     cases=[
         (base+'  call slice_iter_next<word> other it item -> fail fail','different view'),
         (local+'  drop data\n  fault'+exits,'live read span or reference'),
-        (local+'  call slice_iter_next<word> data it item else fail\n  drop it\n  drop data\n  fault'+exits,'live read span or reference'),
+        (local+'  call slice_iter_next<word> data it item else fail\n  drop it\n  drop data\n  drop item\n  fault'+exits,'live read span or reference'),
         ('proc bad in data:slice<word> low:word high:word it?:SliceIter<word>@data ok data it err data low high\n  pack it low high\n  return ok','private'),
     ]
     for text,expected in cases:
@@ -37,11 +41,8 @@ def check(tmp,sanitize,resolver):
     bad=negative(tmp)
     stock=tmp/'stock'
     sp.run([os.getenv('RUSTC','rustc'),'--edition=2021','-O',HERE/'stock.rs','-o',stock],check=True)
-    original=sp.check_output([BIN/'nativeC','export',HERE/'probe.vive','iter_trace','vive_iter'],text=True)
-    symbol=sp.check_output(['lean','--run',resolver,HERE/'probe.vive','iter_trace','read_borrow'],text=True).strip()
-    signature=rf'(static inline bool {symbol}\(const vv_ref_[0-9]+ \*restrict a0,[^\n]*\) \{{)'
-    observed,count=re.subn(signature,r'\1\n  observe_returned(*a0);',original)
-    assert count==1,(symbol,signature)
+    original, observed = borrowed_export(CORE, HERE / 'probe.vive', 'iter_trace', 'vive_iter',
+                                         'read_borrow', 'observe_returned', resolver=resolver)
     flags=['-fsanitize=address,undefined','-fno-sanitize-recover=all'] if sanitize else []
     for label,code in [('normal',original),('observed',observed)]:
         (tmp/'unit.c').write_text(code)
@@ -104,7 +105,7 @@ def check(tmp,sanitize,resolver):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--sanitize',action='store_true')
-    p.add_argument('--resolver',type=Path,default=CORE/'bench/slice-match/query-only/Worker.lean')
+    p.add_argument('--resolver',type=Path)
     args=p.parse_args()
     with tempfile.TemporaryDirectory() as d:
         check(Path(d).resolve(), args.sanitize, args.resolver)

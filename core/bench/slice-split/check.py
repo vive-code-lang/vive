@@ -4,14 +4,17 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import re
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 BIN = CORE/".lake/build/bin"
 MAX = (1 << 64)-1
+
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import borrowed_export
 
 
 def run(exe, cases):
@@ -63,11 +66,8 @@ def cases_and_denials():
 def check(tmp, sanitize, src=None, rust_source=None, corpus=cases_and_denials):
     src = src or receiver(tmp)
     sp.run([BIN/"vive","check",src],check=True)
-    source = sp.check_output([BIN/"nativeC","export",src,"split_trace","vive_split"],text=True)
-    name = sp.check_output(["lean","--run",HERE.parent/"slice-match/query-only/Worker.lean",src,"split_trace","predicate"],text=True).strip()
-    signature = rf"(static inline bool {name}\(const vv_ref_[0-9]+ \*restrict a0,[^\n]*\) \{{)"
-    observed, applied = re.subn(signature, r"\1\n  observed_predicate(*a0);", source)
-    assert applied == 1, name
+    source, observed = borrowed_export(CORE, src, "split_trace", "vive_split",
+                                       "predicate", "observed_predicate")
     flags = ["-fsanitize=address,undefined","-fno-sanitize-recover=all"] if sanitize else []
     for name, text in [("pristine",source),("observed",observed)]:
         (tmp/"unit.c").write_text(text)
