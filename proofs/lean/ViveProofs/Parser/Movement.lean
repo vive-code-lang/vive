@@ -135,4 +135,25 @@ theorem advances_typeRef : Advances typeRef := by
   unfold typeRef
   cursor_motion advances_reference
 
+theorem advances_arguments (read : Parse α) (ok : Advances read) :
+    Advances (Vive.Surface.Parser.arguments read) := by
+  unfold Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
+  cursor_motion
+
+theorem advances_brackets (read : Parse Expr) (ok : Advances read) :
+    Advances (Vive.Surface.Parser.brackets read) := by
+  unfold Vive.Surface.Parser.brackets
+  cursor_motion
+
+theorem advances_braces (item : Parse α) (ok : Advances item) :
+    Advances (Vive.Surface.Parser.braces item) := by
+  unfold Vive.Surface.Parser.braces
+  cursor_motion advances_close
+
+theorem advances_arms (body : Token → Array Token → Token → Parse α)
+    (ok : ∀ tag names arrow, Advances (body tag names arrow)) :
+    Advances (Vive.Surface.Parser.matchArms body) := by
+  unfold Vive.Surface.Parser.matchArms
+  cursor_motion advances_braces, advances_payloads
+
 end ViveProofs.Parser

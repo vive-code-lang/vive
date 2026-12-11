@@ -42,9 +42,23 @@ theorem advances_recordCall (name : Token) : Advances (Vive.Surface.Parser.recor
   · exact calls _
   · exact Advances.pure _
 
-local macro "motions" : tactic =>
+theorem advances_located (head st) : Advances (Vive.Surface.Parser.locatedStatement head st) := by
+  unfold Vive.Surface.Parser.locatedStatement
+  cursor_motion advances_heads
+
+theorem advances_returned (head read) (ok : Advances read) : Advances (Vive.Surface.Parser.returned head read) := by
+  unfold Vive.Surface.Parser.returned
+  cursor_motion advances_arms, advances_located
+
+theorem advances_selected (base field logical read) (ok : Advances read) :
+    Advances (Vive.Surface.Parser.selectMember base field logical read) := by
+  unfold Vive.Surface.Parser.selectMember
+  cursor_motion advances_application, advances_recordCall, advances_arguments
+
+scoped macro "parser_motion" "[" extra:term,* "]" : tactic =>
   `(tactic| cursor_motion Option.forall, and_self, advances_typeRef, advances_number, advances_payloads, advances_close,
-    advances_application, advances_heads, advances_recordCall, advances_setMember)
+    advances_application, advances_heads, advances_recordCall, advances_setMember, advances_arguments,
+    advances_brackets, advances_braces, advances_arms, advances_located, advances_returned, advances_selected, $[$extra:term],*)
 
 /-- Each parser in the recursive group works inside the same input snapshot. -/
 structure Forward : Prop where
@@ -78,11 +92,9 @@ theorem forward : Forward := by
     | ⟨expr, op, member, post, arg, atom, block, stmt, from_⟩ =>
       ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩
   all_goals intros
-  all_goals try simp only [Vive.Surface.Parser.returned, Vive.Surface.Parser.locatedStatement,
-    Vive.Surface.Parser.assignmentOp, Vive.Surface.Parser.arguments, Vive.Surface.Parser.commaList, Vive.Surface.Parser.selectMember,
-    Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces, Vive.Surface.Parser.windowPrefix?, Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
-  all_goals try simp only [Vive.Surface.Parser.brackets]
-  all_goals try motions
-  all_goals intros; split <;> motions
+  all_goals try simp only [Vive.Surface.Parser.assignmentOp, Vive.Surface.Parser.windowPrefix?,
+    Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
+  all_goals try parser_motion []
+  all_goals intros; split <;> parser_motion []
 
 end ViveProofs.Parser
