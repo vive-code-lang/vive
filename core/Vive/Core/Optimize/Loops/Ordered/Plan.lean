@@ -53,8 +53,7 @@ def Window.margin (w : Window) (t : Trip) (s : Span) : Form :=
   (left.plus (.term (.word t.counter)) s.step).plus (.arg s.base) (-s.scale)
 
 def Window.eligible (w : Window) (t : Trip) (s : Span) :=
-  decide (t.postTest = false ∧ t.phase = 0 ∧ t.step = 1 ∧ t.relation = .less ∧
-    w.view = s.view ∧ 0 ≤ s.scale ∧ 0 ≤ s.step ∧ 0 ≤ s.offset)
+  decide (t.UnitAscent ∧ w.view = s.view ∧ 0 ≤ s.scale ∧ 0 ≤ s.step ∧ 0 ≤ s.offset)
 
 abbrev members (r : Region) := Std.HashSet.ofList r.members.toList
 

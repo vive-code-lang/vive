@@ -1248,9 +1248,10 @@ handles any wrapping addition, failed access or overlap in order.
 [overflow proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean),
 [shifted float rows](../tests/integration/ambient_f32/rows.vive)
 
-When a unit-step loop indexes its view by its counter, the access on
-lap `k` uses index `first + k < stop`. The coalesced guard for four-byte
-cells uses `stop <= len(view) / 4` even when the first cell seeds a
+A loop that tests `i < stop` before each lap and increments `i` by one
+visits `i = first + k` on lap `k`. The [trip and span proofs](../Vive/Core/Optimize/Loops/IterationProof.lean)
+bound these visits even when a side exit ends the loop early. For a
+view of four-byte cells indexed by `i`, the coalesced guard uses `stop <= len(view) / 4` even when the first cell seeds a
 reduction and the loop starts at cell one. A view of exactly `stop`
 cells then reaches the fitted loop. The bound also covers a field
 offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Elision/OrderedProof.lean)

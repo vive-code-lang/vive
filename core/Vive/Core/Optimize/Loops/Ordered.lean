@@ -26,7 +26,7 @@ private def window? (counter : Nat) (s : Span) (base : Option Linear) : Option W
   return w
 
 private def preflight (defs : Definitions p) (r : Region) (trip : Trip) (spans : Array Span) : Preflight := Id.run do
-  unless !trip.postTest && trip.step == 1 && trip.phase == 0 && trip.relation == .less do
+  unless trip.UnitAscent do
     return {separate := spans}
   let bases := defs.entryBases r trip.limit spans
   let mut result : Preflight := {}
@@ -49,8 +49,7 @@ private def Window.includes (w part : Window) :=
     match exactly. A merged window can be larger, never smaller. -/
 private def Preflight.covers (fit : Preflight) (t : Trip) (s : Span) (base : Option Linear) :=
   fit.separate.contains s ||
-    (!t.postTest && t.step == 1 && t.phase == 0 && t.relation == .less &&
-      (window? t.counter s base).any (fun part => fit.windows.any (·.includes part)))
+    (decide t.UnitAscent && (window? t.counter s base).any (fun part => fit.windows.any (·.includes part)))
 
 /-- Check proposed stream guards against the final loop, without relying on
     branch decisions supplied to the scheduler. Bulk lowering also consumes
