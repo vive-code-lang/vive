@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Origins.Tokens.Stream
+import ViveProofs.Parser.Qualified
 
 /-! References and their selector operands retain the variable tokens of the original cursor. -/
 namespace ViveProofs.Inference.Origins.Tokens
@@ -39,13 +40,22 @@ private theorem fill (value : FillLiteral neg s e) (ctx : Input ts s) : Term ts 
   | decimal => exact .reference ctx.member
   | boolean => exact .boolean
 
+private theorem components (h : Fields s xs t) (ctx : Input ts s) : Held ts xs := by
+  induction h with
+  | stop => simp [Held]
+  | cons _ name _ ih => exact (ih ctx.step.step).add (ctx.step.named name)
+
 private theorem actual (f : Children child) : Children (CallActual logical child) := by
   intro m s e t arg ts ctx
   unfold CallActual at arg
   split at arg
-  · obtain ⟨_,_,value,rfl⟩ := arg
-    obtain ⟨next,ok⟩ := f m value ctx.step.step
-    exact ⟨next,.binary (.reference ctx.member) ok⟩
+  · obtain ⟨key,_,label,_,value,rfl⟩ := arg
+    obtain ⟨next,ok⟩ := f m value (ctx.next label.span)
+    obtain ⟨xs,_,_,names,_,rfl,_⟩ := label
+    refine ⟨next,.binary ?_ ok⟩
+    cases xs with
+    | nil => exact .reference ctx.member
+    | cons x xs => exact .qualified ctx.member (components names ctx.step) (qualified_not_name _ x xs)
   split at arg
   · refine ⟨ctx.next arg.span,?_⟩
     cases arg with
