@@ -306,6 +306,9 @@ structure Facts (p : CheckedProc) where
 
 instance : Inhabited (Facts p) := ⟨{}⟩
 
+def Facts.unitCursors (facts : Facts p) : Array Nat :=
+  facts.recurrences.filterMap fun r => if r.step == 1 then some r.home else none
+
 abbrev StepCache := Std.HashMap (Nat × SSA.Value) (Option Linear)
 
 /-- Project only the rate relative to the counted column. Every nonliteral

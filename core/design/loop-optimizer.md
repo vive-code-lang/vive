@@ -41,7 +41,9 @@ For a lane candidate, [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.le
 follows one iteration from the checked header and records its
 [terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
 The [planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) decides which
-updates can run as a group. [Separation analysis](../Vive/Core/Optimize/Loops/Lanes/Separation.lean)
+updates can run as a group. When a helper branches on an invariant
+input, [helper selection](../Vive/Core/Optimize/Loops/Lanes.lean) can
+offer a plan for each tested literal. [Separation analysis](../Vive/Core/Optimize/Loops/Lanes/Separation.lean)
 determines when overlapping byte streams need a runtime check.
 
 Folding a constant branch can expose a scalar initialized on every
