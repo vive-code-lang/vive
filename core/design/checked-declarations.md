@@ -263,8 +263,9 @@ code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
 Add `--shorten` to look for a shorter spelling in a function body.
-For a one-line function the edit starts after `=` or `=>`. Its columns
-still refer to the full source line. For example, `choose(mode, bits)` can become
+If the first statement shares a line with the header, the edit starts
+after `{`, `=` or `=>`. Its columns still refer to the full source line.
+In a logical function, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the inputs in that order. Names from one record,
 such as `row.mode, row.bits`, can become `..row`. If one run mixes
 record fields and local variables, the tool can propose `..row ..`.
@@ -292,10 +293,13 @@ When the fresh destination is named `count`, it can suggest
 For `let count:word = row.count`, the tool tries `count := row.count`.
 If inference would give `count` the field’s narrower type, it tries
 `count:word := row.count` to keep the widening.
+For an annotated binding such as `i:Count := n;` in a value function,
+it tries `i := n;` with the same check.
 
 A numeric update such as `count = count + step` can become `count += step`.
 Adding or subtracting one can become `count++` or `count--`.
-In a braced procedure the edit keeps the terminating semicolon.
+The edit keeps any enclosing loop or branch and the terminating semicolon.
+For example, `if active { count = count + 1; }` becomes `if active { count++; }`.
 An explicit wrapping addition keeps `+%=`. The tool leaves
 `count = count * 31 + step` alone because `count *= 31 + step` would
 add before multiplying.

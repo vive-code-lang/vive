@@ -96,6 +96,22 @@ class RunCommand(unittest.TestCase):
                 self.assertTrue(maps[0]['mappings'])
                 self.assertEqual(*maps)
 
+    def test_calling_an_owner_factory_reports_its_declaration(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            root = Path(cwd)
+            source = root / 'factory.vive'
+            source.write_text('module factory; import std.vector as v;\n'
+                              'pub create(n:v.Count)->Result[v.Vector,v.Refused] => v.init(n);')
+            (root / 'vive.toml').write_text('[package]\nname="creator"\nversion="1"\n'
+                                           '[dependencies]\nstd={modules="std.vector"}\n'
+                                           '[[module]]\nname="factory"\nsurface=["factory.vive"]\n')
+            for target, name in ((source, 'create'), (root, 'factory.create')):
+                call = subprocess.run([ROOT / 'vive', 'surface', 'run', target,
+                                       '--entry', name, '--inputs', '4'], capture_output=True)
+                self.assertEqual(call.returncode, 2, call.stderr)
+                d = json.loads(call.stderr)['diagnostic']
+                self.assertEqual((d['code'], Path(d['source']).name, d['line']), ('S_ENTRY', source.name, 2))
+
     def test_package_values_roundtrip_without_sources(self):
         with tempfile.TemporaryDirectory() as cwd:
             root = Path(cwd)
@@ -108,6 +124,10 @@ class RunCommand(unittest.TestCase):
             subprocess.check_output([*command, 'package', 'pack', root, '--body', '*', '-o', archive])
             lines = source.read_text().splitlines()
             source.unlink()
+            missing = subprocess.run([*command, 'surface', 'run', archive, '--entry',
+                                      'packets.unknown'], capture_output=True)
+            self.assertEqual(missing.returncode, 2, missing.stderr)
+            self.assertEqual(json.loads(missing.stderr)['diagnostic']['code'], 'S_ENTRY')
             raw = subprocess.check_output([*command, 'run', archive, '--entry', 'packets.make_result',
                                            '--inputs', '7', '1'])
             self.assertEqual(json.loads(raw), dict(status='ok', result=[0, 7, 1]))
