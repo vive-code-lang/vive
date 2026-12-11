@@ -267,12 +267,6 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let logical ← IO.ofExcept (j.getObjVal? "logical")
       let entry ← IO.ofExcept (j.getObjValAs? (Option String) "entry")
       IO.ofExcept (Promises.describe image logical (entry.map (fun n => [n])))
-    | "edit-positions" => do
-      let modules : List Json ← read input
-      let mut scope : Surface.Package.Scope := {}
-      for m in modules do scope := scope.add (← IO.ofExcept (Surface.Package.Interface.fromApi m)) false
-      let prepared ← IO.ofExcept (Surface.Package.prepare ⟨scope,#[],#[],#[],{}⟩ none)
-      pure (toJson (editPositions prepared).toList)
     | "signature" => do
       let r : SignatureRequest ← decodeImage (← JsonInput.readFile input)
       IO.ofExcept r.report

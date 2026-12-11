@@ -8,16 +8,15 @@ def renamed_edit(tmp):
     """The edited slot follows both carriers of a product and changes only on refusal."""
     p = tmp/'renamed'
     p.mkdir()
-    (p/'vive.toml').write_text('''[package]
+    manifest = '''[package]
 name = "cursor"
 version = "1"
 [[module]]
 name = "cursor"
 interface = "interface.vive"
 core = ["step.vive"]
-[exports]
-"cursor.step" = "vive_step"
-''')
+'''
+    (p/'vive.toml').write_text(manifest + '[exports]\n"cursor.step" = "vive_step"\n')
     (p/'interface.vive').write_text('''module cursor;
 pub domain W = 0..18446744073709551615;
 pub record Pair { left: W; right: W; }
@@ -35,6 +34,31 @@ miss:
 end
 ''')
     invoke(p, tmp/'cache', 'build', '-o', tmp/'cursor.so', error="edit input 'pos'")
+
+    # An internal caller can observe the edited word. Link the archived
+    # worker using its published slots and object code.
+    (p/'vive.toml').write_text(manifest)
+    invoke(p, tmp/'cache', 'pack', '-o', tmp/'cursor.vpkg')
+    caller = tmp/'caller'
+    caller.mkdir()
+    (caller/'vive.toml').write_text('[package]\nname="app"\nversion="1"\n'
+        '[[module]]\nname="probe"\ncore=["lib.vive"]\n[dependencies]\n'
+        'cursor={artifact="../cursor.vpkg"}\n[exports]\n"probe.observe"="vive_observe"\n')
+    (caller/'lib.vive').write_text("""import cursor as c
+fn observe(n:word): word
+  pos := 9
+  if try c.step(n, 2, edit pos, old)
+    return old + pos
+  return pos
+""")
+    lib = tmp/'caller.so'
+    invoke(caller, tmp/'cache', 'build', '-o', lib)
+    observe = ctypes.CDLL(str(lib)).vive_observe
+    word = ctypes.c_uint64
+    observe.argtypes, observe.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
+    for n, expected in [(2, 18), (3, 10)]:
+        result = word()
+        assert observe(n, ctypes.byref(result)) and result.value == expected
 
 
 def qualified_sum(tmp):

@@ -224,7 +224,7 @@ class PackageReader:
 
         _, image = read(pkg.path)
         revision = old.get("revision", 0) + 1
-        state = contracts.archive_revisions(image, revision, self.compiler, self.path("edits"))
+        state = contracts.archive_revisions(image, revision)
         state.update(files=files, index_stamp=index_stamp)
         self.store.save("admission", pkg.key, encode(state))
         self.images.put(pkg, image)
