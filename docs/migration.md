@@ -15,9 +15,12 @@ Keep the source and the rest of the command. Package commands stay the same.
 | `./vive run kernel.vive --input 10` | `./vive numeric run kernel.vive --input 10` |
 | `./surface/vive check FILE` | `./vive surface check FILE` for the same JSON report |
 | `core/.lake/build/bin/vive check FILE` | `./vive check FILE` for Core admission |
-| `./surface/vive run FILE --entry f --inputs '[10]'` | `./vive run FILE --entry f --inputs '[10]'` |
+| `./surface/vive run FILE --entry f --inputs '[10]'` | `./vive run FILE --entry f --inputs 10` |
 | `core/.lake/build/bin/vive run FILE f 10` | `./vive run FILE f 10` |
 | `core/.lake/build/bin/vive coverage FILE f` | `./dev coverage FILE f` to build and run the proof tools |
+
+Standalone `--inputs` accepts an ordered list like `--inputs 2 true` or the
+original JSON array `--inputs '[2,true]'`. Use `-o` or `--output` for a build.
 
 The two `run` forms report different outcomes for the same input. The
 [sum example](../surface/spec/examples/sum.vive) accepts 0 through 20.
@@ -25,7 +28,7 @@ The typed call reports a trap and exits 1 for 21.
 
 <!-- vive:run exit=1 -->
 ```sh
-./vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[21]'
+./vive run surface/spec/examples/sum.vive --entry sum_to --inputs 21
 ```
 
 ```json

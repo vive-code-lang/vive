@@ -55,13 +55,13 @@ fn test_score()
 ```sh
 ./vive check demo
 ./vive test demo
-./vive package run demo --entry score --inputs 5
+./vive run demo --entry score --inputs 5
 ./vive build demo
 ```
 
 Expect `boundaries: exit 0` and `{"status":"ok","result":16}`. `./vive run demo --bin scores` **exits 16**. Public `[bin]` and `[test]` entries take no inputs. Return nothing (exit 0) or a word 0..255. Larger values and refusal exit 1. Tests can call private helpers.
 
-`./vive run demo/lib.vive score 5` runs Core with integer inputs. Refusal can print `{"status":"err","result":null}` and exit 0. For braced values use JSON (§13). For tuples or views try `./vive opt inspect FILE NAME --emit reference -- hex:010203 0` or `./vive package run DIR --entry NAME --inputs span:10,20,30`. `hex:` supplies bytes, `span:` words.
+`./vive run FILE --entry NAME --inputs VALUE...` takes ordered arguments. For procedures use `hex:010203` for bytes, `span:10,20,30` for words. With integer inputs try `./vive run demo/lib.vive score 5`. **Read `status`**. A procedure can report `"err"` and exit 0. Braced values (§13) take integers and Booleans.
 
 ### Keep the grammars separate
 
@@ -1187,7 +1187,7 @@ fn visit(i:word) -> mask hits:word
   return m, rows[0].hits
 ```
 
-Run `./vive package pack data -o data.vpkg` then `./vive package run cache --entry visit --inputs 1`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Locally, `import index.vive` and `imports index` both require `pub` on the group.
+Run `./vive package pack data -o data.vpkg` then `./vive run cache --entry visit --inputs 1`. Inspect the archive with `./vive package signature data.vpkg --entry ReadMask`. Locally, `import index.vive` and `imports index` both require `pub` on the group.
 
 `derive zero` accepts integers or constants in field order. Other fields use `..0`. Aliases inherit this empty value. Shift defaults to 0. Only row 1 was hit, yielding `word.max,0`. Constructors keep ordinary defaults. `using bins:buffer<word>[4] = ..0` builds independent owners. Pass `edit bins[i]` to grow one. Edits survive refusal.
 
@@ -1489,10 +1489,10 @@ pub squares(n:Count) -> Total {
 
 ```sh
 ./vive check squares.vive
-./vive run squares.vive --entry squares --inputs '[10]'
+./vive run squares.vive --entry squares --inputs 10
 ```
 
-Expect `{"status":"ok","value":385}`. Input 11 prints `{"status":"trap"}` and exits 1. `./vive surface check` can report `"core_admission":"not-run"`. Use `./vive check` for admission. Pass scalars as ordered JSON. Beyond ±(2⁵³−1) both directions use decimal strings, e.g. `'["18446744073709551615"]'`.
+Expect `{"status":"ok","value":385}`. Input 11 prints `{"status":"trap"}` and exits 1. `./vive surface check` can report `"core_admission":"not-run"`. Use `./vive check` for admission. Type full-width integers directly. In JSON results or a single JSON input array, integers beyond ±(2⁵³−1) use decimal strings.
 
 ### Size the domain for the largest intermediate
 
@@ -1600,7 +1600,7 @@ pub flip(edit data:Bytes) -> Word {
 - Declare `view data:Bytes`, `edit data:Bytes` or `view data:Words`. Pass `data` directly. The declaration controls access. `Word(data[i])` checks the index and that one element against Word. `Count(data.len)` checks the length against Count.
 - `start + 2 > n` can trap at the largest start. Test `start > n || n - start < 2` first. Only the needed Boolean operand runs. Validate before narrowing or indexing if a bad input must yield Err.
 - `data[first..past]` borrows up to the exclusive end through the call. A bad window can trap before the callee returns Err. Keep the descriptor live on both exits. Earlier stores can survive failure.
-- `./vive run` accepts scalars. Wrap tagged or borrowed entries, or use a package or export. `./vive opt inspect wire.vive read_or_zero --emit reference -- hex:1234 0` gives 4660. Run `./vive emit-core-export wire.vive --entry pair --output pair_core.vive` then `./vive check pair_core.vive`.
+- Typed value calls accept scalars. Wrap tagged or borrowed entries, or use a package or export. `./vive opt inspect wire.vive read_or_zero --emit reference -- hex:1234 0` gives 4660. Run `./vive emit-core-export wire.vive --entry pair -o pair_core.vive` then `./vive check pair_core.vive`.
 
 ### Import a nominal type with its operations
 
@@ -1623,7 +1623,7 @@ pub adjusted(raw:u.Volume) -> u.Volume {
 }
 ```
 
-`./vive run ledger/use.vive --entry adjusted --inputs '[7]'` gives 14. Use the import alias. Redeclaring the same name and range in the client creates a different type.
+`./vive run ledger/use.vive --entry adjusted --inputs 7` gives 14. Use the import alias. Redeclaring the same name and range in the client creates a different type.
 
 For `import std.order as o;` copy `surface/std/order.vive` to `std/order.vive` under the entry directory. `o.min(a,b)`, `o.max(a,b)` and `o.within(x,lo,hi)` use the caller's domain. `std.le`, `std.be` and `std.words` also supply their own bodies. Other modules need `--core-library FILE` even for partial use, e.g. `std.bytes` requires `core/std/byte_order.vive` and `std.vector` requires `core/std/vector_transfer.vive`. Packages select from the separate typed library.
 
@@ -1670,7 +1670,7 @@ pub report(n:Number, abort:Bool)->Code {
 ```
 
 ```sh
-./vive run permit/client.vive --core-library permit/provider.vive --entry report --inputs '[2,true]'
+./vive run permit/client.vive --core-library permit/provider.vive --entry report --inputs 2 true
 ```
 
 The result is 3. `open` calls `create_permit`. Success obligates the caller to consume the permit. `close(permit)?` consumes it on either exit and propagates an error. On abort the binding runs cleanup.
@@ -1908,8 +1908,8 @@ int main() {
 - Under `[exports]` map entries to distinct ASCII C identifiers starting with `vive_`. For grouped `[[exports]]` set `prefix = "vive_codec_"` and `procedures = ["read", "write"]`.
 - `[[module]]` separates interface and implementations. Quote dotted member names in `[exports]` as below.
 - `./vive build DIR --kind shared -o FILE --header HEADER` builds a shared library. `./vive package emit DIR -o OUTDIR` stages C. Build with the listed units and runtime.
-- For **braced values** `./vive build FILE --entry f --inputs '[7]' --output PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f --output NEWDIR` accepts runtime arguments. For a scalar read `r.out_v0` if `r.ok` in `struct vive_f_result r = vive_f(7);`.
-- `./vive emit-core-export FILE --entry f --output lowered.vive` writes `surface_export`. `./vive export lowered.vive surface_export vive_f` prints C.
+- For **braced values** `./vive build FILE --entry f --inputs 7 -o PROGRAM` fixes inputs. On Linux `./vive build-lib FILE --entry f --export-name vive_f -o NEWDIR` accepts runtime arguments. For a scalar read `r.out_v0` if `r.ok` in `struct vive_f_result r = vive_f(7);`.
+- `./vive emit-core-export FILE --entry f -o lowered.vive` writes `surface_export`. `./vive export lowered.vive surface_export vive_f` prints C.
 - `./vive bind-rust sizes.vive ffi pages vive_pages` emits C and Rust. Link `ffi/vive_pages.c` compiled with `-Icore/runtime`. Use `include!("ffi/vive_pages.rs");`. `evaluate(123,10)` gives `Some(13)`, zero divisor `None`.
 
 ### Let Surface choose how to handle a Core refusal
@@ -1967,7 +1967,7 @@ implements bounded(n, d, cap) {
 }
 ```
 
-`./vive package run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. The interface maps exits to alternatives. Implementations inherit types. Export declarations and types with `pub`. Use filename arrays for `core` and `surface`. Narrow after inspection.
+`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. The interface maps exits to alternatives. Implementations inherit types. Export declarations and types with `pub`. Use filename arrays for `core` and `surface`. Narrow after inspection.
 
 ### Call existing C code
 
