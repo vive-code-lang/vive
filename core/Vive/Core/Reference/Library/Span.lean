@@ -1,29 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Span
 import Vive.Core.Reference.Library.Call
 
 /-! Lift a checked callee's functional return into the bounded
     physical span ending at the caller's selected continuation. -/
 namespace Vive.Core.Reference.Machine
-open ParallelReturn
-
-theorem Span.returned (done : exec p policy fuel f ks m = .ok (.returned ok slots,after))
-    (saved : Continuation) (tail : List Continuation) :
-    ∃ steps ≤ fuel, Span p policy steps (.next f (ks ++ saved :: tail) m)
-      (.next (saved.resume ok slots) tail after) := by
-  induction fuel generalizing f ks m with
-  | zero => contradiction
-  | succ fuel ih =>
-    obtain ⟨next,ran,rest⟩ := Result.bind_ok done
-    have lift_ := Machine.advance_stack p policy f ks m (saved :: tail)
-    simp only [ran,Except.map] at lift_
-    cases next with
-    | stop out state =>
-      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj rest)
-      exact ⟨1,by omega,.next lift_ .nil⟩
-    | next g ps mid =>
-      obtain ⟨n,bound,route⟩ := ih rest
-      exact ⟨n+1,by omega,.next lift_ route⟩
 
 theorem Span.call (site : f.proc.code[f.pc]? = some (.step (.call name ts args windows) y no))
     (prep : prepareCall f.slots args windows = .ok (some (inputs,parents)))
@@ -33,12 +13,9 @@ theorem Span.call (site : f.proc.code[f.pc]? = some (.step (.call name ts args w
     ∃ steps ≤ fuel+1, Span p policy steps (.next f ks m) (.next
       { f with pc := if ok then y else no, slots := resumed } ks after) := by
   obtain ⟨returned,done,pref⟩ := effect
-  let saved : Continuation := ⟨{f with slots:=moveArgs f.slots args},args,parents,y,no⟩
-  have first : advance p policy f ks m = .ok (.next (frame callee inputs) (saved::ks) m) := by
-    simp [advance,site,prep,found,ordinary,saved,bind,Except.bind,Pure.pure,Except.pure]
-  obtain ⟨n,bound,span⟩ := Span.returned done saved ks
+  obtain ⟨n,bound,path⟩ := Span.completed done (f.save args parents y no :: ks)
   rw [←restore _ pref]
-  exact ⟨n+1,by omega,.next first span⟩
+  exact ⟨n+1+1,by omega,.next (advance_call site prep found ordinary) path⟩
 
 theorem Span.invoke (w : Library.Worker p proof)
     (site : f.proc.code[f.pc]? = some (.step (.call w.name ts args []) y no))
