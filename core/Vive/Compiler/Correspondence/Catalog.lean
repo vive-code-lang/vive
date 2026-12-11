@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Expression.Source
 import Vive.Compiler.Correspondence.Frame.Contract
-import Vive.Compiler.Correspondence.Selection
+import Vive.Compiler.Correspondence.Selection.Instances
 import Vive.Compiler.Correspondence.Tables.Source
 
 /-! The catalog distinguishes retained Surface bodies from supplied Core
