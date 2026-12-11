@@ -1,10 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Header.Tokens
-import Vive.C.Scalar.Function
-import Vive.C.TranslationUnit
 
 /-! Normalized syntax for one generated C callback trampoline and its enclosing provider adapter. The receiver is a stack-borrowed context, the final result is a staged word. Intermediate operands identify the parameters actually read, including each half of a view. -/
 namespace Vive.C.Callback
+
+inductive Status where
+  | failure
+  | success
+  | fault
+  deriving DecidableEq, Repr
+
+def Status.ofBool (ok : Bool) := if ok then Status.success else .failure
+def Status.code : Status → Int
+  | .failure => 0
+  | .success => 1
+  | .fault => -1
 
 structure FormalType where
   base : String

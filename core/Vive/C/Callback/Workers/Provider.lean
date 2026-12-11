@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Callback.Workers.Symbolic
+import Vive.C.Callback.Workers.Parser
 import Vive.C.Scalar.Foreign.Handler
 
 /-! The generated word adapter is a small C worker. Its fresh output stages are indexed by host operand position, disjoint from the parameter cells. After the actual provider call, the selected sequence of copies executes before the boolean return. The parser resolves each operand and copy against the adapter locals and checks the external prototype. -/

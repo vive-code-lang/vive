@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Syntax
+import Vive.C.Scalar.Header.Tokens
+import Vive.C.Scalar.Function
 
 /-! Read the actual worker and host signatures. A host declaration has one function pointer followed by its private context. Both sides stage their final result through a word pointer. -/
 namespace Vive.C.Callback

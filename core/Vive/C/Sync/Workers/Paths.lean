@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Callback.Workers.Symbolic
 import Vive.C.Sync.Workers.Host
 
 /-! A worker path is checked over symbolic inputs and an arbitrary returned word. Creation covers failure and success. A token check covers both results of the comparison with zero. The inserted offer is the external C symbol, so the trace includes the staged call inside the parsed adapter. -/
