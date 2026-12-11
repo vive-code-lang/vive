@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 from check import CORE, HERE, NATIVE
-from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
+from core.tests.integration.reference_cases import check_owner_calls
 from measure import digest
 
 
@@ -67,15 +67,8 @@ def main(sanitize):
             exe = tmp / kind
             subprocess.run([os.getenv('CC', 'cc'), '-O2', *flags, '-I', CORE/'runtime',
                             '-I', tmp, HERE/'wide_audit.c', '-o', exe], check=True)
-            refs = []
-            rows = native_rows(exe, cases)
-            for args, row in zip(cases, rows, strict=True):
-                want = oracle(kind, *args)
-                assert owner_trace(row) == want, (kind, args, row, want)
-                n, mode, deny = args
-                refs.append(Call(f"{kind}_run", (n, mode), want[1] if want[0] else None, deny=deny))
-            check_calls(source, refs, CORE)
-            reference += len(refs)
+            reference += check_owner_calls(CORE, source, f"{kind}_run", exe, cases,
+                                           lambda args, deny: oracle(kind, *args, deny))
     print(f'{2*len(cases)} dual-owner allocation histories and {reference} reference cases passed')
 
 

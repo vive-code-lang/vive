@@ -20,7 +20,9 @@ export RUSTC="$(rustup which --toolchain 1.88.0 rustc)"
 python3 bench/vector-truncate/check.py --sanitize
 ```
 
-The summary reports stock Rust histories, native allocation and drop histories, Reference runs, and rejected clients. A mismatch in a rejected client concerns what the compiler admits. A mismatch in the allocation trace concerns what the generated program did after admission. Keep the failing case and the first differing event when reporting either.
+The summary reports stock Rust histories, native allocation and drop histories, Reference runs, and rejected clients. For each truncation history, the [shared runner](../../tests/integration/reference_cases.py) checks the native allocation attempts and releases against the probe’s oracle. It sends the same inputs and refusal index to Reference and checks the status and digest. Lake builds the reader on demand. The reader loads the program once and starts each call with fresh memory.
+
+A mismatch in a rejected client concerns what the compiler admits. A mismatch in the allocation trace concerns what the generated program did after admission. Keep the failing case and the first differing event when reporting either.
 
 Some probes take two directories. The **issuer** is the `core/` checkout supplying the built compiler, Lean libraries and runtime. The **output** is a new directory the probe will create. For a same-revision comparison, run from `core/` with `"$PWD"` as the issuer. Use `lake env` for probes that invoke Lean so their imports include the project dependencies. Keep `CC` set to the absolute compiler path to select its sanitizer runtime. Each local guide shows the argument order.
 

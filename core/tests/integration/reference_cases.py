@@ -98,6 +98,19 @@ def owner_trace(row):
     return int(status), int(digest), int(attempts), trace_events(events)
 
 
+def check_owner_calls(core, source, entry, host, trials, expected, *, fuel=None):
+    """Check native allocation traces and replay the same calls and refusals in Reference."""
+    calls = []
+    for trial, row in zip(trials, native_rows(host, trials), strict=True):
+        args, deny = trial[:-1], trial[-1]
+        want = expected(args, deny)
+        assert owner_trace(row) == want, (entry, trial, row, want)
+        ok, digest, _, _ = want
+        calls.append(Call(entry, args, digest if ok else None, fuel=fuel, deny=deny))
+    check_calls(source, calls, core)
+    return len(calls)
+
+
 class ByteView:
     """Keep a native pointer and length, their backing storage and guards together."""
 
