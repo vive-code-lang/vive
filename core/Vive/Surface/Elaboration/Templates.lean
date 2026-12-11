@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Elaboration.CallClosure
 import Vive.Surface.Lanes
 import Vive.Surface.Elaboration.Environment
