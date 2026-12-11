@@ -24,6 +24,18 @@ theorem allArray_at {items : Array α} {p : Nat → α → Bool} {x : α} {i : N
   rw [allArray,pairs,List.all_map,testArray,Nat.all_eq_finRange_all]
   rfl
 
+/-- Whether any indexed entry passes the test. -/
+abbrev anyArray (items : Array α) (p : Nat → α → Bool) :=
+  items.zipIdx.any fun (x,i) => p i x
+
+@[inline] private def hasEntry (items : Array α) (p : Nat → α → Bool) :=
+  !allArray items (fun i x => !p i x)
+
+@[csimp] private theorem anyArray_eq : @anyArray = @hasEntry := by
+  funext α items p
+  rw [anyArray,←Array.any_toList,Array.toList_zipIdx,List.any_eq_not_all_not]
+  rfl
+
 /-- Concatenate the results in source order, passing each array index first. -/
 abbrev flatMapArray (items : Array α) (f : Nat → α → List β) : List β :=
   items.toList.zipIdx.flatMap fun (x,i) => f i x

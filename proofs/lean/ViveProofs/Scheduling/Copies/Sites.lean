@@ -20,18 +20,17 @@ private theorem call (cells : Rebased name q r) (found : Parallel.callAt q i = .
   rw [cells,hit]; rfl
 
 private theorem sameEdge (ins : Instr) :
-    Parallel.Site.forbidden (restore name s) (redirect name ins,i) = Parallel.Site.forbidden s (ins,i) := by
+    Parallel.Site.forbidden (restore name s) i (redirect name ins) = Parallel.Site.forbidden s i ins := by
   unfold redirect; split <;> rfl
 
 private theorem outside (cells : Rebased name q r) (s : Parallel.Site) :
     Parallel.outside r (restore name s) = Parallel.outside q s := by
-  have arr : r.code = q.code.map (redirect name) := Array.ext_getElem? (fun i => by rw [cells,Array.getElem?_map])
-  unfold Parallel.outside
-  rw [arr,Array.toList_map,List.zipIdx_map,List.any_map]
-  congr 1
-  funext pair
-  obtain ⟨_,_⟩ := pair
-  exact sameEdge _
+  apply Parallel.outside_congr
+  intro i
+  rw [cells]
+  cases q.code[i]? with
+  | none => rfl
+  | some ins => exact sameEdge ins
 
 private theorem proceeds (head : r.decl.body = q.decl.body) (cells : Rebased name q r)
     (found : Parallel.site q pc = .ok s) : Parallel.site r pc = .ok (restore name s) := by

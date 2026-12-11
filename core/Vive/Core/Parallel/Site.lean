@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Core.IR.Program
 
 /-! Checked joined-worker calls and their control-flow edges. -/
@@ -36,10 +37,30 @@ def callAt (q : CheckedProc) (pc : Nat) : Result (String × List Ty × List Nat 
 
 /-- Only the gate and its first call may enter the protected
     calls of a dispatch. -/
-def Site.forbidden (s : Site) (pair : Instr × Nat) :=
-  pair.2 != s.gate && pair.2 != s.leftPC && (pair.1.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1)
+def Site.forbidden (s : Site) (pc : Nat) (ins : Instr) :=
+  pc != s.gate && pc != s.leftPC && (ins.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1)
 
-def outside (q : CheckedProc) (s : Site) := q.code.toList.zipIdx.any s.forbidden
+def outside (q : CheckedProc) (s : Site) := Analysis.Indexed.anyArray q.code s.forbidden
+
+theorem outside_iff (q : CheckedProc) (s : Site) :
+    outside q s ↔ ∃ (pc : Nat) (ins : Instr), q.code[pc]? = some ins ∧ s.forbidden pc ins := by
+  rw [outside,Analysis.Indexed.anyArray,Array.any_eq_true]
+  simp [Array.getElem?_eq_some_iff]
+  constructor
+  · rintro ⟨pc,h,edge⟩; exact ⟨pc,_,⟨h,rfl⟩,edge⟩
+  · rintro ⟨pc,_,⟨h,rfl⟩,edge⟩; exact ⟨pc,h,edge⟩
+
+/-- Rewriting instructions preserves the outside-predecessor check when
+    each position still gives the same answer for its dispatch. -/
+theorem outside_congr {q r : CheckedProc} {s t : Site}
+    (h : ∀ pc : Nat, (r.code[pc]?).any (t.forbidden pc) = (q.code[pc]?).any (s.forbidden pc)) :
+    outside r t = outside q s := by
+  apply Bool.eq_iff_iff.mpr
+  rw [outside_iff,outside_iff]
+  apply exists_congr
+  intro pc
+  specialize h pc
+  cases a : r.code[pc]? <;> cases b : q.code[pc]? <;> simp_all
 
 /-- Read the ordinary call checker’s four worker exit edges and the separate dispatch edge. -/
 def site (q : CheckedProc) (pc : Nat) : Result Site := do
@@ -64,7 +85,7 @@ def hasGate (q : CheckedProc) : Bool := q.code.any fun
   | _ => false
 
 def gates (q : CheckedProc) : List Nat := if !hasGate q then [] else
-  q.code.toList.zipIdx.filterMap fun (ins,pc) => match ins with
+  Analysis.Indexed.filterMapArray q.code fun pc ins => match ins with
     | .step .joinStart .. => some pc
     | _ => none
 
