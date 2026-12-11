@@ -29,7 +29,8 @@ def main():
             ("unmarked", "nounwind noescape", "nounwind", "foreign byte views require noescape"),
             ("immutable", "proc window in dst:mutbytes", "proc window in dst:bytes", "expected mutbytes, found bytes"),
             ("overlap", "dst[0,cut] dst[cut,1]", "dst[0,2] dst[1,2]", "cannot prove dst[0,2] and dst[1,2] disjoint"),
-            ("lost", "ok = count err =", "ok mode count err =", "must remain live on both exits"),
+            ("lost_on_success", "ok = count err =", "ok mode count err =", "must remain live on both exits"),
+            ("lost_on_refusal", "ok = count err =", "ok = count err mode", "must remain live on both exits"),
         ):
             bad = work / (label + ".vive")
             bad.write_text(text.replace(before, after, 1))
