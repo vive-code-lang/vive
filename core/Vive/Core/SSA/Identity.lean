@@ -130,8 +130,8 @@ theorem Lands.identity (h : Lands (fun _ => false) f) : f = id :=
 theorem Encodes.step (enc : Encodes g code) (keep : original g pc)
     (hit : code[pc]? = some (.step op y n)) : g.frame[pc]? = some (.step op y n) := by
   obtain ⟨r,slots,words,found⟩ := enc.projection keep hit
-  have a : r.operand = fun _ i => i := by funext role i; cases role <;> simp [ReadMap.operand,slots.identity]
+  have a : r.operand = fun _ => id := by funext role i; cases role <;> simp [ReadMap.operand,slots.identity]
   have b : r.argument = id := by funext v; cases v <;> simp [ReadMap.argument,words.identity]
-  rwa [ReadMap.operation,a,b,Operation.map_id] at found
+  rwa [ReadMap.operation,a,b,Operation.mapOperands_identity] at found
 
 end Vive.Core.SSA
