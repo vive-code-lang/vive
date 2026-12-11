@@ -56,7 +56,8 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
   let concurrent := Native.Mask.required p
   let wrapper ← match binding with
     | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
-    | none => Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
+    | none =>
+      Native.HostABI.exportWrapper l.toModule decl symbol {protectCancellation := concurrent, embedded, byValue, workspace}
   let header := if embedded then [] else [l.layout.exportHeader l.fpEnvironment]
   let runtime := copied || l.frames.runtime
   let header := (if runtime then ["#include \"vive_frame.h\""] else []) ++ header
