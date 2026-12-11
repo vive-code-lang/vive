@@ -5,7 +5,6 @@ import Vive.Surface.Types
 namespace Vive.Surface.Provider
 
 abbrev Owners := Std.HashMap String Core.Ty
-abbrev Plans := Std.HashMap String CallPlan
 
 def physical (env : TypeEnv) (owners : Owners) (t : Ty) : Except String Core.Ty := do
   if env.isScalar t then return .word
