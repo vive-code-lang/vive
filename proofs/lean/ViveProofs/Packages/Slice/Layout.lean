@@ -55,10 +55,8 @@ theorem place (base : Placement.prepare p es trusted summaries objects archive c
     Placement.prepare p es trusted summaries objects archive closed (some s) separate shareRows = .ok (remask l s) := by
   obtain ⟨w,original,more⟩ := Result.bind_ok base
   obtain ⟨_,ok,more⟩ := Result.bind_ok more
-  obtain ⟨_,faults,more⟩ := Result.bind_ok more
+  obtain ⟨_,policies,more⟩ := Result.bind_ok more
   obtain ⟨_,grants,more⟩ := Result.bind_ok more
-  obtain ⟨_,concurrent,more⟩ := Result.bind_ok more
-  obtain ⟨_,isolated,more⟩ := Result.bind_ok more
   obtain ⟨c,prev,more⟩ := Result.bind_ok more
   obtain ⟨_,writes,done⟩ := Result.bind_ok more
   have first : Workers.prepare p (rootsFor (some s) es) trusted archive = .ok w := by
@@ -68,7 +66,7 @@ theorem place (base : Placement.prepare p es trusted summaries objects archive c
   cases done
   have same := convention prev banks
   unfold Placement.prepare
-  simp only [first,bind,Except.bind,hosts,faults,grants,concurrent,isolated,same,writes,single]
+  simp only [first,bind,Except.bind,hosts,policies,grants,same,writes,single]
   rfl
 
 theorem prepare (base : Placement.prepare p es trusted summaries objects archive closed none separate shareRows = .ok l)
