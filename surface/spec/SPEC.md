@@ -998,7 +998,7 @@ fn decode tag -> kind, width flags=0
   return 7 32 1
 ```
 
-Separate the required prefix and the initialized group with a comma. A type annotation also ends a group, so `kind:word width flags=0` has the same boundary. Supply all of `width flags` together when either needs an explicit value. Use `..0` at the site when it initializes a typed aggregate. A constructor can group related fields into a nominal result when the caller works with that type.
+Separate the required prefix and the initialized group with a comma. A type annotation also ends a group, so `kind:word width flags=0` has the same boundary. Use `..0` at the site when it initializes a typed aggregate. A constructor can group related fields into a nominal result when the caller works with that type.
 
 For one destination, `count := ..row` infers the type of `row.count`.
 `count = ..row` uses the destination type, or `word` for a fresh name,
