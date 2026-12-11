@@ -2,6 +2,7 @@
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Prune
 import Vive.Core.Optimize.EffectPlan
+import Vive.Core.DeferredIndex
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Analysis.ForwardLoads.Flow
 
@@ -12,7 +13,7 @@ open Vive.Analysis
 /-- A word cell survives only if its owner, index and saved value are
     unchanged. A possible write through an alias invalidates every cell. -/
 private def cellEffects (p : CheckedProc) (slots : Array Slot) (inputs : InputPlan) (summary : EffectPlan) :=
-  let cursor := Thunk.mk fun _ => summary.atProc p
+  let cursor := deferredIndex fun _ => summary.atProc p
   let frame : List Nat → ForwardLoads.Effect := fun
     | [] => .unchanged
     | [dst] => .write dst
