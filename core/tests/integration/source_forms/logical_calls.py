@@ -4439,6 +4439,8 @@ fn caller x -> echo low high
     x = 2**63 - 1
     assert observe(fn, x) == (x, 0xbf800000, 0x43e0000000000000)
     assert observe(fn, 0) == (0, 0, 0)
+    assert observe(fn, 2**63) == (2**63, 0, 0xc3e0000000000000)
+    check_framed(work)
 
 
 def check_bit_selectors(work):

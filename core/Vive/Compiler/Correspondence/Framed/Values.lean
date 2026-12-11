@@ -167,18 +167,24 @@ private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Opt
     pure n
   if host then return ← ambient site ty (Surface.Frame.floatIntegerLeaf domain.rep) [n] ty dst
   let out ← result dst ty
-  let unsigned := fun w => do
-    effect site "fp.of_word" [out,w]
+  if domain.lo >= 0 then
+    effect site "fp.of_word" [out,n]
     return out
-  if domain.lo >= 0 then return ← unsigned n
-  let nonnegative := fun route => do
-    let (a,b) := successors route
-    effect site "lt" [n,toString (2^63 : Nat)] (.branch a b)
-  alternatives site nonnegative (unsigned n) do
-    let magnitude ← temporary
-    effect site "sub" [magnitude,"0",n]
-    effect site "fp.neg" [out,← unsigned magnitude]
-    return out
+  -- The smaller of the two unsigned encodings is the magnitude,
+  -- including at the negative endpoint. Restore the sign after rounding.
+  let sign := 2 ^ (max 32 domain.rep.bits - 1)
+  let mask := toString (2 * sign - 1)
+  let raw ← temporary
+  let magnitude ← temporary
+  effect site "and" [raw,n,mask]
+  effect site "sub" [magnitude,"0",raw]
+  effect site "and" [magnitude,magnitude,mask]
+  effect site "select.lt" [magnitude,raw,magnitude,raw,magnitude]
+  effect site "fp.of_word" [out,magnitude]
+  let done ← label
+  effect site "le" [toString sign,raw] (.otherwise done)
+  effect site "fp.neg" [out,out]
+  mark site done
   return out
 
 private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do

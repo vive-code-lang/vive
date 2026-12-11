@@ -322,6 +322,11 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
+checks the operations that recover the unsigned magnitude, round it once
+with `fp.of_word`, then restore the sign. This order also handles the
+most negative input, whose magnitude does not fit in the signed type.
+
 For `src:slice<u8>`, `read src[0] u8(start)` reads from the slice directly.
 For `row:u8[8]`, `write row[0] u32be(7)` borrows the array as a mutable
 byte view. `sourceFramed` follows that view across
