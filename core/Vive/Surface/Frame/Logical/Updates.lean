@@ -145,14 +145,29 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
-private def typedBinding? (ts : Array Token) (i : Nat) : Option Nat := do
+/-- A name or call spelled `fn` is still an expression. A lexical
+    function supplies a block or an expression body after its header. -/
+private def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
+  unless Layout.Line.functionHead ts start do return false
+  let mut depth := 0
+  for i in [start+1:ts.size] do
+    let word := ts[i]!.text
+    if depth == 0 then
+      if [";", "}"].contains word then return false
+      if ["{", "=", "=>"].contains word then return true
+    if word == "(" || word == "[" then depth := depth + 1
+    if word == ")" || word == "]" then depth := depth - 1
+  return false
+
+private def freshBinding? (ts : Array Token) (i : Nat) : Option Nat := do
   guard (atHead ts i)
+  if Layout.Line.word ts (i+1) ":=" && functionBody ts (i+2) then return i+1
   let name := if ts[i]!.text == "using" then Layout.Line.usingName ts i else i
   typedInitializer? ts name
 
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
-    if let some eq := typedBinding? ts i then
+    if let some eq := freshBinding? ts i then
       let acc := out ++ ts.extract copied i
       let acc := if ts[i]!.text == "using" then acc else acc.push (ts[i]!.toSite.token "let")
       let acc := (acc ++ ts.extract i eq).push (ts[eq]!.toSite.token "=")
