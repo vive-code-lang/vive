@@ -1401,6 +1401,11 @@ the called parameter's access mode. Named overrides work here too. With
 several ranges, write `difference(..x, ..y)` to supply each complete group.
 A further bare `..` can fill the remaining operands. Qualified groups
 can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
+
+Use the full path when naming a member of the receiving group.
+For example, `difference(a, i, b, right.index: j)?` sets the last
+input to `j`. A caller with both groups in scope can also use
+`difference(.., right.index: j)?`.
 A local function can use the same groups and result syntax. Inside
 `difference`, write `let read = fn(..right:Cell) => right.values[right.index]`.
 Its own `right` hides the outer group. The enclosing `left` stays available

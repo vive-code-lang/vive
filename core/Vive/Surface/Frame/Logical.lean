@@ -203,7 +203,7 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
     let t := ts[i]
     let prev := if i == 0 then "" else ts[i-1]!.text
     if ![".","::"].contains prev then
-      if groups.widths.contains t.text then
+      if groups.widths.contains t.text && !operandLabelAt ts i then
         if let some (name,stop) := member? groups ts (i+1) t.text then
           let value := {t with text := name, width := ts[stop-1]!.endColumn - t.column}
           return ← write path scopes ts (max stop (i+1)) (out.push value)

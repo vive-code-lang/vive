@@ -79,7 +79,8 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compi
     if let some (label,_) := overrides.find? (·.2.range) then
       problem label "expected one operand after the label"
     let defaults := frameDefaults c
-    placeOverrides omitted overrides (·.name) fun field =>
+    let names := inputLabels c.frame.logical
+    placeOverrides omitted overrides (fun f => inputLabel names f.name) fun field =>
       forwardRole site field.name field.live FrameActual.place fun key =>
         defaults[key]?.map (FrameActual.defaultInput site.toSite)
 
@@ -91,8 +92,9 @@ private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) : 
   let fields := c.frame.formals
   if fields.length != c.frame.entry.length then problem site "named places require an expanded frame"
   let defaults := frameDefaults c
-  let supply := fun name => defaults[name]?.map (FrameActual.defaultInput site.toSite)
-  match namedSuffix "frame place" fields (·.name) args FrameActual.named? supply with
+  let names := inputLabels c.frame.logical
+  let supply := fun (f : Source.Formal) => defaults[f.name]?.map (FrameActual.defaultInput site.toSite)
+  match namedSuffix "frame place" fields (fun f => inputLabel names f.name) args FrameActual.named? supply with
   | .ok bound => return bound
   | .error why => problem site why
 
@@ -208,12 +210,12 @@ inductive ArgumentForm where
     literal can fill an omitted position. No lookup in the caller occurs. -/
 def declaredOperands (kind : String) (site : Site) (defaults : List (String × Int))
     (fields : List β) (key : β → String) (args : List α)
-    (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :
+    (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) (label : String → String := id) :
     Except String (List α) := do
   let values := Std.HashMap.ofList defaults
   let named := fun a => (namedArgument? (expr a)).map fun (label,e) => (label, unlabel a e)
-  namedSuffix kind fields key args named fun name =>
-    values[name]?.map fun n => literal (defaultLiteral site n)
+  namedSuffix kind fields (label ∘ key) args named fun f =>
+    values[key f]?.map fun n => literal (defaultLiteral site n)
 
 def constructorOperands (site : Site) (defaults : List (String × Int))
     (fields : List (String × String)) (args : List α)
@@ -227,7 +229,8 @@ def constructorOperands (site : Site) (defaults : List (String × Int))
 def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source.Formal)
     (args : List α) (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :=
   let defaults := (callee.frame.logical.bind (·.defaults?)).getD []
-  declaredOperands "input" site defaults fields (·.name) args expr unlabel literal
+  let names := inputLabels callee.frame.logical
+  declaredOperands "input" site defaults fields (·.name) args expr unlabel literal (inputLabel names)
 
 /-- A source group is a set of visible input places. Both call readers
     select those places by name before evaluating any explicit operands. -/
@@ -302,7 +305,8 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
     let current ← get
     let some select := operandSources? range current.sourceFields target gap.site current.cursor.hasPlace
       | problem site "a lexical fallback needs a known record source"
-    placeOverrides omitted overrides key fun field => do
+    let names := inputLabels target
+    placeOverrides omitted overrides (inputLabel names ∘ key) fun field => do
       let label := gap.site.token (key field)
       match suppliedOperand (← get) label (select (key field)) with
       | .error reason => problem label reason

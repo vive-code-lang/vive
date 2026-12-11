@@ -124,8 +124,10 @@ def Input.inferred (names : Surface.NamedPlaces)
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
+  let labels := if named.isEmpty then {} else Surface.Frame.inputLabels target
+  let named := Std.HashMap.ofList named
   return fun key mode byValue => Id.run do
-    if let some value := named.lookup key then return value
+    if let some value := named[Surface.Frame.inputLabel labels key]? then return value
     let place := fun e => Input.fromPlace e (Surface.Frame.operandMode range (mode e))
     if let some gap := gap? then
       match select key with

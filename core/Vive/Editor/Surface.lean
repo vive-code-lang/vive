@@ -76,7 +76,7 @@ open Surface in
 /-- Preserve source positions through the same group and range expansion as a
     call. A forwarded operand can cover several formals. Highlight the first. -/
 private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
-    (fields : List Source.Formal) : Option Nat := do
+    (fields : List Source.Formal) (names : Std.HashMap String String) : Option Nat := do
   let head := (site.name.splitOn ".").getLast!
   let mut raw := #[site.paren.toSite.token head, site.paren]
   let mut depth := 0
@@ -102,11 +102,12 @@ private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
     return (start,← Surface.Parser.argument true)
   let (args,_) ← ((Surface.Parser.arguments read).finish cursor).toOption
   let (point,active) ← args.findRev? fun pair => pair.1 ≤ p
+  let key := fun (f : Source.Formal) => Frame.inputLabel names f.name
   if let some (label,_) := Frame.namedArgument? active then
-    return ← fields.findIdx? (·.name == label.text)
+    return ← fields.findIdx? (fun f => key f == label.text)
   let named := fun (arg : Position × Surface.Expr) => (Frame.namedArgument? arg.2).map fun (t,_) => (t,arg)
   let expand := Frame.namedRange site.paren args.toList fields (fun arg => Frame.rangeArgument arg.2) named
-    fun gap omitted labels => Frame.placeOverrides omitted labels (·.name) (fun _ => pure gap)
+    fun gap omitted labels => Frame.placeOverrides omitted labels key (fun _ => pure gap)
   let (mapped,_) ← (expand.finish {cursor,signature := default,file := none}).toOption
   mapped.findIdx? (·.1 == point)
 
@@ -118,14 +119,15 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let calls := if i.error.isSome then (previous.getD i).calls else i.calls
   let key := if s.name == site.name then s.target else site.name
   if let some c := calls.find? key then
+    let names := Surface.Frame.inputLabels c.frame.logical
     if site.explicit then
       let frame := Surface.Frame.TypeNames.signature i.typeNames c.frame
       let info := Surface.Driver.frameSignatureInfo calls site.name {c with frame}
       s := s.signature {info with kind := "physical"}
       if c.frame.formals.length == c.frame.entry.length then
-        active := (i.doc.parameter? p site c.frame.formals).getD active
+        active := (i.doc.parameter? p site c.frame.formals names).getD active
     else if c.logical then
-      active := (i.doc.parameter? p site c.inputs).getD active
+      active := (i.doc.parameter? p site c.inputs names).getD active
   let params := s.parameters.map fun item => Json.mkObj [("label",toJson item)]
   let sig := Json.mkObj [("label",toJson s.detail),("parameters",toJson params)]
   return Json.mkObj [("signatures",toJson #[sig]),("activeSignature",toJson 0),

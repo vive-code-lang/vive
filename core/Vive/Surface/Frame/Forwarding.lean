@@ -6,6 +6,14 @@ import Vive.Surface.Frame.Range
     The editor and both call readers use the same position and override rules. -/
 namespace Vive.Surface.Frame
 
+/-- Signature splices publish a qualified path for each independent
+    slot. Call labels and diagnostics use that path. -/
+def inputLabels (target : Option Source.LogicalCall) : Std.HashMap String String :=
+  ((target.bind (·.inputPaths?)).getD []).foldl
+    (fun names (slot,path) => names.insert slot (".".intercalate path)) {}
+
+def inputLabel (names : Std.HashMap String String) (slot : String) := names.getD slot slot
+
 /-- Align the explicit prefix and suffix with the declaration. Only the
     fields between them need a synthesized operand. -/
 def expandRangeM (site : Token) (args : List α) (fields : List β)

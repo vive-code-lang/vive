@@ -187,10 +187,10 @@ def parseMarkedOperand (operand : List String → Parse String := parseWord) : P
   return (mode, ← parseCallOperand operand)
 
 def frameActual (operand : List String → Parse String) : Parse FrameActual := do
-  let label ← if (← get).logicalFrame && (← Surface.peekAt 1).text == ":" then do
-      let n ← Parser.fieldLabel
-      discard Surface.take
-      pure (some n)
+  let cursor ← get
+  let label ← if cursor.logicalFrame && cursor.hasOperandLabel then do
+      let (key,_) ← Parser.operandLabel
+      pure (some key)
     else pure none
   let (mode,value) ← parseMarkedOperand operand
   return ⟨mode,value,label⟩

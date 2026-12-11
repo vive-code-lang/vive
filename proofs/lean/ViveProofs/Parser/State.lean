@@ -28,9 +28,13 @@ theorem advances_recordCall (name : Token) : Advances (Vive.Surface.Parser.recor
   · exact calls _
   · exact Advances.pure _
 
+private theorem advances_operandLabel : Advances Vive.Surface.Parser.operandLabel := by
+  unfold Vive.Surface.Parser.operandLabel Vive.Surface.Parser.fieldLabel referenceFields
+  cursor_motion
+
 local macro "motions" : tactic =>
   `(tactic| cursor_motion Option.forall, and_self, advances_typeRef, advances_number, advances_payloads, advances_close,
-    advances_application, advances_heads, advances_recordCall, advances_setMember)
+    advances_application, advances_heads, advances_recordCall, advances_setMember, advances_operandLabel)
 
 /-- Each parser in the recursive group works inside the same input snapshot. -/
 structure Forward : Prop where

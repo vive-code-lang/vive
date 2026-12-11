@@ -140,8 +140,9 @@ private def CallShape.read (s : CallShape) (ts : Array Token) (i : Nat) (t : Str
   | ":" =>
     -- A label can bind an explicit frame destination. Keep the logical
     -- input convention for named overrides after a range.
-    let label := ["(",","].contains ts[i-2]!.text && !ts[i+1]?.any (·.text == ":")
-    let labels := if label then ts[i-1]!.text :: s.labels else s.labels
+    let previous := ts[i-2]!.text
+    let label := ["(",",","."].contains previous && !ts[i+1]?.any (·.text == ":")
+    let labels := if label && previous != "." then ts[i-1]!.text :: s.labels else s.labels
     {s with compound := true, places := s.places && label, labels}
   | "[" | "if" | "in" => {s with compound := true}
   | ".." | "edit" | "move" | "&" =>

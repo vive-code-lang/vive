@@ -94,6 +94,28 @@ fn measured n -> out
         check_framed(path, name)
 
 
+def qualified_inputs(work):
+    path = work / 'groups.vive'
+    source = """defaults word wrapping
+signature Point x y
+private fn score ..left:Point ..right:Point -> total ! code
+  if !left.x fail 9
+  return 1000 * left.x + 100 * left.y + 10 * right.x + right.y
+private fn adjusted ..left:Point ..right:Point =>
+  return score(.., right.x: 3)?
+fn labels seed -> out
+  if !try score(seed, left.y: 2, right.x: 3, right.y: 4, total: n, code: reason)
+    return reason
+  return n + adjusted(left.x: seed left.y: 2 right.x: 9 right.y: 4)?
+"""
+    path.write_text(source)
+    run_cases(path, 'labels', work, [(0, 9), (1, 2468)])
+    check_framed(path, 'labels')
+    path.write_text(source.replace('adjusted(left.x:', 'adjusted(x:'))
+    rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert rejected.returncode == 1 and b"missing required input 'left.x'" in rejected.stderr, rejected.stderr
+
+
 def typed_inputs(work):
     path = work / 'literals.vive'
     source = """defaults word wrapping
@@ -535,6 +557,7 @@ def main():
         declared_properties(work)
         emitted_result(work)
         named_exits(work)
+        qualified_inputs(work)
         typed_inputs(work)
         refusal_groups(work)
         imported_split(work)

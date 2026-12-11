@@ -259,7 +259,15 @@ must satisfy the input-only rules below. Its declared modes, types
 and order are preserved. `left` names a group of places, so it
 cannot be used as a single value or reused as an input or result
 name. A qualified input like `left.x` can itself have fields.
-Nested signature groups retain their full paths. In a borrow annotation,
+Nested signature groups retain their full paths. Use those paths as
+labels in a named suffix or after a bare `..`. Given `signature Point x y`
+and `fn score ..left:Point ..right:Point => left.x +% right.y`,
+`score(a, b, right.x: c, right.y: d)?` supplies the four inputs in
+order. A same-named group in the caller affects the operand expression
+only. The label identifies the callee's member.
+[Qualified inputs](../../core/tests/integration/source_forms/frame_places.py)
+
+In a borrow annotation,
 a source name resolves within the nearest enclosing group that declares
 it, then in procedure scope. If `..left:Row` and `..right:Row` each
 include `cursor:Position@data`, each cursor belongs to its own group's
