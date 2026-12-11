@@ -140,19 +140,13 @@ theorem Binding.reply (b : Binding p name leaf) (resolved : p.findProc? name = s
     obtain ⟨_,_,rfl⟩ := staged
     exact ⟨rfl,by simp [commit_at b.key,b.live,b.kept]⟩
 
-theorem gather_at {i j : Nat} (s : Slots) (xs : List Nat) (asgn : xs[j]? = some i) : (gather s xs)[j]! = s[i]! := by
-  simp only [CallInventory.value_eq_join,gather,List.getElem?_toArray,List.getElem?_map,asgn,Option.map,Option.join,Option.bind,id]
+theorem gather_at {i j : Nat} (s : Slots) (xs : List Nat) (asgn : xs[j]? = some i) : (gather s xs)[j]! = s[i]! :=
+  Range.gather_at s xs asgn
 
 theorem putBack_at (s out : Slots) (xs : List Nat) (atArg : xs[j]? = some i)
     (last : i ∉ xs.drop (j+1)) (bound : i < s.size) : (putBack s xs out)[i]! = out[j]! := by
-  obtain ⟨inside,hit⟩ := List.getElem?_eq_some_iff.mp atArg
-  have layout : xs.take j ++ i :: xs.drop (j+1) = xs := by
-    rw [← hit, ← List.drop_eq_getElem_cons inside,List.take_append_drop]
-  have eq := Range.restore_last_actual (moveArgs s xs) out (xs.take j) (xs.drop (j+1)) i
-    (by simpa only [moveArgs_size] using bound) last
-  rw [layout] at eq
-  rw [CallInventory.value_eq_join,putBack,eq]
-  simp [List.length_take,Nat.min_eq_left (Nat.le_of_lt inside)]
+  rw [CallInventory.value_eq_join,putBack,Range.restore_moved,Range.restore_at atArg last bound]
+  rfl
 
 theorem putBack_other (s out : Slots) (xs : List Nat) (away : i ∉ xs) :
     (putBack s xs out)[i]! = s[i]! := by

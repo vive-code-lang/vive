@@ -1,8 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-/-! Relate membership and multiplicity when a list represents distinct
-    resources, lender indices or names. -/
+/-! Relate list membership, multiplicity and position for resources,
+    actual arguments, lender indices and names. -/
 namespace Vive.Analysis.ListCounts
+
+theorem split_at {α : Type u} {xs : List α} {j : Nat} {x : α} (atJ : xs[j]? = some x) :
+    xs.take j ++ x :: xs.drop (j+1) = xs := by
+  obtain ⟨valid,eq⟩ := List.getElem?_eq_some_iff.mp atJ
+  rw [←eq,←List.drop_eq_getElem_cons valid,List.take_append_drop]
 
 section
 variable {α : Type u} [BEq α] [LawfulBEq α] {xs : List α}
@@ -34,6 +39,31 @@ theorem count (distinct : xs.Nodup) (x : α) : xs.count x = if x ∈ xs then 1 e
   split
   · exact count_one distinct ‹_›
   · exact List.count_eq_zero.mpr ‹_›
+
+variable {x : α} {j k : Nat}
+
+theorem only_at (once : xs.count x = 1) (atJ : xs[j]? = some x) :
+    x ∉ xs.take j ∧ x ∉ xs.drop (j+1) := by
+  rw [←split_at atJ,List.count_append,List.count_cons_self] at once
+  exact ⟨List.count_eq_zero.mp (by omega),List.count_eq_zero.mp (by omega)⟩
+
+theorem unique_position (once : xs.count x = 1) (atJ : xs[j]? = some x) (atK : xs[k]? = some x) : j = k := by
+  have index {pos : Nat} (at_ : xs[pos]? = some x) : xs.idxOf x = pos := by
+    rw [←split_at at_,List.idxOf_append,if_neg (only_at once at_).1,List.idxOf_cons_self,Nat.zero_add]
+    exact List.length_take_of_le (Nat.le_of_lt (List.getElem?_eq_some_iff.mp at_).1)
+  exact (index atJ).symm.trans (index atK)
+
+theorem distinct_position (distinct : xs.Nodup) (atJ : xs[j]? = some x) (atK : xs[k]? = some x) : j = k :=
+  unique_position (count_one distinct (List.mem_of_getElem? atJ)) atJ atK
+
+theorem last_position (present : x ∈ xs) : ∃ front later, xs = front ++ x :: later ∧ x ∉ later := by
+  induction xs with
+  | nil => contradiction
+  | cons a xs ih =>
+    by_cases again : x ∈ xs
+    · obtain ⟨front,later,rfl,missing⟩ := ih again
+      exact ⟨a::front,later,rfl,missing⟩
+    exact ⟨[],xs,by rw [(List.mem_cons.mp present).resolve_right again]; rfl,again⟩
 
 end
 

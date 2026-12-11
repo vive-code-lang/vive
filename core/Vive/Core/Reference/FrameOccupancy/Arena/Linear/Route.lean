@@ -100,14 +100,10 @@ theorem Route.installed {parked_ returned : Slots} (h : Route names d child xs w
     (restoreArgs parked_ xs returned)[xs[j]!]! = returned[j]! := by
   obtain ⟨at_,last⟩ := Bool.and_eq_true_iff.mp (h.2.2.2 j member).1
   have pos := beq_iff_eq.mp at_
-  obtain ⟨bound,hit⟩ := List.getElem?_eq_some_iff.mp pos
   have mapped := h.2.1.mem_iff.mpr (List.mem_append_right _ (List.mem_map_of_mem (f := fun k => xs[k]!) member))
   have inside : xs[j]! < parked_.size := width.symm ▸ List.mem_range.mp (List.mem_filter.mp mapped).1
-  have parts : xs.take j ++ xs[j]! :: xs.drop (j+1) = xs := by
-    rw [← hit,←List.drop_eq_getElem_cons bound,List.take_append_drop]
-  have seen := Range.restore_last_actual parked_ returned (xs.take j) (xs.drop (j+1)) xs[j]! inside (by simpa using last)
-  rw [parts,List.length_take,Nat.min_eq_left (Nat.le_of_lt bound)] at seen
-  rw [CallInventory.value_eq_join,seen]; rfl
+  rw [CallInventory.value_eq_join,Range.restore_at pos (by simpa using last) inside]
+  rfl
 
 theorem Route.returned (h : Route names d child xs ws) (width : s.size = d.slots.length)
     (prepared : prepareCall s xs ws = .ok (some (actual,parents))) (free : NoLocals child body) :

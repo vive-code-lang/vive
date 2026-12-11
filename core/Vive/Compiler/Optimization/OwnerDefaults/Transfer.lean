@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.OwnerDefaults.Effects
-import Vive.Core.Reference.CallCustody
+import Vive.Core.Range.Restoration
 
 /-! Patching an owner commutes with transferring its unique argument
     into a helper and restoring a returned formal on either return. -/
@@ -13,7 +13,7 @@ variable {args : List Nat} {i j k x : Nat} {s : Slots}
 private theorem route (one : args.count i = 1) (at_ : args[j]? = some i) (h : args[k]? = some x) :
     x = i ↔ k = j := by
   constructor
-  · intro e; subst x; exact CallCustody.unique_position one h at_
+  · intro e; subst x; exact Analysis.ListCounts.unique_position one h at_
   · intro e; subst k; exact Option.some.inj (h.symm.trans at_)
 
 theorem moveArgs (d : Patch) (mem : i ∈ args) :

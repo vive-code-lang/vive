@@ -80,12 +80,7 @@ theorem agrees {r : Request p a} (port : Port r.callee.decl) (key : UInt64)
   have routed := r.routed.2 ⟨j,inside⟩ (by simp [j,eq,port.typed])
   have bound : j < r.xs.length := r.routed.1.symm ▸ inside
   have arg : r.xs[j]? = some i := by simp [i,bound]
-  have last : i ∉ r.xs.drop (j+1) := by
-    have layout : r.xs.take j ++ i :: r.xs.drop (j+1) = r.xs := by
-      rw [show i = r.xs[j] by simp [i,bound],← List.drop_eq_getElem_cons bound,List.take_append_drop]
-    have once : r.xs.count i = 1 := routed.1
-    rw [← layout,List.count_append,List.count_cons_self] at once
-    exact List.count_eq_zero.mp (by omega)
+  have last := (Analysis.ListCounts.only_at routed.1 arg).2
   have returned : (r.resume out).frame.slots[i]! = out.slots[j]! := by
     rw [CallInventory.value_eq_join,Request.resume]
     simp only

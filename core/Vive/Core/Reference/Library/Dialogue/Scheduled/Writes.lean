@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Dialogue.Reply
 import Vive.Core.Reference.Interleaving.CallTree.Dispatch
-import Vive.Core.Reference.SlotTransfer
+import Vive.Core.Range.Restoration
 
 /-! Restore the checked public writes of each child after
     a fork. Disjoint captures let the second child use
@@ -33,16 +33,11 @@ theorem Writes.policy (mode : Writes) (e : Env) : (mode.env e out).policy = e.po
 
 theorem putBack {s out : Slots} {xs : List Nat} (profile : Prefix (gatherArgs s xs) out) :
     restoreArgs (moveArgs s xs) xs out = s := by
-  change SlotTransfer.restored s xs out = s
-  apply Array.ext (by simp [SlotTransfer.restored,restoreArgs_size,moveArgs_size])
-  intro i hi bound
-  have h : (SlotTransfer.restored s xs out)[i]? = s[i]? := by
-    by_cases used : i ∈ xs
-    · obtain ⟨j,pos,at_⟩ := SlotTransfer.received (out := out) used bound
-      have lt : j < (gatherArgs s xs).size := by simpa using (List.getElem?_eq_some_iff.mp pos).1
-      rw [at_ (Nat.lt_of_lt_of_le lt profile.size),profile.get j lt,SlotTransfer.actuals_slot pos bound]
-    · exact SlotTransfer.outside used
-  simpa [hi,bound] using h
+  rw [Range.restore_moved]
+  apply Range.restore_eq rfl (fun _ _ _ => rfl)
+  intro i j inside pos _
+  have room : j < (gatherArgs s xs).size := by simpa using (List.getElem?_eq_some_iff.mp pos).1
+  rw [profile.read j room,Range.gather_at s xs pos,getElem!_pos s i inside,getElem?_pos s i inside]
 
 theorem gathered (e : Env) (s : Cells) (arm : Parallel.Arm) :
     Interleaving.gather (e.slots s) arm = e.slots (s.gather arm.slots) := ((world e).args s _).symm

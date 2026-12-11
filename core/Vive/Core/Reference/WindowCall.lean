@@ -72,13 +72,7 @@ theorem restore_window (prep : prepareCall s args windows = .ok (some (values,pa
 theorem restored_slot {s returned : Slots} (arg : args[j]? = some i) (last : i ∉ args.drop (j+1))
     (inside : i < s.size) (same : returned[j]! = s[i]!) :
     (restoreArgs (moveArgs s args) args returned)[i]? = s[i]? := by
-  obtain ⟨fits,name⟩ := List.getElem?_eq_some_iff.mp arg
-  have split : args.take j ++ i :: args.drop (j+1) = args := by
-    rw [←name,←List.drop_eq_getElem_cons fits,List.take_append_drop]
-  have eq := Range.restore_last_actual (moveArgs s args) returned (args.take j) (args.drop (j+1)) i
-    (by rwa [moveArgs_size]) last
-  rw [split,List.length_take,Nat.min_eq_left (Nat.le_of_lt fits),same] at eq
-  simpa [inside,getElem!_pos] using eq
+  rw [Range.restore_moved,Range.restore_at arg last inside,same,getElem!_pos s i inside,getElem?_pos s i inside]
 
 namespace Machine
 
