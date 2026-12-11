@@ -39,7 +39,10 @@ def Kept (facts : Frame.Homes.Facts) (k : Nat) (x : Arg) (next : Nat) (out : Ins
   | .step (.bank (.save bank y)) yes _ => bank = k ∧ Frame.Homes.sameWord facts x y = true ∧ yes = next
   | _ => False
 
-instance : Decidable (Kept facts k x n out) := by unfold Kept; split <;> infer_instance
+-- Expand both save tests at the call site. Equal operands need no alias table.
+@[macro_inline] instance : Decidable (Kept facts k x n out) := by
+  unfold Kept Frame.Homes.sameWord
+  split <;> infer_instance
 
 def chooseLiteral (facts : Frame.Homes.Facts) (f : Cmp) (x y : Arg) (ok no : Nat) :=
   match Frame.Homes.original facts x,Frame.Homes.original facts y with
@@ -52,7 +55,9 @@ def Pair (a : CheckedProc) (facts : Frame.Homes.Facts) (k : Nat) (x : Arg) (next
     dst < a.decl.slots.length ∧ bank = k ∧ dst' = dst ∧ Frame.Homes.sameWord facts x x' = true ∧ yes = to_
   | _,_ => False
 
-instance : Decidable (Pair a facts k x n out) := by unfold Pair; split <;> infer_instance
+@[macro_inline] instance : Decidable (Pair a facts k x n out) := by
+  unfold Pair Frame.Homes.sameWord
+  split <;> infer_instance
 
 def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before after : Instr) : Prop :=
   match before with
