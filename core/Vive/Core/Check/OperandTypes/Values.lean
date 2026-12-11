@@ -1,25 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.OperandTypes.Deferred
 import Vive.Core.Check.OperandTypes.Buffers
 import Vive.Core.Check.OperandTypes.Places
 import Vive.Core.Check.OperandTypes.Aggregates
 import Vive.Core.Check.OperandTypes.Host
-import Vive.Core.Check.OperandTypes.Objects
 
 /-! Direct value and reference readers share the structural key
-    operations. A synthetic loan ending needs the flow checker. -/
+    operations and preserve declaration-site access permissions. -/
 namespace Vive.Core.Check.OperandScope
 open Result
-
-private theorem Matched.ending (m : Matched d g) {names : List String} :
-    Ensures (Resolved g) (do return .endLoans (← names.mapM d.index)) := by
-  apply ensures_bind.mpr
-  intro ids hit
-  apply (ensures_pure _).mpr
-  apply Or.inr
-  intro i hi
-  obtain ⟨_,_,h⟩ := mapM_produced hit hi
-  exact m.bound h
 
 private theorem checkRead {g : Typing.Env} (hi : i < g.slots.size) (hj : j < g.slots.size) (dest : g.ty i = t) (read : g.project j q = some t) :
     Typing.HasOperands g (Op.readPlace i j t q) :=
@@ -70,29 +58,24 @@ theorem Matched.references (m : Matched d g) (origin : d.decl.layoutSite = g.cal
 
 theorem Matched.data (m : Matched d g) (origin : d.decl.layoutSite = g.caller.layoutSite)
     (lookup : SameLookup p.records g.records) :
-    Ensures (Resolved g) (resolveDataOp p d words) := by
+    Ensures (Typing.HasOperands g) (resolveDataOp p d words) := by
   opcodeCases resolveDataOp
-  case fallback => exact present m.keyOp
+  case fallback => exact m.keyOp
   case pack | unpack =>
-    unfold Ensures; exact fun _ hit => .inl (m.product lookup origin hit)
+    unfold Ensures; exact fun _ hit => m.product lookup origin hit
   case inject | «case» =>
-    unfold Ensures; exact fun _ hit => .inl (m.variant lookup origin hit)
-  case end_loans => exact m.ending
-  case field => exact through (m.hostField lookup) fun op ok => (ensures_pure _).mpr (.inl ok)
+    unfold Ensures; exact fun _ hit => m.variant lookup origin hit
+  case field => exact through (m.hostField lookup) fun op ok => (ensures_pure _).mpr ok
   case dup =>
     operandsOf m
-    all_goals apply Or.inl
     all_goals apply checkRead
     all_goals first | assumption | rfl | (apply duplicate <;> first | assumption | simp_all)
   case drop =>
     operandsOf m
-    apply Or.inl
     operandShape
     apply droppable
     assumption
   all_goals operandsOf m (HostView.slice => apply through m.hostSlice; rintro ⟨_,_⟩ ⟨_,_⟩)
-  all_goals apply Or.inl
   all_goals directOperands
-  all_goals rw [← ObjectShape.elementLoan_lookup lookup]; assumption
 
 end Vive.Core.Check.OperandScope

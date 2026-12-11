@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Arrays
 import Vive.Core.Check.OperandTypes.Bytes
+import Vive.Core.Check.OperandTypes.Generated
 import Vive.Core.Check.OperandTypes.Storage
 import Vive.Core.Check.OperandTypes.Values
 import Vive.Core.Check.OperandTypes.Word
@@ -17,6 +18,7 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
   unfold resolveOrdinaryOp
   split <;> simp only [present m.primitiveWord,present m.bytes,present (m.arrays lookup),
     present (m.references origin lookup),present (m.compact tickets origin lookup),
-    present (m.storage tickets origin lookup),m.data origin lookup]
+    present (m.storage tickets origin lookup),present (m.data origin lookup),m.generated lookup,
+    malformedInstruction,ensures_throw]
 
 end Vive.Core.Check.OperandScope
