@@ -124,6 +124,13 @@ plan. A client with explicit structural, alias and fault contracts can use
    `certified_minimal` shows that every such assignment with the same plan
    includes the inferred faults, permissions and shared inputs.
 
+In the [shared call example](../spec/examples/shared-call-owner.vive),
+`consume` drops `item` on success and returns it on refusal. At `joined`
+the checker reports that `item` is live on one path and vacant on another.
+The caller promises exactly the same exits as `consume`. Replace its body
+with `call consume item gate ?` followed by `return ok`. Now refusal
+returns `item` to the caller and success has nothing left to drop.
+
 ## Starting without admission masks
 
 In the [`changedMask` regression](../tests/unit/CoreTyping.lean), a procedure
