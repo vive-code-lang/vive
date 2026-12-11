@@ -1197,6 +1197,14 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 | `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
+The [finite FMA planner](../Vive/Core/Optimize/FiniteFma.lean)
+decodes each shared eight-lane helper once. The first matching call
+sets the caller's two input views and loop bound. Only calls with
+those same inputs and bound can use the specialization, and only if
+the corresponding worker keeps its finite variant. The
+[protected-buffer comparison](../bench/optimizer/finite-fma/README.md)
+exercises the optimized and fallback paths.
+
 For a packed-byte map, the [identity arm](../Vive/Core/Optimize/Loops/Elements/Plan.lean)
 bypasses the mapper when the input and output have equal widths and the
 mapper preserves the sample. An arm can require a zero context or disjoint
@@ -1322,10 +1330,12 @@ specialized calls. The estimate of execution work omits moves and
 jumps. Each site contributes to its innermost loop, then each child
 loop adds its total to its parent.
 
-The [selection](../Vive/Core/Optimize/Loops/Selection.lean) keeps a
-[quote](../Vive/Core/Optimize/Loops/Cost.lean) for each offer. The
-renderer reads the quoted minimum trip count for the chosen offer or
-its fallback. A known trip count needs no guard.
+The [selector](../Vive/Core/Optimize/Loops/Select.lean) prices each
+offer once per worker variant. Size and speed use the same growth
+budget and [quotes](../Vive/Core/Optimize/Loops/Cost.lean) to choose
+disjoint regions. The renderer reads the quoted minimum trip count
+for the [selected offer](../Vive/Core/Optimize/Loops/Selection.lean)
+or its fallback. A known trip count needs no guard.
 
 The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
 the work of a partial group according to the schedule. A direct map

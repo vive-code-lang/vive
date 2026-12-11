@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CopyBytes.Fields
 import Vive.Core.CopyBytes.Writes
+import Vive.Core.Reference.ByteRegion
 import ViveProofs.Arithmetic.Representation
 
 namespace ViveProofs.Objects
