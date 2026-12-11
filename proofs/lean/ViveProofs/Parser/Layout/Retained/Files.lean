@@ -49,7 +49,7 @@ theorem Payload.logical (claim : Payload snap file proc s) (logical : Logical s)
   · exact yes
   · simp [Logical,physical.physical] at logical
 
-theorem payload (h : directSource schemas env file target snap resolve = .ok (some (.framed worker)))
+theorem payload (h : directSource (LogicalSource.prepare schemas env file snap) target resolve = .ok (some (.framed worker)))
     (same : bare worker = bare s) : Payload snap file target.name s := by
   rcases direct_origin h with h | h
   · exact .inl (h.atWorker same)
@@ -64,6 +64,23 @@ def FileEntry (read : SnapshotReader) (files : Vive.Source.Files) (file proc : S
 
 abbrev FileBody := FileEntry FromText
 abbrev FileFrame := FileEntry Payload
+
+theorem document_source {prepare : String → α → β} (found : (indexDocuments inputs prepare)[file]? = some doc) :
+    ∃ text, inputs.lookup file = some text ∧ (file,text) ∈ inputs ∧ doc.get = prepare file text := by
+  induction inputs with
+  | nil => simp [indexDocuments] at found
+  | cons head tail ih =>
+    rcases head with ⟨path,text⟩
+    simp only [indexDocuments,List.foldr_cons,Std.HashMap.getElem?_insert,beq_iff_eq] at found
+    by_cases same : path = file
+    · subst path
+      simp only [↓reduceIte,Option.some.injEq] at found
+      subst doc
+      exact ⟨text,by simp [List.lookup],by simp,rfl⟩
+    · rw [if_neg same] at found
+      obtain ⟨source,read,mem,made⟩ := ih found
+      have other : (file == path) = false := by simpa using Ne.symm same
+      exact ⟨source,by simpa [List.lookup,other] using read,List.mem_cons_of_mem _ mem,made⟩
 
 theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileFrame files q.decl.origin proc s) := by
@@ -101,10 +118,13 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
       · cases body
   obtain ⟨_,_,body⟩ := bind_ok body
   split at body
-  · rename_i text retained
-    split at body
-    · cases body
-    obtain ⟨_,_,body⟩ := bind_ok body
+  · rename_i doc found
+    obtain ⟨entry,lookup,prepared⟩ := Option.bind_eq_some.mp found
+    obtain ⟨text,retained,_,made⟩ := document_source lookup
+    rw [made] at prepared
+    split at prepared
+    · cases prepared
+    cases prepared
     exact .inl ⟨text,retained,payload body same⟩
   · cases body
 

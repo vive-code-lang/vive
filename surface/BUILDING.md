@@ -216,7 +216,15 @@ over `Words` and the Core procedure over a `span`, respectively.
 ./vive signature std/search.vive --entry lower_bound
 ```
 
-Omit `--entry` to see the procedures in `signatures` and any visible
+`check`, `run` and `export` use the same lookup. For example, the
+bundled `bits_expand_msb8` returns `1` when only the high bit is set.
+
+<!-- vive:run -->
+```sh
+./vive run std/bit_unpack.vive bits_expand_msb8 128
+```
+
+Omit `--entry` from `signature` to see the procedures in `signatures` and any visible
 published input groups, declaration families and fragments in `templates`. You can
 query a library before instantiating anything.
 

@@ -253,6 +253,8 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     def run():
         cli = [sys.executable, "-I", "-m", "vive"]
         reference = json.loads(subprocess.check_output([*cli, "run", path]))
+        direct = [*cli, "run", "std/bit_unpack.vive", "bits_expand_msb8", "128"]
+        assert json.loads(subprocess.check_output(direct, cwd=work)) == reference
         binary = work / "bitmap"
         subprocess.run([*cli, "build", path, "-o", binary], check=True)
         assert json.loads(subprocess.check_output([binary]))["rows"][0]["word"] == reference["result"]

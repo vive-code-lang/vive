@@ -1,3 +1,4 @@
+import Vive.Compiler.CommandSource
 import Vive.Core.TableRows
 import Vive.Core.Run
 import Vive.Compiler.Reference
@@ -13,12 +14,6 @@ private def reportError (path : String) (err : IO.Error) : IO UInt32 := do
   let located := message.startsWith (file ++ ":") || message.startsWith (path ++ ":")
   IO.eprintln (if located then message else s!"{path}: {message}")
   return 1
-
-private def process (path : String) (action : Vive.Core.Checked → Frontend.Result String) : IO UInt32 := do
-  try
-    IO.println (← IO.ofExcept (action (← Compiler.load path)))
-    return (0 : UInt32)
-  catch err => IO.eprintln (toString err); return (1 : UInt32)
 
 private def withExports (path : String) (selection : Compiler.ExportSelection) (flags : List String)
     (write : Compiler.ExportGroup → IO UInt32) (withInterface := false)
@@ -104,7 +99,7 @@ private def emitExecutable (path : String) (flags : List String) (observe := fal
   try
     let options ← Compiler.exportOptions [] flags
     if options.cBinding.isSome then throw <| IO.userError "--c-host requires a native export"
-    let graph ← Compiler.load path (choices := options.modules)
+    let graph ← Compiler.CommandSource.load path (choices := options.modules)
     let unit ← IO.ofExcept (Compiler.executable graph observe (← Compiler.loopPolicy) options.trusted options.optimizer)
     IO.println unit.render
     return (0 : UInt32)
@@ -125,7 +120,7 @@ def Vive.Compiler.nativeCommand : List String → IO UInt32
   | "--observe" :: path :: flags => emitExecutable path flags true
   | ["tables", path] => do
     try
-      let graph ← Compiler.load path
+      let graph ← Compiler.CommandSource.load path
       IO.FS.withTempFile fun file name => do
         Core.writeTableRows graph file
         file.flush
@@ -134,7 +129,7 @@ def Vive.Compiler.nativeCommand : List String → IO UInt32
         out.putStr "\n"
       return 0
     catch e => IO.eprintln (toString e); return 1
-  | "reference" :: path :: flags => process path fun p => Compiler.reference p flags
+  | "reference" :: path :: flags => Compiler.CommandSource.query path fun p => Compiler.reference p flags
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path (.pairs [(proc,symbol)]) flags fun group => do
       IO.println (← IO.ofExcept <| group.emit proc symbol .external).code
