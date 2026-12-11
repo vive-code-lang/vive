@@ -164,6 +164,18 @@ fn take_data(take box:Box) -> out:owner ! box
     assert list(options(step)) == ["return move data", "fail"]
     assert not query(path, take="fail")
 
+    path.write_text("""record Box data:owner count:word
+record Row box:Box id:word
+fn count(edit row:Row) -> n:word
+  with edit row
+    with edit row.box
+      return ??field
+""")
+    nested, = query(path)
+    assert "row.box.data" in nested["places"]
+    assert {"row.box.count", "row.box.data.len"} <= options(nested).keys()
+    assert not query(path, field="row.box.data.len")
+
     pair = "private record Pair x y:i16\n"
     (path.parent / "pair.vive").write_text(pair)
     make = "fn make(x:&i16, y:i16) -> out:Pair = ??both\n"
