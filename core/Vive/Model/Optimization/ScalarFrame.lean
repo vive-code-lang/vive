@@ -6,8 +6,6 @@ open Vive.Analysis
 
 open Language
 
-abbrev Statement := Instr Standard.Op Standard.Cut
-
 /-- These native operations pass the address of a word, or the frame itself,
 to a runtime helper. No address is passed for a statically empty restore or
 for a fork lowered to an immediate return or an ordinary call. -/
