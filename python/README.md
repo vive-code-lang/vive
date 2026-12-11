@@ -465,12 +465,14 @@ Staging collects the generated C, headers, required runtime files,
 By default, package staging keeps a separate SQLite database for each manifest
 and compiler path under `$XDG_CACHE_HOME/vive/packages` (by default
 `~/.cache/vive/packages`). Use the same wheel installation and cache
-for checkouts that share work.
+for checkouts that share work. With `python -I`, staging runs the package
+driver in the same isolated interpreter and reads its report directly.
+The CMake function `vive_generate` uses this mode.
 
 ```sh
-python -m vive.stage packet generated --timings base.json
-python -m vive.stage next/packet next/generated --seed-from packet --timings next.json
-python -m vive.stage trial/packet trial/generated --reuse-from next/packet --timings trial.json
+python -I -m vive.stage packet generated --timings base.json
+python -I -m vive.stage next/packet next/generated --seed-from packet --timings next.json
+python -I -m vive.stage trial/packet trial/generated --reuse-from next/packet --timings trial.json
 ```
 
 To build a library directly, call

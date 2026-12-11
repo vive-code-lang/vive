@@ -252,7 +252,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     return result
 
 
-def main(args=None, *, compiler_path=None):
+def parse_args(args):
     p = argparse.ArgumentParser(prog="vive package")
     p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "calls", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
@@ -334,6 +334,15 @@ def main(args=None, *, compiler_path=None):
         from . import native
 
         ns.native = native
+    return ns, program_args
+
+
+def print_report(report):
+    print(json.dumps(report, indent=2))
+
+
+def main(args=None, *, compiler_path=None, report=print_report):
+    ns, program_args = parse_args(args)
     ns.started = time.perf_counter()
     try:
         packages = resolve(ns.manifest, ns.feature)
@@ -375,7 +384,7 @@ def main(args=None, *, compiler_path=None):
             print(json.dumps(record, separators=(",", ":"), ensure_ascii=False),
                   file=sys.stderr if code >= 2 else sys.stdout)
             return code
-        print(json.dumps(results[0] if len(results) == 1 else {"targets": results}, indent=2))
+        report(results[0] if len(results) == 1 else {"targets": results})
         return 0
     except (ValueError, KeyError, OSError, sqlite3.Error) as e:
         print(f"vive package: {e}", file=sys.stderr)
