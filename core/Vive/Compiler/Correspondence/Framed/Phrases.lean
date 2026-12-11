@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.OperationSyntax
+import Vive.Surface.Frame.Logical.Exits
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Parameters
 import Vive.Surface.Frame.Logical.Terminal

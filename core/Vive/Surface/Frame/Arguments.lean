@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.Forwarding
+import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Scalar
 
 /-! Supply operands for a logical or physical call before evaluation.
     Explicit operands keep their positions and their written modes. -/
