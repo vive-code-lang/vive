@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 CORE = Path(__file__).resolve().parents[2]
@@ -228,7 +229,10 @@ def reduce_observation(tmp):
     assert reduced['reference']['result'][0] == 12
     saved = json.loads(small.read_text())['probe']['failure']
     assert saved == dict(stage='reference', difference=reduced['firstDifference'])
-    assert json.loads(opt('probe', small, '--expect', 'null', '--', '7'))['native']['result'][0] == 16
+    replay = subprocess.run([sys.executable, CORE.parent/'dev', 'probe', small, '--expect', 'null', '--', '7'],
+                            capture_output=True, text=True)
+    assert replay.returncode == 0, (replay.stderr, replay.stdout)
+    assert json.loads(replay.stdout)['native']['result'][0] == 16
 
 
 def surface_import_snapshot(tmp):
