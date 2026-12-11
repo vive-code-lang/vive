@@ -5,7 +5,7 @@ import Vive.Core.Optimize.Loops.Lanes.Frontier
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.StoredWordPlan
-import Vive.Core.Requirements.Structural
+import Vive.Core.DeferredIndex
 
 /-! Build schedules from complete laps. The constructors stay private so
 changes to a plan keep its cached bounds and transfer evidence in sync. -/
