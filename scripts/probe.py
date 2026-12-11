@@ -82,20 +82,28 @@ def surface_probe(root, binary, lake, args, env):
                   sourceMap=str(mapping), snapshot=str(snapshot), c=str(c_file), calls=args.calls or 'inline', disabled=args.without)
     if 'expect' in vars(args):
         report['expected'] = args.expect
-    options = ['--calls', args.calls or 'inline']
+    options = ['--calls', report['calls']]
     if args.core_library:
         options.extend(['--core-library', args.core_library.resolve(), '--core-query', 'compiled', '--lake', lake])
         report['provider'] = str(args.core_library.resolve())
     command = [root/'surface/vive', 'emit-core-export', source, '--entry', args.root,
                '--output', core, '--map', mapping, *options]
+
+    def run(stage, argv, *, check=True):
+        report['stage'] = stage
+        proc = subprocess.run(argv, env=env, capture_output=True, text=True)
+        sys.stderr.write(proc.stderr)
+        if proc.returncode:
+            report['exitCode'] = proc.returncode
+            if proc.stderr:
+                report['diagnostic'] = proc.stderr.strip()
+            if check:
+                proc.check_returncode()
+        return proc
+
     try:
-        report['stage'] = 'surface'
         start = time.perf_counter_ns()
-        lowered = subprocess.run(command, env=env, capture_output=True, text=True)
-        if lowered.returncode:
-            report['diagnostic'] = lowered.stderr.strip()
-            print(lowered.stderr, file=sys.stderr, end='')
-            lowered.check_returncode()
+        run('surface', command)
         report['surfaceExportProcessNs'] = time.perf_counter_ns() - start
         mapped = json.loads(mapping.read_text())
         if 'call_selection' in mapped:
@@ -107,20 +115,17 @@ def surface_probe(root, binary, lake, args, env):
                 for row in mapped['mappings'] if row['line'] == args.line
                 and (not row.get('source') or Path(row['source']).resolve() == source
                      or row['source'] == source.name)]
-        report['stage'] = 'core-probe'
         command = core_command(binary, args, core, mapped['core_entry'], snapshot, c_file)
-        result = subprocess.run(command, env=env, stdout=subprocess.PIPE, text=True)
+        # A mismatch exits with an error and includes both observations on stdout.
+        result = run('core-probe', command, check=False)
         if not result.stdout.strip():
             result.check_returncode()
         report.update(json.loads(result.stdout))
         if args.line is not None:
             # PCs identify operations in the admitted worker, while the source map
             # identifies lines in the generated file. Join by the original location.
-            report['stage'] = 'guard-inspection'
-            inspected = subprocess.check_output(
-                [binary, 'opt', 'replay', snapshot, '--through', 'guards', '--json'],
-                env=env, text=True)
-            facts = json.loads(inspected)['solver']
+            inspected = run('guard-inspection', [binary, 'opt', 'replay', snapshot, '--through', 'guards', '--json'])
+            facts = json.loads(inspected.stdout)['solver']
             by_location = {row['location']: row for row in facts['guards']}
             report['boundsAvailableInProduction'] = facts['boundsAvailableInProduction']
             for row in report['mappedInstructions']:
@@ -129,10 +134,9 @@ def surface_probe(root, binary, lake, args, env):
                     row['guard'] = {'pc': guard['pc'], 'decision': guard['decision'],
                                     'leftUpper': guard['left']['upper'], 'rightUpper': guard['right']['upper']}
         if args.assembly:
-            report['stage'] = 'assembly'
             assembly = directory/'entry.s'
-            subprocess.run([env['CC'], '-std=c11', '-O3', '-I', root/'core/runtime',
-                            '-S', c_file, '-o', assembly], env=env, check=True)
+            run('assembly', [env['CC'], '-std=c11', '-O3', '-I', root/'core/runtime',
+                             '-S', c_file, '-o', assembly])
             report['assembly'] = str(assembly)
         report['stage'] = 'complete'
         if result.returncode:

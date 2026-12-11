@@ -275,6 +275,8 @@ Use `--line N` to map a line in a value function or a framed procedure to checke
 
 The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--line`, `--assembly`, `--out-dir`, `--core-library` and `--calls` each request a mapped export. Use `--surface` alone to retain the same artifacts with default options. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path.
 
+If a tool fails, open `report.json` for the last `stage`, the tool's `exitCode` and any `diagnostic` it wrote to stderr. A completed comparison can still fail. Check `firstMismatch` and `firstDifference` alongside `reference` and `native`.
+
 Use `--core-library FILE` to supply a provider. For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
 
 With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
