@@ -13,39 +13,11 @@ from surface.tools.native_library_group import Selection
 
 
 def publish(plan, output, files, manifest, *, freshness=None):
-    """Create a new bundle; a no-replace manifest link marks completion."""
-    export_groups.fresh(plan)
-    if freshness:
-        freshness()
-    output.mkdir()
-    owned = []
-    try:
+    with export_groups.publication(plan, output, manifest, recheck=freshness) as create:
         for name, source in files.items():
-            target = output / name
-            with target.open('xb') as destination:
-                owned.append(target)
-                with source.open('rb') as incoming:
-                    shutil.copyfileobj(incoming, destination)
-            target.chmod(0o644)
-        pending = output / '.manifest.pending'
-        with pending.open('x') as destination:
-            owned.append(pending)
-            json.dump(manifest, destination, indent=2)
-            destination.write('\n')
-        export_groups.fresh(plan)
-        if freshness:
-            freshness()
-        os.link(pending, output / 'manifest.json')
-        owned.append(output / 'manifest.json')
-        pending.unlink()
-    except BaseException:
-        for path in reversed(owned):
-            path.unlink(missing_ok=True)
-        try:
-            output.rmdir()
-        except OSError:
-            pass  # Never remove another writer's unknown files.
-        raise
+            with source.open('rb') as incoming, create(name) as destination:
+                shutil.copyfileobj(incoming, destination)
+                os.fchmod(destination.fileno(), 0o644)
 
 
 def prepare_provider(args, stage, selection):
@@ -74,21 +46,21 @@ def prepare_provider(args, stage, selection):
             [(item['entry'], item['api']) for item in staged['manifest']['entries']]):
         raise ValueError('provider relocation changed admitted call plans or public Source contracts')
 
-    def fresh():
-        export_groups.fresh(original)
-        export_groups.fresh(staged)
+    def recheck():
+        # Reload both provider trees at publication to catch retargeted imports.
+        # The publisher checks the original Surface graph last.
         try:
             with query_batch() as queries:
-                for captured in (provider.original, provider.staged):
+                for captured in (provider.staged, provider.original):
                     captured.require_current(lake=args.lake, mode='sources', engine=engine, batch=queries)
         except EditError as error:
             raise export_groups.ExportGroupError('S_STALE', 'Core provider snapshot changed during build') from error
+        export_groups.fresh(staged)
 
-    fresh()
     provenance = dict(provider_revision=provider.original.revision,
         provider_files=len(provider.mapping), source_files=len(sources),
         inputs='Frozen Source and Core closures; staged authority and exact admitted call plans rechecked')
-    return original, staged, provenance, fresh
+    return original, staged, provenance, recheck
 
 
 def emit(plan, selection, exports):
