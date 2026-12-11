@@ -225,7 +225,12 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     path.write_text("import std/bit_unpack.vive\nfn main -> value:word\n  return bits_expand_msb8(128)\n")
 
     def run():
-        return json.loads(subprocess.check_output([sys.executable, "-I", "-m", "vive", "run", path]))
+        cli = [sys.executable, "-I", "-m", "vive"]
+        reference = json.loads(subprocess.check_output([*cli, "run", path]))
+        binary = work / "bitmap"
+        subprocess.run([*cli, "build", path, "-o", binary], check=True)
+        assert json.loads(subprocess.check_output([binary]))["rows"][0]["word"] == reference["result"]
+        return reference
 
     assert run() == {"status": "ok", "result": 1}
     override = work / "std" / "bit_unpack.vive"
