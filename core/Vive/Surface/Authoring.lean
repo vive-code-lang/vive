@@ -72,14 +72,14 @@ private def snapshotContext (path : String) (obj : Json) (options : Program.Load
   let text ← Driver.stringField obj "source"
   let (prog,files) ← if Source.isPhysicalSource text then do
     let input ← Driver.FrameRequest.load path text obj
-    let files ← input.sources
+    let files := input.sources
     let graph ← IO.ofExcept <| ModuleGraph.restore files.capture files.texts
     pure (← Program.ofGraph graph options, files)
   else do
     let prog ← Program.loadWith path options
     pure (prog, CapturedSources.ofGraph prog.graph)
   let value ← context prog obj
-  let lib ← if prog.graph.frames.isEmpty then some <$> ModuleGraph.libraries else pure none
+  let lib ← ModuleGraph.libraries
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
 
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/

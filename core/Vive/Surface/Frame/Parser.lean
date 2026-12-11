@@ -1,12 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Observations
+import Vive.Surface.Frame.Operands
 import Vive.Source.Call
 import Vive.Source.Selectors
 import Vive.Source.Syntax
 import Vive.Surface.Frame.TypePolicy
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Tables
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Scalar
+import Vive.Surface.Frame.Codes.Data
 
 namespace Vive.Surface.Frame
 
@@ -380,6 +383,15 @@ def freshSlot (ty : String) : Compile String := do
   let n ← fresh
   localSlot n ty
   return n
+
+def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst src : String) : Compile Unit := do
+  if promotion.any (·.unrestricted) then emit site ["int.bits",dst,src]
+  else emit site ["int.cast",dst,src,"?"]
+
+def promoteInteger (site : Site) (src ty : String) (domain : Core.IntDomain) : Compile String := do
+  let out ← freshSlot ty
+  integerInto site (some domain) out src
+  return out
 
 def freshWord := freshSlot "word"
 

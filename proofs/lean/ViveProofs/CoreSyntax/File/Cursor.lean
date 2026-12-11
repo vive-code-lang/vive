@@ -51,10 +51,7 @@ theorem CursorAt.seekBy (h : CursorAt text c) (step : Row → α → Option α) 
     · exact (h.next inside).seekBy step _
   · exact h
 termination_by text.utf8ByteSize-c.byte
-decreasing_by
-  have := Vive.Source.Rows.lineEnd_ge text c.byte
-  simp only [Cursor.row,Row.after]
-  omega
+decreasing_by exact c.progress ‹_›
 
 theorem CursorAt.seek (h : CursorAt text c) : CursorAt text (Vive.Source.Rows.seek text pred c).1 :=
   h.seekBy _ _

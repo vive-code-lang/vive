@@ -3,7 +3,7 @@ import Vive.Core.TypeGrowth.Variables
 import Vive.Source.StorageOps
 import Vive.Std.Manifest
 import Vive.Surface.Frame.CallScope.Storage
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Syntax.Cursor
 
 /-! Select a method and receiver through the caller’s imports and type aliases. -/
@@ -129,7 +129,7 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (ty method : String) (allowFree : Bool) (findCall : String → m (Option String))
     (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option String) := do
   if ty == "mutbytes" && method == "write" then return none
-  let spelling := (ty.splitOn "@").head!
+  let spelling := unanchored ty
   let written ← liftM (receiverHeads spelling)
   let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
   if let some target ← select written then return some target

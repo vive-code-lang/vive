@@ -134,7 +134,7 @@ theorem Body.syntax (h : Body parserBodies path .source pub start s out t) (ordi
   cases h with
   | frame _ read => exact (frame_special read ordinary.unframed).elim
   | implementation pkg _ => cases pkg
-  | nominal kw n read => exact read.syntax kw n vis ok plain
+  | nominal kw n read => exact read.syntax kw.1 n vis ok plain
   | projection priv read =>
     subst pub
     cases vis

@@ -84,7 +84,10 @@ theorem probe_binary (q : Snapshot old) (op : Token) (x y : Expr) (expected : Op
   · rfl
   split
   · rfl
-  simp only [state_bind]
+  have shifts : (IntegerOp.shift? op.text).isSome = ["<<",">>","<<%",">>%"].contains op.text := by
+    unfold IntegerOp.shift?
+    split <;> simp_all
+  simp only [state_bind, shifts]
   split <;> rfl
 
 theorem generates_binary (lhs : Generates lang keys x) (rhs : Generates lang keys y) :

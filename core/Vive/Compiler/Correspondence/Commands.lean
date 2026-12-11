@@ -1,22 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Frame
+import Vive.Compiler.Correspondence.Frame.Contract
 import Vive.Compiler.Correspondence.Script
 import Vive.Core.Check.Elaboration
+import Vive.Frontend.Body
+import Vive.Frontend.Inputs
 
 /-! Read the same lexical places and arguments as the framed parser.
     Continuations remain symbolic until a separate translation check. -/
 namespace Vive.Compiler.Correspondence.Frame
 open Core
-
-private def Source.typeArguments (s : Source) (ts : List String) : Result (List Ty) := do
-  let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
-  let types ← ts.mapM (scope.resolve s.params)
-  return types.map (·.subst (s.params.zip s.inst))
-
-def Source.invocation (s : Source) (target : String) : Result (String × List Ty) := do
-  let (n,ts) ← Surface.Frame.qualifiedApplication (s.types.call target)
-  let some callee := s.resolve n | throw s!"unknown lexical callee '{n}'"
-  return (callee,← s.typeArguments ts)
 
 /-- The lexical target remains the provider. A scheduler must first
     activate ordinary code that forwards its complete frame and status. -/
@@ -251,11 +243,5 @@ def operation (u : Surface.Operations.Unit) (path : String) : Result Vive.Source
   let d : Vive.Source.Declaration := {
     header := lines[0]!,body := lines.extract 1 (lines.size - 1),sourceName? := some u.name.text}
   return {d with procedure := some (← d.parseProcedure)}
-
-def Source.resolveCounts (s : Source) (counts : Array Surface.Frame.CountLoop) : Result (Array Surface.Frame.CountLoop) :=
-  counts.mapM fun loop => do
-    let some (offsets,payload) := loop.tables | return loop
-    let tables := ((← s.invocation offsets).1,(← s.invocation payload).1)
-    return {loop with tables := some tables}
 
 end Vive.Compiler.Correspondence.Frame

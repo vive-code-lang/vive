@@ -359,7 +359,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
       expect "="
       return .usingPlace ⟨place,some ty,some (.value (← Frame.valueExpression))⟩ failureOnly true
     let op := (← peek).text
-    let initial ← if op == ":=" || failureOnly && op == "="
+    let initial ← if op == ":=" || op == "="
       then take *> (some <$> Frame.valueExpression) else pure none
     return .usingPlace ⟨place,none,initial.map LocalInitial.value⟩ failureOnly (op == ":=")
   if first == "let" && next != "(" then discard take; return ← locals logical

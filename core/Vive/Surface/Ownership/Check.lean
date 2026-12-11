@@ -309,9 +309,19 @@ private def declared (c : Walk) (name : Token) (fallback : Ty) := (c.checked.bin
 private def extend (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (fallback : Ty)
     (policy : Option FailurePolicy := none) : Locals × List Duty := Id.run do
   let ty := declared c n fallback
-  if n.text == "_" then return (ls,live)
   let vars := ls.insert n.text ⟨n,ty⟩
   return (vars, if c.types.isLinear ty then {source := n, ty, policy} :: live else live)
+
+/-- An underscore discards a copyable pattern field. In an ordinary
+    declaration it is a local name with the same duties as any other. -/
+private def extendPattern (c : Walk) (ls : Locals) (live : List Duty)
+    (names : Array Token) (fields : Array Ty) (kind := "payload") : Check (Locals × List Duty) := do
+  let mut scope := (ls,live)
+  for n in names, ty in fields do
+    if n.text == "_" then
+      if c.types.isLinear ty then problem c n.toSite s!"an owning {kind} cannot be discarded"
+    else scope := extend c scope.1 scope.2 n ty
+  return scope
 
 private def applyBinding (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (e : Expr)
     (annotation : Option Token := none) : Check (Locals × List Duty) := do
@@ -373,9 +383,8 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
         if c.types.isLinear dest.type then problem c n.toSite "owned product fields cannot be assigned"
       flow ← eval c locals flow e
     | .usingOwner p n e =>
-      let policy ← match p.text with
-        | "keep" => pure FailurePolicy.keep | "replace" => pure FailurePolicy.replace
-        | _ => problem c p.toSite "failure scope requires an explicit keep or replace policy" "S_SCOPE"
+      let some policy := FailurePolicy.ofString? p.text
+        | problem c p.toSite "failure scope requires an explicit keep or replace policy" "S_SCOPE"
       let .result ownerType errorType := exprTy c locals e
         | problem c n.toSite "failure scope requires a direct owner acquisition" "S_SCOPE"
       unless c.types.isResource ownerType && !c.types.isPending ownerType do
@@ -412,20 +421,16 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
       flow ← eval c locals flow e
       if c.types.isLinear ty && (e matches .name _) then
         flow ← takeNamed c locals flow e
-      for name in names, f in c.types.fields ty do
-        if name.text == "_" && c.types.isLinear f.2 then problem c name.toSite "an owning field cannot be discarded"
-        let (ls',next) := extend c locals flow name f.2
-        locals := ls'; flow := next
+      let (ls',next) ← extendPattern c locals flow names ((c.types.fields ty).map (·.2)) "field"
+      locals := ls'; flow := next
     | .patternBind tag names v bad =>
       let ty := exprTy c locals v
       let entry ← eval c locals flow v
       let exit ← block c locals entry bad
       if exit.isSome then problem c tag.toSite "a failed pattern must leave its enclosing block" "S_MATCH"
       let payload := ((c.types.alternatives ty).find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]
-      flow := entry
-      for n in names, p in payload do
-        let (ls',next) := extend c locals flow n p
-        locals := ls'; flow := next
+      let (ls',next) ← extendPattern c locals entry names payload
+      locals := ls'; flow := next
     | .matchValue _ e arms =>
       if let .call target args := e then
         if let some role := c.types.residentProducers[target.text]? then
@@ -462,9 +467,8 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
               alternatives := alternatives.push exit
             else
               let .result _ err := sig.result | problem c s "resident result must be a Result"
-              let mut armLocals := locals
-              for name in names do armLocals := armLocals.insert name.text {token := name,type := err}
-              alternatives := alternatives.push (<- block c armLocals entry body)
+              let (armLocals,armLive) ← extendPattern c locals entry names #[err]
+              alternatives := alternatives.push (← block c armLocals armLive body)
           let some next <- join c s alternatives | return none
           flow := next
           continue
@@ -475,12 +479,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
       let mut alternatives := #[]
       for (tag,ns,body) in arms do
         let payload := ((c.types.alternatives ty).find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]
-        let mut armLocals := locals
-        let mut armLive := entry
-        for n in ns, p in payload do
-          if n.text == "_" && c.types.isLinear p then problem c n.toSite "an owning payload cannot be discarded"
-          let (ls',next) := extend c armLocals armLive n p
-          armLocals := ls'; armLive := next
+        let (armLocals,armLive) ← extendPattern c locals entry ns payload
         let scope := if c.diagnosticProviders.isSome then
           {c with refusal := RefusalEvidence.select c.diagnosticProviders c.types c.checked ty e tag}
           else c

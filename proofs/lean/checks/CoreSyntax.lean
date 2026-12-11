@@ -170,10 +170,10 @@ static for bank isa in Banks
   let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
   if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
-  let imports := "imports b a b\nimport sibling.vive\npub imports a b\npub import detail/step.vive\n"
+  let imports := "imports b ../a b\nimport sibling.vive\npub imports a detail/b.vive\npub import detail/step.vive\n"
   discard <| IO.ofExcept (reference.readDocument (imports ++ "proc run in - ok - err -\n  return ok\nend\n"))
   discard <| IO.ofExcept (pair.read "group" (imports ++ "fn run()\n  return\n"))
-  if (reference.readDocument "imports ../path\n").isOk then throwError "expected sibling names"
+  if (reference.readDocument "imports no.path\n").isOk then throwError "expected file names or paths"
   let orders := "../../core/std/byte_layouts.vive"
   let declared ← IO.FS.readFile orders
   discard <| IO.ofExcept (pair.read orders declared)

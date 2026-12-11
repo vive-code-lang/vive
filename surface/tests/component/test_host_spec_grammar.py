@@ -117,10 +117,10 @@ fn pick(take choice:Choice,n:word) -> out:word
             with self.subTest(source=source): self.grammar.accepts(source)
 
     def test_identifier_reservations_follow_the_declaration_kind(self):
-        for name in ('as', 'move', 'then', '_'):
+        for name in ('as', 'move', 'sum', 'then', '_'):
             with self.subTest(name=name):
                 self.grammar.accepts(f'module names; domain {name} = 0..9;')
-        for name in ('view', 'sum'):
+        for name in ('view', 'record'):
             with self.subTest(name=name):
                 with self.assertRaises(ValueError):
                     self.grammar.accepts(f'module names; domain {name} = 0..9;')

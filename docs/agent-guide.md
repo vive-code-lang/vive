@@ -1479,11 +1479,11 @@ square(n:Count) -> Total {
 }
 
 pub squares(n:Count) -> Total {
-    acc:Total := 0;
+    sum:Total := 0;
     for i in ..n {
-        acc = acc + square(i + 1);
+        sum = sum + square(i + 1);
     }
-    return acc;
+    return sum;
 }
 ```
 

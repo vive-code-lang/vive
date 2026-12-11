@@ -5,7 +5,7 @@ import Vive.Surface.Lexer.Lines
 namespace Vive.Source.Rows
 
 def topLevel (row : Substring) :=
-  !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' &&
+  !row.isEmpty && !row.front.isWhitespace && row.front != '#' &&
     (row.dropPrefix? "/*".toSubstring).isNone && (row.dropPrefix? "//".toSubstring).isNone
 
 def indentStep (row : Row) (pending : Nat) : Option Nat :=

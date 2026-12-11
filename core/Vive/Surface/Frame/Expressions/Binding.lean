@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.Expressions.Place
 import Vive.Surface.Frame.Expressions.Constructor
-import Vive.Surface.Frame.CodeNames
+import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
 
@@ -147,7 +149,12 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
 def tableKind? (t : Token) : Compile (Option TableKind) := do
   if (← nameType t.text).isSome then return none
   if let some kind := (← get).tables[t.text]? then return some kind
-  column? t
+  match (← get).codes.column? t.text with
+  | .error msg => problem t msg
+  | .ok none => return none
+  | .ok (some kind) =>
+    modify fun s => {s with tables := s.tables.insert t.text kind}
+    return some kind
 
 private def isProducer : Expr → Bool
   | .propagate _ (.call ..) => true
@@ -239,7 +246,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   | .unary op arg =>
     if op.text == "&" then
       if projecting && (producer? arg).isSome then
-        return "ref<" ++ ((← bindingType arg).splitOn "@").head! ++ ">"
+        return "ref<" ++ unanchored (← bindingType arg) ++ ">"
       if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
       return ← (← resolvePlace op arg).borrowType op
     if op.text == "move" then return (← transfer op arg).2.2
