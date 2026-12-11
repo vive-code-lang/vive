@@ -1477,8 +1477,13 @@ view and index for each cell in declaration order. In `read_at(..left)`,
 each operand comes from the member with the corresponding name, using
 the called parameter's access mode. Named overrides work here too. With
 several ranges, write `difference(..x, ..y)` to supply each complete group.
-If the remaining inputs have defaults, you can leave them out. The same
-rule applies to trailing fields in a record constructor.
+After the last fixed group, you can supply more inputs. Suppose
+`score` takes two groups, a required `current` and an optional `fee`.
+Write `score(..x, ..y, current: now)?` to use its default fee or
+`score(..x, ..y, now, fee: 5)?` to supply both. A label immediately
+after `..y` that matches a member of that group overrides the member.
+Use a positional operand for a later input with the same short name.
+The same rules apply to trailing fields in a record constructor.
 A further bare `..` can fill the remaining operands. Qualified groups
 can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
 
