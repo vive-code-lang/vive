@@ -252,6 +252,7 @@ Projects, explicit providers, host metadata and full reports use `viveCoverage`.
 If you call `core/.lake/build/bin/vive coverage` directly for those queries,
 build both tools with `./dev build vive viveCoverage` after changing the compiler.
 
+With just the proof reader built, `./vive coverage FILE NAME` runs it directly.
 For a project, pass its directory, manifest or archive. Repeat `--feature NAME`
 to select features when resolving its sources and dependencies.
 
