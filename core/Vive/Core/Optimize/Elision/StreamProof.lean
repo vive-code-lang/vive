@@ -119,7 +119,7 @@ theorem Equation.advance (real : Arc.applies arc s t) (check : g.before? arc bac
     cases back <;> simp [base,Int.mul_add]; omega
   unfold before? at check
   obtain ⟨diff,writes_ ,more⟩ := Option.bind_eq_some.mp check
-  change (if g.now.untouched diff then some (if back then equation g.now base g.stride else g) else _) = some prior at more
+  change (if g.now.Untouched diff then some (if back then equation g.now base g.stride else g) else _) = some prior at more
   split at more
   · rename_i unchanged
     cases more
@@ -135,7 +135,7 @@ theorem Equation.advance (real : Arc.applies arc s t) (check : g.before? arc bac
     obtain ⟨_,rest,done⟩ := Option.bind_eq_some.mp later
     let k := g.now.coeff (.word d)
     let remain := g.now.plus (.term (.word d)) (-k)
-    have holds_ : remain.untouched diff := by simpa [guard,k,remain] using rest
+    have holds_ : remain.Untouched diff := by simpa [guard,k,remain] using rest
     have prior_ : equation (remain.plus f k) base g.stride = prior := Option.some.inj done
     rw [← prior_,equation_holds,Form.eval_plus,← Form.frame (real.1 _ writes_) holds_,focus] at known
     have scaled : (k*t (.word d)) % 2^64 = (k*f.eval s) % 2^64 := by
@@ -231,7 +231,7 @@ private theorem admitted_arc (step : RawStep p policy pc s dst t) (site : p.code
 
 def Trace.observes (c : Trace p head members given views inputs) (init : Slots) (j pc : Nat) (s : Slots) :=
   (∀ v ∈ views, extent s v = extent init v) ∧
-    ∀ g ∈ c.rows.getD pc [], g.holds (values s) (values init) j
+    ∀ g ∈ c.rows.at pc, g.holds (values s) (values init) j
 
 theorem Trace.facts (c : Trace p head members given views inputs) (shape : p.decl.slots.length ≤ init.size)
     (passed : Guarded given init) (path : Path inputs p policy members head init j pc s) :
@@ -376,7 +376,7 @@ theorem Schedule.visits (c : Schedule p head members t given spans inputs fitted
 theorem Schedule.site (c : Schedule p head members t given spans inputs fitted) (member : span ∈ spans)
     (code : Access.streamAt p span.pc = some a) :
     span.pc ≠ t.test ∧ a.owner = span.view ∧ a.width = span.width ∧
-      atField span a ∈ c.trace.rows.getD span.pc [] := by
+      atField span a ∈ c.trace.rows.at span.pc := by
   have no : span.pc ≠ t.test := by
     intro h; unfold Access.streamAt at code; rw [h,c.test.site] at code; cases code
   have record := c.indexed span member

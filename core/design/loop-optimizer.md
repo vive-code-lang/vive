@@ -261,7 +261,9 @@ the full logical width.
 A packed three-byte field never requires a fourth byte.
 
 For ordinary loads and stores, the solver starts at each final access.
-It constructs predecessor rules as needed. Suppose `src[j]` succeeded.
+It indexes the control-flow edges first. When it visits a predecessor,
+it computes that edge’s frame effects and arithmetic rules. Suppose
+`src[j]` succeeded.
 That tells us the view contains at least one byte. It gives no upper
 bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
 use a small value for `i`, its neighbor and a large value. The neighbor helps when
@@ -288,9 +290,9 @@ join. A one-byte read at offset zero leaves at least seven bytes
 to spare on both paths. The solver proposes the stronger eight-byte
 bound and checks it on every incoming edge. Later reads can reuse
 that fact while the extent stays unchanged. Offset 8 still needs
-a check. In a cyclic procedure, new proofs clear failed root
-questions because a search around a loop can depend on a provisional
-assumption.
+a check. When all edges point forward, the search records each fact
+after checking its predecessors. In a cyclic procedure, the search can
+depend on a provisional fact, so new proofs clear failed root questions.
 
 [The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
 shows that neither shortcut rules out a bound the verifier could justify
@@ -310,6 +312,11 @@ every forwarded position of an actual that may change and checks address
 preservation separately on success and refusal.
 The [reduction proof](../Vive/Core/Optimize/Elision/RuleProof.lean)
 justifies subtracting a rule from a required inequality.
+
+If none of the slots observed by a [form](../Vive/Core/Optimize/Elision/Form.lean)
+can change, its value stays the same across the edge. The
+[frame and reduction proofs](../Vive/Core/Optimize/Elision/RuleProof.lean)
+justify this step and the subtraction of an instruction rule from an inequality.
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)
 or [measure compilation](../bench/optimizer/README.md).
 
@@ -1460,11 +1467,12 @@ second equation for the index **at the multiplication**. For a checked
 sum, it checks both the sum and the tested addend **at the comparison**.
 The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
 these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
-and the entry facts that justify each merged window. On each internal
-edge admitted by the guards, the recurrence table supplies a predecessor
-equation for every fact required at the next instruction. The planner
-checks the margins for all fields in one search. If it cannot prove
-one of them, it tests each field’s own endpoints instead.
+and the entry facts that justify each merged window. Predecessor lists
+and equations use the original instruction numbers even when the loop
+body is noncontiguous. On each internal edge admitted by the guards,
+the table supplies a predecessor equation for every fact required at
+the next instruction. The planner checks the margins for all fields in
+one search. If any margin remains unproved, it tests each field’s endpoints.
 The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/Ordered/Body.lean)
 and [arithmetic and field guards](../Vive/Core/Optimize/Loops/Ordered/Guards.lean)
 without importing the searches that select them.
