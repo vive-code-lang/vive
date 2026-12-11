@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Sources.Packages
 import ViveProofs.Parser.Layout.Retained.Files
 
 /-! Package lookups select the first admitted image publishing the

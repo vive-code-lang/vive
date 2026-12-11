@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Sources.Files
 import ViveProofs.Parser.Layout.Retained.Pending
 
 /-! Logical sources returned by the whole-program file catalog are
