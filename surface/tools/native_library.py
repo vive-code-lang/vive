@@ -48,6 +48,8 @@ def prepare(args, stage, selection):
         target.write_text(text)
     entry = source_root / graph.entry.name
     staged = selection.prepare(entry, args.calls, library=provider.staged, output_dir=stage)
+    if provider.library_root is not None:
+        staged['library_root'] = provider.library_root
     if (original['bindings'] != staged['bindings'] or
             [(item['entry'], item['api']) for item in original['manifest']['entries']] !=
             [(item['entry'], item['api']) for item in staged['manifest']['entries']]):
@@ -58,8 +60,8 @@ def prepare(args, stage, selection):
         # The publisher checks the original Surface graph last.
         try:
             with query_batch(engine=engine) as queries:
-                for captured in (provider.staged, provider.original):
-                    captured.require_current(lake=lake, mode='sources', engine=engine, batch=queries)
+                provider.check_staged(lake=lake, mode='sources', engine=engine, batch=queries)
+                provider.original.require_current(lake=lake, mode='sources', engine=engine, batch=queries)
         except EditError as error:
             raise export_groups.ExportGroupError('S_STALE', 'Core provider snapshot changed during build') from error
         export_groups.fresh(staged)
@@ -80,7 +82,10 @@ def emit(plan, selection, exports):
     pairs = [part for product, symbol in zip(products, selection.symbols)
              for part in (product['core_entry'], symbol)]
     flags = [part for symbol in selection.symbols for part in ('--value-root', symbol)]
-    command([tool('nativeC'), 'export-many', exports.parent / core, exports, *pairs, *flags])
+    options = {}
+    if 'library_root' in plan:
+        options['env'] = dict(os.environ, VIVE_LIBRARY_ROOT=str(plan['library_root']))
+    command([tool('nativeC'), 'export-many', exports.parent / core, exports, *pairs, *flags], **options)
     return selection.interface(products, exports)
 
 

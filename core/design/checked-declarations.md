@@ -56,8 +56,12 @@ the declaration module.
 
 ```sh
 lake build Vive.Core.Declarations
-lake env lean --run tools/declarations.lean examples/resource/cursor.vive
+VIVE_LIBRARY_ROOT=.. lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
+
+When invoking Lean directly from `core/`, set `VIVE_LIBRARY_ROOT` to the
+checkout root so the loader can find both `core/std` and `surface/std`.
+The Surface query commands supply the location automatically.
 
 For [file queries](../Vive/Core/Declarations/Projection.lean), import
 `Vive.Core.Declarations` in Lean. Use `fromFile path` for the public view
