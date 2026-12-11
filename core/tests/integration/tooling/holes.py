@@ -130,6 +130,15 @@ fn choose ..left:Row ..right:Row => ??n
     assert not query(path, n="left.data.len")
     assert not query(path, n="size(..)?")
 
+    queue = "private record Queue<T> size:word storage:buffer<T> derive zero\n"
+    (path.parent / "queue.vive").write_text(queue)
+    for decl in (queue, "import queue.vive\n"):
+        path.write_text(decl + "fn empty() -> out:Queue<word> = ??make\n")
+        hole, = query(path)
+        assert "call" in options(hole)["..0"]
+        for fill in options(hole):
+            assert not query(path, make=fill)
+
 
 def large_draft(path):
     # A late marker used to overflow the stack while scanning ordinary tokens.
