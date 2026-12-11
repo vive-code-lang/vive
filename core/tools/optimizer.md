@@ -274,7 +274,7 @@ In `call f with with else`, the first `with` is the marker and the next two word
 
 Two modules can each declare a private `helper`. To edit a call's operands, keep its saved target (for example, `helper@3`). Replay binds it to the same module's worker. A replacement callee must be visible to the caller.
 
-If another compiler revision issues different frames or template source lines, keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
+If a layout or template source line changed, replay names the worker and reports the slot, slot counts or line numbers that differ. Keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
 
 When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
 
