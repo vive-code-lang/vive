@@ -1,5 +1,5 @@
 import Vive.Core.Difference.Certificate
-import Vive.Core.Optimize.Elision.Certificate
+import Vive.Core.Optimize.Elision.Alternatives
 import Vive.Core.StoredWordPlan
 import Vive.Compiler.Opt.Report
 
@@ -53,14 +53,16 @@ def accessEvidence (p : CheckedProc) (slot : Nat → String) (frames : Frames) (
     let (dst,need) :: rest := pending | break
     pending := rest
     if need.obvious then continue
-    let some goal := (rows.getD dst []).find? (fun g => Row.entails [g] need) | continue
+    let some goal := (rows.getD dst []).find? (·.subsumes need) | continue
     if seen.contains (dst,goal) then continue
     seen := seen.insert (dst,goal)
     for src in preds[dst]!.eraseDups do
       let mut reported := false
-      for (next,e) in edges count frames p.code[src]! do
+      let row := rows.getD src []
+      for (next,e) in searchEdges count frames p.code[src]! do
         if next != dst then continue
-        let some proof := (e.alternatives goal []).find? (·.all (rows.getD src []).entails) | continue
+        let some proof := e.get.findSome? goal (Option.guard fun needs => needs.all row.entails)
+          | continue
         if !reported && proof != [goal] then
           reported := true
           result := result.push (transition p src dst "established" (inequality slot goal))

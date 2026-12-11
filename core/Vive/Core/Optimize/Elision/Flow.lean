@@ -228,7 +228,7 @@ private def entryRows (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) 
   for (src,e) in c.incoming[head]! do
     if inside.contains src then continue
     for g in facts do
-      rows ← e.get.tryAlternatives g [] none Option.isSome fun _ needs =>
+      rows ← e.get.findSome? g fun needs =>
         needs.foldlM (fun found h => (derive c [] found src h {}).rows?) rows
   return rows
 
