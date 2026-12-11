@@ -134,9 +134,7 @@ class Images:
             head["hasBody"] = body is not None or m["signature"]["name"] in cached_bodies
             if body is not None:
                 key = encode([pkg.key, m["signature"]["name"]])
-                value = encode(body)
-                if self.encoded_body(key) != value:
-                    self.store.save("body", key, value)
+                self.store.save_if_changed("body", key, encode(body))
             members.append(head)
         header = dict(image, members=members)
         self.store.save("header", pkg.key, encode(header))

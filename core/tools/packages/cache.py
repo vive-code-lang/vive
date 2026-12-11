@@ -101,8 +101,7 @@ class Store:
         self.producer = None
         self.waited = None
         self.db, self.seed_status = open_store(project, self.writer, source, trial)
-        self.pending = sqlite3.connect("", check_same_thread=False)
-        self.pending.execute("CREATE TABLE writes (kind TEXT,key TEXT,value BLOB,PRIMARY KEY(kind,key))")
+        self.pending = None
         self.reads = {}
         self.lock = threading.Lock()
 
@@ -127,9 +126,10 @@ class Store:
 
     def get(self, kind, key, default=None):
         with self.lock:
-            pending = self.pending.execute("SELECT value FROM writes WHERE kind=? AND key=?", (kind,key)).fetchone()
-            if pending is not None:
-                return pending[0]
+            if self.pending is not None:
+                row = self.pending.execute("SELECT value FROM writes WHERE kind=? AND key=?", (kind, key)).fetchone()
+                if row is not None:
+                    return row[0]
             row = self.db.execute("SELECT generation,value FROM artifacts WHERE kind=? AND key=?", (kind,key)).fetchone()
             self.reads[kind,key] = 0 if row is None else row[0]
             return default if row is None else row[1]
@@ -142,7 +142,17 @@ class Store:
         with self.lock:
             if (kind,key) not in self.reads:
                 self.reads[kind,key] = self.generation(kind,key)
+            if self.pending is None:
+                db = sqlite3.connect("", check_same_thread=False)
+                db.execute("CREATE TABLE writes (kind TEXT,key TEXT,value BLOB,PRIMARY KEY(kind,key))")
+                self.pending = db
             self.pending.execute("INSERT OR REPLACE INTO writes VALUES (?,?,?)", (kind,key,value))
+
+    def save_if_changed(self, kind, key, value):
+        if value == self.get(kind, key):
+            return False
+        self.save(kind, key, value)
+        return True
 
     def generation(self, kind, key):
         row = self.db.execute("SELECT generation FROM artifacts WHERE kind=? AND key=?", (kind,key)).fetchone()
@@ -150,7 +160,7 @@ class Store:
 
     def commit(self):
         self.db.commit()
-        if not self.pending.total_changes:
+        if self.pending is None:
             return
         with exclusive(self.writer):
             self.db.execute("BEGIN IMMEDIATE")
@@ -163,6 +173,8 @@ class Store:
             self.db.commit()
 
     def expected(self, kind, key):
+        if self.pending is None:
+            return self.generation(kind, key)
         written = self.pending.execute("SELECT 1 FROM writes WHERE kind=? AND key=?", (kind,key)).fetchone()
         return self.generation(kind,key) + int(written is not None)
 
@@ -206,7 +218,8 @@ class Store:
 
     def close(self):
         self.db.close()
-        self.pending.close()
+        if self.pending is not None:
+            self.pending.close()
         if self.producer is not None:
             self.producer.close()
 

@@ -160,7 +160,7 @@ class NativeBuild:
             return stats, self.emit(link, rendered)
 
         self.link(output_key, objects, rendered, linked, relink=relink)
-        store.save("selection", output_key, encode([base, reads.versions, *inputs]))
+        store.save_if_changed("selection", output_key, encode([base, reads.versions, *inputs]))
         return stats, output_key
 
     def require_target(self, linked):
@@ -265,11 +265,10 @@ class NativeBuild:
                 store.save(kind, output_key, product.read_bytes())
             store.save("link-inputs", output_key, encode(inputs))
             session.stats["linked"] = True
-        if header != store.get("public-header", output_key):
-            store.save("public-header", output_key, header)
+        store.save_if_changed("public-header", output_key, header)
         if self.root.headers:
             dependencies = {p: s for unit in rendered for p, s in unit.receipt.get("headers", {}).items()}
-            store.save("header-inputs", output_key, encode(dependencies))
+            store.save_if_changed("header-inputs", output_key, encode(dependencies))
 
     def loop_report(self, link, plan, recipes, linked):
         entry = self.args.entry
